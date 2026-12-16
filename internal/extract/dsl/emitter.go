@@ -2591,9 +2591,19 @@ func firstMarkdownH1(s string) string {
 	return ""
 }
 
+// convertMarkdownBodyHTML runs the host's ConvertMarkdownHTML hook over a Markdown document body (README / model
+// card), turning embedded raw HTML into Markdown before the route's Markdown sanitizer escapes what is left.
+func convertMarkdownBodyHTML(md string, hooks *SanitizerHooks) string {
+	if hooks == nil || hooks.ConvertMarkdownHTML == nil {
+		return md
+	}
+	return hooks.ConvertMarkdownHTML(md)
+}
+
 func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHooks) *Document {
 	norm := strings.ReplaceAll(rawMd, "\r\n", "\n")
 	if !strings.HasPrefix(norm, "---\n") {
+		norm = convertMarkdownBodyHTML(norm, hooks)
 		title := firstMarkdownH1(norm)
 		if title == "" {
 			title = fallbackTitle
@@ -2609,6 +2619,7 @@ func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHook
 	windowEnd := minInt(len(norm), 8012)
 	closeRel := strings.Index(norm[4:windowEnd], "\n---\n")
 	if closeRel < 0 {
+		norm = convertMarkdownBodyHTML(norm, hooks)
 		title := firstMarkdownH1(norm)
 		if title == "" {
 			title = fallbackTitle
@@ -2626,7 +2637,7 @@ func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHook
 	for afterFM < len(norm) && norm[afterFM] == '\n' {
 		afterFM++
 	}
-	body := strings.TrimSpace(norm[afterFM:])
+	body := strings.TrimSpace(convertMarkdownBodyHTML(norm[afterFM:], hooks))
 
 	type kvPair struct{ k, v string }
 	var kvPairs []kvPair

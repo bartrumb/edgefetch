@@ -332,7 +332,7 @@ func TestDeclarativeTwinFormatParityAcrossAllTenManifests(t *testing.T) {
 		t.Fatalf("huggingface card resolve mismatch: ok=%v twin=%+v", ok, hfTwin)
 	}
 	hfDoc, ok := hfTwin.Format("---\nlicense: apache-2.0\npipeline_tag: text-generation\ntags:\n  - code\n  - qwen2\n---\n\n# Qwen2.5-Coder\n\nSupports `Vec<u8>` generation. <script>evil()</script>")
-	if !ok || !strings.Contains(hfDoc.Markdown, "| **license** | apache-2.0 |") || !strings.Contains(hfDoc.Markdown, "`Vec<u8>`") || !strings.Contains(hfDoc.Markdown, "&lt;script>") {
+	if !ok || !strings.Contains(hfDoc.Markdown, "| **license** | apache-2.0 |") || !strings.Contains(hfDoc.Markdown, "`Vec<u8>`") || strings.Contains(hfDoc.Markdown, "script>") || strings.Contains(hfDoc.Markdown, "evil()") {
 		t.Fatalf("huggingface card format mismatch: ok=%v doc=%+v", ok, hfDoc)
 	}
 	if _, softOK := hfTwin.Format("<!doctype html><html><body>Not found</body></html>"); softOK {

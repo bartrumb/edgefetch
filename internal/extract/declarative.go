@@ -5194,6 +5194,215 @@ func escapeDangerousRawHTMLOutsideFencesDeclGo(s string) string {
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
+// ConvertEmbeddedHTMLInMarkdownDoc converts raw HTML blocks and inline tags embedded in a Markdown document (a
+// README or model card body) to Markdown, leaving fenced code blocks, indented code blocks and inline code spans
+// untouched. It runs before the twin Markdown pass (escapeDangerousRawHTMLOutsideFencesDeclGo), which still
+// escapes every `<` this conversion leaves behind, so the escaping guarantees are unchanged. Only Markdown
+// document bodies go through it: JSON/HTML field values keep the plain escape.
+func ConvertEmbeddedHTMLInMarkdownDoc(md string) string {
+	if strings.IndexByte(md, '<') < 0 || strings.IndexByte(md, '>') < 0 {
+		return md
+	}
+	md = stripInvisibleAndNUL(md)
+	lines := strings.Split(normalizeMarkdownLineEndings(md), "\n")
+	out := make([]string, 0, len(lines))
+	// Consecutive prose lines (outside fenced and indented code) are collected into one run, so an HTML block
+	// that spans several lines (a README badge row, a `<table>`) converts as a unit.
+	var run []string
+	flushRun := func() {
+		if len(run) == 0 {
+			return
+		}
+		out = append(out, convertEmbeddedHTMLInMarkdownProseDeclGo(strings.Join(run, "\n")))
+		run = run[:0]
+	}
+	inFence := false
+	var fenceCh byte
+	fenceLen := 0
+	inIndented := false
+	prevBlank := true
+	for _, ln := range lines {
+		lead := 0
+		for lead < len(ln) && lead < 4 && ln[lead] == ' ' {
+			lead++
+		}
+		if lead <= 3 && lead+3 <= len(ln) {
+			c0 := ln[lead]
+			if c0 == '`' || c0 == '~' {
+				p := lead
+				for p < len(ln) && ln[p] == c0 {
+					p++
+				}
+				rLen := p - lead
+				if !inFence && rLen >= 3 && !(c0 == '`' && strings.IndexByte(ln[p:], '`') >= 0) {
+					flushRun()
+					inFence = true
+					inIndented = false
+					fenceCh = c0
+					fenceLen = rLen
+					out = append(out, ln)
+					continue
+				}
+				if inFence && c0 == fenceCh && rLen >= fenceLen && isBlankASCIILineGo(ln[p:]) {
+					inFence = false
+					fenceCh = 0
+					fenceLen = 0
+					prevBlank = false
+					out = append(out, ln)
+					continue
+				}
+			}
+		}
+		if inFence {
+			out = append(out, ln)
+			continue
+		}
+		blank := isBlankASCIILineGo(ln)
+		indented := isIndentedCodeLineDeclGo(ln)
+		if inIndented && !blank && !indented {
+			inIndented = false
+		}
+		if !inIndented && !blank && indented && prevBlank {
+			inIndented = true
+		}
+		prevBlank = blank
+		if inIndented {
+			// Indented code blocks are literal text: never converted.
+			flushRun()
+			out = append(out, ln)
+			continue
+		}
+		run = append(run, ln)
+	}
+	flushRun()
+	return strings.Join(out, "\n")
+}
+
+// isIndentedCodeLineDeclGo reports whether ln starts with four columns of indentation (spaces, or a tab before
+// the fourth column), the CommonMark indented-code-block marker.
+func isIndentedCodeLineDeclGo(ln string) bool {
+	for i := 0; i < len(ln) && i < 4; i++ {
+		switch ln[i] {
+		case ' ':
+			continue
+		case '\t':
+			return true
+		default:
+			return false
+		}
+	}
+	return len(ln) >= 4
+}
+
+// embeddedHTMLConvertibleTagsDeclGo are the HTML elements convertEmbeddedHTMLInMarkdownProseDeclGo hands to the
+// shared prose converter (convertInlineHTMLInProseGo / convertSimpleHTMLTablesInProseGo) or to the dangerous
+// subtree stripper. Every other `<name` stays literal text and is escaped, so type syntax such as `Vec<String>`
+// is never mistaken for an MDX component and removed.
+var embeddedHTMLConvertibleTagsDeclGo = func() map[string]bool {
+	m := map[string]bool{
+		"br": true, "hr": true, "img": true,
+		"table": true, "thead": true, "tbody": true, "tfoot": true, "tr": true, "th": true, "td": true,
+		"caption": true, "colgroup": true, "col": true,
+	}
+	for k := range inlinePairedHTMLTagsGo {
+		m[k] = true
+	}
+	for k := range inlineWrapperStripTagsGo {
+		m[k] = true
+	}
+	for k := range dangerousHTMLBlockSetGo {
+		m[k] = true
+	}
+	return m
+}()
+
+// embeddedHTMLDropTagsDeclGo are presentational wrappers common in README HTML that the prose converter does not
+// know: the tag is removed and its content kept.
+var embeddedHTMLDropTagsDeclGo = map[string]bool{
+	"center": true, "picture": true, "source": true, "font": true, "small": true, "big": true,
+	"abbr": true, "mark": true, "ins": true, "figure": true, "figcaption": true, "tt": true,
+}
+
+// convertEmbeddedHTMLInMarkdownProseDeclGo converts raw HTML embedded in a Markdown prose run (no fences, no
+// indented code) to Markdown with the same converter SanitizeMarkdown uses: links become `[text](url)`, images
+// become Markdown images (tiny badges and unsafe sources are dropped), simple tables become GFM tables, and
+// wrappers are removed. Dangerous subtrees (script, style, iframe, ...) and hidden chrome are stripped first,
+// and inline code spans are stashed so their text is never touched. The twin Markdown pass still escapes every
+// `<` left over, so anything this pass does not convert is escaped exactly as before.
+func convertEmbeddedHTMLInMarkdownProseDeclGo(chunk string) string {
+	if strings.IndexByte(chunk, '<') < 0 || strings.IndexByte(chunk, '>') < 0 {
+		return chunk
+	}
+	var stash []string
+	work := stashMarkdownInlineCodeSpansLinearGo(chunk, &stash)
+	work, ok := isolateConvertibleEmbeddedHTMLTagsDeclGo(work)
+	if !ok {
+		return chunk
+	}
+	if strings.Contains(work, "<!--") && strings.Contains(work, "-->") {
+		work = stripHtmlCommentsLinearGo(work, false)
+	}
+	work = stripDangerousHTMLSubtreesGo(work)
+	work = stripHiddenAndChromeSubtreesGo(work)
+	work = convertInlineHTMLInProseGo(work, "", &stash)
+	work = restoreMarkdownInlineCodeStashGo(work, stash)
+	// Block conversions pad their output with blank lines; keep the run's own leading/trailing newlines instead,
+	// so a converted table or badge row sits next to a fence exactly as the source did.
+	lead := len(chunk) - len(strings.TrimLeft(chunk, "\n"))
+	trail := len(chunk) - len(strings.TrimRight(chunk, "\n"))
+	work = strings.Trim(collapseExcessBlankLinesGo(work), "\n")
+	if work == "" {
+		return strings.Repeat("\n", lead)
+	}
+	return strings.Repeat("\n", lead) + work + strings.Repeat("\n", trail)
+}
+
+// isolateConvertibleEmbeddedHTMLTagsDeclGo makes one linear pass over the tags of s: convertible tags are kept,
+// presentational drop tags are removed, and the `<` of every other tag is escaped to `&lt;`. ok is false when s
+// holds no convertible or drop tag, so the caller can leave the run untouched.
+func isolateConvertibleEmbeddedHTMLTagsDeclGo(s string) (string, bool) {
+	noDbl, noSgl := false, false
+	var sb strings.Builder
+	found := false
+	last := 0
+	pos := 0
+	for pos < len(s) {
+		tag, ok := scanNextHTMLTagQuoteAwareGo(s, pos, &noDbl, &noSgl)
+		if !ok {
+			break
+		}
+		switch {
+		case embeddedHTMLConvertibleTagsDeclGo[tag.tagLower]:
+			found = true
+			pos = tag.end
+		case embeddedHTMLDropTagsDeclGo[tag.tagLower]:
+			found = true
+			if sb.Cap() == 0 {
+				sb.Grow(len(s))
+			}
+			sb.WriteString(s[last:tag.start])
+			last = tag.end
+			pos = tag.end
+		default:
+			if sb.Cap() == 0 {
+				sb.Grow(len(s) + 16)
+			}
+			sb.WriteString(s[last:tag.start])
+			sb.WriteString("&lt;")
+			last = tag.start + 1
+			pos = tag.start + 1
+		}
+	}
+	if !found {
+		return s, false
+	}
+	if last == 0 {
+		return s, true
+	}
+	sb.WriteString(s[last:])
+	return sb.String(), true
+}
+
 func sanitizeDeclarativeFormattedDocGo(doc *DeclarativeFormattedDoc) (*DeclarativeFormattedDoc, bool) {
 	if doc == nil {
 		return nil, false
@@ -8236,6 +8445,7 @@ func firstMarkdownH1(s string) string {
 func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *DeclarativeFormattedDoc {
 	norm := strings.ReplaceAll(rawMd, "\r\n", "\n")
 	if !strings.HasPrefix(norm, "---\n") {
+		norm = ConvertEmbeddedHTMLInMarkdownDoc(norm)
 		title := firstMarkdownH1(norm)
 		if title == "" {
 			title = fallbackTitle
@@ -8254,6 +8464,7 @@ func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *Declarat
 	}
 	closeRel := strings.Index(norm[4:windowEnd], "\n---\n")
 	if closeRel < 0 {
+		norm = ConvertEmbeddedHTMLInMarkdownDoc(norm)
 		title := firstMarkdownH1(norm)
 		if title == "" {
 			title = fallbackTitle
@@ -8271,7 +8482,7 @@ func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *Declarat
 	for afterFM < len(norm) && norm[afterFM] == '\n' {
 		afterFM++
 	}
-	body := strings.TrimSpace(norm[afterFM:])
+	body := strings.TrimSpace(ConvertEmbeddedHTMLInMarkdownDoc(norm[afterFM:]))
 
 	type kvPair struct{ k, v string }
 	var kvPairs []kvPair

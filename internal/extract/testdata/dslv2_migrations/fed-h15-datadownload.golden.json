@@ -58,6 +58,37 @@
     "ok": false
   },
   {
+    "fixture": "html-choose-packages.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Reserve Board - H15 - Data Download Program - Choose",
+      "markdown": "# Federal Reserve Board - H15 - Data Download Program - Choose\n\n## Data Download Program\n\n### Choose a package\n\n[H.15 Selected Interest Rates](https://www.federalreserve.gov/releases/H15/default.htm) - last released Tuesday, December 15, 2026\n\n---\n\nSelect a preformatted data package\n\nTreasury Constant Maturities [csv, All Observations, 987.5 KB]\nWeekly Averages (Fed Funds, Prime and Discount rates) [csv, Last 52 Obs, 1.9 KB]\nWeekly Averages [csv, Last 52 Obs, 11.6 KB]\nMonthly Averages [csv, Last 12 Obs, 6.5 KB]\n\n[Download all H15 data as a single XML file \\[SDMX/ZIP, 67.7 MB\\]](https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026filetype=zip)\n\n### Announcements\n\n**[Updates to the Data Download Program (DDP)](http://www.federalreserve.gov/feeds/h15.html#3979)**\n**2026-11-12**\n\nThe Board plans to remove the preformatted data package option on March 31, 2027, in preparation for the July 1, 2027, DDP page removal.\n\n## Data Packages\n\n- [Treasury Constant Maturities \\[csv, All Observations, 987.5 KB\\]](https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=bf17364827e38702b42a58cf8eaa3f78\u0026lastobs=\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package)\n- [Weekly Averages (Fed Funds, Prime and Discount rates) \\[csv, Last 52 Obs, 1.9 KB\\]](https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=8e83f7f17c5cea4d190d85ae6737639f\u0026lastobs=52\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package)\n- [Weekly Averages \\[csv, Last 52 Obs, 11.6 KB\\]](https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=c3ec77dedd37c9aa112f71c9eba34b50\u0026lastobs=52\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package)\n- [Monthly Averages \\[csv, Last 12 Obs, 6.5 KB\\]](https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=d7e27b7b09a3a7feae95b9c61781fcd8\u0026lastobs=12\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package)\n\n## Data Download Links\n\n- https://www.federalreserve.gov/releases/H15/default.htm\n- https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026filetype=zip",
+      "links": [
+        "https://www.federalreserve.gov/releases/H15/default.htm",
+        "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026filetype=zip"
+      ],
+      "records": [
+        {
+          "title": "Treasury Constant Maturities [csv, All Observations, 987.5 KB]",
+          "url": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=bf17364827e38702b42a58cf8eaa3f78\u0026lastobs=\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package"
+        },
+        {
+          "title": "Weekly Averages (Fed Funds, Prime and Discount rates) [csv, Last 52 Obs, 1.9 KB]",
+          "url": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=8e83f7f17c5cea4d190d85ae6737639f\u0026lastobs=52\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package"
+        },
+        {
+          "title": "Weekly Averages [csv, Last 52 Obs, 11.6 KB]",
+          "url": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=c3ec77dedd37c9aa112f71c9eba34b50\u0026lastobs=52\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package"
+        },
+        {
+          "title": "Monthly Averages [csv, Last 12 Obs, 6.5 KB]",
+          "url": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=d7e27b7b09a3a7feae95b9c61781fcd8\u0026lastobs=12\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package"
+        }
+      ]
+    }
+  },
+  {
     "fixture": "html-choose.json",
     "case": "positive",
     "ok": true,

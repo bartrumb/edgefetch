@@ -47,6 +47,7 @@ var legacyDefectFixtures = map[string]bool{
 	"usajobs/html-page-location-and-pay-range.json":              true, // legacy missed the location and printed only the lowest pay
 	"apple-app-store/version-after-release-notes.json":           true, // legacy read the version from the release notes
 	"company-newsrooms/cision-share-boxes.json":                  true, // legacy listed the Share and Subscribe boxes as press releases
+	"fed-h15-datadownload/html-choose-packages.json":             true, // legacy listed the data packages without their download links
 }
 
 func isLegacyDefectFixture(path string) bool {

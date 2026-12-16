@@ -105,6 +105,20 @@ func (p *Pool) Next() Identity {
 	return id
 }
 
+// Peek returns the next identity without advancing the round-robin cursor. It is useful for reading
+// a stable default (e.g. the TLS profile) without disturbing the rotation sequence.
+func (p *Pool) Peek() Identity {
+	if p == nil {
+		return Identity{}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.identities) == 0 {
+		return Identity{}
+	}
+	return p.identities[p.idx%len(p.identities)]
+}
+
 // Len reports the number of identities in the pool.
 func (p *Pool) Len() int {
 	if p == nil {

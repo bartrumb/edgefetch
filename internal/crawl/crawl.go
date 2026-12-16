@@ -32,6 +32,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/tlsfp"
 )
 
 // DefaultUserAgent is sent when no custom User-Agent is configured. Always identify crawlers honestly
@@ -609,10 +610,36 @@ func (c *Crawler) SetEvasion(cfg identity.EvasionConfig) {
 	if c.evasionMaxAttempts > 8 {
 		c.evasionMaxAttempts = 8
 	}
+	// Non-browser HTTP fetcher: present a browser ClientHello instead of Go's default fingerprint,
+	// using the pool's first identity profile (coherent with its User-Agent). Defaults to Chrome auto.
+	profile := "chrome_auto"
+	if cfg.Pool != nil {
+		if first := cfg.Pool.Peek(); first.TLSProfile != "" {
+			profile = first.TLSProfile
+		}
+	}
+	c.applyTLSProfile(profile)
 	if c.renderer != nil {
 		c.renderer.SetEvasion(true)
 		c.renderer.SetEgress(cfg.ProxyPool)
 	}
+}
+
+// applyTLSProfile installs a browser-profiled ClientHello on the crawler's HTTP transport. It is a
+// no-op when the transport is not a plain *http.Transport (e.g. a custom RoundTripper). The SSRF
+// dial guard is preserved inside tlsfp.DialTLSContext. HTTP/2 is deliberately disabled here: Go's
+// http2 client emits a distinctive SETTINGS frame that utls does not spoof, so HTTP/2 would leak a Go
+// fingerprint even with a browser ClientHello. HTTP/1.1 + browser ClientHello is the coherent posture.
+func (c *Crawler) applyTLSProfile(profile string) {
+	if c == nil || c.client == nil || profile == "" {
+		return
+	}
+	tr, ok := c.client.Transport.(*http.Transport)
+	if !ok {
+		return
+	}
+	tr.DialTLSContext = tlsfp.DialTLSContext(profile)
+	tr.ForceAttemptHTTP2 = false
 }
 
 // SetBotSigner attaches an optional IETF RFC 9421 Ed25519 Web Bot Auth request signer.

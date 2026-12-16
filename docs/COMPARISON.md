@@ -48,7 +48,7 @@ Self-hosted crawlers usually force a choice between datacenter VPS IPs (which fr
 
 ### 2. Minimal Dependency Surface
 Running Firecrawl self-hosted requires operating Redis, PostgreSQL, RabbitMQ, Playwright, and a Node API under AGPL-3.0.
-- EdgeFetch's worker, CLI, `stdio` MCP, and full-parity self-hosted Hub (`edgefetch --mode=hub`) compile into a single `~8 MB` static binary (`go list -m all` -> `1` external Go dependency: `github.com/coder/websocket`, zero Node.js required).
+- EdgeFetch's worker, CLI, `stdio` MCP, and full-parity self-hosted Hub (`edgefetch --mode=hub`) compile into a single `~8 MB` static binary (`go list -m all` -> `2` direct Go dependencies: `github.com/coder/websocket` + pure-Go `refraction-networking/utls`, zero Node.js required).
 - EdgeFetch's optional Cloudflare Worker edge router (`hub/package.json`) uses only `2` runtime npm packages (`jose`, `oauth4webapi`) alongside the embedded pure-Go `edgefetch-core.wasm` engine.
 
 ### 3. Defense-in-Depth SSRF & Public Security Bug Log

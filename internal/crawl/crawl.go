@@ -1654,6 +1654,28 @@ var safeResponseHeaderAllowlist = []string{
 	"content-signal",
 	"x-markdown-tokens",
 	"cache-control",
+	"content-language",
+}
+
+// CartCurrencyHeader carries the ISO currency a storefront priced the response in, taken from Shopify's
+// `Set-Cookie: cart_currency=XXX`. Only that 3-letter code leaves the node; cookies themselves are never forwarded.
+// Shopify Markets prices `products.json` in the requester's market, and the body names no currency.
+const CartCurrencyHeader = "x-edgefetch-cart-currency"
+
+// cartCurrencyFromSetCookie returns the `cart_currency` cookie's value when it is a 3-letter code, else "".
+func cartCurrencyFromSetCookie(h http.Header) string {
+	for _, line := range h.Values("Set-Cookie") {
+		name, rest, ok := strings.Cut(line, "=")
+		if !ok || !strings.EqualFold(strings.TrimSpace(name), "cart_currency") {
+			continue
+		}
+		val, _, _ := strings.Cut(rest, ";")
+		val = strings.ToUpper(strings.Trim(strings.TrimSpace(val), `"`))
+		if len(val) == 3 && val[0] >= 'A' && val[0] <= 'Z' && val[1] >= 'A' && val[1] <= 'Z' && val[2] >= 'A' && val[2] <= 'Z' {
+			return val
+		}
+	}
+	return ""
 }
 
 func extractSafeResponseHeaders(h http.Header) map[string]string {
@@ -1661,6 +1683,9 @@ func extractSafeResponseHeaders(h http.Header) map[string]string {
 		return nil
 	}
 	var out map[string]string
+	if cur := cartCurrencyFromSetCookie(h); cur != "" {
+		out = map[string]string{CartCurrencyHeader: cur}
+	}
 	for _, key := range safeResponseHeaderAllowlist {
 		vals := h.Values(key)
 		if len(vals) == 0 {

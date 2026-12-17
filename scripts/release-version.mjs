@@ -7,10 +7,13 @@
 //       `## [<version>]` heading. Run by CI on every PR so drift is caught before a `v*` tag is pushed.
 //
 //   node scripts/release-version.mjs bump <patch|minor|major|X.Y.Z> [--date YYYY-MM-DD] [--dry-run]
-//       Rewrites the current version to the next one in every lockstep file and prepends a changelog section
-//       drafted from commit subjects since tag `v<current>` (edit it before merging), then syncs
-//       addon/CHANGELOG.md. It does not commit, tag, push, or deploy: pushing the `v*` tag stays a manual
-//       maintainer step (tags are admin-only and trigger the signed release + production hub deploy).
+//       Rewrites the current version to the next one in every lockstep file (in package.json files only the package's
+//       own "version", never dependency pins) and adds a changelog section, then syncs
+//       addon/CHANGELOG.md. Entries already written under `## [Unreleased]` become the new section and Unreleased is
+//       left empty; only an empty Unreleased gets a section drafted from commit subjects. It does not commit, tag,
+//       push, or deploy: pushing the `v*` tag stays a manual maintainer step (tags are admin-only and trigger the
+//       signed release + production hub deploy). Before tagging, run `bash scripts/release-preflight.sh` on the
+//       release commit. Tests: `node --test scripts/release-version.test.mjs`.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -137,6 +140,28 @@ export function draftChangelogSection(version, date, subjects) {
   return `${section}\n`;
 }
 
+// insertReleaseSection adds `## [version] - date` below `## [Unreleased]`. Entries already written under Unreleased
+// become the release's entries and Unreleased is left empty (the layout every release uses); only when Unreleased is
+// empty or missing is a section drafted from commit subjects.
+export function insertReleaseSection(changelog, version, date, subjects) {
+  const unreleased = /^## \[Unreleased\][^\n]*\n/m.exec(changelog);
+  if (unreleased) {
+    const bodyStart = unreleased.index + unreleased[0].length;
+    const next = changelog.slice(bodyStart).search(/^## \[/m);
+    const bodyEnd = next < 0 ? changelog.length : bodyStart + next;
+    const body = changelog.slice(bodyStart, bodyEnd).trim();
+    const section = body ? `## [${version}] - ${date}\n\n${body}\n\n` : draftChangelogSection(version, date, subjects);
+    return {
+      text: `${changelog.slice(0, bodyStart)}\n${section}${changelog.slice(bodyEnd)}`,
+      fromUnreleased: Boolean(body),
+    };
+  }
+  const firstRelease = changelog.search(/^## \[/m);
+  if (firstRelease < 0) throw new Error('CHANGELOG.md has no "## [Unreleased]" or "## [" release heading to insert below');
+  const section = draftChangelogSection(version, date, subjects);
+  return { text: `${changelog.slice(0, firstRelease)}${section}${changelog.slice(firstRelease)}`, fromUnreleased: false };
+}
+
 function bump(spec, { date, dryRun }) {
   const from = currentVersion();
   const to = nextVersion(from, spec);
@@ -168,11 +193,8 @@ function bump(spec, { date, dryRun }) {
 
   const changelog = read('CHANGELOG.md');
   if (changelog.includes(`## [${to}]`)) throw new Error(`CHANGELOG.md already has a "## [${to}]" section`);
-  const firstRelease = changelog.indexOf('\n## [');
-  if (firstRelease < 0) throw new Error('CHANGELOG.md has no existing "## [" release heading to insert before');
   const subjects = gitSubjectsSince(`v${from}`);
-  const section = draftChangelogSection(to, date, subjects);
-  const nextChangelog = `${changelog.slice(0, firstRelease + 1)}${section}${changelog.slice(firstRelease + 1)}`;
+  const { text: nextChangelog, fromUnreleased } = insertReleaseSection(changelog, to, date, subjects);
   if (!dryRun) {
     write('CHANGELOG.md', nextChangelog);
     write('addon/CHANGELOG.md', nextChangelog);
@@ -181,6 +203,7 @@ function bump(spec, { date, dryRun }) {
 
   console.log(`${dryRun ? '[dry-run] ' : ''}Bumped ${from} -> ${to} in ${changed.length} files.`);
   if (subjects === null) console.log(`Tag v${from} not found locally; changelog section is a placeholder (git fetch --tags).`);
+  else if (fromUnreleased) console.log(`Moved the [Unreleased] entries into CHANGELOG.md [${to}]; review them before merging.`);
   else console.log(`Drafted CHANGELOG.md [${to}] from ${subjects.length} commit subject(s) since v${from}; edit it before merging.`);
   if (!dryRun) {
     const after = lockstepProblems(to);

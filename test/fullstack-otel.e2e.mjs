@@ -1715,7 +1715,8 @@ describe('F17: Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', 
 
       const hit = capturedRequests.find((r) => r.url === targetPath);
       assert.ok(hit, 'Mock origin did not receive signed request from Go crawler');
-      assert.equal(hit.headers['signature-agent'], `"${goDirUrl}"`, 'Signature-Agent header mismatch');
+      // The directory sits at the standard well-known path, so Signature-Agent names the hub origin.
+      assert.equal(hit.headers['signature-agent'], `"${new URL(goDirUrl).origin}"`, 'Signature-Agent header mismatch');
       assert.match(String(hit.headers['signature-input'] || ''), /^sig1=\("@authority" "@method" "@target-uri" "signature-agent"\);.*tag="web-bot-auth"/);
       assert.match(String(hit.headers.signature || ''), /^sig1=:[A-Za-z0-9+/=]+:$/);
 

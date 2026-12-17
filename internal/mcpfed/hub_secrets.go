@@ -78,8 +78,6 @@ var hubManagedSecretNames = []string{
 	"CLOUDFLARE_AI_GATEWAY_ID",
 	"CLOUDFLARE_WEBSEARCH_PROVIDER",
 	"CLOUDFLARE_WEBSEARCH_BYOK_ALIAS",
-	"CAPTCHA_TWOCAPTCHA_API_KEY",
-	"CAPTCHA_CAPSOLVER_API_KEY",
 }
 
 // hubPlainConfigNames are non-secret managed config values: /admin status may show them in full. Every

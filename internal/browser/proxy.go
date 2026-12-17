@@ -10,10 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
-	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -30,7 +28,6 @@ type SSRFProxy struct {
 	srv    *http.Server
 	allow  func(*url.URL) error
 	dial   func(ctx context.Context, network, addr string) (net.Conn, error)
-	egress atomic.Pointer[identity.ProxyPool]
 	closed sync.Once
 }
 
@@ -84,16 +81,6 @@ func (p *SSRFProxy) Close() error {
 	return err
 }
 
-// SetEgress attaches the opt-in egress proxy pool used to rotate the network exit for tunneled dials.
-// The SSRF target validation in serveHTTP runs BEFORE any egress proxy is dialed, so enabling egress
-// never weakens the non-public-peer or allowlist invariants.
-func (p *SSRFProxy) SetEgress(pool *identity.ProxyPool) {
-	if p == nil {
-		return
-	}
-	p.egress.Store(pool)
-}
-
 func (p *SSRFProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	// Reject plain-HTTP proxy requests (`GET http://192.168.1.1/`): only TLS `CONNECT host:443` tunnels are permitted.
 	if r.Method != http.MethodConnect {
@@ -123,7 +110,7 @@ func (p *SSRFProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
-	upstream, err := p.dialTarget(ctx, host, port)
+	upstream, err := p.dial(ctx, "tcp", net.JoinHostPort(host, port))
 	cancel()
 	if err != nil {
 		http.Error(w, "upstream dial rejected: "+err.Error(), http.StatusBadGateway)

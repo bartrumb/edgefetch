@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Removed
+- **Removed the opt-in anti-bot evasion feature.** The `EDGEFETCH_EVASION` settings, stealth scripts, identity and
+  TLS-fingerprint rotation, egress proxy rotation, CAPTCHA solving, the add-on's `evasion` options and the Control
+  Center toggle are gone. In testing it made fetches fail more often, not less. EdgeFetch again stops at the first
+  CAPTCHA or bot challenge (`outcome: "challenge"`) and depends only on `github.com/coder/websocket`.
+
 ## [2.9.1] - 2026-12-17
 
 ### Added

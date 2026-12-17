@@ -34,11 +34,9 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
-	"github.com/bartrumb/edgefetch/v2/internal/captcha"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
-	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -1038,7 +1036,6 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		crawler.SetRobotsBypassHosts(mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts))
 		crawler.SetAllowNoSandboxBrowser(cfg.AllowNoSandboxBrowser)
 		crawler.SetOtelExporter(otel.NewExporterFromEnv(deps.getenv, "edgefetch-agent-"+cfg.SiteID, agent.Version, hubTr))
-		applyEvasion(crawler, addonEvasionGetenv(deps.getenv, haAddon))
 		if _, err := configureCrawlerBotAuth(crawler, cfg.HubURLs, deps.getenv, siteLog); err != nil {
 			return 2
 		}
@@ -1176,7 +1173,6 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		crawler.SetRobotsBypassHosts(bypassHosts)
 		crawler.SetAllowNoSandboxBrowser(agentCfg.AllowNoSandboxBrowser || (isHAHub && haAddon.AllowNoSandboxBrowser) || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_NO_SANDBOX")))
 		crawler.SetOtelExporter(otelExp)
-		applyEvasion(crawler, addonEvasionGetenv(deps.getenv, haAddon))
 	}
 	botSigner, botErr := configureCrawlerBotAuth(crawler, agentCfg.HubURLs, deps.getenv, log)
 	if botErr != nil {
@@ -1364,51 +1360,6 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	}
 	hybridWg.Wait()
 	return exitCode
-}
-
-// applyEvasion enables opt-in anti-bot evasion and, independently, the opt-in CAPTCHA solver on a
-// crawler when configured. Both are off by default; never weakens robots.txt, Content-Signal,
-// HTTP 402, or SSRF target validation.
-func applyEvasion(c *crawl.Crawler, getenv func(string) string) {
-	if c == nil || getenv == nil {
-		return
-	}
-	if evasion := identity.LoadEvasionConfig(getenv); evasion.Enabled {
-		c.SetEvasion(evasion)
-	}
-	if cfg := captcha.ConfigFromEnv(getenv); cfg != nil {
-		c.SetCaptchaSolver(captcha.New(*cfg))
-	}
-}
-
-// addonEvasionGetenv overlays Home Assistant OS add-on evasion options (/data/options.json) onto the
-// process environment so applyEvasion picks up evasion configured via the add-on, falling back to the
-// EDGEFETCH_EVASION* environment variables. The add-on options are additive: they enable evasion but
-// never shadow a more specific env value when the add-on option is left unset.
-func addonEvasionGetenv(getenv func(string) string, haAddon *agent.AddonOptions) func(string) string {
-	if haAddon == nil {
-		return getenv
-	}
-	return func(k string) string {
-		switch k {
-		case "EDGEFETCH_EVASION":
-			if haAddon.Evasion {
-				return "1"
-			}
-		case "EDGEFETCH_EVASION_PROXIES":
-			if v := strings.TrimSpace(haAddon.EvasionProxies); v != "" {
-				return v
-			}
-		case "EDGEFETCH_EVASION_MAX_ATTEMPTS":
-			if haAddon.EvasionMaxAttempts > 0 {
-				return strconv.Itoa(haAddon.EvasionMaxAttempts)
-			}
-		}
-		if getenv == nil {
-			return ""
-		}
-		return getenv(k)
-	}
 }
 
 func configureCrawlerBotAuth(c *crawl.Crawler, hubURLs []string, getenv func(string) string, log *slog.Logger) (*botauth.Signer, error) {

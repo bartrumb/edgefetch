@@ -119,29 +119,6 @@ func DetectRenderedChallenge(rawHTML string) string {
 	return ""
 }
 
-// IsSilentlyResolvableChallenge reports whether a rendered challenge page is a silent proof-of-work /
-// JavaScript challenge (AWS WAF Challenge, Cloudflare non-interactive, Anubis/Hashcash) that a real
-// browser resolves automatically by executing JS and obtaining a token cookie — versus an interactive
-// CAPTCHA (Turnstile/reCAPTCHA/hCaptcha) that requires solving. Only the former should be waited on.
-func IsSilentlyResolvableChallenge(rawHTML string) bool {
-	lower := strings.ToLower(rawHTML)
-	// AWS WAF silent challenge (token cookie), excluding its interactive CAPTCHA variant.
-	if strings.Contains(lower, "aws-waf-token") && !strings.Contains(lower, "awswaf-captcha") {
-		return true
-	}
-	// Cloudflare non-interactive JS challenge (_cf_chl_opt + challenge-platform), not a Turnstile widget.
-	if strings.Contains(lower, "_cf_chl_opt") || strings.Contains(lower, "/cdn-cgi/challenge-platform/") {
-		return true
-	}
-	// Proof-of-work interstitials (Anubis / Hashcash).
-	if strings.Contains(lower, "checking your browser before accessing") ||
-		strings.Contains(lower, "please wait while we check your browser") ||
-		strings.Contains(lower, "hashcash_config") {
-		return true
-	}
-	return false
-}
-
 // NeedsBrowserRender heuristics detect empty client-side SPA shells (`<div id="root"></div>` + script bundles with
 // almost zero SSR body text) so `renderMode: "auto"` only launches Chromium when static HTTP/2 lacks content.
 func NeedsBrowserRender(rawHTML string) bool {

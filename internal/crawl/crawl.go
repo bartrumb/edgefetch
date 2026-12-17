@@ -29,14 +29,11 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
-	"github.com/bartrumb/edgefetch/v2/internal/captcha"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
-	"github.com/bartrumb/edgefetch/v2/internal/tlsfp"
 )
 
 // DefaultUserAgent is sent when no custom User-Agent is configured. Always identify crawlers honestly
@@ -500,13 +497,6 @@ type Crawler struct {
 	robotsBypassHosts []string
 	globalMu          sync.Mutex
 	globalNext        time.Time
-
-	// Opt-in anti-bot evasion (off by default; see SetEvasion). When enabled, the renderer injects
-	// stealth browser hardening and 403/429/challenge render results rotate identity and retry with
-	// exponential backoff. Never weakens robots.txt/Content-Signal/SSRF/402 invariants.
-	evasion            bool
-	identities         *identity.Pool
-	evasionMaxAttempts int
 }
 
 // NewCrawler constructs a `Crawler` whose HTTP redirects are handled hop-by-hop (re-checking URL rules, per-host locks,
@@ -612,96 +602,6 @@ func (c *Crawler) SetOtelExporter(exp *otel.Exporter) {
 	if c.renderer != nil {
 		c.renderer.SetOtelExporter(exp)
 	}
-}
-
-// SetEvasion enables opt-in anti-bot evasion: stealth browser hardening plus identity rotation and
-// exponential backoff on 403/429/challenge render results, and (when proxies are configured) egress
-// rotation. Off by default. cfg.MaxAttempts bounds total render attempts per URL (clamped to [1, 8]);
-// a nil cfg.Pool enables stealth hardening without rotation. Evasion never weakens robots.txt,
-// Content-Signal, HTTP 402 non-payment, or SSRF target validation (egress dials sit upstream of the
-// SSRF target check, never around it).
-func (c *Crawler) SetEvasion(cfg identity.EvasionConfig) {
-	if c == nil || !cfg.Enabled {
-		return
-	}
-	c.evasion = true
-	c.identities = cfg.Pool
-	c.evasionMaxAttempts = cfg.MaxAttempts
-	if c.evasionMaxAttempts < 1 {
-		c.evasionMaxAttempts = 4
-	}
-	if c.evasionMaxAttempts > 8 {
-		c.evasionMaxAttempts = 8
-	}
-	// Non-browser HTTP fetcher: present a browser ClientHello instead of Go's default fingerprint,
-	// using the pool's first identity profile (coherent with its User-Agent). Defaults to Chrome auto.
-	profile := "chrome_auto"
-	if cfg.Pool != nil {
-		if first := cfg.Pool.Peek(); first.TLSProfile != "" {
-			profile = first.TLSProfile
-		}
-	}
-	c.applyTLSProfile(profile)
-	if c.renderer != nil {
-		c.renderer.SetEvasion(true)
-		c.renderer.SetEgress(cfg.ProxyPool)
-	}
-}
-
-// DisableEvasion turns off opt-in anti-bot evasion, restoring the default TLS ClientHello and removing
-// identity rotation and egress proxies. It is idempotent and safe to call when evasion is already off
-// (used by the Hub admin toggle when the effective state resolves to "off"). Never affects the
-// robots.txt/Content-Signal/SSRF/402 invariants.
-func (c *Crawler) DisableEvasion() {
-	if c == nil {
-		return
-	}
-	c.evasion = false
-	c.identities = nil
-	c.evasionMaxAttempts = 0
-	if c.client != nil {
-		if tr, ok := c.client.Transport.(*http.Transport); ok {
-			tr.DialTLSContext = nil
-		}
-	}
-	if c.renderer != nil {
-		c.renderer.SetEvasion(false)
-		c.renderer.SetEgress(nil)
-	}
-}
-
-// EvasionEnabled reports whether opt-in anti-bot evasion is currently enabled.
-func (c *Crawler) EvasionEnabled() bool {
-	if c == nil {
-		return false
-	}
-	return c.evasion
-}
-
-// SetCaptchaSolver attaches the opt-in interactive-CAPTCHA solver to the renderer. A nil solver
-// disables solving. Off by default — only set when the operator configures a solver API key.
-func (c *Crawler) SetCaptchaSolver(s *captcha.Solver) {
-	if c == nil || c.renderer == nil {
-		return
-	}
-	c.renderer.SetCaptchaSolver(s)
-}
-
-// applyTLSProfile installs a browser-profiled ClientHello on the crawler's HTTP transport. It is a
-// no-op when the transport is not a plain *http.Transport (e.g. a custom RoundTripper). The SSRF
-// dial guard is preserved inside tlsfp.DialTLSContext. HTTP/2 is deliberately disabled here: Go's
-// http2 client emits a distinctive SETTINGS frame that utls does not spoof, so HTTP/2 would leak a Go
-// fingerprint even with a browser ClientHello. HTTP/1.1 + browser ClientHello is the coherent posture.
-func (c *Crawler) applyTLSProfile(profile string) {
-	if c == nil || c.client == nil || profile == "" {
-		return
-	}
-	tr, ok := c.client.Transport.(*http.Transport)
-	if !ok {
-		return
-	}
-	tr.DialTLSContext = tlsfp.DialTLSContext(profile)
-	tr.ForceAttemptHTTP2 = false
 }
 
 // SetBotSigner attaches an optional IETF RFC 9421 Ed25519 Web Bot Auth request signer.

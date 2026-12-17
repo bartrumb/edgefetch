@@ -26,21 +26,6 @@ func LoadEvasionConfig(getenv func(string) string) EvasionConfig {
 	if getenv == nil || !truthy(getenv("EDGEFETCH_EVASION")) {
 		return EvasionConfig{}
 	}
-	return buildEvasionConfig(getenv)
-}
-
-// BuildEvasionConfig builds an EvasionConfig with an explicit enabled flag, reading the optional
-// egress proxy pool and max-attempts from getenv. It is used when a Hub admin toggle (not the
-// EDGEFETCH_EVASION environment variable) is the master switch, so the toggle can enable evasion
-// while still honoring EDGEFETCH_EVASION_PROXIES / EDGEFETCH_EVASION_MAX_ATTEMPTS.
-func BuildEvasionConfig(getenv func(string) string, enabled bool) EvasionConfig {
-	if getenv == nil || !enabled {
-		return EvasionConfig{}
-	}
-	return buildEvasionConfig(getenv)
-}
-
-func buildEvasionConfig(getenv func(string) string) EvasionConfig {
 	maxAttempts := parseMaxAttempts(getenv("EDGEFETCH_EVASION_MAX_ATTEMPTS"))
 	proxies := parseProxies(getenv("EDGEFETCH_EVASION_PROXIES"))
 	ids := BuiltinIdentities()

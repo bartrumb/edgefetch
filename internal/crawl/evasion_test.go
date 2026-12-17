@@ -64,41 +64,6 @@ func TestSetEvasionWithoutPoolStillEnablesStealth(t *testing.T) {
 	}
 }
 
-func TestDisableEvasion(t *testing.T) {
-	tr := &http.Transport{}
-	c := NewCrawler(tr, nil, DefaultUserAgent, slog.New(slog.NewJSONHandler(io.Discard, nil)))
-	t.Cleanup(func() { _ = c.Close() })
-	pool := identity.NewPool(identity.Identity{Name: "a", UserAgent: "ua-a"})
-	c.SetEvasion(identity.EvasionConfig{Enabled: true, Pool: pool, MaxAttempts: 4})
-	if !c.evasion || !c.renderer.EvasionEnabled() {
-		t.Fatal("expected evasion enabled before disable")
-	}
-	if tr.DialTLSContext == nil {
-		t.Fatal("expected TLS profile installed on the transport")
-	}
-	c.DisableEvasion()
-	if c.evasion {
-		t.Fatal("expected evasion disabled after DisableEvasion")
-	}
-	if c.identities != nil {
-		t.Fatal("expected identities cleared")
-	}
-	if c.evasionMaxAttempts != 0 {
-		t.Fatalf("expected max attempts reset, got %d", c.evasionMaxAttempts)
-	}
-	if c.renderer.EvasionEnabled() {
-		t.Fatal("expected renderer evasion disabled")
-	}
-	if tr.DialTLSContext != nil {
-		t.Fatal("expected TLS profile reset to default")
-	}
-	// Idempotent: disabling again is a no-op.
-	c.DisableEvasion()
-	if c.evasion {
-		t.Fatal("DisableEvasion must be idempotent")
-	}
-}
-
 func TestSleepEvasionBackoffBounds(t *testing.T) {
 	var recorded []time.Duration
 	c := &Crawler{Sleep: func(_ context.Context, d time.Duration) error {

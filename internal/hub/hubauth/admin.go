@@ -296,8 +296,6 @@ func (m *Manager) HandleAdmin(w http.ResponseWriter, r *http.Request, origin str
 		m.HandleAdminTrackerListRefresh(w, r, sess, isHTTPS)
 	case p == "/admin/settings/robots-bypass" || p == "/admin/api/settings/robots-bypass":
 		m.HandleAdminRobotsBypass(w, r, sess, isHTTPS)
-	case p == "/admin/settings/evasion" || p == "/admin/api/settings/evasion":
-		m.HandleAdminEvasion(w, r, sess, isHTTPS)
 	case strings.HasPrefix(p, "/admin/api/secrets"):
 		m.HandleAdminSecrets(w, r, sess, isHTTPS)
 	default:
@@ -797,90 +795,6 @@ func (m *Manager) HandleAdminRobotsBypass(w http.ResponseWriter, r *http.Request
 	span.SetAttribute("admin.host_count", len(view.AdminHosts))
 	finish(http.StatusOK, "ok")
 	writeJSONResp(w, isHTTPS, http.StatusOK, formatRobotsBypassJSON(view))
-}
-
-// HandleAdminEvasion serves owner-only GET and PUT /admin/settings/evasion, the opt-in anti-bot evasion
-// toggle for the Hub's in-process fallback crawler.
-func (m *Manager) HandleAdminEvasion(w http.ResponseWriter, r *http.Request, sess verifiedSession, isHTTPS bool) {
-	if r.Method != http.MethodGet && r.Method != http.MethodPut && r.Method != http.MethodPost {
-		writeJSONResp(w, isHTTPS, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
-		return
-	}
-	spanName := "edgefetch.admin.evasion_get"
-	if r.Method != http.MethodGet {
-		spanName = "edgefetch.admin.evasion_set"
-	}
-	span := m.startSpan(r, spanName, map[string]any{"admin.user_id": sess.UserID})
-	finish := func(status int, outcome string) {
-		span.SetAttribute("admin.outcome", outcome)
-		span.SetAttribute("http.response.status_code", status)
-		span.End(status >= 200 && status < 400, "")
-	}
-	if !sess.IsOwner {
-		finish(http.StatusForbidden, "forbidden_role")
-		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]string{"error": "forbidden_role", "message": "Owner role required"})
-		return
-	}
-
-	if r.Method == http.MethodGet {
-		if m.cfg.Callbacks.GetEvasion != nil {
-			view, err := m.cfg.Callbacks.GetEvasion(r.Context())
-			if err != nil {
-				finish(http.StatusInternalServerError, "error")
-				writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "settings_read_failed"})
-				return
-			}
-			finish(http.StatusOK, "ok")
-			writeJSONResp(w, isHTTPS, http.StatusOK, view)
-			return
-		}
-		finish(http.StatusOK, "ok")
-		writeJSONResp(w, isHTTPS, http.StatusOK, mcpfed.EvasionView{})
-		return
-	}
-
-	buf, tooBig, err := readCappedBody(w, r, 4096)
-	if tooBig {
-		finish(http.StatusRequestEntityTooLarge, "payload_too_large")
-		writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
-		return
-	}
-	if err != nil {
-		finish(http.StatusBadRequest, "bad_json")
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "bad_json"})
-		return
-	}
-	var req struct {
-		Enabled *bool `json:"enabled"`
-	}
-	if err := json.Unmarshal(buf, &req); err != nil || req.Enabled == nil {
-		finish(http.StatusBadRequest, "invalid_enabled")
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]any{
-			"ok":      false,
-			"error":   "invalid_enabled",
-			"message": "enabled must be a JSON boolean.",
-		})
-		return
-	}
-
-	actor := sess.UserID
-	if actor == "" {
-		actor = "owner"
-	}
-	if m.cfg.Callbacks.SetEvasion != nil {
-		view, sErr := m.cfg.Callbacks.SetEvasion(r.Context(), *req.Enabled, actor)
-		if sErr != nil {
-			finish(http.StatusInternalServerError, "error")
-			writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "settings_save_failed"})
-			return
-		}
-		span.SetAttribute("admin.evasion_enabled", *req.Enabled)
-		finish(http.StatusOK, "ok")
-		writeJSONResp(w, isHTTPS, http.StatusOK, view)
-		return
-	}
-	finish(http.StatusOK, "ok")
-	writeJSONResp(w, isHTTPS, http.StatusOK, mcpfed.EvasionView{Enabled: *req.Enabled})
 }
 
 // HandleAdminSecrets serves owner-only managed-secret endpoints: GET /admin/api/secrets (masked status

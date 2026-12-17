@@ -38,6 +38,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/ws"
@@ -251,8 +252,6 @@ type Server struct {
 	startupBypassHosts []string
 	adminBypassRec     mcpfed.StoredRobotsBypassRecord
 	effectiveBypass    []string
-	startupEvasion     bool
-	adminEvasionRec    mcpfed.StoredEvasionRecord
 	agents             map[string]*agentSession
 	siteStats          map[string]fleet.Stats
 	lastJobStamp       int64
@@ -449,10 +448,9 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 		kids = append(kids, k.Kid)
 	}
 	// Advertise the honest default: halt on challenges without bypass. When the operator has opted
-	// into anti-bot evasion (EDGEFETCH_EVASION=1 or the Admin Console toggle), surface that the
-	// default is conditional.
+	// into anti-bot evasion (EDGEFETCH_EVASION=1), surface that the default is conditional.
 	antiBotChallenges := "halt-immediately-never-bypass"
-	if s.effectiveEvasion() {
+	if identity.LoadEvasionConfig(s.cfg.Getenv).Enabled {
 		antiBotChallenges = "halt-by-default-opt-in-evasion"
 	}
 	w.Header().Set("Cache-Control", "public, max-age=3600")

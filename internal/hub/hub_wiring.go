@@ -138,10 +138,6 @@ func (s *Server) initSubsystems() {
 		s.cfg.FallbackCrawler.SetRobotsBypassHosts(initialBypassView.EffectiveHosts)
 	}
 
-	// Anti-bot evasion (opt-in): snapshot the process-level EDGEFETCH_EVASION switch, load the persisted
-	// Admin Console toggle, and reconcile the in-process FallbackCrawler.
-	s.initEvasion()
-
 	authMgr, aErr := hubauth.NewManager(hubauth.Config{
 		DataDir:             dataDir,
 		ServiceName:         "EdgeFetch Hub",
@@ -188,12 +184,6 @@ func (s *Server) initSubsystems() {
 			},
 			SetRobotsBypass: func(_ context.Context, rawHosts []string, actor string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error) {
 				return s.updateAdminRobotsBypassHosts(rawHosts, actor)
-			},
-			GetEvasion: func(context.Context) (mcpfed.EvasionView, error) {
-				return s.currentEvasionView(), nil
-			},
-			SetEvasion: func(_ context.Context, enabled bool, actor string) (mcpfed.EvasionView, error) {
-				return s.updateAdminEvasion(enabled, actor)
 			},
 			GetHubSecrets: func(context.Context) ([]mcpfed.HubSecretStatus, error) {
 				return s.listHubSecretStatus(), nil

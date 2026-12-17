@@ -1,6 +1,6 @@
 {
   "name": "edgefetch-hub",
-  "version": "2.9.1",
+  "version": "2.9.2",
   "private": true,
   "license": "FSL-1.1-MIT",
   "description": "Cloudflare Hibernating WebSocket Durable Object coordinator, /admin Control Center, and Self-Hosted OAuth 2.1 /mcp server for EdgeFetch.",
@@ -43,7 +43,7 @@
     "miniflare": "5.20261208.1",
     "typescript": "^7.0.2",
     "wrangler": "^4.173.1",
-    "yaml": "2.9.1"
+    "yaml": "2.9.2"
   },
   "dependencies": {
     "jose": "6.3.1",

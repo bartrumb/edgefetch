@@ -26,6 +26,7 @@ Extracts official federal .gov WordPress REST v2 posts (excluding whitehouse.gov
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/nasa-archive-cards.json`](./fixtures/nasa-archive-cards.json)
 - [`fixtures/newsroom-post-html.json`](./fixtures/newsroom-post-html.json)
 - [`fixtures/route-1-single-post.json`](./fixtures/route-1-single-post.json)
 

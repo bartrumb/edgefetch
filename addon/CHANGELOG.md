@@ -4,6 +4,32 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.2] - 2026-12-17
+
+### Added
+- **Rendered page loads are signed with Web Bot Auth.** When a node has a signing key, Chrome's top-level document
+  requests (navigations, redirect hops and iframes) carry the same `Signature`, `Signature-Input` and
+  `Signature-Agent` headers as plain fetches. Subresources such as CSS, scripts and images stay unsigned.
+- **Cookie consent banners are closed with their reject control.** After a rendered page loads, a known consent
+  banner (OneTrust, Didomi, Cookiebot, Usercentrics and similar) is dismissed with its "reject" or "necessary only"
+  button, so the banner text no longer ends up in the Markdown. It never clicks "accept". Turn it off with
+  `EDGEFETCH_CONSENT_BANNERS=off`.
+- **`catalog` takes a `country` option** (ISO 3166-1 alpha-2, for example `"US"` or `"CA"`). For Shopify stores it
+  pins the market with `?country=XX` on every page, so prices come back in that market's currency whatever country
+  the node's traffic leaves from. A malformed code returns 400 `invalid_country`. WooCommerce ignores it.
+
+### Fixed
+- **Shopify catalog prices are stored with the currency they were served in.** Nodes now report the currency of
+  each `products.json` response (taken from Shopify's `cart_currency` cookie; the cookie itself is never forwarded),
+  and the run summary records it. A crawl whose pages switch currency stops with `currency_changed` instead of
+  mixing prices. Older nodes keep the previous lookup. `content-language` is now among the forwarded response
+  headers.
+- **Web Bot Auth signatures match Cloudflare's format.** `Signature-Agent` is the key directory's origin, every
+  signature carries a nonce, and the directory response is signed over `@authority`. See `docs/REGISTRATION.md`
+  for registering the signing key with Cloudflare.
+- NASA archive pages list the posts instead of the site header.
+- BLS release pages read the release and skip the .gov site banner.
+
 ### Removed
 - **Removed the opt-in anti-bot evasion feature.** The `EDGEFETCH_EVASION` settings, stealth scripts, identity and
   TLS-fingerprint rotation, egress proxy rotation, CAPTCHA solving, the add-on's `evasion` options and the Control

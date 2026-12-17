@@ -1,0 +1,12 @@
+{
+  "adapterId": "smb-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://api.manatal.com/open/v3/career-page/manatal/jobs/",
+  "expectedFetchUrl": "https://api.manatal.com/open/v3/career-page/manatal/jobs/",
+  "mockPayload": "{\"count\":2,\"next\":null,\"previous\":null,\"results\":[{\"id\":2883259,\"hash\":\"L9Y69V66\",\"organization_name\":\"Marketing\",\"position_name\":\"AI Content Marketing Internship\",\"city\":\"Bangkok\",\"state\":\"\",\"country\":\"Thailand\",\"is_remote\":true,\"contract_details\":\"Full-time\",\"created_at\":\"2026-11-15T08:00:00Z\",\"description\":\"<p>Build scalable recruitment APIs in Python and Go.</p>\"},{\"id\":2883260,\"hash\":\"K4P19Z11\",\"organization_name\":\"Finance\",\"position_name\":\"Finance Operations Manager\",\"city\":\"Remote\",\"state\":\"\",\"country\":\"Global\",\"is_remote\":true,\"contract_details\":\"Full-time\",\"created_at\":\"2026-11-16T08:00:00Z\",\"description\":\"<p>Craft candidate workflow experiences.</p>\"}]}",
+  "expectTitleIncludes": "manatal — Open Roles",
+  "expectMarkdownIncludes": [
+    "AI Content Marketing Internship",
+    "Finance Operations Manager"
+  ]
+}

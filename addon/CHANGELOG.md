@@ -6,6 +6,25 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Added
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
+- **Enable anti-bot evasion from the Home Assistant add-on and the Hub Control Center.** The add-on gains
+  `evasion`, `evasion_proxies`, and `evasion_max_attempts` options (mapping to `EDGEFETCH_EVASION=1` and its
+  companions), and the `/admin` Control Center gains an owner-only **Anti-Bot Evasion** toggle that applies
+  to the hub's in-process rendering and persists across restarts. Still strictly opt-in and off by default;
+  never weakens `robots.txt`, `Content-Signal`, HTTP 402, or SSRF target validation.
+
+## [2.9.0] - 2026-12-17
+
+### Added
+- Add opt-in browser rendering hardening and identity-aware retry behind `EDGEFETCH_EVASION=1` (off by default).
+
+### Changed
+- Dependency and build hardening.
+- Bump the hub-dev-deps group in /hub with 3 updates (#535)
+- Bump jose from 6.3.0 to 6.3.1 in /hub (#536)
+
+## [2.8.70] - 2026-12-16
+
+### Added
 - **Choose the browser a node renders with.** `--browser=<name>` or `EDGEFETCH_BROWSER` picks an installed
   Chromium-based browser: `auto` (default, the existing search order), `chrome`, `chromium`, `edge`, `brave`, `opera`
   or `vivaldi`. A chosen browser that is not installed falls back to `auto` with a `render_browser_missing` warning,
@@ -13,6 +32,37 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   renderer uses the Chrome DevTools Protocol, which Firefox no longer provides.
 
 ### Fixed
+- **Searchspring product links no longer point at the API host.** Searchspring returns store paths such as
+  `/rockler-pro-lift-router-lift`, which were resolved against `api.searchspring.net`, so every product link was
+  broken. Paths now resolve against the store in Searchspring's `domain` request parameter; without it only absolute
+  URLs are kept.
+- **Manatal boards are named after the board, not the first job's team.** The title used the first job's
+  `organization_name`, which on boards that tag jobs by team is a department ("Marketing — Open Roles"). It is used
+  only when every job shares it; otherwise the board's slug names it. Boards read from the `api.manatal.com` URL now
+  also get each job's link.
+- **HTML in model READMEs renders as Markdown instead of escaped text.** Hugging Face model cards showed badge rows
+  and tables as `&lt;a ...` / `&lt;table>`. Known HTML tags in a card's Markdown body (outside code) are now converted
+  to Markdown after scripts, styles and hidden blocks are removed; other `<...>` text stays escaped. Plain fields
+  (such as a Replicate model description) strip markup that arrives entity-encoded instead of showing it.
+- **Avature job pages list each field once.** The labelled fields (Location, Business Area, and so on) and the job
+  title were printed again as plain paragraphs under the field list. The body now leaves out labelled field pairs
+  and a first line that repeats the title; the description, including its links, stays.
+- **Paylocity board pages no longer request the job feed first.** A board page `/Recruiting/Jobs/All/<guid>` was
+  rewritten to the JSON feed under the same id, but the feed is keyed differently (HTTP 500 for the board's id), so
+  every board scrape made a failed request and warned "could not read its source (twin_error)". The page already
+  embeds every job, and is now read directly. Direct feed URLs still use the feed.
+- **Fed H.15 data packages link to their downloads.** The Data Download Program page lists its preformatted packages
+  as radio buttons, so the scrape showed only their names. A "Data Packages" list now links each package to its
+  `Output.aspx` CSV (one record per package with `title` and `url`), and the "download all as ZIP" link joins the
+  download links.
+- **NBER working papers show their abstract, not the site's description.** NBER's `description` meta holds the
+  site's boilerplate ("Founded in 1920, the NBER is ..."), and it was read before the page's own abstract block. The
+  scholarly abstract metas and the abstract block now come first; the generic description metas only after them.
+- **NCUA pages keep each heading with its text and link.** On pages such as Call Report Data, the paragraphs came
+  first and the section headings later in a separate list, without their links. The article body is now read in
+  order, so each heading sits over its description, and a Links list gives each section's dataset or tool URL.
+- **RFC pages no longer show an empty "Table of Contents" heading.** The contents list was left out, but its heading
+  was kept with nothing under it. The whole contents block is now skipped; the section headings remain.
 - **Treasury Fiscal Data tables show the figures.** Tables take six columns from the dataset's labels in key order,
   so the record date's parts (calendar day, month, quarter, fiscal year) and the source line number filled them, and
   Debt to the Penny lost its Total Public Debt Outstanding column. Those metadata columns are now left out.

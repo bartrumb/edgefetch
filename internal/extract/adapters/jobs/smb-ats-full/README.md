@@ -31,6 +31,7 @@ Extracts open roles from Manatal career-page JSON API, Homerun JobPosting JSON-L
 - [`fixtures/listing-link-with-space.json`](./fixtures/listing-link-with-space.json)
 - [`fixtures/manatal-board-no-org.json`](./fixtures/manatal-board-no-org.json)
 - [`fixtures/manatal-board-slug.json`](./fixtures/manatal-board-slug.json)
+- [`fixtures/manatal-board-team-orgs.json`](./fixtures/manatal-board-team-orgs.json)
 - [`fixtures/manatal-detail.json`](./fixtures/manatal-detail.json)
 - [`fixtures/zoho-json.json`](./fixtures/zoho-json.json)
 

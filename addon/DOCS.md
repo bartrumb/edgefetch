@@ -41,6 +41,19 @@ In `hub` mode (and on standalone Go or Cloudflare Hubs), the Hub owner can also 
 > [!WARNING]
 > **External public domains only — never bypasses SSRF or private/LAN network restrictions.** `robots_bypass_hosts` is strictly for external public domains that you personally own and operate (or hold explicit written authorization to crawl without `robots.txt` gating), attested by the Hub owner without automated DNS/`/.well-known` verification. Never add third-party websites or internal hosts to `robots_bypass_hosts`. Even when an external host is listed in `robots_bypass_hosts`, EdgeFetch **still enforces** public HTTPS (`:443`), `RejectNonPublicPeer` SSRF dial guards (blocking RFC 1918 LANs, `172.30.32.0/23` Supervisor addresses, loopback, link-local, IPv6 ULA, `.local`, and `.home.arpa`), hop-by-hop redirect validation, `strict_robots: true` site adapters, and immediate halt on anti-bot/CAPTCHA challenges.
 
+## Anti-Bot Evasion (Opt-In, Off by Default)
+
+By default EdgeFetch halts immediately on anti-bot/CAPTCHA challenges, honoring `robots.txt`, `Content-Signal: ai-input=no`, HTTP 402, and SSRF target validation. For challenge-heavy sites the operator may opt in to hardening:
+
+- **`evasion` (`false`):** Enable stealth browser hardening plus identity-aware retry with exponential backoff on 403/429/challenge responses. Never bypasses `robots.txt`, `Content-Signal`, HTTP 402, or SSRF target validation.
+- **`evasion_proxies` (`""`):** Optional comma-separated egress proxy URLs (`http://user:pass@host:8000,socks5://host:1080`) that rotate the network exit *upstream* of the SSRF target check (never around it).
+- **`evasion_max_attempts` (`4`):** Total render attempts per URL, clamped to `1`-`8`.
+
+> [!WARNING]
+> **Strictly opt-in.** Enabling `evasion` never weakens RFC 9309 `/robots.txt` evaluation, `Content-Signal: ai-input=no`, `HTTP 402` non-payment, or dial-time SSRF `RejectNonPublicPeer` checks. Interactive CAPTCHAs are resolved only through a paid third-party solver (2captcha/CapSolver) whose keys you configure separately (`CAPTCHA_TWOCAPTCHA_API_KEY` / `CAPTCHA_CAPSOLVER_API_KEY`); silent proof-of-work challenges self-resolve by waiting for the token cookie.
+
+In `hub` mode, the Hub owner can also toggle evasion for the hub's own in-process rendering from the **Settings** tab in the `/admin` Control Center (`Anti-Bot Evasion`), persisted across restarts. Remote worker nodes enable evasion with their own `evasion: true` option (or `EDGEFETCH_EVASION=1`).
+
 ## Upgrading from pre-`v2.7.2` (`EdgeFetch Fat`)
 
 In `v2.7.2`, the add-on slug changed from `edgefetch_fat` to `edgefetch`. Because Home Assistant Supervisor identifies installed add-ons by slug, upgrading from an older *EdgeFetch Fat* installation requires a one-time cutover:
@@ -68,4 +81,4 @@ On Home Assistant OS, Home Assistant Supervisor prohibits custom per-add-on secc
 1. **Privilege Drop & Secret Lockdown:** At startup, `/data/options.json` (`0600`) is locked to `root:root` via `O_NOFOLLOW` file descriptors (with `/data` locked to `0700` `root:root` in `worker` mode, or `0710` `0:65532` traverse-only with `/data/hub` at `0700` `65532:65532` in `hub` mode) before all Go runtime threads irreversibly drop to `65532:65532` with `PR_SET_NO_NEW_PRIVS=1` and `PR_SET_DUMPABLE=0`.
 2. **Pre-Fetch & Pre-Render `robots.txt` Gate:** Every URL (and every `interact` `navigate` action on browser-capable workers) checks `/robots.txt` and per-host rate limits before dialing.
 3. **Home LAN & Supervisor SSRF Guard (`PublicHTTPS`, `RejectNonPublicPeer` & `SSRFProxy`):** Both the Go HTTP/2 dialer and Chromium's `CONNECT` tunnel (`--proxy-server=http://127.0.0.1:<port>`, `--proxy-bypass-list=<-loopback>`, `--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, `--disable-quic`) block `supervisor`, `homeassistant:8123`, `172.30.32.0/23`, RFC 1918 LANs, loopback, link-local/metadata IPs, IPv6 ULA, `.local`, and `.home.arpa` on initial URLs, redirects, and DNS answers.
-4. **Anti-Challenge Stop:** If a page displays a CAPTCHA or anti-bot challenge, EdgeFetch halts immediately (`outcome: "challenge"`) and never attempts to solve, click through, or wait out challenges.
+4. **Anti-Challenge Stop (by default):** If a page displays a CAPTCHA or anti-bot challenge, EdgeFetch halts immediately (`outcome: "challenge"`) and never attempts to solve, click through, or wait out challenges. Opt-in `EDGEFETCH_EVASION=1` enables stealth hardening and identity rotation with backoff; it never bypasses `robots.txt`, `Content-Signal`, SSRF, or `402` non-payment, and CAPTCHA solvers remain out of scope.

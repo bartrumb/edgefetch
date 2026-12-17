@@ -40,6 +40,9 @@ type AddonOptions struct {
 	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
 	AdapterDiagnostics    bool     `json:"adapter_diagnostics,omitempty"`
 	MaxJobs               int      `json:"max_jobs,omitempty"`
+	Evasion               bool     `json:"evasion,omitempty"`
+	EvasionProxies        string   `json:"evasion_proxies,omitempty"`
+	EvasionMaxAttempts    int      `json:"evasion_max_attempts,omitempty"`
 }
 
 // NormalizeAddonUserAgent trims a configured User-Agent and upgrades empty or legacy `EdgeFetch/2.7` defaults

@@ -941,6 +941,7 @@ func formatDSLV2TwinRouteWithFetchGo(spec dsl.Spec, rawBody, origURL, fetchURL s
 			return escapeDangerousRawHTMLOutsideFencesDeclGo(md)
 		},
 		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
+		ConvertMarkdownHTML:       ConvertEmbeddedHTMLInMarkdownDoc,
 		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
 		SanitizePlainField:        dslPlainFieldHookGo,
 		SanitizeRichField:         dslRichFieldHookGo,
@@ -1036,6 +1037,7 @@ func executeDSLV2HTMLRouteGo(
 	hooks := &dsl.SanitizerHooks{
 		SanitizeMeta:              SanitizeScrapedMeta,
 		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
+		ConvertMarkdownHTML:       ConvertEmbeddedHTMLInMarkdownDoc,
 		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
 		SanitizePlainField:        dslPlainFieldHookGo,
 		SanitizeRichField:         dslRichFieldHookGo,

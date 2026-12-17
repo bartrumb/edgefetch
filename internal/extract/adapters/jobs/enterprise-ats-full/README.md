@@ -39,6 +39,7 @@ Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/sear
 - [`fixtures/html-avature-board.json`](./fixtures/html-avature-board.json)
 - [`fixtures/html-avature-detail-body.json`](./fixtures/html-avature-detail-body.json)
 - [`fixtures/html-avature-detail-candidates.json`](./fixtures/html-avature-detail-candidates.json)
+- [`fixtures/html-avature-detail-fields-once.json`](./fixtures/html-avature-detail-fields-once.json)
 - [`fixtures/html-avature-jobdetail.json`](./fixtures/html-avature-jobdetail.json)
 - [`fixtures/html-avature-logo-h1.json`](./fixtures/html-avature-logo-h1.json)
 - [`fixtures/html-cornerstone-article.json`](./fixtures/html-cornerstone-article.json)

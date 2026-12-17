@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/identity"
@@ -29,7 +30,7 @@ type SSRFProxy struct {
 	srv    *http.Server
 	allow  func(*url.URL) error
 	dial   func(ctx context.Context, network, addr string) (net.Conn, error)
-	egress *identity.ProxyPool
+	egress atomic.Pointer[identity.ProxyPool]
 	closed sync.Once
 }
 
@@ -90,7 +91,7 @@ func (p *SSRFProxy) SetEgress(pool *identity.ProxyPool) {
 	if p == nil {
 		return
 	}
-	p.egress = pool
+	p.egress.Store(pool)
 }
 
 func (p *SSRFProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {

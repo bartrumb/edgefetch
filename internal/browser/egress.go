@@ -20,19 +20,20 @@ import (
 // egress proxy is dialed — because routing through a third-party proxy skips the direct-dial
 // RejectNonPublicPeer Control hook.
 func (p *SSRFProxy) dialTarget(ctx context.Context, host, port string) (net.Conn, error) {
-	if p.egress == nil {
+	egress := p.egress.Load()
+	if egress == nil {
 		return p.dial(ctx, "tcp", net.JoinHostPort(host, port))
 	}
 	if err := resolvePublicTarget(ctx, host); err != nil {
 		return nil, err
 	}
-	pr, err := p.egress.Next()
+	pr, err := egress.Next()
 	if err != nil {
 		return nil, err
 	}
 	conn, err := dialHTTPConnectProxy(ctx, pr, host, port)
 	if err != nil {
-		p.egress.ReportFailure(pr.URL)
+		egress.ReportFailure(pr.URL)
 		return nil, err
 	}
 	return conn, nil

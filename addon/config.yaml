@@ -31,6 +31,9 @@ options:
   allow_no_sandbox_browser: false
   adapter_diagnostics: false
   max_jobs: 3
+  evasion: false
+  evasion_proxies: ""
+  evasion_max_attempts: 4
 
 schema:
   mode: "list(worker|hub)"
@@ -48,3 +51,6 @@ schema:
   allow_no_sandbox_browser: bool?
   adapter_diagnostics: bool?
   max_jobs: "int(1,4)?"
+  evasion: bool?
+  evasion_proxies: str?
+  evasion_max_attempts: "int(1,8)?"

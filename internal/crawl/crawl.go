@@ -648,6 +648,36 @@ func (c *Crawler) SetEvasion(cfg identity.EvasionConfig) {
 	}
 }
 
+// DisableEvasion turns off opt-in anti-bot evasion, restoring the default TLS ClientHello and removing
+// identity rotation and egress proxies. It is idempotent and safe to call when evasion is already off
+// (used by the Hub admin toggle when the effective state resolves to "off"). Never affects the
+// robots.txt/Content-Signal/SSRF/402 invariants.
+func (c *Crawler) DisableEvasion() {
+	if c == nil {
+		return
+	}
+	c.evasion = false
+	c.identities = nil
+	c.evasionMaxAttempts = 0
+	if c.client != nil {
+		if tr, ok := c.client.Transport.(*http.Transport); ok {
+			tr.DialTLSContext = nil
+		}
+	}
+	if c.renderer != nil {
+		c.renderer.SetEvasion(false)
+		c.renderer.SetEgress(nil)
+	}
+}
+
+// EvasionEnabled reports whether opt-in anti-bot evasion is currently enabled.
+func (c *Crawler) EvasionEnabled() bool {
+	if c == nil {
+		return false
+	}
+	return c.evasion
+}
+
 // SetCaptchaSolver attaches the opt-in interactive-CAPTCHA solver to the renderer. A nil solver
 // disables solving. Off by default — only set when the operator configures a solver API key.
 func (c *Crawler) SetCaptchaSolver(s *captcha.Solver) {

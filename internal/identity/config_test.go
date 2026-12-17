@@ -51,6 +51,32 @@ func TestLoadEvasionConfigEnabled(t *testing.T) {
 	}
 }
 
+func TestBuildEvasionConfig(t *testing.T) {
+	// Admin toggle enables evasion even when EDGEFETCH_EVASION is unset, still reading proxies/max-attempts.
+	cfg := BuildEvasionConfig(getenvMap(map[string]string{
+		"EDGEFETCH_EVASION_MAX_ATTEMPTS": "3",
+		"EDGEFETCH_EVASION_PROXIES":      "http://a:8000",
+	}), true)
+	if !cfg.Enabled {
+		t.Fatal("BuildEvasionConfig(enabled=true) must be enabled")
+	}
+	if cfg.MaxAttempts != 3 {
+		t.Fatalf("expected MaxAttempts 3, got %d", cfg.MaxAttempts)
+	}
+	if cfg.ProxyPool == nil || cfg.ProxyPool.Len() != 1 {
+		t.Fatalf("expected 1 proxy, got %+v", cfg.ProxyPool)
+	}
+	if cfg.Pool == nil || cfg.Pool.Len() == 0 {
+		t.Fatal("expected builtin identity pool")
+	}
+	if cfg := BuildEvasionConfig(getenvMap(map[string]string{}), false); cfg.Enabled {
+		t.Fatal("BuildEvasionConfig(enabled=false) must be disabled")
+	}
+	if cfg := BuildEvasionConfig(nil, true); cfg.Enabled {
+		t.Fatal("BuildEvasionConfig(nil, true) must be disabled")
+	}
+}
+
 func TestParseProxies(t *testing.T) {
 	got := parseProxies("http://u:p@host:8000, socks5://host2:1080, ,bad://")
 	if len(got) != 2 {

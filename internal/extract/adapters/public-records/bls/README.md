@@ -25,6 +25,8 @@ U.S. Bureau of Labor Statistics publicAPI v1 (pub) and v2 (key) time-series JSON
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-gov-banner.json`](./fixtures/html-gov-banner.json)
+- [`fixtures/html-news-release.json`](./fixtures/html-news-release.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/v2-catalog-multi.json`](./fixtures/v2-catalog-multi.json)
 

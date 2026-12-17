@@ -150,7 +150,10 @@ function bump(spec, { date, dryRun }) {
   const changed = [];
   for (const rel of LOCKSTEP_FILES) {
     const text = read(rel);
-    const next = text.replace(fromRe, to);
+    // package.json also lists dependency pins that can share the version string (yaml 2.9.1 did); only bump its own "version".
+    const next = rel.endsWith('package.json')
+      ? text.replace(new RegExp(`^(\\s*"version": ")${escapeRe(from)}(")`, 'm'), `$1${to}$2`)
+      : text.replace(fromRe, to);
     if (next !== text) {
       changed.push(rel);
       if (!dryRun) write(rel, next);

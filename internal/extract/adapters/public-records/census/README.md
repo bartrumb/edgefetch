@@ -28,6 +28,7 @@ U.S. Census Bureau Data API (/data/{year}/... keyed JSON matrix) and /data.json 
 
 - [`fixtures/catalog.json`](./fixtures/catalog.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-gov-banner.json`](./fixtures/html-gov-banner.json)
 - [`fixtures/html-jsonld.json`](./fixtures/html-jsonld.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/variables.json`](./fixtures/variables.json)

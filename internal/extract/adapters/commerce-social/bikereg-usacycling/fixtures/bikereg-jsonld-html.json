@@ -1,0 +1,34 @@
+{
+  "adapterId": "bikereg-usacycling",
+  "mode": "html",
+  "inputUrl": "https://www.bikereg.com/green-mountain-stage-race",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Green Mountain Stage Race | BikeReg</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"SportsEvent\",\"name\":\"Green Mountain Stage Race\",\"url\":\"https://www.bikereg.com/green-mountain-stage-race\",\"startDate\":\"2026-09-04T08:30:00-04:00\",\"endDate\":\"2026-09-07T16:00:00-04:00\",\"location\":{\"@type\":\"Place\",\"name\":\"Mad River Valley\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Waitsfield\",\"addressRegion\":\"VT\",\"postalCode\":\"05673\"}},\"description\":\"Four-stage road race through the Mad River Valley in Vermont including time trial, circuit race, Appalachian Gap road race, and Burlington criterium.\"}</script></head><body><main><h1>Green Mountain Stage Race</h1></main></body></html>",
+  "expectTitleIncludes": "Green Mountain Stage Race",
+  "expectMarkdownIncludes": [
+    "BikeReg / USA Cycling",
+    "2026-09-04",
+    "Mad River Valley (Waitsfield, VT, 05673)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on www.bikereg.com.</noscript></body></html>"
+    }
+  ]
+}

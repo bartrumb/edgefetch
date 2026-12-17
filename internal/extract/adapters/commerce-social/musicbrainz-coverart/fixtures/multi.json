@@ -1,0 +1,13 @@
+{
+  "adapterId": "musicbrainz-coverart",
+  "mode": "twin",
+  "inputUrl": "https://coverartarchive.org/release-group/00000000-0000-4000-8000-000000000001",
+  "expectedFetchUrl": "https://coverartarchive.org/release-group/00000000-0000-4000-8000-000000000001",
+  "mockPayload": "{\"images\":[{\"approved\":true,\"front\":true,\"id\":111,\"image\":\"https://coverartarchive.org/release/00000000-0000-4000-8000-000000000002/111.jpg\",\"types\":[\"Front\",\"Booklet\"],\"comment\":\"\"},{\"approved\":false,\"front\":false,\"id\":\"222\",\"image\":\"http://insecure.example.org/222.jpg\",\"types\":[]},{\"id\":333,\"comment\":\"No image [draft]\"}],\"release\":\"https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002\"}",
+  "expectTitleIncludes": "Cover Art Archive",
+  "expectMarkdownIncludes": [
+    "111",
+    "222",
+    "Booklet"
+  ]
+}

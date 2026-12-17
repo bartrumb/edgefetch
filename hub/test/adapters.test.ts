@@ -1,3 +1,4 @@
+import { withNodeRobots } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,6 @@ import {
   getRegisteredAdapterById,
   GO_KIND_TEXT_ACCEPT_ALLOWLIST,
   hasHtmlSiteAdapterForHost,
-  icimsAdapter,
   isShopifyHtmlOrHeaders,
   isWooCommerceHtmlOrHeaders,
   listCatalogAdapters,
@@ -25,8 +25,6 @@ import {
   resolveCustomDomainShopifyProductTwinUrl,
   resolveCustomDomainWooCommerceProductTwinUrl,
   resolveSiteExtractorTwin,
-  shopifyAdapter,
-  woocommerceAdapter,
 } from '../src/extractors/registry.ts';
 import {
   compileDeclarativeAdapter,
@@ -100,9 +98,12 @@ const internetArchiveAdapter = getRegisteredAdapterById('internet-archive');
 const socrataAdapter = getRegisteredAdapterById('socrata');
 const arxivAdapter = getRegisteredAdapterById('arxiv');
 const openalexAdapter = getRegisteredAdapterById('openalex');
+const shopifyAdapter = getRegisteredAdapterById('shopify');
+const woocommerceAdapter = getRegisteredAdapterById('woocommerce');
+const icimsAdapter = getRegisteredAdapterById('icims');
 const shopifyCatalogSpec = shopifyAdapter.catalog!;
 const woocommerceCatalogSpec = woocommerceAdapter.catalog!;
-import worker from '../src/index.ts';
+import worker from './helpers/worker-with-node';
 import {
   analyzeUrlRedirect,
   buildBlockedInfo,
@@ -492,7 +493,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
     JSON.stringify({
       message: {
         title: ['Highly accurate protein structure prediction with AlphaFold'],
-        author: [{ given: 'John', family: 'Jumper' }],
+        author: [{ given: 'Author', family: 'One' }],
         'container-title': ['Nature'],
         'is-referenced-by-count': 28500,
         abstract: '<jats:p>Proteins are essential to life.</jats:p>',
@@ -501,7 +502,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
     'https://doi.org/10.1038/s41586-021-03819-2',
     simpleHtmlToMd,
   );
-  assert.ok(doiDoc?.markdown.includes('John Jumper'));
+  assert.ok(doiDoc?.markdown.includes('Author One'));
   assert.ok(doiDoc?.markdown.includes('28,500'));
   assert.ok(doiDoc?.markdown.includes('Proteins are essential to life.'));
 
@@ -511,7 +512,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
       display_name: 'State of OA',
       cited_by_count: 912,
       publication_date: '2018-02-13',
-      authorships: [{ author: { display_name: 'Heather Piwowar' } }],
+      authorships: [{ author: { display_name: 'Author Two' } }],
       abstract_inverted_index: { Open: [0], access: [1], literature: [2], grows: [3] },
     }),
     'https://openalex.org/W2741809807',
@@ -817,12 +818,12 @@ test('ADAPTER-7: Podcast & HN Hardening — Fault-isolated adapter bulkhead + In
 
 test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileLinearRegex (re2js) & Shared Go+TS Declarative Manifests', async () => {
   const { parseHtmlDoc, compileLinearRegex } = await import('../src/extractors/utils.ts');
-  const { DECLARATIVE_SITE_ADAPTERS } = await import('../src/extractors/declarative.ts');
+  const { getDeclarativeSiteAdapters } = await import('../src/extractors/declarative.ts');
 
   // 1. All 56+ shared Go+TS declarative YAML manifests compiled cleanly and contain zero detect-only manifests
-  assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 56, `expected >= 56 declarative adapters, got ${DECLARATIVE_SITE_ADAPTERS.length}`);
+  assert.ok(getDeclarativeSiteAdapters().length >= 56, `expected >= 56 declarative adapters, got ${getDeclarativeSiteAdapters().length}`);
   assert.equal(
-    DECLARATIVE_SITE_ADAPTERS.filter((a) => a.authMode === 'detect-only').length,
+    getDeclarativeSiteAdapters().filter((a) => a.authMode === 'detect-only').length,
     0,
     'compiled.json must contain zero manifests with auth_mode=detect-only',
   );
@@ -1700,6 +1701,8 @@ test('ADAPTER-12: M1-C jobs.ts (ATS specs, feeds, Workday CXS, x402, verify & se
   const jp = extractJobPostingJsonLd(ldHtml, 'https://acme.com/jobs/1');
   assert.equal(jp?.title, 'Staff Systems Engineer');
   assert.match(formatJobPostingHeaderMarkdown(jp!), /Acme Corp/);
+  // Facts an adapter already printed are not repeated.
+  assert.doesNotMatch(formatJobPostingHeaderMarkdown(jp!, '# Job\n\n- **Company**: Acme Corp\n'), /Acme Corp/);
   assert.equal(isJobLegalBoilerplateChunk('We are an equal opportunity employer and value diversity.', 'Equal Opportunity'), true);
   assert.equal(isJobLegalBoilerplateChunk('Design distributed protocols in Rust and Go.', 'Responsibilities'), false);
 
@@ -4475,7 +4478,7 @@ test('ADAPTER-19: M1-C executeScrapeCall & executeInteractCall Pipeline Closure'
           return new Response('User-agent: *\nAllow: /\n', { status: 200 });
         },
       },
-      executeHubFetch: async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'no browser' }) }),
+      executeHubFetch: withNodeRobots(async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'no browser' }) })),
     });
     assert.equal(spaFallbackRes.status, 200);
     assert.equal(spaFallbackRes.body.redirected, true);
@@ -4651,7 +4654,7 @@ test('ADAPTER-19: M1-C executeScrapeCall & executeInteractCall Pipeline Closure'
       env: {},
       executeHubFetch: async (_t, body) => {
         if (body.includes('"kind":"render"')) {
-          return { status: 200, via: 'agent:s1', bodyText: JSON.stringify({ results: [{ outcome: 'challenge', status: 401, problem: 'blocked' }] }) };
+          return { status: 200, via: 'agent:s1', bodyText: JSON.stringify({ results: [{ outcome: 'stop', status: 401, problem: 'HTTP 401' }] }) };
         }
         return okRes({ body: '<html><head><title>YT Video</title></head><body><script>var ytInitialPlayerResponse={"videoDetails":{"title":"YT Title","author":"Chan","lengthSeconds":"60","shortDescription":"Hello"}};</script></body></html>' });
       },

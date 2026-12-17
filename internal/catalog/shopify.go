@@ -19,11 +19,7 @@ var (
 	reShopifyDefaultTitle  = newLazyRegexp(`(?i)^default(?:\s+title)?$`)
 	reShopifyCollectionURL = newLazyRegexp(`(?i)^/collections/([^/]+)/products\.json$`)
 	reShopifyColPath       = newLazyRegexp(`(?i)^/collections/([A-Za-z0-9_-]+)`)
-	reShopifyProductPath   = newLazyRegexp(`(?i)/products/[^/]+`)
 	reShopifyDatePrefix    = newLazyRegexp(`^\d{4}-\d{2}-\d{2}`)
-	reShopifyAvailTrue     = newLazyRegexp(`(?i)InStock|PreOrder|BackOrder|OnlineOnly`)
-	reShopifyAvailFalse    = newLazyRegexp(`(?i)OutOfStock|SoldOut|Discontinued`)
-	reShopifyPreorder      = newLazyRegexp(`(?i)PreOrder|BackOrder`)
 	reCatalogLocaleSeg     = newLazyRegexp(`(?i)^[a-z]{2}(?:-[a-z]{2})?$`)
 )
 
@@ -115,6 +111,11 @@ func ResolveCustomDomainShopifyProductTwinURL(productURL string) *ShopifyProduct
 		if seg == "products" {
 			prodIdx = i
 			break
+		}
+		// A scheme segment (`https:`) means the path embeds another site's absolute URL (archive or mirror replay,
+		// e.g. `/<ts>/https://<store>/products/<h>`): the twin would land on this host with that prefix dropped.
+		if strings.HasSuffix(seg, ":") {
+			return nil
 		}
 	}
 	if prodIdx < 0 || prodIdx+1 >= len(nonEmpty) {
@@ -619,6 +620,17 @@ func EnrichShopifyProductFromJSON(params ShopifyEnrichParams) *TwinFormattedDoc 
 	rawTitle, isStr := prod["title"].(string)
 	if !isStr || strings.TrimSpace(rawTitle) == "" {
 		return nil
+	}
+	if _, hasProductsArr := data["products"].([]any); !hasProductsArr && params.AjaxJSBody == "" && strings.TrimSpace(params.Currency) == "" {
+		fetchHint := ""
+		if params.IsAjaxJS != nil {
+			if *params.IsAjaxJS {
+				fetchHint = "https://shopify.invalid/products/x.js"
+			} else {
+				fetchHint = "https://shopify.invalid/products/x.json"
+			}
+		}
+		return formatCommerceViaAdapterDSLV2FetchParams("shopify", params.RawJSON, params.ProductURL, fetchHint, nil)
 	}
 
 	var ajaxVariantsByID map[string]map[string]any

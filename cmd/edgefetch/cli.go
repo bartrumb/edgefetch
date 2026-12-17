@@ -27,6 +27,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/priv"
+	"github.com/bartrumb/edgefetch/v2/internal/socks5"
 )
 
 type cliDeps struct {
@@ -38,6 +39,9 @@ type cliDeps struct {
 	stdinIsTTY      *bool
 	updateAPIBase   string
 	updateCachePath string
+	// proxy is the optional SOCKS5 egress proxy (--proxy= / EDGEFETCH_PROXY_URL); proxyResolved marks it parsed.
+	proxy         *socks5.Proxy
+	proxyResolved bool
 }
 
 func isOneShotCLI(args []string) bool {
@@ -78,8 +82,15 @@ func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer,
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
+	args, proxyFlag := splitProxyFlag(args)
+	if err := deps.resolveProxy(proxyFlag); err != nil {
+		_, _ = fmt.Fprintf(stderr, "edgefetch: %v\n", err)
+		return 2
+	}
 	if deps.transport == nil {
-		deps.transport = newCrawlTransport(30*time.Second, 2)
+		tr := newCrawlTransport(30*time.Second, 2)
+		applyEgressProxy(tr, deps.proxy, false, nil)
+		deps.transport = tr
 	}
 	if deps.allow == nil {
 		deps.allow = crawl.PublicHTTPS
@@ -200,7 +211,22 @@ Environment Variables (Agent & MCP Modes):
   EDGEFETCH_HUB_URL       Cloudflare Hub origin or wss:// endpoint (e.g. https://edgefetch.example.com)
   EDGEFETCH_AGENT_TOKEN   Shared secret (>= 24 characters) matching AGENT_SHARED_SECRET on Hub
   EDGEFETCH_SITE_ID       Unique lowercase node identifier (e.g. site-mac-mini-1)
+  EDGEFETCH_MAX_JOBS      Jobs an agent runs at once, 1-4 (default 3, less when GOMEMLIMIT is under 384 MiB).
+                          Also --max-jobs=<n>. 1 runs jobs one after another.
   EDGEFETCH_CHECK_UPDATES Opt-in (=1) 24h background update notice on stderr in 'edgefetch mcp' (default: off)
+  EDGEFETCH_MAX_FEED_BYTES  Largest site feed a node streams to temp disk for its adapters (default 256 MiB, max 1 GiB)
+  EDGEFETCH_PROXY_URL     Optional SOCKS5 egress proxy for crawl fetches: socks5://[user:pass@]host:port
+                          (local DNS, SSRF-checked) or socks5h://... (proxy resolves DNS). Also --proxy=<url>.
+
+Rendering (any mode):
+  --browser=<name>        Installed browser that renders JavaScript pages: auto (default), chrome, chromium, edge,
+                          brave, opera or vivaldi. Also EDGEFETCH_BROWSER. A chosen browser that is not installed
+                          falls back to auto with a warning. EDGEFETCH_CHROME_BIN=<path> overrides both. Firefox is
+                          not supported: rendering uses the Chrome DevTools Protocol.
+
+Diagnostics (any mode):
+  --adapter-diagnostics   Log when a site adapter refuses a page or returns no records (JSON lines on stderr).
+                          Also EDGEFETCH_ADAPTER_DIAGNOSTICS=1. Default: off.
 `, agent.Version)
 }
 
@@ -294,11 +320,15 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 	}
 
 	// 3. Optional headless Chromium binary check.
-	if chrome := browser.FindChromeBinary(); chrome != "" {
+	if sel := browser.SelectBrowser(); sel.Path != "" {
+		detail := sel.Path + " (browser-v1 + interact-v1 enabled)"
+		if sel.PreferredMissing {
+			detail += "; the chosen browser " + sel.Preferred + " is not installed"
+		}
 		checks = append(checks, doctorCheck{
 			Name:   "chromium",
 			Status: "ok",
-			Detail: chrome + " (browser-v1 + interact-v1 enabled)",
+			Detail: detail,
 		})
 	} else {
 		checks = append(checks, doctorCheck{
@@ -463,6 +493,7 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	applyEvasion(crawler, deps.getenv)
@@ -646,6 +677,7 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 	}
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	applyEvasion(crawler, deps.getenv)
@@ -807,6 +839,7 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 	}
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	applyEvasion(crawler, deps.getenv)
@@ -967,6 +1000,7 @@ func runBugReportCLI(ctx context.Context, args []string, stdout, stderr io.Write
 		silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		crawler := crawl.NewCrawler(deps.transport, deps.allow, crawl.DefaultUserAgent, silentLog)
 		defer func() { _ = crawler.Close() }()
+		attachBrowserEgress(crawler, deps.proxy)
 
 		kind := classify.KindScrape
 		renderMode := "auto"

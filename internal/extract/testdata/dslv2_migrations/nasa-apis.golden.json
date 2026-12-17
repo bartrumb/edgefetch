@@ -1,0 +1,163 @@
+[
+  {
+    "fixture": "apod-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NASA API Imagery",
+      "markdown": "# NASA API Imagery\n\n- **Returned**: 2 of 2 items\n\n## Items\n\n| Date | Title | Media Type |\n| --- | --- | --- |\n| 2026-07-01 | Aurora Over Iceland | image |\n| 2026-07-02 | Solar Prominence Timelapse | video |",
+      "links": [
+        "https://apod.nasa.gov/apod/image/2607/aurora_1024.jpg",
+        "https://www.youtube.com/embed/dQw4w9WgXcQ"
+      ],
+      "records": [
+        {
+          "date": "2026-07-01",
+          "kind": "apod",
+          "mediaType": "image",
+          "source": "nasa-apis",
+          "title": "Aurora Over Iceland",
+          "url": "https://apod.nasa.gov/apod/image/2607/aurora_1024.jpg"
+        },
+        {
+          "date": "2026-07-02",
+          "kind": "apod",
+          "mediaType": "video",
+          "source": "nasa-apis",
+          "title": "Solar Prominence Timelapse",
+          "url": "https://www.youtube.com/embed/dQw4w9WgXcQ"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "apod-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pillars of Creation in Infrared",
+      "description": "Star-forming columns of gas and dust in the Eagle Nebula imaged by JWST.",
+      "author": "NASA, ESA, CSA, STScI",
+      "publishedTime": "2026-07-04",
+      "markdown": "# Pillars of Creation in Infrared\n\n- **Date**: 2026-07-04\n- **Media Type**: `image`\n- **Copyright**: NASA, ESA, CSA, STScI\n- **URL**: https://apod.nasa.gov/apod/image/2607/pillars_1024.jpg\n- **HD URL**: https://apod.nasa.gov/apod/image/2607/pillars_full.jpg\n\n## Explanation\n\nStar-forming columns of gas and dust in the Eagle Nebula imaged by JWST.",
+      "links": [
+        "https://apod.nasa.gov/apod/image/2607/pillars_1024.jpg",
+        "https://apod.nasa.gov/apod/image/2607/pillars_full.jpg"
+      ],
+      "records": [
+        {
+          "date": "2026-07-04",
+          "kind": "apod",
+          "mediaType": "image",
+          "source": "nasa-apis",
+          "title": "Pillars of Creation in Infrared",
+          "url": "https://apod.nasa.gov/apod/image/2607/pillars_1024.jpg"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NASA Near-Earth Objects (NeoWs)",
+      "markdown": "# NASA Near-Earth Objects (NeoWs)\n\n- **Returned**: 1 of 1 objects\n\n## Close Approaches\n\n| Object | Approach Date | Abs Mag (H) | Miss Distance | Hazardous |\n| --- | --- | --- | --- | --- |\n| (2010 PK9) | 2026-11-28 | 21.80 | 18450210 km | Yes |",
+      "links": [
+        "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3542519"
+      ],
+      "records": [
+        {
+          "absoluteMagnitudeH": "21.80",
+          "closeApproachDate": "2026-11-28",
+          "hazardous": true,
+          "id": "3542519",
+          "kind": "neo",
+          "missDistance": "18450210 km",
+          "name": "(2010 PK9)",
+          "source": "nasa-apis",
+          "url": "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=3542519"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:nasa-500-code",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-key-missing-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "epic-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NASA EPIC Earth Polychromatic Imagery",
+      "markdown": "# NASA EPIC Earth Polychromatic Imagery\n\n- **Returned**: 1 of 1 items\n\n## Items\n\n| Identifier | Date | Image | Caption |\n| --- | --- | --- | --- |\n| 20260701003633 | 2026-07-01 00:31:45 | epic_1b_20260701003633 | This image was taken by NASA's EPIC camera onboard the NOAA DSCOVR spacecraft |",
+      "records": [
+        {
+          "caption": "This image was taken by NASA's EPIC camera onboard the NOAA DSCOVR spacecraft",
+          "date": "2026-07-01 00:31:45",
+          "identifier": "20260701003633",
+          "image": "epic_1b_20260701003633",
+          "kind": "epic",
+          "source": "nasa-apis"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "images-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NASA Image \u0026 Video Library Search",
+      "markdown": "# NASA Image \u0026 Video Library Search\n\n- **Returned**: 1 of 128 results\n\n## Media Items\n\n| NASA ID | Title | Type | Center | Date |\n| --- | --- | --- | --- | --- |\n| as11-40-5874 | Apollo 11 Lunar Module Eagle | image | JSC | 1969-07-20T20:17:40Z |",
+      "links": [
+        "https://images-assets.nasa.gov/image/as11-40-5874/collection.json"
+      ],
+      "records": [
+        {
+          "assetCollectionUrl": "https://images-assets.nasa.gov/image/as11-40-5874/collection.json",
+          "center": "JSC",
+          "dateCreated": "1969-07-20T20:17:40Z",
+          "kind": "image-library",
+          "mediaType": "image",
+          "nasaId": "as11-40-5874",
+          "source": "nasa-apis",
+          "title": "Apollo 11 Lunar Module Eagle"
+        }
+      ],
+      "total": 128,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  }
+]

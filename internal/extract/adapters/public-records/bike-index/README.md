@@ -5,7 +5,7 @@ Public Bike Index REST API v3 adapter for bicycle registrations, stolen reports,
 
 - **ID:** `bike-index`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `bikeindex.org`, `www.bikeindex.org`
 
@@ -19,14 +19,19 @@ Public Bike Index REST API v3 adapter for bicycle registrations, stolen reports,
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bike-index#twin-0` | hosts: `bikeindex.org, www.bikeindex.org`, equals: `/api/v3/search, /api/v3/search/` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures. |
-| `twin` | `bike-index#twin-1` | hosts: `bikeindex.org, www.bikeindex.org`, `/api/v3/bikes/{bikeId}` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures. |
-| `twin` | `bike-index#twin-2` | hosts: `bikeindex.org, www.bikeindex.org`, `/bikes/{bikeId}` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures. |
-| `html` | `bike-index` | `*` | `legacy/bike_index_html` ([runBikeIndexHTML](../../../wave2b_cycling.go#L446-L523)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Bike Index REST v3 twin); HTML <dl> fallback lacks dedicated HTML fixture. |
+| `twin` | `bike-index#twin-0` | hosts: `bikeindex.org, www.bikeindex.org`, equals: `/api/v3/search, /api/v3/search/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `bike-index#twin-1` | hosts: `bikeindex.org, www.bikeindex.org`, `/api/v3/bikes/{bikeId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `bike-index#twin-2` | hosts: `bikeindex.org, www.bikeindex.org`, `/bikes/{bikeId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `bike-index` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-bike.json`](./fixtures/api-bike.json)
+- [`fixtures/bike-page.json`](./fixtures/bike-page.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/search-empty.json`](./fixtures/search-empty.json)
+- [`fixtures/search-many.json`](./fixtures/search-many.json)
+- [`fixtures/search.json`](./fixtures/search.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bike-index

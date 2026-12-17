@@ -8,7 +8,7 @@ Straight answers to common architectural, operational, security, and ethical que
 
 | Question | **EdgeFetch** | **Firecrawl (Self-Hosted)** | **Crawl4AI** |
 |---|---|---|---|
-| **What do I have to run?** | **1 `~8 MB` static Go binary** (`edgefetch scrape` / `edgefetch mcp` / `edgefetch --mode=hub`) *or* **1 Pure-Go container** (`/data` — zero Node.js, no Redis, Postgres, or RabbitMQ) | Docker Compose with Redis, PostgreSQL, RabbitMQ, Playwright, and API (`2–4 GB+` RAM) | Python 3.10+ environment + Playwright (`600 MB–1.5 GB` RAM) |
+| **What do I have to run?** | **1 static Go binary** (`~9 MB` download, `~23 MB` unpacked) (`edgefetch scrape` / `edgefetch mcp` / `edgefetch --mode=hub`) *or* **1 Pure-Go container** (`/data` — zero Node.js, no Redis, Postgres, or RabbitMQ) | Docker Compose with Redis, PostgreSQL, RabbitMQ, Playwright, and API (`2–4 GB+` RAM) | Python 3.10+ environment + Playwright (`600 MB–1.5 GB` RAM) |
 | **License** | **Open-source worker, SDKs, and adapters (`MIT`), fair-source hub (`FSL-1.1`, `MIT` after two years)** | AGPL-3.0 (core) | Apache-2.0 (+ attribution) |
 | **Network model** | Workers dial **outbound** over `WSS /agent/ws` to **your own Hub** (`0` open inbound ports on home/NAS/RPi boxes) | Inbound HTTP service + optional paid proxy pool | Local Python library or inbound Docker API |
 | **Anti-bot stance** | **Enforces `robots.txt` & `Retry-After` on every hop; stops immediately at CAPTCHAs by default (opt-in `EDGEFETCH_EVASION=1` adds stealth + rotation)** | Paid cloud tier offers stealth/proxy escalation | Optional stealth / undetected-browser plugins |
@@ -25,7 +25,7 @@ Unthrottled stealth scraping through shared residential proxy pools is abusive �
 2. **`robots.txt` and `Content-Signal` enforced on every hop:** Checked on the initial URL, every `30x` redirect hop, every declarative YAML adapter `twin` URL, and every headless Chromium navigation. Callers over `/mcp` cannot disable `robots.txt`.
 3. **Public APIs and pages, never undocumented bypasses:** All `57` built-in declarative YAML adapters (`internal/extract/manifests/*.yaml`) target public feeds, registries, ATS boards, or `robots.txt`-permitted HTML pages. When `/api` is disallowed by `robots.txt` (e.g., `arxiv`, `clinicaltrials`, `openfoodfacts`), EdgeFetch uses `robots.txt`-permitted public HTML routes instead.
 4. **Immediate stop on CAPTCHAs and challenges (by default):** When an origin serves a Cloudflare, Akamai, DataDome, PerimeterX, AWS WAF, or Imperva challenge, EdgeFetch classifies it (`outcome: "challenge"`), stops on the first attempt without retrying, and returns a `blocked.suggestion` pointing to official public APIs or feeds. Opt-in `EDGEFETCH_EVASION=1` enables stealth hardening and identity rotation with exponential backoff, using operator-supplied egress proxies (never a shared pool) and never weakening `robots.txt`, `Content-Signal`, SSRF, or `402` non-payment.
-5. **Per-host serialization & honest identity:** Workers serialize requests per host (`Concurrency = 1` per node with configurable `pause_ms` + jitter), honor `Crawl-delay` and `Retry-After`, and support IETF RFC 9421 Web Bot Auth (`Ed25519` HTTP Message Signatures via `edgefetch keygen-bot-auth`) so site operators can verify or block your instance cleanly.
+5. **Per-host serialization & honest identity:** Workers serialize requests per host (one at a time per host on each node, with configurable `pause_ms` + jitter), honor `Crawl-delay` and `Retry-After`, and support IETF RFC 9421 Web Bot Auth (`Ed25519` HTTP Message Signatures via `edgefetch keygen-bot-auth`) so site operators can verify or block your instance cleanly.
 
 ---
 
@@ -63,7 +63,7 @@ Unthrottled stealth scraping through shared residential proxy pools is abusive �
 **You run your own Hub (if you even need one) — there is no vendor cloud, and Cloudflare is optional:**
 
 1. **Local `stdio` MCP (`edgefetch mcp`):** No Hub or Docker required — coding agents spawn `edgefetch mcp` locally over `stdio` (`0` open ports).
-2. **Self-Hosted Docker (`docker compose up -d` or Fly.io / Railway / Render):** Runs the full-parity 17-tool Pure-Go Hub (`edgefetch --mode=hub`, zero Node.js), `56` declarative YAML adapters, `/admin` UI, and persistent `/data` BM25 search & disk/S3 artifacts with zero cloud accounts.
+2. **Self-Hosted Docker (`docker compose up -d` or Fly.io / Railway / Render):** Runs the full-parity 18-tool Pure-Go Hub (`edgefetch --mode=hub`, zero Node.js), `56` declarative YAML adapters, `/admin` UI, and persistent `/data` BM25 search & disk/S3 artifacts with zero cloud accounts.
 3. **Standalone Go Hub (`edgefetch --mode=hub`):** Single static Go binary on any Linux/BSD VPS or Tailscale node.
 4. **Cloudflare Workers (`hub/`):** Hibernating WebSocket Durable Object (`AgentHubDO`) that sleeps at `$0` idle while keeping outbound worker WebSockets connected via edge auto-ping/pong, with optional R2 + D1 FTS5 storage.
 

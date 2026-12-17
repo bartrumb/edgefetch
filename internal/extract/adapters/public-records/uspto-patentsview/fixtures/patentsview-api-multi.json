@@ -1,0 +1,13 @@
+{
+  "adapterId": "uspto-patentsview",
+  "mode": "twin",
+  "inputUrl": "https://api.patentsview.org/api/v1/patent/?q=solar",
+  "expectedFetchUrl": "https://api.patentsview.org/api/v1/patent/?q=solar",
+  "mockPayload": "{\"total_patent_count\":40,\"patents\":[{\"patent_number\":\"10,000,001\",\"patent_title\":\"Solar Panel Mount\",\"patent_date\":\"03/04/2021\",\"inventors\":[{\"inventor_first_name\":\"Grace\",\"inventor_last_name\":\"Hopper\"}],\"assignees\":[{\"assignee_organization\":\"Example Solar Inc.\"}]},{\"patent_title\":\"\",\"patent_date\":\"2021-05-06\"},{\"patent_id\":\"10000003\",\"patent_title\":\"Single Axis Tracker\",\"patent_date\":\"2021-07-08\",\"patent_abstract\":\"Not shown for lists.\",\"inventors\":[{\"inventor_name_first\":\"Alan\",\"inventor_name_last\":\"Turing\"}]}]}",
+  "expectTitleIncludes": "USPTO PatentsView Results",
+  "expectMarkdownIncludes": [
+    "Solar Panel Mount",
+    "Single Axis Tracker"
+  ],
+  "negativeCases": []
+}

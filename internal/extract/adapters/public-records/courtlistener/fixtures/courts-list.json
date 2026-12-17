@@ -1,0 +1,11 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "twin",
+  "inputUrl": "https://www.courtlistener.com/api/rest/v4/courts/",
+  "expectedFetchUrl": "https://www.courtlistener.com/api/rest/v4/courts/",
+  "mockPayload": "{\"count\": -4, \"next\": null, \"results\": [{\"id\": \"scotus\", \"full_name\": \"Supreme Court\", \"citation_string\": \"SCOTUS\", \"start_date\": \"1789-09-24\", \"url\": \"/courts/scotus/\"}, {\"id\": \"ca1\", \"short_name\": \"First Cir.\", \"start_date\": \"\"}, {\"name_full\": \"Judge Person\", \"id\": 3, \"absolute_url\": \"person/3/\"}]}",
+  "expectTitleIncludes": "CourtListener Results",
+  "expectMarkdownIncludes": [
+    "**Returned**: 3 of"
+  ]
+}

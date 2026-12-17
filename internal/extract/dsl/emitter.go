@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -21,24 +22,38 @@ func Execute(spec Spec, input Input, opts ExecuteOptions) (*Document, bool) {
 	return executeWithDepth(spec, input, opts, 0, nil)
 }
 
+// paramsWithPageAddress returns a copy of input.Params with requestUrl, twinFetchUrl, host and origin filled in.
+func paramsWithPageAddress(input Input) map[string]string {
+	cloned := make(map[string]string, len(input.Params)+2)
+	for k, v := range input.Params {
+		cloned[k] = v
+	}
+	if cloned["requestUrl"] == "" && input.URL != "" {
+		cloned["requestUrl"] = input.URL
+	}
+	if cloned["twinFetchUrl"] == "" && input.FetchURL != "" {
+		cloned["twinFetchUrl"] = input.FetchURL
+	}
+	if input.URL != "" && (cloned["host"] == "" || cloned["origin"] == "") {
+		if u, err := url.Parse(strings.TrimSpace(input.URL)); err == nil {
+			if cloned["host"] == "" && u.Hostname() != "" {
+				cloned["host"] = strings.TrimSuffix(asciiLowerString(u.Hostname()), ".")
+			}
+			if cloned["origin"] == "" && u.Scheme != "" && u.Host != "" {
+				cloned["origin"] = asciiLowerString(u.Scheme) + "://" + asciiLowerString(u.Host)
+			}
+		}
+	}
+	return cloned
+}
+
 func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc *variantEvalCache) (*Document, bool) {
-	if depth > 4 {
+	if depth > 4 || IsNeverGuard(spec.Guard) {
+		// `guard: { never: true }` (never_guard.go): the route never emits, whatever the body.
 		return nil, false
 	}
 	if depth == 0 {
-		cloned := make(map[string]string, len(input.Params)+2)
-		for k, v := range input.Params {
-			cloned[k] = v
-		}
-		if cloned["requestUrl"] == "" && input.URL != "" {
-			cloned["requestUrl"] = input.URL
-		}
-		if cloned["host"] == "" && input.URL != "" {
-			if u, err := url.Parse(strings.TrimSpace(input.URL)); err == nil && u.Hostname() != "" {
-				cloned["host"] = strings.TrimSuffix(asciiLowerString(u.Hostname()), ".")
-			}
-		}
-		input.Params = cloned
+		input.Params = paramsWithPageAddress(input)
 		vc = &variantEvalCache{input: input}
 	} else {
 		if input.Params == nil {
@@ -66,8 +81,14 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 	}
 
+	// A route offered someone else's page stops here, before guards, parsing and its other vars.
+	screened := opts.PageScreened && depth == 0
+	if !screened && rawRequiredVarBlank(&spec, input.Body, input.Params) {
+		return nil, false
+	}
+
 	// 2. Pre-parse guards (64 KiB probe + negative HTML shell guard).
-	if !evalPreParseGuard(input, spec.Guard, spec.Source.Kind, vc) {
+	if !screened && !evalPreParseGuard(input, spec.Guard, spec.Source.Kind, vc) {
 		return nil, false
 	}
 
@@ -76,9 +97,9 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	var tryFallback, ok bool
 	switch spec.Source.Kind {
 	case "json", "":
-		s1, tryFallback, ok = readJSONSource(input, spec.Source.JSON, vc)
+		s1, tryFallback, ok = readJSONSource(input, spec.Source.JSON, opts, vc)
 	case "html":
-		s1, ok = readHTMLSource(input, spec.Source.HTML, opts, vc)
+		s1, ok = readHTMLSourceWithEmit(input, spec.Source.HTML, spec.Emit, opts, vc)
 		if ok && s1 != nil && s1.htmlCtx != nil && s1.htmlCtx.doc != nil && !vc.hasDoc {
 			vc.hasDoc = true
 			vc.doc = s1.htmlCtx.doc
@@ -126,6 +147,22 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if s1.htmlCtx != nil {
 			if ord, has := s1.htmlCtx.orderedObjKeys[relPath]; has {
 				return ord
+			}
+		}
+		if ord, has := s1.fragOrderedKeys[relPath]; has {
+			return ord
+		}
+		if len(s1.delimitedColOrder) > 0 {
+			if obj, okObj := GetByDotPath(rootObj, relPath).(map[string]any); okObj && len(obj) > 0 {
+				ord := make([]string, 0, len(obj))
+				for _, k := range s1.delimitedColOrder {
+					if _, has := obj[k]; has {
+						ord = append(ord, k)
+					}
+				}
+				if len(ord) == len(obj) {
+					return ord
+				}
 			}
 		}
 		if len(s1.rawJSONBytes) > 0 && !s1.usedFindIn && (spec.Source.JSON == nil || spec.Source.JSON.WrapRootArrayAs == "") {
@@ -192,11 +229,18 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		return input.Params[name]
 	}
 
-	// 5. Evaluate named Stage 2 collection pipelines into `rootObj`.
+	// 5. Evaluate named Stage 2 collection pipelines into `rootObj` (dependencies first, then by name).
+	var tupleColOrder map[string][]string
 	if len(spec.Collections) > 0 {
-		for _, colName := range sortedMapKeys(spec.Collections) {
+		for _, colName := range collectionEvalOrder(spec.Collections) {
 			cp := spec.Collections[colName]
-			rows := runCollectionPipeline(rootObj, cp, input.Params, lookup)
+			rows, tCols := runCollectionPipelineWithTuple(rootObj, cp, input.Params, lookup, opts.Sanitizer)
+			if len(tCols) > 0 {
+				if tupleColOrder == nil {
+					tupleColOrder = make(map[string][]string)
+				}
+				tupleColOrder[colName] = tCols
+			}
 			anyRows := make([]any, len(rows))
 			for i, r := range rows {
 				anyRows[i] = r
@@ -215,21 +259,41 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				return nil, false
 			}
 		}
+		// PRIMITIVES-RFC P27: once requireVars hold, a blank `fallbackUnlessVars` var hands the page to the fallback.
+		// requireVars is therefore a precondition of the whole chain below this spec.
+		for _, fbVar := range spec.Guard.FallbackUnlessVars {
+			if strings.TrimSpace(lookup(fbVar)) == "" {
+				if spec.Fallback != nil {
+					return executeWithDepth(*spec.Fallback, input, opts, depth+1, vc)
+				}
+				return nil, false
+			}
+		}
 	}
 
 	// 6. Stage 3: Shared Document & Record Emitter.
 	emit := spec.Emit
+	// `{_returned}` / `{_total}` are only known after the sections render, so the title keeps them
+	// as literal placeholders here and fills them in once pagination is resolved (see below).
+	titleLookup := func(name string) string {
+		if name == "_returned" || name == "_total" {
+			if _, isVar := spec.Vars[name]; !isVar {
+				return "{" + name + "}"
+			}
+		}
+		return lookup(name)
+	}
 	title := ""
 	if emit.TitleWhenVar != "" {
 		if lookup(emit.TitleWhenVar) != "" {
-			title = expandPlainTemplate(emit.TitleTemplate, lookup)
+			title = expandPlainTemplate(emit.TitleTemplate, titleLookup)
 		} else {
-			title = expandPlainTemplate(emit.TitleFallbackTemplate, lookup)
+			title = expandPlainTemplate(emit.TitleFallbackTemplate, titleLookup)
 		}
 	} else {
-		title = expandPlainTemplate(emit.TitleTemplate, lookup)
+		title = expandPlainTemplate(emit.TitleTemplate, titleLookup)
 		if strings.TrimSpace(title) == "" && emit.TitleFallbackTemplate != "" {
-			title = expandPlainTemplate(emit.TitleFallbackTemplate, lookup)
+			title = expandPlainTemplate(emit.TitleFallbackTemplate, titleLookup)
 		}
 	}
 	title = sanitizeMetaField(title, opts.Sanitizer)
@@ -266,6 +330,19 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 	}
 
+	// P5 (sections): a `collectLinkVars` item var that `join`s an `each` or a `[*]` fan-out contributes each
+	// joined item as its own link, the same rule `linksVars` applies to top-level vars.
+	pushSectionLinkVar := func(itemVars map[string]VarSpec, lv string, rowLookupFn func(string) string) {
+		got := rowLookupFn(lv)
+		if vs, has := itemVars[lv]; has && vs.Join != "" && (vs.Each != nil || varHasFanOutPath(vs)) {
+			for _, item := range strings.Split(got, vs.Join) {
+				pushLink(item)
+			}
+			return
+		}
+		pushLink(got)
+	}
+
 	expandInline := func(tmpl string) string {
 		if emit.TemplateMode == "dom_bullet" {
 			return expandDomBulletTemplate(tmpl, lookup)
@@ -283,7 +360,22 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	totalPreLimitRows := 0
 	var lastEmittedRow map[string]any
 
+	// P6 `emptyRecordFields`: a collection-backed section that emits no rows contributes one fallback record.
+	// The check runs when the next section starts (or after the last one), so every `continue` path is covered.
+	var pendingEmptyRecord map[string]string
+	pendingKeepEmpty := false
+	pendingRowsBefore := 0
+	flushEmptyRecord := func() {
+		if pendingEmptyRecord != nil && totalEmittedRows == pendingRowsBefore {
+			if rec := expandEmptyRecordFields(pendingEmptyRecord, pendingKeepEmpty, lookup); rec != nil {
+				collectedRecords = append(collectedRecords, rec)
+			}
+		}
+		pendingEmptyRecord = nil
+	}
+
 	for _, sec := range emit.Sections {
+		flushEmptyRecord()
 		if sec.WhenVar != "" && lookup(sec.WhenVar) == "" {
 			continue
 		}
@@ -310,7 +402,11 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			txt := strings.TrimSpace(lookup(sec.TextVar))
 			if txt != "" {
 				if !isTopComposed(sec.TextVar) && !isMarkdownFormattedVar(spec.Vars, nil, sec.TextVar) {
-					txt = escapeMarkdownBlock(txt)
+					if isTopPlainText(sec.TextVar) {
+						txt = escapePlainTextPreservingNewlines(txt)
+					} else {
+						txt = escapeMarkdownBlock(txt)
+					}
 				}
 				h := resolveHeading(nil)
 				if h != "" {
@@ -394,13 +490,19 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			continue
 		}
 
+		if len(sec.EmptyRecordFields) > 0 {
+			pendingEmptyRecord = sec.EmptyRecordFields
+			pendingKeepEmpty = sec.KeepEmptyRecordFields
+			pendingRowsBefore = totalEmittedRows
+		}
+
 		// Gather array items for collection-backed section.
 		var rawArr []map[string]any
 		rawSourceLen := 0
 		hasArray := false
 		if sec.ParallelArrays != nil {
 			hasArray = true
-			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, MaxCollectionItems)
+			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, input.Params, MaxCollectionItems)
 			rawSourceLen = len(rawArr)
 		} else if sec.ObjectEntries != nil {
 			rawArr, rawSourceLen = extractObjectEntries(rootObj, sec.ObjectEntries)
@@ -449,12 +551,29 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			rawSourceLen = len(rawArr)
 		}
 		if len(sec.Sort) > 0 {
-			rawArr = ApplySort(rawArr, sec.Sort)
+			rawArr = ApplySortWithOptions(rawArr, sec.Sort, lookup, opts.Sanitizer)
+		}
+		if sec.Reverse {
+			rawArr = ApplyReverse(rawArr)
+		}
+		// P23 `autoColumns.from: headerRow`: the first row labels the columns and is not a data row.
+		var headerRowObj map[string]any
+		if sec.AutoColumns != nil && sec.AutoColumns.From == AutoColumnsFromHeaderRow && len(rawArr) > 0 {
+			headerRowObj = rawArr[0]
+			rawArr = rawArr[1:]
+			if rawSourceLen > 0 {
+				rawSourceLen--
+			}
 		}
 		if rawSourceLen < len(rawArr) {
 			rawSourceLen = len(rawArr)
 		}
-		totalPreLimitRows += rawSourceLen
+		isRecordOnlySection := len(sec.Columns) == 0 && sec.AutoColumns == nil && sec.SubsectionsArrayPath == "" &&
+			sec.ItemBlockTemplate == "" && sec.ItemTemplate == "" && sec.TreeComments == nil && sec.KVTable == nil &&
+			sec.TextVar == "" && (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0)
+		if !isRecordOnlySection {
+			totalPreLimitRows += rawSourceLen
+		}
 		if sec.MinItems > 0 && len(rawArr) < sec.MinItems {
 			continue
 		}
@@ -479,16 +598,54 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 
 		lim := sec.Limit
-		if lim <= 0 || lim > 500 {
+		limitFromVarZero := false
+		if sec.LimitVar != "" {
+			lim = parseSectionLimitVar(lookup(sec.LimitVar))
+			if lim <= 0 {
+				limitFromVarZero = true
+				if !sec.LimitAfterRequire {
+					continue
+				}
+				lim = 0
+			}
+		} else if lim <= 0 || lim > 500 {
 			lim = 500
 		}
+		// P20 `limitAfterRequire`: every row is evaluated and `limit` / `limitVar` caps the rows that pass requireItemVar.
+		keepLimit := 0
+		keptRows := 0
+		if sec.LimitAfterRequire {
+			keepLimit = lim
+			lim = len(rawArr)
+		}
+		tableRowCap := lim
+		if sec.LimitAfterRequire {
+			tableRowCap = keepLimit
+		}
+		origLim := lim
 		if lim > len(rawArr) {
 			lim = len(rawArr)
 		}
 		sliced := rawArr[:lim]
+		if len(sec.Columns) > 0 && sec.GroupBy == nil && !sec.LimitAfterRequire && sec.RecordLimit > origLim {
+			scanLim := sec.RecordLimit
+			if scanLim > len(rawArr) {
+				scanLim = len(rawArr)
+			}
+			sliced = rawArr[:scanLim]
+		}
+		// `rowNumberVar` (P20 extension, batch 22): the 1-based ordinal of the rows this section keeps, i.e. the rows
+		// that passed requireItemVar and the P20 limit, counted across groups. Set before cells, templates and
+		// records read the row, after itemVars were evaluated (so itemVars never see it).
+		rowOrdinal := 0
+		numberRow := func(itemMap map[string]string) {
+			if sec.RowNumberVar != "" {
+				rowOrdinal++
+				itemMap[sec.RowNumberVar] = strconv.Itoa(rowOrdinal)
+			}
+		}
 
 		secItemVarKeys := sortedMapKeys(sec.ItemVars)
-		secRecordKeys := sortedMapKeys(sec.RecordFields)
 		evalRowMap := func(itemObj map[string]any, idx int) (map[string]string, map[string]bool) {
 			if len(secItemVarKeys) == 0 {
 				return map[string]string{"index1": strconv.Itoa(idx + 1)}, nil
@@ -536,6 +693,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 
 		// Helper to render a slice of rows as a GFM `Columns` table or bullet list (reused by `GroupBy`!).
+		secRecords := 0
 		renderTableRows := func(subset []map[string]any) ([][]string, int) {
 			rows := make([][]string, 0, len(subset))
 			for i, itemObj := range subset {
@@ -554,26 +712,30 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
 					continue
 				}
+				if sec.LimitAfterRequire {
+					keptRows++
+					if keptRows > keepLimit {
+						continue
+					}
+				}
+				numberRow(itemMap)
 				isRowComposed := func(k string) bool {
 					if _, has := itemMap[k]; has {
 						return itemComposed != nil && itemComposed[k]
 					}
 					return isTopComposed(k)
 				}
-				for _, lv := range sec.CollectLinkVars {
-					pushLink(rowLookup(lv))
-				}
-				if len(secRecordKeys) > 0 {
-					rec := make(map[string]any, len(secRecordKeys))
-					for _, rk := range secRecordKeys {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0) && (sec.RecordLimit <= 0 || secRecords < sec.RecordLimit) {
+					if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
+						secRecords++
 					}
+				}
+				if sec.GroupBy == nil && tableRowCap > 0 && len(rows) >= tableRowCap {
+					continue
+				}
+				for _, lv := range sec.CollectLinkVars {
+					pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 				}
 				row := make([]string, len(sec.Columns))
 				for cIdx, col := range sec.Columns {
@@ -584,6 +746,100 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				lastEmittedRow = itemObj
 			}
 			return rows, len(rows)
+		}
+
+		// P7 `autoColumns`: the column keys and headers come from the rows (and an optional labels map).
+		if sec.AutoColumns != nil {
+			ac := sec.AutoColumns
+			var tbl autoColumnsTable
+			if ac.From == AutoColumnsFromHeaderRow {
+				tbl = resolveAutoColumnsHeaderRow(ac, headerRowObj)
+			} else {
+				var docKeys func(map[string]any) []string
+				if ac.usesDocumentOrder() {
+					docKeys = func(row map[string]any) []string {
+						return autoColumnsSourceKeyOrder(sec, rootObj, row, orderedKeysFor)
+					}
+				}
+				tbl = resolveAutoColumnsWithTuple(ac, rawArr, rootObj, docKeys, tupleColOrder[sec.ArrayPath])
+			}
+			// P23 `skipEmptyRows`: blank rows do not use a `limit` slot, so walk every row and stop at the limit.
+			rowSrc := sliced
+			if ac.SkipEmptyRows {
+				rowSrc = rawArr
+			}
+			var rows [][]string
+			acRecords := 0 // P11 `recordLimit` (DSL v2 batch 18: also on autoColumns tables)
+			if len(tbl.keys) > 0 {
+				for i, itemObj := range rowSrc {
+					if ac.SkipEmptyRows && len(rows) >= lim {
+						break
+					}
+					cells, nonEmpty := tbl.cells(ac, itemObj)
+					if ac.SkipEmptyRows && !nonEmpty {
+						continue
+					}
+					itemMap, _ := evalRowMap(itemObj, i)
+					rowLookup := func(k string) string {
+						if v, has := itemMap[k]; has {
+							return v
+						}
+						if _, isRowSpec := sec.ItemVars[k]; !isRowSpec {
+							if fv, hasF := itemObj[k]; hasF {
+								return ScalarToString(fv)
+							}
+						}
+						return lookup(k)
+					}
+					if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
+						continue
+					}
+					for _, lv := range sec.CollectLinkVars {
+						pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
+					}
+					if (ac.Records != nil || len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0) && (sec.RecordLimit <= 0 || acRecords < sec.RecordLimit) {
+						rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts)
+						if ac.Records != nil {
+							if rec == nil {
+								rec = make(map[string]any, len(tbl.keys))
+							}
+							tbl.addRecordFields(ac, itemObj, rec)
+						}
+						if len(rec) > 0 || (ac.Records != nil && ac.Records.KeepEmpty) {
+							if rec == nil {
+								rec = map[string]any{}
+							}
+							collectedRecords = append(collectedRecords, rec)
+							acRecords++
+						}
+					}
+					rows = append(rows, cells)
+					totalEmittedRows++
+					lastEmittedRow = itemObj
+				}
+			}
+			if len(rows) == 0 {
+				if sec.FailIfEmptyRows {
+					return nil, false
+				}
+				continue
+			}
+			emptyStr := "-"
+			if ac.EmptyValue != nil {
+				emptyStr = *ac.EmptyValue
+			}
+			colEmpty := make([]*string, len(tbl.headers))
+			for i := range colEmpty {
+				colEmpty[i] = &emptyStr
+			}
+			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr)), "shownCount": strconv.Itoa(len(rows))})
+			md := formatGFMTableSep(tbl.headers, rows, colEmpty, sec.TableSeparator)
+			if h != "" {
+				renderedSections = append(renderedSections, fmt.Sprintf("## %s\n\n%s", h, md))
+			} else {
+				renderedSections = append(renderedSections, md)
+			}
+			continue
 		}
 
 		// `GroupBy` (`#20`): partitions `sliced` into ordered `### <Group>` sub-tables or sub-lists!
@@ -622,8 +878,14 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 					rows, _ := renderTableRows(grp.Items)
 					if len(rows) > 0 {
-						tbl := formatGFMTableWithEmpty(headers, rows, colEmpty)
-						groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+tbl)
+						tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
+						if grpH == "" {
+							groupBlocks = append(groupBlocks, tbl)
+						} else if sec.GroupBy.CompactHeading {
+							groupBlocks = append(groupBlocks, "### "+grpH+"\n"+tbl)
+						} else {
+							groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+tbl)
+						}
 					}
 				} else if sec.ItemTemplate != "" {
 					var gLines []string
@@ -643,33 +905,41 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
 							continue
 						}
+						numberRow(itemMap)
 						for _, lv := range sec.CollectLinkVars {
-							pushLink(rowLookup(lv))
+							pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 						}
-						if len(secRecordKeys) > 0 {
-							rec := make(map[string]any, len(secRecordKeys))
-							for _, rk := range secRecordKeys {
-								val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
-								if val != "" || sec.KeepEmptyRecordFields {
-									rec[rk] = val
-								}
-							}
-							if len(rec) > 0 {
+						if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+							if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts); rec != nil {
 								collectedRecords = append(collectedRecords, rec)
 							}
 						}
+						blockText := isMarkdownFormattedVar(nil, sec.ItemVars, sec.RequireItemVar)
+						if blockText {
+							indent := strings.Repeat(" ", len(formatItemTemplateLine(sec.ListStyle, "", len(gLines)+1, "")))
+							itemMap[sec.RequireItemVar] = indentMarkdownInListItem(rowLookup(sec.RequireItemVar), indent)
+						}
 						rendered := expandSafeMarkdownTemplate(sec.ItemTemplate, rowLookup, func(k string) bool {
+							if blockText && k == sec.RequireItemVar {
+								return true
+							}
 							if _, has := itemMap[k]; has {
 								return itemComposed[k]
 							}
 							return isTopComposed(k)
 						})
-						gLines = append(gLines, "- "+rendered)
+						gLines = append(gLines, formatItemTemplateLine(sec.ListStyle, "", len(gLines)+1, rendered))
 						totalEmittedRows++
 						lastEmittedRow = itemObj
 					}
 					if len(gLines) > 0 {
-						groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+strings.Join(gLines, "\n"))
+						if grpH == "" {
+							groupBlocks = append(groupBlocks, strings.Join(gLines, "\n"))
+						} else if sec.GroupBy.CompactHeading {
+							groupBlocks = append(groupBlocks, "### "+grpH+"\n"+strings.Join(gLines, "\n"))
+						} else {
+							groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+strings.Join(gLines, "\n"))
+						}
 					}
 				}
 			}
@@ -687,14 +957,18 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				colEmpty[i] = col.EmptyValue
 			}
 			rows, _ := renderTableRows(sliced)
+			if sec.LimitAfterRequire {
+				// P20: the section's pre-limit count is the rows that passed requireItemVar.
+				totalPreLimitRows += keptRows - rawSourceLen
+			}
 			if len(rows) == 0 {
-				if sec.FailIfEmptyRows {
+				if sec.FailIfEmptyRows && !limitFromVarZero {
 					return nil, false
 				}
 				continue
 			}
 			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr)), "shownCount": strconv.Itoa(len(rows))})
-			tbl := formatGFMTableWithEmpty(headers, rows, colEmpty)
+			tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
 			if h != "" {
 				renderedSections = append(renderedSections, fmt.Sprintf("## %s\n\n%s", h, tbl))
 			} else {
@@ -786,6 +1060,14 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				if sec.RequireItemVar != "" && strings.TrimSpace(baseRowLookup(sec.RequireItemVar)) == "" {
 					continue
 				}
+				if sec.LimitAfterRequire {
+					// P20: `limit` / `limitVar` caps the blocks that passed requireItemVar.
+					keptRows++
+					if keptRows > keepLimit {
+						continue
+					}
+				}
+				numberRow(itemMap)
 				isRowComp := func(k string) bool {
 					if _, has := itemMap[k]; has {
 						return itemComposed[k]
@@ -793,17 +1075,10 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					return isTopComposed(k)
 				}
 				for _, lv := range sec.CollectLinkVars {
-					pushLink(baseRowLookup(lv))
+					pushSectionLinkVar(sec.ItemVars, lv, baseRowLookup)
 				}
-				if len(sec.RecordFields) > 0 {
-					rec := make(map[string]any, len(sec.RecordFields))
-					for _, rk := range sortedMapKeys(sec.RecordFields) {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], baseRowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj, input.URL, opts); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -837,8 +1112,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					lastEmittedRow = itemObj
 				}
 			}
+			if sec.LimitAfterRequire {
+				// P20: the section's pre-limit count is the blocks that passed requireItemVar.
+				totalPreLimitRows += keptRows - rawSourceLen
+			}
 			if len(itemBlocks) == 0 {
-				if sec.FailIfEmptyRows {
+				if sec.FailIfEmptyRows && !limitFromVarZero {
 					return nil, false
 				}
 				continue
@@ -858,10 +1137,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				maxInd = 6
 			}
 			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr))})
-			var lines []string
-			if h != "" {
-				lines = append(lines, "## "+h)
-			}
+			var itemLines []string
 			for i, itemObj := range sliced {
 				itemMap, itemComposed := evalRowMap(itemObj, i)
 				baseRowLookup := func(k string) string {
@@ -878,18 +1154,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				if sec.RequireItemVar != "" && strings.TrimSpace(baseRowLookup(sec.RequireItemVar)) == "" {
 					continue
 				}
+				numberRow(itemMap)
 				for _, lv := range sec.CollectLinkVars {
-					pushLink(baseRowLookup(lv))
+					pushSectionLinkVar(sec.ItemVars, lv, baseRowLookup)
 				}
-				if len(sec.RecordFields) > 0 {
-					rec := make(map[string]any, len(sec.RecordFields))
-					for _, rk := range sortedMapKeys(sec.RecordFields) {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], baseRowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj, input.URL, opts); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -906,40 +1176,77 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 				}
 				indent := strings.Repeat("  ", indDepth)
-				if sec.RequireItemVar != "" {
+				blockText := sec.IndentField != "" && isMarkdownFormattedVar(nil, sec.ItemVars, sec.RequireItemVar)
+				if blockText {
+					itemMap[sec.RequireItemVar] = indentMarkdownInListItem(baseRowLookup(sec.RequireItemVar), indent+"  ")
+				} else if sec.RequireItemVar != "" {
 					itemMap[sec.RequireItemVar] = collapseNewlinesWithIndent(baseRowLookup(sec.RequireItemVar), indent+"  ")
 				}
 				rendered := expandSafeMarkdownTemplate(sec.ItemTemplate, baseRowLookup, func(k string) bool {
+					if blockText && k == sec.RequireItemVar {
+						return true
+					}
 					if _, has := itemMap[k]; has {
 						return itemComposed[k]
 					}
 					return isTopComposed(k)
 				})
-				lines = append(lines, fmt.Sprintf("%s- %s", indent, rendered))
+				itemLines = append(itemLines, formatItemTemplateLine(sec.ListStyle, indent, len(itemLines)+1, rendered))
 				totalEmittedRows++
 				lastEmittedRow = itemObj
 			}
-			minLines := 1
-			if h != "" {
-				minLines = 2
-			}
-			if len(lines) >= minLines {
-				renderedSections = append(renderedSections, strings.Join(lines, "\n"))
+			if len(itemLines) > 0 {
+				body := strings.Join(itemLines, "\n")
+				if h != "" {
+					sep := "\n"
+					if sec.ListStyle != "" {
+						sep = "\n\n"
+					}
+					renderedSections = append(renderedSections, "## "+h+sep+body)
+				} else {
+					renderedSections = append(renderedSections, body)
+				}
 			} else if sec.FailIfEmptyRows {
 				return nil, false
 			}
+			continue
 		}
-	}
 
-	if len(emit.RecordFields) > 0 && len(collectedRecords) == 0 {
-		rec := make(map[string]any, len(emit.RecordFields))
-		for _, rk := range sortedMapKeys(emit.RecordFields) {
-			val := strings.TrimSpace(expandPlainTemplate(emit.RecordFields[rk], lookup))
-			if val != "" || emit.KeepEmptyRecordFields {
-				rec[rk] = val
+		if isRecordOnlySection {
+			keptRecs := 0
+			for i, itemObj := range rawArr {
+				if origLim > 0 && keptRecs >= origLim {
+					break
+				}
+				itemMap, _ := evalRowMap(itemObj, i)
+				rowLookup := func(k string) string {
+					if v, has := itemMap[k]; has {
+						return v
+					}
+					if _, isRowSpec := sec.ItemVars[k]; !isRowSpec {
+						if fv, hasF := itemObj[k]; hasF {
+							return ScalarToString(fv)
+						}
+					}
+					return lookup(k)
+				}
+				if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
+					continue
+				}
+				for _, lv := range sec.CollectLinkVars {
+					pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
+				}
+				if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts); rec != nil {
+					collectedRecords = append(collectedRecords, rec)
+					keptRecs++
+				}
 			}
 		}
-		if len(rec) > 0 {
+	}
+	flushEmptyRecord()
+
+	if (len(emit.RecordFields) > 0 || len(emit.RecordTypes) > 0) && len(collectedRecords) == 0 {
+		if rec := buildRecordWithOpts(emit.RecordFields, emit.RecordTypes, emit.KeepEmptyRecordFields, lookup, rootObj, input.URL, opts); rec != nil {
 			collectedRecords = append(collectedRecords, rec)
 		}
 	}
@@ -947,12 +1254,17 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	var pagDoc Document
 	pagDoc.Records = collectedRecords
 	if emit.Pagination != nil {
-		applyPaginationMeta(&pagDoc, emit.Pagination, rootObj, totalEmittedRows, totalPreLimitRows, lastEmittedRow)
+		applyPaginationMeta(&pagDoc, emit.Pagination, rootObj, totalEmittedRows, totalPreLimitRows, lastEmittedRow, lookup)
 		if pagDoc.Returned != nil {
 			resolved["_returned"] = strconv.Itoa(*pagDoc.Returned)
+		} else if pagDoc.Pagination != nil {
+			resolved["_returned"] = strconv.Itoa(pagDoc.Pagination.Returned)
 		}
 		if pagDoc.Total != nil {
 			resolved["_total"] = strconv.Itoa(*pagDoc.Total)
+		}
+		if pagDoc.NextCursor != "" {
+			resolved["_nextCursor"] = pagDoc.NextCursor
 		}
 	} else {
 		retCount := totalEmittedRows
@@ -968,6 +1280,16 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		title = strings.ReplaceAll(title, "{_returned}", resolved["_returned"])
 		title = strings.ReplaceAll(title, "{_total}", resolved["_total"])
 		title = sanitizeMetaField(title, opts.Sanitizer)
+	}
+	// P16: the H1 text, when emit.headingTemplate expands to something other than empty.
+	heading := title
+	if emit.HeadingTemplate != "" {
+		h := expandPlainTemplate(emit.HeadingTemplate, titleLookup)
+		h = strings.ReplaceAll(h, "{_returned}", resolved["_returned"])
+		h = strings.ReplaceAll(h, "{_total}", resolved["_total"])
+		if h = sanitizeMetaField(h, opts.Sanitizer); h != "" {
+			heading = h
+		}
 	}
 
 	var metaParts []string
@@ -1028,6 +1350,10 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			}
 		}
 	}
+	bulletSep := "\n"
+	if emit.BulletsAsBlocks {
+		bulletSep = "\n\n"
+	}
 
 	if spec.Guard != nil && len(spec.Guard.RequireBulletsOrVars) > 0 && len(bulletLines) == 0 {
 		hasAnyVar := false
@@ -1055,7 +1381,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	footerItalic := ""
 	if emit.FooterItalicTemplate != "" && (emit.FooterItalicWhenVar == "" || lookup(emit.FooterItalicWhenVar) != "") {
 		rawFooter := expandInline(emit.FooterItalicTemplate)
-		footerItalic = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`).Replace(rawFooter)
+		footerItalic = footerItalicReplacer.Replace(rawFooter)
 	}
 
 	intro := ""
@@ -1088,8 +1414,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	if emit.BlockOrder == "dom" {
 		bodyStartsH1 := strings.HasPrefix(bodyText, "# ")
 		h1Line := ""
-		if title != "" {
-			h1Line = "# " + escapeMarkdownBrackets(title)
+		if heading != "" {
+			h1Line = "# " + escapeUnescapedMarkdownBrackets(heading)
 		}
 		if blockquote != "" {
 			if bodyStartsH1 {
@@ -1118,7 +1444,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			blocks = append(blocks, intro)
 		}
 		if len(bulletLines) > 0 {
-			blocks = append(blocks, strings.Join(bulletLines, "\n"))
+			blocks = append(blocks, strings.Join(bulletLines, bulletSep))
 		}
 		blocks = append(blocks, kvBlocks...)
 		if bodyText != "" {
@@ -1151,8 +1477,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	} else {
 		onlyBodyAlreadyTitled := bodyText != "" && strings.HasPrefix(bodyText, "# ") &&
 			len(metaParts) == 0 && blockquote == "" && intro == "" && len(bulletLines) == 0 && len(kvBlocks) == 0 && len(renderedSections) == 0
-		if !onlyBodyAlreadyTitled && title != "" {
-			blocks = append(blocks, "# "+escapeMarkdownBrackets(title))
+		if !onlyBodyAlreadyTitled && heading != "" {
+			blocks = append(blocks, "# "+escapeUnescapedMarkdownBrackets(heading))
 		}
 		if len(metaParts) > 0 {
 			joinedMeta := strings.Join(metaParts, " · ")
@@ -1172,7 +1498,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			blocks = append(blocks, intro)
 		}
 		if len(bulletLines) > 0 {
-			blocks = append(blocks, strings.Join(bulletLines, "\n"))
+			blocks = append(blocks, strings.Join(bulletLines, bulletSep))
 		}
 		blocks = append(blocks, kvBlocks...)
 		if bodyText != "" {
@@ -1193,22 +1519,37 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			pushLink(l)
 		}
 	}
+	for _, l := range s1.varLinks {
+		pushLink(l)
+	}
 	for _, lv := range emit.LinksVars {
-		pushLink(lookup(lv))
+		got := lookup(lv)
+		// P5: a var that joins an `each` or a `[*]` fan-out contributes each joined item as its own link.
+		if vs, has := spec.Vars[lv]; has && vs.Join != "" && (vs.Each != nil || varHasFanOutPath(vs)) {
+			for _, item := range strings.Split(got, vs.Join) {
+				pushLink(item)
+			}
+			continue
+		}
+		pushLink(got)
 	}
 	for _, lt := range emit.LinkTemplates {
 		pushLink(expandPlainTemplate(lt, lookup))
 	}
 
 	doc := &Document{
-		Title:      title,
-		Markdown:   strings.Join(blocks, "\n\n"),
-		Links:      links,
-		Records:    collectedRecords,
+		Title:    title,
+		Markdown: strings.Join(blocks, "\n\n"),
+		Links:    links,
+		Records:  collectedRecords,
+
+		ReplaceLinks: emit.ReplaceLinks,
+
 		Total:      pagDoc.Total,
 		Returned:   pagDoc.Returned,
 		Truncated:  pagDoc.Truncated,
 		NextCursor: pagDoc.NextCursor,
+		Pagination: pagDoc.Pagination,
 	}
 	if emit.DescriptionTemplate != "" {
 		doc.Description = expandPlainTemplate(emit.DescriptionTemplate, lookup)
@@ -1329,10 +1670,16 @@ func renderKVTableBlock(
 	return tbl
 }
 
-func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]any, returnedCount int, preLimitCount int, lastRow map[string]any) {
+func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]any, returnedCount int, preLimitCount int, lastRow map[string]any, lookup func(string) string) {
 	ret := returnedCount
 	if ret == 0 && len(doc.Records) > 0 {
 		ret = len(doc.Records)
+	}
+	if pag.ReturnedVar != "" && lookup != nil {
+		// P7: a computed returned count (e.g. one dataset record whose page also renders a distributions table).
+		if rf, ok := ValueToFloat(strings.TrimSpace(lookup(pag.ReturnedVar))); ok && rf >= 0 && rf < 2147483647 {
+			ret = int(math.Round(rf))
+		}
 	}
 	doc.Returned = &ret
 
@@ -1345,8 +1692,19 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		}
 		hasTotal = true
 	}
-	if pag.TotalPath != "" {
-		if tf, ok := ValueToFloat(GetByDotPath(rootObj, pag.TotalPath)); ok && tf >= 0 {
+	if pag.TotalPath != "" || (pag.TotalVar != "" && lookup != nil) {
+		var totalVal any
+		if pag.TotalPath != "" {
+			totalVal = GetByDotPath(rootObj, pag.TotalPath)
+			if arr, isArr := totalVal.([]any); isArr {
+				// An array at totalPath contributes its length (e.g. `results` when no count field exists).
+				totalVal = len(arr)
+			}
+		} else if s := strings.TrimSpace(lookup(pag.TotalVar)); s != "" {
+			// PRIMITIVES-RFC P2: a computed total (e.g. `math max` over a meta total and `lenOf`).
+			totalVal = s
+		}
+		if tf, ok := ValueToFloat(totalVal); ok && tf >= 0 && !math.IsInf(tf, 0) {
 			const maxSafePaginationInt = 2147483647 // cross-arch deterministic ceiling (`amd64` + 32-bit `wasm`)
 			var cand int
 			if tf >= maxSafePaginationInt {
@@ -1364,15 +1722,40 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		tot = *pag.DefaultTotal
 		hasTotal = true
 	}
+	forceTrunc := pag.TruncatedVar != "" && lookup != nil && strings.TrimSpace(lookup(pag.TruncatedVar)) != ""
 	if hasTotal {
 		doc.Total = &tot
-		trunc := tot > ret
+		trunc := tot > ret || forceTrunc
+		if pag.PageSize > 0 {
+			// PRIMITIVES-RFC P21: truncated means the total exceeds what one page can hold (or truncatedVar is set).
+			trunc = tot > pag.PageSize || ret > pag.PageSize || forceTrunc
+		}
 		if trunc || !pag.OmitFalseTruncated {
 			doc.Truncated = &trunc
 		}
+	} else if forceTrunc {
+		trunc := true
+		doc.Truncated = &trunc
+	}
+	if pag.OmitTruncated {
+		doc.Truncated = nil
+	}
+	if pag.TotalOnly {
+		// PRIMITIVES-RFC P9 enabling option: a page that knows its total but reports no returned count
+		// (and so no truncation). ValidatePagination rejects the returned/truncation options alongside it.
+		doc.Returned = nil
+		doc.Truncated = nil
+	}
+	if pag.OnlyWhenTruncated && (doc.Truncated == nil || !*doc.Truncated) {
+		doc.Total = nil
+		doc.Returned = nil
+		doc.Truncated = nil
+		return
 	}
 	if pag.NextCursorPath != "" {
 		doc.NextCursor = sanitizeMetaField(ScalarToString(GetByDotPath(rootObj, pag.NextCursorPath)), nil)
+	} else if pag.NextCursorVar != "" && lookup != nil {
+		doc.NextCursor = sanitizeMetaField(strings.TrimSpace(lookup(pag.NextCursorVar)), nil)
 	} else if doc.Truncated != nil && *doc.Truncated {
 		switch pag.CursorMode {
 		case "id":
@@ -1381,6 +1764,37 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 			}
 		case "offset":
 			doc.NextCursor = strconv.Itoa(ret)
+		}
+	}
+	if pi := pag.PageInfo; pi != nil {
+		isTrunc := doc.Truncated != nil && *doc.Truncated
+		if !pi.OnlyWhenTruncated || isTrunc {
+			page := 1
+			if pi.PageVar != "" && lookup != nil {
+				if pf, ok := ValueToFloat(strings.TrimSpace(lookup(pi.PageVar))); ok && pf >= 1 && pf <= 1_000_000 {
+					page = int(math.Round(pf))
+				}
+			}
+			limit := pi.Limit
+			if pi.LimitVar != "" && lookup != nil {
+				if lf, ok := ValueToFloat(strings.TrimSpace(lookup(pi.LimitVar))); ok && lf >= 1 && lf <= MaxCollectionItems {
+					limit = int(math.Round(lf))
+				}
+			}
+			nextURL := ""
+			if pi.NextURLVar != "" && lookup != nil {
+				nextURL = strings.TrimSpace(lookup(pi.NextURLVar))
+			}
+			doc.Pagination = &PagePagination{
+				Page:     page,
+				Returned: ret,
+				Limit:    limit,
+				HasMore:  isTrunc || nextURL != "",
+				NextURL:  nextURL,
+			}
+		}
+		if !hasTotal && !forceTrunc && pag.NextCursorPath == "" && pag.NextCursorVar == "" && pag.CursorMode == "" {
+			doc.Returned = nil
 		}
 	}
 }
@@ -1396,7 +1810,12 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 	emptyStr := cellEmptyDefault(col)
 	if col.Template != "" {
 		if col.Code {
-			rendered := stripInvisibleSmugglingChars(strings.TrimSpace(expandPlainTemplate(col.Template, lookup)))
+			rendered := stripInvisibleSmugglingChars(strings.TrimSpace(expandPlainTemplate(col.Template, func(k string) string {
+				if isComposedVar != nil && isComposedVar(k) {
+					return unescapeMarkdownInCode(lookup(k))
+				}
+				return lookup(k)
+			})))
 			if rendered == "" {
 				return emptyStr
 			}
@@ -1407,7 +1826,7 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 			if mid > 2 && strings.Index(col.Template[mid+4:], "}") == len(col.Template)-(mid+4)-2 {
 				labelVar := col.Template[2:mid]
 				urlVar := col.Template[mid+4 : len(col.Template)-2]
-				lTxt := escapeMarkdownBrackets(strings.TrimSpace(lookup(labelVar)))
+				lTxt := escapeUnescapedMarkdownBrackets(strings.TrimSpace(lookup(labelVar)))
 				uTxt := strings.TrimSpace(lookup(urlVar))
 				if isSafePublicHTTPSURL(uTxt, hooks) {
 					cell := "[" + lTxt + "](" + sanitizeLinkURLVal(uTxt) + ")"
@@ -1452,6 +1871,9 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 	val := ""
 	for _, p := range col.Paths {
 		raw := GetByDotPath(itemObj, p)
+		if raw != nil && PathHasFanOut(p) {
+			raw = FirstNonEmptyPathValue(raw) // P5: a fan-out in a column path yields its first non-empty value
+		}
 		if raw == nil {
 			continue
 		}
@@ -1558,11 +1980,11 @@ func checkVarMarkdownFormatted(topVars, itemVars map[string]VarSpec, varName str
 	if !ok {
 		return false
 	}
-	if spec.MarkdownFormatted || spec.Format == "html_to_md" || spec.Format == "se_markdown" || len(spec.CSSHTMLToMd) > 0 {
+	if spec.MarkdownFormatted || spec.Format == "html_to_md" || spec.Format == "se_markdown" || len(spec.CSSHTMLToMd) > 0 || spec.MainContentMd {
 		return true
 	}
 	for _, st := range spec.Steps {
-		if st.Op == "htmlToMd" {
+		if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode != "") {
 			return true
 		}
 	}
@@ -1613,14 +2035,33 @@ func expandPlainTemplate(tmpl string, lookup func(string) string) string {
 	return sb.String()
 }
 
+// inlineCodeValReplacer and markdownBracketReplacer are built once: strings.Replacer is safe for concurrent
+// use, and building one per call was the largest single allocation source on table-heavy routes.
+var inlineCodeValReplacer = strings.NewReplacer(
+	"`", "'",
+	"\r", " ",
+	"\n", " ",
+	"|", "&#124;",
+)
+
 func sanitizeInlineCodeVal(val string) string {
-	return strings.NewReplacer(
-		"`", "'",
-		"\r", " ",
-		"\n", " ",
-		"|", "&#124;",
-	).Replace(val)
+	return inlineCodeValReplacer.Replace(val)
 }
+
+// unescapeMarkdownInCode undoes the escapes of plainField mode escapeMarkdown for a value that goes into a code span,
+// where Markdown shows a backslash or an entity as it is written. An escaped backtick becomes an apostrophe, so page
+// text cannot close the span. A bare backtick is one the spec wrote, as in a list joined with "`, `", and stays.
+func unescapeMarkdownInCode(val string) string {
+	if !strings.ContainsAny(val, "\\&") {
+		return val
+	}
+	return codeSpanUnescaper.Replace(val)
+}
+
+var codeSpanUnescaper = strings.NewReplacer(
+	"\\`", "'", `\[`, "[", `\]`, "]", `\(`, "(", `\*`, "*", `\_`, "_", `\~`, "~", `\#`, "#",
+	"&lt;", "<", "&gt;", ">", "&amp;", "&",
+)
 
 func percentEncodeUnsafeURLChars(urlStr string) string {
 	needsEncode := false
@@ -1670,7 +2111,7 @@ func percentEncodeUnsafeURLChars(urlStr string) string {
 }
 
 func sanitizeLinkURLVal(val string) string {
-	cleaned := strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "%20").Replace(strings.TrimSpace(val))
+	cleaned := urlWhitespaceReplacer.Replace(strings.TrimSpace(val))
 	return percentEncodeUnsafeURLChars(cleaned)
 }
 
@@ -1687,7 +2128,7 @@ func expandSafeMarkdownTemplate(tmpl string, lookup func(string) string, isCompo
 				expanded := expandPlainTemplate(inner, func(k string) string {
 					v := lookup(k)
 					if isComposedVar != nil && isComposedVar(k) {
-						return v
+						return unescapeMarkdownInCode(v)
 					}
 					return sanitizeInlineCodeVal(v)
 				})
@@ -1793,7 +2234,7 @@ func expandDomPlainSegment(seg string, lookup func(string) string) string {
 		}
 		pos = absClose + 1
 	}
-	return strings.NewReplacer("\r", " ", "\n", " ").Replace(sb.String())
+	return lineBreakToSpaceReplacer.Replace(sb.String())
 }
 
 func expandDomBulletTemplate(tmpl string, lookup func(string) string) string {
@@ -1843,15 +2284,16 @@ func isBackslashEscapedAt(s string, idx int) bool {
 }
 
 func escapeMarkdownBrackets(val string) string {
-	clean := neutralizeUnsafeMarkdownLinksLinear(val)
-	return strings.NewReplacer(
-		"\r", " ",
-		"\n", " ",
-		"](", `\]\(`,
-		"[", `\[`,
-		"]", `\]`,
-	).Replace(clean)
+	return markdownBracketReplacer.Replace(neutralizeUnsafeMarkdownLinksLinear(val))
 }
+
+var markdownBracketReplacer = strings.NewReplacer(
+	"\r", " ",
+	"\n", " ",
+	"](", `\]\(`,
+	"[", `\[`,
+	"]", `\]`,
+)
 
 func escapeUnescapedMarkdownBrackets(val string) string {
 	clean := val
@@ -1899,11 +2341,7 @@ func escapePlainTextPreservingNewlines(val string) string {
 	lines := strings.Split(norm, "\n")
 	for i, line := range lines {
 		escaped := neutralizeUnsafeMarkdownLinksLinear(line)
-		escaped = strings.NewReplacer(
-			"](", `\]\(`,
-			"[", `\[`,
-			"]", `\]`,
-		).Replace(escaped)
+		escaped = bracketOnlyReplacer.Replace(escaped)
 		escaped = strings.ReplaceAll(escaped, "<", "&lt;")
 		trimmedLeft := strings.TrimLeft(escaped, " \t")
 		if strings.HasPrefix(trimmedLeft, "#") {
@@ -1913,6 +2351,48 @@ func escapePlainTextPreservingNewlines(val string) string {
 		lines[i] = escaped
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+// indentMarkdownInListItem places Markdown of several blocks inside a list item: blank lines stay, every other line gets
+// indent. A block that cannot start in the middle of a line (a list, a quote, a table) starts after a blank one. Fenced code
+// becomes code spans, because the page sanitizer trusts a fence only outside lists.
+func indentMarkdownInListItem(md, indent string) string {
+	md = strings.TrimSpace(fencesToCodeSpans(strings.ReplaceAll(md, "\r", "")))
+	if md == "" {
+		return ""
+	}
+	var out strings.Builder
+	out.Grow(len(md) + 64)
+	if startsMarkdownBlock(md) {
+		out.WriteString("\n\n" + indent)
+	}
+	for rest, first := md, true; ; first = false {
+		line, after, more := strings.Cut(rest, "\n")
+		if !first && strings.TrimSpace(line) != "" {
+			out.WriteString(indent)
+		}
+		out.WriteString(line)
+		if !more {
+			return out.String()
+		}
+		out.WriteByte('\n')
+		rest = after
+	}
+}
+
+// startsMarkdownBlock reports whether md opens with a list, a quote, a heading or a table.
+func startsMarkdownBlock(md string) bool {
+	switch md[0] {
+	case '>', '#', '|':
+		return true
+	case '-', '*', '+':
+		return len(md) > 1 && md[1] == ' '
+	}
+	digits := 0
+	for digits < len(md) && digits < 10 && md[digits] >= '0' && md[digits] <= '9' {
+		digits++
+	}
+	return digits > 0 && strings.HasPrefix(md[digits:], ". ")
 }
 
 func collapseNewlinesWithIndent(s, indent string) string {
@@ -1937,22 +2417,23 @@ func collapseNewlinesWithIndent(s, indent string) string {
 	return out.String()
 }
 
-func escapeGFMCellWithEmpty(val string, maxLen int, emptyFallback string) string {
-	if maxLen <= 0 {
-		maxLen = 180
-	}
+func normalizeGFMCell(val string) string {
 	clean := stripInvisibleSmugglingChars(val)
 	clean = strings.ReplaceAll(clean, "\r", " ")
 	clean = strings.ReplaceAll(clean, "\n", " ")
 	clean = strings.ReplaceAll(clean, "|", "\\|")
-	clean = strings.Join(strings.Fields(clean), " ")
+	return strings.Join(strings.Fields(clean), " ")
+}
+
+func escapeGFMCellWithEmpty(val string, maxLen int, emptyFallback string) string {
+	if maxLen <= 0 {
+		maxLen = 180
+	}
+	clean := normalizeGFMCell(val)
 	if clean == "" {
 		return emptyFallback
 	}
-	if utf8.RuneCountInString(clean) > maxLen {
-		return sliceUTF16UnitsMax(clean, maxLen-1) + "…"
-	}
-	return clean
+	return CutTableCell(clean, maxLen)
 }
 
 func escapeGFMCell(val string, maxLen int) string {
@@ -1964,6 +2445,19 @@ func formatGFMTable(headers []string, rows [][]string) string {
 }
 
 func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*string) string {
+	return formatGFMTableSep(headers, rows, colEmpty, "")
+}
+
+// TableSeparatorCompact renders the header separator row as `|---|---|` instead of the default `| --- | --- |`.
+// TableSeparatorCompactTrailingSpace renders `|---|---|` with ` | ` row line endings (`| A | B | `) for legacy GFM byte parity.
+const (
+	TableSeparatorCompact              = "compact"
+	TableSeparatorCompactTrailingSpace = "compactTrailingSpace"
+)
+
+// formatGFMTableSep renders a GFM table; `separator` is "", TableSeparatorCompact, or TableSeparatorCompactTrailingSpace.
+// A cell longer than 180 characters is cut without breaking its links (CutTableCell).
+func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, separator string) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
 	}
@@ -1973,9 +2467,17 @@ func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*stri
 		headCells[i] = escapeGFMCell(h, 80)
 		sepCells[i] = "---"
 	}
+	rowTail := " |"
+	if separator == TableSeparatorCompactTrailingSpace {
+		rowTail = " | "
+	}
 	lines := make([]string, 0, len(rows)+2)
-	lines = append(lines, "| "+strings.Join(headCells, " | ")+" |")
-	lines = append(lines, "| "+strings.Join(sepCells, " | ")+" |")
+	lines = append(lines, "| "+strings.Join(headCells, " | ")+rowTail)
+	if separator == TableSeparatorCompact || separator == TableSeparatorCompactTrailingSpace {
+		lines = append(lines, "|"+strings.Join(sepCells, "|")+"|")
+	} else {
+		lines = append(lines, "| "+strings.Join(sepCells, " | ")+" |")
+	}
 	for _, r := range rows {
 		cells := make([]string, len(headers))
 		for i := range headers {
@@ -1989,7 +2491,7 @@ func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*stri
 			}
 			cells[i] = escapeGFMCellWithEmpty(v, 180, emptyDef)
 		}
-		lines = append(lines, "| "+strings.Join(cells, " | ")+" |")
+		lines = append(lines, "| "+strings.Join(cells, " | ")+rowTail)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -2089,9 +2591,19 @@ func firstMarkdownH1(s string) string {
 	return ""
 }
 
+// convertMarkdownBodyHTML runs the host's ConvertMarkdownHTML hook over a Markdown document body (README / model
+// card), turning embedded raw HTML into Markdown before the route's Markdown sanitizer escapes what is left.
+func convertMarkdownBodyHTML(md string, hooks *SanitizerHooks) string {
+	if hooks == nil || hooks.ConvertMarkdownHTML == nil {
+		return md
+	}
+	return hooks.ConvertMarkdownHTML(md)
+}
+
 func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHooks) *Document {
 	norm := strings.ReplaceAll(rawMd, "\r\n", "\n")
 	if !strings.HasPrefix(norm, "---\n") {
+		norm = convertMarkdownBodyHTML(norm, hooks)
 		title := firstMarkdownH1(norm)
 		if title == "" {
 			title = fallbackTitle
@@ -2107,6 +2619,7 @@ func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHook
 	windowEnd := minInt(len(norm), 8012)
 	closeRel := strings.Index(norm[4:windowEnd], "\n---\n")
 	if closeRel < 0 {
+		norm = convertMarkdownBodyHTML(norm, hooks)
 		title := firstMarkdownH1(norm)
 		if title == "" {
 			title = fallbackTitle
@@ -2124,7 +2637,7 @@ func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHook
 	for afterFM < len(norm) && norm[afterFM] == '\n' {
 		afterFM++
 	}
-	body := strings.TrimSpace(norm[afterFM:])
+	body := strings.TrimSpace(convertMarkdownBodyHTML(norm[afterFM:], hooks))
 
 	type kvPair struct{ k, v string }
 	var kvPairs []kvPair
@@ -2242,14 +2755,57 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	doc.Markdown = sanitizeMarkdownBody(doc.Markdown, hooks)
 	for _, rec := range doc.Records {
 		for k, v := range rec {
-			if sv, ok := v.(string); ok && sv != "" {
-				cleaned := enforceStandaloneRecordStringInvariants(sv)
+			switch tv := v.(type) {
+			case string:
+				if tv != "" {
+					cleaned := enforceStandaloneRecordStringInvariants(tv)
+					if cleaned == "" {
+						delete(rec, k)
+					} else {
+						rec[k] = cleaned
+					}
+				}
+			case defaultEmptyString:
+				rec[k] = enforceStandaloneRecordStringInvariants(string(tv))
+			case multilineRecordString:
+				cleaned := enforceMultilineRecordStringInvariants(string(tv))
 				if cleaned == "" {
 					delete(rec, k)
 				} else {
 					rec[k] = cleaned
 				}
+			case defaultEmptyArray:
+				cleaned := sanitizeRecordArray([]any(tv))
+				if cleaned == nil {
+					cleaned = []any{}
+				}
+				rec[k] = cleaned
+			case []any:
+				if cleaned := sanitizeRecordArray(tv); len(cleaned) > 0 {
+					rec[k] = cleaned
+				} else {
+					delete(rec, k)
+				}
+			case defaultEmptyMap:
+				m := map[string]any(tv)
+				sanitizeRecordObject(m)
+				if m == nil {
+					m = map[string]any{}
+				}
+				rec[k] = m
+			case map[string]any:
+				if !sanitizeRecordObject(tv) {
+					delete(rec, k)
+				}
 			}
+		}
+	}
+	if doc.Pagination != nil && doc.Pagination.NextURL != "" {
+		cleanNext := strings.TrimSpace(doc.Pagination.NextURL)
+		if isSafePublicHTTPSURL(cleanNext, hooks) {
+			doc.Pagination.NextURL = cleanNext
+		} else {
+			doc.Pagination.NextURL = ""
 		}
 	}
 
@@ -2419,7 +2975,7 @@ func enforceStandaloneMetaInvariants(s string) string {
 		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
 		return clean
 	}
-	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
+	clean = recordStringReplacer.Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.Join(strings.Fields(clean), " ")
 }
@@ -2432,7 +2988,7 @@ func enforceStandaloneRecordStringInvariants(s string) string {
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "\uFFFD")
 	}
-	clean := stripInvisibleSmugglingChars(s)
+	clean := DecodeRecordAmpersand(stripInvisibleSmugglingChars(s))
 	if hasExecutableURISchemePrefix(clean) {
 		return ""
 	}
@@ -2441,9 +2997,42 @@ func enforceStandaloneRecordStringInvariants(s string) string {
 		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
 		return clean
 	}
-	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
+	clean = recordStringReplacer.Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.Join(strings.Fields(clean), " ")
+}
+
+func enforceMultilineRecordStringInvariants(s string) string {
+	if s == "" {
+		return ""
+	}
+	s = truncateUTF8BytesSafe(s, MaxScalarOutputBytes)
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "\uFFFD")
+	}
+	clean := DecodeRecordAmpersand(stripInvisibleSmugglingChars(s))
+	if hasExecutableURISchemePrefix(clean) {
+		return ""
+	}
+	if strings.IndexByte(clean, '<') < 0 &&
+		strings.IndexByte(clean, '\r') < 0 &&
+		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
+		return strings.TrimSpace(clean)
+	}
+	clean = multilineRecordStringReplacer.Replace(clean)
+	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
+	return strings.TrimSpace(clean)
+}
+
+func formatItemTemplateLine(listStyle, indent string, ordinal int, rendered string) string {
+	switch listStyle {
+	case ListStyleOrdered:
+		return indent + strconv.Itoa(ordinal) + ". " + rendered
+	case ListStyleNone:
+		return indent + rendered
+	default: // "" or ListStyleBullet
+		return indent + "- " + rendered
+	}
 }
 
 func decodeSafeProseEntitiesPreservingLt(s string) string {
@@ -2487,7 +3076,8 @@ func decodeSafeProseEntitiesPreservingLt(s string) string {
 }
 
 // stripInvisibleSmugglingChars removes NUL bytes, ASCII control chars (except \t/\r/\n), ANSI CSI escape
-// sequences (`\x1b[...]`), Unicode BiDi overrides, zero-width / Variation Selector / Tag smuggling runes in O(n).
+// sequences (`\x1b[...]`), Unicode BiDi overrides, zero-width / supplementary Variation Selector / Tag smuggling runes
+// in O(n).
 func stripInvisibleSmugglingChars(s string) string {
 	if s == "" {
 		return ""
@@ -2557,6 +3147,10 @@ func stripInvisibleSmugglingChars(s string) string {
 	return sb.String()
 }
 
+// isSmugglingOrInvisibleRune reports runes the v2 emitter drops. BMP variation selectors U+FE00..U+FE0F are kept, as
+// in the v1 sanitizer (`stripInvisibleSmugglingCharsGo`): they select emoji vs text presentation (`⚠️` is
+// U+26A0 U+FE0F), and dropping them made `dsl: 2` output differ from `dsl: 1` on live pages. The supplementary
+// selectors U+E0100..U+E01EF are still dropped below.
 func isSmugglingOrInvisibleRune(r rune) bool {
 	if r == 0x00AD || r == 0x034F || r == 0x061C ||
 		r == 0x115F || r == 0x1160 || r == 0x3164 || r == 0xFFA0 ||
@@ -2565,7 +3159,6 @@ func isSmugglingOrInvisibleRune(r rune) bool {
 		(r >= 0x202A && r <= 0x202E) ||
 		(r >= 0x2060 && r <= 0x206F) ||
 		r == 0xFEFF ||
-		(r >= 0xFE00 && r <= 0xFE0F) ||
 		(r >= 0xFFF9 && r <= 0xFFFB) ||
 		(r >= 0xE0000 && r <= 0xE01EF) {
 		return true
@@ -2629,9 +3222,9 @@ func stripTagsInlineLinear(input string) string {
 					quote = 0
 				}
 			} else {
-				if c == '"' && !noCloseDouble {
+				if c == '"' && !noCloseDouble && htmlquote.OpensValue(input, j) {
 					quote = '"'
-				} else if c == '\'' && !noCloseSingle {
+				} else if c == '\'' && !noCloseSingle && htmlquote.OpensValue(input, j) {
 					quote = '\''
 				} else if c == '>' {
 					break
@@ -3060,11 +3653,7 @@ func scanLinkDestinationBounds(prose string, start int, inlineParen bool) (dest 
 	for p < n && prose[p] > ' ' {
 		p++
 	}
-	lineEnd := p
-	for lineEnd < n && prose[lineEnd] != '\n' {
-		lineEnd++
-	}
-	return prose[start:p], lineEnd, -1
+	return prose[start:p], p, -1
 }
 
 func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
@@ -3174,7 +3763,11 @@ func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
 					}
 					out.WriteString(prose[last : i+1])
 					out.WriteString(": #")
-					i = tokEnd
+					// Find the line end only here: doing it for every `]:` made one long line of them quadratic.
+					i = n
+					if nlPos := strings.IndexByte(prose[min(tokEnd, n):], '\n'); nlPos >= 0 {
+						i = tokEnd + nlPos
+					}
 					last = i
 					continue
 				}
@@ -3251,3 +3844,39 @@ func isSafePublicHTTPSStandalone(raw string) bool {
 	tld := labels[len(labels)-1]
 	return !isAllASCIIDigits(tld)
 }
+
+// parseSectionLimitVar parses a Stage 3 section `limitVar` string into 0..500 without 32-bit overflow.
+// Positive numbers > 500 clamp to 500; <= 0, NaN, Inf or non-numeric strings return 0 (skip rendering rows).
+func parseSectionLimitVar(raw string) int {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0
+	}
+	if n, err := strconv.Atoi(s); err == nil {
+		if n <= 0 {
+			return 0
+		}
+		if n > 500 {
+			return 500
+		}
+		return n
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
+		return 0
+	}
+	if f >= 500 {
+		return 500
+	}
+	return int(f)
+}
+
+// Constant replacers used on per-call emit paths; strings.Replacer is safe for concurrent use.
+var (
+	footerItalicReplacer          = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`)
+	urlWhitespaceReplacer         = strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "%20")
+	lineBreakToSpaceReplacer      = strings.NewReplacer("\r", " ", "\n", " ")
+	bracketOnlyReplacer           = strings.NewReplacer("](", `\]\(`, "[", `\[`, "]", `\]`)
+	recordStringReplacer          = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;")
+	multilineRecordStringReplacer = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\t", " ", "<", "&lt;")
+)

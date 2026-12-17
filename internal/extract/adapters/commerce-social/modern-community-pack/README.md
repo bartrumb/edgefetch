@@ -5,7 +5,7 @@ Extracts community discussions, authors, and timestamps from Higher Logic, Bette
 
 - **ID:** `modern-community-pack`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `community.broadcom.com`, `community.flutterflow.io`, `community.xano.com`
@@ -20,10 +20,12 @@ Extracts community discussions, authors, and timestamps from Higher Logic, Bette
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `modern-community-pack` | `*` | `legacy/modern_community_pack_html` ([runModernCommunityPackHTML](../../../wave2b_communities.go#L951-L994)) | Migrate me: `needs-primitive:html-select-all` — Multi-platform community thread HTML parser (Circle, Bettermode/Tribe, Khoros, Higher Logic). |
+| `html` | `modern-community-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/bettermode-post.json`](./fixtures/bettermode-post.json)
+- [`fixtures/circle-post.json`](./fixtures/circle-post.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

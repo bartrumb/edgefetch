@@ -1,0 +1,22 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.csod.com/ux/ats/careersite/7/home/requisition/2290?c=acme",
+  "mockPayload": "<!doctype html><html><head><title>Careers</title></head><body><h1>Careers</h1><article><h1 class=\"job-title\">Payroll Specialist</h1><p>Process biweekly payroll for 2,400 employees and reconcile benefit deductions each cycle.</p></article></body></html>",
+  "expectTitleIncludes": "Payroll Specialist",
+  "expectMarkdownIncludes": [
+    "biweekly payroll"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    },
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

@@ -21,7 +21,7 @@ Extracts Product JSON-LD, drive system technical specs, and support documentatio
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- tq-ebike

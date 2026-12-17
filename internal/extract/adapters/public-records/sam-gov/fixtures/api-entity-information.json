@@ -1,0 +1,20 @@
+{
+  "adapterId": "sam-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.sam.gov/entity-information/v3/entities?ueiSAM=ABCDEF123456",
+  "expectedFetchUrl": "https://api.sam.gov/entity-information/v3/entities?ueiSAM=ABCDEF123456",
+  "mockPayload": "{\"totalRecords\":3,\"entityData\":[{\"entityRegistration\":{\"ueiSAM\":\"ABCDEF123456\",\"legalBusinessName\":\"Acme [Federal] Services LLC\",\"cageCode\":\"1A2B3\",\"registrationStatus\":\"Active\",\"registrationExpirationDate\":\"2027-03-01\"}},{\"ueiSAM\":\"ZZZZ99999999\",\"legalBusinessName\":\"Flat Shape Corp\",\"registrationExpirationDate\":\"03/01/2027\",\"registrationStatus\":\"Inactive\"}]}",
+  "expectTitleIncludes": "SAM.gov Entity Registrations",
+  "expectMarkdownIncludes": [
+    "ABCDEF123456",
+    "Flat Shape Corp",
+    "1A2B3"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-entity-data",
+      "status": 200,
+      "payload": "{\"totalRecords\":0,\"entityData\":[]}"
+    }
+  ]
+}

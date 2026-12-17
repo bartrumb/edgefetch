@@ -1,0 +1,131 @@
+[
+  {
+    "fixture": "channel-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Google for Developers",
+      "description": "Developer talks, tutorials, and engineering deep dives.",
+      "publishedTime": "2007-08-23T00:34:43Z",
+      "markdown": "# Google for Developers\n\n- **ID**: UC_x5XG1OV2P6uZZ5FSM9Ttw\n- **Type**: channel\n- **Handle**: @GoogleDevelopers\n- **Published**: 2007-08-23T00:34:43Z\n- **Views**: 245000000\n- **Subscribers**: 2390000\n- **Videos**: 6100\n- **URL**: https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw\n\n## Description\n\nDeveloper talks, tutorials, and engineering deep dives.",
+      "links": [
+        "https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw"
+      ],
+      "records": [
+        {
+          "id": "UC_x5XG1OV2P6uZZ5FSM9Ttw",
+          "publishedAt": "2007-08-23T00:34:43Z",
+          "subscriberCount": "2390000",
+          "title": "Google for Developers",
+          "type": "channel",
+          "url": "https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw",
+          "viewCount": "245000000"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rick Astley - Never Gonna Give You Up (Official Music Video)",
+      "description": "The official video for Never Gonna Give You Up by Rick Astley.",
+      "author": "Rick Astley",
+      "publishedTime": "2009-10-25T06:57:33Z",
+      "markdown": "# Rick Astley - Never Gonna Give You Up (Official Music Video)\n\n- **ID**: dQw4w9WgXcQ\n- **Type**: video\n- **Channel**: Rick Astley\n- **Published**: 2009-10-25T06:57:33Z\n- **Duration**: 3:33 (PT3M33S)\n- **Views**: 1600000000\n- **Likes**: 18000000\n- **Comments**: 2350000\n- **Tags**: rick astley, never gonna give you up, official\n- **URL**: https://www.youtube.com/watch?v=dQw4w9WgXcQ\n\n## Description\n\nThe official video for Never Gonna Give You Up by Rick Astley.",
+      "links": [
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+      ],
+      "records": [
+        {
+          "channelId": "UCuAXFkgsw1L7xaCfnd5JJOw",
+          "channelTitle": "Rick Astley",
+          "duration": "PT3M33S",
+          "id": "dQw4w9WgXcQ",
+          "likeCount": "18000000",
+          "publishedAt": "2009-10-25T06:57:33Z",
+          "title": "Rick Astley - Never Gonna Give You Up (Official Music Video)",
+          "type": "video",
+          "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          "viewCount": "1600000000"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-permission-denied",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-items-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "YouTube Search Results",
+      "markdown": "# YouTube Search Results\n\n| Title | Type | Channel | Published | Stats |\n| --- | --- | --- | --- | --- |\n| Edge Workers Deep Dive | video | Cloud Systems | 2026-10-12T15:00:00Z | - |\n| Cloud Systems | channel | Cloud Systems | 2020-04-01T00:00:00Z | - |\n| Distributed Runtime Series | playlist | Cloud Systems | 2025-09-01T12:00:00Z | - |",
+      "links": [
+        "https://www.youtube.com/watch?v=vid_edge_01",
+        "https://www.youtube.com/channel/UC_chan_1",
+        "https://www.youtube.com/playlist?list=PL_edge_99"
+      ],
+      "records": [
+        {
+          "channelId": "UC_chan_1",
+          "channelTitle": "Cloud Systems",
+          "id": "vid_edge_01",
+          "publishedAt": "2026-10-12T15:00:00Z",
+          "title": "Edge Workers Deep Dive",
+          "type": "video",
+          "url": "https://www.youtube.com/watch?v=vid_edge_01"
+        },
+        {
+          "channelId": "UC_chan_1",
+          "channelTitle": "Cloud Systems",
+          "id": "UC_chan_1",
+          "publishedAt": "2020-04-01T00:00:00Z",
+          "title": "Cloud Systems",
+          "type": "channel",
+          "url": "https://www.youtube.com/channel/UC_chan_1"
+        },
+        {
+          "channelId": "UC_chan_1",
+          "channelTitle": "Cloud Systems",
+          "id": "PL_edge_99",
+          "publishedAt": "2025-09-01T12:00:00Z",
+          "title": "Distributed Runtime Series",
+          "type": "playlist",
+          "url": "https://www.youtube.com/playlist?list=PL_edge_99"
+        }
+      ],
+      "total": 150,
+      "returned": 3,
+      "nextCursor": "CAUQAA"
+    }
+  }
+]

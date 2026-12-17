@@ -1,0 +1,23 @@
+{
+  "adapterId": "irs-teos",
+  "mode": "html",
+  "inputUrl": "https://apps.irs.gov/app/eos/details/",
+  "mockPayload": "<!doctype html><html><head><title>Tax Exempt Organization Search | Internal Revenue Service</title><meta property=\"og:description\" content=\"Search for tax exempt organizations and their filings.\"></head><body><main><h1>Example Community Foundation</h1><dl><dt>EIN</dt><dd>12-3456789</dd><dt>City</dt><dd>Springfield</dd><dt>Deductibility Status</dt><dd>PC</dd><dt>Country</dt><dd>United States</dd></dl><p>Organizations eligible to receive tax-deductible charitable contributions are listed here.</p></main></body></html>",
+  "expectTitleIncludes": "Example Community Foundation",
+  "expectMarkdownIncludes": [
+    "**deductibility status**: PC",
+    "tax-deductible charitable contributions"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

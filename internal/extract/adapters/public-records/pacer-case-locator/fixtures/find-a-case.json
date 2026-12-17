@@ -1,0 +1,12 @@
+{
+  "adapterId": "pacer-case-locator",
+  "mode": "html",
+  "inputUrl": "https://pacer.uscourts.gov/find-case",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Find a Case | PACER: Federal Court Records</title><meta name=\"description\" content=\"Search for a case by court or across all courts.\"></head><body><header><a href=\"/\">PACER</a></header><main><h1>Find a Case</h1><p>Search one court if you know where the case is.</p><h2>Search all courts</h2><p>Use the <a href=\"/pcl\">case locator</a>.</p><ul><li>Updated each night</li></ul></main><footer>Contact</footer></body></html>",
+  "expectTitleIncludes": "Find a Case",
+  "expectMarkdownIncludes": [
+    "Search one court if you know where the case is.",
+    "[case locator](https://pacer.uscourts.gov/pcl)",
+    "Updated each night"
+  ]
+}

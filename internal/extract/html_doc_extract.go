@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const maxHTMLScanCharsFullDocGo = 2 * 1024 * 1024 // 2 MiB linear HTML scan ceiling (matches TS MAX_HTML_SCAN_CHARS)
@@ -688,6 +690,10 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 				qChar = '\''
 				qOff = j + qSgl
 			}
+			if !htmlquote.OpensValue(src, qOff) {
+				j = qOff + 1
+				continue
+			}
 			closeQ := strings.IndexByte(src[qOff+1:], qChar)
 			if closeQ < 0 {
 				if qChar == '"' {
@@ -715,9 +721,9 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 					break
 				}
 			} else {
-				if c == '"' && !dead.noCloseDbl {
+				if c == '"' && !dead.noCloseDbl && htmlquote.OpensValue(src, j) {
 					quote = '"'
-				} else if c == '\'' && !dead.noCloseSgl {
+				} else if c == '\'' && !dead.noCloseSgl && htmlquote.OpensValue(src, j) {
 					quote = '\''
 				} else if c == '>' {
 					break
@@ -790,6 +796,7 @@ func scanHTMLTagsLinearFullDocGoOpts(rawHTML string, acceptMask *[256]bool, onTa
 		return
 	}
 	var dead scannerDeadStateFullDocGo
+	rawTextUnclosed := false
 	rel := strings.IndexByte(src, '<')
 	if rel < 0 || rel >= lastGt {
 		return
@@ -853,13 +860,22 @@ func scanHTMLTagsLinearFullDocGoOpts(rawHTML string, acceptMask *[256]bool, onTa
 			break
 		}
 		searchStart := parsed.end
-		if skipRawText && !parsed.isClosing && !parsed.isSelfClosing &&
+		if !parsed.isClosing && !parsed.isSelfClosing && !rawTextUnclosed &&
 			(parsed.tagNameLower == "script" || parsed.tagNameLower == "style") && searchStart < len(src) {
 			closeTag := "</script"
 			if parsed.tagNameLower == "style" {
 				closeTag = "</style"
 			}
-			if closePos := findNextValidCloseTagFoldGo(src, closeTag, searchStart); closePos >= searchStart {
+			closePos := findNextValidCloseTagFoldGo(src, closeTag, searchStart)
+			if !skipRawText {
+				// Script and style text holds no tags: in `for(;o<n.length;)` the "<n" would otherwise run on to the
+				// `>` of `</script>` and hide it. One failed search is enough, or many unclosed tags cost O(n^2).
+				if closePos >= searchStart {
+					searchStart = closePos
+				} else {
+					rawTextUnclosed = true
+				}
+			} else if closePos >= searchStart {
 				if gtRel := strings.IndexByte(src[closePos+len(closeTag):], '>'); gtRel >= 0 {
 					searchStart = closePos + len(closeTag) + gtRel + 1
 				} else {
@@ -1180,12 +1196,12 @@ func skipHTMLTagEndQuoteAwareFullDocGo(src string, startIdx int, dead *scannerDe
 			if b == '>' {
 				return k, k > startIdx && src[k-1] == '/', true
 			}
-			if b == '"' && !dead.noCloseDbl {
+			if b == '"' && !dead.noCloseDbl && htmlquote.OpensValue(src, k) {
 				qChar = '"'
 				qOff = k
 				break
 			}
-			if b == '\'' && !dead.noCloseSgl {
+			if b == '\'' && !dead.noCloseSgl && htmlquote.OpensValue(src, k) {
 				qChar = '\''
 				qOff = k
 				break
@@ -2822,7 +2838,7 @@ func flattenJsonLdEntitiesFullDocGo(rawHTML string) []map[string]any {
 					if ch == quote {
 						quote = 0
 					}
-				} else if ch == '"' || ch == '\'' {
+				} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, cur) {
 					quote = ch
 				} else if ch == '>' {
 					openEnd = cur + 1
@@ -3223,6 +3239,8 @@ func stripHiddenAndChromeSubtreesFullDocGo(rawHTML string) string {
 	skipTag := ""
 	skipDepth := 0
 	skipStartIdx := 0
+	menuChecks := 0
+	revealEnd := 0 // end of the kept scroll-reveal listing the scan is in
 
 	scanHTMLTagsLinearFullDocGo(src, func(tag scannedTagFullDocGo) bool {
 		tLower := tag.tagNameLower
@@ -3240,7 +3258,15 @@ func stripHiddenAndChromeSubtreesFullDocGo(rawHTML string) string {
 			}
 			return true
 		}
-		if !tag.isClosing && shouldStripSubtreeOpenTagFullDocGo(tLower, tag.attrs) {
+		if !tag.isClosing && (shouldStripSubtreeOpenTagFullDocGo(tLower, tag.attrs) || isMobileMenuElementGo(src, tag, &menuChecks)) {
+			if !isSelf && isRevealStartElementGo(tLower, tag.attrs) {
+				if tag.index < revealEnd {
+					return true
+				}
+				if revealEnd = revealListingEndGo(src, tag); revealEnd > 0 {
+					return true
+				}
+			}
 			chunks = append(chunks, src[lastKeepIdx:tag.index])
 			if isSelf {
 				lastKeepIdx = tag.end
@@ -5021,6 +5047,14 @@ func extractStackExchangeHTMLFullDocGo(rawHTML, baseURL string, includeImages bo
 	return rawH1, strings.Join(sections, "\n\n"), true
 }
 
+// trimTermColon drops the colon a page writes after a definition term. The Markdown for a term adds its own.
+func trimTermColon(term string) string {
+	if t := strings.TrimRight(strings.TrimSuffix(term, ":"), " "); t != "" {
+		return t
+	}
+	return term
+}
+
 func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (string, string, []string, bool) {
 	if rawHTML == "" {
 		return "", "", nil, false
@@ -5302,6 +5336,16 @@ func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (string, string
 			return true
 		}
 
+		// The table of contents is a <nav> (skipped above) under its own "Table of Contents" heading; skip
+		// the whole <div id="toc"> so the heading does not print with nothing under it.
+		if !tag.isClosing && t == "div" && !isSelf && indexFoldASCIIExtract(tag.attrs, "toc") >= 0 {
+			if id, ok := getAttrValueLinearDeclHTML(tag.attrs, "id"); ok && strings.EqualFold(strings.TrimSpace(id), "toc") {
+				skipTag = "div"
+				skipDepth = 1
+				return true
+			}
+		}
+
 		if !tag.isClosing && t == "table" && !isSelf && indexFoldASCIIExtract(tag.attrs, "ears") >= 0 && hasClassTokenFullDocGo(tag.attrs, "ears") {
 			skipTag = "table"
 			skipDepth = 1
@@ -5537,7 +5581,7 @@ func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (string, string
 					dtBuf.Reset()
 					needSpace = false
 				} else if tag.isClosing && inDT {
-					term := strings.TrimSpace(dtBuf.String())
+					term := trimTermColon(strings.TrimSpace(dtBuf.String()))
 					dtBuf.Reset()
 					inDT = false
 					if term != "" {
@@ -6176,7 +6220,7 @@ func extractPreOnlyDocumentFastPartsFullDocGo(boundedRawHTML string) (string, st
 			if ch == quote {
 				quote = 0
 			}
-		} else if ch == '"' || ch == '\'' {
+		} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(boundedRawHTML, cur) {
 			quote = ch
 		} else if ch == '>' {
 			preOpenEnd = cur + 1
@@ -6368,8 +6412,13 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 
 		rawDocTitle := ""
 		if indexFoldASCIIExtract(metaHTML, "<title") >= 0 {
+			inSVG := false // the <title> of an icon is not the page title
 			scanHTMLTagsSkippingRawTextLinearFullDocGo(metaHTML, func(tag scannedTagFullDocGo) bool {
-				if tag.isClosing || tag.isDeclaration || tag.tagNameLower != "title" {
+				if tag.tagNameLower == "svg" {
+					inSVG = !tag.isClosing && !tag.isSelfClosing
+					return true
+				}
+				if inSVG || tag.isClosing || tag.isDeclaration || tag.tagNameLower != "title" {
 					return true
 				}
 				if tag.isSelfClosing {
@@ -6793,7 +6842,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 				extractedMarkdownBodyOnly = true
 			} else if len(strings.TrimSpace(mainInner)) >= 32 {
 				work = mainInner
-			} else if joinedArticles := strings.Join(articleParts, "\n\n"); len(strings.TrimSpace(joinedArticles)) >= 32 {
+			} else if joinedArticles := strings.Join(articleParts, "\n\n"); len(strings.TrimSpace(joinedArticles)) >= 32 && !articlesMissPageText(joinedArticles, work) {
 				work = joinedArticles
 			} else if indexFoldASCIIExtract(work, "role") >= 0 {
 				if roleMain, rmOk := extractBalancedRoleMainHTMLFullDocGo(work); rmOk && len(strings.TrimSpace(roleMain)) >= 32 {
@@ -7175,12 +7224,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 					if len(rows) == 0 {
 						return ""
 					}
-					cols := 0
-					for _, r := range rows {
-						if len(r) > cols {
-							cols = len(r)
-						}
-					}
+					cols := usedSpreadsheetColumnsGo(rows)
 					if cols == 0 {
 						return ""
 					}
@@ -7777,6 +7821,16 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 				siteReturned = siteRes.Returned
 				siteTruncated = siteRes.Truncated
 				siteNextCursor = siteRes.NextCursor
+				if onlyMainContent && len(md) <= maxThinSiteMarkdownBytes && !adapterOutputIsComplete(siteRes.ExtractorID) {
+					// The generic pass fills the same page fields; only its text is wanted here.
+					siteMD, siteTitle, siteDescription := md, title, description
+					siteAuthor, sitePublished := author, publishedTime
+					siteLinks, siteImages := links, images
+					buildGenericBody()
+					md = appendPageTextToThinSiteMarkdown(siteMD, md)
+					title, description, author, publishedTime = siteTitle, siteDescription, siteAuthor, sitePublished
+					links, images = siteLinks, siteImages
+				}
 			} else {
 				isIETFRfcHost := hostLower == "rfc-editor.org" || hostLower == "www.rfc-editor.org" || hostLower == "datatracker.ietf.org" ||
 					(strings.Contains(boundedRawHTML, `class="newpage"`) && strings.Contains(boundedRawHTML, "[Page "))

@@ -1,0 +1,20 @@
+{
+  "adapterId": "big-cartel",
+  "mode": "twin",
+  "inputUrl": "https://shop.bigcartel.com/products.json",
+  "expectedFetchUrl": "https://shop.bigcartel.com/products.json",
+  "mockPayload": "[{\"id\":141234567,\"name\":\"Buy From Artists Tote Bag\",\"permalink\":\"buy-from-artists-tote-bag\",\"url\":\"https://shop.bigcartel.com/product/buy-from-artists-tote-bag\",\"status\":\"active\",\"price\":25.0,\"default_price\":25.0,\"images\":[{\"url\":\"https://assets.bigcartel.com/product_images/398123456/tote.jpg\"}],\"options\":[{\"id\":412345678,\"name\":\"Default\",\"price\":25.0,\"sold_out\":false}]},{\"id\":141234568,\"name\":\"Studio Enamel Pin\",\"permalink\":\"studio-enamel-pin\",\"url\":\"https://shop.bigcartel.com/product/studio-enamel-pin\",\"status\":\"sold-out\",\"price\":12.0,\"default_price\":15.0}]",
+  "expectTitleIncludes": "shop.bigcartel.com — Catalog",
+  "expectMarkdownIncludes": [
+    "Buy From Artists Tote Bag",
+    "Studio Enamel Pin",
+    "Out of Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Catalog not found.</p></body></html>"
+    }
+  ]
+}

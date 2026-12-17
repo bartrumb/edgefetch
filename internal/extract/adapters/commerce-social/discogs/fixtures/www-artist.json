@@ -1,0 +1,19 @@
+{
+  "adapterId": "discogs",
+  "mode": "twin",
+  "inputUrl": "https://www.discogs.com/artist/72872-Rick-Astley",
+  "expectedFetchUrl": "https://api.discogs.com/artists/72872",
+  "mockPayload": "{\"id\":\"72872\",\"name\":\"Rick Astley\",\"profile\":\"Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. \\r\\nSecond line [b]bracket[/b] & entity &lt;x&gt;.\",\"uri\":\"/artist/72872-Rick-Astley\",\"artists_sort\":\"\",\"year\":\"1966\",\"country\":null,\"genres\":\"not-an-array\"}",
+  "expectTitleIncludes": "Rick Astley",
+  "expectMarkdownIncludes": [
+    "72872",
+    "Synthetic artist profile"
+  ],
+  "negativeCases": [
+    {
+      "name": "error-envelope-500",
+      "status": 500,
+      "payload": "{\"error\":\"Internal Server Error\"}"
+    }
+  ]
+}

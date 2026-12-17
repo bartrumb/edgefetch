@@ -1,0 +1,11 @@
+{
+  "adapterId": "rumble-odysee",
+  "mode": "twin",
+  "inputUrl": "https://api.na-backend.odysee.com/api/v1/proxy?m=claim_search&x=3",
+  "expectedFetchUrl": "https://api.na-backend.odysee.com/api/v1/proxy?m=claim_search&x=3",
+  "mockPayload": "{\"result\": {\"items\": [], \"value\": {\"description\": \"no title\"}}, \"title\": \"Root oEmbed title\", \"author_name\": \"Root\"}",
+  "expectTitleIncludes": "Root oEmbed title",
+  "expectMarkdownIncludes": [
+    "**Channel**: Root"
+  ]
+}

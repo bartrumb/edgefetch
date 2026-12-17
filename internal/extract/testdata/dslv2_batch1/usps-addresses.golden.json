@@ -1,0 +1,100 @@
+[
+  {
+    "fixture": "address-secondary.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPS Standardized Address: 1 MAIN ST APT 2 12345",
+      "markdown": "# USPS Standardized Address: 1 MAIN ST APT 2   12345\n\n- **Street**: 1 MAIN ST APT 2\n- **City / State**: \n- **ZIP**: `12345`\n- **DPV Confirmation**: `D`",
+      "records": [
+        {
+          "city": "",
+          "secondaryAddress": "APT 2",
+          "state": "",
+          "streetAddress": "1 MAIN ST",
+          "zipCode": "12345",
+          "zipPlus4": ""
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "city-state.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPS City/State Lookup: WASHINGTON, DC 20260",
+      "markdown": "# USPS City/State Lookup: WASHINGTON, DC 20260\n\n- **City**: WASHINGTON\n- **State**: DC\n- **ZIP Code**: `20260`",
+      "records": [
+        {
+          "city": "WASHINGTON",
+          "state": "DC",
+          "zipCode": "20260"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPS Standardized Address: 475 LENFANT PLZ SW WASHINGTON DC 20260-0004",
+      "markdown": "# USPS Standardized Address: 475 LENFANT PLZ SW  WASHINGTON DC 20260-0004\n\n- **Street**: 475 LENFANT PLZ SW\n- **City / State**: WASHINGTON, DC\n- **ZIP**: `20260-0004`\n- **DPV Confirmation**: `Y`\n- **Carrier Route**: `C000`\n- **Business**: Y",
+      "records": [
+        {
+          "city": "WASHINGTON",
+          "secondaryAddress": "",
+          "state": "DC",
+          "streetAddress": "475 LENFANT PLZ SW",
+          "zipCode": "20260",
+          "zipPlus4": "0004"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-invalid-token",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json",
+    "ok": false
+  },
+  {
+    "fixture": "developer-portal-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Addresses 3.0",
+      "markdown": "# Addresses 3.0\n\n- **Source**: USPS Developer Portal\n\n# Addresses 3.0\n\nThe Addresses API validates and corrects US addresses, including ZIP + 4 lookups and city and state lookups by ZIP Code.\n\n## Endpoints\n\n- GET /addresses/v3/address\n- GET /addresses/v3/city-state\n- GET /addresses/v3/zipcode\n\nAll requests require an OAuth bearer token."
+    }
+  },
+  {
+    "fixture": "developer-portal-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "developer-portal-html.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "developer-portal-html.json",
+    "case": "negative:generic-portal-shell",
+    "ok": false
+  }
+]

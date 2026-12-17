@@ -1,0 +1,12 @@
+{
+  "adapterId": "deps-dev",
+  "mode": "twin",
+  "inputUrl": "https://deps.dev/pypi/legacy-tool",
+  "expectedFetchUrl": "https://api.deps.dev/v3/systems/pypi/packages/legacy-tool",
+  "mockPayload": "{\"packageKey\":{\"system\":\"PYPI\",\"name\":\"legacy-tool\"},\"versions\":[{\"versionKey\":{\"version\":\"1.0.0\"},\"publishedAt\":\"2024-01-01T00:00:00Z\",\"isDeprecated\":true},{\"versionKey\":{\"version\":\"2.0.0-beta.2\"},\"publishedAt\":\"Mon, 02 Nov 2026 15:04:05 GMT\",\"isDeprecated\":false},{\"versionKey\":{\"version\":\"2.0.0-alpha.9\"},\"publishedAt\":\"2026-10-01T00:00:00Z\",\"isDeprecated\":false}]}",
+  "expectTitleIncludes": "pypi: legacy-tool 2.0.0-beta.2",
+  "expectMarkdownIncludes": [
+    "**Selected Version**: `2.0.0-beta.2`",
+    "2026-11-02T15:04:05Z"
+  ]
+}

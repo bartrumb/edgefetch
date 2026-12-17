@@ -1,0 +1,13 @@
+{
+  "adapterId": "ticketmaster-discovery",
+  "mode": "twin",
+  "inputUrl": "https://app.ticketmaster.com/discovery/v2/venues.json?keyword=arena&countryCode=US",
+  "expectedFetchUrl": "https://app.ticketmaster.com/discovery/v2/venues.json?keyword=arena&countryCode=US",
+  "mockPayload": "{\"_embedded\":{\"venues\":[{\"id\":\"KovZpZA7AAEA\",\"name\":\"Kia Forum\",\"url\":\"https://www.ticketmaster.com/kia-forum-tickets-inglewood/venue/229431\",\"_embedded\":{\"venues\":[{\"city\":{\"name\":\"Inglewood\"},\"state\":{\"name\":\"California\"}}]}},{\"id\":\"KovZpZAE6e1A\",\"name\":\"Crypto.com Arena\",\"dates\":{\"start\":{\"localDate\":\"11/20/2026\"},\"status\":{\"code\":\"active\"}},\"priceRanges\":[{\"min\":29.5}]}]},\"page\":{\"size\":20,\"totalElements\":42,\"totalPages\":3,\"number\":0}}",
+  "expectTitleIncludes": "Ticketmaster Venues (2 of 42)",
+  "expectMarkdownIncludes": [
+    "Kia Forum",
+    "Crypto.com Arena",
+    "29.50 USD"
+  ]
+}

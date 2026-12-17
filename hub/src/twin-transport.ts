@@ -131,13 +131,30 @@ export function evaluateTwinResponseRedirect(params: {
   return { trusted, directUntrustedSoft404 };
 }
 
+/**
+ * Asks the node to run the page's site adapter itself when the feed is over `maxBytes` (Go `crawl.SiteDocSpec`). The
+ * node streams the feed to disk and returns the finished document; a node without the feature ignores the field.
+ */
+export type NodeSiteDocRequest = { pageUrl: string; source?: 'ats'; allowPageKeyTwins?: boolean };
+
+/** The document a node built from an over-budget feed, or null unless it came from the adapter the hub resolved. */
+export function readNodeSiteDoc<T extends { markdown: string }>(
+  item: Record<string, unknown> | undefined,
+  adapterId: string,
+): T | null {
+  if (!item || item.outcome !== 'ok' || item.siteDocAdapter !== adapterId) return null;
+  const doc = item.siteDoc as T | null | undefined;
+  return doc && typeof doc === 'object' && typeof doc.markdown === 'string' && doc.markdown.trim() ? doc : null;
+}
+
 export function buildTwinHubRequestSpec(params: {
   requestId: string;
   twin: TwinTransportDescriptor;
   fallbackUaProfile?: string;
   includeExplicitMaxBytes?: boolean;
+  siteDoc?: NodeSiteDocRequest;
 }): Record<string, unknown> {
-  const { requestId, twin, fallbackUaProfile, includeExplicitMaxBytes = false } = params;
+  const { requestId, twin, fallbackUaProfile, includeExplicitMaxBytes = false, siteDoc } = params;
   const twinPolicy = resolveAdapterPolicyForUrl(twin.fetchUrl);
   const twinUaProfile = twin.userAgentProfile ?? twinPolicy.userAgentProfile ?? fallbackUaProfile;
   const twinMinIntervalMs = Math.max(twin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
@@ -155,6 +172,7 @@ export function buildTwinHubRequestSpec(params: {
     ...(twin.contentType ? { contentType: twin.contentType } : {}),
     ...(twin.headers && Object.keys(twin.headers).length > 0 ? { headers: twin.headers } : {}),
     ...(twin.allowTruncatedStream ? { allowTruncatedStream: true } : {}),
+    ...(siteDoc ? { siteDoc } : {}),
     ...(twinUaProfile ? { userAgentProfile: twinUaProfile } : {}),
     ...(twinMinIntervalMs > 0 ? { minIntervalMs: twinMinIntervalMs } : {}),
   };
@@ -291,97 +309,14 @@ export async function decodeBoundedGzipTsvFromBase64(
   rawBody: unknown,
   maxUncompressedBytes = 2 * 1024 * 1024,
 ): Promise<string | null> {
-  if (typeof rawBody !== 'string') return null;
-  const clean = rawBody.trim();
-  if (!clean) return null;
-  let bytes: Uint8Array;
-  try {
-    bytes = decodeBase64Bytes(clean);
-  } catch {
-    return null;
-  }
-  if (bytes.byteLength < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
-    return null;
-  }
-  if (typeof DecompressionStream !== 'function') {
-    return null;
-  }
-
-  const maxBytes = Math.max(1024, Math.min(2 * 1024 * 1024, Math.floor(maxUncompressedBytes)));
-  const chunkSize = 16_384;
-  let offset = 0;
-  let cancelled = false;
-  const source = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (cancelled || offset >= bytes.byteLength) {
-        if (!cancelled) {
-          try {
-            controller.close();
-          } catch {
-            // ignore
-          }
-        }
-        return;
-      }
-      const end = Math.min(bytes.byteLength, offset + chunkSize);
-      controller.enqueue(bytes.subarray(offset, end));
-      offset = end;
-    },
-    cancel() {
-      cancelled = true;
-    },
+  if (typeof rawBody !== 'string' || !rawBody.trim()) return null;
+  // Go gunzips (extract.DecodeBoundedGzipText): the Worker's DecompressionStream returns nothing for the Range
+  // prefix of a .gz file, because the stream has no end.
+  const res = callCoreWasm<{ ok?: boolean; text?: string }>('twin_gunzip_text', {
+    body: rawBody,
+    maxBytes: Math.floor(maxUncompressedBytes),
   });
-  const decompressed = source.pipeThrough(
-    new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>,
-  );
-  const reader = decompressed.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: false });
-  const lines: string[] = [];
-  let totalOutBytes = 0;
-  let pending = '';
-  let hitLimitOrTruncated = false;
-  try {
-    while (totalOutBytes < maxBytes) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (!value || value.byteLength === 0) continue;
-      const remaining = maxBytes - totalOutBytes;
-      const slice = value.byteLength > remaining ? value.subarray(0, remaining) : value;
-      if (value.byteLength > remaining) {
-        hitLimitOrTruncated = true;
-      }
-      totalOutBytes += slice.byteLength;
-      pending += decoder.decode(slice, { stream: true });
-      let nlIdx = pending.indexOf('\n');
-      while (nlIdx >= 0) {
-        lines.push(pending.slice(0, nlIdx));
-        pending = pending.slice(nlIdx + 1);
-        nlIdx = pending.indexOf('\n');
-      }
-      if (totalOutBytes >= maxBytes) {
-        hitLimitOrTruncated = true;
-        cancelled = true;
-        await reader.cancel().catch(() => undefined);
-        break;
-      }
-    }
-  } catch {
-    hitLimitOrTruncated = true;
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // ignore
-    }
-  }
-  pending += decoder.decode();
-  if (!hitLimitOrTruncated && pending.length > 0) {
-    lines.push(pending);
-  }
-  if (lines.length === 0) {
-    return pending.trim().length > 0 ? pending : null;
-  }
-  return `${lines.join('\n')}\n`;
+  return res.ok === true && typeof res.text === 'string' ? res.text : null;
 }
 
 export async function decodeWireItemBodyText(
@@ -428,6 +363,57 @@ export function classifyWireErrorItemWaf(
       rawBody: rawErrBody,
     });
   return { rawErrBody, errWaf };
+}
+
+/** Whether a node's item is a bot challenge, including one an older node reported under another outcome. */
+export function isChallengeWireItem(item: Record<string, unknown> | undefined, rawBody?: string): boolean {
+  if (!item) return false;
+  if (item.outcome === 'challenge' || (item.waf && typeof item.waf === 'object')) return true;
+  const body = rawBody ?? (typeof item.body === 'string' ? item.body : '');
+  if (item.outcome === 'ok' && !/^\s*</.test(body)) return false; // a successful API document, not an HTML page
+  return Boolean(classifyWireErrorItemWaf(rawBody === undefined ? item : { ...item, body: rawBody, bodyEncoding: 'utf-8' }).errWaf);
+}
+
+/**
+ * Whether an adapter endpoint said that the entry does not exist (decided in Go). The page itself is then not fetched.
+ * A 200 error document that Go counts as such an answer is rewritten on `item` to the status and outcome Go reports.
+ */
+export function isTwinNotFoundAnswer(
+  item: Record<string, unknown> | undefined,
+  twin: Pick<SiteExtractorTwin, 'notFoundText'>,
+  rawBody: string,
+): boolean {
+  if (!twin.notFoundText || !item || typeof item.status !== 'number') return false;
+  const verdict = callCoreWasm<{ final?: boolean; status?: number; outcome?: string }>('twin_not_found_answer', {
+    status: item.status,
+    body: rawBody,
+    notFoundText: twin.notFoundText,
+  });
+  if (verdict.final !== true) return false;
+  if (typeof verdict.status === 'number') item.status = verdict.status;
+  if (typeof verdict.outcome === 'string') item.outcome = verdict.outcome;
+  return true;
+}
+
+/**
+ * A bot challenge is final. When a page's adapter endpoint is on the page's own host (ignoring `www.`), its challenge
+ * also covers the page, so the page itself is not fetched or rendered afterwards.
+ */
+export function isFinalTwinChallenge(
+  item: Record<string, unknown> | undefined,
+  fetchUrl: string,
+  pageUrl: string,
+  rawBody?: string,
+): boolean {
+  const hostOf = (u: string): string => {
+    try {
+      return new URL(u).hostname.toLowerCase().replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  };
+  const host = hostOf(fetchUrl);
+  return host !== '' && host === hostOf(pageUrl) && isChallengeWireItem(item, rawBody);
 }
 
 export function selectRawBodyForContentState(params: {

@@ -1,0 +1,13 @@
+{
+  "adapterId": "usfs-blm-trails",
+  "mode": "twin",
+  "inputUrl": "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0?f=json",
+  "expectedFetchUrl": "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0?f=json",
+  "mockPayload": "{\"id\":0,\"name\":\"BLM Recreation Sites\",\"geometryType\":\"esriGeometryPoint\",\"copyrightText\":\"Bureau of Land Management\",\"maxRecordCount\":2000,\"fields\":[{\"name\":\"OBJECTID\",\"alias\":\"Object ID\",\"type\":\"esriFieldTypeOID\"},{\"name\":\"RecAreaName\",\"alias\":\"Recreation Area Name\",\"type\":\"esriFieldTypeString\"}]}",
+  "expectTitleIncludes": "BLM Recreation Sites",
+  "expectMarkdownIncludes": [
+    "esriGeometryPoint",
+    "RecAreaName"
+  ],
+  "negativeCases": []
+}

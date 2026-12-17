@@ -1,0 +1,16 @@
+{
+  "adapterId": "dol-enforcement",
+  "mode": "twin",
+  "inputUrl": "https://apiprod.dol.gov/v4/get/OSHA/inspection/json?limit=3",
+  "expectedFetchUrl": "https://apiprod.dol.gov/v4/get/OSHA/inspection/json?limit=3",
+  "mockPayload": "{\"total\": 12, \"results\": [{\"activity_nr\": \"318450101\", \"estab_name\": \"Midwest Fabrication Co\", \"site_city\": \"Toledo\", \"site_state\": \"OH\", \"naics_code\": \"332312\", \"open_date\": \"2025-04-10\", \"total_current_penalty\": 14500.75, \"nr_instances\": 3}, {\"inspection_nr\": \"318450202\", \"establishment_name\": \"Lakefront Foundry Inc\", \"city\": \"Cleveland\", \"state\": \"OH\", \"close_case_date\": \"2025-08-22T00:00:00Z\", \"cmp_assd_cnt\": \"2,150.00\"}, {\"load_dt\": \"2025-09-05\"}]}",
+  "expectTitleIncludes": "DOL OSHA Inspection Records",
+  "expectMarkdownIncludes": [
+    "318450101",
+    "Midwest Fabrication Co",
+    "$14500.75 penalty",
+    "$2150.00 CMP",
+    "2025-09-05"
+  ],
+  "negativeCases": []
+}

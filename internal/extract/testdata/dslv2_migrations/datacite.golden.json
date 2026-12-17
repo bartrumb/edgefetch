@@ -1,0 +1,151 @@
+[
+  {
+    "fixture": "commons-doi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Quantum-enhanced AI in medicine",
+      "description": "Quantum computing is predicted as distruptive technologies with the capabilties to analyize complex patterns in data. The medical sector is a challenging field for applying artifical intelligence methods due to different reasons, but one of them being the limi...",
+      "author": "Example, Author, :unav",
+      "publishedTime": "2022",
+      "markdown": "# Quantum-enhanced AI in medicine\n\n- **DOI**: `10.24406/publica-2155`\n- **Creators**: Example, Author, :unav\n- **Publisher**: Fraunhofer-Gesellschaft\n- **Publication Year**: 2022\n- **Resource Type**: Other\n- **Landing URL**: https://publica.fraunhofer.de/handle/publica/456819\n\n## Description\n\nQuantum computing is predicted as distruptive technologies with the capabilties to analyize complex patterns in data. The medical sector is a challenging field for applying artifical intelligence methods due to different reasons, but one of them being the limited amount of training data available. This talk describes how quantum computing might be able to address some of the open challenges in the sector of digital health, as in particular for the case where only limited training data is available.",
+      "links": [
+        "https://publica.fraunhofer.de/handle/publica/456819",
+        "https://doi.org/10.24406/publica-2155",
+        "https://commons.datacite.org/doi.org/10.24406/publica-2155"
+      ],
+      "records": [
+        {
+          "creators": "Example, Author, :unav",
+          "description": "Quantum computing is predicted as distruptive technologies with the capabilties to analyize complex patterns in data. The medical sector is a challenging field for applying artifical intelligence methods due to different reasons, but one of them being the limited amount of training data available. This talk describes how quantum computing might be able to address some of the open challenges in the sector of digital health, as in particular for the case where only limited training data is available.",
+          "doi": "10.24406/publica-2155",
+          "publicationYear": "2022",
+          "publisher": "Fraunhofer-Gesellschaft",
+          "resourceType": "Other",
+          "source": "datacite",
+          "title": "Quantum-enhanced AI in medicine",
+          "url": "https://publica.fraunhofer.de/handle/publica/456819"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "commons-doi.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "commons-doi.json",
+    "case": "negative:api-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "commons-doi.json",
+    "case": "negative:soft-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "commons-doi.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Benchmark Corpus for Multilingual Retrieval",
+      "description": "Curated multilingual retrieval benchmark covering 18 languages.",
+      "author": "Example, Author, Author Sample",
+      "publishedTime": "2025",
+      "markdown": "# Open Benchmark Corpus for Multilingual Retrieval\n\n- **DOI**: `10.5281/zenodo.24485086`\n- **Creators**: Example, Author, Author Sample\n- **Publisher**: Zenodo\n- **Publication Year**: 2025\n- **Resource Type**: Dataset\n- **Landing URL**: https://zenodo.org/records/24485086\n\n## Description\n\nCurated multilingual retrieval benchmark covering 18 languages.",
+      "links": [
+        "https://zenodo.org/records/24485086",
+        "https://doi.org/10.5281/zenodo.24485086",
+        "https://commons.datacite.org/doi.org/10.5281/zenodo.24485086"
+      ],
+      "records": [
+        {
+          "creators": "Example, Author, Author Sample",
+          "description": "Curated multilingual retrieval benchmark covering 18 languages.",
+          "doi": "10.5281/zenodo.24485086",
+          "publicationYear": "2025",
+          "publisher": "Zenodo",
+          "resourceType": "Dataset",
+          "source": "datacite",
+          "title": "Open Benchmark Corpus for Multilingual Retrieval",
+          "url": "https://zenodo.org/records/24485086"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:queue-full-overload-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-nextjs-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Multilingual Open Corpus for Scientific Information Extraction",
+      "description": "Benchmark dataset covering structured bibliographic records and tables across twelve languages.",
+      "markdown": "# Multilingual Open Corpus for Scientific Information Extraction\n\n- **DOI**: `10.5281/zenodo.24485086`\n\nBenchmark dataset covering structured bibliographic records and tables across twelve languages.",
+      "links": [
+        "https://commons.datacite.org/doi.org/10.5281/zenodo.24485086",
+        "https://doi.org/10.5281/zenodo.24485086"
+      ],
+      "records": [
+        {
+          "doi": "10.5281/zenodo.24485086",
+          "source": "datacite",
+          "title": "Multilingual Open Corpus for Scientific Information Extraction",
+          "url": "https://commons.datacite.org/doi.org/10.5281/zenodo.24485086"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

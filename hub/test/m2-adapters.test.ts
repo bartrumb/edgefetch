@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { listRegisteredAdapters, resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { executeScrapeCall, extractHtmlDocument, isTrustedTwinRedirectUrl } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
@@ -39,9 +39,9 @@ test('M2-1: All 12 M2 adapters registered, maxBytes bounded <= 4 MiB, and teleme
   const byId = new Map(all.map((a) => [a.id, a]));
   for (const id of expectedIds) {
     assert.ok(byId.has(id), `missing M2 adapter ${id} in listRegisteredAdapters()`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `missing M2 adapter ${id} in KNOWN_TELEMETRY_ADAPTER_IDS`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `missing M2 adapter ${id} in getKnownTelemetryAdapterIds()`);
   }
-  assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 68);
+  assert.ok(getDeclarativeSiteAdapters().length >= 68);
 });
 
 test('M2-2: isTrustedTwinRedirectUrl edge cases across wildcard, cross-domain, and same-host redirects', () => {

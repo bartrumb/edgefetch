@@ -1,0 +1,30 @@
+{
+  "adapterId": "big-cartel",
+  "mode": "html",
+  "inputUrl": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag",
+  "mockPayload": "<!doctype html><html><head><title>Buy From Artists Tote Bag</title><meta name=\"generator\" content=\"Big Cartel\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Buy From Artists Tote Bag\", \"description\": \"100% certified organic cotton\", \"sku\": \"114590268\", \"image\": [\"https://assets.bigcartel.com/product_images/408405381/Tote+1.png?w=1200\", \"https://assets.bigcartel.com/product_images/408405327/Tote+2.png?w=1200\"], \"brand\": {\"@type\": \"Brand\", \"name\": \"\"}, \"offers\": [{\"@type\": \"Offer\", \"price\": \"25.0\", \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/InStock\", \"sku\": \"460621281\"}]}</script><script type=\"application/ld+json\">{\"@type\": \"BreadcrumbList\", \"itemListElement\": [{\"@type\": \"ListItem\", \"position\": 1, \"name\": \"Home\"}, {\"@type\": \"ListItem\", \"position\": 2, \"name\": \"Products\"}, {\"@type\": \"ListItem\", \"position\": 3, \"name\": \"Apparel\"}, {\"@type\": \"ListItem\", \"position\": 4, \"name\": \"Buy From Artists Tote Bag\"}]}</script></head><body><h1>Buy From Artists Tote Bag</h1></body></html>",
+  "expectTitleIncludes": "Tote Bag",
+  "expectMarkdownIncludes": [
+    "`114590268`",
+    "USD 25.00",
+    "- **Category**: Apparel",
+    "In Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

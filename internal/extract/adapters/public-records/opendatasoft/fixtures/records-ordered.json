@@ -1,0 +1,29 @@
+{
+  "adapterId": "opendatasoft",
+  "mode": "twin",
+  "inputUrl": "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=3",
+  "expectedFetchUrl": "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=3",
+  "mockPayload": "{\"total_count\":56,\"results\":[{\"stusab\":\"CA\",\"name\":\"California [West]\",\"_id\":\"rec-0\",\"tags\":[\"coastal\",\"metro\"],\"region\":\"West\",\"geo_point_2d\":{\"lon\":-119.4,\"lat\":36.7},\"meta\":{\"src\":\"census\"},\"notes\":\"See [annex](https://example.org/a)\",\"division\":9,\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[]},\"ratio\":1.5,\"active\":true,\"arealand\":403673617332,\"intptlat\":\"+37.1551773\",\"objectid\":1},{\"stusab\":\"NY\",\"name\":\"New York | Empire\",\"_id\":\"rec-1\",\"tags\":[],\"region\":\"Northeast\",\"geo_point_2d\":{\"lon\":-118.4,\"lat\":37.7},\"meta\":{\"src\":\"census\"},\"notes\":\"\",\"division\":2,\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[]},\"ratio\":0.25,\"active\":false,\"arealand\":122049149763,\"intptlat\":\"+42.9133974\",\"objectid\":2},{\"stusab\":\"TX\",\"name\":\"<b>Texas</b> &amp; more\",\"_id\":\"rec-2\",\"tags\":[],\"region\":null,\"geo_point_2d\":{\"lon\":-117.4,\"lat\":38.7},\"meta\":{\"src\":\"census\"},\"notes\":\"  padded  \",\"division\":7,\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[]},\"ratio\":1e+21,\"active\":true,\"arealand\":676680588914,\"intptlat\":\"+31.4347032\",\"objectid\":3}]}",
+  "expectTitleIncludes": "us-state-boundaries",
+  "expectMarkdownIncludes": [
+    "| stusab | name | tags | region |",
+    "56 total (showing 3)"
+  ],
+  "negativeCases": [
+    {
+      "name": "ods-error-code",
+      "status": 400,
+      "payload": "{\"error_code\":\"ODSQLError\",\"message\":\"Unknown field: nme\"}"
+    },
+    {
+      "name": "short-message",
+      "status": 404,
+      "payload": "{\"message\":\"Dataset not found\",\"status\":404}"
+    },
+    {
+      "name": "results-not-array",
+      "status": 404,
+      "payload": "{\"total_count\":1,\"results\":{\"name\":\"x\"}}"
+    }
+  ]
+}

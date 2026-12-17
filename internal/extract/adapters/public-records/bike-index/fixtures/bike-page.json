@@ -1,0 +1,32 @@
+{
+  "adapterId": "bike-index",
+  "mode": "html",
+  "inputUrl": "https://bikeindex.org/bikes/900300",
+  "mockPayload": "<!doctype html><html><head><title>2021 Lumo Trail | Bike Index</title><meta name=\"description\" content=\"Stolen Lumo Trail, blue.\"></head><body><main><h1>2021 Lumo Trail</h1><dl><dt>Serial</dt><dd>LU123456</dd><dt>Other serial/registration</dt><dd>ABC-9</dd><dt>Manufacturer</dt><dd>Lumo</dd><dt>Model</dt><dd>Trail</dd><dt>Year</dt><dd>2021</dd><dt>Primary colors</dt><dd>Blue</dd></dl><dl><dt>Location</dt><dd>Denver, CO</dd></dl></main></body></html>",
+  "expectTitleIncludes": "2021 Lumo Trail",
+  "expectMarkdownIncludes": [
+    "- **Bike Index ID**: `900300`",
+    "- **Serial**: LU123456",
+    "- **Other serial/registration**: ABC-9",
+    "- **Manufacturer**: Lumo",
+    "- **Primary colors**: Blue",
+    "- **Location**: Denver, CO"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

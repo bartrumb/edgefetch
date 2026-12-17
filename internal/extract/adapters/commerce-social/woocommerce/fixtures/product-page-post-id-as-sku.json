@@ -1,0 +1,28 @@
+{
+  "adapterId": "woocommerce",
+  "mode": "html",
+  "inputUrl": "https://woo.example.com/lamps/lumo-bulb/",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Bulb - Shop</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"sku\": 4711, \"offers\": {\"@type\": \"AggregateOffer\", \"lowPrice\": \"9.00\", \"highPrice\": \"12.00\"}}</script></head><body class=\"wp-theme product-template-default single-product\"><h1>Shop</h1><h1 class=\"product_title entry-title\">Lumo <i>Bulb</i></h1><span class=\"sku\">B_1</span></body></html>",
+  "expectTitleIncludes": "Lumo Bulb",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `B_1`",
+    "- **Price**: 9.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "adapterId": "sap-commerce-occ",
+  "mode": "twin",
+  "inputUrl": "https://www.kay.com/rest/v2/kay/products/V-238867702",
+  "expectedFetchUrl": "https://www.kay.com/rest/v2/kay/products/V-238867702?fields=FULL",
+  "mockPayload": "{\"code\":\"V-238867702\",\"name\":\"Sterling Silver Tennis Bracelet\",\"manufacturer\":\"KAY Jewelers\",\"price\":{\"value\":199.0,\"currencyIso\":\"USD\"},\"stock\":{\"stockLevelStatus\":\"outOfStock\"},\"summary\":\"Classic round-cut tennis bracelet.\"}",
+  "expectTitleIncludes": "Sterling Silver Tennis Bracelet",
+  "expectMarkdownIncludes": [
+    "V-238867702",
+    "USD 199.00",
+    "outOfStock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    }
+  ]
+}

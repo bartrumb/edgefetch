@@ -5,7 +5,7 @@ GSA Technology Transformation Services Site Scanning API (DATA_GOV_API_KEY) and 
 
 - **ID:** `gsa-site-scanning`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.gsa.gov`, `open.gsa.gov`
 
@@ -19,11 +19,12 @@ GSA Technology Transformation Services Site Scanning API (DATA_GOV_API_KEY) and 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `gsa-site-scanning` | hosts: `api.gsa.gov`, prefix: `/technology/site-scanning/v1/websites` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `gsa-site-scanning` | hosts: `open.gsa.gov` | `legacy/gsa_site_scanning_html` ([wave3K2ExtractPortalDocsHTML](../../../wave3_regulators_health.go#L68-L87)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests GSA Site Scanning API twin); shares wave3K2ExtractPortalDocsHTML fallback helper. |
+| `html` | `gsa-site-scanning` | hosts: `open.gsa.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/portal-docs-html.json`](./fixtures/portal-docs-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- gsa-site-scanning

@@ -1,0 +1,13 @@
+{
+  "adapterId": "everycrsreport",
+  "mode": "twin",
+  "inputUrl": "https://www.everycrsreport.com/reports.csv",
+  "expectedFetchUrl": "https://www.everycrsreport.com/reports.csv",
+  "mockPayload": "number,url,sha1,latestPubDate,title,latestPDF,latestHTML\r\nR10000,reports/R10000.html,s,2024-01-01,Report 0,,\r\nR10001,reports/R10001.html,s,2024-01-01,Report 1,,\r\nR10002,reports/R10002.html,s,2024-01-01,Report 2,,\r\nR10003,reports/R10003.html,s,2024-01-01,Report 3,,\r\nR10004,reports/R10004.html,s,2024-01-01,Report 4,,\r\nR10005,reports/R10005.html,s,2024-01-01,Report 5,,\r\nR10006,reports/R10006.html,s,2024-01-01,Report 6,,\r\nR10007,reports/R10007.html,s,2024-01-01,Report 7,,\r\nR10008,reports/R10008.html,s,2024-01-01,Report 8,,\r\nR10009,reports/R10009.html,s,2024-01-01,Report 9,,\r\nR10010,reports/R10010.html,s,2024-01-01,Report 10,,\r\nR10011,reports/R10011.html,s,2024-01-01,Report 11,,\r\nR10012,reports/R10012.html,s,2024-01-01,Report 12,,\r\nR10013,reports/R10013.html,s,2024-01-01,Report 13,,\r\nR10014,reports/R10014.html,s,2024-01-01,Report 14,,\r\nR10015,reports/R10015.html,s,2024-01-01,Report 15,,\r\nR10016,reports/R10016.html,s,2024-01-01,Report 16,,\r\nR10017,reports/R10017.html,s,2024-01-01,Report 17,,\r\nR10018,reports/R10018.html,s,2024-01-01,Report 18,,\r\nR10019,reports/R10019.html,s,2024-01-01,Report 19,,\r\nR10020,reports/R10020.html,s,2024-01-01,Report 20,,\r\nR10021,reports/R10021.html,s,2024-01-01,Report 21,,\r\nR10022,reports/R10022.html,s,2024-01-01,Report 22,,\r\nR10023,reports/R10023.html,s,2024-01-01,Report 23,,\r\nR10024,reports/R10024.html,s,2024-01-01,Report 24,,\r\nR10025,reports/R10025.html,s,2024-01-01,Report 25,,\r\nR10026,reports/R10026.html,s,2024-01-01,Report 26,,\r\n",
+  "expectTitleIncludes": "EveryCRSReport Index",
+  "expectMarkdownIncludes": [
+    "R10000",
+    "R10024"
+  ],
+  "negativeCases": []
+}

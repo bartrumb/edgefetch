@@ -1,0 +1,10 @@
+{
+  "adapterId": "acalog",
+  "mode": "html",
+  "inputUrl": "https://csulb.catalog.acalog.com/index.php",
+  "mockPayload": "<!doctype html><html><head><title>2026-2027 University Catalog</title><meta property=\"og:site_name\" content=\"Example Academic Catalog\"><script src=\"https://acalog-clients.s3.amazonaws.com/global/js/acalog.js\"></script></head><body><p id=\"acalog-noscript\">Javascript is currently not supported, or is disabled by this browser. Please enable Javascript for full functionality.</p><h1>2026-2027 University Catalog</h1><p>The catalog lists every degree program and course the university offers this year.</p><a href=\"/content.php?catoid=12&navoid=1405\">Courses</a></body></html>",
+  "expectTitleIncludes": "2026-2027 University Catalog",
+  "expectMarkdownIncludes": [
+    "The catalog lists every degree program"
+  ]
+}

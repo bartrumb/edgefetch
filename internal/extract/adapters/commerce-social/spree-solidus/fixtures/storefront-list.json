@@ -1,0 +1,21 @@
+{
+  "adapterId": "spree-solidus",
+  "mode": "twin",
+  "inputUrl": "https://demo.spreecommerce.org/api/v2/storefront/products",
+  "expectedFetchUrl": "https://demo.spreecommerce.org/api/v2/storefront/products",
+  "mockPayload": "{\"data\":[{\"id\":\"1\",\"type\":\"product\",\"attributes\":{\"name\":\"Espresso Barista Kit\",\"slug\":\"espresso-barista-kit\",\"price\":89.99,\"currency\":\"USD\",\"in_stock\":true},\"relationships\":{\"variants\":{\"data\":[{\"id\":\"10\",\"type\":\"variant\"}]},\"images\":{\"data\":[{\"id\":\"20\",\"type\":\"image\"}]}}}],\"included\":[{\"id\":\"10\",\"type\":\"variant\",\"attributes\":{\"sku\":\"ESP-10\",\"price\":89.99,\"in_stock\":true,\"options_text\":\"Color: Black\"}},{\"id\":\"20\",\"type\":\"image\",\"attributes\":{\"original_url\":\"https://demo.spreecommerce.org/img/kit.jpg\"}}],\"meta\":{\"total_count\":1}}",
+  "expectTitleIncludes": "Spree / Solidus Storefront Catalog",
+  "expectMarkdownIncludes": [
+    "Espresso Barista Kit",
+    "ESP-10",
+    "USD 89.99"
+  ],
+  "negativeCases": [],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-data",
+      "status": 200,
+      "payload": "{\"data\":[]}"
+    }
+  ]
+}

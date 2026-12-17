@@ -1,0 +1,23 @@
+{
+  "adapterId": "agenda-portal-pack",
+  "mode": "html",
+  "inputUrl": "https://sampleville.civicweb.net/Portal/",
+  "mockPayload": "<!doctype html><html><head><title>Portal - CivicWeb</title></head><body><h1>Sampleville Meeting Portal</h1><p>Powered by iCompass CivicWeb</p><table><tr><th>Meeting</th><th>When</th></tr><tr><td>Regular Council</td><td>Dec 2, 2026</td></tr><tr><td>AB</td><td>2026-12-03</td></tr><tr><td>Only one cell 2026-12-04</td></tr><tr><td>Finance &amp; Audit | Committee</td><td>Room 2</td><td>12/9/2026 7pm</td></tr><tr><td>Parks Board</td><td>TBD</td></tr></table><a href=\"/Portal/MeetingTypeList.aspx\">All meeting types</a></body></html>",
+  "expectTitleIncludes": "Sampleville Meeting Portal",
+  "expectMarkdownIncludes": [
+    "civicweb",
+    "Regular Council"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

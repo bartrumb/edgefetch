@@ -7,6 +7,19 @@
  */
 
 import { hasExplicitCallerApiKeys } from './api-keys';
+import {
+  artifactSetSha,
+  checkArtifactSetIndex,
+  MAX_ARTIFACT_SET_BLOCK_BYTES,
+  MAX_ARTIFACT_SET_BYTES,
+  MAX_ARTIFACT_SET_INDEX_BYTES,
+  r2SetPartKey,
+  readArtifactSetText,
+  scanArtifactSet,
+  type ArtifactSetLookup,
+  type ArtifactSetPartKind,
+  type ArtifactSetSummary,
+} from './artifact-set';
 import type { LlmEnvBindings } from './llm';
 import { getActiveCallerAuthContext } from './oauth';
 import { encodeBodyForWire } from './overflow';
@@ -18,6 +31,7 @@ import {
   type MarkdownSliceCheckpoint,
 } from './scrape-advanced';
 import { listConfiguredSpaFallbacks, type SpaFallbackEnv, type SpaFallbackProvider } from './spa-fallback';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export type ArtifactRetention = 'transient' | 'stored';
 export type ArtifactVisibility = 'public' | 'private';
@@ -32,6 +46,7 @@ export interface IngestWorkflowParams {
 
 export interface Wave2EnvBindings {
   EDGEFETCH_ALLOW_PAGE_KEY_TWINS?: string;
+  EDGEFETCH_ADAPTER_DIAGNOSTICS?: string;
   DATA_GOV_API_KEY?: string;
   COURTLISTENER_API_KEY?: string;
   SAM_GOV_API_KEY?: string;
@@ -99,7 +114,7 @@ export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings,
 }
 
 // The Go hub mirrors this as scrapePipelineVersion (internal/hub/scrape_envelope.go); the hub parity test fails if they differ.
-export const SCRAPE_PIPELINE_VERSION = 42;
+export const SCRAPE_PIPELINE_VERSION = 49;
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 export const TRANSIENT_RETENTION_MS = 24 * 60 * 60_000; // 1 day (`tmp/` prefix lifecycle)
 export const STORED_RETENTION_MS = 30 * 24 * 60 * 60_000; // 30 days (`raw/` prefix lifecycle)
@@ -530,7 +545,7 @@ export function buildCapabilities(
     BOT_SIGNING_PRIVATE_KEY?: string;
     BOT_SIGNING_PUBLIC_KEY?: string;
   },
-  version = '2.8.44',
+  version = '2.8.70',
 ): HubCapabilities {
   const searchProviders: string[] = ['edge-map'];
   if (env.SEARCH) searchProviders.push('d1-fts5');
@@ -580,18 +595,29 @@ export function buildCapabilities(
   };
 }
 
+/** What the hub says about a part of an artifact set when it authorizes or confirms the upload. */
+export interface ArtifactSetPartAuthorization {
+  setPart?: ArtifactSetPartKind;
+  /** Confirmed block: `<contentSha256>:<bytes>`, recorded on the job under its blob hash. */
+  setContent?: string;
+  /** Confirmed index: the job must have recorded every `[blob, "<contentSha256>:<bytes>"]` it lists. */
+  setIndex?: { summary: ArtifactSetSummary; blocks: Array<[string, string]> };
+}
+
 export interface AuthorizeArtifactUploadCallback {
-  (params: {
-    jobId: string;
-    jobNonce: string;
-    siteId: string;
-    requestId: string;
-    blobSha256?: string;
-    confirmOnly?: boolean;
-    retention: ArtifactRetention;
-    storedBytes: number;
-    contentBytes: number;
-  }): Promise<{ ok: true } | { ok: false; status: number; error: string }>;
+  (
+    params: {
+      jobId: string;
+      jobNonce: string;
+      siteId: string;
+      requestId: string;
+      blobSha256?: string;
+      confirmOnly?: boolean;
+      retention: ArtifactRetention;
+      storedBytes: number;
+      contentBytes: number;
+    } & ArtifactSetPartAuthorization,
+  ): Promise<{ ok: true; setUserId?: string } | { ok: false; status: number; error: string }>;
 }
 
 const MAX_RECENT_UPLOAD_CACHE = 1_024;
@@ -797,6 +823,14 @@ export async function handleAgentArtifactUpload(params: {
     return Response.json({ error: 'invalid_retention' }, { status: 400 });
   }
 
+  const rawKind = (request.headers.get('x-artifact-kind') ?? '').trim();
+  const setPart: ArtifactSetPartKind | undefined = rawKind === 'set-block' || rawKind === 'set-index' ? rawKind : undefined;
+  const maxPartBytes = setPart === 'set-index' ? MAX_ARTIFACT_SET_INDEX_BYTES : MAX_ARTIFACT_SET_BLOCK_BYTES;
+  if ((rawKind && !setPart) || (setPart && contentBytes > maxPartBytes)) {
+    await request.body?.cancel().catch(() => undefined);
+    return Response.json({ error: setPart ? 'content_bytes_exceeds_limit' : 'invalid_artifact_kind' }, { status: setPart ? 413 : 400 });
+  }
+
   const jobId = (request.headers.get('x-job-id') ?? '').trim();
   const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
   const requestId = (request.headers.get('x-request-id') ?? '').trim();
@@ -819,6 +853,7 @@ export async function handleAgentArtifactUpload(params: {
     retention: rawRetention,
     storedBytes,
     contentBytes,
+    ...(setPart ? { setPart } : {}),
   });
   if (!preAuthz.ok) {
     await request.body.cancel().catch(() => undefined);
@@ -829,7 +864,7 @@ export async function handleAgentArtifactUpload(params: {
   // Start the META dedupe lookup now (it needs only the blob hash) so it overlaps the body read, both hash checks and
   // the confirm RPC instead of adding a D1 round trip after them. Its result is used only after proof-of-possession.
   let metaWaitStart = 0;
-  const metaLookup: Promise<{ retention?: string | null; last_seen_at: number | null } | null> = metaDb
+  const metaLookup: Promise<{ retention?: string | null; last_seen_at: number | null } | null> = metaDb && !setPart
     ? metaDb
         .prepare('SELECT retention, last_seen_at FROM artifacts WHERE blob_sha256 = ? LIMIT 1')
         .bind(blobSha256)
@@ -910,6 +945,26 @@ export async function handleAgentArtifactUpload(params: {
     return Response.json({ error: 'content_sha256_mismatch' }, { status: 400 });
   }
   step('verify');
+
+  if (setPart) {
+    const res = await storeArtifactSetPart({
+      bucket,
+      kind: setPart,
+      blobSha256,
+      contentSha256,
+      payload: fullPayload,
+      content: gunzippedPayload,
+      retention: rawRetention,
+      ...(preAuthz.setUserId !== undefined ? { userId: preAuthz.setUserId } : {}),
+      confirm: (part) =>
+        authorizeJobUpload({
+          jobId, jobNonce, siteId, requestId, blobSha256, confirmOnly: true, retention: rawRetention, storedBytes: 0, contentBytes: 0, setPart, ...part,
+        }),
+      now,
+    });
+    step('r2');
+    return timed(res);
+  }
 
   // Record `blobSha256` on the pending job ONLY after compressed + uncompressed proof-of-possession succeeded!
   await authorizeJobUpload({
@@ -1016,6 +1071,56 @@ export async function handleAgentArtifactUpload(params: {
   }
 }
 
+/** How recently a set part must have been written for an upload of the same object to skip the write. */
+const SET_PART_REWRITE_MS = 10 * 60_000;
+
+/**
+ * Stores one verified part of an artifact set. Unlike ordinary artifacts, a part that already exists is written again
+ * unless it is minutes old: the blocks and the index of a set must expire together.
+ */
+async function storeArtifactSetPart(p: {
+  bucket: R2Bucket;
+  kind: ArtifactSetPartKind;
+  blobSha256: string;
+  contentSha256: string;
+  payload: Uint8Array;
+  content: Uint8Array;
+  retention: ArtifactRetention;
+  userId?: string;
+  confirm: (part: ArtifactSetPartAuthorization) => ReturnType<AuthorizeArtifactUploadCallback>;
+  now: number;
+}): Promise<Response> {
+  const { bucket, kind, blobSha256, contentSha256, content, retention, now } = p;
+  let part: ArtifactSetPartAuthorization = { setContent: `${contentSha256}:${content.byteLength}` };
+  if (kind === 'set-index') {
+    const index = checkArtifactSetIndex(new TextDecoder().decode(content), blobSha256, retention);
+    if (!index.ok) return Response.json({ error: index.error, message: index.message }, { status: index.status });
+    part = { setIndex: { summary: index.summary, blocks: index.blocks.map((b) => [b.blob, `${b.content}:${b.bytes}`]) } };
+  }
+  // The job records a block before it can be listed, and accepts an index only when it recorded every block in it.
+  const confirmed = await p.confirm(part);
+  if (!confirmed.ok) return Response.json({ error: confirmed.error }, { status: confirmed.status });
+
+  const key = r2SetPartKey(kind, retention, blobSha256, p.userId);
+  // Its own entry: for an ordinary artifact the time is when it was last seen, not when it was last written.
+  const writtenKey = `set-part:${key}`;
+  const writtenAt = recentArtifactUploads.get(writtenKey);
+  if (writtenAt !== undefined && now - writtenAt < SET_PART_REWRITE_MS) {
+    return Response.json({ ok: true, stored: false, deduplicated: true });
+  }
+  try {
+    await bucket.put(key, p.payload, {
+      sha256: blobSha256,
+      httpMetadata: { contentType: 'application/gzip' },
+      customMetadata: { contentSha256, contentBytes: String(content.byteLength), retention },
+    });
+  } catch {
+    return Response.json({ error: 'r2_put_failed' }, { status: 503 });
+  }
+  rememberUploadedArtifact(writtenKey, now);
+  return Response.json({ ok: true, stored: true, deduplicated: false });
+}
+
 export type ReadArtifactResult =
   | {
       ok: true;
@@ -1087,6 +1192,16 @@ export async function readVerifiedArtifactFromR2(params: {
     return { ok: false, status: 404, error: 'artifact_expired' };
   }
 
+  const read = await readVerifiedObject(obj, expectedContentSha256, maxContentBytes);
+  return read.ok ? { ...read, retention: foundRetention } : read;
+}
+
+/** Unpacks one stored gzip object within `maxContentBytes` and checks its content hash. */
+export async function readVerifiedObject(
+  obj: R2ObjectBody,
+  expectedContentSha256: string | undefined,
+  maxContentBytes: number,
+): Promise<{ ok: true; bytes: Uint8Array; contentSha256: string } | Extract<ReadArtifactResult, { ok: false }>> {
   const stream = obj.body.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
@@ -1121,7 +1236,7 @@ export async function readVerifiedArtifactFromR2(params: {
     return { ok: false, status: 422, error: 'content_hash_mismatch' };
   }
 
-  return { ok: true, bytes, contentSha256: actualSha, retention: foundRetention };
+  return { ok: true, bytes, contentSha256: actualSha };
 }
 
 /**
@@ -1243,6 +1358,63 @@ export async function hydrateReplyBodiesFromR2(
   }
 
   return JSON.stringify(parsed);
+}
+
+/**
+ * K2 (R8): stores a raw artifact for every successful reply body that has none. A node's R2 sink stores one itself;
+ * a node without artifact upload does not, so its results had `hasMore` but no `artifactId` to page with.
+ * Returns the reply text with `artifact` refs added (unchanged text when nothing was stored or it is not JSON).
+ */
+export async function storeMissingReplyArtifacts(
+  replyText: string,
+  bucket: R2Bucket,
+  retention: ArtifactRetention,
+): Promise<string> {
+  let parsed: { results?: Array<Record<string, unknown>> };
+  try {
+    parsed = JSON.parse(replyText) as { results?: Array<Record<string, unknown>> };
+  } catch {
+    return replyText;
+  }
+  if (!Array.isArray(parsed.results)) return replyText;
+  let mutated = false;
+  for (const item of parsed.results) {
+    if (!item || typeof item !== 'object' || item.outcome !== 'ok' || item.artifact || item.truncated === true) continue;
+    if (typeof item.body !== 'string' || item.body.length === 0) continue;
+    let rawBytes: Uint8Array;
+    if (item.bodyEncoding === 'base64') {
+      try {
+        rawBytes = decodeBase64ToBytesForArtifact(item.body);
+      } catch {
+        continue;
+      }
+    } else {
+      rawBytes = SHARED_UTF8_ENCODER.encode(item.body);
+    }
+    if (rawBytes.byteLength > MAX_ARTIFACT_CONTENT_BYTES) continue;
+    try {
+      const stored = await writeArtifactToR2({ bucket, rawBytes, retention });
+      item.artifact = {
+        blobSha256: stored.blobSha256,
+        contentSha256: stored.contentSha256,
+        contentBytes: rawBytes.byteLength,
+        storedBytes: 0,
+        encoding: 'gzip',
+        retention,
+      };
+      mutated = true;
+    } catch {
+      // Non-fatal: the result keeps its inline body.
+    }
+  }
+  return mutated ? JSON.stringify(parsed) : replyText;
+}
+
+function decodeBase64ToBytesForArtifact(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 export interface ArtifactPageSlice {
@@ -1444,82 +1616,103 @@ export async function primeSanitizedMarkdownCache(
   upsertSanitizedMarkdownCache(scope, docKey, rawSha256, cleanMd, rawBytes.byteLength);
 }
 
-export async function readArtifactPage(params: {
+interface ArtifactLookupParams {
   bucket: R2Bucket;
   metaDb?: D1Database;
   blobSha256: string;
   retention?: ArtifactRetention;
   format?: 'raw' | 'markdown';
   pipelineVersion?: number;
-  offset?: number;
-  limit?: number;
   userId?: string;
   visibility?: ArtifactVisibility;
   deriveMarkdownFromRaw?: (bytes: Uint8Array) => string | null;
-}): Promise<{ ok: true; page: ArtifactPageSlice } | { ok: false; status: number; via?: 'hub'; error: string; message?: string }> {
-  const rawId = params.blobSha256.trim().toLowerCase();
-  const isMdPrefixed = rawId.startsWith('md:');
-  const cleanHex = isMdPrefixed ? rawId.slice(3) : rawId;
+}
+
+type ArtifactReadFailure = { ok: false; status: number; via?: 'hub'; error: string; message?: string };
+
+/** A stored artifact as text, in the coordinates `read_artifact` pages and `search_artifact` reports (UTF-16 units). */
+interface ArtifactDocument {
+  blobSha256: string;
+  contentSha256: string;
+  retention: ArtifactRetention;
+  format: 'raw' | 'markdown';
+  text: string;
+  totalBytes: number;
+  bodyEncoding: 'utf-8' | 'base64';
+  checkpoints?: MarkdownSliceCheckpoint[];
+}
+
+/** The text at `[start, end)` as callers may see it: Markdown goes through the fence-safe slice sanitizer. */
+function artifactSliceContent(doc: ArtifactDocument, start: number, end: number): string {
+  const rawSlice = doc.text.slice(start, end);
+  return doc.format === 'markdown' ? sanitizeMarkdownPageSlice(doc.text, start, rawSlice, false, doc.checkpoints) : rawSlice;
+}
+
+/**
+ * Whose artifacts a caller may read: their own private ones first, and public ones unless they are a member or asked
+ * for private only. Every reader (`read_artifact`, `search_artifact`, REST, artifact sets) goes through here.
+ */
+function resolveArtifactAccess(params: Pick<ArtifactLookupParams, 'userId' | 'visibility'>): {
+  effectiveUserId?: string;
+  privateOnly: boolean;
+} {
   const activeAuth = getActiveCallerAuthContext();
   const effectiveUserId = params.userId ?? activeAuth?.userId;
   const isNonOwnerMember =
     (effectiveUserId && sanitizeStorageUserId(effectiveUserId) !== 'owner' && activeAuth?.role !== 'owner') || false;
-  const privateOnly = params.visibility === 'private' || isNonOwnerMember;
-  const effectiveVisibility: ArtifactVisibility | undefined = privateOnly ? 'private' : params.visibility;
-  if (!isValidSha256Hex(cleanHex)) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'invalid_artifact_id',
-      message: 'artifactId must be a 64-character lowercase hex SHA-256 (or md:<sha256> for derived Markdown).',
-    };
-  }
+  return { ...(effectiveUserId ? { effectiveUserId } : {}), privateOnly: params.visibility === 'private' || isNonOwnerMember };
+}
 
-  const sliceMarkdownPageFromEntry = (
+/** The lookup for a `set:` ID, null for any other ID. */
+function artifactSetLookup(params: ArtifactLookupParams): ArtifactSetLookup | ArtifactReadFailure | null {
+  const sha = artifactSetSha(params.blobSha256.trim().toLowerCase());
+  if (sha === null) return null;
+  if (!sha) return INVALID_ARTIFACT_ID;
+  const { effectiveUserId, privateOnly } = resolveArtifactAccess(params);
+  return {
+    bucket: params.bucket,
+    sha,
+    ...(params.retention ? { retention: params.retention } : {}),
+    ...(effectiveUserId ? { userId: effectiveUserId } : {}),
+    privateOnly,
+  };
+}
+
+const INVALID_ARTIFACT_ID: ArtifactReadFailure = {
+  ok: false,
+  status: 400,
+  error: 'invalid_artifact_id',
+  message: 'artifactId must be a 64-character lowercase hex SHA-256 (or md:<sha256> for derived Markdown, set:<sha256> for a large download).',
+};
+
+/** Resolves an ordinary artifact ID to its text for one caller, with every expiry and integrity error. */
+async function loadArtifactDocument(
+  params: ArtifactLookupParams,
+): Promise<{ ok: true; doc: ArtifactDocument } | ArtifactReadFailure> {
+  const rawId = params.blobSha256.trim().toLowerCase();
+  const isMdPrefixed = rawId.startsWith('md:');
+  const cleanHex = isMdPrefixed ? rawId.slice(3) : rawId;
+  const { effectiveUserId, privateOnly } = resolveArtifactAccess(params);
+  const effectiveVisibility: ArtifactVisibility | undefined = privateOnly ? 'private' : params.visibility;
+  if (!isValidSha256Hex(cleanHex)) return INVALID_ARTIFACT_ID;
+
+  const markdownDocFromEntry = (
     entry: CachedSanitizedMarkdownEntry,
     contentSha: string,
     retention: ArtifactRetention = 'stored',
-  ): { ok: true; page: ArtifactPageSlice } => {
-    const mdText = entry.cleanMd;
-    const totalChars = mdText.length;
-    const rawOff = typeof params.offset === 'number' && Number.isFinite(params.offset) ? Math.floor(params.offset) : 0;
-    const rawLim =
-      typeof params.limit === 'number' && Number.isFinite(params.limit) ? Math.floor(params.limit) : DEFAULT_ARTIFACT_PAGE_LIMIT;
-    let safeOffset = Math.min(totalChars, Math.max(0, rawOff));
-    if (safeOffset > 0 && safeOffset < totalChars) {
-      const code = mdText.charCodeAt(safeOffset);
-      if (code >= 0xdc00 && code <= 0xdfff) safeOffset--;
-    }
-    const safeLimit = Math.min(MAX_ARTIFACT_PAGE_LIMIT, Math.max(1, rawLim));
-    let end = Math.min(totalChars, safeOffset + safeLimit);
-    if (end > safeOffset && end < totalChars) {
-      const prevCode = mdText.charCodeAt(end - 1);
-      if (prevCode >= 0xd800 && prevCode <= 0xdbff) {
-        if (end - 1 > safeOffset) end--;
-        else end = Math.min(totalChars, end + 1);
-      }
-    }
-    const rawSlice = mdText.slice(safeOffset, end);
-    const slice = sanitizeMarkdownPageSlice(mdText, safeOffset, rawSlice, false, entry.checkpoints);
-    const hasMore = end < totalChars;
-    return {
-      ok: true,
-      page: {
-        blobSha256: rawId,
-        contentSha256: contentSha,
-        retention,
-        format: 'markdown',
-        totalChars,
-        totalBytes: entry.byteLen,
-        offset: safeOffset,
-        limit: safeLimit,
-        nextOffset: hasMore ? end : null,
-        hasMore,
-        bodyEncoding: 'utf-8',
-        content: slice,
-      },
-    };
-  };
+  ): { ok: true; doc: ArtifactDocument } => ({
+    ok: true,
+    doc: {
+      blobSha256: rawId,
+      contentSha256: contentSha,
+      retention,
+      format: 'markdown',
+      text: entry.cleanMd,
+      totalBytes: entry.byteLen,
+      bodyEncoding: 'utf-8',
+      checkpoints: entry.checkpoints,
+    },
+  });
 
   const wantsMarkdown = isMdPrefixed || params.format === 'markdown';
   if (wantsMarkdown) {
@@ -1616,7 +1809,7 @@ export async function readArtifactPage(params: {
           found.rawBytes,
           found.trustedPipelineVer,
         );
-        return sliceMarkdownPageFromEntry(entry, sha, 'stored');
+        return markdownDocFromEntry(entry, sha, 'stored');
       }
     }
 
@@ -1633,7 +1826,7 @@ export async function readArtifactPage(params: {
             foundByRawContentSha.rawBytes,
             foundByRawContentSha.trustedPipelineVer,
           );
-          return sliceMarkdownPageFromEntry(entry, rawFallback.contentSha256, rawFallback.retention);
+          return markdownDocFromEntry(entry, rawFallback.contentSha256, rawFallback.retention);
         }
       }
       if (params.deriveMarkdownFromRaw) {
@@ -1662,7 +1855,7 @@ export async function readArtifactPage(params: {
               })
               .catch(() => undefined);
           }
-          return sliceMarkdownPageFromEntry(entry, rawFallback.contentSha256, rawFallback.retention);
+          return markdownDocFromEntry(entry, rawFallback.contentSha256, rawFallback.retention);
         }
       }
     }
@@ -1721,44 +1914,172 @@ export async function readArtifactPage(params: {
   }
 
   const encoded = encodeBodyForWire(loaded.bytes);
-  const totalChars = encoded.body.length;
-  const rawOff = typeof params.offset === 'number' && Number.isFinite(params.offset) ? Math.floor(params.offset) : 0;
-  const rawLim =
-    typeof params.limit === 'number' && Number.isFinite(params.limit) ? Math.floor(params.limit) : DEFAULT_ARTIFACT_PAGE_LIMIT;
-  let safeOffset = Math.min(totalChars, Math.max(0, rawOff));
-  if (safeOffset > 0 && safeOffset < totalChars) {
-    const code = encoded.body.charCodeAt(safeOffset);
-    if (code >= 0xdc00 && code <= 0xdfff) safeOffset--;
-  }
-  const safeLimit = Math.min(MAX_ARTIFACT_PAGE_LIMIT, Math.max(1, rawLim));
-  let end = Math.min(totalChars, safeOffset + safeLimit);
-  if (end > safeOffset && end < totalChars) {
-    const prevCode = encoded.body.charCodeAt(end - 1);
-    if (prevCode >= 0xd800 && prevCode <= 0xdbff) {
-      if (end - 1 > safeOffset) end--;
-      else end = Math.min(totalChars, end + 1);
-    }
-  }
-  const slice = encoded.body.slice(safeOffset, end);
-  const hasMore = end < totalChars;
-
   return {
     ok: true,
-    page: {
+    doc: {
       blobSha256: cleanHex,
       contentSha256: loaded.contentSha256,
       retention: loaded.retention,
       format: 'raw',
-      totalChars,
+      text: encoded.body,
       totalBytes: loaded.bytes.byteLength,
+      bodyEncoding: encoded.bodyEncoding,
+    },
+  };
+}
+
+export async function readArtifactPage(
+  params: ArtifactLookupParams & { offset?: number; limit?: number },
+): Promise<{ ok: true; page: ArtifactPageSlice } | ArtifactReadFailure> {
+  const rawOff = typeof params.offset === 'number' && Number.isFinite(params.offset) ? Math.max(0, Math.floor(params.offset)) : 0;
+  const rawLim =
+    typeof params.limit === 'number' && Number.isFinite(params.limit) ? Math.floor(params.limit) : DEFAULT_ARTIFACT_PAGE_LIMIT;
+  const limit = Math.min(MAX_ARTIFACT_PAGE_LIMIT, Math.max(1, rawLim));
+
+  const setLookup = artifactSetLookup(params);
+  if (setLookup) {
+    if ('ok' in setLookup) return setLookup;
+    const set = await readArtifactSetText({ ...setLookup, offset: Math.min(rawOff, MAX_ARTIFACT_SET_BYTES), limit });
+    if (!set.ok) return set;
+    const { start, end } = pageBounds(set.text, set.base, set.totalChars, rawOff, limit);
+    const hasMore = end < set.totalChars;
+    return {
+      ok: true,
+      page: {
+        blobSha256: `set:${setLookup.sha}`,
+        contentSha256: set.contentSha256,
+        retention: set.retention,
+        format: 'raw',
+        totalChars: set.totalChars,
+        totalBytes: set.totalBytes,
+        offset: start,
+        limit,
+        nextOffset: hasMore ? end : null,
+        hasMore,
+        bodyEncoding: 'utf-8',
+        content: set.text.slice(start - set.base, end - set.base),
+      },
+    };
+  }
+
+  const found = await loadArtifactDocument(params);
+  if (!found.ok) return found;
+  const { doc } = found;
+  const { text } = doc;
+  const totalChars = text.length;
+  const { start: safeOffset, end } = pageBounds(text, 0, totalChars, rawOff, limit);
+  const safeLimit = limit;
+  const hasMore = end < totalChars;
+  return {
+    ok: true,
+    page: {
+      blobSha256: doc.blobSha256,
+      contentSha256: doc.contentSha256,
+      retention: doc.retention,
+      format: doc.format,
+      totalChars,
+      totalBytes: doc.totalBytes,
       offset: safeOffset,
       limit: safeLimit,
       nextOffset: hasMore ? end : null,
       hasMore,
-      bodyEncoding: encoded.bodyEncoding,
-      content: slice,
+      bodyEncoding: doc.bodyEncoding,
+      content: artifactSliceContent(doc, safeOffset, end),
     },
   };
+}
+
+/** Page limits that never split a surrogate pair. `text` holds the document from `base` on, at least up to the page. */
+function pageBounds(text: string, base: number, totalChars: number, offset: number, limit: number): { start: number; end: number } {
+  let start = Math.min(totalChars, offset);
+  if (start > 0 && start < totalChars) {
+    const code = text.charCodeAt(start - base);
+    if (code >= 0xdc00 && code <= 0xdfff) start--;
+  }
+  let end = Math.min(totalChars, start + limit);
+  if (end > start && end < totalChars) {
+    const prevCode = text.charCodeAt(end - 1 - base);
+    if (prevCode >= 0xd800 && prevCode <= 0xdbff) {
+      if (end - 1 > start) end--;
+      else end = Math.min(totalChars, end + 1);
+    }
+  }
+  return { start, end };
+}
+
+/** Document chars per `artifact_search_feed` call: with the carried state it stays under the 4 MiB WASM input cap. */
+const ARTIFACT_SEARCH_CHUNK_CHARS = 512 * 1024;
+
+/**
+ * `search_artifact`: feeds the artifact text to the Go scanner (`internal/artifactsearch`, via WASM) in chunks. All
+ * matching, limits and paging live in Go; `args` is the caller's unvalidated input.
+ */
+export async function searchArtifact(
+  params: ArtifactLookupParams & { args: Record<string, unknown>; forAgent?: boolean },
+): Promise<{ ok: true; result: Record<string, unknown> } | ArtifactReadFailure> {
+  const { args, forAgent = false, ...lookup } = params;
+  const rawId = params.blobSha256.trim().toLowerCase();
+  const setLookup = artifactSetLookup(lookup);
+  // A set has one form, so its cursors work whatever `format` says.
+  const scope = setLookup ? rawId : `${rawId}|${params.format ?? ''}`;
+  const start = callCoreWasm<{ ok: true; state: unknown } | ArtifactReadFailure>('artifact_search_start', { args, scope });
+  if (!start.ok) return start;
+  if (setLookup) {
+    if ('ok' in setLookup) return setLookup;
+    const scan = await scanArtifactSet({ ...setLookup, args, scope });
+    if (!scan.ok) return scan;
+    return finishSearch({ state: scan.state, artifactId: rawId, format: 'raw', totalChars: scan.totalChars, agent: forAgent });
+  }
+  const found = await loadArtifactDocument(lookup);
+  if (!found.ok) return found;
+  const { doc } = found;
+  if (doc.bodyEncoding === 'base64') {
+    return {
+      ok: false,
+      status: 422,
+      via: 'hub',
+      error: 'artifact_not_text',
+      message: 'This artifact is binary; search works on text, Markdown and JSON artifacts.',
+    };
+  }
+
+  type Fed = { ok: true; state: unknown; done: boolean; windows?: Array<{ offset: number; length: number }> };
+  let { state } = start;
+  let windows: Array<{ offset: number; length: number }> = [];
+  for (let off = 0, done = false; !done; off += ARTIFACT_SEARCH_CHUNK_CHARS) {
+    let from = off;
+    let to = off + ARTIFACT_SEARCH_CHUNK_CHARS;
+    // Keep surrogate pairs whole: a lone half would not survive UTF-8.
+    if (isLowSurrogateAt(doc.text, from)) from++;
+    if (isLowSurrogateAt(doc.text, to)) to++;
+    const fed: Fed | ArtifactReadFailure = callCoreWasmRaw<Fed | ArtifactReadFailure>(
+      'artifact_search_feed',
+      { state, final: to >= doc.text.length },
+      doc.text.slice(from, to),
+    );
+    if (!fed.ok) return fed;
+    ({ state, done } = fed);
+    windows = fed.windows ?? windows;
+  }
+  return finishSearch({
+    state,
+    artifactId: doc.blobSha256,
+    format: doc.format,
+    totalChars: doc.text.length,
+    agent: forAgent,
+    ...(doc.format === 'markdown' ? { texts: windows.map((w) => artifactSliceContent(doc, w.offset, w.offset + w.length)) } : {}),
+  });
+}
+
+function finishSearch(params: Record<string, unknown>): { ok: true; result: Record<string, unknown> } | ArtifactReadFailure {
+  const result = callCoreWasm<({ ok: true } & Record<string, unknown>) | ArtifactReadFailure>('artifact_search_finish', params);
+  return result.ok ? { ok: true, result } : (result as ArtifactReadFailure);
+}
+
+function isLowSurrogateAt(text: string, index: number): boolean {
+  if (index <= 0 || index >= text.length) return false;
+  const code = text.charCodeAt(index);
+  return code >= 0xdc00 && code <= 0xdfff;
 }
 
 /**
@@ -1775,6 +2096,8 @@ export async function handleArtifactGetRequest(params: {
   userId?: string;
   pipelineVersion?: number;
   deriveMarkdownFromRaw?: (bytes: Uint8Array) => string | null;
+  /** Serve `GET /v1/artifacts/<id>/search` (always JSON) instead of a page. */
+  search?: boolean;
 }): Promise<Response> {
   const { request, url, blobSha256, bucket, metaDb, userId, pipelineVersion, deriveMarkdownFromRaw } = params;
   const rawVis = url.searchParams.get('visibility');
@@ -1787,7 +2110,7 @@ export async function handleArtifactGetRequest(params: {
       { status: 503, headers: { 'cache-control': cacheControl } },
     );
   }
-  const cleanParamId = blobSha256.startsWith('md:') ? blobSha256.slice(3) : blobSha256;
+  const cleanParamId = blobSha256.replace(/^(?:md|set):/, '');
   if (!isValidSha256Hex(cleanParamId)) {
     return Response.json(
       { error: 'invalid_blob_sha256', ...(isPrivateCaller ? { visibility: 'private' as const } : {}) },
@@ -1802,7 +2125,7 @@ export async function handleArtifactGetRequest(params: {
   const offset = url.searchParams.has('offset') ? Number(url.searchParams.get('offset')) : 0;
   const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : DEFAULT_ARTIFACT_PAGE_LIMIT;
 
-  const out = await readArtifactPage({
+  const lookup: ArtifactLookupParams = {
     bucket,
     ...(metaDb ? { metaDb } : {}),
     blobSha256,
@@ -1812,22 +2135,34 @@ export async function handleArtifactGetRequest(params: {
     ...(visibility ? { visibility } : {}),
     ...(pipelineVersion !== undefined ? { pipelineVersion } : {}),
     ...(deriveMarkdownFromRaw ? { deriveMarkdownFromRaw } : {}),
-    offset: Number.isFinite(offset) ? offset : 0,
-    limit: Number.isFinite(limit) ? limit : DEFAULT_ARTIFACT_PAGE_LIMIT,
-  });
-  if (!out.ok) {
-    return Response.json(
+  };
+  const failure = (err: ArtifactReadFailure): Response =>
+    Response.json(
       {
         ok: false,
         ...(isPrivateCaller ? { visibility: 'private' as const } : {}),
-        status: out.status,
+        status: err.status,
         via: 'hub',
-        error: out.error,
-        ...(out.message ? { message: out.message } : {}),
+        error: err.error,
+        ...(err.message ? { message: err.message } : {}),
       },
-      { status: out.status, headers: { 'cache-control': cacheControl } },
+      { status: err.status, headers: { 'cache-control': cacheControl } },
+    );
+  if (params.search) {
+    const found = await searchArtifact({ ...lookup, args: Object.fromEntries(url.searchParams) });
+    if (!found.ok) return failure(found);
+    return Response.json(
+      { ...found.result, ...(isPrivateCaller ? { visibility: 'private' as const } : {}) },
+      { status: 200, headers: { 'cache-control': cacheControl } },
     );
   }
+
+  const out = await readArtifactPage({
+    ...lookup,
+    offset: Number.isFinite(offset) ? offset : 0,
+    limit: Number.isFinite(limit) ? limit : DEFAULT_ARTIFACT_PAGE_LIMIT,
+  });
+  if (!out.ok) return failure(out);
 
   const wantsJson =
     url.searchParams.get('format') === 'json' || (request.headers.get('accept') ?? '').toLowerCase().includes('application/json');
@@ -1845,7 +2180,7 @@ export async function handleArtifactGetRequest(params: {
       'cache-control': cacheControl,
       'x-content-type-options': 'nosniff',
       'content-security-policy': 'sandbox',
-      'content-disposition': `attachment; filename="${blobSha256.slice(0, 16)}.txt"`,
+      'content-disposition': `attachment; filename="${blobSha256.replace(':', '-').slice(0, 16)}.txt"`,
       'x-artifact-total-bytes': String(out.page.totalBytes),
       'x-artifact-total-chars': String(out.page.totalChars),
       'x-artifact-has-more': String(out.page.hasMore),

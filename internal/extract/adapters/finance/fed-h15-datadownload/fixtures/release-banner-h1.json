@@ -1,0 +1,18 @@
+{
+  "adapterId": "fed-h15-datadownload",
+  "mode": "html",
+  "inputUrl": "https://www.federalreserve.gov/releases/h15/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Federal Reserve Board - H.15 - Selected Interest Rates (Daily) - December 11, 2026</title></head><body><header class=\"jumbotron hidden-xs\"><a class=\"jumbotron__link\" href=\"/\"><h1 class=\"jumbotron__heading\">Board of Governors of the Federal Reserve System</h1></a></header><div id=\"page-title\" class=\"page-title\"><h2>Selected Interest Rates (Daily) - H.15</h2></div><table id=\"h15table\"><tr><th>Instruments</th><th>2026 Dec 9</th><th>2026 Dec 10</th></tr><tr><td>Federal funds (effective)</td><td>3.89</td><td>4.14</td></tr><tr><td>Bank prime loan</td><td>7.00</td><td>7.00</td></tr></table></body></html>",
+  "expectTitleIncludes": "Selected Interest Rates (Daily)",
+  "expectMarkdownIncludes": [
+    "# Federal Reserve Board - H.15",
+    "Bank prime loan"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

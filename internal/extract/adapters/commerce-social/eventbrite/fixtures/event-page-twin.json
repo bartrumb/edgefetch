@@ -1,0 +1,14 @@
+{
+  "adapterId": "eventbrite",
+  "mode": "twin",
+  "inputUrl": "https://www.eventbrite.com/e/2004426596909",
+  "expectedFetchUrl": "https://www.eventbriteapi.com/v3/events/2004426596909/",
+  "mockPayload": "{\"id\":\"2004426596909\",\"name\":{\"text\":\"Music & Mimosa Festival Fall Edition\"},\"description\":{\"html\":\"<p>Outdoor acoustic stages and craft citrus tastings across waterfront pavilions.</p>\"},\"start\":{\"utc\":\"2026-11-29T18:00:00Z\"},\"end\":{\"utc\":\"2026-11-29T22:00:00Z\"},\"status\":\"live\",\"is_free\":true,\"online_event\":false,\"venue\":{\"name\":\"Pier 62 Waterfront\"},\"organizer\":{\"name\":\"Harbor Sound Collective\"},\"url\":\"https://www.eventbrite.com/e/2004426596909\"}",
+  "expectTitleIncludes": "Music & Mimosa Festival Fall Edition",
+  "expectMarkdownIncludes": [
+    "Pier 62 Waterfront",
+    "Harbor Sound Collective",
+    "Admission**: Free",
+    "Outdoor acoustic stages"
+  ]
+}

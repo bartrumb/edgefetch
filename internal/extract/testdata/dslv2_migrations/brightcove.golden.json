@@ -1,0 +1,87 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Tiger Conservation Clip",
+      "description": "Wildlife documentary preview clip.",
+      "publishedTime": "2015-03-05T15:12:00Z",
+      "markdown": "# Tiger Conservation Clip\n\n- **Video ID**: `4093643993001`\n- **Account ID**: `1752604059001`\n- **Duration**: 0:31\n- **Published**: 2015-03-05T15:12:00Z\n- **Tags**: wildlife, nature\n\nWildlife documentary preview clip.\n\n## Streams\n\n| Type | Source |\n| --- | --- |\n| application/x-mpegURL | https://manifest.prod.boltdns.net/sample.m3u8 |",
+      "links": [
+        "https://cf-images.us-east-1.prod.boltdns.net/poster.jpg",
+        "https://manifest.prod.boltdns.net/sample.m3u8"
+      ],
+      "records": [
+        {
+          "accountId": "1752604059001",
+          "duration": "0:31",
+          "publishedAt": "2015-03-05T15:12:00Z",
+          "source": "brightcove",
+          "title": "Tiger Conservation Clip",
+          "videoId": "4093643993001"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-error-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:policy-key-invalid-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ocean Habitat Documentary Clip",
+      "description": "Kelp forest restoration dive off Monterey Bay.",
+      "markdown": "# Ocean Habitat Documentary Clip\n\nKelp forest restoration dive off Monterey Bay.\n\n- **Video ID**: `4093643993001`\n- **Account ID**: `1752604059001`",
+      "records": [
+        {
+          "accountId": "1752604059001",
+          "source": "brightcove",
+          "title": "Ocean Habitat Documentary Clip",
+          "url": "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001",
+          "videoId": "4093643993001"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

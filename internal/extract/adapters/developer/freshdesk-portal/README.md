@@ -5,7 +5,7 @@ Extracts Freshdesk support portal articles, folders, and categories from public 
 
 - **ID:** `freshdesk-portal`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `support.freshdesk.com`
@@ -19,11 +19,13 @@ Extracts Freshdesk support portal articles, folders, and categories from public 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `freshdesk-portal` | `*` | `legacy/freshdesk_portal_html` ([runFreshdeskPortalHTML](../../../wave2b_help_centers.go#L634-L844)) | Migrate me: `needs-primitive:html-select-all` — Handles both Freshdesk KB articles (stripping hidden .plans-table) and 25-capped folder indexes with portal-wrapper soft-404 guards. |
+| `html` | `freshdesk-portal` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/custom-domain.json`](./fixtures/custom-domain.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/folder.json`](./fixtures/folder.json)
 
 ```bash
 npm --prefix hub run adapter:test -- freshdesk-portal

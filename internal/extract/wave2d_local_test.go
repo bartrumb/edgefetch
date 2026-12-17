@@ -115,7 +115,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		}
 		allManifests = append(allManifests, *m)
 	}
-	if vErr := ValidateDeclarativeManifests(allManifests); vErr != nil {
+	if vErr := ValidateDeclarativeManifestSetClaims(allManifests); vErr != nil {
 		t.Fatalf("ValidateDeclarativeManifests across all manifests failed: %v", vErr)
 	}
 
@@ -146,7 +146,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 			t.Fatalf("yelp-fusion must ONLY claim api.yelp.com, got %q", d)
 		}
 	}
-	if m, ok := wave2dLocalTestResolveManifest(t, yf, "https://api.yelp.com/v3/businesses/search?term=coffee&location=SF"); !ok || m.ExtractMode() != "yelp_fusion_json" {
+	if m, ok := wave2dLocalTestResolveManifest(t, yf, "https://api.yelp.com/v3/businesses/search?term=coffee&location=SF"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("yelp-fusion route failed: ok=%v m=%+v", ok, m)
 	}
 	if _, ok := wave2dLocalTestResolveManifest(t, yf, "https://www.yelp.com/biz/gary-danko-san-francisco"); ok {
@@ -224,7 +224,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 	if m, ok := wave2dLocalTestResolveManifest(t, hf, "https://www.fhfa.gov/hpi/download/monthly/hpi_master.json"); !ok || m.AuthMode != "pub" {
 		t.Fatalf("hud-fhfa fhfa JSON route must have auth_mode=pub: ok=%v m=%+v", ok, m)
 	}
-	if m, ok := wave2dLocalTestResolveManifest(t, hf, "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"); !ok || m.AuthMode != "pub" || m.RouteExtractTextMode() != "fhfa_hpi_csv" {
+	if m, ok := wave2dLocalTestResolveManifest(t, hf, "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"); !ok || m.AuthMode != "pub" || m.route.DSLV2 == nil || m.RouteExtractTextMode() != "" {
 		t.Fatalf("hud-fhfa fhfa CSV route failed: ok=%v m=%+v", ok, m)
 	}
 }

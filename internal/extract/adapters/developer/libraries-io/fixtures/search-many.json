@@ -1,0 +1,41 @@
+{
+  "adapterId": "libraries-io",
+  "mode": "twin",
+  "inputUrl": "https://libraries.io/api/search?q=pkg&platforms=maven",
+  "expectedFetchUrl": "https://libraries.io/api/search?q=pkg&platforms=maven",
+  "mockPayload": "[{\"name\":\"pkg-00\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.0.0\",\"latest_stable_release_published_at\":\"2026-01-01T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-00\"},{\"name\":\"pkg-01\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.1.0\",\"latest_stable_release_published_at\":\"2026-01-02T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-01\"},{\"name\":\"pkg-02\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.2.0\",\"latest_stable_release_published_at\":\"2026-01-03T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-02\"},{\"name\":\"pkg-03\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.3.0\",\"latest_stable_release_published_at\":\"2026-01-04T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-03\"},{\"name\":\"pkg-04\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.4.0\",\"latest_stable_release_published_at\":\"2026-01-05T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-04\"},{\"name\":\"pkg-05\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.5.0\",\"latest_stable_release_published_at\":\"2026-01-06T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-05\"},{\"name\":\"pkg-06\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.6.0\",\"latest_stable_release_published_at\":\"2026-01-07T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-06\"},{\"name\":\"pkg-07\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.7.0\",\"latest_stable_release_published_at\":\"2026-01-08T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-07\"},{\"name\":\"pkg-08\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.8.0\",\"latest_stable_release_published_at\":\"2026-01-09T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-08\"},{\"name\":\"pkg-09\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.9.0\",\"latest_stable_release_published_at\":\"2026-01-10T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-09\"},{\"name\":\"pkg-10\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.10.0\",\"latest_stable_release_published_at\":\"2026-01-11T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-10\"},{\"name\":\"pkg-11\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.11.0\",\"latest_stable_release_published_at\":\"2026-01-12T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-11\"},{\"name\":\"pkg-12\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.12.0\",\"latest_stable_release_published_at\":\"2026-01-13T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-12\"},{\"name\":\"pkg-13\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.13.0\",\"latest_stable_release_published_at\":\"2026-01-14T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-13\"},{\"name\":\"pkg-14\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.14.0\",\"latest_stable_release_published_at\":\"2026-01-15T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-14\"},{\"name\":\"pkg-15\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.15.0\",\"latest_stable_release_published_at\":\"2026-01-16T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-15\"},{\"name\":\"pkg-16\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.16.0\",\"latest_stable_release_published_at\":\"2026-01-17T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-16\"},{\"name\":\"pkg-17\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.17.0\",\"latest_stable_release_published_at\":\"2026-01-18T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-17\"},{\"name\":\"pkg-18\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.18.0\",\"latest_stable_release_published_at\":\"2026-01-19T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-18\"},{\"name\":\"pkg-19\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.19.0\",\"latest_stable_release_published_at\":\"2026-01-20T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-19\"},{\"name\":\"pkg-20\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.20.0\",\"latest_stable_release_published_at\":\"2026-01-21T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-20\"},{\"name\":\"pkg-21\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.21.0\",\"latest_stable_release_published_at\":\"2026-01-22T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-21\"},{\"name\":\"pkg-22\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.22.0\",\"latest_stable_release_published_at\":\"2026-01-23T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-22\"},{\"name\":\"pkg-23\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.23.0\",\"latest_stable_release_published_at\":\"2026-01-24T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-23\"},{\"name\":\"pkg-24\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.24.0\",\"latest_stable_release_published_at\":\"2026-01-25T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-24\"},{\"name\":\"pkg-25\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.25.0\",\"latest_stable_release_published_at\":\"2026-01-26T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-25\"},{\"name\":\"pkg-26\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.26.0\",\"latest_stable_release_published_at\":\"2026-01-27T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-26\"},{\"name\":\"pkg-27\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.27.0\",\"latest_stable_release_published_at\":\"2026-01-28T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-27\"},{\"name\":\"pkg-28\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.28.0\",\"latest_stable_release_published_at\":\"2026-01-01T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-28\"},{\"name\":\"pkg-29\",\"platform\":\"Maven\",\"latest_stable_release_number\":\"1.29.0\",\"latest_stable_release_published_at\":\"2026-01-02T00:00:00Z\",\"package_manager_url\":\"https://central.sonatype.com/artifact/org.example/pkg-29\"}]",
+  "expectTitleIncludes": "Libraries.io Search Results",
+  "expectMarkdownIncludes": [
+    "pkg-24"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-array",
+      "payload": "[]"
+    },
+    {
+      "name": "only-nameless",
+      "payload": "[{\"platform\": \"NPM\"}, \"x\", 3, {\"name\": \"y\", \"error\": \"boom\"}]"
+    },
+    {
+      "name": "object-no-name",
+      "payload": "{\"name\": \"\", \"platform\": \"NPM\", \"latest_stable_release_number\": \"1.0.0\"}"
+    },
+    {
+      "name": "grpc-not-found",
+      "payload": "{\"code\": 5, \"message\": \"Not Found\", \"name\": \"x\"}"
+    },
+    {
+      "name": "data-status-404",
+      "payload": "{\"data\": {\"status\": 404}, \"name\": \"x\"}"
+    },
+    {
+      "name": "success-false",
+      "payload": "{\"name\": \"x\", \"success\": false}"
+    },
+    {
+      "name": "scalar-root",
+      "payload": "\"x\""
+    }
+  ]
+}

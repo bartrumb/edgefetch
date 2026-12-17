@@ -1,0 +1,30 @@
+{
+  "adapterId": "weather-gov",
+  "mode": "html",
+  "inputUrl": "https://forecast.weather.gov/MapClick.php?lat=39.7456&lon=-97.0892",
+  "mockPayload": "<!doctype html><html><head><title>7-Day Forecast 39.75N 97.09W | National Weather Service</title><meta name=\"description\" content=\"National Weather Service point forecast for Washington County, KS.\"></head><body><div id=\"current-conditions\"><h2 class=\"panel-title\">Washington, KS (KCNK)</h2><p class=\"myforecast-current\">Mostly Clear</p><p class=\"myforecast-current-lrg\">68°F</p><p class=\"myforecast-current-sm\">20°C</p></div><ul id=\"seven-day-forecast-list\"><li class=\"tombstone-container\"><p class=\"period-name\">Tonight</p><p class=\"short-desc\">Clear</p><p class=\"temp\">Low: 46 °F</p></li><li class=\"tombstone-container\"><p class=\"period-name\">Thursday</p><p class=\"short-desc\">Sunny</p><p class=\"temp\">High: 74 °F</p></li></ul><table><tr><th>Metric</th><th>Value</th></tr><tr><td>Humidity</td><td>44%</td></tr></table></body></html>",
+  "expectTitleIncludes": "Washington, KS (KCNK)",
+  "expectMarkdownIncludes": [
+    "Mostly Clear",
+    "68°F (20°C)",
+    "7-Day Forecast",
+    "Humidity"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

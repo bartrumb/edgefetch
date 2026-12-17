@@ -1,0 +1,127 @@
+[
+  {
+    "fixture": "api-message-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OAuth Token Refresh Guidance",
+      "author": "PlatformMod",
+      "publishedTime": "2026-10-28T12:30:00Z",
+      "markdown": "# OAuth Token Refresh Guidance\n\n- **Author**: PlatformMod\n- **Board**: API Security\n- **Posted**: 2026-10-28T12:30:00Z\n\nRotate refresh tokens and see the [PKCE reference](https://docs.example.com/pkce) and [legacy note](http://insecure.example.com/skip) plus [duplicate link](https://docs.example.com/pkce).",
+      "links": [
+        "https://docs.example.com/pkce"
+      ],
+      "records": [
+        {
+          "author": "PlatformMod",
+          "id": "5142",
+          "publishedTime": "2026-10-28T12:30:00Z",
+          "subject": "OAuth Token Refresh Guidance"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-message-detail.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-message-detail.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "api-message-detail.json",
+    "case": "negative:missing-subject-and-title",
+    "ok": false
+  },
+  {
+    "fixture": "api-message-detail.json",
+    "case": "negative:items-all-unnamed",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AI Without Context Is Guessing With Confidence. Our October Qlik Product Recap Closes the Gap.",
+      "author": "QlikProductUpdates",
+      "publishedTime": "2026-10-28T05:04:38.979-07:00",
+      "markdown": "# AI Without Context Is Guessing With Confidence. Our October Qlik Product Recap Closes the Gap.\n\n- **Author**: QlikProductUpdates\n- **Posted**: 2026-10-28T05:04:38.979-07:00\n\nOne definition of your business, built into your data products.",
+      "records": [
+        {
+          "author": "QlikProductUpdates",
+          "id": "2560737",
+          "publishedTime": "2026-10-28T05:04:38.979-07:00",
+          "subject": "AI Without Context Is Guessing With Confidence. Our October Qlik Product Recap Closes the Gap."
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "khoros-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AI Without Context Is Guessing With Confidence. Our October Qlik Product Recap Closes the Gap.",
+      "author": "QlikProductUpdates",
+      "markdown": "# AI Without Context Is Guessing With Confidence. Our October Qlik Product Recap Closes the Gap.\n\n- **Author**: QlikProductUpdates\n\nPicture a Monday leadership review. Finance says last quarter's revenue was one number. Sales ops says another. Both are right, because each team calculates their metrics differently. Now add an AI agent to the picture. It picks a definition, answers with total confidence, and nobody knows which one it used.\n\nThat is the context gap, and it is why so many AI investments stall before they pay off. Models can reason and generate, but they can't know what your data means unless someone gives them a governed definition of what’s correct. And without this they will guess.\n\nQlik has always had strong semantic information built into their apps and pipelines. This second half of 2026, we are making further investments to close the context gap, from the data products to pipelines to answers. On October 28, the Qlik Product Recap is bringing it all together. Here is what is new, what is already in your hands, and what arrives before the year is out.\n\n▶ Can't see the video? [Click here to watch directly from Qlik's video page.](https://videos.qlik.com/watch/cZEi7Ff8CznMei5BHyf78y)",
+      "links": [
+        "https://videos.qlik.com/watch/cZEi7Ff8CznMei5BHyf78y"
+      ]
+    }
+  },
+  {
+    "fixture": "messages-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "messages",
+      "markdown": "# messages\n\n| Subject | Author | ID |\n| --- | --- | --- |\n| First Thread \\[Draft\\] | alice | `9001` |\n| Second Thread | - | `9002` |\n| Third Thread Without ID | bob | `-` |",
+      "records": [
+        {
+          "author": "alice",
+          "id": "9001",
+          "subject": "First Thread [Draft]"
+        },
+        {
+          "id": "9002",
+          "subject": "Second Thread"
+        },
+        {
+          "author": "bob",
+          "subject": "Third Thread Without ID"
+        }
+      ],
+      "total": 5,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "messages-list.json",
+    "case": "negative:http-503",
+    "ok": false
+  }
+]

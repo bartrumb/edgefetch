@@ -1,0 +1,12 @@
+{
+  "adapterId": "arcgis-hub",
+  "mode": "html",
+  "inputUrl": "https://example-city.hub.arcgis.com/pages/budget",
+  "mockPayload": "<!doctype html><html><head><title>Budget Explorer</title><meta property=\"og:title\" content=\"City Budget Explorer\"><meta name=\"description\" content=\"Interactive view of the adopted operating budget.\"></head><body><div class=\"hub-site\"><main id=\"main\"><p>The adopted operating budget for fiscal year 2027 is broken down by department, fund and program so residents can compare spending trends over five years.</p><ul><li>Public Safety</li><li>Parks and Recreation</li></ul></main></div></body></html>",
+  "expectTitleIncludes": "City Budget Explorer",
+  "expectMarkdownIncludes": [
+    "ArcGIS Hub",
+    "operating budget"
+  ],
+  "negativeCases": []
+}

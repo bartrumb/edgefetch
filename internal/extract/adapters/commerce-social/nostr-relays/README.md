@@ -5,7 +5,7 @@ Extracts Nostr relay NIP-11 metadata and bounded read-only NIP-01 event envelope
 
 - **ID:** `nostr-relays`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `relay.damus.io`, `nos.lol`, `purplepag.es`, `relay.primal.net`, `njump.me`
 
@@ -20,13 +20,14 @@ Extracts Nostr relay NIP-11 metadata and bounded read-only NIP-01 event envelope
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nostr-relays` | hosts: `relay.damus.io, nos.lol, purplepag.es, relay.primal.net` | `legacy/nostr_relay_json` ([wave3SocialFormatNostrJSON](../../../wave3_social_creator.go#L1740-L1929)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go NIP-11/NIP-01 Nostr formatter called directly by nostr_njump_html (0 Go LOC removable) and emits int64 createdAt/kind records. |
+| `twin` | `nostr-relays` | hosts: `relay.damus.io, nos.lol, purplepag.es, relay.primal.net` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `nostr-relays` | hosts: `njump.me` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html.json`](./fixtures/html.json)
+- [`fixtures/nip11-only.json`](./fixtures/nip11-only.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nostr-relays

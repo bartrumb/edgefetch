@@ -1,0 +1,13 @@
+{
+  "adapterId": "small-search",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://api.nosto.com/v1/graphql",
+  "expectedFetchUrl": "https://api.nosto.com/v1/graphql",
+  "mockPayload": "{\"data\":{\"products\":{\"total\":\"2\",\"hits\":[{\"url\":\"https://shop.example.com/p/espresso-cups\"},{\"productId\":\"X1\",\"name\":\"Tamper\",\"brand\":\"Rhino\"}]}}}",
+  "expectTitleIncludes": "espresso cups",
+  "expectMarkdownIncludes": [
+    "Tamper",
+    "Rhino"
+  ]
+}

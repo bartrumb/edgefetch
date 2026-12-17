@@ -1,0 +1,150 @@
+[
+  {
+    "fixture": "activitypub-thread.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ActivityPub Interop Checklist",
+      "author": "https://kbin.earth/u/reviewer",
+      "publishedTime": "2026-11-28 14:30",
+      "markdown": "# ActivityPub Interop Checklist\n\n- **Platform**: Fediverse ActivityPub (Article)\n- **Attributed To**: https://kbin.earth/u/reviewer\n- **Audience**: https://kbin.earth/m/openstandards\n- **Published**: 2026-11-28 14:30\n- **Attachment**: https://files.example.org/spec.pdf\n- **Source**: https://kbin.earth/m/openstandards/t/124400\n\nTesting federated attachment handling and slash dates.",
+      "links": [
+        "https://files.example.org/spec.pdf"
+      ],
+      "records": [
+        {
+          "published": "2026-11-28 14:30",
+          "title": "ActivityPub Interop Checklist",
+          "type": "Article"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "activitypub-thread.json",
+    "case": "negative:http-503",
+    "ok": false
+  },
+  {
+    "fixture": "activitypub-thread.json",
+    "case": "negative:ap-empty-title-and-content",
+    "ok": false
+  },
+  {
+    "fixture": "api-notes-renote.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "relaybot (@relaybot@federation.example.org)",
+      "author": "@relaybot@federation.example.org",
+      "publishedTime": "2025-06-30T20:00:00-04:00",
+      "markdown": "# relaybot (@relaybot@federation.example.org)\n\n- **Platform**: Misskey\n- **Author**: @relaybot@federation.example.org\n- **Created**: 2025-06-30T20:00:00-04:00\n- **Visibility**: home\n- **Content Warning**: Release Announcement \\[v2\\]\n- **Reactions**: 4\n- **Source**: https://misskey.io/api/notes/show\n\n## Renote\n\nShared federation specification update.",
+      "records": [
+        {
+          "author": "@relaybot@federation.example.org",
+          "createdAt": "2025-06-30T20:00:00-04:00",
+          "noteId": "renote88112233"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-notes-renote.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-notes-renote.json",
+    "case": "negative:missing-user-object",
+    "ok": false
+  },
+  {
+    "fixture": "api-notes-renote.json",
+    "case": "negative:empty-text-no-renote-no-cw",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Test User (@testuser@misskey.io)",
+      "author": "@testuser@misskey.io",
+      "publishedTime": "2026-11-29",
+      "markdown": "# Test User (@testuser@misskey.io)\n\n- **Platform**: Misskey\n- **Author**: @testuser@misskey.io\n- **Created**: 2026-11-29\n- **Visibility**: public\n- **Reactions**: 15\n- **Source**: https://misskey.io/notes/au4n1wud00cl0t3s\n\nHello from Misskey fediverse note!",
+      "records": [
+        {
+          "author": "@testuser@misskey.io",
+          "createdAt": "2026-11-29",
+          "noteId": "au4n1wud00cl0t3s"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:anubis-pow-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Web Standards Update",
+      "description": "Federated Mbin/Kbin thread discussing interoperable ActivityPub discovery.",
+      "markdown": "# Open Web Standards Update\n\n- **Platform**: Mbin / Kbin\n- **Instance**: kbin.earth\n- **Source**: https://kbin.earth/m/news@lemmy.world/t/3423982\n\nFederated Mbin/Kbin thread discussing interoperable ActivityPub discovery.\n\n## Entry\n\nNew W3C community draft improves interoperable ActivityPub thread discovery and signature caching across federated servers.\n\n## Comments\n\n- Great progress for federated threads and cross-instance search!",
+      "records": [
+        {
+          "kind": "comment",
+          "text": "Great progress for federated threads and cross-instance search!"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "misskey-note-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Rider (@example_rider)",
+      "description": "Finished the 80 km gravel loop today. Tubeless held up fine.",
+      "markdown": "# Example Rider (@example_rider)\n\n- **Platform**: Misskey\n- **Author**: @example_rider\n- **Note ID**: aexamplenote01\n- **Source**: https://misskey.io/notes/aexamplenote01\n\n## Note\n\nFinished the 80 km gravel loop today. Tubeless held up fine."
+    }
+  }
+]

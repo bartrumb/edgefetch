@@ -1,0 +1,12 @@
+{
+  "adapterId": "stamped-loox-junip",
+  "mode": "twin",
+  "inputUrl": "https://api.juniphq.com/v1/products/trail-running-shoe",
+  "expectedFetchUrl": "https://api.juniphq.com/v1/products/trail-running-shoe",
+  "mockPayload": "{\"product\":{\"id\":\"prod-55\",\"title\":\"Apex Trail Running Shoe\",\"rating_average\":4.85,\"rating_count\":142}}",
+  "expectTitleIncludes": "Apex Trail Running Shoe",
+  "expectMarkdownIncludes": [
+    "4.85",
+    "142"
+  ]
+}

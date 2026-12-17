@@ -1,0 +1,19 @@
+{
+  "adapterId": "cms-data",
+  "mode": "twin",
+  "inputUrl": "https://data.cms.gov/provider-data/api/1/datastore/query/xubh-q36u/0?limit=4",
+  "expectedFetchUrl": "https://data.cms.gov/provider-data/api/1/datastore/query/xubh-q36u/0?limit=4",
+  "mockPayload": "{\"results\":[{\"facility_id\":\"010001\",\"facility_name\":\"Southeast Health Medical Center\",\"city\":\"Dothan\",\"state\":\"AL\",\":@computed_region_x\":\"7\"},{\"facility_id\":\"010005\",\"facility_name\":\"Marshall Medical Centers\",\"city\":\"Boaz\",\"state\":\"AL\",\"address\":\"2505 U S Highway 431 North\",\"county_name\":\"Marshall\",\"zip_code\":\"35957\"},{\"facility_id\":\"010006\",\"facility_name\":\"North Alabama Medical Center\",\"city\":\"Florence\",\"state\":\"AL\",\"address\":\"1701 Veterans Drive, North Alabama Medical Center Campus, Outpatient Rehabilitation Building, Second Floor East Wing Suite 200\",\"county_name\":\"Lauderdale\",\"zip_code\":\"35630\",\"telephone_number\":\"(256) 768-8400\",\"hospital_type\":\"Acute Care Hospitals\",\"hospital_ownership\":\"Proprietary\",\"emergency_services\":\"Yes\",\"meets_criteria_for_birthing_friendly_designation\":\"\",\"hospital_overall_rating\":\"2\",\"services_note\":\"Comprehensive outpatient rehabilitation facility services including physical therapy, occupational therapy and speech pathology\"},{}],\"count\":5384,\"schema\":{\"xubh-q36u\":{\"fields\":{}}}}",
+  "expectTitleIncludes": "CMS Provider Data Query",
+  "expectMarkdownIncludes": [
+    "facility_name",
+    "Southeast Health Medical Center"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"error\",\"message\":\"Dataset not found\"}"
+    }
+  ]
+}

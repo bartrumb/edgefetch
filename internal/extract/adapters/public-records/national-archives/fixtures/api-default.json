@@ -1,0 +1,37 @@
+{
+  "adapterId": "national-archives",
+  "mode": "twin",
+  "inputUrl": "https://catalog.archives.gov/api/v2/records/search?naId=1667751",
+  "expectedFetchUrl": "https://catalog.archives.gov/api/v2/records/search?naId=1667751",
+  "mockPayload": "{\"body\":{\"hits\":{\"total\":{\"value\":1},\"hits\":[{\"_source\":{\"naId\":\"1667751\",\"opaId\":\"1667751\",\"title\":\"Constitution of the United States\",\"levelOfDescription\":\"Item\",\"recordGroup\":\"Record Group 11\",\"scopeAndContentNote\":\"The engrossed and signed Constitution of the United States, adopted September 17, 1787.\"}}]}}}",
+  "expectTitleIncludes": "Constitution of the United States",
+  "expectMarkdownIncludes": [
+    "1667751",
+    "Constitution of the United States",
+    "Record Group 11"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"status\":404,\"message\":\"Record not found\"}}"
+    },
+    {
+      "name": "empty-hits",
+      "status": 200,
+      "payload": "{\"hits\":{\"total\":{\"value\":0},\"hits\":[]}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://catalog.archives.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-react-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>National Archives NextGen Catalog</title></head><body><div id=\"root\"></div><script src=\"/static/js/main.js\"></script></body></html>"
+    }
+  ]
+}

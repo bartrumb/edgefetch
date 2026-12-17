@@ -1,0 +1,30 @@
+{
+  "adapterId": "staffing-ats-pack",
+  "mode": "twin",
+  "inputUrl": "https://jobs.crelate.com/api/portal/examplestaffing/jobs",
+  "expectedFetchUrl": "https://jobs.crelate.com/api/portal/examplestaffing/jobs",
+  "mockPayload": "{\"totalCount\":30,\"data\":{\"jobs\":[{\"title\":\"Senior Embedded Firmware Engineer\",\"company\":\"Example Staffing\",\"location\":\"San Diego, CA\",\"employmentType\":\"Contract\",\"datePosted\":\"2026-11-21T10:00:00Z\",\"url\":\"/portal/examplestaffing/job/abc123\"},{\"position_name\":\"Clinical Research Coordinator\",\"organization_name\":\"Example Health\",\"location_name\":\"Remote\",\"employment_type\":\"Full-Time\",\"posted_at\":\"11/19/2026\",\"apply_url\":\"https://jobs.crelate.com/portal/examplestaffing/apply/def456\"},{\"Job_Title\":\"Accounts Payable Clerk | Temp\",\"Department\":\"Finance\",\"City\":\"Phoenix\",\"Contract_Details\":\"Temporary\",\"Created_At\":\"2026-11-02\",\"Job_URL\":\"http://insecure.example.com/jobs/1\"},{\"name\":\"Open Positions\"},{\"name\":\"Warehouse Associate\",\"company\":\"\",\"department\":\"Logistics\",\"created_at\":\"yesterday\"}]}}",
+  "expectTitleIncludes": "Staffing ATS Open Roles",
+  "expectMarkdownIncludes": [
+    "Senior Embedded Firmware Engineer",
+    "Clinical Research Coordinator",
+    "Warehouse Associate"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "api-error",
+      "status": 200,
+      "payload": "{\"error\":\"Unauthorized\",\"message\":\"Invalid API key\"}"
+    },
+    {
+      "name": "empty-jobs",
+      "status": 200,
+      "payload": "{\"data\":{\"jobs\":[]},\"totalCount\":0}"
+    }
+  ]
+}

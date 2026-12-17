@@ -1,0 +1,29 @@
+{
+  "adapterId": "rumble-odysee",
+  "mode": "html",
+  "inputUrl": "https://rumble.com/v5k9p2t-open-hardware-cnc-build-log.html",
+  "mockPayload": "<!doctype html><html><head><title>Open Hardware CNC Build Log</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\",\"name\":\"Open Hardware CNC Build Log\",\"description\":\"Machining the epoxy-granite gantry frame and linear rails.\",\"author\":{\"name\":\"Workshop Labs\"},\"uploadDate\":\"2026-10-03T19:20:00Z\",\"duration\":\"PT18M05S\",\"embedUrl\":\"https://rumble.com/embed/v5hx81a/\"}</script></head><body><h1>Open Hardware CNC Build Log</h1></body></html>",
+  "expectTitleIncludes": "Open Hardware CNC Build Log",
+  "expectMarkdownIncludes": [
+    "Workshop Labs",
+    "PT18M05S",
+    "https://rumble.com/embed/v5hx81a/"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

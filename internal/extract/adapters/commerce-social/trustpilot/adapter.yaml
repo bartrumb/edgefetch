@@ -3,69 +3,127 @@
 id: trustpilot
 name: Trustpilot Business Reviews
 category: commerce-social
-description: "Extracts Trustpilot business summary and review records from __NEXT_DATA__ or JSON-LD while honoring robots.txt policies."
+description: Extracts Trustpilot business summary and review records from __NEXT_DATA__ or JSON-LD while honoring robots.txt policies.
 domains:
   - trustpilot.com
   - www.trustpilot.com
 auth_mode: html
 exampleUrls:
-  - "https://www.trustpilot.com/review/shopify.com"
-
+  - https://www.trustpilot.com/review/shopify.com
 htmlRoutes:
   - id: trustpilot
     match:
-      hosts: [trustpilot.com, www.trustpilot.com]
+      hosts:
+        - trustpilot.com
+        - www.trustpilot.com
       exactSegments: false
     mode: dsl_v2
     dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          requireVars:
+            - bizName
+        emit:
+          titleTemplate: "{bizName}"
+          bullets:
+            - label: Average Rating
+              template: "{avgRating}"
+              whenVar: avgRating
+            - label: Total Reviews
+              template: "{totalReviews}"
+              whenVar: totalReviews
+          linksVars:
+            - websiteUrl
       variants:
         - when:
-            probeContains: [__next_data__]
+            probeContains:
+              - __next_data__
           extract:
             guard:
-              rejectNegativeShell: true
               rejectJsonError: true
-              rejectIfAnyFieldTruthy: [notFound, isError]
-              requireVars: [bizName]
+              rejectIfAnyFieldTruthy:
+                - notFound
+                - isError
             source:
               kind: hydration
               hydration:
                 scriptId: __NEXT_DATA__
                 rootPath: props.pageProps
             vars:
-              bizName: { paths: [businessUnit.displayName, businessUnit.identifyingName], sliceMax: 240 }
-              avgRating: { paths: [businessUnit.trustScore, businessUnit.stars] }
-              totalReviews: { paths: [businessUnit.numberOfReviews.total, businessUnit.reviewCount] }
+              bizName:
+                paths:
+                  - businessUnit.displayName
+                  - businessUnit.identifyingName
+                sliceMax: 240
+              avgRating:
+                paths:
+                  - businessUnit.trustScore
+                  - businessUnit.stars
+              totalReviews:
+                paths:
+                  - businessUnit.numberOfReviews.total
+                  - businessUnit.reviewCount
               rawWebsite:
-                paths: [businessUnit.websiteUrl]
-                steps: [{ op: resolveUrl }]
+                paths:
+                  - businessUnit.websiteUrl
+                steps:
+                  - op: resolveUrl
                 requireHttps: true
               slashCount:
-                whenVars: [rawWebsite]
-                template: "{rawWebsite}"
-                steps: [{ op: split, sep: "/" }, { op: count }]
-              websiteUrl:
-                whenVars: [rawWebsite]
+                whenVars:
+                  - rawWebsite
                 template: "{rawWebsite}"
                 steps:
-                  - { op: when, when: { var: slashCount, op: equals, value: "3" }, then: "{rawWebsite}/", else: "{rawWebsite}" }
+                  - op: split
+                    sep: /
+                  - op: count
+              websiteUrl:
+                whenVars:
+                  - rawWebsite
+                template: "{rawWebsite}"
+                steps:
+                  - op: when
+                    when:
+                      var: slashCount
+                      op: equals
+                      value: "3"
+                    then: "{rawWebsite}/"
+                    else: "{rawWebsite}"
             emit:
-              titleTemplate: "{bizName}"
-              bullets:
-                - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
-                - { label: Total Reviews, template: "{totalReviews}", whenVar: totalReviews }
               sections:
                 - heading: Reviews
                   arrayPath: reviews
                   limit: 50
                   itemVars:
-                    id: { paths: [id], sliceMax: 80 }
-                    revTitle: { paths: [title], default: Review, sliceMax: 200 }
-                    text: { paths: [text], sliceMax: 500 }
-                    rating: { paths: [rating] }
-                    author: { paths: [consumer.displayName], sliceMax: 120 }
-                    date: { paths: [dates.publishedDate, dates.experiencedDate] }
-                  itemBlockTemplate: "### {revTitle}\n**Author**: {author} | **Rating**: {rating}\n{text}"
+                    id:
+                      paths:
+                        - id
+                      sliceMax: 80
+                    revTitle:
+                      paths:
+                        - title
+                      default: Review
+                      sliceMax: 200
+                    text:
+                      paths:
+                        - text
+                      sliceMax: 500
+                    rating:
+                      paths:
+                        - rating
+                    author:
+                      paths:
+                        - consumer.displayName
+                      sliceMax: 120
+                    date:
+                      paths:
+                        - dates.publishedDate
+                        - dates.experiencedDate
+                  itemBlockTemplate: |-
+                    ### {revTitle}
+                    **Author**: {author} | **Rating**: {rating}
+                    {text}
                   recordFields:
                     author: "{author}"
                     date: "{date}"
@@ -73,7 +131,6 @@ htmlRoutes:
                     rating: "{rating}"
                     text: "{text}"
                     title: "{revTitle}"
-              linksVars: [websiteUrl]
               pagination:
                 totalFromCollection: true
                 totalPath: businessUnit.numberOfReviews.total
@@ -82,26 +139,35 @@ htmlRoutes:
             jsonLdType: Organization
           extract:
             guard:
-              rejectNegativeShell: true
-              requireVars: [bizName]
-              requireBulletsOrVars: [avgRating, totalReviews]
+              requireBulletsOrVars:
+                - avgRating
+                - totalReviews
             source:
               kind: html
               html:
-                jsonLdTypes: [Organization, LocalBusiness, Store, Product]
+                jsonLdTypes:
+                  - Organization
+                  - LocalBusiness
+                  - Store
+                  - Product
             vars:
-              bizName: { jsonLdPaths: [name], sliceMax: 240 }
-              avgRating: { jsonLdPaths: [aggregateRating.ratingValue] }
-              totalReviews: { jsonLdPaths: [aggregateRating.reviewCount, aggregateRating.ratingCount] }
+              bizName:
+                jsonLdPaths:
+                  - name
+                sliceMax: 240
+              avgRating:
+                jsonLdPaths:
+                  - aggregateRating.ratingValue
+              totalReviews:
+                jsonLdPaths:
+                  - aggregateRating.reviewCount
+                  - aggregateRating.ratingCount
               websiteUrl:
-                jsonLdPaths: [sameAs]
-                steps: [{ op: resolveUrl }]
+                jsonLdPaths:
+                  - sameAs
+                steps:
+                  - op: resolveUrl
                 requireHttps: true
             emit:
-              titleTemplate: "{bizName}"
-              bullets:
-                - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
-                - { label: Total Reviews, template: "{totalReviews}", whenVar: totalReviews }
-              linksVars: [websiteUrl]
               pagination:
                 totalFromCollection: true

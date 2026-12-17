@@ -1,0 +1,19 @@
+{
+  "adapterId": "research-repo-pack",
+  "mode": "twin",
+  "inputUrl": "https://datadryad.org/api/v2/datasets/doi%3A10.5061%2Fdryad.7rh4625",
+  "expectedFetchUrl": "https://datadryad.org/api/v2/datasets/doi%3A10.5061%2Fdryad.7rh4625",
+  "mockPayload": "{\"id\":1234,\"identifier\":\"doi:10.5061/dryad.7rh4625\",\"title\":\"Dryad Ecological Data\",\"abstract\":\"<p>Field data from <em>three</em> sites.</p>\",\"publicationDate\":\"2024-03-01T00:00:00Z\",\"license\":\"https://spdx.org/licenses/CC0-1.0.html\",\"keywords\":[\"ecology\",\"birds\"],\"authors\":[{\"firstName\":\"Ann\",\"lastName\":\"Lee\"},{\"firstName\":\"\",\"lastName\":\"Solo\"},{\"firstName\":\"Only\"},{\"lastName\":\"\"}],\"storageSize\":1024,\"versionNumber\":2,\"files\":[{\"a\":1}]}",
+  "expectTitleIncludes": "Dryad Ecological Data",
+  "expectMarkdownIncludes": [
+    "Dryad",
+    "Ann Lee",
+    "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "missing-title",
+      "payload": "{\"id\":5,\"identifier\":\"doi:10.5061/dryad.x1\",\"storageSize\":1}"
+    }
+  ]
+}

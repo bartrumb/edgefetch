@@ -1,0 +1,11 @@
+{
+  "adapterId": "transitland-gtfs",
+  "mode": "twin",
+  "inputUrl": "https://transit.land/api/v2/rest/feed_versions?feed_onestop_id=f-9q9-bart",
+  "expectedFetchUrl": "https://transit.land/api/v2/rest/feed_versions?feed_onestop_id=f-9q9-bart",
+  "mockPayload": "{\"feed_versions\":[{\"sha1\":\"e535eb2b3b2d7d0e3a1c1b2e9f7a2d6c5b4a3f21\",\"id\":501},{\"sha1\":\"0b2a\",\"name\":\"Fall 2024 <script>x</script>\",\"spec\":\"gtfs\"}]}",
+  "expectTitleIncludes": "Transitland Feed_versions",
+  "expectMarkdownIncludes": [
+    "e535eb2b3b2d7d0e3a1c1b2e9f7a2d6c5b4a3f21"
+  ]
+}

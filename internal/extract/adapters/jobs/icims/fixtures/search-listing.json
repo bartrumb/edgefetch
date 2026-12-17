@@ -1,0 +1,22 @@
+{
+  "adapterId": "icims",
+  "mode": "twin",
+  "inputUrl": "https://careers-compsych.icims.com/jobs/search?ss=1",
+  "expectedFetchUrl": "https://careers-compsych.icims.com/jobs/search?ss=1&in_iframe=1",
+  "mockPayload": "<!doctype html><html><head><meta property=\"og:site_name\" content=\"ComPsych Corporation\"></head><body><h1 class=\"iCIMS_Header\">ComPsych Corporation Career Listings</h1><div class=\"iCIMS_JobsTable\"><div class=\"row\"><a class=\"iCIMS_Anchor\" href=\"/jobs/2526/senior-cloud-architect/job?in_iframe=1\"><h3>Senior Cloud Architect</h3></a><div class=\"iCIMS_JobHeaderTag\"><dl><dt>Location</dt><dd>Chicago, IL</dd><dt>Salary</dt><dd>$160,000 - $190,000</dd></dl></div><span title=\"11/20/2026 9:00 AM\">2 days ago</span></div></div></body></html>",
+  "expectTitleIncludes": "ComPsych Corporation — iCIMS Career Portal (1 open roles)",
+  "expectMarkdownIncludes": [
+    "Senior Cloud Architect",
+    "2526",
+    "Chicago, IL",
+    "$160,000 - $190,000"
+  ],
+  "negativeCases": [],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "outer-iframe-shell",
+      "status": 200,
+      "payload": "<html><body><iframe id=\"icims_content_iframe\" src=\"/jobs/search?in_iframe=1\"></iframe><div>Sorry, no jobs were found</div></body></html>"
+    }
+  ]
+}

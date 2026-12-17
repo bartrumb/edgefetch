@@ -1,0 +1,14 @@
+{
+  "adapterId": "bls",
+  "mode": "twin",
+  "inputUrl": "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+  "expectedFetchUrl": "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+  "mockPayload": "{\"status\":\"REQUEST_SUCCEEDED\",\"responseTime\":195,\"message\":[],\"Results\":{\"series\":[{\"seriesID\":\"CUUR0000SA0\",\"catalog\":{\"series_title\":\"All items in U.S. city average, all urban consumers, not seasonally adjusted\",\"survey_name\":\"Consumer Price Index for All Urban Consumers (CPI-U)\",\"area\":\"U.S. city average\"},\"data\":[{\"year\":\"2026\",\"period\":\"M10\",\"periodName\":\"October\",\"latest\":\"true\",\"value\":\"337.511\"}]},{\"seriesID\":\"LNS14000000\",\"catalog\":{\"series_title\":\"Unemployment Rate\",\"survey_name\":\"Labor Force Statistics from the Current Population Survey\"},\"data\":[{\"year\":\"2026\",\"period\":\"M10\",\"periodName\":\"October\",\"value\":\"4.1\"}]}]}}",
+  "expectTitleIncludes": "BLS Series (2 series)",
+  "expectMarkdownIncludes": [
+    "CUUR0000SA0",
+    "LNS14000000",
+    "All items in U.S. city average",
+    "Unemployment Rate"
+  ]
+}

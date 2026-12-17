@@ -1,0 +1,22 @@
+{
+  "adapterId": "web-compat-data",
+  "mode": "twin",
+  "inputUrl": "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/AbortController.json",
+  "expectedFetchUrl": "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/AbortController.json",
+  "mockPayload": "{\"api\":{\"AbortController\":{\"__compat\":{\"mdn_url\":\"https://developer.mozilla.org/docs/Web/API/AbortController\",\"spec_url\":\"https://dom.spec.whatwg.org/#interface-abortcontroller\",\"support\":{\"chrome\":{\"version_added\":\"66\"},\"firefox\":{\"version_added\":\"57\"},\"safari\":[{\"version_added\":\"12.1\"}]}},\"abort\":{\"__compat\":{\"support\":{\"chrome\":{\"version_added\":\"66\"},\"firefox\":{\"version_added\":\"57\"},\"safari\":{\"version_added\":\"11.1\"}}}}}}}",
+  "expectTitleIncludes": "MDN Browser Compat Data: AbortController",
+  "expectMarkdownIncludes": [
+    "api.AbortController",
+    "66",
+    "57",
+    "12.1"
+  ],
+  "negativeCases": [],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-compat-nodes",
+      "status": 200,
+      "payload": "{\"__meta\":{\"version\":\"5.5.0\"}}"
+    }
+  ]
+}

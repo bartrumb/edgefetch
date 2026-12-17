@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import meta0001 from '../migrations/meta/0001_tracking.sql';
-import worker from '../src/index';
+import worker from './helpers/worker-with-node';
 import { buildOpenApiSpec } from '../src/openapi';
 import { MCP_TOOL_SCHEMAS } from '../src/mcp';
 import { NodeFsR2Bucket, NodeSqliteD1Database, LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
@@ -1159,7 +1159,9 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.equal(fullScaleOut.ok, true);
       assert.equal(fullScaleOut.updated, true);
       assert.equal(fullScaleOut.current?.meta.hostCount, 45_001);
-      assert.ok(elapsed45k < 1_000, `Expected 45k EasyPrivacy list refresh in < 1000ms, took ${elapsed45k.toFixed(1)}ms`);
+      // 3x headroom over the ~1 s this takes on a loaded CI runner (1,178 ms seen on #322). A quadratic rebuild of a
+      // 45k-host list (45k^2 = ~2e9 operations) costs far more than 3 s, so the regression is still caught.
+      assert.ok(elapsed45k < 3_000, `Expected 45k EasyPrivacy list refresh in < 3000ms, took ${elapsed45k.toFixed(1)}ms`);
 
       // Multi-domain 10 MiB Greenhouse + Ashby `jobs` (`cloudflare.com`, `linear.app`, `anthropic.com` scale)
       // streams through `edgefetch-core.wasm` without exceeding Cloudflare's 128 MiB Worker + WASM ceiling
@@ -1644,7 +1646,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.ok(enrichedStealthJobs[0]?.snippet?.includes('Single-posting description body'));
 
       // Direct `/careers` -> Greenhouse board (`domains: ["bigghco.com"]`) also uses `atsLiteBoard: true`, caps per-posting
-      // detail lookups at `<= 6`, and reports `payUnverifiedCount: 2` under `strictPay: true`!
+      // detail lookups at `<= 6`, and under `strictPay: true` excludes (and counts) the 2 unenriched matches.
       seenJobsScrapeCalls.length = 0;
       resetJobsCacheForTests();
       const bigGhSearch = await executeJobsCall({
@@ -1662,8 +1664,11 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.equal(bigGhSearch.status, 200);
       const bigGhDetailCalls = seenJobsScrapeCalls.filter((c) => /\/bigghco\/jobs\/600\d$/.test(c.url));
       assert.equal(bigGhDetailCalls.length, 6, 'Per-posting Greenhouse detail lookups must cap at <= 6');
-      assert.equal((bigGhSearch.body.jobs as unknown[]).length, 6);
+      const bigGhJobs = bigGhSearch.body.jobs as Array<{ payVerified?: boolean }>;
+      assert.equal(bigGhJobs.length, 6, '6 verified matches; strictPay excludes the 2 whose pay was never checked');
+      assert.equal(bigGhJobs.filter((j) => j.payVerified === false).length, 0);
       assert.equal(bigGhSearch.body.payUnverifiedCount, 2);
+      assert.equal(bigGhSearch.body.payUnknownExcludedCount, 2);
 
       // Test 6: `parseHtmlDoc` / `HtmlNode` DOM handles check reactor generation IN JS before calling Go and return empty
       // across reactor eviction, never instantiating or reading from a recycled `docId` (`1..32`) on a new reactor.
@@ -1744,12 +1749,12 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         },
       });
       assert.equal(wdStrictPayRes.status, 200);
-      assert.equal((wdStrictPayRes.body.jobs as unknown[]).length, 6);
+      assert.equal((wdStrictPayRes.body.jobs as unknown[]).length, 6, '6 verified; the 2 past the enrichment cap are excluded');
       assert.equal(wdStrictPayRes.body.payUnverifiedCount, 2);
       assert.ok(
         Array.isArray(wdStrictPayRes.body.notes) &&
-          (wdStrictPayRes.body.notes as string[]).some((n) => n.includes('pay not verified')),
-        'strictPay response must note postings excluded past enrichment cap',
+          (wdStrictPayRes.body.notes as string[]).some((n) => n.includes('strictPay excluded 2 matching posting(s)') && n.includes('never checked')),
+        'strictPay response must note how many postings past the enrichment cap it excluded',
       );
 
       // Test 8: Multi-byte CJK & surrogate-pair emoji inputs just above the 512K-char `EXACT_UTF8_ENCODE_THRESHOLD_CHARS`

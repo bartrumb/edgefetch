@@ -3,6 +3,7 @@
 id: cisa-kev
 name: CISA Known Exploited Vulnerabilities (KEV) Catalog
 category: developer
+dsl: 2
 description: "Bounded JSON/CSV extractor for CISA's Known Exploited Vulnerabilities (KEV) catalog with optional ?cve= filtering plus SSR catalog HTML extraction."
 domains:
   - cisa.gov
@@ -26,8 +27,126 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/cisa_kev_json
-    justification: "Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over the full CISA KEV catalog."
+    dslV2:
+      guard:
+        rejectJsonError: true
+        requireWhen:
+          - { field: vulnerabilities, op: lenGte, num: 1 }
+        requireVars: [ okVar ]
+      source: { kind: json }
+      collections:
+        kevMatched:
+          arrayPath: vulnerabilities
+          filter:
+            all:
+              - { field: cveID, op: matches, value: '\S' }
+              - any:
+                  - { var: cveFilter, op: truthy, not: true }
+                  - { field: cveID, op: equals, valueVar: cveFilter, ignoreCase: true }
+        kev:
+          arrayPath: kevMatched
+          limit: 25
+      vars:
+        # `?cve=` is honoured only when it is a well-formed CVE ID (legacy isValidCVEIDGo parity).
+        cveFilter:
+          queryParams: [ cve ]
+          trim: true
+          upper: true
+          steps:
+            - { op: regex, mode: replace, pattern: '(?is)^(?:(CVE-[0-9]{4}-[0-9]{4,16})|.*)$', to: "$1" }
+        matched: { lenOf: kevMatched }
+        returnedCount: { lenOf: kev }
+        firstKev: { paths: [ kev.0.cveID ] }
+        okVar: { coalesceVars: [ cveFilter, firstKev ] }
+        metaCount: { paths: [ count ] }
+        catalogTotal:
+          lenOf: vulnerabilities
+          steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ]
+        total:
+          coalesceVars: [ catalogTotal ]
+          steps:
+            - op: when
+              when: { var: cveFilter, op: truthy }
+              then: "{matched}"
+              else: "{catalogTotal}"
+        missFlag:
+          coalesceVars: [ cveFilter ]
+          steps:
+            - op: when
+              when: { var: matched, op: equals, value: "0" }
+              then: "1"
+              else: ""
+        totalBullet:
+          coalesceVars: [ total ]
+          steps:
+            - op: when
+              when: { var: missFlag, op: truthy }
+              then: "{catalogTotal}"
+              else: "{total}"
+        missText: { template: "No matching KEV entry found for {cveFilter}.", whenVars: [ missFlag ] }
+        catalogTitle: { paths: [ title ], sliceMax: 180, trim: true, default: "CISA Known Exploited Vulnerabilities (KEV) Catalog" }
+        cveTitle: { template: "CISA KEV — {cveFilter}", whenVars: [ cveFilter ] }
+        title: { coalesceVars: [ cveTitle, catalogTitle ] }
+        ver: { paths: [ catalogVersion ], sliceMax: 48, trim: true }
+        released:
+          paths: [ dateReleased ]
+          sliceMax: 48
+          trim: true
+          steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+      emit:
+        titleTemplate: "{title}"
+        publishedTimeVar: released
+        bullets:
+          - { label: Catalog Version, template: "`{ver}`", whenVar: ver }
+          - { label: Date Released, template: "{released}", whenVar: released }
+          - { label: Total Catalog Entries, template: "{totalBullet}" }
+          - { label: Returned, template: "{returnedCount}" }
+        sections:
+          - textVar: missText
+            whenVar: missText
+          - heading: Known Exploited Vulnerabilities
+            arrayPath: kev
+            itemVars:
+              cve: { paths: [ cveID ], sliceMax: 32, trim: true, upper: true }
+              vendor: { paths: [ vendorProject ], sliceMax: 80, trim: true }
+              product: { paths: [ product ], sliceMax: 80, trim: true }
+              vulnName: { paths: [ vulnerabilityName ], sliceMax: 160, trim: true }
+              dateAdded:
+                paths: [ dateAdded ]
+                sliceMax: 48
+                trim: true
+                steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+              dueDate:
+                paths: [ dueDate ]
+                sliceMax: 48
+                trim: true
+                steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+              ransomware: { paths: [ knownRansomwareCampaignUse ], sliceMax: 24, trim: true }
+              shortDesc: { paths: [ shortDescription ], sliceMax: 400, trim: true }
+              reqAction: { paths: [ requiredAction ], sliceMax: 300, trim: true }
+            columns:
+              - { header: CVE, template: "{cve}", code: true }
+              - { header: Vendor, template: "{vendor}", emptyValue: "-" }
+              - { header: Product, template: "{product}", emptyValue: "-" }
+              - { header: Date Added, template: "{dateAdded}", emptyValue: "-" }
+              - { header: Due Date, template: "{dueDate}", emptyValue: "-" }
+              - { header: Ransomware, template: "{ransomware}", emptyValue: "-" }
+            keepEmptyRecordFields: true
+            recordFields:
+              cveID: "{cve}"
+              vendorProject: "{vendor}"
+              product: "{product}"
+              name: "{vulnName}"
+              dateAdded: "{dateAdded}"
+              dueDate: "{dueDate}"
+              knownRansomwareCampaignUse: "{ransomware}"
+              shortDescription: "{shortDesc}"
+              requiredAction: "{reqAction}"
+            recordTypes:
+              knownRansomwareCampaignUse: { type: string, omitEmpty: true }
+              shortDescription: { type: string, omitEmpty: true }
+              requiredAction: { type: string, omitEmpty: true }
+        pagination: { totalVar: total, cursorMode: offset }
 
   - match:
       hosts:
@@ -41,8 +160,91 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 4194304
-    uses: legacy/cisa_kev_csv
-    justification: "Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over CISA KEV CSV rows."
+    # PRIMITIVES-RFC P11: the delimited reader projects the lower-cased header, keeps rows with a valid CVE ID
+    # (`where`) and counts every match over the whole bounded body (`matchedRows`); `?cve=` narrows the rows.
+    dslV2:
+      guard: { requireVars: [ hasOutput ] }
+      source:
+        kind: delimited
+        delimited:
+          headerCase: lower
+          requireHeaders: [ cveid, vendorproject ]
+          minColumns: 4
+          strictQuotes: true
+          fixedFields: true
+          where: { field: cveid, op: matches, value: '^[Cc][Vv][Ee]-[0-9]{4}-[0-9]{4,16}$' }
+      collections:
+        matched:
+          arrayPath: rows
+          filter:
+            any:
+              - { var: cveFilter, op: truthy, not: true }
+              - { field: cveid, op: equals, valueVar: cveFilter, ignoreCase: true }
+      vars:
+        cveFilter:
+          queryParams: [ cve, CVE ]
+          steps:
+            - { op: case, case: upper }
+            - { op: regex, pattern: '^CVE-[0-9]{4}-[0-9]{4,16}$' }
+        matchedCount: { steps: [ { op: count, path: matched } ] }
+        filteredCount: { coalesceVars: [ matchedCount ], whenVars: [ cveFilter ] }
+        totalMatched: { coalesceVars: [ filteredCount, matchedRows ] }
+        shown: { steps: [ { op: math, fn: min, args: [ "{matchedCount}", "25" ] } ] }
+        isMiss:
+          coalesceVars: [ cveFilter ]
+          steps:
+            - op: when
+              when: { all: [ { var: matchedCount, op: equals, value: "0" }, { var: matchedRows, op: gt, num: 0 } ] }
+              else: ""
+        firstCve: { paths: [ "matched[0].cveid" ] }
+        hasOutput: { coalesceVars: [ firstCve, isMiss ] }
+        missText: { template: "No matching KEV entry found for {cveFilter}.", whenVars: [ isMiss ] }
+      emit:
+        titleTemplate: "CISA KEV — {cveFilter}"
+        titleWhenVar: cveFilter
+        titleFallbackTemplate: CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)
+        bullets:
+          - { label: Total Catalog Entries, template: "{matchedRows}", whenVar: isMiss }
+          - { label: Total Matching Entries, template: "{totalMatched}", unlessVar: isMiss }
+          - { label: Returned, template: "{shown}" }
+        bodyVar: missText
+        sections:
+          - arrayPath: matched
+            limit: 25
+            keepEmptyRecordFields: true
+            itemVars:
+              cve: { paths: [ cveid ], steps: [ { op: stripTags }, { op: case, case: upper } ], sliceMax: 240 }
+              vendor: { paths: [ vendorproject ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              product: { paths: [ product ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              vulnName: { paths: [ vulnerabilityname ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              added: { paths: [ dateadded ], steps: [ { op: stripTags } ], sliceMax: 48 }
+              due: { paths: [ duedate ], steps: [ { op: stripTags } ], sliceMax: 48 }
+              dateAdded:
+                coalesceVars: [ added ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2}).*$', to: "$1" }
+                  - { op: regex, mode: replace, pattern: '^.*?(?:^|[^0-9A-Za-z_])([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[^0-9A-Za-z_].*)?$', to: "$1" }
+              dueDate:
+                coalesceVars: [ due ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2}).*$', to: "$1" }
+                  - { op: regex, mode: replace, pattern: '^.*?(?:^|[^0-9A-Za-z_])([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[^0-9A-Za-z_].*)?$', to: "$1" }
+              ransomware: { paths: [ knownransomwarecampaignuse ], steps: [ { op: stripTags } ], sliceMax: 240 }
+            columns:
+              - { header: CVE, template: "{cve}", code: true }
+              - { header: Vendor, template: "{vendor}" }
+              - { header: Product, template: "{product}" }
+              - { header: Date Added, template: "{dateAdded}" }
+              - { header: Due Date, template: "{dueDate}" }
+              - { header: Ransomware, template: "{ransomware}" }
+            recordFields:
+              cveID: "{cve}"
+              vendorProject: "{vendor}"
+              product: "{product}"
+              name: "{vulnName}"
+              dateAdded: "{dateAdded}"
+              dueDate: "{dueDate}"
+        pagination: { totalVar: totalMatched }
 
 htmlRoutes:
   - id: cisa-kev
@@ -53,5 +255,202 @@ htmlRoutes:
       exactSegments: true
       pathEquals:
         - /known-exploited-vulnerabilities-catalog
-    uses: legacy/cisa_kev_html
-    justification: "Extracts CISA KEV catalog HTML with IncludeImages=false to strip government banner/icon SVGs."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - anubis_version
+          - anubis_challenge
+          - cae-xauth-err
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - 502 bad gateway
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - bad gateway
+          - 502 bad gateway
+        requireVars:
+          - _uOk
+          - _pfOk
+          - _contentOk
+      source:
+        kind: html
+        html:
+          selectAll:
+            aMain:
+              css: main a[href], article a[href], body a[href]
+              maxItems: 500
+              fields:
+                h:
+                  cssAttr:
+                    attr: href
+      collections:
+        allLinks:
+          arrayPath: aMain
+        prefLinks:
+          arrayPath: aMain
+          filter:
+            all:
+              - field: h
+                op: matches
+                value: known_exploited_vulnerabilities|cisa\.gov
+                ignoreCase: true
+        orderedLinks:
+          concat:
+            - prefLinks
+            - allLinks
+          filter:
+            all:
+              - field: h
+                op: matches
+                value: ^(?:#|javascript:|mailto:|tel:|data:)
+                ignoreCase: true
+                not: true
+          dedupeBy:
+            keyPaths:
+              - h
+          limit: 20
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: known-exploited-vulnerabilities-catalog
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(known exploited vulnerabilities|known_exploited_vulnerabilities)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _h1:
+          cssText:
+            - h1
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _ogT:
+          metaKeys:
+            - og:title
+            - twitter:title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _pgT:
+          cssText:
+            - title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        title:
+          coalesceVars:
+            - _h1
+            - _ogT
+            - _pgT
+        desc:
+          metaKeys:
+            - description
+            - og:description
+        finalTitle:
+          coalesceVars:
+            - title
+          default: Known Exploited Vulnerabilities Catalog
+        body:
+          mainContentMd: true
+        _contentOk:
+          coalesceVars:
+            - body
+            - desc
+        allUrls:
+          paths:
+            - orderedLinks
+          each:
+            template: "{_u}"
+          eachVars:
+            _u:
+              paths:
+                - h
+              steps:
+                - op: resolveUrl
+          dedupe: {}
+          limit: 20
+          join: |+
+            
+      emit:
+        titleTemplate: "{finalTitle}"
+        descriptionVar: desc
+        blockquoteTemplate: "> {desc}"
+        blockquoteWhenVar: desc
+        bodyVar: body
+        linksVars:
+          - allUrls

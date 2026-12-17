@@ -1,0 +1,13 @@
+{
+  "adapterId": "dblp",
+  "mode": "twin",
+  "inputUrl": "https://dblp.org/rec/conf/synth/ExampleAB24.xml",
+  "expectedFetchUrl": "https://dblp.org/rec/conf/synth/ExampleAB24.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<dblp>\n<inproceedings key=\"conf/synth/ExampleAB24\" mdate=\"2024-05-01\">\n<author pid=\"00/0001\">Ada Example</author>\n<author pid=\"00/0002\">Bo B&#246;rk</author>\n<title>Synthetic Attention [Revisited] &amp; Friends.</title>\n<pages>1-10</pages>\n<year>2024</year>\n<booktitle>SYNTHCONF</booktitle>\n<ee type=\"oa\">https://doi.org/10.0000/synth.2024.1</ee>\n<ee>https://example.org/paper.pdf</ee>\n<crossref>conf/synth/2024</crossref>\n<url>db/conf/synth/synth2024.html#ExampleAB24</url>\n</inproceedings>\n</dblp>",
+  "expectTitleIncludes": "Synthetic Attention",
+  "expectMarkdownIncludes": [
+    "Ada Example",
+    "SYNTHCONF",
+    "2024"
+  ]
+}

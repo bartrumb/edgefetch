@@ -1,0 +1,20 @@
+{
+  "adapterId": "state-legislatures",
+  "mode": "twin",
+  "inputUrl": "https://api.legiscan.com/?op=getBill&id=1167968",
+  "expectedFetchUrl": "https://api.legiscan.com/?op=getBill&id=1167968",
+  "mockPayload": "{\"status\":\"OK\",\"bill\":{\"bill_id\":1167968,\"bill_number\":\"HB1\",\"state\":\"TX\",\"title\":\"General Appropriations Act\",\"description\":\"Appropriating funds for the support of state government for the biennium.\",\"status_date\":\"2025-01-20\",\"url\":\"https://legiscan.com/TX/bill/HB1/2025\",\"state_link\":\"https://capitol.texas.gov/BillLookup/History.aspx?LegSess=89R&Bill=HB1\",\"session\":{\"session_id\":2100,\"session_title\":\"2025 Regular Session\"},\"sponsors\":[{\"people_id\":101,\"name\":\"Greg Bonnen\"}]}}",
+  "expectTitleIncludes": "General Appropriations Act",
+  "expectMarkdownIncludes": [
+    "HB1",
+    "2025 Regular Session",
+    "Greg Bonnen"
+  ],
+  "negativeCases": [
+    {
+      "name": "legiscan-api-error",
+      "status": 401,
+      "payload": "{\"status\":\"ERROR\",\"alert\":{\"message\":\"Invalid API key\"}}"
+    }
+  ]
+}

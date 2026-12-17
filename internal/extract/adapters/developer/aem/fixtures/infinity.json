@@ -1,0 +1,19 @@
+{
+  "adapterId": "aem",
+  "mode": "twin",
+  "inputUrl": "https://wknd.site/content/wknd/us/en.infinity.json",
+  "expectedFetchUrl": "https://wknd.site/content/wknd/us/en.infinity.json",
+  "mockPayload": "{\"jcr:primaryType\":\"cq:Page\",\"jcr:content\":{\"jcr:primaryType\":\"cq:PageContent\",\"jcr:title\":\"WKND Infinity Guide\",\"jcr:description\":\"Direct JCR node export.\",\"cq:lastModified\":\"2026-10-15T14:30:00Z\",\"root\":{\"sling:resourceType\":\"wknd/components/container\",\"intro\":{\"sling:resourceType\":\"wknd/components/text\",\"jcr:title\":\"Overview\",\"text\":\"Alpine climbing and backcountry guides.\"}}}}",
+  "expectTitleIncludes": "WKND Infinity Guide",
+  "expectMarkdownIncludes": [
+    "Overview",
+    "Alpine climbing and backcountry guides."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

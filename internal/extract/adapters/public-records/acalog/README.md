@@ -5,7 +5,7 @@ Extracts Acalog university catalog course descriptions and program pages from pr
 
 - **ID:** `acalog`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `*.acalog.com`, `catalog.highline.edu`, `catalog.missouristate.edu`, `catalog.purdue.edu`, `catalog.unlv.edu`
@@ -19,11 +19,12 @@ Extracts Acalog university catalog course descriptions and program pages from pr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `acalog` | `*` | `legacy/acalog_html` ([wave3EduExtractAcalogHTML](../../../wave3_edu.go#L1125-L1214)) | Migrate me: `needs-primitive:string-split-join` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `acalog` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/index-script-notice.json`](./fixtures/index-script-notice.json)
 
 ```bash
 npm --prefix hub run adapter:test -- acalog

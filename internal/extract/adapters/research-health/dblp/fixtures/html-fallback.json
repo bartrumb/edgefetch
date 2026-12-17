@@ -1,0 +1,33 @@
+{
+  "adapterId": "dblp",
+  "mode": "html",
+  "inputUrl": "https://dblp.org/pid/00/1234.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>dblp: Ada Lovelace</title></head><body><div id=\"headline\"><h1>Ada Lovelace — Bibliography</h1></div><ul class=\"publ-list\"><li class=\"entry inproceedings\"><cite class=\"data\">Ada Lovelace: Compositional Verification of Symbolic Engines. POPL 2025: 101-114</cite></li><li class=\"entry article\"><cite class=\"data\">Ada Lovelace, Charles Babbage: Analytical Notes on Difference Tables. J. ACM 72(1): 1-28 (2024)</cite></li></ul></body></html>",
+  "expectTitleIncludes": "Ada Lovelace",
+  "expectMarkdownIncludes": [
+    "Compositional Verification of Symbolic Engines",
+    "Analytical Notes on Difference Tables"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on dblp.org.</noscript></body></html>"
+    }
+  ]
+}

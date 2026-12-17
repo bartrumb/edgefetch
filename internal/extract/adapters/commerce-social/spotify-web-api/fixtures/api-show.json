@@ -1,0 +1,29 @@
+{
+  "adapterId": "spotify-web-api",
+  "mode": "twin",
+  "inputUrl": "https://api.spotify.com/v1/shows/0SyntheticShow00000001",
+  "expectedFetchUrl": "https://api.spotify.com/v1/shows/0SyntheticShow00000001",
+  "mockPayload": "{\"id\":\"0SyntheticShow00000001\",\"name\":\"The Synthetic Fixture Show\",\"type\":\"show\",\"publisher\":\"Example Media Co.\",\"total_episodes\":128,\"description\":\"# Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. # Not a heading\\nA weekly show about [test] fixtures, <b>parsers</b> &amp; edge cases. \",\"external_urls\":{\"spotify\":\"https://open.spotify.com\"}}",
+  "expectTitleIncludes": "Synthetic Fixture Show",
+  "expectMarkdownIncludes": [
+    "Example Media Co.",
+    "128"
+  ],
+  "negativeCases": [
+    {
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"error\":{\"status\":401,\"message\":\"Invalid access token\"}}"
+    },
+    {
+      "name": "not-found-message",
+      "status": 404,
+      "payload": "{\"message\":\"Resource not found\"}"
+    },
+    {
+      "name": "rate-limited-429",
+      "status": 429,
+      "payload": "{\"error\":{\"status\":429,\"message\":\"API rate limit exceeded\"}}"
+    }
+  ]
+}

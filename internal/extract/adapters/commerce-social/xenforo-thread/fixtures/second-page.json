@@ -1,0 +1,13 @@
+{
+  "adapterId": "xenforo-thread",
+  "mode": "html",
+  "inputUrl": "https://forums.electricbikereview.com/threads/torque.991/page-2",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Motor torque at low speed | Page 2 | Electric Bike Forums</title><link rel=\"canonical\" href=\"https://forums.electricbikereview.com/threads/torque.991/page-2\"></head><body><h1 class=\"p-title-value\">Motor torque at low speed</h1><article class=\"message message--post js-post js-inlineModContainer\" data-author=\"Greta\" data-content=\"post-88121\" id=\"js-post-88121\"><div class=\"message-userDetails\"><h4 class=\"message-name\"><a href=\"/members/greta/\" class=\"username\">Greta</a></h4></div><header class=\"message-attribution\"><ul><li><a href=\"/threads/torque.991/post-88121\"><time class=\"u-dt\" datetime=\"2026-11-20T10:15:00-0500\" data-time=\"1795187700\">Nov</time></a></li><li><a href=\"/threads/torque.991/post-88121\" rel=\"nofollow\">#21</a></li></ul></header><div class=\"bbWrapper\"><p>It pulls hard from a stop.</p><ul><li>48 V battery</li><li>Steep hill</li></ul></div><aside class=\"message-signature\"><div class=\"bbWrapper\">Old bikes only</div></aside></article><article class=\"message message--post js-post js-inlineModContainer\" data-author=\"PaulM\" data-content=\"post-88140\" id=\"js-post-88140\"><div class=\"message-userDetails\"><h4 class=\"message-name\"><a href=\"/members/paulm/\" class=\"username\">PaulM</a></h4></div><header class=\"message-attribution\"><ul><li><a href=\"/threads/torque.991/post-88140\"><time class=\"u-dt\" datetime=\"2026-11-20T18:40:00-0500\" data-time=\"1795218000\">Nov</time></a></li><li><a href=\"/threads/torque.991/post-88140\" rel=\"nofollow\">#22</a></li></ul></header><div class=\"bbWrapper\"><blockquote data-quote=\"Greta\" data-source=\"post: 88121\" class=\"bbCodeBlock bbCodeBlock--quote\"><div class=\"bbCodeBlock-title\"><a href=\"/goto/post?id=88121\" class=\"bbCodeBlock-sourceJump\">Greta said:</a></div><div class=\"bbCodeBlock-content\"><div class=\"bbCodeBlock-expandContent\">It pulls hard from a stop.</div><div class=\"bbCodeBlock-expandLink\"><a role=\"button\">Click to expand...</a></div></div></blockquote>Mine needs the <a href=\"https://docs.example.org/update\">new firmware</a> for that.</div><aside class=\"message-signature\"><div class=\"bbWrapper\">Old bikes only</div></aside></article><a href=\"/threads/torque.991/page-3\" class=\"pageNav-jump pageNav-jump--next\">Next</a></body></html>",
+  "expectTitleIncludes": "Motor torque at low speed",
+  "expectMarkdownIncludes": [
+    "Greta",
+    "Reply #20",
+    "It pulls hard from a stop.",
+    "new firmware"
+  ]
+}

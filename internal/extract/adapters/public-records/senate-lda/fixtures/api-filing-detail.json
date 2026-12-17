@@ -1,0 +1,26 @@
+{
+  "adapterId": "senate-lda",
+  "mode": "twin",
+  "inputUrl": "https://lda.gov/api/v1/filings/cccc2222-0000-0000-0000-000000000009/",
+  "expectedFetchUrl": "https://lda.gov/api/v1/filings/cccc2222-0000-0000-0000-000000000009/",
+  "mockPayload": "{\"filing_uuid\":\"cccc2222-0000-0000-0000-000000000009\",\"filing_type_display\":\"Year-End Report\",\"filing_period\":\"year_end\",\"expenses\":5000,\"lobbying_activities\":[]}",
+  "expectTitleIncludes": "Senate LDA Filing cccc2222",
+  "expectMarkdownIncludes": [
+    "Year-End Report",
+    "$5,000.00"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"count\":0,\"results\":[]}"
+    },
+    {
+      "name": "no-uuid",
+      "payload": "{\"filing_type\":\"Q1\",\"registrant\":{\"name\":\"Nobody\"}}"
+    },
+    {
+      "name": "canonical",
+      "payload": "{\"id\":\"lda-canon-1\",\"title\":\"Canonical LDA Summary\",\"summary\":\"Short.\",\"updatedAt\":\"2026-01-02\"}"
+    }
+  ]
+}

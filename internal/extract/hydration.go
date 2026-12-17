@@ -1826,7 +1826,8 @@ func DistillCapturedJSONResponses(inputs []CapturedJSONPayloadInput, baseURL str
 		collectPILeaves(parsed, 0)
 
 		cand := distillRecordsWithMetaHydrateGo(parsed, baseURL, 250)
-		if cand != nil && (bestDistilled == nil || len(cand.records) > len(bestDistilled.records)) {
+		// A captured list of bare names is a menu or a label set, not the page's records.
+		if cand != nil && !titleOnlyRecordsHydrateGo(cand.records) && (bestDistilled == nil || len(cand.records) > len(bestDistilled.records)) {
 			bestDistilled = cand
 			bestSourceURL = validURL
 		}
@@ -1866,6 +1867,18 @@ func DistillCapturedJSONResponses(inputs []CapturedJSONPayloadInput, baseURL str
 }
 
 // --- Unexported Hydration & Record Distillation Helpers (all suffixed with HydrateGo) ---
+
+// titleOnlyRecordsHydrateGo reports whether no record has a field besides its title.
+func titleOnlyRecordsHydrateGo(records []map[string]any) bool {
+	for _, r := range records {
+		for k := range r {
+			if k != "title" {
+				return false
+			}
+		}
+	}
+	return true
+}
 
 type distilledRecordsResultHydrateGo struct {
 	records    []map[string]any

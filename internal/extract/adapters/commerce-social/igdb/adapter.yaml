@@ -3,7 +3,7 @@
 id: igdb
 name: IGDB (Internet Game Database)
 category: commerce-social
-description: "Official keyed IGDB v4 APICALYPSE POST API adapter (TWITCH_API_TOKEN + TWITCH_CLIENT_ID) for game metadata, ratings, genres, and platforms, with igdb.com HTML fallback."
+description: Official keyed IGDB v4 APICALYPSE POST API adapter (TWITCH_API_TOKEN + TWITCH_CLIENT_ID) for game metadata, ratings, genres, and platforms, with igdb.com HTML fallback.
 domains:
   - api.igdb.com
   - www.igdb.com
@@ -11,9 +11,947 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.igdb.com/games/portal-2"
-  - "https://api.igdb.com/v4/games"
-
+  - https://www.igdb.com/games/portal-2
+  - https://api.igdb.com/v4/games
+dsl: 2
+dslV2:
+  defaults:
+    source:
+      kind: json
+    collections:
+      games:
+        arrayPath: allRows
+        limit: 25
+        filter:
+          all:
+            - not: true
+              any:
+                - fields:
+                    - error
+                    - errors
+                    - error_message
+                    - errorMessage
+                    - errorCode
+                    - error-code
+                    - error_description
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                  op: truthy
+                - fields:
+                    - error
+                    - errors
+                    - errorMessages
+                    - error_message
+                    - errorMessage
+                    - errorCode
+                    - error-code
+                    - error_description
+                  fieldTypes:
+                    - array
+                    - object
+                  num: 1
+                  op: lenGte
+                - field: errorMessages
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+            - not: true
+              any:
+                - fields:
+                    - developer-message
+                    - exception
+                  fieldTypes:
+                    - string
+                    - bool
+                  op: truthy
+                - fields:
+                    - developer-message
+                    - fault
+                    - exception
+                  fieldTypes:
+                    - array
+                    - object
+                  num: 1
+                  op: lenGte
+                - field: fault
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - fields:
+                    - error_code
+                    - statusCode
+                    - status_code
+                    - HTTP_status_code
+                    - status-code
+                    - status
+                    - code
+                  num: 400
+                  op: gte
+            - not: true
+              any:
+                - fields:
+                    - success
+                    - status
+                  fieldTypes:
+                    - bool
+                  op: equals
+                  value: "false"
+                - all:
+                    - field: success
+                      op: gte
+                      num: 0
+                    - field: success
+                      op: lte
+                      num: 0
+                - field: status
+                  op: matches
+                  value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$
+                  fieldTypes:
+                    - string
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 6
+                    - field: status_code
+                      op: lt
+                      num: 8
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 34
+                    - field: status_code
+                      op: lt
+                      num: 35
+                - field: code
+                  op: matches
+                  value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+            - not: true
+              all:
+                - any:
+                    - field: .
+                      op: lenLte
+                      num: 5
+                    - all:
+                        - field: .
+                          op: lenLte
+                          num: 6
+                        - field: allRows
+                          op: lenGte
+                          num: 1
+                          fieldTypes:
+                            - array
+                - any:
+                    - field: message
+                      op: matches
+                      value: not[\s\p{Z}]+found
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: message
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: message
+                      op: matches
+                      value: invalid[\s\p{Z}]+api[\s\p{Z}]+key
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: message
+                      op: matches
+                      value: authorization[\s\p{Z}]+header
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: message
+                      op: matches
+                      value: must[\s\p{Z}]+authenticate
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: message
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: message
+                      op: matches
+                      value: does[\s\p{Z}]+not[\s\p{Z}]+exist
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+            - not: true
+              all:
+                - any:
+                    - field: .
+                      op: lenLte
+                      num: 5
+                    - all:
+                        - field: .
+                          op: lenLte
+                          num: 6
+                        - field: allRows
+                          op: lenGte
+                          num: 1
+                          fieldTypes:
+                            - array
+                - any:
+                    - field: status_message
+                      op: matches
+                      value: not[\s\p{Z}]+found
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: status_message
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: status_message
+                      op: matches
+                      value: invalid[\s\p{Z}]+api[\s\p{Z}]+key
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: status_message
+                      op: matches
+                      value: authorization[\s\p{Z}]+header
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: status_message
+                      op: matches
+                      value: must[\s\p{Z}]+authenticate
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: status_message
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: status_message
+                      op: matches
+                      value: does[\s\p{Z}]+not[\s\p{Z}]+exist
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+            - not: true
+              all:
+                - any:
+                    - field: .
+                      op: lenLte
+                      num: 5
+                    - all:
+                        - field: .
+                          op: lenLte
+                          num: 6
+                        - field: allRows
+                          op: lenGte
+                          num: 1
+                          fieldTypes:
+                            - array
+                - any:
+                    - field: detail
+                      op: matches
+                      value: not[\s\p{Z}]+found
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: detail
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: detail
+                      op: matches
+                      value: invalid[\s\p{Z}]+api[\s\p{Z}]+key
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: detail
+                      op: matches
+                      value: authorization[\s\p{Z}]+header
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: detail
+                      op: matches
+                      value: must[\s\p{Z}]+authenticate
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: detail
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: detail
+                      op: matches
+                      value: does[\s\p{Z}]+not[\s\p{Z}]+exist
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+            - not: true
+              all:
+                - any:
+                    - field: .
+                      op: lenLte
+                      num: 5
+                    - all:
+                        - field: .
+                          op: lenLte
+                          num: 6
+                        - field: allRows
+                          op: lenGte
+                          num: 1
+                          fieldTypes:
+                            - array
+                - any:
+                    - field: description
+                      op: matches
+                      value: not[\s\p{Z}]+found
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: description
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: description
+                      op: matches
+                      value: invalid[\s\p{Z}]+api[\s\p{Z}]+key
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: description
+                      op: matches
+                      value: authorization[\s\p{Z}]+header
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: description
+                      op: matches
+                      value: must[\s\p{Z}]+authenticate
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: description
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: description
+                      op: matches
+                      value: does[\s\p{Z}]+not[\s\p{Z}]+exist
+                      ignoreCase: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+            - any:
+                - field: name
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: name
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: name
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
+    guard:
+      requireVars:
+        - hasGame
+    vars:
+      n:
+        paths:
+          - games
+        pathTypes:
+          - array
+        steps:
+          - op: count
+      hasGame:
+        template: "1"
+        steps:
+          - op: when
+            when:
+              var: n
+              op: gte
+              num: 1
+      isSingle:
+        template: "1"
+        steps:
+          - op: when
+            when:
+              var: n
+              op: equals
+              value: "1"
+      name1:
+        paths:
+          - games[0].name
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      id1:
+        paths:
+          - games[0].id
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      slug1:
+        paths:
+          - games[0].slug
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 160
+      sum1:
+        paths:
+          - games[0].summary
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 1800
+      rat1:
+        paths:
+          - games[0].rating
+        pathTypes:
+          - string
+          - number
+        format: raw_scalar
+        steps:
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: ^\$
+            to: ""
+          - op: regex
+            mode: replace
+            pattern: ","
+            to: ""
+          - op: trim
+          - op: when
+            when:
+              op: gt
+              num: 0
+          - op: formatNumber
+            number:
+              decimals: 1
+              thousandsSep: ""
+      gen1:
+        paths:
+          - games[0].genres
+        pathTypes:
+          - array
+        each:
+          coalesceVars:
+            - tS
+            - tO
+        eachVars:
+          tS:
+            paths:
+              - _value
+            pathTypes:
+              - string
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+          tO:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+        dedupe: {}
+        limit: 8
+        join: |+
+          
+      plat1:
+        paths:
+          - games[0].platforms
+        pathTypes:
+          - array
+        each:
+          coalesceVars:
+            - tS
+            - tO
+        eachVars:
+          tS:
+            paths:
+              - _value
+            pathTypes:
+              - string
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+          tO:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+        dedupe: {}
+        limit: 10
+        join: |+
+          
+      url1:
+        paths:
+          - games[0].url
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: resolveUrl
+      tSingle:
+        template: "{name1}"
+        whenVars:
+          - isSingle
+          - name1
+      title:
+        coalesceVars:
+          - tSingle
+        default: IGDB Games
+      bId:
+        template: "{id1}"
+        whenVars:
+          - isSingle
+          - id1
+      bSlug:
+        template: "{slug1}"
+        whenVars:
+          - isSingle
+          - slug1
+      bRat:
+        template: "{rat1}"
+        whenVars:
+          - isSingle
+          - rat1
+      bGen:
+        template: "{gen1}"
+        whenVars:
+          - isSingle
+          - gen1
+        steps:
+          - op: regex
+            mode: replace
+            pattern: |+
+              
+            to: ", "
+      bPlat:
+        template: "{plat1}"
+        whenVars:
+          - isSingle
+          - plat1
+        steps:
+          - op: regex
+            mode: replace
+            pattern: |+
+              
+            to: ", "
+      bSum:
+        template: "{sum1}"
+        whenVars:
+          - isSingle
+          - sum1
+      bDesc:
+        template: "{sum1}"
+        whenVars:
+          - isSingle
+          - sum1
+        sliceMax: 260
+      bUrl:
+        template: "{url1}"
+        whenVars:
+          - isSingle
+          - url1
+    emit:
+      titleTemplate: "{title}"
+      descriptionVar: bDesc
+      bullets:
+        - label: IGDB ID
+          template: "{bId}"
+          whenVar: bId
+        - label: Slug
+          template: "{bSlug}"
+          whenVar: bSlug
+        - label: Rating
+          template: "{bRat}"
+          whenVar: bRat
+        - label: Genres
+          template: "{bGen}"
+          whenVar: bGen
+        - label: Platforms
+          template: "{bPlat}"
+          whenVar: bPlat
+      linksVars:
+        - bUrl
+      sections:
+        - heading: Summary
+          textVar: bSum
+          whenVar: bSum
+        - arrayPath: games
+          unlessVar: isSingle
+          limit: 25
+          itemVars:
+            name:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 240
+            id:
+              paths:
+                - id
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 32
+            slug:
+              paths:
+                - slug
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 160
+            rating:
+              paths:
+                - rating
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: regex
+                  mode: replace
+                  pattern: ^\$
+                  to: ""
+                - op: regex
+                  mode: replace
+                  pattern: ","
+                  to: ""
+                - op: trim
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+                - op: formatNumber
+                  number:
+                    decimals: 1
+                    thousandsSep: ""
+            genres:
+              paths:
+                - genres
+              pathTypes:
+                - array
+              each:
+                coalesceVars:
+                  - tS
+                  - tO
+              eachVars:
+                tS:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 100
+                tO:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 100
+              dedupe: {}
+              limit: 8
+              join: |+
+                
+            platforms:
+              paths:
+                - platforms
+              pathTypes:
+                - array
+              each:
+                coalesceVars:
+                  - tS
+                  - tO
+              eachVars:
+                tS:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 100
+                tO:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 100
+              dedupe: {}
+              limit: 10
+              join: |+
+                
+            url:
+              paths:
+                - url
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: resolveUrl
+            gD:
+              coalesceVars:
+                - genres
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: |+
+                    
+                  to: ", "
+            pD:
+              coalesceVars:
+                - platforms
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: |+
+                    
+                  to: ", "
+            cId:
+              coalesceVars:
+                - id
+              default: "-"
+            cRat:
+              coalesceVars:
+                - rating
+              default: "-"
+            cGen:
+              coalesceVars:
+                - gD
+              default: "-"
+            cPlat:
+              coalesceVars:
+                - pD
+              default: "-"
+          columns:
+            - header: Game
+              template: "{name}"
+            - header: ID
+              template: "{cId}"
+            - header: Rating
+              template: "{cRat}"
+            - header: Genres
+              template: "{cGen}"
+            - header: Platforms
+              template: "{cPlat}"
+          collectLinkVars:
+            - url
+          recordFields:
+            title: "{name}"
+            id: "{id}"
+            slug: "{slug}"
+            rating: "{rating}"
+            genres: "{genres}"
+            platforms: "{platforms}"
+            url: "{url}"
+          recordTypes:
+            genres:
+              type: array
+              sep: |+
+                
+            platforms:
+              type: array
+              sep: |+
+                
+      recordFields:
+        title: "{name1}"
+        id: "{id1}"
+        slug: "{slug1}"
+        rating: "{rat1}"
+        genres: "{gen1}"
+        platforms: "{plat1}"
+        url: "{url1}"
+      recordTypes:
+        genres:
+          type: array
+          sep: |+
+            
+        platforms:
+          type: array
+          sep: |+
+            
+  variants:
+    - when:
+        checkRootArray: true
+      extract:
+        source:
+          json:
+            wrapRootArrayAs: items
+        collections:
+          allRows:
+            arrayPath: items
+    - when:
+        condition:
+          field: .
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
+      extract:
+        collections:
+          allRows:
+            arrayPath: .
+            asArray: true
 routes:
   - match:
       hosts:
@@ -28,9 +966,6 @@ routes:
       contentType: text/plain
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/igdb_json
-    justification: "Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records."
-
   - match:
       hosts:
         - www.igdb.com
@@ -43,17 +978,14 @@ routes:
           minLen: 1
           maxLen: 160
     twin:
-      fetchUrl: "https://api.igdb.com/v4/games"
+      fetchUrl: https://api.igdb.com/v4/games
       kind: json
       accept: application/json
       method: POST
       contentType: text/plain
-      requestBody: "fields name,slug,summary,rating,rating_count,first_release_date,genres.name,platforms.name,involved_companies.company.name,url; where slug = \"{slug}\"; limit 1;"
+      requestBody: fields name,slug,summary,rating,rating_count,first_release_date,genres.name,platforms.name,involved_companies.company.name,url; where slug = "{slug}"; limit 1;
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/igdb_json
-    justification: "Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records."
-
 htmlRoutes:
   - id: igdb
     match:
@@ -61,5 +993,80 @@ htmlRoutes:
         - www.igdb.com
         - igdb.com
       exactSegments: false
-    uses: legacy/igdb_html
-    justification: "Key-gated IGDB adapter lacking a recorded HTML fixture for standalone HTML migration."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - cf-mitigated
+          - checking your browser
+          - verifying your browser
+          - '/__meb_verify'
+          - '/_fs-ch-'
+          - fastly client challenge
+          - whitelabel error page
+          - '<error><code'
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - 'oops! we can''t find the page'
+              - 'we couldn''t find that'
+              - 'sorry, that something isn''t here'
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ user not found, profile not found, post not found, release not found, event not found, note not found, item currently unavailable ]
+        # Item IDs and names such as 404 or "Error" are not error pages here.
+        pathExemptions: [ /games/ ]
+        requireVars: [ title, desc ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            entity: { types: [ VideoGame ], exactTypes: true, maxNodes: 12 }
+      vars:
+        _generic: { literal: "forbidden\nblocked\nwelcome to steam\nsearch\nlogin\nlog in\nsignin\nsign in\nthe movie database (tmdb)\nimdb datasets\ntvmaze\nmusicbrainz\ndiscogs\npodcast index\nspotify\nsetlist.fm\nlast.fm\nigdb\nbandcamp\ngenius\nazlyrics\nmusixmatch\nsongmeanings" }
+        _h1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        _name: { paths: [ 'entity[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ _name, _h1, _ogTitle, _titleTag ] }
+        _entityDesc: { paths: [ 'entity[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1600 } ] }
+        desc: { coalesceVars: [ _entityDesc, _metaDesc ] }
+        released: { paths: [ 'entity[0].datePublished' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+        developer: { paths: [ 'entity[0].author' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 6, join: ", " }
+        publisher: { paths: [ 'entity[0].publisher' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 6, join: ", " }
+        platforms: { paths: [ 'entity[0].gamePlatform' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 16, join: ", " }
+        genres: { paths: [ 'entity[0].genre' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 8, join: ", " }
+        about: { paths: [ 'entity[0].text' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 4000 } ] }
+        _card: { coalesceVars: [ desc ], steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _card
+        bullets:
+          - { label: Release Date, template: "{released}", whenVar: released }
+          - { label: Developer, template: "{developer}", whenVar: developer }
+          - { label: Publisher, template: "{publisher}", whenVar: publisher }
+          - { label: Platforms, template: "{platforms}", whenVar: platforms }
+          - { label: Genres, template: "{genres}", whenVar: genres }
+        sections:
+          - { textVar: desc }
+          - { heading: About, textVar: about, whenVar: about }
+        recordFields:
+          title: "{title}"
+          releaseDate: "{released}"
+          developer: "{developer}"
+          publisher: "{publisher}"
+          platforms: "{platforms}"
+          genres: "{genres}"
+        recordTypes:
+          platforms: { type: array, sep: "," }
+          genres: { type: array, sep: "," }

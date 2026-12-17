@@ -1,0 +1,33 @@
+{
+  "adapterId": "edge-cloud-changelogs",
+  "mode": "html",
+  "inputUrl": "https://developers.cloudflare.com/changelog/2026-02-15-d1-read-replication/",
+  "mockPayload": "<!doctype html><html><head><title>D1 Global Read Replication GA | Cloudflare Changelog</title><meta property=\"article:published_time\" content=\"2026-02-15\"><meta name=\"description\" content=\"Cloudflare D1 global read replication is now generally available across all regions.\"></head><body><article><h1>D1 Global Read Replication GA</h1><time datetime=\"2026-02-15\">February 15, 2026</time><p>Cloudflare D1 global read replication is now generally available across all Workers plans with sub-10ms read latency using Sessions API consistency tokens.</p></article></body></html>",
+  "expectTitleIncludes": "D1 Global Read Replication GA",
+  "expectMarkdownIncludes": [
+    "2026-02-15",
+    "Sessions API consistency tokens"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "adapterId": "nasa-apis",
+  "mode": "twin",
+  "inputUrl": "https://api.nasa.gov/EPIC/api/natural/date/2026-07-01",
+  "expectedFetchUrl": "https://api.nasa.gov/EPIC/api/natural/date/2026-07-01",
+  "mockPayload": "[{\"identifier\":\"20260701003633\",\"caption\":\"This image was taken by NASA's EPIC camera onboard the NOAA DSCOVR spacecraft\",\"image\":\"epic_1b_20260701003633\",\"date\":\"2026-07-01 00:31:45\"}]",
+  "expectTitleIncludes": "NASA EPIC Earth Polychromatic Imagery",
+  "expectMarkdownIncludes": [
+    "20260701003633",
+    "epic_1b_20260701003633"
+  ],
+  "negativeCases": []
+}

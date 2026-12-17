@@ -1,0 +1,86 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Harvard University — NCES IPEDS",
+      "markdown": "# Harvard University — NCES IPEDS\n\n- **Returned**: 1 of 1 records\n\n## Institutions\n\n| UNITID | Institution | City | State | Year |\n| --- | --- | --- | --- | --- |\n| 166027 | Harvard University | Cambridge | MA | 2021 |",
+      "links": [
+        "https://www.harvard.edu/"
+      ],
+      "records": [
+        {
+          "city": "Cambridge",
+          "instName": "Harvard University",
+          "opeid": "00215500",
+          "source": "nces-ipeds",
+          "state": "MA",
+          "unitid": "166027",
+          "url": "https://www.harvard.edu/",
+          "year": "2021"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Integrated Postsecondary Education Data System",
+      "markdown": "# Integrated Postsecondary Education Data System\n\n| Survey component | Collection period |\n| --- | --- |\n| Fall Enrollment | Spring |\n| Completions | Fall |\n\nIPEDS collects institution-level data on enrollment, completions, graduation rates, faculty and finances.",
+      "links": [
+        "https://nces.ed.gov/ipeds/use-the-data"
+      ],
+      "records": [
+        {
+          "source": "nces-ipeds",
+          "title": "Integrated Postsecondary Education Data System",
+          "url": "https://nces.ed.gov/ipeds/use-the-data"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:college-navigator-url",
+    "ok": false
+  }
+]

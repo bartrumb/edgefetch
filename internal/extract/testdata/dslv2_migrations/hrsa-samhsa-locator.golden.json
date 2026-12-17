@@ -1,0 +1,87 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SAMHSA Treatment Locator (3 facilities)",
+      "markdown": "# SAMHSA Treatment Locator (3 facilities)\n\n- **Returned**: 1 of 3\n\n## Facilities\n\n| Facility | Type | Address | Phone |\n| --- | --- | --- | --- |\n| Conifer Park Inc - Med Sup Withdrawal Inpatient | SA | 79 Glenridge Rd, Schenectady, NY, 12302 | 518-399-6446 |",
+      "links": [
+        "https://www.coniferpark.com/"
+      ],
+      "records": [
+        {
+          "address": "79 Glenridge Rd, Schenectady, NY, 12302",
+          "facilityType": "SA",
+          "miles": "1.2",
+          "name": "Conifer Park Inc - Med Sup Withdrawal Inpatient",
+          "phone": "518-399-6446",
+          "source": "hrsa-samhsa-locator",
+          "website": "https://www.coniferpark.com/"
+        }
+      ],
+      "total": 3,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rows",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "About the Health Center Locator",
+      "description": "Find HRSA-funded health centers near you.",
+      "markdown": "# About the Health Center Locator\n\nFind HRSA-funded health centers near you.\n\n| Service | Availability |\n| --- | --- |\n| Medical | All sites |\n| Dental | Most sites |\n\nHRSA-funded health centers provide care regardless of your ability to pay.\n\nHealth centers offer medical, dental, behavioral health and pharmacy services.",
+      "links": [
+        "https://findahealthcenter.hrsa.gov/widget/about"
+      ],
+      "records": [
+        {
+          "source": "hrsa-samhsa-locator",
+          "title": "About the Health Center Locator",
+          "url": "https://findahealthcenter.hrsa.gov/widget/about"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:generic-title",
+    "ok": false
+  }
+]

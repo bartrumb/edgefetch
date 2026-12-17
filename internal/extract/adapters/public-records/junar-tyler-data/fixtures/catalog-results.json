@@ -1,0 +1,31 @@
+{
+  "adapterId": "junar-tyler-data",
+  "mode": "twin",
+  "inputUrl": "https://data.tylertech.com/api/catalog/v1?limit=6",
+  "expectedFetchUrl": "https://data.tylertech.com/api/catalog/v1?limit=6",
+  "mockPayload": "{\"resultSetSize\":340,\"results\":[{\"resource\":{\"name\":\"Building Permits\",\"id\":\"abcd-1234\",\"type\":\"dataset\"},\"permalink\":\"https://data.tylertech.com/d/abcd-1234\"},{\"name\":\"Restaurant Inspections | 2026\",\"id\":\"efgh-5678\",\"permalink\":\"/d/efgh-5678\"},{\"resource\":{\"name\":\"Crime Map\",\"id\":\"ijkl-9012\",\"type\":\"map\"},\"permalink\":\"http://insecure.example.org/d/ijkl\"},{\"resource\":{\"name\":\"\",\"id\":\"mnop-3456\"}},42,{\"resource\":{\"name\":\"Building Permits\",\"id\":\"abcd-1234\",\"type\":\"dataset\"},\"permalink\":\"https://data.tylertech.com/d/abcd-1234\"}]}",
+  "expectTitleIncludes": "Open Data Catalog",
+  "expectMarkdownIncludes": [
+    "Building Permits",
+    "Restaurant Inspections"
+  ],
+  "negativeCases": [],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"resultSetSize\":0,\"results\":[]}"
+    },
+    {
+      "name": "unnamed-results",
+      "payload": "{\"results\":[{\"resource\":{\"id\":\"x\"}}]}"
+    },
+    {
+      "name": "no-known-shape",
+      "payload": "{\"items\":[{\"name\":\"X\"}]}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\":true,\"message\":\"Invalid query\",\"results\":[{\"name\":\"X\"}]}"
+    }
+  ]
+}

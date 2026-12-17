@@ -64,6 +64,14 @@ export function sanitizeSchemaHttpsUrl(raw: unknown, baseUrl?: string): string |
   return out || undefined;
 }
 
+/** The facts of a Schema.org header that the start of `pageMarkdown` does not show yet. */
+export function missingSchemaHeaderMarkdown(header: string, pageMarkdown: string): string {
+  return callCoreWasm<{ markdown: string }>('missing_schema_header_md', {
+    header,
+    markdown: pageMarkdown.slice(0, 4000),
+  }).markdown;
+}
+
 export function extractUniversalSchemaOrg(
   rawHtml: string,
   baseUrl?: string,

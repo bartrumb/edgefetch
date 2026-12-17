@@ -1,0 +1,21 @@
+{
+  "adapterId": "treasury-fiscal-data",
+  "mode": "twin",
+  "inputUrl": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]=2",
+  "expectedFetchUrl": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]=2",
+  "mockPayload": "{\"data\":[{\"record_date\":\"2026-11-03\",\"debt_held_public_amt\":\"29001234567890.12\",\"intragov_hold_amt\":\"7122222222222.22\",\"tot_pub_debt_out_amt\":\"36123456789112.34\",\"src_line_nbr\":\"1\",\"record_fiscal_year\":\"2027\",\"record_fiscal_quarter\":\"1\",\"record_calendar_year\":\"2026\",\"record_calendar_quarter\":\"4\",\"record_calendar_month\":\"11\",\"record_calendar_day\":\"03\"},{\"record_date\":\"2026-11-02\",\"debt_held_public_amt\":\"29000000000000.00\",\"intragov_hold_amt\":\"7100000000000.00\",\"tot_pub_debt_out_amt\":\"36100000000000.00\",\"src_line_nbr\":\"1\",\"record_fiscal_year\":\"2027\",\"record_fiscal_quarter\":\"1\",\"record_calendar_year\":\"2026\",\"record_calendar_quarter\":\"4\",\"record_calendar_month\":\"11\",\"record_calendar_day\":\"02\"}],\"meta\":{\"count\":2,\"labels\":{\"record_date\":\"Record Date\",\"debt_held_public_amt\":\"Debt Held by the Public\",\"intragov_hold_amt\":\"Intragovernmental Holdings\",\"tot_pub_debt_out_amt\":\"Total Public Debt Outstanding\",\"src_line_nbr\":\"Source Line Number\",\"record_fiscal_year\":\"Fiscal Year\",\"record_fiscal_quarter\":\"Fiscal Quarter Number\",\"record_calendar_year\":\"Calendar Year\",\"record_calendar_quarter\":\"Calendar Quarter Number\",\"record_calendar_month\":\"Calendar Month Number\",\"record_calendar_day\":\"Calendar Day Number\"},\"total-count\":8123}}",
+  "expectTitleIncludes": "Debt to the Penny",
+  "expectMarkdownIncludes": [
+    "Debt Held by the Public",
+    "29001234567890.12",
+    "Total Public Debt Outstanding",
+    "36123456789112.34"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Invalid Endpoint\",\"message\":\"Endpoint not found\"}"
+    }
+  ]
+}

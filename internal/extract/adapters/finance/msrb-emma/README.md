@@ -5,7 +5,7 @@ Extracts municipal bond CUSIP, issue disclosure, and market activity HTML pages 
 
 - **ID:** `msrb-emma`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `emma.msrb.org`, `emmalabs.msrb.org`
 
@@ -18,7 +18,7 @@ Extracts municipal bond CUSIP, issue disclosure, and market activity HTML pages 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `msrb-emma` | `*` | `legacy/msrb_emma_html` ([wave3FinExtractMSRBEmmaHTML](../../../wave3_finance.go#L1606-L1815)) | Migrate me: `needs-primitive:html-table-kv` — Extracts municipal bond CUSIPs, coupon/maturity/par specs, and Official Statement PDF links across EMMA disclosure tables. |
+| `html` | `msrb-emma` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

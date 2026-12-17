@@ -1,0 +1,20 @@
+{
+  "adapterId": "fpds-sam-contract-awards",
+  "mode": "twin",
+  "inputUrl": "https://www.fpds.gov/ezsearch/search.do?q=PIID:47QSWA26F0099",
+  "expectedFetchUrl": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q=PIID%3A47QSWA26F0099",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:ns1=\"https://www.fpds.gov/FPDS\">\n  <entry>\n    <id>https://www.fpds.gov/ezsearch/FEEDS/ATOM?s=FPDS&amp;id=47QSWA26F0099</id>\n    <title>DELIVERY ORDER 47QSWA26F0099</title>\n    <link rel=\"alternate\" href=\"https://www.fpds.gov/ezsearch/search.do?s=FPDS&amp;indexName=awardfull&amp;q=47QSWA26F0099\"/>\n    <modified>2026-06-25T14:30:00Z</modified>\n    <summary>Cloud infrastructure support services</summary>\n    <content type=\"application/xml\">\n      <ns1:award>\n        <ns1:awardID><ns1:awardContractID><ns1:PIID>47QSWA26F0099</ns1:PIID></ns1:awardContractID></ns1:awardID>\n        <ns1:relevantContractDates><ns1:signedDate>2026-06-24</ns1:signedDate></ns1:relevantContractDates>\n        <ns1:dollarValues><ns1:obligatedAmount>125000.50</ns1:obligatedAmount></ns1:dollarValues>\n        <ns1:purchaserInformation><ns1:contractingOfficeAgencyID name=\"GENERAL SERVICES ADMINISTRATION\">4732</ns1:contractingOfficeAgencyID><ns1:agencyID name=\"GENERAL SERVICES ADMINISTRATION\">4700</ns1:agencyID></ns1:purchaserInformation>\n      </ns1:award>\n    </content>\n  </entry>\n</feed>",
+  "expectTitleIncludes": "FPDS Contract Awards: PIID:47QSWA26F0099",
+  "expectMarkdownIncludes": [
+    "47QSWA26F0099",
+    "$125,000.50",
+    "GENERAL SERVICES ADMINISTRATION"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-feed",
+      "status": 404,
+      "payload": "<?xml version=\"1.0\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Empty</title></feed>"
+    }
+  ]
+}

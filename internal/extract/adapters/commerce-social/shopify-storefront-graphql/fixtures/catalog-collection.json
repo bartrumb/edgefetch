@@ -1,0 +1,20 @@
+{
+  "adapterId": "shopify-storefront-graphql",
+  "mode": "twin",
+  "inputUrl": "https://henryrose.com/api/2025-07/graphql.json?handle=best-sellers",
+  "expectedFetchUrl": "https://henryrose.com/api/2025-07/graphql.json",
+  "mockPayload": "{\"data\":{\"collection\":{\"title\":\"Best Sellers\",\"products\":{\"edges\":[{\"node\":{\"title\":\"Windows Down Eau de Parfum\",\"handle\":\"windows-down\",\"vendor\":\"Henry Rose\",\"priceRange\":{\"minVariantPrice\":{\"amount\":\"120.0\",\"currencyCode\":\"USD\"}}}},{\"node\":{\"title\":\"Jake's House\",\"handle\":\"jakes-house\",\"vendor\":\"Henry Rose\",\"onlineStoreUrl\":\"https://henryrose.com/products/jakes-house\",\"priceRange\":{\"minVariantPrice\":{\"amount\":\"120\",\"currencyCode\":\"USD\"}}}}]}}}}",
+  "expectTitleIncludes": "Best Sellers — Storefront Catalog",
+  "expectMarkdownIncludes": [
+    "Windows Down Eau de Parfum",
+    "120.00 USD",
+    "https://henryrose.com/products/windows-down"
+  ],
+  "negativeCases": [
+    {
+      "name": "graphql-errors",
+      "status": 403,
+      "payload": "{\"errors\":[{\"message\":\"Unauthorized\"}],\"data\":{}}"
+    }
+  ]
+}

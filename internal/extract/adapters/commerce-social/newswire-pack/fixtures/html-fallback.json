@@ -1,0 +1,29 @@
+{
+  "adapterId": "newswire-pack",
+  "mode": "html",
+  "inputUrl": "https://www.prnewswire.com/news-releases/acme-grid-announces-solid-state-transformer-302951995.html",
+  "mockPayload": "<!doctype html><html><head><title>Acme Grid Announces Solid-State Substation Transformer</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Acme Grid Announces Solid-State Substation Transformer\",\"description\":\"Modular 15 kV solid-state platform enters utility field trials.\",\"author\":{\"name\":\"PR Newswire\"},\"datePublished\":\"2026-11-05T13:00:00Z\"}</script></head><body><article><h1>Acme Grid Announces Solid-State Substation Transformer</h1><div class=\"release-body\"><p>AUSTIN, Texas, Nov. 5, 2026 /PRNewswire/ -- Acme Grid Inc. today announced utility field trials of its modular 15 kV solid-state substation transformer.</p></div></article></body></html>",
+  "expectTitleIncludes": "Acme Grid Announces Solid-State Substation Transformer",
+  "expectMarkdownIncludes": [
+    "PR Newswire",
+    "2026-11-05T13:00:00Z",
+    "modular 15 kV solid-state"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

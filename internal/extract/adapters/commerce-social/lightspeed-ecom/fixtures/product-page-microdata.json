@@ -1,0 +1,30 @@
+{
+  "adapterId": "lightspeed-ecom",
+  "mode": "html",
+  "inputUrl": "https://www.example-lightspeed-shop.com/merino-jersey.html",
+  "mockPayload": "<!doctype html><html><head><title>Merino Jersey</title><link rel=\"stylesheet\" href=\"https://cdn.shoplightspeed.com/shops/1/site.css\"></head><body><div itemscope itemtype=\"http://schema.org/Product\"><h1 itemprop=\"name\">Merino Jersey</h1><meta itemprop=\"mpn\" content=\"NT-MJ\"><meta itemprop=\"gtin13\" content=\"4006381333931\"><span itemprop=\"brand\" itemscope itemtype=\"http://schema.org/Brand\"><b itemprop=\"name\">NorthTrail</b></span><img itemprop=\"image\" src=\"/img/jersey.jpg\"><p itemprop=\"description\">A light wool jersey.</p><div itemprop=\"offers\" itemscope itemtype=\"http://schema.org/Offer\"><meta itemprop=\"priceCurrency\" content=\"EUR\"><meta itemprop=\"price\" content=\"165.00\"><link itemprop=\"availability\" href=\"http://schema.org/InStock\"></div></div></body></html>",
+  "expectTitleIncludes": "Merino Jersey",
+  "expectMarkdownIncludes": [
+    "NorthTrail",
+    "EUR 165.00",
+    "- **MPN**: `NT-MJ`",
+    "- **Availability**: In Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "adapterId": "research-repo-pack",
+  "mode": "twin",
+  "inputUrl": "https://figshare.com/articles/dataset/Some_Dataset/35148299",
+  "expectedFetchUrl": "https://api.figshare.com/v2/articles/35148299",
+  "mockPayload": "{\"id\":35148299,\"title\":\"Figshare Fallback Dataset\",\"doi\":\"not-a-doi\",\"posted_date\":\"07/04/2022\",\"figshare_url\":\"https://figshare.com/articles/dataset/Some_Dataset/35148299\",\"tags\":[\"alpha\",\"beta\"],\"authors\":[{\"full_name\":\"Grace Hopper\"},{\"id\":5}],\"files\":[],\"description\":\"Plain description.\"}",
+  "expectTitleIncludes": "Figshare Fallback Dataset",
+  "expectMarkdownIncludes": [
+    "Figshare",
+    "Grace Hopper",
+    "2022-07-04"
+  ]
+}

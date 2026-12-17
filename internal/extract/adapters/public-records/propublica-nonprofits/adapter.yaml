@@ -8,9 +8,279 @@ domains:
   - projects.propublica.org
 auth_mode: pub
 exampleUrls:
-  - "https://projects.propublica.org/nonprofits/organizations/521693387"
-  - "https://projects.propublica.org/nonprofits/api/v2/organizations/521693387.json"
-
+  - https://projects.propublica.org/nonprofits/organizations/521693387
+  - https://projects.propublica.org/nonprofits/api/v2/organizations/521693387.json
+dsl: 2
+dslV2:
+  defaults:
+    guard:
+      rejectJsonError: true
+      rejectIfAnyFieldTruthy:
+        - error
+        - errors.0
+        - fault
+        - exception
+        - error_message
+        - errorMessage
+        - errorMessages.0
+        - errorCode
+        - error_description
+    emit:
+      recordFields:
+        source: propublica-nonprofits
+  variants:
+    - when:
+        nonEmptyObjectPaths:
+          - organization
+      extract:
+        guard:
+          requireVars:
+            - name
+            - einDigits
+        vars:
+          name:
+            paths:
+              - organization.name
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 240
+          einDigits:
+            paths:
+              - organization.ein
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 20
+            markdownFormatted: true
+          einF:
+            template: "{einDigits}"
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(\d{2})-?(\d{7})$
+                to: $1-$2
+            markdownFormatted: true
+          city:
+            paths:
+              - organization.city
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 80
+          state:
+            paths:
+              - organization.state
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 24
+          loc:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{city}"
+                  - "{state}"
+                sep: ", "
+            markdownFormatted: true
+          ntee:
+            paths:
+              - organization.ntee_code
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 24
+            markdownFormatted: true
+          subsec:
+            paths:
+              - organization.subsection_code
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 16
+            markdownFormatted: true
+          ruling:
+            paths:
+              - organization.ruling_date
+            steps:
+              - op: stripTags
+              - op: trim
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+            sliceMax: 64
+            markdownFormatted: true
+          orgURL:
+            template: https://projects.propublica.org/nonprofits/organizations/{einDigits}
+          noBlock:
+            literal: ""
+          one:
+            literal: "1"
+        emit:
+          titleTemplate: "{name} (EIN {einF}) — ProPublica Nonprofit Explorer"
+          bullets:
+            - label: EIN
+              template: "`{einF}` (`{einDigits}`)"
+            - label: Location
+              template: "{loc}"
+              whenVar: loc
+            - label: NTEE Code
+              template: "`{ntee}`"
+              whenVar: ntee
+            - label: IRS Subsection
+              template: 501(c)({subsec})
+              whenVar: subsec
+            - label: Ruling Date
+              template: "{ruling}"
+              whenVar: ruling
+            - label: Profile
+              template: "[{name}]({orgURL})"
+          sections:
+            - singleObjectPath: organization
+              itemBlockTemplate: "{noBlock}"
+              collectLinkVars:
+                - orgURL
+            - heading: Form 990 Filings
+              arrayPath: filings_with_data
+              limit: 15
+              itemVars:
+                yr:
+                  paths:
+                    - tax_prd_yr
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 12
+                  markdownFormatted: true
+                form:
+                  paths:
+                    - formtype
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 16
+                  markdownFormatted: true
+                rev:
+                  paths:
+                    - totrevenue
+                  steps:
+                    - op: formatCurrency
+                      currency:
+                        currency: USD
+                  markdownFormatted: true
+                exp:
+                  paths:
+                    - totfuncexpns
+                  steps:
+                    - op: formatCurrency
+                      currency:
+                        currency: USD
+                  markdownFormatted: true
+                ast:
+                  paths:
+                    - totassetsend
+                  steps:
+                    - op: formatCurrency
+                      currency:
+                        currency: USD
+                  markdownFormatted: true
+                pdf:
+                  paths:
+                    - pdf_url
+                  steps:
+                    - op: trim
+                    - op: resolveUrl
+              collectLinkVars:
+                - pdf
+              columns:
+                - header: Tax Year
+                  template: "{yr}"
+                - header: Form
+                  template: "{form}"
+                - header: Revenue
+                  template: "{rev}"
+                - header: Expenses
+                  template: "{exp}"
+                - header: Assets
+                  template: "{ast}"
+          recordFields:
+            ein: "{einDigits}"
+            name: "{name}"
+            url: "{orgURL}"
+            city: "{city}"
+            state: "{state}"
+            nteeCode: "{ntee}"
+            subsectionCode: "{subsec}"
+          pagination:
+            defaultTotal: 1
+            returnedVar: one
+        source:
+          kind: json
+    - when:
+        hasPath: id
+      extract:
+        guard:
+          requireVars:
+            - id
+            - title
+        vars:
+          id:
+            paths:
+              - id
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+          title:
+            paths:
+              - title
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 256
+          summary:
+            paths:
+              - summary
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 1000
+          summaryDesc:
+            template: "{summary}"
+            sliceMax: 280
+          updatedAt:
+            paths:
+              - updatedAt
+            steps:
+              - op: stripTags
+              - op: trim
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+            sliceMax: 64
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: summaryDesc
+          publishedTimeVar: updatedAt
+          bullets:
+            - label: Record ID
+              template: "`{id}`"
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
+          bodyVar: summary
+          linkTemplates:
+            - "{requestUrl}"
+          recordFields:
+            id: "{id}"
+            title: "{title}"
+            summary: "{summary}"
+            updatedAt: "{updatedAt}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
+        source:
+          kind: json
 routes:
   - match:
       hosts:
@@ -24,14 +294,11 @@ routes:
           minLen: 8
           maxLen: 10
     twin:
-      fetchUrl: "https://projects.propublica.org/nonprofits/api/v2/organizations/{ein}.json"
+      fetchUrl: https://projects.propublica.org/nonprofits/api/v2/organizations/{ein}.json
       kind: json
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/propublica_nonprofit_json
-    justification: "Formats 9-digit EINs as XX-XXXXXXX (wave2cMoneyNormalizeEIN) and joins multi-year Form 990 filing PDFs and revenue tables."
-
   - match:
       hosts:
         - projects.propublica.org
@@ -42,9 +309,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/propublica_nonprofit_json
-    justification: "Formats 9-digit EINs as XX-XXXXXXX (wave2cMoneyNormalizeEIN) and joins multi-year Form 990 filing PDFs and revenue tables."
-
 htmlRoutes:
   - id: propublica-nonprofits
     match:
@@ -52,5 +316,136 @@ htmlRoutes:
         - projects.propublica.org
       pathPrefix: /nonprofits/
       exactSegments: false
-    uses: legacy/propublica_nonprofit_html
-    justification: Twin-primary adapter (default.json tests ProPublica Nonprofit Explorer API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback.
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        collections:
+          paraRows:
+            arrayPath: paras
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            limit: 8
+          facts:
+            objectEntries:
+              paths:
+                - dl
+              valueField: value
+            limit: 20
+        vars:
+          h1:
+            cssText:
+              - h1
+            sliceMax: 240
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 240
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 240
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
+          titleChk:
+            template: |-
+              {title}
+              {docTitle}
+            steps:
+              - op: rejectNegativeTitle
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 800
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          factCount:
+            paths:
+              - facts
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          content:
+            coalesceVars:
+              - factCount
+              - paraCount
+              - desc
+          one:
+            literal: "1"
+        source:
+          html:
+            dlKv:
+              dl:
+                css: dl
+            selectAll:
+              paras:
+                css: main p, article p, section p, p
+                maxItems: 20
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+          kind: html
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          sections:
+            - arrayPath: facts
+              itemVars:
+                v:
+                  paths:
+                    - value
+                  sliceMax: 300
+              itemTemplate: "**{key}**: {v}"
+            - textVar: desc
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 800
+              itemBlockTemplate: "{para}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: propublica-nonprofits
+            title: "{title}"
+            url: "{requestUrl}"
+      variants:
+        - when:
+            urlContains: /error.aspx
+          extract:
+            guard:
+              never: true
+            emit: {}
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectWafProbe: true
+              requireVars:
+                - title
+                - titleChk
+                - content
+            emit: {}

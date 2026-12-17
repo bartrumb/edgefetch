@@ -1,0 +1,12 @@
+{
+  "adapterId": "hubspot-cms",
+  "mode": "html",
+  "inputUrl": "https://blog.lumo-apps.example/sync-without-waiting",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Sync without waiting</title><meta name=\"generator\" content=\"HubSpot\"><meta name=\"description\" content=\"Why our sync is fast.\"><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"BlogPosting\", \"headline\": \"Sync without waiting\", \"datePublished\": \"2026-02-03T09:00:00.000Z\", \"dateModified\": \"2026-02-10T09:00:00.000Z\", \"author\": {\"@type\": \"Person\", \"name\": \"Ines Moor\"}}</script></head><body><article class=\"hs-blog-post\"><h1><span id=\"hs_cos_wrapper_name\" class=\"hs_cos_wrapper\">Sync without waiting</span></h1><span id=\"hs_cos_wrapper_post_body\" class=\"hs_cos_wrapper hs_cos_wrapper_type_rich_text\"><p>We send only what changed.</p><h2>How it works</h2><p>Each note has a version. <a href=\"https://blog.lumo-apps.example/versions\">Read more</a>.</p></span></article></body></html>",
+  "expectTitleIncludes": "Sync without waiting",
+  "expectMarkdownIncludes": [
+    "We send only what changed.",
+    "Ines Moor",
+    "How it works"
+  ]
+}

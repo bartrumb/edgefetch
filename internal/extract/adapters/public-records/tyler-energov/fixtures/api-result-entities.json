@@ -1,0 +1,33 @@
+{
+  "adapterId": "tyler-energov",
+  "mode": "twin",
+  "inputUrl": "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/search/search",
+  "expectedFetchUrl": "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/search/search",
+  "mockPayload": "{\"Result\":{\"Entities\":[{\"CaseNumber\":\"BLD26-0101\",\"CaseType\":\"Residential Addition\",\"CaseStatus\":\"In Review\",\"AddressDisplay\":\"100 Example Pkwy | Unit 2\"},{\"PermitNumber\":\"ELE26-0202\",\"PermitType\":\"Electrical\",\"Status\":\"Issued\",\"MainAddress\":\"200 Sample St\"},{\"PlanNumber\":\"PLN26-0303\",\"Type\":\"Site Plan\"},{\"LicenseNumber\":\"LIC26-0404\"},{\"AddressDisplay\":\"999 Nowhere Rd\"},42],\"TotalPages\":3},\"Success\":true}",
+  "expectTitleIncludes": "Tyler EnerGov Records",
+  "expectMarkdownIncludes": [
+    "BLD26-0101",
+    "ELE26-0202"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NotFound\",\"message\":\"Not found\"}}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-entities",
+      "payload": "{\"Result\":{\"Entities\":[]}}"
+    },
+    {
+      "name": "no-number-or-type",
+      "payload": "{\"Entities\":[{\"CaseStatus\":\"Open\",\"AddressDisplay\":\"1 Main St\"}]}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"status\":\"error\",\"message\":\"Session expired\"}"
+    }
+  ]
+}

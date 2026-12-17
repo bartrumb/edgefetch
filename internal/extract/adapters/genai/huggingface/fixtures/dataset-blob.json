@@ -1,0 +1,13 @@
+{
+  "adapterId": "huggingface",
+  "mode": "twin",
+  "inputUrl": "https://huggingface.co/datasets/example-org/synthetic-qa/blob/main/docs/USAGE.md",
+  "expectedFetchUrl": "https://huggingface.co/datasets/example-org/synthetic-qa/raw/main/docs/USAGE.md",
+  "mockPayload": "# Usage\n\nLoad the split and iterate over rows:\n```python\nfor row in rows:\n    print(row)\n```\n\n## Splits\n\n- train\n- test\n",
+  "expectTitleIncludes": "Usage",
+  "expectMarkdownIncludes": [
+    "# Usage",
+    "iterate over rows:\n\n```python\nfor row in rows:",
+    "## Splits"
+  ]
+}

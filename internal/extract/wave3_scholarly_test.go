@@ -110,7 +110,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	// #301 semantic-scholar
 	s2 := byID["semantic-scholar"]
 	if tm, ok := wave3ScholarlyResolveManifest(t, s2, "https://www.semanticscholar.org/paper/Attention-is-All-you-Need-Vaswani-Shazeer/204e3073870fae3d05bcbc2f6a8e263d9b72e776"); !ok ||
-		tm.ExtractMode() != "semantic_scholar_json" ||
+		tm.route.DSLV2 == nil ||
 		!strings.HasPrefix(tm.FetchURL, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776") {
 		t.Fatalf("semantic-scholar paper twin failed: ok=%v tm=%+v", ok, tm)
 	}
@@ -122,7 +122,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		"https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=personal.user@gmail.com",
 	} {
 		tm, ok := wave3ScholarlyResolveManifest(t, upw, u)
-		if !ok || tm.ExtractMode() != "unpaywall_json" {
+		if !ok || tm.route.DSLV2 == nil {
 			t.Fatalf("unpaywall resolve failed for %s: ok=%v tm=%+v", u, ok, tm)
 		}
 		if !strings.Contains(tm.FetchURL, "email=bot%40edgefetch.dev") || strings.Contains(tm.FetchURL, "gmail.com") {
@@ -152,12 +152,12 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("ror twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #306 dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML, /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
+	// #306 dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML (DSL v2 P12 tree), /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
 	dblp := byID["dblp"]
 	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.RouteExtractTextMode() != "dblp_xml" {
+	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.route.DSLV2 == nil || tm.route.DSLV2.Spec().Source.Kind != "xml" {
 		t.Fatalf("dblp xml route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"); ok || tm != nil {
@@ -230,12 +230,12 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 	// #301 semantic_scholar_json
-	s2Raw, ok := FormatWave3ScholarlyJSONMode("semantic_scholar_json", []byte(`{"paperId":"204e3073870fae3d05bcbc2f6a8e263d9b72e776","title":"Attention Is All You Need","year":2017,"venue":"NeurIPS","citationCount":95000,"externalIds":{"DOI":"10.48550/arXiv.1706.03762"},"openAccessPdf":{"url":"https://arxiv.org/pdf/1706.03762.pdf"},"authors":[{"name":"Ashish Vaswani"}],"abstract":"Transformer sequence transduction."}`), nil, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776")
+	s2Raw, ok := FormatWave3ScholarlyJSONMode("semantic_scholar_json", []byte(`{"paperId":"204e3073870fae3d05bcbc2f6a8e263d9b72e776","title":"Attention Is All You Need","year":2017,"venue":"NeurIPS","citationCount":95000,"externalIds":{"DOI":"10.48550/arXiv.1706.03762"},"openAccessPdf":{"url":"https://arxiv.org/pdf/1706.03762.pdf"},"authors":[{"name":"Author Example"}],"abstract":"Transformer sequence transduction."}`), nil, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776")
 	if !ok {
 		t.Fatalf("semantic_scholar_json failed")
 	}
 	s2Doc := wave3ScholarlyDecodeDoc(t, s2Raw)
-	if !strings.Contains(s2Doc.Markdown, "Ashish Vaswani") || !strings.Contains(s2Doc.Markdown, "10.48550/arXiv.1706.03762") {
+	if !strings.Contains(s2Doc.Markdown, "Author Example") || !strings.Contains(s2Doc.Markdown, "10.48550/arXiv.1706.03762") {
 		t.Fatalf("unexpected semantic_scholar_json output: %+v", s2Doc)
 	}
 	if _, neg := FormatWave3ScholarlyJSONMode("semantic_scholar_json", []byte(`{"error":"Paper not found"}`), nil, "https://api.semanticscholar.org/graph/v1/paper/bad"); neg {
@@ -243,12 +243,12 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 	}
 
 	// #302 unpaywall_json
-	upwRaw, ok := FormatWave3ScholarlyJSONMode("unpaywall_json", []byte(`{"doi":"10.1038/s41586-021-03819-2","title":"AlphaFold","is_oa":true,"oa_status":"hybrid","journal_name":"Nature","published_date":"2021-07-15","best_oa_location":{"url_for_pdf":"https://www.nature.com/articles/s41586-021-03819-2.pdf","license":"cc-by"},"z_authors":[{"given":"John","family":"Jumper"}]}`), nil, "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot@edgefetch.dev")
+	upwRaw, ok := FormatWave3ScholarlyJSONMode("unpaywall_json", []byte(`{"doi":"10.1038/s41586-021-03819-2","title":"AlphaFold","is_oa":true,"oa_status":"hybrid","journal_name":"Nature","published_date":"2021-07-15","best_oa_location":{"url_for_pdf":"https://www.nature.com/articles/s41586-021-03819-2.pdf","license":"cc-by"},"z_authors":[{"given":"Author","family":"One"}]}`), nil, "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot@edgefetch.dev")
 	if !ok {
 		t.Fatalf("unpaywall_json failed")
 	}
 	upwDoc := wave3ScholarlyDecodeDoc(t, upwRaw)
-	if !strings.Contains(upwDoc.Markdown, "hybrid") || !strings.Contains(upwDoc.Markdown, "John Jumper") {
+	if !strings.Contains(upwDoc.Markdown, "hybrid") || !strings.Contains(upwDoc.Markdown, "Author One") {
 		t.Fatalf("unexpected unpaywall_json output: %+v", upwDoc)
 	}
 	if _, neg := FormatWave3ScholarlyJSONMode("unpaywall_json", []byte(`{"error":true,"HTTP_status_code":404}`), nil, "https://api.unpaywall.org/v2/10.9999/bad?email=bot@edgefetch.dev"); neg {
@@ -284,10 +284,10 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 	if !okDBLP || dblpMatch == nil {
 		t.Fatalf("dblp twin failed to resolve")
 	}
-	if _, ok := dblpMatch.Format(`{"result":{"hits":{"@total":"1","hit":[{"info":{"title":"Attention Is All You Need","authors":{"author":[{"text":"Ashish Vaswani"}]},"venue":"NIPS","year":"2017"}}]}}}`); !ok {
+	if _, ok := dblpMatch.Format(`{"result":{"hits":{"@total":"1","hit":[{"info":{"title":"Attention Is All You Need","authors":{"author":[{"text":"Author Example"}]},"venue":"NIPS","year":"2017"}}]}}}`); !ok {
 		t.Fatalf("dblp DSL v2 failed")
 	}
-	if _, ok := FormatWave3ScholarlyTextMode("dblp_xml", `<?xml version="1.0"?><dblp><inproceedings key="conf/nips/VaswaniSPUJGKP17"><author>Ashish Vaswani</author><title>Attention Is All You Need.</title><booktitle>NIPS</booktitle><year>2017</year></inproceedings></dblp>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok {
+	if _, ok := FormatWave3ScholarlyTextMode("dblp_xml", `<?xml version="1.0"?><dblp><inproceedings key="conf/nips/VaswaniSPUJGKP17"><author>Author Example</author><title>Attention Is All You Need.</title><booktitle>NIPS</booktitle><year>2017</year></inproceedings></dblp>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok {
 		t.Fatalf("dblp_xml failed")
 	}
 	if _, neg := FormatWave3ScholarlyTextMode("dblp_xml", `<html><head><title>Making sure you're not a bot!</title><script id="anubis_version">"v1.27.0"</script></head></html>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); neg {
@@ -307,7 +307,7 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 	}
 
 	// #308 nasa_ads_json
-	if _, ok := FormatWave3ScholarlyJSONMode("nasa_ads_json", []byte(`{"response":{"numFound":1,"docs":[{"bibcode":"2017arXiv170603762V","title":["Attention Is All You Need"],"author":["Vaswani, Ashish"],"year":"2017","citation_count":95000}]}}`), nil, "https://api.adsabs.harvard.edu/v1/search/query"); !ok {
+	if _, ok := FormatWave3ScholarlyJSONMode("nasa_ads_json", []byte(`{"response":{"numFound":1,"docs":[{"bibcode":"2017arXiv170603762V","title":["Attention Is All You Need"],"author":["Example, Author"],"year":"2017","citation_count":95000}]}}`), nil, "https://api.adsabs.harvard.edu/v1/search/query"); !ok {
 		t.Fatalf("nasa_ads_json failed")
 	}
 	if _, neg := FormatWave3ScholarlyJSONMode("nasa_ads_json", []byte(`{"message":"Missing \"Authorization\" in headers."}`), nil, "https://api.adsabs.harvard.edu/v1/search/query"); neg {
@@ -320,14 +320,6 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 	}
 	if _, neg := FormatWave3ScholarlyJSONMode("nih_reporter_json", []byte(`{"meta":{"total":0},"results":[]}`), nil, "https://api.reporter.nih.gov/v2/projects/search"); neg {
 		t.Fatalf("nih_reporter_json must reject empty results")
-	}
-
-	// #310 nsf_awards_json
-	if _, ok := FormatWave3ScholarlyJSONMode("nsf_awards_json", []byte(`{"response":{"award":[{"id":"2535346","title":"EPSCoR Fellowship","awardeeName":"University of Nebraska-Lincoln","pdPIName":"Brigitte Tenhumberg","fundsObligatedAmt":"1749000","date":"08/25/2026"}]}}`), nil, "https://api.nsf.gov/services/v1/awards/2535346.json"); !ok {
-		t.Fatalf("nsf_awards_json failed")
-	}
-	if _, neg := FormatWave3ScholarlyJSONMode("nsf_awards_json", []byte(`{"response":{"award":[]}}`), nil, "https://api.nsf.gov/services/v1/awards/2100001.json"); neg {
-		t.Fatalf("nsf_awards_json must reject empty award array")
 	}
 
 	// #311 doe_osti_json (both array and single object!)

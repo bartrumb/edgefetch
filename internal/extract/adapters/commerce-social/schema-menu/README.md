@@ -5,7 +5,7 @@ Universal Schema.org Menu extractor that matches only when Menu, MenuSection, Me
 
 - **ID:** `schema-menu`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.chilis.com`
@@ -18,7 +18,7 @@ Universal Schema.org Menu extractor that matches only when Menu, MenuSection, Me
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-menu` | `*` | `legacy/schema_menu_html` ([wave3PRIRExtractSchemaMenuHTML](../../../wave3_prop_rest_ir.go#L1149-L1190)) | `needs-code:complex-graph-or-state-machine` — Recursive Schema.org Menu -> hasMenuSection -> hasMenuItem graph walker with Restaurant non-hijack guard. |
+| `html` | `schema-menu` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -5,7 +5,7 @@ Extracts business search results, single business profiles, and reviews from the
 
 - **ID:** `yelp-fusion`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.yelp.com`
 
@@ -18,10 +18,12 @@ Extracts business search results, single business profiles, and reviews from the
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `yelp-fusion` | equals: `/v3/businesses/search, /v3/businesses/matches` \| prefix: `/v3/businesses/` | `legacy/yelp_fusion_json` ([wave2dLocalFormatYelpFusionJSON](../../../wave2d_local.go#L600-L787)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isClosed, float64 rating, and int reviewCount in records[] plus formatted multi-line street address. |
+| `twin` | `yelp-fusion` | equals: `/v3/businesses/search, /v3/businesses/matches` \| prefix: `/v3/businesses/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/business-detail.json`](./fixtures/business-detail.json)
+- [`fixtures/business-reviews.json`](./fixtures/business-reviews.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

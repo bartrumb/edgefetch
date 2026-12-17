@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: USPS Addresses v3 (#298)
 id: usps-addresses
-name: "USPS Addresses v3 Official API"
+name: USPS Addresses v3 Official API
 category: public-records
-description: "USPS Addresses v3 API for address standardization, city/state, and ZIP lookup (USPS_ACCESS_TOKEN) with developers.usps.com HTML fallback."
+description: USPS Addresses v3 API for address standardization, city/state, and ZIP lookup (USPS_ACCESS_TOKEN) with developers.usps.com HTML fallback.
 domains:
   - apis.usps.com
   - apis-tem.usps.com
@@ -11,9 +11,8 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://apis.usps.com/addresses/v3/address?streetAddress=475%20L%27Enfant%20Plaza%20SW&city=Washington&state=DC"
-  - "https://apis.usps.com/addresses/v3/city-state?ZIPCode=20260"
-
+  - https://apis.usps.com/addresses/v3/address?streetAddress=475%20L%27Enfant%20Plaza%20SW&city=Washington&state=DC
+  - https://apis.usps.com/addresses/v3/city-state?ZIPCode=20260
 routes:
   - match:
       hosts:
@@ -29,14 +28,260 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 1048576
-    uses: legacy/usps_addresses_json
-    justification: "Requires USPS OAuth bearer token and preserves exact multi-part street/secondary spacing in USPS v3 address titles."
+    dslV2:
+      variants:
+        - when:
+            hasPath: address
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars:
+                - hasAddr
+            source:
+              kind: json
+            vars:
+              street:
+                paths:
+                  - address.streetAddress
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 140
+              sec:
+                paths:
+                  - address.secondaryAddress
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              city:
+                paths:
+                  - address.city
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              state:
+                paths:
+                  - address.state
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 16
+              zip:
+                paths:
+                  - address.ZIPCode
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 16
+              zip4:
+                paths:
+                  - address.ZIPPlus4
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 16
+              hasAddr:
+                coalesceVars:
+                  - street
+                  - city
+                  - zip
+              fullZip:
+                template: "{zip}-{zip4}"
+                whenVars:
+                  - zip4
+                fallbackVar: zip
+              fullLine:
+                template: "{street} {sec} {city} {state} {fullZip}"
+                trim: true
+              streetSec:
+                template: "{street} {sec}"
+                trim: true
+                default: "-"
+              cityState:
+                template: "{city}, {state}"
+                steps:
+                  - op: trimPrefix
+                    prefix: ", "
+                  - op: trimSuffix
+                    suffix: ", "
+              dpv:
+                paths:
+                  - additionalInfo.DPVConfirmation
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 16
+              carrierRoute:
+                paths:
+                  - additionalInfo.carrierRoute
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 16
+              business:
+                paths:
+                  - additionalInfo.business
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 16
+              zipLine:
+                template: |-
+                  
+                  - **ZIP**: `{fullZip}`
+                whenVars:
+                  - fullZip
+              dpvLine:
+                template: |-
+                  
+                  - **DPV Confirmation**: `{dpv}`
+                whenVars:
+                  - dpv
+              crLine:
+                template: |-
+                  
+                  - **Carrier Route**: `{carrierRoute}`
+                whenVars:
+                  - carrierRoute
+              bizLine:
+                template: |-
+                  
+                  - **Business**: {business}
+                whenVars:
+                  - business
+              body:
+                template: |-
+                  # USPS Standardized Address: {fullLine}
 
+                  - **Street**: {streetSec}
+                  - **City / State**: {cityState}{zipLine}{dpvLine}{crLine}{bizLine}
+                markdownFormatted: true
+            emit:
+              titleTemplate: "USPS Standardized Address: {fullLine}"
+              bodyVar: body
+              keepEmptyRecordFields: true
+              recordFields:
+                streetAddress: "{street}"
+                secondaryAddress: "{sec}"
+                city: "{city}"
+                state: "{state}"
+                zipCode: "{zip}"
+                zipPlus4: "{zip4}"
+        - when:
+            hasAnyPath:
+              - city
+              - state
+              - ZIPCode
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars:
+                - hasAny
+            source:
+              kind: json
+            vars:
+              city:
+                paths:
+                  - city
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              state:
+                paths:
+                  - state
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 16
+              zip:
+                paths:
+                  - ZIPCode
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 16
+              hasAny:
+                coalesceVars:
+                  - city
+                  - state
+                  - zip
+            emit:
+              titleTemplate: "USPS City/State Lookup: {city}, {state} {zip}"
+              bullets:
+                - label: City
+                  template: "{city}"
+                - label: State
+                  template: "{state}"
+                - label: ZIP Code
+                  template: "`{zip}`"
+              keepEmptyRecordFields: true
+              recordFields:
+                city: "{city}"
+                state: "{state}"
+                zipCode: "{zip}"
 htmlRoutes:
   - id: usps-addresses
     match:
       hosts:
         - developers.usps.com
       exactSegments: false
-    uses: legacy/usps_docs_html
-    justification: Twin-primary adapter (default.json tests USPS v3 API twin); shares wave3K2ExtractPortalDocsHTML fallback helper.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe:
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        genericTitles:
+          - search
+          - usps developer portal
+          - developers.usps.com
+        requireVars:
+          - title
+          - body
+        rejectWafProbe: true
+      source:
+        kind: html
+      vars:
+        h1:
+          cssText:
+            - h1
+        ogTitle:
+          metaKeys:
+            - og:title
+        docTitle:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+        body:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - label: Source
+            template: USPS Developer Portal
+        bodyVar: body

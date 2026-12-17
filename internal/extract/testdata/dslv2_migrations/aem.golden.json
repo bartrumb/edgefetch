@@ -1,0 +1,99 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "WKND Adventures and Travel",
+      "description": "WKND is a collective of outdoors, music, crafts, adventure sports, and travel enthusiasts.",
+      "markdown": "# WKND Adventures and Travel\n\nWKND is a collective of outdoors, music, crafts, adventure sports, and travel enthusiasts.\n\nWKND Adventures and Travel",
+      "records": [
+        {
+          "component": "wknd/components/page"
+        },
+        {
+          "component": "wknd/components/container"
+        },
+        {
+          "component": "wknd/components/title"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "infinity.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "WKND Infinity Guide",
+      "description": "Direct JCR node export.",
+      "publishedTime": "2026-10-15T14:30:00Z",
+      "markdown": "# WKND Infinity Guide\n\nDirect JCR node export.\n\n## Overview\n\nAlpine climbing and backcountry guides.",
+      "records": [
+        {
+          "component": "wknd/components/container"
+        },
+        {
+          "component": "wknd/components/text",
+          "heading": "Overview"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "infinity.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "model-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "WKND Adventures and Travel",
+      "description": "WKND is a collective of outdoors, music, crafts, adventure sports, and travel enthusiasts.",
+      "markdown": "# WKND Adventures and Travel\n\nWKND is a collective of outdoors, music, crafts, adventure sports, and travel enthusiasts.\n\n## Featured Adventure\n\nExplore [Ski Touring](https://wknd.site/content/wknd/us/en/adventures/ski-touring.html) in the Alps.",
+      "links": [
+        "https://wknd.site/content/wknd/us/en/adventures/ski-touring.html",
+        "https://wknd.site/content/wknd/us/en/adventures.html"
+      ],
+      "records": [
+        {
+          "component": "wknd/components/page"
+        },
+        {
+          "component": "wknd/components/container"
+        },
+        {
+          "component": "wknd/components/teaser",
+          "heading": "Featured Adventure"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "model-json.json",
+    "case": "negative:non-sling-json",
+    "ok": false
+  }
+]

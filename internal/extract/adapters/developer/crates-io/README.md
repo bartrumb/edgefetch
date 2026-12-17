@@ -21,7 +21,7 @@ Upgrades crates.io pages to the v1 JSON API with Cargo install command, MSRV, Ca
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- crates-io

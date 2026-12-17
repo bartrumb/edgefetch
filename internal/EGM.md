@@ -5,6 +5,8 @@ Directory `internal` contains EdgeFetch's core Go packages implementing polite H
 
 ## Subdirectories & Boundaries
 - `agent`: [./agent/EGM.md](./agent/EGM.md) - Outbound-only WebSocket worker loop (`GET <HubURL>/agent/ws`), configuration loader, out-of-band gzipped artifact uploader (`PUT /agent/artifacts/{sha}`), and graceful SIGTERM job drainer (`POST /agent/reply`).
+- `artifactsearch`: [doc.go](./artifactsearch/doc.go) - Incremental literal / RE2 / JSON-record search inside one stored artifact (`search_artifact`), shared by the Go hub and the Worker's WASM.
+- `artifactset`: [artifactset.go](./artifactset/artifactset.go) - Index format, validation, paging and search of large downloads stored in blocks (`set:` IDs), shared by the Go hub and the Worker's WASM; `artifactset/blocks` cuts, hashes and opens blocks for nodes and the Go hub.
 - `botauth`: [./botauth/EGM.md](./botauth/EGM.md) - RFC 9421 Ed25519 HTTP Message Signatures (`web-bot-auth`), RFC 7638 JWK thumbprints, and `/.well-known/http-message-signatures-directory` signing and verification.
 - `browser`: [./browser/EGM.md](./browser/EGM.md) - Headless Chromium CDP driver, stateful `efsess_*` interaction runner, and loopback `127.0.0.1:0` `CONNECT` `SSRFProxy` isolating subresource sockets.
 - `classify`: [./classify/EGM.md](./classify/EGM.md) - Pure response classifier mapping HTTP status, headers, and payload bytes into crawl `Outcome` values, outbound `Accept` headers, host short-circuit signals, and multi-vendor WAF/challenge matches.

@@ -5,7 +5,7 @@ Extracts IDE extension versions, publishers, licenses, and download metrics from
 
 - **ID:** `vscode-open-vsx`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `open-vsx.org`, `marketplace.visualstudio.com`
 
@@ -19,11 +19,12 @@ Extracts IDE extension versions, publishers, licenses, and download metrics from
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `vscode-open-vsx` | hosts: `open-vsx.org`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `vscode-open-vsx` | hosts: `marketplace.visualstudio.com`, equals: `/items`, query: `itemName` | `legacy/vscode_marketplace_html` ([wave3DevExtractVSCodeMarketplaceHTML](../../../wave3_dev_infra.go#L1325-L1406)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Visual Studio Marketplace <script class="vss-extension"> JSON payload with DOM fallback. |
+| `html` | `vscode-open-vsx` | hosts: `marketplace.visualstudio.com`, equals: `/items`, query: `itemName` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/item-page-jicontent.json`](./fixtures/item-page-jicontent.json)
 
 ```bash
 npm --prefix hub run adapter:test -- vscode-open-vsx

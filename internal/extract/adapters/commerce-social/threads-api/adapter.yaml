@@ -3,7 +3,7 @@
 id: threads-api
 name: Meta Threads Graph API
 category: commerce-social
-description: "Extracts Threads profiles, posts, replies, and search results via official graph.threads.net v1.0 JSON endpoints (THREADS_ACCESS_TOKEN) with threads.net / threads.com public HTML fallback."
+description: Extracts Threads profiles, posts, replies, and search results via official graph.threads.net v1.0 JSON endpoints (THREADS_ACCESS_TOKEN) with threads.net / threads.com public HTML fallback.
 domains:
   - graph.threads.net
   - www.threads.net
@@ -14,9 +14,466 @@ auth_mode: key
 min_interval_ms: 1000
 strict_robots: true
 exampleUrls:
-  - "https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography"
-  - "https://www.threads.net/@threads"
-
+  - https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography
+  - https://www.threads.net/@threads
+dsl: 2
+dslV2:
+  defaults:
+    source:
+      kind: json
+    guard:
+      rejectWhen:
+        - field: .
+          op: lenLte
+          num: 0
+        - all:
+            - field: error
+              op: exists
+            - field: items
+              op: exists
+              not: true
+            - field: data
+              op: exists
+              not: true
+        - all:
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: data
+              op: exists
+              not: true
+        - fields:
+            - meta.status
+            - status
+          num: 400
+          op: gte
+        - field: errCode
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+            - number
+            - bool
+        - all:
+            - field: code
+              op: gte
+              num: 400
+            - field: data
+              op: exists
+              not: true
+        - all:
+            - field: .
+              op: lenLte
+              num: 3
+            - field: message
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - field: name
+              op: exists
+              not: true
+            - field: data
+              op: exists
+              not: true
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - any:
+            - fields:
+                - error_message
+                - errorMessage
+                - fault
+                - exception
+              fieldTypes:
+                - string
+                - bool
+              op: truthy
+            - fields:
+                - error_message
+                - errorMessage
+                - errorCode
+                - fault
+                - exception
+              fieldTypes:
+                - array
+                - object
+              num: 1
+              op: lenGte
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+        - fields:
+            - error_code
+            - statusCode
+            - status_code
+            - HTTP_status_code
+            - status-code
+          num: 400
+          op: gte
+  variants:
+    - when:
+        isArray: data
+      extract:
+        collections:
+          objs:
+            arrayPath: data
+            filter:
+              all:
+                - field: .
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
+        vars:
+          nextCur:
+            paths:
+              - paging.cursors.after
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+        emit:
+          titleTemplate: Threads Posts
+          sections:
+            - arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasKey
+              failIfEmptyRows: true
+              collectLinkVars:
+                - perm
+              itemVars:
+                id:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 64
+                user:
+                  paths:
+                    - username
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 80
+                text:
+                  paths:
+                    - text
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: sanitizeUntrusted
+                    - op: trim
+                  sliceMax: 600
+                textCell:
+                  coalesceVars:
+                    - text
+                  sliceMax: 160
+                  steps:
+                    - op: replaceLiteral
+                      from: "|"
+                      to: \|
+                mType:
+                  paths:
+                    - media_type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 40
+                ts:
+                  paths:
+                    - timestamp
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 48
+                perm:
+                  paths:
+                    - permalink
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)$
+                      to: $1/
+                hasKey:
+                  coalesceVars:
+                    - id
+                    - text
+                    - user
+                authorCell:
+                  coalesceVars:
+                    - user
+                    - id
+              columns:
+                - header: Author
+                  template: "{authorCell}"
+                - header: Text
+                  template: "{textCell}"
+                - header: Media Type
+                  template: "{mType}"
+                - header: Timestamp
+                  template: "{ts}"
+              recordFields:
+                id: "{id}"
+                username: "{user}"
+                text: "{text}"
+                mediaType: "{mType}"
+                timestamp: "{ts}"
+                url: "{perm}"
+              recordTypes:
+                text:
+                  type: string
+                  preserveNewlines: true
+          pagination:
+            nextCursorPath: paging.cursors.after
+  fallback:
+    guard:
+      requireVars:
+        - hasAny
+    vars:
+      id:
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 64
+      username:
+        paths:
+          - username
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 80
+      name:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 120
+      bio:
+        paths:
+          - threads_biography
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: sanitizeUntrusted
+          - op: trim
+        sliceMax: 1000
+      text:
+        paths:
+          - text
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: sanitizeUntrusted
+          - op: trim
+        sliceMax: 2000
+      mType:
+        paths:
+          - media_type
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 40
+      ts:
+        paths:
+          - timestamp
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 48
+      perm:
+        paths:
+          - permalink
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)$
+            to: $1/
+      mediaUrl:
+        paths:
+          - media_url
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)$
+            to: $1/
+      shortcode:
+        paths:
+          - shortcode
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 48
+      hasAny:
+        coalesceVars:
+          - id
+          - username
+          - text
+          - bio
+      textTitleUser:
+        template: "@{username} on Threads"
+        whenVars:
+          - text
+          - username
+      textTitleFallback:
+        template: "{text}"
+        whenVars:
+          - text
+        sliceMax: 90
+      atUserProfile:
+        template: "@{username}"
+      profileFallback:
+        template: Threads Profile {id}
+      profileTitle:
+        coalesceVars:
+          - name
+          - atUserProfile
+          - profileFallback
+      docTitle:
+        coalesceVars:
+          - textTitleUser
+          - textTitleFallback
+          - profileTitle
+      desc:
+        coalesceVars:
+          - text
+          - bio
+        sliceMax: 260
+      author:
+        coalesceVars:
+          - name
+          - username
+    emit:
+      titleTemplate: "{docTitle}"
+      descriptionVar: desc
+      authorVar: author
+      publishedTimeVar: ts
+      bullets:
+        - label: ID
+          template: "{id}"
+          whenVar: id
+        - label: Username
+          template: "@{username}"
+          whenVar: username
+        - label: Name
+          template: "{name}"
+          whenVar: name
+        - label: Media Type
+          template: "{mType}"
+          whenVar: mType
+        - label: Shortcode
+          template: "{shortcode}"
+          whenVar: shortcode
+        - label: Timestamp
+          template: "{ts}"
+          whenVar: ts
+        - label: Permalink
+          template: "{perm}"
+          whenVar: perm
+      sections:
+        - heading: Post
+          textVar: text
+        - heading: Biography
+          textVar: bio
+      linksVars:
+        - perm
+        - mediaUrl
+      recordFields:
+        id: "{id}"
+        username: "{username}"
+        name: "{name}"
+        mediaType: "{mType}"
+        shortcode: "{shortcode}"
+        timestamp: "{ts}"
+        url: "{perm}"
+        biography: "{bio}"
+        text: "{text}"
+      recordTypes:
+        biography:
+          type: string
+          preserveNewlines: true
+        text:
+          type: string
+          preserveNewlines: true
+      pagination: {}
 routes:
   - match:
       hosts:
@@ -28,9 +485,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/threads_api_json
-    justification: "Preserves multi-line post/biography newlines in record fields and exact R7 title/record sanitization required by unit tests."
-
 htmlRoutes:
   - id: threads-api
     match:
@@ -40,5 +494,88 @@ htmlRoutes:
         - www.threads.com
         - threads.com
       exactSegments: false
-    uses: legacy/threads_html
-    justification: "Key-gated Threads API adapter lacking a recorded HTML fixture for standalone HTML migration."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - '/__challenge/challenge.js'
+          - hashcash_config
+          - cf-mitigated
+          - checking your browser
+          - sorry, you have been blocked
+          - your support id is
+          - failed to verify your browser
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - 'sorry, this content isn''t available'
+              - log in to patreon
+              - log in to threads
+              - 'id="login_form"'
+              - 'name="login_form"'
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ user not found, profile not found, post not found, release not found, event not found, note not found, item currently unavailable, 'content isn''t available' ]
+        # These sites send an empty app mount with the card in the head.
+        allowMountShell: true
+        requireVars: [ title, body ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            nodes: { types: [ SocialMediaPosting, DiscussionForumPosting, ProfilePage, Person ], exactTypes: true, maxNodes: 16 }
+      vars:
+        _generic: { literal: "forbidden\nblocked\nsearch\nlogin\nlog in\nsignin\nsign in\nsignup\nsign up\nthreads\nthreads • log in\nthreads | log in\nthreads - log in\nthreads • login\nthreads | login\nthreads - login\ntumblr\nfarcaster\nproducthunt\nproduct hunt\nsubstack\npatreon\nnjump" }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _headline: { paths: [ nodes ], each: { paths: [ 'headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }, limit: 1 }
+        title: { coalesceVars: [ _ogTitle, _titleTag, _headline ] }
+        _ldBody:
+          paths: [ nodes ]
+          each: { coalesceVars: [ article, text, about, profile ] }
+          eachVars:
+            article: { paths: [ 'articleBody' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 2000 } ] }
+            text: { paths: [ 'text' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 2000 } ] }
+            about: { paths: [ 'description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1600 } ] }
+            profile: { paths: [ 'mainEntity.description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1600 } ] }
+          limit: 1
+        _ogDesc: { metaKeys: [ 'og:description' ], steps: [ { op: plainField, maxChars: 1600 } ] }
+        _desc: { metaKeys: [ description ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        body: { coalesceVars: [ _ldBody, _ogDesc, _desc ] }
+        author:
+          paths: [ nodes ]
+          each: { coalesceVars: [ name, handle, profile, profileHandle ] }
+          eachVars:
+            name: { paths: [ 'author.name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+            handle: { paths: [ 'author.alternateName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+            profile: { paths: [ 'mainEntity.name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+            profileHandle: { paths: [ 'mainEntity.alternateName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+          limit: 1
+        published: { paths: [ nodes ], each: { paths: [ 'datePublished' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 48 } ] }, limit: 1 }
+        pageUrl: { metaKeys: [ 'og:url' ], steps: [ { op: resolveUrl, mode: encode } ] }
+        _card: { coalesceVars: [ body ], steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _card
+        authorVar: author
+        publishedTimeVar: published
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Published, template: "{published}", whenVar: published }
+        sections:
+          - { textVar: body }
+        linksVars: [ pageUrl ]
+        recordFields:
+          title: "{title}"
+          content: "{body}"
+          author: "{author}"
+          publishedTime: "{published}"

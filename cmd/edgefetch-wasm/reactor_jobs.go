@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
@@ -83,6 +84,16 @@ func handlePhase2JobsRawRPC(op string, meta json.RawMessage, rawStr string) (any
 				HTMLToMD:    defaultHTMLToMD,
 			}),
 		}, true, nil
+
+	case "jobs_filter_json_records_raw":
+		// K2 (R8): scrape format "json" keeps JSON as JSON (jsonFilter returns matching records as a JSON array).
+		var m struct {
+			JSONFilter string `json:"jsonFilter"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		return map[string]any{"result": jobs.FilterJSONRecordsRaw(rawStr, m.JSONFilter)}, true, nil
 
 	case "jobs_has_executable_script":
 		return map[string]any{
@@ -190,11 +201,12 @@ func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) 
 	case "jobs_format_header_md":
 		var p struct {
 			JobPosting jobs.StructuredJobPosting `json:"jobPosting"`
+			Markdown   string                    `json:"markdown"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"markdown": jobs.FormatJobPostingHeaderMarkdown(p.JobPosting)}, true, nil
+		return map[string]any{"markdown": jobs.MissingJobPostingHeaderMarkdown(p.JobPosting, p.Markdown)}, true, nil
 
 	case "jobs_is_legal_boilerplate":
 		var p struct {
@@ -263,6 +275,27 @@ func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) 
 			return nil, true, err
 		}
 		return map[string]any{"blocked": jobs.BuildBlockedInfo(p.URL, p.Outcome, p.Problem, p.Status, p.Headers, p.RawBody)}, true, nil
+
+	case "jobs_probe_policy":
+		// Failover / probe-miss policy for the Worker's jobs and scrape glue (single Go source of truth).
+		var p struct {
+			Kind        string `json:"kind"`
+			Status      int    `json:"status"`
+			Outcome     string `json:"outcome"`
+			SpecID      string `json:"specId"`
+			ContentType string `json:"contentType"`
+			Body        string `json:"body"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		switch p.Kind {
+		case "retry_other_executor":
+			return map[string]any{"retry": classify.RetryOnAnotherExecutor(p.Status, p.Outcome)}, true, nil
+		case "workday_definitive_miss":
+			return map[string]any{"ok": jobs.IsWorkdayDefinitiveMiss(p.SpecID, p.Status, p.ContentType, p.Body)}, true, nil
+		}
+		return map[string]any{"error": "unknown jobs_probe_policy kind"}, true, nil
 
 	case "jobs_classify_board_status":
 		var p jobs.ClassifyBoardStatusParams
@@ -450,6 +483,56 @@ func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) 
 			return nil, true, err
 		}
 		return jobs.FilterAndRankJobs(p), true, nil
+
+	case "jobs_plan_detail_enrichment":
+		var p jobs.DetailEnrichPlanParams
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return jobs.PlanDetailEnrichment(p), true, nil
+
+	case "jobs_coverage":
+		var p jobs.JobsCoverageInput
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return jobs.AssessJobsCoverage(p), true, nil
+
+	case "jobs_company_careers_domains":
+		var p struct {
+			Company string `json:"company"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"domains": jobs.CompanyCareersDomains(p.Company)}, true, nil
+
+	case "jobs_board_source":
+		var p struct {
+			Boards     []jobs.DiscoveredATSBoard `json:"boards"`
+			GuessedHit bool                      `json:"guessedHit"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"boardSource": jobs.ClassifyBoardSource(p.Boards, p.GuessedHit)}, true, nil
+
+	case "jobs_fallback_search_plan":
+		var p jobs.FallbackSearchPlanInput
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return jobs.PlanFallbackSearch(p), true, nil
+
+	case "jobs_unverified_leads":
+		var p struct {
+			Hits  []jobs.FallbackSearchHit `json:"hits"`
+			Limit int                      `json:"limit"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"leads": jobs.BuildUnverifiedLeads(p.Hits, p.Limit)}, true, nil
 
 	default:
 		return nil, false, nil

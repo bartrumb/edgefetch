@@ -1,0 +1,13 @@
+{
+  "adapterId": "epa-envirofacts-echo",
+  "mode": "twin",
+  "inputUrl": "https://echodata.epa.gov/echo/dfr_rest_services.get_facility_info?output=JSON&p_id=110000350174",
+  "expectedFetchUrl": "https://echodata.epa.gov/echo/dfr_rest_services.get_facility_info?output=JSON&p_id=110000350174",
+  "mockPayload": "{\"Results\":{\"FacilityInfo\":{\"RegistryID\":\"110000350174\",\"FacName\":\"DC WATER BLUE PLAINS\",\"FacCity\":\"WASHINGTON\",\"FacState\":\"DC\",\"FacZip\":\"20032\"}}}",
+  "expectTitleIncludes": "DC WATER BLUE PLAINS",
+  "expectMarkdownIncludes": [
+    "110000350174",
+    "DC WATER BLUE PLAINS"
+  ],
+  "negativeCases": []
+}

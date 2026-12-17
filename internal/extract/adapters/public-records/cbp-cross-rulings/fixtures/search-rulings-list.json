@@ -1,0 +1,43 @@
+{
+  "adapterId": "cbp-cross-rulings",
+  "mode": "twin",
+  "inputUrl": "https://rulings.cbp.gov/api/search?term=bicycle&pageSize=2",
+  "expectedFetchUrl": "https://rulings.cbp.gov/api/search?term=bicycle&pageSize=2",
+  "mockPayload": "{\"totalHits\":84,\"rulings\":[{\"rulingNumber\":\"N328640\",\"rulingDate\":\"10/18/2022\",\"tariffs\":[\"8712.00.1500\",\"8714.99.8000\",\"8714.91.3000\",\"8714.92.1000\",\"8714.93.7030\"],\"subject\":\"The tariff classification of bicycle frame assemblies from Taiwan\"},{\"ruling_number\":\"HQ H311492\",\"date\":\"2023-05-04T00:00:00Z\",\"tariffs\":[\"8501.31.4000\"],\"title\":\"Country of origin of electric bicycle drive units\"}]}",
+  "expectTitleIncludes": "CBP CROSS Rulings: bicycle",
+  "expectMarkdownIncludes": [
+    "2 of 84 rulings",
+    "2022-10-18",
+    "HQ H311492",
+    "2023-05-04"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://rulings.cbp.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-rulings",
+      "payload": "{\"totalHits\":0,\"rulings\":[]}"
+    }
+  ]
+}

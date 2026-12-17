@@ -1,0 +1,13 @@
+{
+  "adapterId": "tvmaze",
+  "mode": "twin",
+  "inputUrl": "https://api.tvmaze.com/search/shows?q=dome",
+  "expectedFetchUrl": "https://api.tvmaze.com/search/shows?q=dome",
+  "mockPayload": "[{\"score\":0.91,\"show\":{\"id\":1,\"url\":\"https://www.tvmaze.com/shows/1/under-the-dome\",\"name\":\"Under the Dome\",\"premiered\":\"2013-06-24\",\"status\":\"Ended\"}},{\"score\":0.65,\"show\":{\"id\":412,\"url\":\"https://www.tvmaze.com/shows/412/bio-dome\",\"name\":\"Bio-Dome Chronicles\",\"premiered\":\"2021-03-14\",\"status\":\"Running\"}}]",
+  "expectTitleIncludes": "TVmaze Results",
+  "expectMarkdownIncludes": [
+    "Under the Dome",
+    "Bio-Dome Chronicles"
+  ],
+  "negativeCases": []
+}

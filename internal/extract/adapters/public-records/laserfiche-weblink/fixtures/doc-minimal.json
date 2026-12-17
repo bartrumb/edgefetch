@@ -1,0 +1,11 @@
+{
+  "adapterId": "laserfiche-weblink",
+  "mode": "twin",
+  "inputUrl": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&dbid=1&repo=Clerk",
+  "expectedFetchUrl": "https://cc-publicdocs.santa-ana.org/WebLink/DocumentService.aspx/GetBasicDocumentInfo",
+  "mockPayload": "{\"data\":{\"name\":\"Minutes 2023-11-14\",\"id\":\"\",\"metadata\":{},\"parentId\":0}}",
+  "expectTitleIncludes": "Minutes 2023-11-14",
+  "expectMarkdownIncludes": [
+    "Laserfiche WebLink"
+  ]
+}

@@ -1,0 +1,107 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PMT-3398658 - Combination Building Permit",
+      "description": "Tenant improvement and interior electrical upgrade for municipal office suite.",
+      "markdown": "# PMT-3398658 - Combination Building Permit\n\n- **Platform**: Accela Citizen Access (Read-Only)\n- **Permit Number**: `PMT-3398658`\n- **Record Type**: Combination Building Permit\n- **Record Status**: Closed\n- **Expiration Date**: 2027-06-30\n- **Work Location**: 1200 Third Ave, San Diego, CA 92101\n\n## Project Description\n\nTenant improvement and interior electrical upgrade for municipal office suite.",
+      "records": [
+        {
+          "expirationDate": "2027-06-30",
+          "permitNumber": "PMT-3398658",
+          "permitType": "Combination Building Permit",
+          "source": "accela-citizen-access",
+          "status": "Closed",
+          "title": "PMT-3398658 - Combination Building Permit",
+          "url": "https://aca-prod.accela.com/SANDIEGO/Cap/CapDetail.aspx?Module=DSD\u0026TabName=DSD\u0026capID1=REC26\u0026capID2=00000\u0026capID3=008YQ\u0026agencyCode=SANDIEGO",
+          "workLocation": "1200 Third Ave, San Diego, CA 92101"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "permit-number-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BLD-2026-00417",
+      "markdown": "# BLD-2026-00417\n\n- **Platform**: Accela Citizen Access (Read-Only)\n- **Permit Number**: `BLD-2026-00417`\n- **Record Status**: Issued \u0026 Active\n- **Expiration Date**: 12/31/2027\n- **Work Location**: 450 Example Ave Example City, CA 90001",
+      "links": [
+        "https://aca-prod.accela.com/EXAMPLECITY/Cap/Document.aspx?docId=11",
+        "https://aca-prod.accela.com/EXAMPLECITY/Cap/Document.aspx?docId=12"
+      ],
+      "records": [
+        {
+          "expirationDate": "12/31/2027",
+          "permitNumber": "BLD-2026-00417",
+          "source": "accela-citizen-access",
+          "status": "Issued \u0026 Active",
+          "title": "BLD-2026-00417",
+          "url": "https://aca-prod.accela.com/EXAMPLECITY/Cap/CapDetail.aspx?Module=Building\u0026TabName=Building\u0026agencyCode=EXAMPLECITY\u0026capID1=REC26\u0026capID2=00000\u0026capID3=00ABC",
+          "workLocation": "450 Example Ave Example City, CA 90001"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "permit-number-only.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "permit-number-only.json",
+    "case": "negative:message-bar-shell",
+    "ok": false
+  },
+  {
+    "fixture": "permit-type-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Residential Solar Permit",
+      "description": "Install a 6 kW rooftop solar array. Includes battery storage.",
+      "markdown": "# Residential Solar Permit\n\n- **Platform**: Accela Citizen Access (Read-Only)\n- **Record Type**: Residential Solar Permit\n\n## Project Description\n\nInstall a 6 kW rooftop solar array. Includes battery storage.",
+      "records": [
+        {
+          "permitType": "Residential Solar Permit",
+          "source": "accela-citizen-access",
+          "title": "Residential Solar Permit",
+          "url": "https://aca-prod.accela.com/EXAMPLECITY/Cap/CapDetail.aspx?Module=Building\u0026TabName=Building\u0026agencyCode=EXAMPLECITY\u0026capID1=REC26\u0026capID2=00000\u0026capID3=00ABC"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "permit-type-only.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

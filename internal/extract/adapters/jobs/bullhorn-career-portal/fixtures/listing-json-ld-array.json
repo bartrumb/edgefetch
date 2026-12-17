@@ -1,0 +1,28 @@
+{
+  "adapterId": "bullhorn-career-portal",
+  "mode": "html",
+  "inputUrl": "https://careers.example-staffing.bullhornstaffing.com/jobs",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Open roles | Example Staffing</title><script type=\"application/ld+json\">[{\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"Recruiter\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Example Staffing\"}, \"jobLocation\": {\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Denver\", \"addressRegion\": \"CO\", \"addressCountry\": \"US\"}}, \"employmentType\": \"FULL_TIME\", \"datePosted\": \"2026-11-20\", \"url\": \"https://careers.example-staffing.bullhornstaffing.com/jobs/1\"}, {\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"Account Manager\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Example Staffing\"}, \"jobLocation\": {\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Omaha\", \"addressRegion\": \"NE\", \"addressCountry\": \"US\"}}, \"employmentType\": [\"PART_TIME\", \"CONTRACTOR\"], \"datePosted\": \"2026-11-20\", \"url\": \"https://careers.example-staffing.bullhornstaffing.com/jobs/2\"}]</script></head><body><h1>Open roles</h1><div class=\"bh-career-portal\"></div></body></html>",
+  "expectTitleIncludes": "Recruiter",
+  "expectMarkdownIncludes": [
+    "Example Staffing",
+    "Denver, CO, US"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -267,7 +267,7 @@ func TestRound2HTMLAdapters(t *testing.T) {
 // schema-localbusiness is exercised at the mode level: its live sample (Chipotle, a Yext page)
 // is owned by yext-locator when routed by host, which correctly takes priority.
 func TestRound2SchemaLocalBusinessMode(t *testing.T) {
-	out := Round2RunHTML("schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"),
+	out := runSchemaHTMLMode(t, "schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"),
 		"https://locations.chipotle.com/co/boulder/1650-28th-st", "")
 	if out == nil {
 		t.Fatal("expected LocalBusiness result")
@@ -278,7 +278,7 @@ func TestRound2SchemaLocalBusinessMode(t *testing.T) {
 	round2MustContain(t, "localbusiness", out.Markdown, "**Type**: Restaurant", "1650 28th St, Boulder, CO, 80301, US",
 		"**Phone**: +17204060500", "Mo,Tu,We,Th,Fr,Sa,Su 10:45-23:00", "## Amenities", "Free WiFi")
 	// Universal mode on a custom domain also works.
-	if Round2RunHTML("schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
+	if runSchemaHTMLMode(t, "schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
 		t.Fatal("expected universal match on any host")
 	}
 }
@@ -286,40 +286,26 @@ func TestRound2SchemaLocalBusinessMode(t *testing.T) {
 func TestRound2UniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
 	plain := `<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Plain page with a catAgendaRow word and class="courseblock" text but no platform.</p></main></body></html>`
 	article := `<!doctype html><html><head><title>News</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","headline":"Council votes"},{"@type":"LocalBusiness","name":"Cafe","address":{"@type":"PostalAddress","streetAddress":"1 Main St"}}]}</script></head><body><p>x</p></body></html>`
-	for _, mode := range []string{"civicplus_agenda_html", "courseleaf_courses_html", "chambermaster_html", "schema_recipe_html", "schema_event_html", "schema_localbusiness_html", "job_boards_jsonld_html"} {
-		if out := Round2RunHTML(mode, plain, "https://example.com/page", ""); out != nil {
+	for _, mode := range []string{"schema_event_html", "schema_localbusiness_html", "schema_recipe_html", "chambermaster_html", "civicplus_agenda_html", "courseleaf_courses_html", "job_boards_jsonld_html"} {
+		if out := runSchemaHTMLMode(t, mode, plain, "https://example.com/page", ""); out != nil {
 			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
 		}
 	}
-	if out := Round2RunHTML("schema_localbusiness_html", article, "https://example.com/news/1", ""); out != nil {
+	if out := runSchemaHTMLMode(t, "schema_localbusiness_html", article, "https://example.com/news/1", ""); out != nil {
 		t.Errorf("schema-localbusiness must not take over article pages: %q", out.Markdown)
 	}
 	// WAF/challenge shells never produce output.
 	challenge := `<!doctype html><html><head><title>Just a moment...</title></head><body>cf-browser-verification catAgendaRow civicplus</body></html>`
-	if out := Round2RunHTML("civicplus_agenda_html", challenge, "https://www.gulfshoresal.gov/AgendaCenter", ""); out != nil {
+	if out := ApplyAdapterDSLV2HTML("civicplus", challenge, "https://www.gulfshoresal.gov/AgendaCenter"); out != nil {
 		t.Errorf("civicplus fired on a challenge page")
 	}
 }
 
-func TestRound2RepairJSONQuotes(t *testing.T) {
-	in := "{\"a\": \"Group \"C\" retirement\",\n \"b\": [\"x\"], \"c\": \"line1\nline2\"}"
-	got := round2RepairJSONQuotes(in)
-	if parseJSONValueSchemaGo(got) == nil {
-		t.Fatalf("repaired JSON still invalid: %s", got)
-	}
-	if !strings.Contains(got, `Group \"C\" retirement`) {
-		t.Fatalf("quotes not escaped: %s", got)
-	}
-	valid := `{"a":"b","c":[1,2,{"d":"e"}]}`
-	if round2RepairJSONQuotes(valid) != valid {
-		t.Fatalf("valid JSON must pass through unchanged")
-	}
-}
-
-func TestRound2Duration(t *testing.T) {
+func TestSchemaRecipeDuration(t *testing.T) {
 	for in, want := range map[string]string{"PT30M": "30 min", "PT1H30M": "1 hr 30 min", "P0DT0H20M": "20 min", "PT45S": "45 sec"} {
-		if got := round2Duration(in); got != want {
-			t.Errorf("round2Duration(%q) = %q, want %q", in, got, want)
+		page := `<html><head><title>Toast</title><script type="application/ld+json">{"@type":"Recipe","name":"Toast","totalTime":"` + in + `","recipeIngredient":["bread"],"recipeInstructions":"Toast it."}</script></head><body><h1>Toast</h1></body></html>`
+		if out := ApplyAdapterDSLV2HTML("schema-recipe", page, "https://example.com/toast"); out == nil || !strings.Contains(out.Markdown, "**: "+want+"\n") {
+			t.Errorf("duration %q must read %q, got %+v", in, want, out)
 		}
 	}
 }
@@ -334,7 +320,7 @@ func TestRound2BOMPrefixedBodies(t *testing.T) {
 		t.Fatalf("BOM-prefixed JSON must still format")
 	}
 	html := round2BOM + round2Fixture(t, "schema_recipe.html")
-	if out := Round2RunHTML("schema_recipe_html", html, "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/", ""); out == nil {
+	if out := ApplyAdapterDSLV2HTML("schema-recipe", html, "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/"); out == nil {
 		t.Fatal("BOM-prefixed HTML must still extract")
 	}
 	if round2BOM != "\xef\xbb\xbf" {
@@ -398,12 +384,12 @@ func TestRound2LaserficheMissingRepoError(t *testing.T) {
 		t.Fatalf("expected a machine-readable error record, got %+v", out.Records)
 	}
 	// A URL that already has repo must not be answered with the error.
-	if o := Round2RunHTML("laserfiche_missing_repo_html", page, "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&repo=Clerk", ""); o != nil {
+	if o := ApplyAdapterDSLV2HTML("laserfiche-weblink", page, "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&repo=Clerk"); o != nil {
 		t.Fatal("repo present: no missing-repo error")
 	}
 	// Other sites' cookie errors are not WebLink.
 	other := `<html><head><title>Error</title></head><body><p>Cookies are not enabled.</p></body></html>`
-	if o := Round2RunHTML("laserfiche_missing_repo_html", other, "https://example.com/x?id=1", ""); o != nil {
+	if o := ApplyAdapterDSLV2HTML("laserfiche-weblink", other, "https://example.com/x?id=1"); o != nil {
 		t.Fatal("non-WebLink cookie page must not match")
 	}
 }

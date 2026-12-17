@@ -1,0 +1,31 @@
+{
+  "adapterId": "townnews-blox",
+  "mode": "twin",
+  "inputUrl": "https://lancasteronline.com/news/synthetic-transit-budget-plan/article_11111111-2222-3333-4444-555555555555.html",
+  "expectedFetchUrl": "https://lancasteronline.com/news/synthetic-transit-budget-plan/article_11111111-2222-3333-4444-555555555555.html?f=json",
+  "mockPayload": "{\"asset\":{\"uuid\":\"11111111-2222-3333-4444-555555555555\",\"title\":\"Regional Transit Budget Proposal Advances\",\"authors\":[{\"name\":\"Synthetic Reporter\"},{\"name\":\"\"},{\"name\":\"Civic Desk\"}],\"start_time\":\"2026-11-15T14:20:00-05:00\",\"description\":\"County officials outlined phased bus corridor upgrades.\",\"content\":\"<p>Full proposal text with <a href=\\\"https://docs.example.org/transit-plan\\\">published schedule</a>.</p>\"}}",
+  "expectTitleIncludes": "Regional Transit Budget Proposal Advances",
+  "expectMarkdownIncludes": [
+    "Synthetic Reporter, Civic Desk",
+    "2026-11-15T14:20:00-05:00",
+    "County officials outlined",
+    "published schedule"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "missing-title",
+      "payload": "{\"asset\":{\"uuid\":\"1111\",\"summary\":\"No title present\"}}"
+    },
+    {
+      "name": "empty-assets-and-no-title",
+      "payload": "{\"assets\":[{\"uuid\":\"1\",\"title\":\"\"}]}"
+    }
+  ]
+}

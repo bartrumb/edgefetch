@@ -1,0 +1,13 @@
+{
+  "adapterId": "ffiec-cdr",
+  "mode": "twin",
+  "inputUrl": "https://ffieccdr.azure-api.us/public/v1/RetrieveInstitution",
+  "expectedFetchUrl": "https://ffieccdr.azure-api.us/public/v1/RetrieveInstitution",
+  "mockPayload": "{\"idRssd\":\"480228\",\"name\":\"JPMORGAN CHASE BANK\",\"state\":\"OH\"}",
+  "expectTitleIncludes": "FFIEC CDR Public Web Service Record",
+  "expectMarkdownIncludes": [
+    "idRssd:",
+    "480228",
+    "JPMORGAN CHASE BANK"
+  ]
+}

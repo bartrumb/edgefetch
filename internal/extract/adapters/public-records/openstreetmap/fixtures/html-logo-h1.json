@@ -1,0 +1,18 @@
+{
+  "adapterId": "openstreetmap",
+  "mode": "html",
+  "inputUrl": "https://www.openstreetmap.org/copyright",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Copyright and License | OpenStreetMap</title><meta property=\"og:title\" content=\"Copyright and License\"></head><body><header class=\"navbar\"><h1 class=\"d-flex\"><a href=\"/\">OpenStreetMap</a></h1></header><div id=\"content\"><div class=\"content-heading\"><h1>Copyright and License</h1></div><p>OpenStreetMap is open data, licensed under the Open Data Commons Open Database License (ODbL).</p></div></body></html>",
+  "expectTitleIncludes": "Copyright and License",
+  "expectMarkdownIncludes": [
+    "# Copyright and License",
+    "Open Database License"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

@@ -24,7 +24,7 @@ import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawMetaPair } from './wasm-b
 export type PayPeriod = 'year' | 'month' | 'week' | 'day' | 'hour';
 export type PayBasis = 'base' | 'ote' | 'total';
 export type WorkplaceType = 'remote' | 'hybrid' | 'onsite' | 'unknown';
-export type AtsBoardStatus = 'ok' | 'empty_board' | 'wrong_slug' | 'blocked_or_down' | 'not_found' | 'budget_exhausted';
+export type AtsBoardStatus = 'ok' | 'empty_board' | 'wrong_slug' | 'challenged' | 'blocked_or_down' | 'not_found' | 'budget_exhausted';
 
 export interface DiscoveredAtsBoard {
   domain?: string;
@@ -140,6 +140,10 @@ export interface StructuredJobRecord {
   locations: string[];
   pay: NormalizedPay | null;
   payUnknown?: boolean;
+  payCurrencyMismatch?: boolean;
+  remoteBasis?: string;
+  /** No longer set: `strictPay` now excludes postings whose pay was never checked (see `payUnverifiedCount`). */
+  payVerified?: false;
   matchedOn?: 'phrase' | 'all_tokens' | 'company_filter';
   postedAt: string | null;
   postedLabel?: string;
@@ -178,10 +182,13 @@ export interface JobsToolPayload {
   offset?: unknown;
   cursor?: unknown;
   includeBuiltIn?: unknown;
+  includeHybrid?: unknown;
   includePublicFeeds?: unknown;
   exclude?: unknown;
   target?: unknown;
   site?: unknown;
+  /** J4 opt-in: on `coverage: none`, run one web search and return its hits as `unverifiedLeads` (default false). */
+  fallbackSearch?: unknown;
 }
 
 export interface AtsPostingIdentity {
@@ -201,8 +208,6 @@ export const PUBLIC_JOB_FEEDS = [
 export const MAX_JOBS_CONCURRENT_SCRAPES = 4;
 export const MAX_JOBS_TOTAL_SCRAPES = 40;
 export const JOBS_CACHE_TTL_MS = 5 * 60 * 1_000;
-/** Concurrent scrapes allowed per host for ATS JSON-API fetches served from the Cloudflare edge (node fetches stay at 1). */
-export const JOBS_ATS_API_HOST_CONCURRENCY = 3;
 /** Cross-call (R2 + META D1 index) cache lifetime for ATS board responses. */
 export const JOBS_BOARD_CACHE_TTL_MS = 10 * 60 * 1_000;
 const JOBS_BOARD_CACHE_MAX_BYTES = 3 * 1024 * 1024;
@@ -331,8 +336,12 @@ export function extractJobPostingJsonLd(
   );
 }
 
-export function formatJobPostingHeaderMarkdown(jp: StructuredJobPosting): string {
-  return callCoreWasm<{ markdown: string }>('jobs_format_header_md', { jobPosting: jp }).markdown;
+/** Facts header for a job posting. Facts that the start of `pageMarkdown` already shows are left out. */
+export function formatJobPostingHeaderMarkdown(jp: StructuredJobPosting, pageMarkdown = ''): string {
+  return callCoreWasm<{ markdown: string }>('jobs_format_header_md', {
+    jobPosting: jp,
+    markdown: pageMarkdown.slice(0, 2000),
+  }).markdown;
 }
 
 export function isJobLegalBoilerplateChunk(text: string, heading = ''): boolean {
@@ -423,6 +432,39 @@ export function isThinScriptedPage(rawHtml: string, extractedMarkdown: string): 
   ).thin;
 }
 
+/** Rewrites a `jsonFilter` whose regex clause is unsafe to an unmatchable one (shared by Markdown and JSON output). */
+function effectiveJsonFilter(jsonFilter: string | undefined): string {
+  let effectiveFilter = jsonFilter ?? '';
+  if (effectiveFilter) {
+    for (const rawPart of effectiveFilter.split(/\s*(?:&&|,)\s*/)) {
+      const m = /^([A-Za-z0-9_.-]+)\s*(~=|~)\s*(.+)$/.exec(rawPart.trim());
+      if (!m) continue;
+      const val = m[3]!.trim().replace(/^(['"])([\s\S]*)\1$/, '$2');
+      if (!compileSafeUserRegex(val, 'i') && (/[\\^$.*+?()[\]{}|]/.test(val) || val.length > 256)) {
+        effectiveFilter = `${m[1]}~=(a+)+`;
+        break;
+      }
+    }
+  }
+  return effectiveFilter;
+}
+
+/**
+ * K2 (R8): JSON text for scrape `formats: ["json"]` (Go `jobs.FilterJSONRecordsRaw`). Returns the body unchanged, or
+ * the records matching `jsonFilter` as a JSON array of their original bytes; null when the body is not JSON.
+ */
+export function filterJsonRecordsRaw(
+  rawBody: string,
+  jsonFilter?: string,
+): { json: string; filterApplied: boolean; totalRecords: number; matchedRecords: number } | null {
+  if (typeof rawBody !== 'string' || !rawBody) return null;
+  return (
+    callCoreWasmRaw<{
+      result: { json: string; filterApplied: boolean; totalRecords: number; matchedRecords: number } | null;
+    }>('jobs_filter_json_records_raw', { jsonFilter: effectiveJsonFilter(jsonFilter) }, rawBody).result ?? null
+  );
+}
+
 export function chunkJsonRecords(params: {
   rawBody: string;
   contentType?: unknown;
@@ -437,18 +479,7 @@ export function chunkJsonRecords(params: {
   markdown: string;
 } | null {
   if (typeof params.rawBody !== 'string' || !params.rawBody) return null;
-  let effectiveFilter = params.jsonFilter ?? '';
-  if (effectiveFilter) {
-    for (const rawPart of effectiveFilter.split(/\s*(?:&&|,)\s*/)) {
-      const m = /^([A-Za-z0-9_.-]+)\s*(~=|~)\s*(.+)$/.exec(rawPart.trim());
-      if (!m) continue;
-      const val = m[3]!.trim().replace(/^(['"])([\s\S]*)\1$/, '$2');
-      if (!compileSafeUserRegex(val, 'i') && (/[\\^$.*+?()[\]{}|]/.test(val) || val.length > 256)) {
-        effectiveFilter = `${m[1]}~=(a+)+`;
-        break;
-      }
-    }
-  }
+  const effectiveFilter = effectiveJsonFilter(params.jsonFilter);
   return (
     callCoreWasmRaw<{
       result: {
@@ -552,6 +583,7 @@ export function classifyAtsBoardStatus(params: {
   finalUrl?: string;
   contentState?: string;
   jobCount?: number;
+  outcome?: string;
 }): AtsBoardStatus {
   return callCoreWasm<{ status: AtsBoardStatus }>('jobs_classify_board_status', params).status;
 }
@@ -826,6 +858,33 @@ function resolveJobsCachePartition(
   return part;
 }
 
+/**
+ * Whether a failed jobs scrape may be re-run through another executor. The decision is Go's
+ * (`classify.RetryOnAnotherExecutor`): judged on the origin status (`upstreamStatus`, else the item `status`, else the
+ * route status when no origin answered) and the outcome.
+ */
+function shouldRetryJobsScrapeOnAnotherExecutor(res: JobsScrapeResponse): boolean {
+  const body = res.body ?? {};
+  const originStatus =
+    typeof body.upstreamStatus === 'number'
+      ? body.upstreamStatus
+      : typeof body.status === 'number'
+        ? body.status
+        : res.status;
+  return callCoreWasm<{ retry: boolean }>('jobs_probe_policy', {
+    kind: 'retry_other_executor',
+    status: originStatus,
+    outcome: typeof body.outcome === 'string' ? body.outcome : '',
+  }).retry;
+}
+
+/** A failed scrape whose answer is final for this call (never a budget stop or a retryable failure). */
+function isDefinitiveJobsScrapeMiss(res: JobsScrapeResponse): boolean {
+  if (res.status === 200 && res.body?.ok === true) return false;
+  if (res.body?.error === 'jobs_scrape_budget_exceeded') return false;
+  return !shouldRetryJobsScrapeOnAnotherExecutor(res);
+}
+
 function cloneJobsScrapeResponse(res: JobsScrapeResponse): JobsScrapeResponse {
   const body = res.body ?? {};
   return {
@@ -1019,6 +1078,7 @@ async function executeJobsVerifyMode(params: {
             httpStatus: upstreamStatus,
             requestedUrl: grp.boardUrl,
             finalUrl: typeof sc?.body?.finalUrl === 'string' ? sc.body.finalUrl : undefined,
+            outcome: typeof sc?.body?.outcome === 'string' ? sc.body.outcome : undefined,
           });
       const failureReason = hitBudget
         ? 'budget_exhausted'
@@ -1026,7 +1086,9 @@ async function executeJobsVerifyMode(params: {
           ? 'timeout'
           : bStatus === 'wrong_slug'
             ? 'unresolved_slug'
-            : 'board_blocked_or_down';
+            : bStatus === 'challenged'
+              ? 'bot_challenge'
+              : 'board_blocked_or_down';
       return {
         boardStatus: bStatus,
         failureReason,
@@ -1212,7 +1274,12 @@ async function executeJobsVerifyMode(params: {
 
     const key = `${item.identity.platform}:${item.identity.slug.toLowerCase()}`;
     const snap = boardSnapshots.get(key);
-    if (!snap || snap.boardStatus === 'blocked_or_down' || snap.boardStatus === 'budget_exhausted') {
+    if (
+      !snap ||
+      snap.boardStatus === 'blocked_or_down' ||
+      snap.boardStatus === 'challenged' ||
+      snap.boardStatus === 'budget_exhausted'
+    ) {
       const unknownReason =
         snap?.boardStatus === 'budget_exhausted'
           ? 'budget_exhausted'
@@ -1546,9 +1613,8 @@ export async function executeJobsCall(params: {
     const remainingItemTimeoutMs = (): number =>
       Math.max(500, Math.min(JOBS_PER_ITEM_TIMEOUT_MS, wallDeadlineAt - Date.now()));
     const scrapeWaitQueue: Array<() => void> = [];
-    /** In-flight scrapes per effective host; ATS API hosts served from the edge allow `JOBS_ATS_API_HOST_CONCURRENCY`. */
-    const activeHostScrapes = new Map<string, number>();
-    const hostActive = (h: string): number => activeHostScrapes.get(h) ?? 0;
+    /** Effective hosts with a scrape in flight: each host is fetched one request at a time. */
+    const activeHostScrapes = new Set<string>();
     const hostWaitQueues = new Map<string, Array<() => void>>();
 
     const resolveEffectiveScrapeHost = (args: Record<string, unknown>): string => {
@@ -1582,6 +1648,14 @@ export async function executeJobsCall(params: {
       hostWaitQueues.clear();
     };
 
+    /**
+     * Per-call memo of definitive misses, keyed by the scrape cache key plus the exact requested URL (a miss on one
+     * spelling never answers for an alias the success cache would fold together). Never shared across calls.
+     */
+    const definitiveMisses = new Map<string, JobsScrapeResponse>();
+    const definitiveMissKey = (cacheKey: string, args: Record<string, unknown>): string =>
+      `${cacheKey}|${String(args.url).trim()}`;
+
     const executeScrape = async (
       args: Record<string, unknown>,
     ): Promise<{ status: number; body: Record<string, unknown> }> => {
@@ -1596,6 +1670,10 @@ export async function executeJobsCall(params: {
         }
         const cached = readJobsScrapeCache(cachePartition, cacheKey);
         if (cached) return cached;
+        // A guess that already got a definitive miss in this call (e.g. the same Workday site name probed for two
+        // domains of one brand) is answered from memory instead of being fetched again.
+        const knownMiss = definitiveMisses.get(definitiveMissKey(cacheKey, args));
+        if (knownMiss) return cloneJobsScrapeResponse(knownMiss);
         const existingFlight = cachePartition.inFlight.get(cacheKey);
         if (existingFlight) {
           const sharedRes = await withJobsItemTimeout(existingFlight);
@@ -1603,21 +1681,12 @@ export async function executeJobsCall(params: {
         }
       }
 
-      // ATS JSON APIs (Greenhouse, Lever, Ashby, SmartRecruiters, Workday) are public endpoints that do not block bots:
-      // fetch them from the Cloudflare edge instead of a home node unless the caller pinned a target.
-      // `JOBS_EDGE_ATS_FETCH=off` disables edge routing (operator kill switch).
-      const edgeAtsEnabled = String(env?.JOBS_EDGE_ATS_FETCH ?? '').trim().toLowerCase() !== 'off';
-      const atsSpecForRoute =
-        edgeAtsEnabled && args.target === undefined && !payload.target && typeof args.url === 'string'
-          ? resolveAtsPreFetchSpec(args.url)
-          : null;
-      const edgeRouted = Boolean(atsSpecForRoute);
-      const routedArgs: Record<string, unknown> = edgeRouted ? { ...args, target: 'container' } : args;
-      const hostCap = edgeRouted ? JOBS_ATS_API_HOST_CONCURRENCY : 1;
-
       // Cross-call board cache (public ATS board APIs only; never caller-specific requests).
       const isCacheableBoard =
-        edgeRouted &&
+        args.target === undefined &&
+        !payload.target &&
+        typeof args.url === 'string' &&
+        Boolean(resolveAtsPreFetchSpec(args.url)) &&
         args.noCache !== true &&
         args.headers === undefined &&
         args.cookies === undefined &&
@@ -1627,7 +1696,7 @@ export async function executeJobsCall(params: {
 
       const effectiveHost = resolveEffectiveScrapeHost(args);
       if (effectiveHost) {
-        while (hostActive(effectiveHost) >= hostCap) {
+        while (activeHostScrapes.has(effectiveHost)) {
           if (totalScrapesUsed >= MAX_JOBS_TOTAL_SCRAPES || overWallBudget()) {
             budgetExhausted = true;
             wakeAllWaiters();
@@ -1644,18 +1713,23 @@ export async function executeJobsCall(params: {
           if (cacheKey) {
             const cachedAfterHostWait = readJobsScrapeCache(cachePartition, cacheKey);
             if (cachedAfterHostWait) {
-              if (hostActive(effectiveHost) < hostCap) wakeNextHostWaiter(effectiveHost);
+              if (!activeHostScrapes.has(effectiveHost)) wakeNextHostWaiter(effectiveHost);
               return cachedAfterHostWait;
+            }
+            const missAfterHostWait = definitiveMisses.get(definitiveMissKey(cacheKey, args));
+            if (missAfterHostWait) {
+              if (!activeHostScrapes.has(effectiveHost)) wakeNextHostWaiter(effectiveHost);
+              return cloneJobsScrapeResponse(missAfterHostWait);
             }
             const flightAfterHostWait = cachePartition.inFlight.get(cacheKey);
             if (flightAfterHostWait) {
-              if (hostActive(effectiveHost) < hostCap) wakeNextHostWaiter(effectiveHost);
+              if (!activeHostScrapes.has(effectiveHost)) wakeNextHostWaiter(effectiveHost);
               const sharedRes = await withJobsItemTimeout(flightAfterHostWait);
               return cloneJobsScrapeResponse(sharedRes);
             }
           }
         }
-        activeHostScrapes.set(effectiveHost, hostActive(effectiveHost) + 1);
+        activeHostScrapes.add(effectiveHost);
       }
 
       let acquiredGlobal = false;
@@ -1701,19 +1775,7 @@ export async function executeJobsCall(params: {
               }
               const runRaw = (a: Record<string, unknown>) =>
                 activeTracer ? activeTracer.run(() => rawExecuteScrape(a)) : rawExecuteScrape(a);
-              const first = await runRaw(routedArgs);
-              // Edge fetch failed (anything but success or a definitive 404/410): retry once through the normal route
-              // while budget remains, so an edge outage never costs results.
-              if (
-                edgeRouted &&
-                !(first.status === 200 && first.body?.ok === true) &&
-                first.status !== 404 &&
-                first.status !== 410 &&
-                wallDeadlineAt - Date.now() > 3_000
-              ) {
-                return runRaw(args);
-              }
-              return first;
+              return runRaw(args);
             }),
             remainingItemTimeoutMs(),
           );
@@ -1722,6 +1784,8 @@ export async function executeJobsCall(params: {
         const out = await flightPromise;
         if (cacheKey && out.status === 200 && out.body?.ok === true) {
           writeJobsScrapeCache(cachePartition, cacheKey, out);
+        } else if (cacheKey && isDefinitiveJobsScrapeMiss(out)) {
+          definitiveMisses.set(definitiveMissKey(cacheKey, args), out);
         }
         if (boardCacheKey && out.status === 200 && out.body?.ok === true && out.body.boardCacheHit !== true && Array.isArray(out.body.jobs)) {
           await writeJobsBoardCache(env, boardCacheKey, out.body, Date.now());
@@ -1737,9 +1801,7 @@ export async function executeJobsCall(params: {
           else scrapeWaitQueue.shift()?.();
         }
         if (effectiveHost) {
-          const left = hostActive(effectiveHost) - 1;
-          if (left > 0) activeHostScrapes.set(effectiveHost, left);
-          else activeHostScrapes.delete(effectiveHost);
+          activeHostScrapes.delete(effectiveHost);
           if (totalScrapesUsed >= MAX_JOBS_TOTAL_SCRAPES || timeBudgetExhausted) wakeAllWaiters();
           else wakeNextHostWaiter(effectiveHost);
         }
@@ -1863,7 +1925,9 @@ export async function executeJobsCall(params: {
     // the SERP / Built In / public-feed steps that already ran. Bound to the same query + remote flag.
     const continuationKey = JSON.stringify([query.toLowerCase(), wantRemote ?? null]);
     const resumeState = !hasCompanyOrDomainScope ? decodeJobsContinuation(rawCursorStr, continuationKey) : null;
-    const includeBuiltIn = hasCompanyOrDomainScope ? payload.includeBuiltIn === true : payload.includeBuiltIn !== false;
+    // Built In is opt-in: its robots.txt forbids `/jobs*?search=` for every crawler (seen 2026-12-15), so a default-on
+    // Built In step only ever failed. A caller that opts in gets a `builtin_unavailable` warning when it is refused.
+    const includeBuiltIn = payload.includeBuiltIn === true;
     const excludeList = Array.isArray(payload.exclude)
       ? (payload.exclude as Array<Record<string, unknown>>)
           .slice(0, 200)
@@ -1882,11 +1946,40 @@ export async function executeJobsCall(params: {
     const sourcesUsed = new Set<string>();
     const resolvedAdapterIds = new Set<string>();
 
+    /** Scrape one first-party careers URL and return the ATS boards it links to (shared by `domains:` and `company:`). */
+    const scrapeCareersPageForBoards = async (
+      probeUrl: string,
+    ): Promise<{ res: JobsScrapeResponse | null; boards: DiscoveredAtsBoard[]; budgetHit: boolean }> => {
+      const res = await executeScrape({
+        url: probeUrl,
+        renderMode: 'off',
+        discoverLlmsTxt: false,
+        preferOriginMarkdown: false,
+        onlyMainContent: false,
+        ephemeral: true,
+        maxChars: 24_000,
+        formats: ['markdown', 'rawHtml', 'links'],
+        ...(payload.target ? { target: payload.target } : {}),
+        ...(payload.site ? { site: payload.site } : {}),
+      }).catch(() => null);
+      if (res?.body?.error === 'jobs_scrape_budget_exceeded') return { res, boards: [], budgetHit: true };
+      if (!res || res.status !== 200 || res.body?.ok !== true) return { res, boards: [], budgetHit: false };
+      const boards = discoverAtsBoardsFromHtml({
+        sourceUrl: probeUrl,
+        finalUrl: typeof res.body.finalUrl === 'string' ? res.body.finalUrl : probeUrl,
+        rawHtml: typeof res.body.rawHtml === 'string' ? res.body.rawHtml : '',
+        links: Array.isArray(res.body.links) ? (res.body.links as string[]) : [],
+      });
+      return { res, boards, budgetHit: false };
+    };
+
     if (domainsInput.length > 0) {
       const discoverSingleDomain = async (dom: string): Promise<void> => {
         const tried: string[] = [];
         const foundForDom: DiscoveredAtsBoard[] = [];
         let domHitBudgetCap = false;
+        /** Guessed board URLs answered with a bot challenge: neither a board nor proof that there is none. */
+        const challengedGuesses: string[] = [];
         const explicitWdMatch = /^([a-z0-9-]+)\.(wd\d+)\.myworkday(?:jobs|site)\.com$/i.exec(dom);
         if (explicitWdMatch) {
           const wdTenant = explicitWdMatch[1]!.toLowerCase();
@@ -1895,8 +1988,25 @@ export async function executeJobsCall(params: {
           const candidateSites = [
             ...new Set(['External', wdCapTenant, `${wdCapTenant}ExternalCareerSite`, `${wdUpperTenant}ExternalCareerSite`, wdTenant]),
           ];
-          for (const siteName of candidateSites) {
-            const wdBoardUrl = `https://${dom}/${siteName}`;
+          // Known-good boards for this tenant (jobs_known_boards) go first, so a learned site name ends the guessing.
+          const domLower = dom.toLowerCase();
+          const knownWdBoardUrls = (
+            await readKnownJobsBoards(env?.META, jobsKnownBoardCompanyKey(companyFilter || wdTenant), Date.now())
+          ).filter((u) => {
+            try {
+              return new URL(u).hostname.toLowerCase() === domLower;
+            } catch {
+              return false;
+            }
+          });
+          const wdProbeUrls = [...new Set([...knownWdBoardUrls, ...candidateSites.map((s) => `https://${dom}/${s}`)])];
+          for (const wdBoardUrl of wdProbeUrls) {
+            let siteName = '';
+            try {
+              siteName = new URL(wdBoardUrl).pathname.split('/').filter(Boolean).pop() ?? '';
+            } catch {
+              siteName = '';
+            }
             tried.push(wdBoardUrl);
             const r = await executeScrape({
               url: wdBoardUrl,
@@ -1913,6 +2023,10 @@ export async function executeJobsCall(params: {
               domHitBudgetCap = true;
               break;
             }
+            if (r?.body?.outcome === 'challenge') {
+              challengedGuesses.push(wdBoardUrl);
+              break; // the remaining guesses are on the same host
+            }
             if (r && r.status === 200 && r.body?.ok === true) {
               const jobsArr = Array.isArray(r.body.jobs) ? (r.body.jobs as unknown[]) : [];
               const links = Array.isArray(r.body.links) ? (r.body.links as string[]) : [];
@@ -1928,12 +2042,24 @@ export async function executeJobsCall(params: {
                 foundForDom.push(entry);
                 discoveredBoards.push(entry);
                 candidateUrls.add(wdBoardUrl);
+                if (jobsArr.length > 0) {
+                  await recordKnownJobsBoards(
+                    env?.META,
+                    jobsKnownBoardCompanyKey(companyFilter || wdTenant),
+                    new Map([[wdBoardUrl, 'workday']]),
+                    Date.now(),
+                  );
+                }
                 return;
               }
             }
           }
           if (foundForDom.length === 0) {
-            const finalStatus: AtsBoardStatus = domHitBudgetCap ? 'budget_exhausted' : 'not_found';
+            const finalStatus: AtsBoardStatus = domHitBudgetCap
+              ? 'budget_exhausted'
+              : challengedGuesses.length > 0
+                ? 'challenged'
+                : 'not_found';
             discoveredBoards.push({
               domain: dom,
               platform: 'workday',
@@ -1984,6 +2110,7 @@ export async function executeJobsCall(params: {
                 ...(payload.site ? { site: payload.site } : {}),
               }).catch(() => null);
               if (r?.body?.error === 'jobs_scrape_budget_exceeded') domHitBudgetCap = true;
+              if (r?.body?.outcome === 'challenge') challengedGuesses.push(sp.boardUrl);
               return { sp, r };
             }),
           );
@@ -2021,29 +2148,12 @@ export async function executeJobsCall(params: {
         for (const probePath of ['/careers', '/jobs', '/about/careers']) {
           const probeUrl = `https://${dom}${probePath}`;
           tried.push(probeUrl);
-          const res = await executeScrape({
-            url: probeUrl,
-            renderMode: 'off',
-            discoverLlmsTxt: false,
-            preferOriginMarkdown: false,
-            onlyMainContent: false,
-            ephemeral: true,
-            maxChars: 24_000,
-            formats: ['markdown', 'rawHtml', 'links'],
-            ...(payload.target ? { target: payload.target } : {}),
-            ...(payload.site ? { site: payload.site } : {}),
-          }).catch(() => null);
-          if (res?.body?.error === 'jobs_scrape_budget_exceeded') {
+          const { res, boards, budgetHit } = await scrapeCareersPageForBoards(probeUrl);
+          if (budgetHit) {
             domHitBudgetCap = true;
             break;
           }
           if (!res || res.status !== 200 || res.body?.ok !== true) continue;
-          const boards = discoverAtsBoardsFromHtml({
-            sourceUrl: probeUrl,
-            finalUrl: typeof res.body.finalUrl === 'string' ? res.body.finalUrl : probeUrl,
-            rawHtml: typeof res.body.rawHtml === 'string' ? res.body.rawHtml : '',
-            links: Array.isArray(res.body.links) ? (res.body.links as string[]) : [],
-          });
           if (boards.length > 0) {
             for (const b of boards) {
               const entry: DiscoveredAtsBoard = { ...b, domain: dom };
@@ -2112,7 +2222,11 @@ export async function executeJobsCall(params: {
         }
 
         if (foundForDom.length === 0) {
-          const finalStatus: AtsBoardStatus = domHitBudgetCap ? 'budget_exhausted' : 'not_found';
+          const finalStatus: AtsBoardStatus = domHitBudgetCap
+            ? 'budget_exhausted'
+            : challengedGuesses.length > 0
+              ? 'challenged'
+              : 'not_found';
           discoveredBoards.push({
             domain: dom,
             platform: 'unknown',
@@ -2127,7 +2241,9 @@ export async function executeJobsCall(params: {
               ? timeBudgetExhausted
                 ? `Time budget (${Math.round(wallBudgetMs / 1_000)} s) reached before completing ATS board discovery for "${dom}".`
                 : `Scrape budget (${MAX_JOBS_TOTAL_SCRAPES}) exhausted before completing ATS board discovery for "${dom}".`
-              : `No ATS job board discovered for "${dom}" after probing ${tried.length} candidates.`,
+              : challengedGuesses.length > 0
+                ? `No ATS job board confirmed for "${dom}": ${challengedGuesses.length} of ${tried.length} candidates answered with a bot challenge, so a board may exist there.`
+                : `No ATS job board discovered for "${dom}" after probing ${tried.length} candidates.`,
           );
         }
       };
@@ -2136,6 +2252,30 @@ export async function executeJobsCall(params: {
       for (let di = 0; di < domainsInput.length; di += DOMAIN_DISCOVERY_CONCURRENCY) {
         await Promise.all(domainsInput.slice(di, di + DOMAIN_DISCOVERY_CONCURRENCY).map((d) => discoverSingleDomain(d)));
       }
+    }
+
+    // `company:` resolves through the same careers-page discovery as `domains:` (Go `jobs.CompanyCareersDomains`), so a
+    // company whose careers page links to one ATS board is not answered from a same-slug guess on another ATS.
+    let companyCareersHit = false;
+    if (!resumeState && companyFilter && domainsInput.length === 0 && boardStartOffset === 0) {
+      const careerDomains =
+        callCoreWasm<{ domains: string[] | null }>('jobs_company_careers_domains', { company: companyFilter }).domains ?? [];
+      outer: for (const dom of careerDomains.slice(0, 2)) {
+        for (const probePath of ['/careers', '/jobs']) {
+          const { boards, budgetHit } = await scrapeCareersPageForBoards(`https://${dom}${probePath}`);
+          if (budgetHit) break outer;
+          if (boards.length > 0) {
+            for (const b of boards) {
+              const entry: DiscoveredAtsBoard = { ...b, domain: dom };
+              discoveredBoards.push(entry);
+              candidateUrls.add(entry.boardUrl);
+            }
+            companyCareersHit = true;
+            break outer;
+          }
+        }
+      }
+      if (companyCareersHit) sourcesUsed.add('careers_page');
     }
 
     const companyTokensForSearch = companyFilter ? expandCompanyFilterTokens(companyFilter) : [];
@@ -2300,7 +2440,13 @@ export async function executeJobsCall(params: {
     // skipped: no search-provider dependency and ~4 s saved. Companies without a probeable board (e.g. Workday) still
     // fall through to the SERP discovery below.
     let directFirstHit = false;
-    if (!resumeState && companyFilter && domainsInput.length === 0 && primaryCompanySlug && boardStartOffset === 0) {
+    let searchAttempts = 0;
+    let searchBackendFailures = 0;
+    let searchRan = false;
+    let searchWebHits = 0;
+    const sourceFailures: string[] = [];
+    const sourceWarnings: string[] = [];
+    if (!resumeState && !companyCareersHit && companyFilter && domainsInput.length === 0 && primaryCompanySlug && boardStartOffset === 0) {
       const knownBoardUrls = await readKnownJobsBoards(env?.META, jobsKnownBoardCompanyKey(companyFilter), Date.now());
       const probeUrls = [...new Set([...knownBoardUrls, ...buildDirectCompanyProbeUrls()])];
       const probeOut = await Promise.all(
@@ -2318,7 +2464,7 @@ export async function executeJobsCall(params: {
       if (directFirstHit) sourcesUsed.add('ats_direct');
     }
 
-    if (!resumeState && !directFirstHit && coreTerms && (domainsInput.length === 0 || Boolean(companyFilter))) {
+    if (!resumeState && !directFirstHit && !companyCareersHit && coreTerms && (domainsInput.length === 0 || Boolean(companyFilter))) {
       const searchMaxResults = postedWithinDays !== undefined ? 15 : 10;
       const searchCandidateCap =
         postedWithinDays !== undefined ? Math.min(40, Math.max(35, limit * 3)) : Math.min(40, Math.max(30, limit * 2));
@@ -2332,6 +2478,46 @@ export async function executeJobsCall(params: {
         ),
       );
 
+      // A search with no provider, a failed provider call, or only provider errors means the backend was down,
+      // not that it matched nothing.
+      searchRan = true;
+      // No job-board hit for an exact multi-word title: retry once without the quotes, so "Staff Software Engineer AI"
+      // also finds "Staff AI Software Engineer". Only when the backend answered (a failure is reported, not retried).
+      const answered = searchResponses.filter((sr) => sr.status === 200 && sr.body?.ok !== false);
+      const anyAtsHit = answered.some((sr) =>
+        (Array.isArray(sr.body?.results) ? (sr.body.results as Array<Record<string, unknown>>) : []).some((hit) => {
+          const u = typeof hit.url === 'string' ? hit.url.trim() : '';
+          try {
+            return u.startsWith('https://') && isKnownMultiTenantAtsHost(new URL(u).hostname.toLowerCase().replace(/\.+$/, ''));
+          } catch {
+            return false;
+          }
+        }),
+      );
+      if (answered.length === searchResponses.length && !anyAtsHit && /\s/.test(cleanSearchQuery) && !cleanSearchCompany) {
+        const looseTerms = [cleanSearchQuery, wantRemote ? 'remote' : ''].filter(Boolean).join(' ');
+        const looseResponses = await Promise.all(
+          atsGroups.map((grp) =>
+            executeSearch({
+              query: `${grp} ${looseTerms}`.trim(),
+              maxResults: searchMaxResults,
+              ...(env?.SERPER_API_KEY ? { mode: 'serper' } : {}),
+            }).catch(() => ({ status: 500, body: {} as Record<string, unknown> })),
+          ),
+        );
+        searchResponses.push(...looseResponses);
+      }
+      searchAttempts += searchResponses.length;
+      for (const sr of searchResponses) {
+        searchWebHits += Array.isArray(sr.body?.results) ? (sr.body.results as unknown[]).length : 0;
+      }
+      for (const sr of searchResponses) {
+        const srResults = Array.isArray(sr.body?.results) ? (sr.body.results as unknown[]) : [];
+        const srProviderErrors = Array.isArray(sr.body?.providerErrors) ? (sr.body.providerErrors as unknown[]) : [];
+        if (sr.status !== 200 || sr.body?.ok === false || (srResults.length === 0 && srProviderErrors.length > 0)) {
+          searchBackendFailures++;
+        }
+      }
       let addedSearchHits = 0;
       for (const sr of searchResponses) {
         const webResults = Array.isArray(sr.body?.results) ? (sr.body.results as Array<Record<string, unknown>>) : [];
@@ -2354,7 +2540,7 @@ export async function executeJobsCall(params: {
       if (addedSearchHits > 0) sourcesUsed.add('ats_search');
     }
 
-    if (companyFilter && domainsInput.length === 0 && primaryCompanySlug) {
+    if (companyFilter && domainsInput.length === 0 && primaryCompanySlug && !companyCareersHit) {
       const normSlug = primaryCompanySlug.toLowerCase().replace(/[^a-z0-9]+/g, '');
       const alreadyHasConfirmedCompanyAts = [...candidateUrls].some((u) => {
         const info = classifyFullBoardKey(u);
@@ -2395,6 +2581,11 @@ export async function executeJobsCall(params: {
             wantRemoteFalse: wantRemote === false,
           }).records ?? [];
         for (const c of biCards) collected.push(c);
+      } else {
+        const blockedReason = (biRes?.body?.blocked as { reason?: unknown } | undefined)?.reason;
+        const why = typeof blockedReason === 'string' && blockedReason ? blockedReason : biRes ? `status_${biRes.status}` : 'error';
+        sourceFailures.push(`builtin:${why}`);
+        sourceWarnings.push(`builtin_unavailable: ${why}`);
       }
     }
 
@@ -2416,6 +2607,11 @@ export async function executeJobsCall(params: {
         if (fo?.status === 200 && fo.body?.ok === true && Array.isArray(fo.body.jobs)) {
           sourcesUsed.add(`public_feed:${feed.id}`);
           for (const fj of fo.body.jobs as StructuredJobRecord[]) collected.push(fj);
+        } else {
+          const blockedReason = (fo?.body?.blocked as { reason?: unknown } | undefined)?.reason;
+          const why = typeof blockedReason === 'string' && blockedReason ? blockedReason : fo ? `status_${fo.status}` : 'error';
+          sourceFailures.push(`public_feed:${feed.id}:${why}`);
+          sourceWarnings.push(`public_feed_unavailable: ${feed.id} (${why})`);
         }
       }
     }
@@ -2543,7 +2739,13 @@ export async function executeJobsCall(params: {
       });
       if (isExcl) return false;
       if (query && matchesJobQueryRelevance(r.title, r.snippet, query) === null) return false;
-      if (wantRemote === true && r.workplaceType !== 'remote' && !r.locations.some((l) => /remote/i.test(l))) return false;
+      // Same rule as Go `jobs.RemoteBasisFor`, which makes the final call: marked onsite never passes, marked hybrid only
+      // with includeHybrid and a remote location.
+      if (wantRemote === true && r.workplaceType !== 'remote') {
+        const remoteLoc = r.locations.some((l) => /remote/i.test(l));
+        if (r.workplaceType === 'onsite' || !remoteLoc) return false;
+        if (r.workplaceType === 'hybrid' && payload.includeHybrid !== true) return false;
+      }
       if (geoLocationsFilter.length > 0 && !matchesGeoLocationsFilter(r.locations, geoLocationsFilter)) return false;
       if (preWaveCutoffMs !== null && postedWithinDays !== undefined) {
         if (r.postedAt) {
@@ -2556,7 +2758,8 @@ export async function executeJobsCall(params: {
       return true;
     };
 
-    const smartRecruitersPostingsToEnrich: StructuredJobRecord[] = [];
+    // Board rows that could be enriched from their detail page; Go `jobs.PlanDetailEnrichment` picks which.
+    const detailEnrichCandidates: Array<{ rec: StructuredJobRecord; group: string; kind?: 'smartrecruiters' }> = [];
     const unverifiedPayUrls = new Set<string>();
     const verifiedBoardJobUrls = new Set<string>();
     let anyBoardTruncated = false;
@@ -2630,6 +2833,7 @@ export async function executeJobsCall(params: {
                   httpStatus: upstreamStatus,
                   requestedUrl: origU,
                   finalUrl: typeof sc?.body?.finalUrl === 'string' ? sc.body.finalUrl : undefined,
+                  outcome: typeof sc?.body?.outcome === 'string' ? sc.body.outcome : undefined,
                 });
               }
             }
@@ -2772,33 +2976,16 @@ export async function executeJobsCall(params: {
                 reqIds,
               });
             }
-            {
-              const seenDetailDedup = new Set<string>();
-              const detailCandidates: Array<{ rec: StructuredJobRecord; rank: number }> = [];
-              for (const r of boardJobs) {
-                const isWorkdayNeedsPay = r.source === 'workday' && r.pay === null && /\/job\//i.test(r.url);
-                const isLiteGhNeedsDetail = r.source === 'greenhouse' && !r.snippet && /\/jobs\/\d+/i.test(r.url);
-                if (!isWorkdayNeedsPay && !isLiteGhNeedsDetail) continue;
-                if (!matchesPreEnrichJobFilters(r)) continue;
-                const dk = canonicalJobKey(r.company, r.title);
-                if (seenDetailDedup.has(dk)) continue;
-                seenDetailDedup.add(dk);
-                const rel = query ? matchesJobQueryRelevance(r.title, r.snippet, query) : 'company_filter';
-                const rank = rel === 'phrase' ? 0 : rel === 'all_tokens' ? 1 : 2;
-                detailCandidates.push({ rec: r, rank });
-              }
-              if (detailCandidates.length > 0) {
-                detailCandidates.sort((a, b) => a.rank - b.rank);
-                const maxDetailPerCall = minBase !== undefined ? 6 : 5;
-                const remainingEnrichSlots = Math.max(0, 10 - smartRecruitersPostingsToEnrich.length);
-                const detailCap = Math.min(limit, maxDetailPerCall, remainingEnrichSlots);
-                for (const { rec: dRec } of detailCandidates.slice(0, detailCap)) {
-                  smartRecruitersPostingsToEnrich.push(dRec);
-                }
-                for (const { rec: skippedRec } of detailCandidates.slice(detailCap)) {
-                  if (skippedRec.pay === null) unverifiedPayUrls.add(skippedRec.url.toLowerCase());
-                }
-              }
+            for (const r of boardJobs) {
+              const isWorkdayNeedsPay = r.source === 'workday' && r.pay === null && /\/job\//i.test(r.url);
+              const isLiteGhNeedsDetail = r.source === 'greenhouse' && !r.snippet && /\/jobs\/\d+/i.test(r.url);
+              // A full Greenhouse row whose listing gave no pay: the posting page often has it (the `extract` tool reads
+              // it from there), so check it when the caller filters on pay.
+              const isGhNeedsPay =
+                minBase !== undefined && r.source === 'greenhouse' && r.pay === null && /\/jobs\/\d+/i.test(r.url);
+              if (!isWorkdayNeedsPay && !isLiteGhNeedsDetail && !isGhNeedsPay) continue;
+              if (!matchesPreEnrichJobFilters(r)) continue;
+              detailEnrichCandidates.push({ rec: r, group: origU });
             }
             continue;
           }
@@ -2819,16 +3006,7 @@ export async function executeJobsCall(params: {
             if (srRecords.length > 0) {
               sourcesUsed.add('ats:smartrecruiters');
               resolvedAdapterIds.add('smartrecruiters');
-              const matchingSr = query
-                ? srRecords.filter((r) => matchesJobQueryRelevance(r.title, r.snippet, query) !== null)
-                : srRecords;
-              const srCap = Math.min(limit, 8, Math.max(0, 10 - smartRecruitersPostingsToEnrich.length));
-              for (const r of matchingSr.slice(0, srCap)) smartRecruitersPostingsToEnrich.push(r);
-              for (const r of matchingSr.slice(srCap)) {
-                if (r.pay === null && matchesPreEnrichJobFilters(r)) {
-                  unverifiedPayUrls.add(r.url.toLowerCase());
-                }
-              }
+              for (const r of srRecords) detailEnrichCandidates.push({ rec: r, group: origU, kind: 'smartrecruiters' });
               for (const r of srRecords) collected.push(r);
             }
             continue;
@@ -3015,6 +3193,31 @@ export async function executeJobsCall(params: {
       }
     }
 
+    // Go spends the enrichment limit on matching postings first; matches that do not fit stay unverified (excluded and counted under strictPay).
+    const enrichPlan =
+      detailEnrichCandidates.length > 0
+        ? callCoreWasm<{ enrich: number[] | null; unverified: string[] | null }>('jobs_plan_detail_enrichment', {
+            candidates: detailEnrichCandidates.map(({ rec, group, kind }) => ({
+              group,
+              ...(kind ? { kind } : {}),
+              url: rec.url,
+              title: rec.title,
+              company: rec.company,
+              ...(rec.snippet ? { snippet: rec.snippet } : {}),
+              payMissing: rec.pay === null,
+              passesFilters: matchesPreEnrichJobFilters(rec),
+            })),
+            query,
+            limit,
+            minBaseSet: minBase !== undefined,
+          })
+        : { enrich: [], unverified: [] };
+    for (const u of enrichPlan.unverified ?? []) unverifiedPayUrls.add(u);
+    const smartRecruitersPostingsToEnrich = (enrichPlan.enrich ?? []).map((i) => detailEnrichCandidates[i]!.rec);
+    const markPayUnverified = (rec: StructuredJobRecord): void => {
+      const live = collected.find((c) => c.url.toLowerCase() === rec.url.toLowerCase());
+      if (live && live.pay === null) unverifiedPayUrls.add(live.url.toLowerCase());
+    };
     if (smartRecruitersPostingsToEnrich.length > 0 && !budgetExhausted) {
       for (let i = 0; i < smartRecruitersPostingsToEnrich.length; i += MAX_JOBS_CONCURRENT_SCRAPES) {
         const batch = smartRecruitersPostingsToEnrich.slice(i, i + MAX_JOBS_CONCURRENT_SCRAPES);
@@ -3035,16 +3238,21 @@ export async function executeJobsCall(params: {
         for (let j = 0; j < batch.length; j++) {
           const srRec = batch[j]!;
           const det = outs[j];
-          if (!det) continue;
+          if (!det) {
+            markPayUnverified(srRec);
+            continue;
+          }
           const detState = typeof det.body?.contentState === 'string' ? det.body.contentState : undefined;
           if (detState === 'closed_posting' || (det.status === 200 && detState === 'soft_404')) {
             const dropIdx = collected.findIndex((c) => c.url.toLowerCase() === srRec.url.toLowerCase());
             if (dropIdx >= 0) collected.splice(dropIdx, 1);
             continue;
           }
-          // Keep the listing, but don't enrich it from a maintenance page.
-          if (detState === 'temporarily_unavailable') continue;
-          if (det.status !== 200 || det.body?.ok !== true) continue;
+          // Keep the listing, but don't enrich it from a maintenance page; its pay stays unverified.
+          if (detState === 'temporarily_unavailable' || det.status !== 200 || det.body?.ok !== true) {
+            markPayUnverified(srRec);
+            continue;
+          }
           const detHtml =
             typeof det.body.rawHtml === 'string' ? det.body.rawHtml : typeof det.body.html === 'string' ? det.body.html : '';
           const detMd = typeof det.body.markdown === 'string' ? det.body.markdown : '';
@@ -3069,9 +3277,7 @@ export async function executeJobsCall(params: {
         }
       }
     } else if (smartRecruitersPostingsToEnrich.length > 0 && budgetExhausted) {
-      for (const unenriched of smartRecruitersPostingsToEnrich) {
-        if (unenriched.pay === null) unverifiedPayUrls.add(unenriched.url.toLowerCase());
-      }
+      for (const unenriched of smartRecruitersPostingsToEnrich) markPayUnverified(unenriched);
     }
 
     const allowedCompanyTokens = new Set<string>();
@@ -3112,9 +3318,19 @@ export async function executeJobsCall(params: {
     ];
 
     const rankOut = callCoreWasm<{
-      finalIndices: Array<{ index: number; matchedOn: 'phrase' | 'all_tokens' | 'company_filter'; payUnknown?: boolean }>;
+      finalIndices: Array<{
+        index: number;
+        matchedOn: 'phrase' | 'all_tokens' | 'company_filter';
+        payUnknown?: boolean;
+        payCurrencyMismatch?: boolean;
+        remoteBasis?: string;
+        payVerified?: boolean;
+      }>;
       matchedTotal: number;
       payUnknownCount?: number;
+      payUnverifiedCount?: number;
+      payUnknownExcludedCount?: number;
+      notes?: string[] | null;
     }>('jobs_filter_and_rank', {
       collected,
       query,
@@ -3127,6 +3343,8 @@ export async function executeJobsCall(params: {
       ...(minBase !== undefined ? { minBase } : {}),
       minBaseMode,
       strictPay,
+      ...(payload.includeHybrid === true ? { includeHybrid: true } : {}),
+      payUnverifiedUrls: [...unverifiedPayUrls],
       ...(postedWithinDays !== undefined ? { postedWithinDays } : {}),
       limit,
       nowMs: Date.now(),
@@ -3136,12 +3354,16 @@ export async function executeJobsCall(params: {
       ...collected[ri.index]!,
       matchedOn: ri.matchedOn,
       ...(ri.payUnknown ? { payUnknown: true } : {}),
+      ...(ri.payCurrencyMismatch ? { payCurrencyMismatch: true } : {}),
+      ...(ri.remoteBasis ? { remoteBasis: ri.remoteBasis } : {}),
     }));
     const payUnknownCount = minBase !== undefined ? (rankOut.payUnknownCount ?? 0) : undefined;
-    const payUnverifiedCount =
-      minBase !== undefined && strictPay
-        ? collected.filter((c) => c.pay === null && unverifiedPayUrls.has(c.url.toLowerCase())).length
-        : 0;
+    const payUnverifiedCount = minBase !== undefined && strictPay ? (rankOut.payUnverifiedCount ?? 0) : 0;
+    const payUnknownExcludedCount = minBase !== undefined && strictPay ? (rankOut.payUnknownExcludedCount ?? 0) : 0;
+    // Go (`jobs.FilterAndRankJobs`) writes the filtering notes, e.g. how many postings strictPay excluded.
+    for (const n of rankOut.notes ?? []) {
+      if (!notes.includes(n)) notes.push(n);
+    }
     const responseTruncated = anyBoardTruncated || rankOut.matchedTotal > limit;
     const resolvedTopCursor = primaryNextCursor;
 
@@ -3167,23 +3389,83 @@ export async function executeJobsCall(params: {
     } else if (budgetExhausted && !notes.some((n) => n.includes('Scrape budget'))) {
       notes.push(`Scrape budget (${MAX_JOBS_TOTAL_SCRAPES}) exhausted before all candidate boards could be checked.`);
     }
-    if (payUnverifiedCount > 0 && !notes.some((n) => n.includes('pay not verified'))) {
-      notes.push(
-        `${payUnverifiedCount} matching posting(s) past the detail enrichment limit had pay not verified and were excluded under \`strictPay\`.`,
-      );
-    }
     if (candidateUrls.size === 0 && collected.length === 0 && domainsInput.length === 0) {
       // Only blame configuration when no search provider is configured; otherwise the search ran and matched nothing.
       const hasSearchProvider = Boolean(
         env?.SERPER_API_KEY || env?.BRAVE_API_KEY || env?.TAVILY_API_KEY || env?.SEARXNG_URL || env?.SEARCH,
       );
+      // When the search answered but found no board, the coverage reason (Go `atsDiscoveryReason`) says how many web
+      // results came back; this note only adds what to do next.
       notes.push(
         hasSearchProvider
           ? timeBudgetExhausted
             ? 'No ATS job boards were found within the time budget. Add `company` or `domains` to narrow the search.'
-            : 'The job-board search ran but matched no ATS boards for this query. Try a broader query, or add `company` or `domains`.'
-          : 'No ATS search results returned: no search provider is configured on the Hub (set SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL).',
+            : 'Try a broader or differently worded query, or add `company` or `domains` to check known boards directly.'
+          : 'No ATS search results returned: the job-board search backend is unavailable on this Hub.',
       );
+    }
+
+    // Honest coverage (Go `jobs.AssessJobsCoverage`): a zero count from boards that could not be read is `none`, not "no roles".
+    const remainingCandidateCount = remainingContinuation ? remainingContinuation.b.length + remainingContinuation.p.length : 0;
+    const boardSource = hasCompanyOrDomainScope
+      ? callCoreWasm<{ boardSource: string }>('jobs_board_source', {
+          boards: discoveredBoards,
+          guessedHit: Boolean(companyFilter) && !companyCareersHit && candidateUrls.size > 0,
+        }).boardSource
+      : '';
+    const coverageOut = callCoreWasm<{
+      coverage: 'none' | 'partial' | 'full';
+      complete: boolean;
+      reasons: string[] | null;
+      failure?: { ok: false; error: string; message: string; retryable: boolean };
+    }>(
+      'jobs_coverage',
+      {
+        postingsEvaluated: collected.length,
+        candidatesChecked: candidateUrls.size,
+        remainingCandidates: remainingCandidateCount,
+        boardStatuses: discoveredBoards.map((b) => b.boardStatus).filter((s): s is AtsBoardStatus => Boolean(s)),
+        timeBudgetExhausted,
+        budgetExhausted,
+        boardTruncated: anyBoardTruncated,
+        searchBackendUnavailable: searchAttempts > 0 && searchBackendFailures === searchAttempts,
+        boardSource,
+        atsSearchExpected: searchRan && !directFirstHit && !companyCareersHit,
+        searchWebHits,
+        sourceFailures,
+      },
+    );
+    if (coverageOut.failure) {
+      activeTracer?.setAttribute('edgefetch.jobs.mode', 'search');
+      return { status: 503, body: { ...coverageOut.failure } };
+    }
+    const coverageReasons = (coverageOut.reasons ?? []).filter((r) => !notes.includes(r));
+    if (coverageReasons.length > 0) notes.unshift(...coverageReasons);
+
+    // J4 (opt-in): Go plans the fallback search and shapes its hits into `unverifiedLeads`; this is only the search call.
+    let unverifiedLeads: unknown[] | undefined;
+    const jobsWarnings: string[] = [...sourceWarnings];
+    const fallbackPlan = callCoreWasm<{ run: boolean; query?: string; limit?: number }>('jobs_fallback_search_plan', {
+      enabled: payload.fallbackSearch === true,
+      coverage: coverageOut.coverage,
+      company: companyFilter,
+      query,
+      domains: domainsInput,
+    });
+    if (fallbackPlan.run && fallbackPlan.query) {
+      const sr = await params
+        .executeSearch({ query: fallbackPlan.query, maxResults: fallbackPlan.limit ?? 10 })
+        .catch(() => ({ status: 500, body: {} as Record<string, unknown> }));
+      const srResults = Array.isArray(sr.body?.results) ? (sr.body.results as unknown[]) : [];
+      const srProviderErrors = Array.isArray(sr.body?.providerErrors) ? (sr.body.providerErrors as unknown[]) : [];
+      if (sr.status !== 200 || sr.body?.ok === false || (srResults.length === 0 && srProviderErrors.length > 0)) {
+        jobsWarnings.push('search_backend_unavailable');
+        unverifiedLeads = [];
+      } else {
+        unverifiedLeads =
+          callCoreWasm<{ leads: unknown[] | null }>('jobs_unverified_leads', { hits: srResults, limit: fallbackPlan.limit ?? 10 })
+            .leads ?? [];
+      }
     }
 
     const boardsDiscoveredCount = discoveredBoards.filter((b) => b.boardStatus !== 'not_found' && Boolean(b.boardUrl)).length;
@@ -3205,13 +3487,15 @@ export async function executeJobsCall(params: {
         ok: true,
         query,
         ...(companyFilter ? { company: companyFilter } : {}),
-        ...(domainsInput.length > 0 ? { domains: domainsInput, discoveredBoards } : {}),
+        ...(domainsInput.length > 0 ? { domains: domainsInput, discoveredBoards } : discoveredBoards.length > 0 ? { discoveredBoards } : {}),
+        ...(boardSource ? { boardSource } : {}),
         ...(boardStartOffset > 0 ? { offset: boardStartOffset } : {}),
         ...(minBase !== undefined
           ? {
               minBaseMode,
               strictPay,
               payUnknownCount,
+              ...(payUnknownExcludedCount > 0 ? { payUnknownExcludedCount } : {}),
               ...(payUnverifiedCount > 0 ? { payUnverifiedCount } : {}),
             }
           : {}),
@@ -3226,10 +3510,14 @@ export async function executeJobsCall(params: {
             }
           : {}),
         sourcesUsed: [...sourcesUsed],
+        coverage: coverageOut.coverage,
+        complete: coverageOut.complete,
         count: finalJobs.length,
         candidatesChecked: candidateUrls.size,
         postingsEvaluated: collected.length,
         jobs: finalJobs,
+        ...(unverifiedLeads !== undefined ? { unverifiedLeads } : {}),
+        ...(jobsWarnings.length > 0 ? { warnings: jobsWarnings } : {}),
         ...(notes.length > 0 ? { notes } : {}),
       },
     };

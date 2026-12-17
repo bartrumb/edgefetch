@@ -3,7 +3,7 @@
 id: hathitrust
 name: HathiTrust Digital Library
 category: public-records
-description: "HathiTrust Bibliographic API (catalog.hathitrust.org/api/volumes) adapter for OCLC, ISBN, LCCN, ISSN, and Record IDs."
+description: HathiTrust Bibliographic API (catalog.hathitrust.org/api/volumes) adapter for OCLC, ISBN, LCCN, ISSN, and Record IDs.
 domains:
   - catalog.hathitrust.org
   - babel.hathitrust.org
@@ -11,10 +11,770 @@ auth_mode: pub
 min_interval_ms: 1000
 strict_robots: false
 exampleUrls:
-  - "https://catalog.hathitrust.org/api/volumes/brief/oclc/424023.json"
-  - "https://catalog.hathitrust.org/api/volumes/brief/isbn/9780030110405.json"
-  - "https://catalog.hathitrust.org/Record/000578050"
-
+  - https://catalog.hathitrust.org/api/volumes/brief/oclc/424023.json
+  - https://catalog.hathitrust.org/api/volumes/brief/isbn/9780030110405.json
+  - https://catalog.hathitrust.org/Record/000578050
+dsl: 2
+dslV2:
+  source:
+    kind: json
+  guard:
+    rejectJsonError: true
+    rejectWhen:
+      - fields:
+          - detail
+          - error
+        fieldTypes:
+          - string
+        op: matches
+        value: \S
+      - field: error
+        op: equals
+        value: "true"
+        fieldTypes:
+          - bool
+      - field: error
+        op: lenGte
+        num: 1
+        fieldTypes:
+          - array
+          - object
+      - field: errors
+        op: lenGte
+        num: 1
+        fieldTypes:
+          - string
+          - array
+          - object
+      - fields:
+          - message
+          - Message
+        fieldTypes:
+          - string
+          - number
+          - bool
+        op: matches
+        value: (?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication)
+    requireVars:
+      - hasRecordsOrItems
+      - hasEmittedRecs
+  collections:
+    bibRows:
+      objectEntries:
+        paths:
+          - records
+        keyField: _rk
+      limit: 25
+  vars:
+    emptyBlock:
+      literal: ""
+    rawRecCount:
+      lenOf: records
+      pathTypes:
+        - object
+      default: "0"
+    rawItemCount:
+      lenOf: items
+      pathTypes:
+        - array
+      default: "0"
+    totalCount:
+      steps:
+        - op: math
+          fn: add
+          args:
+            - "{rawRecCount}"
+            - "{rawItemCount}"
+    hasRecordsOrItems:
+      coalesceVars:
+        - totalCount
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^0$
+          to: ""
+    bibKeptCount:
+      lenOf: bibRows
+      pathTypes:
+        - array
+      default: "0"
+    volRecCapRaw:
+      steps:
+        - op: math
+          fn: sub
+          args:
+            - "25"
+            - "{bibKeptCount}"
+    volRecCap:
+      steps:
+        - op: math
+          fn: max
+          args:
+            - "0"
+            - "{volRecCapRaw}"
+    validVolLines:
+      paths:
+        - items
+      pathTypes:
+        - array
+      join: |+
+        
+      each:
+        coalesceVars:
+          - htid
+          - itemUrl
+        steps:
+          - op: when
+            when:
+              op: truthy
+            then: "1"
+            else: ""
+      eachVars:
+        htid:
+          paths:
+            - htid
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 80
+        itemUrl:
+          paths:
+            - itemURL
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+    validVolPrefixed:
+      template: |-
+        x
+        {validVolLines}
+      whenVars:
+        - validVolLines
+      default: x
+    validVolPlusOne:
+      coalesceVars:
+        - validVolPrefixed
+      steps:
+        - op: split
+          sep: |+
+            
+        - op: count
+    validVolCountRaw:
+      steps:
+        - op: math
+          fn: sub
+          args:
+            - "{validVolPlusOne}"
+            - "1"
+    volShownCount:
+      steps:
+        - op: math
+          fn: min
+          args:
+            - "25"
+            - "{validVolCountRaw}"
+    sumRecsCount:
+      steps:
+        - op: math
+          fn: add
+          args:
+            - "{bibKeptCount}"
+            - "{volShownCount}"
+    returnedCount:
+      steps:
+        - op: math
+          fn: min
+          args:
+            - "25"
+            - "{sumRecsCount}"
+    hasEmittedRecs:
+      coalesceVars:
+        - returnedCount
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^0$
+          to: ""
+    firstTitle:
+      paths:
+        - bibRows
+      pathTypes:
+        - array
+      limit: 1
+      each:
+        paths:
+          - titles[0]
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
+    docTitle:
+      coalesceVars:
+        - firstTitle
+      default: HathiTrust Digital Library Record
+    firstYear:
+      paths:
+        - bibRows
+      pathTypes:
+        - array
+      limit: 1
+      each:
+        paths:
+          - publishDates[0]
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+          - op: formatDate
+            date:
+              layouts:
+                - rfc3339
+                - isoDate
+                - isoDateTimeLocal
+                - mdy
+                - yyyymmdd
+                - humanDate
+              min: 1600-01-01
+              max: 2100-12-31
+              output: isoDate
+              onInvalid: keep
+          - op: regex
+            pattern: ^(?:\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?|(?:1[6-9]\d{2}|20\d{2}|2100))$
+  emit:
+    titleTemplate: "{docTitle}"
+    publishedTimeVar: firstYear
+    sections:
+      - arrayPath: bibRows
+        limit: 2
+        listStyle: none
+        itemVars:
+          rkClean:
+            paths:
+              - _rk
+            steps:
+              - op: plainField
+                maxChars: 32
+          pubYear:
+            paths:
+              - publishDates[0]
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  layouts:
+                    - rfc3339
+                    - isoDate
+                    - isoDateTimeLocal
+                    - mdy
+                    - yyyymmdd
+                    - humanDate
+                  min: 1600-01-01
+                  max: 2100-12-31
+                  output: isoDate
+                  onInvalid: keep
+              - op: regex
+                pattern: ^(?:\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?|(?:1[6-9]\d{2}|20\d{2}|2100))$
+          isbnsLines:
+            paths:
+              - isbns
+            pathTypes:
+              - array
+            limit: 4
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+                - op: replaceLiteral
+                  from: "-"
+                  to: ""
+                - op: replaceLiteral
+                  from: " "
+                  to: ""
+                - op: case
+                  case: upper
+                - op: regex
+                  pattern: ^(?:(?:978|979)\d{10}|\d{9}[\dX])$
+          oclcsLines:
+            paths:
+              - oclcs
+            pathTypes:
+              - array
+            limit: 4
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 24
+                - op: trim
+                - op: regex
+                  pattern: ^\d{1,12}$
+          lccnsLines:
+            paths:
+              - lccns
+            pathTypes:
+              - array
+            limit: 4
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+                - op: replaceLiteral
+                  from: " "
+                  to: ""
+                - op: case
+                  case: lower
+                - op: regex
+                  pattern: ^[a-z]{0,3}\d{6,12}(?:-\d+)?$
+          isbnsBadges:
+            coalesceVars:
+              - isbnsLines
+            markdownFormatted: true
+            steps:
+              - op: replaceLiteral
+                from: |+
+                  
+                to: "`, `"
+          oclcsBadges:
+            coalesceVars:
+              - oclcsLines
+            markdownFormatted: true
+            steps:
+              - op: replaceLiteral
+                from: |+
+                  
+                to: "`, `"
+          lccnsBadges:
+            coalesceVars:
+              - lccnsLines
+            markdownFormatted: true
+            steps:
+              - op: replaceLiteral
+                from: |+
+                  
+                to: "`, `"
+          bRec:
+            template: "- **Record ID**: `{rkClean}`"
+            markdownFormatted: true
+          bPub:
+            template: "- **Published**: {pubYear}"
+            whenVars:
+              - pubYear
+            markdownFormatted: true
+          bIsbn:
+            template: "- **ISBN**: `{isbnsBadges}`"
+            whenVars:
+              - isbnsBadges
+            markdownFormatted: true
+          bOclc:
+            template: "- **OCLC**: `{oclcsBadges}`"
+            whenVars:
+              - oclcsBadges
+            markdownFormatted: true
+          bLccn:
+            template: "- **LCCN**: `{lccnsBadges}`"
+            whenVars:
+              - lccnsBadges
+            markdownFormatted: true
+          bulletBlock:
+            markdownFormatted: true
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{bRec}"
+                  - "{bPub}"
+                  - "{bIsbn}"
+                  - "{bOclc}"
+                  - "{bLccn}"
+                sep: |+
+                  
+        itemTemplate: "{bulletBlock}"
+      - arrayPath: bibRows
+        limit: 25
+        collectLinkVars:
+          - recUrl
+        itemVars:
+          rk:
+            paths:
+              - _rk
+          recUrl:
+            paths:
+              - recordURL
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+          title:
+            paths:
+              - titles[0]
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          pubYear:
+            paths:
+              - publishDates[0]
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  layouts:
+                    - rfc3339
+                    - isoDate
+                    - isoDateTimeLocal
+                    - mdy
+                    - yyyymmdd
+                    - humanDate
+                  min: 1600-01-01
+                  max: 2100-12-31
+                  output: isoDate
+                  onInvalid: keep
+              - op: regex
+                pattern: ^(?:\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?|(?:1[6-9]\d{2}|20\d{2}|2100))$
+          isbnsLines:
+            paths:
+              - isbns
+            pathTypes:
+              - array
+            limit: 4
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+                - op: replaceLiteral
+                  from: "-"
+                  to: ""
+                - op: replaceLiteral
+                  from: " "
+                  to: ""
+                - op: case
+                  case: upper
+                - op: regex
+                  pattern: ^(?:(?:978|979)\d{10}|\d{9}[\dX])$
+          issnsLines:
+            paths:
+              - issns
+            pathTypes:
+              - array
+            limit: 4
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 24
+                - op: trim
+                - op: case
+                  case: upper
+                - op: regex
+                  pattern: ^\d{4}-?\d{3}[\dX]$
+                - op: replaceLiteral
+                  from: "-"
+                  to: ""
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})(\d{3}[\dX])$
+                  to: $1-$2
+          oclcsLines:
+            paths:
+              - oclcs
+            pathTypes:
+              - array
+            limit: 4
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 24
+                - op: trim
+                - op: regex
+                  pattern: ^\d{1,12}$
+          lccnsLines:
+            paths:
+              - lccns
+            pathTypes:
+              - array
+            limit: 4
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+                - op: replaceLiteral
+                  from: " "
+                  to: ""
+                - op: case
+                  case: lower
+                - op: regex
+                  pattern: ^[a-z]{0,3}\d{6,12}(?:-\d+)?$
+        itemBlockTemplate: "{emptyBlock}"
+        recordFields:
+          source: hathitrust
+          recordId: "{rk}"
+          title: "{title}"
+          url: "{recUrl}"
+          isbns: "{isbnsLines}"
+          issns: "{issnsLines}"
+          oclcs: "{oclcsLines}"
+          lccns: "{lccnsLines}"
+          publishDate: "{pubYear}"
+        recordTypes:
+          isbns:
+            type: array
+            sep: |+
+              
+          issns:
+            type: array
+            sep: |+
+              
+          oclcs:
+            type: array
+            sep: |+
+              
+          lccns:
+            type: array
+            sep: |+
+              
+      - heading: Volumes
+        arrayPath: items
+        limit: 25
+        limitAfterRequire: true
+        rowNumberVar: _volOrd
+        requireItemVar: hasHtidOrUrl
+        collectLinkVars:
+          - itemUrl
+        itemVars:
+          htid:
+            paths:
+              - htid
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          orig:
+            paths:
+              - orig
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          rights1:
+            paths:
+              - usRightsString
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          rights2:
+            paths:
+              - rightsCode
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          rights:
+            coalesceVars:
+              - rights1
+              - rights2
+            steps:
+              - op: plainField
+                maxChars: 80
+          lastUpd:
+            paths:
+              - lastUpdate
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  layouts:
+                    - rfc3339
+                    - isoDate
+                    - isoDateTimeLocal
+                    - mdy
+                    - yyyymmdd
+                    - humanDate
+                  min: 1600-01-01
+                  max: 2100-12-31
+                  output: isoDate
+                  onInvalid: keep
+              - op: regex
+                pattern: ^(?:\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?|(?:1[6-9]\d{2}|20\d{2}|2100))$
+          itemUrl:
+            paths:
+              - itemURL
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+          hasHtidOrUrl:
+            coalesceVars:
+              - htid
+              - itemUrl
+        columns:
+          - header: HTID
+            template: "{htid}"
+          - header: Institution
+            template: "{orig}"
+          - header: Rights
+            template: "{rights}"
+          - header: Updated
+            template: "{lastUpd}"
+          - header: URL
+            template: "{itemUrl}"
+        recordFields:
+          source: hathitrust
+          htid: "{htid}"
+          institution: "{orig}"
+          rights: "{rights}"
+          lastUpdate: "{lastUpd}"
+          url: "{itemUrl}"
+        recordTypes:
+          source:
+            steps:
+              - op: when
+                when:
+                  var: _volOrd
+                  op: lte
+                  valueVar: volRecCap
+                else: ""
+          htid:
+            steps:
+              - op: when
+                when:
+                  var: _volOrd
+                  op: lte
+                  valueVar: volRecCap
+                else: ""
+          institution:
+            steps:
+              - op: when
+                when:
+                  var: _volOrd
+                  op: lte
+                  valueVar: volRecCap
+                else: ""
+          rights:
+            steps:
+              - op: when
+                when:
+                  var: _volOrd
+                  op: lte
+                  valueVar: volRecCap
+                else: ""
+          lastUpdate:
+            steps:
+              - op: when
+                when:
+                  var: _volOrd
+                  op: lte
+                  valueVar: volRecCap
+                else: ""
+          url:
+            steps:
+              - op: when
+                when:
+                  var: _volOrd
+                  op: lte
+                  valueVar: volRecCap
+                else: ""
+    pagination:
+      totalVar: totalCount
+      returnedVar: returnedCount
+      cursorMode: offset
 routes:
   - match:
       hosts:
@@ -26,9 +786,6 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: pub
-    uses: legacy/hathitrust_json
-    justification: "Indexes dynamic-keyed HathiTrust Bibliographic API volumes/items maps; secondary /Record route lacks committed fixture."
-
   - match:
       hosts:
         - catalog.hathitrust.org
@@ -40,10 +797,8 @@ routes:
           minLen: 5
           maxLen: 20
     twin:
-      fetchUrl: "https://catalog.hathitrust.org/api/volumes/brief/recordnumber/{recordId}.json"
+      fetchUrl: https://catalog.hathitrust.org/api/volumes/brief/recordnumber/{recordId}.json
       kind: json
       accept: application/json
       maxBytes: 2097152
       auth_mode: pub
-    uses: legacy/hathitrust_json
-    justification: "Indexes dynamic-keyed HathiTrust Bibliographic API volumes/items maps; secondary /Record route lacks committed fixture."

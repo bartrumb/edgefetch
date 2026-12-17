@@ -1,0 +1,24 @@
+{
+  "adapterId": "primegov",
+  "mode": "twin",
+  "inputUrl": "https://okc.primegov.com/api/v2/PublicPortal/ListArchivedMeetings?year=2026",
+  "expectedFetchUrl": "https://okc.primegov.com/api/v2/PublicPortal/ListArchivedMeetings?year=2026",
+  "mockPayload": "[{\"id\":8101,\"title\":\"City Council Regular Meeting\",\"dateTime\":\"2026-10-13T08:30:00\",\"committeeName\":\"City Council\",\"agendaUrl\":\"https://okc.primegov.com/Portal/Meeting?meetingTemplateId=8101\"},{\"id\":8102,\"title\":\"Airport Trust\",\"dateTime\":\"2026-10-15T09:00:00\",\"committeeName\":\"Oklahoma City Airport Trust\"}]",
+  "expectTitleIncludes": "PrimeGov Meetings",
+  "expectMarkdownIncludes": [
+    "Airport Trust",
+    "2026-10-13T08:30:00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ]
+}

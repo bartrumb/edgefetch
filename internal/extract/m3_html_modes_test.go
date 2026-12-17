@@ -50,7 +50,7 @@ func TestM3XenForoExtractorAndPathExclusions(t *testing.T) {
 	if !strings.Contains(res.Markdown, "## Reply #1 — Bob (2026-03-11T00:00:00Z)") {
 		t.Fatalf("missing reply heading in markdown:\n%s", res.Markdown)
 	}
-	if !strings.Contains(res.Markdown, "> **Alice said:**") || !strings.Contains(res.Markdown, "> Check motor mounting bolt torque at 20 Nm.") {
+	if !strings.Contains(res.Markdown, "> Alice said:") || !strings.Contains(res.Markdown, "> Check motor mounting bolt torque at 20 Nm.") {
 		t.Fatalf("missing formatted quote block in markdown:\n%s", res.Markdown)
 	}
 	if strings.Contains(res.Markdown, "Click to expand...") {
@@ -339,7 +339,7 @@ func TestM3BodyMarkdownLinkInjectionAndBalancedParens(t *testing.T) {
 	}
 
 	// 3. xenforo-thread body link injection
-	xfHTML := `<!doctype html><html><body><div class="p-body-main">
+	xfHTML := `<!doctype html><html><body><h1 class="p-title-value">Links</h1><div class="p-body-main">
 		<article class="message message--post" data-author="Alice">
 			<div class="message-main"><div class="bbWrapper">
 				<p>Check <a href="https://example.com/a)[xss](https://evil.com/x)">Click</a> and <a href="https://example.com/ok">Bad ](https://evil.com/x)</a>.</p>
@@ -700,7 +700,7 @@ func TestM3Iteration7MetaCommentSkipping(t *testing.T) {
 	if strings.Contains(sramDoc.Markdown, "COMMENTED_OG") {
 		t.Fatalf("sram-docs markdown leaked COMMENTED_OG:\n%s", sramDoc.Markdown)
 	}
-	if !strings.Contains(sramDoc.Markdown, `REAL_OG \[xss\](https://evil.com)`) {
+	if !strings.Contains(sramDoc.Markdown, `REAL_OG \[xss\]\(https://evil.com)`) {
 		t.Fatalf("sram-docs markdown missing escaped REAL_OG:\n%s", sramDoc.Markdown)
 	}
 }
@@ -900,7 +900,7 @@ func TestM3Iteration9UnbalancedDocsForumsAndDirectAsideFooter(t *testing.T) {
 	if xfDoc2.ExtractorID != "xenforo-thread" {
 		t.Fatalf("expected xenforo-thread, got %q", xfDoc2.ExtractorID)
 	}
-	assertCleanBounded(t, "xf-quote-unbalanced", xfDoc2.Markdown, []string{"> **Alice said:**", "> Quoted", "> Unclosed quote div", "Actual reply body"}, nil)
+	assertCleanBounded(t, "xf-quote-unbalanced", xfDoc2.Markdown, []string{"> Alice said:", "> Quoted", "> Unclosed quote div", "Actual reply body"}, nil)
 
 	// (e) Probe 4.3e: balanced container with direct <aside> + <footer> must NOT truncate prematurely
 	balWithDirectAsideFooter := `<main><div id="tab-description"><p>BeforeFooter</p><aside class="callout">CalloutNote</aside><footer>InsideFooter</footer><p>AfterFooter</p></div></main>`
@@ -1098,10 +1098,6 @@ func TestM3SramDocsRejectsJSONAndHostileAngles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("url.Parse failed: %v", err)
 	}
-	noopMD := func(rawHTML, baseURL string) (string, []string) {
-		return "", nil
-	}
-
 	payloads := []string{
 		`{"title":"<<<<"}`,
 		"\ufeff  \n\t" + `{"title":"` + strings.Repeat("<", 35_000) + `","summary":"` + strings.Repeat(`<img src=x onerror=alert(1)>`, 1_500) + `"}`,
@@ -1111,13 +1107,7 @@ func TestM3SramDocsRejectsJSONAndHostileAngles(t *testing.T) {
 		"   <incomplete",
 	}
 	for i, raw := range payloads {
-		ctx := &htmlExtractContextDeclHTML{
-			rawHTML:  raw,
-			baseURL:  u.String(),
-			u:        u,
-			htmlToMD: noopMD,
-		}
-		if res := runSramDocsExtractorDeclHTML(ctx, "sram-docs"); res != nil {
+		if res := ApplyAdapterDSLV2HTML("sram-docs", raw, u.String()); res != nil {
 			t.Fatalf("case %d: expected nil on non-HTML/JSON payload, got %+v", i, res)
 		}
 		if res, ok := ApplyDeclarativeHTMLExtractor(raw, u.String(), "", nil); ok || res != nil {

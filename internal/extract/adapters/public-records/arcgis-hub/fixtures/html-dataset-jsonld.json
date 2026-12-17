@@ -1,0 +1,29 @@
+{
+  "adapterId": "arcgis-hub",
+  "mode": "html",
+  "inputUrl": "https://opendata.dc.gov/datasets/street-lights/about",
+  "mockPayload": "<!doctype html><html><head><title>Street Lights | Open Data DC</title><meta property=\"og:title\" content=\"Street Lights OG\"><meta name=\"description\" content=\"Meta description of street lights.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Open Data DC\"}</script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":[\"Dataset\"],\"name\":\"Street Lights <i>2026</i>\",\"description\":\"Every <b>street light</b> pole maintained by the city, with wattage and type.\"}</script></head><body><h1>Street Lights H1</h1><main id=\"main\"><h2>About this dataset</h2><p>Point locations of street light poles across all eight wards, refreshed nightly from the asset management system.</p><a href=\"/datasets/street-lights/explore\">Explore</a></main></body></html>",
+  "expectTitleIncludes": "Street Lights",
+  "expectMarkdownIncludes": [
+    "ArcGIS Hub",
+    "street light"
+  ],
+  "negativeCases": [
+    {
+      "name": "thin-hub-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>ArcGIS Hub</title></head><body><calcite-shell><div id=\"app\"></div></calcite-shell></body></html>"
+    },
+    {
+      "name": "page-not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1><main id=\"main\"><p>The page you requested could not be found on this ArcGIS Hub site.</p></main></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "thin-main-no-jsonld",
+      "payload": "<!doctype html><html><head><title>Data Portal | ArcGIS Hub</title></head><body><h1>City Data Portal</h1><main id=\"main\"><p>Explore our open data.</p></main></body></html>"
+    }
+  ]
+}

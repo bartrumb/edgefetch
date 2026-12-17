@@ -5,7 +5,7 @@ Centers for Medicare & Medicaid Services (CMS) DKAN metastore, datastore query, 
 
 - **ID:** `cms-data`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `data.cms.gov`
 
@@ -19,13 +19,17 @@ Centers for Medicare & Medicaid Services (CMS) DKAN metastore, datastore query, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cms-data#twin-0` | prefix: `/provider-data/api/` \| prefix: `/data-api/v1/` | `legacy/cms_data_json` ([wave2cHTFormatCMSDataJSON](../../../wave2c_health_transport.go#L659-L762)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-route CMS data API formatter with unfixtured secondary/HTML routes. |
-| `twin` | `cms-data#twin-1` | `/provider-data/dataset/{datasetId}` | `legacy/cms_data_json` ([wave2cHTFormatCMSDataJSON](../../../wave2c_health_transport.go#L659-L762)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-route CMS data API formatter with unfixtured secondary/HTML routes. |
-| `html` | `cms-data` | `*` | `legacy/cms_data_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: multi-route CMS data API formatter with unfixtured secondary/HTML routes. |
+| `twin` | `cms-data#twin-0` | prefix: `/provider-data/api/` \| prefix: `/data-api/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `cms-data#twin-1` | `/provider-data/dataset/{datasetId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `cms-data` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/data-api-rows.json`](./fixtures/data-api-rows.json)
+- [`fixtures/dataset-page.json`](./fixtures/dataset-page.json)
+- [`fixtures/datastore-query.json`](./fixtures/datastore-query.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cms-data

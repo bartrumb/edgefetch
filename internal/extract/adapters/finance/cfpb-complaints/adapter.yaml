@@ -12,6 +12,273 @@ exampleUrls:
   - "https://www.consumerfinance.gov/data-research/consumer-complaints/search/detail/3204968"
   - "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968"
 dsl: 2
+dslV2:
+  variants:
+    - when:
+        hasPath: hits.hits.1
+      extract:
+        guard:
+          rejectJsonError: true
+        source:
+          kind: json
+        emit:
+          titleTemplate: "CFPB Consumer Complaints"
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
+          sections:
+            - heading: Complaints
+              arrayPath: hits.hits
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: hasRow
+              itemVars:
+                cid:
+                  paths: [ _source.complaint_id, complaint_id, _id ]
+                  sliceMax: 32
+                  trim: true
+                company:
+                  paths: [ _source.company, company ]
+                  sliceMax: 200
+                  trim: true
+                product:
+                  paths: [ _source.product, product ]
+                  sliceMax: 160
+                  trim: true
+                subProduct:
+                  paths: [ _source.sub_product, sub_product ]
+                  sliceMax: 160
+                  trim: true
+                issue:
+                  paths: [ _source.issue, issue ]
+                  sliceMax: 200
+                  trim: true
+                subIssue:
+                  paths: [ _source.sub_issue, sub_issue ]
+                  sliceMax: 200
+                  trim: true
+                state:
+                  paths: [ _source.state, state ]
+                  sliceMax: 16
+                  trim: true
+                dateRec:
+                  paths: [ _source.date_received, date_received ]
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                resp:
+                  paths: [ _source.company_response, company_response ]
+                  sliceMax: 120
+                  trim: true
+                timely:
+                  paths: [ _source.timely, timely ]
+                  sliceMax: 24
+                  trim: true
+                narrative:
+                  paths: [ _source.complaint_what_happened, complaint_what_happened ]
+                  sliceMax: 2000
+                  trim: true
+                hasRow:
+                  coalesceVars: [ cid, company, issue ]
+              columns:
+                - header: ID
+                  template: "{cid}"
+                - header: Company
+                  template: "{company}"
+                - header: Product
+                  template: "{product}"
+                - header: Issue
+                  template: "{issue}"
+                - header: Received
+                  template: "{dateRec}"
+              recordFields:
+                source: cfpb-complaints
+                complaintId: "{cid}"
+                company: "{company}"
+                product: "{product}"
+                subProduct: "{subProduct}"
+                issue: "{issue}"
+                subIssue: "{subIssue}"
+                state: "{state}"
+                dateReceived: "{dateRec}"
+                companyResponse: "{resp}"
+                timely: "{timely}"
+                narrative: "{narrative}"
+          pagination:
+            totalPath: hits.total.value
+            totalFromCollection: true
+
+    - when:
+        nonEmptyArray: hits.hits
+      extract:
+        guard:
+          rejectJsonError: true
+          requireVars: [ hasRow ]
+        source:
+          kind: json
+        vars:
+          cid:
+            paths: [ hits.hits.0._source.complaint_id, hits.hits.0.complaint_id, hits.hits.0._id ]
+            sliceMax: 32
+            trim: true
+          company:
+            paths: [ hits.hits.0._source.company, hits.hits.0.company ]
+            sliceMax: 200
+            trim: true
+          product:
+            paths: [ hits.hits.0._source.product, hits.hits.0.product ]
+            sliceMax: 160
+            trim: true
+          subProduct:
+            paths: [ hits.hits.0._source.sub_product, hits.hits.0.sub_product ]
+            sliceMax: 160
+            trim: true
+          productLine:
+            template: "{product} ({subProduct})"
+            whenVars: [ product, subProduct ]
+            fallbackVar: product
+          issue:
+            paths: [ hits.hits.0._source.issue, hits.hits.0.issue ]
+            sliceMax: 200
+            trim: true
+          subIssue:
+            paths: [ hits.hits.0._source.sub_issue, hits.hits.0.sub_issue ]
+            sliceMax: 200
+            trim: true
+          issueLine:
+            template: "{issue} — {subIssue}"
+            whenVars: [ issue, subIssue ]
+            fallbackVar: issue
+          state:
+            paths: [ hits.hits.0._source.state, hits.hits.0.state ]
+            sliceMax: 16
+            trim: true
+          dateRec:
+            paths: [ hits.hits.0._source.date_received, hits.hits.0.date_received ]
+            steps:
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+          resp:
+            paths: [ hits.hits.0._source.company_response, hits.hits.0.company_response ]
+            sliceMax: 120
+            trim: true
+          timely:
+            paths: [ hits.hits.0._source.timely, hits.hits.0.timely ]
+            sliceMax: 24
+            trim: true
+          narrative:
+            paths: [ hits.hits.0._source.complaint_what_happened, hits.hits.0.complaint_what_happened ]
+            sliceMax: 2000
+            trim: true
+            markdownFormatted: true
+          hasRow:
+            coalesceVars: [ cid, company, issue ]
+        emit:
+          titleTemplate: "CFPB Complaint #{cid} — {company}"
+          titleWhenVar: company
+          titleFallbackTemplate: "CFPB Complaint #{cid}"
+          descriptionVar: issue
+          publishedTimeVar: dateRec
+          bullets:
+            - label: Complaint ID
+              template: "`{cid}`"
+              whenVar: cid
+            - label: Company
+              template: "{company}"
+              whenVar: company
+            - label: Product
+              template: "{productLine}"
+              whenVar: product
+            - label: Issue
+              template: "{issueLine}"
+              whenVar: issue
+            - label: State
+              template: "{state}"
+              whenVar: state
+            - label: Date Received
+              template: "{dateRec}"
+              whenVar: dateRec
+            - label: Company Response
+              template: "{resp}"
+              whenVar: resp
+            - label: Timely Response
+              template: "{timely}"
+              whenVar: timely
+          sections:
+            - heading: Narrative
+              textVar: narrative
+              whenVar: narrative
+          recordFields:
+            source: cfpb-complaints
+            complaintId: "{cid}"
+            company: "{company}"
+            product: "{product}"
+            subProduct: "{subProduct}"
+            issue: "{issue}"
+            subIssue: "{subIssue}"
+            state: "{state}"
+            dateReceived: "{dateRec}"
+            companyResponse: "{resp}"
+            timely: "{timely}"
+            narrative: "{narrative}"
+          pagination:
+            totalPath: hits.total.value
+            defaultTotal: 1
+
+    - when:
+        hasPath: id
+      extract:
+        guard:
+          rejectJsonError: true
+          requireFields: [ id, title ]
+        source:
+          kind: json
+        vars:
+          id:
+            paths: [ id ]
+            sliceMax: 120
+            trim: true
+          title:
+            paths: [ title ]
+            sliceMax: 256
+            trim: true
+          summary:
+            paths: [ summary ]
+            sliceMax: 1000
+            trim: true
+          desc:
+            paths: [ summary ]
+            sliceMax: 280
+            trim: true
+          updatedAt:
+            paths: [ updatedAt ]
+            steps:
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          publishedTimeVar: updatedAt
+          linksVars: [ requestUrl ]
+          bullets:
+            - label: Record ID
+              template: "`{id}`"
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
+          bodyVar: summary
+          recordFields:
+            source: cfpb-complaints
+            id: "{id}"
+            title: "{title}"
+            summary: "{summary}"
+            updatedAt: "{updatedAt}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
 
 routes:
   - match:
@@ -34,273 +301,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      variants:
-        - when:
-            hasPath: hits.hits.1
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            emit:
-              titleTemplate: "CFPB Consumer Complaints"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
-              sections:
-                - heading: Complaints
-                  arrayPath: hits.hits
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasRow
-                  itemVars:
-                    cid:
-                      paths: [ _source.complaint_id, complaint_id, _id ]
-                      sliceMax: 32
-                      trim: true
-                    company:
-                      paths: [ _source.company, company ]
-                      sliceMax: 200
-                      trim: true
-                    product:
-                      paths: [ _source.product, product ]
-                      sliceMax: 160
-                      trim: true
-                    subProduct:
-                      paths: [ _source.sub_product, sub_product ]
-                      sliceMax: 160
-                      trim: true
-                    issue:
-                      paths: [ _source.issue, issue ]
-                      sliceMax: 200
-                      trim: true
-                    subIssue:
-                      paths: [ _source.sub_issue, sub_issue ]
-                      sliceMax: 200
-                      trim: true
-                    state:
-                      paths: [ _source.state, state ]
-                      sliceMax: 16
-                      trim: true
-                    dateRec:
-                      paths: [ _source.date_received, date_received ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    resp:
-                      paths: [ _source.company_response, company_response ]
-                      sliceMax: 120
-                      trim: true
-                    timely:
-                      paths: [ _source.timely, timely ]
-                      sliceMax: 24
-                      trim: true
-                    narrative:
-                      paths: [ _source.complaint_what_happened, complaint_what_happened ]
-                      sliceMax: 2000
-                      trim: true
-                    hasRow:
-                      coalesceVars: [ cid, company, issue ]
-                  columns:
-                    - header: ID
-                      template: "{cid}"
-                    - header: Company
-                      template: "{company}"
-                    - header: Product
-                      template: "{product}"
-                    - header: Issue
-                      template: "{issue}"
-                    - header: Received
-                      template: "{dateRec}"
-                  recordFields:
-                    source: cfpb-complaints
-                    complaintId: "{cid}"
-                    company: "{company}"
-                    product: "{product}"
-                    subProduct: "{subProduct}"
-                    issue: "{issue}"
-                    subIssue: "{subIssue}"
-                    state: "{state}"
-                    dateReceived: "{dateRec}"
-                    companyResponse: "{resp}"
-                    timely: "{timely}"
-                    narrative: "{narrative}"
-              pagination:
-                totalPath: hits.total.value
-                totalFromCollection: true
-
-        - when:
-            nonEmptyArray: hits.hits
-          extract:
-            guard:
-              rejectJsonError: true
-              requireVars: [ hasRow ]
-            source:
-              kind: json
-            vars:
-              cid:
-                paths: [ hits.hits.0._source.complaint_id, hits.hits.0.complaint_id, hits.hits.0._id ]
-                sliceMax: 32
-                trim: true
-              company:
-                paths: [ hits.hits.0._source.company, hits.hits.0.company ]
-                sliceMax: 200
-                trim: true
-              product:
-                paths: [ hits.hits.0._source.product, hits.hits.0.product ]
-                sliceMax: 160
-                trim: true
-              subProduct:
-                paths: [ hits.hits.0._source.sub_product, hits.hits.0.sub_product ]
-                sliceMax: 160
-                trim: true
-              productLine:
-                template: "{product} ({subProduct})"
-                whenVars: [ product, subProduct ]
-                fallbackVar: product
-              issue:
-                paths: [ hits.hits.0._source.issue, hits.hits.0.issue ]
-                sliceMax: 200
-                trim: true
-              subIssue:
-                paths: [ hits.hits.0._source.sub_issue, hits.hits.0.sub_issue ]
-                sliceMax: 200
-                trim: true
-              issueLine:
-                template: "{issue} \u2014 {subIssue}"
-                whenVars: [ issue, subIssue ]
-                fallbackVar: issue
-              state:
-                paths: [ hits.hits.0._source.state, hits.hits.0.state ]
-                sliceMax: 16
-                trim: true
-              dateRec:
-                paths: [ hits.hits.0._source.date_received, hits.hits.0.date_received ]
-                steps:
-                  - op: formatDate
-                    date:
-                      output: isoDateKeepTime
-              resp:
-                paths: [ hits.hits.0._source.company_response, hits.hits.0.company_response ]
-                sliceMax: 120
-                trim: true
-              timely:
-                paths: [ hits.hits.0._source.timely, hits.hits.0.timely ]
-                sliceMax: 24
-                trim: true
-              narrative:
-                paths: [ hits.hits.0._source.complaint_what_happened, hits.hits.0.complaint_what_happened ]
-                sliceMax: 2000
-                trim: true
-                markdownFormatted: true
-              hasRow:
-                coalesceVars: [ cid, company, issue ]
-            emit:
-              titleTemplate: "CFPB Complaint #{cid} \u2014 {company}"
-              titleWhenVar: company
-              titleFallbackTemplate: "CFPB Complaint #{cid}"
-              descriptionVar: issue
-              publishedTimeVar: dateRec
-              bullets:
-                - label: Complaint ID
-                  template: "`{cid}`"
-                  whenVar: cid
-                - label: Company
-                  template: "{company}"
-                  whenVar: company
-                - label: Product
-                  template: "{productLine}"
-                  whenVar: product
-                - label: Issue
-                  template: "{issueLine}"
-                  whenVar: issue
-                - label: State
-                  template: "{state}"
-                  whenVar: state
-                - label: Date Received
-                  template: "{dateRec}"
-                  whenVar: dateRec
-                - label: Company Response
-                  template: "{resp}"
-                  whenVar: resp
-                - label: Timely Response
-                  template: "{timely}"
-                  whenVar: timely
-              sections:
-                - heading: Narrative
-                  textVar: narrative
-                  whenVar: narrative
-              recordFields:
-                source: cfpb-complaints
-                complaintId: "{cid}"
-                company: "{company}"
-                product: "{product}"
-                subProduct: "{subProduct}"
-                issue: "{issue}"
-                subIssue: "{subIssue}"
-                state: "{state}"
-                dateReceived: "{dateRec}"
-                companyResponse: "{resp}"
-                timely: "{timely}"
-                narrative: "{narrative}"
-              pagination:
-                totalPath: hits.total.value
-                defaultTotal: 1
-
-        - when:
-            hasPath: id
-          extract:
-            guard:
-              rejectJsonError: true
-              requireFields: [ id, title ]
-            source:
-              kind: json
-            vars:
-              id:
-                paths: [ id ]
-                sliceMax: 120
-                trim: true
-              title:
-                paths: [ title ]
-                sliceMax: 256
-                trim: true
-              summary:
-                paths: [ summary ]
-                sliceMax: 1000
-                trim: true
-              desc:
-                paths: [ summary ]
-                sliceMax: 280
-                trim: true
-              updatedAt:
-                paths: [ updatedAt ]
-                steps:
-                  - op: formatDate
-                    date:
-                      output: isoDateKeepTime
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: desc
-              publishedTimeVar: updatedAt
-              linksVars: [ requestUrl ]
-              bullets:
-                - label: Record ID
-                  template: "`{id}`"
-                - label: Updated
-                  template: "{updatedAt}"
-                  whenVar: updatedAt
-              bodyVar: summary
-              recordFields:
-                source: cfpb-complaints
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
   - match:
       hosts:
@@ -313,273 +313,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      variants:
-        - when:
-            hasPath: hits.hits.1
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            emit:
-              titleTemplate: "CFPB Consumer Complaints"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
-              sections:
-                - heading: Complaints
-                  arrayPath: hits.hits
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasRow
-                  itemVars:
-                    cid:
-                      paths: [ _source.complaint_id, complaint_id, _id ]
-                      sliceMax: 32
-                      trim: true
-                    company:
-                      paths: [ _source.company, company ]
-                      sliceMax: 200
-                      trim: true
-                    product:
-                      paths: [ _source.product, product ]
-                      sliceMax: 160
-                      trim: true
-                    subProduct:
-                      paths: [ _source.sub_product, sub_product ]
-                      sliceMax: 160
-                      trim: true
-                    issue:
-                      paths: [ _source.issue, issue ]
-                      sliceMax: 200
-                      trim: true
-                    subIssue:
-                      paths: [ _source.sub_issue, sub_issue ]
-                      sliceMax: 200
-                      trim: true
-                    state:
-                      paths: [ _source.state, state ]
-                      sliceMax: 16
-                      trim: true
-                    dateRec:
-                      paths: [ _source.date_received, date_received ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    resp:
-                      paths: [ _source.company_response, company_response ]
-                      sliceMax: 120
-                      trim: true
-                    timely:
-                      paths: [ _source.timely, timely ]
-                      sliceMax: 24
-                      trim: true
-                    narrative:
-                      paths: [ _source.complaint_what_happened, complaint_what_happened ]
-                      sliceMax: 2000
-                      trim: true
-                    hasRow:
-                      coalesceVars: [ cid, company, issue ]
-                  columns:
-                    - header: ID
-                      template: "{cid}"
-                    - header: Company
-                      template: "{company}"
-                    - header: Product
-                      template: "{product}"
-                    - header: Issue
-                      template: "{issue}"
-                    - header: Received
-                      template: "{dateRec}"
-                  recordFields:
-                    source: cfpb-complaints
-                    complaintId: "{cid}"
-                    company: "{company}"
-                    product: "{product}"
-                    subProduct: "{subProduct}"
-                    issue: "{issue}"
-                    subIssue: "{subIssue}"
-                    state: "{state}"
-                    dateReceived: "{dateRec}"
-                    companyResponse: "{resp}"
-                    timely: "{timely}"
-                    narrative: "{narrative}"
-              pagination:
-                totalPath: hits.total.value
-                totalFromCollection: true
-
-        - when:
-            nonEmptyArray: hits.hits
-          extract:
-            guard:
-              rejectJsonError: true
-              requireVars: [ hasRow ]
-            source:
-              kind: json
-            vars:
-              cid:
-                paths: [ hits.hits.0._source.complaint_id, hits.hits.0.complaint_id, hits.hits.0._id ]
-                sliceMax: 32
-                trim: true
-              company:
-                paths: [ hits.hits.0._source.company, hits.hits.0.company ]
-                sliceMax: 200
-                trim: true
-              product:
-                paths: [ hits.hits.0._source.product, hits.hits.0.product ]
-                sliceMax: 160
-                trim: true
-              subProduct:
-                paths: [ hits.hits.0._source.sub_product, hits.hits.0.sub_product ]
-                sliceMax: 160
-                trim: true
-              productLine:
-                template: "{product} ({subProduct})"
-                whenVars: [ product, subProduct ]
-                fallbackVar: product
-              issue:
-                paths: [ hits.hits.0._source.issue, hits.hits.0.issue ]
-                sliceMax: 200
-                trim: true
-              subIssue:
-                paths: [ hits.hits.0._source.sub_issue, hits.hits.0.sub_issue ]
-                sliceMax: 200
-                trim: true
-              issueLine:
-                template: "{issue} \u2014 {subIssue}"
-                whenVars: [ issue, subIssue ]
-                fallbackVar: issue
-              state:
-                paths: [ hits.hits.0._source.state, hits.hits.0.state ]
-                sliceMax: 16
-                trim: true
-              dateRec:
-                paths: [ hits.hits.0._source.date_received, hits.hits.0.date_received ]
-                steps:
-                  - op: formatDate
-                    date:
-                      output: isoDateKeepTime
-              resp:
-                paths: [ hits.hits.0._source.company_response, hits.hits.0.company_response ]
-                sliceMax: 120
-                trim: true
-              timely:
-                paths: [ hits.hits.0._source.timely, hits.hits.0.timely ]
-                sliceMax: 24
-                trim: true
-              narrative:
-                paths: [ hits.hits.0._source.complaint_what_happened, hits.hits.0.complaint_what_happened ]
-                sliceMax: 2000
-                trim: true
-                markdownFormatted: true
-              hasRow:
-                coalesceVars: [ cid, company, issue ]
-            emit:
-              titleTemplate: "CFPB Complaint #{cid} \u2014 {company}"
-              titleWhenVar: company
-              titleFallbackTemplate: "CFPB Complaint #{cid}"
-              descriptionVar: issue
-              publishedTimeVar: dateRec
-              bullets:
-                - label: Complaint ID
-                  template: "`{cid}`"
-                  whenVar: cid
-                - label: Company
-                  template: "{company}"
-                  whenVar: company
-                - label: Product
-                  template: "{productLine}"
-                  whenVar: product
-                - label: Issue
-                  template: "{issueLine}"
-                  whenVar: issue
-                - label: State
-                  template: "{state}"
-                  whenVar: state
-                - label: Date Received
-                  template: "{dateRec}"
-                  whenVar: dateRec
-                - label: Company Response
-                  template: "{resp}"
-                  whenVar: resp
-                - label: Timely Response
-                  template: "{timely}"
-                  whenVar: timely
-              sections:
-                - heading: Narrative
-                  textVar: narrative
-                  whenVar: narrative
-              recordFields:
-                source: cfpb-complaints
-                complaintId: "{cid}"
-                company: "{company}"
-                product: "{product}"
-                subProduct: "{subProduct}"
-                issue: "{issue}"
-                subIssue: "{subIssue}"
-                state: "{state}"
-                dateReceived: "{dateRec}"
-                companyResponse: "{resp}"
-                timely: "{timely}"
-                narrative: "{narrative}"
-              pagination:
-                totalPath: hits.total.value
-                defaultTotal: 1
-
-        - when:
-            hasPath: id
-          extract:
-            guard:
-              rejectJsonError: true
-              requireFields: [ id, title ]
-            source:
-              kind: json
-            vars:
-              id:
-                paths: [ id ]
-                sliceMax: 120
-                trim: true
-              title:
-                paths: [ title ]
-                sliceMax: 256
-                trim: true
-              summary:
-                paths: [ summary ]
-                sliceMax: 1000
-                trim: true
-              desc:
-                paths: [ summary ]
-                sliceMax: 280
-                trim: true
-              updatedAt:
-                paths: [ updatedAt ]
-                steps:
-                  - op: formatDate
-                    date:
-                      output: isoDateKeepTime
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: desc
-              publishedTimeVar: updatedAt
-              linksVars: [ requestUrl ]
-              bullets:
-                - label: Record ID
-                  template: "`{id}`"
-                - label: Updated
-                  template: "{updatedAt}"
-                  whenVar: updatedAt
-              bodyVar: summary
-              recordFields:
-                source: cfpb-complaints
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
 htmlRoutes:
   - id: cfpb-complaints
@@ -589,5 +322,48 @@ htmlRoutes:
         - consumerfinance.gov
       pathPrefix: /data-research/consumer-complaints/
       exactSegments: false
-    uses: legacy/cfpb_complaints_html
-    justification: "Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Treasury, and FDIC."
+    mode: dsl_v2
+    # Was legacy/cfpb_complaints_html (the shared money / gov portal fallback): h1 > og:title > <title> (a negative or
+    # error-separator title rejects), up to 20 sorted <dl> facts, og:description > description and up to
+    # 8 paragraphs of 20+ characters; one record and link for the page.
+    dslV2:
+      defaults:
+        source:
+          kind: html
+          html:
+            dlKv: { dl: { css: dl } }
+            selectAll: { paras: { css: "main p, article p, section p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } } }
+        collections:
+          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, limit: 8 }
+          facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 20 }
+        vars:
+          h1: { cssText: [ "h1" ], sliceMax: 240 }
+          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
+          docTitle: { cssText: [ "title" ], sliceMax: 240 }
+          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+          # The chosen title and the <title> element (each line) must not read as an error, block or
+          # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+          titleChk:
+            template: "{title}\n{docTitle}"
+            steps:
+              - { op: rejectNegativeTitle }
+          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 800 }
+          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+          factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+          content: { coalesceVars: [ factCount, paraCount, desc ] }
+          one: { literal: "1" }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          sections:
+            - { arrayPath: facts, itemVars: { v: { paths: [ value ], sliceMax: 300 } }, itemTemplate: "**{key}**: {v}" }
+            - { textVar: desc }
+            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 800 } }, itemBlockTemplate: "{para}" }
+          recordFields: { source: cfpb-complaints, title: "{title}", url: "{requestUrl}" }
+          linkTemplates: [ "{requestUrl}" ]
+          pagination: { totalVar: one, returnedVar: one }
+      variants:
+        - { when: { urlContains: "/error.aspx" }, extract: { guard: { never: true } } }
+        - when: { probeContains: [ "<" ] }
+          extract:
+            guard: { rejectNegativeShell: true, rejectWafProbe: true, requireVars: [ title, titleChk, content ] }

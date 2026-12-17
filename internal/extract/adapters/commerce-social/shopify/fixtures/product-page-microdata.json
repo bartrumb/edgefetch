@@ -1,0 +1,27 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-night-lamp",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Night Lamp</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"></head><body><div itemscope itemtype=\"http://schema.org/Product\"><h1 itemprop=\"name\">Lumo Night Lamp</h1><div itemprop=\"offers\" itemscope itemtype=\"http://schema.org/Offer\"><meta itemprop=\"price\" content=\"19.95\"><meta itemprop=\"priceCurrency\" content=\"GBP\"><link itemprop=\"availability\" href=\"http://schema.org/InStock\"></div></div></body></html>",
+  "expectTitleIncludes": "Lumo Night Lamp",
+  "expectMarkdownIncludes": [
+    "| Lumo Night Lamp | - | GBP 19.95 | In Stock |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

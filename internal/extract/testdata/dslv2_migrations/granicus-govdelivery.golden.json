@@ -1,0 +1,51 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Winter Snow Operations Update",
+      "description": "City of Evanston winter snow operations public bulletin.",
+      "publishedTime": "2026-11-24",
+      "markdown": "# Winter Snow Operations Update\n\n- **Platform**: Granicus GovDelivery\n- **Date**: 2026-11-24\n- **Sender**: City of Evanston • 2026-11-24\n\n## Bulletin\n\nPublic Works crews are prepared for winter snow clearing operations across municipal arterials and neighborhood routes.\n\n[Snow Route Map](https://www.cityofevanston.org/snow)",
+      "links": [
+        "https://www.cityofevanston.org/snow"
+      ],
+      "records": [
+        {
+          "date": "2026-11-24",
+          "source": "granicus-govdelivery",
+          "title": "Winter Snow Operations Update",
+          "url": "https://content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-406-not-acceptable",
+    "ok": false
+  }
+]

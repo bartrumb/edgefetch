@@ -1,0 +1,25 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://acme.eightfold.ai/api/pcsx/search?domain=acme.example&query=data&start=0",
+  "expectedFetchUrl": "https://acme.eightfold.ai/api/pcsx/search?domain=acme.example&query=data&start=0",
+  "mockPayload": "{\"data\":{\"count\":1,\"positions\":[{\"id\":31,\"name\":\"Data Scientist\",\"department\":\"AI\",\"locations\":[\"Seattle, WA\"],\"postedTs\":1762000000},{\"id\":32,\"name\":\"Data Engineer\",\"department\":\"AI\",\"locations\":[\"Seattle, WA\"]}]}}",
+  "expectTitleIncludes": "Open Positions",
+  "expectMarkdownIncludes": [
+    "Data Scientist",
+    "Data Engineer"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "positions-missing",
+      "payload": "{\"data\":{\"count\":0}}"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "fcc-ecfs",
+  "mode": "twin",
+  "inputUrl": "https://publicapi.fcc.gov/ecfs/filings?proceedings.name=26-252&limit=4",
+  "expectedFetchUrl": "https://publicapi.fcc.gov/ecfs/filings?proceedings.name=26-252&limit=4",
+  "mockPayload": "{\"filing\":[{\"id_submission\":\"26110100001\",\"submissiontype\":{\"description\":\"REPLY TO COMMENTS\",\"short\":\"REPLY\"},\"filingstatus\":{\"description\":\"DISSEMINATED\"},\"filers\":[{\"name\":\"Rural Carriers Association\"},{\"name\":\"Northern Plains Telephone Co.\"}],\"proceedings\":[{\"name\":\"26-252\",\"description_display\":\"Legacy voice transition\",\"bureau_name\":\"Wireline Competition Bureau\"},{\"name\":\"17-84\"}],\"date_disseminated\":\"2026-11-20T10:00:00.000Z\",\"text_data\":\"Reply comments | supporting rural reliability benchmarks.\",\"documents\":[{\"src\":\"https://www.fcc.gov/ecfs/document/26110100001-1/1\"},{\"src\":\"/ecfs/document/26110100001-2/1\"}]},{\"id_submission\":\"26110100002\",\"submissiontype\":{\"short\":\"COMMENT\"},\"filers\":[{\"name\":\"A. Resident\"}],\"proceedings\":[{\"name\":\"26-252\"}],\"date_disseminated\":\"2026-11-29T15:30:00.000Z\"},{\"submissiontype\":{\"short\":\"NO ID\"}},{\"id_submission\":\"26110100003\",\"date_disseminated\":\"2026-11-25T08:00:00.000Z\"}],\"aggregations\":{\"total\":41}}",
+  "expectTitleIncludes": "FCC ECFS Filings",
+  "expectMarkdownIncludes": [
+    "Rural Carriers Association; Northern Plains Telephone Co.",
+    "2026-11-29"
+  ]
+}

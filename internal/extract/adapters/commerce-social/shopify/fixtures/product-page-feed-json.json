@@ -1,0 +1,29 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/en/products/lumo-floor-lamp",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Floor Lamp</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><meta property=\"og:price:currency\" content=\"usd\"></head><body><script id=\"ProductJson-main\" type=\"application/json\">{\"product\": {\"id\": 778, \"title\": \"Lumo Floor Lamp\", \"body_html\": \"<p>Tall.<\\/p>\", \"handle\": \"lumo floor-lamp\", \"vendor\": \"Lumo\", \"product_type\": \"Lamps\", \"tags\": \"floor, tall \", \"updated_at\": \"2025-02-03T00:00:00Z\", \"published_at\": \"soon\", \"options\": [{\"name\": \"Size\", \"values\": [\"S\", \"M\"]}, {\"name\": \"Title\", \"values\": [\"Default Title\"]}], \"images\": [{\"id\": 5, \"src\": \"https://cdn.shopify.com/s/files/1/0001/m.jpg\", \"variant_ids\": [12]}, {\"id\": 6, \"src\": \"https://cdn.shopify.com/s/files/1/0001/s.jpg\", \"variant_ids\": []}, {\"id\": 6, \"src\": \"http://cdn.example.com/plain.png\"}, {\"url\": \"https://cdn.shopify.com/s/files/1/0001/third.jpg\"}], \"variants\": [{\"id\": 11, \"title\": \"S\", \"sku\": \"FL-S\", \"price\": \"1,249.50\", \"compare_at_price\": \"\", \"image_id\": 6, \"option1\": \"S\"}, {\"id\": 12, \"title\": \"M\", \"sku\": \"FL-M\", \"price\": \"99.5\", \"compare_at_price\": \"120\", \"option1\": \"M\"}]}}</script></body></html>",
+  "expectTitleIncludes": "Lumo Floor Lamp",
+  "expectMarkdownIncludes": [
+    "- **Tags**: floor, tall",
+    "| S | `FL-S` | $1249.50 | - | - |",
+    "| M | `FL-M` | $99.50 | $120.00 | - |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ Official Walmart Affiliate/IO API product lookup only (zero HTML scraping of wal
 
 - **ID:** `walmart`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `walmart.com`, `www.walmart.com`, `developer.api.walmart.com`
 
@@ -18,11 +18,12 @@ Official Walmart Affiliate/IO API product lookup only (zero HTML scraping of wal
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `walmart#twin-0` | `/ip/{itemId}` \| `/ip/{slug}/{itemId}` | `legacy/walmart_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Affiliate API missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
-| `twin` | `walmart#twin-1` | hosts: `developer.api.walmart.com`, prefix: `/api-proxy/` | `legacy/walmart_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Affiliate API missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
+| `twin` | `walmart#twin-0` | `/ip/{itemId}` \| `/ip/{slug}/{itemId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `walmart#twin-1` | hosts: `developer.api.walmart.com`, prefix: `/api-proxy/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-items-list.json`](./fixtures/api-items-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

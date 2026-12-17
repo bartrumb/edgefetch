@@ -744,9 +744,42 @@ function isExemptPathDisjointExactClaim(ownerA, ownerB, exactDom) {
   return APPROVED_PATH_DISJOINT_EXACT_EXEMPTIONS.has(`${pair}:${exactDom}`);
 }
 
+// Shared route spec (PRIMITIVES-RFC P35). The messages are Go's SharedRouteDSLV2Err* constants
+// (internal/extract/shared_route_spec.go); internal/extract/testdata/shared_route_spec_validation_cases.json pins both.
+export const SHARED_ROUTE_DSLV2_ERRORS = Object.freeze({
+  needsDsl2: 'top-level dslV2 shared by routes requires dsl: 2',
+  unused:
+    'top-level dslV2 is not inherited by any route (a route inherits it when it sets none of extract, dslV2 or uses)',
+});
+
+/** Reports whether a manifest's top-level dslV2 is the shared spec of its routes[] / htmlRoutes[] (Go: manifestSharesRouteDSLV2). */
+export function manifestSharesRouteDslV2(m) {
+  return Boolean(
+    m &&
+      m.dslV2 !== undefined &&
+      ((Array.isArray(m.routes) && m.routes.length > 0) || (Array.isArray(m.htmlRoutes) && m.htmlRoutes.length > 0)) &&
+      !m.match &&
+      !m.twin &&
+      m.extract === undefined &&
+      m.uses === undefined &&
+      m.params === undefined &&
+      m.justification === undefined,
+  );
+}
+
+/** Reports whether a route sets none of extract, dslV2 or uses, so it inherits the shared spec (Go: routeInheritsSharedDSLV2). */
+export function routeInheritsSharedDslV2(r) {
+  return Boolean(r) && r.extract === undefined && r.dslV2 === undefined && r.uses === undefined;
+}
+
+/** Reports whether an htmlRoute is `mode: "dsl_v2"` with no inline dslV2 or uses, so it inherits the shared spec (Go: htmlRouteInheritsSharedDSLV2). */
+export function htmlRouteInheritsSharedDslV2(hr) {
+  return Boolean(hr) && hr.mode === 'dsl_v2' && hr.dslV2 === undefined && hr.uses === undefined;
+}
+
 const SCHEMA_KEYS = {
   manifest: new Set([
-    'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'hashRoutes', 'exampleUrls',
+    'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'hashRoutes', 'completeOutput', 'exampleUrls',
     'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'max_concurrent', 'strict_robots', 'detect_only',
     'dsl', 'dslV2', 'uses', 'params', 'justification',
     'match', 'twin', 'extract', 'routes', 'htmlRoutes', 'catalog',
@@ -771,13 +804,13 @@ const SCHEMA_KEYS = {
   hostMap: new Set(['param', 'exact', 'stripWww', 'suffixSubdomain']),
   scanSegment: new Set([
     'afterLiteral', 'lastOrBeforeLiteral', 'scanLast', 'param', 'charset',
-    'stripPrefix', 'stripSuffix', 'minLen', 'maxLen', 'transform',
+    'stripPrefix', 'requirePrefix', 'stripSuffix', 'minLen', 'maxLen', 'transform',
   ]),
   splitOnSegment: new Set(['delimiter', 'leftParam', 'leftMinSegs', 'afterLiteral', 'rightParam', 'tailParam']),
   derivedParam: new Set(['fromParam', 'transform']),
   twin: new Set([
     'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept',
-    'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl', 'companion',
+    'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl', 'notFoundText', 'companion',
     'requires_page_key_opt_in', 'auth_mode',
   ]),
   detectOnly: new Set([
@@ -1153,6 +1186,12 @@ function validateTwin(manifest, twin, ctxPath) {
       throw new Error(`${ctxPath}.fallbackFetchUrl: must stay on the same host as fetchUrl ("${fb}")`);
     }
   }
+  if (twin.notFoundText !== undefined) {
+    const t = twin.notFoundText;
+    if (typeof t !== 'string' || !t.trim() || Buffer.byteLength(t) > 128) {
+      throw new Error(`${ctxPath}.notFoundText: must be a text of 1..128 bytes`);
+    }
+  }
   if (twin.companion !== undefined) {
     // A text document spliced into a twin body that lacks intoField (mirrors Go validateDeclarativeManifest). Its host passes
     // the same H7 cross-domain allowlist as fetchUrl below.
@@ -1357,6 +1396,9 @@ function validateManifestInner(m, fileLabel, meta) {
   if (m.hashRoutes !== undefined && typeof m.hashRoutes !== 'boolean') {
     throw new Error(`${fileLabel}.hashRoutes: must be boolean`);
   }
+  if (m.completeOutput !== undefined && typeof m.completeOutput !== 'boolean') {
+    throw new Error(`${fileLabel}.completeOutput: must be boolean`);
+  }
   if (m.strict_robots !== undefined && typeof m.strict_robots !== 'boolean') {
     throw new Error(`${fileLabel}.strict_robots: must be boolean`);
   }
@@ -1379,8 +1421,11 @@ function validateManifestInner(m, fileLabel, meta) {
     }
   }
 
+  // A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec
+  // (PRIMITIVES-RFC P35), not the single-route shorthand. Go: manifestSharesRouteDSLV2.
+  const sharedRouteSpec = manifestSharesRouteDslV2(m);
   const singleImplCount =
-    Number(m.extract !== undefined) + Number(m.dslV2 !== undefined) + Number(m.uses !== undefined);
+    Number(m.extract !== undefined) + Number(m.dslV2 !== undefined && !sharedRouteSpec) + Number(m.uses !== undefined);
   const hasSingle = Boolean(
     m.match || m.twin || singleImplCount > 0 || m.params !== undefined || m.justification !== undefined,
   );
@@ -1421,11 +1466,31 @@ function validateManifestInner(m, fileLabel, meta) {
       });
     }
   }
+  if (sharedRouteSpec) {
+    if (m.dsl !== 2) {
+      throw new Error(`${fileLabel}: ${SHARED_ROUTE_DSLV2_ERRORS.needsDsl2}`);
+    }
+    const usedByTwin = Array.isArray(m.routes) && m.routes.some((r) => routeInheritsSharedDslV2(r));
+    const usedByHtml = Array.isArray(m.htmlRoutes) && m.htmlRoutes.some((hr) => htmlRouteInheritsSharedDslV2(hr));
+    if (!usedByTwin && !usedByHtml) {
+      throw new Error(`${fileLabel}: ${SHARED_ROUTE_DSLV2_ERRORS.unused}`);
+    }
+    validateDslV2Spec(m.dslV2, `${fileLabel}.dslV2`, assertAllowedKeys, 0, meta);
+  }
   for (const [i, r] of (m.routes ?? []).entries()) {
     const rPath = `${fileLabel}.routes[${i}]`;
     assertAllowedKeys(r, SCHEMA_KEYS.route, rPath);
     const implCount =
       Number(r.extract !== undefined) + Number(r.dslV2 !== undefined) + Number(r.uses !== undefined);
+    if (implCount === 0 && sharedRouteSpec) {
+      // Inherits the manifest's shared dslV2 (validated once above).
+      validateMatch(r.match, `${rPath}.match`);
+      validateTwin(m, r.twin, `${rPath}.twin`);
+      if (r.params !== undefined || r.justification !== undefined) {
+        throw new Error(`${rPath}: params/justification require uses`);
+      }
+      continue;
+    }
     if (implCount === 0) {
       throw new Error(`${rPath}: must specify one of extract, dslV2, or uses`);
     }
@@ -1497,9 +1562,15 @@ function validateManifestInner(m, fileLabel, meta) {
       }
       if (hr.mode === 'dsl_v2') {
         if (hr.dslV2 === undefined) {
-          throw new Error(`${hrPath}.dslV2: required when mode is "dsl_v2"`);
+          if (!sharedRouteSpec) {
+            throw new Error(`${hrPath}.dslV2: required when mode is "dsl_v2"`);
+          }
+          if (hr.params !== undefined || hr.justification !== undefined) {
+            throw new Error(`${hrPath}: params/justification require uses`);
+          }
+        } else {
+          validateDslV2Spec(hr.dslV2, `${hrPath}.dslV2`, assertAllowedKeys, 0, meta);
         }
-        validateDslV2Spec(hr.dslV2, `${hrPath}.dslV2`, assertAllowedKeys, 0, meta);
       } else if (hr.dslV2 !== undefined) {
         throw new Error(`${hrPath}.dslV2: requires mode: "dsl_v2"`);
       }

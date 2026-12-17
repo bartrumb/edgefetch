@@ -21,7 +21,7 @@ Extracts barcode, brand, Nutri-Score, NOVA group, ingredients, and nutrition fac
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- openfoodfacts

@@ -1,0 +1,19 @@
+{
+  "adapterId": "state-sos-business",
+  "mode": "html",
+  "inputUrl": "https://search.sunbiz.org/Inquiry/CorporationSearch/SearchResultDetail?inquirytype=EntityName&entityId=P19000012345",
+  "mockPayload": "<!doctype html><html><head><title>Detail by Entity Name - SUNSHINE MOBILITY CORP</title></head><body><h1>SUNSHINE MOBILITY CORP</h1><table><tr><td>Document Number:</td><td>P19000012345</td></tr><tr><td>Status:</td><td>ACTIVE</td></tr><tr><td>Date Filed:</td><td>02/14/2019</td></tr></table><dl><dt>State:</dt><dd>FL</dd></dl><main><p>Annual reports filed timely for 2024, 2025, and 2026 in good standing.</p></main></body></html>",
+  "expectTitleIncludes": "SUNSHINE MOBILITY CORP",
+  "expectMarkdownIncludes": [
+    "P19000012345",
+    "ACTIVE",
+    "Annual reports filed timely"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

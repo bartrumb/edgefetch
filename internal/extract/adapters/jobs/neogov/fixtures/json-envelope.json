@@ -1,0 +1,31 @@
+{
+  "adapterId": "neogov",
+  "mode": "twin",
+  "inputUrl": "https://www.governmentjobs.com/api/careers/examplecity/jobs?page=1",
+  "expectedFetchUrl": "https://www.governmentjobs.com/api/careers/examplecity/jobs?page=1",
+  "mockPayload": "{\"agencyName\":\"City of Exampleville\",\"TotalCount\":40,\"Jobs\":[{\"title\":\"Civil Engineer II\",\"department\":\"Public Works\",\"location\":\"Exampleville, CA\",\"jobType\":\"Full Time\",\"postedDate\":\"2026-11-20T08:00:00\",\"url\":\"/careers/examplecity/jobs/101/civil-engineer\"},{\"jobTitle\":\"Senior Librarian\",\"agency\":\"Library Services\",\"city\":\"Northside\",\"openingDate\":\"11/18/2026\",\"jobUrl\":\"https://www.governmentjobs.com/careers/examplecity/jobs/102\"},{\"Title\":\"Library Assistant | Part-Time\",\"Department\":\"Library Services\",\"Location\":\"Main Branch\",\"JobType\":\"Part Time\",\"PostedDate\":\"Nov 3, 2026\"},{\"title\":\"Careers\"},\"not-an-object\",{\"title\":\"<b>Park Ranger</b>\",\"location\":\"North Park\",\"postedDate\":\"soon\",\"url\":\"http://insecure.example.gov/jobs/7\"},{\"title\":\"\",\"jobTitle\":\"Water Treatment Operator\",\"agency\":\"\",\"department\":\"Utilities\",\"postedDate\":\"January 5, 2026\"}]}",
+  "expectTitleIncludes": "City of Exampleville",
+  "expectMarkdownIncludes": [
+    "Civil Engineer II",
+    "Senior Librarian",
+    "Water Treatment Operator"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "api-error",
+      "status": 200,
+      "payload": "{\"error\":\"Agency not found\",\"message\":\"Unknown agency\"}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-jobs",
+      "payload": "{\"agencyName\":\"City of Exampleville\",\"jobs\":[],\"totalCount\":0}"
+    }
+  ]
+}

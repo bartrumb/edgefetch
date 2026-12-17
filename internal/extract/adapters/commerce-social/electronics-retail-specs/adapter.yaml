@@ -3,7 +3,7 @@
 id: electronics-retail-specs
 name: US Electronics Retailers Spec Extractor
 category: commerce-social
-description: "Extracts structured Product JSON-LD and technical specification tables for Newegg, B&H Photo Video, and Micro Center."
+description: Extracts structured Product JSON-LD and technical specification tables for Newegg, B&H Photo Video, and Micro Center.
 domains:
   - newegg.com
   - www.newegg.com
@@ -15,12 +15,691 @@ auth_mode: html
 min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
-  - "https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d-raphael-am5-42ghz-8-core-boxed-processor-heatsink-not-included"
-  - "https://www.bhphotovideo.com/c/product/1791390-REG/sony_ilce7m4_b.html"
-
+  - https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d-raphael-am5-42ghz-8-core-boxed-processor-heatsink-not-included
+  - https://www.bhphotovideo.com/c/product/1791390-REG/sony_ilce7m4_b.html
 htmlRoutes:
   - id: electronics-retail-specs
     match:
       exactSegments: false
-    uses: legacy/electronics_retail_specs_html
-    justification: "Extracts Newegg/Micro Center/B&H spec matrices with typed MPN/UPC check-digit validation."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsonLd:
+            prods:
+              types:
+                - Product
+                - ProductGroup
+                - IndividualProduct
+          selectAll:
+            mcRaw:
+              css: div.spec-body
+              maxItems: 40
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+          tables:
+            tSpec:
+              css: "table.tech-specs, #specs table, .product-specs table, table.specs, table"
+              headers:
+                - k
+                - v
+              maxRows: 60
+          dlKv:
+            dlSpec:
+              css: dl
+              normalizeKeys: false
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe:
+          - challenge-platform
+          - errors.edgesuite.net
+          - just a moment...
+        requireVars:
+          - shellOk
+        fallbackUnlessVars:
+          - name
+      collections:
+        validProds:
+          arrayPath: prods
+          filter:
+            all:
+              - field: name
+                op: truthy
+          limit: 1
+        offs:
+          arrayPath: validProds.0.offers
+          asArray: true
+        mcRows:
+          arrayPath: mcRaw
+          filter:
+            all:
+              - field: txt
+                op: matches
+                value: ^[A-Za-z0-9][A-Za-z0-9\s/&().#-]{1,64}:\s+.+$
+        tblRows:
+          arrayPath: tSpec
+          filter:
+            all:
+              - field: k
+                op: truthy
+              - field: v
+                op: truthy
+        dlRows:
+          objectEntries:
+            paths:
+              - dlSpec
+            keyField: k
+            valueField: v
+          filter:
+            all:
+              - field: k
+                op: truthy
+              - field: v
+                op: truthy
+        specList:
+          arrayPaths:
+            - mcRows
+            - tblRows
+            - dlRows
+      vars:
+        shellOk:
+          literal: "1"
+        ldName:
+          paths:
+            - validProds.0.name
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        ldDesc:
+          paths:
+            - validProds.0.description
+          steps:
+            - op: plainField
+              maxChars: 1200
+        ldBrand:
+          paths:
+            - validProds.0.brand.name
+            - validProds.0.brand
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldSku:
+          paths:
+            - validProds.0.sku
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMpn:
+          paths:
+            - validProds.0.mpn
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPartNum:
+          paths:
+            - validProds.0.partNumber
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPid:
+          paths:
+            - validProds.0.productID
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMaterial:
+          paths:
+            - validProds.0.material
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldColor:
+          paths:
+            - validProds.0.color
+          steps:
+            - op: plainField
+              maxChars: 80
+        g13:
+          paths:
+            - validProds.0.gtin13
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g12:
+          paths:
+            - validProds.0.gtin12
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g14:
+          paths:
+            - validProds.0.gtin14
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g8:
+          paths:
+            - validProds.0.gtin8
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g0:
+          paths:
+            - validProds.0.gtin
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        ldGtin:
+          coalesceVars:
+            - g13
+            - g12
+            - g14
+            - g8
+            - g0
+        ldDims:
+          literal: ""
+        offCurRaw:
+          paths:
+            - offs.0.priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: match
+              pattern: ^[A-Z]{3}$
+        offCur:
+          coalesceVars:
+            - offCurRaw
+          default: USD
+        offPriceRaw:
+          paths:
+            - offs.0.price
+            - offs.0.lowPrice
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                not: true
+                value: "-"
+              else: ""
+            - op: regex
+              mode: capture
+              pattern: (\d+(?:,\d{3})*(?:\.\d+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lte
+                    num: 1000000
+              else: ""
+            - op: formatNumber
+              number:
+                decimals: 2
+        ldPrice:
+          coalesceVars:
+            - offPriceRaw
+        ldCurrency:
+          coalesceVars:
+            - offCur
+          whenVars:
+            - ldPrice
+        ldAvail:
+          paths:
+            - offs.0.availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: ^https?://schema\.org/
+              to: ""
+            - op: trimPrefix
+              prefix: /
+            - op: lookup
+              ignoreCase: true
+              map:
+                instock: InStock
+                in_stock: InStock
+                outofstock: OutOfStock
+                out_of_stock: OutOfStock
+                preorder: PreOrder
+                pre_order: PreOrder
+                backorder: BackOrder
+                limitedavailability: LimitedAvailability
+                discontinued: Discontinued
+                onlineonly: OnlineOnly
+                instoreonly: InStoreOnly
+        nSpecs:
+          lenOf: specList
+        hasSpecs:
+          coalesceVars:
+            - nSpecs
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        domName:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          whenVars:
+            - hasSpecs
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        domDesc:
+          metaKeys:
+            - description
+          whenVars:
+            - domName
+          steps:
+            - op: plainField
+              maxChars: 800
+        name:
+          coalesceVars:
+            - ldName
+            - domName
+        desc:
+          coalesceVars:
+            - ldDesc
+            - domDesc
+        brand:
+          coalesceVars:
+            - ldBrand
+        sku:
+          coalesceVars:
+            - ldSku
+        mpn:
+          coalesceVars:
+            - ldMpn
+        productID:
+          coalesceVars:
+            - ldPid
+        gtin:
+          coalesceVars:
+            - ldGtin
+        price:
+          coalesceVars:
+            - ldPrice
+        currency:
+          coalesceVars:
+            - ldCurrency
+        avail:
+          coalesceVars:
+            - ldAvail
+        material:
+          coalesceVars:
+            - ldMaterial
+        color:
+          coalesceVars:
+            - ldColor
+        dims:
+          coalesceVars:
+            - ldDims
+        skuCode:
+          template: "`{sku}`"
+          whenVars:
+            - sku
+          markdownFormatted: true
+        mpnDiff:
+          coalesceVars:
+            - mpn
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{mpn}"
+              else: ""
+        mpnCode:
+          template: "`{mpnDiff}`"
+          whenVars:
+            - mpnDiff
+          markdownFormatted: true
+        pidDiff:
+          coalesceVars:
+            - productID
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{productID}"
+              else: ""
+        pidCode:
+          template: "`{pidDiff}`"
+          whenVars:
+            - pidDiff
+          markdownFormatted: true
+        gtinCode:
+          template: "`{gtin}`"
+          whenVars:
+            - gtin
+          markdownFormatted: true
+        priceBullet:
+          template: "{price} {currency}"
+          whenVars:
+            - price
+            - currency
+        cappedSpecRecs:
+          coalesceVars:
+            - nSpecs
+          default: "0"
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "24"
+        recCount:
+          coalesceVars:
+            - cappedSpecRecs
+          steps:
+            - op: math
+              fn: add
+              args:
+                - .
+                - "1"
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: SKU
+            template: "{skuCode}"
+            whenVar: sku
+          - label: MPN
+            template: "{mpnCode}"
+            whenVar: mpnDiff
+          - label: Product ID
+            template: "{pidCode}"
+            whenVar: pidDiff
+          - label: GTIN
+            template: "{gtinCode}"
+            whenVar: gtin
+          - label: Price
+            template: "{priceBullet}"
+            whenVar: priceBullet
+          - label: Availability
+            template: "{avail}"
+            whenVar: avail
+          - label: Material
+            template: "{material}"
+            whenVar: material
+          - label: Color
+            template: "{color}"
+            whenVar: color
+          - label: Dimensions
+            template: "{dims}"
+            whenVar: dims
+        bodyVar: desc
+        sections:
+          - singleObjectPath: .
+            recordFields:
+              source: electronics-retail-specs
+              type: product
+              name: "{name}"
+              url: "{requestUrl}"
+              brand: "{brand}"
+              sku: "{sku}"
+              mpn: "{mpn}"
+              productID: "{productID}"
+              gtin: "{gtin}"
+              price: "{price}"
+              currency: "{currency}"
+              availability: "{avail}"
+              material: "{material}"
+              color: "{color}"
+              dimensions: "{dims}"
+          - heading: Technical Specifications
+            arrayPath: specList
+            limit: 60
+            recordLimit: 24
+            requireItemVar: rowOk
+            itemVars:
+              kCol:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 480
+                  - op: regex
+                    mode: capture
+                    pattern: ^([A-Za-z0-9][A-Za-z0-9\s/&().#-]{1,64}):\s+.+$
+                    group: 1
+                  - op: plainField
+                    maxChars: 100
+              vCol:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 480
+                  - op: regex
+                    mode: capture
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9\s/&().#-]{1,64}:\s+(.+)$
+                    group: 1
+                  - op: plainField
+                    maxChars: 400
+              kTbl:
+                paths:
+                  - k
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              vTbl:
+                paths:
+                  - v
+                steps:
+                  - op: plainField
+                    maxChars: 400
+              skRaw:
+                coalesceVars:
+                  - kCol
+                  - kTbl
+              sk:
+                coalesceVars:
+                  - skRaw
+                steps:
+                  - op: when
+                    when:
+                      op: lenLte
+                      num: 80
+                    else: ""
+              sv:
+                coalesceVars:
+                  - vCol
+                  - vTbl
+              rowOk:
+                template: "1"
+                whenVars:
+                  - sk
+                  - sv
+            columns:
+              - header: Specification
+                template: "{sk}"
+              - header: Value
+                template: "{sv}"
+            recordFields:
+              type: spec
+              name: "{sk}"
+              value: "{sv}"
+        linksVars:
+          - requestUrl
+        pagination:
+          totalVar: recCount
+          returnedVar: recCount
+      fallback:
+        dsl: 2
+        source:
+          kind: html
+          html:
+            jsonLd:
+              pages:
+                types:
+                  - WebPage
+                  - ItemPage
+            selectAll:
+              paras:
+                css: main p, section p, p
+                maxItems: 8
+                fields:
+                  t:
+                    cssText:
+                      - :scope
+        guard:
+          requireVars:
+            - wpName
+            - wpHasIdOrDesc
+        vars:
+          wpName:
+            paths:
+              - pages.0.name
+            steps:
+              - op: plainField
+                maxChars: 240
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - product details
+                  - item details
+                  - store
+                  - missing key
+                  - invalid key
+                  - invalid api key
+                  - autozone
+                  - home depot
+                  - lowe's
+                  - wayfair
+                  - micro center
+                  - harbor freight
+          wpId:
+            paths:
+              - pages.0.identifier
+            steps:
+              - op: plainField
+                maxChars: 96
+          wpIdCode:
+            template: "`{wpId}`"
+            whenVars:
+              - wpId
+            markdownFormatted: true
+          wpDesc:
+            paths:
+              - pages.0.description
+            steps:
+              - op: plainField
+                maxChars: 1000
+          wpHasIdOrDesc:
+            coalesceVars:
+              - wpId
+              - wpDesc
+          paraText:
+            paths:
+              - paras
+            each:
+              paths:
+                - t
+              steps:
+                - op: plainField
+                  maxChars: 600
+                - op: when
+                  when:
+                    op: lenGte
+                    num: 12
+                  else: ""
+            join: |+
+              
+
+          wpBody:
+            template: "{wpDesc}"
+            steps:
+              - op: joinNonEmpty
+                sep: |+
+                  
+
+                values:
+                  - "{wpDesc}"
+                  - "{paraText}"
+        emit:
+          titleTemplate: "{wpName}"
+          descriptionVar: wpDesc
+          bullets:
+            - label: Identifier
+              template: "{wpIdCode}"
+              whenVar: wpId
+          bodyVar: wpBody
+          linksVars:
+            - requestUrl
+          recordFields:
+            source: electronics-retail-specs
+            name: "{wpName}"
+            url: "{requestUrl}"
+            identifier: "{wpId}"
+            description: "{wpDesc}"
+          pagination:
+            defaultTotal: 1
+dsl: 2

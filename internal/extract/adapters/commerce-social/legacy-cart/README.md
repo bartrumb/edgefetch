@@ -5,7 +5,7 @@ Extracts OpenCart, nopCommerce, Shift4Shop, and Volusion product JSON-LD, Microd
 
 - **ID:** `legacy-cart`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.eurekagolf.co.uk`, `www.sturdybuiltonline.com`, `www.cctvcamerapros.com`
@@ -20,11 +20,13 @@ Extracts OpenCart, nopCommerce, Shift4Shop, and Volusion product JSON-LD, Microd
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `legacy-cart` | `*` | `legacy/legacy_cart_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:html-select-all` — Multi-platform legacy cart HTML engine (Volusion, 3dcart/Shift4Shop, OpenCart, Zen Cart, osCommerce). |
+| `html` | `legacy-cart` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/opencart-page.json`](./fixtures/opencart-page.json)
+- [`fixtures/volusion-page.json`](./fixtures/volusion-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- legacy-cart

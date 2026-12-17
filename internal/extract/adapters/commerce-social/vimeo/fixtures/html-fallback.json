@@ -1,0 +1,29 @@
+{
+  "adapterId": "vimeo",
+  "mode": "html",
+  "inputUrl": "https://vimeo.com/channels/staffpicks/76979871",
+  "mockPayload": "<!doctype html><html><head><title>Mountain Light Time-Lapse on Vimeo</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\",\"name\":\"Mountain Light Time-Lapse\",\"description\":\"4K alpine twilight time-lapse filmed across the Dolomites.\",\"author\":{\"name\":\"Alpine Studio\"},\"uploadDate\":\"2026-09-14T18:00:00Z\",\"duration\":\"PT3M42S\",\"embedUrl\":\"https://player.vimeo.com/video/76979871\"}</script></head><body><h1>Mountain Light Time-Lapse</h1></body></html>",
+  "expectTitleIncludes": "Mountain Light Time-Lapse",
+  "expectMarkdownIncludes": [
+    "Alpine Studio",
+    "PT3M42S",
+    "https://player.vimeo.com/video/76979871"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -26,8 +26,154 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 524288
-    uses: legacy/cms_hpt_txt
-    justification: "Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps."
+    dslV2:
+      guard:
+        rejectAnyProbe:
+          - _cf_chl_opt
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        requireVars:
+          - firstStanza
+        rejectWafProbe: true
+      source:
+        kind: text
+        text:
+          mode: keyValue
+          rejectHtmlSoft404: true
+          lines:
+            commentPrefixes:
+              - "#"
+            keyCase: lower
+            allowKeys:
+              - location-name
+              - hospital-name
+              - source-page-url
+              - mrf-url
+              - contact-name
+              - contact-email
+              - last-updated
+            blocks: blank
+            newBlockOnRepeat:
+              - location-name
+      collections:
+        stanzas:
+          arrayPath: blocks
+          filter:
+            any:
+              - fields:
+                  - location-name
+                  - mrf-url
+                  - source-page-url
+                  - hospital-name
+                op: truthy
+      vars:
+        firstStanza:
+          paths:
+            - stanzas[0].hospital-name
+            - stanzas[0].location-name
+            - stanzas[0].mrf-url
+            - stanzas[0].source-page-url
+        firstLoc:
+          paths:
+            - stanzas[0].hospital-name
+            - stanzas[0].location-name
+        stanzaCount:
+          steps:
+            - op: count
+              path: stanzas
+        recordCount:
+          steps:
+            - op: math
+              fn: min
+              args:
+                - "{stanzaCount}"
+                - "25"
+      emit:
+        titleTemplate: "{firstLoc} — CMS HPT Index"
+        titleWhenVar: firstLoc
+        titleFallbackTemplate: CMS Hospital Price Transparency (cms-hpt.txt)
+        bullets:
+          - label: Locations Listed
+            template: "{stanzaCount}"
+        sections:
+          - arrayPath: stanzas
+            limit: 50
+            recordLimit: 25
+            keepEmptyRecordFields: true
+            itemVars:
+              loc:
+                paths:
+                  - location-name
+                  - hospital-name
+                fallbackTemplate: "-"
+              mrf:
+                paths:
+                  - mrf-url
+                steps:
+                  - op: resolveUrl
+              src:
+                paths:
+                  - source-page-url
+                steps:
+                  - op: resolveUrl
+              mrfCell:
+                template: "[MRF]({mrf})"
+                whenVars:
+                  - mrf
+                markdownFormatted: true
+              srcCell:
+                template: "[Source]({src})"
+                whenVars:
+                  - src
+                markdownFormatted: true
+              contactName:
+                paths:
+                  - contact-name
+              contactEmail:
+                paths:
+                  - contact-email
+              lastUpdated:
+                paths:
+                  - last-updated
+            collectLinkVars:
+              - mrf
+              - src
+            columns:
+              - header: Location
+                template: "{loc}"
+              - header: MRF URL
+                template: "{mrfCell}"
+                emptyValue: "-"
+              - header: Source Page
+                template: "{srcCell}"
+                emptyValue: "-"
+              - header: Contact
+                template: "{contactEmail}"
+                emptyValue: "-"
+            recordFields:
+              locationName: "{loc}"
+              mrfUrl: "{mrf}"
+              sourcePageUrl: "{src}"
+              contactName: "{contactName}"
+              contactEmail: "{contactEmail}"
+              lastUpdated: "{lastUpdated}"
+        pagination:
+          totalVar: stanzaCount
+          returnedVar: recordCount
   - match:
       pathSuffix: standardcharges.json
     twin:
@@ -79,5 +225,118 @@ htmlRoutes:
   - id: cms-price-transparency
     match:
       exactSegments: false
-    uses: legacy/cms_price_transparency_html
-    justification: "Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          h1:
+            cssText:
+              - h1
+          ogTitle:
+            metaKeys:
+              - og:title
+          docTitle:
+            cssText:
+              - title
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
+          desc:
+            metaKeys:
+              - description
+          body:
+            cssHtmlToMd:
+              - main
+              - article
+              - body
+          # A page that publishes prices links to its file. News and guides only write the words below.
+          _file:
+            regexExtract:
+              source: raw
+              pattern: (?i)<a\s(?:[^<>]{0,400}\s)?(href\s*=\s*["']?(?:(?:https?:)?//transparency-in-coverage\.[a-z0-9-]+\.|(?:(?:(?:https?:)?//[^/"'<>\s]+)?/)?(?:[^/:"'<>\s][^:"'<>\s]*)?(?:cms-hpt\.txt|mrfdownload/|(?:standard[-_]?charges?|machine[-_]?readable|shoppable[-_]?services?|mrf)[^"'<>\s]*\.(?:csv|json|xlsx?|xml|zip))))
+          mrfLinks:
+            paths:
+              - anchors[*]
+            each:
+              template: "{href}"
+              whenVars:
+                - text
+              steps:
+                - op: resolveUrl
+                - op: regex
+                  pattern: (?i)cms-hpt\.txt|standardcharges|transparency
+            dedupe: {}
+            limit: 25
+            join: |+
+              
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe:
+            - var dd=
+            - var dd =
+            - dd={'rt'
+            - captcha-delivery.com
+            - please enable js and disable any ad blocker
+            - cf-mitigated
+            - error from cloudfront
+            - the request could not be satisfied
+            - <title>error 403</title>
+            - <title>not acceptable</title>
+            - window.kpsdk
+            - kp_uidz
+            - incapsula incident
+            - x-amzn-waf-action
+            - the requested url was rejected
+            - your support id is
+          genericTitles:
+            - search
+          requireVars:
+            - _file
+            - title
+            - body
+          rejectWafProbe: true
+        source:
+          html:
+            selectAll:
+              anchors:
+                css: a[href]
+                maxItems: 75
+                fields:
+                  href:
+                    cssAttr:
+                      selector: :scope
+                      attr: href
+                  text:
+                    cssText:
+                      - :scope
+          kind: html
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bullets:
+            - label: Category
+              template: CMS Price Transparency
+          bodyVar: body
+          linksVars:
+            - mrfLinks
+      variants:
+        - when:
+            probeContains:
+              - cms-hpt.txt
+              - standardcharges
+              - 45 cfr 180
+              - transparency in coverage
+          extract:
+            emit: {}
+        - when:
+            probeContains:
+              - price transparency
+          extract:
+            guard:
+              requireAnyProbe:
+                - machine-readable
+                - machine readable
+                - mrf
+            emit: {}

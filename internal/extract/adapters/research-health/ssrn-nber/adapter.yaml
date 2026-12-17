@@ -138,6 +138,27 @@ htmlRoutes:
           metaKeys:
             - citation_abstract
             - dcterms.abstract
+          trim: true
+          sliceMax: 3500
+        # NBER's description metas hold the site's boilerplate ("Founded in 1920, the NBER is ..."), so the page's
+        # own abstract block comes before them; the broad paragraph selectors in abstractDom still come last.
+        abstractDomTight:
+          cssText:
+            - .page-header__intro
+            - .abstract-text
+            - "#abstract"
+          trim: true
+          minLen: 40
+          sliceMax: 3500
+          steps:
+            - op: trimPrefix
+              prefix: Abstract
+            - op: trim
+            - op: trimPrefix
+              prefix: ":"
+            - op: trim
+        abstractDescMeta:
+          metaKeys:
             - description
             - og:description
           trim: true
@@ -163,6 +184,8 @@ htmlRoutes:
         abstract:
           coalesceVars:
             - abstractMeta
+            - abstractDomTight
+            - abstractDescMeta
             - abstractDom
         descShort:
           template: "{abstract}"

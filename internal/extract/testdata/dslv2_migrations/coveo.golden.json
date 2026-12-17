@@ -1,0 +1,55 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: coveo",
+      "markdown": "# Search Results: coveo\n\n- **Query**: `coveo`\n- **Total Results**: 240\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Coveo Query Pipeline Reference | `cov-doc-1` | Coveo Docs | - |\n| Search API v2 Overview | `cov-doc-2` | Coveo Docs | - |",
+      "links": [
+        "https://docs.coveo.com/en/1450/manage-a-query-pipeline/query-pipeline-reference",
+        "https://docs.coveo.com/en/13/api-reference/search-api"
+      ],
+      "records": [
+        {
+          "excerpt": "Configure rules and ranking expressions.",
+          "id": "cov-doc-1",
+          "source": "Coveo Docs",
+          "title": "Coveo Query Pipeline Reference",
+          "url": "https://docs.coveo.com/en/1450/manage-a-query-pipeline/query-pipeline-reference"
+        },
+        {
+          "excerpt": "Execute REST search queries.",
+          "id": "cov-doc-2",
+          "source": "Coveo Docs",
+          "title": "Search API v2 Overview",
+          "url": "https://docs.coveo.com/en/13/api-reference/search-api"
+        }
+      ],
+      "total": 240,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

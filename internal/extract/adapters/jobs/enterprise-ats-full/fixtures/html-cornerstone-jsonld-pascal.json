@@ -1,0 +1,24 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.csod.com/ux/ats/careersite/2/home/requisition/11818?c=acme",
+  "mockPayload": "<!doctype html><html><head><title>Careers at Acme Learning</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"Title\": \"Learning Platform Engineer\", \"DatePosted\": \"2026-11-20\", \"ValidThrough\": \"2026-12-31\", \"HiringOrganization\": {\"@type\": \"Organization\", \"Name\": \"Acme Learning\"}, \"JobLocation\": [{\"@type\": \"Place\", \"Address\": {\"@type\": \"PostalAddress\", \"AddressLocality\": \"Santa Monica\", \"AddressRegion\": \"CA\", \"AddressCountry\": \"US\"}}], \"EmploymentType\": \"FULL_TIME\", \"BaseSalary\": {\"@type\": \"MonetaryAmount\", \"Currency\": \"USD\", \"Value\": {\"@type\": \"QuantitativeValue\", \"MinValue\": 120000, \"UnitText\": \"YEAR\"}}, \"Description\": \"<p>Build scalable enterprise learning APIs.</p>\"}</script></head><body><h1>Learning Platform Engineer</h1></body></html>",
+  "expectTitleIncludes": "Learning Platform Engineer",
+  "expectMarkdownIncludes": [
+    "Acme Learning",
+    "Santa Monica, CA, US",
+    "USD 120000 / year"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    },
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

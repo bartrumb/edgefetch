@@ -5,7 +5,7 @@ Extracts Open Icecat live API JSON product datasheets (strict 8/12/13/14-digit G
 
 - **ID:** `open-icecat`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `live.icecat.biz`, `data.icecat.biz`, `icecat.biz`, `www.icecat.biz`, `icecat.us`
 
@@ -18,12 +18,16 @@ Extracts Open Icecat live API JSON product datasheets (strict 8/12/13/14-digit G
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `open-icecat` | query: `GTIN` \| query: `GTIN` \| query: `icecat_id` | `legacy/open_icecat_json` ([wave3GTINFormatOpenIcecatJSON](../../../wave3_gtin_identity.go#L860-L1018)) | Migrate me: `already-expressible` — Validates strict GS1 mod-10 GTIN check digits and flattens 2-level FeaturesGroups[].Features[] with parent group names. |
-| `html` | `open-icecat` | hosts: `icecat.biz, www.icecat.biz, icecat.us, data.icecat.biz` | `legacy/open_icecat_html` ([wave3GTINExtractOpenIcecatHTML](../../../wave3_gtin_identity.go#L1020-L1112)) | Migrate me: `needs-primitive:html-table-kv` — Validates GS1 GTIN-8/12/13/14 check digits and parses Icecat multi-group product spec sheets. |
+| `twin` | `open-icecat` | query: `GTIN` \| query: `GTIN` \| query: `icecat_id` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `open-icecat` | hosts: `icecat.biz, www.icecat.biz, icecat.us, data.icecat.biz` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-gtin-rich.json`](./fixtures/api-gtin-rich.json)
+- [`fixtures/api-icecat-id-minimal.json`](./fixtures/api-icecat-id-minimal.json)
+- [`fixtures/api-titled-short-desc.json`](./fixtures/api-titled-short-desc.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-attribute-blocks.json`](./fixtures/product-page-attribute-blocks.json)
 
 ```bash
 npm --prefix hub run adapter:test -- open-icecat

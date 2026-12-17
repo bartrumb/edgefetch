@@ -5,7 +5,7 @@ Extracts public staffing job boards and postings from Crelate, JobDiva, and Ceip
 
 - **ID:** `staffing-ats-pack`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `jobs.crelate.com`, `app.crelate.com`, `*.jobdiva.com`, `*.ceipal.com`
@@ -19,12 +19,16 @@ Extracts public staffing job boards and postings from Crelate, JobDiva, and Ceip
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `staffing-ats-pack-crelate-rss` | hosts: `jobs.crelate.com, app.crelate.com`, prefix: `/portal/` | Pure Data (`DSL v1`, `text` twin) | - |
-| `twin` | `staffing-ats-pack` | hosts: `jobs.crelate.com, app.crelate.com`, prefix: `/api/` \| prefix: `/jobs/api/` \| prefix: `/api/` \| hosts: `*.jobdiva.com`, prefix: `/portal/api/` | `legacy/staffing_ats_json` ([wave3JobsFormatStaffingJSON](../../../wave3_jobs_public.go#L1945-L1963)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Recursively extracts job arrays across Crelate, Ceipal, and JobDiva JSON envelopes with case-insensitive field lookup and synthesized total/returned counts. |
-| `html` | `staffing-ats-pack` | `*` | `legacy/staffing_ats_pack_html` ([wave3JobsExtractStaffingATSPackHTML](../../../wave3_jobs_public.go#L1965-L2057)) | Migrate me: `needs-primitive:hydration-balanced-json` — Enforces Crelate/JobDiva/Ceipal universalEngine prefilters, Organization Portal Disabled rejection, recursive __NEXT_DATA__ scanning, and JobPosting JSON-LD normalization. |
+| `twin` | `staffing-ats-pack` | hosts: `jobs.crelate.com, app.crelate.com`, prefix: `/api/` \| prefix: `/jobs/api/` \| prefix: `/api/` \| hosts: `*.jobdiva.com`, prefix: `/portal/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `staffing-ats-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/ceipal-root-array.json`](./fixtures/ceipal-root-array.json)
+- [`fixtures/crelate-api.json`](./fixtures/crelate-api.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/jobdiva-nested.json`](./fixtures/jobdiva-nested.json)
+- [`fixtures/listing-portal-cards.json`](./fixtures/listing-portal-cards.json)
 
 ```bash
 npm --prefix hub run adapter:test -- staffing-ats-pack

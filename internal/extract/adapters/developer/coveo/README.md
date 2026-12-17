@@ -5,7 +5,7 @@ Opt-in page-key adapter for Coveo /rest/search/v2 endpoints; honors robots.txt A
 
 - **ID:** `coveo`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `platform.cloud.coveo.com`
@@ -18,8 +18,8 @@ Opt-in page-key adapter for Coveo /rest/search/v2 endpoints; honors robots.txt A
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `coveo` | host: `*.cloud.coveo.com`, equals: `/rest/search/v2` | `legacy/coveo` ([formatCoveoJSON](../../../wave2b_search_reviews_locators.go#L596-L699)) | Migrate me: `needs-primitive:currency-format` — Extracts free-text query terms from arbitrary request URL query params without restricting route matching; shared with platform_twins.go. |
-| `html` | `coveo` | `*` | `legacy/coveo_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — No-op HTML companion placeholder; extraction occurs via platform_twins.go Coveo search upgrade. |
+| `twin` | `coveo` | host: `*.cloud.coveo.com`, equals: `/rest/search/v2` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `coveo` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

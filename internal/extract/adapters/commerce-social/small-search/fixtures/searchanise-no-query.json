@@ -1,0 +1,13 @@
+{
+  "adapterId": "small-search",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&output=json",
+  "expectedFetchUrl": "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&output=json",
+  "mockPayload": "{\"itemsPerPage\":10,\"totalItems\":\"many\",\"items\":[{\"product_id\":\"7\",\"name\":\"Moka Pot\",\"product_code\":\"\",\"price\":\"24.5\",\"currency\":\"usd\"},{\"product_code\":\"SKU-9\",\"price\":\"abc\"},{\"link\":\"https://shop.example.com/\",\"product_id\":\"8\"}]}",
+  "expectTitleIncludes": "Moka Pot",
+  "expectMarkdownIncludes": [
+    "SKU-9",
+    "shop.example.com"
+  ]
+}

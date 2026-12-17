@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const maxHTMLScanCharsCSGo = 2 * 1024 * 1024
@@ -111,6 +113,8 @@ var (
 	reSchemeDowngradeCSGo        = newLazyRegexp(`(?is)(?:scheme_downgrade|https?-to-http|scheme\s+downgrade|(?:disallowed_url|redirect).{0,140}?(?:only\s+https://|scheme\s+must\s+be\s+https|to\s+http://))`)
 	reSSRFBlockedCSGo            = newLazyRegexp(`(?is)\b(?:blocked_ssrf|ssrf)\b|forbidden\s+redirect\s+target.{0,80}?internal|non-public(?:\s+ip|\s+peer|\s+address)?|metadata\s+(?:ip|endpoint|address|service)|private\s+(?:ip|network|address)|loopback\s+(?:ip|address)|link-local\s+(?:ip|address)|disallowed_url|resolved\s+to\s+(?:a\s+)?(?:private|loopback|link-local|reserved|non-public|internal)`)
 	reRobotsUnreachableCSGo      = newLazyRegexp(`(?is)robots\.txt.{0,180}?(?:unreachable|timed out|returned http (?:5\d\d|429)|budget exhausted|redirect failed|unexpected http)`)
+	reRobots429CSGo              = newLazyRegexp(`(?is)robots\.txt.{0,180}?returned (?:unexpected )?http 429\b`)
+	reRobotsTLSCSGo              = newLazyRegexp(`(?i)\bx509: |\btls: failed to verify certificate`)
 	reContentSignalCSGo          = newLazyRegexp(`(?i)content-signal|ai-input\s*=\s*no`)
 	reDisallowsPathInRobotsCSGo  = newLazyRegexp(`(?i)disallows\s+this\s+path\s+in\s+robots\.txt`)
 	reAggregatorSugCSGo          = newLazyRegexp(`(?i)aggregator|go\s+directly\s+to\s+the\s+employer|board\s+instead\s+of\s+job\s+boards`)
@@ -245,7 +249,7 @@ func stripTagsQuoteAwareCSGo(s string, maxBytes int) string {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(bounded, cur) {
 				if c1 != '/' {
 					quote = ch
 				}
@@ -506,7 +510,7 @@ func stripVisibleHTMLDropBlocksLinearCSGo(rawHTML string) string {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(rawHTML, cur) {
 				quote = ch
 			} else if ch == '>' {
 				openEnd = cur + 1
@@ -723,7 +727,7 @@ func hasRichSchemaJSONLDCSGo(sample string) bool {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(sample, cur) {
 				quote = ch
 			} else if ch == '>' {
 				openEnd = cur + 1
@@ -979,9 +983,6 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 
 	// --- Layer 2 & Layer 4: Structural Content Veto & Payload Geometry Check on 200 OK ---
 	if status >= 200 && status < 300 {
-		if visibleWords >= 120 {
-			return nil
-		}
 		if hasRichSchemaJSONLDCSGo(sample) {
 			return nil
 		}
@@ -998,6 +999,15 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 				return nil
 			}
 		}
+	}
+
+	checkTitle := extractRawTitle(sample)
+	if checkTitle == "" {
+		checkTitle = in.Title
+	}
+	browserCheck := detectBrowserCheckPage(in.RawHTML, checkTitle, visibleWords)
+	if status >= 200 && status < 300 && visibleWords >= 120 {
+		return browserCheck
 	}
 
 	// --- Layer 3: Strip <pre>, <code>, <blockquote>, JSON-LD, hydration JSON, Markdown fences, & blockquotes ---
@@ -1197,14 +1207,8 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 				Summary:    "anti-bot challenge page (" + effectiveTitle + ")",
 			}
 		}
-		anubisSrc := scrubbedLower
-		if len(noDataScripts) != len(noComments) || noDataScripts != noComments {
-			anubisSrc = strings.ToLower(stripWafDropBlocksLinearCSGo(noComments, false, false))
-		}
 		if strings.Contains(scrubbedLower, "checking your browser before accessing ") ||
-			strings.Contains(scrubbedLower, "please wait while we check your browser") ||
-			hasAnubisPoWMarkersCSGo(anubisSrc) ||
-			hasHashcashPoWMarkersCSGo(scrubbedLower) {
+			strings.Contains(scrubbedLower, "please wait while we check your browser") {
 			return &WAFMatch{
 				Vendor:     "generic",
 				Category:   "challenge",
@@ -1213,6 +1217,11 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 				Summary:    "JavaScript / proof-of-work anti-bot interstitial",
 			}
 		}
+	}
+
+	// 9b. Pages whose script passes the check by itself (proof of work, Fastly client challenge, Anubis).
+	if browserCheck != nil {
+		return browserCheck
 	}
 
 	// 10. Azure Front Door / Application Gateway WAF HTTP 406 block (< 60 visible words, <= 16 KiB body)
@@ -1418,7 +1427,7 @@ func scanOpenTagsLinearCSGo(rawHTML, targetTagLower string, maxBytes int, onTag 
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, cur) {
 				quote = ch
 			} else if ch == '>' {
 				openEnd = cur
@@ -2167,7 +2176,7 @@ func hasNonEmptyElementMatchingCSGo(rawHTML string, matchTagAndAttrs func(tagLow
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, cur) {
 				quote = ch
 			} else if ch == '>' {
 				openEnd = cur + 1
@@ -2215,7 +2224,7 @@ func hasNonEmptyElementMatchingCSGo(rawHTML string, matchTagAndAttrs func(tagLow
 							if ch == oq {
 								oq = 0
 							}
-						} else if ch == '"' || ch == '\'' {
+						} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, oc) {
 							oq = ch
 						} else if ch == '>' {
 							oEnd = oc + 1
@@ -2479,9 +2488,7 @@ func hasAnubisPoWMarkersCSGo(lowerBody string) bool {
 	if hasPhrase && (strings.Contains(lowerBody, "anubis") || hasScriptOrAsset) {
 		return true
 	}
-	return hasScriptOrAsset && strings.Contains(lowerBody, "/.within.website/x/xess/") &&
-		(strings.Contains(lowerBody, `id="anubis_version"`) || strings.Contains(lowerBody, `id='anubis_version'`) ||
-			strings.Contains(lowerBody, `id="anubis_challenge"`) || strings.Contains(lowerBody, `id='anubis_challenge'`))
+	return hasAnubisStructureCSGo(lowerBody)
 }
 
 func hasHashcashPoWMarkersCSGo(lowerBody string) bool {
@@ -2629,7 +2636,8 @@ func isAPIErrorJSONNestedResultCSGo(m map[string]any, depth int) (hasErr bool, h
 	}
 	for k, v := range m {
 		lk := strings.ToLower(k)
-		if lk == "error" || lk == "errors" || lk == "err" || lk == "errormessage" || lk == "webserviceerror" {
+		// servicenotification: NSF Awards API error envelope {"response":{"serviceNotification":[...]}}.
+		if lk == "error" || lk == "errors" || lk == "err" || lk == "errormessage" || lk == "webserviceerror" || lk == "servicenotification" {
 			if isNonEmptyJSONErrorValCSGo(v) {
 				hasErr = true
 			}
@@ -3307,11 +3315,10 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	}
 	if ((status >= 200 && status < 300) || status == 403 || status == 429 || status == 445) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
-		anubisCandidate := strings.ToLower(stripWafDropBlocksLinearCSGo(capStringBytesUTF8CSGo(rawHTML, 65_536), false, false))
-		if hasAnubisPoWMarkersCSGo(anubisCandidate) {
+		if m := detectBrowserCheckPage(rawHTML, title, max(words, cleanVisibleWordCount())); m != nil {
 			return ContentStateResult{
 				State:      "temporarily_unavailable",
-				Reason:     "Anubis proof-of-work anti-bot challenge interstitial.",
+				Reason:     "HTTP " + strconv.Itoa(status) + " response is a browser proof-of-work verification challenge.",
 				Confidence: 0.92,
 			}
 		}
@@ -3364,13 +3371,6 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 		if words < 25 && cleanVisibleWordCount() < 25 {
 			lowVisibleCS := strings.ToLower(cleanVisibleHTML)
-			if strings.Contains(lowF5, "bot-need-challenge") || strings.Contains(lowVisibleCS, "bot-need-challenge") {
-				return ContentStateResult{
-					State:      "temporarily_unavailable",
-					Reason:     "HTTP " + strconv.Itoa(status) + " response is an anti-bot challenge interstitial (bot-need-challenge).",
-					Confidence: 0.90,
-				}
-			}
 			if (strings.Contains(lowF5, "missing authentication token") || strings.Contains(lowVisibleCS, "missing authentication token") || strings.Contains(strings.ToLower(proseOnly), "missing authentication token")) &&
 				!strings.Contains(lowF5, "<article") &&
 				!strings.Contains(lowF5, "<table") {
@@ -3379,17 +3379,6 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Reason:     "HTTP " + strconv.Itoa(status) + " thin response is a Missing Authentication Token gateway error shell.",
 					Confidence: 0.90,
 				}
-			}
-		}
-		if strings.Contains(lowF5, "/__meb_verify") ||
-			strings.Contains(lowF5, "/_fs-ch-") ||
-			(cleanVisibleWordCount() < 80 && hasHashcashPoWMarkersCSGo(lowF5)) ||
-			(strings.EqualFold(strings.TrimSpace(title), "verifying your browser") &&
-				(strings.Contains(lowF5, "verify") || strings.Contains(lowF5, "challenge"))) {
-			return ContentStateResult{
-				State:      "temporarily_unavailable",
-				Reason:     "HTTP " + strconv.Itoa(status) + " response is a browser proof-of-work verification challenge.",
-				Confidence: 0.92,
 			}
 		}
 	}
@@ -3405,7 +3394,6 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowChallengeRaw, "kp_uidz") ||
 				strings.Contains(lowChallengeRaw, "_incapsula_resource") ||
 				strings.Contains(lowChallengeRaw, "x-amzn-waf-action") ||
-				(cleanVisibleWordCount() < 80 && hasHashcashPoWMarkersCSGo(lowChallengeRaw)) ||
 				reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(title)) {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
@@ -4062,6 +4050,18 @@ func buildDefaultBlockedSuggestionCSGo(host, pathname, reason string) string {
 
 // RefineBlockedInfo normalizes block metadata across SSRF, HTTPS->HTTP scheme downgrades, RFC 9309 §2.3.1.4
 // `robots_unreachable`, non-challenge HTTP 429 rate limits, iCIMS ATS portals, robots disallows, and WAF challenges.
+// robotsUnreachableSuggestion explains a `robots_unreachable` block. An HTTP 429 on /robots.txt is reported as
+// rate limiting rather than "timed out or returned 5xx" (both assume disallow temporarily per RFC 9309 §2.3.1.4).
+func robotsUnreachableSuggestion(labelHost, diag string) string {
+	if reRobots429CSGo.MatchString(diag) {
+		return labelHost + "'s /robots.txt is rate-limited (429) (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry after a pause."
+	}
+	if reRobotsTLSCSGo.MatchString(diag) {
+		return labelHost + " presents a TLS certificate that does not verify for this host, so /robots.txt could not be read. This is a fault on the site; retrying will not help until the site fixes its certificate."
+	}
+	return labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly."
+}
+
 func RefineBlockedInfo(urlStr string, status int, outcome string, waf *WAFMatch, existingSuggestion string) BlockedRefinement {
 	host := ""
 	pathname := ""
@@ -4109,7 +4109,7 @@ func RefineBlockedInfo(urlStr string, status int, outcome string, waf *WAFMatch,
 			Reason:     "robots_unreachable",
 			Host:       labelHost,
 			Retryable:  true,
-			Suggestion: labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly.",
+			Suggestion: robotsUnreachableSuggestion(labelHost, diag),
 		}
 	}
 
@@ -4303,7 +4303,7 @@ func RefineBlockedInfoMap(in RefineBlockedMapInput) map[string]any {
 		return map[string]any{
 			"reason":     "robots_unreachable",
 			"host":       labelHost,
-			"suggestion": labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly.",
+			"suggestion": robotsUnreachableSuggestion(labelHost, probStr),
 		}
 	}
 

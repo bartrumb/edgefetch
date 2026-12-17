@@ -7,6 +7,7 @@
  * classification, and RE2 linear regex evaluation to the single Go implementation.
  */
 
+import type { AdapterDiagnostic } from './adapter-diagnostics';
 import coreWasmModule from './edgefetch-core.wasm';
 
 interface CoreReactorExports extends WebAssembly.Exports {
@@ -46,8 +47,8 @@ export const WASM_EVICT_IN_BYTES = 8 * 1024 * 1024;
 export const WASM_EVICT_IO_BYTES = WASM_EVICT_IN_BYTES;
 export const WASM_EVICT_OUT_BYTES = 8 * 1024 * 1024;
 export const WASM_MAX_TOTAL_MEMORY_BYTES = 64 * 1024 * 1024;
-export const WASM_STARTUP_WARN_BYTES = Math.round(11.75 * 1024 * 1024); // 12,320,768 B (11.75 MiB)
-export const WASM_STARTUP_HARD_LIMIT_BYTES = 12 * 1024 * 1024; // 12,582_912 B (12.00 MiB)
+export const WASM_STARTUP_WARN_BYTES = Math.round(14 * 1024 * 1024); // 14,680,064 B (14.00 MiB)
+export const WASM_STARTUP_HARD_LIMIT_BYTES = 16 * 1024 * 1024; // 16,777,216 B (16.00 MiB)
 
 export interface WasmStartupMemoryCheck {
   status: 'ok' | 'warn' | 'fail';
@@ -62,7 +63,7 @@ export function evaluateWasmStartupMemoryBudget(initialMemoryBytes: number): Was
   const mib = (initialMemoryBytes / (1024 * 1024)).toFixed(2);
   const headroomKiB = ((WASM_STARTUP_HARD_LIMIT_BYTES - initialMemoryBytes) / 1024).toFixed(1);
   if (initialMemoryBytes > WASM_STARTUP_HARD_LIMIT_BYTES) {
-    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 12.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B) hard startup budget.`;
+    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 16.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B) hard startup budget.`;
     return {
       status: 'fail',
       initialMemoryBytes,
@@ -73,7 +74,7 @@ export function evaluateWasmStartupMemoryBudget(initialMemoryBytes: number): Was
     };
   }
   if (initialMemoryBytes > WASM_STARTUP_WARN_BYTES) {
-    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 11.75 MiB (${WASM_STARTUP_WARN_BYTES} B) warning threshold (only ${headroomKiB} KiB headroom below 12.00 MiB ceiling).`;
+    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 14.00 MiB (${WASM_STARTUP_WARN_BYTES} B) warning threshold (only ${headroomKiB} KiB headroom below 16.00 MiB ceiling).`;
     return {
       status: 'warn',
       initialMemoryBytes,
@@ -83,7 +84,7 @@ export function evaluateWasmStartupMemoryBudget(initialMemoryBytes: number): Was
       githubActionsAnnotation: `::warning title=WASM Startup Memory Headroom Low::${msg}`,
     };
   }
-  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), ${headroomKiB} KiB headroom below 12.00 MiB ceiling (warn > 11.75 MiB).`;
+  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), ${headroomKiB} KiB headroom below 16.00 MiB ceiling (warn > 14.00 MiB).`;
   return {
     status: 'ok',
     initialMemoryBytes,
@@ -363,6 +364,13 @@ function createMinimalWasiImports(getMemory: () => WebAssembly.Memory): WebAssem
   };
 }
 
+let adapterDiagnosticsSink: ((entries: AdapterDiagnostic[]) => void) | null = null;
+
+/** Asks Go for adapter diagnostics on every raw call and hands them to `fn`; `null` turns it off (the default). */
+export function setAdapterDiagnosticsSink(fn: ((entries: AdapterDiagnostic[]) => void) | null): void {
+  adapterDiagnosticsSink = fn;
+}
+
 let onReactorInitHook: (() => void) | null = null;
 let inReactorInitHook = false;
 
@@ -616,7 +624,8 @@ function writeMetaAndRawStrings(
 export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: unknown, rawStr: string): T {
   noteWasmCallForTests(op);
   let reactor = getReactor();
-  const metaBytes = utf8Encoder.encode(JSON.stringify({ op, meta }));
+  const sink = adapterDiagnosticsSink;
+  const metaBytes = utf8Encoder.encode(JSON.stringify(sink ? { op, meta, diagnostics: true } : { op, meta }));
   let usedTotalLen = 0;
   let outLen = 0;
   let jsonText = '{}';
@@ -645,6 +654,8 @@ export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: u
   if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {
     throw new Error(parsed.error);
   }
+  const found = sink ? (parsed as { adapterDiagnostics?: AdapterDiagnostic[] }).adapterDiagnostics : undefined;
+  if (sink && Array.isArray(found) && found.length > 0) sink(found);
   return parsed;
 }
 

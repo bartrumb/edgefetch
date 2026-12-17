@@ -1,0 +1,29 @@
+{
+  "adapterId": "status-page-pack",
+  "mode": "html",
+  "inputUrl": "https://status.gitlab.com/",
+  "mockPayload": "<!doctype html><html><head><title>Lumo System Status</title><link href=\"//static.status.io/public/statuspage/css/a.css\"></head><body><h1>Lumo System Status</h1><div id=\"statusbar_text\">All Systems Operational</div><div class=\"component\"><p class=\"component_name\">Website</p><p class=\"component-status\">Operational</p></div><div class=\"component\"><p class=\"component_name\">Git over SSH</p><p class=\"component-status\">Partial Service Disruption</p></div></body></html>",
+  "expectTitleIncludes": "Lumo System Status",
+  "expectMarkdownIncludes": [
+    "- **Status**: All Systems Operational",
+    "| Website | Operational |",
+    "| Git over SSH | Partial Service Disruption |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

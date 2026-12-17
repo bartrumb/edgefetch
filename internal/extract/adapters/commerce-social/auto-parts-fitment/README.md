@@ -5,7 +5,7 @@ Extracts auto parts SKUs, part numbers, strict GTINs, and explicit vehicle fitme
 
 - **ID:** `auto-parts-fitment`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `autozone.com`, `www.autozone.com`, `oreillyauto.com`, `www.oreillyauto.com`, `napaonline.com`, `www.napaonline.com`, `shop.advanceautoparts.com`, `www.advanceautoparts.com`
 
@@ -18,7 +18,7 @@ Extracts auto parts SKUs, part numbers, strict GTINs, and explicit vehicle fitme
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `auto-parts-fitment` | `*` | `legacy/auto_parts_fitment_html` ([wave2dRetailRunAutoPartsFitmentHTML](../../../wave2d_retail.go#L1981-L2189)) | Migrate me: `needs-primitive:html-table-kv` — Parses RockAuto/OEM part number tables, interchange matrices, and vehicle fitment compatibility. |
+| `html` | `auto-parts-fitment` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

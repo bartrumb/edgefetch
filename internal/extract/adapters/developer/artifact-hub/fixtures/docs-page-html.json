@@ -1,0 +1,24 @@
+{
+  "adapterId": "artifact-hub",
+  "mode": "html",
+  "inputUrl": "https://artifacthub.io/docs/topics/repositories/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Repositories guide | Artifact Hub</title><meta property=\"og:title\" content=\"Repositories guide\"><meta property=\"og:description\" content=\"Artifact Hub indexes Helm charts, OPA policies, Falco rules, and many other kinds of cloud native packages from repositories that publishers add. This guide explains how each repository kind is laid out, which metadata files the tracker reads, how often repositories are processed, and how verified publisher and official status work for organizations and users who own the repositories listed here.\"></head><body><header><a href=\"/\">Artifact Hub</a></header><main><h1>Repositories guide</h1><p>This guide describes how to add repositories to Artifact Hub.</p><h2>Helm charts repositories</h2><p>Charts repositories are processed every 30 minutes by the tracker.</p><ul><li>Add an <code>artifacthub-repo.yml</code> file to claim ownership</li><li>Use annotations to provide extra metadata</li></ul></main></body></html>",
+  "expectTitleIncludes": "Repositories guide",
+  "expectMarkdownIncludes": [
+    "Helm charts repositories",
+    "artifacthub-repo.yml",
+    "processed every 30 minutes"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Not Found | Artifact Hub</title><meta name=\"description\" content=\"artifacthub\"></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "generic-shell",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Artifact Hub</title><meta name=\"description\" content=\"Find, install and publish Cloud Native packages\"></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

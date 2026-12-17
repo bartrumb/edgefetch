@@ -4,10 +4,12 @@ import { resetLegacyCallerTokenUsageBufferForTests } from '../src/caller-keys.ts
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache, resetValidatedKeyMemoForTests } from '../src/hub-secrets.ts';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import { sanitizeSecretHeadersInput } from '../src/mcp-vault.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import prodWorker from '../src/index.ts';
+import { resetBuiltinManifestRegistryViewForTests } from '../src/manifest-view.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 
 const OWNER_SECRET = 'policy-int-owner-secret-0123456789abcdef';
@@ -606,6 +608,18 @@ test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /
     assert.equal(((await deniedMcp.json()) as { error: string }).error, 'insufficient_scope');
     assert.equal((await agentsWith(fetchKey.key)).status, 403, 'a fetch-only key cannot list agents');
 
+    // MCP is served at `/mcp` and `/`; both need the mcp scope.
+    for (const [label, key, want] of [['fetch', fetchKey.key, 403], ['mcp', mcpKey.key, 200]] as const) {
+      for (const path of ['/mcp', '/']) {
+        const r = await h.call(path, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_agents', arguments: {} } }),
+        });
+        assert.equal(r.status, want, `${label} key on POST ${path}`);
+        await r.text();
+      }
+    }
     // The mcp key works on /mcp only; the admin-read key works on /agents only.
     assert.equal((await mcpWith(mcpKey.key)).status, 200);
     assert.equal((await fetchWith(mcpKey.key)).status, 403, 'an mcp-only key cannot use raw /fetch');
@@ -623,7 +637,7 @@ test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /
     assert.equal(typeof used.lastUsedAt, 'number');
     assert.equal(used.useCount, 3, 'fetch + fetch/batch + capabilities');
     assert.equal(used.lastUsedRoute, 'GET /v1/capabilities');
-    assert.equal((await list()).keys.find((k) => k.id === mcpKey.id)!.useCount, 1, 'scope denials are not counted as uses');
+    assert.equal((await list()).keys.find((k) => k.id === mcpKey.id)!.useCount, 3, '/mcp twice and / once; scope denials are not counted as uses');
 
     // Rename keeps the key working; the events log records created, first_use, renamed and revoked.
     const renamed = await h.admin(`/admin/api/caller-keys/${fetchKey.id}`, h.owner, 'PATCH', { name: 'crawler app (prod)' }, true);
@@ -736,14 +750,17 @@ test('node processing: with NODE_PROCESSING=on an owner scrape is answered by a 
 // Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms
 // (docs/HUB-NODE-PROCESSING-PLAN.md). So the control-plane routes the hub keeps must not call the engine on a warm
 // isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin
-// request resolves its caller id; the admin state reports whether the vault key is usable), and nothing else may.
+// request resolves its caller id; the admin state reports whether the vault key is usable; the first OpenAPI document
+// reads the keyless adapter count from the embedded manifest bundle's registry view, which the Worker no longer
+// bundles as JSON), and nothing else may.
 const COLD_ISOLATE_ENGINE_CALLS: Record<string, Record<string, number>> = {
   'cold POST /mcp tools/list (CALLER_TOKEN)': { mcp_vault_resolve_user_id: 1 },
   'cold POST /mcp tools/list (OAuth member)': { mcp_vault_resolve_user_id: 1 },
   'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1 },
+  'cold GET /openapi.json': { manifest_registry_view: 1 },
 };
 
-test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, MCP tools/list and admin pages never call the Go engine', async () => {
+test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, MCP tools/list, admin pages, favicons, OAuth metadata and CORS preflights never call the Go engine', async () => {
   const h = await setup();
   try {
     const ownerBearer = { authorization: `Bearer ${OWNER_SECRET}` };
@@ -766,11 +783,43 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
       ['GET /admin/api/state', () => h.admin('/admin/api/state', h.owner)],
       ['GET /admin/api/caller-keys', () => h.admin('/admin/api/caller-keys', h.owner)],
       ['GET /openapi.json', () => h.call('/openapi.json')],
+      // Static assets, OAuth discovery and CORS preflights never need the engine, cold or warm.
+      ['GET /favicon.ico', () => h.call('/favicon.ico')],
+      ['GET /favicon.png', () => h.call('/favicon.png')],
+      ['GET /apple-touch-icon.png', () => h.call('/apple-touch-icon.png')],
+      ['GET /.well-known/oauth-authorization-server', () => h.call('/.well-known/oauth-authorization-server')],
+      ['GET /.well-known/openid-configuration', () => h.call('/.well-known/openid-configuration')],
+      [
+        'OPTIONS /oauth/token (preflight)',
+        () =>
+          h.call('/oauth/token', {
+            method: 'OPTIONS',
+            headers: { origin: 'https://client.example.com', 'access-control-request-method': 'POST' },
+          }),
+      ],
+      [
+        'OPTIONS /openapi.json (preflight)',
+        () =>
+          h.call('/openapi.json', {
+            method: 'OPTIONS',
+            headers: { origin: 'https://client.example.com', 'access-control-request-method': 'GET' },
+          }),
+      ],
+      [
+        'OPTIONS /v1/ingest-tab (preflight)',
+        () =>
+          h.call('/v1/ingest-tab', {
+            method: 'OPTIONS',
+            headers: { origin: 'https://client.example.com', 'access-control-request-method': 'POST' },
+          }),
+      ],
     ];
-    // Cold: the hub's per-isolate memos (vault key, overlay, policy) start empty, as in a fresh isolate.
+    // Cold: the hub's per-isolate memos (vault key, overlay, policy, manifest registry view) start empty, as in a
+    // fresh isolate.
     invalidateHubSecretsCache();
     invalidateAccessPolicyCache();
     resetValidatedKeyMemoForTests();
+    resetBuiltinManifestRegistryViewForTests();
     const engineCalls: Record<string, Record<string, number>> = {};
     for (const pass of ['cold', 'warm']) {
       for (const [label, send] of routes) {
@@ -786,4 +835,57 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
     countWasmCallsForTests(false);
     h.coordinator.close();
   }
+});
+
+test('the hub never requests a site itself: without a connected node every fetch route fails and no site is contacted', async () => {
+  const requested: string[] = [];
+  const record = (async (input: RequestInfo | URL) => {
+    requested.push(input instanceof Request ? input.url : String(input));
+    return new Response('<html><body><main><p>from the hub</p></main></body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  }) as typeof fetch;
+  const env = {
+    AGENT_HUB: new LocalAgentHubCoordinator(':memory:').asNamespace() as never,
+    CALLER_TOKEN: OWNER_SECRET,
+    EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
+    CRAWL4AI_API_URL: 'https://renderer.example.net',
+    SAFE_FETCH: record,
+    SAFE_PUBLIC_FETCH: record,
+  };
+  const pending: Promise<unknown>[] = [];
+  const ctx = {
+    waitUntil: (p: Promise<unknown>) => void pending.push(Promise.resolve(p).catch(() => undefined)),
+    passThroughOnException() {},
+  } as unknown as ExecutionContext;
+  const url = 'https://site.example.com/page';
+  const fetchBody = { requests: [{ id: '1', url, kind: 'page' }] };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = record;
+  try {
+    for (const [path, body] of [
+      ['/fetch?target=auto', fetchBody],
+      ['/fetch?target=agent', fetchBody],
+      ['/fetch?target=container', fetchBody],
+      ['/v1/scrape', { url }],
+      ['/v1/scrape', { url, target: 'container', renderMode: 'always' }],
+      ['/v1/extract', { urls: [url], query: 'page' }],
+      ['/v1/map', { url: 'https://site.example.com/' }],
+    ] as const) {
+      const res = await prodWorker.fetch(
+        new Request(`${ORIGIN}${path}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+        env as never,
+        ctx,
+      );
+      const text = await res.text();
+      await Promise.all(pending.splice(0));
+      assert.ok(res.status === 503 || /no_agents|No remote worker nodes/.test(text), `${path}: ${res.status} ${text.slice(0, 200)}`);
+      assert.equal(text.includes('from the hub'), false, path);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(requested, []);
 });

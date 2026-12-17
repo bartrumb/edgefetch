@@ -1,0 +1,19 @@
+{
+  "adapterId": "dailymed",
+  "mode": "twin",
+  "inputUrl": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?drug_name=lisinopril&pagesize=3",
+  "expectedFetchUrl": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?drug_name=lisinopril&pagesize=3",
+  "mockPayload": "{\"metadata\":{\"total_elements\":\"57\",\"elements_per_page\":\"3\",\"current_page\":\"1\"},\"data\":[{\"spl_version\":3,\"published_date\":\"Nov 20, 2023\",\"title\":\"LISINOPRIL TABLET [EXAMPLE PHARMA INC]\",\"setid\":\"11111111-2222-3333-4444-555555555555\"},{\"spl_version\":12,\"published_date\":\"Feb 02, 2024\",\"title\":\"LISINOPRIL AND HYDROCHLOROTHIAZIDE TABLET [SAMPLE LABS LLC]\",\"setid\":\"66666666-7777-8888-9999-000000000000\"},{\"spl_version\":1,\"published_date\":\"Jun 9, 2022\",\"title\":\"\",\"setid\":\"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\"}]}",
+  "expectTitleIncludes": "DailyMed Catalog (57 entries)",
+  "expectMarkdownIncludes": [
+    "LISINOPRIL TABLET",
+    "2024-02-02"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ]
+}

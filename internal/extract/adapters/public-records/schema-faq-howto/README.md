@@ -5,7 +5,7 @@ Universal Schema.org extractor for FAQPage Q&A and HowTo step-by-step instructio
 
 - **ID:** `schema-faq-howto`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `yoast.com`, `www.wikihow.com`
@@ -19,11 +19,14 @@ Universal Schema.org extractor for FAQPage Q&A and HowTo step-by-step instructio
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-faq-howto` | `*` | `legacy/schema_faq_howto_html` ([wave3SchemaExtractFAQHowTo](../../../wave3_schema.go#L864-L902)) | `needs-code:complex-graph-or-state-machine` — Resolves Schema.org FAQPage/HowTo @graph @id cross-references and vertical yield scoring in wave3_schema.go. |
+| `html` | `schema-faq-howto` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/faq-with-html.json`](./fixtures/faq-with-html.json)
+- [`fixtures/howto-plain-steps.json`](./fixtures/howto-plain-steps.json)
+- [`fixtures/howto-sections.json`](./fixtures/howto-sections.json)
 
 ```bash
 npm --prefix hub run adapter:test -- schema-faq-howto

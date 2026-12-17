@@ -1,0 +1,18 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.avature.net/careers/JobDetail/Logistics-Coordinator/4411",
+  "mockPayload": "<!doctype html><html><head><title>Logistics Coordinator</title></head><body><h1>Careers</h1><h2 class=\"banner__text__title\">Logistics Coordinator</h2><article class=\"article article--details\"><div class=\"article__content__view__field\"><span class=\"article__content__view__field__label\">Location:</span><span class=\"article__content__view__field__value\">Reno, NV</span></div><div class=\"article__content__view__field\"><span class=\"article__content__view__field__label\">Schedule</span><span class=\"article__content__view__field__value\">Full time</span></div><div class=\"article__content__view__field\"><span class=\"article__content__view__field__label\">Empty</span><span class=\"article__content__view__field__value\"></span></div><p>Coordinate inbound freight, carrier scheduling and dock assignments for the Reno distribution center.</p></article></body></html>",
+  "expectTitleIncludes": "Logistics Coordinator",
+  "expectMarkdownIncludes": [
+    "Reno, NV",
+    "carrier scheduling"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

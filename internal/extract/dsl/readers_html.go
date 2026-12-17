@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const (
@@ -25,20 +27,33 @@ const (
 )
 
 type htmlReadContext struct {
-	rawHTML        string
-	baseURL        string
-	host           string
-	doc            *htmlDoc
-	cleanHTML      string
-	hasCleanHTML   bool
-	ldObj          map[string]any
-	embeddedObj    map[string]any
-	htmlToMD       HTMLToMarkdownFunc
-	currentMD      string
-	getCurrentMD   func() string
-	currentMDReady bool
-	bodyLinksByVar map[string][]string
-	orderedObjKeys map[string][]string
+	rawHTML      string
+	baseURL      string
+	host         string
+	doc          *htmlDoc
+	cleanHTML    string
+	hasCleanHTML bool
+	ldObj        map[string]any
+	embeddedObj  map[string]any
+	htmlToMD     HTMLToMarkdownFunc
+	// htmlToMDNoImages and sanitizer back the P31 cssRichText field reader.
+	htmlToMDNoImages HTMLToMarkdownFunc
+	jsLiteralToJSON  func(string) (string, bool)
+	sanitizer        *SanitizerHooks
+	currentMD        string
+	getCurrentMD     func() string
+	currentMDReady   bool
+	bodyLinksByVar   map[string][]string
+	fieldLinks       []string // links of the `selectAll` being read; see preserveBodyLinksFromVar
+	orderedObjKeys   map[string][]string
+	lateMetaReady    bool
+	lateMetaPos      int // first <meta> after maxMetaHeadScanBytes, or -1
+}
+
+func (c *htmlReadContext) addFieldLinks(links []string) {
+	if room := MaxEmittedLinks - len(c.fieldLinks); room > 0 {
+		c.fieldLinks = append(c.fieldLinks, links[:min(room, len(links))]...)
+	}
 }
 
 func (c *htmlReadContext) getDoc() *htmlDoc {
@@ -46,6 +61,25 @@ func (c *htmlReadContext) getDoc() *htmlDoc {
 		c.doc = parseHTMLDoc(c.rawHTML, MaxHTMLBytes)
 	}
 	return c.doc
+}
+
+// regexCorpus is the text a regexExtract reads for a source other than raw and markup (evalRegexExtractOnPage).
+func (c *htmlReadContext) regexCorpus(source string) string {
+	switch source {
+	case "doc_text_and_img_alts":
+		doc := c.getDoc()
+		imgs := doc.selectNodes("img[alt]", 80)
+		alts := make([]string, 0, len(imgs))
+		for _, im := range imgs {
+			alts = append(alts, im.attrOrEmpty("alt"))
+		}
+		return doc.text() + " " + strings.Join(alts, " ")
+	case "probe":
+		// P29: the raw body's first 64 KiB (scripts and attributes included), as the guards see it.
+		return c.rawHTML[:min(len(c.rawHTML), 65536)]
+	}
+	ch := c.getCleanHTML()
+	return ch[:min(len(ch), 200_000)]
 }
 
 func (c *htmlReadContext) getCleanHTML() string {
@@ -68,8 +102,10 @@ func (c *htmlReadContext) getMD() string {
 }
 
 var (
-	regexCacheMu sync.RWMutex
-	regexCache   = make(map[string]*regexp.Regexp)
+	regexCacheMu     sync.RWMutex
+	regexCache       = make(map[string]*regexp.Regexp)
+	fastRegexCacheMu sync.RWMutex
+	fastRegexCache   = make(map[string]*fastLiteralRegexPlan)
 
 	reJSONLDScriptType = sync.OnceValue(func() *regexp.Regexp {
 		return regexp.MustCompile(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
@@ -155,7 +191,241 @@ func getCachedLinearRegex(pattern string) *regexp.Regexp {
 	return compiled
 }
 
+type fastLiteralRegexPlan struct {
+	eligible  bool
+	kind      uint8 // 1 = (alt1|alt2|...), 2 = (?s)^(.*?)suffix
+	altsLower []string
+	hasKOrS   bool
+	set       *literalSet // kind 1: all alternatives, searched in one pass
+}
+
+func unescapePureASCIIRegexLiteral(raw string) (lower string, hasKOrS bool, ok bool) {
+	if raw == "" {
+		return "", false, false
+	}
+	var sb strings.Builder
+	sb.Grow(len(raw))
+	for i := 0; i < len(raw); i++ {
+		b := raw[i]
+		if b >= 0x80 {
+			return "", false, false
+		}
+		if b == '\\' {
+			i++
+			if i >= len(raw) {
+				return "", false, false
+			}
+			c := raw[i]
+			if c >= 0x80 {
+				return "", false, false
+			}
+			switch c {
+			case 't':
+				b = '\t'
+			case 'n':
+				b = '\n'
+			case 'r':
+				b = '\r'
+			case '.', '+', '*', '?', '(', ')', '[', ']', '{', '}', '^', '$', '\\', '/', '|', '-', ':', '=', '"', '\'', ',', ';', '<', '>', '!', '@', '#', '%', '&', '~', '`':
+				b = c
+			default:
+				return "", false, false
+			}
+		} else {
+			switch b {
+			case '.', '+', '*', '?', '(', ')', '[', ']', '{', '}', '^', '$', '|':
+				return "", false, false
+			}
+		}
+		if b >= 'A' && b <= 'Z' {
+			b += 32
+		}
+		if b == 'k' || b == 's' {
+			hasKOrS = true
+		}
+		sb.WriteByte(b)
+	}
+	return sb.String(), hasKOrS, true
+}
+
+func splitUnescapedRegexAlternation(inner string) ([]string, bool) {
+	if inner == "" {
+		return nil, false
+	}
+	var parts []string
+	start := 0
+	for i := 0; i < len(inner); i++ {
+		if inner[i] == '\\' {
+			i++
+			if i >= len(inner) {
+				return nil, false
+			}
+			continue
+		}
+		if inner[i] == '|' {
+			if i == start {
+				return nil, false
+			}
+			parts = append(parts, inner[start:i])
+			start = i + 1
+		}
+	}
+	if start >= len(inner) {
+		return nil, false
+	}
+	parts = append(parts, inner[start:])
+	return parts, true
+}
+
+func buildFastLiteralRegexPlan(pattern string) *fastLiteralRegexPlan {
+	rest := pattern
+	dotAll := false
+	for strings.HasPrefix(rest, "(?") {
+		closeIdx := strings.IndexByte(rest, ')')
+		if closeIdx <= 2 || closeIdx > 8 {
+			break
+		}
+		flags := rest[2:closeIdx]
+		validFlags := true
+		for i := 0; i < len(flags); i++ {
+			switch flags[i] {
+			case 'i', 'm':
+			case 's':
+				dotAll = true
+			default:
+				validFlags = false
+			}
+		}
+		if !validFlags {
+			break
+		}
+		rest = rest[closeIdx+1:]
+	}
+	if dotAll && strings.HasPrefix(rest, "^(.*?)") {
+		suffixRaw := rest[len("^(.*?)"):]
+		if litLower, hasKS, ok := unescapePureASCIIRegexLiteral(suffixRaw); ok {
+			return &fastLiteralRegexPlan{
+				eligible:  true,
+				kind:      2,
+				altsLower: []string{litLower},
+				hasKOrS:   hasKS,
+			}
+		}
+	}
+	if len(rest) >= 3 && rest[0] == '(' && rest[len(rest)-1] == ')' {
+		rawAlts, ok := splitUnescapedRegexAlternation(rest[1 : len(rest)-1])
+		if ok && len(rawAlts) <= 32 {
+			alts := make([]string, 0, len(rawAlts))
+			anyKS := false
+			allOK := true
+			for _, ra := range rawAlts {
+				litLower, hasKS, okLit := unescapePureASCIIRegexLiteral(ra)
+				if !okLit {
+					allOK = false
+					break
+				}
+				if hasKS {
+					anyKS = true
+				}
+				alts = append(alts, litLower)
+			}
+			if allOK && len(alts) > 0 {
+				fold := make([]bool, len(alts))
+				for i := range fold {
+					fold[i] = true
+				}
+				return &fastLiteralRegexPlan{
+					eligible:  true,
+					kind:      1,
+					altsLower: alts,
+					hasKOrS:   anyKS,
+					set:       newLiteralSet(alts, fold),
+				}
+			}
+		}
+	}
+	return &fastLiteralRegexPlan{eligible: false}
+}
+
+func getFastLiteralRegexPlan(pattern string) *fastLiteralRegexPlan {
+	if pattern == "" || len(pattern) > 512 {
+		return nil
+	}
+	fastRegexCacheMu.RLock()
+	plan, ok := fastRegexCache[pattern]
+	fastRegexCacheMu.RUnlock()
+	if ok {
+		return plan
+	}
+	plan = buildFastLiteralRegexPlan(pattern)
+	fastRegexCacheMu.Lock()
+	if len(fastRegexCache) < 512 {
+		fastRegexCache[pattern] = plan
+	}
+	fastRegexCacheMu.Unlock()
+	return plan
+}
+
+// evalCachedLinearRegexSubmatch returns group grpIdx (>= 1) of "(?i)"+pattern on corpus, using an O(N) ASCII-fold
+// scan when pattern is a pure ASCII literal alternation `(lit1|lit2|...)` or `(?s)^(.*?)lit` without Unicode
+// SimpleFold edge characters (U+017F `ſ` / U+212A `K`), and falling back to Go's RE2 engine otherwise.
+func evalCachedLinearRegexSubmatch(pattern, corpus string, grpIdx int) (string, bool) {
+	if grpIdx <= 0 {
+		grpIdx = 1
+	}
+	re := getCachedLinearRegex(pattern)
+	if re == nil {
+		return "", false
+	}
+	if grpIdx == 1 {
+		if plan := getFastLiteralRegexPlan(pattern); plan != nil && plan.eligible {
+			// Unicode SimpleFold folds only U+017F (UTF-8 C5 BF) -> 's'/'S' and U+212A (UTF-8 E2 84 AA) -> 'k'/'K' into ASCII.
+			canUseASCII := true
+			if plan.hasKOrS && (strings.Contains(corpus, "\xc5\xbf") || strings.Contains(corpus, "\xe2\x84\xaa")) {
+				canUseASCII = false
+			}
+			if canUseASCII {
+				switch plan.kind {
+				case 1:
+					if len(plan.altsLower) == 1 {
+						if pos := indexFoldASCII(corpus, plan.altsLower[0]); pos >= 0 {
+							return corpus[pos : pos+len(plan.altsLower[0])], true
+						}
+						return "", false
+					}
+					if pos, alt := plan.set.next(corpus, 0); pos >= 0 {
+						return corpus[pos : pos+len(plan.altsLower[alt])], true
+					}
+					return "", false
+				case 2:
+					pos := indexFoldASCII(corpus, plan.altsLower[0])
+					if pos > 0 {
+						return corpus[:pos], true
+					}
+					return "", false
+				}
+			}
+		}
+	}
+	if plan := getAnchorWindowPlan(pattern); plan != nil {
+		sub, found := plan.window(corpus)
+		if !found {
+			return "", false
+		}
+		corpus = sub
+	}
+	m := re.FindStringSubmatch(corpus)
+	if grpIdx < len(m) && m[grpIdx] != "" {
+		return m[grpIdx], true
+	}
+	return "", false
+}
+
 func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
+	return readHTMLSourceWithEmit(input, spec, EmitSpec{}, opts, vc)
+}
+
+func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
 	var hs HTMLSourceSpec
 	if spec != nil {
 		hs = *spec
@@ -173,20 +443,24 @@ func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *
 		cachedDoc = vc.doc
 	}
 	hctx := &htmlReadContext{
-		rawHTML:        input.Body,
-		baseURL:        input.URL,
-		host:           host,
-		doc:            cachedDoc,
-		htmlToMD:       opts.HTMLToMarkdown,
-		currentMD:      input.CurrentMarkdown,
-		getCurrentMD:   input.GetCurrentMarkdown,
-		currentMDReady: input.CurrentMarkdown != "" || input.GetCurrentMarkdown == nil,
-		bodyLinksByVar: make(map[string][]string),
-		orderedObjKeys: make(map[string][]string),
+		rawHTML:          input.Body,
+		baseURL:          input.URL,
+		host:             host,
+		doc:              cachedDoc,
+		htmlToMD:         opts.HTMLToMarkdown,
+		htmlToMDNoImages: opts.HTMLToMarkdownNoImages,
+		jsLiteralToJSON:  opts.JSLiteralToJSON,
+		sanitizer:        opts.Sanitizer,
+		currentMD:        input.CurrentMarkdown,
+		getCurrentMD:     input.GetCurrentMarkdown,
+		currentMDReady:   input.CurrentMarkdown != "" || input.GetCurrentMarkdown == nil,
+		bodyLinksByVar:   make(map[string][]string),
+		orderedObjKeys:   make(map[string][]string),
 	}
 
 	if hs.CleanPreset != "" {
-		doc := runCleanPresetHTML(hs.CleanPreset, hctx, opts.Sanitizer)
+		fallbackTitle := strings.TrimSpace(expandPlainTemplate(emit.TitleTemplate, func(k string) string { return input.Params[k] }))
+		doc := runCleanPresetHTML(hs.CleanPreset, hctx, fallbackTitle, opts)
 		if doc == nil {
 			return nil, false
 		}
@@ -233,11 +507,42 @@ func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *
 	if hctx.embeddedObj != nil {
 		rootObj["$embedded"] = hctx.embeddedObj
 	}
+	ldPage := newJSONLDPageCache(input.Body)
+	for _, name := range sortedMapKeys(hs.JSONLd) {
+		if js := hs.JSONLd[name]; js.ExactTypes {
+			rootObj[name] = ldPage.readExact(js)
+		} else {
+			rootObj[name] = readJSONLdNamed(input.Body, js)
+		}
+		if list, _ := rootObj[name].([]any); len(list) == 0 && hs.JSONLd[name].Microdata {
+			rootObj[name] = readMicrodataNamed(hctx, hs.JSONLd[name])
+		}
+	}
+	flight, flightRead := "", false
+	for _, name := range sortedMapKeys(hs.JSObjects) {
+		src := input.Body
+		if hs.JSObjects[name].NextFlight {
+			if !flightRead {
+				flight, flightRead = nextFlightText(src), true
+			}
+			src = flight
+		}
+		if val := readJSValueIn(src, hs.JSObjects[name], hctx.jsLiteralToJSON); val != nil {
+			rootObj[name] = val
+		}
+	}
+	for _, name := range sortedMapKeys(hs.NuxtData) {
+		rootObj[name] = readNuxtDataObjects(input.Body, hs.NuxtData[name])
+	}
 
 	if len(hs.SelectAll) > 0 || len(hs.Tables) > 0 || len(hs.DLKv) > 0 {
 		doc := hctx.getDoc()
 		for _, name := range sortedMapKeys(hs.SelectAll) {
+			hctx.fieldLinks = nil
 			rootObj[name] = evalHTMLSelectAll(doc, hs.SelectAll[name], hctx)
+			if len(hctx.fieldLinks) > 0 {
+				hctx.bodyLinksByVar[name] = hctx.fieldLinks
+			}
 		}
 		for _, name := range sortedMapKeys(hs.Tables) {
 			val, ordKeys := evalHTMLTable(doc, hs.Tables[name])
@@ -269,31 +574,141 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 	if capItems <= 0 || capItems > MaxSelectAllItems {
 		capItems = MaxSelectAllItems
 	}
-	nodes := doc.selectNodes(spec.CSS, capItems)
+	scopeNode := &doc.htmlNode
+	if spec.WithinCSS != nil && *spec.WithinCSS != "" {
+		scopeNode = doc.first(*spec.WithinCSS)
+		if scopeNode == nil {
+			return []any{}
+		}
+	}
+	nodes := scopeNode.selectNodesExcluding(spec.CSS, spec.ExcludeCSS, capItems)
 	if len(nodes) == 0 {
 		return []any{}
 	}
+	var labels []string
+	if spec.LabelField != "" {
+		nodes, labels = pairLabelSiblings(nodes)
+	}
+	var parentHeadings map[*domNodeDOM]string
+	if ph := spec.ParentHeading; ph != nil && ph.ParentCSS == "" && ph.HeadingCSS != "" && ph.IntoField != "" {
+		parentHeadings = precedingHeadings(scopeNode, nodes, ph.HeadingCSS)
+	} else if ph != nil && ph.ParentCSS != "" && ph.HeadingCSS != "" && ph.IntoField != "" {
+		pNodes := scopeNode.selectNodes(ph.ParentCSS, MaxSelectAllItems)
+		if len(pNodes) > 0 {
+			parentHeadings = make(map[*domNodeDOM]string, len(pNodes))
+			for _, pn := range pNodes {
+				if pn != nil && pn.node != nil {
+					parentHeadings[pn.node] = strings.TrimSpace(pn.text(ph.HeadingCSS))
+				}
+			}
+		}
+	}
 	fieldNames := sortedMapKeys(spec.Fields)
 	out := make([]any, 0, len(nodes))
-	for _, nd := range nodes {
-		item := make(map[string]any, len(fieldNames))
+	for i, nd := range nodes {
+		item := make(map[string]any, len(fieldNames)+1)
 		hasAny := false
+		if labels != nil {
+			item[spec.LabelField] = labels[i]
+			hasAny = labels[i] != ""
+		}
 		for _, fn := range fieldNames {
 			fs := spec.Fields[fn]
+			if fs.DLKv != nil {
+				m := evalNodeDLKv(nd, *fs.DLKv)
+				if len(m) > 0 {
+					hasAny = true
+				}
+				item[fn] = m
+				continue
+			}
+			if fs.CSSAllAttr != nil {
+				v, nonEmpty := evalNodeCSSAllAttr(nd, *fs.CSSAllAttr)
+				if nonEmpty {
+					hasAny = true
+				}
+				item[fn] = v
+				continue
+			}
 			val := readNodeField(nd, fs, hctx)
 			if val != "" {
 				hasAny = true
 			}
 			item[fn] = val
 		}
-		if hasAny || len(fieldNames) == 0 {
+		if len(parentHeadings) > 0 && nd != nil && nd.node != nil {
+			if _, exists := item[spec.ParentHeading.IntoField]; !exists {
+				anc := nd.node.parent
+				if spec.ParentHeading.ParentCSS == "" {
+					anc = nd.node // precedingHeadings keys the items themselves
+				}
+				for ; anc != nil; anc = anc.parent {
+					if h, ok := parentHeadings[anc]; ok {
+						if h != "" {
+							item[spec.ParentHeading.IntoField] = h
+							hasAny = true
+						}
+						break
+					}
+				}
+			}
+		}
+		// P32 keepEmpty: keep every matched element (in document order), even when all its fields read "", so a
+		// later step can tell "the element exists" from "nothing matched".
+		if hasAny || len(fieldNames) == 0 || spec.KeepEmpty {
 			out = append(out, item)
 		}
 	}
 	return out
 }
 
+// pairLabelSiblings takes matched siblings two at a time and returns the second of each pair with the first one's text.
+func pairLabelSiblings(nodes []*htmlNode) ([]*htmlNode, []string) {
+	var values []*htmlNode
+	var labels []string
+	for i := 0; i+1 < len(nodes); i++ {
+		if nodes[i].node.parent == nodes[i+1].node.parent {
+			values = append(values, nodes[i+1])
+			labels = append(labels, strings.TrimSpace(nodes[i].text()))
+			i++
+		}
+	}
+	return values, labels
+}
+
+// precedingHeadings gives each node the text of the last heading before it in scope, in one walk of the tree.
+func precedingHeadings(scope *htmlNode, nodes []*htmlNode, headingCSS string) map[*domNodeDOM]string {
+	headings := make(map[*domNodeDOM]*htmlNode)
+	for _, h := range scope.selectNodes(headingCSS, MaxSelectAllItems) {
+		headings[h.node] = h
+	}
+	if len(headings) == 0 {
+		return nil
+	}
+	wanted := make(map[*domNodeDOM]bool, len(nodes))
+	for _, n := range nodes {
+		wanted[n.node] = true
+	}
+	out := make(map[*domNodeDOM]string, len(nodes))
+	last := ""
+	walkSubtreeElementsDOM(scope.node, scope.budget, func(el *domNodeDOM) walkDirectiveDOM {
+		if h := headings[el]; h != nil {
+			last = strings.TrimSpace(h.text())
+		}
+		if wanted[el] {
+			out[el] = last
+		}
+		return walkContinueDOM
+	})
+	return out
+}
+
 func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) string {
+	if fs.CSSRichText != nil {
+		// P31: validation keeps cssRichText the only reader of its field; the result is returned uncut by a
+		// further TrimSpace so it stays byte-identical to the legacy rich-text helpers.
+		return readRichTextField(nd, *fs.CSSRichText, hctx)
+	}
 	val := ""
 	for _, sel := range fs.CSSText {
 		var txt string
@@ -314,6 +729,9 @@ func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) st
 		} else {
 			val = strings.TrimSpace(nd.attrOf(sel, fs.CSSAttr.Attr))
 		}
+	}
+	if val == "" && fs.CSSAllText != nil && fs.CSSAllText.CodeFile != "" {
+		return nd.codeFileFence(*fs.CSSAllText)
 	}
 	if val == "" && fs.CSSAllText != nil {
 		ca := fs.CSSAllText
@@ -348,19 +766,28 @@ func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) st
 	}
 	if val == "" && len(fs.CSSHTMLToMd) > 0 {
 		for _, sel := range fs.CSSHTMLToMd {
+			if fs.CSSHTMLToMdQuotes && hctx != nil && hctx.htmlToMD != nil {
+				if val = nd.markdownWithQuotes(sel, fs.CSSHTMLToMdExclude, hctx); val != "" {
+					break
+				}
+			}
 			var inner string
-			if sel == "" || sel == ":scope" {
+			switch {
+			case len(fs.CSSHTMLToMdExclude) > 0:
+				inner = nd.innerHTMLExcluding(sel, fs.CSSHTMLToMdExclude)
+			case sel == "" || sel == ":scope":
 				inner = nd.innerHTML()
-			} else {
+			default:
 				inner = nd.innerHTML(sel)
 			}
 			if strings.TrimSpace(inner) == "" {
 				continue
 			}
 			if hctx != nil && hctx.htmlToMD != nil {
-				md, _ := hctx.htmlToMD(inner, hctx.baseURL)
+				md, links := hctx.htmlToMD(inner, hctx.baseURL)
 				if trimmed := strings.TrimSpace(md); trimmed != "" {
 					val = trimmed
+					hctx.addFieldLinks(links)
 					break
 				}
 			}
@@ -377,9 +804,30 @@ func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) st
 }
 
 type rawTableRow struct {
-	cells   []string
-	allHead bool
-	inHead  bool
+	cells     []string
+	firstHref string
+	allHead   bool
+	inHead    bool
+}
+
+func (d *htmlDoc) tablesFor(css string, withinFirst []string, limit int) []*htmlNode {
+	key := strconv.Itoa(limit) + "\x00" + css + "\x00" + strings.Join(withinFirst, "\x00")
+	if hits, ok := d.tableNodes[key]; ok {
+		return hits
+	}
+	scope := &d.htmlNode
+	for _, sel := range withinFirst {
+		if nd := d.first(sel); nd != nil {
+			scope = nd
+			break
+		}
+	}
+	hits := scope.selectNodes(css, limit)
+	if d.tableNodes == nil {
+		d.tableNodes = make(map[string][]*htmlNode)
+	}
+	d.tableNodes[key] = hits
+	return hits
 }
 
 func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
@@ -402,8 +850,15 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 		maxCols = MaxTableCols
 	}
 
-	target := doc.first(css)
-	if target == nil {
+	nth := max(spec.Nth, 1)
+	pickOne := !spec.AllTables && (nth > 1 || spec.MinRows > 1)
+	var targets []*htmlNode
+	if spec.AllTables || pickOne {
+		targets = doc.tablesFor(css, spec.WithinFirst, 100)
+	} else {
+		targets = doc.tablesFor(css, spec.WithinFirst, 1)
+	}
+	if len(targets) == 0 {
 		if spec.Mode == "kv" {
 			return map[string]any{}, nil
 		}
@@ -411,58 +866,89 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 	}
 
 	var parsedRows []rawTableRow
-	rootIsTable := target.node.kind == nodeElementDOM && target.node.name == "table"
+	for _, target := range targets {
+		if target == nil || target.node == nil {
+			continue
+		}
+		rootIsTable := target.node.kind == nodeElementDOM && target.node.name == "table"
+		tableStart := len(parsedRows)
 
-	walkSubtreeElementsDOM(target.node, target.budget, func(el *domNodeDOM) walkDirectiveDOM {
-		if rootIsTable && el != target.node && el.name == "table" {
+		walkSubtreeElementsDOM(target.node, target.budget, func(el *domNodeDOM) walkDirectiveDOM {
+			if rootIsTable && el != target.node && el.name == "table" {
+				return walkSkipDOM
+			}
+			if el.name != "tr" {
+				return walkContinueDOM
+			}
+			var cells []string
+			var firstHref string
+			hasNonEmpty := false
+			allTH := true
+			sawCell := false
+			for _, child := range el.children {
+				if child.kind != nodeElementDOM {
+					continue
+				}
+				if child.name == "td" || child.name == "th" {
+					if len(cells) >= maxCols {
+						break
+					}
+					sawCell = true
+					if child.name != "th" {
+						allTH = false
+					}
+					txt := extractCleanNodeTextDOM(child, target.budget)
+					if txt != "" {
+						hasNonEmpty = true
+					}
+					cells = append(cells, txt)
+					if spec.RowHrefField != "" && firstHref == "" {
+						firstHref = findFirstTableCellHrefDOM(child, target.budget)
+					}
+				}
+			}
+			if sawCell && hasNonEmpty && (!spec.AllTables || len(cells) >= spec.MinCols) {
+				inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
+				parsedRows = append(parsedRows, rawTableRow{
+					cells:     cells,
+					firstHref: firstHref,
+					allHead:   allTH,
+					inHead:    inHead,
+				})
+				if len(parsedRows) >= maxRows+1 {
+					return walkStopDOM
+				}
+			}
 			return walkSkipDOM
-		}
-		if el.name != "tr" {
-			return walkContinueDOM
-		}
-		var cells []string
-		hasNonEmpty := false
-		allTH := true
-		sawCell := false
-		for _, child := range el.children {
-			if child.kind != nodeElementDOM {
-				continue
+		})
+		if len(parsedRows)-tableStart < spec.MinRows {
+			parsedRows = parsedRows[:tableStart]
+		} else if pickOne && len(parsedRows) > 0 {
+			nth--
+			if nth == 0 {
+				break
 			}
-			if child.name == "td" || child.name == "th" {
-				if len(cells) >= maxCols {
-					break
-				}
-				sawCell = true
-				if child.name != "th" {
-					allTH = false
-				}
-				txt := extractCleanNodeTextDOM(child, target.budget)
-				if txt != "" {
-					hasNonEmpty = true
-				}
-				cells = append(cells, txt)
-			}
+			parsedRows = parsedRows[:0]
 		}
-		if sawCell && hasNonEmpty {
-			inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
-			parsedRows = append(parsedRows, rawTableRow{
-				cells:   cells,
-				allHead: allTH,
-				inHead:  inHead,
-			})
-			if len(parsedRows) >= maxRows+1 {
-				return walkStopDOM
-			}
+		if len(parsedRows) >= maxRows+1 || (target.budget != nil && target.budget.remaining <= 0) {
+			break
 		}
-		return walkSkipDOM
-	})
+	}
+
+	if pickOne && nth > 0 {
+		parsedRows = nil
+	}
 
 	if spec.Mode == "kv" {
 		kv := make(map[string]any)
 		var ordKeys []string
+		step := 2
+		if spec.SlidingPairs {
+			step = 1
+		}
 		for _, r := range parsedRows {
-			// Support 2-column (K, V) AND 4-column (K1, V1, K2, V2) spec tables cleanly.
-			for c := 0; c+1 < len(r.cells); c += 2 {
+			// Support 2-column (K, V), 4-column (K1, V1, K2, V2), and optional slidingPairs spacer-tolerant KV tables.
+			for c := 0; c+1 < len(r.cells); c += step {
 				k := stripTrailingColonsAndWhitespaceDOM(r.cells[c])
 				if spec.NormalizeKeys {
 					k = strings.ToLower(k)
@@ -518,10 +1004,20 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 		}
 	}
 
+	if spec.MinCols > 0 {
+		colCount := len(parsedRows[0].cells)
+		if len(headers) > 0 {
+			colCount = len(headers)
+		}
+		if colCount < spec.MinCols {
+			return []any{}, nil
+		}
+	}
+
 	out := make([]any, 0, minInt(len(parsedRows)-dataStart, maxRows))
 	for rIdx := dataStart; rIdx < len(parsedRows) && len(out) < maxRows; rIdx++ {
 		r := parsedRows[rIdx]
-		rowMap := make(map[string]any, len(r.cells))
+		rowMap := make(map[string]any, len(r.cells)+1)
 		for cIdx, cellVal := range r.cells {
 			key := ""
 			if cIdx < len(headers) && headers[cIdx] != "" {
@@ -531,9 +1027,41 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 			}
 			rowMap[key] = cellVal
 		}
+		if spec.RowHrefField != "" && r.firstHref != "" {
+			if _, exists := rowMap[spec.RowHrefField]; !exists {
+				rowMap[spec.RowHrefField] = r.firstHref
+			}
+		}
 		out = append(out, rowMap)
 	}
 	return out, nil
+}
+
+func findFirstTableCellHrefDOM(cell *domNodeDOM, budget *visitBudgetDOM) string {
+	var found string
+	walkSubtreeElementsDOM(cell, budget, func(el *domNodeDOM) walkDirectiveDOM {
+		if el.name != "a" {
+			return walkContinueDOM
+		}
+		href, has := el.attribs["href"]
+		if !has {
+			return walkContinueDOM
+		}
+		href = strings.TrimSpace(href)
+		if href == "" || strings.HasPrefix(href, "#") {
+			return walkContinueDOM
+		}
+		low := strings.ToLower(href)
+		if strings.HasPrefix(low, "javascript:") || strings.HasPrefix(low, "mailto:") || strings.HasPrefix(low, "tel:") || strings.HasPrefix(low, "data:") {
+			return walkContinueDOM
+		}
+		if extractCleanNodeTextDOM(el, budget) == "" {
+			return walkContinueDOM
+		}
+		found = href
+		return walkStopDOM
+	})
+	return found
 }
 
 func normalizeHeaderIdentifier(raw string) string {
@@ -618,6 +1146,123 @@ func evalHTMLDLKv(doc *htmlDoc, spec HTMLDLKvSpec) (map[string]any, []string) {
 	return out, ordKeys
 }
 
+func evalNodeCSSAllAttr(nd *htmlNode, ca CSSAllAttrSpec) (any, bool) {
+	if nd == nil {
+		if ca.Join != "" {
+			return "", false
+		}
+		return []any{}, false
+	}
+	lim := ca.Limit
+	if lim <= 0 || lim > MaxSelectAllItems {
+		lim = 50
+	}
+	var subNodes []*htmlNode
+	if ca.Selector == "" || ca.Selector == ":scope" {
+		subNodes = []*htmlNode{nd}
+	} else {
+		subNodes = nd.selectNodes(ca.Selector, lim)
+	}
+	dedupe := ca.Dedupe == nil || *ca.Dedupe
+	seen := make(map[string]bool)
+	var strs []string
+	var arr []any
+	for _, sn := range subNodes {
+		v := strings.TrimSpace(sn.attrOrEmpty(ca.Attr))
+		if v == "" {
+			continue
+		}
+		if dedupe {
+			if seen[v] {
+				continue
+			}
+			seen[v] = true
+		}
+		if ca.Join != "" {
+			strs = append(strs, v)
+		} else {
+			arr = append(arr, v)
+		}
+	}
+	if ca.Join != "" {
+		if len(strs) == 0 {
+			return "", false
+		}
+		return strings.Join(strs, ca.Join), true
+	}
+	if len(arr) == 0 {
+		return []any{}, false
+	}
+	return arr, true
+}
+
+func evalNodeDLKv(nd *htmlNode, spec HTMLDLKvSpec) map[string]any {
+	out := make(map[string]any)
+	if nd == nil || nd.node == nil || nd.budget == nil {
+		return out
+	}
+	css := spec.CSS
+	normKeys := spec.NormalizeKeys == nil || *spec.NormalizeKeys
+
+	var containers []*htmlNode
+	if css != "" && css != ":scope" {
+		containers = nd.selectNodes(css, 32)
+	} else {
+		containers = []*htmlNode{nd}
+	}
+
+	count := 0
+	visits := 0
+	seenElements := make(map[*domNodeDOM]bool)
+
+	for _, container := range containers {
+		if container == nil || container.node == nil {
+			continue
+		}
+		if container.node.kind == nodeElementDOM && seenElements[container.node] {
+			continue
+		}
+		pendingKey := ""
+		walkSubtreeElementsDOM(container.node, nd.budget, func(el *domNodeDOM) walkDirectiveDOM {
+			visits++
+			if visits > maxDLMapVisitsDOM {
+				return walkStopDOM
+			}
+			seenElements[el] = true
+			switch el.name {
+			case "dt":
+				rawKey := extractCleanNodeTextDOM(el, nd.budget)
+				if normKeys {
+					rawKey = strings.ToLower(rawKey)
+				}
+				pendingKey = stripTrailingColonsAndWhitespaceDOM(rawKey)
+				return walkSkipDOM
+			case "dd":
+				if pendingKey != "" {
+					val := extractCleanNodeTextDOM(el, nd.budget)
+					if val != "" {
+						if _, exists := out[pendingKey]; !exists {
+							out[pendingKey] = val
+							count++
+							if count >= MaxTableRows {
+								return walkStopDOM
+							}
+						}
+					}
+					pendingKey = ""
+				}
+				return walkSkipDOM
+			default:
+				return walkContinueDOM
+			}
+		})
+		if count >= MaxTableRows || visits > maxDLMapVisitsDOM || nd.budget.remaining <= 0 {
+			break
+		}
+	}
+	return out
+}
+
 // ── Linear HTML Tag / Meta / JSON-LD Scanners ───────────────────────────────────────────────────
 
 type linearOpenTagMatch struct {
@@ -664,6 +1309,9 @@ func asciiLowerString(s string) string {
 	return s
 }
 
+// indexFoldASCII returns the first ASCII-case-insensitive index of lowerNeedle in s, or -1. It hops between candidate
+// first bytes with strings.IndexByte (vectorised on amd64/arm64); each case variant's next position is only searched
+// again once passed, so the hops stay linear in len(s).
 func indexFoldASCII(s, lowerNeedle string) int {
 	m := len(lowerNeedle)
 	if m == 0 {
@@ -673,33 +1321,44 @@ func indexFoldASCII(s, lowerNeedle string) int {
 	if m > n {
 		return -1
 	}
-	c0 := lowerNeedle[0]
-	u0 := c0
-	if c0 >= 'a' && c0 <= 'z' {
-		u0 = c0 - 32
-	}
-	limit := n - m
-	for i := 0; i <= limit; i++ {
-		ch := s[i]
-		if ch != c0 && ch != u0 {
-			continue
+	head := s[:n-m+1] // a match can only start here
+	next := func(c byte, from int) int {
+		if k := strings.IndexByte(head[from:], c); k >= 0 {
+			return from + k
 		}
-		match := true
-		for k := 1; k < m; k++ {
+		return len(head)
+	}
+	c0 := lowerNeedle[0]
+	lo, up := next(c0, 0), len(head)
+	isLetter := c0 >= 'a' && c0 <= 'z'
+	if isLetter {
+		up = next(c0-32, 0)
+	}
+	for {
+		i := min(lo, up)
+		if i >= len(head) {
+			return -1
+		}
+		k := 1
+		for k < m {
 			sc := s[i+k]
 			if sc >= 'A' && sc <= 'Z' {
 				sc += 32
 			}
 			if sc != lowerNeedle[k] {
-				match = false
 				break
 			}
+			k++
 		}
-		if match {
+		if k == m {
 			return i
 		}
+		if i == lo {
+			lo = next(c0, i+1)
+		} else {
+			up = next(c0-32, i+1)
+		}
 	}
-	return -1
 }
 
 func getAttrValueLinear(attrStr, attrName string) (string, bool) {
@@ -914,9 +1573,9 @@ func scanNextHTMLTagQuoteAware(src string, from int, noDbl, noSgl *bool) (scanne
 						break
 					}
 				} else {
-					if c == '"' && !*noDbl {
+					if c == '"' && !*noDbl && htmlquote.OpensValue(src, j) {
 						quote = '"'
-					} else if c == '\'' && !*noSgl {
+					} else if c == '\'' && !*noSgl && htmlquote.OpensValue(src, j) {
 						quote = '\''
 					} else if c == '>' {
 						break
@@ -1111,16 +1770,20 @@ func findAllElementInnersLinear(htmlSrc, tagName string, pred func(string) bool,
 	return out
 }
 
+const (
+	// maxMetaHeadScanBytes is how much of a page is read tag by tag for <meta>. Past it, extractLateMetaContent looks
+	// only at places that name the key.
+	maxMetaHeadScanBytes = 120_000
+	maxLateMetaTagBytes  = 8 << 10
+	maxLateMetaTries     = 16
+)
+
 func extractMetaContentLinear(rawHTML, key string) string {
-	if indexFoldASCII(rawHTML, "<meta") < 0 {
+	src := rawHTML[:min(len(rawHTML), maxMetaHeadScanBytes)]
+	if indexFoldASCII(src, "<meta") < 0 {
 		return ""
 	}
 	targetKey := asciiLowerString(key)
-	limit := len(rawHTML)
-	if limit > 120_000 {
-		limit = 120_000
-	}
-	src := rawHTML[:limit]
 	pos := 0
 	var noDbl, noSgl bool
 	for pos < len(src) {
@@ -1150,16 +1813,84 @@ func extractMetaContentLinear(rawHTML, key string) string {
 	return ""
 }
 
-func extractAllMetaContentsLinear(rawHTML, key string) []string {
-	if indexFoldASCII(rawHTML, "<meta") < 0 {
-		return nil
+// metaContent reads one <meta> value. The search for late tags is skipped when the page has none, which is checked once:
+// specs read many keys per page, and a rescan for each would make large pages slow.
+func (c *htmlReadContext) metaContent(key string) string {
+	if got := extractMetaContentLinear(c.rawHTML, key); got != "" || len(c.rawHTML) <= maxMetaHeadScanBytes {
+		return got
 	}
-	targetKey := asciiLowerString(key)
+	if !c.lateMetaReady {
+		c.lateMetaReady = true
+		from := maxMetaHeadScanBytes - maxLateMetaTagBytes // a tag may cross the limit
+		c.lateMetaPos = indexFoldASCII(c.rawHTML[from:], "<meta")
+		if c.lateMetaPos >= 0 {
+			c.lateMetaPos += from
+		}
+	}
+	if c.lateMetaPos < 0 {
+		return ""
+	}
+	return extractLateMetaContent(c.rawHTML, c.lateMetaPos, key)
+}
+
+// extractLateMetaContent finds a <meta> tag that starts after a very large <head> prefix, such as inlined CSS. It visits
+// at most maxLateMetaTries mentions of the key and parses one bounded tag around each, so the cost stays linear.
+func extractLateMetaContent(rawHTML string, from int, key string) string {
+	if key == "" {
+		return ""
+	}
+	lowerKey := asciiLowerString(key)
+	pos := from
+	for range maxLateMetaTries {
+		rel := indexFoldASCII(rawHTML[pos:], lowerKey)
+		if rel < 0 {
+			return ""
+		}
+		at := pos + rel
+		pos = at + len(key)
+		windowStart := max(0, at-maxLateMetaTagBytes)
+		open := strings.LastIndexByte(rawHTML[windowStart:at], '<')
+		if open < 0 {
+			continue
+		}
+		start := windowStart + open
+		tagSrc := rawHTML[start:min(len(rawHTML), start+maxLateMetaTagBytes)]
+		if len(tagSrc) < 5 || !strings.EqualFold(tagSrc[:5], "<meta") {
+			continue
+		}
+		var noDbl, noSgl bool
+		tag, ok := scanNextHTMLTagQuoteAware(tagSrc, 0, &noDbl, &noSgl)
+		if !ok || tag.isClosing || tag.tagLower != "meta" {
+			continue
+		}
+		attrs := parseHTMLTagAttrs(tag.attrs)
+		name := attrs["name"]
+		if name == "" {
+			name = attrs["property"]
+		}
+		if name == "" {
+			name = attrs["itemprop"]
+		}
+		if !strings.EqualFold(name, key) {
+			continue
+		}
+		if clean := strings.TrimSpace(stdhtml.UnescapeString(attrs["content"])); clean != "" {
+			return clean
+		}
+	}
+	return ""
+}
+
+func extractAllMetaContentsLinear(rawHTML, key string) []string {
 	limit := len(rawHTML)
 	if limit > 160_000 {
 		limit = 160_000
 	}
 	src := rawHTML[:limit]
+	if indexFoldASCII(src, "<meta") < 0 {
+		return nil
+	}
+	targetKey := asciiLowerString(key)
 	var out []string
 	seen := make(map[string]bool)
 	pos := 0
@@ -1190,6 +1921,13 @@ func extractAllMetaContentsLinear(rawHTML, key string) []string {
 }
 
 func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
+	return extractJSONLDObjectsOpts(rawHTML, maxEntities, false, "")
+}
+
+// extractJSONLDObjectsOpts is extractJSONLDObjects with the P25 options: expandItemLists also visits each
+// `itemListElement` entry (its `item` when present), and scriptContains (lowercase ASCII, may be "") skips scripts
+// whose text lacks it before they are decoded.
+func extractJSONLDObjectsOpts(rawHTML string, maxEntities int, expandItemLists bool, scriptContains string) []map[string]any {
 	if indexFoldASCII(rawHTML, "application/ld") < 0 {
 		return nil
 	}
@@ -1219,6 +1957,7 @@ func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 				pushItem(el, depth+1)
 			}
 		case map[string]any:
+			DecodeJSONLDListStrings(tv)
 			results = append(results, tv)
 			if graph, isArr := tv["@graph"].([]any); isArr {
 				for _, g := range graph {
@@ -1226,6 +1965,22 @@ func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 						break
 					}
 					pushItem(g, depth+1)
+				}
+			}
+			if expandItemLists {
+				if items, isArr := tv["itemListElement"].([]any); isArr {
+					for _, el := range items {
+						if len(results) >= capCount {
+							break
+						}
+						if elMap, ok := el.(map[string]any); ok {
+							if inner, hasInner := elMap["item"]; hasInner {
+								pushItem(inner, depth+1)
+								continue
+							}
+						}
+						pushItem(el, depth+1)
+					}
 				}
 			}
 		}
@@ -1253,15 +2008,62 @@ func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 		if raw == "" || len(raw) > MaxHTMLBytes {
 			continue
 		}
+		if scriptContains != "" && indexFoldASCII(raw, scriptContains) < 0 {
+			continue
+		}
 		parsed, okP := decodeBoundedJSON([]byte(raw), MaxHTMLBytes, MaxJSONDepth, 0)
 		if !okP && strings.IndexByte(raw, '&') >= 0 {
 			parsed, okP = decodeBoundedJSON([]byte(stdhtml.UnescapeString(raw)), MaxHTMLBytes, MaxJSONDepth, 0)
+		}
+		if !okP {
+			parsed, okP = decodeBoundedJSON([]byte(repairJSONQuotes(raw)), MaxHTMLBytes, MaxJSONDepth, 0)
 		}
 		if okP {
 			pushItem(parsed, 0)
 		}
 	}
 	return results
+}
+
+// repairJSONQuotes escapes, in one linear pass, the quotes and control characters that a page wrote unescaped inside its
+// JSON strings. A quote ends a string only when the next character that is not a space is `,`, `}`, `]` or `:`, or when
+// nothing follows. The JSON-LD reader uses it only after strict decoding failed.
+func repairJSONQuotes(raw string) string {
+	var sb strings.Builder
+	sb.Grow(len(raw) + 16)
+	inStr := false
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		switch {
+		case !inStr:
+			inStr = c == '"'
+			sb.WriteByte(c)
+		case c == '\\' && i+1 < len(raw):
+			sb.WriteByte(c)
+			i++
+			sb.WriteByte(raw[i])
+		case c == '"':
+			j := i + 1
+			for j < len(raw) && strings.IndexByte(" \t\r\n", raw[j]) >= 0 {
+				j++
+			}
+			if j == len(raw) || strings.IndexByte(",}]:", raw[j]) >= 0 {
+				inStr = false
+				sb.WriteByte('"')
+			} else {
+				sb.WriteString(`\"`)
+			}
+		case c == '\n':
+			sb.WriteString(`\n`)
+		case c == '\r':
+			sb.WriteString(`\r`)
+		case c == '\t':
+			sb.WriteString(`\t`)
+		case c >= 0x20:
+			sb.WriteByte(c)
+		}
+	}
+	return sb.String()
 }
 
 func jsonLDTypeString(obj map[string]any) string {
@@ -1399,6 +2201,7 @@ type domNodeDOM struct {
 
 	rawTextCached      string
 	hasRawTextCached   bool
+	entityBracket      bool // text with a "]" that the page wrote as an entity
 	cleanTextCached    string
 	hasCleanTextCached bool
 }
@@ -1485,6 +2288,9 @@ type htmlNode struct {
 }
 
 type htmlDoc struct {
+	// tableNodes keeps evalHTMLTable matches per scope and selector, so a spec that reads the first, second, ... table
+	// of a page spends one scan of the visit budget instead of one per table.
+	tableNodes map[string][]*htmlNode
 	htmlNode
 }
 
@@ -1951,6 +2757,10 @@ func hasMatchingAncestorDOM(el *domNodeDOM, steps []selectorStepDOM, prevStepIdx
 }
 
 func matchesChainAtStepDOM(el *domNodeDOM, steps []selectorStepDOM, stepIdx int, scopeRoot *domNodeDOM, memo *chainMemoDOM) bool {
+	if len(steps) == 1 {
+		// The walk visits each element once, so a single-step chain can never hit the memo: skip the map writes.
+		return matchesCompoundDOM(el, steps[0].compound) && (steps[0].combinatorFromPrev != '>' || el.parent == scopeRoot)
+	}
 	stepMap := memo.step[stepIdx]
 	if existing, ok := stepMap[el]; ok {
 		return existing
@@ -2276,6 +3086,41 @@ func decodeHTMLEntitiesSafeDOM(s string) string {
 	return dec
 }
 
+// decodeHTMLAttrDOM decodes the entities of an attribute value. As in browsers, a name without its ";" counts only when
+// no letter, digit or "=" follows: "?v=1&currentTime=45&section=2" is a query, not "¤tTime" and "§ion".
+func decodeHTMLAttrDOM(s string) string {
+	if strings.IndexByte(s, '&') < 0 {
+		return s
+	}
+	var sb strings.Builder
+	from := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] != '&' {
+			continue
+		}
+		end := i + 1
+		for end < len(s) && isEntityNameByteDOM(s[end]) {
+			end++
+		}
+		if end == i+1 {
+			continue // "&#39;" or a bare "&"
+		}
+		named := end < len(s) && s[end] == ';' || (end == len(s) || s[end] != '=') && utf8.RuneCountInString(stdhtml.UnescapeString(s[i:end])) == 1
+		if !named {
+			sb.WriteString(decodeHTMLEntitiesSafeDOM(s[from:i]))
+			sb.WriteString(s[i:end])
+			from = end
+		}
+		i = end - 1
+	}
+	sb.WriteString(decodeHTMLEntitiesSafeDOM(s[from:]))
+	return sb.String()
+}
+
+func isEntityNameByteDOM(b byte) bool {
+	return isASCIIAlphaDOM(b) || b >= '0' && b <= '9'
+}
+
 func isTagNameBoundaryDOM(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f' || b == '\v' || b == '/' || b == '>'
 }
@@ -2439,7 +3284,7 @@ func parseOpenTagAttribsDOM(html string, p int) (attribs map[string]string, orde
 				if closeRel < 0 {
 					return nil, nil, false, n, false
 				}
-				attrVal = decodeHTMLEntitiesSafeDOM(html[valStart : p+closeRel])
+				attrVal = decodeHTMLAttrDOM(html[valStart : p+closeRel])
 				p += closeRel + 1
 			} else {
 				valStart := p
@@ -2449,7 +3294,7 @@ func parseOpenTagAttribsDOM(html string, p int) (attribs map[string]string, orde
 				if p >= n {
 					return nil, nil, false, n, false
 				}
-				attrVal = decodeHTMLEntitiesSafeDOM(html[valStart:p])
+				attrVal = decodeHTMLAttrDOM(html[valStart:p])
 			}
 		}
 		if attribs == nil {
@@ -2485,6 +3330,7 @@ func buildBoundedDocumentDOM(html string) *domNodeDOM {
 		if txt == "" {
 			return
 		}
+		entityBracket := len(txt) != len(raw) && strings.Count(txt, "]") > strings.Count(raw, "]")
 		parent := stack[len(stack)-1]
 		siblings := parent.children
 		if len(siblings) > 0 && siblings[len(siblings)-1].kind == nodeTextDOM {
@@ -2499,13 +3345,14 @@ func buildBoundedDocumentDOM(html string) *domNodeDOM {
 				coalescedOrder = append(coalescedOrder, last)
 			}
 			coalescedBufs[last] = append(buf, txt...)
+			last.entityBracket = last.entityBracket || entityBracket
 			return
 		}
 		if nodeCount >= maxNodesDOM {
 			halted = true
 			return
 		}
-		appendChildLinearDOM(parent, &domNodeDOM{kind: nodeTextDOM, data: txt})
+		appendChildLinearDOM(parent, &domNodeDOM{kind: nodeTextDOM, data: txt, entityBracket: entityBracket})
 		nodeCount++
 	}
 
@@ -2844,8 +3691,115 @@ type serializeStepDOM struct {
 	closingTag string
 }
 
-func serializeNodesDOM(nodes []*domNodeDOM) string {
+// linkGapDOM says what stands between the last "]" of the text written so far and the next character.
+type linkGapDOM uint8
+
+const (
+	noLinkGapDOM linkGapDOM = iota
+	afterBracketDOM
+	spaceAfterBracketDOM
+)
+
+// writeTextDOM writes escaped page text. A page that writes "&#93;(" wants to show a bracket, but the parsed text reads
+// "](", which Markdown takes for a link. So the place of each "]" before a "(" goes into brackets when the page wrote an
+// entity there. The gap carries over to the next text node ("<a>&#91;x&#93;</a>(https://...)"). After a space only
+// "(http" counts: "f[i] (see below)" is prose. With plain set, every "]" counts, not only an entity.
+func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, brackets *[]int, plain bool) linkGapDOM {
+	text := node.data
+	last := -1
+	if gap != noLinkGapDOM {
+		last = (*brackets)[len(*brackets)-1]
+		*brackets = (*brackets)[:len(*brackets)-1]
+	}
+	if plain && typedHeadingDOM(node) {
+		i := strings.IndexByte(text, '#')
+		sb.WriteString(text[:i])
+		sb.WriteByte('\\')
+		text = text[i:]
+	}
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if c == '(' && (gap == afterBracketDOM || gap == spaceAfterBracketDOM && indexFoldASCII(text[i+1:min(len(text), i+24)], "http") >= 0) {
+			*brackets = append(*brackets, last)
+		}
+		switch {
+		case c == ']' && (plain || node.entityBracket):
+			gap, last = afterBracketDOM, sb.Len()
+		case gap != noLinkGapDOM && (c == ' ' || c == '\t' || c == '\r' || c == '\n'):
+			gap = spaceAfterBracketDOM
+		default:
+			gap = noLinkGapDOM
+		}
+		switch c {
+		case '&':
+			sb.WriteString("&amp;")
+		case '<':
+			sb.WriteString("&lt;")
+		case '>':
+			sb.WriteString("&gt;")
+		default:
+			sb.WriteByte(c)
+		}
+	}
+	if gap != noLinkGapDOM {
+		*brackets = append(*brackets, last) // still open: the next text decides
+	}
+	return gap
+}
+
+// typedHeadingDOM reports whether a text outside code starts with the mark of a Markdown heading ("# Title").
+func typedHeadingDOM(node *domNodeDOM) bool {
+	text := strings.TrimLeft(node.data, " \t\r\n")
+	rest := strings.TrimLeft(text, "#")
+	if n := len(text) - len(rest); n == 0 || n > 6 || strings.TrimSpace(rest) == "" || strings.IndexByte(" \t\r\n", rest[0]) < 0 {
+		return false
+	}
+	for p := node.parent; p != nil; p = p.parent {
+		if p.name == "pre" || p.name == "code" {
+			return false
+		}
+	}
+	return true
+}
+
+// encodeBracketsDOM writes the "]" at each position as an entity, which the Markdown conversion escapes. With plain set
+// the "[" before it is written the same way.
+func encodeBracketsDOM(out string, at []int, plain bool) string {
+	if len(at) == 0 {
+		return out
+	}
 	var sb strings.Builder
+	sb.Grow(len(out) + 4*len(at))
+	pos := 0
+	for _, p := range at {
+		if open := strings.LastIndexByte(out[pos:p], '['); plain && open >= 0 {
+			sb.WriteString(out[pos : pos+open])
+			sb.WriteString("&#91;")
+			pos += open + 1
+		}
+		sb.WriteString(out[pos:p])
+		sb.WriteString("&#93;")
+		pos = p + 1
+	}
+	sb.WriteString(out[pos:])
+	return sb.String()
+}
+
+func serializeNodesDOM(nodes []*domNodeDOM) string {
+	return serializeNodesSkipDOM(nodes, nil)
+}
+
+// serializeNodesSkipDOM serializes nodes like serializeNodesDOM but leaves out every node in skip (with its subtree).
+func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) string {
+	return serializeNodesReplaceDOM(nodes, skip, nil, false)
+}
+
+// serializeNodesReplaceDOM also writes the given HTML in place of each element in replace. plain is for text that
+// people typed into a page: Markdown link and heading syntax in it stays text.
+func serializeNodesReplaceDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool, replace map[*domNodeDOM]string, plain bool) string {
+	var sb strings.Builder
+	var brackets []int
+	linkGap := noLinkGapDOM
 	stack := make([]serializeStepDOM, 0, len(nodes))
 	for i := len(nodes) - 1; i >= 0; i-- {
 		stack = append(stack, serializeStepDOM{node: nodes[i]})
@@ -2860,6 +3814,13 @@ func serializeNodesDOM(nodes []*domNodeDOM) string {
 			continue
 		}
 		nd := cur.node
+		if skip[nd] {
+			continue
+		}
+		if r, ok := replace[nd]; ok {
+			sb.WriteString(r)
+			continue
+		}
 		switch nd.kind {
 		case nodeDocumentDOM:
 			for i := len(nd.children) - 1; i >= 0; i-- {
@@ -2869,18 +3830,7 @@ func serializeNodesDOM(nodes []*domNodeDOM) string {
 			if nd.parent != nil && nd.parent.kind == nodeElementDOM && rawTextSerializerParentsDOM[nd.parent.name] {
 				sb.WriteString(nd.data)
 			} else {
-				for i := 0; i < len(nd.data); i++ {
-					switch nd.data[i] {
-					case '&':
-						sb.WriteString("&amp;")
-					case '<':
-						sb.WriteString("&lt;")
-					case '>':
-						sb.WriteString("&gt;")
-					default:
-						sb.WriteByte(nd.data[i])
-					}
-				}
+				linkGap = writeTextDOM(&sb, nd, linkGap, &brackets, plain)
 			}
 		case nodeElementDOM:
 			sb.WriteByte('<')
@@ -2912,10 +3862,17 @@ func serializeNodesDOM(nodes []*domNodeDOM) string {
 			}
 		}
 	}
-	return sb.String()
+	if linkGap != noLinkGapDOM {
+		brackets = brackets[:len(brackets)-1]
+	}
+	return encodeBracketsDOM(sb.String(), brackets, plain)
 }
 
 func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
+	return n.selectNodesExcluding(selector, nil, limit)
+}
+
+func (n *htmlNode) selectNodesExcluding(selector string, exclude []string, limit int) []*htmlNode {
 	if n == nil || n.node == nil || limit <= 0 || n.budget == nil || n.budget.remaining <= 0 {
 		return nil
 	}
@@ -2926,6 +3883,17 @@ func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
 	chains, ok := parseSelectorDOM(selector)
 	if !ok {
 		return nil
+	}
+	var skip map[*domNodeDOM]bool
+	if len(exclude) > 0 {
+		skip = make(map[*domNodeDOM]bool)
+		for _, ex := range exclude {
+			for _, hit := range n.selectNodes(ex, maxSelectLimitDOM) {
+				if hit.node != n.node {
+					skip[hit.node] = true
+				}
+			}
+		}
 	}
 	memosByChain := make([]chainMemoDOM, len(chains))
 	for g, c := range chains {
@@ -2939,6 +3907,9 @@ func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
 	}
 	results := make([]*htmlNode, 0, 8)
 	walkSubtreeElementsDOM(n.node, n.budget, func(el *domNodeDOM) walkDirectiveDOM {
+		if skip[el] {
+			return walkSkipDOM
+		}
 		for g, steps := range chains {
 			if matchesChainAtStepDOM(el, steps, len(steps)-1, n.node, &memosByChain[g]) {
 				results = append(results, &htmlNode{tag: el.name, node: el, budget: n.budget})
@@ -2992,7 +3963,44 @@ func (n *htmlNode) innerHTML(subSelector ...string) string {
 	if !chargeSerializeBudgetDOM(n.node.children, n.budget) {
 		return ""
 	}
-	return serializeNodesDOM(n.node.children)
+	return tableInnerHTML(n.node, serializeNodesDOM(n.node.children))
+}
+
+// tableInnerHTML puts the <table> tag back around a table's inner HTML. Without it the rows lose their cells in the
+// Markdown conversion ("XS S M" instead of "| XS | S | M |").
+func tableInnerHTML(node *domNodeDOM, inner string) string {
+	if node.name != "table" || inner == "" {
+		return inner
+	}
+	return "<table>" + inner + "</table>"
+}
+
+// innerHTMLExcluding returns the inner HTML of the first element matching selector, leaving out every descendant that
+// matches any of the exclude selectors (site chrome such as "Jump To" menus or share bars inside <main>). The matched
+// element itself is never excluded. Matching shares the document's visit budget, like every other selector read.
+func (n *htmlNode) innerHTMLExcluding(selector string, exclude []string) string {
+	if len(exclude) == 0 {
+		return n.innerHTML(selector)
+	}
+	target := n
+	if selector != "" && selector != ":scope" {
+		target = n.first(selector)
+	}
+	if target == nil || target.node == nil || len(target.node.children) == 0 {
+		return ""
+	}
+	skip := make(map[*domNodeDOM]bool)
+	for _, ex := range exclude {
+		for _, hit := range target.selectNodes(ex, maxSelectLimitDOM) {
+			if hit.node != target.node {
+				skip[hit.node] = true
+			}
+		}
+	}
+	if !chargeSerializeBudgetDOM(target.node.children, target.budget) {
+		return ""
+	}
+	return tableInnerHTML(target.node, serializeNodesSkipDOM(target.node.children, skip))
 }
 
 func (n *htmlNode) attrOrEmpty(name string) string {
@@ -3368,8 +4376,34 @@ func cleanMediaWikiMarkdown(rawMD string) string {
 	return strings.TrimSpace(collapseExcessBlankLines(strings.Join(out, "\n")))
 }
 
-func runCleanPresetHTML(preset string, ctx *htmlReadContext, hooks *SanitizerHooks) *Document {
+func runCleanPresetHTML(preset string, ctx *htmlReadContext, fallbackTitle string, opts ExecuteOptions) *Document {
+	hooks := opts.Sanitizer
 	switch preset {
+	case "html_document":
+		trimmed := strings.TrimLeft(ctx.rawHTML, " \t\r\n")
+		if trimmed == "" || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") || strings.IndexByte(trimmed, '<') < 0 {
+			return nil
+		}
+		var doc *Document
+		if opts.ExtractMainDocument != nil {
+			doc = opts.ExtractMainDocument(ctx.rawHTML, ctx.baseURL)
+		} else if opts.HTMLToMarkdown != nil {
+			md, links := opts.HTMLToMarkdown(ctx.rawHTML, ctx.baseURL)
+			rawTitle, _ := findElementInnerLinear(ctx.rawHTML, "title", nil, 0)
+			doc = &Document{
+				Title:    sanitizeMetaField(stripTagsInlineLinear(rawTitle), hooks),
+				Markdown: md,
+				Links:    links,
+			}
+		}
+		if doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+			return nil
+		}
+		if strings.TrimSpace(doc.Title) == "" {
+			doc.Title = fallbackTitle
+		}
+		return doc
+
 	case "ietf_rfc":
 		preBlocks := findAllElementInnersLinear(ctx.rawHTML, "pre", func(a string) bool {
 			return attrHasTokenLinear(a, "class", "newpage")

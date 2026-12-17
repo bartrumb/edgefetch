@@ -1,0 +1,19 @@
+{
+  "adapterId": "open-product-wikidata-gtin",
+  "mode": "twin",
+  "inputUrl": "https://query.wikidata.org/sparql?query=SELECT%20%3Fitem%20WHERE%20%7B%7D",
+  "expectedFetchUrl": "https://query.wikidata.org/sparql?query=SELECT%20%3Fitem%20WHERE%20%7B%7D",
+  "mockPayload": "{\"results\":{\"bindings\":[{\"item\":{\"value\":\"https://www.wikidata.org/entity/Q100009\"},\"itemLabel\":{\"value\":\"Synthetic Notebook\"},\"gtin\":{\"value\":\"9780306406157\"},\"brandLabel\":{\"value\":\"Example Paper\"}}]}}",
+  "expectTitleIncludes": "Synthetic Notebook",
+  "expectMarkdownIncludes": [
+    "9780306406157",
+    "Example Paper"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

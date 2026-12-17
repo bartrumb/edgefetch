@@ -1,0 +1,12 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://snapcraft.io/minimal-snap",
+  "expectedFetchUrl": "https://api.snapcraft.io/v2/snaps/info/minimal-snap",
+  "mockPayload": "{\"name\":\"minimal-snap\",\"snap\":{\"title\":\"Minimal Snap\",\"description\":\"Only description present.\"},\"channel-map\":[]}",
+  "expectTitleIncludes": "Minimal Snap (Snapcraft)",
+  "expectMarkdownIncludes": [
+    "**Snap**: `minimal-snap`",
+    "Only description present."
+  ]
+}

@@ -1,0 +1,132 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Skechers Slip-ins: Arch Fit Arcade - See Ya There",
+      "markdown": "# Skechers Slip-ins: Arch Fit Arcade - See Ya There\n\n- **Average Rating**: 4.36\n- **Total Reviews**: 2047\n\n## Reviews\n\n### Fit is too tight\n**Author**: Tia | **Rating**: 1\nThese are tight after driving 45m.",
+      "records": [
+        {
+          "author": "Tia",
+          "id": "590442915",
+          "rating": "1",
+          "text": "These are tight after driving 45m.",
+          "title": "Fit is too tight"
+        }
+      ],
+      "total": 2047,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic Trail Runner",
+      "markdown": "# Synthetic Trail Runner\n\n- **Average Rating**: 3.5\n- **Total Reviews**: 2\n\n## Reviews\n\n### Light and grippy\n**Author**: Jo K. | **Rating**: 5\nGood on wet rock.\n\n### Runs small\n**Author**: Ari | **Rating**: 3\nOrder half a size up.",
+      "records": [
+        {
+          "author": "Jo K.",
+          "id": "pr-syn-1",
+          "rating": "5",
+          "text": "Good on wet rock.",
+          "title": "Light and grippy"
+        },
+        {
+          "author": "Ari",
+          "id": "700002",
+          "rating": "3",
+          "text": "Order half a size up.",
+          "title": "Runs small"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "slug-title.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "syn rain shell",
+      "markdown": "# syn rain shell\n\n- **Average Rating**: 4\n- **Total Reviews**: 40\n\n## Reviews\n\n### Stays dry\n**Author**: Lee | **Rating**: 4",
+      "records": [
+        {
+          "author": "Lee",
+          "id": "700010",
+          "rating": "4",
+          "title": "Stays dry"
+        }
+      ],
+      "total": 40,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "slug-title.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "slug-title.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "slug-title.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "slug-title.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

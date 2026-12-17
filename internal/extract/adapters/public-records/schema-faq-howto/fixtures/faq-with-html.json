@@ -1,0 +1,21 @@
+{
+  "adapterId": "schema-faq-howto",
+  "mode": "html",
+  "inputUrl": "https://www.example.com/help/returns",
+  "mockPayload": "<!doctype html><html><head><title>Returns - Example</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"FAQPage\", \"mainEntity\": [{\"@type\": \"Question\", \"name\": \"How do I return an item?\", \"acceptedAnswer\": {\"@type\": \"Answer\", \"text\": \"<p>Follow these steps:</p><ol><li>Open <a href=\\\"/account/orders\\\">your orders</a>.</li><li>Choose <strong>Return</strong>.</li></ol>\"}}, {\"@type\": \"Question\", \"name\": \"Which carriers do you use?\", \"acceptedAnswer\": {\"@type\": \"Answer\", \"text\": \"We use:\\n- Example Post\\n- Sample Parcel\"}}, {\"@type\": \"Question\", \"name\": \"Is it free?\", \"suggestedAnswer\": [{\"@type\": \"Answer\", \"text\": \"Yes, for 30 days.\"}]}]}</script></head><body><main><h1>Returns</h1></main></body></html>",
+  "expectTitleIncludes": "Returns - Example",
+  "expectMarkdownIncludes": [
+    "### How do I return an item?",
+    "[your orders](https://www.example.com/account/orders)",
+    "Choose **Return**.",
+    "Sample Parcel",
+    "Yes, for 30 days."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

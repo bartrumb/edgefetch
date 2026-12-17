@@ -1,0 +1,12 @@
+{
+  "adapterId": "usitc-hts",
+  "mode": "twin",
+  "inputUrl": "https://hts.usitc.gov/reststop/exportList?from=0101.21&to=0101.21",
+  "expectedFetchUrl": "https://hts.usitc.gov/reststop/exportList?from=0101.21&to=0101.21",
+  "mockPayload": "{\"items\": [{\"htsno\": \"0101.21.00\", \"description\": \"Purebred breeding animals\", \"general\": \"Free\"}], \"results\": []}",
+  "expectTitleIncludes": "USITC HTS Heading: 0101.21",
+  "expectMarkdownIncludes": [
+    "0101.21.00",
+    "- **Returned**: 1 of 1 tariff lines"
+  ]
+}

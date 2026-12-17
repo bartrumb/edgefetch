@@ -1,0 +1,12 @@
+{
+  "adapterId": "hubspot-cms",
+  "mode": "twin",
+  "inputUrl": "https://www.hubspot.com/hs/api/hubdb/v2/tables/12345/rows",
+  "expectedFetchUrl": "https://www.hubspot.com/hs/api/hubdb/v2/tables/12345/rows",
+  "mockPayload": "{\"total\":1,\"objects\":[{\"id\":101,\"name\":\"Starter Plan\",\"path\":\"starter-plan\",\"updatedAt\":1732838400000,\"values\":{\"tier\":\"Starter\",\"price\":\"$20/mo\"}}]}",
+  "expectTitleIncludes": "HubSpot HubDB Table",
+  "expectMarkdownIncludes": [
+    "Starter Plan",
+    "tier: Starter"
+  ]
+}

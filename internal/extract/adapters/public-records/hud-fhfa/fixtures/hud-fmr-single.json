@@ -1,0 +1,13 @@
+{
+  "adapterId": "hud-fhfa",
+  "mode": "twin",
+  "inputUrl": "https://huduser.gov/hudapi/public/fmr/data/0607599999",
+  "expectedFetchUrl": "https://huduser.gov/hudapi/public/fmr/data/0607599999",
+  "mockPayload": "{\"data\":{\"county_name\":\"San Francisco County\",\"year\":\"2026\",\"fmr_0\":2190,\"fmr_1\":2680,\"fmr_2\":3270,\"fmr_3\":4120,\"fmr_4\":4480}}",
+  "expectTitleIncludes": "HUD Fair Market Rents — San Francisco County",
+  "expectMarkdownIncludes": [
+    "2026",
+    "3270.00 USD",
+    "4480.00 USD"
+  ]
+}

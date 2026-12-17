@@ -1,0 +1,368 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Banner's Hallmark- Apple Blossom Mall",
+      "markdown": "# Banner's Hallmark- Apple Blossom Mall\n\n- **Locations**: 1\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone |\n| --- | --- | --- | --- |\n| Banner's Hallmark- Apple Blossom Mall | 1850 Apple Blossom Drive #K1, Winchester, VA, USA | - | 540-665-0880 |",
+      "records": [
+        {
+          "address": "1850 Apple Blossom Drive #K1, Winchester, VA, USA",
+          "id": "26137806",
+          "name": "Banner's Hallmark- Apple Blossom Mall",
+          "phone": "540-665-0880"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "locations-envelope.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Cycles [North]",
+      "markdown": "# Example Cycles \\[North\\]\n\n- **Locations**: 7\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone |\n| --- | --- | --- | --- |\n| Example Cycles \\[North\\] | 1 Example Way | Springfield, OR 97401 | 555-0100 |\n| Example \\| South | 2 Sample Rd | Shelbyville, 97402 | - |\n| Example East | 3 Demo Ave | Ogdenville, WA 98001 | 555-0103 |\n| Example West | - | CA 90001 | - |\n| Example Central | 5 Mock Blvd | North Haverbrook | - |\n| Example Hub | - | 10001 | - |\n| Example Plaza | - | Capital City, IL | 555-0107 |",
+      "links": [
+        "https://cycles.example.com/north",
+        "https://www.storemapper.co/stores/east",
+        "https://hub.example.org/store?id=6\u0026x=%281%29"
+      ],
+      "records": [
+        {
+          "address": "1 Example Way",
+          "city": "Springfield",
+          "country": "US",
+          "id": "101",
+          "name": "Example Cycles [North]",
+          "phone": "555-0100",
+          "postalCode": "97401",
+          "state": "OR",
+          "url": "https://cycles.example.com/north"
+        },
+        {
+          "address": "2 Sample Rd",
+          "city": "Shelbyville",
+          "id": "example-south",
+          "name": "Example | South",
+          "postalCode": "97402"
+        },
+        {
+          "address": "3 Demo Ave",
+          "city": "Ogdenville",
+          "country": "US",
+          "id": "m-3",
+          "name": "Example East",
+          "phone": "555-0103",
+          "postalCode": "98001",
+          "state": "WA",
+          "url": "https://www.storemapper.co/stores/east"
+        },
+        {
+          "id": "4",
+          "name": "Example West",
+          "postalCode": "90001",
+          "state": "CA"
+        },
+        {
+          "address": "5 Mock Blvd",
+          "city": "North Haverbrook",
+          "id": "5.5",
+          "name": "Example Central"
+        },
+        {
+          "id": "6",
+          "name": "Example Hub",
+          "postalCode": "10001",
+          "url": "https://hub.example.org/store?id=6\u0026x=%281%29"
+        },
+        {
+          "city": "Capital City",
+          "id": "example-plaza",
+          "name": "Example Plaza",
+          "phone": "555-0107",
+          "state": "IL"
+        }
+      ],
+      "total": 7,
+      "returned": 7
+    }
+  },
+  {
+    "fixture": "locations-envelope.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "locations-envelope.json",
+    "case": "negative:empty-primary-array",
+    "ok": false
+  },
+  {
+    "fixture": "locations-envelope.json",
+    "case": "negative:nameless-rows",
+    "ok": false
+  },
+  {
+    "fixture": "locations-envelope.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Outlet 01",
+      "markdown": "# Example Outlet 01\n\n- **Locations**: 27\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone |\n| --- | --- | --- | --- |\n| Example Outlet 01 | 1 Synthetic Ave | Example City, TX 70000 | - |\n| Example Outlet 02 | 2 Synthetic Ave | Example City, TX 70001 | - |\n| Example Outlet 03 | 3 Synthetic Ave | Example City, TX 70002 | - |\n| Example Outlet 04 | 4 Synthetic Ave | Example City, TX 70003 | - |\n| Example Outlet 05 | 5 Synthetic Ave | Example City, TX 70004 | - |\n| Example Outlet 06 | 6 Synthetic Ave | Example City, TX 70005 | - |\n| Example Outlet 07 | 7 Synthetic Ave | Example City, TX 70006 | - |\n| Example Outlet 08 | 8 Synthetic Ave | Example City, TX 70007 | - |\n| Example Outlet 09 | 9 Synthetic Ave | Example City, TX 70008 | - |\n| Example Outlet 10 | 10 Synthetic Ave | Example City, TX 70009 | - |\n| Example Outlet 11 | 11 Synthetic Ave | Example City, TX 70010 | - |\n| Example Outlet 12 | 12 Synthetic Ave | Example City, TX 70011 | - |\n| Example Outlet 13 | 13 Synthetic Ave | Example City, TX 70012 | - |\n| Example Outlet 14 | 14 Synthetic Ave | Example City, TX 70013 | - |\n| Example Outlet 15 | 15 Synthetic Ave | Example City, TX 70014 | - |\n| Example Outlet 16 | 16 Synthetic Ave | Example City, TX 70015 | - |\n| Example Outlet 17 | 17 Synthetic Ave | Example City, TX 70016 | - |\n| Example Outlet 18 | 18 Synthetic Ave | Example City, TX 70017 | - |\n| Example Outlet 19 | 19 Synthetic Ave | Example City, TX 70018 | - |\n| Example Outlet 20 | 20 Synthetic Ave | Example City, TX 70019 | - |\n| Example Outlet 21 | 21 Synthetic Ave | Example City, TX 70020 | - |\n| Example Outlet 22 | 22 Synthetic Ave | Example City, TX 70021 | - |\n| Example Outlet 23 | 23 Synthetic Ave | Example City, TX 70022 | - |\n| Example Outlet 24 | 24 Synthetic Ave | Example City, TX 70023 | - |\n| Example Outlet 25 | 25 Synthetic Ave | Example City, TX 70024 | - |",
+      "records": [
+        {
+          "address": "1 Synthetic Ave",
+          "city": "Example City",
+          "id": "2000",
+          "name": "Example Outlet 01",
+          "postalCode": "70000",
+          "state": "TX"
+        },
+        {
+          "address": "2 Synthetic Ave",
+          "city": "Example City",
+          "id": "2001",
+          "name": "Example Outlet 02",
+          "postalCode": "70001",
+          "state": "TX"
+        },
+        {
+          "address": "3 Synthetic Ave",
+          "city": "Example City",
+          "id": "2002",
+          "name": "Example Outlet 03",
+          "postalCode": "70002",
+          "state": "TX"
+        },
+        {
+          "address": "4 Synthetic Ave",
+          "city": "Example City",
+          "id": "2003",
+          "name": "Example Outlet 04",
+          "postalCode": "70003",
+          "state": "TX"
+        },
+        {
+          "address": "5 Synthetic Ave",
+          "city": "Example City",
+          "id": "2004",
+          "name": "Example Outlet 05",
+          "postalCode": "70004",
+          "state": "TX"
+        },
+        {
+          "address": "6 Synthetic Ave",
+          "city": "Example City",
+          "id": "2005",
+          "name": "Example Outlet 06",
+          "postalCode": "70005",
+          "state": "TX"
+        },
+        {
+          "address": "7 Synthetic Ave",
+          "city": "Example City",
+          "id": "2006",
+          "name": "Example Outlet 07",
+          "postalCode": "70006",
+          "state": "TX"
+        },
+        {
+          "address": "8 Synthetic Ave",
+          "city": "Example City",
+          "id": "2007",
+          "name": "Example Outlet 08",
+          "postalCode": "70007",
+          "state": "TX"
+        },
+        {
+          "address": "9 Synthetic Ave",
+          "city": "Example City",
+          "id": "2008",
+          "name": "Example Outlet 09",
+          "postalCode": "70008",
+          "state": "TX"
+        },
+        {
+          "address": "10 Synthetic Ave",
+          "city": "Example City",
+          "id": "2009",
+          "name": "Example Outlet 10",
+          "postalCode": "70009",
+          "state": "TX"
+        },
+        {
+          "address": "11 Synthetic Ave",
+          "city": "Example City",
+          "id": "2010",
+          "name": "Example Outlet 11",
+          "postalCode": "70010",
+          "state": "TX"
+        },
+        {
+          "address": "12 Synthetic Ave",
+          "city": "Example City",
+          "id": "2011",
+          "name": "Example Outlet 12",
+          "postalCode": "70011",
+          "state": "TX"
+        },
+        {
+          "address": "13 Synthetic Ave",
+          "city": "Example City",
+          "id": "2012",
+          "name": "Example Outlet 13",
+          "postalCode": "70012",
+          "state": "TX"
+        },
+        {
+          "address": "14 Synthetic Ave",
+          "city": "Example City",
+          "id": "2013",
+          "name": "Example Outlet 14",
+          "postalCode": "70013",
+          "state": "TX"
+        },
+        {
+          "address": "15 Synthetic Ave",
+          "city": "Example City",
+          "id": "2014",
+          "name": "Example Outlet 15",
+          "postalCode": "70014",
+          "state": "TX"
+        },
+        {
+          "address": "16 Synthetic Ave",
+          "city": "Example City",
+          "id": "2015",
+          "name": "Example Outlet 16",
+          "postalCode": "70015",
+          "state": "TX"
+        },
+        {
+          "address": "17 Synthetic Ave",
+          "city": "Example City",
+          "id": "2016",
+          "name": "Example Outlet 17",
+          "postalCode": "70016",
+          "state": "TX"
+        },
+        {
+          "address": "18 Synthetic Ave",
+          "city": "Example City",
+          "id": "2017",
+          "name": "Example Outlet 18",
+          "postalCode": "70017",
+          "state": "TX"
+        },
+        {
+          "address": "19 Synthetic Ave",
+          "city": "Example City",
+          "id": "2018",
+          "name": "Example Outlet 19",
+          "postalCode": "70018",
+          "state": "TX"
+        },
+        {
+          "address": "20 Synthetic Ave",
+          "city": "Example City",
+          "id": "2019",
+          "name": "Example Outlet 20",
+          "postalCode": "70019",
+          "state": "TX"
+        },
+        {
+          "address": "21 Synthetic Ave",
+          "city": "Example City",
+          "id": "2020",
+          "name": "Example Outlet 21",
+          "postalCode": "70020",
+          "state": "TX"
+        },
+        {
+          "address": "22 Synthetic Ave",
+          "city": "Example City",
+          "id": "2021",
+          "name": "Example Outlet 22",
+          "postalCode": "70021",
+          "state": "TX"
+        },
+        {
+          "address": "23 Synthetic Ave",
+          "city": "Example City",
+          "id": "2022",
+          "name": "Example Outlet 23",
+          "postalCode": "70022",
+          "state": "TX"
+        },
+        {
+          "address": "24 Synthetic Ave",
+          "city": "Example City",
+          "id": "2023",
+          "name": "Example Outlet 24",
+          "postalCode": "70023",
+          "state": "TX"
+        },
+        {
+          "address": "25 Synthetic Ave",
+          "city": "Example City",
+          "id": "2024",
+          "name": "Example Outlet 25",
+          "postalCode": "70024",
+          "state": "TX"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:empty-primary-array",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:nameless-rows",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  }
+]

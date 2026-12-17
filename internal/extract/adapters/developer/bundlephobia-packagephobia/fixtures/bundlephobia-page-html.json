@@ -1,0 +1,11 @@
+{
+  "adapterId": "bundlephobia-packagephobia",
+  "mode": "html",
+  "inputUrl": "https://bundlephobia.com/package/react@19.2.0",
+  "mockPayload": "<!doctype html><html><head><title>react v19.2.0 ❘ Bundlephobia</title><meta name=\"description\" content=\"Size of react v19.2.0 is 7.3 kB (minified), and 2.8 kB when compressed using GZIP.\"></head><body><div id=\"__next\"><h1>react</h1><p>Bundle size</p></div><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"initialResult\":{\"name\":\"react\",\"version\":\"19.2.0\",\"description\":\"React is a JavaScript library for building user interfaces.\",\"repository\":\"https://github.com/facebook/react\",\"size\":7517,\"gzip\":2873,\"dependencyCount\":0,\"hasJSModule\":false}}},\"page\":\"/package/[...packageString]\"}</script></body></html>",
+  "expectTitleIncludes": "react@19.2.0 Bundle Size (Bundlephobia)",
+  "expectMarkdownIncludes": [
+    "`react`",
+    "Minified + Gzipped Size"
+  ]
+}

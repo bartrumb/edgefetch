@@ -1,0 +1,19 @@
+{
+  "adapterId": "civicclerk",
+  "mode": "twin",
+  "inputUrl": "https://mauicounty.portal.civicclerk.com/event/3301/overview",
+  "expectedFetchUrl": "https://mauicounty.api.civicclerk.com/v1/Events/3301",
+  "mockPayload": "{\"id\":3301,\"eventName\":\"Water Resources Committee\",\"startDateTime\":\"2026-12-09T13:30:00Z\",\"categoryName\":\"Water Resources | Committee\",\"agendaName\":\"Committee Agenda\",\"eventDescription\":\"Review of the county water use and development plan.\",\"mediaSourcePath\":\"https://mauicounty.api.civicclerk.com/v1/Meetings/3301/Files/77\",\"isPublished\":true}",
+  "expectTitleIncludes": "Water Resources Committee",
+  "expectMarkdownIncludes": [
+    "| Water Resources Committee | 2026-12-09T13:30:00Z |",
+    "Committee Agenda"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ Formats public WooCommerce Store API (/wp-json/wc/store/v1/products) feeds, extr
 
 - **ID:** `woocommerce`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `woocommerce.com`
@@ -18,13 +18,19 @@ Formats public WooCommerce Store API (/wp-json/wc/store/v1/products) feeds, extr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | `legacy/woocommerce_catalog_page` ([formatCommerceTwinGo[case:woocommerce_catalog_page]](../../../declarative.go#L6100-L6127)) | Migrate me: `needs-primitive:lookup-switch` — Shared multi-platform internal/catalog WooCommerce Store API v1 catalog engine (and lacks twin fixture). |
-| `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | `legacy/woocommerce_product` ([formatCommerceTwinGo[case:woocommerce_product]](../../../declarative.go#L6129-L6246)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog WooCommerce Store API v1 product engine (and lacks twin fixture). |
-| `html` | `woocommerce` | `*` | `legacy/woocommerce_html` ([extractWooCommerceProductHTMLDeclHTML](../../../declarative_html.go#L3487-L3711)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal WooCommerce storefront HTML engine with variation JSON and schema normalization. |
+| `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `woocommerce` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-body-class.json`](./fixtures/product-page-body-class.json)
+- [`fixtures/product-page-html.json`](./fixtures/product-page-html.json)
+- [`fixtures/product-page-offer-spellings.json`](./fixtures/product-page-offer-spellings.json)
+- [`fixtures/product-page-post-id-as-sku.json`](./fixtures/product-page-post-id-as-sku.json)
+- [`fixtures/product-page-single-offer.json`](./fixtures/product-page-single-offer.json)
+- [`fixtures/product.json`](./fixtures/product.json)
 
 ```bash
 npm --prefix hub run adapter:test -- woocommerce

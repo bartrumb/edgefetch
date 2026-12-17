@@ -1,0 +1,15 @@
+{
+  "adapterId": "tmdb",
+  "mode": "twin",
+  "inputUrl": "https://api.themoviedb.org/3/search/multi?query=matrix",
+  "expectedFetchUrl": "https://api.themoviedb.org/3/search/multi?query=matrix",
+  "mockPayload": "{\"page\": 1, \"total_results\": 2, \"results\": [{\"id\": 603, \"title\": \"The Matrix\", \"media_type\": \"movie\", \"release_date\": \"1999-03-30\", \"vote_average\": 8.2}, {\"id\": 2345, \"name\": \"Matrix Chronicles\", \"first_air_date\": \"2004-10-01\", \"vote_average\": 7.4}]}",
+  "expectTitleIncludes": "TMDB Search Results",
+  "expectMarkdownIncludes": [
+    "The Matrix",
+    "603",
+    "Matrix Chronicles",
+    "item"
+  ],
+  "negativeCases": []
+}

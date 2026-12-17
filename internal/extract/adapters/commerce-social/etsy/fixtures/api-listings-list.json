@@ -1,0 +1,42 @@
+{
+  "adapterId": "etsy",
+  "mode": "twin",
+  "inputUrl": "https://openapi.etsy.com/v3/application/listings/active?limit=2",
+  "expectedFetchUrl": "https://openapi.etsy.com/v3/application/listings/active?limit=2",
+  "mockPayload": "{\"count\":42,\"results\":[{\"listing_id\":134000134,\"title\":\"Hand-Finished Black Walnut Desk Tray\",\"price\":{\"amount\":4500,\"divisor\":100,\"currency_code\":\"USD\"},\"sku\":[\"WALNUT-134\"],\"state\":\"active\",\"quantity\":8,\"url\":\"https://www.etsy.com/listing/134000134/walnut-desk-tray\"},{\"listing_id\":134000135,\"title\":\"Brass Pen Rest\",\"price\":{\"amount\":2250,\"divisor\":100,\"currency_code\":\"GBP\"},\"sku\":\"BRASS-135\",\"state\":\"active\",\"quantity\":0,\"url\":\"https://www.etsy.com/listing/134000135/brass-pen-rest\"}]}",
+  "expectTitleIncludes": "Etsy Listings (2 of 42)",
+  "expectMarkdownIncludes": [
+    "45.00 USD",
+    "22.50 GBP",
+    "BRASS-135"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://openapi.etsy.com/not-found",
+      "payload": "<html><head><title>Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"count\":0,\"results\":[]}"
+    }
+  ]
+}

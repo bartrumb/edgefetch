@@ -1,0 +1,96 @@
+[
+  {
+    "fixture": "civitai-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SDXL Base",
+      "description": "High-resolution latent diffusion base checkpoint for image generation.",
+      "author": "stabilityai",
+      "publishedTime": "2023-07-26T16:00:00Z",
+      "markdown": "# SDXL Base\n\n- **Hub**: Civitai\n- **Type**: `Checkpoint`\n- **Latest Version**: 1.0.0\n- **Base Model**: `SDXL 1.0`\n- **Creator**: stabilityai\n- **Published**: 2023-07-26T16:00:00Z\n- **Tags**: sdxl, base, photorealistic\n\nHigh-resolution latent diffusion base checkpoint for image generation.",
+      "records": [
+        {
+          "baseModel": "SDXL 1.0",
+          "hub": "civitai",
+          "source": "model-hub-pack",
+          "title": "SDXL Base",
+          "type": "Checkpoint",
+          "url": "https://civitai.com/models/101055/sdxl-base",
+          "version": "1.0.0"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "civitai-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "civitai-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "civitai-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "civitai-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "meta/meta-llama-3-8b-instruct",
+      "description": "A 8B instruction-tuned Llama 3 model.",
+      "author": "meta",
+      "markdown": "# meta/meta-llama-3-8b-instruct\n\n- **Hub**: Replicate\n- **Latest Version ID**: `5a6809ca6288247d06dab63655f4e5e4`\n- **Hardware**: `Nvidia A40 (Large) GPU`\n- **Run Count**: 42000000\n- **GitHub**: https://github.com/meta-llama/llama3\n\nA 8B instruction-tuned Llama 3 model.",
+      "links": [
+        "https://replicate.com/meta/meta-llama-3-8b-instruct",
+        "https://github.com/meta-llama/llama3"
+      ],
+      "records": [
+        {
+          "hardware": "Nvidia A40 (Large) GPU",
+          "hub": "replicate",
+          "source": "model-hub-pack",
+          "title": "meta/meta-llama-3-8b-instruct",
+          "url": "https://replicate.com/meta/meta-llama-3-8b-instruct",
+          "versionId": "5a6809ca6288247d06dab63655f4e5e4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

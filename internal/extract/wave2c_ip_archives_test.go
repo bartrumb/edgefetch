@@ -151,7 +151,7 @@ func TestWave2cIpArchivesPPUBSAndCopyrightOffice(t *testing.T) {
 		t.Fatalf("parse copyright-office manifest: %v", errCOP)
 	}
 	coURL := "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=TX0009000001"
-	coPayload := `{"metadata":{"took_ms":27,"hit_count":1},"data":[{"score":1256.6,"hit":{"public_records_id":"voyager_32941460","type_of_record":"registration","registration_number":"TX0009000001","copyright_number_for_display":"TX0009000001","title_concatenated":"Firefighter Kayla.","registration_date":"2021-06-18","first_published_date":"2021-01-01","registration_class":"TX","type_of_work_to_english":"Text","claimants_list":[{"claimant_full_name":"Fran Manushkin."}],"author_statement_list":[{"author_full_name":"Fran Manushkin;"}],"isbn_list":[{"isbn":"9781515882404"}]}}]}`
+	coPayload := `{"metadata":{"took_ms":27,"hit_count":1},"data":[{"score":1256.6,"hit":{"public_records_id":"voyager_32941460","type_of_record":"registration","registration_number":"TX0009000001","copyright_number_for_display":"TX0009000001","title_concatenated":"Firefighter Kayla.","registration_date":"2021-06-18","first_published_date":"2021-01-01","registration_class":"TX","type_of_work_to_english":"Text","claimants_list":[{"claimant_full_name":"Author Example."}],"author_statement_list":[{"author_full_name":"Author Example;"}],"isbn_list":[{"isbn":"9781515882404"}]}}]}`
 	coDoc, coOK := FormatTwinOnManifest(coMan, coURL, coPayload, coURL)
 	if !coOK || coDoc == nil || !strings.Contains(coDoc.Markdown, "Firefighter Kayla.") || !strings.Contains(coDoc.Markdown, "TX0009000001") {
 		t.Fatalf("copyright-office dsl:2 failed: ok=%v doc=%+v", coOK, coDoc)
@@ -230,7 +230,18 @@ func TestWave2cIpArchivesNaraDplaSmithsonianHathiTrust(t *testing.T) {
 	if !htOK || htDoc == nil || !strings.Contains(htDoc.Markdown, "Infinite series") || !strings.Contains(htDoc.Markdown, "2026-03-05") {
 		t.Fatalf("hathitrust_json failed: ok=%v doc=%+v", htOK, htDoc)
 	}
-	if isbns, _ := htDoc.Records[0]["isbns"].([]string); len(isbns) != 1 || isbns[0] != "9780030110405" {
+	var gotISBNs []string
+	switch v := htDoc.Records[0]["isbns"].(type) {
+	case []string:
+		gotISBNs = v
+	case []any:
+		for _, el := range v {
+			if s, ok := el.(string); ok {
+				gotISBNs = append(gotISBNs, s)
+			}
+		}
+	}
+	if len(gotISBNs) != 1 || gotISBNs[0] != "9780030110405" {
 		t.Fatalf("expected invalid ISBN filtered out by Rule 4, got %v", htDoc.Records[0]["isbns"])
 	}
 	// Crucial empty response check!
@@ -264,7 +275,7 @@ func TestWave2cIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		allManifests = append(allManifests, *m)
 		byID[m.ID] = m
 	}
-	if err := ValidateDeclarativeManifests(allManifests); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(allManifests); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 
@@ -462,7 +473,21 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 				}
 			}
 		} else if fx.Mode == "html" {
-			hRaw, hOK := RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL)
+			runHTML := func(payload, targetURL string) (string, bool) {
+				if m.HTMLRoutes[0].EffectiveMode() == "dsl_v2" {
+					res := dispatchLegacyHTMLModeToDSLV2(m.ID, payload, targetURL, nil, m.ID)
+					if res == nil || strings.TrimSpace(res.Markdown) == "" {
+						return "", false
+					}
+					enc, err := json.Marshal(res)
+					if err != nil {
+						return "", false
+					}
+					return string(enc), true
+				}
+				return RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].EffectiveMode(), payload, targetURL)
+			}
+			hRaw, hOK := runHTML(fx.MockPayload, fx.InputURL)
 			if !hOK {
 				t.Fatalf("%s: positive HTML extraction failed", slug)
 			}
@@ -476,7 +501,7 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 				if nc.FinalURL != "" {
 					u = nc.FinalURL
 				}
-				if negRaw, negOK := RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, u); negOK && strings.TrimSpace(negRaw) != "" {
+				if negRaw, negOK := runHTML(nc.Payload, u); negOK && strings.TrimSpace(negRaw) != "" {
 					t.Fatalf("%s:%s unexpectedly formatted negative HTML payload", slug, nc.Name)
 				}
 			}

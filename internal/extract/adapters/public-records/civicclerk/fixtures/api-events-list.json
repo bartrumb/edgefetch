@@ -1,0 +1,33 @@
+{
+  "adapterId": "civicclerk",
+  "mode": "twin",
+  "inputUrl": "https://exampletown.api.civicclerk.com/v1/Events?$top=5",
+  "expectedFetchUrl": "https://exampletown.api.civicclerk.com/v1/Events?$top=5",
+  "mockPayload": "{\"@odata.context\":\"https://exampletown.api.civicclerk.com/v1/$metadata#Events\",\"value\":[{\"id\":4101,\"eventName\":\"Planning Commission | Regular Session\",\"startDateTime\":\"2026-12-10T18:00:00Z\",\"categoryName\":\"Planning Commission\",\"agendaName\":\"Regular Agenda\",\"eventDescription\":\"<p>Hearing on the <b>downtown</b> zoning update.</p>\",\"mediaSourcePath\":\"https://exampletown.api.civicclerk.com/v1/Meetings/4101/Files/9001\",\"isPublished\":true},{\"id\":4102,\"eventName\":\"Draft Budget Workshop\",\"startDateTime\":\"2026-12-11T17:00:00Z\",\"isPublished\":false},{\"id\":4103,\"eventName\":\"\",\"startDateTime\":\"2026-12-12T17:00:00Z\",\"isPublished\":true},{\"id\":4104,\"eventName\":\"Parks Advisory Board\",\"eventDate\":\"2026-12-15\",\"mediaSourcePath\":\"/v1/Meetings/4104/Files/9002\"},\"not-an-object\"]}",
+  "expectTitleIncludes": "CivicClerk Events",
+  "expectMarkdownIncludes": [
+    "Parks Advisory Board",
+    "Regular Agenda"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NotFound\",\"message\":\"Not found\"}}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-value",
+      "payload": "{\"value\":[]}"
+    },
+    {
+      "name": "all-unpublished",
+      "payload": "{\"value\":[{\"id\":1,\"eventName\":\"Hidden Meeting\",\"isPublished\":false}]}"
+    },
+    {
+      "name": "odata-error",
+      "payload": "{\"error\":{\"code\":\"BadRequest\",\"message\":\"Invalid query\"}}"
+    }
+  ]
+}

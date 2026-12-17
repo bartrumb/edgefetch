@@ -85,7 +85,7 @@ func TestCrawlerPacingJitterConditionalGETAndTruncation(t *testing.T) {
 	if res[1].Outcome != classify.OutcomeOK || res[1].Status != http.StatusNotModified {
 		t.Fatalf("res[1] expected 304 ok, got %+v", res[1])
 	}
-	if !res[2].Truncated || res[2].Outcome != classify.OutcomeError {
+	if !res[2].Truncated || res[2].Outcome != classify.OutcomeTooLarge {
 		t.Fatalf("res[2] expected truncated error, got %+v", res[2])
 	}
 	// PauseMs=2000 + Jitter(1000)=500 -> 2500ms between sequential requests on the same host.
@@ -610,11 +610,23 @@ func TestRenderModeAutoPreChecksRobotsAndPDFExtraction(t *testing.T) {
 	}))
 	defer cdpSrv.Close()
 
+	browserCheckPage, err := os.ReadFile("../classify/testdata/browser_check_meb_verify.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var checkHits atomic.Int32
 	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/robots.txt":
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = w.Write([]byte("User-agent: *\nDisallow: /blocked-render\n"))
+		case "/check", "/check-503":
+			checkHits.Add(1)
+			w.Header().Set("Content-Type", "text/html")
+			if r.URL.Path == "/check-503" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}
+			_, _ = w.Write([]byte(strings.Replace(string(browserCheckPage), "<body>", `<body><div id="root"></div>`, 1)))
 		case "/app":
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(`<!doctype html><html><head><script type="module" src="/main.js"></script></head><body><div id="root"></div></body></html>`))
@@ -633,7 +645,19 @@ func TestRenderModeAutoPreChecksRobotsAndPDFExtraction(t *testing.T) {
 		{ID: "blocked", URL: "http://spa.test/blocked-render", Kind: classify.KindRender, WaitForMs: 10},
 		{ID: "spa", URL: "http://spa.test/app", Kind: classify.KindScrape, RenderMode: "auto", WaitForMs: 10, DiscoverLlms: Bool(false)},
 		{ID: "pdf", URL: "http://spa.test/manual.pdf", Kind: classify.KindPDF},
-	}, Options{PauseMs: 5})
+		// A browser-check page looks like an empty app shell, but it is a challenge: no render and no retry.
+		{ID: "check", URL: "http://check.test/check", Kind: classify.KindScrape, RenderMode: "auto", WaitForMs: 10, DiscoverLlms: Bool(false)},
+		{ID: "check-503", URL: "http://check503.test/check-503", Kind: classify.KindScrape, RenderMode: "auto", WaitForMs: 10, DiscoverLlms: Bool(false)},
+	}, Options{PauseMs: 5, Retries: 2})
+
+	for _, res := range out[3:] {
+		if res.Outcome != classify.OutcomeChallenge || res.WAF == nil || res.Rendered {
+			t.Fatalf("expected a final challenge for %s, got: %+v", res.ID, res)
+		}
+	}
+	if checkHits.Load() != 2 {
+		t.Fatalf("expected one request per challenged URL, got %d for 2 URLs", checkHits.Load())
+	}
 
 	if out[0].Outcome != classify.OutcomeError || !strings.Contains(out[0].Problem, "robots.txt disallowed") {
 		t.Fatalf("expected robots.txt to block KindRender before launching browser, got: %+v", out[0])
@@ -756,7 +780,7 @@ func TestStreamingLargePDFExceedingMaxBytesExtractsMarkdownWithoutTruncation(t *
 	cappedOut := c.Run(context.Background(), []Request{
 		{ID: "manual-capped", URL: "http://manuals.test/GOTRAX_Porter_User_Manual.pdf", Kind: classify.KindScrape},
 	}, Options{PauseMs: 1, MaxBytes: 64 * 1024})
-	if !cappedOut[0].Truncated || cappedOut[0].Outcome != classify.OutcomeError {
+	if !cappedOut[0].Truncated || cappedOut[0].Outcome != classify.OutcomeTooLarge {
 		t.Fatalf("M2: expected explicit Options.MaxBytes=64KiB to cap streaming PDF when env is unset, got: %+v", cappedOut[0])
 	}
 	defaultOut := c.Run(context.Background(), []Request{
@@ -1199,8 +1223,8 @@ func TestThreeStrikesAdaptive429BackoffCooldownAndKindAuto(t *testing.T) {
 	outRes := c.Run(context.Background(), []Request{
 		{ID: "out", URL: "http://out429.test/items", Kind: classify.KindPage},
 	}, Options{PauseMs: 1})
-	if outRes[0].Status != http.StatusTooManyRequests || outRes[0].Outcome != classify.OutcomeStop || outRes[0].Attempts != 3 || outRes[0].RetryAfterMs != 3000 || threeStrikeCalls.Load() != 3 {
-		t.Fatalf("expected 3 strikes and out (429 stop, RetryAfterMs=3000), got %+v", outRes[0])
+	if outRes[0].Status != http.StatusTooManyRequests || outRes[0].Outcome != classify.OutcomeRateLimited || outRes[0].Attempts != 3 || outRes[0].RetryAfterMs != 3000 || threeStrikeCalls.Load() != 3 {
+		t.Fatalf("expected 3 strikes and out (429 rate_limited, RetryAfterMs=3000), got %+v", outRes[0])
 	}
 
 	// 3. Deadline guard: Retry-After: 20 exceeds 5s caller deadline -> breaks on Strike 1 without sleeping!
@@ -1223,7 +1247,7 @@ func TestThreeStrikesAdaptive429BackoffCooldownAndKindAuto(t *testing.T) {
 		{ID: "cd", URL: "http://deadline429.test/other", Kind: classify.KindPage},
 	}, Options{PauseMs: 1})
 	hs.Release()
-	if cdRes[0].Status != http.StatusTooManyRequests || cdRes[0].Outcome != classify.OutcomeStop || cdRes[0].RetryAfterMs <= 0 || !strings.Contains(cdRes[0].Problem, "HTTP 429 host cooling down") {
+	if cdRes[0].Status != http.StatusTooManyRequests || cdRes[0].Outcome != classify.OutcomeRateLimited || cdRes[0].RetryAfterMs <= 0 || !strings.Contains(cdRes[0].Problem, "HTTP 429 host cooling down") {
 		t.Fatalf("expected cooling-down host Acquire timeout to report 429 + RetryAfterMs, got %+v", cdRes[0])
 	}
 
@@ -1840,8 +1864,8 @@ func TestR7HTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
 	r429 := c.Run(context.Background(), []Request{
 		{ID: "r1", URL: "http://over429.test/items", Kind: classify.KindPage},
 	}, Options{PauseMs: 1, MaxBytes: 1024})
-	if r429[0].Status != http.StatusTooManyRequests || r429[0].Outcome != classify.OutcomeStop || r429[0].RetryAfterMs != 60000 {
-		t.Fatalf("expected HTTP 429 over MaxBytes to preserve 429 cooldown stop, got %+v", r429[0])
+	if r429[0].Status != http.StatusTooManyRequests || r429[0].Outcome != classify.OutcomeRateLimited || r429[0].RetryAfterMs != 60000 {
+		t.Fatalf("expected HTTP 429 over MaxBytes to preserve 429 cooldown rate_limited, got %+v", r429[0])
 	}
 }
 
@@ -2301,5 +2325,41 @@ func TestRobotsBypassTraceAndOtelSpansAcrossRedirects(t *testing.T) {
 	otlpMu.Unlock()
 	if !strings.Contains(joinedOTLP, `"edgefetch.robots.bypassed"`) || !strings.Contains(joinedOTLP, `"owned.example.com,docs.owned.example.com"`) {
 		t.Fatalf("expected OTLP spans to contain edgefetch.robots.bypassed and bypassed hosts, got: %s", joinedOTLP)
+	}
+}
+
+// TestKindJSONSendsRequestedVendorAccept guards the NIP-11 regression: a relay root answers JSON only for
+// `application/nostr+json` and serves an HTML landing page otherwise, so KindJSON must send the route's vendor Accept.
+func TestKindJSONSendsRequestedVendorAccept(t *testing.T) {
+	var gotAccept atomic.Value
+	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+			return
+		}
+		gotAccept.Store(r.Header.Get("Accept"))
+		if r.Header.Get("Accept") == "application/nostr+json" {
+			w.Header().Set("Content-Type", "application/nostr+json")
+			_, _ = w.Write([]byte(`{"name":"relay.test","supported_nips":[1,11]}`))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body>Please use a Nostr client to connect.</body></html>"))
+	}))
+
+	out := c.Run(context.Background(), []Request{
+		{ID: "nip11", URL: "http://relay.test/", Kind: classify.KindJSON, Accept: "application/nostr+json"},
+		{ID: "bad-accept", URL: "http://relay.test/", Kind: classify.KindJSON, Accept: "text/html"},
+	}, Options{PauseMs: 1, IncludeBody: true})
+
+	if out[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("expected NIP-11 JSON with vendor Accept, got: %+v", out[0])
+	}
+	if out[1].Outcome == classify.OutcomeOK {
+		t.Fatalf("expected non-JSON Accept to fall back to application/json (HTML here, so not OK), got: %+v", out[1])
+	}
+	if a, _ := gotAccept.Load().(string); a != "application/json" {
+		t.Fatalf("expected fallback Accept application/json on the second request, got %q", a)
 	}
 }

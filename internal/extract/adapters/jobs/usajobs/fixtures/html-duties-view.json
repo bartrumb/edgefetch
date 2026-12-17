@@ -1,0 +1,27 @@
+{
+  "adapterId": "usajobs",
+  "mode": "html",
+  "inputUrl": "https://www.usajobs.gov/job/800100300",
+  "mockPayload": "<!doctype html><html><head><title>USAJOBS - Job Announcement</title></head><body><h1 class=\"usajobs-joa-banner__title\">Supervisory Budget Analyst</h1><p class=\"usajobs-joa-banner__agency\">Department of Energy</p><main><div id=\"duties\"><h2>Duties</h2><ul><li>Formulate and execute the annual operating budget for program offices.</li><li>Supervise a team of <a href=\"/help/working-in-government/\">budget analysts</a>.</li></ul></div></main></body></html>",
+  "expectTitleIncludes": "Supervisory Budget Analyst",
+  "expectMarkdownIncludes": [
+    "annual operating budget"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "short-duties",
+      "payload": "<!doctype html><html><head><title>Job</title></head><body><h1 id=\"job-title\">Budget Analyst</h1><div id=\"duties\"><p>Short.</p></div></body></html>"
+    },
+    {
+      "name": "generic-h1-only",
+      "payload": "<!doctype html><html><head><title>USAJOBS</title></head><body><h1>Job Details</h1><main><p>Formulate and execute the annual operating budget for program offices nationwide.</p></main></body></html>"
+    }
+  ]
+}

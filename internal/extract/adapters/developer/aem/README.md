@@ -5,7 +5,7 @@ Upgrades AEM /content/<site>/...html pages to .model.json / .infinity.json Sling
 
 - **ID:** `aem`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `wknd.site`
@@ -19,14 +19,16 @@ Upgrades AEM /content/<site>/...html pages to .model.json / .infinity.json Sling
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `aem#twin-0` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1212-L1356)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
-| `twin` | `aem#twin-1` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1212-L1356)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
-| `twin` | `aem#twin-2` | `/content/{siteSeg}/{pagePath...}` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1212-L1356)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
-| `html` | `aem` | `*` | `legacy/aem_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — No-op HTML companion placeholder; extraction occurs via platform_twins.go .model.json/.infinity.json upgrade. |
+| `twin` | `aem#twin-0` | `*` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `aem#twin-1` | `*` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `aem#twin-2` | `/content/{siteSeg}/{pagePath...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `aem` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/infinity.json`](./fixtures/infinity.json)
+- [`fixtures/model-json.json`](./fixtures/model-json.json)
 
 ```bash
 npm --prefix hub run adapter:test -- aem

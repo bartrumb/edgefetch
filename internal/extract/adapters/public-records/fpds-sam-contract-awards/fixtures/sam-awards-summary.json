@@ -1,0 +1,13 @@
+{
+  "adapterId": "fpds-sam-contract-awards",
+  "mode": "twin",
+  "inputUrl": "https://api.sam.gov/contract-awards/v1/search?awardeeUEI=ABCDEF123456&limit=3",
+  "expectedFetchUrl": "https://api.sam.gov/contract-awards/v1/search?awardeeUEI=ABCDEF123456&limit=3",
+  "mockPayload": "{\"totalRecords\":87,\"awardSummary\":[{\"piid\":\"47QSWA26F0001\",\"title\":\"Fleet [Telematics] Services\",\"awardingAgencyName\":\"GENERAL SERVICES ADMINISTRATION\",\"recipientName\":\"Acme Fleet LLC\",\"obligatedAmount\":1500000,\"dateSigned\":\"2026-06-25\"},{\"awardId\":\"W91-26-C-0002\",\"descriptionOfRequirement\":\"Bridge | Repairs\",\"departmentName\":\"DEPT OF THE ARMY\",\"vendorName\":\"Bridgeco\",\"baseAndAllOptionsValue\":\"2,500,000.5\",\"signedDate\":\"06/20/2026\"},{\"id\":\"X-3\",\"obligatedAmount\":\"n/a\",\"dateSigned\":\"2026-06-01T12:00:00Z\"},{},7]}",
+  "expectTitleIncludes": "SAM.gov Contract Awards",
+  "expectMarkdownIncludes": [
+    "47QSWA26F0001",
+    "Acme Fleet LLC",
+    "$1,500,000.00"
+  ]
+}

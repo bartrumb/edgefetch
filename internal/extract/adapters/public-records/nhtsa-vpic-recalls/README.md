@@ -24,7 +24,8 @@ Formats keyless vpic.nhtsa.dot.gov VIN decode and api.nhtsa.gov vehicle recalls 
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/decodevin.json`](./fixtures/decodevin.json)
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nhtsa-vpic-recalls

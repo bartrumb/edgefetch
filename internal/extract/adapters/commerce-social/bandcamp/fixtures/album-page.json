@@ -1,0 +1,14 @@
+{
+  "adapterId": "bandcamp",
+  "mode": "html",
+  "inputUrl": "https://veralindqvist.bandcamp.com/album/quiet-harbour",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Quiet Harbour | Vera Lindqvist</title><script type=\"text/javascript\" src=\"https://s4.bcbits.com/bundle/tralbum_head.js\" data-tralbum=\"{&quot;item_type&quot;: &quot;album&quot;, &quot;artist&quot;: &quot;Vera Lindqvist&quot;, &quot;album_release_date&quot;: &quot;14 Nov 2026 00:00:00 GMT&quot;, &quot;current&quot;: {&quot;title&quot;: &quot;Quiet Harbour&quot;, &quot;type&quot;: &quot;album&quot;, &quot;minimum_price&quot;: 7.5, &quot;about&quot;: &quot;Recorded on a boat.\\r\\nMixed at home.&quot;}, &quot;trackinfo&quot;: [{&quot;title&quot;: &quot;First Light&quot;, &quot;track_num&quot;: 1, &quot;duration&quot;: 192.427}, {&quot;title&quot;: &quot;Rope and Salt&quot;, &quot;track_num&quot;: 2, &quot;duration&quot;: 0}]}\"></script></head><body><h2 class=\"trackTitle\">Quiet Harbour</h2><div class=\"tralbum-tags\"><a class=\"tag\" href=\"https://bandcamp.com/discover/ambient\">ambient</a><a class=\"tag\" href=\"https://bandcamp.com/discover/stockholm\">Stockholm</a></div></body></html>",
+  "expectTitleIncludes": "Quiet Harbour",
+  "expectMarkdownIncludes": [
+    "Vera Lindqvist",
+    "7.50",
+    "ambient, Stockholm",
+    "First Light",
+    "3:12"
+  ]
+}

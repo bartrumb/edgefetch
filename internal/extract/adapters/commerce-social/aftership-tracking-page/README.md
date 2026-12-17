@@ -5,7 +5,7 @@ Extracts hydrated AfterShip tracking portals and shipment checkpoints while enfo
 
 - **ID:** `aftership-tracking-page`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `*.aftership.com`, `www.aftership.com`
@@ -18,11 +18,12 @@ Extracts hydrated AfterShip tracking portals and shipment checkpoints while enfo
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `aftership-tracking-page` | `*` | `legacy/aftership_tracking_html` ([wave3StoreExtractAfterShipHTML](../../../wave3_store_addons.go#L1281-L1440)) | Migrate me: `needs-primitive:hydration-balanced-json` — Multi-carrier checkpoint parser across AfterShip __NEXT_DATA__, window state, and DOM timelines. |
+| `html` | `aftership-tracking-page` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/shown-shipment.json`](./fixtures/shown-shipment.json)
 
 ```bash
 npm --prefix hub run adapter:test -- aftership-tracking-page

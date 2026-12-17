@@ -1,0 +1,13 @@
+{
+  "adapterId": "newsletter-archives",
+  "mode": "twin",
+  "inputUrl": "https://buttondown.com/hillelwayne/rss",
+  "expectedFetchUrl": "https://buttondown.com/hillelwayne/rss",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Computer Things</title><subtitle>Essays on formal methods and software history.</subtitle><link href=\"https://buttondown.com/hillelwayne\"/><entry><title>Property Testing State Machines</title><link href=\"https://buttondown.com/hillelwayne/archive/property-testing-state-machines/\"/><published>2026-11-16T16:00:00Z</published><author><name>Hillel Wayne</name></author><summary>Shrinking action traces deterministically.</summary></entry></feed>",
+  "expectTitleIncludes": "Computer Things",
+  "expectMarkdownIncludes": [
+    "Property Testing State Machines",
+    "Hillel Wayne",
+    "Essays on formal methods and software history."
+  ]
+}

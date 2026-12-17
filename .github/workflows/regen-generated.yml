@@ -1,0 +1,57 @@
+name: Report stale generated files
+
+# Pull requests do not commit compiled manifests, the adapter schema, adapter READMEs or the inventory
+# (scripts/generate.sh --list); CI regenerates them before testing. Fresh copies reach main only through the
+# maintainer's chore/regen-<sha> pull requests (scripts/regen-pr.sh): the main ruleset rejects direct pushes, and a pull
+# request opened with GITHUB_TOKEN starts no checks, so a bot cannot land them. This read-only workflow regenerates after
+# each push to main and, when main's copies are stale, lists the changed files and warns. It never fails and never pushes.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regen-generated
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Report stale generated files
+    if: github.repository == 'bartrumb/edgefetch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: hub/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: hub
+      - name: Regenerate and report whether main's generated files are stale
+        run: |
+          set -euo pipefail
+          bash scripts/generate.sh
+          mapfile -t specs < <(bash scripts/generate.sh --list)
+          changed="$(git status --porcelain --untracked-files=all -- "${specs[@]}")"
+          if [ -z "$changed" ]; then
+            echo "Generated files on main are fresh."
+            exit 0
+          fi
+          echo "Generated files that differ from a fresh regeneration of $(git rev-parse --short HEAD):"
+          echo "$changed"
+          echo "::warning::main's generated files are stale; open a chore/regen-<sha> PR (scripts/regen-pr.sh)"
+          exit 0

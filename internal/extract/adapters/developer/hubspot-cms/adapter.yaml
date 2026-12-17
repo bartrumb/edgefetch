@@ -3,7 +3,7 @@
 id: hubspot-cms
 name: HubSpot CMS
 category: developer
-description: "Extracts same-origin HubSpot HubDB table rows (/_hcms/api/hubdb/v3/... and /hs/api/hubdb/v2/...) and HubSpot CMS HTML metadata while rejecting page_id:0 404s."
+description: Extracts same-origin HubSpot HubDB table rows (/_hcms/api/hubdb/v3/... and /hs/api/hubdb/v2/...) and HubSpot CMS HTML metadata while rejecting page_id:0 404s.
 domains:
   - www.hubspot.com
   - developers.hubspot.com
@@ -11,8 +11,252 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://www.smartbugmedia.com/blog/hubspot-unbound-2026-recap-7-ai-updates-to-turn-on-first-and-what-each-one-costs"
-
+  - https://www.smartbugmedia.com/blog/hubspot-unbound-2026-recap-7-ai-updates-to-turn-on-first-and-what-each-one-costs
+dsl: 2
+dslV2:
+  source:
+    kind: json
+  guard:
+    rejectJsonError: true
+    rejectWhen:
+      - fields:
+          - error
+          - errors
+          - error_message
+          - errorMessage
+          - fault
+          - exception
+        fieldTypes:
+          - string
+        op: matches
+        value: \S
+      - field: error
+        op: equals
+        value: "true"
+        fieldTypes:
+          - bool
+      - field: status
+        op: equals
+        value: error
+        ignoreCase: true
+      - field: results
+        op: lenEq
+        num: 0
+        fieldTypes:
+          - array
+    rejectStrictJsonError: true
+  collections:
+    rows:
+      arrayPaths:
+        - results
+        - objects
+  vars:
+    slugTitle:
+      template: "{requestUrl}"
+      steps:
+        - op: urlSlugTitle
+        - op: regex
+          mode: replace
+          pattern: (?i)^rows$
+          to: ""
+    docTitle:
+      coalesceVars:
+        - slugTitle
+      fallbackTemplate: HubSpot HubDB Table
+    totInt:
+      paths:
+        - total
+      pathTypes:
+        - number
+      steps:
+        - op: toInt
+          mode: truncate
+  emit:
+    titleTemplate: "{docTitle}"
+    sections:
+      - arrayPath: rows
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: rname
+        failIfEmptyRows: true
+        itemVars:
+          rid:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          rawName:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          rawPath:
+            paths:
+              - path
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          rname:
+            coalesceVars:
+              - rawName
+              - rawPath
+              - rid
+            steps:
+              - op: plainField
+                maxChars: 200
+          rpath:
+            paths:
+              - path
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          updMs:
+            paths:
+              - updatedAt
+            pathTypes:
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 1000000000000
+                else: ""
+              - op: formatDate
+                date:
+                  output: isoDateTime
+                  epochUnit: ms
+          updIso:
+            paths:
+              - updatedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          creMs:
+            paths:
+              - createdAt
+            pathTypes:
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 1000000000000
+                else: ""
+              - op: formatDate
+                date:
+                  output: isoDateTime
+                  epochUnit: ms
+          creIso:
+            paths:
+              - createdAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          updated:
+            coalesceVars:
+              - updMs
+              - updIso
+              - creMs
+              - creIso
+          valSummary:
+            paths:
+              - values
+            eachEntries: true
+            limit: 8
+            join: "; "
+            eachVars:
+              ek:
+                paths:
+                  - _key
+              evScalar:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              evObj:
+                paths:
+                  - _value.label
+                  - _value.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              ev:
+                coalesceVars:
+                  - evScalar
+                  - evObj
+            each:
+              template: "{ek}: {ev}"
+              whenVars:
+                - ek
+                - ev
+            steps:
+              - op: plainField
+                maxChars: 180
+        columns:
+          - header: ID
+            template: "{rid}"
+          - header: Name
+            template: "{rname}"
+          - header: Values
+            template: "{valSummary}"
+          - header: Updated
+            template: "{updated}"
+        recordFields:
+          id: "{rid}"
+          name: "{rname}"
+          path: "{rpath}"
+          updatedAt: "{updated}"
+        recordTypes:
+          values:
+            type: map
+            path: values
+            maxItems: 8
+            valuePaths:
+              - ""
+              - label
+              - name
+            steps:
+              - op: plainField
+                maxChars: 160
+    pagination:
+      totalVar: totInt
+      totalFromCollection: true
+      cursorMode: offset
 routes:
   - match:
       exactSegments: true
@@ -31,9 +275,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/hubspot_hubdb_json
-    justification: "Builds compact nested values map[string]any per HubDB row (up to 8 dynamic columns) and shares formatter with platform_twins.go."
-
   - match:
       exactSegments: true
       pathSegments:
@@ -51,12 +292,57 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/hubspot_hubdb_json
-    justification: "Builds compact nested values map[string]any per HubDB row (up to 8 dynamic columns) and shares formatter with platform_twins.go."
-
 htmlRoutes:
   - id: hubspot-cms
     match:
       exactSegments: false
-    uses: legacy/hubspot_cms_html
-    justification: "Scans 512 KiB HTML probe for late hs_cos_wrapper/hsVars markers and rejects hsVars page_id:0 soft-404 shells."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, _noError, _realPage, title, body ] }
+      source: { kind: html, html: { jsonLd: { articles: { types: [ Article, BlogPosting, NewsArticle, WebPage ], exactTypes: true } } } }
+      vars:
+        # An image from hubspotusercontent alone does not count: pages of every CMS load such files.
+        _marker: { regexExtract: { source: markup, pattern: '(?i)(content="HubSpot"|content=''HubSpot''|hsVars|hs_cos_wrapper)', group: 1 } }
+        # HubSpot serves its error pages with page_id 0.
+        _zeroPage: { regexExtract: { source: raw, pattern: 'page_id["'']?\s*[:=]\s*["'']?(0)["'']?\s*[,;}]', group: 1 } }
+        _hasTitle: { cssText: [ 'head title', title ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _pageId: { literal: '1', steps: [ { op: when, when: { var: _zeroPage, op: truthy, not: true } } ] }
+        _realPage: { coalesceVars: [ _pageId, _hasTitle ] }
+        # Only an error text in the article box: the page does not exist or is private.
+        _errorText: { cssText: [ '#hs_cos_wrapper_post_body', '.hs-blog-post', article, main, '.hs_cos_wrapper_type_rich_text' ], steps: [ { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?i)^\W*(?:(?:we[''\x{2019}]?re sorry|we are sorry|sorry|oops|error|notice|warning)\W+)+', to: '' }, { op: regex, mode: match, pattern: '(?i)^\W*(?:40[34](?:\W*$|\s+(?:page|article))|(?:page|article|discussion|topic|post) (?:was )?not found|not found\W*$|access denied(?:\W*$|[.!])|forbidden\W*$|you (?:don[''\x{2019}]?t|do not) have permission|error 40[34]\W*$|the (?:page|article|discussion|topic|post) you (?:requested|(?:are|were) looking for)|we (?:could|can)(?: ?not|n[''\x{2019}]?t) find|this (?:article|page) (?:is no longer available|does(?: not|n[''\x{2019}]?t) exist|(?:could|can)(?: ?not|[''\x{2019}]?t) be found))' } ] }
+        # The title and the first heading of an error page.
+        _titleText: { cssAllText: { selector: 'head title', limit: 4, join: ' | ' }, steps: [ { op: plainField, maxChars: 400 } ] }
+        _goodTitle: { coalesceVars: [ _titleText ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _firstH1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        _goodH1: { coalesceVars: [ _firstH1 ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _badTitle: { whenVars: [ _titleText ], literal: '1', steps: [ { op: when, when: { var: _goodTitle, op: truthy, not: true } } ] }
+        _badH1: { whenVars: [ _firstH1 ], literal: '1', steps: [ { op: when, when: { var: _goodH1, op: truthy, not: true } } ] }
+        _anyError: { coalesceVars: [ _errorText, _badTitle, _badH1 ] }
+        _noError: { literal: '1', steps: [ { op: when, when: { var: _anyError, op: truthy, not: true } } ] }
+        body: { cssHtmlToMd: [ '#hs_cos_wrapper_post_body', '.hs-blog-post', article, main, '.hs_cos_wrapper_type_rich_text' ], cssHtmlToMdExclude: [ 'nav, aside, footer', 'script, style, noscript' ], steps: [ { op: stripLeadingH1 } ] }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle }, { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ headingText, ogTitle, pageTitle, slugTitle ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        author:
+          paths: [ 'articles[0].author', 'articles[1].author' ]
+          each: { paths: [ _value, name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+          limit: 5
+          dedupe: {}
+          join: ', '
+        published:
+          paths: [ 'articles[0].datePublished', 'articles[1].datePublished', 'articles[0].dateModified', 'articles[1].dateModified' ]
+          pathTypes: [ string ]
+          steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+        ldDesc: { paths: [ 'articles[0].description', 'articles[1].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 400 } ] }
+        metaDesc: { metaKeys: [ description ], steps: [ { op: plainField, maxChars: 400 } ] }
+        desc: { coalesceVars: [ ldDesc, metaDesc ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        authorVar: author
+        publishedTimeVar: published
+        bullets: [ { label: Author, template: '{author}', whenVar: author }, { label: Published, template: '{published}', whenVar: published } ]
+        bodyVar: body
+        preserveBodyLinksFromVar: body

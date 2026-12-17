@@ -5,7 +5,7 @@ Extracts Kroger product UPC/GTIN, brand, size, pricing, and fulfillment metadata
 
 - **ID:** `kroger`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `kroger.com`, `www.kroger.com`, `api.kroger.com`
 
@@ -18,11 +18,13 @@ Extracts Kroger product UPC/GTIN, brand, size, pricing, and fulfillment metadata
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `kroger#twin-0` | hosts: `kroger.com, www.kroger.com`, `/p/{slug}/{upc}` | `legacy/kroger_json` ([wave2dRetailFormatKrogerJSON](../../../wave2d_retail.go#L983-L1091)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth2 Kroger Products API missing live fixture on route[1]. |
-| `twin` | `kroger#twin-1` | hosts: `api.kroger.com`, prefix: `/v1/products` | `legacy/kroger_json` ([wave2dRetailFormatKrogerJSON](../../../wave2d_retail.go#L983-L1091)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth2 Kroger Products API missing live fixture on route[1]. |
+| `twin` | `kroger#twin-0` | hosts: `kroger.com, www.kroger.com`, `/p/{slug}/{upc}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `kroger#twin-1` | hosts: `api.kroger.com`, prefix: `/v1/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-products-list.json`](./fixtures/api-products-list.json)
+- [`fixtures/api-products-single-in-array.json`](./fixtures/api-products-single-in-array.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

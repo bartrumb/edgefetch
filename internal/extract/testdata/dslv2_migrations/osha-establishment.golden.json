@@ -1,0 +1,56 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Establishment Search Results: Midwest Metalworks Inc.",
+      "description": "OSHA IMIS establishment inspection history.",
+      "markdown": "# Establishment Search Results: Midwest Metalworks Inc.\n\n- **Agency**: Occupational Safety and Health Administration (OSHA)\n\n## Inspection \u0026 Establishment Records\n\n| Activity | Opened | St | Type | SIC | NAICS | Vio | Establishment Name | \n|---|---|---|---|---|---|---|---|\n| 1745210.015 | 2026-04-12 | OH | Planned | 3441 | 332312 | 3 | Midwest Metalworks Inc. | \n\n# Establishment Search Results: Midwest Metalworks Inc.\n\nOccupational Safety and Health Administration IMIS inspection records for Midwest Metalworks Inc. in Cleveland, OH.\n\n| Activity | Opened | St | Type | SIC | NAICS | Vio | Establishment Name |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| [1745210.015](https://www.osha.gov/ords/imis/establishment.inspection_detail?id=1745210.015) | 2026-04-12 | OH | Planned | 3441 | 332312 | 3 | Midwest Metalworks Inc. |",
+      "links": [
+        "https://www.osha.gov/ords/imis/establishment.inspection_detail?id=1745210.015"
+      ],
+      "records": [
+        {
+          "activity": "1745210.015",
+          "establishment_name": "Midwest Metalworks Inc.",
+          "naics": "332312",
+          "opened": "2026-04-12",
+          "sic": "3441",
+          "source": "osha-establishment",
+          "st": "OH",
+          "type": "Planned",
+          "url": "https://www.osha.gov/ords/imis/establishment.inspection_detail?id=1745210.015",
+          "vio": "3"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudfront-403-block",
+    "ok": false
+  }
+]

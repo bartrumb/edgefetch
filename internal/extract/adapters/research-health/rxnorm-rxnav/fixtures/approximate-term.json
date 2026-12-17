@@ -1,0 +1,13 @@
+{
+  "adapterId": "rxnorm-rxnav",
+  "mode": "twin",
+  "inputUrl": "https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=lipitor",
+  "expectedFetchUrl": "https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=lipitor",
+  "mockPayload": "{\"approximateGroup\":{\"inputTerm\":\"lipitor\",\"candidate\":[{\"rxcui\":\"153165\",\"rxaui\":\"2183123\",\"score\":\"100\",\"rank\":\"1\",\"name\":\"Lipitor\"},{\"rxcui\":\"617314\",\"score\":\"75\",\"rank\":\"2\",\"name\":\"atorvastatin 10 MG [Lipitor]\"}]}}",
+  "expectTitleIncludes": "RxNorm Approximate Matches",
+  "expectMarkdownIncludes": [
+    "153165",
+    "Lipitor",
+    "100"
+  ]
+}

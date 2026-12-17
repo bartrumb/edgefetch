@@ -1,0 +1,14 @@
+{
+  "adapterId": "semantic-scholar",
+  "mode": "twin",
+  "inputUrl": "https://api.semanticscholar.org/graph/v1/paper/search?query=transformers&limit=2",
+  "expectedFetchUrl": "https://api.semanticscholar.org/graph/v1/paper/search?query=transformers&limit=2",
+  "mockPayload": "{\"total\": 120, \"offset\": 0, \"data\": [{\"paperId\": \"204e3073870fae3d05bcbc2f6a8e263d9b72e776\", \"title\": \"Attention Is All You Need\", \"year\": 2017, \"venue\": \"NeurIPS\", \"citationCount\": 125000, \"externalIds\": {\"DOI\": \"10.48550/arXiv.1706.03762\"}}, {\"paperId\": \"df2b0e26d0599ce3e70df8a9da02e51594e0e992\", \"title\": \"BERT: Pre-training of Deep Bidirectional Transformers\", \"year\": 2019, \"venue\": \"NAACL\", \"citationCount\": 98000, \"url\": \"https://www.semanticscholar.org/paper/df2b0e26d0599ce3e70df8a9da02e51594e0e992\"}]}",
+  "expectTitleIncludes": "Semantic Scholar Papers",
+  "expectMarkdownIncludes": [
+    "Attention Is All You Need",
+    "10.48550/arXiv.1706.03762",
+    "BERT: Pre-training"
+  ],
+  "negativeCases": []
+}

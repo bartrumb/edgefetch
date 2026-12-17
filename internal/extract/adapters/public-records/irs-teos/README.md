@@ -5,7 +5,7 @@ Extracts IRS Tax Exempt Organization Search (Pub 78 / Form 990-N) lookup records
 
 - **ID:** `irs-teos`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `apps.irs.gov`
 
@@ -18,13 +18,15 @@ Extracts IRS Tax Exempt Organization Search (Pub 78 / Form 990-N) lookup records
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `irs-teos#twin-0` | hosts: `apps.irs.gov`, prefix: `/app/eos/allSearch` | `legacy/irs_teos_json` ([wave2cMoneyFormatIRSTeosJSON](../../../wave2c_money.go#L1810-L1893)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats EIN XX-XXXXXXX tax IDs and IRS TEOS search/detail JSON; live apps.irs.gov endpoint returns HTTP 403 on route 0. |
-| `twin` | `irs-teos#twin-1` | hosts: `apps.irs.gov`, `/app/eos/details/{ein}` | `legacy/irs_teos_json` ([wave2cMoneyFormatIRSTeosJSON](../../../wave2c_money.go#L1810-L1893)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats EIN XX-XXXXXXX tax IDs and IRS TEOS search/detail JSON; live apps.irs.gov endpoint returns HTTP 403 on route 0. |
-| `html` | `irs-teos` | hosts: `apps.irs.gov`, prefix: `/app/eos/` | `legacy/irs_teos_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests IRS TEOS XML/JSON twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `twin` | `irs-teos#twin-0` | hosts: `apps.irs.gov`, prefix: `/app/eos/allSearch` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `irs-teos#twin-1` | hosts: `apps.irs.gov`, `/app/eos/details/{ein}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `irs-teos` | hosts: `apps.irs.gov`, prefix: `/app/eos/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/all-search.json`](./fixtures/all-search.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- irs-teos

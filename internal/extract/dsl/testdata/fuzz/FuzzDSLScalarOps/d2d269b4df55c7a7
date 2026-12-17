@@ -1,0 +1,12 @@
+go test fuzz v1
+string("0")
+string("(?m")
+string("0")
+int(5)
+string("")
+string("0")
+string("0")
+string("")
+int(2)
+string("0")
+string("")

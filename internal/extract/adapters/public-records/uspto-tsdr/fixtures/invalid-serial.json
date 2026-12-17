@@ -1,0 +1,12 @@
+{
+  "adapterId": "uspto-tsdr",
+  "mode": "twin",
+  "inputUrl": "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn78787878/info.json",
+  "expectedFetchUrl": "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn78787878/info.json",
+  "mockPayload": "{\"trademarks\":[{\"status\":{\"serialNumber\":\"SN-ABC\",\"usRegistrationNumber\":\"12\",\"markIdentification\":\"GAMMA [MARK]\",\"status\":\"Pending\",\"filingDate\":\"2018-02-03T00:00:00-05:00\"}}]}",
+  "expectTitleIncludes": "GAMMA",
+  "expectMarkdownIncludes": [
+    "Pending"
+  ],
+  "negativeCases": []
+}

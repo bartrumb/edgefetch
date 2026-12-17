@@ -1,0 +1,211 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "100% Recycled Toilet Paper Jumbo Rolls",
+      "description": "48 double-length 3-ply recycled toilet paper rolls.",
+      "author": "Who Gives A Crap",
+      "markdown": "# 100% Recycled Toilet Paper Jumbo Rolls\n\n- **Subscription Provider**: Recharge\n- **Brand**: Who Gives A Crap\n- **SKU**: `WGAC-TP-48`\n- **Price**: USD 52.00\n- **Availability**: In Stock\n- **Shop**: `getgoodgoods-usa.myshopify.com`\n- **Selling Plans Count**: 14\n\n## Product Details\n\n48 double-length 3-ply recycled toilet paper rolls.\n\n## Subscription Plans\n\n| Group | Plan | Details |\n| --- | --- | --- |\n| Subscribe \u0026 Save | Every 4 Weeks | Save 10% on recurring deliveries |\n| Subscription Option | Deliver every 4 weeks - Save 10% | - |\n| Subscription Option | Deliver every 8 weeks - Save 10% | - |",
+      "records": [
+        {
+          "availability": "In Stock",
+          "currency": "USD",
+          "price": "52.00",
+          "providers": [
+            "Recharge"
+          ],
+          "selling_plans": [
+            {
+              "group": "Subscribe \u0026 Save",
+              "info": "Save 10% on recurring deliveries",
+              "name": "Every 4 Weeks"
+            },
+            {
+              "group": "Subscription Option",
+              "info": "",
+              "name": "Deliver every 4 weeks - Save 10%"
+            },
+            {
+              "group": "Subscription Option",
+              "info": "",
+              "name": "Deliver every 8 weeks - Save 10%"
+            }
+          ],
+          "sku": "WGAC-TP-48",
+          "title": "100% Recycled Toilet Paper Jumbo Rolls"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-bold-wording.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Tea Box",
+      "markdown": "# Lumo Tea Box\n\n- **Subscription Provider**: Bold Subscriptions\n- **Price**: 12.50\n\n## Subscription Plans\n\n| Group | Plan | Details |\n| --- | --- | --- |\n| Subscription Option | Ship every month | - |",
+      "records": [
+        {
+          "price": "12.50",
+          "providers": [
+            "Bold Subscriptions"
+          ],
+          "selling_plans": [
+            {
+              "group": "Subscription Option",
+              "info": "",
+              "name": "Ship every month"
+            }
+          ],
+          "title": "Lumo Tea Box"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-bold-wording.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-bold-wording.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-bold-wording.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-counted-plans.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Coffee",
+      "markdown": "# Lumo Coffee\n\n- **Subscription Provider**: Recharge\n- **SKU**: `C_1`\n- **Price**: EUR 9.00\n- **Shop**: `lumo-example.myshopify.com`\n- **Selling Plans Count**: 00\n\n## Subscription Plans\n\n| Group | Plan | Details |\n| --- | --- | --- |\n| Subscription Option | Every 2 weeks | - |",
+      "records": [
+        {
+          "currency": "EUR",
+          "price": "9.00",
+          "providers": [
+            "Recharge"
+          ],
+          "selling_plans": [
+            {
+              "group": "Subscription Option",
+              "info": "",
+              "name": "Every 2 weeks"
+            }
+          ],
+          "sku": "C_1",
+          "title": "Lumo Coffee"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-counted-plans.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-counted-plans.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-counted-plans.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-listed-plans.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Coffee",
+      "author": "Lumo Shop",
+      "markdown": "# Lumo Coffee\n\n- **Subscription Provider**: Recharge\n- **Brand**: Lumo Shop\n- **Price**: EUR 1050.50\n- **Shop**: `lumo-example.myshopify.com`\n\n## Subscription Plans\n\n| Group | Plan | Details |\n| --- | --- | --- |\n| Subscribe \\| save | Every 4 Weeks | Save \\# 10% |\n| - | Yearly | - |",
+      "records": [
+        {
+          "currency": "EUR",
+          "price": "1050.50",
+          "providers": [
+            "Recharge"
+          ],
+          "selling_plans": [
+            {
+              "group": "Subscribe | save",
+              "info": "Save \\# 10%",
+              "name": "Every 4 Weeks"
+            },
+            {
+              "group": "",
+              "info": "",
+              "name": "Yearly"
+            }
+          ],
+          "title": "Lumo Coffee"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-listed-plans.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-listed-plans.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-listed-plans.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-listed-plans.json",
+    "case": "negative:app-without-plans",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-listed-plans.json",
+    "case": "negative:page-counts-no-plans",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-listed-plans.json",
+    "case": "negative:no-subscription-app",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-listed-plans.json",
+    "case": "negative:no-title",
+    "ok": false
+  }
+]

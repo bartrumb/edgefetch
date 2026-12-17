@@ -1,0 +1,20 @@
+{
+  "adapterId": "hathitrust",
+  "mode": "twin",
+  "inputUrl": "https://catalog.hathitrust.org/Record/000578050",
+  "expectedFetchUrl": "https://catalog.hathitrust.org/api/volumes/brief/recordnumber/000578050.json",
+  "mockPayload": "{\"records\":{\"000578050\":{\"recordURL\":\"https://catalog.hathitrust.org/Record/000578050\",\"titles\":[\"Infinite series\"],\"isbns\":[\"9780030110405\"],\"issns\":[\"1234567X\"],\"oclcs\":[\"424023\"],\"lccns\":[\"62009520\"],\"publishDates\":[\"1962\"]}},\"items\":[{\"orig\":\"University of Michigan\",\"fromRecord\":\"000578050\",\"htid\":\"mdp.39015025315527\",\"itemURL\":\"https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527\",\"rightsCode\":\"pd\",\"lastUpdate\":\"20260305\",\"usRightsString\":\"Full view\"}]}",
+  "expectTitleIncludes": "Infinite series",
+  "expectMarkdownIncludes": [
+    "000578050",
+    "Full view",
+    "mdp.39015025315527"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    }
+  ]
+}

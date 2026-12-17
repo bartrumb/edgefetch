@@ -28,7 +28,7 @@
      6. **No new hosts skipping `robots.txt` or SSRF:** `APPROVED_CROSS_DOMAIN_TWIN_HOSTS` and `APPROVED_WILDCARD_DOMAIN_PATTERNS` remain frozen in compiled Go code, and packs cannot alter `robots_bypass_hosts` or SSRF dial-time IP checks.
 3. **Prompt-Injection Guard on Manifest & DSL Templates:**
    - At pack validation time (`ValidatePackTemplates`), every template string across `dsl: 1` and `dsl: 2` (`titleTemplate`, `titleFallbackTemplate`, `subtitleTemplate`, `bullets[].template`, `sections[].heading`, `emit` templates, `lookup` values, `replaceLiteral` replacements) is scanned:
-     1. **Literal-text byte caps:** Each non-variable literal segment is capped at `<= 256` bytes and total literal template bytes per manifest are capped at `<= 2,048` bytes (preventing prose/payload stuffing inside YAML templates).
+     1. **Literal-text byte caps:** Each non-variable literal segment is capped at `<= 256` bytes and total literal template bytes per manifest are capped at `<= 2,048` bytes (preventing prose/payload stuffing inside YAML templates). Bytes are counted as the manifest carries them: a `dslV2` spec that several routes share (`docs/dsl/PRIMITIVES-RFC.md` P35, or identical copies) counts once, and a P10 `defaults` block counts once rather than once per branch. Each extra `{ref}` of a pure-static var still counts. The merged form of every spec is still scanned for injection, without counting.
      2. **Instruction-pattern & smuggling rejection:** Rejects invisible Unicode tag/bidi smuggling characters (`U+E0000..U+E007F`, `U+202A..U+202E`, `U+2066..U+2069`) and instruction-like prompt-injection phrases (e.g., `"ignore previous instructions"`, `"disregard all prior"`, `"system prompt"`, `"you are now"`, `"<tool_call>"`, `"IMPORTANT: call tool"`).
      3. **Defense-in-depth:** Stage 3 Markdown, metadata, and link sanitization (`SanitizeScrapedMeta`, `escapeDangerousRawHTMLOutsideFences`, unsafe URL scheme stripping) **still runs unconditionally** on every emitted document.
 4. **Match-Capture Guard (`VerifyPackMatchCaptureDiff`):**
@@ -95,6 +95,8 @@ A single committed JSON fixture file (`internal/packverify/testdata/pack_vectors
 4. `wrong_kid` — signed with an unknown or revoked `kid` -> rejected (`rejected_unknown_kid`);
 5. `oversized` — gzip stream exceeding `8 MiB` uncompressed cap -> aborted at streaming byte cap (`rejected_oversized`);
 6. `rollback` — `packSeq <= highestSeenPackSeq` -> rejected (`rejected_rollback`).
+
+The vectors are built on a frozen synthetic baseline (`internal/packverify/testdata/pack_vectors_baseline.json`), never the live `compiled.json`, so adapter changes do not invalidate them. Every consumer installs that snapshot as the narrow-only / match-capture baseline before loading a vector (`extract.SetPackNarrowingBaselineForTests` in Go; `testNarrowingBaselineManifests` on the hub's pack-load options, forwarded to WASM). They are likewise signed for a fixed test engine version recorded in the fixture (`engineVersion`), not the release `DefaultEngineVersion`, and every consumer runs them under it (`extract.SetEngineVersionForTests` in Go; the `engineVersion` pack-load option in the hub, forwarded to WASM), so `scripts/release-version.mjs bump` never changes the vectors. `TestLiveManifestPackActivatesAgainstEmbeddedBaseline` separately builds and signs a pack from the live manifest at test time and checks that it activates against the real embedded baseline with every required formatter compiled in.
 
 ---
 

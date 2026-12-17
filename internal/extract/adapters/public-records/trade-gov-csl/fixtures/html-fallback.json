@@ -1,0 +1,34 @@
+{
+  "adapterId": "trade-gov-csl",
+  "mode": "html",
+  "inputUrl": "https://www.trade.gov/consolidated-screening-list",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Consolidated Screening List | International Trade Administration</title><meta name=\"description\" content=\"The Consolidated Screening List (CSL) is a list of parties for which the United States Government maintains restrictions on certain exports, reexports, or transfers of items.\"></head><body><main><h1>Consolidated Screening List</h1><p>Search and download consolidated export screening files compiled from the Departments of Commerce, State, and the Treasury.</p><ul><li><a href=\"https://data.trade.gov/consolidated_screening_list/v1/consolidated.tsv\">Download Consolidated Screening List TSV</a></li><li><a href=\"/data-visualization/csl-search\">Launch Interactive CSL Search</a></li></ul><table><thead><tr><th>Agency</th><th>Screening List</th></tr></thead><tbody><tr><td>BIS</td><td>Entity List (EL)</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Consolidated Screening List",
+  "expectMarkdownIncludes": [
+    "Screening Resources",
+    "Download Consolidated Screening List TSV",
+    "Entity List (EL)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on www.trade.gov.</noscript></body></html>"
+    }
+  ]
+}

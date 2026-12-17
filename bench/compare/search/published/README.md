@@ -7,6 +7,7 @@ each figure can be checked question by question.
 |---|---|---|
 | [`2026-12-01-v2.8.40`](2026-12-01-v2.8.40/) | Production hub on v2.8.40 | no rerank, Cohere `rerank-5-fast`, Voyage `rerank-2.5` |
 | [`2026-12-01-v2.8.41`](2026-12-01-v2.8.41/) | Production hub on v2.8.41 (search planning, fusion and diversity in Go) | the same three |
+| [`2026-12-07-v2.8.49`](2026-12-07-v2.8.49/) | Production hub on v2.8.49 (50% of adapter routes on pure-data DSL v2) | the same three |
 
 ## How a run is made
 

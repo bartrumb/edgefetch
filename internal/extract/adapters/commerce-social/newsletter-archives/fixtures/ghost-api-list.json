@@ -1,0 +1,13 @@
+{
+  "adapterId": "newsletter-archives",
+  "mode": "twin",
+  "inputUrl": "https://ghost.org/ghost/api/content/posts/?limit=5",
+  "expectedFetchUrl": "https://ghost.org/ghost/api/content/posts/?limit=5",
+  "mockPayload": "{\"posts\":[{\"title\":\"Autumn Release Roundup\",\"slug\":\"autumn-roundup\",\"published_at\":\"2026-11-10T09:00:00Z\",\"url\":\"https://ghost.org/changelog/autumn-roundup/\",\"primary_author\":{\"name\":\"John O'Nolan\"}},{\"title\":\"Custom Domain Deliverability\",\"slug\":\"deliverability\",\"published_at\":\"2026-11-02T14:30:00Z\",\"url\":\"https://ghost.org/changelog/deliverability/\"}]}",
+  "expectTitleIncludes": "Ghost Newsletter Posts",
+  "expectMarkdownIncludes": [
+    "Ghost Newsletter Posts",
+    "Autumn Release Roundup",
+    "Custom Domain Deliverability"
+  ]
+}

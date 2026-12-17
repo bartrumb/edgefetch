@@ -3,14 +3,418 @@
 id: repology
 name: Repology Package Version Matrix
 category: developer
-description: "Extracts cross-distribution package versions from Repology API v1 and project HTML pages, prioritizing status == newest rows."
+description: Extracts cross-distribution package versions from Repology API v1 and project HTML pages, prioritizing status == newest rows.
 domains:
   - repology.org
 auth_mode: pub
 exampleUrls:
-  - "https://repology.org/api/v1/project/python"
-  - "https://repology.org/project/python/versions"
-
+  - https://repology.org/api/v1/project/python
+  - https://repology.org/project/python/versions
+dsl: 2
+dslV2:
+  variants:
+    - when:
+        condition:
+          field: .
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: items
+        guard:
+          requireVars:
+            - leadVer
+        collections:
+          rankedRows:
+            arrayPath: items
+            filter:
+              all:
+                - any:
+                    - field: repo
+                      op: matches
+                      value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                      fieldTypes:
+                        - string
+                    - field: repo
+                      op: exists
+                      fieldTypes:
+                        - number
+                        - bool
+                - any:
+                    - field: version
+                      op: matches
+                      value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                      fieldTypes:
+                        - string
+                    - field: version
+                      op: exists
+                      fieldTypes:
+                        - number
+                        - bool
+            sort:
+              - field: status
+                order:
+                  - newest
+                  - unique
+                  - outdated
+                  - legacy
+                  - devel
+                plainMaxChars: 32
+              - field: version
+                dir: desc
+                type: semverCore
+                plainMaxChars: 64
+        vars:
+          leadRow:
+            paths:
+              - rankedRows
+            pathTypes:
+              - array
+            each:
+              template: "{eVer}\t{eStatus}\t{eName}\t{eSummary}"
+              whenVars:
+                - eRepo
+                - eVer
+            eachVars:
+              eRepo:
+                paths:
+                  - repo
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              eVer:
+                paths:
+                  - version
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              eStatusRaw:
+                paths:
+                  - status
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+                  - op: case
+                    case: lower
+              eStatus:
+                coalesceVars:
+                  - eStatusRaw
+                default: unknown
+              eVis:
+                paths:
+                  - visiblename
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              eSrc:
+                paths:
+                  - srcname
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              eName:
+                coalesceVars:
+                  - eVis
+                  - eSrc
+              eSummary:
+                paths:
+                  - summary
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+            limit: 1
+          leadVer:
+            coalesceVars:
+              - leadRow
+            steps:
+              - op: split
+                sep: "\t"
+                index: 0
+          leadStatus:
+            coalesceVars:
+              - leadRow
+            steps:
+              - op: split
+                sep: "\t"
+                index: 1
+            default: unknown
+          leadName:
+            coalesceVars:
+              - leadRow
+            steps:
+              - op: split
+                sep: "\t"
+                index: 2
+          leadSummary:
+            coalesceVars:
+              - leadRow
+            steps:
+              - op: split
+                sep: "\t"
+                index: 3
+          leadSummaryMd:
+            coalesceVars:
+              - leadSummary
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            markdownFormatted: true
+          metaDesc:
+            coalesceVars:
+              - leadSummary
+            steps:
+              - op: truncate
+                maxChars: 300
+          seg0:
+            urlPathSegment: 0
+          seg1:
+            urlPathSegment: 1
+            steps:
+              - op: plainField
+                maxChars: 140
+          segLast:
+            urlPathSegment: -1
+          isProjSeg:
+            coalesceVars:
+              - seg0
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: project
+          projFromSeg1:
+            template: "{seg1}"
+            whenVars:
+              - isProjSeg
+              - seg1
+          projFromLast:
+            coalesceVars:
+              - segLast
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: versions
+                  not: true
+              - op: plainField
+                maxChars: 140
+          slugFallback:
+            literal: "-"
+            steps:
+              - op: urlSlugTitle
+          projName:
+            coalesceVars:
+              - projFromSeg1
+              - projFromLast
+              - leadName
+              - slugFallback
+            default: Repology Project
+          title:
+            template: "{projName} {leadVer} (Repology)"
+          verBullet:
+            template: "`{leadVer}` (status: `{leadStatus}`)"
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: metaDesc
+          bullets:
+            - label: Newest Version
+              template: "{verBullet}"
+            - label: Package Entries
+              template: "{_total}"
+          sections:
+            - textVar: leadSummaryMd
+            - arrayPath: rankedRows
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              itemVars:
+                repo:
+                  paths:
+                    - repo
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                repoCell:
+                  coalesceVars:
+                    - repo
+                  steps:
+                    - op: replaceLiteral
+                      from: "&gt;"
+                      to: ">"
+                  markdownFormatted: true
+                vis:
+                  paths:
+                    - visiblename
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                src:
+                  paths:
+                    - srcname
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                pkg:
+                  coalesceVars:
+                    - vis
+                    - src
+                    - projName
+                pkgCell:
+                  coalesceVars:
+                    - pkg
+                  steps:
+                    - op: replaceLiteral
+                      from: "&gt;"
+                      to: ">"
+                  markdownFormatted: true
+                ver:
+                  paths:
+                    - version
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - repo
+                    - ver
+                verCell:
+                  coalesceVars:
+                    - ver
+                  steps:
+                    - op: replaceLiteral
+                      from: "&gt;"
+                      to: ">"
+                  markdownFormatted: true
+                st:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                    - op: case
+                      case: lower
+                stCell:
+                  coalesceVars:
+                    - st
+                  steps:
+                    - op: replaceLiteral
+                      from: "&gt;"
+                      to: ">"
+                  default: "-"
+                  markdownFormatted: true
+                vulnTrue:
+                  paths:
+                    - vulnerable
+                  pathTypes:
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        op: equals
+                        value: "true"
+                vuln:
+                  coalesceVars:
+                    - vulnTrue
+                  default: "false"
+                licenses:
+                  paths:
+                    - licenses
+                  pathTypes:
+                    - array
+                  each:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 120
+                  limit: 5
+                  join: |+
+                    
+              keepEmptyRecordFields: true
+              recordFields:
+                source: repology
+                repo: "{repo}"
+                name: "{pkg}"
+                version: "{ver}"
+                status: "{st}"
+                vulnerable: "{vuln}"
+                licenses: "{licenses}"
+              recordTypes:
+                vulnerable:
+                  type: bool
+                licenses:
+                  type: array
+                  sep: |+
+                    
+                  omitEmpty: true
+              columns:
+                - header: Repository
+                  template: "{repoCell}"
+                - header: Package
+                  template: "{pkgCell}"
+                - header: Version
+                  template: "{verCell}"
+                - header: Status
+                  template: "{stCell}"
+          pagination:
+            totalFromCollection: true
+            cursorMode: offset
 routes:
   - match:
       hosts:
@@ -21,9 +425,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/repology_json
-    justification: "Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation."
-
   - match:
       hosts:
         - repology.org
@@ -35,18 +436,170 @@ routes:
           minLen: 1
           maxLen: 160
     twin:
-      fetchUrl: "https://repology.org/api/v1/project/{project}"
+      fetchUrl: https://repology.org/api/v1/project/{project}
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/repology_json
-    justification: "Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation."
-
 htmlRoutes:
   - id: repology
     match:
       hosts:
         - repology.org
       exactSegments: false
-    uses: legacy/repology_html
-    justification: "Disallowed by repology.org/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          tables:
+            tbl:
+              css: table
+              headers:
+                - c0
+                - c1
+                - c2
+              allTables: true
+              maxRows: 40
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      collections:
+        rows:
+          arrayPath: tbl
+          filter:
+            all:
+              - field: c2
+                op: exists
+              - field: c0
+                op: truthy
+              - field: c2
+                op: truthy
+          limit: 25
+      vars:
+        shellOk:
+          literal: "1"
+        title:
+          cssText:
+            - h1
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        rowCount:
+          lenOf: rows
+        hasRows:
+          coalesceVars:
+            - rowCount
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        mainTxt:
+          cssText:
+            - main
+          steps:
+            - op: plainField
+              maxChars: 3000
+        mainOk:
+          coalesceVars:
+            - mainTxt
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 40
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - hasRows
+            - mainOk
+        fallbackBody:
+          coalesceVars:
+            - mainTxt
+          steps:
+            - op: when
+              when:
+                var: hasRows
+                op: truthy
+                not: true
+              else: ""
+        recTotal:
+          coalesceVars:
+            - rowCount
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+      emit:
+        titleTemplate: "{title}"
+        bodyVar: fallbackBody
+        sections:
+          - arrayPath: rows
+            limit: 25
+            itemVars:
+              repo:
+                paths:
+                  - c0
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              pkg:
+                paths:
+                  - c1
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              ver:
+                paths:
+                  - c2
+                steps:
+                  - op: plainField
+                    maxChars: 64
+            columns:
+              - header: Repository
+                template: "{repo}"
+              - header: Package
+                template: "{pkg}"
+              - header: Version
+                template: "{ver}"
+            keepEmptyRecordFields: true
+            recordFields:
+              source: repology
+              repo: "{repo}"
+              name: "{pkg}"
+              version: "{ver}"
+        recordFields:
+          source: repology
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: recTotal
+          returnedVar: recTotal

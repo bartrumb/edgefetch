@@ -92,8 +92,15 @@ func TestSecurityReviewDSLV2Regressions(t *testing.T) {
 		if !ok || doc == nil {
 			t.Fatalf("expected objectEntries to succeed")
 		}
-		if elapsed > 1500*time.Millisecond {
-			t.Fatalf("sortedMapKeys took %v on 60k keys (expected O(N log N) < 1.5s)", elapsed)
+		// An O(N^2) sort on 60k keys takes tens of seconds even natively, so a 1.5 s
+		// ceiling still catches it. The race detector (shared 2-vCPU CI) slows the JSON
+		// decode by ~40-60x, so it gets a wider ceiling that still rules out quadratic.
+		ceiling := 1500 * time.Millisecond
+		if dslRaceEnabled {
+			ceiling = 8 * time.Second
+		}
+		if elapsed > ceiling {
+			t.Fatalf("sortedMapKeys took %v on 60k keys (expected O(N log N) < %v)", elapsed, ceiling)
 		}
 	})
 

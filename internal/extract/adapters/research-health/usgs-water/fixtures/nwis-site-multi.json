@@ -1,0 +1,21 @@
+{
+  "adapterId": "usgs-water",
+  "mode": "twin",
+  "inputUrl": "https://waterdata.usgs.gov/monitoring-location/09380000/",
+  "expectedFetchUrl": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=09380000",
+  "mockPayload": "{\"name\":\"ns1:timeSeriesResponseType\",\"value\":{\"timeSeries\":[{\"sourceInfo\":{\"siteName\":\"SAMPLE CREEK [EAST FORK] NEAR TESTVILLE, ST\",\"siteCode\":[{\"value\":\"09380000\",\"network\":\"NWIS\",\"agencyCode\":\"USGS\"}],\"geoLocation\":{\"geogLocation\":{\"latitude\":36.86472,\"longitude\":-111.58806}}},\"variable\":{\"variableName\":\"Streamflow, ft&#179;/s\",\"unit\":{\"unitCode\":\"ft3/s\"},\"variableCode\":[{\"value\":\"00060\",\"network\":\"NWIS\"}]},\"values\":[{\"value\":[{\"value\":\"1180\",\"qualifiers\":[\"P\"],\"dateTime\":\"2026-11-28T05:00:00.000-07:00\"},{\"value\":\"1204\",\"qualifiers\":[\"P\"],\"dateTime\":\"2026-11-28T05:15:00.000-07:00\"},{\"value\":\"1250.5\",\"qualifiers\":[\"P\"],\"dateTime\":\"2026-11-28T05:30:00.000-07:00\"}]}]},{\"sourceInfo\":{\"siteName\":\"SAMPLE CREEK [EAST FORK] NEAR TESTVILLE, ST\",\"siteCode\":[{\"value\":\"09380000\",\"network\":\"NWIS\",\"agencyCode\":\"USGS\"}],\"geoLocation\":{\"geogLocation\":{\"latitude\":36.86472,\"longitude\":-111.58806}}},\"variable\":{\"variableName\":\"Gage height, ft\",\"unit\":{\"unitCode\":\"ft\"},\"variableCode\":[{\"value\":\"00065\",\"network\":\"NWIS\"}]},\"values\":[{\"value\":[{\"value\":\"4.12\",\"qualifiers\":[\"P\"],\"dateTime\":\"2026-11-28T05:15:00.000-07:00\"},{\"value\":\"-999999\",\"qualifiers\":[\"P\"],\"dateTime\":\"2026-11-28T05:30:00.000-07:00\"}]}]},{\"sourceInfo\":{\"siteName\":\"\",\"siteCode\":[]},\"variable\":{\"variableName\":\"\",\"unit\":{\"unitCode\":\"\"}},\"values\":[]},{\"sourceInfo\":{\"siteName\":\"EXAMPLE RIVER BELOW DEMO DAM\",\"siteCode\":[{\"value\":\"09402500\",\"network\":\"NWIS\",\"agencyCode\":\"USGS\"}],\"geoLocation\":{\"geogLocation\":{\"latitude\":123.0,\"longitude\":-111.0}}},\"variable\":{\"variableName\":\"Temperature, water, &#176;C\",\"unit\":{\"unitCode\":\"deg C\"}},\"values\":[{\"value\":[{\"value\":\"0\",\"qualifiers\":[\"P\"],\"dateTime\":\"2026-11-28T06:00:00.000-07:00\"}]}]}]}}",
+  "expectTitleIncludes": "SAMPLE CREEK",
+  "expectMarkdownIncludes": [
+    "09380000",
+    "1250.5",
+    "Time Series**: 3 of 4",
+    "09402500"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-500-error-json",
+      "status": 500,
+      "payload": "{\"error\":\"internal\"}"
+    }
+  ]
+}

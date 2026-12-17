@@ -3,7 +3,8 @@
 id: used-bikes-shopify
 name: The Pro's Closet & Upway Used Bikes
 category: commerce-social
-description: "Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (Shopify JSON + HTML fallback) and Upway (Hydrogen + JSON-LD HTML) while honoring Upway's Crawl-delay and rejecting 404 homepage shells."
+dsl: 2
+description: Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (Shopify JSON + HTML fallback) and Upway (Hydrogen + JSON-LD HTML) while honoring Upway's Crawl-delay and rejecting 404 homepage shells.
 domains:
   - theproscloset.com
   - www.theproscloset.com
@@ -13,10 +14,2535 @@ auth_mode: pub
 min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
-  - "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm"
-  - "https://www.theproscloset.com/products.json?limit=5&page=1"
-  - "https://upway.co/products/lane-lane-express-uaa01"
-
+  - https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm
+  - https://www.theproscloset.com/products.json?limit=5&page=1
+  - https://upway.co/products/lane-lane-express-uaa01
+dslV2:
+  variants:
+    - when:
+        isArray: products
+      extract:
+        source:
+          kind: json
+          json:
+            resolveRefs:
+              - scopePaths:
+                  - products
+                poolField: images
+                poolWhere:
+                  any:
+                    - fields:
+                        - src
+                        - url
+                      fieldTypes:
+                        - string
+                      op: matches
+                      value: ^(?i)\s*(?:https:)?//[^\s\\]+
+                poolKeyFields:
+                  - id
+                targetFields:
+                  - variants
+                refKeyFields:
+                  - image_id
+                targetIntoField: _imgById
+              - scopePaths:
+                  - products
+                poolField: images
+                poolWhere:
+                  any:
+                    - fields:
+                        - src
+                        - url
+                      fieldTypes:
+                        - string
+                      op: matches
+                      value: ^(?i)\s*(?:https:)?//[^\s\\]+
+                poolArrayKeyField: variant_ids
+                targetFields:
+                  - variants
+                refKeyFields:
+                  - id
+                targetIntoField: _imgByVid
+        guard:
+          requireVars:
+            - origin
+            - catHost
+            - catAllow
+        collections:
+          keptProds:
+            arrayPath: products
+            filter:
+              all:
+                - field: title
+                  op: matches
+                  value: "[^\\s\\x00-\\x1f\\x7f\\x{200b}-\\x{200f}\\x{feff}]"
+                  fieldTypes:
+                    - string
+          keptProdsArrVars:
+            arrayPath: keptProds
+            filter:
+              all:
+                - field: variants
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+          keptProdVars:
+            arrayPath: keptProdsArrVars
+            unnest:
+              - childPath: variants
+        vars:
+          spReqTrim:
+            template: "{requestUrl}"
+            steps:
+              - op: trim
+          spTwinTrim:
+            template: "{twinFetchUrl}"
+            steps:
+              - op: trim
+          catHost:
+            template: "{host}"
+            steps:
+              - op: trim
+              - op: case
+                case: lower
+          catTwinValid:
+            template: "{spTwinTrim}"
+            steps:
+              - op: regex
+                pattern: ^(?i)https?://[^/\s?#]+
+          catQUrl:
+            whenVars:
+              - catTwinValid
+            coalesceVars:
+              - spTwinTrim
+            fallbackTemplate: "{requestUrl}"
+          catIsDiffTwin:
+            whenVars:
+              - spTwinTrim
+            template: "{spTwinTrim}"
+            steps:
+              - op: when
+                when:
+                  op: notEquals
+                  valueVar: spReqTrim
+                  ignoreCase: true
+          catOrigNotJson:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: replace
+                pattern: "[?#].*$"
+                to: ""
+              - op: when
+                when:
+                  not: true
+                  op: suffix
+                  value: .json
+                  ignoreCase: true
+                then: "1"
+                else: ""
+          catReturned:
+            lenOf: keptProds
+          catNonZero:
+            template: "{catReturned}"
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          catMustHaveRecs:
+            whenVars:
+              - catIsDiffTwin
+              - catOrigNotJson
+            literal: "1"
+          catAllow:
+            steps:
+              - op: when
+                when:
+                  var: catMustHaveRecs
+                  op: truthy
+                then: "{catNonZero}"
+                else: "1"
+          catRawPage:
+            template: "{catQUrl}"
+            steps:
+              - op: urlQuery
+                mode: get
+                key: page
+          catPageGt1:
+            template: "{catRawPage}"
+            steps:
+              - op: regex
+                pattern: ^[0-9]+$
+              - op: when
+                when:
+                  op: gt
+                  num: 1
+          catPage:
+            coalesceVars:
+              - catPageGt1
+            default: "1"
+          catRawLim:
+            template: "{catQUrl}"
+            steps:
+              - op: urlQuery
+                mode: get
+                key: limit
+          catLimPos:
+            template: "{catRawLim}"
+            steps:
+              - op: regex
+                pattern: ^[0-9]+$
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: math
+                fn: min
+                args:
+                  - .
+                  - "250"
+                decimals: 0
+          catLimit:
+            coalesceVars:
+              - catLimPos
+            default: "30"
+          catHasMore:
+            whenVars:
+              - catNonZero
+            template: "{catReturned}"
+            steps:
+              - op: math
+                fn: sub
+                args:
+                  - .
+                  - "{catLimit}"
+                decimals: 0
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+                then: "1"
+                else: ""
+          catNextPage:
+            template: "{catPage}"
+            steps:
+              - op: math
+                fn: add
+                args:
+                  - .
+                  - "1"
+                decimals: 0
+          catNextUrl:
+            whenVars:
+              - catHasMore
+            template: "{catQUrl}"
+            steps:
+              - op: urlQuery
+                mode: set
+                ifAbsent: true
+                map:
+                  limit: "{catLimit}"
+              - op: urlQuery
+                mode: set
+                map:
+                  page: "{catNextPage}"
+          catNextUrlLink:
+            whenVars:
+              - catNextUrl
+            template: "{catNextUrl}"
+            steps:
+              - op: replaceLiteral
+                from: (
+                to: "%28"
+              - op: replaceLiteral
+                from: )
+                to: "%29"
+              - op: replaceLiteral
+                from: "["
+                to: "%5B"
+              - op: replaceLiteral
+                from: "]"
+                to: "%5D"
+          catMoreBullet:
+            steps:
+              - op: when
+                when:
+                  var: catHasMore
+                  op: truthy
+                then: Yes ([Page {catNextPage}]({catNextUrlLink}))
+                else: No
+            markdownFormatted: true
+          catQCol:
+            template: "{catQUrl}"
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(?i)https?://[^/?#]+
+                to: ""
+              - op: regex
+                mode: replace
+                pattern: "[?#].*$"
+                to: ""
+              - op: regex
+                mode: capture
+                pattern: (?i)^/collections/([^/]+)/products\.json$
+                group: 1
+              - op: urlDecode
+                mode: path
+          catOrigCol:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(?i)https?://[^/?#]+
+                to: ""
+              - op: regex
+                mode: replace
+                pattern: "[?#].*$"
+                to: ""
+              - op: regex
+                mode: capture
+                pattern: (?i)^/collections/([A-Za-z0-9_-]+)
+                group: 1
+              - op: urlDecode
+                mode: path
+          catCol:
+            coalesceVars:
+              - catQCol
+              - catOrigCol
+          catScopeWithCol:
+            whenVars:
+              - catCol
+            template: "{catHost} ({catCol})"
+          catScope:
+            coalesceVars:
+              - catScopeWithCol
+              - catHost
+          catTotalVariants:
+            lenOf: keptProdVars
+        emit:
+          titleTemplate: "{catScope} — Shopify Catalog Inventory (Page {catPage}, {_returned} products)"
+          bullets:
+            - label: Store Origin
+              template: "{origin}"
+            - label: Page
+              template: "{catPage} ({catReturned} products, {catTotalVariants} variants)"
+            - label: Has More Pages
+              template: "{catMoreBullet}"
+          sections:
+            - arrayPath: keptProds
+              limit: 120
+              recordLimit: 500
+              emptyText: No products returned on this page.
+              requireItemVar: rowTitle
+              collectLinkVars:
+                - rowUrl
+              itemVars:
+                rowTitle:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 400
+                rowId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                rowHandle:
+                  paths:
+                    - handle
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: trim
+                rowHandleEsc:
+                  template: "{rowHandle}"
+                  steps:
+                    - op: urlEncode
+                      mode: component
+                rowProdUrl:
+                  whenVars:
+                    - origin
+                    - rowHandleEsc
+                  template: "{origin}/products/{rowHandleEsc}"
+                rowUrl:
+                  coalesceVars:
+                    - rowProdUrl
+                    - origin
+                rowIsAjax:
+                  steps:
+                    - op: when
+                      when:
+                        any:
+                          - fields:
+                              - price
+                              - variants.0.price
+                            fieldTypes:
+                              - number
+                            op: notEquals
+                            value: __ef_nil__
+                      then: "1"
+                      else: ""
+                rowVendor:
+                  paths:
+                    - vendor
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 200
+                rowHasPT:
+                  steps:
+                    - op: when
+                      when:
+                        field: product_type
+                        op: matches
+                        value: .+
+                        fieldTypes:
+                          - string
+                      then: "1"
+                      else: ""
+                rowPT1:
+                  paths:
+                    - product_type
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 200
+                rowPT2:
+                  paths:
+                    - type
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: when
+                      when:
+                        var: rowHasPT
+                        not: true
+                        op: truthy
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 200
+                rowType:
+                  coalesceVars:
+                    - rowPT1
+                    - rowPT2
+                rowTagsArr:
+                  paths:
+                    - tags
+                  pathTypes:
+                    - array
+                  each:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        mode: escapeMarkdown
+                        maxChars: 120
+                  join: |+
+                    
+                rowTagsStr:
+                  paths:
+                    - tags
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 16000
+                    - op: split
+                      sep: ","
+                    - op: join
+                      sep: |+
+                        
+                    - op: regex
+                      mode: replace
+                      pattern: ([^\n]{120})[^\n]+
+                      to: ${1}
+                rowHasTagsArr:
+                  steps:
+                    - op: when
+                      when:
+                        field: tags
+                        op: lenGte
+                        num: 0
+                        fieldTypes:
+                          - array
+                      then: "1"
+                      else: ""
+                rowTagsJoined:
+                  steps:
+                    - op: when
+                      when:
+                        var: rowHasTagsArr
+                        op: truthy
+                      then: "{rowTagsArr}"
+                      else: "{rowTagsStr}"
+                rowImgsJoined:
+                  paths:
+                    - images
+                  pathTypes:
+                    - array
+                  each:
+                    paths:
+                      - src
+                      - url
+                      - _value
+                    pathTypes:
+                      - string
+                    trim: true
+                    steps:
+                      - op: regex
+                        pattern: ^(?i:https:)?//[^/\s\\]+
+                      - op: replaceLiteral
+                        from: (
+                        to: "%28"
+                      - op: replaceLiteral
+                        from: )
+                        to: "%29"
+                      - op: replaceLiteral
+                        from: "["
+                        to: "%5B"
+                      - op: replaceLiteral
+                        from: "]"
+                        to: "%5D"
+                      - op: resolveUrl
+                      - op: regex
+                        mode: replace
+                        pattern: ^(https://[^/?#]+)$
+                        to: ${1}/
+                  dedupe: {}
+                  limit: 250
+                  join: |+
+                    
+                rowHasBH:
+                  steps:
+                    - op: when
+                      when:
+                        field: body_html
+                        op: matches
+                        value: .+
+                        fieldTypes:
+                          - string
+                      then: "1"
+                      else: ""
+                rowBH1:
+                  paths:
+                    - body_html
+                  pathTypes:
+                    - string
+                rowBH2:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: when
+                      when:
+                        var: rowHasBH
+                        not: true
+                        op: truthy
+                rowDescText:
+                  coalesceVars:
+                    - rowBH1
+                    - rowBH2
+                  steps:
+                    - op: stripTags
+                rowPubAt:
+                  paths:
+                    - published_at
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 96
+                    - op: replaceLiteral
+                      from: \] \(
+                      to: \](
+                    - op: replaceLiteral
+                      from: (
+                      to: \(
+                    - op: replaceLiteral
+                      from: )
+                      to: \)
+                    - op: replaceLiteral
+                      from: "|"
+                      to: "&#124;"
+                rowUpdAt:
+                  paths:
+                    - updated_at
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 96
+                    - op: replaceLiteral
+                      from: \] \(
+                      to: \](
+                    - op: replaceLiteral
+                      from: (
+                      to: \(
+                    - op: replaceLiteral
+                      from: )
+                      to: \)
+                    - op: replaceLiteral
+                      from: "|"
+                      to: "&#124;"
+                rowUpdPrefix:
+                  template: "{rowUpdAt}"
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: ^(\d{4}-\d{2}-\d{2})
+                rowUpdCell:
+                  coalesceVars:
+                    - rowUpdPrefix
+                    - rowUpdAt
+                  default: "-"
+                rowSkus:
+                  paths:
+                    - variants
+                  pathTypes:
+                    - array
+                  eachVars:
+                    keys:
+                      paths:
+                        - .
+                      format: object_keys
+                    isMap:
+                      steps:
+                        - op: when
+                          when:
+                            any:
+                              - var: keys
+                                not: true
+                                op: equals
+                                value: _value
+                              - field: _value
+                                op: lenGte
+                                num: 0
+                                fieldTypes:
+                                  - object
+                          then: "1"
+                          else: ""
+                    s:
+                      whenVars:
+                        - isMap
+                      paths:
+                        - sku
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 160
+                    hasEsc:
+                      template: "{s}"
+                      steps:
+                        - op: regex
+                          pattern: "[\\\\&|]"
+                    disp:
+                      whenVars:
+                        - s
+                      steps:
+                        - op: when
+                          when:
+                            var: hasEsc
+                            op: truthy
+                          then: "{s}"
+                          else: "`{s}`"
+                      markdownFormatted: true
+                  each:
+                    coalesceVars:
+                      - disp
+                    markdownFormatted: true
+                  dedupe: {}
+                  limit: 3
+                  join: ", "
+                  markdownFormatted: true
+                rowVarOnes:
+                  paths:
+                    - variants
+                  pathTypes:
+                    - array
+                  eachVars:
+                    keys:
+                      paths:
+                        - .
+                      format: object_keys
+                    isMap:
+                      steps:
+                        - op: when
+                          when:
+                            any:
+                              - var: keys
+                                not: true
+                                op: equals
+                                value: _value
+                              - field: _value
+                                op: lenGte
+                                num: 0
+                                fieldTypes:
+                                  - object
+                          then: "1"
+                          else: ""
+                  each:
+                    literal: "1"
+                    whenVars:
+                      - isMap
+                  limit: 250
+                  join: ","
+                rowVarCountPos:
+                  coalesceVars:
+                    - rowVarOnes
+                  whenVars:
+                    - rowVarOnes
+                  steps:
+                    - op: split
+                      sep: ","
+                    - op: count
+                rowVarCount:
+                  coalesceVars:
+                    - rowVarCountPos
+                  default: "0"
+                rowAvailKnownOnes:
+                  paths:
+                    - variants
+                  pathTypes:
+                    - array
+                  eachVars:
+                    av:
+                      paths:
+                        - available
+                      pathTypes:
+                        - bool
+                  each:
+                    literal: "1"
+                    whenVars:
+                      - av
+                  limit: 250
+                  join: ","
+                rowAvailTrueOnes:
+                  paths:
+                    - variants
+                  pathTypes:
+                    - array
+                  eachVars:
+                    avTrue:
+                      paths:
+                        - available
+                      pathTypes:
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            op: equals
+                            value: "true"
+                  each:
+                    literal: "1"
+                    whenVars:
+                      - avTrue
+                  limit: 250
+                  join: ","
+                rowAvailTrueCountPos:
+                  coalesceVars:
+                    - rowAvailTrueOnes
+                  whenVars:
+                    - rowAvailTrueOnes
+                  steps:
+                    - op: split
+                      sep: ","
+                    - op: count
+                rowAvailTrueCount:
+                  coalesceVars:
+                    - rowAvailTrueCountPos
+                  default: "0"
+                rowStockKnown:
+                  whenVars:
+                    - rowAvailKnownOnes
+                  template: "{rowAvailTrueCount}/{rowVarCount} in stock"
+                rowStockCell:
+                  coalesceVars:
+                    - rowStockKnown
+                  fallbackTemplate: "{rowVarCount} variants"
+                rowPricesJoined:
+                  paths:
+                    - variants
+                  pathTypes:
+                    - array
+                  eachVars:
+                    pNum:
+                      paths:
+                        - price
+                      pathTypes:
+                        - number
+                      steps:
+                        - op: regex
+                          pattern: ^[0-9]+(?:\.[0-9]+)?$
+                    pStr:
+                      paths:
+                        - price
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: trim
+                        - op: replaceLiteral
+                          from: ","
+                          to: ""
+                        - op: regex
+                          pattern: ^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$
+                    pDig:
+                      paths:
+                        - price
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: trim
+                        - op: regex
+                          pattern: ^[0-9]+$
+                    pCents:
+                      whenVars:
+                        - rowIsAjax
+                      coalesceVars:
+                        - pNum
+                        - pDig
+                      steps:
+                        - op: math
+                          fn: round
+                          decimals: 0
+                        - op: math
+                          fn: div
+                          args:
+                            - .
+                            - "100"
+                    pVal:
+                      coalesceVars:
+                        - pCents
+                        - pNum
+                        - pStr
+                      steps:
+                        - op: math
+                          fn: add
+                          args:
+                            - .
+                          decimals: 2
+                  each:
+                    coalesceVars:
+                      - pVal
+                  limit: 250
+                  join: |+
+                    
+                rowMinP:
+                  whenVars:
+                    - rowPricesJoined
+                  template: "{rowPricesJoined}"
+                  steps:
+                    - op: split
+                      sep: |+
+                        
+                    - op: min
+                      type: num
+                    - op: math
+                      fn: add
+                      args:
+                        - .
+                      decimals: 2
+                rowMaxP:
+                  whenVars:
+                    - rowPricesJoined
+                  template: "{rowPricesJoined}"
+                  steps:
+                    - op: split
+                      sep: |+
+                        
+                    - op: max
+                      type: num
+                    - op: math
+                      fn: add
+                      args:
+                        - .
+                      decimals: 2
+                rowPriceCell:
+                  whenVars:
+                    - rowMinP
+                    - rowMaxP
+                  steps:
+                    - op: when
+                      when:
+                        var: rowMinP
+                        op: equals
+                        valueVar: rowMaxP
+                      then: ${rowMinP}
+                      else: ${rowMinP}–${rowMaxP}
+              columns:
+                - header: Product
+                  template: "[{rowTitle}]({rowUrl})"
+                - header: Vendor
+                  template: "{rowVendor}"
+                - header: Type
+                  template: "{rowType}"
+                - header: SKU
+                  template: "{rowSkus}"
+                - header: Variants
+                  template: "{rowVarCount}"
+                - header: Price
+                  template: "{rowPriceCell}"
+                - header: Stock
+                  template: "{rowStockCell}"
+                - header: Updated
+                  template: "{rowUpdCell}"
+              recordTypes:
+                platform:
+                  type: string
+                  template: shopify
+                  defaultEmpty: true
+                origin:
+                  type: string
+                  template: "{origin}"
+                  defaultEmpty: true
+                productId:
+                  type: string
+                  template: "{rowId}"
+                  defaultEmpty: true
+                handle:
+                  type: string
+                  template: "{rowHandle}"
+                  defaultEmpty: true
+                url:
+                  type: string
+                  template: "{rowUrl}"
+                  defaultEmpty: true
+                title:
+                  type: string
+                  template: "{rowTitle}"
+                  defaultEmpty: true
+                vendor:
+                  type: string
+                  template: "{rowVendor}"
+                  keepEmpty: true
+                productType:
+                  type: string
+                  template: "{rowType}"
+                  keepEmpty: true
+                tags:
+                  type: array
+                  template: "{rowTagsJoined}"
+                  sep: |+
+                    
+                  defaultEmpty: true
+                descriptionText:
+                  type: string
+                  template: "{rowDescText}"
+                  defaultEmpty: true
+                publishedAt:
+                  type: string
+                  template: "{rowPubAt}"
+                  keepEmpty: true
+                updatedAt:
+                  type: string
+                  template: "{rowUpdAt}"
+                  keepEmpty: true
+                images:
+                  type: array
+                  template: "{rowImgsJoined}"
+                  sep: |+
+                    
+                  defaultEmpty: true
+                options:
+                  type: objects
+                  path: options
+                  maxItems: 250
+                  defaultEmpty: true
+                  whenVar: optKeep
+                  itemVars:
+                    optName:
+                      paths:
+                        - name
+                        - _value
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 120
+                    optVals:
+                      paths:
+                        - values
+                      pathTypes:
+                        - array
+                      each:
+                        paths:
+                          - _value
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            mode: escapeMarkdown
+                            maxChars: 120
+                          - op: when
+                            when:
+                              not: true
+                              op: equals
+                              value: default title
+                              ignoreCase: true
+                      join: |+
+                        
+                    isBareTitle:
+                      steps:
+                        - op: when
+                          when:
+                            all:
+                              - var: optName
+                                op: equals
+                                value: title
+                                ignoreCase: true
+                              - var: optVals
+                                op: equals
+                                value: ""
+                          then: "1"
+                          else: ""
+                    optKeep:
+                      whenVars:
+                        - optName
+                      steps:
+                        - op: when
+                          when:
+                            var: isBareTitle
+                            not: true
+                            op: truthy
+                          then: "1"
+                          else: ""
+                  fields:
+                    name:
+                      type: string
+                      template: "{optName}"
+                      defaultEmpty: true
+                    values:
+                      type: array
+                      template: "{optVals}"
+                      sep: |+
+                        
+                      defaultEmpty: true
+                variants:
+                  type: objects
+                  path: variants
+                  maxItems: 250
+                  defaultEmpty: true
+                  whenVar: vIsMap
+                  itemVars:
+                    vIsMap:
+                      steps:
+                        - op: when
+                          when:
+                            field: .
+                            op: lenGte
+                            num: 0
+                            fieldTypes:
+                              - object
+                          then: "1"
+                          else: ""
+                    hasOptsArr:
+                      steps:
+                        - op: when
+                          when:
+                            field: options
+                            op: lenGte
+                            num: 0
+                            fieldTypes:
+                              - array
+                          then: "1"
+                          else: ""
+                    vOptsArr:
+                      paths:
+                        - options
+                      pathTypes:
+                        - array
+                      each:
+                        paths:
+                          - _value
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            mode: escapeMarkdown
+                            maxChars: 120
+                          - op: when
+                            when:
+                              not: true
+                              op: equals
+                              value: default title
+                              ignoreCase: true
+                      join: |+
+                        
+                    vOpt123:
+                      paths:
+                        - option1
+                        - option2
+                        - option3
+                      each:
+                        paths:
+                          - _value
+                        pathTypes:
+                          - string
+                        steps:
+                          - op: plainField
+                            mode: escapeMarkdown
+                            maxChars: 120
+                          - op: when
+                            when:
+                              not: true
+                              op: equals
+                              value: default title
+                              ignoreCase: true
+                      join: |+
+                        
+                    vOptsEff:
+                      steps:
+                        - op: when
+                          when:
+                            var: hasOptsArr
+                            op: truthy
+                          then: "{vOptsArr}"
+                          else: "{vOpt123}"
+                    pNum:
+                      paths:
+                        - price
+                      pathTypes:
+                        - number
+                      steps:
+                        - op: regex
+                          pattern: ^[0-9]+(?:\.[0-9]+)?$
+                    pStr:
+                      paths:
+                        - price
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: trim
+                        - op: replaceLiteral
+                          from: ","
+                          to: ""
+                        - op: regex
+                          pattern: ^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$
+                    pDig:
+                      paths:
+                        - price
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: trim
+                        - op: regex
+                          pattern: ^[0-9]+$
+                    pCents:
+                      whenVars:
+                        - rowIsAjax
+                      coalesceVars:
+                        - pNum
+                        - pDig
+                      steps:
+                        - op: math
+                          fn: round
+                          decimals: 0
+                        - op: math
+                          fn: div
+                          args:
+                            - .
+                            - "100"
+                    vPrice:
+                      coalesceVars:
+                        - pCents
+                        - pNum
+                        - pStr
+                      steps:
+                        - op: math
+                          fn: add
+                          args:
+                            - .
+                    cNum:
+                      paths:
+                        - compare_at_price
+                      pathTypes:
+                        - number
+                      steps:
+                        - op: regex
+                          pattern: ^[0-9]+(?:\.[0-9]+)?$
+                    cStr:
+                      paths:
+                        - compare_at_price
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: trim
+                        - op: replaceLiteral
+                          from: ","
+                          to: ""
+                        - op: regex
+                          pattern: ^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$
+                    cDig:
+                      paths:
+                        - compare_at_price
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: trim
+                        - op: regex
+                          pattern: ^[0-9]+$
+                    cCents:
+                      whenVars:
+                        - rowIsAjax
+                      coalesceVars:
+                        - cNum
+                        - cDig
+                      steps:
+                        - op: math
+                          fn: round
+                          decimals: 0
+                        - op: math
+                          fn: div
+                          args:
+                            - .
+                            - "100"
+                    vCompare:
+                      coalesceVars:
+                        - cCents
+                        - cNum
+                        - cStr
+                      steps:
+                        - op: math
+                          fn: add
+                          args:
+                            - .
+                        - op: when
+                          when:
+                            op: gt
+                            num: 0
+                  fields:
+                    variantId:
+                      type: string
+                      path: id
+                      defaultEmpty: true
+                    sku:
+                      type: string
+                      path: sku
+                      keepEmpty: true
+                      steps:
+                        - op: when
+                          when:
+                            field: sku
+                            op: matches
+                            value: .+
+                            fieldTypes:
+                              - string
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 160
+                    barcode:
+                      type: string
+                      path: barcode
+                      steps:
+                        - op: when
+                          when:
+                            field: barcode
+                            op: matches
+                            value: .+
+                            fieldTypes:
+                              - string
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 160
+                    title:
+                      type: string
+                      path: title
+                      keepEmpty: true
+                      steps:
+                        - op: when
+                          when:
+                            field: title
+                            op: matches
+                            value: .+
+                            fieldTypes:
+                              - string
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 240
+                        - op: when
+                          when:
+                            not: true
+                            op: matches
+                            value: ^(?i)default(?:\s+title)?$
+                    options:
+                      type: array
+                      template: "{vOptsEff}"
+                      sep: |+
+                        
+                      defaultEmpty: true
+                    price:
+                      type: number
+                      template: "{vPrice}"
+                      keepEmpty: true
+                    compareAt:
+                      type: number
+                      template: "{vCompare}"
+                      keepEmpty: true
+                    currency:
+                      type: string
+                      keepEmpty: true
+                    available:
+                      type: bool
+                      path: available
+                      keepEmpty: true
+                      steps:
+                        - op: when
+                          when:
+                            field: available
+                            op: notEquals
+                            value: __ef_nil__
+                            fieldTypes:
+                              - bool
+                    inventoryPolicy:
+                      type: string
+                      path: inventory_policy
+                      steps:
+                        - op: when
+                          when:
+                            field: inventory_policy
+                            op: in
+                            values:
+                              - continue
+                              - deny
+                            fieldTypes:
+                              - string
+                    inventoryQuantity:
+                      type: int
+                      path: inventory_quantity
+                      steps:
+                        - op: when
+                          when:
+                            field: inventory_quantity
+                            op: notEquals
+                            value: __ef_nil__
+                            fieldTypes:
+                              - number
+                        - op: toInt
+                          mode: truncate
+                    grams:
+                      type: int
+                      path: grams
+                      keepEmpty: true
+                      steps:
+                        - op: when
+                          when:
+                            field: grams
+                            op: notEquals
+                            value: __ef_nil__
+                            fieldTypes:
+                              - number
+                        - op: math
+                          fn: round
+                          decimals: 0
+                    image:
+                      type: string
+                      paths:
+                        - featured_image.src
+                        - featured_image.url
+                        - featured_image
+                        - _imgById.src
+                        - _imgById.url
+                        - _imgByVid.src
+                        - _imgByVid.url
+                      keepEmpty: true
+                      steps:
+                        - op: trim
+                        - op: regex
+                          pattern: ^(?i:https:)?//[^/\s\\]+
+                        - op: replaceLiteral
+                          from: (
+                          to: "%28"
+                        - op: replaceLiteral
+                          from: )
+                          to: "%29"
+                        - op: replaceLiteral
+                          from: "["
+                          to: "%5B"
+                        - op: replaceLiteral
+                          from: "]"
+                          to: "%5D"
+                        - op: resolveUrl
+                        - op: regex
+                          mode: replace
+                          pattern: ^(https://[^/?#]+)$
+                          to: ${1}/
+          pagination:
+            returnedVar: catReturned
+            pageInfo:
+              pageVar: catPage
+              limitVar: catLimit
+              nextUrlVar: catNextUrl
+  fallback:
+    defaults:
+      guard:
+        requireVars:
+          - origin
+          - prodTitle
+      source:
+        kind: json
+        json:
+          resolveRefs:
+            - poolField: images
+              poolWhere:
+                any:
+                  - fields:
+                      - src
+                      - url
+                    fieldTypes:
+                      - string
+                    op: matches
+                    value: ^(?i)\s*(?:https:)?//[^\s\\]+
+              poolKeyFields:
+                - id
+              targetFields:
+                - variants
+              refKeyFields:
+                - image_id
+              targetIntoField: _imgById
+            - poolField: images
+              poolWhere:
+                any:
+                  - fields:
+                      - src
+                      - url
+                    fieldTypes:
+                      - string
+                    op: matches
+                    value: ^(?i)\s*(?:https:)?//[^\s\\]+
+              poolArrayKeyField: variant_ids
+              targetFields:
+                - variants
+              refKeyFields:
+                - id
+              targetIntoField: _imgByVid
+      collections:
+        validVars:
+          arrayPath: variants
+          filter:
+            all:
+              - field: .
+                op: lenGte
+                num: 0
+                fieldTypes:
+                  - object
+      vars:
+        spTwinTrim:
+          template: "{twinFetchUrl}"
+          steps:
+            - op: trim
+        spEffUrl:
+          coalesceVars:
+            - spTwinTrim
+          fallbackTemplate: "{requestUrl}"
+        isAjaxJs:
+          template: "{spEffUrl}"
+          steps:
+            - op: regex
+              pattern: (?i)\.js(?:[?#]|$)
+            - op: when
+              when:
+                op: truthy
+              then: "1"
+              else: ""
+        prodTitle:
+          paths:
+            - title
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 400
+        pId:
+          paths:
+            - id
+          pathTypes:
+            - string
+            - number
+            - bool
+        pHandle:
+          paths:
+            - handle
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+        pHandleEsc:
+          template: "{pHandle}"
+          steps:
+            - op: urlEncode
+              mode: component
+        pProdUrl:
+          whenVars:
+            - origin
+            - pHandleEsc
+          template: "{origin}/products/{pHandleEsc}"
+        pUrl:
+          coalesceVars:
+            - pProdUrl
+            - origin
+        pVendor:
+          paths:
+            - vendor
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 200
+        hasProdTypeStr:
+          steps:
+            - op: when
+              when:
+                field: product_type
+                op: matches
+                value: .+
+                fieldTypes:
+                  - string
+              then: "1"
+              else: ""
+        pTypeMain:
+          paths:
+            - product_type
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 200
+        pTypeFallback:
+          paths:
+            - type
+          pathTypes:
+            - string
+          steps:
+            - op: when
+              when:
+                var: hasProdTypeStr
+                not: true
+                op: truthy
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 200
+        pProdType:
+          coalesceVars:
+            - pTypeMain
+            - pTypeFallback
+        pTagsArr:
+          paths:
+            - tags
+          pathTypes:
+            - array
+          each:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 120
+          join: |+
+            
+        pTagsStr:
+          paths:
+            - tags
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 16000
+            - op: split
+              sep: ","
+            - op: join
+              sep: |+
+                
+            - op: regex
+              mode: replace
+              pattern: ([^\n]{120})[^\n]+
+              to: ${1}
+        hasTagsArr:
+          steps:
+            - op: when
+              when:
+                field: tags
+                op: lenGte
+                num: 0
+                fieldTypes:
+                  - array
+              then: "1"
+              else: ""
+        pTagsJoined:
+          steps:
+            - op: when
+              when:
+                var: hasTagsArr
+                op: truthy
+              then: "{pTagsArr}"
+              else: "{pTagsStr}"
+        pTagsDisplay:
+          whenVars:
+            - pTagsJoined
+          template: "{pTagsJoined}"
+          steps:
+            - op: replaceLiteral
+              from: |+
+                
+              to: ", "
+          markdownFormatted: true
+        pImgsJoined:
+          paths:
+            - images
+          pathTypes:
+            - array
+          each:
+            paths:
+              - src
+              - url
+              - _value
+            pathTypes:
+              - string
+            trim: true
+            steps:
+              - op: regex
+                pattern: ^(?i:https:)?//[^/\s\\]+
+              - op: replaceLiteral
+                from: (
+                to: "%28"
+              - op: replaceLiteral
+                from: )
+                to: "%29"
+              - op: replaceLiteral
+                from: "["
+                to: "%5B"
+              - op: replaceLiteral
+                from: "]"
+                to: "%5D"
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+          dedupe: {}
+          limit: 250
+          join: |+
+            
+        hasBodyHtmlStr:
+          steps:
+            - op: when
+              when:
+                field: body_html
+                op: matches
+                value: .+
+                fieldTypes:
+                  - string
+              then: "1"
+              else: ""
+        rawBodyMain:
+          paths:
+            - body_html
+          pathTypes:
+            - string
+        rawBodyDesc:
+          paths:
+            - description
+          pathTypes:
+            - string
+          steps:
+            - op: when
+              when:
+                var: hasBodyHtmlStr
+                not: true
+                op: truthy
+        rawBodyHtml:
+          coalesceVars:
+            - rawBodyMain
+            - rawBodyDesc
+        bodyMd:
+          coalesceVars:
+            - rawBodyHtml
+          steps:
+            - op: htmlToMd
+              publicHttpsImagesOnly: true
+            - op: trim
+        pDescText:
+          coalesceVars:
+            - rawBodyHtml
+          steps:
+            - op: stripTags
+        pDescMeta:
+          coalesceVars:
+            - pDescText
+          steps:
+            - op: truncate
+              maxChars: 260
+              ellipsis: ""
+        pPubAt:
+          paths:
+            - published_at
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 96
+            - op: replaceLiteral
+              from: \] \(
+              to: \](
+            - op: replaceLiteral
+              from: (
+              to: \(
+            - op: replaceLiteral
+              from: )
+              to: \)
+            - op: replaceLiteral
+              from: "|"
+              to: "&#124;"
+        pUpdAt:
+          paths:
+            - updated_at
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 96
+            - op: replaceLiteral
+              from: \] \(
+              to: \](
+            - op: replaceLiteral
+              from: (
+              to: \(
+            - op: replaceLiteral
+              from: )
+              to: \)
+            - op: replaceLiteral
+              from: "|"
+              to: "&#124;"
+      emit:
+        titleTemplate: "{prodTitle}"
+        descriptionVar: pDescMeta
+        authorVar: pVendor
+        publishedTimeVar: pPubAt
+        linksVars:
+          - pUrl
+        bullets:
+          - label: Brand / Vendor
+            template: "{pVendor}"
+            whenVar: pVendor
+          - label: Product Type
+            template: "{pProdType}"
+            whenVar: pProdType
+          - label: Tags
+            template: "{pTagsDisplay}"
+            whenVar: pTagsDisplay
+        sections:
+          - heading: Variants & Pricing
+            arrayPath: validVars
+            limit: 60
+            itemVars:
+              vTitleClean:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 240
+                  - op: when
+                    when:
+                      not: true
+                      op: matches
+                      value: ^(?i)default(?:\s+title)?$
+              vTitleDisp:
+                coalesceVars:
+                  - vTitleClean
+                  - prodTitle
+              vSku:
+                paths:
+                  - sku
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 160
+              vSkuEsc:
+                template: "{vSku}"
+                steps:
+                  - op: regex
+                    pattern: "[\\\\&|]"
+              vSkuFmt:
+                whenVars:
+                  - vSku
+                steps:
+                  - op: when
+                    when:
+                      var: vSkuEsc
+                      op: truthy
+                    then: "{vSku}"
+                    else: "`{vSku}`"
+                markdownFormatted: true
+              vSkuCell:
+                coalesceVars:
+                  - vSkuFmt
+                default: "`-`"
+                markdownFormatted: true
+              pNum:
+                paths:
+                  - price
+                pathTypes:
+                  - number
+                steps:
+                  - op: regex
+                    pattern: ^[0-9]+(?:\.[0-9]+)?$
+              pStr:
+                paths:
+                  - price
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: regex
+                    pattern: ^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$
+              pDig:
+                paths:
+                  - price
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: regex
+                    pattern: ^[0-9]+$
+              pCents:
+                whenVars:
+                  - isAjaxJs
+                coalesceVars:
+                  - pNum
+                  - pDig
+                steps:
+                  - op: math
+                    fn: round
+                    decimals: 0
+                  - op: math
+                    fn: div
+                    args:
+                      - .
+                      - "100"
+              vP2f:
+                coalesceVars:
+                  - pCents
+                  - pNum
+                  - pStr
+                steps:
+                  - op: math
+                    fn: add
+                    args:
+                      - .
+                    decimals: 2
+              vPriceCell:
+                whenVars:
+                  - vP2f
+                template: ${vP2f}
+                default: "-"
+              cNum:
+                paths:
+                  - compare_at_price
+                pathTypes:
+                  - number
+                steps:
+                  - op: regex
+                    pattern: ^[0-9]+(?:\.[0-9]+)?$
+              cStr:
+                paths:
+                  - compare_at_price
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: regex
+                    pattern: ^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$
+              cDig:
+                paths:
+                  - compare_at_price
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: regex
+                    pattern: ^[0-9]+$
+              cCents:
+                whenVars:
+                  - isAjaxJs
+                coalesceVars:
+                  - cNum
+                  - cDig
+                steps:
+                  - op: math
+                    fn: round
+                    decimals: 0
+                  - op: math
+                    fn: div
+                    args:
+                      - .
+                      - "100"
+              vCmp2f:
+                coalesceVars:
+                  - cCents
+                  - cNum
+                  - cStr
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                  - op: math
+                    fn: add
+                    args:
+                      - .
+                    decimals: 2
+              vCmpCell:
+                whenVars:
+                  - vCmp2f
+                template: ${vCmp2f}
+                default: "-"
+              vAv:
+                paths:
+                  - available
+                pathTypes:
+                  - bool
+              vPolCont:
+                paths:
+                  - inventory_policy
+                pathTypes:
+                  - string
+                steps:
+                  - op: when
+                    when:
+                      op: equals
+                      value: continue
+              vQtyNonPos:
+                paths:
+                  - inventory_quantity
+                pathTypes:
+                  - number
+                steps:
+                  - op: toInt
+                    mode: truncate
+                  - op: when
+                    when:
+                      op: lte
+                      num: 0
+                    then: "1"
+                    else: ""
+              isBackorder:
+                whenVars:
+                  - vPolCont
+                  - vQtyNonPos
+                literal: "1"
+              vTrueLabel:
+                steps:
+                  - op: when
+                    when:
+                      var: isBackorder
+                      op: truthy
+                    then: Backorder / Preorder
+                    else: Available
+              vAvCell:
+                whenVars:
+                  - vAv
+                template: "{vAv}"
+                steps:
+                  - op: when
+                    when:
+                      op: equals
+                      value: "true"
+                    then: "{vTrueLabel}"
+                    else: Out of Stock
+            columns:
+              - header: Variant
+                template: "{vTitleDisp}"
+              - header: SKU
+                template: "{vSkuCell}"
+              - header: Price
+                template: "{vPriceCell}"
+              - header: Compare At
+                template: "{vCmpCell}"
+              - header: Availability
+                template: "{vAvCell}"
+          - heading: Product Details
+            textVar: bodyMd
+            whenVar: bodyMd
+        recordTypes:
+          platform:
+            type: string
+            template: shopify
+            defaultEmpty: true
+          origin:
+            type: string
+            template: "{origin}"
+            defaultEmpty: true
+          productId:
+            type: string
+            template: "{pId}"
+            defaultEmpty: true
+          handle:
+            type: string
+            template: "{pHandle}"
+            defaultEmpty: true
+          url:
+            type: string
+            template: "{pUrl}"
+            defaultEmpty: true
+          title:
+            type: string
+            template: "{prodTitle}"
+            defaultEmpty: true
+          vendor:
+            type: string
+            template: "{pVendor}"
+            keepEmpty: true
+          productType:
+            type: string
+            template: "{pProdType}"
+            keepEmpty: true
+          tags:
+            type: array
+            template: "{pTagsJoined}"
+            sep: |+
+              
+            defaultEmpty: true
+          descriptionText:
+            type: string
+            template: "{pDescText}"
+            defaultEmpty: true
+          publishedAt:
+            type: string
+            template: "{pPubAt}"
+            keepEmpty: true
+          updatedAt:
+            type: string
+            template: "{pUpdAt}"
+            keepEmpty: true
+          images:
+            type: array
+            template: "{pImgsJoined}"
+            sep: |+
+              
+            defaultEmpty: true
+          options:
+            type: objects
+            path: options
+            maxItems: 250
+            defaultEmpty: true
+            whenVar: optKeep
+            itemVars:
+              optName:
+                paths:
+                  - name
+                  - _value
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 120
+              optVals:
+                paths:
+                  - values
+                pathTypes:
+                  - array
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 120
+                    - op: when
+                      when:
+                        not: true
+                        op: equals
+                        value: default title
+                        ignoreCase: true
+                join: |+
+                  
+              isBareTitle:
+                steps:
+                  - op: when
+                    when:
+                      all:
+                        - var: optName
+                          op: equals
+                          value: title
+                          ignoreCase: true
+                        - var: optVals
+                          op: equals
+                          value: ""
+                    then: "1"
+                    else: ""
+              optKeep:
+                whenVars:
+                  - optName
+                steps:
+                  - op: when
+                    when:
+                      var: isBareTitle
+                      not: true
+                      op: truthy
+                    then: "1"
+                    else: ""
+            fields:
+              name:
+                type: string
+                template: "{optName}"
+                defaultEmpty: true
+              values:
+                type: array
+                template: "{optVals}"
+                sep: |+
+                  
+                defaultEmpty: true
+          variants:
+            type: objects
+            path: variants
+            maxItems: 250
+            defaultEmpty: true
+            whenVar: vIsMap
+            itemVars:
+              vIsMap:
+                steps:
+                  - op: when
+                    when:
+                      field: .
+                      op: lenGte
+                      num: 0
+                      fieldTypes:
+                        - object
+                    then: "1"
+                    else: ""
+              hasOptsArr:
+                steps:
+                  - op: when
+                    when:
+                      field: options
+                      op: lenGte
+                      num: 0
+                      fieldTypes:
+                        - array
+                    then: "1"
+                    else: ""
+              vOptsArr:
+                paths:
+                  - options
+                pathTypes:
+                  - array
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 120
+                    - op: when
+                      when:
+                        not: true
+                        op: equals
+                        value: default title
+                        ignoreCase: true
+                join: |+
+                  
+              vOpt123:
+                paths:
+                  - option1
+                  - option2
+                  - option3
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 120
+                    - op: when
+                      when:
+                        not: true
+                        op: equals
+                        value: default title
+                        ignoreCase: true
+                join: |+
+                  
+              vOptsEff:
+                steps:
+                  - op: when
+                    when:
+                      var: hasOptsArr
+                      op: truthy
+                    then: "{vOptsArr}"
+                    else: "{vOpt123}"
+              pNum:
+                paths:
+                  - price
+                pathTypes:
+                  - number
+                steps:
+                  - op: regex
+                    pattern: ^[0-9]+(?:\.[0-9]+)?$
+              pStr:
+                paths:
+                  - price
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: regex
+                    pattern: ^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$
+              pDig:
+                paths:
+                  - price
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: regex
+                    pattern: ^[0-9]+$
+              pCents:
+                whenVars:
+                  - isAjaxJs
+                coalesceVars:
+                  - pNum
+                  - pDig
+                steps:
+                  - op: math
+                    fn: round
+                    decimals: 0
+                  - op: math
+                    fn: div
+                    args:
+                      - .
+                      - "100"
+              vPrice:
+                coalesceVars:
+                  - pCents
+                  - pNum
+                  - pStr
+                steps:
+                  - op: math
+                    fn: add
+                    args:
+                      - .
+              cNum:
+                paths:
+                  - compare_at_price
+                pathTypes:
+                  - number
+                steps:
+                  - op: regex
+                    pattern: ^[0-9]+(?:\.[0-9]+)?$
+              cStr:
+                paths:
+                  - compare_at_price
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: regex
+                    pattern: ^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$
+              cDig:
+                paths:
+                  - compare_at_price
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: regex
+                    pattern: ^[0-9]+$
+              cCents:
+                whenVars:
+                  - isAjaxJs
+                coalesceVars:
+                  - cNum
+                  - cDig
+                steps:
+                  - op: math
+                    fn: round
+                    decimals: 0
+                  - op: math
+                    fn: div
+                    args:
+                      - .
+                      - "100"
+              vCompare:
+                coalesceVars:
+                  - cCents
+                  - cNum
+                  - cStr
+                steps:
+                  - op: math
+                    fn: add
+                    args:
+                      - .
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+            fields:
+              variantId:
+                type: string
+                path: id
+                defaultEmpty: true
+              sku:
+                type: string
+                path: sku
+                keepEmpty: true
+                steps:
+                  - op: when
+                    when:
+                      field: sku
+                      op: matches
+                      value: .+
+                      fieldTypes:
+                        - string
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 160
+              barcode:
+                type: string
+                path: barcode
+                steps:
+                  - op: when
+                    when:
+                      field: barcode
+                      op: matches
+                      value: .+
+                      fieldTypes:
+                        - string
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 160
+              title:
+                type: string
+                path: title
+                keepEmpty: true
+                steps:
+                  - op: when
+                    when:
+                      field: title
+                      op: matches
+                      value: .+
+                      fieldTypes:
+                        - string
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 240
+                  - op: when
+                    when:
+                      not: true
+                      op: matches
+                      value: ^(?i)default(?:\s+title)?$
+              options:
+                type: array
+                template: "{vOptsEff}"
+                sep: |+
+                  
+                defaultEmpty: true
+              price:
+                type: number
+                template: "{vPrice}"
+                keepEmpty: true
+              compareAt:
+                type: number
+                template: "{vCompare}"
+                keepEmpty: true
+              currency:
+                type: string
+                keepEmpty: true
+              available:
+                type: bool
+                path: available
+                keepEmpty: true
+                steps:
+                  - op: when
+                    when:
+                      field: available
+                      op: notEquals
+                      value: __ef_nil__
+                      fieldTypes:
+                        - bool
+              inventoryPolicy:
+                type: string
+                path: inventory_policy
+                steps:
+                  - op: when
+                    when:
+                      field: inventory_policy
+                      op: in
+                      values:
+                        - continue
+                        - deny
+                      fieldTypes:
+                        - string
+              inventoryQuantity:
+                type: int
+                path: inventory_quantity
+                steps:
+                  - op: when
+                    when:
+                      field: inventory_quantity
+                      op: notEquals
+                      value: __ef_nil__
+                      fieldTypes:
+                        - number
+                  - op: toInt
+                    mode: truncate
+              grams:
+                type: int
+                path: grams
+                keepEmpty: true
+                steps:
+                  - op: when
+                    when:
+                      field: grams
+                      op: notEquals
+                      value: __ef_nil__
+                      fieldTypes:
+                        - number
+                  - op: math
+                    fn: round
+                    decimals: 0
+              image:
+                type: string
+                paths:
+                  - featured_image.src
+                  - featured_image.url
+                  - featured_image
+                  - _imgById.src
+                  - _imgById.url
+                  - _imgByVid.src
+                  - _imgByVid.url
+                keepEmpty: true
+                steps:
+                  - op: trim
+                  - op: regex
+                    pattern: ^(?i:https:)?//[^/\s\\]+
+                  - op: replaceLiteral
+                    from: (
+                    to: "%28"
+                  - op: replaceLiteral
+                    from: )
+                    to: "%29"
+                  - op: replaceLiteral
+                    from: "["
+                    to: "%5B"
+                  - op: replaceLiteral
+                    from: "]"
+                    to: "%5D"
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)$
+                    to: ${1}/
+    variants:
+      - when:
+          condition:
+            field: product
+            op: lenGte
+            num: 0
+            fieldTypes:
+              - object
+        extract:
+          source:
+            kind: json
+            json:
+              rootPath: product
+              resolveRefs:
+                - poolField: images
+                  poolWhere:
+                    any:
+                      - fields:
+                          - src
+                          - url
+                        fieldTypes:
+                          - string
+                        op: matches
+                        value: ^(?i)\s*(?:https:)?//[^\s\\]+
+                  poolKeyFields:
+                    - id
+                  targetFields:
+                    - variants
+                  refKeyFields:
+                    - image_id
+                  targetIntoField: _imgById
+                - poolField: images
+                  poolWhere:
+                    any:
+                      - fields:
+                          - src
+                          - url
+                        fieldTypes:
+                          - string
+                        op: matches
+                        value: ^(?i)\s*(?:https:)?//[^\s\\]+
+                  poolArrayKeyField: variant_ids
+                  targetFields:
+                    - variants
+                  refKeyFields:
+                    - id
+                  targetIntoField: _imgByVid
+    fallback: {}
 routes:
   - match:
       hosts:
@@ -36,9 +2562,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/shopify_catalog_page
-    justification: "Shared multi-platform internal/catalog Shopify pagination and variant normalization engine."
-
   - match:
       hosts:
         - theproscloset.com
@@ -51,12 +2574,9 @@ routes:
         stripSuffix: .json
         maxLen: 160
     twin:
-      fetchUrl: "https://{host}/products/{handle}.json"
+      fetchUrl: https://{host}/products/{handle}.json
       kind: json
       accept: application/json
-    uses: legacy/shopify_product
-    justification: "Shared multi-platform internal/catalog Shopify product JSON normalization and variant matrix engine."
-
   - match:
       hosts:
         - theproscloset.com
@@ -68,17 +2588,625 @@ routes:
         stripSuffix: .js
         maxLen: 160
     twin:
-      fetchUrl: "https://{host}/products/{handle}.js"
+      fetchUrl: https://{host}/products/{handle}.js
       kind: json
       accept: application/json
-    uses: legacy/shopify_product_js
-    justification: "Shared multi-platform internal/catalog Shopify .js cents-price and variant matrix normalization engine."
-
 htmlRoutes:
   - id: used-bikes-shopify
     match:
       anyOf:
         - pathPrefix: /products/
         - pathPrefix: /collections/
-    uses: legacy/used_bikes_shopify_html
-    justification: "Validates GTIN check digits and merges Upway Hydrogen/TPC <dl> and 2-col <table> bike specs."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          _genericTitles:
+            literal: |-
+              search
+              login
+              log in
+              signin
+              sign in
+              facebook
+              marketplace
+              gumroad
+              lemonsqueezy
+              lemon squeezy
+              payhip
+              sellfy
+              backmarket
+              back market
+              swappa
+              mercari
+              poshmark
+              depop
+              grailed
+              pinkbike
+              upway
+              the pro's closet
+              the pros closet
+              bicycle blue book
+              chairish
+              1stdibs
+          _uBad:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: regex
+                pattern: (?:\.(?:js|json)(?:$|\?)|/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/testchallengepage)
+          _og404:
+            metaKeys:
+              - og:url
+            lower: true
+            steps:
+              - op: regex
+                pattern: /404(?:$|\?)
+          _uPref:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: regex
+                pattern: (?:upway\.co|theproscloset\.com)
+          _bPref:
+            regexExtract:
+              source: raw
+              pattern: (?i)(data-upway-hydrogen|upway|theproscloset|application/ld\+json)
+              group: 1
+          _okPref:
+            coalesceVars:
+              - _uPref
+              - _bPref
+          _tTag:
+            cssText:
+              - title
+            steps:
+              - op: rejectNegativeTitle
+                valuesVar: _genericTitles
+              - op: cleanCompositeTitle
+                maxChars: 240
+                valuesVar: _genericTitles
+          _ogT:
+            metaKeys:
+              - og:title
+            steps:
+              - op: rejectNegativeTitle
+                valuesVar: _genericTitles
+              - op: cleanCompositeTitle
+                maxChars: 240
+                valuesVar: _genericTitles
+          _h1T:
+            cssText:
+              - h1
+            steps:
+              - op: rejectNegativeTitle
+                valuesVar: _genericTitles
+              - op: plainField
+                maxChars: 240
+          zzzz_guardRejectOk:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: _uBad
+                  op: truthy
+                  not: true
+              - op: when
+                when:
+                  var: _og404
+                  op: truthy
+                  not: true
+        guard:
+          rejectNegativeShell: true
+          rejectWafProbe: true
+          gateChallengePlatform: true
+          rejectAnyProbe:
+            - cf-mitigated
+            - checking your browser
+            - error from cloudfront
+            - the request could not be satisfied
+            - the requested url was rejected
+            - your support id is
+            - geo.captcha-delivery.com
+            - captcha-delivery.com
+            - vercel security checkpoint
+            - failed to verify your browser
+            - down for maintenance
+            - site maintenance
+            - bot-need-challenge
+            - testchallengepage
+            - forbidden - depop
+            - this posting has been deleted
+            - this posting has expired
+            - listing not found
+            - whoops, we couldn't find that page
+            - log in to facebook
+            - you must log in to continue
+            - id="login_form"
+            - name="login_form"
+          extraNotFoundSubstrings:
+            - forbidden
+            - blocked
+            - listing not found
+            - item not found
+            - item not available
+            - product not found
+            - posting deleted
+            - posting has been deleted
+          genericTitles:
+            - search
+            - login
+            - log in
+            - signin
+            - sign in
+            - facebook
+            - marketplace
+            - gumroad
+            - lemonsqueezy
+            - lemon squeezy
+            - payhip
+            - sellfy
+            - backmarket
+            - back market
+            - swappa
+            - mercari
+            - poshmark
+            - depop
+            - grailed
+            - pinkbike
+            - upway
+            - the pro's closet
+            - the pros closet
+            - bicycle blue book
+            - chairish
+            - 1stdibs
+      guard:
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okPref
+        fallbackUnlessVars:
+          - _hasProd
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldP1:
+              types:
+                - Product
+                - IndividualProduct
+                - ProductModel
+              maxNodes: 24
+            ldP2:
+              types:
+                - ProductGroup
+              maxNodes: 24
+          dlKv:
+            dl:
+              css: dl
+          tables:
+            t2:
+              css: table
+              hasHeader: false
+              maxRows: 25
+              maxCols: 4
+      collections:
+        _src_ldP1:
+          arrayPath: ldP1
+        _src_ldP2:
+          arrayPath: ldP2
+        prods:
+          concat:
+            - _src_ldP1
+            - _src_ldP2
+          limit: 1
+        t2Rows:
+          arrayPath: t2
+          filter:
+            all:
+              - field: col0
+                op: matches
+                value: \S
+              - field: col1
+                op: matches
+                value: \S
+              - field: col2
+                op: exists
+                not: true
+          limit: 20
+      vars:
+        _hasProd:
+          lenOf: prods
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        docTitle:
+          coalesceVars:
+            - _tTag
+            - _ogT
+            - _h1T
+        ldName:
+          paths:
+            - prods[0].name
+          steps:
+            - op: plainField
+              maxChars: 240
+        name:
+          coalesceVars:
+            - ldName
+            - docTitle
+        brand:
+          paths:
+            - prods[0].brand.name
+            - prods[0].brand[0].name
+            - prods[0].brand[0]
+            - prods[0].brand
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: plainField
+              maxChars: 120
+        sku:
+          paths:
+            - prods[0].sku
+          steps:
+            - op: plainField
+              maxChars: 80
+        _g1:
+          paths:
+            - prods[0].gtin13
+          steps:
+            - op: trim
+            - op: regex
+              pattern: ^(?:\d{8}|\d{12}|\d{13}|\d{14})$
+        _g2:
+          paths:
+            - prods[0].gtin12
+          steps:
+            - op: trim
+            - op: regex
+              pattern: ^(?:\d{8}|\d{12}|\d{13}|\d{14})$
+        _g3:
+          paths:
+            - prods[0].gtin
+          steps:
+            - op: trim
+            - op: regex
+              pattern: ^(?:\d{8}|\d{12}|\d{13}|\d{14})$
+        gtin:
+          coalesceVars:
+            - _g1
+            - _g2
+            - _g3
+        ldDesc:
+          paths:
+            - prods[0].description
+          steps:
+            - op: plainField
+              maxChars: 1800
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+        desc:
+          coalesceVars:
+            - ldDesc
+            - metaDesc
+        descShort:
+          coalesceVars:
+            - desc
+          sliceMax: 260
+        _rawCur:
+          paths:
+            - prods[0].offers.offers[0].priceCurrency
+            - prods[0].offers.offers.priceCurrency
+            - prods[0].offers[0].priceCurrency
+            - prods[0].offers.priceCurrency
+            - prods[0].offers[0].priceSpecification.priceCurrency
+            - prods[0].offers.priceSpecification.priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              pattern: ^[A-Z]{3}$
+        _rawPrice:
+          paths:
+            - prods[0].offers.offers[0].price
+            - prods[0].offers.offers.price
+            - prods[0].offers[0].price
+            - prods[0].offers.price
+            - prods[0].offers[0].priceSpecification.price
+            - prods[0].offers.priceSpecification.price
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: $
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                op: gte
+                num: 0
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        priceDisp:
+          whenVars:
+            - _rawPrice
+            - _rawCur
+          template: "{_rawPrice} {_rawCur}"
+          fallbackVar: _rawPrice
+        recCur:
+          whenVars:
+            - _rawPrice
+          coalesceVars:
+            - _rawCur
+        condition:
+          paths:
+            - prods[0].offers.offers[0].itemCondition
+            - prods[0].offers.offers.itemCondition
+            - prods[0].offers[0].itemCondition
+            - prods[0].offers.itemCondition
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^.*/([^/]+)$
+              to: $1
+            - op: plainField
+              maxChars: 80
+        avail:
+          paths:
+            - prods[0].offers.offers[0].availability
+            - prods[0].offers.offers.availability
+            - prods[0].offers[0].availability
+            - prods[0].offers.availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^.*/([^/]+)$
+              to: $1
+            - op: plainField
+              maxChars: 80
+        _hasDlSpec:
+          paths:
+            - dl.frame material
+            - dl.frame size
+            - dl.drivetrain
+            - dl.motor
+            - dl.battery
+            - dl.mileage
+            - dl.year
+            - dl.wheel size
+            - dl.weight
+            - dl.condition
+          sliceMax: 32
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: descShort
+        authorVar: brand
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: Price
+            template: "{priceDisp}"
+            whenVar: _rawPrice
+          - label: Condition
+            template: "{condition}"
+            whenVar: condition
+          - label: Availability
+            template: "{avail}"
+            whenVar: avail
+          - label: SKU
+            template: "{sku}"
+            whenVar: sku
+          - label: GTIN
+            template: "{gtin}"
+            whenVar: gtin
+        sections:
+          - kvTable:
+              heading: Specifications
+              path: dl
+              keyHeader: Spec
+              valueHeader: Value
+              allowKeys:
+                - frame material
+                - frame size
+                - drivetrain
+                - motor
+                - battery
+                - mileage
+                - year
+                - wheel size
+                - weight
+                - condition
+              labels:
+                frame material: Frame Material
+                frame size: Frame Size
+                drivetrain: Drivetrain
+                motor: Motor
+                battery: Battery
+                mileage: Mileage
+                year: Year
+                wheel size: Wheel Size
+                weight: Weight
+                condition: Condition
+          - heading: Specifications
+            unlessVar: _hasDlSpec
+            arrayPath: t2Rows
+            limit: 20
+            columns:
+              - header: Spec
+                paths:
+                  - col0
+                sliceMax: 64
+              - header: Value
+                paths:
+                  - col1
+                sliceMax: 140
+          - heading: Description
+            textVar: desc
+        recordFields:
+          title: "{name}"
+          brand: "{brand}"
+          currency: "{recCur}"
+          price: "{_rawPrice}"
+          condition: "{condition}"
+          sku: "{sku}"
+          gtin: "{gtin}"
+      fallback:
+        guard:
+          requireVars:
+            - zzzz_guardRejectOk
+            - _okPref
+        source:
+          kind: html
+          html:
+            jsonLd:
+              ldList:
+                types:
+                  - ItemList
+                  - SearchResultsPage
+                  - CollectionPage
+                maxNodes: 24
+        collections:
+          listDirect:
+            arrayPath: ldList
+            unnest:
+              - childPath: itemListElement
+          listMain:
+            arrayPath: ldList
+            unnest:
+              - childPath: mainEntity.itemListElement
+          listItems:
+            concat:
+              - listDirect
+              - listMain
+        vars:
+          docTitle:
+            coalesceVars:
+              - _tTag
+              - _ogT
+              - _h1T
+            default: Certified Pre-Owned Bikes
+        emit:
+          titleTemplate: "{docTitle}"
+          sections:
+            - arrayPath: listItems
+              limit: 25
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              requireItemVar: iTitle
+              collectLinkVars:
+                - iUrl
+              itemVars:
+                iUrl:
+                  paths:
+                    - item.url
+                    - url
+                  steps:
+                    - op: resolveUrl
+                  requireHttps: true
+                iDirect:
+                  paths:
+                    - item.name
+                    - name
+                    - item.alternateName
+                    - alternateName
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                iSlug:
+                  coalesceVars:
+                    - iUrl
+                  steps:
+                    - op: urlSlugTitle
+                      maxChars: 200
+                iTitle:
+                  coalesceVars:
+                    - iDirect
+                    - iSlug
+                iCur:
+                  paths:
+                    - item.offers[0].priceCurrency
+                    - item.offers.priceCurrency
+                    - offers[0].priceCurrency
+                    - offers.priceCurrency
+                  steps:
+                    - op: trim
+                    - op: case
+                      case: upper
+                    - op: regex
+                      pattern: ^[A-Z]{3}$
+                iPrice:
+                  paths:
+                    - item.offers[0].price
+                    - item.offers.price
+                    - item.offers[0].lowPrice
+                    - item.offers.lowPrice
+                    - offers[0].price
+                    - offers.price
+                    - offers[0].lowPrice
+                    - offers.lowPrice
+                  steps:
+                    - op: trim
+                    - op: trimPrefix
+                      prefix: $
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                    - op: formatNumber
+                      number:
+                        decimals: 2
+                        thousandsSep: ""
+                iPriceCell:
+                  whenVars:
+                    - iPrice
+                    - iCur
+                  template: "{iPrice} {iCur}"
+                  fallbackVar: iPrice
+                iCond:
+                  paths:
+                    - item.offers[0].itemCondition
+                    - item.offers.itemCondition
+                    - offers[0].itemCondition
+                    - offers.itemCondition
+                  steps:
+                    - op: trim
+                    - op: regex
+                      mode: replace
+                      pattern: ^.*/([^/]+)$
+                      to: $1
+                    - op: plainField
+                      maxChars: 80
+              columns:
+                - header: Bike
+                  template: "{iTitle}"
+                - header: Price
+                  template: "{iPriceCell}"
+                - header: Condition
+                  template: "{iCond}"
+              recordFields:
+                title: "{iTitle}"
+                price: "{iPrice}"
+                currency: "{iCur}"
+                condition: "{iCond}"
+                url: "{iUrl}"
+          pagination:
+            totalFromCollection: true
+            omitFalseTruncated: true
+            cursorMode: offset

@@ -1,0 +1,14 @@
+{
+  "adapterId": "municode",
+  "mode": "twin",
+  "inputUrl": "https://api.municode.com/Clients/name?clientName=austin&stateAbbr=tx",
+  "expectedFetchUrl": "https://api.municode.com/Clients/name?clientName=austin&stateAbbr=tx",
+  "mockPayload": "{\"ClientID\":1234,\"ClientName\":\"Austin\",\"State\":{\"StateAbbreviation\":\"TX\"},\"UrlSlug\":\"austin\"}",
+  "expectTitleIncludes": "Austin",
+  "expectMarkdownIncludes": [
+    "`1234`",
+    "TX",
+    "`austin`"
+  ],
+  "negativeCases": []
+}

@@ -8,6 +8,7 @@
  *    and tracked in `META` D1 `documents` with `(content_sha256, format, pipeline_version)` uniqueness.
  */
 
+import type { ArtifactSetSummary } from './artifact-set';
 import {
   clampMaxAgeMsByPolicy,
   resolveAdapterPolicyById,
@@ -30,6 +31,9 @@ import {
 import {
   buildTwinHubRequestSpec,
   classifyWireErrorItemWaf,
+  isChallengeWireItem,
+  isFinalTwinChallenge,
+  isTwinNotFoundAnswer,
   decodeBase64ArchiveMagicPrefix,
   decodeBoundedGzipTsvFromBase64,
   decodeWireItemBodyText,
@@ -38,6 +42,7 @@ import {
   fetchNostrRelayNip01Events,
   isTrustedTwinRedirectUrl,
   isTwinRedirectedToErrorPage,
+  readNodeSiteDoc,
   runNostrNip11AndNip01AfterHubFetch,
   selectRawBodyForContentState,
   sliceToPolicyMaxFetchBytes,
@@ -89,6 +94,7 @@ import {
 } from './extractors/framework-hydration';
 import {
   extractUniversalSchemaOrg,
+  missingSchemaHeaderMarkdown,
   inspectRawSchemaOrgJsonLdLinear,
   percentEncodeUnsafeRecordUrlChars,
   sanitizeSchemaHttpsUrl,
@@ -118,6 +124,7 @@ import {
   analyzeUrlRedirect,
   buildBlockedInfo,
   chunkJsonRecords,
+  filterJsonRecordsRaw,
   detectWorkdayRedirectStub,
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
@@ -125,6 +132,7 @@ import {
   inspectRawJobPostingJsonLdLinear,
   isThinScriptedPage,
   resolveAtsPreFetchSpec,
+  type AtsFormattedDoc,
   type StructuredJobPosting,
 } from './jobs';
 import { computeMarkdownChanges } from './map-crawl';
@@ -134,6 +142,7 @@ import {
   isDnsNotFoundError,
   isSchemeDowngradeError,
   isSsrfBlockedError,
+  HTML_PAGE_ACCEPT,
   MARKDOWN_FOR_AGENTS_ACCEPT,
   resolveValidatedFinalUrl,
   scrubResolverIpFromError,
@@ -174,6 +183,7 @@ import {
   writePrivateArtifactToR2,
   type ArtifactRetention,
   type OptionalStorageBindings,
+  MAX_ARTIFACT_PAGE_LIMIT,
 } from './storage';
 import {
   classifyContentState,
@@ -189,6 +199,7 @@ import {
 import {
   isEligibleForExternalSpaFallback,
   normalizeSpaFallbackMode,
+  robotsFetchViaNode,
   tryExternalSpaFallback,
   type SpaFallbackProvider,
   type SpaFallbackSuccess,
@@ -1727,6 +1738,7 @@ export type ScrapeFormatInput =
   | 'llmsTxt'
   | 'screenshot'
   | 'changes'
+  | 'json'
   | { type: 'json'; prompt?: string; schema?: Record<string, unknown> }
   | { type: 'attributes'; selectors: Array<{ selector: string; attribute: string }> }
   | { type: 'screenshot'; fullPage?: boolean; quality?: number; viewport?: { width?: number; height?: number } }
@@ -3117,9 +3129,21 @@ function applyRecordsMaxCharsBudget<T>(
       ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
     };
   }
-  const budget = Math.max(0, maxChars - markdownLen);
-  const fullJsonLen = JSON.stringify(records).length;
-  if (fullJsonLen <= budget) {
+  // Budgeting lives in Go (extract.BudgetRecordsForMaxChars): records are kept whole while they fit; if even the
+  // first does not fit, it is kept with long string values trimmed, unless maxChars is too small for any record.
+  let budgeted: { records: T[] | null; truncated: boolean };
+  try {
+    budgeted = callCoreWasm<{ records: T[] | null; truncated: boolean }>('budget_records', {
+      records,
+      maxChars,
+      markdownLen,
+    });
+  } catch (err) {
+    // Records over the 4 MiB WASM input cap cannot fit any maxChars budget; report them as fully truncated.
+    if (!isWasmInputBudgetExceededError(err)) throw err;
+    budgeted = { records: [], truncated: true };
+  }
+  if (!budgeted.truncated) {
     return {
       records,
       ...(existingTotal !== undefined ? { total: existingTotal } : {}),
@@ -3127,28 +3151,11 @@ function applyRecordsMaxCharsBudget<T>(
       ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
     };
   }
-  const kept: T[] = [];
-  let used = 2; // "[]"
-  for (let i = 0; i < records.length; i++) {
-    const itemJson = JSON.stringify(records[i]);
-    const extra = itemJson.length + (kept.length > 0 ? 1 : 0);
-    if (used + extra > budget) break;
-    kept.push(records[i]!);
-    used += extra;
-  }
-  const total = existingTotal ?? records.length;
-  if (kept.length === 0 && budget < 2) {
-    return {
-      records: undefined,
-      total,
-      returned: 0,
-      truncated: true,
-    };
-  }
+  // `records: null` means not even `[]` fits the budget, so the field is omitted.
   return {
-    records: kept,
-    total,
-    returned: kept.length,
+    records: budgeted.records ?? undefined,
+    total: existingTotal ?? records.length,
+    returned: budgeted.records?.length ?? 0,
     truncated: true,
   };
 }
@@ -3194,7 +3201,7 @@ async function runPdfOcrFallback(params: {
   maxOcrPages: number;
   redactPii: boolean;
   headers?: unknown;
-  target: 'auto' | 'agent' | 'container';
+  target: 'auto' | 'agent';
   site?: string;
   source: string;
   selfHost?: string;
@@ -3203,7 +3210,7 @@ async function runPdfOcrFallback(params: {
   ephemeral?: boolean;
   env: OptionalStorageBindings;
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,
@@ -3293,7 +3300,7 @@ async function runPdfOcrFallback(params: {
     return {
       ok: false,
       originFailure: {
-        status: item.status === 429 ? 429 : 422,
+        status: item.status === 429 ? 429 : item.outcome === 'too_large' ? 413 : 422,
         via: fetchRes.via,
         body: {
           ok: false,
@@ -3425,7 +3432,7 @@ export async function executeScrapeCall(params: {
   payload: ScrapeRequestPayload;
   env: OptionalStorageBindings;
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,
@@ -3492,14 +3499,15 @@ export async function executeScrapeCall(params: {
       parsedUrl = new URL(normalizedUrl);
     }
   }
-  const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
-  if (unboundedBlocked) {
-    return unboundedBlocked;
-  }
   // Target hostname on the scrape span, so adapter coverage can be read per domain from traces (the URL itself is
   // only on sampled child fetch spans). Hostname only, and never for private scrapes.
   if (!isPrivateScrape) {
     setActiveSpanAttribute('edgefetch.target_host', parsedUrl.hostname.toLowerCase(), activeTracer ?? undefined);
+  }
+  const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
+  if (unboundedBlocked) {
+    setActiveSpanAttribute('edgefetch.outcome', 'skip', activeTracer ?? undefined);
+    return unboundedBlocked;
   }
   const detectOnlyHit = classifyDetectOnly(normalizedUrl);
   if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
@@ -3693,10 +3701,8 @@ export async function executeScrapeCall(params: {
     pdfParserOpts.ocrModeOverride ??
     (payload.ocr === 'always' || payload.ocr === 'off' ? payload.ocr : 'auto');
   const hasPdfOcr = Boolean(env.PDF_OCR || (env.PDF_OCR_URL?.trim() && env.PDF_OCR_TOKEN?.trim()));
-  const target: 'auto' | 'agent' | 'container' =
-    payload.target === 'agent' || payload.target === 'container'
-      ? payload.target
-      : inlineActions.length > 0
+  const target: 'auto' | 'agent' =
+    payload.target === 'agent' ? 'agent' : inlineActions.length > 0
         ? 'agent'
         : 'auto';
   const site = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim() : undefined;
@@ -4396,7 +4402,7 @@ export async function executeScrapeCall(params: {
                 stringFormats.has('html') ||
                 stringFormats.has('rawHtml') ||
                 hasHtmlSiteAdapterForHost(normalizedUrl)
-                  ? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8'
+                  ? HTML_PAGE_ACCEPT
                   : MARKDOWN_FOR_AGENTS_ACCEPT),
             }
           : callerExplicitAccept
@@ -4431,6 +4437,20 @@ export async function executeScrapeCall(params: {
         ...(hostAdapterPolicy.allowTruncatedStream && !rawBase64Requested ? { allowTruncatedStream: true } : {}),
         ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
         ...(inlineActions.length > 0 ? { interact: { actions: inlineActions } } : {}),
+        // A text or data file over the byte cap is stored as an artifact set (see `largeTextResponse`). Not when the
+        // caller asked for checks or bytes that only work on the whole body. A private scrape gets a private set.
+        ...(env.ARTIFACTS &&
+        (isPrivateScrape
+          ? payload.ephemeral !== true && callerRespectRobots && sanitizeStorageUserId(userId) !== 'anonymous'
+          : retentionMode && retentionMode !== 'off') &&
+        renderMode !== 'always' &&
+        inlineActions.length === 0 &&
+        !rawBase64Requested &&
+        !redactPii &&
+        !checkPromptInjection &&
+        !hostAdapterPolicy.allowTruncatedStream
+          ? { storeLarge: true }
+          : {}),
       },
     ],
   };
@@ -4516,6 +4536,8 @@ export async function executeScrapeCall(params: {
     callerRespectRobots && canUseAtsAdapter
       ? resolveAtsPreFetchSpec(normalizedUrl, { liteBoard: payload.atsLiteBoard === true })
       : null;
+  // The reply of an adapter fetch that stands in for the page fetch below: the page itself, or a final bot challenge.
+  let reusedTwinFetchRes: Awaited<ReturnType<typeof executeHubFetch>> | null = null;
   if (atsSpec) {
     try {
       const atsRes = await executeHubFetch(
@@ -4537,6 +4559,8 @@ export async function executeScrapeCall(params: {
               ...(atsSpec.contentType ? { contentType: atsSpec.contentType } : {}),
               kind: atsSpec.kind,
               accept: atsSpec.accept,
+              // `jsonFilter` needs the raw records, which a node-built document does not carry.
+              ...(jsonFilterStr ? {} : { siteDoc: { pageUrl: normalizedUrl, source: 'ats' } }),
             },
           ],
         }),
@@ -4560,6 +4584,15 @@ export async function executeScrapeCall(params: {
           delete atsItem.body;
         }
         let activeAtsFetchUrl = atsSpec.fetchUrl;
+        const atsNodeDoc = readNodeSiteDoc<AtsFormattedDoc>(atsItem, atsSpec.id);
+        if (atsItem) delete atsItem.siteDoc;
+        if (atsItem && !atsNodeDoc && isFinalTwinChallenge(atsItem, atsSpec.fetchUrl, normalizedUrl, atsBody)) {
+          reusedTwinFetchRes = {
+            status: 200,
+            via: atsVia,
+            bodyText: JSON.stringify({ results: [{ ...atsItem, body: atsBody, bodyEncoding: 'utf-8' }] }),
+          };
+        }
         if (
           (atsSpec.id === 'greenhouse-board' || atsSpec.id === 'greenhouse-eu-board') &&
           payload.atsLiteBoard !== true &&
@@ -4625,9 +4658,10 @@ export async function executeScrapeCall(params: {
         }
         if (
           atsItem &&
+          !reusedTwinFetchRes &&
           isTrustedTwinRedirectUrl(atsSpec.id, activeAtsFetchUrl, atsItem, selfHost) &&
           (atsItem.outcome === 'ok' || (atsItem.truncated === true && atsItem.status === 200)) &&
-          atsBody.trim().length > 0
+          (atsBody.trim().length > 0 || atsNodeDoc)
         ) {
           const filteredBoard =
             jsonFilterStr && atsSpec.id.endsWith('-board')
@@ -4639,7 +4673,7 @@ export async function executeScrapeCall(params: {
                   htmlToMd: htmlFragToMd,
                 })
               : null;
-          const formatted = atsSpec.format(atsBody, normalizedUrl, htmlFragToMd);
+          const formatted = atsNodeDoc ?? atsSpec.format(atsBody, normalizedUrl, htmlFragToMd);
           atsBody = '';
           if (filteredBoard || (formatted && formatted.markdown.trim().length > 0)) {
             const rawAtsMd = filteredBoard ? filteredBoard.markdown : formatted!.markdown;
@@ -4659,6 +4693,7 @@ export async function executeScrapeCall(params: {
                     baseUrl: normalizedUrl,
                   })
                 : atsShapedFull;
+            const atsSet = !isPrivateScrape ? (atsItem.artifactSet as ArtifactSetSummary | undefined) : undefined;
             const atsArt = !isPrivateScrape ? (atsItem.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
             const rawAtsTitle = filteredBoard ? filteredBoard.title : formatted!.title;
             const atsTitle = sanitizeScrapedMetadataField(
@@ -4756,7 +4791,7 @@ export async function executeScrapeCall(params: {
                 rendered: false,
                 contentState: 'active' as const,
                 ...(atsArt?.contentSha256 ? { contentSha256: atsArt.contentSha256 } : {}),
-                ...(atsArt?.blobSha256 ? { artifactId: atsArt.blobSha256 } : {}),
+                ...(atsArt?.blobSha256 ? { artifactId: atsArt.blobSha256 } : atsSet ? { artifactId: atsSet.id, artifactSet: atsSet } : {}),
                 ...(atsMdArtifactId ? { markdownArtifactId: atsMdArtifactId } : {}),
                 ...(atsJobPostingOut ? { jobPosting: atsJobPostingOut } : {}),
                 ...(atsJobsBudgeted.records ? { jobs: atsJobsBudgeted.records } : {}),
@@ -4809,47 +4844,16 @@ export async function executeScrapeCall(params: {
           }) &&
           (atsItem.status === 404 ||
             atsItem.status === 410 ||
-            // Workday CXS returns structured JSON `{"errorCode":"S22","errorCaseId":"...","httpStatus":403,"message":"permission denied"}`
-            // for closed/unpublished job requisitions and HTTP 422 / 500 JSON errors when `{tenant}`/`{site}`
-            // does not exist on that `wdN` cluster — verify exact schema so WAF 403/422 HTML challenges never match!
-            (() => {
-              if (
-                (atsSpec.id !== 'workday-job' && atsSpec.id !== 'workday-board') ||
-                (atsItem.status !== 403 && atsItem.status !== 422 && atsItem.status !== 500) ||
-                atsBody.length > 2048 ||
-                !atsBody.trimStart().startsWith('{')
-              ) {
-                return false;
-              }
-              if (typeof atsItem.contentType === 'string' && atsItem.contentType && !/json/i.test(atsItem.contentType)) {
-                return false;
-              }
-              try {
-                const parsedErr = JSON.parse(atsBody) as Record<string, unknown>;
-                if (!parsedErr || typeof parsedErr !== 'object') {
-                  return false;
-                }
-                const hasCaseId = typeof parsedErr.errorCaseId === 'string' && parsedErr.errorCaseId.length > 0;
-                const isCxsCode = typeof parsedErr.errorCode === 'string' && /^S\d{1,4}$/.test(parsedErr.errorCode);
-                if (atsSpec.id === 'workday-job' && atsItem.status === 403) {
-                  return hasCaseId && parsedErr.errorCode === 'S22' && parsedErr.httpStatus === 403;
-                }
-                if (atsItem.status === 422) {
-                  return hasCaseId && isCxsCode && parsedErr.httpStatus === 422;
-                }
-                if (atsItem.status === 500) {
-                  return (
-                    (hasCaseId && isCxsCode && parsedErr.httpStatus === 500) ||
-                    (parsedErr.errorCode === 'INTERNAL_SERVER_ERROR' &&
-                      typeof parsedErr.message === 'string' &&
-                      parsedErr.message.length > 0)
-                  );
-                }
-                return false;
-              } catch {
-                return false;
-              }
-            })())
+            // Workday CXS definitive miss (unknown tenant/site 422, structured 500, closed-requisition S22 403) is decided
+            // in Go (`jobs.IsWorkdayDefinitiveMiss`), which accepts only JSON envelopes (or an empty 422) that
+            // classify.ClassifyWAF does not flag, so a WAF 403/422 HTML challenge never matches.
+            callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
+              kind: 'workday_definitive_miss',
+              specId: atsSpec.id,
+              status: typeof atsItem.status === 'number' ? atsItem.status : 0,
+              contentType: typeof atsItem.contentType === 'string' ? atsItem.contentType : '',
+              body: atsBody,
+            }).ok)
         ) {
           // Authoritative hosted ATS API returned 404/410 (or Workday CXS structured S22/422/500): return immediately instead of triple-fetching
           // (`ats-*` -> `twin-*` -> HTML `scrape-1` -> 14s headless Chromium `auto-render-1` on `?error=true`)!
@@ -5133,7 +5137,8 @@ export async function executeScrapeCall(params: {
     registryTwinCandidate && ((!needsDomForTwin && renderMode !== 'always') || registryTwinCandidate.id === 'walmart')
       ? registryTwinCandidate
       : null;
-  let reusedTwinFetchRes: Awaited<ReturnType<typeof executeHubFetch>> | null = null;
+  // Why the adapter's own source failed (empty when it worked, or when the route simply did not apply to this page).
+  let registryTwinFailure = '';
   if (registryTwin) {
     const isPageKeyTwin = Boolean(registryTwin.requiresPageKeyOptIn || registryTwin.authMode === 'page-key');
     const isKeyAuthTwin = registryTwin.authMode === 'key';
@@ -5234,6 +5239,7 @@ export async function executeScrapeCall(params: {
       let activeAccept = registryTwin.accept;
       let formatted: TwinFormattedDoc | null = null;
       const companionWarnings: string[] = [];
+      let finalTwinAnswer = false;
 
       if (isKeyAuthTwin && activeKeyRes?.ok) {
         const keyOut = await executeKeyedTwinOfficialFetch({
@@ -5340,6 +5346,8 @@ export async function executeScrapeCall(params: {
                 requestId: `twin-${registryTwin.id}`,
                 twin: registryTwin,
                 fallbackUaProfile: hostAdapterPolicy.userAgentProfile,
+                // A companion fills a gap in the raw feed, so the node must not finish the document without it.
+                ...(registryTwin.companion ? {} : { siteDoc: { pageUrl: normalizedUrl, allowPageKeyTwins } }),
               }),
             ],
           }),
@@ -5390,16 +5398,38 @@ export async function executeScrapeCall(params: {
             selfHost,
           });
           twinDirectUntrustedSoft404 = redirectCheck.directUntrustedSoft404;
-          if (twinItem && twinItem.outcome === 'ok' && twinBody.trim().length > 0 && redirectCheck.trusted) {
-            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+          const twinNodeDoc = readNodeSiteDoc<TwinFormattedDoc>(twinItem, registryTwin.id);
+          if (twinItem) delete twinItem.siteDoc;
+          if (twinNodeDoc && redirectCheck.trusted) {
+            formatted = twinNodeDoc;
+          } else if (twinItem && twinItem.outcome === 'ok' && twinBody.trim().length > 0 && redirectCheck.trusted) {
+            // A document just under the twin's maxBytes can still overflow the WASM input ceiling once wrapped in the
+            // request (npm: zod's 4.18 MB packument). Treat that as no result, so fallbackFetchUrl below gets its turn
+            // instead of the whole adapter failing as twin_exception.
+            try {
+              formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+            } catch {
+              formatted = null;
+            }
           } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
             reusedTwinFetchRes = twinRes;
+          }
+          if (!twinNodeDoc && isFinalTwinChallenge(twinItem, registryTwin.fetchUrl, normalizedUrl, twinBody)) {
+            formatted = null;
+            finalTwinAnswer = true;
+            reusedTwinFetchRes = twinRes;
+          } else if (!twinNodeDoc && isTwinNotFoundAnswer(twinItem, registryTwin, twinBody)) {
+            // The item may have been rewritten (a 200 error document reported as the 404 it stands for).
+            formatted = null;
+            finalTwinAnswer = true;
+            reusedTwinFetchRes = { ...twinRes, bodyText: JSON.stringify(twinParsed) };
           }
         }
       }
 
       if (
         registryTwin.fallbackFetchUrl &&
+        !finalTwinAnswer &&
         (!formatted || formatted.markdown.trim().length === 0)
       ) {
         const fbUrl = registryTwin.fallbackFetchUrl;
@@ -5426,12 +5456,19 @@ export async function executeScrapeCall(params: {
       // absent from per-version documents). Go decides whether it is missing and splices the manifest's companion
       // text in; any companion failure keeps the document as served.
       const companion = registryTwin.companion;
+      const companionNeeded = (body: string, field: string): boolean => {
+        try {
+          return callCoreWasm<{ needed?: boolean }>('twin_needs_companion', { body, field }).needed === true;
+        } catch {
+          return false; // Too large for WASM: keep the document as served.
+        }
+      };
       if (
         companion &&
         formatted &&
         formatted.markdown.trim() &&
         twinBody.trim() &&
-        callCoreWasm<{ needed?: boolean }>('twin_needs_companion', { body: twinBody, field: companion.intoField }).needed
+        companionNeeded(twinBody, companion.intoField)
       ) {
         const companionText = await fetchBoundedTwin({
           url: companion.fetchUrl,
@@ -5444,16 +5481,21 @@ export async function executeScrapeCall(params: {
           .then((r) => r?.body ?? '')
           .catch(() => '');
         if (companionText.trim()) {
-          const merged = callCoreWasm<{ merged?: boolean; body?: string }>('merge_twin_companion', {
-            body: twinBody,
-            field: companion.intoField,
-            companion: companionText,
-          });
-          const withCompanion =
-            merged.merged && merged.body ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd) : null;
-          if (withCompanion && withCompanion.markdown.trim()) {
-            formatted = withCompanion;
-            twinBody = merged.body!;
+          // Any failure here, including the merged body overflowing the WASM input ceiling, keeps the document as served.
+          try {
+            const merged = callCoreWasm<{ merged?: boolean; body?: string }>('merge_twin_companion', {
+              body: twinBody,
+              field: companion.intoField,
+              companion: companionText,
+            });
+            const withCompanion =
+              merged.merged && merged.body ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd) : null;
+            if (withCompanion && withCompanion.markdown.trim()) {
+              formatted = withCompanion;
+              twinBody = merged.body!;
+            }
+          } catch {
+            /* keep the document as served */
           }
         }
       }
@@ -5461,6 +5503,7 @@ export async function executeScrapeCall(params: {
       const govPrimaryOversized = twinItem?.bodyOmitted === true || twinItem?.truncated === true;
       if (
         registryTwin.id === 'us-cfr-govinfo' &&
+        !finalTwinAnswer &&
         !registryTwin.fetchUrl.includes('/wssearch/getContentDetail') &&
         (!formatted || formatted.markdown.trim().length === 0 || govPrimaryOversized)
       ) {
@@ -5541,6 +5584,7 @@ export async function executeScrapeCall(params: {
                 baseUrl: normalizedUrl,
               })
             : twinShapedFull;
+        const twinSet = !isPrivateScrape ? (twinItem.artifactSet as ArtifactSetSummary | undefined) : undefined;
         const twinArt = !isPrivateScrape ? (twinItem.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
         let twinMdArtifactId: string | undefined;
         if (twinShaped.truncated && env.ARTIFACTS && twinShapedFull.markdown && payload.ephemeral !== true) {
@@ -5829,7 +5873,7 @@ export async function executeScrapeCall(params: {
             contentState: twinContentState.state,
             ...(twinContentState.reason ? { contentStateReason: twinContentState.reason } : {}),
             ...(twinArt?.contentSha256 ? { contentSha256: twinArt.contentSha256 } : {}),
-            ...(twinArt?.blobSha256 ? { artifactId: twinArt.blobSha256 } : {}),
+            ...(twinArt?.blobSha256 ? { artifactId: twinArt.blobSha256 } : twinSet ? { artifactId: twinSet.id, artifactSet: twinSet } : {}),
             ...(twinMdArtifactId ? { markdownArtifactId: twinMdArtifactId } : {}),
             ...(twinSafeJobPosting ? { jobPosting: twinSafeJobPosting } : {}),
             ...(twinRecordsBudgeted.records !== undefined ? { records: twinRecordsBudgeted.records } : {}),
@@ -5909,6 +5953,9 @@ export async function executeScrapeCall(params: {
     }
     if (twinFallbackReason) {
       setActiveSpanAttribute('edgefetch.adapter_fallback', `${registryTwin.id}:${twinFallbackReason}`, activeTracer ?? undefined);
+      if (twinFallbackReason !== 'twin_unformatted' && twinFallbackReason !== 'twin_not_found') {
+        registryTwinFailure = twinFallbackReason;
+      }
     }
     }
   }
@@ -6134,6 +6181,7 @@ export async function executeScrapeCall(params: {
         env,
         mode: spaFallbackMode,
         robotsAlreadyVerified: false,
+        robotsFetchFn: robotsFetchViaNode(executeHubFetch, site),
         onlyMainContent,
         waitForMs: waitForMsOpt,
         waitSelector: waitSelectorOpt,
@@ -6353,6 +6401,7 @@ export async function executeScrapeCall(params: {
         env,
         mode: spaFallbackMode,
         robotsAlreadyVerified: false,
+        robotsFetchFn: robotsFetchViaNode(executeHubFetch, site),
         onlyMainContent,
         waitForMs: waitForMsOpt,
         waitSelector: waitSelectorOpt,
@@ -6459,7 +6508,7 @@ export async function executeScrapeCall(params: {
     if (!isPaymentRequiredErr && !errWaf && isDnsNotFoundError(item.outcome, scrubbedProblem)) {
       setActiveSpanAttribute('edgefetch.outcome', 'dns_not_found', activeTracer ?? undefined);
       return {
-        status: 502,
+        status: 422,
         via: fetchResUsed.via,
         body: {
           ok: false,
@@ -6467,7 +6516,7 @@ export async function executeScrapeCall(params: {
           outcome: 'dns_not_found',
           error: 'dns_not_found',
           retryable: false,
-          status: 502,
+          status: 422,
           message: DNS_NOT_FOUND_MESSAGE,
           problem: scrubbedProblem || DNS_NOT_FOUND_MESSAGE,
           ...(errItemTrace ? { trace: errItemTrace } : {}),
@@ -6503,7 +6552,13 @@ export async function executeScrapeCall(params: {
     if (errWaf?.vendor) {
       setActiveSpanAttribute('edgefetch.waf.vendor', errWaf.vendor, activeTracer ?? undefined);
     }
-    setActiveSpanAttribute('edgefetch.outcome', String(effectiveOutcome), activeTracer ?? undefined);
+    // Trace label only: a path the site's robots.txt excludes is a correct refusal, not a failure. The reply is unchanged.
+    const isRobotsRefusal = effectiveOutcome === 'error' && /^robots\.txt disallowed/i.test(scrubbedProblem ?? '');
+    setActiveSpanAttribute(
+      'edgefetch.outcome',
+      isRobotsRefusal ? 'robots_disallowed' : String(effectiveOutcome),
+      activeTracer ?? undefined,
+    );
     const effectiveProb = errWaf ? errWaf.summary : scrubbedProblem;
     const robotsHint =
       /robots\.txt disallowed/i.test(effectiveProb) && !/^robots_unreachable\b/i.test(effectiveProb)
@@ -6560,7 +6615,9 @@ export async function executeScrapeCall(params: {
           ? 429
           : effectiveOutcome === 'challenge'
             ? 403
-            : 422,
+            : effectiveOutcome === 'too_large'
+              ? 413
+              : 422,
       via: fetchResUsed.via,
       ...(retryAfterOut ? { retryAfter: retryAfterOut } : {}),
       body: {
@@ -6570,10 +6627,51 @@ export async function executeScrapeCall(params: {
         outcome: effectiveOutcome,
         status: item.status ?? (isPaymentRequiredErr ? 402 : 0),
         problem: effectiveProb,
+        ...(effectiveOutcome === 'too_large' ? { retryable: false } : {}),
         ...(errWaf ? { waf: errWaf } : {}),
         ...(robotsHint ? { hint: robotsHint } : {}),
         ...(blockedInfo ? { blocked: blockedInfo } : {}),
         ...(errItemTrace ? { trace: errItemTrace } : {}),
+      },
+    };
+  }
+
+  // A text or data file over the byte cap: the node stored all of it, so the reply is its start plus the ID to read on.
+  const largeText = item.artifactSet as ArtifactSetSummary | undefined;
+  if (largeText && item.truncated === true && typeof item.body === 'string') {
+    await deleteOptionsScrapeCacheIfNoCache();
+    let nextOffset = Math.min(item.body.length, maxChars ?? MAX_ARTIFACT_PAGE_LIMIT);
+    if (nextOffset > 1 && nextOffset < item.body.length && /[\ud800-\udbff]/.test(item.body[nextOffset - 1]!)) nextOffset--;
+    const prefix = sanitizeMarkdownPageSlice('', 0, item.body.slice(0, nextOffset));
+    const largeTextTrace = getItemTrace(item);
+    return {
+      status: 200,
+      via: fetchResUsed.via,
+      body: {
+        ok: true,
+        cached: false,
+        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+        pipelineVersion: SCRAPE_PIPELINE_VERSION,
+        url: normalizedUrl,
+        finalUrl: resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost),
+        status: item.status ?? 200,
+        via: fetchResUsed.via,
+        rendered: false,
+        contentState: 'active' as const,
+        contentSha256: largeText.contentSha256,
+        artifactId: largeText.id,
+        artifactSet: largeText,
+        ...(stringFormats.has('markdown') ? { markdown: prefix } : {}),
+        ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(prefix) } : {}),
+        truncated: true,
+        totalChars: largeText.chars,
+        nextOffset,
+        remainingChars: Math.max(0, largeText.chars - nextOffset),
+        warnings: [
+          'This file is too large to return or convert whole; only its start is shown. Page the rest with read_artifact or find text and records with search_artifact, using artifactId. Other formats and filters were not applied.',
+        ],
+        metadata: { contentType: item.contentType },
+        ...(largeTextTrace ? { trace: largeTextTrace } : {}),
       },
     };
   }
@@ -6846,7 +6944,9 @@ export async function executeScrapeCall(params: {
         ...(stringFormats.has('text') ? { text: '' } : {}),
         ...(overItemTrace ? { trace: overItemTrace } : {}),
         warnings: [
-          'Document too large for edge processing (> 4 MiB WASM input budget); raw artifact stored without truncated sanitization.',
+          overArt?.blobSha256
+            ? 'Document too large for edge processing (> 4 MiB WASM input budget); raw artifact stored without truncated sanitization.'
+            : 'Document too large for edge processing (> 4 MiB WASM input budget) and no copy was stored. fetch_url returns its raw text.',
         ],
         metadata: {
           ...(overTitle ? { title: overTitle } : {}),
@@ -6894,8 +6994,7 @@ export async function executeScrapeCall(params: {
   if (
     rawBodyOverBudget &&
     item.extractedOnNode !== true &&
-    !fetchResUsed.via.startsWith('agent') &&
-    target !== 'container'
+    !fetchResUsed.via.startsWith('agent')
   ) {
     try {
       const offloadCall = {
@@ -6991,7 +7090,6 @@ export async function executeScrapeCall(params: {
       !jsonFilterStr &&
       item.extractedOnNode !== true &&
       !fetchResUsed.via.startsWith('agent') &&
-      target !== 'container' &&
       rawBodyStr.length >= 1_048_576
     ) {
       try {
@@ -7339,7 +7437,7 @@ export async function executeScrapeCall(params: {
         // Fall back to browser follow below if CXS stub resolution fails.
       }
     }
-    if (effectiveRenderMode !== 'off' && target !== 'container') {
+    if (effectiveRenderMode !== 'off') {
       try {
         const wdBrowserRes = await executeHubFetch(
           'agent',
@@ -8108,6 +8206,8 @@ export async function executeScrapeCall(params: {
     !/JobPosting/i.test(rawBodyStr);
   const hasThinExternalIframe =
     !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
+  // A challenge page never reaches this point (the WAF gate above answers it), but content-state knows more transient pages
+  // (maintenance, "try again later"); a browser cannot help with those or with a closed posting.
   if (
     !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
@@ -8124,18 +8224,19 @@ export async function executeScrapeCall(params: {
     !isDeadWorkdayJobShell &&
     effectiveRenderMode === 'auto' &&
     item.rendered !== true &&
-    target !== 'container' &&
     (isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') || hasThinExternalIframe) &&
-    classifyContentState({
-      status: typeof item.status === 'number' ? item.status : 200,
-      url: normalizedUrl,
-      finalUrl,
-      title: extracted?.title,
-      markdown: extracted?.markdown ?? '',
-      rawHtml: rawBodyStr,
-      rendered: false,
-      nowMs: now,
-    }).state !== 'closed_posting'
+    !['closed_posting', 'temporarily_unavailable'].includes(
+      classifyContentState({
+        status: typeof item.status === 'number' ? item.status : 200,
+        url: normalizedUrl,
+        finalUrl,
+        title: extracted?.title,
+        markdown: extracted?.markdown ?? '',
+        rawHtml: rawBodyStr,
+        rendered: false,
+        nowMs: now,
+      }).state,
+    )
   ) {
     try {
       const autoBrowserRes = await executeHubFetch(
@@ -8484,17 +8585,22 @@ export async function executeScrapeCall(params: {
     !alternateMarkdownBody &&
     !customShopifyDoc &&
     !cmsTwinDoc &&
-    countTextWords(markdown) < 60
+    // A Go `schema-*` adapter already rendered these JSON-LD fields as its own card; prepending the universal header
+    // again duplicated Category / Operating System bullets (live-bench #6).
+    !extracted?.extractorId?.startsWith('schema-') &&
+    // Page text that the core added below a short adapter card does not make the card itself any longer.
+    countTextWords(markdown.split('\n\n## Page Text\n', 1)[0]!) < 60
   ) {
     const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
+    const schemaHeader = missingSchemaHeaderMarkdown(universalSchemaDoc.headerMarkdown, markdown);
     markdown = topHeadingMatch
-      ? `${topHeadingMatch[1]}\n\n${universalSchemaDoc.headerMarkdown}\n\n${topHeadingMatch[2]}`
-      : [universalSchemaDoc.title ? `# ${universalSchemaDoc.title}` : '', universalSchemaDoc.headerMarkdown, markdown.trim()]
+      ? [topHeadingMatch[1], schemaHeader, topHeadingMatch[2]].filter(Boolean).join('\n\n')
+      : [universalSchemaDoc.title ? `# ${universalSchemaDoc.title}` : '', schemaHeader, markdown.trim()]
           .filter(Boolean)
           .join('\n\n');
   }
   if (htmlJobPosting && isHtmlBody && !alternateMarkdownBody && !customShopifyDoc) {
-    const jpHeader = formatJobPostingHeaderMarkdown(htmlJobPosting);
+    const jpHeader = formatJobPostingHeaderMarkdown(htmlJobPosting, markdown);
     if (jpHeader && !/\*\*Compensation\*\*:/.test(markdown.slice(0, 400))) {
       const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
       markdown = topHeadingMatch
@@ -9156,6 +9262,31 @@ export async function executeScrapeCall(params: {
   const writeNow = params.now ?? Date.now();
   let art = !isPrivateScrape ? (item.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
   let markdownArtifactId: string | undefined;
+  // K2 (R8): a JSON response keeps its raw body as its own artifact, so callers get both ids (raw `artifactId` and
+  // `markdownArtifactId`). A node's R2 sink already stores one; a reply without one is stored here.
+  // Kept apart from `art` on purpose: `art` means "the ingest workflow owns this body" (it gates hub-side FTS5
+  // indexing and cache keys), and a hub-written raw blob has no ingest manifest behind it.
+  let hubRawJsonArt: { blobSha256: string; contentSha256: string } | undefined;
+  if (
+    !isPrivateScrape &&
+    !art?.blobSha256 &&
+    env.ARTIFACTS &&
+    payload.ephemeral !== true &&
+    item.truncated !== true &&
+    rawBodyStr &&
+    (jsonFormatted || jsonRecordsFormatted)
+  ) {
+    try {
+      const storedRaw = await writeArtifactToR2({
+        bucket: env.ARTIFACTS,
+        rawBytes: new TextEncoder().encode(rawBodyStr),
+        retention: 'transient',
+      });
+      hubRawJsonArt = { blobSha256: storedRaw.blobSha256, contentSha256: storedRaw.contentSha256 };
+    } catch {
+      // Non-fatal: the scrape still returns Markdown.
+    }
+  }
   if (isPrivateScrape && payload.ephemeral !== true && rawCleanMarkdown) {
     if (env.ARTIFACTS && !Boolean(payload.noCache) && item.truncated !== true) {
       try {
@@ -9573,6 +9704,86 @@ export async function executeScrapeCall(params: {
         })
       : undefined;
 
+  // K2 (R8): `formats: ["json"]` keeps a JSON response as JSON. Selection (incl. `jsonFilter`) is Go
+  // `jobs.FilterJSONRecordsRaw`; here we only budget it and, when it is too big to inline, point at an artifact whose
+  // raw `read_artifact` pages join back to the exact text.
+  let jsonTextOut: Record<string, unknown> | undefined;
+  if (stringFormats.has('json')) {
+    const ctIsJson = typeof item.contentType === 'string' && item.contentType.toLowerCase().includes('json');
+    const rawJson =
+      (ctIsJson || jsonFormatted || jsonRecordsFormatted) && rawBodyStr ? filterJsonRecordsRaw(rawBodyStr, jsonFilterStr) : null;
+    if (rawJson && redactPii) rawJson.json = redactPiiText(rawJson.json);
+    if (!rawJson) {
+      scrapeWarnings.push(
+        'formats ["json"] applies to JSON responses only; this response is not JSON. Use { type: "json", schema } to extract JSON from a page.',
+      );
+    } else {
+      if (jsonFilterStr && !rawJson.filterApplied) {
+        scrapeWarnings.push('jsonFilter applies to JSON record arrays only; returned the JSON body unfiltered.');
+      }
+      const jsonBudget = resolveScrapeMaxChars(payload);
+      const counts = rawJson.totalRecords > 0 ? { recordCount: rawJson.matchedRecords, totalRecords: rawJson.totalRecords } : {};
+      if (jsonBudget === undefined || rawJson.json.length <= jsonBudget) {
+        jsonTextOut = { jsonText: rawJson.json, ...counts };
+      } else {
+        let jsonArtifactId = !rawJson.filterApplied ? (art?.blobSha256 ?? hubRawJsonArt?.blobSha256) : undefined;
+        if (!jsonArtifactId && env.ARTIFACTS && payload.ephemeral !== true) {
+          try {
+            jsonArtifactId = (
+              await writeArtifactToR2({
+                bucket: env.ARTIFACTS,
+                rawBytes: new TextEncoder().encode(rawJson.json),
+                retention: 'transient',
+                userId,
+                privateOnly: isPrivateScrape,
+              })
+            ).blobSha256;
+          } catch {
+            jsonArtifactId = undefined;
+          }
+        }
+        jsonTextOut = {
+          jsonTruncated: true,
+          jsonChars: rawJson.json.length,
+          ...(jsonArtifactId ? { jsonArtifactId } : {}),
+          ...counts,
+        };
+        scrapeWarnings.push(
+          jsonArtifactId
+            ? `JSON (${rawJson.json.length} chars) is larger than maxChars; page it with read_artifact({ artifactId: jsonArtifactId, format: "raw" }) and join the pages.`
+            : `JSON (${rawJson.json.length} chars) is larger than maxChars and could not be stored; raise maxChars or narrow jsonFilter.`,
+        );
+      }
+    }
+  }
+
+  // The adapter's source failed and the page fallback ran instead. An empty page must not look like a success (PubMed
+  // answers HTTP 203 with an empty body while Europe PMC is slow); a page with content says where it came from.
+  if (registryTwin && registryTwinFailure) {
+    if (!markdown.trim() && adapterRecordsBudgeted.records === undefined) {
+      setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
+      return {
+        status: 503,
+        via: viaOut,
+        body: {
+          ok: false,
+          success: false,
+          outcome: 'adapter_unavailable',
+          error: 'adapter_unavailable',
+          adapter: registryTwin.id,
+          extractorId: registryTwin.id,
+          retryable: true,
+          upstreamStatus: item.status ?? 200,
+          message: `The ${registryTwin.id} adapter could not read its source (${registryTwinFailure}) and the page itself had no content (HTTP ${item.status ?? 200}); retry shortly.`,
+          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+        },
+      };
+    }
+    scrapeWarnings.push(
+      `The ${registryTwin.id} adapter could not read its source (${registryTwinFailure}); this result is the page itself.`,
+    );
+  }
+
   const finalItemTrace = getItemTrace(item);
   const out: Record<string, unknown> = {
     ok: true,
@@ -9608,8 +9819,8 @@ export async function executeScrapeCall(params: {
     ...(adapterRecordsBudgeted.returned !== undefined ? { returned: adapterRecordsBudgeted.returned } : {}),
     ...(adapterRecordsBudgeted.truncated !== undefined ? { truncated: adapterRecordsBudgeted.truncated } : {}),
     ...(adapterNextCursorOut !== undefined ? { nextCursor: adapterNextCursorOut } : {}),
-    ...(art?.contentSha256 ? { contentSha256: art.contentSha256 } : {}),
-    ...(art?.blobSha256 ? { artifactId: art.blobSha256 } : {}),
+    ...((art ?? hubRawJsonArt)?.contentSha256 ? { contentSha256: (art ?? hubRawJsonArt)!.contentSha256 } : {}),
+    ...((art ?? hubRawJsonArt)?.blobSha256 ? { artifactId: (art ?? hubRawJsonArt)!.blobSha256 } : {}),
     ...(markdownArtifactId ? { markdownArtifactId } : {}),
     ...(stringFormats.has('markdown') ? { markdown } : {}),
     ...(stringFormats.has('text') ? { text: textOut } : {}),
@@ -9619,9 +9830,10 @@ export async function executeScrapeCall(params: {
     ...(rawBase64Out ? { rawBase64: rawBase64Out } : {}),
     ...(pdfPagesArray ? { pages: pdfPagesArray } : {}),
     ...(actionOutputsObj && Object.keys(actionOutputsObj).length > 0 ? { actions: actionOutputsObj } : {}),
+    ...(jsonTextOut ?? {}),
     ...(focused.queryFiltered
       ? { queryFiltered: true, chunks: redactPii ? redactPiiDeep(focused.chunks) : focused.chunks }
-      : jsonRecordsFormatted
+      : jsonRecordsFormatted && !jsonTextOut
         ? {
             chunks: redactPii ? redactPiiDeep(jsonRecordsFormatted.chunks) : jsonRecordsFormatted.chunks,
             recordCount: jsonRecordsFormatted.matchedRecords,
@@ -9747,10 +9959,14 @@ export async function executeScrapeCall(params: {
   const activePackSeq = getActiveAdapterPackSeq(params.env as unknown as PackEnvFlags);
   setActiveSpanAttribute('edgefetch.pack_seq', activePackSeq, activeTracer ?? undefined);
   const recordsBudget = resolveScrapeMaxChars(params.payload);
-  const budgetedResult =
-    recordsBudget !== undefined && (Array.isArray(rawScrapeResult.body.records) || Array.isArray(rawScrapeResult.body.jobs))
-      ? { ...rawScrapeResult, body: capInlineRecordsToBudget(rawScrapeResult.body, recordsBudget) }
-      : rawScrapeResult;
+  let budgetedBody = rawScrapeResult.body;
+  if (recordsBudget !== undefined) {
+    if (Array.isArray(budgetedBody.records) || Array.isArray(budgetedBody.jobs)) {
+      budgetedBody = capInlineRecordsToBudget(budgetedBody, recordsBudget);
+    }
+    if (Array.isArray(budgetedBody.chunks)) budgetedBody = capInlineChunksToBudget(budgetedBody, recordsBudget);
+  }
+  const budgetedResult = budgetedBody === rawScrapeResult.body ? rawScrapeResult : { ...rawScrapeResult, body: budgetedBody };
   const resolvedPackSeq =
     typeof budgetedResult.body.packSeq === 'number' ? budgetedResult.body.packSeq : activePackSeq;
   const mergedTrace =
@@ -9796,15 +10012,21 @@ export function capInlineRecordsToBudget(body: Record<string, unknown>, budgetCh
 function capInlineArrayToBudget(body: Record<string, unknown>, key: 'records' | 'jobs', budgetChars: number): Record<string, unknown> {
   const records = body[key];
   if (!Array.isArray(records) || records.length === 0) return body;
-  if (JSON.stringify(records).length <= budgetChars) return body;
-  const kept: unknown[] = [];
-  let used = 2; // the enclosing [ ]
-  for (const rec of records) {
-    const len = JSON.stringify(rec).length + (kept.length > 0 ? 1 : 0);
-    if (used + len > budgetChars) break;
-    kept.push(rec);
-    used += len;
+  // Same Go policy as the scrape records budget (`budget_records`): whole records in order, and a first record that
+  // does not fit is trimmed rather than dropped, so a single large record no longer collapses to [] with total 1.
+  let budgeted: { records: unknown[] | null; truncated: boolean };
+  try {
+    budgeted = callCoreWasm<{ records: unknown[] | null; truncated: boolean }>('budget_records', {
+      records,
+      maxChars: budgetChars,
+      markdownLen: 0,
+    });
+  } catch (err) {
+    if (!isWasmInputBudgetExceededError(err)) throw err;
+    budgeted = { records: [], truncated: true };
   }
+  if (!budgeted.truncated) return body;
+  const kept = budgeted.records ?? [];
   return {
     ...body,
     [key]: kept,
@@ -9814,6 +10036,45 @@ function capInlineArrayToBudget(body: Record<string, unknown>, key: 'records' | 
     [`${key}Hint`]:
       `${key}[] trimmed to ${kept.length} of ${records.length} to fit maxChars ${budgetChars}. ` +
       'Raise maxChars (up to 500000), follow pagination when present, or page the raw response with read_artifact(artifactId).',
+  };
+}
+
+/**
+ * K1 follow-up: keeps the scrape `chunks[]` (query-ranked passages, JSON record chunks) within the same inline budget
+ * as `markdown`, so a large record array cannot carry a second, uncapped copy of the page past the MCP inline cap.
+ * The policy (whole chunks, in order) is Go `extract.CapInlineChunks` via the `mcp_cap_inline_chunks` WASM op; this
+ * only passes each chunk's heading + text size and reports the drop with a read_artifact pointer.
+ */
+function capInlineChunksToBudget(body: Record<string, unknown>, budgetChars: number): Record<string, unknown> {
+  const chunks = body.chunks;
+  if (!Array.isArray(chunks) || chunks.length === 0) return body;
+  const lengths = chunks.map((c) => {
+    if (!c || typeof c !== 'object') return JSON.stringify(c ?? null).length;
+    const { heading, text } = c as { heading?: unknown; text?: unknown };
+    return (typeof heading === 'string' ? heading.length : 0) + (typeof text === 'string' ? text.length : 0);
+  });
+  const { keep, truncated } = callCoreWasm<{ keep: number; truncated: boolean }>('mcp_cap_inline_chunks', {
+    lengths,
+    budget: budgetChars,
+  });
+  if (!truncated) return body;
+  const pointer =
+    typeof body.markdownArtifactId === 'string' && body.markdownArtifactId
+      ? body.markdownArtifactId
+      : typeof body.artifactId === 'string' && body.artifactId
+        ? body.artifactId
+        : undefined;
+  return {
+    ...body,
+    chunks: chunks.slice(0, keep),
+    chunksTruncated: true,
+    chunksReturned: keep,
+    chunksTotal: chunks.length,
+    chunksHint:
+      `chunks[] trimmed to ${keep} of ${chunks.length} to fit maxChars ${budgetChars}. ` +
+      (pointer
+        ? `Page the full content with read_artifact({ artifactId: "${pointer}" }), raise maxChars, or pass allowLarge:true on MCP.`
+        : 'Raise maxChars, pass allowLarge:true on MCP, or narrow the query / jsonFilter.'),
   };
 }
 
@@ -9935,6 +10196,42 @@ async function storeScreenshotArtifactIfEnabled(params: {
   }
 }
 
+function sniffScreenshotMimeType(bytes: Uint8Array): 'image/png' | 'image/jpeg' {
+  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'image/jpeg' : 'image/png';
+}
+
+/**
+ * Stores each per-action screenshot (PNG, or JPEG for annotated `observe` captures) as a transient private R2 artifact,
+ * like `screenshotBase64`, so MCP can return refs instead of megabytes of inline base64. The refs keep the order of
+ * `shots`; when any one fails to store, no refs are returned and callers keep the inline screenshots.
+ */
+async function storeActionScreenshotArtifacts(params: {
+  shots: string[];
+  bucket?: R2Bucket;
+  userId: string;
+}): Promise<Array<{ artifactId: string; mimeType: 'image/png' | 'image/jpeg'; bytes: number }> | undefined> {
+  const { shots, bucket, userId } = params;
+  if (!bucket || shots.length === 0) return undefined;
+  const refs: Array<{ artifactId: string; mimeType: 'image/png' | 'image/jpeg'; bytes: number }> = [];
+  for (const shot of shots) {
+    const trimmed = shot.trim();
+    if (!trimmed || trimmed.length > Math.ceil((MAX_ARTIFACT_CONTENT_BYTES * 4) / 3) + 16) return undefined;
+    try {
+      const bin = atob(trimmed);
+      if (bin.length === 0 || bin.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
+      const imgBytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        imgBytes[i] = bin.charCodeAt(i);
+      }
+      const stored = await writeArtifactToR2({ bucket, rawBytes: imgBytes, retention: 'transient', userId, privateOnly: true });
+      refs.push({ artifactId: stored.blobSha256, mimeType: sniffScreenshotMimeType(imgBytes), bytes: imgBytes.byteLength });
+    } catch {
+      return undefined;
+    }
+  }
+  return refs;
+}
+
 const MAX_ACTION_SCREENSHOTS = 16;
 const MAX_SINGLE_ACTION_SCREENSHOT_CHARS = 4 * 1024 * 1024;
 const MAX_TOTAL_ACTION_SCREENSHOTS_CHARS = 8 * 1024 * 1024;
@@ -9991,7 +10288,7 @@ export async function executeInteractCall(params: {
   payload: InteractRequestPayload;
   env: OptionalStorageBindings;
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,
@@ -10189,7 +10486,8 @@ export async function executeInteractCall(params: {
       })();
     // YouTube blocks headless Chromium (`HeadlessChrome`) with HTTP 401/403 while permitting polite plain HTTP watch-page
     // fetches (`ytInitialPlayerResponse.videoDetails`), so stateless metadata/transcript probes degrade gracefully to HTTP scrape.
-    if (isYouTubeUrl && actions.length === 0 && !keepSession && !closeSession && !parsedSession.agentSessionId) {
+    // A bot challenge is final, so it is reported instead.
+    if (isYouTubeUrl && !isChallengeWireItem(item) && actions.length === 0 && !keepSession && !closeSession && !parsedSession.agentSessionId) {
       const ytFallback = await executeHubFetch(
         'auto',
         JSON.stringify({
@@ -10253,7 +10551,7 @@ export async function executeInteractCall(params: {
     const prob = scrubResolverIpFromError(rawProb);
     if (isDnsNotFoundError(item.outcome, prob)) {
       return {
-        status: 502,
+        status: 422,
         via: fetchRes.via,
         body: {
           ok: false,
@@ -10262,7 +10560,7 @@ export async function executeInteractCall(params: {
           outcome: 'dns_not_found',
           error: 'dns_not_found',
           retryable: false,
-          status: 502,
+          status: 422,
           message: DNS_NOT_FOUND_MESSAGE,
           problem: prob || DNS_NOT_FOUND_MESSAGE,
         },
@@ -10496,6 +10794,11 @@ export async function executeInteractCall(params: {
           privateOnly: true,
         })
       : undefined;
+  const interactActionScreenshots = includeScreenshots ? capActionScreenshots(item.actionScreenshots) : [];
+  const interactActionScreenshotArtifacts =
+    interactActionScreenshots.length > 0 && env.ARTIFACTS
+      ? await storeActionScreenshotArtifacts({ shots: interactActionScreenshots, bucket: env.ARTIFACTS, userId })
+      : undefined;
 
   const interactBlockedTrackers =
     typeof item.blockedTrackers === 'number' && Number.isFinite(item.blockedTrackers)
@@ -10539,12 +10842,8 @@ export async function executeInteractCall(params: {
             ...(interactScreenshotArtifact ?? {}),
           }
         : {}),
-      ...(includeScreenshots && Array.isArray(item.actionScreenshots)
-        ? (() => {
-            const capped = capActionScreenshots(item.actionScreenshots);
-            return capped.length > 0 ? { actionScreenshots: capped } : {};
-          })()
-        : {}),
+      ...(interactActionScreenshots.length > 0 ? { actionScreenshots: interactActionScreenshots } : {}),
+      ...(interactActionScreenshotArtifacts ? { actionScreenshotArtifacts: interactActionScreenshotArtifacts } : {}),
       metadata: {
         title: sanitizeScrapedMetadataField(
           extracted?.title || (typeof item.title === 'string' && item.title ? decodeHtmlEntities(item.title) : undefined) || fallbackTitle,

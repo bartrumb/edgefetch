@@ -148,7 +148,7 @@ func TestStreamingPDFCutOffAtConfiguredCapAndCrossOriginRedirectHeaderStrip(t *t
 		},
 	}, Options{MaxBytes: 1 << 20})
 
-	if !results[0].Truncated || results[0].Outcome != classify.OutcomeError {
+	if !results[0].Truncated || results[0].Outcome != classify.OutcomeTooLarge {
 		t.Fatalf("expected giant PDF exceeding EDGEFETCH_MAX_PDF_BYTES=4096 to fail truncated, got: %+v", results[0])
 	}
 	if results[1].Outcome != classify.OutcomeOK {
@@ -163,7 +163,7 @@ func TestStreamingPDFCutOffAtConfiguredCapAndCrossOriginRedirectHeaderStrip(t *t
 	resOptCap := c.Run(context.Background(), []Request{
 		{ID: "pdf-opt-cap", URL: "http://first.example/giant.pdf", Kind: classify.KindScrape},
 	}, Options{MaxBytes: 4096})
-	if !resOptCap[0].Truncated || resOptCap[0].Outcome != classify.OutcomeError {
+	if !resOptCap[0].Truncated || resOptCap[0].Outcome != classify.OutcomeTooLarge {
 		t.Fatalf("M2: expected giant PDF exceeding explicit Options.MaxBytes=4096 to fail truncated, got: %+v", resOptCap[0])
 	}
 }

@@ -81,7 +81,7 @@ func TestWave3RegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports/IN11532.html"); !ok || tm.FetchURL != "https://www.everycrsreport.com/reports/IN11532.json" {
 		t.Fatalf("everycrsreport .html twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports.csv"); !ok || tm.RouteExtractTextMode() != "everycrs_csv" {
+	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports.csv"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("everycrsreport /reports.csv route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -136,7 +136,7 @@ func TestWave3RegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		}
 		allManifests = append(allManifests, *m)
 	}
-	if err := ValidateDeclarativeManifests(allManifests); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(allManifests); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests across all disk YAML files failed: %v", err)
 	}
 	for i := range allManifests {
@@ -198,6 +198,17 @@ func TestWave3RegulatorsHealthHTMLExtractorsAndNegatives(t *testing.T) {
 	gaoGood := `<!doctype html><html><head><title>GAO-27-108423 | U.S. GAO</title></head><body class="page-node-type-product gao-uswds"><main><h1>Federal Cybersecurity Governance</h1><p>What GAO Found: agencies need stronger risk monitoring.</p><a href="/assets/gao-27-108423.pdf">PDF</a></main></body></html>`
 	if raw, ok := RunWave3RegulatorsHealthHTMLMode("gao_reports_html", gaoGood, "https://www.gao.gov/products/gao-27-108423"); !ok || !strings.Contains(raw, "GAO-27-108423") {
 		t.Fatalf("gao_reports_html positive failed: ok=%v raw=%s", ok, raw)
+	}
+	// Production trace: the live product page nests a site-wide "Jump To" menu and a share bar inside <main>.
+	gaoChrome := `<!doctype html><html><head><title>Federal Spending Transparency | U.S. GAO</title></head><body class="page-node-type-product"><main id="main-content"><div class="jumptocontainer"><a href="#block-jump">Jump To:</a><nav id="block-jump"><header>Jump To</header><ul><li><a href="">Elder Abuse</a></li><li><a href="">Flood Insurance</a></li><li><a href="">CARES Act Oversight Reports</a></li></ul></nav></div><section class="social-share"><ul><li><a href="#">Share on Facebook</a></li></ul></section><h1>Federal Spending Transparency</h1><span>GAO-24-106214</span><h2>What GAO Found</h2><p>Agencies must report spending data on USAspending.gov.</p></main></body></html>`
+	if raw, ok := RunWave3RegulatorsHealthHTMLMode("gao_reports_html", gaoChrome, "https://www.gao.gov/products/gao-24-106214"); !ok || !strings.Contains(raw, "USAspending.gov") {
+		t.Fatalf("gao_reports_html chrome page failed: ok=%v raw=%s", ok, raw)
+	} else {
+		for _, leak := range []string{"Elder Abuse", "Flood Insurance", "CARES Act", "Jump To", "Share on Facebook"} {
+			if strings.Contains(raw, leak) {
+				t.Errorf("gao_reports_html leaked page chrome %q: %s", leak, raw)
+			}
+		}
 	}
 	if _, ok := RunWave3RegulatorsHealthHTMLMode("gao_reports_html", `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>Reference #18.errors.edgesuite.net</p></body></html>`, "https://www.gao.gov/reports-testimonies"); ok {
 		t.Fatalf("gao_reports_html must reject Akamai Access Denied")
@@ -414,6 +425,10 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 
 		if fx.Mode == "html" {
 			mode := m.HTMLRoutes[0].EffectiveMode()
+			if mode == "dsl_v2" {
+				// Migrated route: run the legacy mode name, which now dispatches to this dslV2 route.
+				mode = wave3K2LegacyHTMLModeForAdapter(id)
+			}
 			out, ok := RunWave3RegulatorsHealthHTMLMode(mode, fx.MockPayload, fx.InputURL)
 			if !ok {
 				t.Fatalf("fixture %s golden HTML failed", id)
@@ -498,4 +513,18 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 			t.Fatalf("%s must reject negative shell", tc.name)
 		}
 	}
+}
+
+// wave3K2LegacyHTMLModeForAdapter returns the legacy HTML mode name that dispatches to adapterID's dslV2 htmlRoute.
+func wave3K2LegacyHTMLModeForAdapter(adapterID string) string {
+	for _, mode := range []string{
+		"gao_reports_html", "cbo_html", "everycrs_html", "gov_wp_newsroom_html", "gsa_site_scanning_html",
+		"va_facilities_html", "healthcare_gov_html", "cms_price_transparency_html", "medicaid_nadac_html",
+		"usps_docs_html", "sba_dsbs_loans_html",
+	} {
+		if wave3K2DefaultExtractorID(mode) == adapterID {
+			return mode
+		}
+	}
+	return ""
 }

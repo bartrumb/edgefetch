@@ -2,7 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -14,93 +13,47 @@ import (
 
 const (
 	wave3FinanceMaxHTMLBytes = 2 * 1024 * 1024
-	wave3FinanceMaxJSONBytes = 4 * 1024 * 1024
+	wave3FinanceMaxJSONBytes = maxSiteJSONBytes
 	wave3FinanceMaxTextBytes = 2 * 1024 * 1024
 	wave3FinanceMaxRecords   = 25
 )
 
 var (
-	wave3FinTitleOpts = waveNegativeTitleOpts{
-		ExtraNotFoundWordTokens: []string{"forbidden", "blocked"},
-		ExtraGenericTitles: []string{
-			"search", "login", "log in", "signin", "sign in",
-			"emma", "msrb emma", "ffiec cdr", "federal reserve",
-		},
-	}
-	wave3FinNegShellOpts = waveNegativeShellOpts{
-		GateChallengePlatform: true,
-		CheckOGURL404:         true,
-		CheckPasswordWall:     true,
-		PasswordExemptMarkers: []string{"h15table", "cusip"},
-		SPAShellMaxBytes:      0,
-		UseRootDivRegex:       true,
-		IncludeMainContentDiv: true,
-		ExtraRichBodyMarkers:  []string{"<select"},
-		URL: waveNegativeURLOpts{
-			RejectPageNotFound: true,
-			RejectError1:       true,
-			RejectErrorAspx:    true,
-			RejectLoginPaths:   true,
-		},
-		Title: wave3FinTitleOpts,
-		HardBodyMarkers: []string{
-			"awselb/2.0", "403 forbidden", "cf-mitigated", "just a moment...",
-			"checking your browser", "error from cloudfront",
-			"the request could not be satisfied", "the requested url was rejected",
-			"your support id is", "_incapsula_resource", "incapsula incident",
-			"scheduled maintenance", "down for maintenance", "temporarily unavailable",
-			"site maintenance", "server error in '/' application",
-			"runtime error", "you must log in to continue", `id="login_form"`,
-		},
-	}
 	wave3FinJSONErrorOpts = waveJSONErrorOpts{
 		ExtraPresenceErrorKeys: []string{"quandl_error", "Error Message"},
 		CheckStatusFailWords:   true,
 		CheckMessageMaxKeys:    4,
 		ExtraMessageSubstrings: []string{"supply a token", "not provided", "subscription"},
 	}
-	wave3FinFinalizeOpts   = waveFinalizeOpts{MaxRecords: wave3FinanceMaxRecords}
-	wave3FinRxCUSIP        = newLazyRegexp(`\b([0-9A-Z]{6}[0-9A-Z*@#]{2}[0-9])\b`)
-	wave3FinRxCUSIPLabeled = newLazyRegexp(`(?i)\bCUSIP\s*(?:No\.?|Number|#|:)?\s*([0-9A-Za-z]{9})\b`)
-	wave3FinRxCoupon       = newLazyRegexp(`(?i)\b(?:coupon(?:\s+rate)?|interest\s+rate)\s*:?\s*([0-9]+(?:\.[0-9]+)?\s*%)`)
-	wave3FinRxMaturity     = newLazyRegexp(`(?i)\bmaturity\s+date\s*:?\s*([A-Za-z0-9,/\- ]{4,32})`)
-	wave3FinRxDatedDate    = newLazyRegexp(`(?i)\bdated\s+date\s*:?\s*([A-Za-z0-9,/\- ]{4,32})`)
-	wave3FinRxAmount       = newLazyRegexp(`(?i)\b(?:par\s+amount|offering\s+amount|principal\s+amount|issue\s+amount)\s*:?\s*(\$[0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
+	wave3FinFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3FinanceMaxRecords}
 )
+
+// wave3FinanceDSLV2HTMLModes maps every Category S Finance & Market Data HTML mode migrated to its adapter's
+// `mode: dsl_v2` htmlRoute (DSL v2 batch 44).
+var wave3FinanceDSLV2HTMLModes = map[string]string{
+	"fed_h15_html":   "fed-h15-datadownload",
+	"msrb_emma_html": "msrb-emma",
+	"ffiec_cdr_html": "ffiec-cdr",
+}
 
 // registerBuiltinHTMLModesWave3Finance registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3Finance() {
 	registerWave3FinanceHTMLModes()
 }
 
-// RegisterWave3FinanceHTMLModes registers all Category S Finance & Market Data HTML modes lazily.
+// RegisterWave3FinanceHTMLModes registers all Category S Finance & Market Data HTML mode dispatchers.
 func RegisterWave3FinanceHTMLModes() {
 	registerWave3FinanceHTMLModes()
 }
 
 func registerWave3FinanceHTMLModes() {
-	for _, mode := range []string{
-		"fed_h15_html",
-		"msrb_emma_html",
-		"ffiec_cdr_html",
-	} {
-		m := mode
-		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return Wave3FinanceRunHTML(m, rawHTML, baseURL, extractorID)
-		})
-	}
+	registerDSLV2DispatchHTMLModes(wave3FinanceDSLV2HTMLModes)
 }
 
 // IsWave3FinanceHTMLMode reports whether mode is one of the Category S HTML modes (#387, #391, #392).
 func IsWave3FinanceHTMLMode(mode string) bool {
-	switch mode {
-	case "fed_h15_html",
-		"msrb_emma_html",
-		"ffiec_cdr_html":
-		return true
-	default:
-		return false
-	}
+	_, ok := wave3FinanceDSLV2HTMLModes[mode]
+	return ok
 }
 
 // IsWave3FinanceJSONMode reports whether mode is one of the Category S JSON formatters (#388, #390, #392).
@@ -137,9 +90,10 @@ func wave3FinDefaultExtractorID(mode string) string {
 	}
 }
 
-// Wave3FinanceRunHTML executes a Category S HTML extractor and returns DeclarativePostFetchResult.
+// Wave3FinanceRunHTML executes a Category S HTML extractor via its pure-data dslV2 htmlRoute.
 func Wave3FinanceRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if !IsWave3FinanceHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+	adapterID, ok := wave3FinanceDSLV2HTMLModes[mode]
+	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
 	if len(rawHTML) > wave3FinanceMaxHTMLBytes {
@@ -149,36 +103,19 @@ func Wave3FinanceRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarativ
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	probeLower := asciiLowerExtractString(probe)
-	urlLower := asciiLowerExtractString(baseURL)
-
-	if !wave3FinMatchesModePrefilter(mode, probeLower, urlLower) {
-		return nil
-	}
-	if waveCommonHasNegativeShell("", rawHTML, probeLower, urlLower, &wave3FinNegShellOpts) {
+	trimmedBase := strings.TrimSpace(baseURL)
+	u, err := url.Parse(trimmedBase)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return nil
 	}
 	if extractorID == "" {
-		extractorID = wave3FinDefaultExtractorID(mode)
+		extractorID = adapterID
 	}
-
-	var res *DeclarativePostFetchResult
-	switch mode {
-	case "fed_h15_html":
-		res = wave3FinExtractFedH15HTML(rawHTML, baseURL, extractorID)
-	case "msrb_emma_html":
-		res = wave3FinExtractMSRBEmmaHTML(rawHTML, baseURL, extractorID)
-	case "ffiec_cdr_html":
-		res = wave3FinExtractFFIECCDRHTML(rawHTML, baseURL, extractorID)
-	}
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
+	out := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, trimmedBase, nil, extractorID)
+	if out == nil || strings.TrimSpace(out.Markdown) == "" {
 		return nil
 	}
-	return wave3FinFinalizePostFetch(res)
+	return sanitizePostFetchResultDeclHTML(out)
 }
 
 // RunWave3FinanceHTMLMode executes a Category S HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
@@ -207,6 +144,14 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "nasdaq_data_link_json" {
+		// DSL v2 batch 36: finance/nasdaq-data-link is 100% pure-data dslV2 (`tupleRows` dataset & datatable variants).
+		return formatAdapterDSLV2CompanionJSONParams("nasdaq-data-link", trimmed, origURL, params)
+	}
+	if mode == "ffiec_cdr_json" {
+		// DSL v2 batch 37: finance/ffiec-cdr twin routes share one P35 pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSONParams("ffiec-cdr", trimmed, origURL, params)
+	}
 	if mode == "sec_xbrl_frames_json" && trimmed[0] == '{' && len(trimmed) > 65_536 {
 		headProbe := trimmed
 		if len(headProbe) > 16_384 {
@@ -231,12 +176,8 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "nasdaq_data_link_json":
-		doc, handled = wave3FinFormatNasdaqDataLinkJSON(parsed, origURL)
 	case "sec_xbrl_frames_json":
 		doc, handled = wave3FinFormatSECXBRLFramesJSON(parsed, origURL)
-	case "ffiec_cdr_json":
-		doc, handled = wave3FinFormatFFIECCDRJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -265,11 +206,8 @@ func FormatWave3FinanceTextDoc(mode, rawBody string, params map[string]string, o
 	if len(rawBody) > wave3FinanceMaxTextBytes {
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3FinanceMaxTextBytes)
 	}
-	doc, handled := wave3FinFormatFedH15CSV(rawBody, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3FinFinalizeOpts), true
+	// DSL v2 batch 37: finance/fed-h15-datadownload CSV twin route uses pure-data dslV2 (`source.delimited` preamble headers).
+	return formatAdapterDSLV2DelimitedRouteParams("fed-h15-datadownload", rawBody, origURL, params)
 }
 
 // FormatWave3FinanceTextMode formats a Category S text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -285,54 +223,8 @@ func FormatWave3FinanceTextMode(mode, rawBody string, params map[string]string, 
 	return string(encoded), true
 }
 
-// ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
-
-func wave3FinMatchesModePrefilter(mode, probeLower, urlLower string) bool {
-	switch mode {
-	case "fed_h15_html":
-		return strings.Contains(urlLower, "federalreserve.gov") ||
-			strings.Contains(probeLower, "h15table") ||
-			strings.Contains(probeLower, "selected interest rates") ||
-			strings.Contains(probeLower, "federal reserve") ||
-			strings.Contains(probeLower, "datadownload")
-	case "msrb_emma_html":
-		return strings.Contains(urlLower, "msrb.org") ||
-			strings.Contains(probeLower, "emma.msrb.org") ||
-			strings.Contains(probeLower, "municipal securities rulemaking board") ||
-			strings.Contains(probeLower, "cusip") ||
-			strings.Contains(probeLower, "official statement")
-	case "ffiec_cdr_html":
-		return strings.Contains(urlLower, "cdr.ffiec.gov") ||
-			strings.Contains(probeLower, "central data repository") ||
-			strings.Contains(probeLower, "ffiec") ||
-			strings.Contains(probeLower, "managefacsimiles") ||
-			strings.Contains(probeLower, "downloadbulkdata") ||
-			strings.Contains(probeLower, "ubpr")
-	default:
-		return false
-	}
-}
-
 func wave3FinIntPtr(n int) *int    { return &n }
 func wave3FinBoolPtr(b bool) *bool { return &b }
-
-func wave3FinFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return nil
-	}
-	if len(res.Records) > wave3FinanceMaxRecords {
-		if res.Total == nil {
-			res.Total = wave3FinIntPtr(len(res.Records))
-		}
-		res.Records = res.Records[:wave3FinanceMaxRecords]
-		res.Returned = wave3FinIntPtr(len(res.Records))
-		res.Truncated = wave3FinBoolPtr(true)
-		if res.NextCursor == "" {
-			res.NextCursor = strconv.Itoa(len(res.Records))
-		}
-	}
-	return res
-}
 
 func wave3FinPlain(v any, maxLen int) string {
 	switch tv := v.(type) {
@@ -400,32 +292,6 @@ func wave3FinFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func wave3FinSafeHTTPSLink(raw, baseURL string) string {
-	t := strings.TrimSpace(raw)
-	if t == "" || strings.HasPrefix(t, "#") || strings.HasPrefix(strings.ToLower(t), "javascript:") {
-		return ""
-	}
-	if strings.HasPrefix(t, "https://") {
-		if isSafePublicTwinURL(t) {
-			return t
-		}
-		return ""
-	}
-	if baseURL != "" {
-		bu, err := url.Parse(baseURL)
-		if err == nil {
-			ru, err2 := url.Parse(t)
-			if err2 == nil {
-				abs := bu.ResolveReference(ru).String()
-				if isSafePublicTwinURL(abs) {
-					return abs
-				}
-			}
-		}
-	}
-	return ""
-}
-
 func wave3FinSortedStringKeys(m map[string]any) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -462,641 +328,6 @@ func wave3FinIsValidDateToken(s string) bool {
 	_, _, _, _, ok := waveCommonParseUSSlashDate(t, false)
 	return ok
 }
-
-// ── #387 Federal Reserve H.15 DataDownload (CSV + HTML) ──────────────────────────────────────────
-
-func wave3FinFormatFedH15CSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\xEF\xBB\xBF"))
-	if trimmed == "" || trimmed[0] == '<' || trimmed[0] == '{' || trimmed[0] == '[' {
-		return nil, false
-	}
-	lowHead := trimmed
-	if len(lowHead) > 1024 {
-		lowHead = lowHead[:1024]
-	}
-	lowHeadLower := asciiLowerExtractString(lowHead)
-	if strings.Contains(lowHeadLower, "<html") || strings.Contains(lowHeadLower, "<!doctype") {
-		return nil, false
-	}
-
-	r := csv.NewReader(strings.NewReader(trimmed))
-	r.FieldsPerRecord = -1
-	r.LazyQuotes = true
-	records, err := r.ReadAll()
-	if err != nil || len(records) < 2 {
-		return nil, false
-	}
-
-	var seriesDescs []string
-	var units []string
-	var multipliers []string
-	var currencies []string
-	var uniqueIDs []string
-	var timeHeaders []string
-	dataStartIdx := -1
-	hasH15Meta := false
-
-	for idx, row := range records {
-		if len(row) == 0 {
-			continue
-		}
-		k := strings.TrimSpace(strings.TrimSuffix(row[0], ":"))
-		kl := strings.ToLower(k)
-		switch kl {
-		case "series description":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				seriesDescs = append(seriesDescs, SanitizeSchemaPlainField(v, 180))
-			}
-		case "unit":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				units = append(units, SanitizeSchemaPlainField(v, 60))
-			}
-		case "multiplier":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				multipliers = append(multipliers, SanitizeSchemaPlainField(v, 30))
-			}
-		case "currency":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				currencies = append(currencies, SanitizeSchemaPlainField(v, 30))
-			}
-		case "unique identifier":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				uniqueIDs = append(uniqueIDs, SanitizeSchemaPlainField(v, 80))
-			}
-		case "time period", "date":
-			if kl == "time period" {
-				hasH15Meta = true
-			}
-			for _, v := range row[1:] {
-				timeHeaders = append(timeHeaders, SanitizeSchemaPlainField(v, 80))
-			}
-			dataStartIdx = idx + 1
-		}
-		if dataStartIdx >= 0 {
-			break
-		}
-	}
-
-	if !hasH15Meta || dataStartIdx < 0 || dataStartIdx >= len(records) {
-		return nil, false
-	}
-
-	colNames := timeHeaders
-	if len(colNames) == 0 {
-		colNames = uniqueIDs
-	}
-	if len(colNames) == 0 {
-		colNames = seriesDescs
-	}
-	if len(colNames) == 0 {
-		return nil, false
-	}
-	if len(colNames) > 6 {
-		colNames = colNames[:6]
-	}
-
-	type obsRow struct {
-		date string
-		vals []string
-	}
-	var allObs []obsRow
-	for _, row := range records[dataStartIdx:] {
-		if len(row) < 2 {
-			continue
-		}
-		dt := strings.TrimSpace(row[0])
-		if !wave3FinIsValidDateToken(dt) {
-			continue
-		}
-		vals := make([]string, len(colNames))
-		hasVal := false
-		for ci := range colNames {
-			if ci+1 < len(row) {
-				v := SanitizeSchemaPlainField(row[ci+1], 40)
-				if v != "" {
-					vals[ci] = v
-					hasVal = true
-				}
-			}
-		}
-		if hasVal {
-			allObs = append(allObs, obsRow{date: dt, vals: vals})
-		}
-	}
-	if len(allObs) == 0 {
-		return nil, false
-	}
-
-	totalObs := len(allObs)
-	truncated := false
-	shownObs := allObs
-	if len(shownObs) > wave3FinanceMaxRecords {
-		// Keep the most recent 25 chronological observations.
-		shownObs = shownObs[len(shownObs)-wave3FinanceMaxRecords:]
-		truncated = true
-	}
-
-	title := "Federal Reserve H.15 Selected Interest Rates"
-	if len(seriesDescs) == 1 && seriesDescs[0] != "" {
-		title = "Federal Reserve H.15: " + seriesDescs[0]
-	} else if len(uniqueIDs) == 1 && uniqueIDs[0] != "" {
-		title = "Federal Reserve H.15: " + uniqueIDs[0]
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(escapeDeclMarkdownBrackets(title))
-	md.WriteString("\n\n")
-	if len(seriesDescs) > 0 {
-		var nonEmpty []string
-		for _, sd := range seriesDescs {
-			if sd != "" {
-				nonEmpty = append(nonEmpty, sd)
-			}
-		}
-		if len(nonEmpty) > 0 {
-			md.WriteString("- **Series:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(strings.Join(nonEmpty, "; ")))
-			md.WriteByte('\n')
-		}
-	}
-	if len(uniqueIDs) > 0 {
-		md.WriteString("- **Unique Identifier:** ")
-		md.WriteString(escapeDeclMarkdownBrackets(strings.Join(uniqueIDs, ", ")))
-		md.WriteByte('\n')
-	}
-	if len(units) > 0 && units[0] != "" {
-		md.WriteString("- **Unit:** ")
-		md.WriteString(escapeDeclMarkdownBrackets(units[0]))
-		if len(multipliers) > 0 && multipliers[0] != "" && multipliers[0] != "1" {
-			md.WriteString(" (x")
-			md.WriteString(escapeDeclMarkdownBrackets(multipliers[0]))
-			md.WriteByte(')')
-		}
-		md.WriteByte('\n')
-	}
-	if len(currencies) > 0 && currencies[0] != "" && !strings.EqualFold(currencies[0], "NA") {
-		md.WriteString("- **Currency:** ")
-		md.WriteString(escapeDeclMarkdownBrackets(currencies[0]))
-		md.WriteByte('\n')
-	}
-	md.WriteString(fmt.Sprintf("- **Observations:** %d (showing %d)\n\n", totalObs, len(shownObs)))
-
-	headers := append([]string{"Time Period"}, colNames...)
-	tblRows := make([][]string, 0, len(shownObs))
-	outRecords := make([]map[string]any, 0, len(shownObs))
-
-	for _, o := range shownObs {
-		rowCells := make([]string, 0, 1+len(colNames))
-		rowCells = append(rowCells, o.date)
-		rec := map[string]any{
-			"date": o.date,
-		}
-		for ci, cname := range colNames {
-			val := o.vals[ci]
-			rowCells = append(rowCells, val)
-			if len(colNames) == 1 {
-				rec["value"] = val
-				rec["series"] = cname
-			} else {
-				rec[cname] = val
-			}
-		}
-		if len(uniqueIDs) == 1 && uniqueIDs[0] != "" {
-			rec["uniqueId"] = uniqueIDs[0]
-		}
-		if len(units) == 1 && units[0] != "" {
-			rec["unit"] = units[0]
-		}
-		tblRows = append(tblRows, rowCells)
-		outRecords = append(outRecords, rec)
-	}
-
-	md.WriteString("## Observations\n\n")
-	md.WriteString(waveCommonBuildGFMTable(headers, tblRows))
-
-	doc := &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: fmt.Sprintf("Federal Reserve H.15 interest rate observations (%d records).", totalObs),
-		Markdown:    md.String(),
-		Records:     outRecords,
-		Total:       wave3FinIntPtr(totalObs),
-		Returned:    wave3FinIntPtr(len(outRecords)),
-	}
-	if origURL != "" {
-		if safe := wave3FinSafeHTTPSLink(origURL, ""); safe != "" {
-			doc.Links = []string{safe}
-		}
-	}
-	if truncated {
-		doc.Truncated = wave3FinBoolPtr(true)
-		doc.NextCursor = strconv.Itoa(len(outRecords))
-	}
-	return doc, true
-}
-
-func wave3FinExtractFedH15HTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3FinanceMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	title := wave3FinFirstNonEmpty(
-		SanitizeSchemaPlainField(doc.Text("h1"), 200),
-		waveCommonExtractTitleBounded(rawHTML),
-	)
-	if waveCommonIsNegativeTitle(title, &wave3FinTitleOpts) {
-		return nil
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	addLink := func(href string) {
-		if safe := wave3FinSafeHTTPSLink(href, baseURL); safe != "" && !seenLinks[safe] && len(links) < 15 {
-			seenLinks[safe] = true
-			links = append(links, safe)
-		}
-	}
-	for _, a := range doc.Select("a", 60) {
-		href := a.AttrOrEmpty("href")
-		hl := strings.ToLower(href)
-		if strings.Contains(hl, "/datadownload/") || strings.Contains(hl, "/releases/h15") {
-			addLink(href)
-		}
-	}
-
-	// Primary path: #h15table on /releases/h15/
-	rows := doc.TableRows("#h15table")
-	if len(rows) < 2 {
-		rows = doc.TableRows("table")
-	}
-	var records []map[string]any
-	var md strings.Builder
-	if title == "" {
-		title = "Federal Reserve H.15 Selected Interest Rates"
-	}
-	md.WriteString("# ")
-	md.WriteString(escapeDeclMarkdownBrackets(title))
-	md.WriteString("\n\n")
-
-	totalRows := 0
-	if len(rows) >= 2 && len(rows[0]) >= 2 {
-		hdr := rows[0]
-		cols := len(hdr)
-		if cols > 8 {
-			cols = 8
-		}
-		cleanHdr := make([]string, cols)
-		for i := 0; i < cols; i++ {
-			cleanHdr[i] = SanitizeSchemaPlainField(hdr[i], 60)
-			if cleanHdr[i] == "" {
-				cleanHdr[i] = fmt.Sprintf("Col %d", i+1)
-			}
-		}
-		var tblRows [][]string
-		for _, r := range rows[1:] {
-			if len(r) == 0 {
-				continue
-			}
-			dr := make([]string, cols)
-			nonEmpty := false
-			for c := 0; c < cols; c++ {
-				if c < len(r) {
-					dr[c] = SanitizeSchemaPlainField(r[c], 120)
-					if dr[c] != "" {
-						nonEmpty = true
-					}
-				}
-			}
-			if !nonEmpty {
-				continue
-			}
-			totalRows++
-			if len(tblRows) < wave3FinanceMaxRecords {
-				tblRows = append(tblRows, dr)
-				rec := map[string]any{}
-				for c, hName := range cleanHdr {
-					key := hName
-					if c == 0 {
-						key = "instrument"
-					}
-					if dr[c] != "" {
-						rec[key] = dr[c]
-					}
-				}
-				records = append(records, rec)
-			}
-		}
-		if len(tblRows) > 0 {
-			md.WriteString("## Selected Interest Rates\n\n")
-			md.WriteString(waveCommonBuildGFMTable(cleanHdr, tblRows))
-			md.WriteString("\n\n")
-		}
-	}
-
-	// Secondary path: Choose.aspx selection options
-	if len(records) == 0 {
-		var options []string
-		for _, opt := range doc.Select("select option", 40) {
-			txt := SanitizeSchemaPlainField(opt.Text(), 140)
-			val := SanitizeSchemaPlainField(opt.AttrOrEmpty("value"), 80)
-			if txt != "" {
-				options = append(options, txt)
-				if len(records) < wave3FinanceMaxRecords {
-					rec := map[string]any{"label": txt}
-					if val != "" {
-						rec["value"] = val
-					}
-					records = append(records, rec)
-				}
-			}
-		}
-		if len(options) > 0 {
-			totalRows = len(options)
-			md.WriteString("## Available Data Download Options\n\n")
-			for i, o := range options {
-				if i >= wave3FinanceMaxRecords {
-					break
-				}
-				md.WriteString("- ")
-				md.WriteString(escapeDeclMarkdownBrackets(o))
-				md.WriteByte('\n')
-			}
-			md.WriteByte('\n')
-		}
-	}
-
-	if len(records) == 0 {
-		// Require at least meaningful content from H.15 release page if no table/options matched
-		if !strings.Contains(asciiLowerExtractString(rawHTML), "h15") && !strings.Contains(asciiLowerExtractString(rawHTML), "interest rate") {
-			return nil
-		}
-		ext := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
-			BaseURL:                 baseURL,
-			OnlyMainContent:         true,
-			IncludeImages:           false,
-			SkipUniversalExtractors: true,
-			SkipPlainText:           true,
-		})
-		body := strings.TrimSpace(ext.Markdown)
-		if len(body) < 80 {
-			return nil
-		}
-		md.WriteString(body)
-	}
-
-	if len(links) > 0 {
-		md.WriteString("## Data Download Links\n\n")
-		for _, l := range links {
-			md.WriteString("- ")
-			md.WriteString(l)
-			md.WriteByte('\n')
-		}
-	}
-
-	res := &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    strings.TrimSpace(md.String()),
-		Links:       links,
-		Records:     records,
-	}
-	if totalRows > 0 {
-		res.Total = wave3FinIntPtr(totalRows)
-		res.Returned = wave3FinIntPtr(len(records))
-		if totalRows > len(records) {
-			res.Truncated = wave3FinBoolPtr(true)
-			res.NextCursor = strconv.Itoa(len(records))
-		}
-	}
-	return res
-}
-
-// ── #388 Nasdaq Data Link JSON ───────────────────────────────────────────────────────────────────
-
-func wave3FinFormatNasdaqDataLinkJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-
-	// Case 1: /api/v3/datasets/{db}/{code}.json -> {"dataset": {...}}
-	// or /api/v3/datasets/{db}/{code}/data.json -> {"dataset_data": {...}}
-	var ds map[string]any
-	if m, isMap := obj["dataset"].(map[string]any); isMap {
-		ds = m
-	} else if m, isMap := obj["dataset_data"].(map[string]any); isMap {
-		ds = m
-	}
-	if ds != nil {
-		dbCode := wave3FinPlain(ds["database_code"], 60)
-		dsCode := wave3FinPlain(ds["dataset_code"], 80)
-		name := wave3FinPlain(ds["name"], 220)
-		desc := wave3FinPlain(ds["description"], 400)
-		freq := wave3FinPlain(ds["frequency"], 40)
-		newest := wave3FinPlain(ds["newest_available_date"], 30)
-		oldest := wave3FinPlain(ds["oldest_available_date"], 30)
-
-		rawCols, _ := ds["column_names"].([]any)
-		rawRows, _ := ds["data"].([]any)
-		if len(rawCols) == 0 && len(rawRows) == 0 {
-			return nil, false
-		}
-		cols := make([]string, 0, len(rawCols))
-		for _, c := range rawCols {
-			cols = append(cols, wave3FinFirstNonEmpty(wave3FinPlain(c, 60), "Value"))
-		}
-		if len(cols) == 0 && len(rawRows) > 0 {
-			if firstArr, ok := rawRows[0].([]any); ok {
-				for i := range firstArr {
-					if i == 0 {
-						cols = append(cols, "Date")
-					} else {
-						cols = append(cols, fmt.Sprintf("Col %d", i))
-					}
-				}
-			}
-		}
-		if len(cols) == 0 {
-			return nil, false
-		}
-
-		title := name
-		if title == "" && dbCode != "" && dsCode != "" {
-			title = dbCode + "/" + dsCode
-		} else if title == "" {
-			title = "Nasdaq Data Link Dataset"
-		}
-		if dbCode != "" && dsCode != "" && !strings.Contains(title, dbCode+"/"+dsCode) {
-			title = fmt.Sprintf("%s (%s/%s)", title, dbCode, dsCode)
-		}
-
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		if dbCode != "" || dsCode != "" {
-			md.WriteString("- **Dataset:** `")
-			md.WriteString(sanitizeDeclInlineCodeVal(wave3FinFirstNonEmpty(dbCode+"/"+dsCode, dsCode)))
-			md.WriteString("`\n")
-		}
-		if freq != "" {
-			md.WriteString("- **Frequency:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(freq))
-			md.WriteByte('\n')
-		}
-		if oldest != "" || newest != "" {
-			md.WriteString("- **Date Range:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(wave3FinFirstNonEmpty(oldest, "?")))
-			md.WriteString(" to ")
-			md.WriteString(escapeDeclMarkdownBrackets(wave3FinFirstNonEmpty(newest, "?")))
-			md.WriteByte('\n')
-		}
-		if desc != "" {
-			md.WriteString("- **Description:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(desc))
-			md.WriteByte('\n')
-		}
-
-		maxCols := len(cols)
-		if maxCols > 8 {
-			maxCols = 8
-		}
-		hdr := cols[:maxCols]
-		total := len(rawRows)
-		var tblRows [][]string
-		var records []map[string]any
-		for i, rr := range rawRows {
-			if i >= wave3FinanceMaxRecords {
-				break
-			}
-			arr, ok := rr.([]any)
-			if !ok {
-				continue
-			}
-			rowCells := make([]string, maxCols)
-			rec := map[string]any{}
-			for c := 0; c < maxCols && c < len(arr); c++ {
-				val := wave3FinPlain(arr[c], 120)
-				rowCells[c] = val
-				rec[hdr[c]] = val
-			}
-			tblRows = append(tblRows, rowCells)
-			records = append(records, rec)
-		}
-		if len(tblRows) > 0 {
-			md.WriteString("\n## Observations\n\n")
-			md.WriteString(waveCommonBuildGFMTable(hdr, tblRows))
-		}
-		doc := &DeclarativeFormattedDoc{
-			Title:       title,
-			Description: desc,
-			Markdown:    md.String(),
-			Records:     records,
-			Total:       wave3FinIntPtr(total),
-			Returned:    wave3FinIntPtr(len(records)),
-		}
-		if total > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
-			doc.NextCursor = strconv.Itoa(len(records))
-		}
-		if safe := wave3FinSafeHTTPSLink(origURL, ""); safe != "" {
-			doc.Links = []string{safe}
-		}
-		return doc, true
-	}
-
-	// Case 2: /api/v3/datatables/{vendor}/{table}.json -> {"datatable": {"data": [...], "columns": [...]}}
-	if dt, isDT := obj["datatable"].(map[string]any); isDT {
-		rawCols, _ := dt["columns"].([]any)
-		rawRows, _ := dt["data"].([]any)
-		if len(rawCols) == 0 && len(rawRows) == 0 {
-			return nil, false
-		}
-		cols := make([]string, 0, len(rawCols))
-		for _, c := range rawCols {
-			if cm, ok := c.(map[string]any); ok {
-				cols = append(cols, wave3FinFirstNonEmpty(wave3FinPlain(cm["name"], 60), "col"))
-			}
-		}
-		if len(cols) == 0 {
-			return nil, false
-		}
-		maxCols := len(cols)
-		if maxCols > 8 {
-			maxCols = 8
-		}
-		hdr := cols[:maxCols]
-		total := len(rawRows)
-		var tblRows [][]string
-		var records []map[string]any
-		for i, rr := range rawRows {
-			if i >= wave3FinanceMaxRecords {
-				break
-			}
-			arr, ok := rr.([]any)
-			if !ok {
-				continue
-			}
-			rowCells := make([]string, maxCols)
-			rec := map[string]any{}
-			for c := 0; c < maxCols && c < len(arr); c++ {
-				val := wave3FinPlain(arr[c], 120)
-				rowCells[c] = val
-				rec[hdr[c]] = val
-			}
-			tblRows = append(tblRows, rowCells)
-			records = append(records, rec)
-		}
-		if len(tblRows) == 0 {
-			return nil, false
-		}
-		title := "Nasdaq Data Link Datatable"
-		if u, err := url.Parse(origURL); err == nil {
-			parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-			if len(parts) >= 5 {
-				tName := strings.TrimSuffix(parts[4], ".json")
-				title = fmt.Sprintf("Nasdaq Data Link Datatable: %s/%s", parts[3], tName)
-			}
-		}
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		md.WriteString(fmt.Sprintf("- **Columns:** %s\n", escapeDeclMarkdownBrackets(strings.Join(cols, ", "))))
-		md.WriteString(fmt.Sprintf("- **Rows Returned:** %d\n\n", len(records)))
-		md.WriteString("## Table Rows\n\n")
-		md.WriteString(waveCommonBuildGFMTable(hdr, tblRows))
-
-		nextCursor := ""
-		if meta, ok := obj["meta"].(map[string]any); ok {
-			nextCursor = wave3FinPlain(meta["next_cursor_id"], 120)
-		}
-		doc := &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md.String(),
-			Records:  records,
-			Total:    wave3FinIntPtr(total),
-			Returned: wave3FinIntPtr(len(records)),
-		}
-		if total > len(records) || nextCursor != "" {
-			doc.Truncated = wave3FinBoolPtr(true)
-			doc.NextCursor = wave3FinFirstNonEmpty(nextCursor, strconv.Itoa(len(records)))
-		}
-		if safe := wave3FinSafeHTTPSLink(origURL, ""); safe != "" {
-			doc.Links = []string{safe}
-		}
-		return doc, true
-	}
-
-	return nil, false
-}
-
-// ── #390 SEC EDGAR XBRL Frames / CompanyConcept / CompanyFacts JSON ─────────────────────────────
 
 func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
@@ -1599,511 +830,4 @@ func wave3FinOrderSECUnits(unitsMap map[string]any) []string {
 		}
 	}
 	return ordered
-}
-
-// ── #391 MSRB EMMA Municipal Bond Disclosures HTML ──────────────────────────────────────────────
-
-func wave3FinExtractMSRBEmmaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3FinanceMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	h1 := SanitizeSchemaPlainField(doc.Text("h1"), 220)
-	metaTitle := waveCommonExtractTitleBounded(rawHTML)
-	title := wave3FinFirstNonEmpty(h1, metaTitle)
-	if waveCommonIsNegativeTitle(title, &wave3FinTitleOpts) || waveCommonIsGenericTitle(title, &wave3FinTitleOpts) {
-		if doc.First("table") == nil && doc.First("dl") == nil {
-			return nil
-		}
-	}
-
-	bodyText := SanitizeSchemaPlainField(doc.Text("main"), 8000)
-	if bodyText == "" {
-		bodyText = SanitizeSchemaPlainField(doc.Text("body"), 8000)
-	}
-	cusip := ""
-	if m := wave3FinRxCUSIPLabeled.FindStringSubmatch(bodyText); len(m) >= 2 {
-		cusip = strings.ToUpper(m[1])
-	} else if m := wave3FinRxCUSIP.FindStringSubmatch(strings.ToUpper(baseURL + " " + title + " " + bodyText)); len(m) >= 2 {
-		cusip = m[1]
-	}
-
-	dl := doc.DLMap("dl")
-	rows := doc.TableRows("table")
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	for _, a := range doc.Select("a", 60) {
-		href := a.AttrOrEmpty("href")
-		hl := strings.ToLower(href)
-		if strings.Contains(hl, "official") || strings.Contains(hl, "/er/") || strings.Contains(hl, "/security/") || strings.Contains(hl, "/issueview/") || strings.HasSuffix(hl, ".pdf") {
-			if safe := wave3FinSafeHTTPSLink(href, baseURL); safe != "" && !seenLinks[safe] && len(links) < 15 {
-				seenLinks[safe] = true
-				links = append(links, safe)
-			}
-		}
-	}
-
-	coupon := ""
-	if m := wave3FinRxCoupon.FindStringSubmatch(bodyText); len(m) >= 2 {
-		coupon = SanitizeSchemaPlainField(m[1], 32)
-	}
-	maturity := ""
-	if m := wave3FinRxMaturity.FindStringSubmatch(bodyText); len(m) >= 2 {
-		maturity = SanitizeSchemaPlainField(m[1], 40)
-	}
-	dated := ""
-	if m := wave3FinRxDatedDate.FindStringSubmatch(bodyText); len(m) >= 2 {
-		dated = SanitizeSchemaPlainField(m[1], 40)
-	}
-	amount := ""
-	if m := wave3FinRxAmount.FindStringSubmatch(bodyText); len(m) >= 2 {
-		amount = SanitizeSchemaPlainField(m[1], 40)
-	}
-
-	// Require genuine EMMA municipal security / disclosure content
-	if cusip == "" && len(dl) == 0 && len(rows) < 2 && len(links) == 0 {
-		return nil
-	}
-
-	if title == "" {
-		if cusip != "" {
-			title = "MSRB EMMA Security " + cusip
-		} else {
-			title = "MSRB EMMA Municipal Bond Disclosure"
-		}
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(escapeDeclMarkdownBrackets(title))
-	md.WriteString("\n\n")
-	if cusip != "" {
-		md.WriteString("- **CUSIP:** `")
-		md.WriteString(sanitizeDeclInlineCodeVal(cusip))
-		md.WriteString("`\n")
-	}
-	for _, pair := range [][2]string{
-		{"Coupon Rate", coupon},
-		{"Maturity Date", maturity},
-		{"Dated Date", dated},
-		{"Amount", amount},
-	} {
-		if pair[1] != "" {
-			md.WriteString("- **")
-			md.WriteString(pair[0])
-			md.WriteString(":** ")
-			md.WriteString(escapeDeclMarkdownBrackets(pair[1]))
-			md.WriteByte('\n')
-		}
-	}
-	if len(dl) > 0 {
-		dlKeys := make([]string, 0, len(dl))
-		for k := range dl {
-			dlKeys = append(dlKeys, k)
-		}
-		sort.Strings(dlKeys)
-		for _, k := range dlKeys {
-			ck := SanitizeSchemaPlainField(k, 80)
-			cv := SanitizeSchemaPlainField(dl[k], 200)
-			if ck != "" && cv != "" {
-				md.WriteString("- **")
-				md.WriteString(escapeDeclMarkdownBrackets(ck))
-				md.WriteString(":** ")
-				md.WriteString(escapeDeclMarkdownBrackets(cv))
-				md.WriteByte('\n')
-			}
-		}
-	}
-
-	var records []map[string]any
-	totalRows := 0
-	if len(rows) >= 2 && len(rows[0]) >= 2 {
-		hdr := rows[0]
-		cols := len(hdr)
-		if cols > 6 {
-			cols = 6
-		}
-		cleanHdr := make([]string, cols)
-		for i := 0; i < cols; i++ {
-			cleanHdr[i] = wave3FinFirstNonEmpty(SanitizeSchemaPlainField(hdr[i], 60), fmt.Sprintf("Col %d", i+1))
-		}
-		var tblRows [][]string
-		for _, r := range rows[1:] {
-			if len(r) == 0 {
-				continue
-			}
-			dr := make([]string, cols)
-			nonEmpty := false
-			for c := 0; c < cols; c++ {
-				if c < len(r) {
-					dr[c] = SanitizeSchemaPlainField(r[c], 140)
-					if dr[c] != "" {
-						nonEmpty = true
-					}
-				}
-			}
-			if !nonEmpty {
-				continue
-			}
-			totalRows++
-			if len(tblRows) < wave3FinanceMaxRecords {
-				tblRows = append(tblRows, dr)
-				rec := map[string]any{}
-				if cusip != "" {
-					rec["cusip"] = cusip
-				}
-				for c, hName := range cleanHdr {
-					if dr[c] != "" {
-						rec[hName] = dr[c]
-					}
-				}
-				records = append(records, rec)
-			}
-		}
-		if len(tblRows) > 0 {
-			md.WriteString("\n## Securities & Disclosures\n\n")
-			md.WriteString(waveCommonBuildGFMTable(cleanHdr, tblRows))
-			md.WriteByte('\n')
-		}
-	}
-
-	if len(records) == 0 && (cusip != "" || len(dl) > 0) {
-		rec := map[string]any{"title": title}
-		if cusip != "" {
-			rec["cusip"] = cusip
-		}
-		if coupon != "" {
-			rec["coupon"] = coupon
-		}
-		if maturity != "" {
-			rec["maturityDate"] = maturity
-		}
-		if amount != "" {
-			rec["amount"] = amount
-		}
-		records = append(records, rec)
-		totalRows = 1
-	}
-
-	if len(links) > 0 {
-		md.WriteString("\n## Disclosure Links\n\n")
-		for _, l := range links {
-			md.WriteString("- ")
-			md.WriteString(l)
-			md.WriteByte('\n')
-		}
-	}
-
-	res := &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
-		Markdown:    strings.TrimSpace(md.String()),
-		Links:       links,
-		Records:     records,
-	}
-	if totalRows > 0 {
-		res.Total = wave3FinIntPtr(totalRows)
-		res.Returned = wave3FinIntPtr(len(records))
-		if totalRows > len(records) {
-			res.Truncated = wave3FinBoolPtr(true)
-			res.NextCursor = strconv.Itoa(len(records))
-		}
-	}
-	return res
-}
-
-// ── #392 FFIEC Central Data Repository (HTML + JSON) ────────────────────────────────────────────
-
-func wave3FinExtractFFIECCDRHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3FinanceMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	title := wave3FinFirstNonEmpty(
-		SanitizeSchemaPlainField(doc.Text("h1"), 200),
-		SanitizeSchemaPlainField(doc.Text("h2"), 200),
-		waveCommonExtractTitleBounded(rawHTML),
-	)
-	if waveCommonIsNegativeTitle(title, &wave3FinTitleOpts) || waveCommonIsGenericTitle(title, &wave3FinTitleOpts) {
-		if doc.First("table") == nil && doc.First("select") == nil {
-			return nil
-		}
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	for _, a := range doc.Select("a", 80) {
-		href := a.AttrOrEmpty("href")
-		hl := strings.ToLower(href)
-		if strings.Contains(hl, "/public/") || strings.Contains(hl, "download") || strings.Contains(hl, "facsimile") || strings.Contains(hl, "xbrl") || strings.Contains(hl, "ubpr") {
-			if safe := wave3FinSafeHTTPSLink(href, baseURL); safe != "" && !seenLinks[safe] && len(links) < 15 {
-				seenLinks[safe] = true
-				links = append(links, safe)
-			}
-		}
-	}
-
-	var periods []string
-	var products []string
-	for _, sel := range doc.Select("select", 10) {
-		selName := strings.ToLower(sel.AttrOrEmpty("name") + " " + sel.AttrOrEmpty("id"))
-		isPeriod := strings.Contains(selName, "period") || strings.Contains(selName, "date") || strings.Contains(selName, "quarter")
-		for _, opt := range sel.Select("option", 30) {
-			txt := SanitizeSchemaPlainField(opt.Text(), 140)
-			if txt == "" || strings.HasPrefix(strings.ToLower(txt), "--") || strings.EqualFold(txt, "select") {
-				continue
-			}
-			if isPeriod || wave3FinIsValidDateToken(txt) {
-				periods = append(periods, txt)
-			} else {
-				products = append(products, txt)
-			}
-		}
-	}
-
-	rows := doc.TableRows("table")
-	var records []map[string]any
-	totalRows := 0
-	var md strings.Builder
-	if title == "" {
-		title = "FFIEC Central Data Repository"
-	}
-	md.WriteString("# ")
-	md.WriteString(escapeDeclMarkdownBrackets(title))
-	md.WriteString("\n\n")
-
-	if len(products) > 0 {
-		md.WriteString("## Data Products & Report Types\n\n")
-		for i, p := range products {
-			if i >= wave3FinanceMaxRecords {
-				break
-			}
-			md.WriteString("- ")
-			md.WriteString(escapeDeclMarkdownBrackets(p))
-			md.WriteByte('\n')
-		}
-		md.WriteByte('\n')
-	}
-
-	if len(periods) > 0 {
-		md.WriteString("## Reporting Periods\n\n")
-		limit := len(periods)
-		if limit > 12 {
-			limit = 12
-		}
-		md.WriteString("- **Available Periods:** ")
-		md.WriteString(escapeDeclMarkdownBrackets(strings.Join(periods[:limit], ", ")))
-		md.WriteString("\n\n")
-	}
-
-	if len(rows) >= 2 && len(rows[0]) >= 2 {
-		hdr := rows[0]
-		cols := len(hdr)
-		if cols > 6 {
-			cols = 6
-		}
-		cleanHdr := make([]string, cols)
-		for i := 0; i < cols; i++ {
-			cleanHdr[i] = wave3FinFirstNonEmpty(SanitizeSchemaPlainField(hdr[i], 60), fmt.Sprintf("Col %d", i+1))
-		}
-		var tblRows [][]string
-		for _, r := range rows[1:] {
-			if len(r) == 0 {
-				continue
-			}
-			dr := make([]string, cols)
-			nonEmpty := false
-			for c := 0; c < cols; c++ {
-				if c < len(r) {
-					dr[c] = SanitizeSchemaPlainField(r[c], 140)
-					if dr[c] != "" {
-						nonEmpty = true
-					}
-				}
-			}
-			if !nonEmpty {
-				continue
-			}
-			totalRows++
-			if len(tblRows) < wave3FinanceMaxRecords {
-				tblRows = append(tblRows, dr)
-				rec := map[string]any{}
-				for c, hName := range cleanHdr {
-					if dr[c] != "" {
-						rec[hName] = dr[c]
-					}
-				}
-				records = append(records, rec)
-			}
-		}
-		if len(tblRows) > 0 {
-			md.WriteString("## CDR Records\n\n")
-			md.WriteString(waveCommonBuildGFMTable(cleanHdr, tblRows))
-			md.WriteByte('\n')
-		}
-	}
-
-	if len(records) == 0 && (len(products) > 0 || len(periods) > 0) {
-		for _, p := range products {
-			if len(records) >= wave3FinanceMaxRecords {
-				break
-			}
-			records = append(records, map[string]any{"product": p})
-			totalRows++
-		}
-		if len(records) == 0 {
-			for _, per := range periods {
-				if len(records) >= wave3FinanceMaxRecords {
-					break
-				}
-				records = append(records, map[string]any{"reportingPeriod": per})
-				totalRows++
-			}
-		}
-	}
-
-	if len(records) == 0 && len(links) == 0 {
-		return nil
-	}
-
-	if len(links) > 0 {
-		md.WriteString("\n## Public CDR Links\n\n")
-		for _, l := range links {
-			md.WriteString("- ")
-			md.WriteString(l)
-			md.WriteByte('\n')
-		}
-	}
-
-	res := &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    strings.TrimSpace(md.String()),
-		Links:       links,
-		Records:     records,
-	}
-	if totalRows > 0 {
-		res.Total = wave3FinIntPtr(totalRows)
-		res.Returned = wave3FinIntPtr(len(records))
-		if totalRows > len(records) {
-			res.Truncated = wave3FinBoolPtr(true)
-			res.NextCursor = strconv.Itoa(len(records))
-		}
-	}
-	return res
-}
-
-func wave3FinFormatFFIECCDRJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		total := len(arr)
-		var records []map[string]any
-		var periodStrs []string
-		var tblRows [][]string
-		var tblHeaders []string
-
-		for i, item := range arr {
-			if i >= wave3FinanceMaxRecords {
-				break
-			}
-			switch tv := item.(type) {
-			case string:
-				p := SanitizeSchemaPlainField(tv, 40)
-				if p != "" {
-					periodStrs = append(periodStrs, p)
-					records = append(records, map[string]any{"reportingPeriod": p})
-				}
-			case map[string]any:
-				if len(tblHeaders) == 0 {
-					for _, k := range wave3FinSortedStringKeys(tv) {
-						if len(tblHeaders) < 6 {
-							tblHeaders = append(tblHeaders, k)
-						}
-					}
-				}
-				row := make([]string, len(tblHeaders))
-				rec := map[string]any{}
-				for ci, k := range tblHeaders {
-					v := wave3FinPlain(tv[k], 120)
-					row[ci] = v
-					if v != "" {
-						rec[k] = v
-					}
-				}
-				if len(rec) > 0 {
-					tblRows = append(tblRows, row)
-					records = append(records, rec)
-				}
-			}
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := "FFIEC CDR Public Web Service"
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		md.WriteString(fmt.Sprintf("- **Total Items:** %d\n\n", total))
-		if len(periodStrs) > 0 {
-			md.WriteString("## Reporting Periods\n\n")
-			for _, p := range periodStrs {
-				md.WriteString("- ")
-				md.WriteString(escapeDeclMarkdownBrackets(p))
-				md.WriteByte('\n')
-			}
-		} else if len(tblRows) > 0 {
-			md.WriteString(waveCommonBuildGFMTable(tblHeaders, tblRows))
-		}
-		doc := &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: strings.TrimSpace(md.String()),
-			Records:  records,
-			Total:    wave3FinIntPtr(total),
-			Returned: wave3FinIntPtr(len(records)),
-		}
-		if total > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
-			doc.NextCursor = strconv.Itoa(len(records))
-		}
-		return doc, true
-	}
-
-	if obj, isObj := parsed.(map[string]any); isObj {
-		keys := wave3FinSortedStringKeys(obj)
-		if len(keys) == 0 {
-			return nil, false
-		}
-		title := "FFIEC CDR Public Web Service Record"
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(title)
-		md.WriteString("\n\n")
-		rec := map[string]any{}
-		for _, k := range keys {
-			if val := wave3FinPlain(obj[k], 160); val != "" {
-				md.WriteString("- **")
-				md.WriteString(escapeDeclMarkdownBrackets(SanitizeSchemaPlainField(k, 60)))
-				md.WriteString(":** ")
-				md.WriteString(escapeDeclMarkdownBrackets(val))
-				md.WriteByte('\n')
-				rec[k] = val
-			}
-		}
-		if len(rec) == 0 {
-			return nil, false
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: strings.TrimSpace(md.String()),
-			Records:  []map[string]any{rec},
-			Total:    wave3FinIntPtr(1),
-			Returned: wave3FinIntPtr(1),
-		}, true
-	}
-	return nil, false
 }

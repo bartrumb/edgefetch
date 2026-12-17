@@ -108,9 +108,12 @@ func (m *Manager) verifySessionToken(raw string, now time.Time) (verifiedSession
 	sigKey, jtiKey := "sig:"+sha256B64URL(parts[2]), "jti:"+sha256B64URL(claims.JTI)
 	m.mu.Lock()
 	rev := m.st.RevokedSessions[sigKey] > nowMs || m.st.RevokedSessions[jtiKey] > nowMs
-	liveUser, hasUser := m.st.Users[claims.Sub]
 	m.mu.Unlock()
-	if rev || !hasUser || liveUser.Disabled || max(liveUser.SessionEpoch, 1) != max(claims.Epoch, 1) {
+	if rev {
+		return verifiedSession{}, false
+	}
+	liveUser, admitted := m.liveUser(claims.Sub)
+	if !admitted || max(liveUser.SessionEpoch, 1) != max(claims.Epoch, 1) {
 		return verifiedSession{}, false
 	}
 	return verifiedSession{

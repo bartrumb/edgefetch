@@ -1,0 +1,36 @@
+{
+  "adapterId": "opencorporates",
+  "mode": "twin",
+  "inputUrl": "https://api.opencorporates.com/v0.4/companies/us_de/3857729",
+  "expectedFetchUrl": "https://api.opencorporates.com/v0.4/companies/us_de/3857729",
+  "mockPayload": "{\"api_version\":\"0.4\",\"results\":{\"company\":{\"name\":\"DEMO CORPS HOLDINGS, LLC\",\"company_number\":\"3857729\",\"jurisdiction_code\":\"us_de\",\"incorporation_date\":\"2004-09-21\",\"company_type\":\"Limited Liability Company\",\"current_status\":\"Active\",\"registered_address_in_full\":\"1209 ORANGE ST, WILMINGTON, DE 19801\",\"opencorporates_url\":\"https://opencorporates.com/companies/us_de/3857729\"}}}",
+  "expectTitleIncludes": "DEMO CORPS HOLDINGS, LLC",
+  "expectMarkdownIncludes": [
+    "3857729",
+    "us_de",
+    "2004-09-21",
+    "Active"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-invalid-token",
+      "status": 401,
+      "payload": "{\"error\":{\"message\":\"Invalid Api Token. Please check your OpenCorporates account\"}}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"message\":\"Company not found\"}}"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1><p>OpenCorporates maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>OpenCorporates</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

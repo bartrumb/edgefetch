@@ -5,7 +5,7 @@ Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF a
 
 - **ID:** `constructor-io`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `ac.cnstrc.com`
@@ -18,8 +18,8 @@ Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `constructor-io` | host: `*.cnstrc.com`, `/search/{query}` \| host: `*.cnstrc.com`, `/v1/search/{query}` | `legacy/constructor_io` ([formatConstructorIOJSON](../../../wave2b_search_reviews_locators.go#L266-L370)) | Migrate me: `needs-primitive:currency-format` — Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
-| `html` | `constructor-io` | `*` | `legacy/constructor_io_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `twin` | `constructor-io` | host: `*.cnstrc.com`, `/search/{query}` \| host: `*.cnstrc.com`, `/v1/search/{query}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `constructor-io` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

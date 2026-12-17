@@ -1,0 +1,13 @@
+{
+  "adapterId": "regulations-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.regulations.gov/comment/FDA-2022-N-0001-0042",
+  "expectedFetchUrl": "https://api.regulations.gov/v4/comments/FDA-2022-N-0001-0042",
+  "mockPayload": "{\"data\": {\"id\": \"FDA-2022-N-0001-0042\", \"type\": \"comments\", \"links\": {\"self\": \"/v4/comments/FDA-2022-N-0001-0042\"}, \"attributes\": {\"agencyId\": \"FDA\", \"docketId\": \"FDA-2022-N-0001\", \"documentType\": \"Public Submission\", \"postedDate\": \"2022-03-04\", \"commentEndDate\": \"not a date\", \"openForComment\": \"false\", \"comment\": \"I support this rule. See [attached](javascript:alert(1)) and https://example.org/notes.\", \"fileFormats\": [{\"fileUrl\": \"https://downloads.regulations.gov/FDA-2022-N-0001-0042/attachment_1.pdf\", \"format\": \"pdf\"}, {\"fileUrl\": \"https://downloads.regulations.gov/FDA-2022-N-0001-0042/attachment_1.pdf\", \"format\": \"pdf\"}, {\"fileUrl\": \"/FDA-2022-N-0001-0042/attachment_2.docx\"}, {\"fileUrl\": \"javascript:alert(1)\", \"format\": \"html\"}, {\"format\": \"txt\"}, \"https://downloads.regulations.gov/not-an-object.pdf\", {\"fileUrl\": \"https://downloads.regulations.gov/FDA-2022-N-0001-0042/[x].htm\", \"format\": \"h[t]m\"}]}}}",
+  "expectTitleIncludes": "FDA-2022-N-0001-0042",
+  "expectMarkdownIncludes": [
+    "Public Submission",
+    "FDA-2022-N-0001",
+    "Attachments"
+  ]
+}

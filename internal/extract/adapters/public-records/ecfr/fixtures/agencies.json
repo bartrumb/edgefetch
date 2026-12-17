@@ -1,0 +1,12 @@
+{
+  "adapterId": "ecfr",
+  "mode": "twin",
+  "inputUrl": "https://www.ecfr.gov/api/admin/v1/agencies.json",
+  "expectedFetchUrl": "https://www.ecfr.gov/api/admin/v1/agencies.json",
+  "mockPayload": "{\"agencies\":[{\"name\":\"Consumer Product Safety Commission\",\"short_name\":\"CPSC\",\"slug\":\"consumer-product-safety-commission\"}]}",
+  "expectTitleIncludes": "eCFR Federal Agencies",
+  "expectMarkdownIncludes": [
+    "Consumer Product Safety Commission",
+    "CPSC"
+  ]
+}

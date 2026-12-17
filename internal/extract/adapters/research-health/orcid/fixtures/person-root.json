@@ -1,0 +1,18 @@
+{
+  "adapterId": "orcid",
+  "mode": "twin",
+  "inputUrl": "https://pub.orcid.org/v3.0/0000-0009-5555-6666/person",
+  "expectedFetchUrl": "https://pub.orcid.org/v3.0/0000-0009-5555-6666/person",
+  "mockPayload": "{\"name\":{\"given-names\":{\"value\":\"Casey\"},\"family-name\":null,\"credit-name\":null},\"biography\":{\"content\":\"Short synthetic biography.\"},\"researcher-urls\":{\"researcher-url\":[{\"url\":{\"value\":\"https://casey.example.net/\"}}]}}",
+  "expectTitleIncludes": "Casey",
+  "expectMarkdownIncludes": [
+    "Short synthetic biography."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-null-name",
+      "status": 404,
+      "payload": "{\"name\":null,\"biography\":null}"
+    }
+  ]
+}

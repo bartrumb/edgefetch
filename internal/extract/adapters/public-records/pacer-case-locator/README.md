@@ -5,7 +5,7 @@ Extracts public PACER informational and case-finder pages on pacer.uscourts.gov 
 
 - **ID:** `pacer-case-locator`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `pcl.uscourts.gov`, `pacer.uscourts.gov`, `ecf.dcd.uscourts.gov`, `pacer.login.uscourts.gov`
 
@@ -19,11 +19,12 @@ Extracts public PACER informational and case-finder pages on pacer.uscourts.gov 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `pacer-case-locator` | hosts: `pcl.uscourts.gov, pacer.uscourts.gov, ecf.dcd.uscourts.gov, pacer.login.uscourts.gov` | `legacy/pacer_case_locator_html` ([wave2UpgradedExtractPacerHTML](../../../wave2_upgraded_extractors.go#L1518-L1575)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `pacer-case-locator` | hosts: `pcl.uscourts.gov, pacer.uscourts.gov, ecf.dcd.uscourts.gov, pacer.login.uscourts.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/find-a-case.json`](./fixtures/find-a-case.json)
 
 ```bash
 npm --prefix hub run adapter:test -- pacer-case-locator

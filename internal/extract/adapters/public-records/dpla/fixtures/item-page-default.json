@@ -1,0 +1,42 @@
+{
+  "adapterId": "dpla",
+  "mode": "twin",
+  "inputUrl": "https://dp.la/item/c3e08f4945e5b7d26386942a4a7f24a2",
+  "expectedFetchUrl": "https://api.dp.la/v2/items/c3e08f4945e5b7d26386942a4a7f24a2",
+  "mockPayload": "{\"count\":1,\"start\":0,\"limit\":10,\"docs\":[{\"id\":\"c3e08f4945e5b7d26386942a4a7f24a2\",\"isShownAt\":\"https://digitalcollections.nypl.org/items/510d47df-24f4-a3d9-e040-e00a18064a99\",\"provider\":{\"name\":\"The New York Public Library\"},\"dataProvider\":\"The New York Public Library\",\"sourceResource\":{\"title\":[\"Kittens in basket\"],\"creator\":[\"Robert N. Dennis Collection\"],\"date\":[{\"displayDate\":\"1905\"}],\"type\":[\"image\"],\"description\":[\"Stereoscopic photograph of kittens in a wicker basket.\"]}}]}",
+  "expectTitleIncludes": "Kittens in basket",
+  "expectMarkdownIncludes": [
+    "Kittens in basket",
+    "Robert N. Dennis Collection",
+    "The New York Public Library"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not_found\",\"message\":\"Item not found\"}"
+    },
+    {
+      "name": "invalid-api-key-403",
+      "status": 403,
+      "payload": "{\"error\":\"invalid_api_key\",\"message\":\"Invalid or inactive API key.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://dp.la/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "aws-waf-challenge",
+      "status": 202,
+      "payload": "<html><head><title>Challenge</title></head><body><noscript>Enable JavaScript to complete security verification.</noscript><script src=\"challenge.js\"></script></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>DPLA</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.avature.net/careers/SearchJobs/engineering",
+  "mockPayload": "<!doctype html><html><head><title>Built In | Acme Data Careers - Remote Roles</title></head><body><main><h1>Engineering</h1><ul><li><a href=\"/careers/JobDetail/Data-Engineer/7001\">Data Engineer</a></li><li><a href=\"/careers/JobDetail/Analytics/7002\">Analytics &amp; Insights Lead</a></li><li><a href=\"/careers/JobDetail/x/7003\">Job Details</a></li><li><a href=\"https://acme.avature.net/careers/JOBDETAIL/ML/7004\"><span>Machine Learning</span> <span>Engineer</span></a></li><li><a href=\"/careers/Login\">Sign in</a></li></ul></main></body></html>",
+  "expectTitleIncludes": "Acme Data Careers",
+  "expectMarkdownIncludes": [
+    "Data Engineer",
+    "Machine Learning Engineer"
+  ],
+  "negativeCases": [
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

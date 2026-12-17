@@ -1,0 +1,12 @@
+{
+  "adapterId": "setlist-lastfm",
+  "mode": "twin",
+  "inputUrl": "https://api.setlist.fm/rest/1.0/setlist/3ba45068",
+  "expectedFetchUrl": "https://api.setlist.fm/rest/1.0/setlist/3ba45068",
+  "mockPayload": "{\"id\":\"3ba45068\",\"eventDate\":\"23-09-2023\",\"url\":\"https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html\",\"artist\":{\"mbid\":\"x\",\"name\":\"Motionless In White\"},\"venue\":{\"name\":\"Mobile Civic Center [Arena]\",\"city\":{\"name\":\"Mobile\"}},\"tour\":{\"name\":\"Scoring the End of the World Tour\"},\"sets\":{\"set\":[{\"song\":[{\"name\":\"Meltdown\"},{\"name\":\"\"},\"not-a-song\",{\"name\":\"Sign of Life\",\"info\":\"x\"},null]},\"not-a-set\",{\"name\":\"Encore\",\"encore\":1,\"song\":[{\"name\":\"Eternally Yours\"},{\"tape\":true},{\"name\":\"<b>Ritual</b>\"}]},{\"name\":\"\",\"song\":{\"name\":\"Lone Object Song\"}},{\"name\":\"Encore 2\",\"song\":[]}]}}",
+  "expectTitleIncludes": "Motionless In White at Mobile Civic Center",
+  "expectMarkdownIncludes": [
+    "## Setlist",
+    "| 3 | Encore | Eternally Yours |"
+  ]
+}

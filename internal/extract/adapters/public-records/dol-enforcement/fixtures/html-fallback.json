@@ -1,0 +1,23 @@
+{
+  "adapterId": "dol-enforcement",
+  "mode": "html",
+  "inputUrl": "https://www.dol.gov/agencies/whd/data",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Wage and Hour Division Data | U.S. Department of Labor</title><meta name=\"description\" content=\"U.S. Department of Labor Wage and Hour Division enforcement datasets and compliance statistics.\"></head><body><main id=\"main-content\"><h1>Wage and Hour Division Enforcement Data</h1><p>Explore Fair Labor Standards Act back wages, civil money penalties, and enforcement case records published by the U.S. Department of Labor across regional offices.</p><p><a href=\"https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=10\">WHD Enforcement JSON Dataset</a> | <a href=\"https://www.dol.gov/agencies/whd/data/enforcement.csv\">Download WHD CSV</a></p></main></body></html>",
+  "expectTitleIncludes": "Wage and Hour Division Enforcement Data",
+  "expectMarkdownIncludes": [
+    "U.S. Department of Labor",
+    "WHD Enforcement JSON Dataset"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-react-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title></title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found | U.S. Department of Labor</title></head><body><h1>Page Not Found</h1></body></html>"
+    }
+  ]
+}

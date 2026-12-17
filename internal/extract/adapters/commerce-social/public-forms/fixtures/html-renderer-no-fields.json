@@ -1,0 +1,11 @@
+{
+  "adapterId": "public-forms",
+  "mode": "html",
+  "inputUrl": "https://www.typeform.com/to/Pp55Rr66",
+  "mockPayload": "<!doctype html><html><head><title>Quick Poll</title></head><body><main><p>Answer one quick question about our new opening hours.</p></main><script>var rendererData = {\"form\":{\"id\":\"Pp55Rr66\",\"title\":\"Quick Poll\",\"type\":\"quiz\",\"fields\":[{\"type\":\"statement\"}]}};</script></body></html>",
+  "expectTitleIncludes": "Quick Poll",
+  "expectMarkdownIncludes": [
+    "# Quick Poll",
+    "**Type**: quiz"
+  ]
+}

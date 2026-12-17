@@ -113,7 +113,7 @@ func TestWave3GovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 	if tm, ok := wave3GovResolveManifest(t, ods, "https://public.opendatasoft.com/explore/assets/geonames-all-cities-with-a-population-1000/"); ok || tm != nil {
 		t.Fatalf("opendatasoft must NOT rewrite HTML /explore/assets/ to /api/: %+v", tm)
 	}
-	if tm, ok := wave3GovResolveManifest(t, ods, "https://data.townofcary.org/api/explore/v2.1/catalog/datasets?limit=3"); !ok || tm.ExtractMode() != "opendatasoft_dataset_json" {
+	if tm, ok := wave3GovResolveManifest(t, ods, "https://data.townofcary.org/api/explore/v2.1/catalog/datasets?limit=3"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("opendatasoft direct API route failed: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -130,6 +130,15 @@ func TestWave3GovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 	}
 	if tm, ok := wave3GovResolveManifest(t, cc, "https://mauicounty.portal.civicclerk.com/event/1023/overview"); !ok || tm.FetchURL != "https://mauicounty.api.civicclerk.com/v1/Events/1023" {
 		t.Fatalf("civicclerk event twin mismatch: ok=%v tm=%+v", ok, tm)
+	}
+	// The dsl: 2 events-list spec drops unpublished events, so a page holding
+	// only unpublished events must not render (legacy civicclerk_json parity).
+	// This lives here rather than as a fixture negativeCase: the hub's
+	// raw-payload content classifier rightly reads a named event as active.
+	if tm, ok := wave3GovResolveManifest(t, cc, "https://mauicounty.portal.civicclerk.com/events"); !ok || tm.route.DSLV2 == nil {
+		t.Fatalf("civicclerk events list must resolve to a dslV2 spec: ok=%v tm=%+v", ok, tm)
+	} else if doc, ok := tm.Format(`{"value":[{"id":1,"eventName":"Hidden","isPublished":false}]}`); ok {
+		t.Fatalf("civicclerk events list rendered an only-unpublished page: %+v", doc)
 	}
 
 	// #213 arcgis-hub sparse fields[datasets] defaultQueryParams & 4 MiB maxBytes
@@ -173,12 +182,12 @@ func TestWave3GovHTMLExtractorsAndGuardrails(t *testing.T) {
 
 	// 1. #201 CivicPlus DocumentCenter & CivicAlerts HTML delta on civicplus_agenda_html
 	cpDocHTML := `<!doctype html><html><head><title>Document Center • Brownwood, TX • CivicEngage</title></head><body><div data-cpRole="structuralContainer"><h1>Document Center</h1><a href="/DocumentCenter/View/9988/Budget-FY27">FY27 Adopted Budget Packet</a></div></body></html>`
-	cpRes := Round2RunHTML("civicplus_agenda_html", cpDocHTML, "https://www.brownwoodtexas.gov/DocumentCenter", "civicplus")
+	cpRes := ApplyAdapterDSLV2HTML("civicplus", cpDocHTML, "https://www.brownwoodtexas.gov/DocumentCenter")
 	if cpRes == nil || !strings.Contains(cpRes.Markdown, "FY27 Adopted Budget Packet") {
 		t.Fatalf("civicplus_agenda_html DocumentCenter failed: res=%+v", cpRes)
 	}
 	cpAlertsHTML := `<!doctype html><html><head><title>CivicAlerts • Springfield, MO • CivicEngage</title></head><body><div data-cpRole="structuralContainer"><h1>CivicAlerts</h1><a href="/CivicAlerts.aspx?AID=412">Winter Weather Advisory</a></div></body></html>`
-	cpAlertRes := Round2RunHTML("civicplus_agenda_html", cpAlertsHTML, "https://www.springfieldmo.gov/CivicAlerts.aspx", "civicplus")
+	cpAlertRes := ApplyAdapterDSLV2HTML("civicplus", cpAlertsHTML, "https://www.springfieldmo.gov/CivicAlerts.aspx")
 	if cpAlertRes == nil || !strings.Contains(cpAlertRes.Markdown, "Winter Weather Advisory") {
 		t.Fatalf("civicplus_agenda_html CivicAlerts failed: res=%+v", cpAlertRes)
 	}
@@ -207,7 +216,7 @@ func TestWave3GovHTMLExtractorsAndGuardrails(t *testing.T) {
 
 	// 5. #208 Laserfiche WebLink missing-repo CookieCheck error guidance
 	lfMissing := `<!doctype html><html><head><title>STR_ERROR_PAGE_TITLE</title></head><body><p id="ErrorMsg">INDEX_COOKIE_WARNING</p></body></html>`
-	if lfRes := Round2RunHTML("laserfiche_missing_repo_html", lfMissing, "https://records.hawaiicounty.gov/WebLink/DocView.aspx?id=991357&dbid=1&cr=1", "laserfiche-weblink"); lfRes == nil || !strings.Contains(lfRes.Markdown, "repo=") {
+	if lfRes := ApplyAdapterDSLV2HTML("laserfiche-weblink", lfMissing, "https://records.hawaiicounty.gov/WebLink/DocView.aspx?id=991357&dbid=1&cr=1"); lfRes == nil || !strings.Contains(lfRes.Markdown, "repo=") {
 		t.Fatalf("laserfiche_missing_repo_html failed: res=%+v", lfRes)
 	}
 
@@ -287,10 +296,7 @@ func TestWave3GovJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("civicclerk_json failed: ok=%v raw=%s", okCC, rawCC)
 	}
 
-	// 2. #206 PrimeGov, #210 EnerGov, #211 OpenGov JSON
-	if rawPG, okPG := FormatWave3GovJSONMode("primegov_json", []byte(`[{"id":1,"title":"City Council","dateTime":"2026-12-08T09:00:00","committeeName":"Council"}]`), nil, "https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings"); !okPG || !strings.Contains(rawPG, "City Council") {
-		t.Fatalf("primegov_json failed: ok=%v raw=%s", okPG, rawPG)
-	}
+	// 2. #210 EnerGov, #211 OpenGov JSON (#206 PrimeGov JSON is `dsl: 2`, covered by the batch-1 goldens)
 	if rawEGJ, okEGJ := FormatWave3GovJSONMode("tyler_energov_json", []byte(`{"Result":{"Entities":[{"CaseNumber":"BLDR-2026-0412","CaseType":"Building","CaseStatus":"Issued","AddressDisplay":"1015 Cultural Park Blvd"}]}}`), nil, "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/permits"); !okEGJ || !strings.Contains(rawEGJ, "BLDR-2026-0412") {
 		t.Fatalf("tyler_energov_json failed: ok=%v raw=%s", okEGJ, rawEGJ)
 	}

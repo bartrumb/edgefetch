@@ -5,7 +5,7 @@ Extracts multi-file GitHub Gist code blocks with fenced language tags and render
 
 - **ID:** `github-gist`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `gist.github.com`
 
@@ -17,11 +17,11 @@ Extracts multi-file GitHub Gist code blocks with fenced language tags and render
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `github-gist` | `*` | `legacy/gist_files` ([runGistExtractorDeclHTML](../../../declarative_html.go#L1574-L1622)) | Migrate me: `needs-primitive:html-select-all` — Iterates multi-file GitHub Gist .file-box containers with per-filename language fence inference and raw link extraction. |
+| `html` | `github-gist` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/code-and-notes.json`](./fixtures/code-and-notes.json)
 
 ```bash
 npm --prefix hub run adapter:test -- github-gist

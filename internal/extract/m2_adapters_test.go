@@ -19,7 +19,7 @@ func TestM2AllTwelveManifestsRegisteredAndValid(t *testing.T) {
 	if err := dec.Decode(&bundle); err != nil {
 		t.Fatalf("Decode compiled.json: %v", err)
 	}
-	if err := ValidateDeclarativeManifests(bundle.Manifests); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(bundle.Manifests); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 
@@ -211,9 +211,9 @@ func TestM2Tier3AndTier4AdaptersResolutionAndFormatting(t *testing.T) {
 	if !ok || ngTwin.FetchURL != "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/index.json" {
 		t.Fatalf("unexpected nuget-gallery match: ok=%v twin=%+v", ok, ngTwin)
 	}
-	ngInlined := `{"items":[{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/page/1.json","count":1,"lower":"12.0.1","upper":"12.0.1","items":[{"catalogEntry":{"id":"Newtonsoft.Json","version":"12.0.1","description":"Old","listed":true}}]},{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/page/2.json","count":1,"lower":"13.0.3","upper":"13.0.3","items":[{"catalogEntry":{"id":"Newtonsoft.Json","version":"13.0.3","description":"Popular high-performance JSON framework for .NET","authors":"James Newton-King","licenseExpression":"MIT","projectUrl":"https://www.newtonsoft.com/json","published":"2023-03-08T07:42:00Z","listed":true,"dependencyGroups":[{"targetFramework":"net6.0","dependencies":[{"id":"System.Runtime","range":"[4.3.0, )"}]}]}}]}]}`
+	ngInlined := `{"items":[{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/page/1.json","count":1,"lower":"12.0.1","upper":"12.0.1","items":[{"catalogEntry":{"id":"Newtonsoft.Json","version":"12.0.1","description":"Old","listed":true}}]},{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/page/2.json","count":1,"lower":"13.0.3","upper":"13.0.3","items":[{"catalogEntry":{"id":"Newtonsoft.Json","version":"13.0.3","description":"Popular high-performance JSON framework for .NET","authors":"Author One","licenseExpression":"MIT","projectUrl":"https://www.newtonsoft.com/json","published":"2023-03-08T07:42:00Z","listed":true,"dependencyGroups":[{"targetFramework":"net6.0","dependencies":[{"id":"System.Runtime","range":"[4.3.0, )"}]}]}}]}]}`
 	ngInlinedDoc, ok := ngTwin.Format(ngInlined)
-	if !ok || !strings.Contains(ngInlinedDoc.Title, "13.0.3") || !strings.Contains(ngInlinedDoc.Markdown, "James Newton-King") || !strings.Contains(ngInlinedDoc.Markdown, "System.Runtime") {
+	if !ok || !strings.Contains(ngInlinedDoc.Title, "13.0.3") || !strings.Contains(ngInlinedDoc.Markdown, "Author One") || !strings.Contains(ngInlinedDoc.Markdown, "System.Runtime") {
 		t.Fatalf("unexpected nuget inlined output: %+v", ngInlinedDoc)
 	}
 	ngUninlined := `{"items":[{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/0.1.0/2.0.0.json","@type":"catalog:CatalogPage","count":64,"lower":"0.1.0","upper":"2.0.0"},{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/2.0.1/4.2.0.json","@type":"catalog:CatalogPage","count":64,"lower":"2.0.1","upper":"4.2.0"}]}`
@@ -375,5 +375,33 @@ func TestM2RegressionFixesChallengerRound1(t *testing.T) {
 	hbJqDoc, ok := hbJq.Format(`{"name":"jq","desc":"Lightweight and flexible command-line JSON processor"}`)
 	if !ok || hbJqDoc.Title != "jq (Homebrew Formula)" {
 		t.Fatalf("expected fullName fallback to name -> 'jq (Homebrew Formula)', got ok=%v doc=%+v", ok, hbJqDoc)
+	}
+}
+
+// Production traces: the app asked this API by title, manufacturer and date, and every request was refused as unfiltered.
+func TestCpscRecallGuardAcceptsTheFiltersTheAPIApplies(t *testing.T) {
+	const base = "https://www.saferproducts.gov/RestWebServices/Recall?format=json"
+	for _, q := range []string{"&RecallTitle=shimano", "&Manufacturer=Giant%20Bicycle", "&RecallDateStart=2026-11-01",
+		"&ProductName=e-bike&RecallDateStart=2020-01-01", "&upc=012345678905", "&Hazard=fire%2C+burn", "&ProductType=a&RecallTitle=bike"} {
+		if blocked, msg := CheckUnboundedTwinEndpointGuard(base + q); blocked {
+			t.Errorf("%s refused: %s", q, msg)
+		}
+	}
+	for _, q := range []string{"", "&RecallTitle=", "&RecallHeading=bike", "&Units=5", "&RecallNumber=bad!&RecallTitle=bike"} {
+		if blocked, msg := CheckUnboundedTwinEndpointGuard(base + q); !blocked || !strings.Contains(msg, "RecallTitle") {
+			t.Errorf("%q: blocked = %v, message %q", q, blocked, msg)
+		}
+	}
+}
+
+func TestBoschErrorCodeLongPath(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://help.bosch-ebike.com/en/help-center/errorcodes/error/6A0004": "https://help.bosch-ebike.com/v2/error_code?externalID=6A0004&languageId=en",
+		"https://help.bosch-ebike.com/us/help-center/errorcodes/error/531":    "https://help.bosch-ebike.com/v2/error_code?externalID=531&languageId=en",
+		"https://help.bosch-ebike.com/#/help-center/errorcodes/error/440":     "https://help.bosch-ebike.com/v2/error_code?externalID=440&languageId=en",
+	} {
+		if twin, ok := ResolveDeclarativeTwin(in); !ok || twin.FetchURL != want {
+			t.Errorf("%s -> ok=%v %+v", in, ok, twin)
+		}
 	}
 }

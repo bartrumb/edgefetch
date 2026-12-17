@@ -1,0 +1,14 @@
+{
+  "adapterId": "nasa-apis",
+  "mode": "twin",
+  "inputUrl": "https://images-api.nasa.gov/search?q=apollo+11&page_size=2",
+  "expectedFetchUrl": "https://images-api.nasa.gov/search?q=apollo+11&page_size=2",
+  "mockPayload": "{\"collection\":{\"metadata\":{\"total_hits\":128},\"items\":[{\"href\":\"https://images-assets.nasa.gov/image/as11-40-5874/collection.json\",\"data\":[{\"nasa_id\":\"as11-40-5874\",\"title\":\"Apollo 11 Lunar Module Eagle\",\"media_type\":\"image\",\"center\":\"JSC\",\"date_created\":\"1969-07-20T20:17:40Z\"}]}]}}",
+  "expectTitleIncludes": "NASA Image & Video Library Search",
+  "expectMarkdownIncludes": [
+    "as11-40-5874",
+    "Apollo 11 Lunar Module Eagle",
+    "1 of 128 results"
+  ],
+  "negativeCases": []
+}

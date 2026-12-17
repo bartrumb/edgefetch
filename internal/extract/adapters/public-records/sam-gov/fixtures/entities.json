@@ -1,0 +1,20 @@
+{
+  "adapterId": "sam-gov",
+  "mode": "twin",
+  "inputUrl": "https://sam.gov/opp/sam-opp-75004/view",
+  "expectedFetchUrl": "https://api.sam.gov/opportunities/v2/search?noticeid=sam-opp-75004",
+  "mockPayload": "{\"totalRecords\":3,\"entityData\":[{\"entityRegistration\":{\"ueiSAM\":\"ABCDEF123456\",\"legalBusinessName\":\"Acme [Federal] Services LLC\",\"cageCode\":\"1A2B3\",\"registrationStatus\":\"Active\",\"registrationExpirationDate\":\"2027-03-01\"}},{\"ueiSAM\":\"ZZZZ99999999\",\"legalBusinessName\":\"Flat Shape Corp\"}]}",
+  "expectTitleIncludes": "SAM.gov Entity Registrations",
+  "expectMarkdownIncludes": [
+    "ABCDEF123456",
+    "Flat Shape Corp",
+    "1A2B3"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-entity-data",
+      "status": 200,
+      "payload": "{\"totalRecords\":0,\"entityData\":[]}"
+    }
+  ]
+}

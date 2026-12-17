@@ -1,6 +1,6 @@
 {
   "name": "edgefetch-hub",
-  "version": "2.8.44",
+  "version": "2.8.70",
   "private": true,
   "license": "FSL-1.1-MIT",
   "description": "Cloudflare Hibernating WebSocket Durable Object coordinator, /admin Control Center, and Self-Hosted OAuth 2.1 /mcp server for EdgeFetch.",
@@ -11,7 +11,8 @@
     "psl:update": "node scripts/update-psl.mjs",
     "psl:check": "node scripts/update-psl.mjs --check",
     "wasm:build": "node scripts/build-wasm.mjs",
-    "wasm:check-budget": "node scripts/check-wasm-startup-memory.mjs",
+    "wasm:check-budget": "node scripts/check-wasm-startup-memory.mjs && node scripts/check-wasm-first-hit-memory.mjs",
+    "bundle:check-budget": "node scripts/check-bundle-size.mjs",
     "type-check": "node scripts/compile-manifests.mjs && node scripts/compile-search-providers.mjs && node scripts/build-wasm.mjs && tsc --noEmit -p tsconfig.json",
     "test": "node scripts/run-tests.mjs",
     "test:coverage": "node scripts/run-tests.mjs --coverage --include-sdk",
@@ -36,16 +37,16 @@
     }
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261129.1",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "esbuild": "^0.28.2",
     "htmlparser2": "12.0.0",
     "miniflare": "5.20261117.0-beta",
     "typescript": "^7.0.2",
-    "wrangler": "^4.169.1",
+    "wrangler": "^4.171.0",
     "yaml": "2.9.1"
   },
   "dependencies": {
-    "jose": "6.2.18",
+    "jose": "6.3.0",
     "oauth4webapi": "3.8.9"
   }
 }

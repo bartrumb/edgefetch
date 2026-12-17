@@ -5,7 +5,7 @@ Extracts Big Cartel /products.json catalogs and /product/{slug}.js product twins
 
 - **ID:** `big-cartel`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `shop.bigcartel.com`
@@ -19,13 +19,15 @@ Extracts Big Cartel /products.json catalogs and /product/{slug}.js product twins
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `big-cartel#twin-0` | hosts: `shop.bigcartel.com`, equals: `/products.json` \| host: `*.bigcartel.com`, equals: `/products.json` | `legacy/big_cartel_json` ([FormatBigCartelJSON](../../../../catalog/wave2b_commerce.go#L672-L894)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture). |
-| `twin` | `big-cartel#twin-1` | `/product/{slug}` | `legacy/big_cartel_json` ([FormatBigCartelJSON](../../../../catalog/wave2b_commerce.go#L672-L894)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture). |
-| `html` | `big-cartel` | `*` | `legacy/big_cartel_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Big Cartel storefront HTML engine with product option matrix extraction. |
+| `twin` | `big-cartel#twin-0` | hosts: `shop.bigcartel.com`, equals: `/products.json` \| host: `*.bigcartel.com`, equals: `/products.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `big-cartel#twin-1` | `/product/{slug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `big-cartel` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/catalog.json`](./fixtures/catalog.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-image-list.json`](./fixtures/product-page-image-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- big-cartel

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -46,11 +47,17 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		htmlRoutes += len(m.HTMLRoutes)
 	}
 
-	if twinRoutes != 695 {
-		t.Fatalf("expected 695 twin routes in compiled.json, got %d", twinRoutes)
+	// 698 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin (v2.8.45 live-bench #8)
+	// + ecfr's /current/ section and part routes. 699 = + federal-register's /api/v1/documents.json search route
+	// (v2.8.68 production check: searches came back as raw JSON).
+	// 698 = - ukg-paylocity-dover's board-to-feed upgrade (the feed is not keyed by the board's guid).
+	if twinRoutes != 698 {
+		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
 	}
-	if htmlRoutes != 425 {
-		t.Fatalf("expected 425 htmlRoutes in compiled.json, got %d", htmlRoutes)
+	// 427 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
+	// + college-scorecard's /school/ profile route (the page is a script shell; v2.8.68 production check).
+	if htmlRoutes != 427 {
+		t.Fatalf("expected 427 htmlRoutes in compiled.json, got %d", htmlRoutes)
 	}
 
 	// Compare every exampleUrls entry across all 491 adapters against the v2.8.42 compiled.json match order.
@@ -111,8 +118,49 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		}
 	}
 
+	// Reviewed, intentional match changes since v2.8.42: example URL -> the winning twin adapter it must now resolve to.
+	// Every other example URL must still match exactly as it did in v2.8.42.
+	intendedTwinChanges := map[string]string{
+		"https://reverb.com/marketplace?query=fender+stratocaster":            "reverb", // v2.8.45 #8: new marketplace search twin
+		"https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle": "neogov", // /careers/{agency}/rss was retired upstream
+		"https://www.governmentjobs.com/careers/lacounty":                     "neogov", // the careers page loads its jobs by script
+		"https://www.schooljobs.com/careers/lausd":                            "neogov",
+		// v2.8.68 production check: a Federal Register search came back as raw JSON; the new search route lists it.
+		"https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3": "federal-register",
+	}
+	// Reviewed twin removals since v2.8.42: these example URLs must now resolve to no twin; the rest of the match is
+	// unchanged.
+	intendedNoTwin := map[string]bool{
+		// v2.8.69 production check: the board's guid is not the feed's key (HTTP 500), and the page lists every job.
+		"https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f": true,
+	}
+	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
+	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.
+	intendedHTMLChainPrefix := map[string][]string{
+		// v2.8.50 live validation: misskey.io disallows /api in robots.txt, so the note twin never runs and the new
+		// fediverse-pack-misskey-note meta route matches ahead of the generic fediverse-pack HTML route.
+		"https://misskey.io/notes/au4n1wud00cl0t3s": {"fediverse-pack", "fediverse-pack"},
+		// v2.8.68 production check: a College Scorecard school profile is a script shell, so the new /school/ route
+		// (school name and keyed API pointer) matches ahead of the generic college-scorecard HTML route.
+		"https://collegescorecard.ed.gov/school/?166027-Harvard-University": {"college-scorecard", "college-scorecard"},
+	}
+
+	// Reviewed changes of an adapter's own example hosts since v2.8.42: example URL -> its host candidates now. The listed
+	// adapters move to or from the front of the HTML chain; nothing else about the match may change.
+	intendedHostCandidates := map[string][]string{
+		"https://learn.openapis.org/":  nil,                  // a guide, not an API reference: api-docs-portals no longer reads it
+		"https://petstore.swagger.io/": {"api-docs-portals"}, // the new Swagger UI example
+	}
+
 	var changed []string
 	for _, exURL := range exampleURLs {
+		if wantTwin, ok := intendedTwinChanges[exURL]; ok {
+			repCur, errCur := whereAdapterByURL(exURL, regCur, idx, opts)
+			if errCur != nil || repCur.WinningTwin == nil || repCur.WinningTwin.AdapterID != wantTwin {
+				changed = append(changed, exURL+": intended winningTwin "+wantTwin+" not resolved")
+			}
+			continue
+		}
 		repV42, errV42 := whereAdapterByURL(exURL, regV42, idx, opts)
 		repCur, errCur := whereAdapterByURL(exURL, regCur, idx, opts)
 		if (errV42 != nil) != (errCur != nil) {
@@ -151,6 +199,33 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 			}
 		}
 
+		if intendedNoTwin[exURL] {
+			if twinCur != "" {
+				changed = append(changed, exURL+": intended no winningTwin, got "+twinCur)
+			}
+			twinV42 = twinCur
+		}
+		if want, ok := intendedHostCandidates[exURL]; ok {
+			if !slices.Equal(hostsCur, want) || twinV42 != twinCur {
+				changed = append(changed, exURL+": intended hostCandidates "+strings.Join(want, "->")+" not resolved: "+strings.Join(hostsCur, "->"))
+			}
+			moved := func(id string) bool { return slices.Contains(hostsV42, id) || slices.Contains(hostsCur, id) }
+			htmlV42, htmlCur = slices.DeleteFunc(htmlV42, moved), slices.DeleteFunc(htmlCur, moved)
+			hostsV42 = hostsCur
+		}
+		if prefix, ok := intendedHTMLChainPrefix[exURL]; ok {
+			// The where-report chain is capped, so compare the shared overlap after the new leading route.
+			okChain := len(htmlV42) > 0 && len(htmlCur) >= len(prefix) && reflect.DeepEqual(htmlCur[:len(prefix)], prefix)
+			if okChain {
+				tail, want := htmlCur[len(prefix):], htmlV42[1:]
+				n := min(len(tail), len(want))
+				okChain = reflect.DeepEqual(tail[:n], want[:n])
+			}
+			if !okChain {
+				changed = append(changed, exURL+": intended htmlChain prefix "+strings.Join(prefix, "->")+" not resolved: "+strings.Join(htmlCur, "->"))
+			}
+			htmlCur = htmlV42
+		}
 		if !reflect.DeepEqual(hostsV42, hostsCur) || twinV42 != twinCur || !reflect.DeepEqual(htmlV42, htmlCur) {
 			changed = append(changed,
 				exURL+": hostCandidates "+strings.Join(hostsV42, "->")+" vs "+strings.Join(hostsCur, "->")+

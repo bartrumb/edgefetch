@@ -11,6 +11,98 @@ auth_mode: pub
 exampleUrls:
   - "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/debt-to-the-penny"
   - "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?page[size]=1"
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard: { rejectJsonError: true }
+  variants:
+    # Dataset rows: P7 autoColumns picks the meta.labels keys the first row has (record_date first), else
+    # every first-row key; at most 6 columns, headers from the labels.
+    - when: { isArray: data }
+      extract:
+        vars:
+          # Title slug: the last URL path segment without a file extension, unless it is a generic word,
+          # shorter than 3 characters or has no letter; `-` and `_` become spaces. Falls back to the host.
+          slugSeg:
+            urlPathSegment: -1
+            steps:
+              - { op: regex, mode: replace, pattern: '(?i)\.(html?|json|xml)$', to: "" }
+              - op: when
+                when: { op: notIn, ignoreCase: true, values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ] }
+                else: ""
+              - { op: regex, pattern: "[A-Za-z]" }
+              - { op: regex, pattern: "^.{3}" }
+              - { op: replaceLiteral, from: "-", to: " " }
+              - { op: replaceLiteral, from: "_", to: " " }
+              - { op: regex, mode: replace, pattern: '\s+', to: " " }
+              - { op: trim }
+              - { op: truncate, maxChars: 160 }
+              - { op: trim }
+          slug: { coalesceVars: [ slugSeg ], fallbackTemplate: "{host}" }
+          debtSlug: { template: "{slug}", steps: [ { op: lookup, ignoreCase: true, map: { "debt to penny": "1", "debt to the penny": "1" }, default: "" } ] }
+          datasetTitle:
+            template: "U.S. Treasury Fiscal Data — {slug}"
+            whenVars: [ slug ]
+            steps: [ { op: when, when: { var: debtSlug, op: truthy, not: true }, else: "" } ]
+          urlHasDebt: { template: "{requestUrl}", steps: [ { op: when, when: { op: contains, value: debt, ignoreCase: true }, then: "1", else: "" } ] }
+          debtTitle: { literal: "U.S. Treasury Debt to the Penny", whenVars: [ urlHasDebt ] }
+          pageTitle: { coalesceVars: [ datasetTitle, debtTitle ], default: "U.S. Treasury Fiscal Data" }
+          published: { paths: [ data.0.record_date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+          metaTotal: { paths: [ meta.total-count ] }
+          dataLen: { lenOf: data }
+          total: { steps: [ { op: math, fn: max, args: [ "{metaTotal}", "{dataLen}" ] } ] }
+        emit:
+          titleTemplate: "{pageTitle}"
+          publishedTimeVar: published
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Dataset Records
+              arrayPath: data
+              limit: 25
+              failIfEmptyRows: true
+              autoColumns:
+                from: labels
+                labelsPath: meta.labels
+                pinFirst: [ record_date ]
+                # Every dataset repeats the record date's parts and a source line number. Labels are a map read in
+                # key order, so those columns sorted ahead of the figures (debt_to_penny lost its total).
+                exclude: { prefixes: [ record_calendar_, record_fiscal_ ], keys: [ src_line_nbr ] }
+                fallback: { from: firstRowKeys, exclude: { prefixes: [ record_calendar_, record_fiscal_ ], keys: [ src_line_nbr ] } }
+                maxCols: 6
+                headerMaxChars: 64
+                cellMaxChars: 160
+                records: { keys: columns, maxChars: 160 }
+              recordFields: { source: treasury-fiscal-data }
+          pagination: { totalVar: total, cursorMode: offset }
+    # A canonical { id, title, summary, updatedAt } object without `data`.
+    - when: { hasPath: title }
+      extract:
+        guard: { rejectJsonError: true, requireVars: [ recId, recTitle ] }
+        vars:
+          recId: { paths: [ id ], steps: [ { op: stripTags } ], trim: true, sliceMax: 120 }
+          recTitle: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 256 }
+          summary: { paths: [ summary ], steps: [ { op: stripTags } ], trim: true, sliceMax: 1000 }
+          summaryShort: { template: "{summary}", trim: true, sliceMax: 280 }
+          updated: { paths: [ updatedAt ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+        emit:
+          titleTemplate: "{recTitle}"
+          descriptionVar: summaryShort
+          publishedTimeVar: updated
+          bullets:
+            - { label: Record ID, template: "`{recId}`" }
+            - { label: Updated, template: "{updated}", whenVar: updated }
+          bodyVar: summary
+          linkTemplates: [ "{requestUrl}" ]
+          recordFields:
+            source: treasury-fiscal-data
+            id: "{recId}"
+            title: "{recTitle}"
+            summary: "{summary}"
+            updatedAt: "{updated}"
+            url: "{requestUrl}"
+          pagination: { defaultTotal: 1 }
 
 routes:
   - match:
@@ -23,8 +115,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/treasury_fiscal_json
-    justification: "Dynamically derives table column keys and human-readable headers from runtime meta.labels dictionary with record_date priority sorting."
 
   - match:
       hosts:
@@ -36,8 +126,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/treasury_fiscal_json
-    justification: "Dynamically derives table column keys and human-readable headers from runtime meta.labels dictionary with record_date priority sorting."
 
 htmlRoutes:
   - id: treasury-fiscal-data
@@ -45,5 +133,48 @@ htmlRoutes:
       hosts:
         - fiscaldata.treasury.gov
       exactSegments: false
-    uses: legacy/treasury_fiscal_html
-    justification: "Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Grants.gov, and IRS TEOS."
+    mode: dsl_v2
+    # Was legacy/treasury_fiscal_html (the shared money / gov portal fallback): h1 > og:title > <title> (a negative or
+    # error-separator title rejects), up to 20 sorted <dl> facts, og:description > description and up to
+    # 8 paragraphs of 20+ characters; one record and link for the page.
+    dslV2:
+      defaults:
+        source:
+          kind: html
+          html:
+            dlKv: { dl: { css: dl } }
+            selectAll: { paras: { css: "main p, article p, section p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } } }
+        collections:
+          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, limit: 8 }
+          facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 20 }
+        vars:
+          h1: { cssText: [ "h1" ], sliceMax: 240 }
+          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
+          docTitle: { cssText: [ "title" ], sliceMax: 240 }
+          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+          # The chosen title and the <title> element (each line) must not read as an error, block or
+          # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+          titleChk:
+            template: "{title}\n{docTitle}"
+            steps:
+              - { op: rejectNegativeTitle }
+          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 800 }
+          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+          factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+          content: { coalesceVars: [ factCount, paraCount, desc ] }
+          one: { literal: "1" }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          sections:
+            - { arrayPath: facts, itemVars: { v: { paths: [ value ], sliceMax: 300 } }, itemTemplate: "**{key}**: {v}" }
+            - { textVar: desc }
+            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 800 } }, itemBlockTemplate: "{para}" }
+          recordFields: { source: treasury-fiscal-data, title: "{title}", url: "{requestUrl}" }
+          linkTemplates: [ "{requestUrl}" ]
+          pagination: { totalVar: one, returnedVar: one }
+      variants:
+        - { when: { urlContains: "/error.aspx" }, extract: { guard: { never: true } } }
+        - when: { probeContains: [ "<" ] }
+          extract:
+            guard: { rejectNegativeShell: true, rejectWafProbe: true, requireVars: [ title, titleChk, content ] }

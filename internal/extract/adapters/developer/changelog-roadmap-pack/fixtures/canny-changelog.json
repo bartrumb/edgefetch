@@ -1,0 +1,20 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "html",
+  "inputUrl": "https://example.canny.io/changelog",
+  "mockPayload": "<!doctype html><html><head><title>Changelog | Example</title></head><body><div id=\"content\"><div class=\"subdomainContainer\"><h1>Example</h1></div></div><script>window.__data = {\"changelogEntries\": {\"exports\": {\"notFound\": true}, \"two-step-login\": {\"_id\": \"e1\", \"title\": \"Two-step login\", \"types\": [\"new\"], \"publishedAt\": \"2026-10-30T15:19:00.000Z\", \"created\": \"2026-10-20T10:00:00.000Z\", \"details\": \"Protect your account with a code.\\n\\n# For owners\\n- Require it for every member\\n  - in the [team settings](https://example.canny.io/settings/team)\\n- Reset it for one member\"}, \"faster-search\": {\"_id\": \"e2\", \"title\": \"Faster search\", \"types\": [\"improved\", \"fixed\"], \"publishedAt\": \"2026-11-12T09:00:00.000Z\", \"created\": \"2026-11-01T10:00:00.000Z\", \"details\": \"Results now appear in **half the time**.\"}}};</script></body></html>",
+  "expectTitleIncludes": "Changelog | Example",
+  "expectMarkdownIncludes": [
+    "## Faster search",
+    "**Published**: 2026-11-12T09:00:00.000Z",
+    "**Type**: improved, fixed",
+    "  - in the [team settings](https://example.canny.io/settings/team)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

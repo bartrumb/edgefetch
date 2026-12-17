@@ -5,7 +5,7 @@ Extracts NCUA credit union details and call report pages with strict robots.txt 
 
 - **ID:** `ncua-credit-unions`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `mapping.ncua.gov`, `ncua.gov`, `www.ncua.gov`
 
@@ -18,13 +18,14 @@ Extracts NCUA credit union details and call report pages with strict robots.txt 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ncua-credit-unions#twin-0` | hosts: `mapping.ncua.gov`, `/CreditUnionDetails/{charter}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `ncua-credit-unions#twin-1` | hosts: `mapping.ncua.gov`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `ncua-credit-unions` | hosts: `ncua.gov, www.ncua.gov, mapping.ncua.gov` | `legacy/ncua_html` ([wave2cMoneyRunNCUAHTML](../../../wave2c_money.go#L2229-L2232)) | Migrate me: `needs-primitive:currency-format` — Extracts NCUA Call Report HTML pages while rejecting unhydrated Angular <app-root> CSR shells on mapping.ncua.gov. |
+| `twin` | `ncua-credit-unions#twin-0` | hosts: `mapping.ncua.gov`, `/CreditUnionDetails/{charter}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ncua-credit-unions#twin-1` | hosts: `mapping.ncua.gov`, prefix: `/api/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `ncua-credit-unions` | hosts: `ncua.gov, www.ncua.gov, mapping.ncua.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-analysis-linked-sections.json`](./fixtures/html-analysis-linked-sections.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ncua-credit-unions

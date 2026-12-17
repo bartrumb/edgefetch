@@ -5,7 +5,7 @@ Universal Laserfiche WebLink adapter for city and county records portals. DocVie
 
 - **ID:** `laserfiche-weblink`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `cc-publicdocs.santa-ana.org`, `records.hawaiicounty.gov`, `docs.southbendin.gov`, `weblink.winterspringsfl.org`
@@ -19,13 +19,18 @@ Universal Laserfiche WebLink adapter for city and county records portals. DocVie
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `laserfiche-weblink#twin-0` | `/{vdir}/DocView.aspx`, query: `id, repo` | `legacy/laserfiche_doc_json` ([round2FormatLaserficheDoc](../../../round2_laserfiche.go#L31-L115)) | Migrate me: `already-expressible` — Emits typed integer pageCount and string-slice fields[] metadata from POST GetBasicDocumentInfo; route lacks committed fixture. |
-| `twin` | `laserfiche-weblink#twin-1` | `/{vdir}/Browse.aspx`, query: `id, repo` | `legacy/laserfiche_folder_json` ([round2FormatLaserficheFolder](../../../round2_laserfiche.go#L117-L212)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Maps dynamic colTypes[] column definitions to positional row data[] indices from POST GetFolderListing2. |
-| `html` | `laserfiche-weblink` | `*` | `legacy/laserfiche_missing_repo_html` ([round2RunLaserficheCrawlerPreRender](../../../round2_laserfiche.go#L227-L291)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-primary adapter (default.json tests Laserfiche WebLink API twin); missing-repo CookieCheck HTML helper lacks HTML fixture. |
+| `twin` | `laserfiche-weblink#twin-0` | `/{vdir}/DocView.aspx`, query: `id, repo` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `laserfiche-weblink#twin-1` | `/{vdir}/Browse.aspx`, query: `id, repo` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `laserfiche-weblink` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/crawler-list.json`](./fixtures/crawler-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/doc-minimal.json`](./fixtures/doc-minimal.json)
+- [`fixtures/doc-rich.json`](./fixtures/doc-rich.json)
+- [`fixtures/doc-string-ids.json`](./fixtures/doc-string-ids.json)
+- [`fixtures/missing-repository.json`](./fixtures/missing-repository.json)
 
 ```bash
 npm --prefix hub run adapter:test -- laserfiche-weblink

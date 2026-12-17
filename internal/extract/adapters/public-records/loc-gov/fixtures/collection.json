@@ -1,0 +1,12 @@
+{
+  "adapterId": "loc-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.loc.gov/collections/abraham-lincoln-papers/",
+  "expectedFetchUrl": "https://www.loc.gov/collections/abraham-lincoln-papers/?fo=json",
+  "mockPayload": "{\"title\":\"Abraham Lincoln Papers at the Library of Congress\",\"pagination\":{\"total\":42},\"results\":[{\"title\":\"Abraham Lincoln to William H. Seward\",\"date\":\"1861-04-01\",\"id\":\"https://www.loc.gov/item/mal0884400/\",\"contributor\":[\"Lincoln, Abraham\",\"Seward, William Henry\"]}]}",
+  "expectTitleIncludes": "Abraham Lincoln Papers",
+  "expectMarkdownIncludes": [
+    "William H. Seward",
+    "1 of 42 items"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "adapterId": "townnews-blox",
+  "mode": "twin",
+  "inputUrl": "https://lancasteronline.com/news/local-civic-updates.html",
+  "expectedFetchUrl": "https://lancasteronline.com/news/local-civic-updates.html?f=json",
+  "mockPayload": "{\"assets\":[\"skip\",{\"uuid\":\"a0\",\"title\":\"\"},{\"uuid\":\"a1\",\"title\":\"Bridge Repair Schedule\",\"published_date\":\"2026-11-10T09:00:00Z\"},{\"title\":\"Winter Weather Preparedness\"}]}",
+  "expectTitleIncludes": "local civic updates",
+  "expectMarkdownIncludes": [
+    "Bridge Repair Schedule",
+    "2026-11-10T09:00:00Z",
+    "Winter Weather Preparedness"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-503",
+      "status": 503,
+      "payload": "<html><body><h1>503 Service Unavailable</h1></body></html>"
+    }
+  ]
+}

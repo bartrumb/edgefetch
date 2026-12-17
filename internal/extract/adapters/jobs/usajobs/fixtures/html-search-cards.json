@@ -1,0 +1,19 @@
+{
+  "adapterId": "usajobs",
+  "mode": "html",
+  "inputUrl": "https://www.usajobs.gov/search/results/?k=ranger",
+  "mockPayload": "<!doctype html><html><head><title>Search Results | USAJOBS</title></head><body><main><h1>Search Results</h1><div class=\"usajobs-search-result--core\"><a class=\"usajobs-search-result--core__title\" href=\"/job/800200\">Park Ranger (Interpretation)</a><p class=\"usajobs-search-result--core__agency\">National Park Service</p><p class=\"usajobs-search-result--core__location\">Moab, Utah</p></div><div class=\"usajobs-search-result--core\"><a class=\"usajobs-search-result--core__title\" href=\"/job/800201\">Job Details</a><p class=\"usajobs-search-result--core__agency\">Ignored Agency</p><p class=\"usajobs-search-result--core__location\">Nowhere</p></div><div class=\"usajobs-search-result--core\"><a class=\"usajobs-search-result--core__title\" href=\"/job/800202\">Contract Specialist | GS-1102</a><p class=\"usajobs-search-result--core__agency\">General Services Administration</p><p class=\"usajobs-search-result--core__location\"></p></div><div class=\"usajobs-search-result--core\"><a class=\"usajobs-search-result--core__title\" href=\"/job/800203\">Wildlife Biologist</a><p class=\"usajobs-search-result--core__agency\"></p><p class=\"usajobs-search-result--core__location\">Multiple Locations</p></div></main></body></html>",
+  "expectTitleIncludes": "USAJOBS Search Results",
+  "expectMarkdownIncludes": [
+    "Park Ranger (Interpretation)",
+    "National Park Service",
+    "Wildlife Biologist"
+  ],
+  "negativeCases": [
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

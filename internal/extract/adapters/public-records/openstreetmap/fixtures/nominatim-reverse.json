@@ -1,0 +1,20 @@
+{
+  "adapterId": "openstreetmap",
+  "mode": "twin",
+  "inputUrl": "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=37.7456&lon=-119.5936",
+  "expectedFetchUrl": "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=37.7456&lon=-119.5936",
+  "mockPayload": "{\"place_id\":334292117,\"osm_type\":\"relation\",\"osm_id\":1643367,\"lat\":\"37.7455701\",\"lon\":\"-119.5936038\",\"category\":\"boundary\",\"type\":\"protected_area\",\"name\":\"Yosemite Valley\",\"display_name\":\"Yosemite Valley, Mariposa County, California, United States\"}",
+  "expectTitleIncludes": "Yosemite Valley",
+  "expectMarkdownIncludes": [
+    "Place Details",
+    "relation/1643367",
+    "boundary/protected_area"
+  ],
+  "negativeCases": [
+    {
+      "name": "reverse-error",
+      "status": 404,
+      "payload": "{\"error\":\"Unable to geocode\"}"
+    }
+  ]
+}

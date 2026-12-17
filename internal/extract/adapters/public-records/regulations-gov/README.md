@@ -5,7 +5,7 @@ Official api.regulations.gov v4 JSON:API adapter for federal rulemaking document
 
 - **ID:** `regulations-gov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `regulations.gov`, `www.regulations.gov`, `api.regulations.gov`
 
@@ -19,15 +19,22 @@ Official api.regulations.gov v4 JSON:API adapter for federal rulemaking document
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `regulations-gov#twin-0` | hosts: `api.regulations.gov`, prefix: `/v4/` | `legacy/regulations_gov_json` ([wave2cLawFormatRegulationsJSON](../../../wave2c_law.go#L843-L855)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.data.gov key across 4 regulations.gov v4 document/docket/comment routes; 3 routes lack committed fixtures. |
-| `twin` | `regulations-gov#twin-1` | hosts: `regulations.gov, www.regulations.gov`, `/document/{docId}` | `legacy/regulations_gov_json` ([wave2cLawFormatRegulationsJSON](../../../wave2c_law.go#L843-L855)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.data.gov key across 4 regulations.gov v4 document/docket/comment routes; 3 routes lack committed fixtures. |
-| `twin` | `regulations-gov#twin-2` | hosts: `regulations.gov, www.regulations.gov`, `/docket/{docketId}` | `legacy/regulations_gov_json` ([wave2cLawFormatRegulationsJSON](../../../wave2c_law.go#L843-L855)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.data.gov key across 4 regulations.gov v4 document/docket/comment routes; 3 routes lack committed fixtures. |
-| `twin` | `regulations-gov#twin-3` | hosts: `regulations.gov, www.regulations.gov`, `/comment/{commentId}` | `legacy/regulations_gov_json` ([wave2cLawFormatRegulationsJSON](../../../wave2c_law.go#L843-L855)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.data.gov key across 4 regulations.gov v4 document/docket/comment routes; 3 routes lack committed fixtures. |
-| `html` | `regulations-gov` | hosts: `regulations.gov, www.regulations.gov` | `legacy/regulations_gov_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L3386-L3458)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Regulations.gov v4 API twin); HTML docket fallback lacks dedicated HTML fixture. |
+| `twin` | `regulations-gov#twin-0` | hosts: `api.regulations.gov`, prefix: `/v4/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `regulations-gov#twin-1` | hosts: `regulations.gov, www.regulations.gov`, `/document/{docId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `regulations-gov#twin-2` | hosts: `regulations.gov, www.regulations.gov`, `/docket/{docketId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `regulations-gov#twin-3` | hosts: `regulations.gov, www.regulations.gov`, `/comment/{commentId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `regulations-gov` | hosts: `regulations.gov, www.regulations.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-document-scalars.json`](./fixtures/api-document-scalars.json)
+- [`fixtures/api-list-empty.json`](./fixtures/api-list-empty.json)
+- [`fixtures/api-list-many.json`](./fixtures/api-list-many.json)
+- [`fixtures/api-list.json`](./fixtures/api-list.json)
+- [`fixtures/comment-single.json`](./fixtures/comment-single.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/docket-single.json`](./fixtures/docket-single.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- regulations-gov

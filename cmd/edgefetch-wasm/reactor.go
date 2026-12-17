@@ -38,6 +38,9 @@ func init() {
 	// Go's runtime memory limit tracks Go heap + runtime metadata (excluding static WASI data segments),
 	// so keeping it at 48 MiB bounds intra-call peak allocations while wasm-bridge.ts evicts after oversized calls.
 	debug.SetMemoryLimit(48 << 20)
+	// The hub reads the manifest registry view once per isolate; keep it so it is never re-derived after the
+	// registry load (which decompresses the same bundle) has grown linear memory.
+	extract.RetainBuiltinManifestRegistryView()
 	runtime.ReadMemStats(&initMemStats)
 }
 
@@ -347,7 +350,7 @@ func efCallRaw(metaLen uint32, totalLen uint32) (outLen uint32) {
 	if totalLen > metaLen {
 		rawStr = unsafe.String(&wasmInBuf[metaLen], int(totalLen-metaLen))
 	}
-	resp, err := dispatchWasmRawRPC(wasmInBuf[:metaLen], rawStr)
+	resp, err := dispatchWasmRawRPCWithDiagnostics(wasmInBuf[:metaLen], rawStr)
 	if err != nil {
 		writeWasmJSON(map[string]any{"error": err.Error()})
 		return uint32(len(wasmOutBuf))
@@ -509,6 +512,26 @@ func dispatchWasmRawStrRPC(metaBytes []byte, rawStr string) (string, bool, error
 	default:
 		return "", false, fmt.Errorf("unknown raw_str op %q", env.Op)
 	}
+}
+
+// dispatchWasmRawRPCWithDiagnostics adds `adapterDiagnostics` to the reply when the caller asks for it with
+// `"diagnostics":true`. Asking per call keeps the reactor stateless, so a replaced instance needs no setup. The reactor
+// is single-threaded, so the observer only sees this call.
+func dispatchWasmRawRPCWithDiagnostics(metaBytes []byte, rawStr string) (any, error) {
+	var req struct {
+		Diagnostics bool `json:"diagnostics"`
+	}
+	if !bytes.Contains(metaBytes, []byte(`"diagnostics":true`)) || json.Unmarshal(metaBytes, &req) != nil || !req.Diagnostics {
+		return dispatchWasmRawRPC(metaBytes, rawStr)
+	}
+	var found []extract.AdapterDiagnostic
+	extract.SetAdapterDiagnosticsObserver(func(d extract.AdapterDiagnostic) { found = append(found, d) })
+	defer extract.SetAdapterDiagnosticsObserver(nil)
+	resp, err := dispatchWasmRawRPC(metaBytes, rawStr)
+	if out, ok := resp.(map[string]any); ok && err == nil && len(found) > 0 {
+		out["adapterDiagnostics"] = found
+	}
+	return resp, err
 }
 
 func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
@@ -731,6 +754,9 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
 			return nil, err
 		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
+			return nil, err
+		}
 		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
 		var doc *extract.DeclarativeFormattedDoc
 		var ok bool
@@ -755,6 +781,9 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			CurrentMD   string                              `json:"currentMd"`
 		}
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
+			return nil, err
+		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
 			return nil, err
 		}
 		rawHTML := rawStr
@@ -932,9 +961,22 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			DisableRemotePacks string               `json:"disableRemotePacks"`
 			EnableRemotePacks  string               `json:"enableRemotePacks"`
 			HasEnvOverrides    bool                 `json:"hasEnvOverrides"`
+			// TestNarrowingBaselineManifests swaps the narrow-only/match-capture baseline for this call only, so the
+			// hub runs the frozen pack_vectors.json against the same frozen baseline as Go (test-only).
+			TestNarrowingBaselineManifests []extract.DeclarativeAdapterManifest `json:"testNarrowingBaselineManifests"`
 		}
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
 			return nil, err
+		}
+		if err := materializeManifestSetDSLV2(p.TestNarrowingBaselineManifests); err != nil {
+			return nil, err
+		}
+		if len(p.TestNarrowingBaselineManifests) > 0 {
+			restoreBase, bErr := extract.SetPackNarrowingBaselineForTests(p.TestNarrowingBaselineManifests)
+			if bErr != nil {
+				return nil, bErr
+			}
+			defer restoreBase()
 		}
 		now := time.Now().UTC()
 		if strings.TrimSpace(p.NowRFC3339) != "" {
@@ -1270,6 +1312,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
 		}
+		if t := m.NotFoundText(); t != "" {
+			out["notFoundText"] = t
+		}
 		if m.CompanionURL != "" {
 			out["companion"] = map[string]any{
 				"fetchUrl":  m.CompanionURL,
@@ -1482,6 +1527,40 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"needed": extract.TwinNeedsCompanion(p.Body, p.Field)}, nil
 
+	case "twin_not_found_answer":
+		var p struct {
+			Status       int    `json:"status"`
+			Body         string `json:"body"`
+			NotFoundText string `json:"notFoundText"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		if !extract.IsTwinNotFoundAnswer(p.Status, p.Body, p.NotFoundText) {
+			return map[string]any{"final": false}, nil
+		}
+		// A 200 error document is reported like the 404 it stands for.
+		return map[string]any{"final": true, "status": 404, "outcome": "not_found"}, nil
+
+	case "twin_gunzip_text":
+		// body is the node's base64 wire body: a gzip stream, often a Range prefix with no end.
+		var p struct {
+			Body     string `json:"body"`
+			MaxBytes int    `json:"maxBytes"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(p.Body), ""))
+		if err != nil {
+			return map[string]any{"ok": false}, nil
+		}
+		text, ok := extract.DecodeBoundedGzipText(raw, p.MaxBytes)
+		if !ok {
+			return map[string]any{"ok": false}, nil
+		}
+		return map[string]any{"ok": true, "text": text}, nil
+
 	case "merge_twin_companion":
 		var p struct {
 			Body      string `json:"body"`
@@ -1586,13 +1665,24 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if err := extract.CheckApprovedWildcardDomains(m); err != nil {
 			return map[string]any{"ok": false, "error": err.Error()}, nil
 		}
-		return map[string]any{"ok": true, "manifest": m}, nil
+		// P35: hand back inheriting routes without their resolved copy of the shared spec.
+		return map[string]any{"ok": true, "manifest": extract.SharedRouteDSLV2AsAuthored(m)}, nil
 
 	case "validate_manifest_set":
 		var p struct {
-			Manifests []extract.DeclarativeAdapterManifest `json:"manifests"`
+			ClaimsOnly bool                                 `json:"claimsOnly"`
+			Manifests  []extract.DeclarativeAdapterManifest `json:"manifests"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return map[string]any{"ok": false, "error": err.Error()}, nil
+		}
+		if p.ClaimsOnly {
+			if err := extract.ValidateDeclarativeManifestSetClaims(p.Manifests); err != nil {
+				return map[string]any{"ok": false, "error": err.Error()}, nil
+			}
+			return map[string]any{"ok": true}, nil
+		}
+		if err := materializeManifestSetDSLV2(p.Manifests); err != nil {
 			return map[string]any{"ok": false, "error": err.Error()}, nil
 		}
 		if err := extract.ValidateDeclarativeManifests(p.Manifests); err != nil {
@@ -1618,6 +1708,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			AllowPageKeyTwins *bool                               `json:"allowPageKeyTwins"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
 			return nil, err
 		}
 		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
@@ -1656,6 +1749,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
 		}
+		if t := m.NotFoundText(); t != "" {
+			out["notFoundText"] = t
+		}
 		if m.CompanionURL != "" {
 			out["companion"] = map[string]any{
 				"fetchUrl":  m.CompanionURL,
@@ -1690,6 +1786,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
+			return nil, err
+		}
 		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
 		var doc *extract.DeclarativeFormattedDoc
 		var ok bool
@@ -1714,6 +1813,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			CurrentMD string                              `json:"currentMd"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
 			return nil, err
 		}
 		var res *extract.DeclarativePostFetchResult
@@ -1769,6 +1871,15 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		doc, ok := extract.FormatJSONWithExtractSpec(p.RawBody, p.Extract, p.Params, p.OrigURL)
 		return map[string]any{"ok": ok, "doc": doc}, nil
+
+	case "manifest_registry_view":
+		// The hub's per-isolate memo of embedded-bundle adapter metadata (hub/src/manifest-view.ts). Built from the
+		// embedded baseline on first use (or retained from the baseline registry load), see RetainBuiltinManifestRegistryView.
+		view, err := extract.BuiltinManifestRegistryViewJSON()
+		if err != nil {
+			return nil, err
+		}
+		return json.RawMessage(view), nil
 
 	case "wasm_mem_stats":
 		var cur runtime.MemStats
@@ -1970,6 +2081,16 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"result": extract.ExtractUniversalSchemaOrg(p.RawHTML, p.BaseURL, defaultHTMLToMD)}, nil
+
+	case "missing_schema_header_md":
+		var p struct {
+			Header   string `json:"header"`
+			Markdown string `json:"markdown"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return map[string]any{"markdown": extract.MissingSchemaHeaderMarkdown(p.Header, p.Markdown)}, nil
 
 	case "inspect_raw_schema_org":
 		var p struct {
@@ -2673,6 +2794,17 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"unfilledFields": unfilled,
 		}, nil
 
+	case "budget_records":
+		var p struct {
+			Records     []json.RawMessage `json:"records"`
+			MaxChars    int               `json:"maxChars"`
+			MarkdownLen int               `json:"markdownLen"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return extract.BudgetRecordsForMaxChars(p.Records, p.MaxChars, p.MarkdownLen), nil
+
 	case "extract_youtube":
 		var p struct {
 			RawHTML           string `json:"rawHtml"`
@@ -2904,4 +3036,15 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return nil, fmt.Errorf("unknown wasm op %q", env.Op)
 	}
+}
+
+// materializeManifestSetDSLV2 decodes every lazily held `dslV2` spec of manifests decoded from RPC JSON, so a
+// malformed spec still fails the call with the decode error rather than surfacing later as a non-matching route.
+func materializeManifestSetDSLV2(ms []extract.DeclarativeAdapterManifest) error {
+	for i := range ms {
+		if err := extract.MaterializeDSLV2Specs(&ms[i]); err != nil {
+			return err
+		}
+	}
+	return nil
 }

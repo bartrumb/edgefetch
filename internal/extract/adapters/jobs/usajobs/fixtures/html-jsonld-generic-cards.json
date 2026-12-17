@@ -1,0 +1,24 @@
+{
+  "adapterId": "usajobs",
+  "mode": "html",
+  "inputUrl": "https://www.usajobs.gov/search/results/?k=hydrologist",
+  "mockPayload": "<!doctype html><html><head><title>Search Results | USAJOBS</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"Job Details\", \"name\": \"Search Jobs\", \"hiringOrganization\": \"USAJOBS\"}</script></head><body><main><h1>Search Results</h1><div class=\"usajobs-search-result--core\"><a class=\"usajobs-search-result--core__title\" href=\"/job/800300\">Hydrologist  Job Details</a><p class=\"usajobs-search-result--core__agency\">U.S. Geological <b>Survey</b></p><p class=\"usajobs-search-result--core__location\">Denver,   Colorado</p></div><div class=\"usajobs-search-result--core\"><a href=\"https://www.usajobs.gov/job/800301\">Physical Scientist</a><p class=\"usajobs-search-result--core__agency\">Environmental Protection Agency</p></div><div class=\"usajobs-search-result--core\"><a class=\"usajobs-search-result--core__title\" href=\"/job/800302\">Careers</a></div></main></body></html>",
+  "expectTitleIncludes": "USAJOBS Search Results",
+  "expectMarkdownIncludes": [
+    "Hydrologist",
+    "Physical Scientist"
+  ],
+  "negativeCases": [
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-ld-generic-cards",
+      "payload": "<!doctype html><html><head><title>Search Results | USAJOBS</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"Job Details\", \"name\": \"Search Jobs\", \"hiringOrganization\": \"USAJOBS\"}</script></head><body><div class=\"usajobs-search-result--core\"><a href=\"/job/1\">Apply Now</a></div></body></html>"
+    }
+  ]
+}

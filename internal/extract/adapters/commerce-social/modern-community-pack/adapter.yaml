@@ -19,5 +19,92 @@ htmlRoutes:
   - id: modern-community-pack
     match:
       exactSegments: false
-    uses: legacy/modern_community_pack_html
-    justification: "Multi-platform community thread HTML parser (Circle, Bettermode/Tribe, Khoros, Higher Logic)."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, title, _first ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            # Higher Logic, Bettermode (the rendered page only, never its "__BM_DATA__"), Circle.
+            posts:
+              css: '#DiscussionContentContainer > li, .messageContentColumn, article.prose, [data-testid*="comment"] .prose, article.post-card, .post__body, .tpr-content, .trix-content, .post-show__content'
+              excludeCss: [ '#DiscussionContentContainer > li .messageContentColumn', 'article.prose .prose', 'article.post-card .post__body, article.post-card .tpr-content, article.post-card .trix-content, article.post-card .post-show__content', '.post__body .tpr-content, .post__body .trix-content, .post-show__content .tpr-content, .post-show__content .trix-content, .tpr-content .trix-content' ]
+              maxItems: 100
+              fields:
+                author: { cssText: [ 'a[id*="NameLink"]', .post-author__name, .author-name ] }
+                time: { cssAttr: { selector: 'time[datetime]', attr: datetime } }
+                text: { cssText: [ .messageContentColumn, .post__body, .tpr-content, .trix-content, .post-show__content, ':scope' ] }
+                md: { cssHtmlToMd: [ .messageContentColumn, .post__body, .tpr-content, .trix-content, .post-show__content, ':scope' ], cssHtmlToMdExclude: [ 'script, style, noscript, template, svg', '.ByLine, .ActionButtons, .ReplyButtons, .LikeButton' ], cssHtmlToMdQuotes: true }
+            heads: { css: h1, maxItems: 8, fields: { id: { cssAttr: { selector: ':scope', attr: id } }, text: { cssText: [ ':scope' ] } } }
+      collections:
+        # "#PageTitleH1" of Higher Logic is the name of the board.
+        titles: { arrayPath: heads, filter: { all: [ { field: text, op: matches, value: '\S' }, { field: id, op: equals, value: PageTitleH1, not: true } ] } }
+        shown:
+          arrayPath: posts
+          filter:
+            all:
+              - { field: md, op: matches, value: '\S' }
+              # A missing thread is answered with 200 and a short notice in the place of the first post.
+              - { field: text, op: matches, value: '(?i)^.{0,200}(?:error\s+code\s*:\s*[0-9a-z-]{4,}|discussion\s+not\s+found|the\s+(?:discussion|topic|post)\s+you\s+requested|this\s+topic\s+does\s+not\s+exist|no\s+thread\s+specified).{0,200}$', not: true }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(DiscussionContentContainer|messageContentColumn|window\.BM|__BM_DATA__|tribe-s3-production|CIRCLE_APP_VERSION|assets-v2\.circle\.so|post__body|tpr-content)', group: 1 } }
+        _first: { paths: [ 'shown[0].md' ], steps: [ { op: regex, mode: match, pattern: '\S' } ] }
+        isHigherLogic: { coalesceVars: [ _marker ], steps: [ { op: regex, mode: match, pattern: '^(?:Disc|mess)' } ] }
+        isBettermode: { coalesceVars: [ _marker ], steps: [ { op: regex, mode: match, pattern: '^(?:window|__BM|tribe)' } ] }
+        higherLogic: { whenVars: [ isHigherLogic ], literal: higher-logic }
+        bettermode: { whenVars: [ isBettermode ], literal: bettermode }
+        platform: { coalesceVars: [ higherLogic, bettermode ], default: circle }
+        ownHeading: { cssText: [ .messagetitle, h1.post-show__title ] }
+        firstHeading: { paths: [ 'titles[0].text' ] }
+        heading: { coalesceVars: [ ownHeading, firstHeading ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ heading, ogTitle, pageTitle ], steps: [ { op: when, when: { op: matches, value: '(?i)^(?:error|information|.* \| information|(?:404\s*)?(?:page\s+)?not found)$', not: true } } ] }
+        # Only the first post has its author and time outside its own element.
+        pageAuthor: { cssText: [ '.post-member-bar a[translate="no"]', '.post-member-bar a[title][href^="/member/"]', '.post-member-bar a[href^="/member/"]', .post-author__name, .author-name, .user-name ], steps: [ { op: plainField, maxChars: 120 } ] }
+        pageTime: { cssAttr: { selector: 'time[datetime]', attr: datetime }, steps: [ { op: plainField, maxChars: 64 }, { op: when, when: { var: isHigherLogic, op: truthy, not: true } } ] }
+        firstAuthor: { paths: [ 'shown[0].author' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        firstTime: { paths: [ 'shown[0].time' ], steps: [ { op: plainField, maxChars: 64 } ] }
+        opAuthor: { coalesceVars: [ firstAuthor, pageAuthor ] }
+        opWhen: { coalesceVars: [ firstTime, pageTime ] }
+        opTime: { coalesceVars: [ opWhen ], steps: [ { op: regex, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?:Z|[+-][0-9:]+)?$' } ] }
+        total: { lenOf: shown }
+        returned: { lenOf: shown, steps: [ { op: math, fn: min, args: [ '.', '60' ] } ] }
+      emit:
+        titleTemplate: '{title}'
+        authorVar: opAuthor
+        publishedTimeVar: opTime
+        preserveBodyLinksFromVar: posts
+        linkTemplates: [ '{requestUrl}' ]
+        sections:
+          - arrayPath: shown
+            limit: 60
+            requireItemVar: md
+            itemVars:
+              md: { paths: [ md ], markdownFormatted: true }
+              isFirst: { template: '{index1}', steps: [ { op: when, when: { op: equals, value: '1' } } ] }
+              replyNumber: { template: '{index1}', steps: [ { op: when, when: { op: notEquals, value: '1' } }, { op: math, fn: sub, args: [ '.', '1' ] } ] }
+              ownAuthor: { paths: [ author ], steps: [ { op: plainField, maxChars: 120 } ] }
+              opName: { whenVars: [ isFirst ], coalesceVars: [ opAuthor ] }
+              author: { coalesceVars: [ ownAuthor, opName ] }
+              ownTime: { paths: [ time ], steps: [ { op: plainField, maxChars: 64 } ] }
+              opStamp: { whenVars: [ isFirst ], coalesceVars: [ opWhen ] }
+              when: { coalesceVars: [ ownTime, opStamp ] }
+              isoTime: { coalesceVars: [ when ], steps: [ { op: regex, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?:Z|[+-][0-9:]+)?$' } ] }
+              firstLabel: { whenVars: [ isFirst ], literal: Original Post }
+              replyLabel: { whenVars: [ replyNumber ], template: 'Reply {replyNumber}' }
+              label: { coalesceVars: [ firstLabel, replyLabel ] }
+              nameAndTime: { whenVars: [ author, when ], template: ' — **{author}** · {when}' }
+              nameOnly: { whenVars: [ author ], template: ' — **{author}**' }
+              timeOnly: { whenVars: [ when ], template: ' — {when}' }
+              byline: { coalesceVars: [ nameAndTime, nameOnly, timeOnly ] }
+              excerpt: { paths: [ text ], steps: [ { op: plainField, maxChars: 300 } ] }
+            itemBlockTemplate: "### {label}{byline}\n\n{md}"
+            recordTypes:
+              platform: { type: string, template: '{platform}' }
+              position: { type: int, template: '{index1}' }
+              author: { type: string, template: '{author}' }
+              publishedAt: { type: string, template: '{isoTime}' }
+              excerpt: { type: string, template: '{excerpt}' }
+        pagination: { totalVar: total, returnedVar: returned }

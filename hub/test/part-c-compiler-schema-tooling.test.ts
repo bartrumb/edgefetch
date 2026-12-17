@@ -9,6 +9,7 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { discoverManifestFiles, PURE_DATA_HTML_MODES } from '../scripts/adapter-schema-and-docs.mjs';
+import { manifestSharesRouteDslV2, routeInheritsSharedDslV2 } from '../scripts/compile-manifests.mjs';
 
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const repoRoot = resolve(hubRoot, '..');
@@ -21,6 +22,8 @@ function sha256Hex(buf: Buffer | string): string {
 function isPureDataTwinManifestRoute(m: Record<string, any>, r: Record<string, any>): boolean {
   if (r.uses) return false;
   if (r.dslV2) return true;
+  // PRIMITIVES-RFC P35: a route without extract / dslV2 / uses inherits the manifest's shared top-level dslV2.
+  if (manifestSharesRouteDslV2(m) && routeInheritsSharedDslV2(r)) return true;
   const ext = r.extract;
   if (!ext) return false;
   if (ext.commerceMode || ext.jsonMode || ext.textMode || ext.icimsPortal) return false;
@@ -137,7 +140,12 @@ test('Part C.3: all 491 generated adapter READMEs exist, Go #Lstart-Lend links c
     }
   }
 
-  assert.ok(verifiedGoLinks >= 400, `expected >= 400 verified Go #Lstart-Lend links across READMEs, got ${verifiedGoLinks}`);
+  // Floor, not target: DSL v2 migrations intentionally replace Go-backed routes with pure-data dslV2 specs and
+  // shrink this count (DSL v2 batch 47 reached 1,014 pure-data routes: 120 -> 108 Go README #L links; batch 48 reached 1,031: 108 -> 91;
+  // batch 49 reached 1,041: 91 -> 81; batch 50 reached 1,052: 81 -> 70;
+  // batch 51 reached 1,066: 70 -> 57; batch 52 reached 1,081: 57 -> 42;
+  // batch 53 reached 1,096: 42 -> 27; batch 54 reached 1,106: 27 -> 18).
+  assert.ok(verifiedGoLinks >= 18, `expected >= 18 verified Go #Lstart-Lend links across READMEs, got ${verifiedGoLinks}`);
   assert.ok(verifiedFixtureLinks >= 400, `expected >= 400 verified fixture links across READMEs, got ${verifiedFixtureLinks}`);
 
   // Verify `compile-manifests.mjs --check` fails in an isolated copy when any README.md is stale.

@@ -1,0 +1,21 @@
+{
+  "adapterId": "dkan",
+  "mode": "twin",
+  "inputUrl": "https://data.healthcare.gov/dataset/e4rr-zk4i",
+  "expectedFetchUrl": "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items/e4rr-zk4i?show-reference-ids=false",
+  "mockPayload": "{\"identifier\":\"e4rr-zk4i\",\"title\":\"Marketplace Open Enrollment Period Public Use Files\",\"description\":\"State and county marketplace plan selections and premium statistics.\",\"modified\":\"2025-11-15\",\"issued\":\"2024-12-01\",\"accessLevel\":\"public\",\"license\":\"https://www.usa.gov/government-works\",\"publisher\":{\"data\":{\"name\":\"Centers for Medicare & Medicaid Services\"}},\"keyword\":[\"marketplace\",\"enrollment\"],\"theme\":[\"Health\"],\"distribution\":[{\"data\":{\"title\":\"2025 State PUF CSV\",\"format\":\"CSV\",\"downloadURL\":\"https://data.healthcare.gov/datafile/2025-state-puf.csv\",\"accessURL\":\"https://data.healthcare.gov/dataset/e4rr-zk4i\"}},{\"data\":{\"mediaType\":\"application/json\",\"accessURL\":\"https://data.healthcare.gov/api/1/datastore/query/e4rr-zk4i/0\"}}]}",
+  "expectTitleIncludes": "Marketplace Open Enrollment Period Public Use Files",
+  "expectMarkdownIncludes": [
+    "e4rr-zk4i",
+    "Centers for Medicare & Medicaid Services",
+    "2025 State PUF CSV",
+    "datastore/query/e4rr-zk4i/0?limit=20"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-json",
+      "status": 404,
+      "payload": "{\"message\":\"Dataset not found\",\"status\":404}"
+    }
+  ]
+}

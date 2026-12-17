@@ -1,0 +1,43 @@
+{
+  "adapterId": "bts-transtats",
+  "mode": "twin",
+  "inputUrl": "https://data.bts.gov/api/catalog/v1",
+  "expectedFetchUrl": "https://data.bts.gov/api/catalog/v1",
+  "mockPayload": "{\"resultSetSize\":95,\"results\":[{\"resource\":{\"id\":\"crem-w557\",\"name\":\"Monthly Transportation Statistics\",\"updatedAt\":\"2026-10-15T14:22:00.000Z\"},\"permalink\":\"https://data.bts.gov/d/crem-w557\"},{\"resource\":{\"id\":\"8ect-6jqj\",\"name\":\"Border Crossing Entry Data\",\"updatedAt\":\"2026-09-30T08:00:00.000Z\"},\"permalink\":\"https://data.bts.gov/d/8ect-6jqj\"}]}",
+  "expectTitleIncludes": "BTS Open Data Catalog",
+  "expectMarkdownIncludes": [
+    "crem-w557",
+    "Border Crossing Entry Data",
+    "8ect-6jqj"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"not_found\",\"error\":true,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.transtats.bts.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>TranStats</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"resultSetSize\":0,\"results\":[]}"
+    }
+  ]
+}

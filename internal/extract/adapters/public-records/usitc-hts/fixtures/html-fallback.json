@@ -1,0 +1,34 @@
+{
+  "adapterId": "usitc-hts",
+  "mode": "html",
+  "inputUrl": "https://hts.usitc.gov/current",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Harmonized Tariff Schedule of the United States (2026)</title><meta name=\"description\" content=\"Official Harmonized Tariff Schedule chapter listings and duty rates published by the U.S. International Trade Commission.\"></head><body><main><h1>Chapter 87 — Vehicles Other Than Railway or Tramway Rolling-Stock</h1><p>Bicycles and other cycles (including delivery tricycles), not motorized, classified under heading 8712.00.</p><table><thead><tr><th>Heading / Subheading</th><th>Article Description</th><th>General Rate</th></tr></thead><tbody><tr><td>8712.00.15</td><td>Bicycles having both wheels not exceeding 63.5 cm in diameter</td><td>11%</td></tr><tr><td>8712.00.25</td><td>Bicycles having both wheels exceeding 63.5 cm in diameter, weighing under 16.3 kg</td><td>5.5%</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Chapter 87",
+  "expectMarkdownIncludes": [
+    "Tariff Schedule",
+    "8712.00.15",
+    "11%"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on hts.usitc.gov.</noscript></body></html>"
+    }
+  ]
+}

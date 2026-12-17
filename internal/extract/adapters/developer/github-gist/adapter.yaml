@@ -13,5 +13,37 @@ exampleUrls:
 htmlRoutes:
   - match:
       minSegments: 2
-    uses: legacy/gist_files
-    justification: "Iterates multi-file GitHub Gist .file-box containers with per-filename language fence inference and raw link extraction."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            files:
+              css: div.file
+              maxItems: 20
+              fields:
+                name: { cssText: [ strong.gist-blob-name ] }
+                md: { cssHtmlToMd: [ article.markdown-body ] }
+                code: { cssAllText: { selector: td.blob-code-inner, limit: 2000, codeFile: strong.gist-blob-name } }
+      collections:
+        shown: { arrayPath: files, filter: { all: [ { field: name, op: matches, value: '\S' }, { any: [ { field: md, op: matches, value: '\S' }, { field: code, op: matches, value: '\S' } ] } ] } }
+      vars:
+        _shown: { lenOf: shown, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        about: { cssText: [ 'div[itemprop="about"]' ], steps: [ { op: plainField, maxChars: 4096 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?i)\s*[-·|]\s*GitHub(?:\s+Gist)?\s*$', to: '' } ] }
+        firstFile: { paths: [ 'shown[0].name' ], steps: [ { op: plainField, maxChars: 400 } ] }
+        title: { whenVars: [ _shown ], coalesceVars: [ pageTitle, about, firstFile ] }
+        intro: { whenVars: [ about ], coalesceVars: [ about ], steps: [ { op: when, when: { op: notEquals, valueVar: title } } ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: about
+        introVar: intro
+        sections:
+          - arrayPath: shown
+            requireItemVar: body
+            itemVars:
+              name: { paths: [ name ], steps: [ { op: plainField, maxChars: 400 } ] }
+              body: { paths: [ md, code ], markdownFormatted: true }
+            itemBlockTemplate: "## {name}\n\n{body}"

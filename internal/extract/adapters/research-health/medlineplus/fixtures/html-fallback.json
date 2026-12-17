@@ -1,0 +1,28 @@
+{
+  "adapterId": "medlineplus",
+  "mode": "html",
+  "inputUrl": "https://medlineplus.gov/diabetes.html",
+  "mockPayload": "<!doctype html><html><head><title>Diabetes | MedlinePlus</title><meta name=\"description\" content=\"Diabetes is a disease in which your blood glucose, or blood sugar, levels are too high.\"></head><body><h1>Diabetes</h1><div id=\"topic-summary\"><p>Glucose comes from the foods you eat. Insulin is a hormone that helps the glucose get into your cells to give them energy.</p><p>Over time, having too much glucose in your blood can cause serious problems with your eyes, kidneys, and nerves.</p></div></body></html>",
+  "expectTitleIncludes": "Diabetes",
+  "expectMarkdownIncludes": [
+    "blood glucose",
+    "Insulin is a hormone"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

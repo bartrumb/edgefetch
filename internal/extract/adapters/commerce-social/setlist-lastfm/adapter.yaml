@@ -3,7 +3,7 @@
 id: setlist-lastfm
 name: Setlist.fm & Last.fm Music Metadata
 category: commerce-social
-description: "Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobbler 2.0 (LASTFM_API_KEY) adapters plus Setlist.fm / Last.fm SSR HTML extraction with Fastly challenge rejection."
+description: Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobbler 2.0 (LASTFM_API_KEY) adapters plus Setlist.fm / Last.fm SSR HTML extraction with Fastly challenge rejection.
 domains:
   - api.setlist.fm
   - www.setlist.fm
@@ -14,10 +14,9 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html"
-  - "https://api.setlist.fm/rest/1.0/setlist/3ba45068"
-  - "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json"
-
+  - https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html
+  - https://api.setlist.fm/rest/1.0/setlist/3ba45068
+  - https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json
 routes:
   - match:
       hosts:
@@ -30,9 +29,739 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/setlist_fm_json
-    justification: "Keyed Setlist.fm API (SETLISTFM_API_KEY) without committed live fixture on route[0] and flattens nested sets[].song[] arrays."
-
+    dslV2:
+      dsl: 2
+      defaults:
+        source:
+          kind: json
+        guard:
+          rejectWhen:
+            - fields:
+                - error
+                - errors
+                - error_message
+                - errorMessage
+                - error_description
+              fieldTypes:
+                - number
+              op: truthy
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - number
+            - all:
+                - field: success
+                  op: gte
+                  num: 0
+                - field: success
+                  op: lte
+                  num: 0
+            - field: status
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: status
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+              fieldTypes:
+                - string
+            - any:
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 6
+                    - field: status_code
+                      op: lt
+                      num: 8
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 34
+                    - field: status_code
+                      op: lt
+                      num: 35
+          rejectStrictJsonError: true
+        vars:
+          gMsg:
+            paths:
+              - message
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gStatusMsg:
+            paths:
+              - status_message
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gDetail:
+            paths:
+              - detail
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gDesc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          notMsgErrA:
+            literal: "-"
+            steps:
+              - op: when
+                when:
+                  not: true
+                  all:
+                    - field: .
+                      op: lenLte
+                      num: 5
+                    - any:
+                        - var: gMsg
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                then: "1"
+                else: ""
+          notMsgErrB:
+            literal: "-"
+            steps:
+              - op: when
+                when:
+                  not: true
+                  all:
+                    - field: .
+                      op: lenLte
+                      num: 5
+                    - any:
+                        - var: gDetail
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                then: "1"
+                else: ""
+      variants:
+        - when:
+            condition:
+              field: setlist
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - array
+          extract:
+            guard:
+              requireVars:
+                - notMsgErrA
+                - notMsgErrB
+            emit:
+              titleTemplate: Setlist.fm Search Results
+              sections:
+                - arrayPath: setlist
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: keep
+                  failIfEmptyRows: true
+                  itemVars:
+                    art:
+                      paths:
+                        - artist.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 140
+                    ven:
+                      paths:
+                        - venue.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 140
+                    evDate:
+                      paths:
+                        - eventDate
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 32
+                    id:
+                      paths:
+                        - id
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 32
+                    keep:
+                      coalesceVars:
+                        - art
+                        - ven
+                    cArt:
+                      coalesceVars:
+                        - art
+                      default: "-"
+                    cVen:
+                      coalesceVars:
+                        - ven
+                      default: "-"
+                    cDate:
+                      coalesceVars:
+                        - evDate
+                      default: "-"
+                    cId:
+                      coalesceVars:
+                        - id
+                      default: "-"
+                  columns:
+                    - header: Artist
+                      template: "{cArt}"
+                    - header: Venue
+                      template: "{cVen}"
+                    - header: Date
+                      template: "{cDate}"
+                    - header: ID
+                      template: "{cId}"
+                  keepEmptyRecordFields: true
+                  recordFields:
+                    id: "{id}"
+                    artist: "{art}"
+                    venue: "{ven}"
+                    eventDate: "{evDate}"
+        - when:
+            condition:
+              field: .
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+          extract:
+            guard:
+              requireVars:
+                - idOrArtist
+                - notMsgErrA
+                - notMsgErrB
+            collections:
+              setRows:
+                arrayPath: sets.set
+                filter:
+                  all:
+                    - field: song
+                      op: lenGte
+                      num: 0
+                      fieldTypes:
+                        - array
+              songs:
+                arrayPath: setRows
+                unnest:
+                  - childPath: song
+                    parentFields:
+                      setName: name
+            vars:
+              id:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              artistA:
+                paths:
+                  - artist.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              artistN:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              artist:
+                coalesceVars:
+                  - artistA
+                  - artistN
+              idOrArtist:
+                coalesceVars:
+                  - id
+                  - artist
+              notMsgErrA:
+                literal: "-"
+                steps:
+                  - op: when
+                    when:
+                      not: true
+                      all:
+                        - field: .
+                          op: lenLte
+                          num: 7
+                        - any:
+                            - var: gMsg
+                              op: contains
+                              value: not found
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: unauthorized
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: invalid api key
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: authorization header
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: must authenticate
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: forbidden
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: does not exist
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: not found
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: unauthorized
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: invalid api key
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: authorization header
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: must authenticate
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: forbidden
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: does not exist
+                              ignoreCase: true
+                    then: "1"
+                    else: ""
+              notMsgErrB:
+                literal: "-"
+                steps:
+                  - op: when
+                    when:
+                      not: true
+                      all:
+                        - field: .
+                          op: lenLte
+                          num: 7
+                        - any:
+                            - var: gDetail
+                              op: contains
+                              value: not found
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: unauthorized
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: invalid api key
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: authorization header
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: must authenticate
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: forbidden
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: does not exist
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: not found
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: unauthorized
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: invalid api key
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: authorization header
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: must authenticate
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: forbidden
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: does not exist
+                              ignoreCase: true
+                    then: "1"
+                    else: ""
+              evDate:
+                paths:
+                  - eventDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              venue:
+                paths:
+                  - venue.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              city:
+                paths:
+                  - venue.city.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 100
+              tour:
+                paths:
+                  - tour.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              url:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: resolveUrl
+              tVenDate:
+                template: "{artist} at {venue} ({evDate})"
+                whenVars:
+                  - venue
+                  - evDate
+              tVen:
+                template: "{artist} at {venue}"
+                whenVars:
+                  - venue
+              title:
+                coalesceVars:
+                  - tVenDate
+                  - tVen
+                  - artist
+              venCity:
+                template: "{venue}, {city}"
+                whenVars:
+                  - venue
+                  - city
+              venLoc:
+                coalesceVars:
+                  - venCity
+                  - venue
+              songList:
+                paths:
+                  - songs
+                pathTypes:
+                  - array
+                each:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 160
+                limit: 25
+                join: |+
+                  
+            emit:
+              titleTemplate: "{title}"
+              authorVar: artist
+              publishedTimeVar: evDate
+              linksVars:
+                - url
+              bullets:
+                - label: Setlist ID
+                  template: "{id}"
+                  whenVar: id
+                - label: Artist
+                  template: "{artist}"
+                  whenVar: artist
+                - label: Venue
+                  template: "{venLoc}"
+                  whenVar: venLoc
+                - label: Event Date
+                  template: "{evDate}"
+                  whenVar: evDate
+                - label: Tour
+                  template: "{tour}"
+                  whenVar: tour
+              sections:
+                - heading: Setlist
+                  arrayPath: songs
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: song
+                  rowNumberVar: n
+                  itemVars:
+                    song:
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 160
+                    setNm:
+                      paths:
+                        - setName
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 64
+                      default: Main Set
+                  columns:
+                    - header: "#"
+                      template: "{n}"
+                    - header: Set
+                      template: "{setNm}"
+                    - header: Song
+                      template: "{song}"
+              keepEmptyRecordFields: true
+              recordFields:
+                id: "{id}"
+                artist: "{artist}"
+                venue: "{venue}"
+                eventDate: "{evDate}"
+                songs: "{songList}"
+              recordTypes:
+                venue:
+                  omitEmpty: true
+                eventDate:
+                  omitEmpty: true
+                songs:
+                  type: array
+                  sep: |+
+                    
+                  omitEmpty: true
   - match:
       hosts:
         - ws.audioscrobbler.com
@@ -44,9 +773,558 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/lastfm_json
-    justification: "Keyed Last.fm API (LASTFM_API_KEY) without committed live fixture on route[1]."
-
+    dslV2:
+      defaults:
+        vars:
+          gMsg:
+            paths:
+              - message
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gStatusMsg:
+            paths:
+              - status_message
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gDetail:
+            paths:
+              - detail
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gDesc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          notMsgErrA:
+            literal: "-"
+            steps:
+              - op: when
+                when:
+                  not: true
+                  all:
+                    - field: .
+                      op: lenLte
+                      num: 5
+                    - any:
+                        - var: gMsg
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                then: "1"
+                else: ""
+          notMsgErrB:
+            literal: "-"
+            steps:
+              - op: when
+                when:
+                  not: true
+                  all:
+                    - field: .
+                      op: lenLte
+                      num: 5
+                    - any:
+                        - var: gDetail
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                then: "1"
+                else: ""
+          name:
+            paths:
+              - album.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 200
+          listeners:
+            paths:
+              - album.listeners
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 32
+          playcount:
+            paths:
+              - album.playcount
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 32
+          artistS:
+            paths:
+              - album.artist
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 160
+          artistO:
+            paths:
+              - album.artist.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 160
+          artist:
+            coalesceVars:
+              - artistS
+              - artistO
+        guard:
+          rejectWhen:
+            - fields:
+                - error
+                - errors
+                - error_message
+                - errorMessage
+                - error_description
+              fieldTypes:
+                - number
+              op: truthy
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - number
+            - all:
+                - field: success
+                  op: gte
+                  num: 0
+                - field: success
+                  op: lte
+                  num: 0
+            - field: status
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: status
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+              fieldTypes:
+                - string
+            - any:
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 6
+                    - field: status_code
+                      op: lt
+                      num: 8
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 34
+                    - field: status_code
+                      op: lt
+                      num: 35
+          requireVars:
+            - name
+            - notMsgErrA
+            - notMsgErrB
+          rejectStrictJsonError: true
+        emit:
+          titleTemplate: "{name}"
+          bullets:
+            - label: Artist
+              template: "{artist}"
+              whenVar: artist
+            - label: Listeners
+              template: "{listeners}"
+              whenVar: listeners
+            - label: Playcount
+              template: "{playcount}"
+              whenVar: playcount
+      dsl: 2
+      variants:
+        - when:
+            condition:
+              field: artist
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+          extract:
+            vars:
+              name:
+                paths:
+                  - artist.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 200
+              mbid:
+                paths:
+                  - artist.mbid
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 64
+              listeners:
+                paths:
+                  - artist.stats.listeners
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              playcount:
+                paths:
+                  - artist.stats.playcount
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              bio:
+                paths:
+                  - artist.bio.summary
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 1600
+              bioShort:
+                coalesceVars:
+                  - bio
+                sliceMax: 260
+              tags:
+                paths:
+                  - artist.tags.tag
+                pathTypes:
+                  - array
+                each:
+                  coalesceVars:
+                    - tS
+                    - tO
+                eachVars:
+                  tS:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                    steps:
+                      - op: stripTags
+                      - op: plainField
+                        maxChars: 100
+                  tO:
+                    paths:
+                      - name
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: stripTags
+                      - op: plainField
+                        maxChars: 100
+                dedupe: {}
+                limit: 8
+                join: ", "
+            emit:
+              descriptionVar: bioShort
+              bullets:
+                - label: MBID
+                  template: "{mbid}"
+                  whenVar: mbid
+                - label: Listeners
+                  template: "{listeners}"
+                  whenVar: listeners
+                - label: Playcount
+                  template: "{playcount}"
+                  whenVar: playcount
+                - label: Tags
+                  template: "{tags}"
+                  whenVar: tags
+              sections:
+                - heading: Biography
+                  textVar: bio
+                  whenVar: bio
+              recordFields:
+                name: "{name}"
+                listeners: "{listeners}"
+                playcount: "{playcount}"
+            source:
+              kind: json
+        - when:
+            condition:
+              field: track
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+          extract:
+            defaults:
+              emit:
+                authorVar: artist
+                keepEmptyRecordFields: true
+                recordFields:
+                  title: "{name}"
+                  artist: "{artist}"
+            guard:
+              requireVars:
+                - notMsgErrA
+                - notMsgErrB
+              fallbackUnlessVars:
+                - name
+            vars:
+              name:
+                paths:
+                  - track.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 200
+              artistS:
+                paths:
+                  - track.artist
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              artistO:
+                paths:
+                  - track.artist.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              listeners:
+                paths:
+                  - track.listeners
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              playcount:
+                paths:
+                  - track.playcount
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+            emit: {}
+            fallback:
+              source:
+                kind: json
+              emit: {}
+            source:
+              kind: json
+        - when:
+            condition:
+              field: album
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+          extract:
+            emit:
+              authorVar: artist
+              keepEmptyRecordFields: true
+              recordFields:
+                title: "{name}"
+                artist: "{artist}"
+            source:
+              kind: json
 htmlRoutes:
   - id: setlist-lastfm
     match:
@@ -56,5 +1334,95 @@ htmlRoutes:
         - www.last.fm
         - last.fm
       exactSegments: false
-    uses: legacy/setlist_lastfm_html
-    justification: "Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - cf-mitigated
+          - checking your browser
+          - verifying your browser
+          - '/__meb_verify'
+          - '/_fs-ch-'
+          - fastly client challenge
+          - whitelabel error page
+          - '<error><code'
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - 'oops! we can''t find the page'
+              - 'we couldn''t find that'
+              - 'sorry, that something isn''t here'
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ user not found, profile not found, post not found, release not found, event not found, note not found, item currently unavailable ]
+        # Item IDs and names such as 404 or "Error" are not error pages here.
+        pathExemptions: [ /music/, /setlist/ ]
+        requireVars: [ title, _content ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            # Each song is a .songPart around a .songLabel; pages with only one of the two exist.
+            parts: { css: .songPart, maxItems: 40, fields: { song: { cssText: [ "" ] } } }
+            labels: { css: .songLabel, maxItems: 40, fields: { song: { cssText: [ "" ] } } }
+            tracks: { css: .chartlist-name, maxItems: 15, fields: { name: { cssText: [ "" ] } } }
+      collections:
+        songs: { arrayPaths: [ parts, labels ], limit: 25 }
+      vars:
+        _generic: { literal: "forbidden\nblocked\nwelcome to steam\nsearch\nlogin\nlog in\nsignin\nsign in\nthe movie database (tmdb)\nimdb datasets\ntvmaze\nmusicbrainz\ndiscogs\npodcast index\nspotify\nsetlist.fm\nlast.fm\nigdb\nbandcamp\ngenius\nazlyrics\nmusixmatch\nsongmeanings" }
+        _h1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        _parts: { paths: [ parts ], each: { paths: [ song ], steps: [ { op: plainField, maxChars: 160 } ] }, limit: 25, join: "\n" }
+        _labels: { paths: [ labels ], each: { paths: [ song ], steps: [ { op: plainField, maxChars: 160 } ] }, limit: 25, join: "\n" }
+        _songs: { coalesceVars: [ _parts, _labels ] }
+        _headline: { cssText: [ .setlistHeadline ], steps: [ { op: plainField, maxChars: 240 } ] }
+        _songTitle: { whenVars: [ _songs ], template: "{_headline}" }
+        _musicTitle: { cssText: [ .header-new-title ], steps: [ { op: plainField, maxChars: 200 } ] }
+        _otherTitle: { coalesceVars: [ _musicTitle ], steps: [ { op: when, when: { var: _songs, op: equals, value: "" }, then: "", else: "" } ] }
+        title: { coalesceVars: [ _songTitle, _otherTitle, _h1, _ogTitle, _titleTag, _headline ] }
+        date: { whenVars: [ _songs ], cssText: [ .dateBlock ], steps: [ { op: plainField, maxChars: 48 } ] }
+        _tracks: { paths: [ tracks ], each: { paths: [ name ], steps: [ { op: plainField, maxChars: 140 } ] }, limit: 1 }
+        desc: { coalesceVars: [ _metaDesc ], steps: [ { op: when, when: { var: _songs, op: equals, value: "" }, then: "", else: "" } ] }
+        _content: { coalesceVars: [ _songs, _tracks, desc ] }
+        _card: { coalesceVars: [ desc ], steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _card
+        bullets:
+          - { label: Date, template: "{date}", whenVar: date }
+        sections:
+          - { textVar: desc }
+          - heading: Setlist
+            whenVar: _songs
+            arrayPath: songs
+            requireItemVar: name
+            rowNumberVar: number
+            itemVars:
+              name: { paths: [ song ], steps: [ { op: plainField, maxChars: 160 } ] }
+            columns:
+              - { header: "#", template: "{number}" }
+              - { header: Song, template: "{name}" }
+          - heading: Tracks
+            unlessVar: _songs
+            arrayPath: tracks
+            requireItemVar: track
+            itemVars:
+              track: { paths: [ name ], steps: [ { op: plainField, maxChars: 140 } ] }
+            listStyle: bullet
+            itemTemplate: "{track}"
+        recordFields:
+          title: "{title}"
+          songs: "{_songs}"
+        recordTypes:
+          songs: { type: array, sep: "\n" }

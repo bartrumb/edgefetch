@@ -5,7 +5,7 @@ Universal extractor for Vision Government Solutions (VGSI), Tyler Technologies i
 
 - **ID:** `county-assessor`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `gis.vgsi.com`, `icare.fairfaxcounty.gov`, `property.muni.org`, `qpublic.schneidercorp.com`, `beacon.schneidercorp.com`
@@ -20,11 +20,13 @@ Universal extractor for Vision Government Solutions (VGSI), Tyler Technologies i
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `county-assessor` | `*` | `legacy/county_assessor_html` ([wave2dLocalRunCountyAssessorHTMLWithPlatforms](../../../wave2d_local.go#L2394-L2607)) | Migrate me: `needs-primitive:html-table-kv` — 3-platform parcel dispatcher (Vision VGSI IDs, Tyler iasWorld .DataletHeader* colon split, qPublic KV synonym & price/date normalizer). |
+| `html` | `county-assessor` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/iasworld-html.json`](./fixtures/iasworld-html.json)
+- [`fixtures/qpublic-html.json`](./fixtures/qpublic-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- county-assessor

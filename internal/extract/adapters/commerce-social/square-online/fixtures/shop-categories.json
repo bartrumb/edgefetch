@@ -1,0 +1,67 @@
+{
+  "adapterId": "square-online",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/shop/ice-cream/92",
+  "mockPayload": "<!doctype html><html><head><title>Ices</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Ices # Ltd\"><meta property=\"og:description\" content=\"Fresh ices [daily].\"><meta property=\"og:image\" content=\"https://cdn.example.com/a b.jpg\"></head><body><div id=\"app\"></div><script>window.__BOOTSTRAP_STATE__ = {\"storeInfo\": {\"merchant_id\": \"ML`1\", \"currency\": \" usd \", \"store_mode\": \"pick_up # x\", \"accepting_orders\": false}, \"commerceLinks\": {\"categories\": {\"1\": {\"name\": \"Gelato [new] & more\", \"site_link\": \"https://shop.example.com/shop/gelato/2\"}, \"2\": {\"name\": \" \", \"site_link\": \"https://shop.example.com/x\"}, \"3\": {\"name\": \"Cones\", \"site_link\": \"http://shop.example.com/cones\"}, \"4\": {\"name\": 2026}, \"5\": {\"name\": \"Extra 5\"}, \"6\": {\"name\": \"Extra 6\"}, \"7\": {\"name\": \"Extra 7\"}, \"8\": {\"name\": \"Extra 8\"}, \"9\": {\"name\": \"Extra 9\"}, \"10\": {\"name\": \"Extra 10\"}, \"11\": {\"name\": \"Extra 11\"}, \"12\": {\"name\": \"Extra 12\"}, \"13\": {\"name\": \"Extra 13\"}, \"14\": {\"name\": \"Extra 14\"}, \"15\": {\"name\": \"Extra 15\"}, \"16\": {\"name\": \"Extra 16\"}, \"17\": {\"name\": \"Extra 17\"}, \"18\": {\"name\": \"Extra 18\"}, \"19\": {\"name\": \"Extra 19\"}, \"20\": {\"name\": \"Extra 20\"}, \"21\": {\"name\": \"Extra 21\"}, \"22\": {\"name\": \"Extra 22\"}, \"23\": {\"name\": \"Extra 23\"}, \"24\": {\"name\": \"Extra 24\"}, \"25\": {\"name\": \"Extra 25\"}, \"26\": {\"name\": \"Extra 26\"}, \"27\": {\"name\": \"Extra 27\"}, \"28\": {\"name\": \"Extra 28\"}, \"29\": {\"name\": \"Extra 29\"}}}};</script></body></html>",
+  "expectTitleIncludes": "Ice Cream",
+  "expectMarkdownIncludes": [
+    "- **Store**: Ices \\# Ltd",
+    "- **Currency**: `USD`",
+    "- **Accepting Orders**: No",
+    "](https://shop.example.com/shop/gelato/2)",
+    "- [Cones](https://shop.example.com/cones)\n",
+    "- 2026"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "restaurant-menu",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Menu</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Ices # Ltd\"><meta property=\"og:description\" content=\"Fresh ices [daily].\"></head><body><script>window.__BOOTSTRAP_STATE__ = {\"storeInfo\": {\"merchant_id\": \"ML`1\", \"currency\": \" usd \", \"store_mode\": \"pick_up # x\", \"accepting_orders\": false}, \"commerceLinks\": {\"categories\": {\"1\": {\"name\": \"Gelato [new] & more\", \"site_link\": \"https://shop.example.com/shop/gelato/2\"}, \"2\": {\"name\": \" \", \"site_link\": \"https://shop.example.com/x\"}, \"3\": {\"name\": \"Cones\", \"site_link\": \"http://shop.example.com/cones\"}, \"4\": {\"name\": 2026}, \"5\": {\"name\": \"Extra 5\"}, \"6\": {\"name\": \"Extra 6\"}, \"7\": {\"name\": \"Extra 7\"}, \"8\": {\"name\": \"Extra 8\"}, \"9\": {\"name\": \"Extra 9\"}, \"10\": {\"name\": \"Extra 10\"}, \"11\": {\"name\": \"Extra 11\"}, \"12\": {\"name\": \"Extra 12\"}, \"13\": {\"name\": \"Extra 13\"}, \"14\": {\"name\": \"Extra 14\"}, \"15\": {\"name\": \"Extra 15\"}, \"16\": {\"name\": \"Extra 16\"}, \"17\": {\"name\": \"Extra 17\"}, \"18\": {\"name\": \"Extra 18\"}, \"19\": {\"name\": \"Extra 19\"}, \"20\": {\"name\": \"Extra 20\"}, \"21\": {\"name\": \"Extra 21\"}, \"22\": {\"name\": \"Extra 22\"}, \"23\": {\"name\": \"Extra 23\"}, \"24\": {\"name\": \"Extra 24\"}, \"25\": {\"name\": \"Extra 25\"}, \"26\": {\"name\": \"Extra 26\"}, \"27\": {\"name\": \"Extra 27\"}, \"28\": {\"name\": \"Extra 28\"}, \"29\": {\"name\": \"Extra 29\"}}}, \"selectedVertical\": \"restaurant\"};</script></body></html>"
+    },
+    {
+      "name": "quick-serve",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Menu</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Ices # Ltd\"><meta property=\"og:description\" content=\"Fresh ices [daily].\"></head><body><script>window.__BOOTSTRAP_STATE__ = {\"storeInfo\": {\"merchant_id\": \"ML`1\", \"currency\": \" usd \", \"store_mode\": \"pick_up # x\", \"accepting_orders\": false}, \"commerceLinks\": {\"categories\": {\"1\": {\"name\": \"Gelato [new] & more\", \"site_link\": \"https://shop.example.com/shop/gelato/2\"}, \"2\": {\"name\": \" \", \"site_link\": \"https://shop.example.com/x\"}, \"3\": {\"name\": \"Cones\", \"site_link\": \"http://shop.example.com/cones\"}, \"4\": {\"name\": 2026}, \"5\": {\"name\": \"Extra 5\"}, \"6\": {\"name\": \"Extra 6\"}, \"7\": {\"name\": \"Extra 7\"}, \"8\": {\"name\": \"Extra 8\"}, \"9\": {\"name\": \"Extra 9\"}, \"10\": {\"name\": \"Extra 10\"}, \"11\": {\"name\": \"Extra 11\"}, \"12\": {\"name\": \"Extra 12\"}, \"13\": {\"name\": \"Extra 13\"}, \"14\": {\"name\": \"Extra 14\"}, \"15\": {\"name\": \"Extra 15\"}, \"16\": {\"name\": \"Extra 16\"}, \"17\": {\"name\": \"Extra 17\"}, \"18\": {\"name\": \"Extra 18\"}, \"19\": {\"name\": \"Extra 19\"}, \"20\": {\"name\": \"Extra 20\"}, \"21\": {\"name\": \"Extra 21\"}, \"22\": {\"name\": \"Extra 22\"}, \"23\": {\"name\": \"Extra 23\"}, \"24\": {\"name\": \"Extra 24\"}, \"25\": {\"name\": \"Extra 25\"}, \"26\": {\"name\": \"Extra 26\"}, \"27\": {\"name\": \"Extra 27\"}, \"28\": {\"name\": \"Extra 28\"}, \"29\": {\"name\": \"Extra 29\"}}}, \"kind\": \"quick-serve-restaurant\"};</script></body></html>"
+    },
+    {
+      "name": "menu-link",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Menu</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Ices # Ltd\"><meta property=\"og:description\" content=\"Fresh ices [daily].\"></head><body><script>window.__BOOTSTRAP_STATE__ = {\"storeInfo\": {\"merchant_id\": \"ML`1\", \"currency\": \" usd \", \"store_mode\": \"pick_up # x\", \"accepting_orders\": false}, \"commerceLinks\": {\"categories\": {\"1\": {\"name\": \"Gelato [new] & more\", \"site_link\": \"https://shop.example.com/shop/gelato/2\"}, \"2\": {\"name\": \" \", \"site_link\": \"https://shop.example.com/x\"}, \"3\": {\"name\": \"Cones\", \"site_link\": \"http://shop.example.com/cones\"}, \"4\": {\"name\": 2026}, \"5\": {\"name\": \"Extra 5\"}, \"6\": {\"name\": \"Extra 6\"}, \"7\": {\"name\": \"Extra 7\"}, \"8\": {\"name\": \"Extra 8\"}, \"9\": {\"name\": \"Extra 9\"}, \"10\": {\"name\": \"Extra 10\"}, \"11\": {\"name\": \"Extra 11\"}, \"12\": {\"name\": \"Extra 12\"}, \"13\": {\"name\": \"Extra 13\"}, \"14\": {\"name\": \"Extra 14\"}, \"15\": {\"name\": \"Extra 15\"}, \"16\": {\"name\": \"Extra 16\"}, \"17\": {\"name\": \"Extra 17\"}, \"18\": {\"name\": \"Extra 18\"}, \"19\": {\"name\": \"Extra 19\"}, \"20\": {\"name\": \"Extra 20\"}, \"21\": {\"name\": \"Extra 21\"}, \"22\": {\"name\": \"Extra 22\"}, \"23\": {\"name\": \"Extra 23\"}, \"24\": {\"name\": \"Extra 24\"}, \"25\": {\"name\": \"Extra 25\"}, \"26\": {\"name\": \"Extra 26\"}, \"27\": {\"name\": \"Extra 27\"}, \"28\": {\"name\": \"Extra 28\"}, \"29\": {\"name\": \"Extra 29\"}}}};</script><a href=\"/shop/online-menu/1\">x</a></body></html>"
+    },
+    {
+      "name": "menu-text",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Menu</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Ices # Ltd\"><meta property=\"og:description\" content=\"Fresh ices [daily].\"></head><body><script>window.__BOOTSTRAP_STATE__ = {\"storeInfo\": {\"merchant_id\": \"ML`1\", \"currency\": \" usd \", \"store_mode\": \"pick_up # x\", \"accepting_orders\": false}, \"commerceLinks\": {\"categories\": {\"1\": {\"name\": \"Gelato [new] & more\", \"site_link\": \"https://shop.example.com/shop/gelato/2\"}, \"2\": {\"name\": \" \", \"site_link\": \"https://shop.example.com/x\"}, \"3\": {\"name\": \"Cones\", \"site_link\": \"http://shop.example.com/cones\"}, \"4\": {\"name\": 2026}, \"5\": {\"name\": \"Extra 5\"}, \"6\": {\"name\": \"Extra 6\"}, \"7\": {\"name\": \"Extra 7\"}, \"8\": {\"name\": \"Extra 8\"}, \"9\": {\"name\": \"Extra 9\"}, \"10\": {\"name\": \"Extra 10\"}, \"11\": {\"name\": \"Extra 11\"}, \"12\": {\"name\": \"Extra 12\"}, \"13\": {\"name\": \"Extra 13\"}, \"14\": {\"name\": \"Extra 14\"}, \"15\": {\"name\": \"Extra 15\"}, \"16\": {\"name\": \"Extra 16\"}, \"17\": {\"name\": \"Extra 17\"}, \"18\": {\"name\": \"Extra 18\"}, \"19\": {\"name\": \"Extra 19\"}, \"20\": {\"name\": \"Extra 20\"}, \"21\": {\"name\": \"Extra 21\"}, \"22\": {\"name\": \"Extra 22\"}, \"23\": {\"name\": \"Extra 23\"}, \"24\": {\"name\": \"Extra 24\"}, \"25\": {\"name\": \"Extra 25\"}, \"26\": {\"name\": \"Extra 26\"}, \"27\": {\"name\": \"Extra 27\"}, \"28\": {\"name\": \"Extra 28\"}, \"29\": {\"name\": \"Extra 29\"}}}};</script><i class=\"Online Menu\" title=\"Online Menu\"></i></body></html>"
+    },
+    {
+      "name": "empty-state",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Ices</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Ices # Ltd\"><meta property=\"og:description\" content=\"Fresh ices [daily].\"></head><body><script>window.__BOOTSTRAP_STATE__ = {\"storeInfo\": {}, \"commerceLinks\": []};</script></body></html>"
+    },
+    {
+      "name": "other-state",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Ices</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Ices # Ltd\"><meta property=\"og:description\" content=\"Fresh ices [daily].\"></head><body><script>window.__BOOTSTRAP_STATE__ = {\"user\": 1};</script></body></html>"
+    },
+    {
+      "name": "no-marker",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Ices</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Ices # Ltd\"><meta property=\"og:description\" content=\"Fresh ices [daily].\"></head><body><p>Lamps for every room of the house, shipped in two days.</p></body></html>"
+    }
+  ]
+}

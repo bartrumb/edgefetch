@@ -19,7 +19,7 @@ func WaybackRawSnapshotURL(rawURL string) (string, bool) {
 	if err != nil || u.Scheme != "https" || u.User != nil {
 		return "", false
 	}
-	if strings.TrimSuffix(strings.ToLower(u.Hostname()), ".") != "web.archive.org" || (u.Port() != "" && u.Port() != "443") {
+	if !IsWaybackReplayHost(u.Hostname()) || (u.Port() != "" && u.Port() != "443") {
 		return "", false
 	}
 	// Work on the escaped path so an archived URL's own percent-encoding is preserved byte for byte.
@@ -58,4 +58,12 @@ func WaybackRawSnapshotURL(rawURL string) (string, bool) {
 		out += "?" + u.RawQuery
 	}
 	return out, true
+}
+
+// IsWaybackReplayHost reports whether host is the Wayback Machine replay host (web.archive.org). A replay URL's path
+// embeds another site's absolute URL (`/web/<ts>/https://<site>/...`), so the host never identifies the archived
+// site: host-derived twins (`https://<host>/products/<handle>.json`, same-origin APIs, any-domain adapter routes)
+// must not be built from it. Archived pages are fetched through WaybackRawSnapshotURL's `id_` form instead.
+func IsWaybackReplayHost(host string) bool {
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".") == "web.archive.org"
 }

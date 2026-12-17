@@ -85,6 +85,8 @@ var (
 		"unauthorized":               true,
 	}
 
+	navigationHeadings = map[string]bool{"home": true, "index": true, "menu": true, "navigation": true, "search": true, "welcome": true}
+
 	universalNegativeTitlePhrases = []string{
 		"page not found",
 		"404 not found",
@@ -119,6 +121,10 @@ var (
 // shell markers, adapter-scoped `genericTitles`, and empty CSR mount shells (`<div id="root"></div>`) in O(n)
 // bounded time with zero regular expressions.
 func CheckNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound, pathExemptions []string) bool {
+	return checkNegativeHTMLShell(rawHTML, rawURL, genericTitles, extraNotFound, pathExemptions, false)
+}
+
+func checkNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound, pathExemptions []string, allowMountShell bool) bool {
 	trimmed := strings.TrimSpace(rawHTML)
 	if trimmed == "" {
 		return true
@@ -138,23 +144,51 @@ func CheckNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound
 	rawH1, _ := findElementInnerLinear(head, "h1", nil, 0)
 	h1 := asciiLowerString(strings.TrimSpace(stripTagsInlineLinear(rawH1)))
 
-	for _, candidate := range []string{title, h1} {
-		if candidate == "" {
-			continue
-		}
-		if isNegativeTitleOrHeading(candidate, genericTitles, extraNotFound) {
-			return true
-		}
+	// A real page can open with a "Search" overlay heading or a plain "Menu" heading, so these words in the first <h1>
+	// count only when the page has no usable title.
+	if title != "" && navigationHeadings[h1] && !isNegativeTitleOrHeading(title, genericTitles, extraNotFound) {
+		h1 = ""
+	}
+
+	if title != "" && isNegativeTitleOrHeading(title, genericTitles, extraNotFound) {
+		return true
+	}
+	// An adapter's generic titles are often its site's own name, which is also the first <h1> of good pages. They count
+	// in the heading only when there is no title to go by.
+	headingGenericTitles := genericTitles
+	if title != "" {
+		headingGenericTitles = nil
+	}
+	if h1 != "" && isNegativeTitleOrHeading(h1, headingGenericTitles, extraNotFound) {
+		return true
 	}
 
 	// Check unhydrated empty CSR mount shell (`<div id="root"></div>` / `<div id="app"></div>` with no body text or hydration JSON).
-	if len(trimmed) < 16384 && indexFoldASCII(head, "__next_data__") < 0 && indexFoldASCII(head, "application/ld+json") < 0 {
+	if !allowMountShell && len(trimmed) < 16384 && indexFoldASCII(head, "__next_data__") < 0 && indexFoldASCII(head, "application/ld+json") < 0 {
 		if hasEmptyCSRMountShell(head) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// ValidateAllowMountShell holds the compile-time rule of `guard.allowMountShell` (mirrored by allowMountShellReason in
+// hub/scripts/adapter-schema-and-docs.mjs). It returns "" when the guard is valid.
+func ValidateAllowMountShell(g *GuardSpec) string {
+	if g != nil && g.AllowMountShell && (!g.RejectNegativeShell || len(g.RequireVars) == 0) {
+		return "guard.allowMountShell needs rejectNegativeShell and requireVars"
+	}
+	return ""
+}
+
+// ValidateReplaceLinks holds the compile-time rule of `emit.replaceLinks` (mirrored by replaceLinksReason in
+// hub/scripts/adapter-schema-and-docs.mjs). It returns "" when the spec is valid.
+func ValidateReplaceLinks(spec Spec) string {
+	if spec.Emit.ReplaceLinks && spec.Source.Kind != "" && spec.Source.Kind != "html" && spec.Source.Kind != "hydration" {
+		return "emit.replaceLinks needs source.kind html or hydration"
+	}
+	return ""
 }
 
 func isNegativeSoftErrorURL(rawURL string, exemptions []string) bool {
@@ -201,7 +235,7 @@ func isNegativeTitleOrHeading(lowTitle string, genericTitles, extraNotFound []st
 	}
 	for _, nf := range extraNotFound {
 		cleanNF := asciiLowerString(strings.TrimSpace(nf))
-		if cleanNF != "" && strings.Contains(lowTitle, cleanNF) {
+		if containsWholeWords(lowTitle, cleanNF) {
 			return true
 		}
 	}
@@ -222,6 +256,31 @@ func isNegativeTitleOrHeading(lowTitle string, genericTitles, extraNotFound []st
 		}
 	}
 	return false
+}
+
+// containsWholeWords reports whether phrase occurs in s without a letter, digit or underscore directly beside it, so
+// the status "406" does not match the part number "4065". Both arguments must be lowercase.
+func containsWholeWords(s, phrase string) bool {
+	if phrase == "" {
+		return false
+	}
+	isWord := func(b byte) bool {
+		return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_'
+	}
+	for start := 0; ; {
+		idx := strings.Index(s[start:], phrase)
+		if idx < 0 {
+			return false
+		}
+		from := start + idx
+		to := from + len(phrase)
+		leftOK := from == 0 || !isWord(phrase[0]) || !isWord(s[from-1])
+		rightOK := to == len(s) || !isWord(phrase[len(phrase)-1]) || !isWord(s[to])
+		if leftOK && rightOK {
+			return true
+		}
+		start = from + 1
+	}
 }
 
 func hasEmptyCSRMountShell(head string) bool {
@@ -341,8 +400,66 @@ func evalPreParseGuard(input Input, g *GuardSpec, sourceKind string, vc *variant
 			return false
 		}
 	}
+	if g.RejectWAFProbe {
+		var low string
+		if vc != nil {
+			low = vc.getLowerProbe64K()
+		} else {
+			probe := input.Body
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			low = asciiLowerString(probe)
+		}
+		if CheckWAFProbeOpts(low, g.GateChallengePlatform) {
+			return false
+		}
+	}
+	if len(g.RejectAnyProbe) > 0 {
+		var low string
+		if vc != nil {
+			low = vc.getLowerProbe64K()
+		} else {
+			probe := input.Body
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			low = asciiLowerString(probe)
+		}
+		for _, nd := range g.RejectAnyProbe {
+			if nd != "" && strings.Contains(low, asciiLowerString(nd)) {
+				return false
+			}
+		}
+	}
+	if len(g.RejectShellProbe) > 0 {
+		var low string
+		if vc != nil {
+			low = vc.getLowerProbe64K()
+		} else {
+			probe := input.Body
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			low = asciiLowerString(probe)
+		}
+		if CheckRejectShellProbe(low, g.RejectShellProbe) {
+			return false
+		}
+	}
+	if len(g.RejectSmallPage) > 0 && len(input.Body) < MaxSmallPageBytes {
+		var low string
+		if vc != nil {
+			low = vc.getLowerProbe64K()
+		} else {
+			low = asciiLowerString(input.Body)
+		}
+		if CheckRejectSmallPage(low, len(input.Body), g.RejectSmallPage) {
+			return false
+		}
+	}
 	if g.RejectNegativeShell && (sourceKind == "html" || sourceKind == "hydration" || isLikelyHTMLSoft404(input.Body)) {
-		if CheckNegativeHTMLShell(input.Body, input.URL, g.GenericTitles, g.ExtraNotFoundSubstrings, g.PathExemptions) {
+		if checkNegativeHTMLShell(input.Body, input.URL, g.GenericTitles, g.ExtraNotFoundSubstrings, g.PathExemptions, g.AllowMountShell) {
 			return false
 		}
 	}
@@ -354,6 +471,9 @@ func evalPostParseGuard(rootObj map[string]any, g *GuardSpec) bool {
 		return true
 	}
 	if g.RejectJSONError && CheckNegativeJSONError(rootObj) {
+		return false
+	}
+	if g.RejectStrictJSONError && CheckStrictJSONError(rootObj) {
 		return false
 	}
 	if g.RejectIfFieldTruthy != "" && IsTruthy(GetByDotPath(rootObj, g.RejectIfFieldTruthy)) {
@@ -408,6 +528,20 @@ func evalPostParseGuard(rootObj map[string]any, g *GuardSpec) bool {
 			}
 		}
 		if !anyOK {
+			return false
+		}
+	}
+	var root any
+	if rootObj != nil {
+		root = rootObj
+	}
+	for _, c := range g.RejectWhen {
+		if evalConditionAny(c, root, root, nil, 0) {
+			return false
+		}
+	}
+	for _, c := range g.RequireWhen {
+		if !evalConditionAny(c, root, root, nil, 0) {
 			return false
 		}
 	}
@@ -759,18 +893,65 @@ func demoteLeadingMarkdownH1(md string) string {
 
 // ── Stage 2.4: Logic, Lookup & Condition Evaluation (`#10`) ─────────────────────────────────────
 
-// EvalCondition evaluates a typed comparison predicate on `target` (or `activeObj[cond.Field]` / `varLookup(cond.Var)`).
+// EvalCondition evaluates a typed comparison predicate on `target` (or `activeObj[cond.Field]` / `varLookup(cond.Var)`),
+// including `all` / `any` groups and `not` (PRIMITIVES-RFC P3).
 func EvalCondition(cond ConditionSpec, currentVal any, activeObj map[string]any, varLookup func(string) string) bool {
+	var obj any
+	if activeObj != nil {
+		obj = activeObj
+	}
+	return evalConditionAny(cond, currentVal, obj, varLookup, 0)
+}
+
+// evalConditionLeaf evaluates one comparison. `obj` may be any parsed JSON value (object or array root).
+func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup func(string) string) bool {
 	target := currentVal
 	if cond.Var != "" && varLookup != nil {
 		target = varLookup(cond.Var)
-	} else if cond.Field != "" && activeObj != nil {
-		target = GetByDotPath(activeObj, cond.Field)
+	} else if cond.Field != "" && obj != nil {
+		target = GetByDotPath(obj, cond.Field)
+		if target == nil && cond.CaseInsensitive {
+			// PRIMITIVES-RFC P19: the exact path missed; retry with case-insensitive object keys.
+			target = GetByDotPathFold(obj, cond.Field)
+		}
+	}
+	if len(cond.FieldTypes) > 0 && (cond.Field == "" || cond.Var != "" || !jsonTypeListed(target, cond.FieldTypes)) {
+		// PRIMITIVES-RFC P3 `fieldTypes`: a value of an unlisted JSON type fails the leaf.
+		return false
 	}
 
 	strVal := ScalarToString(target)
 	cmpStr := strVal
 	wantStr := cond.Value
+	if cond.ValueVar != "" {
+		// Without a var scope there is no right-hand side, so the leaf never matches (main's #335 contract).
+		if varLookup == nil {
+			return false
+		}
+		wantStr = varLookup(cond.ValueVar)
+	}
+	if cond.Op == "matches" {
+		return conditionRegexMatch(cond.Value, cond.IgnoreCase, strVal)
+	}
+	if cond.Op == "prerelease" {
+		// PRIMITIVES-RFC P9: a parseable version with a pre-release tag; values that do not parse are false.
+		return IsPrereleaseVersion(strVal)
+	}
+	if cond.Op == "lenEq" || cond.Op == "lenGte" || cond.Op == "lenLte" {
+		rhs, ok := conditionNumRHS(cond, wantStr)
+		if !ok {
+			return false
+		}
+		n := float64(conditionLen(target))
+		switch cond.Op {
+		case "lenEq":
+			return n == rhs
+		case "lenGte":
+			return n >= rhs
+		default:
+			return n <= rhs
+		}
+	}
 	if cond.IgnoreCase {
 		cmpStr = strings.ToLower(cmpStr)
 		wantStr = strings.ToLower(wantStr)
@@ -860,15 +1041,12 @@ func EvalCondition(cond ConditionSpec, currentVal any, activeObj map[string]any,
 		if !okL {
 			return false
 		}
-		var rhs float64
-		if cond.Num != nil {
-			rhs = *cond.Num
-		} else {
-			parsedR, okR := ValueToFloat(cond.Value)
-			if !okR {
-				return false
-			}
-			rhs = parsedR
+		rhs, okR := conditionNumRHS(cond, cond.Value)
+		if cond.ValueVar != "" && varLookup != nil {
+			rhs, okR = conditionNumRHS(ConditionSpec{}, varLookup(cond.ValueVar))
+		}
+		if !okR {
+			return false
 		}
 		switch cond.Op {
 		case "gt":

@@ -1,0 +1,14 @@
+{
+  "adapterId": "municode",
+  "mode": "twin",
+  "inputUrl": "https://api.municode.com/CodesContent?nodeId=TIT2",
+  "expectedFetchUrl": "https://api.municode.com/CodesContent?nodeId=TIT2",
+  "mockPayload": "{\"Id\":\"TIT2\",\"Name\":\"Title 2 [Administration]\",\"content\":\"Plain administrative text.\",\"Children\":[{\"Id\":\"CH2-1\",\"Name\":\"Chapter 2-1 | Council\"},{\"Id\":\"CH2-2\"}]}",
+  "expectTitleIncludes": "Title 2",
+  "expectMarkdownIncludes": [
+    "TIT2",
+    "Plain administrative text.",
+    "CH2-2"
+  ],
+  "negativeCases": []
+}

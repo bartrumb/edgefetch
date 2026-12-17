@@ -1,0 +1,121 @@
+[
+  {
+    "fixture": "api-search-summaries.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eBay Browse Results (2 of 85)",
+      "markdown": "# eBay Browse Results (2 of 85)\n\n| Item ID | Title | Price | Condition | GTIN |\n| --- | --- | --- | --- | --- |\n| v1\\|133000133001\\|0 | Shimano Deore XT RD-M8100-SGS 12-Speed Rear Derailleur | 94.50 EUR | New | 4550170443696 |\n| v1\\|133000133002\\|0 | Shimano SLX RD-M7100 Pulley Wheel Set | 18.25 USD | Open box | - |",
+      "links": [
+        "https://www.ebay.com/itm/133000133001",
+        "https://www.ebay.com/itm/133000133002"
+      ],
+      "records": [
+        {
+          "condition": "New",
+          "currency": "EUR",
+          "gtin": "4550170443696",
+          "itemId": "v1|133000133001|0",
+          "price": "94.50",
+          "source": "ebay",
+          "title": "Shimano Deore XT RD-M8100-SGS 12-Speed Rear Derailleur",
+          "url": "https://www.ebay.com/itm/133000133001"
+        },
+        {
+          "condition": "Open box",
+          "currency": "USD",
+          "itemId": "v1|133000133002|0",
+          "price": "18.25",
+          "source": "ebay",
+          "title": "Shimano SLX RD-M7100 Pulley Wheel Set",
+          "url": "https://www.ebay.com/itm/133000133002"
+        }
+      ],
+      "total": 85,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "api-search-summaries.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-search-summaries.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-search-summaries.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "api-search-summaries.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "api-search-summaries.json",
+    "case": "negative:empty-summaries",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Shimano Deore XT RD-M8100-SGS 12-Speed Rear Derailleur",
+      "description": "12-speed Shadow RD+ long-cage rear derailleur.",
+      "markdown": "# Shimano Deore XT RD-M8100-SGS 12-Speed Rear Derailleur\n\n- **Item ID**: `v1|133000133001|0`\n- **Brand**: Shimano\n- **MPN**: `RD-M8100-SGS`\n- **GTIN**: `4550170443696`\n- **Price**: 94.50 USD\n- **Condition**: New\n\n12-speed Shadow RD+ long-cage rear derailleur.",
+      "links": [
+        "https://www.ebay.com/itm/133000133001"
+      ],
+      "records": [
+        {
+          "brand": "Shimano",
+          "condition": "New",
+          "currency": "USD",
+          "description": "12-speed Shadow RD+ long-cage rear derailleur.",
+          "gtin": "4550170443696",
+          "itemId": "v1|133000133001|0",
+          "mpn": "RD-M8100-SGS",
+          "price": "94.50",
+          "source": "ebay",
+          "title": "Shimano Deore XT RD-M8100-SGS 12-Speed Rear Derailleur",
+          "url": "https://www.ebay.com/itm/133000133001"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-summaries-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

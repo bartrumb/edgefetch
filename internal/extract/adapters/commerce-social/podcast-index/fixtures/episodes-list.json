@@ -1,0 +1,36 @@
+{
+  "adapterId": "podcast-index",
+  "mode": "twin",
+  "inputUrl": "https://api.podcastindex.org/api/1.0/episodes/byfeedid?id=920666",
+  "expectedFetchUrl": "https://api.podcastindex.org/api/1.0/episodes/byfeedid?id=920666",
+  "mockPayload": "{\"status\":\"true\",\"items\":[{\"id\":16795090,\"title\":\"Episode 195: Value4Value Boosts\",\"datePublishedPretty\":\"November 15, 2026\",\"link\":\"https://podcastindex.org/podcast/920666?episode=16795090\",\"enclosureUrl\":\"https://mp3s.nashownotes.com/pc20-195.mp3\"}],\"count\":1}",
+  "expectTitleIncludes": "Podcast Index Items",
+  "expectMarkdownIncludes": [
+    "Episode 195: Value4Value Boosts",
+    "16795090",
+    "November 15, 2026"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-items",
+      "status": 404,
+      "payload": "{\"status\":\"true\",\"items\":[],\"count\":0}"
+    },
+    {
+      "name": "missing-auth-401",
+      "status": 401,
+      "payload": "{\"status\":\"false\",\"description\":\"Authorization header value either not set or blank.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://podcastindex.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

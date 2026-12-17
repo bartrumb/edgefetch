@@ -1,0 +1,13 @@
+{
+  "adapterId": "usda-nass-fdc",
+  "mode": "twin",
+  "inputUrl": "https://api.nal.usda.gov/fdc/v1/foods/search?query=avocado&pageSize=2",
+  "expectedFetchUrl": "https://api.nal.usda.gov/fdc/v1/foods/search?query=avocado&pageSize=2",
+  "mockPayload": "{\"totalHits\":148,\"currentPage\":1,\"totalPages\":74,\"foods\":[{\"fdcId\":171705,\"description\":\"Avocados, raw, all commercial varieties\",\"dataType\":\"SR Legacy\",\"publicationDate\":\"2019-04-01\",\"foodNutrients\":[{\"nutrientName\":\"Energy\",\"unitName\":\"KCAL\",\"value\":160}]},{\"fdcId\":2344719,\"description\":\"AVOCADO OIL\",\"dataType\":\"Branded\",\"brandOwner\":\"Chosen Foods\",\"publicationDate\":\"2022-10-28\"}]}",
+  "expectTitleIncludes": "USDA FoodData Central: avocado",
+  "expectMarkdownIncludes": [
+    "2 of 148 foods",
+    "171705",
+    "Chosen Foods"
+  ]
+}

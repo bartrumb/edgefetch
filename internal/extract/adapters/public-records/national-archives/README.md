@@ -5,7 +5,7 @@ National Archives and Records Administration (NARA) Catalog API v2 adapter (cata
 
 - **ID:** `national-archives`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `catalog.archives.gov`
 
@@ -18,13 +18,21 @@ National Archives and Records Administration (NARA) Catalog API v2 adapter (cata
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `national-archives#twin-0` | hosts: `catalog.archives.gov`, prefix: `/api/v2/` | `legacy/national_archives_json` ([wave2cIpFormatNationalArchivesJSON](../../../wave2c_ip_archives.go#L1511-L1650)) | Migrate me: `already-expressible` — Requires National Archives Catalog API key and walks deeply nested OPA result/description hierarchies; 1 route lacks fixture. |
-| `twin` | `national-archives#twin-1` | hosts: `catalog.archives.gov`, `/id/{naId}` | `legacy/national_archives_json` ([wave2cIpFormatNationalArchivesJSON](../../../wave2c_ip_archives.go#L1511-L1650)) | Migrate me: `already-expressible` — Requires National Archives Catalog API key and walks deeply nested OPA result/description hierarchies; 1 route lacks fixture. |
-| `html` | `national-archives` | hosts: `catalog.archives.gov` | `legacy/national_archives_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests NARA Catalog API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
+| `twin` | `national-archives#twin-0` | hosts: `catalog.archives.gov`, prefix: `/api/v2/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `national-archives#twin-1` | hosts: `catalog.archives.gov`, `/id/{naId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `national-archives` | hosts: `catalog.archives.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-default.json`](./fixtures/api-default.json)
+- [`fixtures/api-direct-record.json`](./fixtures/api-direct-record.json)
+- [`fixtures/api-search-multi.json`](./fixtures/api-search-multi.json)
+- [`fixtures/api-single-no-title.json`](./fixtures/api-single-no-title.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/direct-record.json`](./fixtures/direct-record.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/search-multi.json`](./fixtures/search-multi.json)
+- [`fixtures/single-no-title.json`](./fixtures/single-no-title.json)
 
 ```bash
 npm --prefix hub run adapter:test -- national-archives

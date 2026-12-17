@@ -1,0 +1,13 @@
+{
+  "adapterId": "vendor-csaf",
+  "mode": "twin",
+  "inputUrl": "https://cert-portal.siemens.com/productcert/csaf/ssa-100001.json",
+  "expectedFetchUrl": "https://cert-portal.siemens.com/productcert/csaf/ssa-100001.json",
+  "mockPayload": "{\"document\":{\"category\":\"csaf_informational_advisory\",\"csaf_version\":\"2.0\",\"title\":\"Industrial Network Hardening Guidance\",\"publisher\":{\"name\":\"Siemens ProductCERT\"},\"tracking\":{\"id\":\"SSA-100001\",\"status\":\"final\",\"current_release_date\":\"2026-11-20T08:00:00Z\"},\"notes\":[{\"category\":\"summary\",\"text\":\"Defense-in-depth recommendations for industrial Ethernet deployments.\"}],\"references\":[{\"url\":\"https://cert-portal.siemens.com/productcert/html/ssa-100001.html\"}]}}",
+  "expectTitleIncludes": "SSA-100001",
+  "expectMarkdownIncludes": [
+    "Siemens ProductCERT",
+    "Defense-in-depth"
+  ],
+  "negativeCases": []
+}

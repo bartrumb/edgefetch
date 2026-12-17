@@ -1,0 +1,13 @@
+{
+  "adapterId": "edge-cloud-changelogs",
+  "mode": "twin",
+  "inputUrl": "https://vercel.com/atom",
+  "expectedFetchUrl": "https://vercel.com/atom",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Vercel Changelog</title><subtitle>Latest updates from Vercel.</subtitle><link href=\"https://vercel.com/changelog\"/><entry><title>Fluid Compute GA</title><link href=\"https://vercel.com/changelog/fluid-compute-ga\"/><published>2026-11-19T18:00:00Z</published><summary>Serverless concurrency with instance reuse.</summary></entry></feed>",
+  "expectTitleIncludes": "Vercel Changelog",
+  "expectMarkdownIncludes": [
+    "Fluid Compute GA",
+    "Latest updates from Vercel.",
+    "https://vercel.com/changelog/fluid-compute-ga"
+  ]
+}

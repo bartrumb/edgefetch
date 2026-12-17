@@ -5,7 +5,7 @@ Universal extractor for CivicPlus CivicEngage /AgendaCenter, /DocumentCenter, an
 
 - **ID:** `civicplus`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.gulfshoresal.gov`, `www.ankenyiowa.gov`, `www.springfieldmo.gov`, `www.brownwoodtexas.gov`, `www.fayetteville-ar.gov`
@@ -20,11 +20,14 @@ Universal extractor for CivicPlus CivicEngage /AgendaCenter, /DocumentCenter, an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `civicplus` | prefix: `/AgendaCenter` \| prefix: `/DocumentCenter` \| equals: `/CivicAlerts.aspx` | `legacy/civicplus_agenda_html` ([round2RunCivicPlusAgenda](../../../round2_platforms_html.go#L101-L220)) | Migrate me: `needs-primitive:html-table-kv` — Stateful multi-category AgendaCenter tr.catAgendaRow + td.downloads link classifier with DocumentCenter/CivicAlerts fallback. |
+| `html` | `civicplus` | prefix: `/AgendaCenter` \| prefix: `/DocumentCenter` \| equals: `/CivicAlerts.aspx` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/agendas-two-boards.json`](./fixtures/agendas-two-boards.json)
+- [`fixtures/civic-alerts.json`](./fixtures/civic-alerts.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/document-center.json`](./fixtures/document-center.json)
 
 ```bash
 npm --prefix hub run adapter:test -- civicplus

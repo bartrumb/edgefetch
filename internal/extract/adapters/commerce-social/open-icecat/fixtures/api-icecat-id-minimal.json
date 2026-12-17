@@ -1,0 +1,29 @@
+{
+  "adapterId": "open-icecat",
+  "mode": "twin",
+  "inputUrl": "https://live.icecat.biz/api/?shopname=openicecat-live&lang=en&icecat_id=4242&gtin=4006381333931",
+  "expectedFetchUrl": "https://live.icecat.biz/api/?shopname=openicecat-live&lang=en&icecat_id=4242&gtin=4006381333931",
+  "mockPayload": "{\"msg\":\"ok\",\"data\":{\"GeneralInfo\":{\"ProductName\":\"Minimal Synthetic Product\",\"Brand\":\"\",\"GTIN\":\"0012345678905\"}}}",
+  "expectTitleIncludes": "Minimal Synthetic Product",
+  "expectMarkdownIncludes": [
+    "0012345678905",
+    "4006381333931"
+  ],
+  "negativeCases": [
+    {
+      "name": "status-code-nonzero",
+      "status": 404,
+      "payload": "{\"msg\":\"Error\",\"StatusCode\":4,\"Message\":\"The requested product is not present in the Icecat database\"}"
+    },
+    {
+      "name": "access-denied",
+      "status": 403,
+      "payload": "{\"message\":\"Access denied for this shop\"}"
+    },
+    {
+      "name": "msg-not-ok",
+      "status": 400,
+      "payload": "{\"msg\":\"Wrong parameters\",\"data\":{\"GeneralInfo\":{\"Title\":\"Not Used\"}}}"
+    }
+  ]
+}

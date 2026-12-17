@@ -1,17 +1,18 @@
+import { resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { discoverPlatformCompanionTwin } from '../src/extractors/twin-companions';
 import { RequestTracer } from '../src/otel';
-import { resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
@@ -32,14 +33,14 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 export function registerWave3B2CatITests(): void {
   test('Wave 3 B2 Category I: All 9 Store Add-Ons registered in manifests and telemetry allowlists with Rule 7 & strict_robots compliance', () => {
-    const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
+    const registered = new Map(getDeclarativeSiteAdapters().map((a) => [a.id, a]));
 
     for (const id of WAVE3_B2_CAT_I_IDS) {
       const adapter = registered.get(id);
       assert.ok(adapter, `Missing Wave 3 B2 Cat I manifest: ${id}`);
       assert.equal(adapter.category, 'commerce-social', `${id} must use category: commerce-social`);
       assert.notEqual(adapter.authMode, 'detect-only', `${id} must NEVER be detect-only`);
-      assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+      assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
       assert.equal(
         validateSingleErrorEvent({
           schemaVersion: 1,

@@ -1,0 +1,34 @@
+{
+  "adapterId": "nasa-ads",
+  "mode": "html",
+  "inputUrl": "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Attention Is All You Need - NASA/ADS</title><meta name=\"citation_title\" content=\"Attention Is All You Need\"><meta name=\"citation_author\" content=\"Vaswani, Ashish\"><meta name=\"citation_author\" content=\"Shazeer, Noam\"><meta name=\"citation_online_date\" content=\"2017-06-12\"><meta name=\"citation_doi\" content=\"10.48550/arXiv.1706.03762\"><meta name=\"citation_conference_title\" content=\"Advances in Neural Information Processing Systems\"><meta name=\"citation_pdf_url\" content=\"https://arxiv.org/pdf/1706.03762.pdf\"></head><body><main><h1>Attention Is All You Need</h1><div class=\"s-abstract-content\">The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder.</div></main></body></html>",
+  "expectTitleIncludes": "Attention Is All You Need",
+  "expectMarkdownIncludes": [
+    "Vaswani, Ashish",
+    "10.48550/arXiv.1706.03762",
+    "sequence transduction models"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on ui.adsabs.harvard.edu.</noscript></body></html>"
+    }
+  ]
+}

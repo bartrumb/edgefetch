@@ -1,0 +1,29 @@
+{
+  "adapterId": "dailymed",
+  "mode": "html",
+  "inputUrl": "https://dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=0f3234b2-806e-4fab-99f5-b7d15177565b&type=display",
+  "mockPayload": "<!doctype html><html><head><title>LIPITOR - atorvastatin calcium tablet | DailyMed</title></head><body><h1>LIPITOR (atorvastatin calcium) Tablet</h1><dl><dt>NDC Code:</dt><dd>0071-0155-23</dd><dt>Packager:</dt><dd>Parke-Davis Div of Pfizer Inc</dd></dl><div id=\"drug-label\"><p>LIPITOR is an HMG-CoA reductase inhibitor indicated as an adjunct therapy to diet to reduce elevated LDL-C in adults.</p></div></body></html>",
+  "expectTitleIncludes": "LIPITOR",
+  "expectMarkdownIncludes": [
+    "0f3234b2-806e-4fab-99f5-b7d15177565b",
+    "0071-0155-23",
+    "HMG-CoA reductase inhibitor"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

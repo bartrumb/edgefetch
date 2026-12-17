@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,7 +10,7 @@ import metaSql2 from '../migrations/meta/0002_multiuser.sql';
 import metaSql3 from '../migrations/meta/0003_round7_multiuser_hardening.sql';
 import searchSql1 from '../migrations/search/0001_fts.sql';
 
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import {
   buildCanonicalMcpToolSchemas,
@@ -20,10 +21,8 @@ import {
 } from '../src/mcp.ts';
 import { createMemoryOAuthStore } from '../src/oauth.ts';
 import {
-  cloudflareOverflowFetch,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
-  resetOverflowRobotsCacheForTests,
   scrubResolverIpFromError,
 } from '../src/overflow.ts';
 import {
@@ -34,7 +33,7 @@ import {
   extractStructuredJsonFromPageWithDiagnostics,
 } from '../src/scrape.ts';
 import { D1FtsSearchIndex, executeExtractCall } from '../src/search-index.ts';
-import { handleArtifactGetRequest, readArtifactPage, sanitizeFtsQuery } from '../src/storage.ts';
+import { handleArtifactGetRequest, readArtifactPage, sanitizeFtsQuery, writeArtifactToR2 } from '../src/storage.ts';
 import { HUB_VERSION } from '../src/update-check.ts';
 
 function createMemoryR2Bucket(): R2Bucket {
@@ -274,7 +273,7 @@ test('A.2: dns_not_found returns non-retryable NXDOMAIN error (never robots_unre
   assert.equal(isDnsNotFoundError('stop', 'lookup dead.invalid on 127.0.0.11:53: no such host'), true);
 
   // 1) overflow.ts when /robots.txt lookup fails with ENOTFOUND / no such host
-  const ovRes = await cloudflareOverflowFetch(
+  const ovRes = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 15,
       options: { includeBody: true, respectRobots: true },
@@ -317,7 +316,7 @@ test('A.2: dns_not_found returns non-retryable NXDOMAIN error (never robots_unre
       }),
     }),
   });
-  assert.equal(scrapeNx.status, 502);
+  assert.equal(scrapeNx.status, 422);
   assert.equal(scrapeNx.body.ok, false);
   assert.equal(scrapeNx.body.error, 'dns_not_found');
   assert.equal(scrapeNx.body.retryable, false);
@@ -903,8 +902,8 @@ test('B.3 & B.4: extract omits duplicate rawContent by default + flags 0-match q
 });
 
 test('B.5 & B.6: fetch_batch maps 404->not_found vs 410->gone, normalizes SSRF redirects to blocked:{reason:"ssrf"}, and read_artifact returns consistent 404 artifact_not_found', async () => {
-  // B.5: 404 vs 410 + SSRF redirect in cloudflareOverflowFetch & truncateResultBodies
-  const ovBatch = await cloudflareOverflowFetch(
+  // B.5: 404 vs 410 + SSRF redirect in fakeNodeFetch & truncateResultBodies
+  const ovBatch = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 20,
       options: { includeBody: true, respectRobots: true, pauseMs: 0 },
@@ -1031,8 +1030,8 @@ test('B.5 & B.6: fetch_batch maps 404->not_found vs 410->gone, normalizes SSRF r
   });
 });
 
-test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.8.44, subscriptions/listen ends gracefully, all 19 tool descriptions are jargon-free, and search inputSchema is deduplicated', async () => {
-  assert.equal(HUB_VERSION, '2.8.44');
+test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.8.70, subscriptions/listen ends gracefully, all 20 tool descriptions are jargon-free, and search inputSchema is deduplicated', async () => {
+  assert.equal(HUB_VERSION, '2.8.70');
   const mcpDeps: McpServerDeps = {
     serverName: 'edgefetch-mcp',
     serverVersion: HUB_VERSION,
@@ -1110,9 +1109,9 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.8
   assert.equal(listenMsgs[1]!.result.resultType, 'complete');
   assert.equal(listenMsgs[1]!.result._meta['io.modelcontextprotocol/subscriptionId'], 'listen-1');
 
-  // Verify all 19 tool descriptions are plain English and free of internal infra jargon
+  // Verify all 20 tool descriptions are plain English and free of internal infra jargon
   const tools = buildCanonicalMcpToolSchemas();
-  assert.equal(tools.length, 19);
+  assert.equal(tools.length, 20);
   const bannedJargonRe = /\b(?:META D1|SEARCH D1|D1 FTS5|R2|HAOS|Home Assistant OS|edgefetch_fat|Serper waterfall|edge-map)\b/i;
   for (const t of tools) {
     assert.equal(
@@ -1162,5 +1161,129 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.8
     'limit',
   ]) {
     assert.equal(legacyKey in searchSchema.properties, false, `Legacy alias "${legacyKey}" must be removed from search inputSchema`);
+  }
+});
+
+test('K2 (R8): owner fetch_batch kind:"json" over the container path stores an artifact whose raw pages join to the exact body', async () => {
+  const bucket = createMemoryR2Bucket();
+  const recs = Array.from({ length: 300 }, (_, i) => `{"id":"r${i}","name":"Synthetic item ${i} café \u{1F600}","price":${i}.10}`);
+  const jsonBody = `{"items":[\n${recs.join(',\n')}\n]}`;
+  const env = {
+    AGENT_HUB: new LocalAgentHubCoordinator(':memory:').asNamespace() as never,
+    CALLER_TOKEN: 'owner-secret-token-for-k2-json-artifact-1234',
+    META: createSqliteD1(META_SQL),
+    ARTIFACTS: bucket,
+    EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
+    SAFE_PUBLIC_FETCH: (async (u: RequestInfo | URL) => {
+      const s = String(u instanceof Request ? u.url : u);
+      if (s.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+      return new Response(jsonBody, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }) as typeof fetch,
+  };
+  const ctx = { waitUntil() {}, passThroughOnException() {} } as never;
+  const callTool = async (name: string, args: Record<string, unknown>) => {
+    const res = await hubWorker.fetch(
+      new Request('https://hub.example.com/mcp', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.CALLER_TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+      }),
+      env as never,
+      ctx,
+    );
+    assert.equal(res.status, 200);
+    const rpc = (await res.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+    assert.notEqual(rpc.result.isError, true, rpc.result.content[0]?.text);
+    return JSON.parse(rpc.result.content[0]!.text) as Record<string, unknown>;
+  };
+
+  const batch = await callTool('fetch_batch', {
+    urls: ['https://api.example.org/k2/items.json'],
+    kind: 'json',
+    target: 'container',
+    pauseMs: 0,
+    pauseJitterMs: 0,
+  });
+  const r0 = (batch.results as Array<Record<string, unknown>>)[0]!;
+  assert.equal(r0.outcome, 'ok', JSON.stringify(r0).slice(0, 400));
+  const artifactId = String(r0.artifactId ?? '');
+  assert.match(artifactId, /^[0-9a-f]{64}$/, `fetch_batch kind:"json" must store an artifact; got ${JSON.stringify(r0).slice(0, 400)}`);
+
+  let joined = '';
+  let offset: number | null = 0;
+  while (offset !== null) {
+    const pg = await callTool('read_artifact', { artifactId, offset, limit: 4093 });
+    assert.equal(pg.format, 'raw');
+    joined += String(pg.content);
+    offset = pg.nextOffset as number | null;
+  }
+  assert.equal(joined, jsonBody);
+});
+
+function makeArtifactMcpDeps(bucket: R2Bucket, ownerSecret: string): McpServerDeps {
+  return {
+    serverName: 'edgefetch-mcp',
+    serverVersion: HUB_VERSION,
+    ownerSecret,
+    oauthStore: createMemoryOAuthStore(),
+    allowedTargets: ['auto', 'agent', 'container'],
+    defaultTarget: 'auto',
+    listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
+    executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' }),
+    readArtifact: async (p) => readArtifactPage({ bucket, ...p }),
+  };
+}
+
+async function callMcpTool(deps: McpServerDeps, ownerSecret: string, name: string, args: Record<string, unknown>) {
+  const res = await handleMcpRequest(
+    new Request('https://hub.example.com/mcp', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ownerSecret}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    }),
+    new URL('https://hub.example.com/mcp'),
+    deps,
+  );
+  const rpc = (await res.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+  assert.notEqual(rpc.result.isError, true, rpc.result.content[0]?.text);
+  return JSON.parse(rpc.result.content[0]!.text) as Record<string, unknown>;
+}
+
+test('K1 (R7): MCP read_artifact clamps limit to 40000 chars unless allowLarge, returning nextOffset + artifactId', async () => {
+  const bucket = createMemoryR2Bucket();
+  const doc = 'synthetic paragraph of filler text for paging.\n'.repeat(6000); // ~288K chars
+  const { blobSha256 } = await writeArtifactToR2({ bucket, rawBytes: new TextEncoder().encode(doc) });
+  const secret = 'owner-secret-token-for-mcp-output-cap-test-1234';
+  const deps = makeArtifactMcpDeps(bucket, secret);
+
+  const capped = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, limit: 262144 });
+  const content = capped.content as string;
+  assert.ok(content.length <= 40_000, `expected <= 40000 chars, got ${content.length}`);
+  assert.equal(capped.nextOffset, content.length);
+  assert.equal(capped.hasMore, true);
+  assert.equal(capped.artifactId, blobSha256);
+  assert.equal(capped.limitClamped, true);
+
+  // Following nextOffset pages the rest without loss.
+  let joined = content;
+  let next = capped.nextOffset as number | null;
+  while (next !== null) {
+    const pg = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, offset: next, limit: 262144 });
+    assert.ok((pg.content as string).length <= 40_000);
+    joined += pg.content as string;
+    next = pg.nextOffset as number | null;
+  }
+  assert.equal(joined, doc);
+
+  const large = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, limit: 262144, allowLarge: true });
+  assert.equal((large.content as string).length, 262144);
+  assert.equal(large.limitClamped, undefined);
+
+  // The cap is documented on every affected tool and allowLarge is in each inputSchema.
+  const capped4 = buildCanonicalMcpToolSchemas().filter((x) => ['scrape', 'read_artifact', 'fetch_url', 'fetch_batch'].includes(x.name));
+  assert.equal(capped4.length, 4);
+  for (const t of capped4) {
+    assert.match(t.description, /capped at 40000 characters unless allowLarge:true/, t.name);
+    assert.ok('allowLarge' in MCP_TOOL_SCHEMAS[t.name]!.properties, t.name);
   }
 });

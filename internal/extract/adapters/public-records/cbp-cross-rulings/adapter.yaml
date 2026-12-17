@@ -3,14 +3,13 @@
 id: cbp-cross-rulings
 name: CBP CROSS Customs Rulings
 category: public-records
-description: "Extracts U.S. Customs and Border Protection CROSS ruling search and ruling detail JSON endpoints while rejecting unhydrated Angular CSR shells and security-parameter 403 blocks."
+description: Extracts U.S. Customs and Border Protection CROSS ruling search and ruling detail JSON endpoints while rejecting unhydrated Angular CSR shells and security-parameter 403 blocks.
 domains:
   - rulings.cbp.gov
 auth_mode: pub
 exampleUrls:
-  - "https://rulings.cbp.gov/api/ruling/N310000"
-  - "https://rulings.cbp.gov/api/ruling/N310001"
-
+  - https://rulings.cbp.gov/api/ruling/N310000
+  - https://rulings.cbp.gov/api/ruling/N310001
 routes:
   - match:
       hosts:
@@ -21,14 +20,1206 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/cbp_cross_json
-    justification: "Emits typed string-slice tariffs[] and multi-shape ruling search vs single-ruling metadata in wave3TradeFormatCBPCrossJSON."
-
+    dslV2:
+      defaults:
+        vars:
+          term:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: capture
+                group: 1
+                pattern: ^[^?#]*\?(?:[^#]*&)?term=([^&#]*)
+              - op: urlDecode
+              - op: plainField
+                maxChars: 80
+        guard:
+          rejectWhen:
+            - field: err
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              op: lenGte
+              num: 0
+            - any:
+                - field: WebServiceError
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: WebServiceError
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+            - field: status
+              fieldTypes:
+                - string
+              op: matches
+              value: (?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+            - all:
+                - op: lenLte
+                  num: 4
+                - any:
+                    - fields:
+                        - message
+                        - detail
+                        - Message
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)
+          rejectStrictJsonError: true
+        emit:
+          titleTemplate: "CBP CROSS Rulings: {term}"
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total} rulings"
+          pagination:
+            totalVar: totalCount
+            cursorMode: offset
+      variants:
+        - when:
+            checkRootArray: true
+          extract:
+            source:
+              kind: json
+              json:
+                wrapRootArrayAs: rows
+            vars:
+              totalCount:
+                lenOf: rows
+                pathTypes:
+                  - array
+            emit:
+              titleWhenVar: term
+              titleFallbackTemplate: CBP CROSS Customs Rulings
+              sections:
+                - heading: Rulings
+                  arrayPath: rows
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: rowOk
+                  failIfEmptyRows: true
+                  collectLinkVars:
+                    - rUrl
+                  itemVars:
+                    rn1:
+                      paths:
+                        - rulingNumber
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    rn2:
+                      paths:
+                        - ruling_number
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    rn3:
+                      paths:
+                        - number
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    rNum:
+                      coalesceVars:
+                        - rn1
+                        - rn2
+                        - rn3
+                    rNumEnc:
+                      coalesceVars:
+                        - rNum
+                      steps:
+                        - op: urlEncode
+                          mode: path
+                    rUrl:
+                      template: https://rulings.cbp.gov/ruling/{rNumEnc}
+                      whenVars:
+                        - rNumEnc
+                    sb1:
+                      paths:
+                        - subject
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 240
+                    sb2:
+                      paths:
+                        - title
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 240
+                    subj:
+                      coalesceVars:
+                        - sb1
+                        - sb2
+                    rowOk:
+                      coalesceVars:
+                        - rNum
+                        - subj
+                    dt1:
+                      paths:
+                        - rulingDate
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    dt2:
+                      paths:
+                        - date
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    dtRaw:
+                      coalesceVars:
+                        - dt1
+                        - dt2
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    dtSlash:
+                      coalesceVars:
+                        - dtRaw
+                      steps:
+                        - op: when
+                          when:
+                            op: matches
+                            value: ^\d{1,2}/\d{1,2}/\d{4}$
+                        - op: formatDate
+                          date:
+                            layouts:
+                              - mdy
+                            min: 1700-01-01
+                            max: 2200-12-31
+                            output: 2006-01-02
+                            onInvalid: empty
+                    dtDash:
+                      coalesceVars:
+                        - dtRaw
+                      steps:
+                        - op: when
+                          when:
+                            op: matches
+                            value: ^.{4}-.{2}-.{2}
+                        - op: truncate
+                          maxChars: 10
+                    rDate:
+                      coalesceVars:
+                        - dtSlash
+                        - dtDash
+                        - dtRaw
+                    tariffsCsv:
+                      paths:
+                        - tariffs
+                      pathTypes:
+                        - array
+                      join: ", "
+                      limit: 4
+                      each:
+                        paths:
+                          - _value
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 32
+                    tariffsLines:
+                      paths:
+                        - tariffs
+                      pathTypes:
+                        - array
+                      join: |+
+                        
+                      limit: 4
+                      each:
+                        paths:
+                          - _value
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 32
+                  columns:
+                    - header: Ruling
+                      template: "{rNum}"
+                    - header: Date
+                      template: "{rDate}"
+                    - header: Tariff
+                      template: "{tariffsCsv}"
+                    - header: Subject
+                      template: "{subj}"
+                  recordFields:
+                    source: cbp-cross-rulings
+                    rulingNumber: "{rNum}"
+                    subject: "{subj}"
+                    rulingDate: "{rDate}"
+                    tariffs: "{tariffsLines}"
+                    url: "{rUrl}"
+                  recordTypes:
+                    tariffs:
+                      type: array
+                      sep: |+
+                        
+        - when:
+            condition:
+              any:
+                - fields:
+                    - rulings
+                    - results
+                    - items
+                  fieldTypes:
+                    - array
+                  num: 1
+                  op: lenGte
+          extract:
+            collections:
+              chosenRows:
+                arrayPaths:
+                  - rulings
+                  - results
+                  - items
+            vars:
+              arrLen:
+                lenOf: chosenRows
+                pathTypes:
+                  - array
+              t1:
+                paths:
+                  - total
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: toInt
+                    mode: truncate
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              t2:
+                paths:
+                  - totalCount
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: toInt
+                    mode: truncate
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              t3:
+                paths:
+                  - totalHits
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: toInt
+                    mode: truncate
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              t4:
+                paths:
+                  - count
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: toInt
+                    mode: truncate
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              t1Gt:
+                coalesceVars:
+                  - t1
+                steps:
+                  - op: math
+                    fn: sub
+                    args:
+                      - .
+                      - "{arrLen}"
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                    then: "{t1}"
+                    else: ""
+              t2Gt:
+                coalesceVars:
+                  - t2
+                steps:
+                  - op: math
+                    fn: sub
+                    args:
+                      - .
+                      - "{arrLen}"
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                    then: "{t2}"
+                    else: ""
+              t3Gt:
+                coalesceVars:
+                  - t3
+                steps:
+                  - op: math
+                    fn: sub
+                    args:
+                      - .
+                      - "{arrLen}"
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                    then: "{t3}"
+                    else: ""
+              t4Gt:
+                coalesceVars:
+                  - t4
+                steps:
+                  - op: math
+                    fn: sub
+                    args:
+                      - .
+                      - "{arrLen}"
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                    then: "{t4}"
+                    else: ""
+              totalCount:
+                coalesceVars:
+                  - t1Gt
+                  - t2Gt
+                  - t3Gt
+                  - t4Gt
+                  - arrLen
+            emit:
+              titleWhenVar: term
+              titleFallbackTemplate: CBP CROSS Customs Rulings
+              sections:
+                - heading: Rulings
+                  arrayPath: chosenRows
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: rowOk
+                  failIfEmptyRows: true
+                  collectLinkVars:
+                    - rUrl
+                  itemVars:
+                    rn1:
+                      paths:
+                        - rulingNumber
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    rn2:
+                      paths:
+                        - ruling_number
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    rn3:
+                      paths:
+                        - number
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    rNum:
+                      coalesceVars:
+                        - rn1
+                        - rn2
+                        - rn3
+                    rNumEnc:
+                      coalesceVars:
+                        - rNum
+                      steps:
+                        - op: urlEncode
+                          mode: path
+                    rUrl:
+                      template: https://rulings.cbp.gov/ruling/{rNumEnc}
+                      whenVars:
+                        - rNumEnc
+                    sb1:
+                      paths:
+                        - subject
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 240
+                    sb2:
+                      paths:
+                        - title
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 240
+                    subj:
+                      coalesceVars:
+                        - sb1
+                        - sb2
+                    rowOk:
+                      coalesceVars:
+                        - rNum
+                        - subj
+                    dt1:
+                      paths:
+                        - rulingDate
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    dt2:
+                      paths:
+                        - date
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    dtRaw:
+                      coalesceVars:
+                        - dt1
+                        - dt2
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    dtSlash:
+                      coalesceVars:
+                        - dtRaw
+                      steps:
+                        - op: when
+                          when:
+                            op: matches
+                            value: ^\d{1,2}/\d{1,2}/\d{4}$
+                        - op: formatDate
+                          date:
+                            layouts:
+                              - mdy
+                            min: 1700-01-01
+                            max: 2200-12-31
+                            output: 2006-01-02
+                            onInvalid: empty
+                    dtDash:
+                      coalesceVars:
+                        - dtRaw
+                      steps:
+                        - op: when
+                          when:
+                            op: matches
+                            value: ^.{4}-.{2}-.{2}
+                        - op: truncate
+                          maxChars: 10
+                    rDate:
+                      coalesceVars:
+                        - dtSlash
+                        - dtDash
+                        - dtRaw
+                    tariffsCsv:
+                      paths:
+                        - tariffs
+                      pathTypes:
+                        - array
+                      join: ", "
+                      limit: 4
+                      each:
+                        paths:
+                          - _value
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 32
+                    tariffsLines:
+                      paths:
+                        - tariffs
+                      pathTypes:
+                        - array
+                      join: |+
+                        
+                      limit: 4
+                      each:
+                        paths:
+                          - _value
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 32
+                  columns:
+                    - header: Ruling
+                      template: "{rNum}"
+                    - header: Date
+                      template: "{rDate}"
+                    - header: Tariff
+                      template: "{tariffsCsv}"
+                    - header: Subject
+                      template: "{subj}"
+                  recordFields:
+                    source: cbp-cross-rulings
+                    rulingNumber: "{rNum}"
+                    subject: "{subj}"
+                    rulingDate: "{rDate}"
+                    tariffs: "{tariffsLines}"
+                    url: "{rUrl}"
+                  recordTypes:
+                    tariffs:
+                      type: array
+                      sep: |+
+                        
+            source:
+              kind: json
+        - when:
+            condition:
+              any:
+                - fields:
+                    - rulingNumber
+                    - ruling_number
+                    - number
+                    - subject
+                    - title
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  num: 1
+                  op: lenGte
+          extract:
+            guard:
+              requireVars:
+                - hasIdOrSubj
+                - hasTextOrSubj
+            vars:
+              one:
+                literal: "1"
+              rn1:
+                paths:
+                  - rulingNumber
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              rn2:
+                paths:
+                  - ruling_number
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              rn3:
+                paths:
+                  - number
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              rulingNo:
+                coalesceVars:
+                  - rn1
+                  - rn2
+                  - rn3
+              sb1:
+                paths:
+                  - subject
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 300
+              sb2:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 300
+              subject:
+                coalesceVars:
+                  - sb1
+                  - sb2
+              hasIdOrSubj:
+                coalesceVars:
+                  - rulingNo
+                  - subject
+              ft1:
+                paths:
+                  - fullText
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              ft2:
+                paths:
+                  - text
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              ft3:
+                paths:
+                  - summary
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 2000
+              fullText:
+                coalesceVars:
+                  - ft1
+                  - ft2
+                  - ft3
+              hasTextOrSubj:
+                coalesceVars:
+                  - fullText
+                  - subject
+              dt1:
+                paths:
+                  - rulingDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+              dt2:
+                paths:
+                  - date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+              dt3:
+                paths:
+                  - issuedDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+              dtRaw:
+                coalesceVars:
+                  - dt1
+                  - dt2
+                  - dt3
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              dtSlash:
+                coalesceVars:
+                  - dtRaw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^\d{1,2}/\d{1,2}/\d{4}$
+                  - op: formatDate
+                    date:
+                      layouts:
+                        - mdy
+                      min: 1700-01-01
+                      max: 2200-12-31
+                      output: 2006-01-02
+                      onInvalid: empty
+              dtDash:
+                coalesceVars:
+                  - dtRaw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^.{4}-.{2}-.{2}
+                  - op: truncate
+                    maxChars: 10
+              rDate:
+                coalesceVars:
+                  - dtSlash
+                  - dtDash
+                  - dtRaw
+              c1:
+                paths:
+                  - category
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              c2:
+                paths:
+                  - collection
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              cat:
+                coalesceVars:
+                  - c1
+                  - c2
+              tariffsCsv:
+                paths:
+                  - tariffs
+                pathTypes:
+                  - array
+                join: ", "
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+              tariffsLines:
+                paths:
+                  - tariffs
+                pathTypes:
+                  - array
+                join: |+
+                  
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+              bothTitle:
+                template: "{rulingNo} — {subject}"
+                whenVars:
+                  - rulingNo
+                  - subject
+              docTitle:
+                coalesceVars:
+                  - bothTitle
+                  - subject
+                  - rulingNo
+            emit:
+              titleTemplate: "{docTitle}"
+              bullets:
+                - label: Ruling Number
+                  template: "`{rulingNo}`"
+                  whenVar: rulingNo
+                - label: Ruling Date
+                  template: "{rDate}"
+                  whenVar: rDate
+                - label: Category
+                  template: "{cat}"
+                  whenVar: cat
+                - label: Tariff Numbers
+                  template: "{tariffsCsv}"
+                  whenVar: tariffsCsv
+              sections:
+                - heading: Ruling Text
+                  textVar: fullText
+                  whenVar: fullText
+              linkTemplates:
+                - "{requestUrl}"
+              recordFields:
+                source: cbp-cross-rulings
+                title: "{docTitle}"
+                url: "{requestUrl}"
+                rulingNumber: "{rulingNo}"
+                rulingDate: "{rDate}"
+                tariffs: "{tariffsLines}"
+              recordTypes:
+                tariffs:
+                  type: array
+                  sep: |+
+                    
+              pagination:
+                totalVar: one
+                returnedVar: one
+            source:
+              kind: json
 htmlRoutes:
   - id: cbp-cross-rulings
     match:
       hosts:
         - rulings.cbp.gov
       exactSegments: false
-    uses: legacy/cbp_cross_html
-    justification: Twin-primary adapter (default.json tests CBP CROSS JSON twin); HTML fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - missing_key.html
+          - security parameters are missing
+          - missing subscription key
+          - invalid subscription key
+          - <hts-root></hts-root>
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - ruling not found
+          - invalid key
+        genericTitles:
+          - search
+          - menu
+          - navigation
+          - harmonized tariff schedule
+          - customs rulings online search system (cross)
+          - usa trade online
+        requireVars:
+          - pfOk
+          - urlChk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+          selectAll:
+            pMain:
+              css: main p, article p, .field--name-body p
+              maxItems: 16
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p
+              maxItems: 16
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      collections:
+        cMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 8
+        cAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 8
+        paraRows:
+          arrayPaths:
+            - cMain
+            - cAll
+          limit: 8
+        nonEmptyGrid:
+          arrayPath: grid
+          filter:
+            all:
+              - fields:
+                  - col0
+                  - col1
+                  - col2
+                  - col3
+                  - col4
+                  - col5
+                op: truthy
+          limit: 26
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                ignoreCase: true
+                not: true
+                value: missing_key.html
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: rulings\.cbp\.gov
+              then: "1"
+              else: ""
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(rulings\.cbp\.gov|customs rulings online search system|rulingnumber)
+        pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tTag:
+          cssText:
+            - title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+            - tTag
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - "406"
+                - forbidden
+                - ruling not found
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                not: true
+                value: invalid key
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+            - dc.description
+          trim: true
+          sliceMax: 600
+        paras:
+          format: plain_text
+          paths:
+            - paraRows
+          each:
+            paths:
+              - text
+            trim: true
+            sliceMax: 800
+          join: |+
+            
+
+        hasTable:
+          lenOf: nonEmptyGrid
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - hasTable
+            - paras
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        sections:
+          - arrayPath: grid
+            whenVar: hasTable
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              emptyValue: ""
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - textVar: paras
+            whenVar: paras
+        linksVars:
+          - pageUrl
+        recordFields:
+          source: cbp-cross-rulings
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+dsl: 2

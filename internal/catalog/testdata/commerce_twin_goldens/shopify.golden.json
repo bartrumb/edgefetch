@@ -1,0 +1,422 @@
+[
+  {
+    "fixture": "collection.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "demo-store.myshopify.com (e-bikes) — Shopify Catalog Inventory (Page 1, 1 products)",
+      "markdown": "# demo-store.myshopify.com (e-bikes) — Shopify Catalog Inventory (Page 1, 1 products)\n\n- **Store Origin**: https://demo-store.myshopify.com\n- **Page**: 1 (1 products, 2 variants)\n- **Has More Pages**: No\n\n| Product | Vendor | Type | SKU | Variants | Price | Stock | Updated |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| [Trailhead Commuter E-Bike](https://demo-store.myshopify.com/products/trailhead-commuter-e-bike) | Synthetic Cycles | E-Bikes | `SYN-CMT-M`, `SYN-CMT-L` | 2 | $1899.00 | 1/2 in stock | 2026-05-02 |",
+      "links": [
+        "https://demo-store.myshopify.com/products/trailhead-commuter-e-bike"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic commuter e-bike for fixture tests.",
+          "handle": "trailhead-commuter-e-bike",
+          "images": [
+            "https://cdn.example.com/s/files/1/commuter.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "M",
+                "L"
+              ]
+            }
+          ],
+          "origin": "https://demo-store.myshopify.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "E-Bikes",
+          "publishedAt": "2026-04-01T09:00:00-04:00",
+          "tags": [
+            "commuter",
+            "class-2"
+          ],
+          "title": "Trailhead Commuter E-Bike",
+          "updatedAt": "2026-05-02T10:30:00-04:00",
+          "url": "https://demo-store.myshopify.com/products/trailhead-commuter-e-bike",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 2099,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "M"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-M",
+              "title": "M",
+              "variantId": "90011"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "L"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-L",
+              "title": "L",
+              "variantId": "90012"
+            }
+          ],
+          "vendor": "Synthetic Cycles"
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "returned": 1,
+        "limit": 50,
+        "hasMore": false
+      }
+    }
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:empty-collection-falls-back-to-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "demo-store.myshopify.com — Shopify Catalog Inventory (Page 1, 2 products)",
+      "markdown": "# demo-store.myshopify.com — Shopify Catalog Inventory (Page 1, 2 products)\n\n- **Store Origin**: https://demo-store.myshopify.com\n- **Page**: 1 (2 products, 3 variants)\n- **Has More Pages**: Yes ([Page 2](https://demo-store.myshopify.com/products.json?limit=2\u0026page=2))\n\n| Product | Vendor | Type | SKU | Variants | Price | Stock | Updated |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| [Trailhead Commuter E-Bike](https://demo-store.myshopify.com/products/trailhead-commuter-e-bike) | Synthetic Cycles | E-Bikes | `SYN-CMT-M`, `SYN-CMT-L` | 2 | $1899.00 | 1/2 in stock | 2026-05-02 |\n| [Gravel Helmet](https://demo-store.myshopify.com/products/gravel-helmet) | Synthetic Cycles | Helmets | `SYN-HLM-1` | 1 | $129.50 | 1/1 in stock | 2026-05-03 |",
+      "links": [
+        "https://demo-store.myshopify.com/products/trailhead-commuter-e-bike",
+        "https://demo-store.myshopify.com/products/gravel-helmet"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic commuter e-bike for fixture tests.",
+          "handle": "trailhead-commuter-e-bike",
+          "images": [
+            "https://cdn.example.com/s/files/1/commuter.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "M",
+                "L"
+              ]
+            }
+          ],
+          "origin": "https://demo-store.myshopify.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "E-Bikes",
+          "publishedAt": "2026-04-01T09:00:00-04:00",
+          "tags": [
+            "commuter",
+            "class-2"
+          ],
+          "title": "Trailhead Commuter E-Bike",
+          "updatedAt": "2026-05-02T10:30:00-04:00",
+          "url": "https://demo-store.myshopify.com/products/trailhead-commuter-e-bike",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 2099,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "M"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-M",
+              "title": "M",
+              "variantId": "90011"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "L"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-L",
+              "title": "L",
+              "variantId": "90012"
+            }
+          ],
+          "vendor": "Synthetic Cycles"
+        },
+        {
+          "descriptionText": "",
+          "handle": "gravel-helmet",
+          "images": [],
+          "options": [],
+          "origin": "https://demo-store.myshopify.com",
+          "platform": "shopify",
+          "productId": "9002",
+          "productType": "Helmets",
+          "publishedAt": null,
+          "tags": [
+            "safety",
+            "gravel"
+          ],
+          "title": "Gravel Helmet",
+          "updatedAt": "2026-05-03T08:00:00-04:00",
+          "url": "https://demo-store.myshopify.com/products/gravel-helmet",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 129.5,
+              "sku": "SYN-HLM-1",
+              "title": null,
+              "variantId": "90021"
+            }
+          ],
+          "vendor": "Synthetic Cycles"
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "returned": 2,
+        "limit": 2,
+        "hasMore": true,
+        "nextUrl": "https://demo-store.myshopify.com/products.json?limit=2\u0026page=2"
+      }
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Carbon Road Frame",
+      "description": "Synthetic carbon frame.",
+      "author": "Synthetic Frames",
+      "markdown": "# Carbon Road Frame\n\n- **Brand / Vendor**: Synthetic Frames\n- **Product Type**: Frames\n- **Tags**: carbon, road\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| 56cm | `SYN-FRM-56` | $2499.00 | $2799.00 | Available |\n| 58cm | `SYN-FRM-58` | $2499.00 | - | Out of Stock |\n\n## Product Details\n\nSynthetic carbon frame.",
+      "links": [
+        "https://shop.example.com/products/carbon-road-frame"
+      ],
+      "records": [
+        {
+          "descriptionText": "Synthetic carbon frame.",
+          "handle": "carbon-road-frame",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "9003",
+          "productType": "Frames",
+          "publishedAt": null,
+          "tags": [
+            "carbon",
+            "road"
+          ],
+          "title": "Carbon Road Frame",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/carbon-road-frame",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 2799,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 2499,
+              "sku": "SYN-FRM-56",
+              "title": "56cm",
+              "variantId": "90031"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 2499,
+              "sku": "SYN-FRM-58",
+              "title": "58cm",
+              "variantId": "90032"
+            }
+          ],
+          "vendor": "Synthetic Frames"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trailhead Commuter E-Bike",
+      "description": "A synthetic commuter e-bike for fixture tests.",
+      "author": "Synthetic Cycles",
+      "publishedTime": "2026-04-01T09:00:00-04:00",
+      "markdown": "# Trailhead Commuter E-Bike\n\n- **Brand / Vendor**: Synthetic Cycles\n- **Product Type**: E-Bikes\n- **Tags**: commuter, class-2\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| M | `SYN-CMT-M` | $1899.00 | $2099.00 | Available |\n| L | `SYN-CMT-L` | $1899.00 | - | Out of Stock |\n\n## Product Details\n\nA synthetic commuter e-bike for fixture tests.",
+      "links": [
+        "https://shop.example.com/products/trailhead-commuter-e-bike"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic commuter e-bike for fixture tests.",
+          "handle": "trailhead-commuter-e-bike",
+          "images": [
+            "https://cdn.example.com/s/files/1/commuter.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "M",
+                "L"
+              ]
+            }
+          ],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "E-Bikes",
+          "publishedAt": "2026-04-01T09:00:00-04:00",
+          "tags": [
+            "commuter",
+            "class-2"
+          ],
+          "title": "Trailhead Commuter E-Bike",
+          "updatedAt": "2026-05-02T10:30:00-04:00",
+          "url": "https://shop.example.com/products/trailhead-commuter-e-bike",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 2099,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "M"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-M",
+              "title": "M",
+              "variantId": "90011"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "L"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-L",
+              "title": "L",
+              "variantId": "90012"
+            }
+          ],
+          "vendor": "Synthetic Cycles"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:missing-title",
+    "ok": false
+  }
+]

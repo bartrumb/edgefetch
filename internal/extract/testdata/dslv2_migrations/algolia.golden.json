@@ -1,0 +1,63 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: apple",
+      "markdown": "# Search Results: apple\n\n- **Query**: `apple`\n- **Total Hits**: 7519\n\n## Hits\n\n| Title | SKU / ID | Brand | Price |\n| --- | --- | --- | --- |\n| Apple - MacBook Air® (Latest Model) - 13.3\" Display - Intel Core i5 - 8GB Memory - 128GB Flash Storage - Silver | `6443034` | Apple | 999.99 |\n| Apple - EarPods™ with Remote and Mic - White | `6848136` | Apple | 29.99 |\n| Apple - MacBook Pro with Retina display - 13.3\" Display - 8GB Memory - 128GB Flash Storage - Silver | `8532557` | Apple | 1299.99 |",
+      "links": [
+        "https://api.bestbuy.com/click/-/6443034/pdp",
+        "https://api.bestbuy.com/click/-/6848136/pdp",
+        "https://api.bestbuy.com/click/-/8532557/pdp"
+      ],
+      "records": [
+        {
+          "brand": "Apple",
+          "objectID": "6443034",
+          "price": 999.99,
+          "title": "Apple - MacBook Air® (Latest Model) - 13.3\" Display - Intel Core i5 - 8GB Memory - 128GB Flash Storage - Silver",
+          "url": "https://api.bestbuy.com/click/-/6443034/pdp"
+        },
+        {
+          "brand": "Apple",
+          "objectID": "6848136",
+          "price": 29.99,
+          "title": "Apple - EarPods™ with Remote and Mic - White",
+          "url": "https://api.bestbuy.com/click/-/6848136/pdp"
+        },
+        {
+          "brand": "Apple",
+          "objectID": "8532557",
+          "price": 1299.99,
+          "title": "Apple - MacBook Pro with Retina display - 13.3\" Display - 8GB Memory - 128GB Flash Storage - Silver",
+          "url": "https://api.bestbuy.com/click/-/8532557/pdp"
+        }
+      ],
+      "total": 7519,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

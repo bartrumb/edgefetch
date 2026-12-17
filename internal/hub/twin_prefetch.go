@@ -39,20 +39,40 @@ type PreFetchTwinDoc struct {
 type twinCandidate struct {
 	id, fetchURL, fallbackURL, accept string
 	kind                              classify.Kind
+	// request carries the manifest's twin request fields (method, POST body, content type, headers such as Range,
+	// UA profile, minimum interval) that the Worker hub also sends to the node.
+	request crawl.Request
 	// companion* describe the optional text document spliced into a twin body that lacks companionField
 	// (see extract.TwinNeedsCompanion and extract.MergeTwinCompanion).
 	companionURL, companionField, companionAccept string
 	companionMaxBytes                             int
-	format                                        func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
+	// allowPrefix: the adapter can format the prefix of a body over the size cap (DeclarativeTwinMatch.AllowTruncatedStream).
+	allowPrefix bool
+	// notFoundText marks a 404 that says the entry does not exist (DeclarativeTwinMatch.NotFoundText).
+	notFoundText string
+	// trustsFinalURL checks a redirected feed URL for a document the node already formatted.
+	trustsFinalURL func(finalURL string) bool
+	format         func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
 }
 
 func resolveTwinCandidate(u string) (twinCandidate, bool) {
 	if twin, ok := extract.ResolveDeclarativeTwin(u); ok {
 		return twinCandidate{
-			id:          firstNonEmpty(twin.ID, twin.AdapterID),
-			fetchURL:    twin.FetchURL,
-			fallbackURL: twin.FallbackFetchURL,
-			accept:      twin.Accept,
+			allowPrefix:    twin.AllowTruncatedStream(),
+			notFoundText:   twin.NotFoundText(),
+			trustsFinalURL: twin.ValidateRedirectTarget,
+			id:             firstNonEmpty(twin.ID, twin.AdapterID),
+			fetchURL:       twin.FetchURL,
+			fallbackURL:    twin.FallbackFetchURL,
+			accept:         twin.Accept,
+			request: crawl.Request{
+				Method:           twin.Method,
+				RequestBody:      twin.RequestBody,
+				ContentType:      twin.ContentType,
+				Headers:          cloneStringMap(twin.Headers),
+				UserAgentProfile: twin.UserAgentProfile,
+				MinIntervalMs:    twin.MinIntervalMs,
+			},
 
 			companionURL:      twin.CompanionURL,
 			companionField:    twin.CompanionField,
@@ -100,7 +120,8 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 // ResolvePreFetchTwin serves u from its site adapter's twin when one matches: it fetches the twin URL through fetch
 // (robots-checked like any fetch), retries the adapter's fallbackFetchUrl when the primary yields nothing (for
 // example a response over the adapter's size cap), and formats the result as sanitized Markdown. It returns false
-// when no adapter matches or neither URL produces content, so callers fall back to fetching the page itself.
+// when no adapter matches or neither URL produces content, so callers fall back to fetching the page itself. A document
+// returned with false is a final answer: a bot challenge on the page's own host, or an entry that does not exist.
 func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
 	if fetch == nil {
 		return nil, false
@@ -116,14 +137,18 @@ func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) err
 		if fetchURL == "" {
 			continue
 		}
-		if doc, ok := fetchTwinURL(ctx, cand, fetchURL, allow, fetch, exp); ok {
+		doc, ok := fetchTwinURL(ctx, cand, u, fetchURL, allow, fetch, exp)
+		if ok {
 			return doc, true
+		}
+		if doc != nil && (doc.Result.Outcome == classify.OutcomeNotFound || sameSiteHost(fetchURL, u)) {
+			return doc, false
 		}
 	}
 	return nil, false
 }
 
-func fetchTwinURL(ctx context.Context, cand twinCandidate, fetchURL string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
+func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
 	if tu, err := url.Parse(fetchURL); err != nil || allow(tu) != nil {
 		return nil, false
 	}
@@ -131,23 +156,54 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, fetchURL string, allo
 		"edgefetch.twin.candidate": cand.id,
 		"url.full":                 otel.SanitizeURL(fetchURL),
 	})
+	req := cand.request
+	req.ID, req.URL, req.Kind, req.Accept = "twin-1", fetchURL, cand.kind, cand.accept
+	if fetchURL != cand.fetchURL { // the fallback URL is a plain GET of another document
+		req = crawl.Request{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept, UserAgentProfile: cand.request.UserAgentProfile, MinIntervalMs: cand.request.MinIntervalMs}
+	}
+	if cand.companionURL == "" { // a companion fills a gap in the raw feed, so the node must not finish without it
+		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL}
+		req.StoreLarge = true
+	}
 	rep, via, err := fetch(twinCtx, crawl.FetchCall{
-		MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept}},
+		MaxSeconds: 45, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},
+		Requests: []crawl.Request{req},
 	})
 	if err != nil || len(rep.Results) == 0 {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_fetch_failed")
 		return nil, false
 	}
+	markChallengeResults(&rep)
 	tRes := rep.Results[0]
 	finalURL := firstNonEmpty(tRes.FinalURL, fetchURL)
-	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || tRes.Status != http.StatusOK || tRes.Outcome != classify.OutcomeOK {
+	if tRes.Outcome == classify.OutcomeChallenge {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(false, "twin_challenge")
+		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
+	}
+	if extract.IsTwinNotFoundAnswer(tRes.Status, decodeReplyBodyString(tRes), cand.notFoundText) {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(true, "")
+		tRes.Outcome = classify.OutcomeNotFound
+		tRes.Status = http.StatusNotFound // a 200 error document stands for a 404
+		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
+	}
+	usablePrefix := cand.allowPrefix && tRes.Truncated && tRes.Outcome == classify.OutcomeTooLarge
+	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || !twinStatusOK(tRes.Status, req.Headers) || (tRes.Outcome != classify.OutcomeOK && !usablePrefix) {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_non_200")
 		return nil, false
 	}
 	body := decodeReplyBodyString(tRes)
+	if text, ok := extract.DecodeBoundedGzipText([]byte(body), extract.MaxGzipTwinTextBytes); ok {
+		body = text // a gzip twin (IMDb datasets): its Range prefix decodes to whole rows
+		twinSpan.SetAttribute("edgefetch.twin.gunzip", true)
+	}
+	if usablePrefix {
+		body = strings.ToValidUTF8(body, "") // the cut can split a rune
+		twinSpan.SetAttribute("edgefetch.twin.truncated", true)
+	}
 	if cand.companionURL != "" && extract.TwinNeedsCompanion(body, cand.companionField) {
 		if text, ok := fetchTwinCompanion(twinCtx, cand, allow, fetch); ok {
 			if merged, mOK := extract.MergeTwinCompanion(body, cand.companionField, text); mOK {
@@ -156,7 +212,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, fetchURL string, allo
 			}
 		}
 	}
-	title, desc, author, pub, rawMD, links, fmtOK := cand.format(body, finalURL)
+	title, desc, author, pub, rawMD, links, fmtOK := formatTwinReply(cand, tRes, body, finalURL)
 	cleanMD := strings.TrimSpace(extract.SanitizeScrapedMarkdown(rawMD))
 	if !fmtOK || cleanMD == "" {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
@@ -180,6 +236,46 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, fetchURL string, allo
 		Links:         nonNilStrings(links),
 		Result:        tRes,
 	}, true
+}
+
+// twinStatusOK accepts 200, and 206 for a twin that asked for a byte range.
+func twinStatusOK(status int, headers map[string]string) bool {
+	if status == http.StatusOK {
+		return true
+	}
+	if status != http.StatusPartialContent {
+		return false
+	}
+	for k := range headers {
+		if strings.EqualFold(k, "Range") {
+			return true
+		}
+	}
+	return false
+}
+
+func cloneStringMap(m map[string]string) map[string]string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+// formatTwinReply formats a twin reply. A feed over the byte cap arrives already formatted by the node (SiteDoc), and
+// is accepted only from the adapter this hub resolved for the page.
+func formatTwinReply(cand twinCandidate, res crawl.Result, body, finalURL string) (title, desc, author, pub, md string, links []string, ok bool) {
+	if len(res.SiteDoc) == 0 {
+		return cand.format(body, finalURL)
+	}
+	var doc extract.DeclarativeFormattedDoc
+	if res.SiteDocAdapter != cand.id || cand.trustsFinalURL == nil || !cand.trustsFinalURL(finalURL) || json.Unmarshal(res.SiteDoc, &doc) != nil {
+		return "", "", "", "", "", nil, false
+	}
+	return doc.Title, doc.Description, doc.Author, doc.PublishedTime, doc.Markdown, doc.Links, true
 }
 
 // fetchTwinCompanion fetches cand's companion document (robots-checked, size-capped) and returns its text when the

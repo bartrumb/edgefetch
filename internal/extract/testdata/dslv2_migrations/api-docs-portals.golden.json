@@ -1,0 +1,146 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Swagger Petstore - OpenAPI 3.0",
+      "description": "Sample Pet Store Server based on the OpenAPI 3.0 specification.",
+      "markdown": "# Swagger Petstore - OpenAPI 3.0 (v1.0.27 — OpenAPI 3.0.4)\n\nSample Pet Store Server based on the OpenAPI 3.0 specification.\n\n## Servers\n\n- `https://petstore3.swagger.io/api/v3`\n\n## Endpoints (2)\n\n| Method | Path | Summary | Operation ID |\n| --- | --- | --- | --- |\n| `POST` | `/pet` | Add a new pet to the store | `addPet` |\n| `PUT` | `/pet` | Update an existing pet | `updatePet` |\n\n## Operations\n\n### `POST /pet` — Add a new pet to the store\n\n### `PUT /pet` — Update an existing pet",
+      "links": [
+        "https://petstore3.swagger.io/api/v3"
+      ],
+      "records": [
+        {
+          "format": "openapi",
+          "method": "POST",
+          "path": "/pet",
+          "source": "api-docs-portals",
+          "summary": "Add a new pet to the store"
+        },
+        {
+          "format": "openapi",
+          "method": "PUT",
+          "path": "/pet",
+          "source": "api-docs-portals",
+          "summary": "Update an existing pet"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-openapi-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acme Payments REST API Reference",
+      "description": "Complete OpenAPI v3 reference documentation for Acme Payments webhooks and charges.",
+      "markdown": "# Acme Payments REST API Reference\n\n- **Portal URL**: https://redocly.com/docs/acme-payments\n- **OpenAPI Spec URL**: https://api.example.com/openapi/v3.json\n\nAuthenticate with OAuth 2.0 client credentials and manage charges, refunds, and webhook subscriptions.\n\n[Webhooks Guide](https://redocly.com/docs/acme-payments/webhooks)",
+      "links": [
+        "https://redocly.com/docs/acme-payments/webhooks",
+        "https://api.example.com/openapi/v3.json"
+      ],
+      "records": [
+        {
+          "source": "api-docs-portals",
+          "specUrl": "https://api.example.com/openapi/v3.json",
+          "title": "Acme Payments REST API Reference",
+          "url": "https://redocly.com/docs/acme-payments"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "redoc-relative-spec.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Engine API reference",
+      "description": "Reference for the Engine API.",
+      "markdown": "# Engine API reference\n\n- **Portal URL**: https://docs.example.com/reference/api/engine/\n- **OpenAPI Spec URL**: https://docs.example.com/reference/api/engine/v1.43.yaml\n\nReference for the Engine API.",
+      "links": [
+        "https://docs.example.com/reference/api/engine/v1.43.yaml"
+      ],
+      "records": [
+        {
+          "source": "api-docs-portals",
+          "specUrl": "https://docs.example.com/reference/api/engine/v1.43.yaml",
+          "title": "Engine API reference",
+          "url": "https://docs.example.com/reference/api/engine/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "swagger-ui.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pet Store",
+      "markdown": "# Pet Store\n\n- **Portal URL**: https://api.example.com/\n- **OpenAPI Spec URL**: https://api.example.com/v2/swagger.json\n\nA sample **pet** server.\n\n## Operations\n\n- `GET /pet/{petId} Find a pet`\n- `POST /pet Add 'x' [y](https://evil.example/)`",
+      "links": [
+        "https://api.example.com/v2/swagger.json"
+      ],
+      "records": [
+        {
+          "source": "api-docs-portals",
+          "specUrl": "https://api.example.com/v2/swagger.json",
+          "title": "Pet Store",
+          "url": "https://api.example.com/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

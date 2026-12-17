@@ -3,17 +3,17 @@
 id: fed-h15-datadownload
 name: Federal Reserve H.15 Selected Interest Rates
 category: finance
-description: "Extracts Federal Reserve H.15 Selected Interest Rates CSV data downloads and release/selection HTML tables (#h15table)."
+dsl: 2
+description: Extracts Federal Reserve H.15 Selected Interest Rates CSV data downloads and release/selection HTML tables (#h15table).
 domains:
   - www.federalreserve.gov
   - federalreserve.gov
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&from=&to=&filetype=csv&label=include&layout=seriescolumn"
-  - "https://www.federalreserve.gov/releases/h15/"
-  - "https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15"
-
+  - https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&from=&to=&filetype=csv&label=include&layout=seriescolumn
+  - https://www.federalreserve.gov/releases/h15/
+  - https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15
 routes:
   - match:
       hosts:
@@ -25,9 +25,744 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 2097152
-    uses: legacy/fed_h15_csv
-    justification: "Parses multi-row Federal Reserve H.15 metadata header rows (Series Description, Unit, Multiplier, Unique Identifier) before observation rows."
-
+    dslV2:
+      defaults:
+        guard:
+          rejectAnyProbe:
+            - <!doctype html
+            - <html
+            - <head
+            - <body
+          requireWhen:
+            - any:
+                - field: preamble._count
+                  op: gte
+                  num: 1
+                - field: preamble._matchedKey
+                  op: equals
+                  value: time period
+            - field: headers
+              op: lenGte
+              num: 2
+              fieldTypes:
+                - array
+        source:
+          kind: delimited
+          delimited:
+            sep: ","
+            minColumns: 2
+            minNonEmptyCells: 2
+            headerFirstCell:
+              - time period
+              - date
+            preambleField: preamble
+            headerFallbackKeys:
+              - unique identifier
+              - series description
+        collections:
+          validObs:
+            arrayPath: rows
+            filter:
+              all:
+                - any:
+                    - fields:
+                        - Time Period
+                        - Date
+                      op: matches
+                      value: ^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?|(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/(?:19|20)\d{2})$
+                - field: .
+                  op: lenGte
+                  num: 2
+          shownObs:
+            arrayPath: validObs
+            limit: 25
+            keepLast: true
+        vars:
+          totalObs:
+            lenOf: validObs
+          sdCount:
+            lenOf: preamble.series description
+          uidCount:
+            lenOf: preamble.unique identifier
+          sd0:
+            paths:
+              - preamble.series description[0]
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: plainField
+                maxChars: 180
+          uid0:
+            paths:
+              - preamble.unique identifier[0]
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: plainField
+                maxChars: 80
+          singleSdTitle:
+            coalesceVars:
+              - sd0
+            steps:
+              - op: when
+                when:
+                  var: sdCount
+                  op: equals
+                  value: "1"
+                then: "Federal Reserve H.15: {sd0}"
+                else: ""
+          singleUidTitle:
+            coalesceVars:
+              - uid0
+            steps:
+              - op: when
+                when:
+                  var: uidCount
+                  op: equals
+                  value: "1"
+                then: "Federal Reserve H.15: {uid0}"
+                else: ""
+          docTitle:
+            coalesceVars:
+              - singleSdTitle
+              - singleUidTitle
+            fallbackTemplate: Federal Reserve H.15 Selected Interest Rates
+          seriesJoin:
+            paths:
+              - preamble.series description
+            join: "; "
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              steps:
+                - op: plainField
+                  maxChars: 180
+          uidJoin:
+            paths:
+              - preamble.unique identifier
+            join: ", "
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              steps:
+                - op: plainField
+                  maxChars: 80
+          unit0:
+            paths:
+              - preamble.unit[0]
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: plainField
+                maxChars: 60
+          mult0:
+            paths:
+              - preamble.multiplier[0]
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: plainField
+                maxChars: 30
+              - op: regex
+                mode: replace
+                pattern: ^1$
+                to: ""
+          unitWithMult:
+            template: "{unit0} (x{mult0})"
+            whenVars:
+              - unit0
+              - mult0
+          unitDisp:
+            coalesceVars:
+              - unitWithMult
+              - unit0
+          curr0:
+            paths:
+              - preamble.currency[0]
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: plainField
+                maxChars: 30
+              - op: regex
+                mode: replace
+                pattern: (?i)^NA$
+                to: ""
+          selfLink:
+            template: "{requestUrl}"
+            steps:
+              - op: resolveUrl
+        emit:
+          titleTemplate: "{docTitle}"
+          descriptionTemplate: Federal Reserve H.15 interest rate observations ({totalObs} records).
+          bullets:
+            - label: Series
+              template: "{seriesJoin}"
+              whenVar: seriesJoin
+              colonInsideBold: true
+            - label: Unique Identifier
+              template: "{uidJoin}"
+              whenVar: uidJoin
+              colonInsideBold: true
+            - label: Unit
+              template: "{unitDisp}"
+              whenVar: unitDisp
+              colonInsideBold: true
+            - label: Currency
+              template: "{curr0}"
+              whenVar: curr0
+              colonInsideBold: true
+            - label: Observations
+              template: "{_total} (showing {_returned})"
+              colonInsideBold: true
+          linksVars:
+            - selfLink
+          pagination:
+            totalVar: totalObs
+            omitFalseTruncated: true
+            cursorMode: offset
+      guard:
+        fallbackUnlessVars:
+          - isSingleSeries
+      vars:
+        hdrCount:
+          lenOf: headers
+        isSingleSeries:
+          coalesceVars:
+            - hdrCount
+          steps:
+            - op: regex
+              pattern: ^2$
+        seriesCol:
+          paths:
+            - headers[1]
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: plainField
+              maxChars: 80
+        unitCount:
+          lenOf: preamble.unit
+        singleUid:
+          coalesceVars:
+            - uid0
+          steps:
+            - op: when
+              when:
+                var: uidCount
+                op: equals
+                value: "1"
+              else: ""
+        singleUnit:
+          coalesceVars:
+            - unit0
+          steps:
+            - op: when
+              when:
+                var: unitCount
+                op: equals
+                value: "1"
+              else: ""
+      emit:
+        sections:
+          - heading: Observations
+            arrayPath: shownObs
+            limit: 25
+            requireItemVar: obsVal
+            failIfEmptyRows: true
+            autoColumns:
+              from: firstRowKeys
+              order: document
+              maxCols: 7
+              cellMaxChars: 40
+              emptyValue: ""
+            itemVars:
+              obsDate:
+                paths:
+                  - Time Period
+                  - Date
+                steps:
+                  - op: trim
+              obsVal:
+                dynamicKeyPath:
+                  base: .
+                  keyVar: seriesCol
+                steps:
+                  - op: plainField
+                    maxChars: 40
+            recordFields:
+              date: "{obsDate}"
+              value: "{obsVal}"
+              series: "{seriesCol}"
+              uniqueId: "{singleUid}"
+              unit: "{singleUnit}"
+      fallback:
+        emit:
+          sections:
+            - heading: Observations
+              arrayPath: shownObs
+              limit: 25
+              failIfEmptyRows: true
+              autoColumns:
+                from: firstRowKeys
+                order: document
+                maxCols: 7
+                cellMaxChars: 40
+                emptyValue: ""
+              itemVars:
+                obsDate:
+                  paths:
+                    - Time Period
+                    - Date
+                  steps:
+                    - op: trim
+              recordFields:
+                date: "{obsDate}"
+              recordTypes:
+                _series:
+                  type: map
+                  inline: true
+                  path: .
+                  excludeKeys:
+                    - Time Period
+                    - Date
+                  maxItems: 6
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+dslV2:
+  defaults:
+    guard:
+      rejectWafProbe: true
+      rejectAnyProbe:
+        - awselb/2.0
+        - 403 forbidden
+        - cf-mitigated
+        - just a moment...
+        - checking your browser
+        - error from cloudfront
+        - the request could not be satisfied
+        - the requested url was rejected
+        - your support id is
+        - _incapsula_resource
+        - incapsula incident
+        - scheduled maintenance
+        - down for maintenance
+        - temporarily unavailable
+        - site maintenance
+        - server error in '/' application
+        - runtime error
+        - you must log in to continue
+        - id="login_form"
+        - <title>404
+        - <title>error
+        - <title>forbidden
+        - page not found
+        - <div id="root"></div>
+        - <div id="app"></div>
+      extraNotFoundSubstrings:
+        - forbidden
+        - blocked
+      requireVars:
+        - _uOk
+        - _pfOk
+        - _titleNotNeg
+    source:
+      kind: html
+      html:
+        tables:
+          tH15:
+            css: "#h15table"
+            hasHeader: false
+            minCols: 2
+            maxCols: 8
+            maxRows: 200
+          tAny:
+            css: table
+            hasHeader: false
+            minCols: 2
+            maxCols: 8
+            maxRows: 200
+        selectAll:
+          opts:
+            css: select option
+            maxItems: 40
+            fields:
+              lbl:
+                cssText:
+                  - :scope
+              val:
+                cssAttr:
+                  attr: value
+          anchors:
+            css: a[href]
+            maxItems: 500
+            fields:
+              h:
+                cssAttr:
+                  attr: href
+          # Preformatted packages are radio inputs whose value is the Output.aspx query, each followed by its
+          # <label>; the two lists are zipped by position in the pkgs collection.
+          pkgIns:
+            css: "#FreqRequest input[type=radio]"
+            maxItems: 40
+            fields:
+              q:
+                cssAttr:
+                  attr: value
+          pkgLbls:
+            css: "#FreqRequest label"
+            maxItems: 40
+            fields:
+              t:
+                cssText:
+                  - :scope
+    collections:
+      chosenTbl:
+        arrayPaths:
+          - tH15
+          - tAny
+      cleanOpts:
+        arrayPath: opts
+        filter:
+          all:
+            - field: lbl
+              op: truthy
+      pkgs:
+        parallelArrays:
+          fields:
+            i: pkgIns
+            l: pkgLbls
+          maxItems: 40
+        filter:
+          all:
+            - var: _pkgAligned
+              op: truthy
+            - field: i.q
+              op: matches
+              value: ^rel=[A-Za-z0-9]
+            - field: l.t
+              op: truthy
+      dlLinks:
+        arrayPath: anchors
+        filter:
+          all:
+            - field: h
+              op: matches
+              value: /datadownload/|/releases/h15|^Output\.aspx\?
+              ignoreCase: true
+        dedupeBy:
+          keyPaths:
+            - h
+        limit: 15
+    vars:
+      _uBad:
+        template: "{requestUrl}"
+        lower: true
+        steps:
+          - op: when
+            when:
+              op: matches
+              value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+            then: "1"
+            else: ""
+      _uOk:
+        literal: "1"
+        steps:
+          - op: when
+            when:
+              var: _uBad
+              op: equals
+              value: ""
+            else: ""
+      _pfUrl:
+        template: "{requestUrl}"
+        lower: true
+        steps:
+          - op: regex
+            mode: capture
+            pattern: federalreserve\.gov
+      _pfProbe:
+        regexExtract:
+          source: probe
+          pattern: (?i)(h15table|selected interest rates|federal reserve|datadownload)
+      _pfOk:
+        coalesceVars:
+          - _pfUrl
+          - _pfProbe
+      # The only h1 on a live page is the agency banner.
+      _h1:
+        cssText:
+          - h1
+        sliceMax: 200
+        steps:
+          - op: when
+            when:
+              op: equals
+              value: board of governors of the federal reserve system
+              ignoreCase: true
+              not: true
+            else: ""
+      _pgT:
+        cssText:
+          - title
+        sliceMax: 200
+      _rawTitle:
+        coalesceVars:
+          - _h1
+          - _pgT
+      _chkTitle:
+        coalesceVars:
+          - _rawTitle
+        steps:
+          - op: rejectNegativeTitle
+          - op: when
+            when:
+              op: in
+              ignoreCase: true
+              values:
+                - search
+                - login
+                - log in
+                - signin
+                - sign in
+                - emma
+                - msrb emma
+                - ffiec cdr
+                - federal reserve
+              not: true
+            else: ""
+      _titleNotNeg:
+        literal: "1"
+        steps:
+          - op: when
+            when:
+              any:
+                - var: _rawTitle
+                  op: equals
+                  value: ""
+                - var: _chkTitle
+                  op: truthy
+            else: ""
+      title:
+        coalesceVars:
+          - _chkTitle
+        default: Federal Reserve H.15 Selected Interest Rates
+      allDlUrls:
+        paths:
+          - dlLinks
+        each:
+          template: "{_u}"
+        eachVars:
+          _u:
+            paths:
+              - h
+            steps:
+              - op: resolveUrl
+        dedupe: {}
+        limit: 15
+        join: |+
+          
+      dlLinksList:
+        paths:
+          - dlLinks
+        each:
+          template: "- {_u}"
+        eachVars:
+          _u:
+            paths:
+              - h
+            steps:
+              - op: resolveUrl
+        dedupe: {}
+        limit: 15
+        join: |+
+          
+        markdownFormatted: true
+      _tblLen:
+        lenOf: chosenTbl
+      _hasTbl:
+        coalesceVars:
+          - _tblLen
+        steps:
+          - op: when
+            when:
+              op: gte
+              num: 2
+            then: "1"
+            else: ""
+      _optCnt:
+        lenOf: cleanOpts
+      _hasOpts:
+        coalesceVars:
+          - _optCnt
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+            else: ""
+      _optRet:
+        coalesceVars:
+          - _optCnt
+        steps:
+          - op: math
+            fn: min
+            args:
+              - .
+              - "25"
+      _nPkgIns:
+        lenOf: pkgIns
+      _nPkgLbls:
+        lenOf: pkgLbls
+      # Zip inputs and labels only when the counts match, so a label never names another package's file.
+      _pkgAligned:
+        template: "{_nPkgIns}"
+        steps:
+          - op: when
+            when:
+              op: equals
+              valueVar: _nPkgLbls
+            then: "1"
+            else: ""
+      _h15Marker:
+        regexExtract:
+          source: raw
+          pattern: (?i)(h15|interest rate)
+      body:
+        mainContentMd: true
+        whenVars:
+          - _h15Marker
+        minLen: 80
+  guard:
+    fallbackUnlessVars:
+      - _hasTbl
+  emit:
+    titleTemplate: "{title}"
+    linksVars:
+      - allDlUrls
+    sections:
+      - heading: Selected Interest Rates
+        arrayPath: chosenTbl
+        limit: 25
+        failIfEmptyRows: true
+        autoColumns:
+          from: headerRow
+          maxCols: 8
+          headerMaxChars: 60
+          cellMaxChars: 120
+          headerFallback: Col {n}
+          skipEmptyRows: true
+          records:
+            keys: headers
+            col0Key: instrument
+      - heading: Data Download Links
+        textVar: dlLinksList
+        whenVar: dlLinksList
+    pagination:
+      totalFromCollection: true
+      omitFalseTruncated: true
+  fallback:
+    defaults: {}
+    guard:
+      fallbackUnlessVars:
+        - _hasOpts
+    vars:
+      _hasOpts:
+        coalesceVars:
+          - _optCnt
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+            else: ""
+    emit:
+      titleTemplate: "{title}"
+      linksVars:
+        - allDlUrls
+      sections:
+        - heading: Available Data Download Options
+          arrayPath: cleanOpts
+          limit: 25
+          listStyle: bullet
+          itemVars:
+            _l:
+              paths:
+                - lbl
+              sliceMax: 140
+            _v:
+              paths:
+                - val
+              sliceMax: 80
+          requireItemVar: _l
+          itemTemplate: "{_l}"
+          recordFields:
+            label: >-
+              {_l}
+            value: "{_v}"
+        - heading: Data Download Links
+          textVar: dlLinksList
+          whenVar: dlLinksList
+      pagination:
+        totalVar: _optCnt
+        returnedVar: _optRet
+        omitFalseTruncated: true
+    fallback:
+      guard:
+        requireVars:
+          - _uOk
+          - _pfOk
+          - _titleNotNeg
+          - body
+      emit:
+        titleTemplate: "{title}"
+        bodyVar: body
+        linksVars:
+          - allDlUrls
+        sections:
+          - heading: Data Packages
+            arrayPath: pkgs
+            limit: 25
+            listStyle: bullet
+            itemVars:
+              _pl:
+                paths:
+                  - l.t
+                sliceMax: 160
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \s+\]
+                    to: "]"
+              _pq:
+                paths:
+                  - i.q
+                sliceMax: 400
+              _pu:
+                template: https://www.federalreserve.gov/datadownload/Output.aspx?{_pq}
+                whenVars:
+                  - _pq
+            requireItemVar: _pu
+            itemTemplate: "[{_pl}]({_pu})"
+            recordFields:
+              title: "{_pl}"
+              url: "{_pu}"
+          - heading: Data Download Links
+            textVar: dlLinksList
+            whenVar: dlLinksList
 htmlRoutes:
   - id: fed-h15-datadownload
     match:
@@ -35,14 +770,11 @@ htmlRoutes:
         - www.federalreserve.gov
         - federalreserve.gov
       pathPrefix: /releases/h15
-    uses: legacy/fed_h15_html
-    justification: "Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards."
-
+    mode: dsl_v2
   - id: fed-h15-datadownload
     match:
       hosts:
         - www.federalreserve.gov
         - federalreserve.gov
       pathPrefix: /datadownload/Choose.aspx
-    uses: legacy/fed_h15_html
-    justification: "Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards."
+    mode: dsl_v2

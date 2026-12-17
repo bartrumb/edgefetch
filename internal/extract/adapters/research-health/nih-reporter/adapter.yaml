@@ -3,16 +3,1324 @@
 id: nih-reporter
 name: NIH RePORTER Funded Projects
 category: research-health
-description: "Upgrades reporter.nih.gov/project-details/<applId> URLs to api.reporter.nih.gov/v2/projects/search POST JSON with strict CSR SPA shell rejection on HTML fallback."
+description: Upgrades reporter.nih.gov/project-details/<applId> URLs to api.reporter.nih.gov/v2/projects/search POST JSON with strict CSR SPA shell rejection on HTML fallback.
 domains:
   - api.reporter.nih.gov
   - reporter.nih.gov
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://reporter.nih.gov/project-details/10476325"
-  - "https://api.reporter.nih.gov/v2/projects/search"
-
+  - https://reporter.nih.gov/project-details/10476325
+  - https://api.reporter.nih.gov/v2/projects/search
+dsl: 2
+dslV2:
+  defaults:
+    collections:
+      projObjs:
+        arrayPath: results
+      validProjs:
+        arrayPath: projObjs
+        filter:
+          any:
+            - fields:
+                - project_title
+                - project_num
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: matches
+              value: \S
+    vars:
+      validOnes:
+        paths:
+          - projObjs
+        join: ","
+        eachVars:
+          t:
+            paths:
+              - project_title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 280
+          pn:
+            paths:
+              - project_num
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          ok:
+            coalesceVars:
+              - t
+              - pn
+        each:
+          template: "1"
+          whenVars:
+            - ok
+      validOnesJson:
+        template: "[{validOnes}]"
+        whenVars:
+          - validOnes
+      validCount:
+        coalesceVars:
+          - validOnesJson
+        steps:
+          - op: parseJson
+          - op: count
+        default: "0"
+      validCountPos:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      isSingle:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: equals
+              value: "1"
+            then: "1"
+            else: ""
+      isMulti:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 1
+            then: "1"
+            else: ""
+      retCount:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: math
+            fn: min
+            args:
+              - .
+              - "25"
+          - op: toInt
+            mode: truncate
+      hasMetaObj:
+        lenOf: meta
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      apiTotal:
+        paths:
+          - meta.total
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: when
+            when:
+              var: hasMetaObj
+              op: exists
+          - op: replaceLiteral
+            from: ","
+            to: ""
+          - op: trim
+          - op: when
+            when:
+              op: matches
+              value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+          - op: toInt
+            mode: truncate
+      finalTotal:
+        template: |-
+          {retCount}
+          {apiTotal}
+        steps:
+          - op: split
+            sep: |+
+              
+          - op: max
+            type: num
+          - op: toInt
+            mode: truncate
+      sTitleRaw:
+        paths:
+          - validProjs.0.project_title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 280
+      sProjNum:
+        paths:
+          - validProjs.0.project_num
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 48
+      sTitle:
+        coalesceVars:
+          - sTitleRaw
+          - sProjNum
+      sApplId:
+        paths:
+          - validProjs.0.appl_id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 24
+      sHasOrg:
+        lenOf: validProjs.0.organization
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
+      sOrgName:
+        paths:
+          - validProjs.0.organization.org_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: sHasOrg
+              op: exists
+          - op: plainField
+            maxChars: 140
+      sHasIc:
+        lenOf: validProjs.0.agency_ic_admin
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
+      sIcName:
+        paths:
+          - validProjs.0.agency_ic_admin.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: sHasIc
+              op: exists
+          - op: plainField
+            maxChars: 120
+      sFy:
+        paths:
+          - validProjs.0.fiscal_year
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 8
+      sAmtNum:
+        paths:
+          - validProjs.0.award_amount
+        pathTypes:
+          - string
+          - number
+        format: int_comma
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+      sAmt:
+        template: ${sAmtNum}
+        whenVars:
+          - sAmtNum
+      sStartRaw:
+        paths:
+          - validProjs.0.project_start_date
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: trim
+      sStart:
+        coalesceVars:
+          - sStartRaw
+        steps:
+          - op: plainField
+            maxChars: 48
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+            to: ${1}-0${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+            to: ${1}-0${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+            to: ${1}-${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+            to: ${1}-${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+            to: ${3}-0${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-0${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+            to: ${3}-${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+            to: ${1}
+      sEndRaw:
+        paths:
+          - validProjs.0.project_end_date
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: trim
+      sEnd:
+        coalesceVars:
+          - sEndRaw
+        steps:
+          - op: plainField
+            maxChars: 48
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+            to: ${1}-0${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+            to: ${1}-0${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+            to: ${1}-${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+            to: ${1}-${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+            to: ${3}-0${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-0${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+            to: ${3}-${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+            to: ${1}
+      sDateRange:
+        template: "{sStart} to {sEnd}"
+        whenVars:
+          - sStart
+          - sEnd
+      sStartOnly:
+        coalesceVars:
+          - sStart
+        steps:
+          - op: when
+            when:
+              var: sEnd
+              op: exists
+              not: true
+      sHasPi:
+        lenOf: validProjs.0.principal_investigators
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
+      sPis:
+        paths:
+          - validProjs.0.principal_investigators
+        limit: 8
+        join: ", "
+        eachVars:
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: sHasPi
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          fn:
+            paths:
+              - full_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 100
+          first:
+            paths:
+              - first_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 50
+          last:
+            paths:
+              - last_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 50
+          comb:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{first}"
+                  - "{last}"
+                sep: " "
+          piName:
+            coalesceVars:
+              - fn
+              - comb
+        each:
+          coalesceVars:
+            - piName
+      sAbs:
+        paths:
+          - validProjs.0.abstract_text
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 3500
+      sDescCut:
+        coalesceVars:
+          - sAbs
+        sliceMax: 260
+      sDescCutT:
+        coalesceVars:
+          - sDescCut
+        steps:
+          - op: trim
+      sDescShort:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              var: sDescCut
+              op: equals
+              valueVar: sAbs
+            then: "{sAbs}"
+            else: "{sDescCutT}..."
+      sPisMd:
+        coalesceVars:
+          - sPis
+        markdownFormatted: true
+      sOrgMd:
+        coalesceVars:
+          - sOrgName
+        markdownFormatted: true
+      sIcMd:
+        coalesceVars:
+          - sIcName
+        markdownFormatted: true
+      sFyMd:
+        coalesceVars:
+          - sFy
+        markdownFormatted: true
+      sAmtMd:
+        coalesceVars:
+          - sAmt
+        markdownFormatted: true
+      sDateRangeMd:
+        coalesceVars:
+          - sDateRange
+        markdownFormatted: true
+      sStartOnlyMd:
+        coalesceVars:
+          - sStartOnly
+        markdownFormatted: true
+      sAbsMd:
+        coalesceVars:
+          - sAbs
+        markdownFormatted: true
+      multiTitle:
+        literal: NIH RePORTER Projects
+        steps:
+          - op: when
+            when:
+              var: isMulti
+              op: exists
+      docTitle:
+        coalesceVars:
+          - multiTitle
+          - sTitle
+    guard:
+      requireWhen:
+        - field: results
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      rejectWhen:
+        - fields:
+            - error
+            - errors
+            - error_message
+            - errorMessage
+            - error_description
+          fieldTypes:
+            - number
+          op: truthy
+        - fields:
+            - developer-message
+            - fault
+          fieldTypes:
+            - number
+          op: truthy
+        - any:
+            - field: status
+              op: matches
+              value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+        - all:
+            - field: .
+              op: lenLte
+              num: 4
+            - any:
+                - fields:
+                    - message
+                    - detail
+                    - Message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+      requireVars:
+        - validCountPos
+      rejectStrictJsonError: true
+    emit:
+      titleTemplate: "{docTitle}"
+      descriptionVar: sDescShort
+      authorVar: sPis
+      publishedTimeVar: sStart
+      bullets:
+        - label: Project Number
+          template: "`{sProjNum}`"
+          whenVar: sProjNum
+        - label: Application ID
+          template: "`{sApplId}`"
+          whenVar: sApplId
+        - label: Principal Investigators
+          template: "{sPisMd}"
+          whenVar: sPis
+        - label: Organization
+          template: "{sOrgMd}"
+          whenVar: sOrgName
+        - label: Administering IC
+          template: "{sIcMd}"
+          whenVar: sIcName
+        - label: Fiscal Year
+          template: "{sFyMd}"
+          whenVar: sFy
+        - label: Award Amount
+          template: "{sAmtMd}"
+          whenVar: sAmt
+        - label: Project Dates
+          template: "{sDateRangeMd}"
+          whenVar: sDateRange
+        - label: Start Date
+          template: "{sStartOnlyMd}"
+          whenVar: sStartOnly
+      sections:
+        - whenVar: isSingle
+          arrayPath: validProjs
+          limit: 1
+          itemBlockTemplate: "{_none}"
+          keepEmptyRecordFields: true
+          collectLinkVars:
+            - detailUrl
+          itemVars:
+            _none:
+              literal: ""
+            hasOrg:
+              lenOf: organization
+              pathTypes:
+                - object
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            orgCity:
+              paths:
+                - organization.org_city
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasOrg
+                    op: exists
+                - op: plainField
+                  maxChars: 64
+            orgState:
+              paths:
+                - organization.org_state
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasOrg
+                    op: exists
+                - op: plainField
+                  maxChars: 16
+            loc:
+              template: "{orgCity}, {orgState}"
+              whenVars:
+                - orgCity
+                - orgState
+            hasPi:
+              lenOf: principal_investigators
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            pisNl:
+              paths:
+                - principal_investigators
+              limit: 8
+              join: |+
+                
+              eachVars:
+                isObj:
+                  lenOf: .
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        var: hasPi
+                        op: exists
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                fn:
+                  paths:
+                    - full_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: isObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 100
+                first:
+                  paths:
+                    - first_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: isObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 50
+                last:
+                  paths:
+                    - last_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: isObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 50
+                comb:
+                  steps:
+                    - op: joinNonEmpty
+                      values:
+                        - "{first}"
+                        - "{last}"
+                      sep: " "
+                piName:
+                  coalesceVars:
+                    - fn
+                    - comb
+              each:
+                coalesceVars:
+                  - piName
+            uDirect:
+              paths:
+                - project_detail_url
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: resolveUrl
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)(\?|#|$)
+                  to: $1/$2
+              requireHttps: true
+            uFallback:
+              template: https://reporter.nih.gov/project-details/{sApplId}
+              whenVars:
+                - sApplId
+              steps:
+                - op: replaceLiteral
+                  from: " "
+                  to: "%20"
+                - op: resolveUrl
+              requireHttps: true
+            detailUrl:
+              coalesceVars:
+                - uDirect
+                - uFallback
+          recordFields:
+            source: nih-reporter
+            title: "{sTitle}"
+            projectNum: "{sProjNum}"
+            applId: "{sApplId}"
+            organization: "{sOrgName}"
+            location: "{loc}"
+            principalInvestigators: "{pisNl}"
+            awardAmount: "{sAmt}"
+            fiscalYear: "{sFy}"
+            startDate: "{sStart}"
+            endDate: "{sEnd}"
+            agencyIC: "{sIcName}"
+            abstract: "{sAbs}"
+            url: "{detailUrl}"
+          recordTypes:
+            applId:
+              omitEmpty: true
+            organization:
+              omitEmpty: true
+            location:
+              omitEmpty: true
+            principalInvestigators:
+              type: array
+              sep: |+
+                
+              omitEmpty: true
+            awardAmount:
+              omitEmpty: true
+            fiscalYear:
+              omitEmpty: true
+            startDate:
+              omitEmpty: true
+            endDate:
+              omitEmpty: true
+            agencyIC:
+              omitEmpty: true
+            abstract:
+              omitEmpty: true
+            url:
+              omitEmpty: true
+        - heading: Abstract
+          whenVar: sAbs
+          textVar: sAbsMd
+        - whenVar: isMulti
+          arrayPath: projObjs
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: titleFinal
+          failIfEmptyRows: true
+          keepEmptyRecordFields: true
+          collectLinkVars:
+            - detailUrl
+          itemVars:
+            titleRaw:
+              paths:
+                - project_title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 280
+            projNum:
+              paths:
+                - project_num
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+            titleFinal:
+              coalesceVars:
+                - titleRaw
+                - projNum
+            applId:
+              paths:
+                - appl_id
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 24
+            hasOrg:
+              lenOf: organization
+              pathTypes:
+                - object
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            orgName:
+              paths:
+                - organization.org_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasOrg
+                    op: exists
+                - op: plainField
+                  maxChars: 140
+            orgCity:
+              paths:
+                - organization.org_city
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasOrg
+                    op: exists
+                - op: plainField
+                  maxChars: 64
+            orgState:
+              paths:
+                - organization.org_state
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasOrg
+                    op: exists
+                - op: plainField
+                  maxChars: 16
+            loc:
+              template: "{orgCity}, {orgState}"
+              whenVars:
+                - orgCity
+                - orgState
+            hasPi:
+              lenOf: principal_investigators
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            pisNl:
+              paths:
+                - principal_investigators
+              limit: 8
+              join: |+
+                
+              eachVars:
+                isObj:
+                  lenOf: .
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        var: hasPi
+                        op: exists
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                fn:
+                  paths:
+                    - full_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: isObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 100
+                first:
+                  paths:
+                    - first_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: isObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 50
+                last:
+                  paths:
+                    - last_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: isObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 50
+                comb:
+                  steps:
+                    - op: joinNonEmpty
+                      values:
+                        - "{first}"
+                        - "{last}"
+                      sep: " "
+                piName:
+                  coalesceVars:
+                    - fn
+                    - comb
+              each:
+                coalesceVars:
+                  - piName
+            amtNum:
+              paths:
+                - award_amount
+              pathTypes:
+                - string
+                - number
+              format: int_comma
+            awardAmt:
+              template: ${amtNum}
+              whenVars:
+                - amtNum
+            fy:
+              paths:
+                - fiscal_year
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 8
+            sdRaw:
+              paths:
+                - project_start_date
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            startDate:
+              coalesceVars:
+                - sdRaw
+              steps:
+                - op: plainField
+                  maxChars: 48
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+                  to: ${1}-0${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+                  to: ${1}-0${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+                  to: ${1}-${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+                  to: ${1}-${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+                  to: ${3}-0${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-0${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+                  to: ${3}-${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+                  to: ${1}
+            edRaw:
+              paths:
+                - project_end_date
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            endDate:
+              coalesceVars:
+                - edRaw
+              steps:
+                - op: plainField
+                  maxChars: 48
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+                  to: ${1}-0${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+                  to: ${1}-0${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+                  to: ${1}-${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+                  to: ${1}-${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+                  to: ${3}-0${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-0${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+                  to: ${3}-${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+                  to: ${1}
+            hasIc:
+              lenOf: agency_ic_admin
+              pathTypes:
+                - object
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            icName:
+              paths:
+                - agency_ic_admin.name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasIc
+                    op: exists
+                - op: plainField
+                  maxChars: 120
+            abstract:
+              paths:
+                - abstract_text
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 3500
+            uDirect:
+              paths:
+                - project_detail_url
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: resolveUrl
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)(\?|#|$)
+                  to: $1/$2
+              requireHttps: true
+            uFallback:
+              template: https://reporter.nih.gov/project-details/{applId}
+              whenVars:
+                - applId
+              steps:
+                - op: replaceLiteral
+                  from: " "
+                  to: "%20"
+                - op: resolveUrl
+              requireHttps: true
+            detailUrl:
+              coalesceVars:
+                - uDirect
+                - uFallback
+          columns:
+            - header: "Project #"
+              template: "{projNum}"
+              emptyValue: "-"
+            - header: Title
+              template: "{titleFinal}"
+              emptyValue: "-"
+            - header: Organization
+              template: "{orgName}"
+              emptyValue: "-"
+            - header: FY
+              template: "{fy}"
+              emptyValue: "-"
+            - header: Award
+              template: "{awardAmt}"
+              emptyValue: "-"
+          recordFields:
+            source: nih-reporter
+            title: "{titleFinal}"
+            projectNum: "{projNum}"
+            applId: "{applId}"
+            organization: "{orgName}"
+            location: "{loc}"
+            principalInvestigators: "{pisNl}"
+            awardAmount: "{awardAmt}"
+            fiscalYear: "{fy}"
+            startDate: "{startDate}"
+            endDate: "{endDate}"
+            agencyIC: "{icName}"
+            abstract: "{abstract}"
+            url: "{detailUrl}"
+          recordTypes:
+            applId:
+              omitEmpty: true
+            organization:
+              omitEmpty: true
+            location:
+              omitEmpty: true
+            principalInvestigators:
+              type: array
+              sep: |+
+                
+              omitEmpty: true
+            awardAmount:
+              omitEmpty: true
+            fiscalYear:
+              omitEmpty: true
+            startDate:
+              omitEmpty: true
+            endDate:
+              omitEmpty: true
+            agencyIC:
+              omitEmpty: true
+            abstract:
+              omitEmpty: true
+            url:
+              omitEmpty: true
+  variants:
+    - when:
+        condition:
+          all:
+            - field: results
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: results
+              op: lenLte
+              num: 1
+              fieldTypes:
+                - array
+      extract:
+        emit:
+          pagination:
+            totalVar: finalTotal
+            omitTruncated: true
+        source:
+          kind: json
+  fallback:
+    emit:
+      pagination:
+        totalVar: finalTotal
+    source:
+      kind: json
 routes:
   - match:
       hosts:
@@ -26,9 +1334,6 @@ routes:
       contentType: application/json
       requestBody: '{"criteria":{"project_nums":["5R01CA242003-04"]},"limit":5}'
       maxBytes: 2097152
-    uses: legacy/nih_reporter_json
-    justification: "retained on Go: multi-item search award/PI/organization formatting and 2.03x Go p50 ratio"
-
   - match:
       hosts:
         - reporter.nih.gov
@@ -40,21 +1345,105 @@ routes:
           minLen: 4
           maxLen: 16
     twin:
-      fetchUrl: "https://api.reporter.nih.gov/v2/projects/search"
+      fetchUrl: https://api.reporter.nih.gov/v2/projects/search
       kind: json
       accept: application/json
       method: POST
       contentType: application/json
       requestBody: '{"criteria":{"appl_ids":[{applId}]},"limit":1}'
       maxBytes: 2097152
-    uses: legacy/nih_reporter_json
-    justification: "retained on Go: multi-item search award/PI/organization formatting and 2.03x Go p50 ratio"
-
 htmlRoutes:
   - id: nih-reporter
     match:
       hosts:
         - reporter.nih.gov
       exactSegments: false
-    uses: legacy/nih_reporter_html
-    justification: "CSR Angular SPA shell rejection guard when twin POST fails"
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireVars:
+          - title
+          - desc
+      source:
+        kind: html
+      vars:
+        title:
+          cssText:
+            - h1.project-title, h1
+          trim: true
+          sliceMax: 260
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        desc:
+          cssText:
+            - ".abstract-text, #abstract, main p"
+          trim: true
+          sliceMax: 2000
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bodyVar: desc
+        linksVars:
+          - pageUrl
+        recordFields:
+          source: nih-reporter
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true

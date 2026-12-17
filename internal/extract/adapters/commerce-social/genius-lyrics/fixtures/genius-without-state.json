@@ -1,0 +1,18 @@
+{
+  "adapterId": "genius-lyrics",
+  "mode": "html",
+  "inputUrl": "https://genius.com/Example-artist-paper-boat-lyrics",
+  "mockPayload": "<!doctype html><html><head><title>Example Artist – Paper Boat Lyrics | Genius Lyrics</title></head><body><h1>Paper Boat</h1><div data-lyrics-container=\"true\">[Verse 1]<br/>A paper boat goes down the lane<br/>It counts the windows in the rain<br/><br/>[Chorus]<br/>Row little boat, row (row)</div><aside>You might also like</aside><div data-lyrics-container=\"true\"><a href=\"/901/x\"><span>It stops beside the garden gate</span></a><br/>and waits</div></body></html>",
+  "expectTitleIncludes": "Paper Boat",
+  "expectMarkdownIncludes": [
+    "A paper boat goes down the lane\n",
+    "It stops beside the garden gate\nand waits"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

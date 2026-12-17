@@ -1,0 +1,34 @@
+{
+  "adapterId": "arcgis-hub",
+  "mode": "twin",
+  "inputUrl": "https://hub.arcgis.com/api/search/v1/collections/dataset/items?limit=6&q=parks",
+  "expectedFetchUrl": "https://hub.arcgis.com/api/search/v1/collections/dataset/items?limit=6&q=parks",
+  "mockPayload": "{\"type\":\"FeatureCollection\",\"numberMatched\":2,\"numberReturned\":6,\"features\":[{\"id\":\"a1b2c3\",\"type\":\"Feature\",\"properties\":{\"title\":\"Park Boundaries | 2026\",\"owner\":\"ParksDept\",\"modified\":\"2026-10-01T08:00:00Z\",\"description\":\"<p>Polygons for <b>every</b> public park.</p>\",\"url\":\"https://hub.arcgis.com/datasets/a1b2c3\"}},{\"type\":\"Feature\",\"properties\":{\"id\":\"d4e5f6\",\"title\":\"Trail Segments\",\"orgName\":\"Example County GIS\",\"description\":\"Hiking and biking trail centerlines.\"},\"links\":[{\"rel\":\"alternate\",\"href\":\"https://hub.arcgis.com/alt/d4e5f6\"},{\"rel\":\"self\",\"href\":\"/api/search/v1/collections/dataset/items/d4e5f6\"}]},{\"id\":\"no-title\",\"type\":\"Feature\",\"properties\":{\"owner\":\"Nobody\",\"title\":\"   \"}},\"not-an-object\",{\"id\":\"no-props\",\"type\":\"Feature\"},{\"id\":\"g7h8i9\",\"type\":\"Feature\",\"properties\":{\"title\":\"Picnic Shelters\",\"modified\":\"2025-05-05\",\"url\":\"http://insecure.example.org/shelters\"},\"links\":[{\"rel\":\"self\",\"href\":\"https://hub.arcgis.com/api/search/v1/collections/dataset/items/g7h8i9\"}]},{\"id\":\"j0k1l2\",\"type\":\"Feature\",\"properties\":{\"title\":\"Park Boundaries | 2026\",\"owner\":\"ParksDept\",\"url\":\"https://hub.arcgis.com/datasets/a1b2c3\"}}]}",
+  "expectTitleIncludes": "ArcGIS Hub Datasets",
+  "expectMarkdownIncludes": [
+    "Trail Segments",
+    "Example County GIS",
+    "Picnic Shelters"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-500",
+      "status": 500,
+      "payload": "{\"error\":{\"code\":500,\"message\":\"Internal server error\"}}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "features-without-titles",
+      "payload": "{\"type\":\"FeatureCollection\",\"features\":[{\"id\":\"x\",\"properties\":{\"owner\":\"A\"}},{\"id\":\"y\"}]}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"properties\":{\"title\":\"X\"}}]"
+    },
+    {
+      "name": "no-known-shape",
+      "payload": "{\"type\":\"FeatureCollection\",\"items\":[{\"title\":\"X\"}]}"
+    }
+  ]
+}

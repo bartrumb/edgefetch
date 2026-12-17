@@ -1,0 +1,26 @@
+{
+  "adapterId": "steam-store",
+  "mode": "twin",
+  "inputUrl": "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=620&count=5",
+  "expectedFetchUrl": "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=620&count=5",
+  "mockPayload": "{\"appnews\": {\"appid\": 620, \"count\": 6, \"newsitems\": [{\"gid\": \"1\", \"title\": \"Portal 2 [Update] | Patch\", \"url\": \"https://store.steampowered.com/news/app/620/view/1\", \"author\": \"Valve\", \"feedlabel\": \"Community Announcements\"}, {\"gid\": \"2\", \"title\": \"Second headline\", \"url\": \"https://store.steampowered.com/news/app/620/view/1\", \"feedlabel\": \"PC Gamer\"}, {\"gid\": \"3\", \"title\": \"\", \"url\": \"https://example.com/untitled\"}, {\"gid\": \"4\", \"title\": \"Relative link\", \"url\": \"/news/app/620/view/4\", \"author\": \"<i>Editor</i>\"}, {\"gid\": \"5\", \"title\": \"Plain http\", \"url\": \"http://example.com/a#b#c\"}, \"junk\"]}}",
+  "expectTitleIncludes": "Steam App 620 News",
+  "expectMarkdownIncludes": [
+    "| Headline | Author | Feed |",
+    "Community Announcements"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-newsitems",
+      "payload": "{\"appnews\": {\"appid\": 620, \"newsitems\": []}}"
+    },
+    {
+      "name": "untitled-only",
+      "payload": "{\"appnews\": {\"appid\": 620, \"newsitems\": [{\"title\": \" \"}]}}"
+    },
+    {
+      "name": "not-found",
+      "payload": "{\"message\": \"App not found\", \"code\": 1}"
+    }
+  ]
+}

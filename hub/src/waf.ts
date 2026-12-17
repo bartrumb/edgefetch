@@ -162,12 +162,12 @@ export function isEligibleForWaybackFallback(params: {
 
 export async function tryFetchWaybackSnapshot(params: {
   url: string;
-  target: 'auto' | 'agent' | 'container';
+  target: 'auto' | 'agent';
   site?: string;
   source: string;
   artifactRetention?: 'transient' | 'stored' | 'off';
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,

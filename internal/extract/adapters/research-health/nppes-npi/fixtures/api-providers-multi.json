@@ -1,0 +1,30 @@
+{
+  "adapterId": "nppes-npi",
+  "mode": "twin",
+  "inputUrl": "https://npiregistry.cms.hhs.gov/api/?city=BOSTON&version=2.1",
+  "expectedFetchUrl": "https://npiregistry.cms.hhs.gov/api/?city=BOSTON&version=2.1",
+  "mockPayload": "{\"result_count\":42,\"results\":[{\"number\":\"BAD123\"},{\"number\":\"1003000201\",\"enumeration_type\":\"NPI-2\",\"basic\":{\"organization_name\":\"SYNTHETIC REGIONAL CLINIC\",\"status\":\"A\",\"enumeration_date\":\"5/14/2018\",\"last_updated\":\"20261015\"},\"taxonomies\":[{\"code\":\"261Q00000X\",\"desc\":\"Clinic/Center\",\"license\":\"OLD-LIC-01\",\"primary\":false},{\"code\":\"261QM1300X\",\"desc\":\"Multi-Specialty\",\"license\":\"\",\"primary\":true}],\"addresses\":[{\"address_purpose\":\"MAILING\",\"address_1\":\"PO BOX 100\",\"city\":\"CAMBRIDGE\",\"state\":\"MA\",\"postal_code\":\"02138\"},{\"address_purpose\":\"location\",\"address_1\":\"55 HARBOR WAY\",\"city\":\"BOSTON\",\"state\":\"MA\",\"postal_code\":\"\"}]},{\"number\":\"1003000202\",\"enumeration_type\":\"NPI-1\",\"basic\":{\"first_name\":\"JORDAN\",\"middle_name\":\"L\",\"last_name\":\"SAMPLE\",\"credential\":\"NP\",\"status\":\"A\"},\"taxonomies\":[{\"code\":\"363L00000X\",\"desc\":\"Nurse Practitioner\",\"license\":\"NP7788\",\"primary\":false}],\"addresses\":[{\"address_purpose\":\"MAILING\",\"city\":\"QUINCY\",\"state\":\"MA\",\"postal_code\":\"02169\"}]},{\"number\":\"1003000999\",\"enumeration_type\":\"NPI-1\",\"basic\":{}}]}",
+  "expectTitleIncludes": "NPPES NPI Registry (42 providers)",
+  "expectMarkdownIncludes": [
+    "SYNTHETIC REGIONAL CLINIC",
+    "Multi-Specialty",
+    "BOSTON, MA",
+    "JORDAN L SAMPLE, NP",
+    "Nurse Practitioner",
+    "QUINCY, MA",
+    "NPI 1003000999"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"result_count\":0,\"results\":[]}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "all-invalid-npis",
+      "payload": "{\"result_count\":2,\"results\":[{\"number\":\"BAD1\"},{\"number\":\"12345\"}]}"
+    }
+  ]
+}

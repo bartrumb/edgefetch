@@ -1,0 +1,20 @@
+{
+  "adapterId": "census",
+  "mode": "twin",
+  "inputUrl": "https://api.census.gov/data/2023/acs/acs1/variables.json",
+  "expectedFetchUrl": "https://api.census.gov/data/2023/acs/acs1/variables.json",
+  "mockPayload": "{\"variables\":{\"B01001_001E\":{\"label\":\"Estimate!!Total\",\"concept\":\"Sex by Age\"},\"NAME\":{\"label\":\"Geographic Area Name\",\"concept\":\"Geography\"}}}",
+  "expectTitleIncludes": "U.S. Census API Variables",
+  "expectMarkdownIncludes": [
+    "B01001_001E",
+    "Estimate!!Total",
+    "Sex by Age"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

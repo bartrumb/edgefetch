@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
@@ -245,7 +247,7 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			ArtifactID: artID,
 			Sources:    []agentloop.AgentSourceRef{{URL: u, Title: title}}, Evidence: []agentloop.AgentEvidenceItem{{URL: u, Title: title, Markdown: md}}, DiscoveredAdapters: adapters,
 		}
-	case "read_artifact":
+	case "read_artifact", "search_artifact":
 		if zdr {
 			return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: `{"ok":false,"error":"zdr_active"}`}
 		}
@@ -262,7 +264,7 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 		if vis == "" && !p.IsTrueOwner() && ownerID != "owner" {
 			vis = "private"
 		}
-		pg, st, code := h.readArtifact(ctx, ArtifactSliceRequest{
+		req := ArtifactSliceRequest{
 			ArtifactID:    artID,
 			OwnerID:       ownerID,
 			Visibility:    vis,
@@ -270,7 +272,24 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			Format:        strField(args["format"]),
 			Offset:        intField(args["offset"], 0, 0, 1<<30),
 			Limit:         intField(args["limit"], 32768, 1, 262144),
-		})
+		}
+		if inv.ToolCall.Name == "search_artifact" {
+			res, sErr := h.searchArtifact(ctx, req, args, agentloop.SearchResultMaxChars)
+			if sErr != nil {
+				b, _ := json.Marshal(artifactSearchErrorBody(sErr))
+				return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: string(b)}
+			}
+			out := agentloop.AgentToolExecutionOutput{OK: true, SummaryForLLM: jobs.MarshalNoEscape(res)}
+			if len(res.Matches) > 0 {
+				texts := make([]string, len(res.Matches))
+				for i, m := range res.Matches {
+					texts[i] = m.Text
+				}
+				out.Evidence = []agentloop.AgentEvidenceItem{{URL: "artifact://" + res.ArtifactID, Markdown: strings.Join(texts, "\n\n")}}
+			}
+			return out
+		}
+		pg, st, code := h.readArtifact(ctx, req)
 		if st != http.StatusOK || pg == nil {
 			b, _ := json.Marshal(map[string]any{"ok": false, "status": st, "error": firstNonEmpty(code, "artifact_not_found")})
 			return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: string(b)}
@@ -548,13 +567,15 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		}
 	}
 	sources := stringSliceField(firstNonEmptyAny(payload["sources"], payload["providers"]))
-	notConfigured := map[string]any{"ok": false, "error": websearch.NotConfiguredError, "message": websearch.NotConfiguredMessage}
+	notConfigured := map[string]any{"ok": false, "error": websearch.NotConfiguredError, "message": websearch.NotConfiguredMessage, "retryable": true}
 	if h.deps.ExecuteWebSearch == nil {
+		h.logSearchNotConfigured()
 		statusOut = http.StatusServiceUnavailable
 		return notConfigured, statusOut
 	}
 	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collection: col, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
 	if errors.Is(err, hubstore.ErrSearchNotConfigured) {
+		h.logSearchNotConfigured()
 		statusOut = http.StatusServiceUnavailable
 		return notConfigured, statusOut
 	}
@@ -577,7 +598,8 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 }
 
 func (h *RouteHandler) HandleHosts(w http.ResponseWriter, r *http.Request, gaps bool) {
-	if _, ok := h.requireScope(w, r, "crawl:read"); !ok {
+	p, ok := h.requireScope(w, r, "crawl:read")
+	if !ok {
 		return
 	}
 	spanName := "edgefetch.hosts"
@@ -592,7 +614,7 @@ func (h *RouteHandler) HandleHosts(w http.ResponseWriter, r *http.Request, gaps 
 	}
 	if gaps {
 		var list []map[string]any
-		if h.deps.ListHostGaps != nil {
+		if h.deps.ListHostGaps != nil && p.MaySeeFleet() {
 			list, _ = h.deps.ListHostGaps(r.Context(), limit)
 		}
 		if list == nil {
@@ -602,7 +624,7 @@ func (h *RouteHandler) HandleHosts(w http.ResponseWriter, r *http.Request, gaps 
 		return
 	}
 	var list []map[string]any
-	if h.deps.ListHosts != nil {
+	if h.deps.ListHosts != nil && p.MaySeeFleet() {
 		list, _ = h.deps.ListHosts(r.Context(), limit)
 	}
 	if list == nil {
@@ -898,32 +920,32 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 		if !isVirtual {
 			_, isVirtual = mcpfed.LookupVirtualMCPFacade(remoteOrigin, false)
 		}
-		if isCatalog || isVirtual || len(found.ToolsCache) > 0 {
-			toolSchema := mcpfed.CachedMCPToolSchema{Name: toolName}
-			matchedCached := false
-			if len(found.ToolsCache) > 0 {
-				tb, _ := json.Marshal(found.ToolsCache)
-				for _, ct := range mcpfed.FilterSafeCachedMCPTools(tb) {
-					if ct.Name == toolName {
-						toolSchema = ct
-						matchedCached = true
-						break
-					}
-				}
-				if !matchedCached && !isVirtual {
-					statusOut = http.StatusForbidden
-					return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": "mcp_tool_not_permitted", "message": "Tool not in cached tools", "sanitized": true, "fullySanitized": true}, statusOut
+		// A custom connector's tools are known only from its own list, so a tool that was never listed cannot be checked
+		// against the allowlist or the write consent and is refused.
+		toolSchema := mcpfed.CachedMCPToolSchema{Name: toolName}
+		matchedCached := false
+		if len(found.ToolsCache) > 0 {
+			tb, _ := json.Marshal(found.ToolsCache)
+			for _, ct := range mcpfed.FilterSafeCachedMCPTools(tb) {
+				if ct.Name == toolName {
+					toolSchema = ct
+					matchedCached = true
+					break
 				}
 			}
-			writeConsent := len(allowedSet) > 0
-			if payload["writeConsent"] != nil {
-				writeConsent = boolField(payload["writeConsent"])
-			}
-			perm := mcpfed.EvaluateMCPToolPermission(foundSlug, remoteOrigin, toolSchema, allowedSet, writeConsent, false)
-			if !perm.Permitted {
-				statusOut = http.StatusForbidden
-				return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": firstNonEmpty(perm.ErrorCode, "mcp_tool_not_permitted"), "message": perm.Reason, "sanitized": true, "fullySanitized": true}, statusOut
-			}
+		}
+		if !matchedCached && !isVirtual && (len(found.ToolsCache) > 0 || !isCatalog) {
+			statusOut = http.StatusForbidden
+			return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": "mcp_tool_not_permitted", "message": fmt.Sprintf("Tool %q is not in the cached tools of connector %q. Run list_tools first.", toolName, foundSlug), "sanitized": true, "fullySanitized": true}, statusOut
+		}
+		writeConsent := len(allowedSet) > 0
+		if payload["writeConsent"] != nil {
+			writeConsent = boolField(payload["writeConsent"])
+		}
+		perm := mcpfed.EvaluateMCPToolPermission(foundSlug, remoteOrigin, toolSchema, allowedSet, writeConsent, false)
+		if !perm.Permitted {
+			statusOut = http.StatusForbidden
+			return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": firstNonEmpty(perm.ErrorCode, "mcp_tool_not_permitted"), "message": perm.Reason, "sanitized": true, "fullySanitized": true}, statusOut
 		}
 		rpcMethod = "tools/call"
 		argsMap, _ := payload["arguments"].(map[string]any)
@@ -961,6 +983,9 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 		toolsArr, _ := resObj.Get("tools")
 		tb, _ := mcpfed.MarshalUnescapedJSON(toolsArr)
 		sanTools := mcpfed.SanitizeRemoteMCPToolDefs(tb)
+		if h.deps.SaveConnectedMcpTools != nil && len(sanTools.Tools) > 0 {
+			h.deps.SaveConnectedMcpTools(p.EffectiveOwnerID(), found.ID, found.EndpointURL, sanTools.Tools)
+		}
 		return map[string]any{
 			"ok": true, "action": "list_tools", "visibility": "private", "server": slug,
 			"tools": sanTools.Tools, "sanitized": true, "fullySanitized": !sanTools.OversizedRejected,
@@ -1013,4 +1038,10 @@ func (h *RouteHandler) HandleSearchSpend(w http.ResponseWriter, r *http.Request)
 	}
 	days := intField(r.URL.Query().Get("days"), 30, 1, 400)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "days": days, "spend": hubstore.SearchSpend(days, time.Now())})
+}
+
+// logSearchNotConfigured puts the operator hint (which env vars to set) in the server log; the client
+// only gets the stable search_backend_unavailable code.
+func (h *RouteHandler) logSearchNotConfigured() {
+	slog.Warn("search_backend_unavailable", slog.String("hint", websearch.NotConfiguredOperatorHint))
 }

@@ -1,0 +1,25 @@
+{
+  "adapterId": "fec",
+  "mode": "twin",
+  "inputUrl": "https://api.open.fec.gov/v1/committee/C00000001/totals/",
+  "expectedFetchUrl": "https://api.open.fec.gov/v1/committee/C00000001/totals/",
+  "mockPayload": "{\"id\":\"C00000001-totals\",\"title\":\"Committee [Totals] Summary\",\"summary\":\"Synthetic summary of committee totals.\",\"updatedAt\":\"2026-11-02T10:00:00Z\"}",
+  "expectTitleIncludes": "Committee",
+  "expectMarkdownIncludes": [
+    "C00000001-totals"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"results\":[],\"pagination\":{\"count\":0}}"
+    },
+    {
+      "name": "all-invalid",
+      "payload": "{\"results\":[{\"candidate_id\":\"ZZ\",\"name\":\"Short ID\"},{\"committee_id\":\"C00000002\"}]}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\":{\"code\":\"API_KEY_MISSING\",\"message\":\"No api_key was supplied.\"}}"
+    }
+  ]
+}

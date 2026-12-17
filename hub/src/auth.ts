@@ -1,7 +1,8 @@
 /**
  * Authentication gates for EdgeFetch Hub:
  *  1. `isCallerAuthorized`: caller gate (`CALLER_TOKEN` / `MCP_TOKEN`) for `/fetch`, `/agents`, and `/v1/*`.
- *  2. `authorizeAgent`: least-privilege gate (`AGENT_TOKENS` per-site JSON map or `AGENT_TOKEN` + `x-agent-site`)
+ *  2. `authorizeAgent`: least-privilege gate (`AGENT_TOKENS` per-site JSON map, a per-site token issued from the
+ *     dashboard (`node-tokens.ts`), or `AGENT_TOKEN` + `x-agent-site`)
  *     for outbound worker nodes on `/agent/ws`, `/agent/reply`, and `/agent/artifacts/*`.
  *
  * Both gates fail closed: an unset or short secret (< 24 chars) lets nobody in, comparisons run in length-independent
@@ -51,7 +52,18 @@ export function isCallerAuthorized(request: Request, token?: string, extraToken?
 
 export const isAuthorized = isCallerAuthorized;
 
-export type AgentAuthResult = { ok: true; siteId: string } | { ok: false };
+/**
+ * Why a node was refused. Only logged (behind `EDGEFETCH_AGENT_AUTH_LOG`), never sent back to the node, so a caller
+ * cannot use it to learn which site IDs have tokens.
+ */
+export type AgentAuthRejectReason =
+  | 'no_token'
+  | 'secrets_malformed'
+  | 'site_mismatch'
+  | 'shared_token_site_reserved'
+  | 'unknown_token';
+
+export type AgentAuthResult = { ok: true; siteId: string } | { ok: false; reason?: AgentAuthRejectReason };
 
 function decodeBase64UrlUtf8(raw: string): string | null {
   if (!raw || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
@@ -67,7 +79,7 @@ function decodeBase64UrlUtf8(raw: string): string | null {
   }
 }
 
-function extractAgentCredentials(request: Request): { token: string | null; siteHint: string } {
+export function extractAgentCredentials(request: Request): { token: string | null; siteHint: string } {
   let pathname = '';
   let urlObj: URL | null = null;
   try {
@@ -120,18 +132,24 @@ function extractAgentCredentials(request: Request): { token: string | null; site
   return { token, siteHint };
 }
 
+/**
+ * `dashboard` is the result of looking the presented token up among the tokens issued from the dashboard (see
+ * `authorizeAgentRequest` in `node-tokens.ts`, which does that lookup and then calls this).
+ */
 export function authorizeAgent(
   request: Request,
   env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string },
+  dashboard?: { matchedSite: string | null; hintHasToken: boolean },
 ): AgentAuthResult {
   const { token: presented, siteHint: hdrSite } = extractAgentCredentials(request);
-  if (!presented) return { ok: false };
+  if (!presented) return { ok: false, reason: 'no_token' };
+  let matchedOtherSite = false;
   const mappedSites = new Set<string>();
 
   if (env.AGENT_TOKENS?.trim()) {
     try {
       const map = JSON.parse(env.AGENT_TOKENS) as Record<string, unknown>;
-      if (!map || typeof map !== 'object' || Array.isArray(map)) return { ok: false };
+      if (!map || typeof map !== 'object' || Array.isArray(map)) return { ok: false, reason: 'secrets_malformed' };
       let matched: string | null = null;
       for (const [k, v] of Object.entries(map)) {
         const s = k.trim().toLowerCase();
@@ -143,16 +161,33 @@ export function authorizeAgent(
         }
       }
       if (matched && (!hdrSite || hdrSite === matched)) return { ok: true, siteId: matched };
+      if (matched) matchedOtherSite = true;
     } catch {
-      return { ok: false };
+      return { ok: false, reason: 'secrets_malformed' };
     }
   }
+  const dashSite = dashboard?.matchedSite;
+  if (dashSite && SITE_ID_PATTERN.test(dashSite) && (!hdrSite || hdrSite === dashSite)) {
+    return { ok: true, siteId: dashSite };
+  }
+  if (dashSite) matchedOtherSite = true;
   if (env.AGENT_TOKEN && env.AGENT_TOKEN.length >= MIN_TOKEN_LENGTH) {
     const valid = sameBytes(presented, env.AGENT_TOKEN);
-    // Shared AGENT_TOKEN may never claim a siteId that has a dedicated token in AGENT_TOKENS (H-S5).
-    if (valid && SITE_ID_PATTERN.test(hdrSite) && !mappedSites.has(hdrSite)) {
+    // Shared AGENT_TOKEN may never claim a siteId that has a dedicated token in AGENT_TOKENS or the dashboard (H-S5).
+    if (valid && SITE_ID_PATTERN.test(hdrSite) && !mappedSites.has(hdrSite) && !dashboard?.hintHasToken) {
       return { ok: true, siteId: hdrSite };
     }
+    if (valid) return { ok: false, reason: 'shared_token_site_reserved' };
   }
-  return { ok: false };
+  return { ok: false, reason: matchedOtherSite ? 'site_mismatch' : 'unknown_token' };
+}
+
+/**
+ * What a log line may say about a refused token: the dashboard prefix for a node token (the same `efn_` + 6 characters
+ * the Fleet tab shows), otherwise only its length. Never the token itself.
+ */
+export function agentTokenHint(token: string | null): string {
+  if (!token) return 'none';
+  if (token.startsWith('efn_') && token.length >= 10) return token.slice(0, 10);
+  return `len:${token.length}`;
 }

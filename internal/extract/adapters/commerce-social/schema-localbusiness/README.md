@@ -5,7 +5,7 @@ Universal Schema.org LocalBusiness JSON-LD extractor (Restaurant, Store, AutoDea
 
 - **ID:** `schema-localbusiness`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.chipotle.com`, `www.apple.com`
@@ -19,7 +19,7 @@ Universal Schema.org LocalBusiness JSON-LD extractor (Restaurant, Store, AutoDea
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-localbusiness` | `*` | `legacy/schema_localbusiness_html` ([round2RunSchemaLocalBusiness](../../../round2_platforms_schema.go#L529-L641)) | `needs-code:complex-graph-or-state-machine` — Universal Schema.org LocalBusiness graph walker formatting openingHoursSpecification and geo coords. |
+| `html` | `schema-localbusiness` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -1,0 +1,498 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: brew",
+      "markdown": "# Search Results: brew\n\n- **Query**: `brew`\n- **Total Results**: 2\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| AeroPress Coffee Maker | `AP-101` | - | 39.95 |\n| Cold Brew Carafe | `CB-102` | - | 29.00 |",
+      "links": [
+        "https://searchanise-demo.mybigcommerce.com/aeropress-coffee-maker/",
+        "https://searchanise-demo.mybigcommerce.com/cold-brew-carafe/"
+      ],
+      "records": [
+        {
+          "id": "101",
+          "price": 39.95,
+          "sku": "AP-101",
+          "title": "AeroPress Coffee Maker",
+          "url": "https://searchanise-demo.mybigcommerce.com/aeropress-coffee-maker/"
+        },
+        {
+          "id": "102",
+          "price": 29,
+          "sku": "CB-102",
+          "title": "Cold Brew Carafe",
+          "url": "https://searchanise-demo.mybigcommerce.com/cold-brew-carafe/"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "doofinder-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: desk lamp",
+      "markdown": "# Search Results: desk lamp\n\n- **Query**: `desk lamp`\n- **Total Results**: 2\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Desk Lamp | `D1` | Lumo | EUR 29.00 |\n| Floor Lamp | `D2` | - | 99.00 |",
+      "links": [
+        "https://shop.example.com/desk-lamp.html",
+        "https://shop.example.com/floor-lamp"
+      ],
+      "records": [
+        {
+          "brand": "Lumo",
+          "currency": "EUR",
+          "id": "D1",
+          "price": 29,
+          "title": "Desk Lamp",
+          "url": "https://shop.example.com/desk-lamp.html"
+        },
+        {
+          "id": "D2",
+          "price": 99,
+          "title": "Floor Lamp",
+          "url": "https://shop.example.com/floor-lamp"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "doofinder-search.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "doofinder-search.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "doofinder-v6-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: result",
+      "markdown": "# Search Results: result\n\n- **Query**: `result`\n- **Total Results**: 28\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Result 1 | `R1` | - | 1.25 |\n| Result 2 | `R2` | - | 2.50 |\n| Result 3 | `R3` | - | 3.75 |\n| Result 4 | `R4` | - | 5.00 |\n| Result 6 | `R6` | - | 7.50 |\n| Result 7 | `R7` | - | 8.75 |\n| Result 8 | `R8` | - | 10.00 |\n| Result 9 | `R9` | - | 11.25 |\n| Result 10 | `R10` | - | 12.50 |\n| Result 11 | `R11` | - | 13.75 |\n| Result 12 | `R12` | - | 15.00 |\n| Result 13 | `R13` | - | 16.25 |\n| Result 14 | `R14` | - | 17.50 |\n| Result 15 | `R15` | - | 18.75 |\n| Result 16 | `R16` | - | 20.00 |\n| Result 17 | `R17` | - | 21.25 |\n| Result 18 | `R18` | - | 22.50 |\n| Result 19 | `R19` | - | 23.75 |\n| Result 20 | `R20` | - | 25.00 |\n| Result 21 | `R21` | - | 26.25 |\n| Result 22 | `R22` | - | 27.50 |\n| Result 23 | `R23` | - | 28.75 |\n| Result 24 | `R24` | - | 30.00 |\n| Result 25 | `R25` | - | 31.25 |\n| Result 26 | `R26` | - | 32.50 |",
+      "links": [
+        "https://shop.example.com/r/1",
+        "https://shop.example.com/r/2",
+        "https://shop.example.com/r/3",
+        "https://shop.example.com/r/4",
+        "https://shop.example.com/r/6",
+        "https://shop.example.com/r/7",
+        "https://shop.example.com/r/8",
+        "https://shop.example.com/r/9",
+        "https://shop.example.com/r/10",
+        "https://shop.example.com/r/11",
+        "https://shop.example.com/r/12",
+        "https://shop.example.com/r/13",
+        "https://shop.example.com/r/14",
+        "https://shop.example.com/r/15",
+        "https://shop.example.com/r/16",
+        "https://shop.example.com/r/17",
+        "https://shop.example.com/r/18",
+        "https://shop.example.com/r/19",
+        "https://shop.example.com/r/20",
+        "https://shop.example.com/r/21",
+        "https://shop.example.com/r/22",
+        "https://shop.example.com/r/23",
+        "https://shop.example.com/r/24",
+        "https://shop.example.com/r/25",
+        "https://shop.example.com/r/26"
+      ],
+      "records": [
+        {
+          "id": "R1",
+          "price": 1.25,
+          "title": "Result 1",
+          "url": "https://shop.example.com/r/1"
+        },
+        {
+          "id": "R2",
+          "price": 2.5,
+          "title": "Result 2",
+          "url": "https://shop.example.com/r/2"
+        },
+        {
+          "id": "R3",
+          "price": 3.75,
+          "title": "Result 3",
+          "url": "https://shop.example.com/r/3"
+        },
+        {
+          "id": "R4",
+          "price": 5,
+          "title": "Result 4",
+          "url": "https://shop.example.com/r/4"
+        },
+        {
+          "id": "R6",
+          "price": 7.5,
+          "title": "Result 6",
+          "url": "https://shop.example.com/r/6"
+        },
+        {
+          "id": "R7",
+          "price": 8.75,
+          "title": "Result 7",
+          "url": "https://shop.example.com/r/7"
+        },
+        {
+          "id": "R8",
+          "price": 10,
+          "title": "Result 8",
+          "url": "https://shop.example.com/r/8"
+        },
+        {
+          "id": "R9",
+          "price": 11.25,
+          "title": "Result 9",
+          "url": "https://shop.example.com/r/9"
+        },
+        {
+          "id": "R10",
+          "price": 12.5,
+          "title": "Result 10",
+          "url": "https://shop.example.com/r/10"
+        },
+        {
+          "id": "R11",
+          "price": 13.75,
+          "title": "Result 11",
+          "url": "https://shop.example.com/r/11"
+        },
+        {
+          "id": "R12",
+          "price": 15,
+          "title": "Result 12",
+          "url": "https://shop.example.com/r/12"
+        },
+        {
+          "id": "R13",
+          "price": 16.25,
+          "title": "Result 13",
+          "url": "https://shop.example.com/r/13"
+        },
+        {
+          "id": "R14",
+          "price": 17.5,
+          "title": "Result 14",
+          "url": "https://shop.example.com/r/14"
+        },
+        {
+          "id": "R15",
+          "price": 18.75,
+          "title": "Result 15",
+          "url": "https://shop.example.com/r/15"
+        },
+        {
+          "id": "R16",
+          "price": 20,
+          "title": "Result 16",
+          "url": "https://shop.example.com/r/16"
+        },
+        {
+          "id": "R17",
+          "price": 21.25,
+          "title": "Result 17",
+          "url": "https://shop.example.com/r/17"
+        },
+        {
+          "id": "R18",
+          "price": 22.5,
+          "title": "Result 18",
+          "url": "https://shop.example.com/r/18"
+        },
+        {
+          "id": "R19",
+          "price": 23.75,
+          "title": "Result 19",
+          "url": "https://shop.example.com/r/19"
+        },
+        {
+          "id": "R20",
+          "price": 25,
+          "title": "Result 20",
+          "url": "https://shop.example.com/r/20"
+        },
+        {
+          "id": "R21",
+          "price": 26.25,
+          "title": "Result 21",
+          "url": "https://shop.example.com/r/21"
+        },
+        {
+          "id": "R22",
+          "price": 27.5,
+          "title": "Result 22",
+          "url": "https://shop.example.com/r/22"
+        },
+        {
+          "id": "R23",
+          "price": 28.75,
+          "title": "Result 23",
+          "url": "https://shop.example.com/r/23"
+        },
+        {
+          "id": "R24",
+          "price": 30,
+          "title": "Result 24",
+          "url": "https://shop.example.com/r/24"
+        },
+        {
+          "id": "R25",
+          "price": 31.25,
+          "title": "Result 25",
+          "url": "https://shop.example.com/r/25"
+        },
+        {
+          "id": "R26",
+          "price": 32.5,
+          "title": "Result 26",
+          "url": "https://shop.example.com/r/26"
+        }
+      ],
+      "total": 28,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "findify-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: linen shirt",
+      "markdown": "# Search Results: linen shirt\n\n- **Query**: `linen shirt`\n- **Total Results**: 3\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Linen Shirt | `F1` | Acme | GBP 49.99 |\n| Linen Shorts | `F2` | - | - |\n| F3 | `F3` | - | - |",
+      "links": [
+        "https://shop.example.com/products/linen-shirt",
+        "https://shop.example.com/products/linen-shorts"
+      ],
+      "records": [
+        {
+          "brand": "Acme",
+          "currency": "GBP",
+          "id": "F1",
+          "price": 49.99,
+          "title": "Linen Shirt",
+          "url": "https://shop.example.com/products/linen-shirt"
+        },
+        {
+          "id": "F2",
+          "title": "Linen Shorts",
+          "url": "https://shop.example.com/products/linen-shorts"
+        },
+        {
+          "id": "F3",
+          "title": "F3"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "findify-search.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "findify-search.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-data-products.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "espresso cups",
+      "markdown": "# espresso cups\n\n- **Total Results**: 2\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| espresso cups | `-` | - | - |\n| Tamper | `X1` | Rhino | - |",
+      "links": [
+        "https://shop.example.com/p/espresso-cups"
+      ],
+      "records": [
+        {
+          "title": "espresso cups",
+          "url": "https://shop.example.com/p/espresso-cups"
+        },
+        {
+          "brand": "Rhino",
+          "id": "X1",
+          "title": "Tamper"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "nosto-empty-query.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: nothing",
+      "markdown": "# Search Results: nothing\n\n- **Query**: `nothing`\n- **Total Results**: 0\n\nNo results returned.",
+      "total": 0,
+      "returned": 0
+    }
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: coffee",
+      "markdown": "# Search Results: coffee\n\n- **Query**: `coffee`\n- **Total Results**: 42\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Pour Over Kettle | `N-1` | Fellow | USD 89.50 |\n| Burr Grinder \\[Pro\\] | `N-2` | - | EUR 129.00 |\n| ceramic dripper | `N-3` | - | - |\n| N-4 | `N-4` | - | USD $1,299.00 |",
+      "links": [
+        "https://shop.example.com/products/pour-over-kettle",
+        "https://api.nosto.com/products/burr-grinder",
+        "https://shop.example.com/collections/all/products/ceramic-dripper.html"
+      ],
+      "records": [
+        {
+          "brand": "Fellow",
+          "currency": "USD",
+          "id": "N-1",
+          "price": 89.5,
+          "title": "Pour Over Kettle",
+          "url": "https://shop.example.com/products/pour-over-kettle"
+        },
+        {
+          "currency": "EUR",
+          "id": "N-2",
+          "price": 129,
+          "title": "Burr Grinder [Pro]",
+          "url": "https://api.nosto.com/products/burr-grinder"
+        },
+        {
+          "id": "N-3",
+          "title": "ceramic dripper",
+          "url": "https://shop.example.com/collections/all/products/ceramic-dripper.html"
+        },
+        {
+          "currency": "USD",
+          "id": "N-4",
+          "price": 1299,
+          "title": "N-4"
+        }
+      ],
+      "total": 42,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    }
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:meta-response-code",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:unknown-shape",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:nosto-empty-no-query",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:nosto-all-invalid-no-query",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:results-not-array",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:doofinder-all-invalid-no-query",
+    "ok": false
+  },
+  {
+    "fixture": "nosto-search.json",
+    "case": "negative:findify-all-invalid-no-query",
+    "ok": false
+  },
+  {
+    "fixture": "searchanise-no-query.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Moka Pot",
+      "markdown": "# Moka Pot\n\n- **Total Results**: 3\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Moka Pot | `7` | - | USD 24.50 |\n| SKU-9 | `SKU-9` | - | - |\n| shop.example.com | `8` | - | - |",
+      "links": [
+        "https://shop.example.com/"
+      ],
+      "records": [
+        {
+          "currency": "USD",
+          "id": "7",
+          "price": 24.5,
+          "title": "Moka Pot"
+        },
+        {
+          "sku": "SKU-9",
+          "title": "SKU-9"
+        },
+        {
+          "id": "8",
+          "title": "shop.example.com",
+          "url": "https://shop.example.com/"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  }
+]

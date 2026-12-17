@@ -79,6 +79,7 @@ import {
   primeSanitizedMarkdownCache,
   r2DerivedKey,
   readArtifactPage,
+  searchArtifact,
   SCRAPE_PIPELINE_VERSION,
   type OptionalStorageBindings,
 } from './storage';
@@ -175,10 +176,12 @@ function findRelevantAdaptersWithCount(params: {
   urls?: readonly string[];
   limit?: number;
 }): { matches: RankedAdapterMatch[]; totalIndexedAdapters: number } {
+  // `routing: true`: Go routes seed-URL host matches first and drops filler-word / low-score keyword matches.
   return callCoreWasm<{ matches: RankedAdapterMatch[]; totalIndexedAdapters: number }>('agent_find_adapters', {
     query: params.query,
     ...(params.urls && params.urls.length > 0 ? { urls: params.urls } : {}),
     limit: params.limit ?? 8,
+    routing: true,
   });
 }
 
@@ -1024,7 +1027,7 @@ export async function startOrExecuteAgentCall(params: {
             });
             const results = Array.isArray(sOut.body.results) ? (sOut.body.results as Array<Record<string, unknown>>) : [];
             const discoveredUrls = results.map((r) => (typeof r.url === 'string' ? r.url : '')).filter(Boolean);
-            for (const dyn of findRelevantAdapters({ query: qBase, urls: discoveredUrls, limit: 5 })) routedSet.add(dyn.id);
+            for (const dyn of findRelevantAdaptersWithCount({ query: qBase, urls: discoveredUrls, limit: 5 }).matches) routedSet.add(dyn.id);
             record.routedAdapters = [...routedSet];
             toolSpan?.setAttribute('search.result_count', results.length);
             toolSpan?.setAttribute('http.response.status_code', sOut.status);
@@ -1273,7 +1276,7 @@ export async function startOrExecuteAgentCall(params: {
           });
         }
 
-        if (toolName === 'read_artifact') {
+        if (toolName === 'read_artifact' || toolName === 'search_artifact') {
           if (zeroDataRetention) {
             return { ok: false, summaryForLlm: JSON.stringify({ ok: false, error: 'zdr_active' }) };
           }
@@ -1300,17 +1303,41 @@ export async function startOrExecuteAgentCall(params: {
               ? Math.min(262_144, Math.max(1, Math.floor(args.limit)))
               : 65_536;
           return withToolSpan(async (toolSpan) => {
-            const artOut = await readArtifactPage({
+            const lookup: Omit<Parameters<typeof searchArtifact>[0], 'args'> = {
               bucket: env.ARTIFACTS!,
               ...(env.META ? { metaDb: env.META } : {}),
               blobSha256,
               ...(format ? { format } : {}),
               ...(userId ? { userId } : {}),
               ...(record.visibility === 'private' ? { visibility: 'private' as const } : {}),
-              offset,
-              limit,
-            });
+            };
             toolSpan?.setAttribute('edgefetch.artifact_id', blobSha256.slice(0, 20));
+            if (toolName === 'search_artifact') {
+              const found = await searchArtifact({ ...lookup, args, forAgent: true });
+              toolSpan?.setAttribute('http.response.status_code', found.ok ? 200 : found.status);
+              if (!found.ok) toolSpan?.setStatus(false, `artifact_http_${found.status}`);
+              const matches = found.ok ? (found.result.matches as Array<{ text: string }>) : [];
+              if (matches.length > 0) {
+                gatheredEvidence.push({
+                  url: `artifact://${blobSha256}`,
+                  title: 'Artifact search matches',
+                  markdown: matches.map((m) => m.text).join('\n\n').slice(0, AGENT_PAGE_EVIDENCE_CHARS),
+                });
+              }
+              pushSpan({
+                kind: 'tool_call',
+                name: 'search_artifact',
+                status: found.ok ? 'ok' : 'error',
+                startedAt: t0,
+                durationMs: Date.now() - t0,
+                input: { artifactId: blobSha256 },
+                outputPreview: found.ok
+                  ? { matches: matches.length, totalMatches: found.result.totalMatches }
+                  : { status: found.status, error: found.error },
+              });
+              return { ok: found.ok, summaryForLlm: JSON.stringify(found.ok ? found.result : found) };
+            }
+            const artOut = await readArtifactPage({ ...lookup, offset, limit });
             toolSpan?.setAttribute('http.response.status_code', artOut.ok ? 200 : artOut.status);
             if (!artOut.ok) toolSpan?.setStatus(false, `artifact_http_${artOut.status}`);
             if (artOut.ok && artOut.page.content) {
@@ -1860,10 +1887,10 @@ export async function startOrExecuteAgentCall(params: {
               if (out.budgetExhausted) hitBudget = true;
             }
             await persistAgentRun(record, env.META);
-            if (hitBudget || record.pagesRead >= record.maxPages) {
-              hitBudget = true;
-              break;
-            }
+            // Budget is "reached" only when the loop wanted more: a page request was refused (budgetExhausted), or
+            // steps ran out with the model still calling tools. Reading exactly maxPages lets the model answer next
+            // turn; any further page request is refused and marks the run budget_reached then.
+            if (hitBudget) break;
             if (step + 1 >= record.maxSteps) hitBudget = true;
           }
 

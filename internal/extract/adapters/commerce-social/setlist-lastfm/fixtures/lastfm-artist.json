@@ -1,0 +1,23 @@
+{
+  "adapterId": "setlist-lastfm",
+  "mode": "twin",
+  "inputUrl": "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json",
+  "expectedFetchUrl": "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json",
+  "mockPayload": "{\"artist\": {\"name\": \"Cher [Official]\", \"mbid\": \"bfcc6d75-a6a5-4bc6-8282-47aec8531818\", \"stats\": {\"listeners\": \"1,234,567\", \"playcount\": 9876543}, \"tags\": {\"tag\": [{\"name\": \"pop\"}, \"dance\", {\"name\": \"pop\"}, {\"name\": \"<b>disco</b>\"}, 5, {\"name\": \"\"}, {\"name\": \"80s\"}, {\"name\": \"female vocalists\"}, {\"name\": \"rock\"}, {\"name\": \"diva\"}, {\"name\": \"ninth\"}]}, \"bio\": {\"summary\": \"Cher is an American singer &amp; actress.\\nSecond line <a href=\\\"https://www.last.fm/music/Cher\\\">Read more on Last.fm</a>\"}}}",
+  "expectTitleIncludes": "Cher",
+  "expectMarkdownIncludes": [
+    "- **MBID**: bfcc6d75",
+    "- **Tags**: pop, dance, disco",
+    "## Biography"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "artist-without-name",
+      "payload": "{\"artist\": {\"name\": \" \", \"mbid\": \"x\"}, \"track\": {\"name\": \"Not reached\"}}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\": 6, \"message\": \"The artist you supplied could not be found\", \"links\": []}"
+    }
+  ]
+}

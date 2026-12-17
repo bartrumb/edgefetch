@@ -5,7 +5,7 @@ Extracts TownNews BLOX ?f=json news asset twins and discovers tncms/bloxcms mark
 
 - **ID:** `townnews-blox`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `lancasteronline.com`
@@ -18,12 +18,15 @@ Extracts TownNews BLOX ?f=json news asset twins and discovers tncms/bloxcms mark
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `townnews-blox` | hosts: `lancasteronline.com` | `legacy/townnews_blox_json` ([formatTownNewsBloxJSON](../../../wave2a_extractors.go#L1473-L1588)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go CMS twin formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and lacks live fixture). |
-| `html` | `townnews-blox` | `*` | `legacy/townnews_blox_html` ([extractWave2aSchemaFallbackHTML](../../../wave2a_extractors.go#L1734-L1804)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Delegates BLOX CMS local news article body extraction to Go Readability engine. |
+| `twin` | `townnews-blox` | hosts: `lancasteronline.com` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `townnews-blox` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/page-article.json`](./fixtures/page-article.json)
+- [`fixtures/twin-article.json`](./fixtures/twin-article.json)
+- [`fixtures/twin-assets-list.json`](./fixtures/twin-assets-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- townnews-blox

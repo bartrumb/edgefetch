@@ -1,0 +1,37 @@
+{
+  "adapterId": "fcc-test-report",
+  "mode": "twin",
+  "inputUrl": "https://apps.fcc.gov/oetcf/eas/reports/grant-detail.json",
+  "expectedFetchUrl": "https://apps.fcc.gov/oetcf/eas/reports/grant-detail.json",
+  "mockPayload": "{\"fccId\":\"2A8X4-NODE1\",\"granteeName\":\"Edge Telemetry Labs\",\"equipmentClass\":\"DSS\",\"frequencyRange\":\"902 - 928 MHz\",\"grantDate\":\"2026-08-20\"}",
+  "expectTitleIncludes": "FCC OET Equipment Authorization: 2A8X4-NODE1",
+  "expectMarkdownIncludes": [
+    "2A8X4-NODE1",
+    "Edge Telemetry Labs",
+    "902 - 928 MHz",
+    "2026-08-20"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "error-envelope",
+      "status": 404,
+      "payload": "{\"error\":\"Grant not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 404,
+      "finalUrl": "https://apps.fcc.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

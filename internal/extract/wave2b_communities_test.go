@@ -67,14 +67,14 @@ func TestWave2bClassicForumPack(t *testing.T) {
 	// 1. Invision Community (IPS) with Pinned badge & quote
 	ipsHTML := `<!doctype html><html><head><title>Topic</title></head><body><h1 class="ipsType_pageTitle"><span class="ipsBadge">Pinned</span> Guide to Setup</h1><article id="elComment_101" class="cPost ipsComment"><div class="cAuthorPane_author"><a href="/u/1">RiderOne</a></div><time datetime="2026-11-11T21:10:35Z"></time><div data-role="commentContent" class="ipsType_richText"><blockquote class="ipsQuote" data-ipsquote-username="PrevUser"><div class="ipsQuote_citation">PrevUser said:</div><div class="ipsQuote_contents"><p>Prior claim.</p></div></blockquote><p>Verified answer.</p></div></article></body></html>`
 	ipsRes, okIPS := ApplyDeclarativeHTMLExtractor(ipsHTML, "https://gtaforums.com/topic/1007946-guide/", "", nil)
-	if !okIPS || ipsRes == nil || ipsRes.ExtractorID != "classic-forum-pack" || ipsRes.Title != "Guide to Setup" || !strings.Contains(ipsRes.Markdown, "> **PrevUser** wrote:") || !strings.Contains(ipsRes.Markdown, "Verified answer.") {
+	if !okIPS || ipsRes == nil || ipsRes.ExtractorID != "classic-forum-pack" || ipsRes.Title != "Guide to Setup" || !strings.Contains(ipsRes.Markdown, "> PrevUser said:") || !strings.Contains(ipsRes.Markdown, "Verified answer.") {
 		t.Fatalf("unexpected IPS extraction: ok=%v res=%+v", okIPS, ipsRes)
 	}
 
 	// 2. vBulletin vB3/4 + HTTP 200 vBulletin Message soft-404 rejection
 	vbHTML := `<!doctype html><html><head><title>Color Conversion - Doom9's Forum</title></head><body><h1 class="main-title">Color Conversion</h1><table id="post555"><tr><td class="thead">21st November 2026, 22:02</td></tr><tr><td><a class="bigusername">Katie</a><div id="post_message_555"><div class="smallfont">Quote:</div><table><tr><td class="alt2">Originally Posted by <strong>Bob</strong><div>BT.709 matrix</div></td></tr></table><p>Use Rec.709.</p></div></td></tr></table></body></html>`
 	vbRes, okVB := ApplyDeclarativeHTMLExtractor(vbHTML, "https://forum.doom9.org/showthread.php?t=187224", "", nil)
-	if !okVB || vbRes == nil || vbRes.ExtractorID != "classic-forum-pack" || !strings.Contains(vbRes.Markdown, "Use Rec.709.") || !strings.Contains(vbRes.Markdown, "2026-11-21T22:02:00Z") {
+	if !okVB || vbRes == nil || vbRes.ExtractorID != "classic-forum-pack" || !strings.Contains(vbRes.Markdown, "Use Rec.709.") || !strings.Contains(vbRes.Markdown, "— **Katie** · 2026-11-21T22:02:00\n") {
 		t.Fatalf("unexpected vB3/4 extraction: ok=%v res=%+v", okVB, vbRes)
 	}
 	vbSoft404 := `<!doctype html><html><head><title>Doom9's Forum</title></head><body><table class="tborder"><tr><td class="tcat">vBulletin Message</td></tr><tr><td class="panelsurround">Invalid Thread specified.</td></tr></table></body></html>`
@@ -157,10 +157,10 @@ func TestWave2bModernCommunityPack(t *testing.T) {
 }
 
 func TestWave2bClassicForumPostCapAndVerticalScopeIsolation(t *testing.T) {
-	// 1. 30-post phpBB thread still counts Total=30 while capping rendered/extracted records at 25
+	// 1. An 80-post phpBB thread still counts Total=80 while capping rendered/extracted records at 60
 	var sb strings.Builder
 	sb.WriteString(`<!doctype html><html><head><title>Long Topic</title></head><body><h2 class="topic-title">Long Topic</h2>`)
-	for i := 1; i <= 30; i++ {
+	for i := 1; i <= 80; i++ {
 		sb.WriteString(`<div id="p`)
 		sb.WriteString(strconv.Itoa(1000 + i))
 		sb.WriteString(`" class="post has-profile"><dl class="postprofile"><dt><a class="username">User`)
@@ -174,11 +174,11 @@ func TestWave2bClassicForumPostCapAndVerticalScopeIsolation(t *testing.T) {
 	if !ok || res == nil || res.ExtractorID != "classic-forum-pack" {
 		t.Fatalf("expected classic-forum-pack phpBB extraction, got ok=%v res=%+v", ok, res)
 	}
-	if res.Total == nil || *res.Total != 30 {
-		t.Fatalf("expected Total=30, got %+v", res.Total)
+	if res.Total == nil || *res.Total != 80 {
+		t.Fatalf("expected Total=80, got %+v", res.Total)
 	}
-	if len(res.Records) != 25 || !strings.Contains(res.Markdown, "Message body number 25.") || strings.Contains(res.Markdown, "Message body number 26.") {
-		t.Fatalf("expected 25-post cap in Records/Markdown, got len=%d", len(res.Records))
+	if len(res.Records) != 60 || res.Truncated == nil || !*res.Truncated || !strings.Contains(res.Markdown, "Message body number 60.") || strings.Contains(res.Markdown, "Message body number 61.") {
+		t.Fatalf("expected 60-post cap in Records/Markdown, got len=%d", len(res.Records))
 	}
 
 	// 2. VerticalScope XenForo 2 (MessageCard + bbWrapper) must not be preempted by classic-forum-pack

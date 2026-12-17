@@ -1,0 +1,42 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Chapter 120: Bicycles and Micromobility",
+      "markdown": "# Chapter 120: Bicycles and Micromobility\n\nAll operators under 14 years of age must wear an approved helmet.\n\n## Code Sections\n\n| Section | Excerpt |\n| --- | --- |\n| § 120-1 | § 120-1 Helmets Required All operators under 14 years of age must wear an approved helmet. |",
+      "records": [
+        {
+          "excerpt": "§ 120-1 Helmets Required All operators under 14 years of age must wear an approved helmet.",
+          "heading": "§ 120-1",
+          "source": "ecode360-general-code",
+          "url": "https://ecode360.com/44475260"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

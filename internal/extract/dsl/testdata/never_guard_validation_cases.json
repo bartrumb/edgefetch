@@ -1,0 +1,144 @@
+[
+  {
+    "name": "never route html",
+    "valid": true,
+    "spec": { "guard": { "never": true }, "source": { "kind": "html" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never route json",
+    "valid": true,
+    "spec": { "guard": { "never": true }, "source": { "kind": "json" }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "never false is a no-op",
+    "valid": true,
+    "spec": { "guard": { "never": false, "requireAnyProbe": ["<html"] }, "source": { "kind": "html" }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "never with unset sibling values",
+    "valid": true,
+    "spec": { "guard": { "never": true, "rejectNegativeShell": false, "rejectIfFieldTruthy": "" }, "source": { "kind": "html" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never inside a variant branch",
+    "valid": true,
+    "spec": {
+      "variants": [
+        { "when": { "probeContains": ["captcha"] }, "extract": { "guard": { "never": true }, "source": { "kind": "html" }, "emit": { "titleTemplate": "" } } },
+        { "when": { "cssExists": "h1" }, "extract": { "source": { "kind": "html" }, "vars": { "t": { "cssText": ["h1"] } }, "emit": { "titleTemplate": "{t}" } } }
+      ]
+    }
+  },
+  {
+    "name": "never as the fallback branch",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "guard": { "rejectJsonError": true },
+      "emit": { "titleTemplate": "T" },
+      "fallback": { "guard": { "never": true }, "source": { "kind": "json" }, "emit": { "titleTemplate": "" } }
+    }
+  },
+  {
+    "name": "never with requireAnyProbe",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": { "guard": { "never": true, "requireAnyProbe": ["<"] }, "source": { "kind": "html" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never with rejectAnyProbe",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": { "guard": { "never": true, "rejectAnyProbe": ["<"] }, "source": { "kind": "html" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never with an empty needle list",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": { "guard": { "never": true, "genericTitles": [] }, "source": { "kind": "html" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never with rejectNegativeShell",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": { "guard": { "never": true, "rejectNegativeShell": true }, "source": { "kind": "html" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never with rejectJsonError",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": { "guard": { "never": true, "rejectJsonError": true }, "source": { "kind": "json" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never with requireFieldEquals",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": { "guard": { "never": true, "requireFieldEquals": { "path": "status", "value": "ok" } }, "source": { "kind": "json" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never with requireWhen",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": { "guard": { "never": true, "requireWhen": [{ "field": "id", "op": "truthy" }] }, "source": { "kind": "json" }, "emit": { "titleTemplate": "" } }
+  },
+  {
+    "name": "never with variants",
+    "valid": false,
+    "error": "guard.never: a spec that never emits cannot have variants or fallback",
+    "spec": {
+      "guard": { "never": true },
+      "source": { "kind": "html" },
+      "emit": { "titleTemplate": "" },
+      "variants": [
+        { "when": { "cssExists": "h1" }, "extract": { "source": { "kind": "html" }, "emit": { "titleTemplate": "T" } } }
+      ]
+    }
+  },
+  {
+    "name": "never with fallback",
+    "valid": false,
+    "error": "guard.never: a spec that never emits cannot have variants or fallback",
+    "spec": {
+      "guard": { "never": true },
+      "source": { "kind": "html" },
+      "emit": { "titleTemplate": "" },
+      "fallback": { "source": { "kind": "html" }, "emit": { "titleTemplate": "T" } }
+    }
+  },
+  {
+    "name": "never in a variant branch with its own fallback",
+    "valid": false,
+    "error": "guard.never: a spec that never emits cannot have variants or fallback",
+    "spec": {
+      "variants": [
+        {
+          "when": { "cssExists": "h1" },
+          "extract": {
+            "guard": { "never": true },
+            "source": { "kind": "html" },
+            "emit": { "titleTemplate": "" },
+            "fallback": { "source": { "kind": "html" }, "emit": { "titleTemplate": "T" } }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "never in defaults",
+    "valid": false,
+    "error": "guard.never: not allowed in defaults (set it on the branch)",
+    "spec": {
+      "defaults": { "guard": { "never": true }, "source": { "kind": "html" } },
+      "emit": { "titleTemplate": "" }
+    }
+  },
+  {
+    "name": "never false in defaults",
+    "valid": false,
+    "error": "guard.never: not allowed in defaults (set it on the branch)",
+    "spec": {
+      "defaults": { "guard": { "never": false }, "source": { "kind": "html" } },
+      "emit": { "titleTemplate": "T" }
+    }
+  }
+]

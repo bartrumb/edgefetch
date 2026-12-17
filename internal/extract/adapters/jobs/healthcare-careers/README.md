@@ -5,7 +5,7 @@ Extracts hospital and clinical job postings from HealthcareSource (*.healthcares
 
 - **ID:** `healthcare-careers`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `*.healthcaresource.com`, `www.symplr.com`, `symplr.com`
@@ -18,11 +18,13 @@ Extracts hospital and clinical job postings from HealthcareSource (*.healthcares
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `healthcare-careers` | `*` | `legacy/healthcare_careers_html` ([wave3JobsExtractHealthcareCareersHTML](../../../wave3_jobs_public.go#L2403-L2522)) | Migrate me: `needs-primitive:hydration-balanced-json` — Enforces anti-hijack Paradox/Olivia exclusion on universalEngine routes alongside HealthcareSource Application Error guards, JobPosting JSON-LD normalization, and DOM fallbacks. |
+| `html` | `healthcare-careers` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/listing-item-list.json`](./fixtures/listing-item-list.json)
+- [`fixtures/posting-less-than-sign.json`](./fixtures/posting-less-than-sign.json)
 
 ```bash
 npm --prefix hub run adapter:test -- healthcare-careers

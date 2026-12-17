@@ -1,0 +1,68 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Introduction to Distributed Systems",
+      "markdown": "# Introduction to Distributed Systems\n\n- **Platform**: Canvas LMS\n- **Source**: https://ocw.instructure.com/api/v1/courses/44012\n\n- **Course Code**: `CS 440`\n- **Term**: Fall 2026\n- **State**: available\n\n## Syllabus\n\nTopics include consensus, Raft, Paxos, and fault-tolerant replicated storage.",
+      "records": [
+        {
+          "courseCode": "CS 440",
+          "courseId": "44012",
+          "name": "Introduction to Distributed Systems",
+          "workflowState": "available"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unauthorized-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Introduction to Distributed Systems | Canvas",
+      "markdown": "# Introduction to Distributed Systems | Canvas\n\n- **Platform**: Canvas LMS\n- **Source**: https://ocw.instructure.com/courses/44012\n\n## Syllabus\n\nTopics include consensus, Raft, Paxos, and fault-tolerant storage. Weekly lab assignments and readings."
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:saml-login-wall",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:fft-maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

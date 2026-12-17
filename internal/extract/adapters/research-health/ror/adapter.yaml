@@ -3,7 +3,7 @@
 id: ror
 name: Research Organization Registry (ROR)
 category: research-health
-description: "Extracts Research Organization Registry (ROR) v2 organization records, domains, locations, and external IDs (GRID, ISNI, Wikidata) with Vercel challenge HTML guard."
+description: Extracts Research Organization Registry (ROR) v2 organization records, domains, locations, and external IDs (GRID, ISNI, Wikidata) with Vercel challenge HTML guard.
 domains:
   - api.ror.org
   - ror.org
@@ -11,10 +11,1087 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.ror.org/v2/organizations/03yrm5c26"
-  - "https://api.ror.org/v2/organizations?query=mit"
-  - "https://ror.org/03yrm5c26"
-
+  - https://api.ror.org/v2/organizations/03yrm5c26
+  - https://api.ror.org/v2/organizations?query=mit
+  - https://ror.org/03yrm5c26
+dsl: 2
+dslV2:
+  defaults:
+    source:
+      kind: json
+    guard:
+      rejectWhen:
+        - fields:
+            - error
+            - errors
+            - error_message
+            - errorMessage
+            - error_description
+          fieldTypes:
+            - number
+          op: truthy
+        - fields:
+            - developer-message
+            - fault
+          fieldTypes:
+            - number
+          op: truthy
+        - any:
+            - field: status
+              op: matches
+              value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+        - all:
+            - field: .
+              op: lenLte
+              num: 4
+            - any:
+                - fields:
+                    - message
+                    - detail
+                    - Message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+      rejectStrictJsonError: true
+  variants:
+    - when:
+        condition:
+          field: items
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
+      extract:
+        guard:
+          requireWhen:
+            - field: items
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+        vars:
+          apiTot:
+            paths:
+              - number_of_results
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: toInt
+                mode: truncate
+        emit:
+          titleTemplate: ROR Organization Search
+          sections:
+            - arrayPath: items
+              limit: 25
+              requireItemVar: hasRow
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              collectLinkVars:
+                - rorUrl
+              keepEmptyRecordFields: true
+              itemVars:
+                rorId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: regex
+                      mode: replace
+                      pattern: (?i)^https?://ror\.org/
+                      to: ""
+                    - op: trimPrefix
+                      prefix: /
+                    - op: trimSuffix
+                      suffix: /
+                    - op: case
+                      case: lower
+                    - op: regex
+                      mode: match
+                      pattern: ^0[a-z0-9]{6}\d{2}$
+                hasNamesArr:
+                  lenOf: names
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                dispTag:
+                  paths:
+                    - names
+                  eachVars:
+                    isObj:
+                      lenOf: .
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasNamesArr
+                            op: exists
+                        - op: when
+                          when:
+                            op: gte
+                            num: 0
+                    val:
+                      paths:
+                        - value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: isObj
+                            op: exists
+                        - op: plainField
+                          maxChars: 180
+                    t0:
+                      paths:
+                        - types.0
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    t1:
+                      paths:
+                        - types.1
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    t2:
+                      paths:
+                        - types.2
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    t3:
+                      paths:
+                        - types.3
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    typesStr:
+                      steps:
+                        - op: joinNonEmpty
+                          values:
+                            - "{t0}"
+                            - "{t1}"
+                            - "{t2}"
+                            - "{t3}"
+                          sep: "|"
+                    isDisp:
+                      coalesceVars:
+                        - typesStr
+                      steps:
+                        - op: regex
+                          mode: match
+                          pattern: (?:^|\|)ror_display(?:\||$)
+                  each:
+                    template: "{val}"
+                    whenVars:
+                      - val
+                      - isDisp
+                firstAnyName:
+                  paths:
+                    - names
+                  eachVars:
+                    isObj:
+                      lenOf: .
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasNamesArr
+                            op: exists
+                        - op: when
+                          when:
+                            op: gte
+                            num: 0
+                    val:
+                      paths:
+                        - value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: isObj
+                            op: exists
+                        - op: plainField
+                          maxChars: 180
+                  each:
+                    coalesceVars:
+                      - val
+                rawName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 180
+                name:
+                  coalesceVars:
+                    - dispTag
+                    - firstAnyName
+                    - rawName
+                hasRow:
+                  template: "1"
+                  whenVars:
+                    - rorId
+                    - name
+                status:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 24
+                hasTypes:
+                  lenOf: types
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                types:
+                  paths:
+                    - types
+                  limit: 4
+                  join: ", "
+                  eachVars:
+                    v:
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: hasTypes
+                            op: exists
+                        - op: plainField
+                          maxChars: 180
+                  each:
+                    coalesceVars:
+                      - v
+                hasLocs:
+                  lenOf: locations
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                hasLoc0Gd:
+                  lenOf: locations.0.geonames_details
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        var: hasLocs
+                        op: exists
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                country:
+                  paths:
+                    - locations.0.geonames_details.country_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasLoc0Gd
+                        op: exists
+                    - op: plainField
+                      maxChars: 64
+                rorUrl:
+                  template: https://ror.org/{rorId}
+                  whenVars:
+                    - rorId
+              columns:
+                - header: ROR ID
+                  template: "{rorId}"
+                  emptyValue: "-"
+                - header: Name
+                  template: "{name}"
+                  emptyValue: "-"
+                - header: Types
+                  template: "{types}"
+                  emptyValue: "-"
+                - header: Country
+                  template: "{country}"
+                  emptyValue: "-"
+                - header: Status
+                  template: "{status}"
+                  emptyValue: "-"
+              recordFields:
+                source: ror
+                rorId: "{rorId}"
+                name: "{name}"
+                status: "{status}"
+                country: "{country}"
+                url: "{rorUrl}"
+          pagination:
+            totalVar: apiTot
+            totalFromCollection: true
+  fallback:
+    guard:
+      requireVars:
+        - rorId
+        - name
+    vars:
+      rorId:
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: (?i)^https?://ror\.org/
+            to: ""
+          - op: trimPrefix
+            prefix: /
+          - op: trimSuffix
+            suffix: /
+          - op: case
+            case: lower
+          - op: regex
+            mode: match
+            pattern: ^0[a-z0-9]{6}\d{2}$
+      rorUrl:
+        template: https://ror.org/{rorId}
+        whenVars:
+          - rorId
+      hasNamesArr:
+        lenOf: names
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      dispTag:
+        paths:
+          - names
+        eachVars:
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasNamesArr
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          val:
+            paths:
+              - value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 180
+          t0:
+            paths:
+              - types.0
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t1:
+            paths:
+              - types.1
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t2:
+            paths:
+              - types.2
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t3:
+            paths:
+              - types.3
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          typesStr:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{t0}"
+                  - "{t1}"
+                  - "{t2}"
+                  - "{t3}"
+                sep: "|"
+          isDisp:
+            coalesceVars:
+              - typesStr
+            steps:
+              - op: regex
+                mode: match
+                pattern: (?:^|\|)ror_display(?:\||$)
+        each:
+          template: "{val}"
+          whenVars:
+            - val
+            - isDisp
+      firstAnyName:
+        paths:
+          - names
+        eachVars:
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasNamesArr
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          val:
+            paths:
+              - value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - val
+      rawName:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 180
+      name:
+        coalesceVars:
+          - dispTag
+          - firstAnyName
+          - rawName
+      taggedNames:
+        paths:
+          - names
+        join: |+
+          
+        eachVars:
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasNamesArr
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          val:
+            paths:
+              - value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 180
+          t0:
+            paths:
+              - types.0
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t1:
+            paths:
+              - types.1
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t2:
+            paths:
+              - types.2
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t3:
+            paths:
+              - types.3
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          typesStr:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{t0}"
+                  - "{t1}"
+                  - "{t2}"
+                  - "{t3}"
+                sep: "|"
+          isDisp:
+            coalesceVars:
+              - typesStr
+            steps:
+              - op: regex
+                mode: match
+                pattern: (?:^|\|)ror_display(?:\||$)
+          dTag:
+            template: D	{val}
+            whenVars:
+              - val
+              - isDisp
+          aTag:
+            template: A	{val}
+            whenVars:
+              - val
+          tag:
+            coalesceVars:
+              - dTag
+              - aTag
+        each:
+          coalesceVars:
+            - tag
+      remAfterDisp:
+        coalesceVars:
+          - taggedNames
+        steps:
+          - op: when
+            when:
+              var: dispTag
+              op: exists
+          - op: regex
+            mode: replace
+            pattern: ^(?P<pre>(?:A\t[^\n]*\n)*)D\t[^\n]*\n?
+            to: ${pre}
+      remAfterFirst:
+        coalesceVars:
+          - taggedNames
+        steps:
+          - op: when
+            when:
+              var: dispTag
+              op: exists
+              not: true
+          - op: regex
+            mode: replace
+            pattern: ^((?:[^\n]*(?:\n|$)){1,8})(?s:.*)$
+            to: ${1}
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: ^A\t[^\n]*\n?
+            to: ""
+      aliases:
+        coalesceVars:
+          - remAfterDisp
+          - remAfterFirst
+        steps:
+          - op: regex
+            mode: replace
+            pattern: (?m)^[DA]\t
+            to: ""
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: ^((?:[^\n]*(?:\n|$)){1,8})(?s:.*)$
+            to: ${1}
+          - op: trim
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      status:
+        paths:
+          - status
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 24
+      established:
+        paths:
+          - established
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 8
+      hasTypes:
+        lenOf: types
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      typesNl:
+        paths:
+          - types
+        limit: 6
+        join: |+
+          
+        eachVars:
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasTypes
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      typesDisp:
+        coalesceVars:
+          - typesNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      hasDomains:
+        lenOf: domains
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      domainsNl:
+        paths:
+          - domains
+        limit: 8
+        join: |+
+          
+        eachVars:
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasDomains
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      domainsDisp:
+        coalesceVars:
+          - domainsNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      hasLocs:
+        lenOf: locations
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      locsNl:
+        paths:
+          - locations
+        join: |+
+          
+        eachVars:
+          hasGd:
+            lenOf: geonames_details
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasLocs
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          city:
+            paths:
+              - geonames_details.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGd
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          subdiv:
+            paths:
+              - geonames_details.country_subdivision_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGd
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          ctry:
+            paths:
+              - geonames_details.country_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGd
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          locStr:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{city}"
+                  - "{subdiv}"
+                  - "{ctry}"
+                sep: ", "
+        each:
+          coalesceVars:
+            - locStr
+      locsDisp:
+        coalesceVars:
+          - locsNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: "; "
+      hasExt:
+        lenOf: external_ids
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      extIds:
+        paths:
+          - external_ids
+        join: "; "
+        eachVars:
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasExt
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          et:
+            paths:
+              - type
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 32
+          pref1:
+            paths:
+              - preferred
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          pref2:
+            paths:
+              - all.0
+              - all.1
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          pref:
+            coalesceVars:
+              - pref1
+              - pref2
+          pair:
+            template: "{et}: {pref}"
+            whenVars:
+              - et
+              - pref
+        each:
+          coalesceVars:
+            - pair
+      statusMd:
+        coalesceVars:
+          - status
+        markdownFormatted: true
+      typesMd:
+        coalesceVars:
+          - typesDisp
+        markdownFormatted: true
+      estMd:
+        coalesceVars:
+          - established
+        markdownFormatted: true
+      locsMd:
+        coalesceVars:
+          - locsDisp
+        markdownFormatted: true
+      domainsMd:
+        coalesceVars:
+          - domainsDisp
+        markdownFormatted: true
+      aliasesMd:
+        coalesceVars:
+          - aliases
+        markdownFormatted: true
+      extIdsMd:
+        coalesceVars:
+          - extIds
+        markdownFormatted: true
+    emit:
+      titleTemplate: "{name}"
+      bullets:
+        - label: ROR ID
+          template: "`{rorId}`"
+        - label: ROR URL
+          template: "{rorUrl}"
+        - label: Status
+          template: "{statusMd}"
+          whenVar: status
+        - label: Types
+          template: "{typesMd}"
+          whenVar: typesDisp
+        - label: Established
+          template: "{estMd}"
+          whenVar: established
+        - label: Location
+          template: "{locsMd}"
+          whenVar: locsDisp
+        - label: Domains
+          template: "{domainsMd}"
+          whenVar: domainsDisp
+        - label: Other Names
+          template: "{aliasesMd}"
+          whenVar: aliases
+        - label: External IDs
+          template: "{extIdsMd}"
+          whenVar: extIds
+      sections:
+        - singleObjectPath: .
+          itemBlockTemplate: "{_none}"
+          collectLinkVars:
+            - rorUrl
+          itemVars:
+            _none:
+              literal: ""
+        - arrayPath: links
+          itemBlockTemplate: "{_none}"
+          collectLinkVars:
+            - lnk
+          itemVars:
+            _none:
+              literal: ""
+            lnk:
+              paths:
+                - value
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: resolveUrl
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)(\?|#|$)
+                  to: $1/$2
+              requireHttps: true
+      recordFields:
+        source: ror
+        rorId: "{rorId}"
+        name: "{name}"
+        url: "{rorUrl}"
+        status: "{status}"
+        established: "{established}"
+        types: "{typesNl}"
+        domains: "{domainsNl}"
+        locations: "{locsNl}"
+      recordTypes:
+        types:
+          type: array
+          sep: |+
+            
+        domains:
+          type: array
+          sep: |+
+            
+        locations:
+          type: array
+          sep: |+
+            
+      pagination:
+        defaultTotal: 1
+        omitTruncated: true
 routes:
   - match:
       hosts:
@@ -25,9 +1102,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ror_json
-    justification: "retained on Go: polymorphic single-organization vs search-items ROR v2 external_ids (GRID/ISNI/Wikidata) and display-name prioritization"
-
   - match:
       hosts:
         - ror.org
@@ -44,13 +1118,10 @@ routes:
           maxLen: 9
           transform: lower
     twin:
-      fetchUrl: "https://api.ror.org/v2/organizations/{rorId}"
+      fetchUrl: https://api.ror.org/v2/organizations/{rorId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ror_json
-    justification: "retained on Go: polymorphic single-organization vs search-items ROR v2 external_ids (GRID/ISNI/Wikidata) and display-name prioritization"
-
 htmlRoutes:
   - id: ror
     match:
@@ -58,5 +1129,110 @@ htmlRoutes:
         - ror.org
         - www.ror.org
       exactSegments: false
-    uses: legacy/ror_html
-    justification: "Vercel bot challenge guard with ROR HTML metadata fallback"
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireVars:
+          - title
+          - desc
+      source:
+        kind: html
+      vars:
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 220
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 220
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        dMeta:
+          metaKeys:
+            - description
+          trim: true
+          sliceMax: 600
+        dDom:
+          cssText:
+            - main p, p
+          trim: true
+          sliceMax: 600
+        desc:
+          coalesceVars:
+            - dMeta
+            - dDom
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bodyVar: desc
+        linksVars:
+          - pageUrl
+        recordFields:
+          source: ror
+          name: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true

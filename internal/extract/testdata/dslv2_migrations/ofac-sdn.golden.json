@@ -1,0 +1,117 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OFAC Specially Designated Nationals (SDN) List",
+      "markdown": "# OFAC Specially Designated Nationals (SDN) List\n\n- **Published Date**: 2026-11-23\n- **Declared Record Count**: 19629\n- **Returned Sample**: 2 complete entries\n- **Bounded Scan**: Stopped cleanly before truncated trailing `\u003csdnEntry\u003e`\n\n## SDN Entries\n\n| UID | Name | Type | Programs | Countries |\n| --- | --- | --- | --- | --- |\n| 36 | AEROCARIBBEAN AIRLINES | Entity | CUBA | Cuba |\n| 173 | ANGLO-CARIBBEAN CO., LTD. | Entity | CUBA | United Kingdom |",
+      "links": [
+        "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML"
+      ],
+      "records": [
+        {
+          "aliases": [
+            "AERO-CARIBBEAN"
+          ],
+          "countries": [
+            "Cuba"
+          ],
+          "name": "AEROCARIBBEAN AIRLINES",
+          "programs": [
+            "CUBA"
+          ],
+          "sdnType": "Entity",
+          "source": "ofac-sdn",
+          "uid": "36"
+        },
+        {
+          "countries": [
+            "United Kingdom"
+          ],
+          "name": "ANGLO-CARIBBEAN CO., LTD.",
+          "programs": [
+            "CUBA"
+          ],
+          "sdnType": "Entity",
+          "source": "ofac-sdn",
+          "uid": "173"
+        }
+      ],
+      "total": 19629,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-sdn-list",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sanctions Programs and Country Information",
+      "description": "Official OFAC sanctions programs, recent enforcement actions, and Specially Designated Nationals list resources.",
+      "markdown": "# Sanctions Programs and Country Information\n\nOfficial OFAC sanctions programs, recent enforcement actions, and Specially Designated Nationals list resources.\n\n## Sanctions Actions \u0026 Programs\n\n- [Treasury Targets Proliferation Procurement Networks](https://ofac.treasury.gov/recent-actions/20261115)\n- [Cyber-Related Sanctions Program Overview](https://ofac.treasury.gov/sanctions-programs-and-country-information/cyber-related-sanctions)\n\n| Program | 31 CFR Part |\n| --- | --- |\n| Cyber-Related Sanctions | Part 578 |\n\nThe Office of Foreign Assets Control administers and enforces economic and trade sanctions based on US foreign policy and national security goals.",
+      "links": [
+        "https://ofac.treasury.gov/sanctions-programs-and-country-information",
+        "https://ofac.treasury.gov/recent-actions/20261115",
+        "https://ofac.treasury.gov/sanctions-programs-and-country-information/cyber-related-sanctions"
+      ],
+      "records": [
+        {
+          "source": "ofac-sdn",
+          "title": "Sanctions Programs and Country Information",
+          "url": "https://ofac.treasury.gov/sanctions-programs-and-country-information"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

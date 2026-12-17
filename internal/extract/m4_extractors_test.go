@@ -21,7 +21,7 @@ func TestM4AllTenAdaptersRegisteredAndMatch(t *testing.T) {
 	if err := dec.Decode(&bundle); err != nil {
 		t.Fatalf("Decode compiled.json: %v", err)
 	}
-	if err := ValidateDeclarativeManifests(bundle.Manifests); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(bundle.Manifests); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 
@@ -87,10 +87,14 @@ func TestIcimsSingleJobNoSS1AndExplicitZeroText(t *testing.T) {
 }
 
 func TestM4UkgPaylocityDoverExtractors(t *testing.T) {
+	// A Paylocity board page has no twin: its guid is not the feed's key, and the page embeds every job.
+	if boardTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900"); ok {
+		t.Fatalf("expected no twin for a Paylocity board page, got %q", boardTwin.ID)
+	}
 	// Paylocity JSON feed
-	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900")
+	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/api/feed/jobs/aa11bb22-cc33-44dd-ee55-ff6677889900")
 	if !ok || plcTwin == nil || plcTwin.ID != "ukg-paylocity-dover" {
-		t.Fatalf("expected ukg-paylocity-dover match for Paylocity board, got ok=%v twin=%+v", ok, plcTwin)
+		t.Fatalf("expected ukg-paylocity-dover match for the Paylocity feed, got ok=%v twin=%+v", ok, plcTwin)
 	}
 	plcJSON := `{"Jobs":[{"JobId":901,"Title":"Staff Controls Engineer","LocationName":"Remote, US","PublishedDate":"2026-11-01T00:00:00Z","JobUrl":"https://recruiting.paylocity.com/Recruiting/Jobs/Details/901"}]}`
 	plcDoc, ok := plcTwin.Format(plcJSON)
@@ -494,7 +498,7 @@ func TestM4Iteration5UkgPaylocityDoverSanitizationGo(t *testing.T) {
 	}
 
 	// 1. paylocity_feed: id, postedAt, description (entity-encoded &lt;script&gt; and raw <img ...>)
-	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900")
+	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/api/feed/jobs/aa11bb22-cc33-44dd-ee55-ff6677889900")
 	if !ok || plcTwin == nil {
 		t.Fatal("expected paylocity_feed twin")
 	}
@@ -558,7 +562,7 @@ func TestM4Iteration6DotSegmentURLHygieneGo(t *testing.T) {
 	}
 
 	// 1. paylocity_feed: "." / ".." JobId must not synthesize /Details/. or /Details/..
-	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900")
+	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/api/feed/jobs/aa11bb22-cc33-44dd-ee55-ff6677889900")
 	if !ok || plcTwin == nil {
 		t.Fatal("expected paylocity_feed twin")
 	}
@@ -896,7 +900,7 @@ func TestTier5AdversarialM4AndHydrationGO3ToGO6(t *testing.T) {
 			}]
 		}]
 	}`)
-	nugetDoc, okNuGet := formatNuGetRegistrationJSONGo(nugetRaw, map[string]string{"pkg": "evilpkg"}, "https://www.nuget.org/packages/evilpkg")
+	nugetDoc, okNuGet := formatAdapterDSLV2CompanionJSONParams("nuget-gallery", nugetRaw, "https://www.nuget.org/packages/evilpkg", map[string]string{"pkgId": "evilpkg"})
 	if !okNuGet || nugetDoc == nil {
 		t.Fatal("expected formatNuGetRegistrationJSONGo to succeed")
 	}
@@ -1281,7 +1285,7 @@ func TestTier5R5GO1ThroughR5GO5(t *testing.T) {
 	}
 
 	nugetHostile := `{"count":1,"items":[{"lower":"1.0.0","upper":"1.0.0","items":[{"catalogEntry":{"id":"EvilPkg","version":"1.0.0","listed":true,"description":"[Phish NuGet](https://evil.com/nuget)\n## Injected NuGet Heading"}}]}]}`
-	nugetHostileDoc, okNuGetH := formatNuGetRegistrationJSONGo([]byte(nugetHostile), map[string]string{"pkg": "evilpkg"}, "https://www.nuget.org/packages/evilpkg")
+	nugetHostileDoc, okNuGetH := formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(nugetHostile), "https://www.nuget.org/packages/evilpkg", map[string]string{"pkgId": "evilpkg"})
 	if !okNuGetH || nugetHostileDoc == nil || hasUnescapedClickableEvilLinkR10(nugetHostileDoc.Markdown) || strings.Contains(nugetHostileDoc.Markdown, "\n## Injected NuGet Heading") {
 		t.Fatalf("R5-GO-2: nuget desc leaked link or heading:\n%+v", nugetHostileDoc)
 	}
@@ -1855,7 +1859,7 @@ func TestR9AdversarialHardening(t *testing.T) {
 	xfQuoteDoc, okXfQuote := ApplyDeclarativeHTMLExtractor(xfQuoteHTML, "https://www.mtbr.com/threads/test-topic.123/", "", nil)
 	if !okXfQuote || xfQuoteDoc == nil ||
 		hasUnescapedClickableEvilLinkR10(xfQuoteDoc.Markdown) ||
-		!strings.Contains(xfQuoteDoc.Markdown, `> **\[QuotePhish\]`) ||
+		!strings.Contains(xfQuoteDoc.Markdown, `> \[QuotePhish\](https://evil.com/q) said:`) ||
 		strings.Contains(xfQuoteDoc.Markdown, `\\[`) {
 		t.Fatalf("R9-GO-2: xenforo quoteTitle leaked unescaped link or double-escaped:\n%+v", xfQuoteDoc)
 	}

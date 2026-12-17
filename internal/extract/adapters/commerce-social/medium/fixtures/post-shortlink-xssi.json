@@ -1,0 +1,24 @@
+{
+  "adapterId": "medium",
+  "mode": "twin",
+  "inputUrl": "https://medium.com/p/62edea66ffa4",
+  "expectedFetchUrl": "https://medium.com/p/62edea66ffa4?format=json",
+  "mockPayload": "])}while(1);</x>{\"success\":true,\"payload\":{\"value\":{\"id\":\"62edea66ffa4\",\"title\":\"Structured Engineering Post\",\"creatorId\":\"u42\",\"firstPublishedAt\":1687305600000,\"virtuals\":{\"subtitle\":\"Ignored when paragraphs exist\",\"readingTime\":5.5},\"mediumUrl\":\"https://medium.com/p/62edea66ffa4\",\"content\":{\"bodyModel\":{\"paragraphs\":[{\"type\":3,\"text\":\"structured engineering post\"},{\"type\":3,\"text\":\"Architecture [Overview]\"},{\"type\":1,\"text\":\"Core design notes.\"},{\"type\":4,\"text\":\"Measure twice, cut once.\"},{\"type\":9,\"text\":\"Bounded queues\"},{\"type\":10,\"text\":\"Verify invariants\"},{\"type\":13,\"text\":\"Implementation\"},{\"type\":8,\"text\":\"go test ./...\"}]}}},\"references\":{\"User\":{\"u42\":{\"name\":\"Ada Lovelace\"}}}}}",
+  "expectTitleIncludes": "Structured Engineering Post",
+  "expectMarkdownIncludes": [
+    "Ada Lovelace",
+    "5.5 min",
+    "## Architecture \\[Overview\\]",
+    "> Measure twice, cut once.",
+    "- Bounded queues",
+    "1. Verify invariants",
+    "## Implementation",
+    "go test ./..."
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "xssi-untitled-post",
+      "payload": "])}while(1);</x>{\"success\":true,\"payload\":{\"value\":{\"id\":\"62edea66ffa4\"}}}"
+    }
+  ]
+}

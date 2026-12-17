@@ -1,0 +1,266 @@
+[
+  {
+    "fixture": "anaconda-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "numpy 2.1.10 (conda-forge)",
+      "description": "The fundamental package for array computing [NumPy]",
+      "markdown": "# numpy 2.1.10 (conda-forge)\n\n- **Channel**: `conda-forge`\n- **Latest Stable**: `2.1.10`\n- **License**: BSD-3-Clause\n- **Homepage**: https://numpy.org\n- **Repository**: https://github.com/numpy/numpy\n\nThe fundamental package for array computing [NumPy]",
+      "links": [
+        "https://anaconda.org/conda-forge/numpy",
+        "https://numpy.org/",
+        "https://github.com/numpy/numpy"
+      ],
+      "records": [
+        {
+          "channel": "conda-forge",
+          "ecosystem": "anaconda",
+          "license": "BSD-3-Clause",
+          "name": "numpy",
+          "source": "lang-registry-pack",
+          "url": "https://anaconda.org/conda-forge/numpy",
+          "version": "2.1.10"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "anaconda-no-versions.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "legacy-tool latest (conda-forge)",
+      "description": "A package whose latest_version is not version-shaped.",
+      "markdown": "# legacy-tool latest (conda-forge)\n\n- **Channel**: `conda-forge`\n- **Latest Stable**: `latest`\n\nA package whose latest_version is not version-shaped.",
+      "records": [
+        {
+          "channel": "conda-forge",
+          "ecosystem": "anaconda",
+          "name": "legacy-tool",
+          "source": "lang-registry-pack",
+          "version": "latest"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "anaconda-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "samtools 1.21 (bioconda)",
+      "description": "Tools for dealing with SAM, BAM and CRAM files",
+      "markdown": "# samtools 1.21 (bioconda)\n\n- **Channel**: `bioconda`\n- **Latest Stable**: `1.21`\n- **License**: MIT\n- **Repository**: https://github.com/samtools/samtools\n\nTools for dealing with SAM, BAM and CRAM files",
+      "links": [
+        "https://anaconda.org/bioconda/samtools",
+        "https://github.com/samtools/samtools"
+      ],
+      "records": [
+        {
+          "channel": "bioconda",
+          "ecosystem": "anaconda",
+          "license": "MIT",
+          "name": "samtools",
+          "source": "lang-registry-pack",
+          "url": "https://anaconda.org/bioconda/samtools",
+          "version": "1.21"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "anaconda-prerelease-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "example-pkg 0.2.0-dev.1 (example-channel)",
+      "markdown": "# example-pkg 0.2.0-dev.1 (example-channel)\n\n- **Channel**: `example-channel`\n- **Latest Stable**: `0.2.0-dev.1`",
+      "records": [
+        {
+          "channel": "example-channel",
+          "ecosystem": "anaconda",
+          "name": "example-pkg",
+          "source": "lang-registry-pack",
+          "version": "0.2.0-dev.1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cocoapods-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Alamofire 5.10.2 (CocoaPods)",
+      "description": "Elegant HTTP Networking in Swift for iOS, macOS, tvOS, watchOS, and visionOS.",
+      "markdown": "# Alamofire 5.10.2 (CocoaPods)\n\n- **Ecosystem**: CocoaPods\n- **Version**: `5.10.2`\n- **Podfile**: `pod 'Alamofire'`\n\nElegant HTTP Networking in Swift for iOS, macOS, tvOS, watchOS, and visionOS.",
+      "links": [
+        "https://cocoapods.org/pods/Alamofire/changelog",
+        "https://github.com/Alamofire/Alamofire"
+      ],
+      "records": [
+        {
+          "ecosystem": "cocoapods",
+          "name": "Alamofire",
+          "source": "lang-registry-pack",
+          "url": "https://cocoapods.org/pods/Alamofire",
+          "version": "5.10.2"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cocoapods-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "cocoapods-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "cocoapods-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "cocoapods-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "cran-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "dplyr: A Grammar of Data Manipulation",
+      "description": "A fast, consistent tool for working with data frame like objects, both in memory and out of memory.",
+      "publishedTime": "2023-11-17",
+      "markdown": "# dplyr: A Grammar of Data Manipulation\n\n- **Ecosystem**: CRAN (R)\n- **Version**: `1.1.4`\n- **Published**: 2023-11-17\n- **License**: MIT + file LICENSE\n- **Depends**: R (≥ 3.5.0)\n- **Imports**: cli (≥ 3.4.0), generics, glue (≥ 1.3.2), lifecycle (≥ 1.0.3), magrittr (≥ 1.5), methods, pillar (≥ 1.9.0), R6, rlang (≥ 1.1.0), tibble (≥ 3.2.0), tidyselect (≥ 1.2.0), utils, vctrs (≥ 0.6.4)\n\nA fast, consistent tool for working with data frame like objects, both in memory and out of memory.",
+      "links": [
+        "https://cran.r-project.org/web/packages/dplyr/dplyr.pdf",
+        "https://dplyr.tidyverse.org"
+      ],
+      "records": [
+        {
+          "ecosystem": "cran",
+          "publishedAt": "2023-11-17",
+          "source": "lang-registry-pack",
+          "title": "dplyr: A Grammar of Data Manipulation",
+          "url": "https://cran.r-project.org/web/packages/dplyr/index.html",
+          "version": "1.1.4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cran-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "cran-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "cran-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "cran-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "http 1.6.0 (Dart pub.dev)",
+      "description": "A composable, multi-platform, Future-based API for HTTP requests.",
+      "publishedTime": "2026-10-12T08:00:00Z",
+      "markdown": "# http 1.6.0 (Dart pub.dev)\n\n- **Install**: `dart pub add http`\n- **Latest Stable**: `1.6.0`\n- **Published**: 2026-10-12T08:00:00Z\n- **Repository**: https://github.com/dart-lang/http\n\nA composable, multi-platform, Future-based API for HTTP requests.",
+      "links": [
+        "https://pub.dev/packages/http",
+        "https://github.com/dart-lang/http"
+      ],
+      "records": [
+        {
+          "ecosystem": "pub.dev",
+          "name": "http",
+          "publishedAt": "2026-10-12T08:00:00Z",
+          "source": "lang-registry-pack",
+          "url": "https://pub.dev/packages/http",
+          "version": "1.6.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "pubdev-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "http 1.6.0 (Dart pub.dev)",
+      "description": "A composable, multi-platform, Future-based API for HTTP requests.",
+      "publishedTime": "2025-11-10T18:27:56.434747Z",
+      "markdown": "# http 1.6.0 (Dart pub.dev)\n\n- **Install**: `dart pub add http`\n- **Latest Stable**: `1.6.0`\n- **Published**: 2025-11-10T18:27:56.434747Z\n- **Repository**: https://github.com/dart-lang/http/tree/master/pkgs/http\n\nA composable, multi-platform, Future-based API for HTTP requests.",
+      "links": [
+        "https://pub.dev/packages/http",
+        "https://github.com/dart-lang/http/tree/master/pkgs/http"
+      ],
+      "records": [
+        {
+          "ecosystem": "pub.dev",
+          "name": "http",
+          "publishedAt": "2025-11-10T18:27:56.434747Z",
+          "source": "lang-registry-pack",
+          "url": "https://pub.dev/packages/http",
+          "version": "1.6.0"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "adapterId": "fpds-sam-contract-awards",
+  "mode": "twin",
+  "inputUrl": "https://api.sam.gov/contract-awards/v1/search?piid=W91",
+  "expectedFetchUrl": "https://api.sam.gov/contract-awards/v1/search?piid=W91",
+  "mockPayload": "{\"results\":null,\"data\":[{\"piid\":\"W91-26-C-0009\",\"recipientName\":\"Solo Vendor\",\"obligatedAmount\":-2000}]}",
+  "expectTitleIncludes": "SAM.gov Contract Awards",
+  "expectMarkdownIncludes": [
+    "W91-26-C-0009"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-list",
+      "payload": "{\"totalRecords\":0,\"awardSummary\":[]}"
+    },
+    {
+      "name": "canonical",
+      "payload": "{\"id\":\"award-1\",\"title\":\"Canonical Award\",\"summary\":\"A summary.\",\"updatedAt\":\"2026-02-03\"}"
+    },
+    {
+      "name": "no-keys",
+      "payload": "{\"awardSummary\":[{\"awardingAgencyName\":\"GSA\"}]}"
+    }
+  ]
+}

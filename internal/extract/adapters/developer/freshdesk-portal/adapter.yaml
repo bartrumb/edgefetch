@@ -16,5 +16,99 @@ htmlRoutes:
   - id: freshdesk-portal
     match:
       exactSegments: false
-    uses: legacy/freshdesk_portal_html
-    justification: "Handles both Freshdesk KB articles (stripping hidden .plans-table) and 25-capped folder indexes with portal-wrapper soft-404 guards."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _page, _dom, _noError, title, _content ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            # A folder row holds the link and, below it, the day the article was last changed.
+            folderRows: { css: '.folder-items li, .folder-content li', maxItems: 200, fields: { text: { cssText: [ a ] }, href: { cssAttr: { selector: a, attr: href } }, date: { cssText: [ '.author-info' ] } } }
+            folderLinks: { css: '.folder-items a, .folder-content a', maxItems: 200, fields: { text: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } } }
+            articleLinks: { css: 'a[href*="/solutions/articles/"]', maxItems: 200, fields: { text: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } } }
+      collections:
+        listed:
+          arrayPaths: [ folderRows, folderLinks, articleLinks ]
+          filter: { all: [ { field: href, op: matches, value: '/solutions/(?:articles|folders)/' }, { field: text, op: matches, value: '\S' } ] }
+          dedupeBy: { keyPaths: [ href ] }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(fw-content--single-article|article-content-wrapper|sol-breadcrumb|folder-items|folder-content)', group: 1 } }
+        _address: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/]*\.freshdesk\.com/(?:[^?#]*/)?(?:solutions|support)/' } ] }
+        _page: { coalesceVars: [ _address, _marker ] }
+        # Other products use the class names article-content-wrapper and folder-content too.
+        _portalDom: { cssAttr: { selector: '.fw-content--single-article, .sol-breadcrumb, .folder-items, #fw-main-content, a[href*="/support/solutions"]', attr: class } }
+        _portalLink: { cssAttr: { selector: 'a[href*="/support/solutions"]', attr: href } }
+        _solutionsUrl: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/]+/(?:[^?#]*/)?support/solutions(?:[/?#]|$)' } ] }
+        _dom: { coalesceVars: [ _address, _solutionsUrl, _portalDom, _portalLink ] }
+        # Only an error text in the article box: the page does not exist or is private.
+        _errorText: { cssText: [ '.article-content-wrapper', '.fw-content--single-article', '.article-body', article.kb-article ], steps: [ { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?i)^\W*(?:(?:we[''\x{2019}]?re sorry|we are sorry|sorry|oops|error|notice|warning)\W+)+', to: '' }, { op: regex, mode: match, pattern: '(?i)^\W*(?:40[34](?:\W*$|\s+(?:page|article))|(?:page|article|discussion|topic|post) (?:was )?not found|not found\W*$|access denied(?:\W*$|[.!])|forbidden\W*$|you (?:don[''\x{2019}]?t|do not) have permission|error 40[34]\W*$|the (?:page|article|discussion|topic|post) you (?:requested|(?:are|were) looking for)|we (?:could|can)(?: ?not|n[''\x{2019}]?t) find|this (?:article|page) (?:is no longer available|does(?: not|n[''\x{2019}]?t) exist|(?:could|can)(?: ?not|[''\x{2019}]?t) be found))' } ] }
+        # The title and the first heading of an error page.
+        _titleText: { cssAllText: { selector: 'head title', limit: 4, join: ' | ' }, steps: [ { op: plainField, maxChars: 400 } ] }
+        _goodTitle: { coalesceVars: [ _titleText ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _firstH1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        _goodH1: { coalesceVars: [ _firstH1 ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _badTitle: { whenVars: [ _titleText ], literal: '1', steps: [ { op: when, when: { var: _goodTitle, op: truthy, not: true } } ] }
+        _badH1: { whenVars: [ _firstH1 ], literal: '1', steps: [ { op: when, when: { var: _goodH1, op: truthy, not: true } } ] }
+        _anyError: { coalesceVars: [ _errorText, _badTitle, _badH1 ] }
+        _noError: { literal: '1', steps: [ { op: when, when: { var: _anyError, op: truthy, not: true } } ] }
+        body:
+          cssHtmlToMd: [ '.article-content-wrapper', '.fw-content--single-article', '.article-body', article.kb-article ]
+          cssHtmlToMdExclude: [ '.plans-table, .css-article-navigation, .article-votes, .print-icon', 'script, style, noscript' ]
+        headingText: { cssText: [ '.page-title', '.article-title', h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle }, { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ headingText, ogTitle, pageTitle, slugTitle ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        portal: { metaKeys: [ 'og:site_name' ], steps: [ { op: plainField, maxChars: 160 } ] }
+        path: { cssAllText: { selector: '.sol-breadcrumb a, a.sol-breadcrumb', limit: 10, join: ' > ' }, steps: [ { op: plainField, maxChars: 600 } ] }
+        # The page shows a local time without its zone, so only the day is certain.
+        updated:
+          whenVars: [ body ]
+          cssText: [ '.author-info' ]
+          steps:
+            - { op: plainField, maxChars: 160 }
+            - { op: regex, mode: capture, pattern: '([0-9]{1,2}) ([A-Z][a-z]{2}),? ([0-9]{4})' }
+            - { op: replaceLiteral, from: ',', to: '' }
+            - { op: formatDate, date: { inputLayouts: [ '2 Jan 2006' ], output: isoDate, onInvalid: empty } }
+        author: { whenVars: [ body ], cssText: [ '.author' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        _noBody: { literal: '1', steps: [ { op: when, when: { var: body, op: truthy, not: true } } ] }
+        _rowCount: { whenVars: [ _noBody ], lenOf: listed, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        shown: { coalesceVars: [ _rowCount ], steps: [ { op: math, fn: min, args: [ '.', '25' ] } ] }
+        _content: { coalesceVars: [ body, _rowCount ] }
+      emit:
+        titleTemplate: '{title}'
+        authorVar: author
+        publishedTimeVar: updated
+        bullets:
+          - { label: Portal, template: '{portal}', whenVar: portal }
+          - { label: Path, template: '{path}', whenVar: path }
+          - { label: Updated, template: '{updated}', whenVar: updated }
+        bodyVar: body
+        preserveBodyLinksFromVar: body
+        sections:
+          - arrayPath: listed
+            whenVar: _noBody
+            limit: 25
+            requireItemVar: both
+            dedupeBy: { keyPaths: [ href ] }
+            itemVars:
+              name: { paths: [ text ], steps: [ { op: plainField, maxChars: 180 } ] }
+              link: { paths: [ href ], steps: [ { op: replaceLiteral, from: "'", to: '%27' }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+              day:
+                paths: [ date ]
+                steps:
+                  - { op: plainField, maxChars: 160 }
+                  - { op: regex, mode: capture, pattern: '([0-9]{1,2}) ([A-Z][a-z]{2}),? ([0-9]{4})' }
+                  - { op: replaceLiteral, from: ',', to: '' }
+                  - { op: formatDate, date: { inputLayouts: [ '2 Jan 2006' ], output: isoDate, onInvalid: empty } }
+              dayNote: { whenVars: [ day ], template: ' (updated {day})' }
+              both: { whenVars: [ name, link ], literal: '1' }
+            columns: [ { header: Article, template: '{name}{dayNote}' }, { header: URL, template: '{link}' } ]
+            collectLinkVars: [ link ]
+            recordTypes:
+              type: { type: string, template: article }
+              title: { type: string, template: '{name}' }
+              updated: { type: string, template: '{day}' }
+              url: { type: string, template: '{link}' }
+        pagination: { totalVar: _rowCount, returnedVar: shown }

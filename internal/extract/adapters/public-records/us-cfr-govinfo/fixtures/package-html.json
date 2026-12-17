@@ -1,0 +1,12 @@
+{
+  "adapterId": "us-cfr-govinfo",
+  "mode": "twin",
+  "inputUrl": "https://www.govinfo.gov/app/details/CFR-2023-title16-vol2",
+  "expectedFetchUrl": "https://www.govinfo.gov/content/pkg/CFR-2023-title16-vol2/html/CFR-2023-title16-vol2.htm",
+  "mockPayload": "<!doctype html><html><head><title>16 CFR Volume 2 (2023)</title></head><body><main><h1>Title 16 Commercial Practices — Volume 2</h1><p>Consumer Product Safety Commission regulations parts 1000 to end.</p></main></body></html>",
+  "expectTitleIncludes": "16 CFR Volume 2",
+  "expectMarkdownIncludes": [
+    "Commercial Practices",
+    "Consumer Product Safety Commission"
+  ]
+}

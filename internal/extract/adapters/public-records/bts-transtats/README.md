@@ -5,7 +5,7 @@ Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog
 
 - **ID:** `bts-transtats`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `data.bts.gov`, `transtats.bts.gov`, `www.transtats.bts.gov`
 
@@ -19,13 +19,18 @@ Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bts-transtats#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1701-L1871)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Discovers arbitrary Socrata dataset columns dynamically with numeric coercion; secondary /d/{viewId} route lacks a committed fixture. |
-| `twin` | `bts-transtats#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1701-L1871)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Discovers arbitrary Socrata dataset columns dynamically with numeric coercion; secondary /d/{viewId} route lacks a committed fixture. |
-| `html` | `bts-transtats` | hosts: `transtats.bts.gov, www.transtats.bts.gov` | `legacy/bts_transtats_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Socrata JSON twin); shares wave2cHTExtractBTSTranstatsHTML fallback helper. |
+| `twin` | `bts-transtats#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `bts-transtats#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `bts-transtats` | hosts: `transtats.bts.gov, www.transtats.bts.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/catalog-v1.json`](./fixtures/catalog-v1.json)
+- [`fixtures/d-view-route.json`](./fixtures/d-view-route.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/resource-rows.json`](./fixtures/resource-rows.json)
+- [`fixtures/usa-banner-h1.json`](./fixtures/usa-banner-h1.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bts-transtats

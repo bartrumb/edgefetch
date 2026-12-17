@@ -1,0 +1,34 @@
+{
+  "adapterId": "bikereg-usacycling",
+  "mode": "html",
+  "inputUrl": "https://usacycling.sport80.com/pub/e_locator/events/find",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Events</title></head><body><div id=\"app\" data-page=\"{&quot;component&quot;:&quot;Public/EventLocator/FindEventsPage&quot;,&quot;props&quot;:{&quot;_shared&quot;:{&quot;subdomain_data&quot;:{&quot;name&quot;:&quot;USA Cycling&quot;}},&quot;title&quot;:&quot;Events&quot;,&quot;result_count&quot;:56,&quot;events&quot;:[{&quot;id&quot;:&quot;15104&quot;,&quot;name&quot;:&quot;Sunshine State Criterium Series&quot;,&quot;date&quot;:{&quot;day&quot;:&quot;22&quot;,&quot;month&quot;:&quot;Feb&quot;,&quot;year&quot;:&quot;2026&quot;},&quot;location&quot;:&quot;Hypoluxo, Florida, 33462&quot;,&quot;full_details_url&quot;:&quot;https://usacycling.sport80.com/pub/e_locator/events/view/15104&quot;}]}}\"></div></body></html>",
+  "expectTitleIncludes": "USA Cycling Events",
+  "expectMarkdownIncludes": [
+    "Sport80 Inertia",
+    "Sunshine State Criterium Series",
+    "Feb 22 2026"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on usacycling.sport80.com.</noscript></body></html>"
+    }
+  ]
+}

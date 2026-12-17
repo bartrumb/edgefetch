@@ -1,0 +1,30 @@
+{
+  "adapterId": "squarespace-commerce",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/shop/p/pink-leggings?a=1",
+  "mockPayload": "<!doctype html><html><head><title>Pink Leggings — Trice</title><script>Static.SQUARESPACE_CONTEXT = {\"productType\":1};</script><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Pink Leggings | Flares - Trice\", \"description\": \"Flare leggings in <b>pink<\\/b>.\", \"brand\": \"Trice\", \"sku\": \"SQ_1\", \"image\": \"https://images.squarespace-cdn.com/a.jpg\", \"offers\": {\"@type\": \"AggregateOffer\", \"lowPrice\": 65.0, \"priceCurrency\": \"USD\", \"availability\": \"InStock\"}}</script></head><body><h1>Sale</h1><h1 class=\"ProductItem-details-title\">Pink [Leggings]</h1></body></html>",
+  "expectTitleIncludes": "Pink \\[Leggings\\]",
+  "expectMarkdownIncludes": [
+    "# Pink \\[Leggings\\]\n",
+    "- **Brand**: Trice",
+    "Flare leggings in **pink**.",
+    "- **Price**: USD 65.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "adapterId": "ifixit",
+  "mode": "twin",
+  "inputUrl": "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle",
+  "expectedFetchUrl": "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle",
+  "mockPayload": "{\"wikiid\":1024,\"namespace\":\"CATEGORY\",\"title\":\"Bicycle\",\"display_title\":\"Bicycle Repair\",\"description\":\"Maintenance and repair guides for road, mountain, and commuter bicycles.\",\"url\":\"https://www.ifixit.com/Device/Bicycle\",\"ancestors\":[\"Vehicle\",\"Human Powered\"],\"contents_rendered\":\"<p>Bicycles use roller chains, derailleur drivetrains, and rim or disc brakes.</p>\"}",
+  "expectTitleIncludes": "Bicycle Repair",
+  "expectMarkdownIncludes": [
+    "1024",
+    "CATEGORY",
+    "Vehicle > Human Powered",
+    "roller chains"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":true,\"message\":\"Wiki not found\"}"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Scheduled maintenance in progress.</p></body></html>"
+    }
+  ]
+}

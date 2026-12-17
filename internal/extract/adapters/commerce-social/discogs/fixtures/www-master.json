@@ -1,0 +1,29 @@
+{
+  "adapterId": "discogs",
+  "mode": "twin",
+  "inputUrl": "https://www.discogs.com/master/1000-Synthetic-Master",
+  "expectedFetchUrl": "https://api.discogs.com/masters/1000",
+  "mockPayload": "{\"id\":1000,\"title\":\"Synthetic Master [Deluxe]\",\"year\":0,\"artists\":[{\"name\":\"Example Ensemble\"},{\"name\":\"Example Ensemble\"},\"Plain String Artist\",{\"name\":\"Fixture &amp; Friends\"},{\"id\":3},42,{\"name\":\"A2\"},{\"name\":\"A3\"},{\"name\":\"A4\"},{\"name\":\"A5-capped\"}],\"genres\":[\"Electronic\",\"Electronic\",{\"name\":\"ignored\"},\"Pop\",\"Rock\",\"Jazz\",\"Funk / Soul\",\"Hip Hop\",\"Latin\",\"Reggae\",\"Blues\"],\"styles\":[\"Synth-pop\",\"  \",\"Euro House\"],\"notes\":\"Line one with **bold** and [a link](javascript:alert(1)).\\n\\nLine two | pipe <i>tag</i>.\",\"uri\":\"http://www.discogs.com/master/1000-Synthetic-Master\",\"lowest_price\":\"$12.50\",\"num_for_sale\":0,\"tracklist\":[{\"position\":\"A1\",\"title\":\"Opening [Intro]\",\"duration\":\"1:02\"},{\"position\":\"\",\"title\":\"No Position\",\"duration\":\"\"},{\"position\":\"A3\",\"title\":\"\"},\"bad-row\",{\"position\":4,\"title\":\"Numeric | Position\",\"duration\":245},{\"position\":\"B1\",\"title\":\"Track 00\",\"duration\":\"3:00\"},{\"position\":\"B2\",\"title\":\"Track 01\",\"duration\":\"3:01\"},{\"position\":\"B3\",\"title\":\"Track 02\",\"duration\":\"3:02\"},{\"position\":\"B4\",\"title\":\"Track 03\",\"duration\":\"3:03\"},{\"position\":\"B5\",\"title\":\"Track 04\",\"duration\":\"3:04\"},{\"position\":\"B6\",\"title\":\"Track 05\",\"duration\":\"3:05\"},{\"position\":\"B7\",\"title\":\"Track 06\",\"duration\":\"3:06\"},{\"position\":\"B8\",\"title\":\"Track 07\",\"duration\":\"3:07\"},{\"position\":\"B9\",\"title\":\"Track 08\",\"duration\":\"3:08\"},{\"position\":\"B10\",\"title\":\"Track 09\",\"duration\":\"3:09\"},{\"position\":\"B11\",\"title\":\"Track 10\",\"duration\":\"3:10\"},{\"position\":\"B12\",\"title\":\"Track 11\",\"duration\":\"3:11\"},{\"position\":\"B13\",\"title\":\"Track 12\",\"duration\":\"3:12\"},{\"position\":\"B14\",\"title\":\"Track 13\",\"duration\":\"3:13\"},{\"position\":\"B15\",\"title\":\"Track 14\",\"duration\":\"3:14\"},{\"position\":\"B16\",\"title\":\"Track 15\",\"duration\":\"3:15\"},{\"position\":\"B17\",\"title\":\"Track 16\",\"duration\":\"3:16\"},{\"position\":\"B18\",\"title\":\"Track 17\",\"duration\":\"3:17\"},{\"position\":\"B19\",\"title\":\"Track 18\",\"duration\":\"3:18\"},{\"position\":\"B20\",\"title\":\"Track 19\",\"duration\":\"3:19\"},{\"position\":\"B21\",\"title\":\"Track 20\",\"duration\":\"3:20\"},{\"position\":\"B22\",\"title\":\"Track 21\",\"duration\":\"3:21\"},{\"position\":\"B23\",\"title\":\"Track 22\",\"duration\":\"3:22\"},{\"position\":\"B24\",\"title\":\"Track 23\",\"duration\":\"3:23\"},{\"position\":\"B25\",\"title\":\"Track 24\",\"duration\":\"3:24\"},{\"position\":\"B26\",\"title\":\"Track 25\",\"duration\":\"3:25\"},{\"position\":\"B27\",\"title\":\"Track 26\",\"duration\":\"3:26\"},{\"position\":\"B28\",\"title\":\"Track 27\",\"duration\":\"3:27\"},{\"position\":\"B29\",\"title\":\"Track 28\",\"duration\":\"3:28\"},{\"position\":\"B30\",\"title\":\"Track 29\",\"duration\":\"3:29\"}]}",
+  "expectTitleIncludes": "Synthetic Master",
+  "expectMarkdownIncludes": [
+    "Example Ensemble",
+    "Track 05"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found-404",
+      "status": 404,
+      "payload": "{\"message\":\"Master Release not found.\"}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "missing-id",
+      "payload": "{\"title\":\"No Id Master\",\"year\":1990}"
+    },
+    {
+      "name": "missing-title-and-name",
+      "payload": "{\"id\":1000,\"year\":1990}"
+    }
+  ]
+}

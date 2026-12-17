@@ -1,0 +1,13 @@
+{
+  "adapterId": "status-page-pack",
+  "mode": "twin",
+  "inputUrl": "https://status.betterstack.com/index.json",
+  "expectedFetchUrl": "https://status.betterstack.com/index.json",
+  "mockPayload": "{\"data\":{\"id\":\"1024\",\"type\":\"status_page\",\"attributes\":{\"company_name\":\"Better Stack\",\"aggregate_state\":\"degraded\",\"updated_at\":\"2026-12-01T12:00:00.000Z\"}},\"included\":[{\"id\":\"res-1\",\"type\":\"status_page_resource\",\"attributes\":{\"public_name\":\"Logs Ingestion\",\"status\":\"operational\",\"availability\":0.9998}},{\"id\":\"res-2\",\"type\":\"status_page_resource\",\"attributes\":{\"public_name\":\"EU Alerting Pipeline\",\"status\":\"degraded\",\"availability\":0.985}},{\"id\":\"rep-1\",\"type\":\"status_report\",\"attributes\":{\"title\":\"Delayed Webhook Alerts in EU\",\"aggregate_state\":\"degraded\",\"starts_at\":\"2026-12-01T11:30:00.000Z\"}}]}",
+  "expectTitleIncludes": "Better Stack",
+  "expectMarkdownIncludes": [
+    "Better Stack Status",
+    "Logs Ingestion",
+    "Delayed Webhook Alerts in EU"
+  ]
+}

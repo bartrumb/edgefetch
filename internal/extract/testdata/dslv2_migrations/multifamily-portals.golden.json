@@ -1,0 +1,53 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Floor Plans",
+      "markdown": "# Floor Plans\n\n- **Community**: Canvas at Midlothian\n\n## Floor Plans \u0026 Pricing\n\n### The Oakwood\n- Rent: $1,725 | Beds: 2 | Baths: 2 | Sq Ft: 1,080\n\n### $1,725/mo | 2 Bed | 2 Bath | 1,080 sq ft\n- Rent: $1,725 | Beds: 2 | Baths: 2 | Sq Ft: 1,080",
+      "links": [
+        "https://www.canvasatmidlothian.com/floorplans/oakwood"
+      ],
+      "records": [
+        {
+          "baths": "2",
+          "beds": "2",
+          "name": "The Oakwood",
+          "rent": "$1,725",
+          "source": "multifamily-dom",
+          "sqft": "1,080",
+          "url": "https://www.canvasatmidlothian.com/floorplans/oakwood"
+        },
+        {
+          "baths": "2",
+          "beds": "2",
+          "name": "$1,725/mo | 2 Bed | 2 Bath | 1,080 sq ft",
+          "rent": "$1,725",
+          "source": "multifamily-dom",
+          "sqft": "1,080"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

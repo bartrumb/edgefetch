@@ -1,0 +1,20 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "16 CFR Part 1500",
+      "markdown": "# Part 1500 Hazardous Substances and Articles\n\nRegulations promulgated under the Federal Hazardous Substances Act."
+    }
+  },
+  {
+    "fixture": "package-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "16 CFR Volume 2 (2023)",
+      "markdown": "# Title 16 Commercial Practices — Volume 2\n\nConsumer Product Safety Commission regulations parts 1000 to end."
+    }
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "adapterId": "musicbrainz-coverart",
+  "mode": "html",
+  "inputUrl": "https://musicbrainz.org/artist/8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+  "mockPayload": "<!doctype html><!-- Synthetic fixture written by hand from the public page structure of MusicBrainz; not a saved live page. --><html lang=\"en\"><head><title>Portishead - MusicBrainz</title></head><body><div id=\"page\"><div class=\"artistheader\"><h1><a href=\"/artist/8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11\"><bdi>Portishead</bdi></a></h1><p class=\"subheader\"><span class=\"prefix\">~</span> Group</p></div><div id=\"content\"><h2 class=\"discography\">Discography</h2><form action=\"/release_group/merge_queue\" method=\"post\"><h3>Album</h3><table class=\"tbl release-group-list\"><thead><tr><th class=\"year c\">Year</th><th>Title</th><th>Artist</th><th class=\"rating c\">Rating</th><th class=\"count c\">Releases</th></tr></thead><tbody><tr class=\"odd\"><td class=\"c\">1994</td><td><a href=\"/release-group/1\"><bdi>Dummy</bdi></a></td><td><a href=\"/artist/8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11\"><bdi>Portishead</bdi></a></td><td class=\"c\">4.5</td><td class=\"c\">31</td></tr><tr class=\"even\"><td class=\"c\">2008</td><td><a href=\"/release-group/2\"><bdi>Third</bdi></a></td><td><a href=\"/artist/8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11\"><bdi>Portishead</bdi></a></td><td class=\"c\"></td><td class=\"c\">18</td></tr></tbody></table><h3>Single</h3><table class=\"tbl release-group-list\"><thead><tr><th class=\"year c\">Year</th><th>Title</th><th>Artist</th><th class=\"rating c\">Rating</th><th class=\"count c\">Releases</th></tr></thead><tbody><tr class=\"odd\"><td class=\"c\">1994</td><td><a href=\"/release-group/3\"><bdi>Sour Times</bdi></a></td><td><a href=\"/artist/8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11\"><bdi>Portishead</bdi></a></td><td class=\"c\">4.7</td><td class=\"c\">9</td></tr></tbody></table></form></div></div></body></html>",
+  "expectTitleIncludes": "Portishead",
+  "expectMarkdownIncludes": [
+    "- **Details**: Group\n",
+    "## Discography\n\n### Album\n\n| Year | Title | Artist | Rating | Releases |",
+    "| 1994 | [Dummy](https://musicbrainz.org/release-group/1) | [Portishead](https://musicbrainz.org/artist/8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11) | 4.5 | 31 |",
+    "| 2008 | [Third](https://musicbrainz.org/release-group/2)",
+    "### Single"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://winget.run/pkg/Mozilla/Firefox.Nightly",
+  "expectedFetchUrl": "https://api.winget.run/v2/packages/Mozilla/Firefox.Nightly",
+  "mockPayload": "{\"Id\":\"Mozilla.Firefox.Nightly\",\"Name\":\"Firefox Nightly\",\"Publisher\":\"Mozilla\",\"Description\":\"Nightly builds of the Firefox web browser.\",\"License\":\"MPL-2.0\",\"Homepage\":\"http://www.mozilla.org/firefox/channel/desktop/\",\"Versions\":[\"133.0-rc1\",\"134.0-beta.2\",\"2.0-preview\",\"135.0a1\"]}",
+  "expectTitleIncludes": "Firefox Nightly",
+  "expectMarkdownIncludes": [
+    "Latest Stable**: `135.0a1`",
+    "Mozilla.Firefox.Nightly"
+  ]
+}

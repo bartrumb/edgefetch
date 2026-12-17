@@ -1,0 +1,30 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://acme.eightfold.ai/careers?domain=acme.example",
+  "expectedFetchUrl": "https://acme.eightfold.ai/api/pcsx/search?domain=acme.example&query=&start=0",
+  "mockPayload": "{\"status\":200,\"data\":{\"count\":57,\"positions\":[{\"id\":9001,\"name\":\"Product Designer\",\"department\":\"Design\",\"locations\":[\"New York, NY\",\"Boston, MA\"],\"workLocationOption\":\"hybrid\",\"postedTs\":1763500000,\"positionUrl\":\"https://acme.eightfold.ai/careers/job/9001\"},{\"id\":\"9002\",\"name\":\"Backend Engineer | Payments\",\"department\":\"\",\"locations\":[],\"postedTs\":1763600000000},{\"id\":9003,\"name\":\"Careers\"},{\"id\":9004,\"name\":\"QA Analyst\",\"locations\":[\"Remote\"],\"positionUrl\":\"/careers/job/9004\"}]}}",
+  "expectTitleIncludes": "Open Positions",
+  "expectMarkdownIncludes": [
+    "Product Designer",
+    "Backend Engineer",
+    "QA Analyst"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-positions",
+      "payload": "{\"status\":200,\"data\":{\"count\":0,\"positions\":[]}}"
+    },
+    {
+      "name": "status-404",
+      "payload": "{\"status\":404,\"data\":{\"positions\":[{\"name\":\"Ghost\"}]}}"
+    }
+  ]
+}

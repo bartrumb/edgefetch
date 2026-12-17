@@ -1,0 +1,4 @@
+go test fuzz v1
+string("{\"op\":\"matches\",\"vAlue\":\"[09702702 00270]\"}")
+string("0")
+string("0")

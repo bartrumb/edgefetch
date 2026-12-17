@@ -1,0 +1,18 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/member/L000174?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/member/L000174?format=json",
+  "mockPayload": "{\"member\": {\"bioguideId\": \"L000174\", \"directOrderName\": \"\", \"invertedOrderName\": \"Leahy, Patrick J.\", \"state\": \"Vermont\", \"partyName\": \"Democratic\", \"officialWebsiteUrl\": \"https://www.leahy.senate.gov/\"}}",
+  "expectTitleIncludes": "Leahy",
+  "expectMarkdownIncludes": [
+    "**Bioguide ID**: `L000174`",
+    "**Official Website**: https://www.leahy.senate.gov/"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "member-no-name",
+      "payload": "{\"member\": {\"state\": \"Ohio\"}}"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "adapterId": "weather-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.weather.gov/stations/KTOP/observations/latest",
+  "expectedFetchUrl": "https://api.weather.gov/stations/KTOP/observations/latest",
+  "mockPayload": "{\"properties\":{\"station\":\"https://api.weather.gov/stations/KTOP\",\"timestamp\":\"2026-11-30T14:53:00Z\",\"textDescription\":\"Mostly Clear\",\"temperature\":{\"unitCode\":\"wmoUnit:degC\",\"value\":4.44}}}",
+  "expectTitleIncludes": "NWS Station Observation",
+  "expectMarkdownIncludes": [
+    "Mostly Clear",
+    "4.4 C",
+    "2026-11-30T14:53:00Z"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-observation",
+      "status": 404,
+      "payload": "{\"properties\":{\"timestamp\":\"2026-11-30T14:53:00Z\"}}"
+    }
+  ]
+}

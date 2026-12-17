@@ -1,0 +1,12 @@
+{
+  "adapterId": "huggingface",
+  "mode": "twin",
+  "inputUrl": "https://huggingface.co/datasets/example-org/synthetic-qa",
+  "expectedFetchUrl": "https://huggingface.co/datasets/example-org/synthetic-qa/raw/main/README.md",
+  "mockPayload": "---\nlicense: mit\ntask_categories:\n- question-answering\nlanguage:\n- en\n---\n\n# Synthetic QA\n\nA small synthetic question-answering dataset used as an adapter fixture.\n\n## Fields\n\n- `question`: the prompt text\n- `answer`: the reference answer\n",
+  "expectTitleIncludes": "Synthetic QA",
+  "expectMarkdownIncludes": [
+    "# Synthetic QA",
+    "| **license** | mit |"
+  ]
+}

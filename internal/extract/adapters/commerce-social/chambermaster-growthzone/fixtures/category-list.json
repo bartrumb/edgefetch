@@ -1,0 +1,12 @@
+{
+  "adapterId": "chambermaster-growthzone",
+  "mode": "html",
+  "inputUrl": "https://business.lumotownchamber.example/list/category/bakers-12",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Bakers - Lumotown Chamber</title></head><body><h1 class=\"gz-pagetitle-list\">Bakers</h1><div class=\"card gz-results-card gz-web-participation-30\" data-gz-wp=\"30\" data-memid=\"501\"><h5 class=\"gz-card-title\"><a href=\"https://business.lumotownchamber.example/list/member/north-street-bread-501\">North Street Bread</a></h5><ul><li class=\"gz-card-address\"><span class=\"gz-street-address\">14 North Street</span><div itemprop=\"citystatezip\"><span class=\"gz-address-city\">Lumotown</span> <span itemprop=\"addressRegion\">TX</span> <span itemprop=\"postalCode\">76001</span></div></li><li class=\"gz-card-phone\"><a href=\"tel:1\">(555) 010-4410</a></li><li class=\"gz-card-website\"><a href=\"https://northstreetbread.example/\">Visit</a></li></ul></div><div class=\"card gz-results-card gz-web-participation-30\" data-gz-wp=\"30\" data-memid=\"502\"><h5 class=\"gz-card-title\"><a href=\"/list/member/oat-rye-502\">Oat &amp; Rye</a></h5><ul><li class=\"gz-card-address\"><span class=\"gz-street-address\">2 Mill Lane</span><div itemprop=\"citystatezip\"><span class=\"gz-address-city\">Lumotown</span> <span itemprop=\"addressRegion\">TX</span> <span itemprop=\"postalCode\">76002</span></div></li><li class=\"gz-card-phone\"><a href=\"tel:1\">(555) 010-4411</a></li><li class=\"gz-card-website\"><a href=\"https://oatrye.example/shop\">Visit</a></li></ul></div></body></html>",
+  "expectTitleIncludes": "Bakers",
+  "expectMarkdownIncludes": [
+    "[North Street Bread](https://business.lumotownchamber.example/list/member/north-street-bread-501)",
+    "14 North Street, Lumotown TX 76001",
+    "(555) 010-4411"
+  ]
+}

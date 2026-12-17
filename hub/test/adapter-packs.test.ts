@@ -30,7 +30,7 @@ import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
 import type { CompiledManifestBundle, DeclarativeAdapterManifest } from '../src/extractors/declarative.ts';
 import { findRegisteredAdapterById, resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import {
   getEffectiveAdapterPackKeys,
   PRODUCTION_PACK_KEYS,
@@ -43,6 +43,7 @@ import {
   decodePackEnvelope,
   getActiveAdapterPackHealthStatus,
   getActiveAdapterPackSeq,
+  loadVerifiedAdapterPackBytes,
   maybeSyncRemoteAdapterPack,
   queryWasmAdapterPackStatus,
   resetAdapterPackStateForTests,
@@ -72,6 +73,7 @@ interface PackVectorEntry {
 interface PackVectorsFixture {
   notice: string;
   now: string;
+  engineVersion: string;
   testKeys: PackSigningKey[];
   vectors: PackVectorEntry[];
 }
@@ -93,11 +95,79 @@ function toBase64Url(bytes: Uint8Array): string {
     .replace(/=+$/, '');
 }
 
-const baselineRequiredFormatters: string[] = (() => {
-  const validVec = vectorsFixture.vectors.find((v) => v.id === 'valid');
-  const dec = validVec ? decodePackEnvelope(validVec.envelopeJson) : null;
-  return dec?.envelope?.requiredFormatters ?? [];
-})();
+// pack_vectors.json is signed against this frozen synthetic baseline, not the live compiled.json, so adapter PRs
+// never invalidate it. Every load of a vector passes it as the narrow-only / match-capture baseline. The vectors
+// are also signed for a fixed test engine version (not the release version), which WASM installs for the load.
+const vectorBaselinePath = resolve(hubRoot, '..', 'internal', 'packverify', 'testdata', 'pack_vectors_baseline.json');
+const vectorBaseline = JSON.parse(readFileSync(vectorBaselinePath, 'utf8')) as CompiledManifestBundle;
+const vectorLoadOpts = {
+  now: vectorsFixture.now,
+  engineVersion: vectorsFixture.engineVersion,
+  testNarrowingBaselineManifests: vectorBaseline.manifests,
+};
+
+// Build a compact live baseline slice directly from `baselineBundle.manifests` covering `rubygems` plus every
+// narrow-only baseline policy predicate exercised in PACKS-3 (`min_interval_ms`, `max_concurrent`, `strict_robots`,
+// `auth_mode`, `requires_page_key_opt_in`). PACKS-5 signs and activates the full 490+-manifest live `compiled.json`
+// end-to-end; scoping the 14 negative/synthetic rejection vectors in PACKS-3 and PACKS-6 via the existing
+// `testNarrowingBaselineManifests` hook keeps every real policy check intact without re-running 4+ MiB of full-fleet
+// WASM reflect/RE2 validation 14 times sequentially under single-threaded V8 `--coverage`.
+const compactLiveBaselineIds = new Set<string>();
+const compactLiveBaseline: DeclarativeAdapterManifest[] = [];
+for (const pred of [
+  (m: DeclarativeAdapterManifest) => m.id === 'rubygems',
+  (m: DeclarativeAdapterManifest) => typeof m.min_interval_ms === 'number' && m.min_interval_ms > 100,
+  (m: DeclarativeAdapterManifest) => typeof m.max_concurrent === 'number' && m.max_concurrent > 0,
+  (m: DeclarativeAdapterManifest) => m.strict_robots === true,
+  (m: DeclarativeAdapterManifest) => m.auth_mode === 'detect-only' || m.auth_mode === 'key',
+  (m: DeclarativeAdapterManifest) =>
+    m.requires_page_key_opt_in === true ||
+    m.twin?.requires_page_key_opt_in === true ||
+    Boolean(m.routes?.some((r) => r.twin?.requires_page_key_opt_in === true)),
+]) {
+  const hit = baselineBundle.manifests.find(pred);
+  if (hit && !compactLiveBaselineIds.has(hit.id)) {
+    compactLiveBaselineIds.add(hit.id);
+    compactLiveBaseline.push(hit);
+  }
+}
+const compactLiveLoadOpts = {
+  now: '2026-12-10T00:00:00Z',
+  testNarrowingBaselineManifests: compactLiveBaseline,
+};
+
+// The packs signed below are built from the live compiled.json, so they must declare the live formatter list.
+// Ask Go (WASM) for it rather than re-deriving it in TypeScript: a pack that declares no formatters is rejected at
+// the formatter gate with the full list in `missingFormatters`. The duplicated manifest makes the probe fail
+// validation even if no formatter is required, so it can never activate.
+let liveRequiredFormattersCache: string[] | null = null;
+function liveRequiredFormatters(): string[] {
+  if (liveRequiredFormattersCache) return liveRequiredFormattersCache;
+  const probeManifests = [...baselineBundle.manifests, baselineBundle.manifests[0]];
+  const rawJsonBytes = utf8Encoder.encode(JSON.stringify({ version: baselineBundle.version, manifests: probeManifests }));
+  const probe = loadVerifiedAdapterPackBytes(
+    rawJsonBytes,
+    {
+      schemaVersion: 1,
+      packVersion: 'formatter-probe',
+      packSeq: Number.MAX_SAFE_INTEGER,
+      gitTag: 'formatter-probe',
+      issuedAt: '2026-12-02T06:00:00Z',
+      expiresAt: '2027-03-02T06:00:00Z',
+      minEngineVersion: '2.8.43',
+      maxDslVersion: 2,
+      requiredFormatters: [],
+      approvedHostMatchChanges: [],
+      payloadSha256: '0'.repeat(64),
+      payloadBytes: rawJsonBytes.byteLength,
+      signatures: [],
+    },
+    { now: '2026-12-15T12:00:00Z' },
+  );
+  assert.notEqual(probe.status, 'activated', 'formatter probe pack must never activate');
+  liveRequiredFormattersCache = probe.status === 'skipped_missing_formatter' ? (probe.missingFormatters ?? []) : [];
+  return liveRequiredFormattersCache;
+}
 
 async function generateWebCryptoEd25519TestSigner(kid: string) {
   const kp = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair;
@@ -132,7 +202,7 @@ async function generateWebCryptoEd25519TestSigner(kid: string) {
         expiresAt: opts?.expiresAt ?? '2027-03-02T06:00:00Z',
         minEngineVersion: '2.8.43',
         maxDslVersion: 2,
-        requiredFormatters: baselineRequiredFormatters,
+        requiredFormatters: liveRequiredFormatters(),
         approvedHostMatchChanges: opts?.approvedHostMatchChanges ?? [],
         payloadSha256,
         payloadBytes: rawJsonBytes.byteLength,
@@ -211,6 +281,11 @@ test('PACKS-2: Shared cross-language pack_vectors.json executes identically in C
 
       const decEnv = decodePackEnvelope(vec.envelopeJson);
       assert.equal(decEnv.ok, true, `[${vec.id}] envelope must decode cleanly: ${decEnv.reason ?? ''}`);
+      assert.equal(
+        decEnv.envelope!.minEngineVersion,
+        vectorsFixture.engineVersion,
+        `[${vec.id}] vectors must be signed for the fixture's fixed test engine version, not the release version`,
+      );
       const computedPreimage = utf8Decoder.decode(await buildCanonicalSigningInput(decEnv.envelope!));
       assert.equal(
         computedPreimage,
@@ -219,7 +294,7 @@ test('PACKS-2: Shared cross-language pack_vectors.json executes identically in C
       );
 
       const gzBytes = new Uint8Array(Buffer.from(vec.payloadGzipBase64, 'base64'));
-      const res = await verifyAndLoadAdapterPack(gzBytes, vec.envelopeJson, { now: vectorsFixture.now });
+      const res = await verifyAndLoadAdapterPack(gzBytes, vec.envelopeJson, vectorLoadOpts);
 
       assert.equal(res.ok, vec.expectedOk, `[${vec.id}] expected ok=${vec.expectedOk}, got ${JSON.stringify(res)}`);
       assert.equal(
@@ -258,7 +333,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
   const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
   const cloneBase = (): DeclarativeAdapterManifest[] =>
-    JSON.parse(JSON.stringify(baselineBundle.manifests)) as DeclarativeAdapterManifest[];
+    JSON.parse(JSON.stringify(compactLiveBaseline)) as DeclarativeAdapterManifest[];
 
   try {
     // 1. Prompt-injection instruction in DSL v2 template -> rejected_prompt_injection
@@ -290,7 +365,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
         },
       });
       const signed = await signer.signPack(manifests, { packSeq: 3001 });
-      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, { now: '2026-12-10T00:00:00Z' });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, compactLiveLoadOpts);
       assert.equal(res.ok, false);
       assert.equal(res.status, 'rejected_prompt_injection');
       assert.equal(getActiveAdapterPackSeq(), 0);
@@ -360,7 +435,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
       const manifests = cloneBase();
       tc.mutate(manifests);
       const signed = await signer.signPack(manifests, { packSeq: seq++ });
-      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, { now: '2026-12-10T00:00:00Z' });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, compactLiveLoadOpts);
       assert.equal(res.ok, false, `[${tc.name}] must be rejected`);
       assert.ok(
         res.status === 'rejected_widens_baseline' || res.status === 'rejected_invalid_manifest',
@@ -390,9 +465,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
       manifests.splice(rgIdx, 0, hijacker);
 
       const unapprovedSigned = await signer.signPack(manifests, { packSeq: 3050 });
-      const unapprovedRes = await verifyAndLoadAdapterPack(unapprovedSigned.gzBytes, unapprovedSigned.sigJson, {
-        now: '2026-12-10T00:00:00Z',
-      });
+      const unapprovedRes = await verifyAndLoadAdapterPack(unapprovedSigned.gzBytes, unapprovedSigned.sigJson, compactLiveLoadOpts);
       assert.equal(unapprovedRes.ok, false);
       assert.equal(unapprovedRes.status, 'rejected_unapproved_host_match_change');
       assert.ok((unapprovedRes.hostMatchDiffs?.length ?? 0) >= 1, 'Expected exact hostMatchDiffs in rejection');
@@ -401,9 +474,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
         packSeq: 3051,
         approvedHostMatchChanges: unapprovedRes.hostMatchDiffs ?? [],
       });
-      const approvedRes = await verifyAndLoadAdapterPack(approvedSigned.gzBytes, approvedSigned.sigJson, {
-        now: '2026-12-10T00:00:00Z',
-      });
+      const approvedRes = await verifyAndLoadAdapterPack(approvedSigned.gzBytes, approvedSigned.sigJson, compactLiveLoadOpts);
       assert.equal(approvedRes.ok, true, `Expected approved host diff pack to activate: ${approvedRes.reason ?? ''}`);
       assert.equal(approvedRes.status, 'activated');
       assert.equal(getActiveAdapterPackSeq(), 3051);
@@ -443,7 +514,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
         ],
       } as unknown as DeclarativeAdapterManifest);
       const signed = await signer.signPack(manifests, { packSeq: 3060 });
-      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, { now: '2026-12-10T00:00:00Z' });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, compactLiveLoadOpts);
       assert.equal(res.ok, false);
       assert.equal(res.status, 'rejected_invalid_manifest');
       assert.match(res.reason ?? '', /cross-domain twin host/i);
@@ -481,7 +552,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
         ],
       } as unknown as DeclarativeAdapterManifest);
       const signed = await signer.signPack(manifests, { packSeq: 3061 });
-      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, { now: '2026-12-10T00:00:00Z' });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, compactLiveLoadOpts);
       assert.equal(res.ok, false);
       assert.equal(res.status, 'rejected_invalid_manifest');
       assert.match(res.reason ?? '', /unapproved wildcard domain/i);
@@ -518,7 +589,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
         ],
       } as unknown as DeclarativeAdapterManifest);
       const signed = await signer.signPack(manifests, { packSeq: rxSeq++ });
-      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, { now: '2026-12-10T00:00:00Z' });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, compactLiveLoadOpts);
       assert.equal(res.ok, false, `Expected regex "${badPattern}" to be rejected`);
       assert.equal(res.status, 'rejected_invalid_manifest');
       assert.equal(getActiveAdapterPackSeq(), 0);
@@ -627,7 +698,7 @@ test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class p
     const actRes = await verifyAndLoadAdapterPack(
       new Uint8Array(Buffer.from(validVec.payloadGzipBase64, 'base64')),
       validVec.envelopeJson,
-      { now: vectorsFixture.now },
+      vectorLoadOpts,
     );
     assert.equal(actRes.ok, true);
     assert.equal(actRes.activePackSeq, 1042);
@@ -769,7 +840,9 @@ test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-
     // 3. Activate packSeq=50 -> flip kill-switch -> evict WASM reactor -> clear kill-switch -> packSeq=10 MUST still fail anti-rollback!
     const act50 = await verifyAndLoadAdapterPack(signed50.gzBytes, signed50.sigJson, { now: '2026-12-10T00:00:00Z' });
     assert.equal(act50.ok, true);
+    assert.equal(act50.status, 'activated');
     assert.equal(getActiveAdapterPackSeq(), 50);
+    assert.equal(queryWasmAdapterPackStatus({ now: '2026-12-10T00:00:00Z' }).manifestCount, baseManifests.length);
 
     // Trigger kill-switch revert to baseline, then evict WASM reactor
     assert.equal(getActiveAdapterPackSeq({ EDGEFETCH_DISABLE_REMOTE_PACKS: '1' }), 0);
@@ -819,6 +892,67 @@ test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-
     });
     assert.equal(mismatchRes.ok, false);
     assert.equal(mismatchRes.status, 'rejected_tampered');
+  } finally {
+    restoreKeys();
+    resetAdapterPackStateForTests();
+  }
+});
+
+test('PACKS-6: Shared route spec (PRIMITIVES-RFC P35) packs count template literals once, as authored, under the unchanged 2,048-byte cap', async () => {
+  resetAdapterPackStateForTests();
+  const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
+  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const cloneBase = (): DeclarativeAdapterManifest[] =>
+    JSON.parse(JSON.stringify(compactLiveBaseline)) as DeclarativeAdapterManifest[];
+  // One shared spec: a 198-byte defaults bullet label plus `variants` titles of `branchLen` bytes, inherited by nine
+  // routes. Authored bytes: 198 + variants * branchLen. Merged into every variant on every route, the pre-P35 count
+  // was 9 * variants * (198 + branchLen).
+  const sharedSpecManifest = (variants: number, branchLen: number) =>
+    ({
+      id: 'shared-spec-pack',
+      name: 'Shared Spec Pack',
+      category: 'developer',
+      dsl: 2,
+      description: 'Synthetic test adapter whose routes share one dslV2 spec.',
+      domains: ['shared-spec-pack.example.org'],
+      exampleUrls: ['https://shared-spec-pack.example.org/r0/widget'],
+      dslV2: {
+        defaults: {
+          source: { kind: 'json' },
+          vars: { t: { paths: ['t'] } },
+          emit: { bullets: [{ label: 'Label '.repeat(33).slice(0, 198), template: '{t}' }] },
+        },
+        variants: Array.from({ length: variants }, (_, i) => ({
+          when: { hasPath: `k${i}` },
+          extract: { emit: { titleTemplate: `${'Branch '.repeat(40).slice(0, branchLen)}{t}` } },
+        })),
+      },
+      routes: Array.from({ length: 9 }, (_, i) => ({
+        match: { pathPrefix: `/r${i}/` },
+        twin: { fetchUrl: '{requestUrl}', kind: 'json', accept: 'application/json' },
+      })),
+    }) as unknown as DeclarativeAdapterManifest;
+
+  try {
+    // 1,598 authored bytes (25,074 when expanded): activates, and every inheriting route resolves.
+    {
+      const signed = await signer.signPack([...cloneBase(), sharedSpecManifest(7, 200)], { packSeq: 3200 });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, compactLiveLoadOpts);
+      assert.equal(res.status, 'activated', res.reason);
+      assert.equal(getActiveAdapterPackSeq(), 3200);
+      const twin = resolveSiteExtractorTwin('https://shared-spec-pack.example.org/r8/widget');
+      assert.ok(twin, 'an inheriting route must resolve through WASM + the JS registry');
+      assert.equal(twin.fetchUrl, 'https://shared-spec-pack.example.org/r8/widget');
+    }
+    // 198 + 8 * 240 = 2,118 authored bytes: still over the cap, still rejected.
+    {
+      const signed = await signer.signPack([...cloneBase(), sharedSpecManifest(8, 240)], { packSeq: 3201 });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, compactLiveLoadOpts);
+      assert.equal(res.ok, false);
+      assert.equal(res.status, 'rejected_prompt_injection');
+      assert.match(res.reason ?? '', /exceed 2048 byte cap/);
+      assert.equal(getActiveAdapterPackSeq(), 3200);
+    }
   } finally {
     restoreKeys();
     resetAdapterPackStateForTests();

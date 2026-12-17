@@ -403,6 +403,9 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 			if r.botAuthSigned {
 				attrs["bot_auth.signed"] = true
 			}
+			if prob := otel.SanitizeSpanProblem(r.Problem); prob != "" {
+				attrs[otel.SpanProblemAttr] = prob
+			}
 			if r.WAF != nil && r.WAF.Vendor != "" {
 				attrs["edgefetch.waf.vendor"] = r.WAF.Vendor
 			}

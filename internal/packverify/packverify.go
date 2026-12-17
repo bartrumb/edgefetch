@@ -690,10 +690,20 @@ func BuildUnsignedPack(rawCompiledJSON []byte, opts BuildOptions) ([]byte, extra
 	if err := decBase.Decode(&baseBundle); err != nil {
 		return nil, extract.PackEnvelope{}, "", fmt.Errorf("decode baseline compiled.json: %w", err)
 	}
+	for i := range baseBundle.Manifests {
+		if err := extract.MaterializeDSLV2Specs(&baseBundle.Manifests[i]); err != nil {
+			return nil, extract.PackEnvelope{}, "", fmt.Errorf("decode baseline compiled.json: %w", err)
+		}
+	}
 	decCand := json.NewDecoder(bytes.NewReader(rawCompiledJSON))
 	decCand.DisallowUnknownFields()
 	if err := decCand.Decode(&candBundle); err != nil {
 		return nil, extract.PackEnvelope{}, "", fmt.Errorf("decode candidate compiled.json: %w", err)
+	}
+	for i := range candBundle.Manifests {
+		if err := extract.MaterializeDSLV2Specs(&candBundle.Manifests[i]); err != nil {
+			return nil, extract.PackEnvelope{}, "", fmt.Errorf("decode candidate compiled.json: %w", err)
+		}
 	}
 
 	if err := extract.ValidateDeclarativeManifests(candBundle.Manifests); err != nil {

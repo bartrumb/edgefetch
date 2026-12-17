@@ -5,7 +5,7 @@ Opt-in page-key adapter for Bloomreach Discovery core search JSON endpoints; def
 
 - **ID:** `bloomreach-discovery`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `core.dxpapi.com`
@@ -18,8 +18,8 @@ Opt-in page-key adapter for Bloomreach Discovery core search JSON endpoints; def
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bloomreach-discovery` | host: `*.dxpapi.com`, equals: `/api/v1/core, /api/v1/core/` | `legacy/bloomreach_discovery` ([formatBloomreachDiscoveryJSON](../../../wave2b_search_reviews_locators.go#L373-L470)) | Migrate me: `needs-primitive:currency-format` — Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
-| `html` | `bloomreach-discovery` | `*` | `legacy/bloomreach_discovery_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `twin` | `bloomreach-discovery` | host: `*.dxpapi.com`, equals: `/api/v1/core, /api/v1/core/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `bloomreach-discovery` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

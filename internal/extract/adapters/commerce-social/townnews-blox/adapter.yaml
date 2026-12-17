@@ -7,9 +7,106 @@ description: "Extracts TownNews BLOX ?f=json news asset twins and discovers tncm
 domains:
   - lancasteronline.com
 universalEngine: true
+completeOutput: true
 auth_mode: pub
 exampleUrls:
   - "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html"
+
+dsl: 2
+dslV2:
+  defaults:
+    vars:
+      t1: { paths: [ title ], steps: [ { op: plainField, maxChars: 350 } ] }
+      uuid: { paths: [ uuid ], steps: [ { op: plainField, maxChars: 80 } ] }
+      pd1: { paths: [ published_date ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+      pd2: { paths: [ start_time ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+      pubDate: { coalesceVars: [ pd1, pd2 ] }
+      byline: { paths: [ byline ], steps: [ { op: plainField, maxChars: 160 } ] }
+      authorsList:
+        paths: [ authors ]
+        pathTypes: [ array ]
+        join: ", "
+        each:
+          paths: [ name ]
+          steps: [ { op: plainField, maxChars: 100 } ]
+      author: { coalesceVars: [ byline, authorsList ] }
+      sum1: { paths: [ summary ], steps: [ { op: plainField, maxChars: 600 } ] }
+      sum2: { paths: [ description ], steps: [ { op: plainField, maxChars: 600 } ] }
+      summary: { coalesceVars: [ sum1, sum2 ], markdownFormatted: true }
+      bodyHtml: { paths: [ body, content ], steps: [ { op: when, when: { op: contains, value: "<" }, else: "" }, { op: htmlToMd } ], collectLinks: true }
+      bodyPlain: { paths: [ body, content ], steps: [ { op: when, when: { op: contains, value: "<", not: true }, else: "" }, { op: plainField, maxChars: 8000 } ] }
+      body: { coalesceVars: [ bodyHtml, bodyPlain ], markdownFormatted: true }
+  variants:
+    - when:
+        condition: { field: assets, fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        source: { kind: json }
+        collections:
+          kept:
+            arrayPath: assets
+            filter:
+              any:
+                - { field: title, fieldTypes: [ number, bool ], op: exists }
+                - { field: title, fieldTypes: [ string ], op: matches, value: '\S' }
+        vars:
+          slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
+          firstTitle: { paths: [ "kept[0].title" ], steps: [ { op: plainField, maxChars: 240 } ] }
+          listTitle: { coalesceVars: [ slugTitle, firstTitle ] }
+        emit:
+          titleTemplate: "{listTitle}"
+          sections:
+            - arrayPath: assets
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowTitle
+              failIfEmptyRows: true
+              itemVars:
+                rowTitle: { paths: [ title ], steps: [ { op: plainField, maxChars: 240 } ] }
+                rowUuid: { paths: [ uuid ], steps: [ { op: plainField, maxChars: 80 } ] }
+                rowPub: { paths: [ published_date ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+              columns:
+                - { header: Title, template: "{rowTitle}" }
+                - { header: Published, template: "{rowPub}" }
+              recordFields:
+                title: "{rowTitle}"
+                uuid: "{rowUuid}"
+                published_date: "{rowPub}"
+          pagination: { totalPath: assets, pageSize: 25, omitFalseTruncated: true, cursorMode: offset }
+
+    - when:
+        condition: { field: asset, fieldTypes: [ object ], op: exists }
+      extract:
+        source: { kind: json, json: { rootPath: asset } }
+        guard: { requireVars: [ t1 ] }
+        emit:
+          titleTemplate: "{t1}"
+          descriptionVar: summary
+          authorVar: author
+          publishedTimeVar: pubDate
+          bullets:
+            - { label: By, template: "{author}", whenVar: author }
+            - { label: Published, template: "{pubDate}", whenVar: pubDate }
+          sections:
+            - { textVar: summary }
+            - { textVar: body }
+          recordFields: { title: "{t1}", uuid: "{uuid}", published_date: "{pubDate}" }
+
+    - when: { probeContains: [ "{" ] }
+      extract:
+        source: { kind: json }
+        guard: { requireVars: [ t1 ] }
+        emit:
+          titleTemplate: "{t1}"
+          descriptionVar: summary
+          authorVar: author
+          publishedTimeVar: pubDate
+          bullets:
+            - { label: By, template: "{author}", whenVar: author }
+            - { label: Published, template: "{pubDate}", whenVar: pubDate }
+          sections:
+            - { textVar: summary }
+            - { textVar: body }
+          recordFields: { title: "{t1}", uuid: "{uuid}", published_date: "{pubDate}" }
 
 routes:
   - match:
@@ -22,12 +119,50 @@ routes:
         f: json
       kind: json
       accept: application/json
-    uses: legacy/townnews_blox_json
-    justification: "Shared Go CMS twin formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and lacks live fixture)."
 
 htmlRoutes:
   - id: townnews-blox
     match:
       exactSegments: false
-    uses: legacy/townnews_blox_html
-    justification: "Delegates BLOX CMS local news article body extraction to Go Readability engine."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, _article, title, body ], rejectNegativeShell: true, allowMountShell: true, genericTitles: [ search, menu, navigation ], extraNotFoundSubstrings: [ forbidden ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { articles: { types: [ NewsArticle, ReportageNewsArticle, Article ], exactTypes: true, maxNodes: 30 } }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(bloxcms\.com|tncms-|TN\.Asset)', group: 1 } }
+        # A section page of the same sites lists articles; it is not one.
+        _ldType: { paths: [ 'articles[0].headline', 'articles[0].name' ], pathTypes: [ string ] }
+        _ogType: { metaKeys: [ 'og:type' ], steps: [ { op: regex, mode: match, pattern: '(?i)^article$' } ] }
+        _article: { coalesceVars: [ _ldType, _ogType ] }
+        # Some sites write the headline of the JSON-LD with stray backslashes, so the page comes first.
+        heading: { cssText: [ 'h1[itemprop="headline"]', 'h1.headline', 'article h1', h1 ] }
+        ldTitle: { paths: [ 'articles[0].headline', 'articles[0].name' ], pathTypes: [ string ] }
+        title: { coalesceVars: [ heading, ldTitle ], steps: [ { op: plainField, maxChars: 350 } ] }
+        ldText: { paths: [ 'articles[0].description' ], pathTypes: [ string ] }
+        metaText: { metaKeys: [ description, 'og:description' ] }
+        description: { coalesceVars: [ ldText, metaText ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        ldAuthor: { paths: [ 'articles[0].author.name', 'articles[0].author' ], pathTypes: [ string ] }
+        ldAuthors: { paths: [ 'articles[0].author' ], pathTypes: [ array ], join: ', ', limit: 8, each: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] } }
+        ldCreators: { paths: [ 'articles[0].creator' ], join: ', ', limit: 8 }
+        pageAuthor: { cssText: [ '[itemprop="author"]', .tnt-byline, .tncms-byline ], steps: [ { op: regex, mode: replace, pattern: '(?i)^\s*by\s+', to: '' } ] }
+        author: { coalesceVars: [ ldAuthor, ldAuthors, ldCreators, pageAuthor ], steps: [ { op: plainField, maxChars: 200 } ] }
+        ldDate: { paths: [ 'articles[0].datePublished' ], pathTypes: [ string ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+        metaDate: { cssAttr: { selector: 'meta[itemprop="datePublished"]', attr: content }, steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+        timeDate: { cssAttr: { selector: 'time.asset-date', attr: datetime }, steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+        published: { coalesceVars: [ ldDate, metaDate, timeDate ] }
+        pageBody: { cssHtmlToMd: [ '[itemprop="articleBody"]', '#article-body', 'article[id^="asset-"]', main, article ], cssHtmlToMdExclude: [ h1, form, aside, footer, .asset-header, .tncms-byline, .share-container, .social-share-links, .asset-comments, .tnt-asset-type-article, .tncms-block ], markdownFormatted: true }
+        dataBody: { paths: [ 'articles[0].articleBody' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 8000 } ] }
+        body: { coalesceVars: [ pageBody, dataBody ], markdownFormatted: true }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        authorVar: author
+        publishedTimeVar: published
+        bullets:
+          - { label: By, template: '{author}', whenVar: author }
+          - { label: Published, template: '{published}', whenVar: published }
+        bodyVar: body
+        preserveBodyLinksFromVar: pageBody

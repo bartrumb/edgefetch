@@ -1,0 +1,38 @@
+{
+  "adapterId": "bts-transtats",
+  "mode": "twin",
+  "inputUrl": "https://data.bts.gov/resource/crem-w557.json?$limit=2",
+  "expectedFetchUrl": "https://data.bts.gov/resource/crem-w557.json?$limit=2",
+  "mockPayload": "[{\"date\":\"2026-09-01T00:00:00.000\",\"auto_sales\":\"15200000\",\"freight_tsi\":\"138.4\",\":@computed_region_abcd\":\"9\"},{\"date\":\"2026-10-01T00:00:00.000\",\"auto_sales\":\"15450000\",\"passenger_tsi\":\"124.1\"}]",
+  "expectTitleIncludes": "BTS Open Data Dataset Rows",
+  "expectMarkdownIncludes": [
+    "2 returned of 2",
+    "15200000",
+    "138.4",
+    "124.1"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"not_found\",\"error\":true,\"message\":\"Dataset not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.transtats.bts.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>TranStats</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

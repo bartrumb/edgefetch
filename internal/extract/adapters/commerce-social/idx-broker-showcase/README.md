@@ -5,7 +5,7 @@ Extracts real estate property listings, MLS numbers, pricing, and RealEstateAgen
 
 - **ID:** `idx-broker-showcase`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `*.idxbroker.com`, `entityrealty.com`, `realtorrajaram.com`
@@ -19,7 +19,7 @@ Extracts real estate property listings, MLS numbers, pricing, and RealEstateAgen
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `idx-broker-showcase` | `*` | `legacy/idx_broker_showcase_html` ([wave3PRIRExtractIDXShowcaseHTML](../../../wave3_prop_rest_ir.go#L506-L685)) | Migrate me: `needs-primitive:html-select-all` — Dual-engine MLS listing and RealEstateAgent parser for IDX Broker and Showcase IDX portals. |
+| `html` | `idx-broker-showcase` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -1,0 +1,272 @@
+[
+  {
+    "fixture": "api-entities.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Tyler EnerGov Records",
+      "markdown": "# Tyler EnerGov Records\n\n| Record | Type | Status | Address |\n|---|---|---|---|\n| COD26-0001 | Code Case | Open | - |\n| COD26-0002 | Code Case | Closed | - |",
+      "records": [
+        {
+          "recordNumber": "COD26-0001",
+          "recordType": "Code Case",
+          "source": "tyler-energov",
+          "status": "Open",
+          "title": "COD26-0001"
+        },
+        {
+          "recordNumber": "COD26-0002",
+          "recordType": "Code Case",
+          "source": "tyler-energov",
+          "status": "Closed",
+          "title": "COD26-0002"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "api-entities.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-result-entities.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Tyler EnerGov Records",
+      "markdown": "# Tyler EnerGov Records\n\n| Record | Type | Status | Address |\n|---|---|---|---|\n| BLD26-0101 | Residential Addition | In Review | 100 Example Pkwy \\| Unit 2 |\n| ELE26-0202 | Electrical | Issued | 200 Sample St |\n| PLN26-0303 | Site Plan | - | - |\n| LIC26-0404 | - | - | - |",
+      "records": [
+        {
+          "address": "100 Example Pkwy | Unit 2",
+          "recordNumber": "BLD26-0101",
+          "recordType": "Residential Addition",
+          "source": "tyler-energov",
+          "status": "In Review",
+          "title": "BLD26-0101"
+        },
+        {
+          "address": "200 Sample St",
+          "recordNumber": "ELE26-0202",
+          "recordType": "Electrical",
+          "source": "tyler-energov",
+          "status": "Issued",
+          "title": "ELE26-0202"
+        },
+        {
+          "recordNumber": "PLN26-0303",
+          "recordType": "Site Plan",
+          "source": "tyler-energov",
+          "title": "PLN26-0303"
+        },
+        {
+          "recordNumber": "LIC26-0404",
+          "source": "tyler-energov",
+          "title": "LIC26-0404"
+        }
+      ],
+      "total": 6,
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "api-result-entities.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-result-entities.json",
+    "case": "negative:empty-entities",
+    "ok": false
+  },
+  {
+    "fixture": "api-result-entities.json",
+    "case": "negative:no-number-or-type",
+    "ok": false
+  },
+  {
+    "fixture": "api-result-entities.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "api-result-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EnerGov: BLD26-0999",
+      "markdown": "# EnerGov: BLD26-0999\n\n| Record | Type | Status | Address |\n|---|---|---|---|\n| BLD26-0999 | Pool Enclosure | Finaled | 300 Canal Ln |",
+      "records": [
+        {
+          "address": "300 Canal Ln",
+          "recordNumber": "BLD26-0999",
+          "recordType": "Pool Enclosure",
+          "source": "tyler-energov",
+          "status": "Finaled",
+          "title": "BLD26-0999"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "api-result-single.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-results.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EnerGov: PLN26-0777",
+      "markdown": "# EnerGov: PLN26-0777\n\n| Record | Type | Status | Address |\n|---|---|---|---|\n| PLN26-0777 | Subdivision | Approved | 77 Lake Dr |",
+      "records": [
+        {
+          "address": "77 Lake Dr",
+          "recordNumber": "PLN26-0777",
+          "recordType": "Subdivision",
+          "source": "tyler-energov",
+          "status": "Approved",
+          "title": "PLN26-0777"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "api-results.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-single-object.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EnerGov: ENF26-0050",
+      "markdown": "# EnerGov: ENF26-0050\n\n| Record | Type | Status | Address |\n|---|---|---|---|\n| ENF26-0050 | Enforcement | Pending | 50 Shore Blvd |",
+      "records": [
+        {
+          "address": "50 Shore Blvd",
+          "recordNumber": "ENF26-0050",
+          "recordType": "Enforcement",
+          "source": "tyler-energov",
+          "status": "Pending",
+          "title": "ENF26-0050"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "api-single-object.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Building Permit BLDR-2026-0412",
+      "markdown": "# Building Permit BLDR-2026-0412\n\n- **Platform**: Tyler EnerGov\n\nPermit Type: Residential Alteration Permit. Status: Issued. Parcel Address: 1015 Cultural Park Blvd, Cape Coral, FL 33990. Issued Date: 2026-11-18.",
+      "records": [
+        {
+          "source": "tyler-energov",
+          "title": "Building Permit BLDR-2026-0412",
+          "url": "https://energovweb.capecoral.gov/EnerGovProd/selfservice"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angularjs-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-case-detail-title-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Code Case ENF-2026-0077 | EnerGov SelfService",
+      "markdown": "# Code Case ENF-2026-0077 | EnerGov SelfService\n\n- **Platform**: Tyler EnerGov\n\n## Case Summary\n\nCase Type: Code Enforcement Complaint. Status: Open. Parcel: 12-34-56-78. Inspector assigned and initial site visit completed on the reported property.\n\n- [Attachments](https://energovcss.miamibeachfl.gov/energovprod/selfservice#/case/ENF-2026-0077/attachments)",
+      "records": [
+        {
+          "source": "tyler-energov",
+          "title": "Code Case ENF-2026-0077 | EnerGov SelfService",
+          "url": "https://energovcss.miamibeachfl.gov/energovprod/selfservice#/case/ENF-2026-0077"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-case-detail-title-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-case-detail-title-fallback.json",
+    "case": "negative:portal-home-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-case-detail-title-fallback.json",
+    "case": "negative:too-few-words",
+    "ok": false
+  },
+  {
+    "fixture": "html-case-detail-title-fallback.json",
+    "case": "negative:generic-title",
+    "ok": false
+  },
+  {
+    "fixture": "html-main-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Plan PLN-2026-0101 \u0026 Review",
+      "markdown": "# Plan PLN-2026-0101 \u0026 Review\n\n- **Platform**: Tyler EnerGov\n\n# Plan PLN-2026-0101 \u0026 Review\n\n| Field | Value |\n| --- | --- |\n| Plan Type | Commercial Site Plan |\n| Status | Under Review |\n| Address | 4400 Example Blvd |\n\nApplicant submitted revised drawings for the second review cycle.",
+      "records": [
+        {
+          "source": "tyler-energov",
+          "title": "Plan PLN-2026-0101 \u0026 Review",
+          "url": "https://energovweb.capecoral.gov/EnerGovProd/selfservice#/plan/PLN-2026-0101"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-main-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

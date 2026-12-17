@@ -1,0 +1,10 @@
+{
+  "adapterId": "legacy-cart",
+  "mode": "html",
+  "inputUrl": "https://www.lumo-parts.example/index.php?route=product/product&product_id=42",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Brake Lever</title><meta property=\"og:title\" content=\"Lumo Brake Lever\"><script src=\"catalog/view/javascript/common.js\"></script></head><body><div id=\"product-product\"><div id=\"content\"><ul class=\"breadcrumb\"><li><a href=\"/\">Home</a></li><li><a href=\"/brakes\">Brakes</a></li></ul><h1>Lumo Brake Lever</h1><ul class=\"list-unstyled\"><li>Brand: <a href=\"/lumo\">Lumo</a></li><li>Product Code: LU-BL-7</li><li>Availability: In Stock</li></ul><ul class=\"list-unstyled\"><li><h2>$34.50</h2></li></ul><div id=\"product\"><button id=\"button-cart\" data-loading-text=\"Loading\">Add to Cart</button><input type=\"hidden\" name=\"product_id\" value=\"42\"></div><div id=\"tab-description\"><p>Forged lever for both sides.</p></div></div></div><footer>Powered By <a href=\"http://www.opencart.com\">OpenCart</a></footer></body></html>",
+  "expectTitleIncludes": "Lumo Brake Lever",
+  "expectMarkdownIncludes": [
+    "34.50"
+  ]
+}

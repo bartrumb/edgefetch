@@ -1,0 +1,32 @@
+{
+  "adapterId": "medusa",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/dk/products/cup",
+  "mockPayload": "<!doctype html><html><head><title>Shop</title><meta name=\"generator\" content=\"medusajs\"></head><body><h1>Sale</h1><b data-testid=\"product-title\">Cup [a]</b><p>Lamps for every room of the house, shipped in two days.</p></body></html>",
+  "expectTitleIncludes": "Cup",
+  "expectMarkdownIncludes": [
+    "# Cup \\[a\\]"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "next-title-only",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Cup</title></head><body><b data-testid=\"product-title\">Cup</b><p>Lamps for every room of the house, shipped in two days.</p></body></html>"
+    }
+  ]
+}

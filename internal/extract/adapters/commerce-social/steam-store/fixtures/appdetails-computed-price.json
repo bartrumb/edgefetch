@@ -1,0 +1,14 @@
+{
+  "adapterId": "steam-store",
+  "mode": "twin",
+  "inputUrl": "https://store.steampowered.com/app/730/Sample_Expansion/",
+  "expectedFetchUrl": "https://store.steampowered.com/api/appdetails?appids=730",
+  "mockPayload": "{\"730\":{\"success\":true,\"data\":{\"type\":\"dlc\",\"name\":\"Sample Expansion Pack\",\"steam_appid\":730,\"is_free\":false,\"short_description\":\"Adds eight synthetic maps.\",\"developers\":[\"Studio A\",\"Studio B\",\"Studio C\",\"Studio D\",\"Studio E\",\"Studio F\",\"Studio G\",\"Studio H\"],\"publishers\":[\"Fictional Publishing\",\"Fictional Publishing\"],\"price_overview\":{\"currency\":\"EUR\",\"initial\":1999,\"final\":1499,\"discount_percent\":25},\"genres\":[{\"id\":\"0\",\"description\":\"Genre 00\"},{\"id\":\"1\",\"description\":\"Genre 01\"},{\"id\":\"2\",\"description\":\"Genre 02\"},{\"id\":\"3\",\"description\":\"Genre 03\"},{\"id\":\"4\",\"description\":\"Genre 04\"},{\"id\":\"5\",\"description\":\"Genre 05\"},{\"id\":\"6\",\"description\":\"Genre 06\"},{\"id\":\"7\",\"description\":\"Genre 07\"},{\"id\":\"8\",\"description\":\"Genre 08\"},{\"id\":\"9\",\"description\":\"Genre 09\"}],\"release_date\":{\"coming_soon\":false,\"date\":\"1 Mar, 2026\"},\"metacritic\":{\"score\":81,\"url\":\"https://example.invalid/metacritic\"}}}}",
+  "expectTitleIncludes": "Sample Expansion Pack",
+  "expectMarkdownIncludes": [
+    "14.99 EUR",
+    "Studio F",
+    "Genre 07",
+    "81"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "adapterId": "substack-notes-beehiiv",
+  "mode": "twin",
+  "inputUrl": "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts/post_0009?expand=free_web_content",
+  "expectedFetchUrl": "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts/post_0009?expand=free_web_content",
+  "mockPayload": "{\"data\":{\"id\":\"post_0009\",\"title\":\"Launch Recap [2026]\",\"subtitle\":\"Everything from launch week\",\"authors\":[\"Example Editor\"],\"status\":\"confirmed\",\"publish_date\":1764100000,\"web_url\":\"https://example.beehiiv.com/p/launch-recap\",\"content\":{\"free\":{\"web\":\"<h2>Highlights</h2><p>We shipped <a href=\\\"javascript:void(0)\\\">three</a> features &amp; fixed bugs.</p><script>alert(1)</script>\"}}}}",
+  "expectTitleIncludes": "Launch Recap",
+  "expectMarkdownIncludes": [
+    "Highlights",
+    "post_0009"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

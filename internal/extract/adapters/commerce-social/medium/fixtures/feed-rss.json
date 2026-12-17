@@ -1,0 +1,13 @@
+{
+  "adapterId": "medium",
+  "mode": "twin",
+  "inputUrl": "https://medium.com/feed/@medium",
+  "expectedFetchUrl": "https://medium.com/feed/@medium",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\"><channel><title>Stories by Medium on Medium</title><link>https://medium.com/@medium</link><description>Stories by Medium on Medium</description><item><title>Building Better Reading Experiences</title><link>https://medium.com/@medium/building-better-reading-experiences-101</link><pubDate>Mon, 23 Nov 2026 17:00:00 GMT</pubDate><dc:creator><![CDATA[Medium Engineering]]></dc:creator><content:encoded><![CDATA[<p>How we improved typography and performance across web and mobile.</p>]]></content:encoded></item></channel></rss>",
+  "expectTitleIncludes": "Stories by Medium on Medium",
+  "expectMarkdownIncludes": [
+    "Building Better Reading Experiences",
+    "Medium Engineering",
+    "2026-11-23T17:00:00Z"
+  ]
+}

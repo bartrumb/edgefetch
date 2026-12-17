@@ -33,7 +33,6 @@ var explicitNeedsCodeOverrides = map[string]string{
 	"textMode:security_txt_text":                        "needs-code:custom-markup-parser",
 	"textMode:cms_hpt_txt":                              "needs-code:custom-markup-parser",
 	"textMode:html_document":                            "needs-code:complex-graph-or-state-machine",
-	"jsonMode:aem_model":                                "needs-code:complex-graph-or-state-machine",
 	"jsonMode:openapi_postman_json":                     "needs-code:complex-graph-or-state-machine",
 }
 
@@ -60,7 +59,7 @@ func classifyEntryExpressibility(
 	hasCustomLineStateMachine := false
 
 	// Check dispatcher chain for negative-shell-guard on HTML/text extractors.
-	if ep.Kind == "htmlMode" && ep.Mode != "laserfiche_missing_repo_html" {
+	if ep.Kind == "htmlMode" {
 		for _, dc := range ep.DispatcherChain {
 			// Look up function in extract or catalog matching dc.
 			for _, fn := range idx.Funcs {

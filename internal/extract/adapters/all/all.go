@@ -2,7 +2,7 @@
 // and shared formatter sub-packages (`LAYOUT-RFC` §3.1).
 //
 // Do NOT add `func init()` registration anywhere in this package or its sub-packages:
-// WASM startup linear memory operates under a strict 12.00 MiB ceiling, and static map
+// WASM startup linear memory operates under a strict 16.00 MiB ceiling, and static map
 // literals avoid eager startup heap allocations and keep unused packages linker-prunable.
 package all
 

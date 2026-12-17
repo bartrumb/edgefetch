@@ -1,0 +1,62 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ibis Ripmo V3",
+      "description": "150mm rear travel all-mountain trail bike with DW-Link suspension.",
+      "markdown": "# Ibis Ripmo V3\n\n- **Brand**: Ibis\n- **Price**: USD 6499.00\n\n## Geometry \u0026 Build Kits\n\n| Geometry | SM | MD | LG | XL |\n| --- | --- | --- | --- | --- |\n| Reach | 450 | 475 | 500 | 525 |\n| Stack | 615 | 624 | 633 | 642 |\n| Head Tube Angle | 64.5 | 64.5 | 64.5 | 64.5 |\n| Wheelbase | 1205 | 1233 | 1261 | 1290 |\n\n## Overview\n\n150mm rear travel all-mountain trail bike with DW-Link suspension.",
+      "records": [
+        {
+          "LG": "500",
+          "MD": "475",
+          "SM": "450",
+          "XL": "525",
+          "metric": "Reach"
+        },
+        {
+          "LG": "633",
+          "MD": "624",
+          "SM": "615",
+          "XL": "642",
+          "metric": "Stack"
+        },
+        {
+          "LG": "64.5",
+          "MD": "64.5",
+          "SM": "64.5",
+          "XL": "64.5",
+          "metric": "Head Tube Angle"
+        },
+        {
+          "LG": "1261",
+          "MD": "1233",
+          "SM": "1205",
+          "XL": "1290",
+          "metric": "Wheelbase"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

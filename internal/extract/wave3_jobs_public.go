@@ -8,16 +8,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const (
 	wave3JobsMaxRecords   = 25
-	wave3JobsMaxJSONBytes = 4 * 1024 * 1024
+	wave3JobsMaxJSONBytes = maxSiteJSONBytes
 	wave3JobsMaxHTMLBytes = 512 * 1024
 )
 
 var (
-	wave3JobsRxTitleSep      = newLazyRegexp(`\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
 	wave3JobsRxJobPostingTok = newLazyRegexp(`(?i)JobPosting`)
 
 	wave3JobsTitleOpts = waveNegativeTitleOpts{
@@ -92,34 +93,25 @@ var (
 			return false
 		},
 	}
-	wave3JobsJSONErrorOpts = waveJSONErrorOpts{
-		AllowNilMap:         true,
-		CaseInsensitiveKeys: true,
-		ExtraErrorKeys:      []string{"errorMessageKey"},
-	}
-	wave3JobsFinalizeOpts = waveFinalizeOpts{
-		MaxRecords:    wave3JobsMaxRecords,
-		KeepOnEmptyMD: true,
-	}
 )
+
+// wave3JobsDSLV2HTMLModes maps each HTML mode that moved to DSL v2 (batch 49) to the adapter whose spec runs it.
+var wave3JobsDSLV2HTMLModes = map[string]string{
+	"neogov_html":             "neogov",
+	"bullhorn_portal_html":    "bullhorn-career-portal",
+	"paradox_olivia_html":     "paradox-olivia",
+	"staffing_ats_pack_html":  "staffing-ats-pack",
+	"smb_ats_full_html":       "smb-ats-full",
+	"edu_job_boards_html":     "edu-job-boards",
+	"healthcare_careers_html": "healthcare-careers",
+}
 
 // registerBuiltinHTMLModesWave3JobsPublic registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3JobsPublic() {
-	for _, mode := range []string{
-		"neogov_html",
-		"bullhorn_portal_html",
-		"taleo_full_html",
-		"paradox_olivia_html",
-		"staffing_ats_pack_html",
-		"smb_ats_full_html",
-		"edu_job_boards_html",
-		"healthcare_careers_html",
-	} {
-		m := mode
-		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return Wave3JobsPublicRunHTML(m, rawHTML, baseURL, extractorID)
-		})
-	}
+	registerExternalHTMLModeLazyBuiltin("taleo_full_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		return Wave3JobsPublicRunHTML("taleo_full_html", rawHTML, baseURL, extractorID)
+	})
+	registerDSLV2DispatchHTMLModes(wave3JobsDSLV2HTMLModes)
 }
 
 // IsWave3JobsPublicJSONMode reports whether mode is handled by Category C Public-Sector & Staffing Jobs JSON formatters (#226-#233).
@@ -136,7 +128,9 @@ func IsWave3JobsPublicJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave3JobsPublicJSONDoc formats a Category C JSON payload into a DeclarativeFormattedDoc.
+// FormatWave3JobsPublicJSONDoc formats a Category C JSON payload into a DeclarativeFormattedDoc. Every mode was
+// migrated to its adapter's `dslV2` twin route (DSL v2 batch 8); the names stay registered so packs and older
+// manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
 func FormatWave3JobsPublicJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3JobsPublicJSONMode(mode) {
 		return nil, false
@@ -144,32 +138,22 @@ func FormatWave3JobsPublicJSONDoc(mode string, raw []byte, params map[string]str
 	if len(raw) == 0 || len(raw) > wave3JobsMaxJSONBytes {
 		return nil, false
 	}
-	trimmed := strings.TrimSpace(strings.TrimPrefix(string(raw), "\xEF\xBB\xBF"))
-	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
+	trimmed := []byte(strings.TrimSpace(strings.TrimPrefix(string(raw), "\xEF\xBB\xBF")))
+	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
-	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
 	switch mode {
 	case "neogov_json":
-		doc, handled = wave3JobsFormatNeoGovJSON(parsed, origURL)
+		return formatAdapterDSLV2CompanionJSON("neogov", trimmed, origURL)
 	case "bullhorn_joborder_json":
-		doc, handled = wave3JobsFormatBullhornJSON(parsed, params, origURL)
+		return formatAdapterDSLV2CompanionJSONParams("bullhorn-career-portal", trimmed, origURL, params)
 	case "staffing_ats_json":
-		doc, handled = wave3JobsFormatStaffingJSON(parsed, origURL)
+		return formatAdapterDSLV2CompanionJSON("staffing-ats-pack", trimmed, origURL)
 	case "manatal_jobs_json":
-		doc, handled = wave3JobsFormatManatalJSON(parsed, params, origURL)
-	case "smb_ats_json":
-		doc, handled = wave3JobsFormatSMBAtsJSON(parsed, origURL)
+		return formatAdapterDSLV2CompanionJSONParams("smb-ats-full", trimmed, origURL, params)
+	default: // smb_ats_json: the Freshteam / Zoho route comes after the two Manatal routes.
+		return formatAdapterDSLV2PickRouteJSON("smb-ats-full", dslV2RouteHasTwinID("smb-ats-full-json"), trimmed, origURL, params)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3JobsFinalizeOpts), true
 }
 
 // FormatWave3JobsPublicJSONMode formats a Category C JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -187,52 +171,15 @@ func FormatWave3JobsPublicJSONMode(mode string, raw []byte, params map[string]st
 
 // IsWave3JobsPublicHTMLMode reports whether mode is handled by Category C Public-Sector & Staffing Jobs HTML extractors (#226-#233).
 func IsWave3JobsPublicHTMLMode(mode string) bool {
-	switch mode {
-	case "neogov_html",
-		"bullhorn_portal_html",
-		"taleo_full_html",
-		"paradox_olivia_html",
-		"staffing_ats_pack_html",
-		"smb_ats_full_html",
-		"edu_job_boards_html",
-		"healthcare_careers_html":
-		return true
-	default:
-		return false
-	}
-}
-
-func wave3JobsMatchesModePrefilter(mode, rawHTML, baseURL string) bool {
-	probe128K := rawHTML
-	if len(probe128K) > 131_072 {
-		probe128K = probe128K[:131_072]
-	}
-	switch mode {
-	case "neogov_html":
-		return containsAnyFoldASCIIExtract(rawHTML, "governmentjobs", "schooljobs", "neogov", "jobposting", "job-listing")
-	case "bullhorn_portal_html":
-		return containsAnyFoldASCIIExtract(baseURL, "bullhornstaffing.com") ||
-			containsAnyFoldASCIIExtract(rawHTML, "bullhorn", "bh-career", "oscp")
-	case "taleo_full_html":
-		return containsAnyFoldASCIIExtract(baseURL, "taleo.net", "/careersection/") ||
-			containsAnyFoldASCIIExtract(rawHTML, "taleo", "careersection", "requisitionlist", "jobposting", "ftllist")
-	case "paradox_olivia_html":
-		return containsAnyFoldASCIIExtract(baseURL, "paradox.ai", "mchire.com") ||
-			containsAnyFoldASCIIExtract(probe128K, "paradox", "mchire", "olivia")
-	case "staffing_ats_pack_html":
-		return containsAnyFoldASCIIExtract(baseURL, "crelate.com", "jobdiva.com", "ceipal.com") ||
-			containsAnyFoldASCIIExtract(rawHTML, "crelate", "jobdiva", "ceipal")
-	case "healthcare_careers_html":
-		return containsAnyFoldASCIIExtract(baseURL, "healthcaresource.com", "symplr.com") ||
-			containsAnyFoldASCIIExtract(rawHTML, "healthcaresource", "symplr")
-	default:
-		return true
-	}
+	return mode == "taleo_full_html" || wave3JobsDSLV2HTMLModes[mode] != ""
 }
 
 // Wave3JobsPublicRunHTML executes a Category C HTML extractor and returns a DeclarativePostFetchResult.
 func Wave3JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	if !IsWave3JobsPublicHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+	if adapterID := wave3JobsDSLV2HTMLModes[mode]; adapterID != "" {
+		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
+	}
+	if mode != "taleo_full_html" || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
 	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
@@ -242,34 +189,13 @@ func Wave3JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extract
 	if len(rawHTML) > wave3JobsMaxHTMLBytes*4 {
 		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3JobsMaxHTMLBytes*4)
 	}
-	if !wave3JobsMatchesModePrefilter(mode, rawHTML, baseURL) {
-		return nil
-	}
 	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave3JobsNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
-		extractorID = wave3JobsDefaultExtractorID(mode)
+		extractorID = "taleo-full"
 	}
-	var res *DeclarativePostFetchResult
-	switch mode {
-	case "neogov_html":
-		res = wave3JobsExtractNeoGovHTML(rawHTML, baseURL, extractorID)
-	case "bullhorn_portal_html":
-		res = wave3JobsExtractBullhornHTML(rawHTML, baseURL, extractorID)
-	case "taleo_full_html":
-		res = wave3JobsExtractTaleoHTML(rawHTML, baseURL, extractorID)
-	case "paradox_olivia_html":
-		res = wave3JobsExtractParadoxHTML(rawHTML, baseURL, extractorID)
-	case "staffing_ats_pack_html":
-		res = wave3JobsExtractStaffingATSPackHTML(rawHTML, baseURL, extractorID)
-	case "smb_ats_full_html":
-		res = wave3JobsExtractSMBAtsFullHTML(rawHTML, baseURL, extractorID)
-	case "edu_job_boards_html":
-		res = wave3JobsExtractEduJobBoardsHTML(rawHTML, baseURL, extractorID)
-	case "healthcare_careers_html":
-		res = wave3JobsExtractHealthcareCareersHTML(rawHTML, baseURL, extractorID)
-	}
+	res := wave3JobsExtractTaleoHTML(rawHTML, baseURL, extractorID)
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
 	}
@@ -281,7 +207,7 @@ func Wave3JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extract
 
 // RunWave3JobsPublicHTMLMode executes a Category C HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
 func RunWave3JobsPublicHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	res := Wave3JobsPublicRunHTML(mode, rawHTML, baseURL, wave3JobsDefaultExtractorID(mode))
+	res := Wave3JobsPublicRunHTML(mode, rawHTML, baseURL, "")
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return "", false
 	}
@@ -294,29 +220,6 @@ func RunWave3JobsPublicHTMLMode(mode string, rawHTML string, baseURL string) (st
 		return "", false
 	}
 	return string(encoded), true
-}
-
-func wave3JobsDefaultExtractorID(mode string) string {
-	switch mode {
-	case "neogov_html":
-		return "neogov"
-	case "bullhorn_portal_html":
-		return "bullhorn-career-portal"
-	case "taleo_full_html":
-		return "taleo-full"
-	case "paradox_olivia_html":
-		return "paradox-olivia"
-	case "staffing_ats_pack_html":
-		return "staffing-ats-pack"
-	case "smb_ats_full_html":
-		return "smb-ats-full"
-	case "edu_job_boards_html":
-		return "edu-job-boards"
-	case "healthcare_careers_html":
-		return "healthcare-careers"
-	default:
-		return ""
-	}
 }
 
 // ── Shared Helpers ──────────────────────────────────────────────────────────────────────────────
@@ -357,22 +260,6 @@ func wave3JobsCleanJobTitle(raw string) string {
 	return clean
 }
 
-func wave3JobsCleanPageTitle(rawTitle string) string {
-	clean := strings.TrimSpace(SanitizeSchemaPlainField(stripTagsInlineLinear(rawTitle), 260))
-	if clean == "" || wave3JobsIsGenericHeading(clean) {
-		return ""
-	}
-	parts := wave3JobsRxTitleSep.Split(clean, 6)
-	for _, p := range parts {
-		cand := strings.TrimSpace(p)
-		if cand == "" || wave3JobsIsGenericHeading(cand) {
-			continue
-		}
-		return cand
-	}
-	return ""
-}
-
 func wave3JobsPlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(jsonScalarToString(v), maxLen)
 }
@@ -410,27 +297,6 @@ func wave3JobsSlice(v any) []any {
 	return nil
 }
 
-func wave3JobsIntFromAny(v any) (int, bool) {
-	switch tv := v.(type) {
-	case json.Number:
-		if i, err := tv.Int64(); err == nil {
-			return int(i), true
-		}
-		if f, err := tv.Float64(); err == nil {
-			return int(f), true
-		}
-	case float64:
-		return int(tv), true
-	case int:
-		return tv, true
-	case string:
-		if i, err := strconv.Atoi(strings.TrimSpace(tv)); err == nil {
-			return i, true
-		}
-	}
-	return 0, false
-}
-
 func wave3JobsNormalizeDate(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -455,43 +321,6 @@ func wave3JobsNormalizeDate(raw string) string {
 		}
 	}
 	return ""
-}
-
-func wave3JobsInt64FromAny(v any) (int64, bool) {
-	switch tv := v.(type) {
-	case json.Number:
-		if i, err := tv.Int64(); err == nil {
-			return i, true
-		}
-		if f, err := tv.Float64(); err == nil {
-			return int64(f), true
-		}
-	case float64:
-		return int64(tv), true
-	case int64:
-		return tv, true
-	case int:
-		return int64(tv), true
-	case string:
-		if i, err := strconv.ParseInt(strings.TrimSpace(tv), 10, 64); err == nil {
-			return i, true
-		}
-	}
-	return 0, false
-}
-
-func wave3JobsNormalizeTimestampUnix(v any) string {
-	sec, ok := wave3JobsInt64FromAny(v)
-	if !ok || sec <= 0 {
-		return ""
-	}
-	if sec > 10_000_000_000 {
-		sec = sec / 1000
-	}
-	if sec < 946_684_800 || sec > 4_102_444_800 {
-		return ""
-	}
-	return time.Unix(sec, 0).UTC().Format("2006-01-02")
 }
 
 func wave3JobsEscapeMDCell(s string) string {
@@ -542,7 +371,7 @@ func wave3JobsLinearHTMLToText(rawHTMLOrText string, maxChars int) string {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(trimmed, cur) {
 				quote = ch
 			} else if ch == '>' {
 				tagEnd = cur + 1
@@ -975,543 +804,9 @@ func wave3JobsBuildListingsResult(title, baseURL, extractorID string, recs []map
 	return res
 }
 
-func wave3JobsBuildListingsDoc(title, origURL string, recs []map[string]any, total int, links []string) *DeclarativeFormattedDoc {
-	if len(recs) == 0 {
-		return nil
-	}
-	if total < len(recs) {
-		total = len(recs)
-	}
-	truncated := len(recs) > wave3JobsMaxRecords || total > wave3JobsMaxRecords
-	if len(recs) > wave3JobsMaxRecords {
-		recs = recs[:wave3JobsMaxRecords]
-	}
-	cleanTitle := wave3JobsCleanJobTitle(title)
-	if cleanTitle == "" {
-		cleanTitle = "Open Positions"
-	}
-	var lines []string
-	lines = append(lines, "# "+cleanTitle, "")
-	lines = append(lines, fmt.Sprintf("Showing %d of %d open roles.", len(recs), total), "")
-	lines = append(lines, "| Role | Company / Org | Location | Type | Posted |", "| --- | --- | --- | --- | --- |")
-	var collectedLinks []string
-	collectedLinks = append(collectedLinks, links...)
-	for _, r := range recs {
-		rTitle := wave3JobsEscapeMDCell(wave3JobsPlain(r["title"], 140))
-		if rTitle == "" {
-			rTitle = "Open Role"
-		}
-		rURL := waveCommonSafeHTTPSURL(wave3JobsPlain(r["url"], 500), origURL)
-		roleCell := rTitle
-		if rURL != "" {
-			roleCell = "[" + rTitle + "](" + rURL + ")"
-			collectedLinks = append(collectedLinks, rURL)
-		}
-		org := wave3JobsEscapeMDCell(wave3JobsFirstNonEmpty(wave3JobsPlain(r["company"], 100), wave3JobsPlain(r["department"], 100), "-"))
-		loc := wave3JobsEscapeMDCell(wave3JobsFirstNonEmpty(wave3JobsPlain(r["location"], 100), "-"))
-		emp := wave3JobsEscapeMDCell(wave3JobsFirstNonEmpty(wave3JobsPlain(r["employmentType"], 60), "-"))
-		posted := wave3JobsEscapeMDCell(wave3JobsFirstNonEmpty(wave3JobsPlain(r["datePosted"], 32), "-"))
-		lines = append(lines, fmt.Sprintf("| %s | %s | %s | %s | %s |", roleCell, org, loc, emp, posted))
-	}
-	doc := &DeclarativeFormattedDoc{
-		Title:     cleanTitle,
-		Markdown:  strings.Join(lines, "\n"),
-		Links:     wave3JobsDedupLinks(collectedLinks, 30),
-		Records:   recs,
-		Total:     wave3JobsIntPtr(total),
-		Returned:  wave3JobsIntPtr(len(recs)),
-		Truncated: wave3JobsBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc
-}
-
-func wave3JobsCollectJobArrayFromAny(v any, baseURL string, depth int) []map[string]any {
-	if v == nil || depth > 8 {
-		return nil
-	}
-	var out []map[string]any
-	switch tv := v.(type) {
-	case []any:
-		for _, el := range tv {
-			m := wave3JobsMap(el)
-			if m == nil {
-				continue
-			}
-			t := wave3JobsCleanJobTitle(wave3JobsFirstNonEmpty(
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "title"), 180),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "position_name"), 180),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "job_title"), 180),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "name"), 180),
-			))
-			if t == "" {
-				continue
-			}
-			rec := map[string]any{"title": t}
-			if org := wave3JobsFirstNonEmpty(
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "company"), 100),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "organization_name"), 100),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "department"), 100),
-			); org != "" {
-				rec["company"] = org
-			}
-			if loc := wave3JobsFirstNonEmpty(
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "location"), 120),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "location_name"), 120),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "city"), 80),
-			); loc != "" {
-				rec["location"] = loc
-			}
-			if emp := wave3JobsFirstNonEmpty(
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "employmentType"), 60),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "employment_type"), 60),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "contract_details"), 60),
-			); emp != "" {
-				rec["employmentType"] = emp
-			}
-			if dp := wave3JobsNormalizeDate(wave3JobsFirstNonEmpty(
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "datePosted"), 40),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "posted_at"), 40),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "created_at"), 40),
-			)); dp != "" {
-				rec["datePosted"] = dp
-			}
-			if u := waveCommonSafeHTTPSURL(wave3JobsFirstNonEmpty(
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "url"), 500),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "apply_url"), 500),
-				wave3JobsPlain(caseInsensitiveFieldM4(m, "job_url"), 500),
-			), baseURL); u != "" {
-				rec["url"] = u
-			}
-			out = append(out, rec)
-			if len(out) >= 100 {
-				break
-			}
-		}
-		if len(out) > 0 {
-			return out
-		}
-	case map[string]any:
-		for _, k := range []string{"jobs", "jobListings", "results", "data", "postings", "openings", "positions", "requisitionList", "items"} {
-			if sub, ok := tv[k]; ok {
-				if found := wave3JobsCollectJobArrayFromAny(sub, baseURL, depth+1); len(found) > 0 {
-					return found
-				}
-			}
-		}
-		for _, k := range []string{"props", "pageProps", "initialState", "jobBoard", "careerPage", "data"} {
-			if sub := wave3JobsMap(tv[k]); sub != nil {
-				if found := wave3JobsCollectJobArrayFromAny(sub, baseURL, depth+1); len(found) > 0 {
-					return found
-				}
-			}
-		}
-	}
-	return nil
-}
-
 // ── #226 NeoGov (`neogov_json` + `neogov_html`) ────────────────────────────────────────────────
 
-func wave3JobsFormatNeoGovJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var arr []any
-	total := 0
-	title := "NeoGov Public Sector Jobs"
-	if sliceVal := wave3JobsSlice(parsed); sliceVal != nil {
-		arr = sliceVal
-		total = len(arr)
-	} else if m := wave3JobsMap(parsed); m != nil {
-		if waveCommonIsJSONError(m, &wave3JobsJSONErrorOpts) {
-			return nil, false
-		}
-		if ag := wave3JobsPlain(caseInsensitiveFieldM4(m, "agencyName"), 120); ag != "" {
-			title = ag + " — NeoGov Jobs"
-		}
-		for _, k := range []string{"jobs", "results", "data", "items", "jobPostings"} {
-			if s := wave3JobsSlice(caseInsensitiveFieldM4(m, k)); s != nil {
-				arr = s
-				break
-			}
-		}
-		if t, ok := wave3JobsIntFromAny(caseInsensitiveFieldM4(m, "totalCount")); ok && t > 0 {
-			total = t
-		} else if t, ok := wave3JobsIntFromAny(caseInsensitiveFieldM4(m, "total")); ok && t > 0 {
-			total = t
-		}
-	}
-	if len(arr) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	for _, el := range arr {
-		jm := wave3JobsMap(el)
-		if jm == nil {
-			continue
-		}
-		jt := wave3JobsCleanJobTitle(wave3JobsFirstNonEmpty(
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "title"), 180),
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "jobTitle"), 180),
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "Title"), 180),
-		))
-		if jt == "" {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if dept := wave3JobsFirstNonEmpty(
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "department"), 120),
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "agency"), 120),
-		); dept != "" {
-			rec["company"] = dept
-		}
-		if loc := wave3JobsFirstNonEmpty(
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "location"), 120),
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "city"), 80),
-		); loc != "" {
-			rec["location"] = loc
-		}
-		if emp := wave3JobsPlain(caseInsensitiveFieldM4(jm, "jobType"), 60); emp != "" {
-			rec["employmentType"] = emp
-		}
-		if dp := wave3JobsNormalizeDate(wave3JobsFirstNonEmpty(
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "postedDate"), 40),
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "openingDate"), 40),
-		)); dp != "" {
-			rec["datePosted"] = dp
-		}
-		if u := waveCommonSafeHTTPSURL(wave3JobsFirstNonEmpty(
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "url"), 500),
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "jobUrl"), 500),
-		), origURL); u != "" {
-			rec["url"] = u
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	if total < len(recs) {
-		total = len(recs)
-	}
-	return wave3JobsBuildListingsDoc(title, origURL, recs, total, nil), true
-}
-
-func wave3JobsExtractNeoGovHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if !wave3JobsContainsASCIIFold(rawHTML, "governmentjobs") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "schooljobs") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "neogov") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "jobposting") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "job-listing") {
-		return nil
-	}
-	if postings := wave3JobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if len(postings) == 1 {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-				return wave3JobsBuildPostingResult(jp, baseURL, extractorID)
-			}
-		}
-		var recs []map[string]any
-		for _, p := range postings {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(p, baseURL); ok {
-				rec := map[string]any{"title": jp.Title}
-				if jp.Company != "" {
-					rec["company"] = jp.Company
-				}
-				if len(jp.Locations) > 0 {
-					rec["location"] = strings.Join(jp.Locations, "; ")
-				}
-				if jp.EmploymentType != "" {
-					rec["employmentType"] = jp.EmploymentType
-				}
-				if jp.DatePosted != "" {
-					rec["datePosted"] = jp.DatePosted
-				}
-				if jp.URL != "" {
-					rec["url"] = jp.URL
-				}
-				recs = append(recs, rec)
-			}
-		}
-		if len(recs) > 0 {
-			return wave3JobsBuildListingsResult("NeoGov Public Sector Jobs", baseURL, extractorID, recs, len(recs), nil)
-		}
-	}
-
-	doc := ParseHTMLDoc(rawHTML, wave3JobsMaxHTMLBytes*2)
-	if doc == nil || wave3JobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-
-	// Single job posting DOM fallback
-	var h1Title string
-	if h1 := doc.First("h1"); h1 != nil {
-		h1Title = wave3JobsCleanJobTitle(h1.Text())
-	}
-	var descMD string
-	for _, sel := range []string{`#job-description`, `.job-description`, `[itemprop="description"]`, `main`} {
-		if el := doc.First(sel); el != nil {
-			cand := wave3JobsRichText(el.OuterHTML(), baseURL, 14000)
-			if len(cand) >= 40 {
-				descMD = cand
-				break
-			}
-		}
-	}
-	if h1Title != "" && descMD != "" && !wave3JobsContainsASCIIFold(baseURL, "/careers/") {
-		return wave3JobsBuildPostingResult(wave3JobPostingNorm{
-			Title:       h1Title,
-			Description: descMD,
-			URL:         waveCommonSafeHTTPSURL(baseURL, baseURL),
-		}, baseURL, extractorID)
-	}
-
-	// Board list DOM fallback (`.job-listing`, `li.list-item`, `a.item-details-link`, `[data-job-id]`)
-	var recs []map[string]any
-	for _, sel := range []string{`li.list-item`, `.job-listing`, `tr.job-item`, `[data-job-id]`} {
-		for _, item := range doc.Select(sel, 50) {
-			var jt, ju string
-			if a := item.First(`a`); a != nil {
-				jt = wave3JobsCleanJobTitle(a.Text())
-				ju = waveCommonSafeHTTPSURL(wave3JobsAttr(a, "href"), baseURL)
-			}
-			if jt == "" {
-				if h := item.First(`h2, h3, .job-title`); h != nil {
-					jt = wave3JobsCleanJobTitle(h.Text())
-				}
-			}
-			if jt == "" {
-				continue
-			}
-			rec := map[string]any{"title": jt}
-			if ju != "" {
-				rec["url"] = ju
-			}
-			if loc := item.First(`.job-location, .location`); loc != nil {
-				if lt := SanitizeSchemaPlainField(loc.Text(), 100); lt != "" {
-					rec["location"] = lt
-				}
-			}
-			if dept := item.First(`.department, .agency`); dept != nil {
-				if dt := SanitizeSchemaPlainField(dept.Text(), 100); dt != "" {
-					rec["company"] = dt
-				}
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) > 0 {
-			break
-		}
-	}
-	if len(recs) > 0 {
-		pageTitle := ""
-		if tEl := doc.First("title"); tEl != nil {
-			pageTitle = wave3JobsCleanPageTitle(tEl.Text())
-		}
-		if pageTitle == "" {
-			pageTitle = wave3JobsFirstNonEmpty(h1Title, "NeoGov Public Sector Jobs")
-		}
-		return wave3JobsBuildListingsResult(pageTitle, baseURL, extractorID, recs, len(recs), nil)
-	}
-	if h1Title != "" && descMD != "" {
-		return wave3JobsBuildPostingResult(wave3JobPostingNorm{
-			Title:       h1Title,
-			Description: descMD,
-			URL:         waveCommonSafeHTTPSURL(baseURL, baseURL),
-		}, baseURL, extractorID)
-	}
-	return nil
-}
-
 // ── #227 Bullhorn Career Portal (`bullhorn_joborder_json` + `bullhorn_portal_html`) ───────────────
-
-func wave3JobsFormatBullhornJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m := wave3JobsMap(parsed)
-	if m == nil || waveCommonIsJSONError(m, &wave3JobsJSONErrorOpts) {
-		return nil, false
-	}
-	dataVal := caseInsensitiveFieldM4(m, "data")
-	// Single JobOrder entity (`{"data": {"id": ..., "title": ...}}`)
-	if single := wave3JobsMap(dataVal); single != nil {
-		jt := wave3JobsCleanJobTitle(wave3JobsPlain(caseInsensitiveFieldM4(single, "title"), 200))
-		if jt == "" {
-			return nil, false
-		}
-		loc := wave3JobsFormatBullhornAddress(caseInsensitiveFieldM4(single, "address"))
-		cat := ""
-		if pc := wave3JobsMap(caseInsensitiveFieldM4(single, "publishedCategory")); pc != nil {
-			cat = wave3JobsPlain(caseInsensitiveFieldM4(pc, "name"), 100)
-		}
-		emp := wave3JobsPlain(caseInsensitiveFieldM4(single, "employmentType"), 60)
-		posted := wave3JobsNormalizeTimestampUnix(caseInsensitiveFieldM4(single, "dateLastPublished"))
-		desc := wave3JobsRichText(jsonScalarToString(caseInsensitiveFieldM4(single, "publicDescription")), origURL, 14000)
-		var lines []string
-		lines = append(lines, "# "+jt, "")
-		if cat != "" {
-			lines = append(lines, "- **Category**: "+cat)
-		}
-		if loc != "" {
-			lines = append(lines, "- **Location**: "+loc)
-		}
-		if emp != "" {
-			lines = append(lines, "- **Employment Type**: "+emp)
-		}
-		if posted != "" {
-			lines = append(lines, "- **Published**: "+posted)
-		}
-		if desc != "" {
-			lines = append(lines, "", "## Description", "", desc)
-		}
-		rec := map[string]any{"title": jt}
-		if idStr := wave3JobsPlain(caseInsensitiveFieldM4(single, "id"), 40); idStr != "" {
-			rec["id"] = idStr
-		}
-		if loc != "" {
-			rec["location"] = loc
-		}
-		if emp != "" {
-			rec["employmentType"] = emp
-		}
-		if posted != "" {
-			rec["datePosted"] = posted
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         jt,
-			PublishedTime: posted,
-			Markdown:      strings.Join(lines, "\n"),
-			Records:       []map[string]any{rec},
-			Total:         wave3JobsIntPtr(1),
-			Returned:      wave3JobsIntPtr(1),
-			Truncated:     wave3JobsBoolPtr(false),
-		}, true
-	}
-
-	// Search/Query JobOrder list (`{"total": N, "data": [...]}`)
-	arr := wave3JobsSlice(dataVal)
-	if len(arr) == 0 {
-		return nil, false
-	}
-	total, okTot := wave3JobsIntFromAny(caseInsensitiveFieldM4(m, "total"))
-	if !okTot || total < len(arr) {
-		total = len(arr)
-	}
-	var recs []map[string]any
-	for _, el := range arr {
-		jm := wave3JobsMap(el)
-		if jm == nil {
-			continue
-		}
-		jt := wave3JobsCleanJobTitle(wave3JobsPlain(caseInsensitiveFieldM4(jm, "title"), 200))
-		if jt == "" {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if idStr := wave3JobsPlain(caseInsensitiveFieldM4(jm, "id"), 40); idStr != "" {
-			rec["id"] = idStr
-		}
-		if pc := wave3JobsMap(caseInsensitiveFieldM4(jm, "publishedCategory")); pc != nil {
-			if cn := wave3JobsPlain(caseInsensitiveFieldM4(pc, "name"), 100); cn != "" {
-				rec["department"] = cn
-			}
-		}
-		if loc := wave3JobsFormatBullhornAddress(caseInsensitiveFieldM4(jm, "address")); loc != "" {
-			rec["location"] = loc
-		}
-		if emp := wave3JobsPlain(caseInsensitiveFieldM4(jm, "employmentType"), 60); emp != "" {
-			rec["employmentType"] = emp
-		}
-		if dp := wave3JobsNormalizeTimestampUnix(caseInsensitiveFieldM4(jm, "dateLastPublished")); dp != "" {
-			rec["datePosted"] = dp
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	heading := "Bullhorn Career Portal — Open Jobs"
-	if cl := strings.TrimSpace(params["cluster"]); cl != "" {
-		heading = fmt.Sprintf("Bullhorn Career Portal (%s) — Open Jobs", cl)
-	}
-	return wave3JobsBuildListingsDoc(heading, origURL, recs, total, nil), true
-}
-
-func wave3JobsFormatBullhornAddress(v any) string {
-	addr := wave3JobsMap(v)
-	if addr == nil {
-		return ""
-	}
-	var parts []string
-	for _, k := range []string{"city", "state", "countryName", "countryCode"} {
-		if p := wave3JobsPlain(caseInsensitiveFieldM4(addr, k), 60); p != "" {
-			if k == "countryCode" && len(parts) >= 2 {
-				continue
-			}
-			parts = append(parts, p)
-		}
-	}
-	return strings.Join(parts, ", ")
-}
-
-func wave3JobsExtractBullhornHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	host := wave3JobsHostLower(baseURL)
-	if !strings.Contains(host, "bullhornstaffing.com") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "bullhorn") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "bh-career") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "oscp") {
-		return nil
-	}
-	if postings := wave3JobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if jp, ok := wave3JobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-			return wave3JobsBuildPostingResult(jp, baseURL, extractorID)
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3JobsMaxHTMLBytes*2)
-	if doc == nil || wave3JobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-	var recs []map[string]any
-	for _, card := range doc.Select(`.job-board-card, .job-card, .bhi-job, li.job-item, [data-job-id]`, 40) {
-		var jt, ju string
-		if a := card.First(`a`); a != nil {
-			jt = wave3JobsCleanJobTitle(a.Text())
-			ju = waveCommonSafeHTTPSURL(wave3JobsAttr(a, "href"), baseURL)
-		}
-		if jt == "" {
-			if h := card.First(`h2, h3, h4, .job-title`); h != nil {
-				jt = wave3JobsCleanJobTitle(h.Text())
-			}
-		}
-		if jt == "" {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if ju != "" {
-			rec["url"] = ju
-		}
-		if loc := card.First(`.location, .job-location`); loc != nil {
-			if lt := SanitizeSchemaPlainField(loc.Text(), 100); lt != "" {
-				rec["location"] = lt
-			}
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) > 0 {
-		return wave3JobsBuildListingsResult("Bullhorn Career Portal Jobs", baseURL, extractorID, recs, len(recs), nil)
-	}
-	if h1 := doc.First("h1"); h1 != nil {
-		if jt := wave3JobsCleanJobTitle(h1.Text()); jt != "" {
-			if descEl := doc.First(`.job-description, [itemprop="description"], main`); descEl != nil {
-				if desc := wave3JobsRichText(descEl.OuterHTML(), baseURL, 14000); len(desc) >= 40 {
-					return wave3JobsBuildPostingResult(wave3JobPostingNorm{
-						Title:       jt,
-						Description: desc,
-						URL:         waveCommonSafeHTTPSURL(baseURL, baseURL),
-					}, baseURL, extractorID)
-				}
-			}
-		}
-	}
-	return nil
-}
 
 // ── #228 Oracle Taleo (`taleo_full_html` SSR FreeMarker fallback) ──────────────────────────────
 
@@ -1842,681 +1137,10 @@ func wave3JobsExtractTaleoFillList(rawHTML, baseURL, extractorID string) *Declar
 
 // ── #229 Paradox Olivia (`paradox_olivia_html`) ────────────────────────────────────────────────
 
-func wave3JobsExtractParadoxHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	host := wave3JobsHostLower(baseURL)
-	isParadoxHost := strings.Contains(host, "paradox.ai") || strings.Contains(host, "mchire.com")
-	probe := rawHTML
-	if len(probe) > 131_072 {
-		probe = probe[:131_072]
-	}
-	probeLower := asciiLowerExtractString(probe)
-	hasParadoxSig := strings.Contains(probeLower, "paradox.ai") ||
-		strings.Contains(probeLower, "mchire") ||
-		(strings.Contains(probeLower, "olivia") && (strings.Contains(probeLower, "paradox") || strings.Contains(probeLower, "jobposting") || strings.Contains(probeLower, "__next_data__"))) ||
-		(strings.Contains(probeLower, "paradox") && (strings.Contains(probeLower, "jobposting") || strings.Contains(probeLower, "careers")))
-	if !isParadoxHost && !hasParadoxSig {
-		return nil
-	}
-
-	if postings := wave3JobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if len(postings) == 1 {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-				return wave3JobsBuildPostingResult(jp, baseURL, extractorID)
-			}
-		}
-		var recs []map[string]any
-		for _, p := range postings {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(p, baseURL); ok {
-				rec := map[string]any{"title": jp.Title}
-				if jp.Company != "" {
-					rec["company"] = jp.Company
-				}
-				if len(jp.Locations) > 0 {
-					rec["location"] = strings.Join(jp.Locations, "; ")
-				}
-				if jp.EmploymentType != "" {
-					rec["employmentType"] = jp.EmploymentType
-				}
-				if jp.DatePosted != "" {
-					rec["datePosted"] = jp.DatePosted
-				}
-				if jp.URL != "" {
-					rec["url"] = jp.URL
-				}
-				recs = append(recs, rec)
-			}
-		}
-		if len(recs) > 0 {
-			return wave3JobsBuildListingsResult("Paradox Olivia Career Portal", baseURL, extractorID, recs, len(recs), nil)
-		}
-	}
-
-	if nextData := waveCommonExtractNextDataObj(rawHTML); nextData != nil {
-		if recs := wave3JobsCollectJobArrayFromAny(nextData, baseURL, 0); len(recs) > 0 {
-			return wave3JobsBuildListingsResult("Paradox Olivia Career Portal", baseURL, extractorID, recs, len(recs), nil)
-		}
-	}
-
-	doc := ParseHTMLDoc(rawHTML, wave3JobsMaxHTMLBytes*2)
-	if doc == nil || wave3JobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-	var recs []map[string]any
-	for _, card := range doc.Select(`[data-testid*="job"], .job-card, .job-item, li.job-listing`, 40) {
-		var jt, ju string
-		if a := card.First(`a`); a != nil {
-			jt = wave3JobsCleanJobTitle(a.Text())
-			ju = waveCommonSafeHTTPSURL(wave3JobsAttr(a, "href"), baseURL)
-		}
-		if jt == "" {
-			if h := card.First(`h2, h3, .job-title`); h != nil {
-				jt = wave3JobsCleanJobTitle(h.Text())
-			}
-		}
-		if jt == "" {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if ju != "" {
-			rec["url"] = ju
-		}
-		if loc := card.First(`.location, [data-testid*="location"]`); loc != nil {
-			if lt := SanitizeSchemaPlainField(loc.Text(), 100); lt != "" {
-				rec["location"] = lt
-			}
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) > 0 {
-		pageTitle := ""
-		if tEl := doc.First("title"); tEl != nil {
-			pageTitle = wave3JobsCleanPageTitle(tEl.Text())
-		}
-		if pageTitle == "" {
-			pageTitle = "Paradox Olivia Career Portal"
-		}
-		return wave3JobsBuildListingsResult(pageTitle, baseURL, extractorID, recs, len(recs), nil)
-	}
-	return nil
-}
-
 // ── #230 Staffing ATS Pack (`staffing_ats_json` + `staffing_ats_pack_html`) ────────────────────
-
-func wave3JobsFormatStaffingJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if m := wave3JobsMap(parsed); m != nil && waveCommonIsJSONError(m, &wave3JobsJSONErrorOpts) {
-		return nil, false
-	}
-	recs := wave3JobsCollectJobArrayFromAny(parsed, origURL, 0)
-	if len(recs) == 0 {
-		return nil, false
-	}
-	total := len(recs)
-	if m := wave3JobsMap(parsed); m != nil {
-		for _, k := range []string{"total", "totalCount", "count"} {
-			if t, ok := wave3JobsIntFromAny(caseInsensitiveFieldM4(m, k)); ok && t > total {
-				total = t
-				break
-			}
-		}
-	}
-	return wave3JobsBuildListingsDoc("Staffing ATS Open Roles", origURL, recs, total, nil), true
-}
-
-func wave3JobsExtractStaffingATSPackHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	host := wave3JobsHostLower(baseURL)
-	isKnownHost := strings.Contains(host, "crelate.com") || strings.Contains(host, "jobdiva.com") || strings.Contains(host, "ceipal.com")
-	if !isKnownHost &&
-		!wave3JobsContainsASCIIFold(rawHTML, "crelate") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "jobdiva") &&
-		!wave3JobsContainsASCIIFold(rawHTML, "ceipal") {
-		return nil
-	}
-	if postings := wave3JobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if len(postings) == 1 {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-				return wave3JobsBuildPostingResult(jp, baseURL, extractorID)
-			}
-		}
-		var recs []map[string]any
-		for _, p := range postings {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(p, baseURL); ok {
-				rec := map[string]any{"title": jp.Title}
-				if jp.Company != "" {
-					rec["company"] = jp.Company
-				}
-				if len(jp.Locations) > 0 {
-					rec["location"] = strings.Join(jp.Locations, "; ")
-				}
-				if jp.EmploymentType != "" {
-					rec["employmentType"] = jp.EmploymentType
-				}
-				if jp.URL != "" {
-					rec["url"] = jp.URL
-				}
-				recs = append(recs, rec)
-			}
-		}
-		if len(recs) > 0 {
-			return wave3JobsBuildListingsResult("Staffing ATS Open Roles", baseURL, extractorID, recs, len(recs), nil)
-		}
-	}
-
-	if nextData := waveCommonExtractNextDataObj(rawHTML); nextData != nil {
-		if recs := wave3JobsCollectJobArrayFromAny(nextData, baseURL, 0); len(recs) > 0 {
-			return wave3JobsBuildListingsResult("Staffing ATS Open Roles", baseURL, extractorID, recs, len(recs), nil)
-		}
-	}
-
-	doc := ParseHTMLDoc(rawHTML, wave3JobsMaxHTMLBytes*2)
-	if doc == nil || wave3JobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-	var recs []map[string]any
-	for _, card := range doc.Select(`.portal-job, .job-listing, .job-item, .job-card, tr.job-row, #openjobs tr`, 50) {
-		var jt, ju string
-		if a := card.First(`a`); a != nil {
-			jt = wave3JobsCleanJobTitle(a.Text())
-			ju = waveCommonSafeHTTPSURL(wave3JobsAttr(a, "href"), baseURL)
-		}
-		if jt == "" {
-			if h := card.First(`h2, h3, .job-title`); h != nil {
-				jt = wave3JobsCleanJobTitle(h.Text())
-			}
-		}
-		if jt == "" {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if ju != "" {
-			rec["url"] = ju
-		}
-		if loc := card.First(`.location, .job-location`); loc != nil {
-			if lt := SanitizeSchemaPlainField(loc.Text(), 100); lt != "" {
-				rec["location"] = lt
-			}
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) > 0 {
-		return wave3JobsBuildListingsResult("Staffing ATS Open Roles", baseURL, extractorID, recs, len(recs), nil)
-	}
-	if h1 := doc.First("h1"); h1 != nil {
-		if jt := wave3JobsCleanJobTitle(h1.Text()); jt != "" {
-			if descEl := doc.First(`.job-description, [itemprop="description"], main`); descEl != nil {
-				if desc := wave3JobsRichText(descEl.OuterHTML(), baseURL, 14000); len(desc) >= 40 {
-					return wave3JobsBuildPostingResult(wave3JobPostingNorm{
-						Title:       jt,
-						Description: desc,
-						URL:         waveCommonSafeHTTPSURL(baseURL, baseURL),
-					}, baseURL, extractorID)
-				}
-			}
-		}
-	}
-	return nil
-}
 
 // ── #231 SMB ATS Full (`manatal_jobs_json`, `smb_ats_json`, `smb_ats_full_html`) ──────────────
 
-func wave3JobsFormatManatalJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m := wave3JobsMap(parsed)
-	if m == nil || waveCommonIsJSONError(m, &wave3JobsJSONErrorOpts) {
-		return nil, false
-	}
-	// Single Manatal job object
-	if posName := wave3JobsCleanJobTitle(wave3JobsPlain(caseInsensitiveFieldM4(m, "position_name"), 200)); posName != "" {
-		org := wave3JobsPlain(caseInsensitiveFieldM4(m, "organization_name"), 120)
-		loc := wave3JobsFormatManatalLocation(m)
-		emp := wave3JobsPlain(caseInsensitiveFieldM4(m, "contract_details"), 60)
-		posted := wave3JobsNormalizeDate(wave3JobsPlain(caseInsensitiveFieldM4(m, "created_at"), 40))
-		desc := wave3JobsRichText(jsonScalarToString(caseInsensitiveFieldM4(m, "description")), origURL, 14000)
-		heading := posName
-		if org != "" {
-			heading = posName + " — " + org
-		}
-		var lines []string
-		lines = append(lines, "# "+heading, "")
-		if org != "" {
-			lines = append(lines, "- **Company**: "+org)
-		}
-		if loc != "" {
-			lines = append(lines, "- **Location**: "+loc)
-		}
-		if emp != "" {
-			lines = append(lines, "- **Contract**: "+emp)
-		}
-		if posted != "" {
-			lines = append(lines, "- **Posted**: "+posted)
-		}
-		if desc != "" {
-			lines = append(lines, "", "## Description", "", desc)
-		}
-		rec := map[string]any{"title": posName}
-		if org != "" {
-			rec["company"] = org
-		}
-		if loc != "" {
-			rec["location"] = loc
-		}
-		if emp != "" {
-			rec["employmentType"] = emp
-		}
-		if posted != "" {
-			rec["datePosted"] = posted
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         heading,
-			Author:        org,
-			PublishedTime: posted,
-			Markdown:      strings.Join(lines, "\n"),
-			Records:       []map[string]any{rec},
-			Total:         wave3JobsIntPtr(1),
-			Returned:      wave3JobsIntPtr(1),
-			Truncated:     wave3JobsBoolPtr(false),
-		}, true
-	}
-
-	arr := wave3JobsSlice(caseInsensitiveFieldM4(m, "results"))
-	if len(arr) == 0 {
-		return nil, false
-	}
-	total, okTot := wave3JobsIntFromAny(caseInsensitiveFieldM4(m, "count"))
-	if !okTot || total < len(arr) {
-		total = len(arr)
-	}
-	var recs []map[string]any
-	firstOrg := ""
-	for _, el := range arr {
-		jm := wave3JobsMap(el)
-		if jm == nil {
-			continue
-		}
-		jt := wave3JobsCleanJobTitle(wave3JobsFirstNonEmpty(
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "position_name"), 200),
-			wave3JobsPlain(caseInsensitiveFieldM4(jm, "title"), 200),
-		))
-		if jt == "" {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if idStr := wave3JobsPlain(caseInsensitiveFieldM4(jm, "id"), 40); idStr != "" {
-			rec["id"] = idStr
-		}
-		if org := wave3JobsPlain(caseInsensitiveFieldM4(jm, "organization_name"), 120); org != "" {
-			rec["company"] = org
-			if firstOrg == "" {
-				firstOrg = org
-			}
-		}
-		if loc := wave3JobsFormatManatalLocation(jm); loc != "" {
-			rec["location"] = loc
-		}
-		if emp := wave3JobsPlain(caseInsensitiveFieldM4(jm, "contract_details"), 60); emp != "" {
-			rec["employmentType"] = emp
-		}
-		if dp := wave3JobsNormalizeDate(wave3JobsPlain(caseInsensitiveFieldM4(jm, "created_at"), 40)); dp != "" {
-			rec["datePosted"] = dp
-		}
-		if hash := wave3JobsPlain(caseInsensitiveFieldM4(jm, "hash"), 40); hash != "" {
-			slug := strings.TrimSpace(params["slug"])
-			if slug != "" {
-				rec["url"] = fmt.Sprintf("https://jobs.manatal.com/%s/jobs/%s", url.PathEscape(slug), url.PathEscape(hash))
-			}
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	heading := "Manatal Career Page"
-	if firstOrg != "" {
-		heading = firstOrg + " — Open Roles"
-	} else if slug := strings.TrimSpace(params["slug"]); slug != "" {
-		heading = slug + " — Open Roles"
-	}
-	doc := wave3JobsBuildListingsDoc(heading, origURL, recs, total, nil)
-	if doc != nil {
-		if nextURL := waveCommonSafeHTTPSURL(wave3JobsPlain(caseInsensitiveFieldM4(m, "next"), 500), origURL); nextURL != "" {
-			doc.NextCursor = nextURL
-			doc.Truncated = wave3JobsBoolPtr(true)
-		}
-	}
-	return doc, true
-}
-
-func wave3JobsFormatManatalLocation(jm map[string]any) string {
-	var parts []string
-	for _, k := range []string{"city", "state", "country"} {
-		if p := wave3JobsPlain(caseInsensitiveFieldM4(jm, k), 60); p != "" {
-			parts = append(parts, p)
-		}
-	}
-	if len(parts) == 0 {
-		if ld := wave3JobsPlain(caseInsensitiveFieldM4(jm, "location_display"), 120); ld != "" {
-			parts = append(parts, ld)
-		}
-	}
-	if rem, ok := caseInsensitiveFieldM4(jm, "is_remote").(bool); ok && rem {
-		if len(parts) > 0 {
-			return strings.Join(parts, ", ") + " (Remote)"
-		}
-		return "Remote"
-	}
-	return strings.Join(parts, ", ")
-}
-
-func wave3JobsFormatSMBAtsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if m := wave3JobsMap(parsed); m != nil && waveCommonIsJSONError(m, &wave3JobsJSONErrorOpts) {
-		return nil, false
-	}
-	recs := wave3JobsCollectJobArrayFromAny(parsed, origURL, 0)
-	if len(recs) == 0 {
-		return nil, false
-	}
-	return wave3JobsBuildListingsDoc("SMB ATS Open Roles", origURL, recs, len(recs), nil), true
-}
-
-func wave3JobsExtractSMBAtsFullHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if postings := wave3JobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if len(postings) == 1 {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-				return wave3JobsBuildPostingResult(jp, baseURL, extractorID)
-			}
-		}
-		var recs []map[string]any
-		for _, p := range postings {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(p, baseURL); ok {
-				rec := map[string]any{"title": jp.Title}
-				if jp.Company != "" {
-					rec["company"] = jp.Company
-				}
-				if len(jp.Locations) > 0 {
-					rec["location"] = strings.Join(jp.Locations, "; ")
-				}
-				if jp.EmploymentType != "" {
-					rec["employmentType"] = jp.EmploymentType
-				}
-				if jp.URL != "" {
-					rec["url"] = jp.URL
-				}
-				recs = append(recs, rec)
-			}
-		}
-		if len(recs) > 0 {
-			return wave3JobsBuildListingsResult("Open Positions", baseURL, extractorID, recs, len(recs), nil)
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3JobsMaxHTMLBytes*2)
-	if doc == nil || wave3JobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-	var recs []map[string]any
-	for _, card := range doc.Select(`.job-list-item, .vacancy-item, .job-opening, li.job, tr.jobRow`, 50) {
-		var jt, ju string
-		if a := card.First(`a`); a != nil {
-			jt = wave3JobsCleanJobTitle(a.Text())
-			ju = waveCommonSafeHTTPSURL(wave3JobsAttr(a, "href"), baseURL)
-		}
-		if jt == "" {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if ju != "" {
-			rec["url"] = ju
-		}
-		if loc := card.First(`.location, .job-location`); loc != nil {
-			if lt := SanitizeSchemaPlainField(loc.Text(), 100); lt != "" {
-				rec["location"] = lt
-			}
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) > 0 {
-		return wave3JobsBuildListingsResult("Open Positions", baseURL, extractorID, recs, len(recs), nil)
-	}
-	if h1 := doc.First("h1"); h1 != nil {
-		if jt := wave3JobsCleanJobTitle(h1.Text()); jt != "" {
-			if descEl := doc.First(`.job-description, [itemprop="description"], main`); descEl != nil {
-				if desc := wave3JobsRichText(descEl.OuterHTML(), baseURL, 14000); len(desc) >= 40 {
-					return wave3JobsBuildPostingResult(wave3JobPostingNorm{
-						Title:       jt,
-						Description: desc,
-						URL:         waveCommonSafeHTTPSURL(baseURL, baseURL),
-					}, baseURL, extractorID)
-				}
-			}
-		}
-	}
-	return nil
-}
-
 // ── #232 Education Job Boards (`edu_job_boards_html`) ──────────────────────────────────────────
 
-func wave3JobsExtractEduJobBoardsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if postings := wave3JobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if len(postings) == 1 {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-				return wave3JobsBuildPostingResult(jp, baseURL, extractorID)
-			}
-		}
-		var recs []map[string]any
-		for _, p := range postings {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(p, baseURL); ok {
-				rec := map[string]any{"title": jp.Title}
-				if jp.Company != "" {
-					rec["company"] = jp.Company
-				}
-				if len(jp.Locations) > 0 {
-					rec["location"] = strings.Join(jp.Locations, "; ")
-				}
-				if jp.EmploymentType != "" {
-					rec["employmentType"] = jp.EmploymentType
-				}
-				if jp.DatePosted != "" {
-					rec["datePosted"] = jp.DatePosted
-				}
-				if jp.URL != "" {
-					rec["url"] = jp.URL
-				}
-				recs = append(recs, rec)
-			}
-		}
-		if len(recs) > 0 {
-			return wave3JobsBuildListingsResult("Education Job Board", baseURL, extractorID, recs, len(recs), nil)
-		}
-	}
-
-	doc := ParseHTMLDoc(rawHTML, wave3JobsMaxHTMLBytes*2)
-	if doc == nil || wave3JobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-
-	// Reject unhydrated EdJoin / K12JobSpot CSR Underscore templates (`<%- item.postingID %>` with no real jobs)
-	var recs []map[string]any
-	for _, card := range doc.Select(`.lister__item, .job-listing, .job-card, .posting-card, .job-row, table.jobs tr`, 50) {
-		txt := card.Text()
-		if strings.Contains(txt, "<%-") || strings.Contains(txt, "<%=") {
-			continue
-		}
-		var jt, ju string
-		if a := card.First(`a.lister__view-details, h3 a, h2 a, a.job-title, a`); a != nil {
-			jt = wave3JobsCleanJobTitle(a.Text())
-			ju = waveCommonSafeHTTPSURL(wave3JobsAttr(a, "href"), baseURL)
-		}
-		if jt == "" {
-			if h := card.First(`h2, h3, .job-title`); h != nil {
-				jt = wave3JobsCleanJobTitle(h.Text())
-			}
-		}
-		if jt == "" || strings.Contains(jt, "<%") {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if ju != "" {
-			rec["url"] = ju
-		}
-		if org := card.First(`.lister__meta-item--recruiter, .employer, .district-name, .company`); org != nil {
-			if ot := SanitizeSchemaPlainField(org.Text(), 100); ot != "" && !strings.Contains(ot, "<%") {
-				rec["company"] = ot
-			}
-		}
-		if loc := card.First(`.lister__meta-item--location, .location, .job-location`); loc != nil {
-			if lt := SanitizeSchemaPlainField(loc.Text(), 100); lt != "" && !strings.Contains(lt, "<%") {
-				rec["location"] = lt
-			}
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) > 0 {
-		pageTitle := ""
-		if tEl := doc.First("title"); tEl != nil {
-			pageTitle = wave3JobsCleanPageTitle(tEl.Text())
-		}
-		if pageTitle == "" {
-			pageTitle = "Education Job Board"
-		}
-		return wave3JobsBuildListingsResult(pageTitle, baseURL, extractorID, recs, len(recs), nil)
-	}
-
-	// Single posting DOM fallback (Chronicle / HigherEdJobs / K12JobSpot / EdJoin detail page)
-	if h1 := doc.First("h1"); h1 != nil {
-		if jt := wave3JobsCleanJobTitle(h1.Text()); jt != "" && !strings.Contains(jt, "<%") {
-			for _, sel := range []string{`.mds-prose`, `#jobDesc`, `.job-description`, `[itemprop="description"]`, `main`} {
-				if el := doc.First(sel); el != nil {
-					desc := wave3JobsRichText(el.OuterHTML(), baseURL, 14000)
-					if len(desc) >= 40 && !strings.Contains(desc, "<%- item.") {
-						return wave3JobsBuildPostingResult(wave3JobPostingNorm{
-							Title:       jt,
-							Description: desc,
-							URL:         waveCommonSafeHTTPSURL(baseURL, baseURL),
-						}, baseURL, extractorID)
-					}
-				}
-			}
-		}
-	}
-	return nil
-}
-
 // ── #233 Healthcare Careers (`healthcare_careers_html`) ────────────────────────────────────────
-
-func wave3JobsExtractHealthcareCareersHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	host := wave3JobsHostLower(baseURL)
-	if host == "careers.symplr.com" {
-		return nil
-	}
-	isKnownHost := strings.Contains(host, "healthcaresource.com") || host == "www.symplr.com" || host == "symplr.com"
-	if !isKnownHost {
-		// Never hijack Paradox Olivia career portals or arbitrary hosts with a stray symplr/healthcaresource mention.
-		if strings.Contains(host, "paradox.ai") ||
-			strings.Contains(host, "mchire.com") ||
-			wave3JobsContainsASCIIFold(rawHTML, "paradox.ai") ||
-			wave3JobsContainsASCIIFold(rawHTML, "olivia.js") ||
-			wave3JobsContainsASCIIFold(rawHTML, "mchire") ||
-			(wave3JobsContainsASCIIFold(rawHTML, "olivia") && (wave3JobsContainsASCIIFold(rawHTML, "paradox") || wave3JobsContainsASCIIFold(rawHTML, "__next_data__"))) {
-			return nil
-		}
-		hasPortalDomainRef := wave3JobsContainsASCIIFold(rawHTML, "healthcaresource.com") ||
-			wave3JobsContainsASCIIFold(rawHTML, "symplr.com/")
-		hasVendorWord := wave3JobsContainsASCIIFold(rawHTML, "healthcaresource") ||
-			wave3JobsContainsASCIIFold(rawHTML, "symplr")
-		hasPortalDOMSig := wave3JobsContainsASCIIFold(rawHTML, `id="jobtitle"`) ||
-			wave3JobsContainsASCIIFold(rawHTML, `id='jobtitle'`) ||
-			wave3JobsContainsASCIIFold(rawHTML, `id="jobdescription"`) ||
-			wave3JobsContainsASCIIFold(rawHTML, `id='jobdescription'`) ||
-			wave3JobsContainsASCIIFold(rawHTML, "jobrow") ||
-			wave3JobsContainsASCIIFold(rawHTML, "hc-careers") ||
-			wave3JobsContainsASCIIFold(rawHTML, "symplr-careers") ||
-			wave3JobsContainsASCIIFold(rawHTML, "symplr talent")
-		if !hasPortalDomainRef && !(hasVendorWord && hasPortalDOMSig) {
-			return nil
-		}
-	}
-	if postings := wave3JobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if len(postings) == 1 {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-				return wave3JobsBuildPostingResult(jp, baseURL, extractorID)
-			}
-		}
-		var recs []map[string]any
-		for _, p := range postings {
-			if jp, ok := wave3JobsNormalizeJobPostingLD(p, baseURL); ok {
-				rec := map[string]any{"title": jp.Title}
-				if jp.Company != "" {
-					rec["company"] = jp.Company
-				}
-				if len(jp.Locations) > 0 {
-					rec["location"] = strings.Join(jp.Locations, "; ")
-				}
-				if jp.EmploymentType != "" {
-					rec["employmentType"] = jp.EmploymentType
-				}
-				if jp.URL != "" {
-					rec["url"] = jp.URL
-				}
-				recs = append(recs, rec)
-			}
-		}
-		if len(recs) > 0 {
-			return wave3JobsBuildListingsResult("Healthcare Career Portal", baseURL, extractorID, recs, len(recs), nil)
-		}
-	}
-
-	doc := ParseHTMLDoc(rawHTML, wave3JobsMaxHTMLBytes*2)
-	if doc == nil || wave3JobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-	var recs []map[string]any
-	for _, card := range doc.Select(`.job-posting, .job-listing, .job-card, tr.jobRow, li.job-item`, 50) {
-		var jt, ju string
-		if a := card.First(`a`); a != nil {
-			jt = wave3JobsCleanJobTitle(a.Text())
-			ju = waveCommonSafeHTTPSURL(wave3JobsAttr(a, "href"), baseURL)
-		}
-		if jt == "" {
-			if h := card.First(`h2, h3, .job-title, #jobTitle`); h != nil {
-				jt = wave3JobsCleanJobTitle(h.Text())
-			}
-		}
-		if jt == "" {
-			continue
-		}
-		rec := map[string]any{"title": jt}
-		if ju != "" {
-			rec["url"] = ju
-		}
-		if loc := card.First(`.location, .job-location`); loc != nil {
-			if lt := SanitizeSchemaPlainField(loc.Text(), 100); lt != "" {
-				rec["location"] = lt
-			}
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) > 0 {
-		return wave3JobsBuildListingsResult("Healthcare Career Portal", baseURL, extractorID, recs, len(recs), nil)
-	}
-
-	var h1Title string
-	for _, sel := range []string{`#jobTitle`, `.job-title`, `h1`} {
-		if el := doc.First(sel); el != nil {
-			if cand := wave3JobsCleanJobTitle(el.Text()); cand != "" {
-				h1Title = cand
-				break
-			}
-		}
-	}
-	if h1Title != "" {
-		for _, sel := range []string{`#jobDescription`, `.job-description`, `[itemprop="description"]`, `main`} {
-			if el := doc.First(sel); el != nil {
-				if desc := wave3JobsRichText(el.OuterHTML(), baseURL, 14000); len(desc) >= 40 {
-					return wave3JobsBuildPostingResult(wave3JobPostingNorm{
-						Title:       h1Title,
-						Description: desc,
-						URL:         waveCommonSafeHTTPSURL(baseURL, baseURL),
-					}, baseURL, extractorID)
-				}
-			}
-		}
-	}
-	return nil
-}

@@ -1,0 +1,11 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "twin",
+  "inputUrl": "https://www.courtlistener.com/api/rest/v4/courts/ca9/",
+  "expectedFetchUrl": "https://www.courtlistener.com/api/rest/v4/courts/ca9/",
+  "mockPayload": "{\"id\": 9, \"full_name\": \"Court of Appeals for the <b>Ninth</b> Circuit [CA9]\", \"jurisdiction\": null, \"short_name\": \"\", \"start_date\": \"Mon, 02 Jan 2006\", \"url\": \"/courts/ca9/\"}",
+  "expectTitleIncludes": "Ninth Circuit",
+  "expectMarkdownIncludes": [
+    "**Court ID**: `9`"
+  ]
+}

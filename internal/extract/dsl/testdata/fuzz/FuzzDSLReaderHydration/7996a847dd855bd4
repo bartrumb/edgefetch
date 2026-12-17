@@ -1,0 +1,2 @@
+go test fuzz v1
+string("<sCript id=\"__NEXT_DATA__\">{\"\":{\"\":{\"\":{\"\x00\"}}}}</sCript>")

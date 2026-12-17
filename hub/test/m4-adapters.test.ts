@@ -1,3 +1,4 @@
+import { withNodeRobots } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -11,12 +12,12 @@ import search0001Sql from '../migrations/search/0001_fts.sql';
 import { handleAdminRoute } from '../src/admin';
 import { AgentHubEngine, createMemoryCooldownStore, MAX_CALL_UTF8_BYTES, type HubSocketLike } from '../src/agent-hub';
 import { startOrExecuteAgentCall } from '../src/agent-runner';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { recoverSsrHydrationContent } from '../src/extractors/framework-hydration';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { checkUnboundedTwinEndpointGuard } from '../src/extractors/twin-companions';
-import hubWorker from '../src/index';
+import hubWorker from './helpers/worker-with-node';
 import { executeIngestPipeline, sha256HexString, writeJobManifestToR2 } from '../src/ingest';
 import {
   createCrawlJob,
@@ -55,9 +56,11 @@ import {
   r2PrivateScrapeCacheKey,
   SCRAPE_PIPELINE_VERSION,
 } from '../src/storage';
+import { buildCrawlChildSpans } from '../src/otel';
 import { tryFetchWaybackSnapshot } from '../src/waf';
 import {
   acquireIsolateByteBudget,
+  callCoreWasm,
   MAX_ISOLATE_IN_FLIGHT_BYTES,
   MAX_WASM_INPUT_BYTES,
   resetIsolateBudgetForTests,
@@ -85,7 +88,7 @@ function okExtractReply(url: string, contentType: string, body: string, finalUrl
 }
 
 test('M4-1: All 10 new M4 adapter IDs registered and allowlisted in telemetry', () => {
-  const registeredIds = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registeredIds = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   const expected = [
     'ukg-paylocity-dover',
     'nhtsa-vpic-recalls',
@@ -100,7 +103,7 @@ test('M4-1: All 10 new M4 adapter IDs registered and allowlisted in telemetry', 
   ];
   for (const id of expected) {
     assert.ok(registeredIds.has(id), `missing M4 declarative adapter: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `missing telemetry ID: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `missing telemetry ID: ${id}`);
   }
 });
 
@@ -182,6 +185,90 @@ test('M4-2: Workday CXS 422 (with query/offset) and 500 JSON fast-exit as 404 no
   });
   assert.notEqual(cf422.status, 404);
   assert.ok(html422Calls >= 1);
+});
+
+test('M4-2b: a Workday unknown-site 422 without the S-code envelope (or with an empty body) is a definitive not_found: one fetch, no HTML fallback', async () => {
+  for (const [label, body] of [
+    ['json without case id', JSON.stringify({ errorCode: 'HTTP_422', httpStatus: 422, message: 'Unprocessable Entity' })],
+    ['empty body', ''],
+  ] as const) {
+    resetIsolateBudgetForTests();
+    const fetched: string[] = [];
+    const res = await executeScrapeCall({
+      payload: { url: 'https://synthco.wd5.myworkdayjobs.com/SYNTHCOExternalCareerSite', discoverLlmsTxt: false },
+      env: {},
+      executeHubFetch: async (_target, rawCall) => {
+        const req0 = (JSON.parse(rawCall) as { requests: Array<{ url: string }> }).requests[0]!;
+        fetched.push(req0.url);
+        return {
+          status: 200,
+          via: 'container',
+          bodyText: JSON.stringify({
+            results: [
+              {
+                id: 'ats-workday-board',
+                url: req0.url,
+                finalUrl: req0.url,
+                status: 422,
+                outcome: 'error',
+                contentType: 'application/json',
+                body,
+              },
+            ],
+          }),
+        };
+      },
+    });
+    assert.equal(res.status, 404, `${label}: ${JSON.stringify(res.body).slice(0, 300)}`);
+    assert.equal(res.body.outcome, 'not_found', label);
+    assert.equal(res.body.retryable, false, label);
+    assert.equal(res.body.upstreamStatus, 422, label);
+    assert.deepEqual(
+      fetched,
+      ['https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/SYNTHCOExternalCareerSite/jobs'],
+      `${label}: only the CXS API is asked; the HTML board page is never fetched`,
+    );
+  }
+});
+
+test('M4-2c: fetch spans record a Workday unknown-site 422 as not_found (non-error) only through the Go expected-miss check', () => {
+  const replyText = JSON.stringify({
+    results: [
+      {
+        id: 'ats-workday-board',
+        url: 'https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/External/jobs',
+        status: 422,
+        outcome: 'error',
+        contentType: 'application/json',
+        body: JSON.stringify({ errorCode: 'S17', errorCaseId: 'case-9', httpStatus: 422 }),
+      },
+      {
+        id: 'ats-workday-board-waf',
+        url: 'https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/Careers/jobs',
+        status: 422,
+        outcome: 'error',
+        contentType: 'text/html',
+        body: '<html><title>Access denied</title></html>',
+      },
+    ],
+  });
+  const isExpectedMiss = (it: { status: number; contentType: string; body: string }) =>
+    callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
+      kind: 'workday_definitive_miss',
+      specId: 'workday-board',
+      status: it.status,
+      contentType: it.contentType,
+      body: it.body,
+    }).ok;
+  const base = { traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'container', endTimeMs: Date.now(), replyText };
+  const [miss, waf] = buildCrawlChildSpans({ ...base, isExpectedMiss });
+  assert.equal(miss!.statusOk, true);
+  assert.equal(miss!.attributes?.['crawler.outcome'], 'not_found');
+  assert.equal(miss!.attributes?.['edgefetch.expected_miss'], true);
+  assert.equal(waf!.statusOk, false, 'a WAF-looking 422 stays an error span');
+  assert.equal(waf!.attributes?.['crawler.outcome'], 'error');
+  const [plain] = buildCrawlChildSpans(base);
+  assert.equal(plain!.statusOk, false, 'without the check (non-Workday sources) a 422 stays an error span');
 });
 
 test('M4-3: api.nhtsa.gov 403 reuses twinFetchRes without duplicate request; F06.T2.1 warns on primaryBodyOmitted/truncated', async () => {
@@ -3455,8 +3542,22 @@ test('M4-12: Iteration 8 verifier fixes (OCR headers, early-return visibility, r
   assertNoXss('ytScrape.text', String(ytScrapeRes.body.text ?? ''));
   assert.ok(String(ytScrapeRes.body.text).includes('Cool Video'));
 
-  const shimanoRscHtml = `<!doctype html><html><body><div id="__next"><div>Loading...</div></div><script>self.__next_f.push([1,"1:[\\"$\\",\\"$L1\\",null,{\\"meta\\":{\\"foo\\":1},\\"TableSpecContents\\":[{\\"categoryName\\":\\"<script>alert(1)</script>Drive\\",\\"specs\\":[{\\"specName\\":\\"<img src=x onerror=alert(1)>Torque\\",\\"specValue\\":\\"<svg onload=alert(1)>85 Nm\\"}]}]},BROKEN_TAIL\\n"])</script></body></html>`;
+  // A literal `</script>` ends the script in every browser, so Next.js writes `<` as \u003c in this payload. The raw page
+  // is not a working page, but nothing unsafe may come out of it either.
+  const shimanoRawHtml = `<!doctype html><html><body><div id="__next"><div>Loading...</div></div><script>self.__next_f.push([1,"1:[\\"$\\",\\"$L1\\",null,{\\"meta\\":{\\"foo\\":1},\\"TableSpecContents\\":[{\\"categoryName\\":\\"<script>alert(1)</script>Drive\\",\\"specs\\":[{\\"specName\\":\\"<img src=x onerror=alert(1)>Torque\\",\\"specValue\\":\\"<svg onload=alert(1)>85 Nm\\"}]}]},BROKEN_TAIL\\n"])</script></body></html>`;
+  const shimanoRscHtml = shimanoRawHtml
+    .replace('<script>alert(1)</script>Drive', '\\u003cscript>alert(1)\\u003c/script>Drive')
+    .replace('<img', '\\u003cimg')
+    .replace('<svg', '\\u003csvg');
   const shimanoUrl = 'https://productinfo.shimano.com/en/product/DU-EP801';
+  const shimanoRawRes = await executeScrapeCall({
+    payload: { url: shimanoUrl, formats: ['markdown', 'text'], discoverLlmsTxt: false },
+    env,
+    executeHubFetch: async () => okReply(shimanoUrl, 'text/html; charset=utf-8', shimanoRawHtml),
+  });
+  assert.equal(shimanoRawRes.status, 200);
+  assertNoXss('shimano raw page', String(shimanoRawRes.body.markdown ?? '') + String(shimanoRawRes.body.text ?? ''));
+  assertNoXss('shimano raw page records', JSON.stringify(shimanoRawRes.body.records ?? []));
   const shimanoRes = await executeScrapeCall({
     payload: { url: shimanoUrl, discoverLlmsTxt: false },
     env,
@@ -3956,13 +4057,13 @@ test('M4-15: all status 200 body.text paths neutralize HTML/Markdown XSS while p
   const spaRes = await executeScrapeCall({
     payload: { url: spaUrl, formats: ['markdown', 'text'], spaFallback: 'crawl4ai', discoverLlmsTxt: false },
     env: spaEnv,
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 200,
       via: 'agent:test',
       bodyText: JSON.stringify({
         results: [{ id: 'r1', url: spaUrl, finalUrl: spaUrl, status: 500, outcome: 'error', problem: 'timeout' }],
       }),
-    }),
+    })),
   });
   assert.equal(spaRes.body.renderedVia, 'crawl4ai');
   assertSafeText('formatExternalSpaResponse', spaRes);
@@ -6163,7 +6264,10 @@ test('TS-1..TS-5 & TS-7: UTF-8 binary check, bad_json rejection, privacy headers
       }),
     }),
   });
-  assert.equal(wdRedirectRes.status, 422);
+  // The same-tenant cluster shift is trusted, so the CXS 422 JSON answer is Workday's definitive miss (Go:
+  // jobs.IsWorkdayDefinitiveMiss accepts any non-WAF JSON 422): fast-exit as not_found instead of re-fetching the HTML.
+  assert.equal(wdRedirectRes.status, 404);
+  assert.equal(wdRedirectRes.body.upstreamStatus, 422);
 
   // TS-5: parsers: [] on non-PDF text/html with formats:['markdown'] & checkPromptInjection:true must extract markdown and reject injection (never return rawBase64 200).
   const injWithEmptyParsers = await executeScrapeCall({
@@ -6425,11 +6529,11 @@ test('R2-TS-1..R2-TS-8: Prompt injection >4 MiB & SPA fallback, /v1/extract twin
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
     },
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 503,
       via: 'hub',
       bodyText: JSON.stringify({ error: 'browser_worker_required', message: 'no browser node' }),
-    }),
+    })),
   });
   assert.equal(spaInjectedRes.status, 403, 'SPA fallback with prompt injection must return 403');
   assert.equal((spaInjectedRes.body as { error?: string }).error, 'SCRAPE_PROMPT_INJECTION_DETECTED');
@@ -7859,7 +7963,7 @@ test('M4-26: R6-TS-1..R6-TS-4 owner private crawl/search isolation, external SPA
     payload: { url: 'https://r6spa.example.com/app', renderMode: 'always', spaFallback: 'crawl4ai', discoverLlmsTxt: false },
     env: { CRAWL4AI_API_URL: 'https://crawl4ai.test', SPA_FALLBACK_FETCH: spaFetchMock },
     selfHost: 'hub.example.com',
-    executeHubFetch: async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'browser_worker_required' }) }),
+    executeHubFetch: withNodeRobots(async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'browser_worker_required' }) })),
   });
   assert.equal(scrapeSpaFail.status, 200);
   assert.equal((scrapeSpaFail.body as { finalUrl?: string }).finalUrl, 'https://r6spa.example.com/app');
@@ -7880,7 +7984,7 @@ test('M4-26: R6-TS-1..R6-TS-4 owner private crawl/search isolation, external SPA
     payload: { urls: ['https://r6spa.example.com/app'], spaFallback: 'crawl4ai' },
     env: { CRAWL4AI_API_URL: 'https://crawl4ai.test', SPA_FALLBACK_FETCH: spaFetchMock },
     selfHost: 'hub.example.com',
-    executeHubFetch: async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'browser_worker_required' }) }),
+    executeHubFetch: withNodeRobots(async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'browser_worker_required' }) })),
   });
   assert.equal(extractSpaFail.status, 200);
   const extFailR0 = (extractSpaFail.body as { results?: Array<{ url?: string; finalUrl?: string; redirected?: boolean }> }).results?.[0];

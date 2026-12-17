@@ -5,7 +5,7 @@ Extracts commercetools, Elastic Path, Kibo/Mozu, and Optimizely Configured Comme
 
 - **ID:** `headless-commerce`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.bang-olufsen.com`, `www.guestsupply.com`
@@ -19,11 +19,13 @@ Extracts commercetools, Elastic Path, Kibo/Mozu, and Optimizely Configured Comme
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `headless-commerce` | `*` | `legacy/headless_commerce_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:html-select-all` — Multi-platform headless commerce HTML engine (Commercetools, Centra, Swell, Crystallize). |
+| `html` | `headless-commerce` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/next-state.json`](./fixtures/next-state.json)
+- [`fixtures/schema-variants.json`](./fixtures/schema-variants.json)
 
 ```bash
 npm --prefix hub run adapter:test -- headless-commerce

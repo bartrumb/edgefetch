@@ -1,0 +1,41 @@
+{
+  "adapterId": "civicclerk",
+  "mode": "html",
+  "inputUrl": "https://exampletown.portal.civicclerk.com/meetings/archive",
+  "mockPayload": "<!doctype html><html><head><title>Public Portal | CivicClerk</title></head><body><div id=\"root\"><h1>City Council Meeting Archive</h1><article><h2>Upcoming Meetings</h2><p>The council will consider the annual capital improvement plan, the downtown parking study, and two public hearings on residential zoning variances submitted this quarter.</p><table><tr><th>Meeting</th><th>Date</th></tr><tr><td>City Council</td><td>2026-12-10</td></tr></table><p><a href=\"/event/4101/files\">Agenda packet</a></p></article></div><footer>Powered by CivicClerk</footer></body></html>",
+  "expectTitleIncludes": "City Council Meeting Archive",
+  "expectMarkdownIncludes": [
+    "capital improvement plan"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Public Portal | CivicClerk</title><script src=\"/civicclerk/assets/index.js\"></script></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">civicclerk</div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-h1",
+      "payload": "<!doctype html><html><head><title>CivicClerk</title></head><body><h1>Public Portal</h1><article><p>The council will consider the annual capital improvement plan, the downtown parking study, and two public hearings on residential zoning variances submitted this quarter.</p></article></body></html>"
+    },
+    {
+      "name": "no-h1",
+      "payload": "<!doctype html><html><head><title>CivicClerk Meetings</title></head><body><article><p>The council will consider the annual capital improvement plan, the downtown parking study, and two public hearings on residential zoning variances submitted this quarter.</p></article></body></html>"
+    },
+    {
+      "name": "too-few-words",
+      "payload": "<!doctype html><html><head><title>CivicClerk</title></head><body><h1>Council Meetings</h1><article><p>No meetings scheduled.</p></article></body></html>"
+    }
+  ]
+}

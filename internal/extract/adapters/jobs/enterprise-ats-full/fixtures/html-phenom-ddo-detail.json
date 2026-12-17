@@ -1,0 +1,18 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://careers.phenom.com/us/en/job/FST-9/field-service-technician",
+  "mockPayload": "<!doctype html><html><head><title>Field Service Technician</title></head><body><header><nav><a href=\"/us/en/home\">Acme Robotics Careers home</a></nav></header><main><p>Explore this role at Acme Robotics and see how our field teams keep autonomous systems running for customers.</p></main><script>var phApp = phApp || {}; phApp.ddo = {\"jobDetail\": {\"data\": {\"job\": {\"title\": \"Field Service Technician\", \"companyName\": \"Acme Robotics\", \"type\": \"Full time\", \"postedDate\": \"2026-10-30T00:00:00.000+0000\", \"cityStateCountry\": \"Columbus, OH, United States\", \"description\": \"<p>Install and maintain <em>autonomous</em> picking cells at customer sites.</p>\"}}}}; phApp.lang = \"en_us\";</script></body></html>",
+  "expectTitleIncludes": "Field Service Technician",
+  "expectMarkdownIncludes": [
+    "Columbus, OH, United States",
+    "Full time"
+  ],
+  "negativeCases": [
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

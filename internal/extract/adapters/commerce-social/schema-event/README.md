@@ -5,7 +5,7 @@ Universal Schema.org Event JSON-LD extractor for venues, parks departments, club
 
 - **ID:** `schema-event`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `neworleanscitypark.org`, `events.stanford.edu`, `calendar.mit.edu`
@@ -19,7 +19,7 @@ Universal Schema.org Event JSON-LD extractor for venues, parks departments, club
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-event` | `*` | `legacy/schema_event_html` ([round2RunSchemaEvent](../../../round2_platforms_schema.go#L392-L486)) | `needs-code:complex-graph-or-state-machine` — Universal Schema.org Event graph walker handling nested Place/VirtualLocation/Offer arrays. |
+| `html` | `schema-event` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -1,0 +1,13 @@
+{
+  "adapterId": "mlb-statsapi",
+  "mode": "twin",
+  "inputUrl": "https://statsapi.mlb.com/api/v1/standings?leagueId=103,104&season=2024",
+  "expectedFetchUrl": "https://statsapi.mlb.com/api/v1/standings?leagueId=103,104&season=2024",
+  "mockPayload": "{\"records\":[{\"division\":{\"id\":203,\"name\":\"National League West\"},\"teamRecords\":[{\"team\":{\"id\":119,\"name\":\"Los Angeles Dodgers\"},\"wins\":98,\"losses\":64,\"winningPercentage\":\".605\",\"gamesBack\":\"-\"},{\"team\":{\"id\":135,\"name\":\"San Diego Padres\"},\"wins\":93,\"losses\":69,\"winningPercentage\":\".574\",\"gamesBack\":\"5.0\"}]}]}",
+  "expectTitleIncludes": "MLB Standings",
+  "expectMarkdownIncludes": [
+    "Los Angeles Dodgers",
+    "National League West",
+    ".605"
+  ]
+}

@@ -1,0 +1,46 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "School News \u0026 Announcements",
+      "markdown": "# School News \u0026 Announcements\n\n- **District / School**: World Compass Academy\n- **Platform**: Edlio\n- **Source**: https://www.worldcompassacademy.com/apps/news/\n\n## News \u0026 Feed Items\n\n- Science Fair Winners Announced Congratulations to all middle school STEM finalists.\n- [Science Fair Winners Announced](https://www.worldcompassacademy.com/apps/news/article/2041)\n\n## Content\n\nCongratulations to all middle school STEM finalists.",
+      "links": [
+        "https://www.worldcompassacademy.com/apps/news/article/2041"
+      ],
+      "records": [
+        {
+          "kind": "news-article",
+          "title": "Science Fair Winners Announced",
+          "url": "https://www.worldcompassacademy.com/apps/news/article/2041"
+        },
+        {
+          "kind": "link",
+          "title": "Science Fair Winners Announced",
+          "url": "https://www.worldcompassacademy.com/apps/news/article/2041"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

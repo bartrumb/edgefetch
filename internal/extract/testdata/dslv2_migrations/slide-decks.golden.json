@@ -1,0 +1,181 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Well, That's Weird",
+      "author": "Author One",
+      "markdown": "# Well, That's Weird\n\n- **Author**: Author One\n- **Author URL**: https://speakerdeck.com/csswizardry\n- **Provider**: Speaker Deck\n- **Dimensions**: 710x399\n- **Aspect Ratio**: 1.77777777777778\n- **Player Embed**: https://speakerdeck.com/player/27772377d56343e2b0d84610366c9632",
+      "links": [
+        "https://speakerdeck.com/csswizardry/well-thats-weird",
+        "https://speakerdeck.com/csswizardry",
+        "https://speakerdeck.com/player/27772377d56343e2b0d84610366c9632"
+      ],
+      "records": [
+        {
+          "author": "Author One",
+          "authorUrl": "https://speakerdeck.com/csswizardry",
+          "platform": "speakerdeck",
+          "playerUrl": "https://speakerdeck.com/player/27772377d56343e2b0d84610366c9632",
+          "source": "slide-decks",
+          "title": "Well, That's Weird"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-speakerdeck",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-oembed-json",
+    "ok": false
+  },
+  {
+    "fixture": "route-1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Well, that’s weird…",
+      "author": "Author One",
+      "markdown": "# Well, that’s weird…\n\n- **Author**: Author One\n- **Author URL**: https://speakerdeck.com/csswizardry\n- **Provider**: Speaker Deck\n- **Dimensions**: 710x399\n- **Aspect Ratio**: 1.7777777777777777\n- **Player Embed**: https://speakerdeck.com/player/887123d0eb01415f85e1fc69a19533e9",
+      "links": [
+        "https://speakerdeck.com/oembed.json?url=https%3A%2F%2Fspeakerdeck.com%2Fcsswizardry%2Fwell-thats-weird",
+        "https://speakerdeck.com/csswizardry",
+        "https://speakerdeck.com/player/887123d0eb01415f85e1fc69a19533e9"
+      ],
+      "records": [
+        {
+          "author": "Author One",
+          "authorUrl": "https://speakerdeck.com/csswizardry",
+          "platform": "speakerdeck",
+          "playerUrl": "https://speakerdeck.com/player/887123d0eb01415f85e1fc69a19533e9",
+          "source": "slide-decks",
+          "title": "Well, that’s weird…"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "slideshare-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Distributed Edge Caching Architecture",
+      "description": "Practical patterns for tiered cache invalidation and request coalescing.",
+      "author": "edgearchitect",
+      "publishedTime": "2025-10-12",
+      "markdown": "# Distributed Edge Caching Architecture\n\n- **Author**: edgearchitect\n- **Total Slides**: 18\n- **Published**: 2025-10-12\n- **URL**: https://www.slideshare.net/slideshow/distributed-edge-caching-architecture/266100123\n\nPractical patterns for tiered cache invalidation and request coalescing.\n\n## Transcript\n\n- **Slide 1**: Slide 1: Distributed Edge Caching Architecture\n- **Slide 2**: Slide 2: Request Coalescing and Origin Shielding",
+      "links": [
+        "https://www.slideshare.net/slideshow/distributed-edge-caching-architecture/266100123"
+      ],
+      "records": [
+        {
+          "platform": "slideshare",
+          "slide": 1,
+          "source": "slide-decks",
+          "text": "Slide 1: Distributed Edge Caching Architecture"
+        },
+        {
+          "platform": "slideshare",
+          "slide": 2,
+          "source": "slide-decks",
+          "text": "Slide 2: Request Coalescing and Origin Shielding"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "slideshare-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "slideshare-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "slideshare-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "slideshare-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "speakerdeck-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Fast by Default",
+      "description": "Core Web Vitals and network waterfall optimization patterns.",
+      "markdown": "# Fast by Default\n\n- **oEmbed**: https://speakerdeck.com/oembed.json?url=https%3A%2F%2Fspeakerdeck.com%2Fcsswizardry%2Ffast-by-default\n- **URL**: https://speakerdeck.com/csswizardry/fast-by-default\n\nCore Web Vitals and network waterfall optimization patterns.\n\n## Transcript\n\n- **Slide 1**: Critical rendering path fundamentals\n- **Slide 2**: Eliminating render-blocking stylesheets",
+      "links": [
+        "https://speakerdeck.com/csswizardry/fast-by-default",
+        "https://speakerdeck.com/oembed.json?url=https%3A%2F%2Fspeakerdeck.com%2Fcsswizardry%2Ffast-by-default"
+      ],
+      "records": [
+        {
+          "platform": "speakerdeck",
+          "slide": 1,
+          "source": "slide-decks",
+          "text": "Critical rendering path fundamentals"
+        },
+        {
+          "platform": "speakerdeck",
+          "slide": 2,
+          "source": "slide-decks",
+          "text": "Eliminating render-blocking stylesheets"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "speakerdeck-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "speakerdeck-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "speakerdeck-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "speakerdeck-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

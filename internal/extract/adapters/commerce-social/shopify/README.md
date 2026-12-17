@@ -5,7 +5,7 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 
 - **ID:** `shopify`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `*.myshopify.com`
@@ -19,15 +19,30 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `shopify-catalog-page` | equals: `/products.json` \| `/collections/{col}/products.json` | `legacy/shopify_catalog_page` ([formatCommerceTwinGo[case:shopify_catalog_page]](../../../declarative.go#L6051-L6098)) | Migrate me: `needs-primitive:date-format` — Shared multi-platform internal/catalog Shopify pagination and variant normalization engine. |
-| `twin` | `shopify` | scan: `{handle}` | `legacy/shopify_product_js` ([formatCommerceTwinGo[case:shopify_product_js]](../../../declarative.go#L5947-L6049)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog Shopify .js cents-price and variant matrix normalization engine. |
-| `twin` | `shopify` | scan: `{handle}` \| hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, scan: `{handle}` | `legacy/shopify_product` ([formatCommerceTwinGo[case:shopify_product]](../../../declarative.go#L5947-L6049)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog Shopify product JSON normalization and variant matrix engine. |
-| `twin` | `shopify` | hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, `/collections/{handle}` | `legacy/shopify_catalog_page` ([formatCommerceTwinGo[case:shopify_catalog_page]](../../../declarative.go#L6051-L6098)) | Migrate me: `needs-primitive:date-format` — Shared multi-platform internal/catalog Shopify pagination and variant normalization engine. |
-| `html` | `shopify` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L3137-L3462)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
+| `twin` | `shopify-catalog-page` | equals: `/products.json` \| `/collections/{col}/products.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `shopify` | scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `shopify` | scan: `{handle}` \| hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `shopify` | hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, `/collections/{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `shopify` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/collection.json`](./fixtures/collection.json)
+- [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-js.json`](./fixtures/product-js.json)
+- [`fixtures/product-json.json`](./fixtures/product-json.json)
+- [`fixtures/product-page-aggregate-offer.json`](./fixtures/product-page-aggregate-offer.json)
+- [`fixtures/product-page-analytics-data.json`](./fixtures/product-page-analytics-data.json)
+- [`fixtures/product-page-analytics-single.json`](./fixtures/product-page-analytics-single.json)
+- [`fixtures/product-page-analytics-with-schema-variants.json`](./fixtures/product-page-analytics-with-schema-variants.json)
+- [`fixtures/product-page-decimal-prices.json`](./fixtures/product-page-decimal-prices.json)
+- [`fixtures/product-page-feed-json.json`](./fixtures/product-page-feed-json.json)
+- [`fixtures/product-page-microdata.json`](./fixtures/product-page-microdata.json)
+- [`fixtures/product-page-offer-spellings.json`](./fixtures/product-page-offer-spellings.json)
+- [`fixtures/product-page-schema-offers.json`](./fixtures/product-page-schema-offers.json)
+- [`fixtures/product-page-stock-from-aggregate-offer.json`](./fixtures/product-page-stock-from-aggregate-offer.json)
+- [`fixtures/product-page-stock-from-schema-variants.json`](./fixtures/product-page-stock-from-schema-variants.json)
+- [`fixtures/product-page-theme-json.json`](./fixtures/product-page-theme-json.json)
 
 ```bash
 npm --prefix hub run adapter:test -- shopify

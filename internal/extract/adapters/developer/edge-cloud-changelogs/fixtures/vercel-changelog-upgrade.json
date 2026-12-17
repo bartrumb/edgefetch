@@ -1,0 +1,13 @@
+{
+  "adapterId": "edge-cloud-changelogs",
+  "mode": "twin",
+  "inputUrl": "https://vercel.com/changelog",
+  "expectedFetchUrl": "https://vercel.com/atom",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Vercel Platform Changelog</title><link rel=\"self\" href=\"https://vercel.com/atom\"/><entry><title>Skew Protection Default Enabled</title><link rel=\"alternate\" href=\"https://vercel.com/changelog/skew-protection\"/><updated>2026-11-14T10:15:00Z</updated><content type=\"html\">&lt;p&gt;Automatic version pinning across deployments.&lt;/p&gt;</content></entry></feed>",
+  "expectTitleIncludes": "Vercel Platform Changelog",
+  "expectMarkdownIncludes": [
+    "Vercel Platform Changelog",
+    "Skew Protection Default Enabled",
+    "2026-11-14T10:15:00Z"
+  ]
+}

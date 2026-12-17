@@ -1,0 +1,232 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "S-Works Tarmac SL9",
+      "description": "Race-bred carbon road bike with SRAM RED AXS wireless shifting.",
+      "markdown": "# S-Works Tarmac SL9\n\n- **Brand**: Specialized\n- **SKU**: `4293533`\n- **Price**: 13999.99 USD\n\nRace-bred carbon road bike with SRAM RED AXS wireless shifting.\n\n## Technical Specifications\n\n| Specification | Value |\n| --- | --- |\n| Frame | S-Works Tarmac SL9 FACT 12r Carbon, Rider First Engineered, Win Tunnel Engineered |\n| Rear Derailleur | SRAM RED AXS E1, 12-speed |\n| Crankset | SRAM RED AXS E1 with Quarq Power Meter, 50/37 |\n\n## Geometry\n\n| Measurement | 52 | 54 | 56 |\n| --- | --- | --- | --- |\n| Stack | 517 | 534 | 555 |\n| Reach | 380 | 387 | 395 |\n\n## Manuals \u0026 Downloads\n\n- [Tarmac SL9 User Manual](https://media.specialized.com/support/collateral/tarmac-sl9-manual.pdf)",
+      "links": [
+        "https://media.specialized.com/support/collateral/tarmac-sl9-manual.pdf",
+        "https://www.specialized.com/us/en/s-works-tarmac-sl9-sram-red-axs/p/4293533"
+      ],
+      "records": [
+        {
+          "brand": "Specialized",
+          "currency": "USD",
+          "price": "13999.99",
+          "sku": "4293533",
+          "title": "S-Works Tarmac SL9",
+          "type": "product",
+          "url": "https://www.specialized.com/us/en/s-works-tarmac-sl9-sram-red-axs/p/4293533"
+        },
+        {
+          "category": "Frameset",
+          "name": "Frame",
+          "type": "spec",
+          "value": "S-Works Tarmac SL9 FACT 12r Carbon, Rider First Engineered, Win Tunnel Engineered"
+        },
+        {
+          "category": "Drivetrain",
+          "name": "Rear Derailleur",
+          "type": "spec",
+          "value": "SRAM RED AXS E1, 12-speed"
+        },
+        {
+          "category": "Drivetrain",
+          "name": "Crankset",
+          "type": "spec",
+          "value": "SRAM RED AXS E1 with Quarq Power Meter, 50/37"
+        }
+      ],
+      "total": 4,
+      "returned": 4,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-no-currency-named.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Trail Comp",
+      "markdown": "# Lumo Trail Comp\n\n- **Brand**: Specialized\n- **SKU**: `900123`\n- **Price**: 1999.00",
+      "links": [
+        "https://www.specialized.com/xx/en/lumo-trail-comp/p/900123"
+      ],
+      "records": [
+        {
+          "brand": "Specialized",
+          "price": "1999.00",
+          "sku": "900123",
+          "title": "Lumo Trail Comp",
+          "type": "product",
+          "url": "https://www.specialized.com/xx/en/lumo-trail-comp/p/900123"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "product-no-currency-named.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-no-currency-named.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-no-currency-named.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-plain-table-and-state-currency.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Trail Comp",
+      "markdown": "# Lumo Trail Comp\n\n- **Brand**: Specialized\n- **SKU**: `900123`\n- **Price**: 3250.50 GBP\n\n## Technical Specifications\n\n| Specification | Value |\n| --- | --- |\n| Travel | 140 mm |\n| Seatpost | Dropper |\n| Weight | 13.9 kg |\n| Colour | Black |",
+      "links": [
+        "https://www.specialized.com/gb/en/lumo-trail-comp/p/900123"
+      ],
+      "records": [
+        {
+          "brand": "Specialized",
+          "currency": "GBP",
+          "price": "3250.50",
+          "sku": "900123",
+          "title": "Lumo Trail Comp",
+          "type": "product",
+          "url": "https://www.specialized.com/gb/en/lumo-trail-comp/p/900123"
+        },
+        {
+          "name": "Travel",
+          "type": "spec",
+          "value": "140 mm"
+        },
+        {
+          "name": "Seatpost",
+          "type": "spec",
+          "value": "Dropper"
+        },
+        {
+          "name": "Weight",
+          "type": "spec",
+          "value": "13.9 kg"
+        },
+        {
+          "name": "Colour",
+          "type": "spec",
+          "value": "Black"
+        }
+      ],
+      "total": 5,
+      "returned": 5,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "product-plain-table-and-state-currency.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-plain-table-and-state-currency.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-plain-table-and-state-currency.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema-price-and-groups.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Trail Comp",
+      "description": "Trail bike with 140 mm of travel.",
+      "markdown": "# Lumo Trail Comp\n\n- **Brand**: Specialized\n- **SKU**: `900123`\n- **Price**: 4299.00 EUR\n- **Availability**: OutOfStock\n\nTrail bike with 140 mm of travel.\n\n## Technical Specifications\n\n| Specification | Value |\n| --- | --- |\n| Frame | M5 alloy |\n| Fork | Air spring, 140 mm |\n| Front Tire | 29 x 2.3 |\n\n## Geometry\n\n| Size | S | M |\n| --- | --- | --- |\n| Stack | 600 | 615 |\n| Reach | 430 | - |\n\n## Manuals \u0026 Downloads\n\n- [Owner Manual](https://www.specialized.com/manuals/lumo%20trail.pdf)\n- [Fork Manual](https://media.example.com/fork.pdf)",
+      "links": [
+        "https://www.specialized.com/manuals/lumo%20trail.pdf",
+        "https://media.example.com/fork.pdf",
+        "https://www.specialized.com/nl/nl/lumo-trail-comp/p/900123"
+      ],
+      "records": [
+        {
+          "availability": "OutOfStock",
+          "brand": "Specialized",
+          "currency": "EUR",
+          "price": "4299.00",
+          "sku": "900123",
+          "title": "Lumo Trail Comp",
+          "type": "product",
+          "url": "https://www.specialized.com/nl/nl/lumo-trail-comp/p/900123"
+        },
+        {
+          "category": "Frameset",
+          "name": "Frame",
+          "type": "spec",
+          "value": "M5 alloy"
+        },
+        {
+          "category": "Frameset",
+          "name": "Fork",
+          "type": "spec",
+          "value": "Air spring, 140 mm"
+        },
+        {
+          "category": "Wheels",
+          "name": "Front Tire",
+          "type": "spec",
+          "value": "29 x 2.3"
+        }
+      ],
+      "total": 4,
+      "returned": 4,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "product-schema-price-and-groups.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema-price-and-groups.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema-price-and-groups.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

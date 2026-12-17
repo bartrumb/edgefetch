@@ -1,0 +1,152 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The New Vimeo Player (You Know, For Videos)",
+      "description": "The new Vimeo player is built for speed and clean playback.",
+      "author": "Vimeo",
+      "publishedTime": "2013-10-15 11:00:00",
+      "markdown": "# The New Vimeo Player (You Know, For Videos)\n\n- **Video ID**: `76979871`\n- **Author**: Vimeo\n- **Duration**: 1:02\n- **Uploaded**: 2013-10-15 11:00:00\n- **URL**: https://vimeo.com/76979871\n\nThe new Vimeo player is built for speed and clean playback.",
+      "links": [
+        "https://vimeo.com/76979871",
+        "https://vimeo.com/staff"
+      ],
+      "records": [
+        {
+          "author": "Vimeo",
+          "duration": "1:02",
+          "publishedAt": "2013-10-15 11:00:00",
+          "source": "vimeo",
+          "title": "The New Vimeo Player (You Know, For Videos)",
+          "url": "https://vimeo.com/76979871",
+          "videoId": "76979871"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Mountain Light Time-Lapse",
+      "description": "4K alpine twilight time-lapse filmed across the Dolomites.",
+      "author": "Alpine Studio",
+      "publishedTime": "2026-09-14T18:00:00Z",
+      "markdown": "# Mountain Light Time-Lapse\n\n- **Author**: Alpine Studio\n- **Duration**: PT3M42S\n- **Published**: 2026-09-14T18:00:00Z\n- **Media URL**: https://player.vimeo.com/video/76979871\n\n4K alpine twilight time-lapse filmed across the Dolomites.",
+      "links": [
+        "https://player.vimeo.com/video/76979871"
+      ],
+      "records": [
+        {
+          "source": "vimeo",
+          "title": "Mountain Light Time-Lapse",
+          "url": "https://vimeo.com/channels/staffpicks/76979871"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "route-0.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The New Vimeo Player (You Know, For Videos)",
+      "description": "It may look (mostly) the same on the surface, but under the hood we totally rebuilt our player. Here’s a quick rundown of some of the coolest new features: • Lightning fast playback • Redesigned Share screen • Closed caption and subtitle compatible • HTML5 by default • Purchase-from-player functiona",
+      "author": "Vimeo",
+      "publishedTime": "2013-10-15 14:08:29",
+      "markdown": "# The New Vimeo Player (You Know, For Videos)\n\n- **Video ID**: `76979871`\n- **Author**: Vimeo\n- **Duration**: 1:02\n- **Uploaded**: 2013-10-15 14:08:29\n- **URL**: https://vimeo.com/76979871\n\nIt may look (mostly) the same on the surface, but under the hood we totally rebuilt our player. Here’s a quick rundown of some of the coolest new features: • Lightning fast playback • Redesigned Share screen • Closed caption and subtitle compatible • HTML5 by default • Purchase-from-player functionality for embedded Vimeo On Demand trailers • More responsive than ever (go ahead, resize it, we dare you!!!) We’re really proud of these updates. So proud that we made a spiffy new page to showcase all the reasons why we have the best video player in the galaxy. Check it out here: http://vimeo.com/player In short, this is a player that even haters can love.",
+      "links": [
+        "https://vimeo.com/76979871",
+        "https://vimeo.com/staff"
+      ],
+      "records": [
+        {
+          "author": "Vimeo",
+          "duration": "1:02",
+          "publishedAt": "2013-10-15 14:08:29",
+          "source": "vimeo",
+          "title": "The New Vimeo Player (You Know, For Videos)",
+          "url": "https://vimeo.com/76979871",
+          "videoId": "76979871"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "route-2.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The New Vimeo Player (You Know, For Videos)",
+      "description": "It may look (mostly) the same on the surface, but under the hood we totally rebuilt our player. Here’s a quick rundown of some of the coolest new features: • Lightning fast playback • Redesigned Share screen • Closed caption and subtitle compatible • HTML5 by default • Purchase-from-player functiona",
+      "author": "Vimeo",
+      "publishedTime": "2013-10-15 14:08:29",
+      "markdown": "# The New Vimeo Player (You Know, For Videos)\n\n- **Video ID**: `76979871`\n- **Author**: Vimeo\n- **Duration**: 1:02\n- **Uploaded**: 2013-10-15 14:08:29\n- **URL**: https://vimeo.com/76979871\n\nIt may look (mostly) the same on the surface, but under the hood we totally rebuilt our player. Here’s a quick rundown of some of the coolest new features: • Lightning fast playback • Redesigned Share screen • Closed caption and subtitle compatible • HTML5 by default • Purchase-from-player functionality for embedded Vimeo On Demand trailers • More responsive than ever (go ahead, resize it, we dare you!!!) We’re really proud of these updates. So proud that we made a spiffy new page to showcase all the reasons why we have the best video player in the galaxy. Check it out here: http://vimeo.com/player In short, this is a player that even haters can love.",
+      "links": [
+        "https://vimeo.com/76979871",
+        "https://vimeo.com/staff"
+      ],
+      "records": [
+        {
+          "author": "Vimeo",
+          "duration": "1:02",
+          "publishedAt": "2013-10-15 14:08:29",
+          "source": "vimeo",
+          "title": "The New Vimeo Player (You Know, For Videos)",
+          "url": "https://vimeo.com/76979871",
+          "videoId": "76979871"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

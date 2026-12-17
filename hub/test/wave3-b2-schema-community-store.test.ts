@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
@@ -30,7 +30,7 @@ test('Wave 3 B2 Integration: All 37 adapter telemetry IDs and cross-category alp
   assert.equal(allB2Ids.length, 37, 'Batch B2 must cover all 37 adapters (#234-#270)');
 
   for (const id of allB2Ids) {
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds(): ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,

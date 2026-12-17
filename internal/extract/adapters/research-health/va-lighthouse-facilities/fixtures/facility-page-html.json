@@ -1,0 +1,29 @@
+{
+  "adapterId": "va-lighthouse-facilities",
+  "mode": "html",
+  "inputUrl": "https://www.va.gov/austin-health-care/locations/austin-va-clinic/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Austin VA Clinic | Veterans Affairs</title><meta property=\"og:title\" content=\"Austin VA Clinic | Veterans Affairs\"></head><body><header><a href=\"/\">VA.gov home</a></header><main><h1>Austin VA Clinic</h1><p>The Austin VA Clinic offers primary care, mental health care, and specialty services for Veterans in Central Texas.</p><h2>Location and contact information</h2><p>7901 Metropolis Drive, Austin, TX 78744</p><h2>Hours</h2><ul><li>Monday to Friday: 8:00 a.m. to 4:30 p.m.</li><li>Saturday and Sunday: Closed</li></ul></main><footer><p>U.S. Department of Veterans Affairs</p></footer></body></html>",
+  "expectTitleIncludes": "Austin VA Clinic",
+  "expectMarkdownIncludes": [
+    "U.S. Department of Veterans Affairs",
+    "7901 Metropolis Drive",
+    "Saturday and Sunday: Closed"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | Veterans Affairs</title></head><body><h1>Sorry - we can't find that page</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Scheduled maintenance</h1><p>VA.gov is down for maintenance.</p></body></html>"
+    },
+    {
+      "name": "react-shell",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Find VA locations | Veterans Affairs</title></head><body><div id=\"react-root\"></div><script src=\"/generated/facility-locator.entry.js\"></script></body></html>"
+    }
+  ]
+}

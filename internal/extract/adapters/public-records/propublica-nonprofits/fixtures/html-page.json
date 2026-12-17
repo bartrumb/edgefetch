@@ -1,0 +1,23 @@
+{
+  "adapterId": "propublica-nonprofits",
+  "mode": "html",
+  "inputUrl": "https://projects.propublica.org/nonprofits/organizations/123456789",
+  "mockPayload": "<!doctype html><html><head><title>Example Arts Council - Nonprofit Explorer - ProPublica</title><meta name=\"description\" content=\"Financial data from Form 990 filings for Example Arts Council.\"></head><body><main><h1>Example Arts Council</h1><dl><dt>EIN</dt><dd>12-3456789</dd><dt>Classification</dt><dd>Arts Council/Agency</dd><dt>Tax-exempt since</dt><dd>Jan. 1990</dd></dl><p>Nonprofit Explorer data come from IRS Form 990 filings and the IRS Business Master File.</p></main></body></html>",
+  "expectTitleIncludes": "Example Arts Council",
+  "expectMarkdownIncludes": [
+    "**classification**: Arts Council/Agency",
+    "Business Master File"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

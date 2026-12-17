@@ -5,7 +5,7 @@ Extracts public knowledge base articles and categories across Document360, Helpj
 
 - **ID:** `kb-platform-pack`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `docs.document360.com`, `help.helpjuice.com`, `support.knowledgeowl.com`
@@ -19,11 +19,14 @@ Extracts public knowledge base articles and categories across Document360, Helpj
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `kb-platform-pack` | `*` | `legacy/kb_platform_pack_html` ([runKBPlatformPackHTML](../../../wave2b_help_centers.go#L1411-L1707)) | Migrate me: `needs-primitive:html-select-all` — Unified multi-vendor KB HTML extractor (Document360, GitBook, ReadMe, KnowledgeOwl) with portal-wrapper soft-404 heuristics. |
+| `html` | `kb-platform-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/helpjuice-article.json`](./fixtures/helpjuice-article.json)
+- [`fixtures/knowledgeowl-article.json`](./fixtures/knowledgeowl-article.json)
+- [`fixtures/knowledgeowl-topic.json`](./fixtures/knowledgeowl-topic.json)
 
 ```bash
 npm --prefix hub run adapter:test -- kb-platform-pack

@@ -3,17 +3,1306 @@
 id: doe-osti
 name: DOE OSTI.GOV Technical Reports & Records
 category: research-health
-description: "Extracts U.S. Department of Energy scientific and technical records from www.osti.gov/api/v1/records (handling both top-level JSON arrays and objects) and /biblio/<id> HTML fallback."
+description: Extracts U.S. Department of Energy scientific and technical records from www.osti.gov/api/v1/records (handling both top-level JSON arrays and objects) and /biblio/<id> HTML fallback.
 domains:
   - www.osti.gov
   - osti.gov
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.osti.gov/api/v1/records/1800000"
-  - "https://www.osti.gov/api/v1/records?q=solar&rows=2"
-  - "https://www.osti.gov/biblio/1800000"
-
+  - https://www.osti.gov/api/v1/records/1800000
+  - https://www.osti.gov/api/v1/records?q=solar&rows=2
+  - https://www.osti.gov/biblio/1800000
+dsl: 2
+dslV2:
+  source:
+    kind: json
+    json:
+      wrapRootArrayAs: rootArr
+  guard:
+    requireVars:
+      - validCountPos
+    rejectStrictJsonError: true
+    rejectWhen:
+      - any:
+          - field: status
+            op: matches
+            value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+          - field: code
+            op: matches
+            value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+      - all:
+          - field: .
+            op: lenLte
+            num: 4
+          - any:
+              - fields:
+                  - message
+                  - detail
+                  - Message
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: matches
+                value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+  collections:
+    itemObjs:
+      arrayPaths:
+        - rootArr
+        - records
+        - .
+      asArray: true
+    validItems:
+      arrayPath: itemObjs
+      filter:
+        all:
+          - field: title
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
+  vars:
+    validOnes:
+      paths:
+        - itemObjs
+      join: ","
+      eachVars:
+        t:
+          paths:
+            - title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 280
+      each:
+        template: "1"
+        whenVars:
+          - t
+    validOnesJson:
+      template: "[{validOnes}]"
+      whenVars:
+        - validOnes
+    validCount:
+      coalesceVars:
+        - validOnesJson
+      steps:
+        - op: parseJson
+        - op: count
+      default: "0"
+    validCountPos:
+      coalesceVars:
+        - validCount
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 0
+    isSingle:
+      coalesceVars:
+        - validCount
+      steps:
+        - op: when
+          when:
+            op: equals
+            value: "1"
+          then: "1"
+          else: ""
+    isMulti:
+      coalesceVars:
+        - validCount
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 1
+          then: "1"
+          else: ""
+    retCount:
+      coalesceVars:
+        - validCount
+      steps:
+        - op: math
+          fn: min
+          args:
+            - .
+            - "25"
+        - op: toInt
+          mode: truncate
+    sTitle:
+      paths:
+        - validItems.0.title
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: plainField
+          maxChars: 280
+    sOstiId:
+      paths:
+        - validItems.0.osti_id
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: plainField
+          maxChars: 24
+    sDoiRaw:
+      paths:
+        - validItems.0.doi
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: trim
+    sDoi:
+      coalesceVars:
+        - sDoiRaw
+      steps:
+        - op: regex
+          mode: replace
+          pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+          to: ""
+        - op: trim
+        - op: regex
+          mode: match
+          pattern: ^10\.\d{4,9}/\S+$
+    sPdRaw:
+      paths:
+        - validItems.0.publication_date
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: trim
+    sPubDate:
+      coalesceVars:
+        - sPdRaw
+      steps:
+        - op: plainField
+          maxChars: 48
+        - op: regex
+          mode: replace
+          pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+          to: ${1}-0${2}-0${3}
+        - op: regex
+          mode: replace
+          pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+          to: ${1}-0${2}-${3}
+        - op: regex
+          mode: replace
+          pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+          to: ${1}-${2}-0${3}
+        - op: regex
+          mode: replace
+          pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+          to: ${1}-${2}-${3}
+        - op: regex
+          mode: replace
+          pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+          to: ${3}-0${1}-0${2}
+        - op: regex
+          mode: replace
+          pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+          to: ${3}-0${1}-${2}
+        - op: regex
+          mode: replace
+          pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+          to: ${3}-${1}-0${2}
+        - op: regex
+          mode: replace
+          pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+          to: ${3}-${1}-${2}
+        - op: regex
+          mode: replace
+          pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+          to: ${1}
+    sProdType:
+      paths:
+        - validItems.0.product_type
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: plainField
+          maxChars: 64
+    sJournal:
+      paths:
+        - validItems.0.journal_name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: plainField
+          maxChars: 140
+    sPublisher:
+      paths:
+        - validItems.0.publisher
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: plainField
+          maxChars: 140
+    sDesc:
+      paths:
+        - validItems.0.description
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: plainField
+          maxChars: 3500
+    sHasAuth:
+      lenOf: validItems.0.authors
+      pathTypes:
+        - array
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: when
+          when:
+            op: gt
+            num: 0
+    sAuthorsDisp:
+      paths:
+        - validItems.0.authors
+      limit: 12
+      join: "; "
+      eachVars:
+        v:
+          paths:
+            - _value
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: sHasAuth
+                op: exists
+            - op: plainField
+              maxChars: 180
+      each:
+        coalesceVars:
+          - v
+    sAuthorsTop4:
+      paths:
+        - validItems.0.authors
+      limit: 4
+      join: "; "
+      eachVars:
+        v:
+          paths:
+            - _value
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: sHasAuth
+                op: exists
+            - op: plainField
+              maxChars: 180
+      each:
+        coalesceVars:
+          - v
+    sHasRo:
+      lenOf: validItems.0.research_orgs
+      pathTypes:
+        - array
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: when
+          when:
+            op: gt
+            num: 0
+    sResearchOrgs:
+      paths:
+        - validItems.0.research_orgs
+      limit: 6
+      join: "; "
+      eachVars:
+        v:
+          paths:
+            - _value
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: sHasRo
+                op: exists
+            - op: plainField
+              maxChars: 180
+      each:
+        coalesceVars:
+          - v
+    sHasSo:
+      lenOf: validItems.0.sponsor_orgs
+      pathTypes:
+        - array
+      steps:
+        - op: when
+          when:
+            var: isSingle
+            op: exists
+        - op: when
+          when:
+            op: gt
+            num: 0
+    sSponsorOrgs:
+      paths:
+        - validItems.0.sponsor_orgs
+      limit: 6
+      join: "; "
+      eachVars:
+        v:
+          paths:
+            - _value
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: sHasSo
+                op: exists
+            - op: plainField
+              maxChars: 180
+      each:
+        coalesceVars:
+          - v
+    sDescCut:
+      coalesceVars:
+        - sDesc
+      sliceMax: 260
+    sDescCutT:
+      coalesceVars:
+        - sDescCut
+      steps:
+        - op: trim
+    sDescShort:
+      literal: "-"
+      steps:
+        - op: when
+          when:
+            var: sDescCut
+            op: equals
+            valueVar: sDesc
+          then: "{sDesc}"
+          else: "{sDescCutT}..."
+    sAuthorsMd:
+      coalesceVars:
+        - sAuthorsDisp
+      markdownFormatted: true
+    sProdTypeMd:
+      coalesceVars:
+        - sProdType
+      markdownFormatted: true
+    sJournalMd:
+      coalesceVars:
+        - sJournal
+      markdownFormatted: true
+    sPublisherMd:
+      coalesceVars:
+        - sPublisher
+      markdownFormatted: true
+    sPubDateMd:
+      coalesceVars:
+        - sPubDate
+      markdownFormatted: true
+    sRoMd:
+      coalesceVars:
+        - sResearchOrgs
+      markdownFormatted: true
+    sSoMd:
+      coalesceVars:
+        - sSponsorOrgs
+      markdownFormatted: true
+    sDescMd:
+      coalesceVars:
+        - sDesc
+      markdownFormatted: true
+    multiTitle:
+      literal: DOE OSTI Records
+      steps:
+        - op: when
+          when:
+            var: isMulti
+            op: exists
+    docTitle:
+      coalesceVars:
+        - multiTitle
+        - sTitle
+  emit:
+    titleTemplate: "{docTitle}"
+    descriptionVar: sDescShort
+    authorVar: sAuthorsTop4
+    publishedTimeVar: sPubDate
+    bullets:
+      - label: OSTI ID
+        template: "`{sOstiId}`"
+        whenVar: sOstiId
+      - label: Authors
+        template: "{sAuthorsMd}"
+        whenVar: sAuthorsDisp
+      - label: Product Type
+        template: "{sProdTypeMd}"
+        whenVar: sProdType
+      - label: Journal
+        template: "{sJournalMd}"
+        whenVar: sJournal
+      - label: Publisher
+        template: "{sPublisherMd}"
+        whenVar: sPublisher
+      - label: Published
+        template: "{sPubDateMd}"
+        whenVar: sPubDate
+      - label: DOI
+        template: "`{sDoi}`"
+        whenVar: sDoi
+      - label: Research Organizations
+        template: "{sRoMd}"
+        whenVar: sResearchOrgs
+      - label: Sponsoring Organizations
+        template: "{sSoMd}"
+        whenVar: sSponsorOrgs
+    sections:
+      - whenVar: isSingle
+        arrayPath: itemObjs
+        limit: 1
+        limitAfterRequire: true
+        requireItemVar: title
+        itemBlockTemplate: "{_none}"
+        collectLinkVars:
+          - biblioLink
+          - itemLinks
+          - doiUrl
+        itemVars:
+          _none:
+            literal: ""
+          hasLinks:
+            lenOf: links
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          itemLinks:
+            paths:
+              - links
+            join: |+
+              
+            eachVars:
+              isObj:
+                lenOf: .
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      var: hasLinks
+                      op: exists
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              u:
+                paths:
+                  - href
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)(\?|#|$)
+                    to: $1/$2
+                requireHttps: true
+            each:
+              coalesceVars:
+                - u
+          title:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 280
+          ostiId:
+            paths:
+              - osti_id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 24
+          doiRaw:
+            paths:
+              - doi
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          doi:
+            coalesceVars:
+              - doiRaw
+            steps:
+              - op: regex
+                mode: replace
+                pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+                to: ""
+              - op: trim
+              - op: regex
+                mode: match
+                pattern: ^10\.\d{4,9}/\S+$
+          pdRaw:
+            paths:
+              - publication_date
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pubDate:
+            coalesceVars:
+              - pdRaw
+            steps:
+              - op: plainField
+                maxChars: 48
+              - op: regex
+                mode: replace
+                pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+                to: ${1}-0${2}-0${3}
+              - op: regex
+                mode: replace
+                pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+                to: ${1}-0${2}-${3}
+              - op: regex
+                mode: replace
+                pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+                to: ${1}-${2}-0${3}
+              - op: regex
+                mode: replace
+                pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+                to: ${1}-${2}-${3}
+              - op: regex
+                mode: replace
+                pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+                to: ${3}-0${1}-0${2}
+              - op: regex
+                mode: replace
+                pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+                to: ${3}-0${1}-${2}
+              - op: regex
+                mode: replace
+                pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+                to: ${3}-${1}-0${2}
+              - op: regex
+                mode: replace
+                pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+                to: ${3}-${1}-${2}
+              - op: regex
+                mode: replace
+                pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+                to: ${1}
+          prodType:
+            paths:
+              - product_type
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          journal:
+            paths:
+              - journal_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 140
+          publisher:
+            paths:
+              - publisher
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 140
+          desc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 3500
+          hasAuth:
+            lenOf: authors
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          authorsNl:
+            paths:
+              - authors
+            limit: 12
+            join: |+
+              
+            eachVars:
+              v:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasAuth
+                      op: exists
+                  - op: plainField
+                    maxChars: 180
+            each:
+              coalesceVars:
+                - v
+          hasRo:
+            lenOf: research_orgs
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          roNl:
+            paths:
+              - research_orgs
+            limit: 6
+            join: |+
+              
+            eachVars:
+              v:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasRo
+                      op: exists
+                  - op: plainField
+                    maxChars: 180
+            each:
+              coalesceVars:
+                - v
+          hasSo:
+            lenOf: sponsor_orgs
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          soNl:
+            paths:
+              - sponsor_orgs
+            limit: 6
+            join: |+
+              
+            eachVars:
+              v:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasSo
+                      op: exists
+                  - op: plainField
+                    maxChars: 180
+            each:
+              coalesceVars:
+                - v
+          hasSubj:
+            lenOf: subjects
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          subjNl:
+            paths:
+              - subjects
+            limit: 6
+            join: |+
+              
+            eachVars:
+              v:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasSubj
+                      op: exists
+                  - op: plainField
+                    maxChars: 180
+            each:
+              coalesceVars:
+                - v
+          biblioUrl:
+            template: https://www.osti.gov/biblio/{ostiId}
+            whenVars:
+              - ostiId
+          biblioLink:
+            coalesceVars:
+              - biblioUrl
+            steps:
+              - op: replaceLiteral
+                from: " "
+                to: "%20"
+              - op: resolveUrl
+            requireHttps: true
+          doiUrl:
+            template: https://doi.org/{doi}
+            whenVars:
+              - doi
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+        recordFields:
+          source: doe-osti
+          title: "{title}"
+          ostiId: "{ostiId}"
+          doi: "{doi}"
+          publicationDate: "{pubDate}"
+          productType: "{prodType}"
+          journalName: "{journal}"
+          publisher: "{publisher}"
+          authors: "{authorsNl}"
+          researchOrgs: "{roNl}"
+          sponsorOrgs: "{soNl}"
+          subjects: "{subjNl}"
+          description: "{desc}"
+          url: "{biblioUrl}"
+        recordTypes:
+          authors:
+            type: array
+            sep: |+
+              
+          researchOrgs:
+            type: array
+            sep: |+
+              
+          sponsorOrgs:
+            type: array
+            sep: |+
+              
+          subjects:
+            type: array
+            sep: |+
+              
+      - heading: Abstract
+        whenVar: sDesc
+        textVar: sDescMd
+      - whenVar: isMulti
+        arrayPath: itemObjs
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: title
+        failIfEmptyRows: true
+        collectLinkVars:
+          - biblioLink
+          - itemLinks
+          - doiUrl
+        itemVars:
+          hasLinks:
+            lenOf: links
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          itemLinks:
+            paths:
+              - links
+            join: |+
+              
+            eachVars:
+              isObj:
+                lenOf: .
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      var: hasLinks
+                      op: exists
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              u:
+                paths:
+                  - href
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)(\?|#|$)
+                    to: $1/$2
+                requireHttps: true
+            each:
+              coalesceVars:
+                - u
+          title:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 280
+          ostiId:
+            paths:
+              - osti_id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 24
+          doiRaw:
+            paths:
+              - doi
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          doi:
+            coalesceVars:
+              - doiRaw
+            steps:
+              - op: regex
+                mode: replace
+                pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+                to: ""
+              - op: trim
+              - op: regex
+                mode: match
+                pattern: ^10\.\d{4,9}/\S+$
+          pdRaw:
+            paths:
+              - publication_date
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pubDate:
+            coalesceVars:
+              - pdRaw
+            steps:
+              - op: plainField
+                maxChars: 48
+              - op: regex
+                mode: replace
+                pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+                to: ${1}-0${2}-0${3}
+              - op: regex
+                mode: replace
+                pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+                to: ${1}-0${2}-${3}
+              - op: regex
+                mode: replace
+                pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+                to: ${1}-${2}-0${3}
+              - op: regex
+                mode: replace
+                pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+                to: ${1}-${2}-${3}
+              - op: regex
+                mode: replace
+                pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+                to: ${3}-0${1}-0${2}
+              - op: regex
+                mode: replace
+                pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+                to: ${3}-0${1}-${2}
+              - op: regex
+                mode: replace
+                pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+                to: ${3}-${1}-0${2}
+              - op: regex
+                mode: replace
+                pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+                to: ${3}-${1}-${2}
+              - op: regex
+                mode: replace
+                pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+                to: ${1}
+          prodType:
+            paths:
+              - product_type
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          journal:
+            paths:
+              - journal_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 140
+          publisher:
+            paths:
+              - publisher
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 140
+          desc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 3500
+          hasAuth:
+            lenOf: authors
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          authorsNl:
+            paths:
+              - authors
+            limit: 12
+            join: |+
+              
+            eachVars:
+              v:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasAuth
+                      op: exists
+                  - op: plainField
+                    maxChars: 180
+            each:
+              coalesceVars:
+                - v
+          hasRo:
+            lenOf: research_orgs
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          roNl:
+            paths:
+              - research_orgs
+            limit: 6
+            join: |+
+              
+            eachVars:
+              v:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasRo
+                      op: exists
+                  - op: plainField
+                    maxChars: 180
+            each:
+              coalesceVars:
+                - v
+          hasSo:
+            lenOf: sponsor_orgs
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          soNl:
+            paths:
+              - sponsor_orgs
+            limit: 6
+            join: |+
+              
+            eachVars:
+              v:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasSo
+                      op: exists
+                  - op: plainField
+                    maxChars: 180
+            each:
+              coalesceVars:
+                - v
+          hasSubj:
+            lenOf: subjects
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          subjNl:
+            paths:
+              - subjects
+            limit: 6
+            join: |+
+              
+            eachVars:
+              v:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasSubj
+                      op: exists
+                  - op: plainField
+                    maxChars: 180
+            each:
+              coalesceVars:
+                - v
+          biblioUrl:
+            template: https://www.osti.gov/biblio/{ostiId}
+            whenVars:
+              - ostiId
+          biblioLink:
+            coalesceVars:
+              - biblioUrl
+            steps:
+              - op: replaceLiteral
+                from: " "
+                to: "%20"
+              - op: resolveUrl
+            requireHttps: true
+          doiUrl:
+            template: https://doi.org/{doi}
+            whenVars:
+              - doi
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+        columns:
+          - header: OSTI ID
+            template: "{ostiId}"
+            emptyValue: "-"
+          - header: Title
+            template: "{title}"
+            emptyValue: "-"
+          - header: Type
+            template: "{prodType}"
+            emptyValue: "-"
+          - header: Published
+            template: "{pubDate}"
+            emptyValue: "-"
+          - header: DOI
+            template: "{doi}"
+            emptyValue: "-"
+        recordFields:
+          source: doe-osti
+          title: "{title}"
+          ostiId: "{ostiId}"
+          doi: "{doi}"
+          publicationDate: "{pubDate}"
+          productType: "{prodType}"
+          journalName: "{journal}"
+          publisher: "{publisher}"
+          authors: "{authorsNl}"
+          researchOrgs: "{roNl}"
+          sponsorOrgs: "{soNl}"
+          subjects: "{subjNl}"
+          description: "{desc}"
+          url: "{biblioUrl}"
+        recordTypes:
+          authors:
+            type: array
+            sep: |+
+              
+          researchOrgs:
+            type: array
+            sep: |+
+              
+          sponsorOrgs:
+            type: array
+            sep: |+
+              
+          subjects:
+            type: array
+            sep: |+
+              
+    pagination:
+      totalVar: retCount
+      omitTruncated: true
 routes:
   - match:
       hosts:
@@ -25,9 +1314,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/doe_osti_json
-    justification: "retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing"
-
   - match:
       hosts:
         - www.osti.gov
@@ -40,13 +1326,10 @@ routes:
           minLen: 3
           maxLen: 16
     twin:
-      fetchUrl: "https://www.osti.gov/api/v1/records/{ostiId}"
+      fetchUrl: https://www.osti.gov/api/v1/records/{ostiId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/doe_osti_json
-    justification: "retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing"
-
 htmlRoutes:
   - id: doe-osti
     match:
@@ -55,5 +1338,361 @@ htmlRoutes:
         - osti.gov
       pathPrefix: /biblio/
       exactSegments: false
-    uses: legacy/doe_osti_html
-    justification: "custom OSTI citation_meta + dt/dd bibliographic table parser with SPA shell guard"
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireVars:
+          - title
+          - hasSignal
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldObj:
+              types:
+                - "*"
+              maxNodes: 8
+      vars:
+        titleMeta:
+          metaKeys:
+            - citation_title
+            - og:title
+          trim: true
+          sliceMax: 280
+        titleDom:
+          cssText:
+            - h1
+            - title
+          trim: true
+          sliceMax: 280
+        title:
+          coalesceVars:
+            - titleMeta
+            - titleDom
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        authors:
+          allMetaKey: citation_author
+          limit: 20
+          join: ", "
+        authorsLines:
+          allMetaKey: citation_author
+          limit: 20
+          join: |+
+            
+        authorShort:
+          allMetaKey: citation_author
+          limit: 4
+          join: ", "
+        pubDateMeta:
+          metaKeys:
+            - citation_publication_date
+            - citation_date
+            - citation_online_date
+          trim: true
+          sliceMax: 48
+        pubDateLd:
+          paths:
+            - ldObj[*].datePublished
+          trim: true
+          sliceMax: 48
+        pubDate:
+          coalesceVars:
+            - pubDateMeta
+            - pubDateLd
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d)/
+              to: $1-0$2-
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})[-/](\d{2})/(\d)(?:$|\D.*)
+              to: $1-$2-0$3
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d{2})/(\d{2})(?:$|\D.*)
+              to: $1-$2-$3
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+                  - mdy
+                output: isoDate
+                onInvalid: keep
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-\d{2}-\d{2}).+$
+              to: $1
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-\d{2})(?:$|[^-\d].*)$
+              to: $1
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})(?:$|[^-/\d].*)$
+              to: $1
+        doiMeta:
+          metaKeys:
+            - citation_doi
+            - dc.identifier
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doiLd:
+          paths:
+            - ldObj[*].sameAs
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doi:
+          coalesceVars:
+            - doiMeta
+            - doiLd
+        journal:
+          metaKeys:
+            - citation_journal_title
+            - citation_conference_title
+            - citation_preprint_server
+          trim: true
+          sliceMax: 140
+        pdfUrl:
+          metaKeys:
+            - citation_pdf_url
+          trim: true
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+        absMeta:
+          metaKeys:
+            - citation_abstract
+            - description
+            - og:description
+          trim: true
+          sliceMax: 3500
+        absLd:
+          paths:
+            - ldObj[*].description
+          trim: true
+          sliceMax: 3500
+        absDom1:
+          cssText:
+            - "#abstract"
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom2:
+          cssText:
+            - .abstract
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom3:
+          cssText:
+            - .pane-biorxiv-abstract
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom4:
+          cssText:
+            - .abstract-content
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom5:
+          cssText:
+            - .s-abstract-content
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom6:
+          cssText:
+            - article p
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom7:
+          cssText:
+            - main p
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom:
+          coalesceVars:
+            - absDom1
+            - absDom2
+            - absDom3
+            - absDom4
+            - absDom5
+            - absDom6
+            - absDom7
+          steps:
+            - op: trimPrefix
+              prefix: Abstract
+            - op: trimPrefix
+              prefix: ":"
+            - op: trim
+        abstract:
+          coalesceVars:
+            - absMeta
+            - absLd
+            - absDom
+        shortDesc:
+          coalesceVars:
+            - abstract
+          steps:
+            - op: truncate
+              maxChars: 260
+              ellipsis: ...
+        hasSignal:
+          coalesceVars:
+            - authors
+            - doi
+            - abstract
+            - pdfUrl
+        pageUrl:
+          template: "{requestUrl}"
+        doiUrl:
+          template: https://doi.org/{doi}
+          whenVars:
+            - doi
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: shortDesc
+        authorVar: authorShort
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Authors
+            template: "{authors}"
+            whenVar: authors
+          - label: Venue / Journal
+            template: "{journal}"
+            whenVar: journal
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: DOI
+            template: "`{doi}`"
+            whenVar: doi
+          - label: PDF
+            template: "{pdfUrl}"
+            whenVar: pdfUrl
+        sections:
+          - heading: Abstract
+            textVar: abstract
+            whenVar: abstract
+        linksVars:
+          - pageUrl
+          - pdfUrl
+          - doiUrl
+        recordFields:
+          source: doe-osti
+          title: "{title}"
+          url: "{requestUrl}"
+          authors: "{authorsLines}"
+          venue: "{journal}"
+          publishedDate: "{pubDate}"
+          doi: "{doi}"
+          pdfUrl: "{pdfUrl}"
+        recordTypes:
+          authors:
+            type: array
+            sep: |+
+              
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true

@@ -1,0 +1,15 @@
+{
+  "adapterId": "unpaywall",
+  "mode": "twin",
+  "inputUrl": "https://api.unpaywall.org/v2/search?query=alphafold",
+  "expectedFetchUrl": "https://api.unpaywall.org/v2/search?email=bot%40edgefetch.dev&query=alphafold",
+  "mockPayload": "{\"results\": [{\"score\": 12.4, \"response\": {\"doi\": \"10.1038/s41586-021-03819-2\", \"title\": \"Highly accurate protein structure prediction with AlphaFold\", \"oa_status\": \"gold\", \"journal_name\": \"Nature\", \"best_oa_location\": {\"url_for_pdf\": \"https://www.nature.com/articles/s41586-021-03819-2.pdf\", \"url\": \"https://www.nature.com/articles/s41586-021-03819-2\"}}}, {\"doi\": \"10.1126/science.abj8754\", \"title\": \"Accurate prediction of protein structures and interactions\", \"oa_status\": \"green\", \"journal_name\": \"Science\"}]}",
+  "expectTitleIncludes": "Unpaywall Search Results",
+  "expectMarkdownIncludes": [
+    "10.1038/s41586-021-03819-2",
+    "AlphaFold",
+    "Nature",
+    "Science"
+  ],
+  "negativeCases": []
+}

@@ -1,0 +1,35 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "html",
+  "inputUrl": "https://snapcraft.io/ripgrep",
+  "mockPayload": "<!doctype html><html><head><title>Install ripgrep on Linux | Snap Store</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"name\":\"ripgrep\",\"description\":\"ripgrep recursively searches directories for a regex pattern while respecting your gitignore.\",\"applicationCategory\":\"Development\",\"operatingSystem\":\"Linux\",\"datePublished\":\"2024-09-10\",\"softwareVersion\":\"14.1.1\"}</script></head><body><main><h1>ripgrep</h1><a href=\"/publisher/burntsushi\">BurntSushi</a><a href=\"https://github.com/BurntSushi/ripgrep\">Upstream</a></main></body></html>",
+  "expectTitleIncludes": "ripgrep (Snap Store)",
+  "expectMarkdownIncludes": [
+    "Snapcraft",
+    "`sudo snap install ripgrep`",
+    "BurntSushi",
+    "`14.1.1`"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

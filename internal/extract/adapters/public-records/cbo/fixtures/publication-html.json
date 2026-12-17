@@ -1,0 +1,29 @@
+{
+  "adapterId": "cbo",
+  "mode": "html",
+  "inputUrl": "https://www.cbo.gov/publication/61234",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>The Budget and Economic Outlook: 2027 to 2037 | Congressional Budget Office</title><meta property=\"og:title\" content=\"The Budget and Economic Outlook: 2027 to 2037\"><meta property=\"article:published_time\" content=\"2027-01-15T10:00:00-05:00\"><meta name=\"description\" content=\"CBO projects federal deficits and debt over the coming decade.\"></head><body><header><a href=\"/\">Congressional Budget Office</a></header><main><h1>The Budget and Economic Outlook: 2027 to 2037</h1><p>In CBO's projections, the federal budget deficit totals $1.9 trillion in fiscal year 2027 and grows over the decade.</p><h2>Key findings</h2><ul><li>Debt held by the public rises to 118 percent of GDP.</li><li>Net interest outlays exceed defense spending.</li></ul><p><a href=\"/system/files/2027-01/61234-Outlook.pdf\">Full report (PDF)</a> and <a href=\"/publication/61235\">data supplement</a>.</p></main><footer><a href=\"/about\">About CBO</a></footer></body></html>",
+  "expectTitleIncludes": "Budget and Economic Outlook",
+  "expectMarkdownIncludes": [
+    "Congressional Budget Office (CBO)",
+    "61234",
+    "Net interest outlays exceed defense spending."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | Congressional Budget Office</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Scheduled maintenance</h1><p>Congressional Budget Office</p></body></html>"
+    },
+    {
+      "name": "waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><p>cf-mitigated challenge for cbo.gov</p></body></html>"
+    }
+  ]
+}

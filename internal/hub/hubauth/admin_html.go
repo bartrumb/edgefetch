@@ -178,7 +178,7 @@ func (m *Manager) HandleAdminTrackerListRefresh(w http.ResponseWriter, r *http.R
 func (m *Manager) CheckHubUpdateStatus(ctx context.Context, agents []FleetAgentVersion) UpdateStatus {
 	curVer := strings.TrimPrefix(strings.TrimSpace(m.cfg.HubVersion), "v")
 	if curVer == "" {
-		curVer = "2.8.44"
+		curVer = "2.8.70"
 	}
 	disRaw := strings.ToLower(strings.TrimSpace(m.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")))
 	if m.cfg.DisableUpdateCheck || disRaw == "1" || disRaw == "true" || disRaw == "yes" || disRaw == "on" {
@@ -609,13 +609,31 @@ func (m *Manager) handleUpsertMcpServer(w http.ResponseWriter, r *http.Request, 
 	row := mcpfed.StoredMCPServerRow{ID: serverID, UserID: ownerID, Slug: slug, Name: cleanName, RemoteURL: urlCheck.Normalized}
 	row.RemoteOrigin, row.Transport, row.AuthType, row.EncryptedCredentials, row.SecretVersion = urlCheck.Origin, transport, authType, encCreds, &secVer
 	row.AuthSummary, row.Domains, row.AutoRouteScrape = mcpfed.BuildMaskedAuthSummary(parsedSec), domains, body.AutoRouteScrape
-	row.CachedTools, row.ToolCount, row.Enabled = existing.CachedTools, len(existing.CachedTools), body.Enabled == nil || *body.Enabled
+	if existing.RemoteURL == row.RemoteURL { // another server's tool list says nothing about this one
+		row.CachedTools = existing.CachedTools
+	}
+	row.ToolCount, row.Enabled = len(row.CachedTools), body.Enabled == nil || *body.Enabled
 	row.CreatedAt, row.UpdatedAt = createdAt, nowMs
 	m.mu.Lock()
 	m.st.McpServers[mapKey] = row
 	_ = m.saveLocked()
 	m.mu.Unlock()
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "server": mcpfed.ToPublicMCPServerSummary(row)})
+}
+
+// SaveMcpServerTools stores the tools a connector listed, unless the connector was changed or removed meanwhile.
+func (m *Manager) SaveMcpServerTools(ownerID, serverID, remoteURL string, tools []mcpfed.CachedMCPToolSchema) {
+	ownerID = mcpfed.ResolveCallerUserID(ownerID, "")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for key, row := range m.st.McpServers {
+		if row.UserID == ownerID && row.ID == serverID && row.RemoteURL == remoteURL {
+			row.CachedTools, row.ToolCount = append([]mcpfed.CachedMCPToolSchema(nil), tools...), len(tools)
+			m.st.McpServers[key] = row
+			_ = m.saveLocked()
+			return
+		}
+	}
 }
 
 // ListDecryptedMcpServers decrypts all enabled MCP servers belonging to ownerID for /v1/mcp/query and call_connected_mcp.

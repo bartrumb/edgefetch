@@ -5,7 +5,7 @@ Extracts place search results, venue details, and tips from the official Foursqu
 
 - **ID:** `foursquare-places`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.foursquare.com`
 
@@ -18,11 +18,13 @@ Extracts place search results, venue details, and tips from the official Foursqu
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `foursquare-places` | equals: `/v3/places/search` \| prefix: `/v3/places/` | `legacy/foursquare_places_json` ([wave2dLocalFormatFoursquarePlacesJSON](../../../wave2d_local.go#L1062-L1197)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed float64 rating and distanceMeters in records[] and joins nested location/category objects. |
+| `twin` | `foursquare-places` | equals: `/v3/places/search` \| prefix: `/v3/places/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/place-detail.json`](./fixtures/place-detail.json)
+- [`fixtures/place-tips-array.json`](./fixtures/place-tips-array.json)
 
 ```bash
 npm --prefix hub run adapter:test -- foursquare-places

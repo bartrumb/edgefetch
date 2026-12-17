@@ -1,0 +1,23 @@
+{
+  "adapterId": "kaggle",
+  "mode": "twin",
+  "inputUrl": "https://www.kaggle.com/api/v1/datasets/list?search=climate",
+  "expectedFetchUrl": "https://www.kaggle.com/api/v1/datasets/list?search=climate",
+  "mockPayload": "[{\"ref\":\"berkeleyearth/climate-change-earth-surface-temperature-data\",\"titleNullable\":\"Climate Change: Earth Surface Temperature Data\",\"creatorNameNullable\":\"Berkeley Earth\",\"licenseNameNullable\":\"CC BY-NC-SA 4.0\",\"urlNullable\":\"https://www.kaggle.com/datasets/berkeleyearth/climate-change-earth-surface-temperature-data\"},{\"slug\":\"noaa/global-historical-climatology\",\"title\":\"Global Historical Climatology Network\",\"creatorName\":\"NOAA\",\"licenseName\":\"Public Domain\"}]",
+  "expectTitleIncludes": "Kaggle Datasets & Resources",
+  "expectMarkdownIncludes": [
+    "Climate Change: Earth Surface Temperature Data",
+    "Global Historical Climatology Network",
+    "NOAA"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-array",
+      "payload": "[]"
+    },
+    {
+      "name": "array-of-errors-and-untitled",
+      "payload": "[{\"code\":500,\"message\":\"Internal error\"},{\"id\":99}]"
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+[
+  {
+    "fixture": "courses-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Coursedog Catalog (3 courses)",
+      "markdown": "# Coursedog Catalog (3 courses)\n\n- **Platform**: Coursedog\n- **Source**: https://app.coursedog.com/api/v1/cm/demo/courses/search\n\n## Courses\n\n| Code | Name | Credits |\n|---|---|---|\n| `SYN-101` | Synthetic Foundations \\[Studio\\] | 3 |\n| `EXM 220` | Example Methods | 4 |\n| `-` | Placeholder Seminar | 2 |",
+      "records": [
+        {
+          "code": "SYN-101",
+          "credits": "3",
+          "description": "A synthetic introductory course for fixture coverage.",
+          "name": "Synthetic Foundations [Studio]"
+        },
+        {
+          "code": "EXM 220",
+          "credits": "4",
+          "name": "Example Methods"
+        },
+        {
+          "code": "",
+          "credits": "2",
+          "name": "Placeholder Seminar"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "courses-list.json",
+    "case": "negative:error-message",
+    "ok": false
+  },
+  {
+    "fixture": "courses-list.json",
+    "case": "negative:status-code-404",
+    "ok": false
+  },
+  {
+    "fixture": "courses-list.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Courses | Pratt Institute Catalog",
+      "markdown": "# Courses | Pratt Institute Catalog\n\n- **Institution**: Pratt Institute\n- **Platform**: Coursedog\n- **Source**: https://catalog.pratt.edu/courses\n\n## Catalog Entries\n\n- **ARCH-101** — Architectural Design I\n- [ARCH-101 - Architectural Design I](https://catalog.pratt.edu/courses/ARCH-101)\n\n## Overview\n\nExplore undergraduate and graduate studio offerings across Pratt Institute.",
+      "links": [
+        "https://catalog.pratt.edu/courses/ARCH-101"
+      ],
+      "records": [
+        {
+          "courseCode": "ARCH-101",
+          "description": "Introduction to spatial composition and tectonic systems.",
+          "kind": "course",
+          "title": "Architectural Design I"
+        },
+        {
+          "courseCode": "ARCH-101",
+          "kind": "catalog_item",
+          "title": "ARCH-101 - Architectural Design I",
+          "url": "https://catalog.pratt.edu/courses/ARCH-101"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Coursedog Catalog (2 courses)",
+      "markdown": "# Coursedog Catalog (2 courses)\n\n- **Platform**: Coursedog\n- **Source**: https://app.coursedog.com/api/v1/cm/demo/courses/search?limit=2\n\n## Courses\n\n| Code | Name | Credits |\n|---|---|---|\n| `EXM 220` | Example Methods | 4 |\n| `-` | Placeholder Seminar | 2 |",
+      "records": [
+        {
+          "code": "EXM 220",
+          "credits": "4",
+          "name": "Example Methods"
+        },
+        {
+          "code": "",
+          "credits": "2",
+          "name": "Placeholder Seminar"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "root-array.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "self-object.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HIS-310 — Fixture History of Placeholders",
+      "markdown": "# HIS-310 — Fixture History of Placeholders\n\n- **Platform**: Coursedog\n- **Source**: https://app.coursedog.com/api/v1/cm/demo/courses/HIS-310\n\n## Courses\n\n| Code | Name | Credits |\n|---|---|---|\n| `HIS-310` | Fixture History of Placeholders | 3 |",
+      "records": [
+        {
+          "code": "HIS-310",
+          "credits": "3",
+          "description": "Synthetic single-object response.",
+          "name": "Fixture History of Placeholders"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "self-object.json",
+    "case": "negative:http-401-unauthorized",
+    "ok": false
+  },
+  {
+    "fixture": "single-course.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SYN-101 — Synthetic Foundations [Studio]",
+      "markdown": "# SYN-101 — Synthetic Foundations \\[Studio\\]\n\n- **Platform**: Coursedog\n- **Source**: https://app.coursedog.com/api/v1/cm/demo/courses/SYN-101\n\n## Courses\n\n| Code | Name | Credits |\n|---|---|---|\n| `SYN-101` | Synthetic Foundations \\[Studio\\] | 3 |",
+      "records": [
+        {
+          "code": "SYN-101",
+          "credits": "3",
+          "description": "A synthetic introductory course for fixture coverage.",
+          "name": "Synthetic Foundations [Studio]"
+        }
+      ]
+    }
+  }
+]

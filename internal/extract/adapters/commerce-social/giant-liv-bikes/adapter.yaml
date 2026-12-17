@@ -3,6 +3,7 @@
 id: giant-liv-bikes
 name: Giant & Liv Bicycles Specs & Manuals
 category: commerce-social
+dsl: 2
 description: "Extracts bike specifications, geometry GFM tables, and owner manual PDF links from Giant and Liv regional HTML pages while respecting Crawl-delay and never hitting /shop*, /comparison*, /account*, or /apiproxy/*."
 domains:
   - www.giant-bicycles.com
@@ -18,8 +19,120 @@ exampleUrls:
 
 htmlRoutes:
   - id: giant-liv-bikes
-    uses: legacy/giant_liv_html
-    justification: "Custom JS unquoted-object tokenizer for Giant and Liv bicycle geometry and spec matrices."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ allowed, title, _facts ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            specs: { css: li.datarow, maxItems: 200, fields: { name: { cssText: [ '.label' ] }, value: { cssText: [ '.value' ] } } }
+            # The manuals page is a folder tree with dozens of links that all read "English"; the folder says which manual it is.
+            treeLinks:
+              css: 'a.file[href]'
+              withinCss: '.tree'
+              maxItems: 500
+              fields: { label: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } }
+              parentHeading: { headingCss: 'a[data-toggle]', intoField: folder }
+            pageLinks:
+              css: 'a[href]'
+              maxItems: 500
+              fields: { label: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } }
+            mainText:
+              css: p
+              withinCss: main
+              excludeCss: [ nav, footer, header, aside ]
+              maxItems: 50
+              fields: { text: { cssText: [ ':scope' ] } }
+      collections: { links: { arrayPath: treeLinks, concat: [ otherLinks ], dedupeBy: { keyPaths: [ href ] } }, otherLinks: { arrayPath: pageLinks } }
+      vars:
+        # robots.txt closes the shop, cart, comparison, account and apiproxy paths; neither those pages nor links to them are returned.
+        allowed:
+          template: '{requestUrl}'
+          steps:
+            - op: when
+              when: { op: matches, value: '(?i)^https?://[^/]+(?:/[^?#]*)?/(?:shop|cart|comparison|account|apiproxy)(?:[/?#]|$)', not: true }
+        headingText: { cssText: [ main h1, h1, title ], steps: [ { op: plainField, maxChars: 300 } ] }
+        title: { coalesceVars: [ headingText ], steps: [ { op: rejectNegativeTitle } ] }
+        geometry:
+          cssHtmlToMd: [ table.geometry ]
+          cssHtmlToMdExclude: [ 'a[href*="/shop/" i], a[href$="/shop" i], a[href*="/shop?" i]', 'a[href*="/cart/" i], a[href$="/cart" i], a[href*="/cart?" i]', 'a[href*="/comparison/" i], a[href$="/comparison" i], a[href*="/comparison?" i]', 'a[href*="/account/" i], a[href$="/account" i], a[href*="/account?" i]', 'a[href*="/apiproxy/" i], a[href$="/apiproxy" i], a[href*="/apiproxy?" i]' ]
+        manualLinks:
+          paths: [ links ]
+          each:
+            paths: [ href ]
+            steps:
+              - { op: when, when: { op: matches, value: '^\s*#', not: true } }
+              - { op: resolveUrl, mode: encode }
+              - { op: when, when: { op: matches, value: '(?i)/(?:shop|cart|comparison|account|apiproxy)(?:/|$|\?)', not: true } }
+              - { op: regex, mode: capture, pattern: '(?i)\.pdf' }
+          limit: 1
+        _specCount: { lenOf: specs, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _card: { coalesceVars: [ _specCount, geometry, manualLinks ] }
+        _table: { coalesceVars: [ _specCount, geometry ] }
+        mainMd:
+          cssHtmlToMd: [ main ]
+          cssHtmlToMdExclude: [ nav, footer, header, aside, 'a[href*="/shop/" i], a[href$="/shop" i], a[href*="/shop?" i]', 'a[href*="/cart/" i], a[href$="/cart" i], a[href*="/cart?" i]', 'a[href*="/comparison/" i], a[href$="/comparison" i], a[href*="/comparison?" i]', 'a[href*="/account/" i], a[href$="/account" i], a[href*="/account?" i]', 'a[href*="/apiproxy/" i], a[href$="/apiproxy" i], a[href*="/apiproxy?" i]' ]
+          steps: [ { op: when, when: { var: _card, op: exists, not: true } }, { op: stripLeadingH1 } ]
+        proseOnly:
+          literal: '1'
+          steps: [ { op: when, when: { var: _table, op: exists, not: true } }, { op: when, when: { var: _card, op: exists } } ]
+        _paraCount: { lenOf: mainText, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _facts: { coalesceVars: [ _card, mainMd ] }
+      emit:
+        titleTemplate: '{title}'
+        replaceLinks: true
+        sections:
+          - heading: Specifications
+            arrayPath: specs
+            limit: 200
+            listStyle: bullet
+            requireItemVar: both
+            itemVars:
+              k: { paths: [ name ], steps: [ { op: plainField, maxChars: 160 } ] }
+              val: { paths: [ value ], steps: [ { op: plainField, maxChars: 2000 } ] }
+              both: { whenVars: [ k, val ], literal: '1' }
+            itemTemplate: '**{k}**: {val}'
+          - { heading: Geometry, textVar: geometry, whenVar: geometry }
+          - heading: Manuals
+            arrayPath: links
+            limit: 500
+            listStyle: bullet
+            requireItemVar: pdf
+            itemVars:
+              url:
+                paths: [ href ]
+                pathTypes: [ string ]
+                steps:
+                  - { op: when, when: { op: matches, value: '^\s*#', not: true } }
+                  - { op: resolveUrl, mode: encode }
+                  - { op: when, when: { op: matches, value: '(?i)/(?:shop|cart|comparison|account|apiproxy)(?:/|$|\?)', not: true } }
+              pdf: { whenVars: [ url ], coalesceVars: [ url ], steps: [ { op: regex, mode: capture, pattern: '(?i)\.pdf' } ] }
+              label: { paths: [ label ], steps: [ { op: plainField, maxChars: 240 } ], default: Owner Manual (PDF) }
+              folder: { paths: [ folder ], steps: [ { op: plainField, maxChars: 160 } ] }
+              where: { whenVars: [ folder ], template: ' ({folder})' }
+            itemTemplate: '[{label}]({url}){where}'
+          - { textVar: mainMd, whenVar: mainMd }
+          - arrayPath: mainText
+            limit: 50
+            listStyle: none
+            itemVars: { t: { paths: [ text ], steps: [ { op: plainField, maxChars: 4000 }, { op: regex, mode: replace, pattern: '^#', to: '\#' } ] } }
+            requireItemVar: t
+            itemTemplate: "{t}\n"
+            whenVar: proseOnly
+          - arrayPath: pageLinks
+            limit: 500
+            requireItemVar: url
+            itemVars:
+              url:
+                paths: [ href ]
+                pathTypes: [ string ]
+                steps:
+                  - { op: when, when: { op: matches, value: '^\s*#', not: true } }
+                  - { op: resolveUrl, mode: encode }
+                  - { op: when, when: { op: matches, value: '(?i)/(?:shop|cart|comparison|account|apiproxy)(?:/|$|\?)', not: true } }
+            collectLinkVars: [ url ]
+            recordTypes: { url: { type: string, template: '' } }
     match:
       exactSegments: false
       excludeSegmentSuffixes:

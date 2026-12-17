@@ -1,15 +1,16 @@
+import { resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl, resolveUserAgentProfile, USER_AGENT_PROFILES } from '../src/adapter-policy';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
-import { resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
@@ -58,10 +59,10 @@ function createMemoryR2Bucket() {
 const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Category S: All 6 US Jobs adapter IDs registered in manifests and telemetry allowlists, and Rule 7 allowlists untouched', () => {
-  const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
+  const registered = new Map(getDeclarativeSiteAdapters().map((a) => [a.id, a]));
   for (const id of WAVE2D_JOBS_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Category S manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,
@@ -107,7 +108,9 @@ test('Wave 2D Category S: All 6 US Jobs adapter IDs registered in manifests and 
 
 test('Wave 2D Category S: Zero collision with Wave 1 ukg-paylocity-dover, enterprise-ats & sap-rmk-jibe', () => {
   // Wave 1 twins still win on their hosts.
-  assert.equal(resolveSiteExtractorTwin('https://recruiting.paylocity.com/Recruiting/Jobs/All/aaaa-bbbb-cccc')?.id, 'ukg-paylocity-dover');
+  // A Paylocity board page has no twin (the feed is not keyed by the board's guid); its direct feed URL does.
+  assert.equal(resolveSiteExtractorTwin('https://recruiting.paylocity.com/recruiting/api/feed/jobs/aaaa-bbbb-cccc')?.id, 'ukg-paylocity-dover');
+  assert.equal(resolveSiteExtractorTwin('https://recruiting.paylocity.com/Recruiting/Jobs/All/aaaa-bbbb-cccc'), null);
   assert.equal(resolveSiteExtractorTwin('https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/requisitions')?.id, 'oracle-hcm-board');
   assert.equal(resolveSiteExtractorTwin('https://careers.rivian.com/api/jobs?page=1&limit=25')?.id, 'jibe-careers');
 

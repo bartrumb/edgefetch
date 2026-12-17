@@ -1,0 +1,11 @@
+{
+  "adapterId": "servicenow-kb",
+  "mode": "html",
+  "inputUrl": "https://lumo.service-now.com/kb_view.do?sysparm_article=KB0010042",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>KB0010042 - Lumo Service Portal</title></head><body><div id=\"kb_article\"><h1 class=\"kb-article-title\">Reset the badge reader</h1><div class=\"kb-article-content\"><p>Hold the button for ten seconds.</p><ul><li>The light turns blue.</li></ul></div></div></body></html>",
+  "expectTitleIncludes": "Reset the badge reader",
+  "expectMarkdownIncludes": [
+    "Hold the button for ten seconds.",
+    "The light turns blue."
+  ]
+}

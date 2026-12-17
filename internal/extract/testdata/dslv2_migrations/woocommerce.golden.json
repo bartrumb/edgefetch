@@ -1,0 +1,522 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "woo.example.com — WooCommerce Catalog (Page 1, 2 products)",
+      "markdown": "# woo.example.com — WooCommerce Catalog (Page 1, 2 products)\n\n| Product | SKU | Category | Price | Stock |\n| --- | --- | --- | --- | --- |\n| [Insulated Bottle](https://woo.example.com/product/insulated-bottle/) | `SYN-BTL-1` | Accessories | USD 24.99 | In Stock |\n| [Bottle Cage](https://woo.example.com/product/bottle-cage/) | `SYN-CGE-1` | Accessories | EUR 12.50 | Out of Stock |",
+      "links": [
+        "https://woo.example.com/product/insulated-bottle/",
+        "https://woo.example.com/product/bottle-cage/"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic insulated bottle.",
+          "handle": "insulated-bottle",
+          "images": [
+            "https://woo.example.com/wp-content/uploads/bottle.jpg"
+          ],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "501",
+          "productType": "Accessories",
+          "publishedAt": "2026-03-01T12:00:00",
+          "tags": [
+            "hydration"
+          ],
+          "title": "Insulated Bottle",
+          "updatedAt": null,
+          "url": "https://woo.example.com/product/insulated-bottle/",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 29.99,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://woo.example.com/wp-content/uploads/bottle.jpg",
+              "options": [],
+              "price": 24.99,
+              "sku": "SYN-BTL-1",
+              "title": null,
+              "variantId": "501"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "descriptionText": "",
+          "handle": "bottle-cage",
+          "images": [],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "502",
+          "productType": "Accessories",
+          "publishedAt": null,
+          "tags": [],
+          "title": "Bottle Cage",
+          "updatedAt": null,
+          "url": "https://woo.example.com/product/bottle-cage/",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12.5,
+              "sku": "SYN-CGE-1",
+              "title": null,
+              "variantId": "502"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "returned": 2,
+        "limit": 2,
+        "hasMore": true,
+        "nextUrl": "https://woo.example.com/wp-json/wc/store/v1/products?page=2\u0026per_page=2"
+      }
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-body-class.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Two",
+      "description": "First",
+      "markdown": "# Lumo Two\n\n- **SKU**: `IO-1`\n- **Price**: EUR 12.00\n- **Availability**: Sold Out\n- **Rating**: 4 (3 reviews)\n\n## Description\n\nFirst",
+      "links": [
+        "https://woo.example.com/lamps/lumo-two/"
+      ],
+      "records": [
+        {
+          "descriptionText": "First",
+          "handle": "lumo-two",
+          "images": [],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "IO-1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo Two",
+          "updatedAt": null,
+          "url": "https://woo.example.com/lamps/lumo-two/",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12,
+              "sku": "IO-1",
+              "title": null,
+              "variantId": "IO-1"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-body-class.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-body-class.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-body-class.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-body-class.json",
+    "case": "negative:category-page",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-body-class.json",
+    "case": "negative:no-store-marker",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-body-class.json",
+    "case": "negative:no-title",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-body-class.json",
+    "case": "negative:no-product-fact",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Desk Lamp",
+      "description": "A \\*\\*warm\\*\\* lamp.",
+      "markdown": "# Lumo Desk Lamp\n\n- **SKU**: `WC_1`\n- **GTIN**: `4006381333931`\n- **Price**: EUR 12.50\n- **Availability**: In Stock\n- **Category**: Lamps\n\n## Description\n\nA **warm** lamp.",
+      "links": [
+        "https://woo.example.com/product/lumo-desk-lamp/?ref=1",
+        "https://woo.example.com/a.jpg",
+        "https://woo.example.com/b.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "A \\*\\*warm\\*\\* lamp.",
+          "handle": "lumo-desk-lamp",
+          "images": [
+            "https://woo.example.com/a.jpg",
+            "https://woo.example.com/b.jpg"
+          ],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "WC_1",
+          "productType": "Lamps",
+          "publishedAt": "2025-01-02",
+          "tags": [],
+          "title": "Lumo Desk Lamp",
+          "updatedAt": "2025-02-02T01:02:03Z",
+          "url": "https://woo.example.com/product/lumo-desk-lamp/?ref=1",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://woo.example.com/a.jpg",
+              "options": [],
+              "price": 12.5,
+              "sku": "WC_1",
+              "title": null,
+              "variantId": "WC_1"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-html.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-spellings.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Dirty",
+      "description": "Plain \\# text",
+      "author": "Lumo \u0026 \u0026lt;i\u003eCo\u0026lt;/i\u003e, Other",
+      "markdown": "# Lumo Dirty\n\n- **Brand**: Lumo \u0026 \u0026lt;i\u003eCo\u0026lt;/i\u003e, Other\n- **SKU**: `D 1`\n- **GTIN**: `96385074`\n- **Price**: GBP 12.50\n- **Availability**: Pre-order\n- **Category**: Lamps, Desk\n- **MPN**: `M1`\n- **Color**: Red | Blue\n- **Material**: Steel\n- **Rating**: 4,5/5 (12 reviews)\n\n## Description\n\nPlain \\# text\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Option 0 | `S0_x` | EUR 1299.50 | Out of Stock |\n| Option 1 | `S1_x` | GBP 12.00 | Sold Out |\n| Option 2 | `S2_x` | GBP 0.50 | Discontinued |\n| Option 3 | `S3_x` | - | In Stock |\n| Option 4 | `S4_x` | GBP 12.50 | Pre-order |\n| Option 5 | `S5_x` | USD 7.00 | Pre-sale |\n| Option 6 | `S6_x` | EUR 1234.50 | Backorder |\n| Option 7 | `S7_x` | GBP 9.00 | Online Only |\n| Option 8 | `S8_x` | HKD 8.00 | In Store Only |\n| Option 9 | `S9_x` | EUR 7.00 | Limited Availability |\n| Option 10 | `S10_x` | GBP 1299.50 | Sold Out |\n| \u0026lt;b\u003eLumo \u0026 Co\u0026lt;/b\u003e | `S11_x` | EUR 12.00 | - |\n\n## Specifications\n\n| Attribute | Value |\n| --- | --- |\n| Power \\| max | 5 W, 6 |",
+      "links": [
+        "https://woo.example.com/shop/product/lumo%20dirty",
+        "https://woo.example.com/c.jpg",
+        "https://woo.example.com/d.jpg",
+        "https://woo.example.com/e.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Plain \\# text",
+          "handle": "lumo dirty",
+          "images": [
+            "https://woo.example.com/c.jpg",
+            "https://woo.example.com/d.jpg",
+            "https://woo.example.com/e.jpg"
+          ],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "D 1",
+          "productType": "Lamps, Desk",
+          "publishedAt": "2025-03-01",
+          "tags": [],
+          "title": "Lumo Dirty",
+          "updatedAt": null,
+          "url": "https://woo.example.com/shop/product/lumo%20dirty",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "96385074",
+              "compareAt": null,
+              "currency": "GBP",
+              "grams": null,
+              "image": "https://woo.example.com/c.jpg",
+              "options": [],
+              "price": 12.5,
+              "sku": "D 1",
+              "title": null,
+              "variantId": "D 1"
+            }
+          ],
+          "vendor": "Lumo \u0026 \u0026lt;i\u0026gt;Co\u0026lt;/i\u0026gt;, Other"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-offer-spellings.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-spellings.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-spellings.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-post-id-as-sku.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Bulb",
+      "markdown": "# Lumo Bulb\n\n- **SKU**: `B_1`\n- **Price**: 9.00",
+      "links": [
+        "https://woo.example.com/lamps/lumo-bulb/"
+      ],
+      "records": [
+        {
+          "handle": "lumo-bulb",
+          "images": [],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "B_1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo Bulb",
+          "updatedAt": null,
+          "url": "https://woo.example.com/lamps/lumo-bulb/",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 9,
+              "sku": "B_1",
+              "title": null,
+              "variantId": "B_1"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-post-id-as-sku.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-post-id-as-sku.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-post-id-as-sku.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-single-offer.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo One",
+      "description": "First",
+      "markdown": "# Lumo One\n\n- **SKU**: `IO-1`\n- **Price**: EUR 12.00\n- **Availability**: Sold Out\n- **Rating**: 4 (3 reviews)\n\n## Description\n\nFirst",
+      "links": [
+        "https://woo.example.com/product/lumo-one/"
+      ],
+      "records": [
+        {
+          "descriptionText": "First",
+          "handle": "lumo-one",
+          "images": [],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "IO-1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo One",
+          "updatedAt": null,
+          "url": "https://woo.example.com/product/lumo-one/",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12,
+              "sku": "IO-1",
+              "title": null,
+              "variantId": "IO-1"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-single-offer.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-single-offer.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-single-offer.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Insulated Bottle",
+      "description": "A synthetic insulated bottle.",
+      "author": "Synthetic Outfitters",
+      "publishedTime": "2026-03-01T12:00:00",
+      "markdown": "# Insulated Bottle\n\n| Variant | SKU | Price | Stock |\n| --- | --- | --- | --- |\n| Black | `SYN-BTL-1` | USD 24.99 | In Stock |\n\n## Description\n\nA synthetic insulated bottle.",
+      "links": [
+        "https://woo.example.com/product/insulated-bottle/"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic insulated bottle.",
+          "handle": "insulated-bottle",
+          "images": [
+            "https://woo.example.com/wp-content/uploads/bottle.jpg"
+          ],
+          "options": [
+            {
+              "name": "Color",
+              "values": [
+                "Black",
+                "Silver"
+              ]
+            }
+          ],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "501",
+          "productType": "Accessories",
+          "publishedAt": "2026-03-01T12:00:00",
+          "tags": [
+            "hydration"
+          ],
+          "title": "Insulated Bottle",
+          "updatedAt": null,
+          "url": "https://woo.example.com/product/insulated-bottle/",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 29.99,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://woo.example.com/wp-content/uploads/bottle.jpg",
+              "options": [
+                "Black"
+              ],
+              "price": 24.99,
+              "sku": "SYN-BTL-1",
+              "title": "Black",
+              "variantId": "5011"
+            }
+          ],
+          "vendor": "Synthetic Outfitters"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

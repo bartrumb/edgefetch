@@ -1,0 +1,20 @@
+{
+  "adapterId": "vtex",
+  "mode": "twin",
+  "inputUrl": "https://www.motorola.com.br/api/catalog_system/pub/products/variations/488",
+  "expectedFetchUrl": "https://www.motorola.com.br/api/catalog_system/pub/products/variations/488",
+  "mockPayload": "{\"productId\":488,\"currency\":\"BRL\",\"skus\":[{\"sku\":1985,\"skuname\":\"256GB Azul Escuro\",\"bestPrice\":359900,\"available\":true},{\"sku\":1986,\"skuname\":\"512GB Preto\",\"bestPrice\":399900,\"available\":false}]}",
+  "expectTitleIncludes": "488",
+  "expectMarkdownIncludes": [
+    "256GB Azul Escuro",
+    "1985",
+    "BRL 3599.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Variations not found.</p></body></html>"
+    }
+  ]
+}

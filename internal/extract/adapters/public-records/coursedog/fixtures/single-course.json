@@ -1,0 +1,14 @@
+{
+  "adapterId": "coursedog",
+  "mode": "twin",
+  "inputUrl": "https://app.coursedog.com/api/v1/cm/demo/courses/SYN-101",
+  "expectedFetchUrl": "https://app.coursedog.com/api/v1/cm/demo/courses/SYN-101",
+  "mockPayload": "{\"courses\":[{\"code\":\"SYN-101\",\"longName\":\"Synthetic Foundations [Studio]\",\"name\":\"Synthetic Foundations\",\"credits\":{\"creditHours\":{\"min\":3,\"max\":4}},\"description\":\"A synthetic <b>introductory</b> course for fixture coverage.\"}],\"statusCode\":200}",
+  "expectTitleIncludes": "SYN-101 — Synthetic Foundations [Studio]",
+  "expectMarkdownIncludes": [
+    "SYN-101",
+    "Platform",
+    "Coursedog"
+  ],
+  "negativeCases": []
+}

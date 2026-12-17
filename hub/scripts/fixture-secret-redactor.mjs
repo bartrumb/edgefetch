@@ -5,7 +5,7 @@
  * Redacts secret-scanning token families with fixed, same-length placeholders when recording
  * live adapter fixtures (`npm run adapter:test <id> <url> --record`), and fails CI (`--check`)
  * if any unredacted secret pattern appears in recorded adapter/test fixtures:
- *   - Google API keys (`AIza...` -> `AIzaREDACTED0000...`)
+ *   - Google API keys (`AIza...` -> `AIzaREDACTED0000...`), also base64-encoded (`QUl6Y...` -> `QUl6YVJFREFDVEVE...`)
  *   - API `sk-` keys (`sk-...` -> `sk-REDACTED-0000...`)
  *   - GitHub tokens (`ghp_...`, `gho_...`, `ghu_...`, `ghs_...`, `ghr_...`, `github_pat_...`)
  *   - AWS Access Key IDs (`AKIA...`, `ASIA...`)
@@ -27,6 +27,13 @@ export const SECRET_PATTERNS = [
     name: 'google_api_key',
     regex: /\bAIza(?!REDACTED)[0-9A-Za-z_-]{35}\b/g,
     redact: (m) => padToLength('AIzaREDACTED', m.length),
+  },
+  {
+    // A Google API key stored base64-encoded (Squarespace pages carry one as `gmRenderKey`): base64 of "AIza" plus
+    // 35 chars is 52 chars starting `QUl6Y`. It redacts to base64 of the plain placeholder (`QUl6YVJFREFDVEVE...`).
+    name: 'google_api_key_base64',
+    regex: /(?<![0-9A-Za-z+/_-])QUl6Y(?!VJFREFDVEVE)[0-9A-Za-z+/_-]{47}(?![0-9A-Za-z+/=_-])/g,
+    redact: () => Buffer.from(padToLength('AIzaREDACTED', 39)).toString('base64'),
   },
   {
     name: 'sk_token',

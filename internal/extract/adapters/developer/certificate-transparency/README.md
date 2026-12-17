@@ -5,7 +5,7 @@ Extracts Certificate Transparency log issuances from api.certspotter.com and crt
 
 - **ID:** `certificate-transparency`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `api.certspotter.com`, `crt.sh`
 
@@ -17,13 +17,15 @@ Extracts Certificate Transparency log issuances from api.certspotter.com and crt
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `certificate-transparency#twin-0` | hosts: `api.certspotter.com`, prefix: `/v1/issuances` | `legacy/cert_transparency_json` ([wave3SecFormatCertTransparencyJSON](../../../wave3_security_intel.go#L2681-L2796)) | Migrate me: `needs-primitive:date-format` — Emits typed dnsNames: []string and revoked: bool fields across Cert Spotter and crt.sh JSON schemas. |
-| `twin` | `certificate-transparency#twin-1` | hosts: `crt.sh`, query: `output` | `legacy/cert_transparency_json` ([wave3SecFormatCertTransparencyJSON](../../../wave3_security_intel.go#L2681-L2796)) | Migrate me: `needs-primitive:date-format` — Splits newline-delimited crt.sh name_value SANs into typed dnsNames: []string records. |
-| `html` | `certificate-transparency` | hosts: `crt.sh` | `legacy/cert_transparency_html` ([wave3SecExtractCertTransparencyHTML](../../../wave3_security_intel.go#L2798-L2816)) | Migrate me: `needs-primitive:html-table-kv` — Extracts dynamic-header crt.sh certificate search tables with row-count pagination. |
+| `twin` | `certificate-transparency#twin-0` | hosts: `api.certspotter.com`, prefix: `/v1/issuances` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `certificate-transparency#twin-1` | hosts: `crt.sh`, query: `output` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `certificate-transparency` | hosts: `crt.sh` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/crt-sh.json`](./fixtures/crt-sh.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- certificate-transparency

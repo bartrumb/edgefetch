@@ -1,0 +1,30 @@
+{
+  "adapterId": "nces-ipeds",
+  "mode": "html",
+  "inputUrl": "https://nces.ed.gov/ipeds/use-the-data",
+  "mockPayload": "<!doctype html><html><head><title>Home</title></head><body><header><h1>Welcome</h1></header><main><h2>Integrated Postsecondary Education Data System</h2><p>IPEDS collects institution-level data on enrollment, completions, graduation rates, faculty and finances.</p><table><tr><td>Survey component</td><td>Collection period</td></tr><tr><td>Fall Enrollment</td><td>Spring</td></tr><tr><td>Completions</td><td>Fall</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Integrated Postsecondary Education Data System",
+  "expectMarkdownIncludes": [
+    "institution-level data",
+    "Fall Enrollment"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "college-navigator-url",
+      "inputUrl": "https://nces.ed.gov/collegenavigator/?id=999999",
+      "payload": "<!doctype html><html><head><title>College Navigator - Example State University</title></head><body><h1>Example State University</h1><p>College Navigator profile page with enrollment and cost details for this school.</p></body></html>"
+    }
+  ]
+}

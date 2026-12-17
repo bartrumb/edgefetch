@@ -1,0 +1,15 @@
+{
+  "adapterId": "product-hunt",
+  "mode": "twin",
+  "inputUrl": "https://api.producthunt.com/v2/api/graphql",
+  "expectedFetchUrl": "https://api.producthunt.com/v2/api/graphql",
+  "mockPayload": "{\"data\": {\"posts\": {\"nodes\": [{\"id\": \"501\", \"name\": \"VectorForge\", \"tagline\": \"Sub-millisecond WASM search engine\", \"description\": \"Embedded vector and lexical search compiled to WebAssembly.\", \"votesCount\": 640, \"commentsCount\": 84, \"createdAt\": \"2026-10-12T07:01:00Z\", \"url\": \"https://www.producthunt.com/posts/vectorforge\", \"website\": \"https://vectorforge.example.com/\", \"topics\": {\"edges\": [{\"node\": {\"name\": \"Developer Tools\"}}, {\"node\": {\"name\": \"Search\"}}]}, \"makers\": [{\"name\": \"Ada Lin\", \"username\": \"adalin\"}]}, {\"id\": \"502\", \"name\": \"TraceLens\", \"tagline\": \"OpenTelemetry flamegraphs in the terminal\", \"votesCount\": 412, \"url\": \"https://www.producthunt.com/posts/tracelens\", \"topics\": {\"edges\": [{\"node\": {\"name\": \"Monitoring\"}}]}, \"makers\": [{\"username\": \"devkai\"}]}]}}}",
+  "expectTitleIncludes": "Product Hunt Launches",
+  "expectMarkdownIncludes": [
+    "VectorForge",
+    "TraceLens",
+    "Developer Tools, Search",
+    "640"
+  ],
+  "negativeCases": []
+}

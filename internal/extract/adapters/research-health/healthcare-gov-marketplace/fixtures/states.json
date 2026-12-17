@@ -1,0 +1,12 @@
+{
+  "adapterId": "healthcare-gov-marketplace",
+  "mode": "twin",
+  "inputUrl": "https://marketplace.api.healthcare.gov/api/v1/states",
+  "expectedFetchUrl": "https://marketplace.api.healthcare.gov/api/v1/states",
+  "mockPayload": "{\"states\":[{\"abbrev\":\"NC\",\"name\":\"North Carolina\",\"marketplace_model\":\"FFM\"},{\"abbrev\":\"CA\",\"name\":\"California\",\"marketplace_model\":\"SBM\"},{\"fips\":\"06\"}]}",
+  "expectTitleIncludes": "HealthCare.gov Marketplace States",
+  "expectMarkdownIncludes": [
+    "North Carolina",
+    "SBM"
+  ]
+}

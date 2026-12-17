@@ -1,0 +1,29 @@
+{
+  "adapterId": "hrsa-samhsa-locator",
+  "mode": "html",
+  "inputUrl": "https://findahealthcenter.hrsa.gov/widget/about",
+  "mockPayload": "<!doctype html><html><head><title>About the Health Center Locator | HRSA</title><meta name=\"description\" content=\"Find HRSA-funded health centers near you.\"></head><body><main><h1>About the Health Center Locator</h1><p>HRSA-funded health centers provide care regardless of your ability to pay.</p><p>Health centers offer medical, dental, behavioral health and pharmacy services.</p><table><tr><th>Service</th><th>Availability</th></tr><tr><td>Medical</td><td>All sites</td></tr><tr><td>Dental</td><td>Most sites</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Health Center Locator",
+  "expectMarkdownIncludes": [
+    "regardless of your ability to pay",
+    "Dental"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-title",
+      "payload": "<!doctype html><html><head><title>Search</title></head><body><main><h1>Search</h1><p>Find a health center near your home or work today.</p></main></body></html>"
+    }
+  ]
+}

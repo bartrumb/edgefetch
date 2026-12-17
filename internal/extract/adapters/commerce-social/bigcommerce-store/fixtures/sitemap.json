@@ -1,0 +1,30 @@
+{
+  "adapterId": "bigcommerce-store",
+  "mode": "twin",
+  "inputUrl": "https://ascolour.com/xmlsitemap.php",
+  "expectedFetchUrl": "https://ascolour.com/xmlsitemap.php",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n  <url>\n    <loc>https://ascolour.com/classic-organic-tee-5026g/</loc>\n    <lastmod>2026-05-14T09:30:00Z</lastmod>\n    <image:image><image:loc>https://cdn11.bigcommerce.com/s-demo/products/5026g.jpg</image:loc></image:image>\n  </url>\n  <url>\n    <loc>https://ascolour.com/heavy-hood-5146/</loc>\n    <lastmod>2026-05-15</lastmod>\n  </url>\n</urlset>",
+  "expectTitleIncludes": "ascolour.com — BigCommerce XML Sitemap (2 URLs)",
+  "expectMarkdownIncludes": [
+    "classic-organic-tee-5026g",
+    "2026-05-14T09:30:00Z",
+    "5026g.jpg"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Sitemap not found.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Store temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

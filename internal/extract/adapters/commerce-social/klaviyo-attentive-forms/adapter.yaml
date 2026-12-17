@@ -3,6 +3,7 @@
 id: klaviyo-attentive-forms
 name: "Klaviyo & Attentive Onsite Forms (Read-Only)"
 category: commerce-social
+dsl: 2
 description: "Strictly read-only extractor for Klaviyo onsite company/form IDs, signup offer metadata, and Attentive tag metadata without submitting forms; yields on product/article pages."
 domains:
   - www.getcasely.com
@@ -18,5 +19,128 @@ htmlRoutes:
   - id: klaviyo-attentive-forms
     match:
       exactSegments: false
-    uses: legacy/klaviyo_attentive_forms_html
-    justification: "Detects embedded Klaviyo company/form IDs and Attentive SMS signup units across script/DOM attributes."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ _marker, _ours, _found ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            scripts: { css: 'script[src]', maxItems: 200, fields: { src: { cssAttr: { selector: ':scope', attr: src } } } }
+            forms: { css: '[data-klaviyo-form-id]', maxItems: 15, fields: { id: { cssAttr: { selector: ':scope', attr: data-klaviyo-form-id } } } }
+            formBoxes: { css: '[class*="klaviyo-form-"]', maxItems: 15, fields: { cls: { cssAttr: { selector: ':scope', attr: class } } } }
+            offerTexts:
+              css: '[class*="klaviyo-form"], [data-testid*="klaviyo"], [id*="attentive"]'
+              maxItems: 24
+              fields: { text: { cssText: [ ':scope' ] } }
+      collections:
+        offers:
+          arrayPath: offerTexts
+          dedupeBy: { keyPaths: [ text ] }
+          filter: { any: [ { field: text, op: matches, value: '(?s)^.{6,240}$' } ] }
+        page: { arrayPath: '.', asArray: true, limit: 1 }
+      vars:
+        _klaviyo: { regexExtract: { source: raw, pattern: '(static\.klaviyo\.com|klaviyo\.js|klaviyo-form|_learnq)', group: 1 } }
+        _attentive: { regexExtract: { source: raw, pattern: '(attn\.tv)', group: 1 } }
+        _marker: { coalesceVars: [ _klaviyo, _attentive ] }
+        # This adapter comes before the shop and article readers, so it leaves their pages alone.
+        _shopPage: { regexExtract: { source: raw, pattern: '(?i)(shopify\.shop|cdn\.shopify\.com|woocommerce-)', group: 1 } }
+        _productMeta:
+          regexExtract: { source: raw, pattern: "(?i)(<meta\\b[^>]*og:type[^>]*[\"']product[\"']|<meta\\b[^>]*[\"']product[\"'][^>]*og:type)", group: 1 }
+        _pageType:
+          regexExtract: { source: raw, pattern: '(?i)"@type"\s*:\s*(?:\[[^\]]{0,240})?"(?:https?://schema\.org/|schema:)?(Product|ProductGroup|Article|NewsArticle|BlogPosting|Recipe|Event|Course|JobPosting)"', group: 1 }
+        _productPath: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^[^?#]*/(?:products?|collections)/' } ] }
+        # Every page of a shop loads the same form script. Only the home page is read for it; a category, help or text page
+        # says more to the shop and page readers.
+        _innerPage:
+          template: '{requestUrl}'
+          steps: [ { op: regex, mode: replace, pattern: '(?i)^https?://[^/?#]+/?(?:[a-z]{2}(?:[-_][a-z]{2})?/?|(?:home|index)(?:\.[a-z]{3,4})?/?)?(?:[?#].*)?$', to: '' } ]
+        _other: { coalesceVars: [ _shopPage, _productMeta, _pageType, _productPath, _innerPage ] }
+        _ours: { literal: '1', steps: [ { op: when, when: { var: _other, op: truthy, not: true } } ] }
+        inlineFile: { regexExtract: { source: raw, pattern: '(?i)klaviyo\.com/onsite/js/([A-Za-z0-9]{4,16})/klaviyo\.js', group: 1 } }
+        inlineQuery: { regexExtract: { source: raw, pattern: '(?i)[?&]company_id=([A-Za-z0-9]{4,16})', group: 1 } }
+        inlineAccount:
+          regexExtract: { source: raw, pattern: "(?i)_learnq\\.push\\(\\s*\\[\\s*[\"']account[\"']\\s*,\\s*[\"']([A-Za-z0-9]{4,16})[\"']", group: 1 }
+        companyRows:
+          regexSplit: { template: "{scriptUrls}\n/{inlineFile}/klaviyo.js\n?company_id={inlineQuery}\n?company_id={inlineAccount}\n", pattern: '\n', limit: 64 }
+          each:
+            paths: [ _value ]
+            steps:
+              - { op: regex, mode: capture, pattern: '(?i)(?:/onsite/js/|^/|[?&]company_id=)([A-Za-z0-9]{4,16})(?:/klaviyo\.js|[&#]|$)', group: 1 }
+          dedupe: {}
+          limit: 10
+          join: "\n"
+        scriptUrls: { paths: [ scripts ], each: { paths: [ src ] }, join: "\n", limit: 50 }
+        formAttrs:
+          paths: [ forms ]
+          each: { paths: [ id ], steps: [ { op: trim }, { op: regex, pattern: '^[A-Za-z0-9]{4,16}$' } ] }
+          join: "\n"
+          limit: 15
+        formClasses:
+          paths: [ formBoxes ]
+          each: { paths: [ cls ], steps: [ { op: regex, mode: capture, pattern: '(?i)\bklaviyo-form-([A-Za-z0-9]{4,16})(?:\s|$)', group: 1 } ] }
+          join: "\n"
+          limit: 15
+        formIds:
+          regexSplit: { template: "{formClasses}\n{formAttrs}", pattern: '\n', limit: 64 }
+          each: { paths: [ _value ] }
+          dedupe: {}
+          limit: 15
+          join: "\n"
+        inlineSlug: { regexExtract: { source: raw, pattern: '(?i)cdn\.attn\.tv/([a-z0-9_-]{2,64})/dtag\.js', group: 1 } }
+        slugs:
+          regexSplit: { template: "{scriptUrls}\ncdn.attn.tv/{inlineSlug}/dtag.js", pattern: '\n', limit: 64 }
+          each: { paths: [ _value ], steps: [ { op: regex, mode: capture, pattern: '(?i)cdn\.attn\.tv/([a-z0-9_-]{2,64})/dtag\.js', group: 1 } ] }
+          dedupe: {}
+          limit: 10
+          join: "\n"
+        firstSlug: { coalesceVars: [ slugs ], steps: [ { op: regex, mode: capture, pattern: '^[^\n]+' } ] }
+        companyRowsCode:
+          whenVars: [ companyRows ]
+          template: '`{companyRows}`'
+          steps: [ { op: replaceLiteral, from: "\n", to: '`, `' } ]
+          markdownFormatted: true
+        formIdsCode:
+          whenVars: [ formIds ]
+          template: '`{formIds}`'
+          steps: [ { op: replaceLiteral, from: "\n", to: '`, `' } ]
+          markdownFormatted: true
+        slugsCode: { whenVars: [ slugs ], template: '`{slugs}`', steps: [ { op: replaceLiteral, from: "\n", to: '`, `' } ], markdownFormatted: true }
+        _klaviyoIds: { coalesceVars: [ companyRows, formIds ] }
+        _found: { coalesceVars: [ _klaviyoIds, slugs ] }
+        siteName: { metaKeys: [ 'og:site_name' ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 180 } ] }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 180 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 180 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle }, { op: plainField, mode: escapeMarkdown, maxChars: 180 } ] }
+        title: { coalesceVars: [ siteName, headingText, pageTitle, slugTitle ], default: 'Klaviyo & Attentive Onsite Metadata' }
+        desc: { metaKeys: [ description ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 400 } ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        bullets:
+          - { label: Extraction Mode, template: 'Read-only onsite marketing & signup metadata (no form submission)' }
+          - { label: Klaviyo Company IDs, template: '{companyRowsCode}', whenVar: companyRowsCode }
+          - { label: Klaviyo Form IDs, template: '{formIdsCode}', whenVar: formIdsCode }
+          - { label: Attentive Tag Slugs, template: '{slugsCode}', whenVar: slugsCode }
+        sections:
+          - { textVar: desc, whenVar: desc }
+          - heading: Onsite Signup Offers (Read-Only)
+            arrayPath: offers
+            limit: 24
+            requireItemVar: offer
+            itemVars: { offer: { paths: [ text ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 240 } ] } }
+            itemTemplate: '{offer}'
+          - arrayPath: page
+            whenVar: _klaviyoIds
+            recordTypes:
+              platform: { type: string, template: klaviyo }
+              company_ids: { type: array, template: '{companyRows}', sep: "\n", keepEmpty: true }
+              form_ids: { type: array, template: '{formIds}', sep: "\n", keepEmpty: true }
+              read_only: { type: bool, template: 'true' }
+          - arrayPath: page
+            whenVar: slugs
+            recordTypes:
+              platform: { type: string, template: attentive }
+              brand_slug: { type: string, template: '{firstSlug}' }
+              slugs: { type: array, template: '{slugs}', sep: "\n", keepEmpty: true }
+              read_only: { type: bool, template: 'true' }

@@ -104,7 +104,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #368 gs1-us-datahub
 	gs1 := byID["gs1-us-datahub"]
-	if tmGS1, okGS1 := wave3GTINResolveManifest(t, gs1, "https://api.gs1us.org/gtins/0012000161155"); !okGS1 || tmGS1.route.Twin.AuthMode != "key" || tmGS1.ExtractMode() != "gs1_us_json" {
+	if tmGS1, okGS1 := wave3GTINResolveManifest(t, gs1, "https://api.gs1us.org/gtins/0012000161155"); !okGS1 || tmGS1.route.DSLV2 == nil || tmGS1.route.Twin.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("gs1-us-datahub route failed: ok=%v tm=%+v", okGS1, tmGS1)
 	}
 
@@ -112,7 +112,8 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 	ice := byID["open-icecat"]
 	for _, validGTIN := range []string{"12345678", "012000161155", "8710103792772", "00012000161155"} {
 		u := "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=" + validGTIN
-		if tm, ok := wave3GTINResolveManifest(t, ice, u); !ok || tm.ExtractMode() != "open_icecat_json" || tm.route.Twin.AuthMode != "pub" {
+		// DSL v2 batch 17: the twin runs its dslV2 spec instead of legacy/open_icecat_json.
+		if tm, ok := wave3GTINResolveManifest(t, ice, u); !ok || tm.route.DSLV2 == nil || tm.route.Twin.AuthMode != "pub" {
 			t.Fatalf("open-icecat valid GTIN %q failed: ok=%v", validGTIN, ok)
 		}
 	}
@@ -125,13 +126,13 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #370 upcitemdb-barcodelookup: trial=pub, v1=key, barcodelookup=key, strict GTIN
 	upc := byID["upcitemdb-barcodelookup"]
-	if tmTrial, okTrial := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"); !okTrial || tmTrial.route.Twin.AuthMode != "pub" || tmTrial.ExtractMode() != "upcitemdb_json" {
+	if tmTrial, okTrial := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"); !okTrial || tmTrial.route.Twin.AuthMode != "pub" || tmTrial.route.DSLV2 == nil {
 		t.Fatalf("upcitemdb trial failed: ok=%v tm=%+v", okTrial, tmTrial)
 	}
-	if tmV1, okV1 := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155"); !okV1 || tmV1.route.Twin.AuthMode != "key" || tmV1.ExtractMode() != "upcitemdb_json" {
+	if tmV1, okV1 := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155"); !okV1 || tmV1.route.DSLV2 == nil || tmV1.route.Twin.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("upcitemdb v1 failed: ok=%v tm=%+v", okV1, tmV1)
 	}
-	if tmBL, okBL := wave3GTINResolveManifest(t, upc, "https://api.barcodelookup.com/v3/products?barcode=012000161155"); !okBL || tmBL.route.Twin.AuthMode != "key" || tmBL.ExtractMode() != "barcodelookup_json" {
+	if tmBL, okBL := wave3GTINResolveManifest(t, upc, "https://api.barcodelookup.com/v3/products?barcode=012000161155"); !okBL || tmBL.route.DSLV2 == nil || tmBL.route.Twin.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("barcodelookup v3 failed: ok=%v tm=%+v", okBL, tmBL)
 	}
 	if tmBad, okBad := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=0140328726"); okBad || tmBad != nil {
@@ -140,10 +141,10 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #371 open-product-wikidata-gtin
 	opw := byID["open-product-wikidata-gtin"]
-	if tmOG, okOG := wave3GTINResolveManifest(t, opw, "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"); !okOG || tmOG.RouteExtractTextMode() != "opengtindb_text" {
+	if tmOG, okOG := wave3GTINResolveManifest(t, opw, "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"); !okOG || tmOG.route.DSLV2 == nil {
 		t.Fatalf("opengtindb route failed: ok=%v tm=%+v", okOG, tmOG)
 	}
-	if tmWD, okWD := wave3GTINResolveManifest(t, opw, "https://query.wikidata.org/sparql?query=SELECT"); !okWD || tmWD.ExtractMode() != "wikidata_gtin_sparql_json" {
+	if tmWD, okWD := wave3GTINResolveManifest(t, opw, "https://query.wikidata.org/sparql?query=SELECT"); !okWD || tmWD.route.DSLV2 == nil {
 		t.Fatalf("query.wikidata.org/sparql route failed: ok=%v tm=%+v", okWD, tmWD)
 	}
 
@@ -165,9 +166,20 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseDeclarativeYAMLManifest(fcc-id.yaml): %v", err)
 	}
-	if len(fccM.HTMLRoutes) != 1 || fccM.HTMLRoutes[0].EffectiveMode() != "fcc_id_html" {
-		t.Fatalf("fcc-id.yaml must upgrade htmlRoutes[0].mode to fcc_id_html, got %+v", fccM.HTMLRoutes)
+	if len(fccM.HTMLRoutes) != 1 || fccM.HTMLRoutes[0].DSLV2 == nil {
+		t.Fatalf("fcc-id.yaml must declare one dslV2 htmlRoute, got %+v", fccM.HTMLRoutes)
 	}
+}
+
+// wave3GTINTableCodeForTest reads one barcode cell of a UPCitemdb page through the adapter's dslV2 route.
+func wave3GTINTableCodeForTest(cell string) string {
+	page := `<html><head><title>Lamp</title><meta name="description" content="A lamp."></head><body><table class="detail-list"><tr><td>UPC-A:</td><td>` + cell + `</td></tr></table></body></html>`
+	res := ApplyAdapterDSLV2HTML("upcitemdb-barcodelookup", page, "https://www.upcitemdb.com/upc/012000161155")
+	if res == nil {
+		return ""
+	}
+	gtin, _ := res.Records[0]["gtin"].(string)
+	return gtin
 }
 
 func TestStrictGTINValidationAndRejections(t *testing.T) {
@@ -178,7 +190,7 @@ func TestStrictGTINValidationAndRejections(t *testing.T) {
 		"00012000161155", // GTIN-14
 	}
 	for _, g := range validCases {
-		if got := wave3GTINValidStrict(g); got != g {
+		if got := NormalizeStrictGTIN(g); got != g {
 			t.Fatalf("expected valid GTIN %q, got %q", g, got)
 		}
 	}
@@ -196,17 +208,17 @@ func TestStrictGTINValidationAndRejections(t *testing.T) {
 		"0-14-032872-X", // ISBN-10 with X
 	}
 	for _, bad := range invalidCases {
-		if got := wave3GTINValidStrict(bad); got != "" {
+		if got := NormalizeStrictGTIN(bad); got != "" {
 			t.Fatalf("expected strict GTIN rejection for %q, got %q", bad, got)
 		}
-		if got := wave3GTINValidStrictFormatted(bad); got != "" {
+		if got := wave3GTINTableCodeForTest(bad); got != "" {
 			t.Fatalf("expected formatted strict GTIN rejection for %q, got %q", bad, got)
 		}
 	}
-	if got := wave3GTINValidStrictFormatted("0 12000 16115 5"); got != "012000161155" {
+	if got := wave3GTINTableCodeForTest("0 12000 16115 5"); got != "012000161155" {
 		t.Fatalf("expected formatted UPC-A '0 12000 16115 5' -> '012000161155', got %q", got)
 	}
-	if got := wave3GTINValidStrictFormatted("0-14-032872-6"); got != "" {
+	if got := wave3GTINTableCodeForTest("0-14-032872-6"); got != "" {
 		t.Fatalf("expected 10-digit hyphenated ISBN-10 rejected, got %q", got)
 	}
 
@@ -326,6 +338,13 @@ func TestWave3GTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 	}
 }
 
+func wave3GTINRunRouteForTest(m *DeclarativeAdapterManifest, page, pageURL, id string) *DeclarativePostFetchResult {
+	if m.HTMLRoutes[0].DSLV2 != nil {
+		return ApplyAdapterDSLV2HTML(id, page, pageURL)
+	}
+	return Wave3GTINIdentityRunHTML(m.HTMLRoutes[0].EffectiveMode(), page, pageURL, id)
+}
+
 type wave3GTINFixture struct {
 	AdapterID              string   `json:"adapterId"`
 	Mode                   string   `json:"mode"`
@@ -410,7 +429,7 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			res := Wave3GTINIdentityRunHTML(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL, id)
+			res := wave3GTINRunRouteForTest(m, fx.MockPayload, fx.InputURL, id)
 			if res == nil || strings.TrimSpace(res.Markdown) == "" {
 				t.Fatalf("%s: golden HTML extraction returned nil/empty", id)
 			}
@@ -448,7 +467,7 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 				}
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if resNeg := Wave3GTINIdentityRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, ncURL, id); resNeg != nil {
+				if resNeg := wave3GTINRunRouteForTest(m, nc.Payload, ncURL, id); resNeg != nil {
 					t.Fatalf("%s negativeCase %q must NOT succeed in HTML extractor, got %+v", id, nc.Name, resNeg)
 				}
 			}

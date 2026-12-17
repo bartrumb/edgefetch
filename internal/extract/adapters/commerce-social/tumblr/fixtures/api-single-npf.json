@@ -1,0 +1,13 @@
+{
+  "adapterId": "tumblr",
+  "mode": "twin",
+  "inputUrl": "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts?id=7650001099",
+  "expectedFetchUrl": "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts?id=7650001099",
+  "mockPayload": "{\"meta\":{\"status\":200,\"msg\":\"OK\"},\"response\":{\"blog\":{\"title\":\"Tumblr Staff\",\"name\":\"staff\",\"url\":\"https://staff.tumblr.com/\"},\"total_posts\":1,\"posts\":[{\"id_string\":\"7650001099\",\"type\":\"blocks\",\"blog_name\":\"staff\",\"date\":\"2026-11-25 18:30:00 GMT\",\"post_url\":\"https://www.tumblr.com/staff/7650001099/npf-post\",\"summary\":\"Architecture Deep Dive\",\"content\":[{\"type\":\"text\",\"text\":\"First NPF paragraph on feed indexing.\"},{\"type\":\"text\",\"text\":\"Second NPF paragraph on caching.\"}],\"note_count\":256,\"tags\":[\"architecture\"]}]}}",
+  "expectTitleIncludes": "Architecture Deep Dive",
+  "expectMarkdownIncludes": [
+    "First NPF paragraph",
+    "Second NPF paragraph"
+  ],
+  "negativeCases": []
+}

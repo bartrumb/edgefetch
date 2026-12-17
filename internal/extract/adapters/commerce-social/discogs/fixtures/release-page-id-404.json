@@ -1,0 +1,22 @@
+{
+  "adapterId": "discogs",
+  "mode": "html",
+  "inputUrl": "https://www.discogs.com/release/4045678",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Rick Astley - Never Gonna Give You Up | Discogs</title><meta property=\"og:title\" content=\"Rick Astley – Never Gonna Give You Up\"><meta property=\"og:description\" content=\"View credits, reviews and tracks for the 1987 Vinyl release.\"><script type=\"application/ld+json\">{\"@type\": [\"MusicRelease\"], \"name\": \"Never Gonna Give You Up\", \"byArtist\": [{\"@type\": \"MusicGroup\", \"name\": \"Rick Astley\"}]}</script></head><body><h1>Rick Astley – Never Gonna Give You Up</h1></body></html>",
+  "expectTitleIncludes": "Never Gonna Give You Up",
+  "expectMarkdownIncludes": [
+    "- **Artist**: Rick Astley\n\nView credits, reviews and tracks for the 1987 Vinyl release."
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

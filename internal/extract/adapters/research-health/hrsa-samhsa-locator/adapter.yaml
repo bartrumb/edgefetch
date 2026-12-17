@@ -250,6 +250,56 @@ htmlRoutes:
         - findtreatment.gov
         - www.findtreatment.gov
       exactSegments: false
-    uses: legacy/hrsa_samhsa_html
-    justification: Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/hrsa_samhsa_html) lacks a dedicated HTML fixture.
+    mode: dsl_v2
+    # Was legacy/hrsa_samhsa_html (the shared health / transport portal fallback): h1 > og:title > <title> (a negative,
+    # generic or error-separator title rejects), og:description > description, the first table (header row +
+    # up to 25 non-empty rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters; one record and
+    # link for the page.
+    dslV2:
+      defaults:
+        source:
+          kind: html
+          html:
+            selectAll: { paras: { css: "main p, article p, p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } } }
+            tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
+        collections:
+          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+        vars:
+          h1: { cssText: [ "h1" ], sliceMax: 256 }
+          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
+          docTitle: { cssText: [ "title" ], sliceMax: 256 }
+          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+          # The chosen title and the <title> element (each line) must not read as an error, block or
+          # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+          titleChk:
+            template: "{title}\n{docTitle}"
+            steps:
+              - { op: rejectNegativeTitle }
+              - { op: when, when: { op: matches, value: '(?im)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?im)^\s*(?:search|npi\s+registry|faa\s+registry|transtats|medlineplus|dailymed|findtreatment\.gov)\s*$', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?i)\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b', not: true }, else: "" }
+          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
+          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+          gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
+          content: { coalesceVars: [ desc, paraCount, gridRows ] }
+          one: { literal: "1" }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          introVar: desc
+          sections:
+            - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
+            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
+          recordFields: { source: hrsa-samhsa-locator, title: "{title}", url: "{requestUrl}" }
+          linkTemplates: [ "{requestUrl}" ]
+          pagination: { totalVar: one, returnedVar: one }
+      variants:
+        - { when: { urlContains: "/sorrypages/" }, extract: { guard: { never: true } } }
+        - { when: { urlContains: "/controller/datarequest" }, extract: { guard: { never: true } } }
+        - { when: { urlContains: "/homepage.asp" }, extract: { guard: { never: true } } }
+        - { when: { urlContains: "/404.html" }, extract: { guard: { never: true } } }
+        - when: { probeContains: [ "<" ] }
+          extract:
+            guard: { rejectNegativeShell: true, rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ], requireVars: [ title, titleChk, content ] }
 dsl: 2

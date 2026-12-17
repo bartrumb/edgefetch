@@ -114,3 +114,52 @@ func TestBlendPromotesRerankerChoiceButKeepsFusedPriorAsTiebreak(t *testing.T) {
 		t.Fatalf("default weight blend = %v", order)
 	}
 }
+
+func TestVoyageAliasesCanonicalizeToMongoDBSlugs(t *testing.T) {
+	cands := []Candidate{{Title: "a", URL: "https://a.example/"}, {Title: "b", URL: "https://b.example/"}}
+	cases := []struct{ in, want string }{
+		{"mongodb/rerank-2.5", "mongodb/rerank-2.5"},
+		{"mongodb/rerank-2.5-lite", "mongodb/rerank-2.5-lite"},
+		{"voyage/rerank-2.5", "mongodb/rerank-2.5"},
+		{"voyage/rerank-2.5-lite", "mongodb/rerank-2.5-lite"},
+		{"voyageai/rerank-2.5", "mongodb/rerank-2.5"},
+		{"voyageai/rerank-2.5-lite", "mongodb/rerank-2.5-lite"},
+		{" Voyage/Rerank-2.5 ", "mongodb/rerank-2.5"},
+		{"cohere/rerank-5-fast", "cohere/rerank-5-fast"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.in, func(t *testing.T) {
+			opt, _ := json.Marshal(tc.in)
+			if got := Choose(opt, "").Model; got != tc.want {
+				t.Fatalf("Choose(%q).Model = %q, want %q", tc.in, got, tc.want)
+			}
+			if got := Choose(nil, tc.in).Model; got != tc.want {
+				t.Fatalf("Choose(nil, operator default %q).Model = %q, want %q", tc.in, got, tc.want)
+			}
+			if got := Choose([]byte("true"), tc.in).Model; got != tc.want {
+				t.Fatalf("Choose(true, operator default %q).Model = %q, want %q", tc.in, got, tc.want)
+			}
+			if !AllowedModel(tc.in) {
+				t.Fatalf("AllowedModel(%q) = false", tc.in)
+			}
+			body, err := BuildRequest(tc.in, "q", cands)
+			if err != nil {
+				t.Fatalf("BuildRequest(%q): %v", tc.in, err)
+			}
+			var req struct {
+				Model string `json:"model"`
+			}
+			if err := json.Unmarshal(body, &req); err != nil || req.Model != tc.want {
+				t.Fatalf("BuildRequest(%q) model = %q (err %v), want %q", tc.in, req.Model, err, tc.want)
+			}
+		})
+	}
+	if _, err := BuildRequest("voyage/rerank-9", "q", cands); err == nil {
+		t.Fatal("an unknown voyage model must still be rejected")
+	}
+	for _, m := range AllowedModels() {
+		if strings.HasPrefix(m, "voyage") {
+			t.Fatalf("AllowedModels must list canonical slugs only, got %q", m)
+		}
+	}
+}

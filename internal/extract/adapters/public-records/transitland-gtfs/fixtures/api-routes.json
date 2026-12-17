@@ -1,0 +1,14 @@
+{
+  "adapterId": "transitland-gtfs",
+  "mode": "twin",
+  "inputUrl": "https://transit.land/api/v2/rest/routes?operator_onestop_id=o-9q9-bart",
+  "expectedFetchUrl": "https://transit.land/api/v2/rest/routes?operator_onestop_id=o-9q9-bart",
+  "mockPayload": "{\"routes\":[{\"onestop_id\":\"r-9q9-yellow\",\"route_long_name\":\"Antioch | SFO <b>Yellow</b>\",\"route_short_name\":\"YL\"},{\"id\":4242,\"route_short_name\":\"RD\"},7,{\"name\":\"   \",\"route_long_name\":\"\"},{},{\"sha1\":\"abc123def\",\"spec\":\"gtfs\"},{\"onestop_id\":\"r-9q9-blue\",\"name\":\"Blue &amp; Green\",\"urls\":{\"static_current\":\"https://example.org/blue.zip\"}}],\"meta\":{\"after\":99}}",
+  "expectTitleIncludes": "Transitland Routes",
+  "expectMarkdownIncludes": [
+    "r-9q9-yellow",
+    "Antioch",
+    "RD",
+    "abc123def"
+  ]
+}

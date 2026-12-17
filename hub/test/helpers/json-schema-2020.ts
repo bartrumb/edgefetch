@@ -162,6 +162,22 @@ function validateNode(
         validateNode(rootSchema, schema.items, value[i], `${path}[${i}]`, errors);
       }
     }
+    // `contains` (+ minContains / maxContains, default 1 / unbounded), used by the shared route spec rules (P35).
+    if (schema.contains !== undefined) {
+      let matched = 0;
+      for (const item of value) {
+        const subErrs: string[] = [];
+        validateNode(rootSchema, schema.contains, item, path, subErrs);
+        if (subErrs.length === 0) matched++;
+      }
+      const minC = typeof schema.minContains === 'number' ? schema.minContains : 1;
+      if (matched < minC) {
+        errors.push(`${path}: ${matched} items match 'contains' < minContains ${minC}`);
+      }
+      if (typeof schema.maxContains === 'number' && matched > schema.maxContains) {
+        errors.push(`${path}: ${matched} items match 'contains' > maxContains ${schema.maxContains}`);
+      }
+    }
   }
 
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {

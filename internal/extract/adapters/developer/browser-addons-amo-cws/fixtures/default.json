@@ -3,12 +3,12 @@
   "mode": "twin",
   "inputUrl": "https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/",
   "expectedFetchUrl": "https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/",
-  "mockPayload": "{\"id\":607454,\"slug\":\"ublock-origin\",\"guid\":\"uBlock0@raymondhill.net\",\"name\":{\"en-US\":\"uBlock Origin\"},\"summary\":{\"en-US\":\"Finally, an efficient wide-spectrum content blocker. Easy on CPU and memory.\"},\"average_daily_users\":8500000,\"ratings\":{\"average\":4.8,\"count\":21500},\"last_updated\":\"2026-11-15T10:00:00Z\",\"authors\":[{\"name\":\"Raymond Hill\"}],\"current_version\":{\"version\":\"1.60.0\",\"license\":{\"name\":{\"en-US\":\"GNU General Public License v3.0\"}}},\"url\":\"https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/\"}",
+  "mockPayload": "{\"id\":607454,\"slug\":\"ublock-origin\",\"guid\":\"uBlock0@raymondhill.net\",\"name\":{\"en-US\":\"uBlock Origin\"},\"summary\":{\"en-US\":\"Finally, an efficient wide-spectrum content blocker. Easy on CPU and memory.\"},\"average_daily_users\":8500000,\"ratings\":{\"average\":4.8,\"count\":21500},\"last_updated\":\"2026-11-15T10:00:00Z\",\"authors\":[{\"name\":\"Author One\"}],\"current_version\":{\"version\":\"1.60.0\",\"license\":{\"name\":{\"en-US\":\"GNU General Public License v3.0\"}}},\"url\":\"https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/\"}",
   "expectTitleIncludes": "uBlock Origin",
   "expectMarkdownIncludes": [
     "ublock-origin",
     "1.60.0",
-    "Raymond Hill",
+    "Author One",
     "8500000"
   ],
   "negativeCases": [

@@ -1,0 +1,121 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Infinite series",
+      "publishedTime": "1962",
+      "markdown": "# Infinite series\n\n- **Record ID**: `000578050`\n- **Published**: 1962\n- **ISBN**: `9780030110405`\n- **OCLC**: `424023`\n- **LCCN**: `62009520`\n\n## Volumes\n\n| HTID | Institution | Rights | Updated | URL |\n| --- | --- | --- | --- | --- |\n| mdp.39015025315527 | University of Michigan | Limited (search-only) | 2026-03-05 | https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527 |",
+      "links": [
+        "https://catalog.hathitrust.org/Record/000578050",
+        "https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527"
+      ],
+      "records": [
+        {
+          "isbns": [
+            "9780030110405"
+          ],
+          "lccns": [
+            "62009520"
+          ],
+          "oclcs": [
+            "424023"
+          ],
+          "publishDate": "1962",
+          "recordId": "000578050",
+          "source": "hathitrust",
+          "title": "Infinite series",
+          "url": "https://catalog.hathitrust.org/Record/000578050"
+        },
+        {
+          "htid": "mdp.39015025315527",
+          "institution": "University of Michigan",
+          "lastUpdate": "2026-03-05",
+          "rights": "Limited (search-only)",
+          "source": "hathitrust",
+          "url": "https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-records-200",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "record-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Infinite series",
+      "publishedTime": "1962",
+      "markdown": "# Infinite series\n\n- **Record ID**: `000578050`\n- **Published**: 1962\n- **ISBN**: `9780030110405`\n- **OCLC**: `424023`\n- **LCCN**: `62009520`\n\n## Volumes\n\n| HTID | Institution | Rights | Updated | URL |\n| --- | --- | --- | --- | --- |\n| mdp.39015025315527 | University of Michigan | Full view | 2026-03-05 | https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527 |",
+      "links": [
+        "https://catalog.hathitrust.org/Record/000578050",
+        "https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527"
+      ],
+      "records": [
+        {
+          "isbns": [
+            "9780030110405"
+          ],
+          "issns": [
+            "1234-567X"
+          ],
+          "lccns": [
+            "62009520"
+          ],
+          "oclcs": [
+            "424023"
+          ],
+          "publishDate": "1962",
+          "recordId": "000578050",
+          "source": "hathitrust",
+          "title": "Infinite series",
+          "url": "https://catalog.hathitrust.org/Record/000578050"
+        },
+        {
+          "htid": "mdp.39015025315527",
+          "institution": "University of Michigan",
+          "lastUpdate": "2026-03-05",
+          "rights": "Full view",
+          "source": "hathitrust",
+          "url": "https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "record-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

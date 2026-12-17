@@ -1,0 +1,21 @@
+{
+  "adapterId": "dailymed",
+  "mode": "twin",
+  "inputUrl": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/11223344-5566-7788-99aa-bbccddeeff00.xml",
+  "expectedFetchUrl": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/11223344-5566-7788-99aa-bbccddeeff00.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><document xmlns=\"urn:hl7-org:v3\"><title>Metformin Hydrochloride Extended-Release Tablets</title><effectiveTime value=\"20260515\"/><setId root=\"11223344-5566-7788-99aa-bbccddeeff00\"/><versionNumber value=\"4\"/><author><assignedEntity><representedOrganization><name>Example Pharma Inc.</name></representedOrganization></assignedEntity></author><component><structuredBody><component><section><title>BOXED WARNING</title><text><paragraph>Lactic acidosis is a rare, serious metabolic complication.</paragraph><paragraph>Monitor renal function regularly.</paragraph></text></section><component><section><text>Section with fallback heading.</text></section></component></structuredBody></component></document>",
+  "expectTitleIncludes": "Metformin Hydrochloride",
+  "expectMarkdownIncludes": [
+    "11223344-5566-7788-99aa-bbccddeeff00",
+    "2026-05-15",
+    "BOXED WARNING",
+    "Label Section"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-html",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body>Not found</body></html>"
+    }
+  ]
+}

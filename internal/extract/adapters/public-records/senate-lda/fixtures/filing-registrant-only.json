@@ -1,0 +1,12 @@
+{
+  "adapterId": "senate-lda",
+  "mode": "twin",
+  "inputUrl": "https://lda.senate.gov/filings/public/filing/0b8a5f0e-1111-4c2d-9e3f-222233334444/",
+  "expectedFetchUrl": "https://lda.senate.gov/api/v1/filings/0b8a5f0e-1111-4c2d-9e3f-222233334444/",
+  "mockPayload": "{\"filing_uuid\":\"0b8a5f0e-1111-4c2d-9e3f-222233334444\",\"filing_type\":\"RR\",\"filing_year\":2025,\"filing_period\":\"mid_year\",\"income\":125000,\"expenses\":null,\"dt_posted\":\"04/15/2025\",\"filing_document_url\":\"http://lda.senate.gov/filings/public/filing/x/print/\",\"registrant\":{\"name\":\"Example [Policy] Group\",\"city\":\"Arlington\"},\"client\":null,\"lobbying_activities\":[{\"general_issue_code\":\"T0\",\"description\":\"\"},{\"general_issue_code\":\"T1\",\"description\":\"Issue | 1\"},{\"general_issue_code\":\"T2\",\"description\":\"\"},{\"description\":\"\"},\"x\",{\"general_issue_code\":\"T5\",\"description\":\"Issue | 5\"},{\"general_issue_code\":\"T6\",\"description\":\"\"},{\"general_issue_code\":\"T7\",\"description\":\"Issue | 7\"},{\"general_issue_code\":\"T8\",\"description\":\"\"},{\"general_issue_code\":\"T9\",\"description\":\"Issue | 9\"},{\"general_issue_code\":\"T10\",\"description\":\"\"},{\"general_issue_code\":\"T11\",\"description\":\"Issue | 11\"},{\"general_issue_code\":\"T12\",\"description\":\"\"},{\"general_issue_code\":\"T13\",\"description\":\"Issue | 13\"},{\"general_issue_code\":\"T14\",\"description\":\"\"},{\"general_issue_code\":\"T15\",\"description\":\"Issue | 15\"},{\"general_issue_code\":\"T16\",\"description\":\"\"}]}",
+  "expectTitleIncludes": "Example",
+  "expectMarkdownIncludes": [
+    "Filing UUID",
+    "Lobbying Activities"
+  ]
+}

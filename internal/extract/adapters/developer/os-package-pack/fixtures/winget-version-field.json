@@ -1,0 +1,11 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.winget.run/v2/packages/Git/Git",
+  "expectedFetchUrl": "https://api.winget.run/v2/packages/Git/Git",
+  "mockPayload": "{\"Package\":{\"Id\":\"Git.Git\",\"Latest\":{\"Name\":\"Git\",\"Publisher\":\"The Git Development Community\",\"Homepage\":\"https://git-scm.com/\"},\"Version\":\"2.47.1\",\"UpdatedAt\":\"not-a-date\"}}",
+  "expectTitleIncludes": "Git 2.47.1",
+  "expectMarkdownIncludes": [
+    "Package ID**: `Git.Git`"
+  ]
+}

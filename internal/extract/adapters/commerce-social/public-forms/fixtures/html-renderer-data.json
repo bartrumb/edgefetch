@@ -1,0 +1,12 @@
+{
+  "adapterId": "public-forms",
+  "mode": "html",
+  "inputUrl": "https://acme.typeform.com/to/Hh77Jj88",
+  "mockPayload": "<!doctype html><html><head><title>Customer Intake</title><meta property=\"og:title\" content=\"Customer Intake\"><meta name=\"description\" content=\"Tell us about your company so we can route your request.\"></head><body><div id=\"root\"><p>This form needs JavaScript to render its questions for you.</p></div><script>window.rendererData = {\"form\":{\"id\":\"Hh77Jj88\",\"title\":\"Customer Intake\",\"type\":\"form\",\"settings\":{\"language\":\"de\"},\"fields\":[{\"id\":\"h1\",\"title\":\"Company\",\"type\":\"short_text\",\"validations\":{\"required\":true}},{\"id\":\"h2\",\"title\":\"Team size\",\"type\":\"dropdown\",\"properties\":{\"choices\":[{\"label\":\"1-10\"},{\"label\":\"11-50\"},{\"label\":\"51+\"}]}},{\"id\":\"h3\",\"title\":\"\",\"type\":\"statement\"},{\"id\":\"h4\",\"title\":\"Anything else?\",\"type\":\"long_text\",\"validations\":{\"required\":false}}]},\"messages\":{\"label.button.ok\":\"OK\"}};</script></body></html>",
+  "expectTitleIncludes": "Customer Intake",
+  "expectMarkdownIncludes": [
+    "## Fields",
+    "Team size",
+    "1-10, 11-50, 51+"
+  ]
+}

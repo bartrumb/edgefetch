@@ -1,0 +1,52 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rear Derailleur Adjustment",
+      "description": "Step-by-step rear derailleur H-limit, L-limit, indexing, and B-tension adjustment guide.",
+      "markdown": "# Rear Derailleur Adjustment\n\n- **Estimated Time**: PT20M\n- **Tools Needed**: 3\n- **Repair Steps**: 3\n\nStep-by-step rear derailleur H-limit, L-limit, indexing, and B-tension adjustment guide.\n\n## Tools Needed\n\n- Phillips Screwdriver\n- 4mm / 5mm Hex Wrench\n- DAG-3 Derailleur Hanger Alignment Gauge\n\n## Repair Steps\n\n1. Shift the chain to the smallest rear cog and release cable tension.\n2. Adjust the H-limit screw until the upper pulley aligns with the outer edge of the smallest cog.\n3. Attach the cable, set barrel adjuster tension, and test indexing across the cassette.",
+      "links": [
+        "https://www.parktool.com/en-us/blog/repair-help/rear-derailleur-adjustment"
+      ],
+      "records": [
+        {
+          "source": "park-tool",
+          "step": 1,
+          "text": "Shift the chain to the smallest rear cog and release cable tension."
+        },
+        {
+          "source": "park-tool",
+          "step": 2,
+          "text": "Adjust the H-limit screw until the upper pulley aligns with the outer edge of the smallest cog."
+        },
+        {
+          "source": "park-tool",
+          "step": 3,
+          "text": "Attach the cable, set barrel adjuster tension, and test indexing across the cassette."
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "adapterId": "regulations-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.regulations.gov/v4/documents/NHTSA-2023-0022-0001",
+  "expectedFetchUrl": "https://api.regulations.gov/v4/documents/NHTSA-2023-0022-0001",
+  "mockPayload": "{\"data\": {\"id\": \"NHTSA-2023-0022-0001\", \"type\": \"Documents\", \"attributes\": {\"title\": \"Corporate Average Fuel Economy `CAFE` Standards\", \"agencyId\": \"NHTSA\", \"docketId\": \"NHTSA-2023-0022\", \"documentType\": \"\", \"docketType\": \"Nonrulemaking\", \"postedDate\": \"Tue, 15 Aug 2023 04:00:00 GMT\", \"commentEndDate\": \"2023-10-16T23:59:59-0400\", \"frDocNum\": 202317318, \"cfrPart\": \"49 CFR Parts 531, 533, 535, 536, and 537\", \"rin\": \"2127-AM55\", \"openForComment\": false, \"docAbstract\": \"\", \"dkAbstract\": \"\", \"comment\": \"NHTSA proposes fuel economy standards for model years 2027-2032.\", \"fileFormats\": {\"fileUrl\": \"https://downloads.regulations.gov/x.pdf\"}}}}",
+  "expectTitleIncludes": "Corporate Average Fuel Economy",
+  "expectMarkdownIncludes": [
+    "NHTSA-2023-0022",
+    "2127-AM55"
+  ]
+}

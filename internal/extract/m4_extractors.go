@@ -8,12 +8,6 @@ import (
 	"strings"
 )
 
-var (
-	reUKGPreloadedDeclHTML      = newLazyRegexp(`(?i)window\.__PRELOADED_STATE__\s*=`)
-	rePaylocityPageDataDeclHTML = newLazyRegexp(`(?i)window\.pageData\s*=`)
-	reGiantDisallowedPath       = newLazyRegexp(`(?i)/(?:shop|cart|comparison|account|apiproxy)(?:/|$|\?)`)
-)
-
 func caseInsensitiveFieldM4(obj map[string]any, keys ...string) any {
 	for _, k := range keys {
 		if v, ok := obj[k]; ok && v != nil {
@@ -35,49 +29,6 @@ func caseInsensitiveFieldM4(obj map[string]any, keys ...string) any {
 
 func strFieldM4(obj map[string]any, keys ...string) string {
 	return strings.TrimSpace(jsonScalarToString(caseInsensitiveFieldM4(obj, keys...)))
-}
-
-func isSafePathSegmentM4(seg string) bool {
-	return seg != "" && seg != "." && seg != ".."
-}
-
-func formatJobsBoardMarkdownAndRecordsM4(boardTitle string, rows []map[string]any) (string, []string, [][]string) {
-	var links []string
-	seenLink := make(map[string]bool)
-	var tableRows [][]string
-	for _, r := range rows {
-		title := strFieldM4(r, "title")
-		loc := strFieldM4(r, "location")
-		if loc == "" {
-			loc = "-"
-		}
-		posted := strFieldM4(r, "postedAt")
-		if posted == "" {
-			posted = "-"
-		} else if len(posted) > 10 {
-			posted = sliceRunesMax(posted, 10)
-		}
-		u := strFieldM4(r, "url", "applyUrl")
-		if isSafePublicHTTPSFeedURL(u) && !seenLink[u] {
-			seenLink[u] = true
-			links = append(links, u)
-		}
-		titleCell := escapeTableCellM4(title)
-		if isSafePublicHTTPSFeedURL(u) {
-			titleCell = fmt.Sprintf("[%s](%s)", escapeTableCellM4(title), PercentEncodeUnsafeRecordURLChars(u))
-		}
-		tableRows = append(tableRows, []string{
-			titleCell,
-			escapeTableCellM4(loc),
-			escapeTableCellM4(posted),
-		})
-	}
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(SanitizeScrapedMeta(boardTitle)))
-	if len(tableRows) > 0 {
-		blocks = append(blocks, formatDeclarativeGFMTable([]string{"Role", "Location", "Posted"}, tableRows))
-	}
-	return strings.Join(blocks, "\n\n"), links, tableRows
 }
 
 func escapeMarkdownBracketsOnlyGo(s string) string {
@@ -115,103 +66,6 @@ func escapeTableCellM4(s string) string {
 		s += `\`
 	}
 	return s
-}
-
-func formatPaylocityFeedJSONGo(rawBytes []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	parsed, ok := decodeJSONWithNumbers(rawBytes)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	var rawJobs []any
-	switch v := parsed.(type) {
-	case map[string]any:
-		if arr, okA := caseInsensitiveFieldM4(v, "jobs").([]any); okA {
-			rawJobs = arr
-		}
-	case []any:
-		rawJobs = v
-	}
-	if len(rawJobs) == 0 {
-		return nil, false
-	}
-	var records []map[string]any
-	for _, el := range rawJobs {
-		if len(records) >= 250 {
-			break
-		}
-		obj, okO := el.(map[string]any)
-		if !okO {
-			continue
-		}
-		title := SanitizeScrapedMeta(strFieldM4(obj, "title", "JobTitle", "jobTitle", "Title"))
-		if title == "" {
-			continue
-		}
-		rawJobID := strFieldM4(obj, "jobId", "id")
-		jobID := SanitizeScrapedMeta(rawJobID)
-		dept := SanitizeScrapedMeta(strFieldM4(obj, "department", "departmentName"))
-		loc := SanitizeScrapedMeta(strFieldM4(obj, "locationName", "location"))
-		posted := SanitizeScrapedMeta(strFieldM4(obj, "publishedDate", "postedDate", "createdDate"))
-		if len(posted) > 10 {
-			posted = sliceRunesMax(posted, 10)
-		}
-		jobURL := strFieldM4(obj, "jobUrl", "applyUrl", "url")
-		if jobURL == "" && isSafePathSegmentM4(rawJobID) {
-			jobURL = "https://recruiting.paylocity.com/Recruiting/Jobs/Details/" + encodePathPcharSegment(rawJobID)
-		}
-		desc := SanitizeScrapedMeta(stripTagsInlineLinear(strFieldM4(obj, "description", "summary")))
-		comp := SanitizeScrapedMeta(strFieldM4(obj, "compensation", "salary"))
-		rec := map[string]any{
-			"title":  title,
-			"source": "paylocity",
-		}
-		if jobID != "" {
-			rec["id"] = jobID
-		}
-		if dept != "" {
-			rec["department"] = dept
-		}
-		if loc != "" {
-			rec["location"] = loc
-			rec["locations"] = []string{loc}
-		}
-		if posted != "" {
-			rec["postedAt"] = posted
-		}
-		if isSafePublicHTTPSFeedURL(jobURL) {
-			rec["url"] = jobURL
-			rec["applyUrl"] = jobURL
-		}
-		if desc != "" {
-			rec["description"] = sliceRunesMax(desc, 1000)
-		}
-		if comp != "" {
-			rec["compensation"] = comp
-		}
-		records = append(records, rec)
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	guid := params["guid"]
-	boardTitle := "Paylocity Job Board"
-	if guid != "" {
-		boardTitle = fmt.Sprintf("Paylocity Job Board (%s)", guid)
-	}
-	boardTitle = SanitizeScrapedMeta(boardTitle)
-	md, links, _ := formatJobsBoardMarkdownAndRecordsM4(boardTitle, records)
-	total := len(rawJobs)
-	ret := len(records)
-	trunc := total > ret
-	return &DeclarativeFormattedDoc{
-		Title:     boardTitle,
-		Markdown:  md,
-		Links:     links,
-		Records:   records,
-		Total:     &total,
-		Returned:  &ret,
-		Truncated: &trunc,
-	}, true
 }
 
 func isJSIdentStartM4(b byte) bool {
@@ -260,8 +114,28 @@ func scanJSQuotedStringM4(src string, quotePos, limit int) int {
 	return limit
 }
 
-func scanJSRegexLiteralM4(src string, slashPos, limit int) (int, bool) {
+// jsScanBudget bounds the text the JavaScript scanners may read ahead, so a hostile literal costs linear time. Ordinary
+// literals read each part a few times at most; a literal that exhausts the budget is refused.
+type jsScanBudget struct {
+	left  int
+	depth int
+}
+
+const maxJSTemplateDepthM4 = 64
+
+func newJSScanBudget(n int) *jsScanBudget { return &jsScanBudget{left: 16*n + 64<<10} }
+
+func (b *jsScanBudget) charge(n int) { b.left -= n }
+
+func (b *jsScanBudget) spent() bool { return b.left < 0 }
+
+// scanJSRegexLiteralM4 returns the index after the regex literal that starts at slashPos.
+func scanJSRegexLiteralM4(bud *jsScanBudget, src string, slashPos, limit int) (int, bool) {
+	if bud.spent() {
+		return 0, false
+	}
 	j := slashPos + 1
+	defer func() { bud.charge(j - slashPos) }()
 	inClass := false
 	for j < limit {
 		rc := src[j]
@@ -288,7 +162,15 @@ func scanJSRegexLiteralM4(src string, slashPos, limit int) (int, bool) {
 	return 0, false
 }
 
-func scanJSBacktickLiteralM4(src string, tickPos, limit int) int {
+func scanJSBacktickLiteralM4(bud *jsScanBudget, src string, tickPos, limit int) int {
+	if bud.depth >= maxJSTemplateDepthM4 {
+		bud.left = -1
+	}
+	if bud.spent() {
+		return limit
+	}
+	bud.depth++
+	defer func() { bud.depth-- }()
 	i := tickPos + 1
 	for i < limit {
 		ch := src[i]
@@ -317,7 +199,7 @@ func scanJSBacktickLiteralM4(src string, tickPos, limit int) int {
 					continue
 				}
 				if ec == '`' {
-					i = scanJSBacktickLiteralM4(src, i, limit)
+					i = scanJSBacktickLiteralM4(bud, src, i, limit)
 					lastNonWS = '`'
 					lastIdent = ""
 					stmtHeaderJustClosed = false
@@ -343,7 +225,7 @@ func scanJSBacktickLiteralM4(src string, tickPos, limit int) int {
 					continue
 				}
 				if ec == '/' && (isJSRegexPrefixByteM4(lastNonWS) || isJSRegexKeywordM4(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
-					if end, ok := scanJSRegexLiteralM4(src, i, limit); ok {
+					if end, ok := scanJSRegexLiteralM4(bud, src, i, limit); ok {
 						i = end
 						lastNonWS = '/'
 						lastIdent = ""
@@ -450,7 +332,7 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 					i += 2
 				case 'u':
 					if i+2 < endInner && raw[i+2] == '{' {
-						if closeRel := strings.IndexByte(raw[i+3:endInner], '}'); closeRel > 0 && closeRel <= 8 {
+						if closeRel := strings.IndexByte(raw[i+3:min(i+12, endInner)], '}'); closeRel > 0 && closeRel <= 8 {
 							if cp, err := strconv.ParseUint(raw[i+3:i+3+closeRel], 16, 32); err == nil && cp <= 0x10FFFF {
 								sb.WriteRune(rune(cp))
 								i += 4 + closeRel
@@ -536,7 +418,7 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 				}
 			case 'u':
 				if i+2 < endInner && raw[i+2] == '{' {
-					if closeRel := strings.IndexByte(raw[i+3:endInner], '}'); closeRel > 0 && closeRel <= 8 {
+					if closeRel := strings.IndexByte(raw[i+3:min(i+12, endInner)], '}'); closeRel > 0 && closeRel <= 8 {
 						if cp, err := strconv.ParseUint(raw[i+3:i+3+closeRel], 16, 32); err == nil && cp <= 0x10FFFF {
 							if cp <= 0xFFFF {
 								out = append(out, '\\', 'u',
@@ -687,7 +569,7 @@ func scanValidJSONNumberM4(raw string, pos, limit int) (int, bool) {
 	return i, true
 }
 
-func skipJSValueExprM4(raw string, pos, limit int) int {
+func skipJSValueExprM4(bud *jsScanBudget, raw string, pos, limit int) int {
 	depth := 0
 	lastNonWS := byte(0)
 	lastIdent := ""
@@ -707,7 +589,7 @@ func skipJSValueExprM4(raw string, pos, limit int) int {
 			continue
 		}
 		if ch == '`' {
-			i = scanJSBacktickLiteralM4(raw, i, limit)
+			i = scanJSBacktickLiteralM4(bud, raw, i, limit)
 			lastNonWS = '`'
 			lastIdent = ""
 			stmtHeaderJustClosed = false
@@ -733,7 +615,7 @@ func skipJSValueExprM4(raw string, pos, limit int) int {
 			continue
 		}
 		if ch == '/' && (isJSRegexPrefixByteM4(lastNonWS) || isJSRegexKeywordM4(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
-			if end, ok := scanJSRegexLiteralM4(raw, i, limit); ok {
+			if end, ok := scanJSRegexLiteralM4(bud, raw, i, limit); ok {
 				i = end
 				lastNonWS = '/'
 				lastIdent = ""
@@ -792,8 +674,8 @@ func skipJSValueExprM4(raw string, pos, limit int) int {
 	return limit
 }
 
-func scanBalancedJSDelimitedM4(raw string, startPos int, openB, closeB byte, limit int) (int, bool) {
-	if startPos < 0 || startPos >= limit || raw[startPos] != openB {
+func scanBalancedJSDelimitedM4(bud *jsScanBudget, raw string, startPos int, openB, closeB byte, limit int) (int, bool) {
+	if bud.spent() || startPos < 0 || startPos >= limit || raw[startPos] != openB {
 		return 0, false
 	}
 	depth := 1
@@ -802,6 +684,7 @@ func scanBalancedJSDelimitedM4(raw string, startPos int, openB, closeB byte, lim
 	var parenStmtStack []bool
 	stmtHeaderJustClosed := false
 	i := startPos + 1
+	defer func() { bud.charge(i - startPos) }()
 	for i < limit {
 		ch := raw[i]
 		if ch == '"' || ch == '\'' {
@@ -812,7 +695,7 @@ func scanBalancedJSDelimitedM4(raw string, startPos int, openB, closeB byte, lim
 			continue
 		}
 		if ch == '`' {
-			i = scanJSBacktickLiteralM4(raw, i, limit)
+			i = scanJSBacktickLiteralM4(bud, raw, i, limit)
 			lastNonWS = '`'
 			lastIdent = ""
 			stmtHeaderJustClosed = false
@@ -838,7 +721,7 @@ func scanBalancedJSDelimitedM4(raw string, startPos int, openB, closeB byte, lim
 			continue
 		}
 		if ch == '/' && (isJSRegexPrefixByteM4(lastNonWS) || isJSRegexKeywordM4(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
-			if end, ok := scanJSRegexLiteralM4(raw, i, limit); ok {
+			if end, ok := scanJSRegexLiteralM4(bud, raw, i, limit); ok {
 				i = end
 				lastNonWS = '/'
 				lastIdent = ""
@@ -893,11 +776,11 @@ func scanBalancedJSDelimitedM4(raw string, startPos int, openB, closeB byte, lim
 	return 0, false
 }
 
-func skipBalancedJSParensAndBlockM4(raw string, openParenPos, limit int) (int, bool) {
+func skipBalancedJSParensAndBlockM4(bud *jsScanBudget, raw string, openParenPos, limit int) (int, bool) {
 	if openParenPos < 0 || openParenPos >= limit || raw[openParenPos] != '(' {
 		return 0, false
 	}
-	afterParens, okP := scanBalancedJSDelimitedM4(raw, openParenPos, '(', ')', limit)
+	afterParens, okP := scanBalancedJSDelimitedM4(bud, raw, openParenPos, '(', ')', limit)
 	if !okP {
 		return 0, false
 	}
@@ -932,10 +815,11 @@ func skipBalancedJSParensAndBlockM4(raw string, openParenPos, limit int) (int, b
 	if i >= limit || raw[i] != '{' {
 		return 0, false
 	}
-	return scanBalancedJSDelimitedM4(raw, i, '{', '}', limit)
+	return scanBalancedJSDelimitedM4(bud, raw, i, '{', '}', limit)
 }
 
 func normalizeJSObjectLiteralToJSONM4(raw string) string {
+	bud := newJSScanBudget(len(raw))
 	out := make([]byte, 0, len(raw)+32)
 	n := len(raw)
 	skipWSAndComments := func(pos int) int {
@@ -1024,7 +908,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 						out = append(out, "null"...)
 						lastNonWS = 'l'
 						expectValue = false
-						i = skipJSValueExprM4(raw, i+1, n)
+						i = skipJSValueExprM4(bud, raw, i+1, n)
 						continue
 					}
 				}
@@ -1067,7 +951,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 			if c == '"' || c == '\'' || c == '`' {
 				var endPos int
 				if c == '`' {
-					endPos = scanJSBacktickLiteralM4(raw, i, n)
+					endPos = scanJSBacktickLiteralM4(bud, raw, i, n)
 				} else {
 					endPos = scanJSQuotedStringM4(raw, i, n)
 				}
@@ -1077,14 +961,14 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					i = endPos
 				} else {
 					out = append(out, "null"...)
-					i = skipJSValueExprM4(raw, i, n)
+					i = skipJSValueExprM4(bud, raw, i, n)
 				}
 				lastNonWS = '"'
 				expectValue = false
 				continue
 			}
 			if c == '/' {
-				if endPos, closed := scanJSRegexLiteralM4(raw, i, n); closed {
+				if endPos, closed := scanJSRegexLiteralM4(bud, raw, i, n); closed {
 					k := skipWSAndComments(endPos)
 					if k >= n || raw[k] == ',' || raw[k] == '}' || raw[k] == ']' {
 						if enc, err := json.Marshal(raw[i:endPos]); err == nil {
@@ -1097,7 +981,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					}
 				}
 				out = append(out, "null"...)
-				i = skipJSValueExprM4(raw, i, n)
+				i = skipJSValueExprM4(bud, raw, i, n)
 				lastNonWS = 'l'
 				expectValue = false
 				continue
@@ -1118,7 +1002,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					i = j
 				} else {
 					out = append(out, "null"...)
-					i = skipJSValueExprM4(raw, i, n)
+					i = skipJSValueExprM4(bud, raw, i, n)
 				}
 				lastNonWS = 'l'
 				expectValue = false
@@ -1137,7 +1021,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 				}
 			}
 			out = append(out, "null"...)
-			i = skipJSValueExprM4(raw, i, n)
+			i = skipJSValueExprM4(bud, raw, i, n)
 			lastNonWS = 'l'
 			expectValue = false
 			continue
@@ -1146,7 +1030,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		// Non-value position: key or punctuation
 		isObjKeyPos := (lastNonWS == '{' || lastNonWS == ',') && len(ctxStack) > 0 && ctxStack[len(ctxStack)-1].kind == '{'
 		if isObjKeyPos && c == '.' && i+2 < n && raw[i+1] == '.' && raw[i+2] == '.' {
-			spreadEnd := skipJSValueExprM4(raw, i+3, n)
+			spreadEnd := skipJSValueExprM4(bud, raw, i+3, n)
 			k := skipWSAndComments(spreadEnd)
 			if k < n && raw[k] == ',' {
 				i = k + 1
@@ -1165,14 +1049,14 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		if c == '"' || c == '\'' || c == '`' {
 			var endPos int
 			if c == '`' {
-				endPos = scanJSBacktickLiteralM4(raw, i, n)
+				endPos = scanJSBacktickLiteralM4(bud, raw, i, n)
 			} else {
 				endPos = scanJSQuotedStringM4(raw, i, n)
 			}
 			out = appendNormalizedJSStringM4(out, raw, i, endPos)
 			k := skipWSAndComments(endPos)
 			if isObjKeyPos && k < n && raw[k] == '(' {
-				if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k, n); okM {
+				if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k, n); okM {
 					out = append(out, ":null"...)
 					lastNonWS = 'l'
 					expectValue = false
@@ -1194,10 +1078,10 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		}
 		if c == '[' {
 			if isObjKeyPos {
-				if bEnd, okB := scanBalancedJSDelimitedM4(raw, i, '[', ']', n); okB {
+				if bEnd, okB := scanBalancedJSDelimitedM4(bud, raw, i, '[', ']', n); okB {
 					k := skipWSAndComments(bEnd)
 					if k < n && raw[k] == '(' {
-						if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k, n); okM {
+						if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k, n); okM {
 							appendComputedKey()
 							out = append(out, ":null"...)
 							lastNonWS = 'l'
@@ -1228,7 +1112,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 				}
 				k2 := skipWSAndComments(j)
 				if k2 < n && raw[k2] == '(' {
-					if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k2, n); okM {
+					if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
 						out = append(out, '"')
 						out = append(out, raw[k:j]...)
 						out = append(out, "\":null"...)
@@ -1241,13 +1125,13 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 			} else if k < n && (raw[k] == '"' || raw[k] == '\'' || raw[k] == '`') {
 				var endPos int
 				if raw[k] == '`' {
-					endPos = scanJSBacktickLiteralM4(raw, k, n)
+					endPos = scanJSBacktickLiteralM4(bud, raw, k, n)
 				} else {
 					endPos = scanJSQuotedStringM4(raw, k, n)
 				}
 				k2 := skipWSAndComments(endPos)
 				if k2 < n && raw[k2] == '(' {
-					if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k2, n); okM {
+					if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
 						out = appendNormalizedJSStringM4(out, raw, k, endPos)
 						out = append(out, ":null"...)
 						lastNonWS = 'l'
@@ -1257,10 +1141,10 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					}
 				}
 			} else if k < n && raw[k] == '[' {
-				if bEnd, okB := scanBalancedJSDelimitedM4(raw, k, '[', ']', n); okB {
+				if bEnd, okB := scanBalancedJSDelimitedM4(bud, raw, k, '[', ']', n); okB {
 					k2 := skipWSAndComments(bEnd)
 					if k2 < n && raw[k2] == '(' {
-						if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k2, n); okM {
+						if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
 							appendComputedKey()
 							out = append(out, ":null"...)
 							lastNonWS = 'l'
@@ -1334,7 +1218,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 			}
 			if isObjKeyPos {
 				if k < n && raw[k] == '(' {
-					if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k, n); okM {
+					if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k, n); okM {
 						out = append(out, '"')
 						out = append(out, ident...)
 						out = append(out, "\":null"...)
@@ -1357,7 +1241,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 						ident2 := raw[mk:j2]
 						k2 := skipWSAndComments(j2)
 						if k2 < n && raw[k2] == '(' {
-							if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k2, n); okM {
+							if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
 								out = append(out, '"')
 								out = append(out, ident2...)
 								out = append(out, "\":null"...)
@@ -1370,13 +1254,13 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					} else if mk < n && (raw[mk] == '"' || raw[mk] == '\'' || raw[mk] == '`') {
 						var endPos int
 						if raw[mk] == '`' {
-							endPos = scanJSBacktickLiteralM4(raw, mk, n)
+							endPos = scanJSBacktickLiteralM4(bud, raw, mk, n)
 						} else {
 							endPos = scanJSQuotedStringM4(raw, mk, n)
 						}
 						k2 := skipWSAndComments(endPos)
 						if k2 < n && raw[k2] == '(' {
-							if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k2, n); okM {
+							if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
 								out = appendNormalizedJSStringM4(out, raw, mk, endPos)
 								out = append(out, ":null"...)
 								lastNonWS = 'l'
@@ -1386,10 +1270,10 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 							}
 						}
 					} else if mk < n && raw[mk] == '[' {
-						if bEnd, okB := scanBalancedJSDelimitedM4(raw, mk, '[', ']', n); okB {
+						if bEnd, okB := scanBalancedJSDelimitedM4(bud, raw, mk, '[', ']', n); okB {
 							k2 := skipWSAndComments(bEnd)
 							if k2 < n && raw[k2] == '(' {
-								if methodEnd, okM := skipBalancedJSParensAndBlockM4(raw, k2, n); okM {
+								if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
 									appendComputedKey()
 									out = append(out, ":null"...)
 									lastNonWS = 'l'
@@ -1425,6 +1309,9 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		lastNonWS = c
 		out = append(out, c)
 		i++
+	}
+	if bud.spent() {
+		return ""
 	}
 	return string(out)
 }
@@ -1465,6 +1352,7 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 		return "", 0, false
 	}
 
+	bud := newJSScanBudget(limit - start)
 	depth := 0
 	lastNonWS := byte(0)
 	lastIdent := ""
@@ -1480,7 +1368,7 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 			continue
 		}
 		if ch == '`' {
-			i = scanJSBacktickLiteralM4(src, i, limit)
+			i = scanJSBacktickLiteralM4(bud, src, i, limit)
 			lastNonWS = '`'
 			lastIdent = ""
 			stmtHeaderJustClosed = false
@@ -1506,7 +1394,7 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 			continue
 		}
 		if ch == '/' && (isJSRegexPrefixByteM4(lastNonWS) || isJSRegexKeywordM4(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
-			if end, ok := scanJSRegexLiteralM4(src, i, limit); ok {
+			if end, ok := scanJSRegexLiteralM4(bud, src, i, limit); ok {
 				i = end
 				lastNonWS = '/'
 				lastIdent = ""
@@ -1549,7 +1437,7 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 		} else if ch == closeByte {
 			depth--
 			if depth == 0 {
-				return src[start : i+1], i + 1, true
+				return src[start : i+1], i + 1, !bud.spent()
 			}
 		}
 		if ch != ' ' && ch != '\t' && ch != '\r' && ch != '\n' {
@@ -1559,399 +1447,6 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 		i++
 	}
 	return "", 0, false
-}
-
-func decodeJSOrJSONObjectM4(raw string) map[string]any {
-	var state map[string]any
-	if json.Unmarshal([]byte(raw), &state) == nil && state != nil {
-		return state
-	}
-	norm := normalizeJSObjectLiteralToJSONM4(raw)
-	if json.Unmarshal([]byte(norm), &state) == nil && state != nil {
-		return state
-	}
-	return nil
-}
-
-func runUkgProHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	pathLow := strings.ToLower(ctx.path)
-	if !strings.Contains(pathLow, "/jobboard") || strings.Contains(pathLow, "/jobboardview") {
-		return nil
-	}
-	var records []map[string]any
-	if loc := reUKGPreloadedDeclHTML.FindStringIndex(ctx.rawHTML); loc != nil {
-		if balanced, _, okB := extractBalancedJSObjectAtM4(ctx.rawHTML, loc[1], 1_500_000); okB {
-			if state := decodeJSOrJSONObjectM4(balanced); state != nil {
-				if opps, okO := caseInsensitiveFieldM4(state, "opportunities", "jobs").([]any); okO {
-					for _, el := range opps {
-						if len(records) >= 250 {
-							break
-						}
-						obj, okM := el.(map[string]any)
-						if !okM {
-							continue
-						}
-						title := SanitizeScrapedMeta(strFieldM4(obj, "Title", "title", "JobTitle", "jobTitle"))
-						if title == "" {
-							continue
-						}
-						id := SanitizeScrapedMeta(strFieldM4(obj, "Id", "id"))
-						locStr := SanitizeScrapedMeta(strFieldM4(obj, "Location", "location", "Locations"))
-						comp := SanitizeScrapedMeta(strFieldM4(obj, "Compensation", "compensation", "Salary", "salary"))
-						posted := SanitizeScrapedMeta(strFieldM4(obj, "PostedDate", "postedDate", "postedAt"))
-						if len(posted) > 10 {
-							posted = sliceRunesMax(posted, 10)
-						}
-						applyURL := strFieldM4(obj, "ApplyUrl", "applyUrl", "Url", "url")
-						if applyURL == "" {
-							applyURL = ctx.baseURL
-						}
-						rec := map[string]any{
-							"title":  title,
-							"source": "ukg",
-						}
-						if id != "" {
-							rec["id"] = id
-						}
-						if locStr != "" {
-							rec["location"] = locStr
-							rec["locations"] = []string{locStr}
-						}
-						if comp != "" {
-							rec["compensation"] = comp
-						}
-						if posted != "" {
-							rec["postedAt"] = posted
-						}
-						if isSafePublicHTTPSFeedURL(applyURL) {
-							rec["url"] = applyURL
-							rec["applyUrl"] = applyURL
-						}
-						records = append(records, rec)
-					}
-				}
-			}
-		}
-	}
-	if len(records) == 0 {
-		return nil
-	}
-	doc := ParseHTMLDoc(ctx.rawHTML, 0)
-	title := SanitizeScrapedMeta(strings.TrimSpace(doc.Text("h1")))
-	if title == "" {
-		title = SanitizeScrapedMeta(strings.TrimSpace(doc.Text("title")))
-	}
-	if title == "" {
-		title = "UKG Pro Job Board"
-	}
-	md, links, _ := formatJobsBoardMarkdownAndRecordsM4(title, records)
-	total := len(records)
-	ret := len(records)
-	trunc := false
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    md,
-		Links:       links,
-		Records:     records,
-		Total:       &total,
-		Returned:    &ret,
-		Truncated:   &trunc,
-	}
-}
-
-func runPaylocityHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	loc := rePaylocityPageDataDeclHTML.FindStringIndex(ctx.rawHTML)
-	if loc == nil {
-		return nil
-	}
-	balanced, _, okB := extractBalancedJSObjectAtM4(ctx.rawHTML, loc[1], 1_500_000)
-	if !okB {
-		return nil
-	}
-	state := decodeJSOrJSONObjectM4(balanced)
-	if state == nil {
-		return nil
-	}
-	rawJobs, okJ := caseInsensitiveFieldM4(state, "Jobs", "jobs").([]any)
-	if !okJ || len(rawJobs) == 0 {
-		return nil
-	}
-	var records []map[string]any
-	for _, el := range rawJobs {
-		if len(records) >= 250 {
-			break
-		}
-		obj, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		title := SanitizeScrapedMeta(strFieldM4(obj, "Title", "title", "JobTitle", "jobTitle"))
-		if title == "" {
-			continue
-		}
-		rawJobID := strFieldM4(obj, "JobId", "jobId", "Id", "id")
-		jobID := SanitizeScrapedMeta(rawJobID)
-		locStr := SanitizeScrapedMeta(strFieldM4(obj, "LocationName", "locationName", "Location", "location"))
-		posted := SanitizeScrapedMeta(strFieldM4(obj, "PublishedDate", "publishedDate", "PostedDate"))
-		if len(posted) > 10 {
-			posted = sliceRunesMax(posted, 10)
-		}
-		jobURL := strFieldM4(obj, "JobUrl", "jobUrl", "ApplyUrl", "applyUrl", "Url", "url")
-		if jobURL == "" && isSafePathSegmentM4(rawJobID) {
-			jobURL = "https://recruiting.paylocity.com/Recruiting/Jobs/Details/" + encodePathPcharSegment(rawJobID)
-		}
-		rec := map[string]any{
-			"title":  title,
-			"source": "paylocity",
-		}
-		if jobID != "" {
-			rec["id"] = jobID
-		}
-		if locStr != "" {
-			rec["location"] = locStr
-			rec["locations"] = []string{locStr}
-		}
-		if posted != "" {
-			rec["postedAt"] = posted
-		}
-		if isSafePublicHTTPSFeedURL(jobURL) {
-			rec["url"] = jobURL
-			rec["applyUrl"] = jobURL
-		}
-		records = append(records, rec)
-	}
-	if len(records) == 0 {
-		return nil
-	}
-	doc := ParseHTMLDoc(ctx.rawHTML, 0)
-	title := SanitizeScrapedMeta(strings.TrimSpace(doc.Text("h1")))
-	if title == "" {
-		title = SanitizeScrapedMeta(strings.TrimSpace(doc.Text("title")))
-	}
-	if title == "" {
-		title = "Paylocity Job Board"
-	}
-	md, links, _ := formatJobsBoardMarkdownAndRecordsM4(title, records)
-	total := len(records)
-	ret := len(records)
-	trunc := false
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    md,
-		Links:       links,
-		Records:     records,
-		Total:       &total,
-		Returned:    &ret,
-		Truncated:   &trunc,
-	}
-}
-
-func extractDoverLocationsM4(obj map[string]any) (string, []string) {
-	var locs []string
-	seen := make(map[string]bool)
-	addLoc := func(raw string) {
-		clean := SanitizeScrapedMeta(strings.TrimSpace(raw))
-		if clean == "" || seen[clean] {
-			return
-		}
-		seen[clean] = true
-		locs = append(locs, clean)
-	}
-	if scalar := strFieldM4(obj, "location", "locationName"); scalar != "" {
-		addLoc(scalar)
-	}
-	if rawLocs := caseInsensitiveFieldM4(obj, "locations"); rawLocs != nil {
-		switch lv := rawLocs.(type) {
-		case string:
-			addLoc(lv)
-		case []any:
-			for _, el := range lv {
-				switch item := el.(type) {
-				case string:
-					addLoc(item)
-				case map[string]any:
-					if nm := strFieldM4(item, "name", "location", "city", "label", "title"); nm != "" {
-						addLoc(nm)
-					}
-				}
-			}
-		case map[string]any:
-			if nm := strFieldM4(lv, "name", "location", "city", "label", "title"); nm != "" {
-				addLoc(nm)
-			}
-		}
-	}
-	if len(locs) == 0 {
-		return "", nil
-	}
-	return strings.Join(locs, "; "), locs
-}
-
-func extractDoverCompensationM4(obj map[string]any) string {
-	if scalar := strFieldM4(obj, "compensation", "salary"); scalar != "" {
-		return SanitizeScrapedMeta(scalar)
-	}
-	cMin := strFieldM4(obj, "compensation_min", "compensationMin", "salary_min", "salaryMin")
-	cMax := strFieldM4(obj, "compensation_max", "compensationMax", "salary_max", "salaryMax")
-	curr := strFieldM4(obj, "compensation_currency", "compensationCurrency", "currency")
-	if cMin == "" && cMax == "" {
-		if rawComp := caseInsensitiveFieldM4(obj, "compensation", "salary"); rawComp != nil {
-			if cm, ok := rawComp.(map[string]any); ok {
-				cMin = strFieldM4(cm, "min", "minValue", "minimum")
-				cMax = strFieldM4(cm, "max", "maxValue", "maximum")
-				if curr == "" {
-					curr = strFieldM4(cm, "currency")
-				}
-			}
-		}
-	}
-	if cMin == "" && cMax == "" {
-		return ""
-	}
-	var rangeStr string
-	switch {
-	case cMin != "" && cMax != "":
-		rangeStr = cMin + " - " + cMax
-	case cMin != "":
-		rangeStr = cMin + "+"
-	default:
-		rangeStr = "up to " + cMax
-	}
-	if curr != "" {
-		return SanitizeScrapedMeta(curr + " " + rangeStr)
-	}
-	return SanitizeScrapedMeta(rangeStr)
-}
-
-func runDoverHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	inner, ok := findElementInnerLinearDeclHTML(ctx.rawHTML, "script", func(a string) bool {
-		id, _ := getAttrValueLinearDeclHTML(a, "id")
-		return id == "__NEXT_DATA__"
-	}, 0)
-	if !ok {
-		return nil
-	}
-	var root map[string]any
-	if err := json.Unmarshal([]byte(strings.TrimSpace(inner)), &root); err != nil || root == nil {
-		return nil
-	}
-	props, _ := caseInsensitiveFieldM4(root, "props").(map[string]any)
-	pageProps, _ := caseInsensitiveFieldM4(props, "pageProps").(map[string]any)
-	if pageProps == nil {
-		return nil
-	}
-	companyName := ""
-	companySlug := ""
-	if coObj, okC := caseInsensitiveFieldM4(pageProps, "company").(map[string]any); okC {
-		companyName = SanitizeScrapedMeta(strFieldM4(coObj, "name"))
-		companySlug = strFieldM4(coObj, "slug")
-	}
-	if companySlug == "" && len(ctx.parts) >= 2 && strings.EqualFold(ctx.parts[0], "jobs") {
-		companySlug = ctx.parts[1]
-	}
-	var rawJobs []any
-	for _, key := range []string{"jobs", "jobPostings", "openRoles"} {
-		if arr, okA := caseInsensitiveFieldM4(pageProps, key).([]any); okA && len(arr) > 0 {
-			rawJobs = arr
-			break
-		}
-	}
-	if len(rawJobs) == 0 {
-		return nil
-	}
-	var records []map[string]any
-	for _, el := range rawJobs {
-		if len(records) >= 250 {
-			break
-		}
-		obj, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		title := SanitizeScrapedMeta(strFieldM4(obj, "title", "JobTitle", "jobTitle", "Title"))
-		if title == "" {
-			continue
-		}
-		id := SanitizeScrapedMeta(strFieldM4(obj, "id"))
-		locStr, locList := extractDoverLocationsM4(obj)
-		jobURL := strFieldM4(obj, "url", "applyUrl")
-		if jobURL != "" && strings.HasPrefix(jobURL, "/") && !strings.HasPrefix(jobURL, "//") && ctx.u != nil {
-			if ref, err := url.Parse(jobURL); err == nil {
-				jobURL = ctx.u.ResolveReference(ref).String()
-			}
-		}
-		if jobURL == "" {
-			if slug := strFieldM4(obj, "slug"); isSafePathSegmentM4(slug) {
-				if ctx.host == "app.dover.com" || (strings.HasSuffix(ctx.host, ".dover.com") && len(ctx.parts) >= 2 && strings.EqualFold(ctx.parts[0], "jobs")) {
-					if isSafePathSegmentM4(companySlug) {
-						jobURL = "https://app.dover.com/apply/" + encodePathPcharSegment(companySlug) + "/" + encodePathPcharSegment(slug)
-					} else if companySlug == "" {
-						jobURL = "https://app.dover.com/apply/" + encodePathPcharSegment(slug)
-					}
-				} else if ctx.u != nil {
-					basePath := strings.TrimRight(ctx.u.Path, "/")
-					jobURL = ctx.u.Scheme + "://" + ctx.u.Host + basePath + "/" + encodePathPcharSegment(slug)
-				}
-			}
-		}
-		if jobURL == "" {
-			jobURL = ctx.baseURL
-		}
-		comp := extractDoverCompensationM4(obj)
-		posted := SanitizeScrapedMeta(strFieldM4(obj, "postedAt", "publishedAt", "createdAt"))
-		desc := SanitizeScrapedMeta(stripTagsInlineLinear(strFieldM4(obj, "description")))
-		rec := map[string]any{
-			"title":  title,
-			"source": "dover",
-		}
-		if id != "" {
-			rec["id"] = id
-		}
-		if companyName != "" {
-			rec["company"] = companyName
-		}
-		if locStr != "" {
-			rec["location"] = locStr
-			rec["locations"] = locList
-		}
-		if comp != "" {
-			rec["compensation"] = comp
-		}
-		if posted != "" {
-			rec["postedAt"] = posted
-		}
-		if desc != "" {
-			rec["description"] = sliceRunesMax(desc, 1000)
-		}
-		if isSafePublicHTTPSFeedURL(jobURL) {
-			rec["url"] = jobURL
-			rec["applyUrl"] = jobURL
-		}
-		records = append(records, rec)
-	}
-	if len(records) == 0 {
-		return nil
-	}
-	boardTitle := "Dover Job Board"
-	if companyName != "" {
-		boardTitle = SanitizeScrapedMeta(fmt.Sprintf("%s — Dover Job Board (%d open roles)", companyName, len(records)))
-	}
-	md, links, _ := formatJobsBoardMarkdownAndRecordsM4(boardTitle, records)
-	total := len(records)
-	ret := len(records)
-	trunc := false
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       boardTitle,
-		Markdown:    md,
-		Links:       links,
-		Records:     records,
-		Total:       &total,
-		Returned:    &ret,
-		Truncated:   &trunc,
-	}
 }
 
 func escapeMarkdownBracketsM4(s string) string {
@@ -2170,158 +1665,5 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 		Title:       docTitle,
 		Markdown:    strings.Join(fullBlocks, "\n\n"),
 		Links:       links,
-	}
-}
-
-func runGiantLivHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if reGiantDisallowedPath.MatchString(ctx.path) {
-		return nil
-	}
-	doc := ParseHTMLDoc(ctx.rawHTML, 0)
-	title := SanitizeScrapedMeta(strings.TrimSpace(doc.Text("main h1")))
-	if title == "" {
-		title = SanitizeScrapedMeta(strings.TrimSpace(doc.Text("h1")))
-	}
-	if title == "" {
-		title = SanitizeScrapedMeta(strings.TrimSpace(doc.Text("title")))
-	}
-	if title == "" {
-		return nil
-	}
-
-	var specLines []string
-	for _, row := range doc.Select("#specifications li.datarow, ul.specifications li.datarow, li.datarow", 200) {
-		lbl := strings.TrimSpace(row.Text(".label"))
-		val := strings.TrimSpace(row.Text(".value"))
-		if lbl != "" && val != "" {
-			specLines = append(specLines, fmt.Sprintf("- **%s**: %s", escapeMarkdownBracketsM4(SanitizeScrapedMeta(lbl)), escapeMarkdownBracketsM4(SanitizeScrapedMeta(val))))
-		}
-	}
-
-	var links []string
-	var manualLinks []string
-	seenLink := make(map[string]bool)
-	isAllowedGiantLink := func(raw string) (string, bool) {
-		trimmed := strings.TrimSpace(raw)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			return "", false
-		}
-		if ctx.u != nil {
-			if ref, err := url.Parse(trimmed); err == nil {
-				trimmed = ctx.u.ResolveReference(ref).String()
-			}
-		}
-		if !isSafePublicHTTPSFeedURL(trimmed) {
-			return "", false
-		}
-		if reGiantDisallowedPath.MatchString(trimmed) {
-			return "", false
-		}
-		return trimmed, true
-	}
-
-	var geometryMD string
-	if geomTbl := doc.First("table.geometry"); geomTbl != nil && ctx.htmlToMD != nil {
-		geomHTML := replacePairedHTMLElementsLinearFullDocGo(geomTbl.OuterHTML(), []string{"a"}, func(full, _, attrs, _ string) string {
-			attrMap := parseTagAttrsFullDocGo(attrs)
-			href := strings.TrimSpace(attrMap["href"])
-			if href == "" || strings.HasPrefix(href, "#") {
-				return full
-			}
-			if _, okAllowed := isAllowedGiantLink(href); !okAllowed {
-				return ""
-			}
-			return full
-		}, maxHTMLScanCharsFullDocGo, 16384)
-		gmd, _ := ctx.htmlToMD(geomHTML, ctx.baseURL)
-		geometryMD = strings.TrimSpace(gmd)
-	}
-
-	for _, a := range doc.Select("a[href]", 200) {
-		href := a.AttrOrEmpty("href")
-		resolved, okL := isAllowedGiantLink(href)
-		if !okL || seenLink[resolved] {
-			continue
-		}
-		seenLink[resolved] = true
-		links = append(links, resolved)
-		if strings.Contains(strings.ToLower(resolved), ".pdf") {
-			label := strings.TrimSpace(a.Text())
-			if label == "" {
-				label = "Owner Manual (PDF)"
-			}
-			manualLinks = append(manualLinks, fmt.Sprintf("- [%s](%s)", escapeTableCellM4(label), PercentEncodeUnsafeRecordURLChars(resolved)))
-		}
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeMarkdownBracketsM4(title))
-	if len(specLines) > 0 {
-		blocks = append(blocks, "## Specifications\n\n"+strings.Join(specLines, "\n"))
-	}
-	if geometryMD != "" {
-		blocks = append(blocks, "## Geometry\n\n"+geometryMD)
-	}
-	if len(manualLinks) > 0 {
-		blocks = append(blocks, "## Manuals\n\n"+strings.Join(manualLinks, "\n"))
-	}
-
-	if len(specLines) == 0 && geometryMD == "" && len(manualLinks) == 0 {
-		if mainEl := doc.First("main"); mainEl != nil && ctx.htmlToMD != nil {
-			mainHTML := stripHTMLTagsLinearFullDocGo(mainEl.HTML(), []string{"nav", "footer", "header", "aside"}, "", maxHTMLScanCharsFullDocGo)
-			mainHTML = replacePairedHTMLElementsLinearFullDocGo(mainHTML, []string{"a"}, func(full, _, attrs, _ string) string {
-				attrMap := parseTagAttrsFullDocGo(attrs)
-				href := strings.TrimSpace(attrMap["href"])
-				if href == "" || strings.HasPrefix(href, "#") {
-					return full
-				}
-				if _, okAllowed := isAllowedGiantLink(href); !okAllowed {
-					return ""
-				}
-				return full
-			}, maxHTMLScanCharsFullDocGo, 16384)
-			mainMD, _ := ctx.htmlToMD(mainHTML, ctx.baseURL)
-			cleaned := strings.TrimSpace(stripLeadingMarkdownH1Go(mainMD))
-			if cleaned != "" {
-				blocks = append(blocks, cleaned)
-			}
-		}
-	} else if len(specLines) == 0 && geometryMD == "" {
-		// Retain any non-list overview paragraphs inside <main> (excluding nav/footer/header/aside;
-		// html_dom.go does not support :not() selectors, so filter via IsDescendantOf).
-		var paras []string
-		excludedChrome := doc.Select("main nav, main footer, main header, main aside", 100)
-		for _, p := range doc.Select("main p", 100) {
-			inChrome := false
-			for _, ex := range excludedChrome {
-				if p.IsDescendantOf(ex) {
-					inChrome = true
-					break
-				}
-			}
-			if inChrome {
-				continue
-			}
-			if txt := strings.TrimSpace(p.Text()); txt != "" {
-				paras = append(paras, escapeMarkdownBlockM4(txt))
-				if len(paras) >= 50 {
-					break
-				}
-			}
-		}
-		if len(paras) > 0 {
-			blocks = append(blocks, strings.Join(paras, "\n\n"))
-		}
-	}
-
-	if len(blocks) <= 1 {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:  extractorID,
-		Title:        title,
-		Markdown:     strings.Join(blocks, "\n\n"),
-		Links:        links,
-		ReplaceLinks: true,
 	}
 }

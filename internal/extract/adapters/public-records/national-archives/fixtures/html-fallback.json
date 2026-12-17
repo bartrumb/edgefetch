@@ -1,0 +1,18 @@
+{
+  "adapterId": "national-archives",
+  "mode": "html",
+  "inputUrl": "https://catalog.archives.gov/id/301640",
+  "mockPayload": "<!doctype html><html><head><title>Declaration of Independence Archival Record</title><meta name=\"description\" content=\"National Archives Catalog record for NAID 301640.\"></head><body><main><h1>Declaration of Independence Archival Record</h1><dl><dt>National Archives Identifier:</dt><dd>301640</dd><dt>Record Group:</dt><dd>11 - General Records of the United States Government</dd></dl><p>Engrossed parchment copy preserved in the Rotunda for the Charters of Freedom.</p></main></body></html>",
+  "expectTitleIncludes": "Declaration of Independence Archival Record",
+  "expectMarkdownIncludes": [
+    "301640",
+    "Charters of Freedom"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

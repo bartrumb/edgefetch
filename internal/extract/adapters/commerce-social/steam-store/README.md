@@ -5,7 +5,7 @@ Public Steam Store appdetails, appreviews (with HTML homepage redirect rejection
 
 - **ID:** `steam-store`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `store.steampowered.com`, `api.steampowered.com`
 
@@ -19,16 +19,21 @@ Public Steam Store appdetails, appreviews (with HTML homepage redirect rejection
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `steam-store#twin-0` | hosts: `store.steampowered.com`, equals: `/api/appdetails` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2617-L2835)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
-| `twin` | `steam-store#twin-1` | hosts: `store.steampowered.com`, `/app/{appId}` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2617-L2835)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
-| `twin` | `steam-store#twin-2` | hosts: `store.steampowered.com`, `/appreviews/{appId}` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2617-L2835)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
-| `twin` | `steam-store#twin-3` | hosts: `api.steampowered.com`, prefix: `/ISteamNews/GetNewsForApp/` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2617-L2835)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
+| `twin` | `steam-store#twin-0` | hosts: `store.steampowered.com`, equals: `/api/appdetails` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `steam-store#twin-1` | hosts: `store.steampowered.com`, `/app/{appId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `steam-store#twin-2` | hosts: `store.steampowered.com`, `/appreviews/{appId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `steam-store#twin-3` | hosts: `api.steampowered.com`, prefix: `/ISteamNews/GetNewsForApp/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `steam-store` | hosts: `store.steampowered.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/appdetails-api-free.json`](./fixtures/appdetails-api-free.json)
+- [`fixtures/appdetails-computed-price.json`](./fixtures/appdetails-computed-price.json)
+- [`fixtures/appreviews-summary-only.json`](./fixtures/appreviews-summary-only.json)
+- [`fixtures/appreviews.json`](./fixtures/appreviews.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html.json`](./fixtures/html.json)
+- [`fixtures/news.json`](./fixtures/news.json)
 
 ```bash
 npm --prefix hub run adapter:test -- steam-store

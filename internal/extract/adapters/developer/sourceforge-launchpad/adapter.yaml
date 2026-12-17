@@ -4,18 +4,167 @@ id: sourceforge-launchpad
 name: SourceForge & Launchpad
 category: developer
 dsl: 2
-description: "Extracts open-source project metadata, categories, licenses, and release details from SourceForge REST API/HTML and Launchpad 1.0 REST API/SSR pages."
+description: Extracts open-source project metadata, categories, licenses, and release details from SourceForge REST API/HTML and Launchpad 1.0 REST API/SSR pages.
 domains:
   - sourceforge.net
   - api.launchpad.net
   - launchpad.net
 auth_mode: pub
 exampleUrls:
-  - "https://sourceforge.net/rest/p/sevenzip"
-  - "https://sourceforge.net/projects/sevenzip/"
-  - "https://api.launchpad.net/1.0/ubuntu"
-  - "https://launchpad.net/ubuntu"
-
+  - https://sourceforge.net/rest/p/sevenzip
+  - https://sourceforge.net/projects/sevenzip/
+  - https://api.launchpad.net/1.0/ubuntu
+  - https://launchpad.net/ubuntu
+dslV2:
+  guard:
+    rejectJsonError: true
+    requireVars:
+      - name
+      - shortname
+  source:
+    kind: json
+  vars:
+    shortname:
+      paths:
+        - shortname
+      sliceMax: 120
+      trim: true
+    name:
+      paths:
+        - name
+        - shortname
+      sliceMax: 180
+      trim: true
+    summary:
+      paths:
+        - short_description
+        - summary
+      sliceMax: 1200
+      trim: true
+    summaryMeta:
+      template: "{summary}"
+      steps:
+        - op: truncate
+          maxChars: 260
+    created:
+      paths:
+        - creation_date
+      steps:
+        - op: formatDate
+          date:
+            output: isoDate
+    status:
+      paths:
+        - status
+      sliceMax: 64
+      trim: true
+    projUrl:
+      paths:
+        - url
+      requireHttps: true
+    homeUrl:
+      paths:
+        - external_homepage
+      requireHttps: true
+    catTopic:
+      paths:
+        - categories.topic
+      each:
+        paths:
+          - fullname
+          - shortname
+        sliceMax: 80
+        trim: true
+      limit: 8
+      join: "|~|"
+    catLicense:
+      paths:
+        - categories.license
+      each:
+        paths:
+          - fullname
+          - shortname
+        sliceMax: 80
+        trim: true
+      limit: 8
+      join: "|~|"
+    catOs:
+      paths:
+        - categories.os
+      each:
+        paths:
+          - fullname
+          - shortname
+        sliceMax: 80
+        trim: true
+      limit: 8
+      join: "|~|"
+    catLanguage:
+      paths:
+        - categories.language
+      each:
+        paths:
+          - fullname
+          - shortname
+        sliceMax: 80
+        trim: true
+      limit: 8
+      join: "|~|"
+    categories:
+      template: "{catTopic}|~|{catLicense}|~|{catOs}|~|{catLanguage}"
+      steps:
+        - op: split
+          sep: "|~|"
+        - op: join
+          sep: ", "
+    maintainers:
+      paths:
+        - developers
+      each:
+        paths:
+          - name
+          - username
+        sliceMax: 80
+        trim: true
+      limit: 10
+      join: ", "
+  emit:
+    titleTemplate: "{name}"
+    descriptionVar: summaryMeta
+    publishedTimeVar: created
+    bullets:
+      - label: SourceForge Project
+        template: "`{shortname}`"
+      - label: Status
+        template: "{status}"
+        whenVar: status
+      - label: Created
+        template: "{created}"
+        whenVar: created
+      - label: Categories / Licenses
+        template: "{categories}"
+        whenVar: categories
+      - label: Maintainers
+        template: "{maintainers}"
+        whenVar: maintainers
+      - label: Homepage
+        template: "{homeUrl}"
+        whenVar: homeUrl
+      - label: Project URL
+        template: "{projUrl}"
+        whenVar: projUrl
+    sections:
+      - heading: Summary
+        textVar: summary
+        whenVar: summary
+    linksVars:
+      - projUrl
+      - homeUrl
+    recordFields:
+      shortname: "{shortname}"
+      name: "{name}"
+      status: "{status}"
+      created: "{created}"
 routes:
   - match:
       hosts:
@@ -26,9 +175,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/sourceforge_json
-    justification: "Disallowed by sourceforge.net/robots.txt for /rest/p/* so no live fixture can be recorded for routes[0]; kept on Go legacy formatter per fixture gate."
-
   - match:
       hosts:
         - sourceforge.net
@@ -38,13 +184,10 @@ routes:
         - param: proj
           charset: pkg
     twin:
-      fetchUrl: "https://sourceforge.net/rest/p/{proj}"
+      fetchUrl: https://sourceforge.net/rest/p/{proj}
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/sourceforge_json
-    justification: "Shares sourceforge_json formatter with unfixtured /rest/p/ direct route; kept on Go legacy formatter to avoid YAML duplication without Go deletion."
-
   - match:
       hosts:
         - api.launchpad.net
@@ -55,66 +198,115 @@ routes:
       accept: application/json
       maxBytes: 1048576
     dslV2:
-      guard: { rejectJsonError: true, requireVars: [ title, identityCheck ] }
-      source: { kind: json }
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - title
+          - identityCheck
+      source:
+        kind: json
       vars:
         selfLink:
-          paths: [ self_link ]
+          paths:
+            - self_link
           requireHttps: true
         resTypeLink:
-          paths: [ resource_type_link ]
+          paths:
+            - resource_type_link
           trim: true
         identityCheck:
-          coalesceVars: [ selfLink, resTypeLink ]
-        title: { paths: [ display_name, title, name ], trim: true }
+          coalesceVars:
+            - selfLink
+            - resTypeLink
+        title:
+          paths:
+            - display_name
+            - title
+            - name
+          trim: true
         name:
-          paths: [ name ]
+          paths:
+            - name
           trim: true
         active:
-          paths: [ active ]
+          paths:
+            - active
           trim: true
         lang:
-          paths: [ programming_language ]
+          paths:
+            - programming_language
           trim: true
         licInfo:
-          paths: [ license_info ]
+          paths:
+            - license_info
           trim: true
         created:
-          paths: [ date_created ]
-          steps: [ { op: formatDate, date: { output: isoDate } } ]
+          paths:
+            - date_created
+          steps:
+            - op: formatDate
+              date:
+                output: isoDate
         webLink:
-          paths: [ web_link ]
+          paths:
+            - web_link
           requireHttps: true
         homeUrl:
-          paths: [ homepage_url ]
+          paths:
+            - homepage_url
           requireHttps: true
         summary:
-          paths: [ summary, description ]
-          steps: [ { op: trim }, { op: truncate, maxChars: 1200 } ]
+          paths:
+            - summary
+            - description
+          steps:
+            - op: trim
+            - op: truncate
+              maxChars: 1200
         summaryMeta:
           template: "{summary}"
-          steps: [ { op: truncate, maxChars: 260 } ]
+          steps:
+            - op: truncate
+              maxChars: 260
       emit:
         titleTemplate: "{title}"
         descriptionVar: summaryMeta
         publishedTimeVar: created
         bullets:
-          - { label: Identifier, template: "`{name}`", whenVar: name }
-          - { label: Active, template: "{active}", whenVar: active }
-          - { label: Programming Language, template: "{lang}", whenVar: lang }
-          - { label: License, template: "{licInfo}", whenVar: licInfo }
-          - { label: Created, template: "{created}", whenVar: created }
-          - { label: Launchpad URL, template: "{webLink}", whenVar: webLink }
-          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+          - label: Identifier
+            template: "`{name}`"
+            whenVar: name
+          - label: Active
+            template: "{active}"
+            whenVar: active
+          - label: Programming Language
+            template: "{lang}"
+            whenVar: lang
+          - label: License
+            template: "{licInfo}"
+            whenVar: licInfo
+          - label: Created
+            template: "{created}"
+            whenVar: created
+          - label: Launchpad URL
+            template: "{webLink}"
+            whenVar: webLink
+          - label: Homepage
+            template: "{homeUrl}"
+            whenVar: homeUrl
         sections:
-          - { heading: Summary, textVar: summary, whenVar: summary }
-        linksVars: [ webLink, homeUrl, selfLink ]
+          - heading: Summary
+            textVar: summary
+            whenVar: summary
+        linksVars:
+          - webLink
+          - homeUrl
+          - selfLink
         recordFields:
           name: "{name}"
           title: "{title}"
           created: "{created}"
           url: "{webLink}"
-
 htmlRoutes:
   - id: sourceforge-launchpad
     match:
@@ -122,5 +314,109 @@ htmlRoutes:
         - sourceforge.net
         - launchpad.net
       exactSegments: false
-    uses: legacy/sourceforge_launchpad_html
-    justification: "Blocked by Content-Signal ai-input=no on launchpad.net/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe:
+            - error from cloudfront
+            - the request could not be satisfied
+            - the requested url was rejected
+            - your support id is
+            - captcha-delivery.com
+            - vercel security checkpoint
+            - failed to verify your browser
+            - down for maintenance
+            - packagenotfounderror
+            - whoops, we couldn't find that page
+            - no project found
+            - you are not authorized to access bug
+            - invalid bug id
+            - issue does not exist
+            - you can't view this issue
+            - id="login-form"
+            - log in to jira
+            - the extension could not be found
+            - this item is no longer available
+            - item not available
+            - plugin not found
+            - module not found
+          genericTitles:
+            - search
+          requireVars:
+            - title
+            - content
+          rejectWafProbe: true
+        source:
+          kind: html
+        vars:
+          h1:
+            cssText:
+              - h1
+            sliceMax: 240
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 240
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 240
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 600
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          introVar: desc
+          bodyVar: main
+      variants:
+        - when:
+            urlContains: launchpad.net
+          extract:
+            vars:
+              summary:
+                cssText:
+                  - "#summary"
+                sliceMax: 1500
+              mainMd:
+                cssHtmlToMd:
+                  - "#maincontent"
+                  - main
+                  - .yui-main
+              main:
+                steps:
+                  - op: joinNonEmpty
+                    values:
+                      - "{summary}"
+                      - "{mainMd}"
+                    sep: |+
+                      
+
+                markdownFormatted: true
+              content:
+                coalesceVars:
+                  - desc
+                  - summary
+                  - mainMd
+      source:
+        kind: html
+      vars:
+        main:
+          cssHtmlToMd:
+            - main
+            - .project-info
+            - "#project-overview"
+            - article
+        content:
+          coalesceVars:
+            - desc
+            - main

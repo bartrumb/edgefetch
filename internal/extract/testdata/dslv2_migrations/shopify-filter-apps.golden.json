@@ -1,0 +1,120 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Shopify Filter Catalog",
+      "markdown": "# Shopify Filter Catalog (2 products)\n\n| Product | Vendor | Type | Price | Availability |\n|---|---|---|---|---|\n| [MagSafe Leather Case](https://services.mybcapps.com/products/magsafe-leather-case) | Casely | Phone Case | 35.00 | In Stock |\n| [Bold Power Pod](https://services.mybcapps.com/products/bold-power-pod) | Casely | Charger | 60.00 | In Stock |\n\n## Filter Facets\n\n- **Device**: iPhone 16 Pro",
+      "links": [
+        "https://services.mybcapps.com/products/magsafe-leather-case",
+        "https://services.mybcapps.com/products/bold-power-pod"
+      ],
+      "records": [
+        {
+          "availability": "In Stock",
+          "handle": "magsafe-leather-case",
+          "id": "901",
+          "price": "35.00",
+          "title": "MagSafe Leather Case",
+          "url": "https://services.mybcapps.com/products/magsafe-leather-case",
+          "vendor": "Casely"
+        },
+        {
+          "availability": "In Stock",
+          "handle": "bold-power-pod",
+          "id": "902",
+          "price": "60.00",
+          "title": "Bold Power Pod",
+          "url": "https://services.mybcapps.com/products/bold-power-pod",
+          "vendor": "Casely"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:boost-403-json",
+    "ok": false
+  },
+  {
+    "fixture": "globo-filters.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Shopify Filter Catalog",
+      "markdown": "# Shopify Filter Catalog (40 products)\n\n| Product | Vendor | Type | Price | Availability |\n|---|---|---|---|---|\n| [Trail Runner \\[V2\\]](https://example-store.myshopify.com/products/trail-runner-v2) | Acme Outdoor | Shoes | 129.50 | Out of Stock |\n| Camp Mug | - | - | 18.00 | - |\n| Rain Shell | Acme \u0026 Co | - | 90.00 | - |\n\n## Filter Facets\n\n- **Size**: S, M, L\n- **pf_t_color**",
+      "links": [
+        "https://example-store.myshopify.com/products/trail-runner-v2"
+      ],
+      "records": [
+        {
+          "availability": "Out of Stock",
+          "handle": "trail-runner-v2",
+          "id": "g-1",
+          "price": "129.50",
+          "title": "Trail Runner [V2]",
+          "url": "https://example-store.myshopify.com/products/trail-runner-v2",
+          "vendor": "Acme Outdoor"
+        },
+        {
+          "handle": "camp-mug",
+          "id": "g-2",
+          "price": "18.00",
+          "title": "Camp Mug"
+        },
+        {
+          "handle": "",
+          "id": "g-4",
+          "price": "90.00",
+          "title": "Rain Shell",
+          "vendor": "Acme \u0026 Co"
+        }
+      ],
+      "total": 40,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "globo-filters.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "globo-filters.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "globo-filters.json",
+    "case": "negative:empty-products",
+    "ok": false
+  },
+  {
+    "fixture": "globo-filters.json",
+    "case": "negative:forbidden-message",
+    "ok": false
+  }
+]

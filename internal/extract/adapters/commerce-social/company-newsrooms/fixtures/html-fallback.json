@@ -1,0 +1,29 @@
+{
+  "adapterId": "company-newsrooms",
+  "mode": "html",
+  "inputUrl": "https://residence.prowly.com/",
+  "mockPayload": "<!doctype html><html><head><title>Residence Newsroom</title><link rel=\"alternate\" type=\"application/rss+xml\" href=\"https://residence.prowly.com/rss\"></head><body><div class=\"pr-story\"><h2 class=\"pr-story-title\"><a href=\"/12345-anthology\">Residence Launches New Anthology</a></h2><time>2026-11-10</time><p class=\"pr-story-lead\">Annual Nordic design book.</p></div></body></html>",
+  "expectTitleIncludes": "Residence Newsroom",
+  "expectMarkdownIncludes": [
+    "Residence Launches New Anthology",
+    "2026-11-10",
+    "Annual Nordic design book."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title><script>window._cf_chl_opt={cvId:'3'};</script></head><body><div class=\"challenge-platform\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

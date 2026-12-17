@@ -2430,6 +2430,8 @@ export const FIXTURES_1_TO_100 = [
     metaTags: { generator: 'instatus' },
     twinPayload: {
       page: { name: 'Telemetry Ingest Service Status', status: 'UP' },
+      // An answer without components is declined for a status page: the page itself lists them.
+      components: [{ id: 'ingest-api', name: 'Ingest API', status: 'OPERATIONAL' }],
       activeIncidents: [],
     },
     guardrailNotes: 'Multi-platform status page pack (Instatus, BetterStack, Status.io, Cachet).',
@@ -2673,7 +2675,7 @@ export const FIXTURES_1_TO_100 = [
     authMode: 'pub',
     host: 'www.ecfr.gov',
     entryUrl: 'https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312',
-    twinUrl: 'https://www.ecfr.gov/api/search/v1/results?query=title+16',
+    twinUrl: 'https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D=16&hierarchy%5Bpart%5D=312&date=current&order=hierarchy&per_page=100',
     title: '16 CFR Part 312 — Children’s Online Privacy Protection Rule',
     summary: 'eCFR structure and search endpoints (disallowing /api/versioner/v1/full/* per robots.txt).',
     recordId: 'ECFR-16-312',

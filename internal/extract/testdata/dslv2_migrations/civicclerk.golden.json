@@ -1,0 +1,444 @@
+[
+  {
+    "fixture": "api-event-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Harbor Commission Special Meeting",
+      "markdown": "# Harbor Commission Special Meeting\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n| Harbor Commission Special Meeting | 2026-12-18T15:00:00Z | Harbor Commission | Special Agenda |",
+      "records": [
+        {
+          "agendaName": "Special Agenda",
+          "category": "Harbor Commission",
+          "description": "Review of the harbor dredging contract.",
+          "id": "4105",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-18T15:00:00Z",
+          "title": "Harbor Commission Special Meeting"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "api-event-single.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-event-single.json",
+    "case": "negative:single-unpublished",
+    "ok": false
+  },
+  {
+    "fixture": "api-event-single.json",
+    "case": "negative:single-no-name",
+    "ok": false
+  },
+  {
+    "fixture": "api-events-capped.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CivicClerk Events (exampletown.api.civicclerk.com)",
+      "markdown": "# CivicClerk Events (exampletown.api.civicclerk.com)\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n| Council Meeting 1 | 2026-11-02T18:00:00Z | City Council | - |\n| Council Meeting 2 | 2026-11-03T18:00:00Z | City Council | - |\n| Council Meeting 3 | 2026-11-04T18:00:00Z | City Council | - |\n| Council Meeting 4 | 2026-11-05T18:00:00Z | City Council | - |\n| Council Meeting 5 | 2026-11-06T18:00:00Z | City Council | - |\n| Council Meeting 6 | 2026-11-07T18:00:00Z | City Council | - |\n| Council Meeting 7 | 2026-11-08T18:00:00Z | City Council | - |\n| Council Meeting 8 | 2026-11-09T18:00:00Z | City Council | - |\n| Council Meeting 9 | 2026-11-10T18:00:00Z | City Council | - |\n| Council Meeting 10 | 2026-11-11T18:00:00Z | City Council | - |\n| Council Meeting 11 | 2026-11-12T18:00:00Z | City Council | - |\n| Council Meeting 12 | 2026-11-13T18:00:00Z | City Council | - |\n| Council Meeting 13 | 2026-11-14T18:00:00Z | City Council | - |\n| Council Meeting 14 | 2026-11-15T18:00:00Z | City Council | - |\n| Council Meeting 15 | 2026-11-16T18:00:00Z | City Council | - |\n| Council Meeting 16 | 2026-11-17T18:00:00Z | City Council | - |\n| Council Meeting 17 | 2026-11-18T18:00:00Z | City Council | - |\n| Council Meeting 18 | 2026-11-19T18:00:00Z | City Council | - |\n| Council Meeting 19 | 2026-11-20T18:00:00Z | City Council | - |\n| Council Meeting 20 | 2026-11-21T18:00:00Z | City Council | - |\n| Council Meeting 21 | 2026-11-22T18:00:00Z | City Council | - |\n| Council Meeting 22 | 2026-11-23T18:00:00Z | City Council | - |\n| Council Meeting 23 | 2026-11-24T18:00:00Z | City Council | - |\n| Council Meeting 24 | 2026-11-25T18:00:00Z | City Council | - |\n| Council Meeting 25 | 2026-11-26T18:00:00Z | City Council | - |",
+      "records": [
+        {
+          "category": "City Council",
+          "id": "5001",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-02T18:00:00Z",
+          "title": "Council Meeting 1"
+        },
+        {
+          "category": "City Council",
+          "id": "5002",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-03T18:00:00Z",
+          "title": "Council Meeting 2"
+        },
+        {
+          "category": "City Council",
+          "id": "5003",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-04T18:00:00Z",
+          "title": "Council Meeting 3"
+        },
+        {
+          "category": "City Council",
+          "id": "5004",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-05T18:00:00Z",
+          "title": "Council Meeting 4"
+        },
+        {
+          "category": "City Council",
+          "id": "5005",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-06T18:00:00Z",
+          "title": "Council Meeting 5"
+        },
+        {
+          "category": "City Council",
+          "id": "5006",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-07T18:00:00Z",
+          "title": "Council Meeting 6"
+        },
+        {
+          "category": "City Council",
+          "id": "5007",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-08T18:00:00Z",
+          "title": "Council Meeting 7"
+        },
+        {
+          "category": "City Council",
+          "id": "5008",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-09T18:00:00Z",
+          "title": "Council Meeting 8"
+        },
+        {
+          "category": "City Council",
+          "id": "5009",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-10T18:00:00Z",
+          "title": "Council Meeting 9"
+        },
+        {
+          "category": "City Council",
+          "id": "5010",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-11T18:00:00Z",
+          "title": "Council Meeting 10"
+        },
+        {
+          "category": "City Council",
+          "id": "5011",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-12T18:00:00Z",
+          "title": "Council Meeting 11"
+        },
+        {
+          "category": "City Council",
+          "id": "5012",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-13T18:00:00Z",
+          "title": "Council Meeting 12"
+        },
+        {
+          "category": "City Council",
+          "id": "5013",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-14T18:00:00Z",
+          "title": "Council Meeting 13"
+        },
+        {
+          "category": "City Council",
+          "id": "5014",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-15T18:00:00Z",
+          "title": "Council Meeting 14"
+        },
+        {
+          "category": "City Council",
+          "id": "5015",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-16T18:00:00Z",
+          "title": "Council Meeting 15"
+        },
+        {
+          "category": "City Council",
+          "id": "5016",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-17T18:00:00Z",
+          "title": "Council Meeting 16"
+        },
+        {
+          "category": "City Council",
+          "id": "5017",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-18T18:00:00Z",
+          "title": "Council Meeting 17"
+        },
+        {
+          "category": "City Council",
+          "id": "5018",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-19T18:00:00Z",
+          "title": "Council Meeting 18"
+        },
+        {
+          "category": "City Council",
+          "id": "5019",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-20T18:00:00Z",
+          "title": "Council Meeting 19"
+        },
+        {
+          "category": "City Council",
+          "id": "5020",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-21T18:00:00Z",
+          "title": "Council Meeting 20"
+        },
+        {
+          "category": "City Council",
+          "id": "5021",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-22T18:00:00Z",
+          "title": "Council Meeting 21"
+        },
+        {
+          "category": "City Council",
+          "id": "5022",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-23T18:00:00Z",
+          "title": "Council Meeting 22"
+        },
+        {
+          "category": "City Council",
+          "id": "5023",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-24T18:00:00Z",
+          "title": "Council Meeting 23"
+        },
+        {
+          "category": "City Council",
+          "id": "5024",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-25T18:00:00Z",
+          "title": "Council Meeting 24"
+        },
+        {
+          "category": "City Council",
+          "id": "5025",
+          "source": "civicclerk",
+          "startDateTime": "2026-11-26T18:00:00Z",
+          "title": "Council Meeting 25"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "api-events-capped.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-events-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CivicClerk Events (exampletown.api.civicclerk.com)",
+      "markdown": "# CivicClerk Events (exampletown.api.civicclerk.com)\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n| Planning Commission \\| Regular Session | 2026-12-10T18:00:00Z | Planning Commission | Regular Agenda |\n| Parks Advisory Board | 2026-12-15 | - | - |",
+      "links": [
+        "https://exampletown.api.civicclerk.com/v1/Meetings/4101/Files/9001",
+        "https://exampletown.api.civicclerk.com/v1/Meetings/4104/Files/9002"
+      ],
+      "records": [
+        {
+          "agendaName": "Regular Agenda",
+          "category": "Planning Commission",
+          "description": "Hearing on the downtown zoning update.",
+          "id": "4101",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-10T18:00:00Z",
+          "title": "Planning Commission | Regular Session",
+          "url": "https://exampletown.api.civicclerk.com/v1/Meetings/4101/Files/9001"
+        },
+        {
+          "id": "4104",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-15",
+          "title": "Parks Advisory Board",
+          "url": "https://exampletown.api.civicclerk.com/v1/Meetings/4104/Files/9002"
+        }
+      ],
+      "total": 5,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "api-events-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-events-list.json",
+    "case": "negative:empty-value",
+    "ok": false
+  },
+  {
+    "fixture": "api-events-list.json",
+    "case": "negative:all-unpublished",
+    "ok": false
+  },
+  {
+    "fixture": "api-events-list.json",
+    "case": "negative:odata-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "County Council Regular Meeting",
+      "markdown": "# County Council Regular Meeting\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n| County Council Regular Meeting | 2026-12-04T09:00:00Z | County Council | Regular Agenda |",
+      "links": [
+        "https://mauicounty.api.civicclerk.com/v1/Meetings/1023/Files/5512"
+      ],
+      "records": [
+        {
+          "agendaName": "Regular Agenda",
+          "category": "County Council",
+          "description": "Regular Council meeting for County of Maui.",
+          "id": "1023",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-04T09:00:00Z",
+          "title": "County Council Regular Meeting",
+          "url": "https://mauicounty.api.civicclerk.com/v1/Meetings/1023/Files/5512"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-odata-value",
+    "ok": false
+  },
+  {
+    "fixture": "html-portal-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City Council Meeting Archive",
+      "markdown": "# City Council Meeting Archive\n\n# City Council Meeting Archive\n\n## Upcoming Meetings\n\nThe council will consider the annual capital improvement plan, the downtown parking study, and two public hearings on residential zoning variances submitted this quarter.\n\n| Meeting | Date |\n| --- | --- |\n| City Council | 2026-12-10 |\n\n[Agenda packet](https://exampletown.portal.civicclerk.com/event/4101/files)\n\nPowered by CivicClerk"
+    }
+  },
+  {
+    "fixture": "html-portal-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-portal-page.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-portal-page.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-portal-page.json",
+    "case": "negative:generic-h1",
+    "ok": false
+  },
+  {
+    "fixture": "html-portal-page.json",
+    "case": "negative:no-h1",
+    "ok": false
+  },
+  {
+    "fixture": "html-portal-page.json",
+    "case": "negative:too-few-words",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CivicClerk Events (mauicounty.portal.civicclerk.com)",
+      "markdown": "# CivicClerk Events (mauicounty.portal.civicclerk.com)\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n| County Council Regular Meeting | 2026-12-04T09:00:00Z | County Council | Regular Agenda |\n| Budget Committee | 2026-12-06 | Budget, Finance \u0026 Economic Development | - |\n| Water Authority | 2026-12-08T09:00:00Z | - | - |",
+      "links": [
+        "https://mauicounty.api.civicclerk.com/v1/Meetings/2001/Files/1"
+      ],
+      "records": [
+        {
+          "agendaName": "Regular Agenda",
+          "category": "County Council",
+          "description": "Regular | session",
+          "id": "2001",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-04T09:00:00Z",
+          "title": "County Council Regular Meeting",
+          "url": "https://mauicounty.api.civicclerk.com/v1/Meetings/2001/Files/1"
+        },
+        {
+          "category": "Budget, Finance \u0026 Economic Development",
+          "id": "2003",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-06",
+          "title": "Budget Committee"
+        },
+        {
+          "id": "2005",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-08T09:00:00Z",
+          "title": "Water Authority"
+        }
+      ],
+      "total": 5,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "single-event.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Water Resources Committee",
+      "markdown": "# Water Resources Committee\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n| Water Resources Committee | 2026-12-09T13:30:00Z | Water Resources \\| Committee | Committee Agenda |",
+      "links": [
+        "https://mauicounty.api.civicclerk.com/v1/Meetings/3301/Files/77"
+      ],
+      "records": [
+        {
+          "agendaName": "Committee Agenda",
+          "category": "Water Resources | Committee",
+          "description": "Review of the county water use and development plan.",
+          "id": "3301",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-09T13:30:00Z",
+          "title": "Water Resources Committee",
+          "url": "https://mauicounty.api.civicclerk.com/v1/Meetings/3301/Files/77"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "single-event.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

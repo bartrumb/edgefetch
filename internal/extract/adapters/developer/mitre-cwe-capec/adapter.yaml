@@ -3,7 +3,7 @@
 id: mitre-cwe-capec
 name: MITRE CWE & CAPEC Weaknesses and Attack Patterns
 category: developer
-description: "Extracts Common Weakness Enumeration (CWE) JSON from cwe-api.mitre.org and XHTML definitions from cwe.mitre.org and capec.mitre.org."
+description: Extracts Common Weakness Enumeration (CWE) JSON from cwe-api.mitre.org and XHTML definitions from cwe.mitre.org and capec.mitre.org.
 domains:
   - cwe-api.mitre.org
   - cwe.mitre.org
@@ -11,10 +11,391 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://cwe-api.mitre.org/api/v1/cwe/weakness/79"
-  - "https://cwe.mitre.org/data/definitions/79.html"
-  - "https://capec.mitre.org/data/definitions/1.html"
-
+  - https://cwe-api.mitre.org/api/v1/cwe/weakness/79
+  - https://cwe.mitre.org/data/definitions/79.html
+  - https://capec.mitre.org/data/definitions/1.html
+dsl: 2
+dslV2:
+  variants:
+    - when:
+        checkRootArray: true
+      extract:
+        guard:
+          requireVars:
+            - firstId
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: list
+        vars:
+          firstIdCut:
+            paths:
+              - list[*].ID
+            steps:
+              - op: stripTags
+            sliceMax: 32
+          firstId:
+            coalesceVars:
+              - firstIdCut
+            trim: true
+        emit:
+          titleTemplate: MITRE CWE-{firstId}
+          sections:
+            - arrayPath: list
+              limit: 25
+              filter:
+                all:
+                  - field: ID
+                    op: exists
+              requireItemVar: id
+              itemVars:
+                idCut:
+                  paths:
+                    - ID
+                  steps:
+                    - op: stripTags
+                  sliceMax: 32
+                id:
+                  coalesceVars:
+                    - idCut
+                  trim: true
+                typeCut:
+                  paths:
+                    - Type
+                  steps:
+                    - op: stripTags
+                  sliceMax: 64
+                type:
+                  coalesceVars:
+                    - typeCut
+                  trim: true
+                  markdownFormatted: true
+                nameCut:
+                  paths:
+                    - Name
+                  steps:
+                    - op: stripTags
+                  sliceMax: 160
+                name:
+                  coalesceVars:
+                    - nameCut
+                  trim: true
+                  markdownFormatted: true
+              columns:
+                - header: ID
+                  template: CWE-{id}
+                  code: true
+                - header: Type
+                  template: "{type}"
+                - header: Name
+                  template: "{name}"
+              keepEmptyRecordFields: true
+              recordFields:
+                id: CWE-{id}
+                type: "{type}"
+                name: "{name}"
+          pagination:
+            totalPath: list
+            omitFalseTruncated: true
+  fallback:
+    defaults:
+      guard:
+        rejectWhen:
+          - any:
+              - all:
+                  - field: error
+                    op: exists
+                  - field: error
+                    op: truthy
+              - all:
+                  - field: errors
+                    op: exists
+                  - field: errors
+                    op: truthy
+              - all:
+                  - field: errorMessages
+                    op: exists
+                  - field: errorMessages
+                    op: truthy
+              - all:
+                  - field: error_message
+                    op: exists
+                  - field: error_message
+                    op: truthy
+              - all:
+                  - field: errorMessage
+                    op: exists
+                  - field: errorMessage
+                    op: truthy
+              - all:
+                  - field: errorCode
+                    op: exists
+                  - field: errorCode
+                    op: truthy
+          - any:
+              - all:
+                  - field: error-code
+                    op: exists
+                  - field: error-code
+                    op: truthy
+              - all:
+                  - field: error_description
+                    op: exists
+                  - field: error_description
+                    op: truthy
+              - all:
+                  - field: developer-message
+                    op: exists
+                  - field: developer-message
+                    op: truthy
+              - all:
+                  - field: fault
+                    op: exists
+                  - field: fault
+                    op: truthy
+              - all:
+                  - field: exception
+                    op: exists
+                  - field: exception
+                    op: truthy
+          - fields:
+              - error_code
+              - statusCode
+              - status_code
+              - HTTP_status_code
+              - status-code
+              - status
+              - code
+            num: 400
+            op: gte
+          - field: success
+            op: equals
+            value: "false"
+          - field: code
+            op: prefix
+            value: rest_
+          - field: type
+            op: equals
+            value: error
+            ignoreCase: true
+          - field: status
+            op: in
+            ignoreCase: true
+            values:
+              - error
+              - err
+              - fail
+              - failed
+              - not_found
+              - permission_denied
+              - unauthenticated
+              - notauthenticated
+              - unauthorized
+              - not_authorized
+              - invalid_argument
+              - forbidden
+          - field: code
+            op: in
+            values:
+              - not_found
+              - unauthorized
+            ignoreCase: true
+        requireVars:
+          - cweId
+      source:
+        kind: json
+      vars:
+        cweIdCut:
+          paths:
+            - items.0.ID
+          steps:
+            - op: stripTags
+          sliceMax: 32
+        cweId:
+          coalesceVars:
+            - cweIdCut
+          trim: true
+        nameCut:
+          paths:
+            - items.0.Name
+          steps:
+            - op: stripTags
+          sliceMax: 200
+        nameTrim:
+          coalesceVars:
+            - nameCut
+          trim: true
+        name:
+          coalesceVars:
+            - nameTrim
+          default: Unknown Weakness
+        descCut:
+          paths:
+            - items.0.Description
+          steps:
+            - op: stripTags
+          sliceMax: 1600
+        desc:
+          coalesceVars:
+            - descCut
+          trim: true
+        descShortCut:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        descShort:
+          coalesceVars:
+            - descShortCut
+          trim: true
+        extDescCut:
+          paths:
+            - items.0.ExtendedDescription
+          steps:
+            - op: stripTags
+          sliceMax: 1600
+        extDesc:
+          coalesceVars:
+            - extDescCut
+          trim: true
+        abstractionCut:
+          paths:
+            - items.0.Abstraction
+          steps:
+            - op: stripTags
+          sliceMax: 48
+        abstraction:
+          coalesceVars:
+            - abstractionCut
+          trim: true
+        statusCut:
+          paths:
+            - items.0.Status
+          steps:
+            - op: stripTags
+          sliceMax: 48
+        status:
+          coalesceVars:
+            - statusCut
+          trim: true
+        likelihoodCut:
+          paths:
+            - items.0.LikelihoodOfExploit
+          steps:
+            - op: stripTags
+          sliceMax: 48
+        likelihood:
+          coalesceVars:
+            - likelihoodCut
+          trim: true
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "CWE-{cweId}: {name}"
+        descriptionVar: descShort
+        bullets:
+          - label: Type
+            template: "{kind}"
+          - label: Abstraction
+            template: "{abstraction}"
+            whenVar: abstraction
+          - label: Status
+            template: "{status}"
+            whenVar: status
+          - label: Likelihood of Exploit
+            template: "{likelihood}"
+            whenVar: likelihood
+        sections:
+          - heading: Description
+            textVar: desc
+            whenVar: desc
+          - heading: Extended Description
+            textVar: extDesc
+            whenVar: extDesc
+          - heading: Potential Mitigations
+            arrayPath: items.0.PotentialMitigations
+            filter:
+              all:
+                - field: Description
+                  op: exists
+            requireItemVar: mitigation
+            limit: 12
+            itemVars:
+              phase:
+                paths:
+                  - Phase[*]
+                each:
+                  paths:
+                    - _value
+                  steps:
+                    - op: stripTags
+                  trim: true
+                  sliceMax: 48
+                join: ", "
+                markdownFormatted: true
+              mitigationCut:
+                paths:
+                  - Description
+                steps:
+                  - op: stripTags
+                sliceMax: 240
+              mitigation:
+                coalesceVars:
+                  - mitigationCut
+                trim: true
+                markdownFormatted: true
+            columns:
+              - header: Phase
+                template: "{phase}"
+              - header: Mitigation
+                template: "{mitigation}"
+        linkTemplates:
+          - https://cwe.mitre.org/data/definitions/{cweId}.html
+        keepEmptyRecordFields: true
+        recordFields:
+          id: CWE-{cweId}
+          name: "{name}"
+          abstraction: "{abstraction}"
+          status: "{status}"
+          likelihoodOfExploit: "{likelihood}"
+        recordTypes:
+          likelihoodOfExploit:
+            type: string
+            omitEmpty: true
+        pagination:
+          defaultTotal: 1
+          returnedVar: one
+          omitFalseTruncated: true
+    variants:
+      - when:
+          nonEmptyArray: Weaknesses
+        extract:
+          collections:
+            items:
+              arrayPath: Weaknesses
+              limit: 1
+          vars:
+            kind:
+              literal: CWE Weakness
+      - when:
+          nonEmptyArray: Categories
+        extract:
+          collections:
+            items:
+              arrayPath: Categories
+              limit: 1
+          vars:
+            kind:
+              literal: CWE Category
+      - when:
+          nonEmptyArray: Views
+        extract:
+          collections:
+            items:
+              arrayPath: Views
+              limit: 1
+          vars:
+            kind:
+              literal: CWE View
 routes:
   - match:
       hosts:
@@ -26,9 +407,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/mitre_cwe_json
-    justification: "cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate."
-
   - match:
       hosts:
         - cwe.mitre.org
@@ -42,13 +420,10 @@ routes:
           minLen: 1
           maxLen: 8
     twin:
-      fetchUrl: "https://cwe-api.mitre.org/api/v1/cwe/weakness/{cweId}"
+      fetchUrl: https://cwe-api.mitre.org/api/v1/cwe/weakness/{cweId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/mitre_cwe_json
-    justification: "cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate."
-
 htmlRoutes:
   - id: mitre-cwe-capec
     match:
@@ -56,5 +431,242 @@ htmlRoutes:
         - cwe.mitre.org
         - capec.mitre.org
       exactSegments: false
-    uses: legacy/mitre_cwe_capec_html
-    justification: "Extracts MITRE CWE/CAPEC sections with IncludeImages=false to strip expand/collapse UI icons and diagram images."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - anubis_version
+          - anubis_challenge
+          - cae-xauth-err
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - 502 bad gateway
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - bad gateway
+          - 502 bad gateway
+        requireVars:
+          - _uOk
+          - _pfOk
+          - title
+          - _contentOk
+      source:
+        kind: html
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?:cwe|capec)\.mitre\.org
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(cwe-|capec-)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        # The only h1 on a live page is the masthead; the entry name is an h2 in the content pane.
+        _defH2:
+          cssText:
+            - "#Contentpane h2"
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)^(?:CWE|CAPEC)[- ]
+              else: ""
+        _h1:
+          cssText:
+            - h1
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                  - common weakness enumeration
+                  - common attack pattern enumeration and classification
+                not: true
+              else: ""
+        _ogT:
+          metaKeys:
+            - og:title
+            - twitter:title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _pgT:
+          cssText:
+            - title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        title:
+          coalesceVars:
+            - _defH2
+            - _h1
+            - _ogT
+            - _pgT
+        desc:
+          metaKeys:
+            - description
+            - og:description
+        sDesc:
+          cssHtmlToMd:
+            - "#Description"
+          cssHtmlToMdNoImages: true
+        descPlain:
+          cssText:
+            - "#Description"
+          sliceMax: 320
+          whenVars:
+            - sDesc
+        sExt:
+          cssHtmlToMd:
+            - "#Extended_Description"
+          cssHtmlToMdNoImages: true
+        sFlow:
+          cssHtmlToMd:
+            - "#Execution_Flow"
+          cssHtmlToMdNoImages: true
+        sCons:
+          cssHtmlToMd:
+            - "#Common_Consequences"
+          cssHtmlToMdNoImages: true
+        sPotMit:
+          cssHtmlToMd:
+            - "#Potential_Mitigations"
+          cssHtmlToMdNoImages: true
+        sMit:
+          cssHtmlToMd:
+            - "#Mitigations"
+          cssHtmlToMdNoImages: true
+        sRel:
+          cssHtmlToMd:
+            - "#Related_Weaknesses"
+          cssHtmlToMdNoImages: true
+        sObs:
+          cssHtmlToMd:
+            - "#Observed_Examples"
+          cssHtmlToMdNoImages: true
+        _hasAnySec:
+          coalesceVars:
+            - sDesc
+            - sExt
+            - sFlow
+            - sCons
+            - sPotMit
+            - sMit
+            - sRel
+            - sObs
+        _mainBody:
+          mainContentMd: true
+        fallbackBody:
+          coalesceVars:
+            - _mainBody
+          steps:
+            - op: when
+              when:
+                var: _hasAnySec
+                op: equals
+                value: ""
+              else: ""
+        _contentOk:
+          coalesceVars:
+            - _hasAnySec
+            - fallbackBody
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descPlain
+        bodyVar: fallbackBody
+        sections:
+          - heading: Description
+            textVar: sDesc
+            whenVar: sDesc
+          - heading: Extended Description
+            textVar: sExt
+            whenVar: sExt
+          - heading: Execution Flow
+            textVar: sFlow
+            whenVar: sFlow
+          - heading: Common Consequences
+            textVar: sCons
+            whenVar: sCons
+          - heading: Potential Mitigations
+            textVar: sPotMit
+            whenVar: sPotMit
+          - heading: Mitigations
+            textVar: sMit
+            whenVar: sMit
+          - heading: Related Weaknesses
+            textVar: sRel
+            whenVar: sRel
+          - heading: Observed Examples
+            textVar: sObs
+            whenVar: sObs

@@ -1,0 +1,27 @@
+{
+  "adapterId": "usgs-water",
+  "mode": "twin",
+  "inputUrl": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily?f=json",
+  "expectedFetchUrl": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily?f=json",
+  "mockPayload": "{\"id\":\"daily\",\"title\":\"Daily Values\",\"description\":\"Approved and provisional daily water data.\",\"itemType\":\"feature\",\"keywords\":[\"hydrology\",\"streamflow\",\"groundwater\"],\"links\":[{\"title\":\"Collection JSON\",\"rel\":\"self\",\"href\":\"https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily\"},{\"rel\":\"items\",\"href\":\"/ogcapi/v0/collections/daily/items\"},{\"href\":\"https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/queryables\"}]}",
+  "expectTitleIncludes": "USGS Water Collection: Daily Values",
+  "expectMarkdownIncludes": [
+    "`daily`",
+    "hydrology, streamflow, groundwater",
+    "Collection JSON",
+    "**items**"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"NotFound\"}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "single-collection-no-desc-and-no-valid-links",
+      "payload": "{\"id\":\"empty-col\",\"title\":\"Empty\",\"links\":[{\"href\":\"\"}]}"
+    }
+  ]
+}

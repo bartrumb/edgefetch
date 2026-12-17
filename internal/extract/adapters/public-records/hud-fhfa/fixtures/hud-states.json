@@ -1,0 +1,13 @@
+{
+  "adapterId": "hud-fhfa",
+  "mode": "twin",
+  "inputUrl": "https://www.huduser.gov/hudapi/public/fmr/listStates",
+  "expectedFetchUrl": "https://www.huduser.gov/hudapi/public/fmr/listStates",
+  "mockPayload": "[{\"state_name\":\"California\",\"state_code\":\"CA\",\"state_num\":\"6.0\",\"category\":\"State\"},{\"state_name\":\"Washington\",\"state_code\":\"WA\",\"state_num\":\"53.0\",\"category\":\"State\"}]",
+  "expectTitleIncludes": "HUD User States (2 of 2)",
+  "expectMarkdownIncludes": [
+    "California",
+    "CA",
+    "Washington"
+  ]
+}

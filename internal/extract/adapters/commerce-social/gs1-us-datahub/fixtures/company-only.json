@@ -1,0 +1,14 @@
+{
+  "adapterId": "gs1-us-datahub",
+  "mode": "twin",
+  "inputUrl": "https://api.gs1us.org/companies/0012000",
+  "expectedFetchUrl": "https://api.gs1us.org/companies/0012000",
+  "mockPayload": "{\"companyName\": \"Acme Beverage Holdings\", \"gln\": \"0012000000010\", \"companyPrefix\": \"0012000\", \"status\": \"ACTIVE\"}",
+  "expectTitleIncludes": "GS1 US Data Hub: Acme Beverage Holdings",
+  "expectMarkdownIncludes": [
+    "Acme Beverage Holdings",
+    "0012000000010",
+    "0012000"
+  ],
+  "negativeCases": []
+}

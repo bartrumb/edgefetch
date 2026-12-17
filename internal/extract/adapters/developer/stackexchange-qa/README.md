@@ -5,7 +5,7 @@ Upgrades Stack Overflow / Stack Exchange URLs to keyless API v2.3 native Markdow
 
 - **ID:** `stackexchange-qa`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `stackoverflow.com`, `www.stackoverflow.com`, `serverfault.com`, `superuser.com`, `askubuntu.com`, `mathoverflow.net`, `stackapps.com`, `*.stackexchange.com`
 
@@ -17,12 +17,12 @@ Upgrades Stack Overflow / Stack Exchange URLs to keyless API v2.3 native Markdow
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `stackexchange-qa` | `/{qPrefix}/{qid}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `html` | `stackexchange-qa` | `/questions/{qid}` | `legacy/stackexchange_html` ([runStackExchangeExtractorDeclHTML](../../../declarative_html.go#L1624-L1799)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Stack Exchange question + accepted/top-voted answers with vote scores, comment threads, and code-block preservation. |
+| `twin` | `stackexchange-qa` | `/{qPrefix}/{qid}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `stackexchange-qa` | `/questions/{qid}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/question-and-answers.json`](./fixtures/question-and-answers.json)
 
 ```bash
 npm --prefix hub run adapter:test -- stackexchange-qa

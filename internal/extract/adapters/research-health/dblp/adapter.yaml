@@ -152,8 +152,243 @@ routes:
       kind: text
       accept: application/xml
       maxBytes: 2097152
-    uses: legacy/dblp_xml
-    justification: "Held on Go: DBLP person/venue XML bibliography routes (/pid/*.xml, /db/*.xml) lack committed XML fixtures (Anubis challenge on live HTML/XML endpoints)."
+    dslV2:
+      guard:
+        rejectWhen:
+          - field: html
+            op: exists
+      source:
+        kind: xml
+        xml:
+          mode: tree
+          tree:
+            foldCase: true
+            alwaysArray:
+              - title
+              - author
+              - editor
+              - booktitle
+              - journal
+              - school
+              - publisher
+              - year
+              - ee
+              - url
+            select:
+              recs:
+                tags:
+                  - article
+                  - inproceedings
+                  - proceedings
+                  - book
+                  - incollection
+                  - phdthesis
+                  - mastersthesis
+                  - www
+                  - data
+                maxItems: 1000
+      collections:
+        kept:
+          arrayPath: recs
+          filter:
+            any:
+              - fields:
+                  - title.0
+                  - title.1
+                op: matches
+                value: "[^\\s.]"
+          limit: 25
+      vars:
+        keptLen:
+          lenOf: kept
+        firstTitleCut:
+          paths:
+            - kept.0.title[*]
+          steps:
+            - op: stripTags
+          sliceMax: 300
+        firstTitle:
+          template: "{firstTitleCut}"
+          trim: true
+          steps:
+            - op: regex
+              mode: replace
+              pattern: \.$
+              to: ""
+        heading:
+          template: "{firstTitle}"
+          steps:
+            - op: when
+              when:
+                var: keptLen
+                op: gt
+                num: 1
+              then: DBLP XML Records
+              else: "{firstTitle}"
+        firstAuthors:
+          paths:
+            - kept.0.author
+            - kept.0.editor
+          each:
+            paths:
+              - "#text"
+              - _value
+            steps:
+              - op: stripTags
+            sliceMax: 300
+            trim: true
+          limit: 16
+          join: ", "
+        firstYearCut:
+          paths:
+            - kept.0.year[-1]
+            - kept.0.year[-1].#text
+          steps:
+            - op: stripTags
+          sliceMax: 300
+        firstYear:
+          template: "{firstYearCut}"
+          trim: true
+      emit:
+        titleTemplate: "{heading}"
+        authorVar: firstAuthors
+        publishedTimeVar: firstYear
+        sections:
+          - arrayPath: kept
+            failIfEmptyRows: true
+            collectLinkVars:
+              - ee
+              - link
+            itemVars:
+              kind:
+                paths:
+                  - "#tag"
+              keyCut:
+                paths:
+                  - "@key"
+                steps:
+                  - op: stripTags
+                sliceMax: 120
+              key:
+                template: "{keyCut}"
+                trim: true
+              titleCut:
+                paths:
+                  - title[*]
+                steps:
+                  - op: stripTags
+                sliceMax: 300
+              title:
+                template: "{titleCut}"
+                trim: true
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \.$
+                    to: ""
+              authors:
+                paths:
+                  - author
+                  - editor
+                each:
+                  paths:
+                    - "#text"
+                    - _value
+                  steps:
+                    - op: stripTags
+                  sliceMax: 300
+                  trim: true
+                limit: 16
+                join: ␞
+              authorsCell:
+                template: "{authors}"
+                markdownFormatted: true
+                steps:
+                  - op: replaceLiteral
+                    from: ␞
+                    to: ", "
+              venueCut:
+                paths:
+                  - booktitle[*]
+                  - booktitle[*].#text
+                  - journal[*]
+                  - journal[*].#text
+                  - school[*]
+                  - school[*].#text
+                  - publisher[*]
+                  - publisher[*].#text
+                steps:
+                  - op: stripTags
+                sliceMax: 300
+              venue:
+                template: "{venueCut}"
+                trim: true
+              yearCut:
+                paths:
+                  - year[-1]
+                  - year[-1].#text
+                steps:
+                  - op: stripTags
+                sliceMax: 300
+              year:
+                template: "{yearCut}"
+                trim: true
+              ee:
+                paths:
+                  - ee
+                each:
+                  paths:
+                    - "#text"
+                    - _value
+                  trim: true
+                  requireHttps: true
+                limit: 1
+              link:
+                paths:
+                  - url
+                each:
+                  paths:
+                    - "#text"
+                    - _value
+                  trim: true
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^((?:db|rec)/)
+                      to: https://dblp.org/$1
+                  requireHttps: true
+                limit: 1
+              titleCell:
+                template: "{title}"
+                markdownFormatted: true
+              venueCell:
+                template: "{venue}"
+                markdownFormatted: true
+            columns:
+              - header: Title
+                template: "{titleCell}"
+              - header: Authors
+                template: "{authorsCell}"
+              - header: Venue
+                template: "{venueCell}"
+              - header: Year
+                template: "{year}"
+            recordFields:
+              source: dblp
+              kind: "{kind}"
+              title: "{title}"
+              key: "{key}"
+              authors: "{authors}"
+              venue: "{venue}"
+              year: "{year}"
+              ee: "{ee}"
+            recordTypes:
+              authors:
+                type: array
+                sep: ␞
+        pagination:
+          totalVar: keptLen
+          omitFalseTruncated: true
 htmlRoutes:
   - id: dblp
     match:
@@ -161,6 +396,124 @@ htmlRoutes:
         - dblp.org
         - www.dblp.org
       exactSegments: false
-    uses: legacy/dblp_html
-    justification: Twin-primary adapter (default.json exercises DBLP search JSON twin); HTML fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireAnyProbe:
+          - publ-list
+          - class="data"
+          - id="headline"
+          - dblp.org
+        requireVars:
+          - title
+      source:
+        kind: html
+        html:
+          selectAll:
+            cites:
+              css: li.entry cite.data, cite.data
+              maxItems: 25
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      collections:
+        keptCites:
+          arrayPath: cites
+          filter:
+            all:
+              - field: text
+                op: truthy
+          limit: 25
+      vars:
+        tDom:
+          cssText:
+            - "#headline h1, h1"
+          trim: true
+          sliceMax: 260
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 260
+        title:
+          coalesceVars:
+            - tDom
+            - tOg
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        pageUrl:
+          template: "{requestUrl}"
+      emit:
+        titleTemplate: "{title}"
+        sections:
+          - arrayPath: keptCites
+            failIfEmptyRows: true
+            itemVars:
+              cit:
+                paths:
+                  - text
+                trim: true
+                sliceMax: 400
+            requireItemVar: cit
+            itemTemplate: "{cit}"
+            listStyle: bullet
+            recordFields:
+              source: dblp
+              citation: "{cit}"
+        linksVars:
+          - pageUrl
+        pagination:
+          totalFromCollection: true
+          omitTruncated: true
 dsl: 2

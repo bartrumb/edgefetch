@@ -1,0 +1,19 @@
+{
+  "adapterId": "discogs",
+  "mode": "twin",
+  "inputUrl": "https://api.discogs.com/labels/895",
+  "expectedFetchUrl": "https://api.discogs.com/labels/895",
+  "mockPayload": "{\"id\":895,\"name\":\"RCA\",\"title\":\"\",\"notes\":\"   \",\"profile\":\"Record label profile.\",\"artists_sort\":\"Various\",\"released\":\"1987-07-27\",\"country\":\"US\",\"labels\":[{\"name\":\"RCA\",\"catno\":\"PB 41447\"},{\"name\":\"BMG\"},{\"catno\":\"orphan\"},\"str\",{\"name\":\"Sub [Label]\",\"catno\":12}],\"lowest_price\":1.5,\"num_for_sale\":1234,\"uri\":\"https://www.discogs.com/label/895-RCA\",\"tracklist\":[],\"results\":{\"not\":\"an array\"}}",
+  "expectTitleIncludes": "RCA",
+  "expectMarkdownIncludes": [
+    "RCA (PB 41447)",
+    "1234"
+  ],
+  "negativeCases": [
+    {
+      "name": "forbidden-403",
+      "status": 403,
+      "payload": "{\"message\":\"Forbidden\"}"
+    }
+  ]
+}

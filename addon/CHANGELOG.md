@@ -2,6 +2,698 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [2.8.70] - 2026-12-16
+
+### Added
+- **Choose the browser a node renders with.** `--browser=<name>` or `EDGEFETCH_BROWSER` picks an installed
+  Chromium-based browser: `auto` (default, the existing search order), `chrome`, `chromium`, `edge`, `brave`, `opera`
+  or `vivaldi`. A chosen browser that is not installed falls back to `auto` with a `render_browser_missing` warning,
+  and `edgefetch doctor` reports it. `EDGEFETCH_CHROME_BIN=<path>` still overrides both. Firefox is not supported: the
+  renderer uses the Chrome DevTools Protocol, which Firefox no longer provides.
+
+### Fixed
+- **Searchspring product links no longer point at the API host.** Searchspring returns store paths such as
+  `/rockler-pro-lift-router-lift`, which were resolved against `api.searchspring.net`, so every product link was
+  broken. Paths now resolve against the store in Searchspring's `domain` request parameter; without it only absolute
+  URLs are kept.
+- **Manatal boards are named after the board, not the first job's team.** The title used the first job's
+  `organization_name`, which on boards that tag jobs by team is a department ("Marketing — Open Roles"). It is used
+  only when every job shares it; otherwise the board's slug names it. Boards read from the `api.manatal.com` URL now
+  also get each job's link.
+- **HTML in model READMEs renders as Markdown instead of escaped text.** Hugging Face model cards showed badge rows
+  and tables as `&lt;a ...` / `&lt;table>`. Known HTML tags in a card's Markdown body (outside code) are now converted
+  to Markdown after scripts, styles and hidden blocks are removed; other `<...>` text stays escaped. Plain fields
+  (such as a Replicate model description) strip markup that arrives entity-encoded instead of showing it.
+- **Avature job pages list each field once.** The labelled fields (Location, Business Area, and so on) and the job
+  title were printed again as plain paragraphs under the field list. The body now leaves out labelled field pairs
+  and a first line that repeats the title; the description, including its links, stays.
+- **Paylocity board pages no longer request the job feed first.** A board page `/Recruiting/Jobs/All/<guid>` was
+  rewritten to the JSON feed under the same id, but the feed is keyed differently (HTTP 500 for the board's id), so
+  every board scrape made a failed request and warned "could not read its source (twin_error)". The page already
+  embeds every job, and is now read directly. Direct feed URLs still use the feed.
+- **Fed H.15 data packages link to their downloads.** The Data Download Program page lists its preformatted packages
+  as radio buttons, so the scrape showed only their names. A "Data Packages" list now links each package to its
+  `Output.aspx` CSV (one record per package with `title` and `url`), and the "download all as ZIP" link joins the
+  download links.
+- **NBER working papers show their abstract, not the site's description.** NBER's `description` meta holds the
+  site's boilerplate ("Founded in 1920, the NBER is ..."), and it was read before the page's own abstract block. The
+  scholarly abstract metas and the abstract block now come first; the generic description metas only after them.
+- **NCUA pages keep each heading with its text and link.** On pages such as Call Report Data, the paragraphs came
+  first and the section headings later in a separate list, without their links. The article body is now read in
+  order, so each heading sits over its description, and a Links list gives each section's dataset or tool URL.
+- **RFC pages no longer show an empty "Table of Contents" heading.** The contents list was left out, but its heading
+  was kept with nothing under it. The whole contents block is now skipped; the section headings remain.
+- **Treasury Fiscal Data tables show the figures.** Tables take six columns from the dataset's labels in key order,
+  so the record date's parts (calendar day, month, quarter, fiscal year) and the source line number filled them, and
+  Debt to the Penny lost its Total Public Debt Outstanding column. Those metadata columns are now left out.
+- **USGS Water collection records link to their collection.** Each record from the OGC collections list carried the
+  API's root URL, the first link the service lists. It now carries the collection's own `self` link.
+- **A bad TLS certificate is no longer reported as "retry shortly".** When a site's certificate does not verify, the
+  `robots_unreachable` suggestion now says the fault is on the site and that retrying will not help.
+- **The self-hosted Go hub sends a twin's full request.** It passed only the twin URL, kind and Accept to the node, so
+  twins that need a method, POST body, content type, headers, UA profile or minimum interval did not work there. IMDb
+  dataset files got no `Range` header, and a `206` reply was rejected. The Go hub now sends the same request fields as
+  the Worker hub, accepts `206` when the twin asked for a byte range, and gunzips a gzip twin body to whole rows.
+
+## [2.8.69] - 2026-12-15
+
+### Fixed
+- **Federal Register searches list their documents.** A `federalregister.gov/api/v1/documents.json` search came back
+  as raw JSON. A new route lists each result's date, type, title, agencies and document number, with the match count
+  and the next-page link.
+- **College Scorecard school profiles name the school and point to its data.** A `collegescorecard.ed.gov/school/`
+  page is a script shell: its figures load from the keyed College Scorecard API, so the page HTML holds only the
+  government banner. The new `/school/` route reads the IPEDS unit ID and school name from the URL and links the API
+  document (`api.data.gov`, key from the `api-data-gov` Vault provider) that has cost, admission and earnings data.
+- **IMDb datasets read on the Cloudflare hub again.** The `imdb-datasets` twin asks for the first 256 KB of a
+  `.tsv.gz` file. The Worker's `DecompressionStream` returns nothing for a gzip stream that is cut short, so every
+  dataset came back empty and the scrape fell back to the whole multi-MB file. Go now gunzips the prefix
+  (`extract.DecodeBoundedGzipText`, WASM op `twin_gunzip_text`) and keeps every whole row decoded before the cut.
+
+## [2.8.68] - 2026-12-15
+
+### Fixed
+- **An unknown NEOGOV agency is reported as not found, not as the site's home page.** NEOGOV answers an invalid
+  agency key (or a disabled feed) with a short HTTP 200 `<Error>` document. The feed spec read nothing, and the
+  careers page, which redirects to the GovernmentJobs home page, came back as a successful scrape. `twin.notFoundText`
+  now also matches a 200 error document of at most 1 KiB, which is reported like the 404 it stands for (`not_found`).
+
+## [2.8.67] - 2026-12-15
+
+### Fixed
+- **Adapters no longer fail on documents just under their size limit.** A twin document that fits its adapter's
+  `maxBytes` can still exceed the 4 MiB WASM input limit once escaped into a request (npm's `zod`: 4.18 MB became
+  4.62 MB). The optional README step then threw, the adapter was reported as `twin_exception`, and the scrape fell back
+  to the plain page. That step now keeps the document as served, so the adapter's result stands.
+
+## [2.8.66] - 2026-12-15
+
+### Added
+- **Node sign-in diagnostics.** With the Worker variable `EDGEFETCH_AGENT_AUTH_LOG=1` (off by default), the Cloudflare
+  hub logs why it refused a node: unknown token, token for another site, shared token for a reserved site, no token,
+  or a malformed `AGENT_TOKENS` secret. The node's `agent_startup` log line now shows its token's dashboard prefix
+  (`efn_` and 6 characters, or only the length for other tokens), so you can compare it with Fleet → Node Tokens. The
+  dashboard's new-token box now says the node must use the same site ID.
+
+### Fixed
+- **`jobs` no longer claims full coverage it does not have.** A query search whose web search found no company job
+  board now reports `coverage: "partial"` (or `"none"`) with the reason, including how many web results came back,
+  instead of `"full"` from public feeds alone. A multi-word title with no job-board hits is searched once more without
+  quotes. A source that could not be read (Built In, a public feed) is listed in `warnings` and keeps coverage from
+  being `full`.
+- **Built In is off by default in `jobs`.** Its robots.txt now forbids its job search pages for every crawler, so the
+  default-on step failed silently on every call. `includeBuiltIn: true` still tries it and reports
+  `builtin_unavailable: robots` when refused.
+- **`remote: true` no longer returns postings marked hybrid or onsite** just because one of their locations says
+  "Remote". Postings the job board marks remote still pass even when their only location is an office city.
+  `includeHybrid: true` opts hybrid postings back in, and each posting says why it passed in `remoteBasis`.
+- **Pay listed in another currency is no longer called unknown.** With `minBase`, such postings now carry
+  `payCurrencyMismatch: true` instead of `payUnknown: true`. Greenhouse postings whose board listing shows no pay are
+  now checked on their own page when `minBase` is set, as `extract` does.
+- An Eightfold job page whose posting was taken down now returns "not found". Before, it returned "adapter unavailable,
+  retry shortly", so callers retried a page that will not come back.
+- A node now reports any request cut short by its own request timer as a timeout. Before, a source that had sent part
+  of its answer could come back as "not JSON" or another read error, so the hub could still try a second node.
+
+## [2.8.65] - 2026-12-15
+
+### Added
+- **Node tokens from the dashboard.** The Cloudflare hub's Fleet tab has a Node Tokens section: generate a token for a
+  site ID, rotate it, or revoke it, without `wrangler secret put AGENT_TOKENS`. The token is shown once and stored only
+  as a hash. Rotating or revoking disconnects that node at once. Tokens in the `AGENT_TOKENS` secret keep working, and
+  the shared `AGENT_TOKEN` cannot claim a site that has a dashboard token.
+
+## [2.8.64] - 2026-12-15
+
+### Fixed
+- The v2.8.63 fix that stops re-sending a timed-out extractor source to a second node now works. A node reported its
+  own request timer on an extractor source as "context canceled", so the hub did not see a timeout and still waited on
+  the second node (PubMed scrapes still took about 45 s while Europe PMC was slow). Nodes now report it as a timeout,
+  and the hub also accepts the old wording from nodes that are not yet updated.
+
+## [2.8.63] - 2026-12-15
+
+### Fixed
+- When a site's own extractor cannot read its source and the page itself is empty, `scrape` now answers `adapter_unavailable`
+  (HTTP 503, `retryable: true`) instead of `ok: true` with no content. PubMed did this while Europe PMC was slow: the page
+  answered HTTP 203 with an empty body. When the page does have content, a warning says the extractor's source failed.
+- When an extractor's source API times out at the site, the hub no longer sends the same request to a second node. The
+  other node waits on the same slow site, and `scrape` already falls back to the page itself. A slow Europe PMC answer
+  used to make one PubMed scrape take 49 s; the second wait (about 14 s) is now gone.
+
+## [2.8.62] - 2026-12-14
+
+### Security
+
+- **A self-hosted hub no longer runs without sign-in when its setup fails.** With a bad vault key or a damaged state file and only `MCP_TOKEN` set, the hub used to accept requests without a token. `edgefetch --mode=hub` now stops with an error.
+- **Removing a GitHub user ends their access.** Sessions, access tokens and refresh tokens on a self-hosted hub now follow the current `GITHUB_ALLOWED_USERS`, `SIGNUP_MODE` and `GITHUB_OWNER_ID`. Organisation membership is checked with GitHub again after five minutes, as on the Cloudflare hub.
+- **Connector tools must be listed before they are called.** A self-hosted hub now saves the list from `list_tools` and refuses a custom connector's tool that is not in it, so the tool allowlist and write consent always apply. Run `list_tools` once for connectors you added earlier.
+- **Signed-in members no longer see the operator's nodes or host statistics** on a self-hosted hub.
+- **Caller keys need the `mcp` scope for MCP at `/` too**, not only at `/mcp`.
+- **Custom request headers stay off once a redirect leaves the requested origin.** They were sent again when the redirect chain came back, or went to another port or scheme of the same host.
+- **Results no longer show the egress proxy's address** in `timing.remoteAddr` or in error messages.
+- **`--allow-private` no longer reaches cloud metadata addresses** such as `169.254.169.254`. Home and office networks stay reachable.
+- **Signed adapter packs have tighter limits.** A pack can no longer add an adapter that claims every host or uses an API key, or point such an adapter at a new domain or endpoint. Patterns that would be slow to run are refused, and a pack is valid for at most 180 days. Remote packs are off by default.
+
+### Fixed
+- A page with a `<` inside a script no longer comes back empty. Server-rendered Angular pages have such a script above
+  the content, and everything after it was dropped.
+- A result list no longer comes back as only its pager when the site wraps just the pager in `<article>`.
+- `ftc-cases` shows the date of the case again. Since v2.8.50 it took the date of the newest press release in the site menu.
+- `extract` asks for the HTML page when a site has its own extractor, as `scrape` does. Some stores answer with Markdown
+  otherwise, which the extractor cannot read: a BigCommerce product came back as the store's sign-in form.
+- `company-newsrooms` no longer lists the Share and Subscribe boxes of a Cision newsroom as press releases.
+- `jobs` finds postings on Workable boards again. The live Workable API links a posting without the company name, so the
+  company filter dropped every job and the answer was an empty list with full coverage.
+- `extract` on a job board keeps the job code, link, place, employment type and date of Workable postings, and the
+  location of Greenhouse postings.
+
+## [2.8.61] - 2026-12-14
+
+### Security
+- A page with one very long line of link reference markers (`]:`) no longer keeps the extractor busy. The time grew with
+  the square of the length: a 1 MB README took almost two minutes.
+
+## [2.8.60] - 2026-12-14
+
+### Fixed
+- `bosch-ebike-help` answers `not_found` for an error code that does not exist. It opened and rendered the help page, which
+  took about 20 seconds and returned a product menu as the result. An adapter can now name the text its endpoint writes in
+  such a 404 answer (`twin.notFoundText`).
+- `uscode-house` reads short sections of the US Code again. The site shows a notice on every page that some features are
+  "temporarily unavailable", and the extractor took a short page with that notice for an outage page.
+- Two site patterns added in v2.8.59 no longer run in full on every page.
+
+## [2.8.59] - 2026-12-14
+
+### Added
+- **A node runs several jobs at once**, so a slow page render no longer holds up quick fetches for other sites. The
+  default is 3 jobs, or one per 128 MiB of `GOMEMLIMIT` when that is less. Set it with the add-on option `max_jobs`,
+  `EDGEFETCH_MAX_JOBS` or `--max-jobs=<n>` (1 to 4; 1 runs jobs one after another, as before).
+  - Jobs for the same site still run one after another on a node, with the same pause, `Crawl-delay` and `Retry-After`.
+  - One job slot always stays free for fetches that do not render.
+  - Both hubs send new work to the node with the most free capacity. `GET /agents` shows each node's `maxJobs`.
+  - Update the hub and the nodes in any order: an older node or an older hub keeps one job at a time.
+
+### Fixed
+- `api-docs-portals` reads a page only when it holds an API reference (Redoc, Stoplight Elements or Swagger UI). It took
+  pages that only have a word such as "stoplight" in their text, and guides on documentation sites, and joined their
+  headings and lists into one paragraph. It now also gives the address of the spec when the page has a relative link, and
+  lists the operations of a Swagger UI page one per line.
+- Extractors that recognise a website platform on any host no longer take an article that only names the platform or links
+  to it. An article with a word such as "bullhorn", "blackboard" or "finalsite" lost its normal text to
+  `bullhorn-career-portal`, `blackboard-wcm` or `finalsite`; 31 extractors, among them `hubspot-cms`, `municipal-cms-pack`
+  and `newsletter-archives`, now look for the platform in the page's markup. `cms-price-transparency` asks for a link to a
+  price file. A Javadoc page with a name such as `VfsResource` is no longer read as a Finalsite school page.
+  `gorgias-reamaze` no longer takes an article that writes an address such as `assets.gorgias.help`.
+- A page, job feed, calendar or model reply with letters such as "İ", or with bytes that are not valid UTF-8, could stop
+  the program. The reader lowered the text, which changes its length, and then used positions from the copy.
+- An unexpected crash while a node reads one response now fails only that request with `internal_error` and writes
+  `crawl_request_panic` to the log. It used to end the node and all its other jobs.
+- When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
+  function of the new one.
+- `bicycle-brake-docs` and `bicycle-tire-specs` no longer claim home pages and product lists. They reported the sizes of
+  many products as the specs of one product.
+- Product lists from `big-cartel`, `ecwid`, `lightspeed-ecom`, `medusa`, `oracle-commerce`, `saleor`,
+  `sap-commerce-occ`, `spree-solidus` and `vtex` show their links and product codes as links and code. They were printed
+  as `\[Name\] \(https://...)`. Text written by the page is still escaped, and a code such as `AB_12` has no backslash.
+- A long link in a table cell keeps its whole address; only its label is shortened. The address was cut, so the link did
+  not work (`cpsc-ebike-incidents`, `fpds-sam-contract-awards`, job feeds and others).
+- Job pages that store a list as text show `FULL_TIME` instead of `["FULL_TIME"]`.
+- `medusa` no longer shows one product's code and price for a category page.
+- A Square Online product page is read by `square-online`, not as a restaurant menu. Stock is left out when the page does
+  not state it.
+- `neogov`, `edu-job-boards`, `enterprise-ats-full` and `healthcare-careers` no longer read a site's home page as a job.
+- `ecfr` no longer repeats a title's name ("Title 16—Commercial Practices — Commercial Practices").
+- `oracle-commerce` names a search after the search term and reads prices written as text.
+- RFC pages no longer show two colons after a label, and a page title is no longer taken from an icon.
+- Product lists that a page fades in while scrolling are read. A bike list returned only its introduction.
+- A menu that slides in on phones is no longer part of the page text.
+- `bosch-ebike-help` pages show the heading once, without the "Back" and share buttons. Menu entries are no longer
+  records.
+- Records show `&` as `&`, not `&amp;`, in all extractors and in `catalog`. Vendor and type filters with `&` match.
+- `courseleaf` reads the University of Texas catalog: full course numbers ("ACC 372T.13"), hours, descriptions and
+  requirements for every course, and the department as the title.
+- Status pages: Instatus pages list their components, a status.io feed is named after its host instead of an ID, and
+  GitHub's "Visit www.githubstatus.com" line is not a component.
+- `civicplus` reads the new CivicAlerts layout as a list with date, category, summary and link.
+- `readthedocs-sphinx` keeps headings, lists, links and code blocks. The text was one long line.
+- `klaviyo-attentive-forms` reads only home pages. It had claimed shop categories and help pages.
+- The bicycle part extractors list only links to documents as manuals, not menu entries such as "Brakes".
+- A `/sitemap.xml` address is requested once. `sap-rmk-jibe` asked for it a second time on every host.
+- An author, date or phone number already shown by the extractor is not repeated above it.
+- Smaller corrections: `freshdesk-portal` folders show when each article was updated, `agenda-portal-pack` names agenda
+  links and their date, `enterprise-ats-full` no longer uses "Single Position" as a job title, `peer-resale-fashion` shows
+  "Used" instead of "UsedCondition", and Google Sheets tables leave out the blank columns after the data.
+- Smaller corrections: `arcgis-hub` dates, `ftc-cases` matter numbers, `fpds-sam-contract-awards` and
+  `readthedocs-sphinx` titles, `runsignup` yes/no fields, and `musicbrainz-coverart` image links.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+- **Changelog, Reddit, sports, Puppet Forge, Prop 65, job board, FAQ, lyrics, Patreon and MusicBrainz pages are read by
+  pure-data specs (DSL batch 54).** 1,106 of 1,124 routes (98.4%) are pure data. This was the last batch. The output
+  changes where the old one was wrong or incomplete:
+  - `changelog-roadmap-pack`: boards and roadmaps of Canny are read, and all cards of a Productboard portal, with the
+    name of their tab; only 25 were. Entries keep their whole text with links, lists and code, and a day no longer gets a
+    time.
+  - `reddit-thread`: a comment holds only its own text, not the replies below it, and keeps paragraphs, quotes, lists and
+    code. Up to 200 comments are read instead of 25.
+  - `ncaa-espn`: a scoreboard lists every game as a table; the limit was 25. A game that has not started has no score.
+    Articles no longer end with share buttons and related stories.
+  - `ansible-puppet-forge` shows the readme of a module, its home page, its source and whether it is deprecated.
+  - `prop65-warnings` keeps the headings, lists and links of a page, and lists every row of a table of chemicals.
+  - `job-boards-jsonld-pack`: a job keeps its whole description with headings and lists, and all its places. A list of
+    jobs no longer takes the date and company of its first job, and a salary has no empty parts.
+  - `schema-faq-howto`: answers and steps keep links, lists and line breaks, and up to 200 are read.
+  - `genius-lyrics` no longer starts the text with the header of the page. The length limits are unchanged.
+  - `patreon-public` lists the latest posts of a creator. The old list showed the benefits of the tiers as posts. Tiers
+    have their price with the currency that the page gives, and the page of one post is read.
+  - `musicbrainz-coverart` keeps the links, the headings and all columns of a page.
+- JSON-LD with an unescaped quote or line break inside a text is read by all extractors.
+- `townnews-blox` finds an article that is not the first item of the page's JSON-LD.
+- **Forum, gist, parcel tracking, court and directory extractors are pure-data specs (DSL batch 53).** 1,096 of 1,124
+  routes (97.5%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `xenforo-thread`, `vanilla-forums`, `classic-forum-pack` and `modern-community-pack`: quotes stand where the page has
+    them, with the page's own "X said:" line, quoted code keeps its lines, and links in posts are kept. All posts of a page are read, up to 50 or
+    more; the limit was 25. Replies on later pages have their number in the thread, and the first post there is no longer
+    called the original post. Times without a time zone no longer get one.
+  - `github-gist` keeps the indentation and empty lines of the code, and names the language.
+  - `aftership-tracking-page` and `branded-tracking-pack` read ParcelPanel pages and no longer read pages of other
+    services as tracking pages.
+  - `gorgias-reamaze` uses the article links of the page. Links built from a name alone did not work.
+  - `pacer-case-locator` and `state-court-portals` keep the links and the answers of a page, and show the heading once.
+  - `imdb-datasets` lists the dataset files that a page describes. `bandcamp` shows all tags of an album.
+  - `townnews-blox` shows author and date and leaves out teasers and donation requests.
+  - `chambermaster-growthzone` shows the whole address, opening hours and all of the "About" text of a member.
+- **Storefront, recipe, software and help center extractors are pure-data specs (DSL batch 52).** 1,081 of 1,124 routes
+  (96.2%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `headless-commerce`, `legacy-cart` and `sfcc-demandware`: show availability, category, MPN, color, rating and
+    variants. A price written only with `$` no longer gets a currency, and the product title is no longer used as the
+    SKU. OpenCart and Volusion pages without structured data are read from the buy box.
+  - `sfcc-demandware`: the price and stock come from the first offer that can be bought, and descriptions keep lists.
+  - `costco-sams-club` and `target`: no currency is assumed at Costco, a stock state is shown only when the page gives a
+    known one, and Target shows the brand.
+  - `schema-recipe`: the parts of a recipe are headings with their own steps, and steps written as plain text inside a
+    part are read. Times that are not valid durations and empty rating counts are left out.
+  - `schema-software-app`: a rating scale is shown only when the page states it, ratings are no longer called reviews,
+    a price written as a number is read, and links in the text are kept.
+  - `intercom-help`: collections list the articles of their subcollections, and articles that exist only as page data
+    keep their lists, code and quotes.
+  - `freshdesk-portal`: folder pages name the portal and the path, portals on their own domain are read, and the update
+    shows the day only, because the page gives no time zone.
+  - `helpscout-docs`, `hubspot-cms` and `kb-platform-pack`: no second title or date line. HubSpot posts show the day they
+    were published, not the last change; a site that only links a HubSpot file is no longer read as HubSpot. Helpjuice
+    and KnowledgeOwl pages show their path and date.
+  - Help center pages that only say that an article was not found are no longer returned as an article.
+
+## [2.8.58] - 2026-12-13
+
+### Fixed
+- Links with names like `&section=` or `&region=` in their query stay whole on pages read by the built-in extractors;
+  they were read as `§ion=` and `®ion=`.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 48), so cached pages get these changes.
+- **Cycling, status page, news and public catalog extractors are pure-data specs (DSL batch 51).** 1,066 of 1,124 routes
+  (94.8%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `courseleaf`: catalogs that write a course title without periods ("CSCI 1300 (4) Title") are read. Up to 300 courses
+    are listed instead of 100, "1.5 Credits" stays whole, and prerequisite lines no longer replace the description.
+  - `status-page-pack`: the current Better Stack layout is read with its components and uptime. The title is the name of
+    the page, not its state or "Past Incidents", and GitLab (status.io), Raycast and Cachet pages list each component.
+  - `civicplus`: lists up to 200 meetings instead of 50, with packet links and the name of each board.
+  - `sram-docs`: long manuals are complete (the old text stopped at 28 KB), and tool lists are shown.
+  - `giant-liv-bikes`: the manual list shows every file, with its folder.
+  - `trailforks-mtb-project` and `sram-docs`: the text keeps headings, lists and links.
+  - `specialized` and `outdoor-retail-specs`: a price without a currency is no longer labelled USD, and "4.299,00" is
+    read as 4299 instead of 4.29. Specifications keep their group and their spelling.
+  - `stackexchange-qa`: only the accepted answer is marked as accepted, and up to 30 answers are considered.
+  - `arc-xp`: an article read from Schema.org keeps its author and date next to the page text. A page without an article
+    is read like any other page.
+  - `cpsc-ebike-battery` and `ebike-state-laws`: show longer texts and list items.
+  - Text that a page writes with encoded brackets (`&#91;a&#93;(b)`) no longer turns into a link.
+  - Pages over 2 MiB lose embedded image data first, so their text is read.
+
+## [2.8.57] - 2026-12-13
+
+### Fixed
+- `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
+  a product review came back labelled "Platform: Mbin / Kbin". Real Mbin and Kbin threads are still read.
+- A private `scrape` of a large text or data file keeps the file for its caller and returns a `set:` artifact ID. Only
+  public scrapes did before; a private one of a 4 to 16 MiB file came back empty and a larger one failed.
+- `apple-app-store` reads the version from the page's version label, not from a version named in the release notes.
+- `e-bike-state-laws` no longer labels a national report that mentions "Washington, D.C." as Washington State.
+- `neogov` lists an agency's open jobs for its careers page (`/careers/{agency}`), not only for the feed URL. Filtered
+  and paged URLs still return the page, because the feed cannot filter.
+- `sec-edgar` respects the filing type in a company URL (`type=10-K`) instead of listing the newest filings of every type.
+- `usajobs` job pages show the location and the full pay range instead of only the lowest pay.
+- Job pages without a salary no longer show company, location, type and date twice.
+- `ecfr` names each appendix, figure and table of a part with its own citation and title instead of repeating the part,
+  and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
+
+### Changed
+- A page no longer loads the full spec of every extractor that applies to all sites. A small check that stays in memory
+  turns most of them away first. An ordinary page now loads 17 specs instead of 64 or more; above 64, the cache
+  overflowed and every page parsed all of them again.
+- The built-in extractor specs are held in memory once instead of twice, which saves about 4 MiB in the Worker.
+- Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
+- **More storefront extractors are pure-data specs (DSL batch 50).** 1,052 of 1,124 routes (93.6%) are pure data.
+  The output changes where the old one was wrong or incomplete:
+  - `shopify` and `batavus`: prices printed as decimals are read as amounts (12.5 was shown as 0.13); a page that names
+    no currency is no longer labelled USD; pages with only the analytics object show the option names, availability,
+    description, images and the full title; product images and product type are read from Schema.org too, also as
+    Microdata; SKUs no longer carry Markdown escapes; limited availability counts as available; negative prices and
+    made-up variant numbers are dropped. The link of a translated page (`/nl-nl/products/...`) keeps its language.
+  - `woocommerce`: shows brand, GTIN, category, MPN, rating, variants, the specification table and all images, reads
+    sale and range prices, and no longer prints the WordPress post number as SKU or USD for a missing currency.
+  - `recharge-bold-subscriptions`: only a page that offers a subscription plan gets the subscription card; a page with
+    an empty plan list is read by `shopify`. Plan names with "|" no longer split the table, availability is shown as
+    text instead of a Schema.org address, and variants, GTIN, MPN, rating and specifications are shown.
+  - `klaviyo-attentive-forms`: a longer class name is no longer cut short and shown as a form ID, and an ID in an inline
+    script is found in every spelling.
+  - `shopify-hydrogen`: menu entries are no longer listed as products, products keep the page's order instead of a
+    random one, the page's own product keeps its price and vendor when a list on the page repeats it, and collections
+    next to a product are listed.
+  - `squarespace-commerce`: a product page gets the same card as the other shops, with brand, availability, images and
+    GTIN, instead of a table of one row. A blog or portfolio grid without a price is no longer listed as products.
+  - `wix-stores`: the page state also gives brand and GTIN from Schema.org, every picture and all options, and shows the
+    old price of a sale. The stock, price and SKU of the first option are no longer printed as those of the product.
+  - `prestashop`: the brand, category, stock, pictures, description, features and regular price in the page's own product
+    data fill what Schema.org lacks, and the product reference is used as its ID.
+  - `medusa` and `square-online`: show brand, category, MPN, rating, specifications and all images.
+  - All of them: descriptions keep bold text and lists, and a page with the title "Loading" is not read as a product.
+- **Ten more job boards are pure-data specs (DSL batch 49).** 1,041 of 1,124 routes (92.6%) are pure data.
+  The output changes where the old one was wrong:
+  - `ukg-paylocity-dover`: a job with a long link keeps it (the table cell was cut inside the link), a title with "|"
+    no longer splits its row, and tags and entities in titles, locations and pay are shown as text.
+  - `smb-ats-full`, `edu-job-boards`, `healthcare-careers`, `neogov`, `paradox-olivia`, `staffing-ats-pack` and
+    `bullhorn-career-portal`: a description keeps the text after a "<" ("GFR <15 ml/min"), links with spaces or
+    brackets are encoded instead of dropped, and page-state boards of more than 100 jobs report their real total.
+  - A page with real job postings is read also when it carries a Cloudflare Turnstile widget.
+  - Page state written as a JavaScript literal is read in time proportional to its size. A crafted script could keep
+    the reader busy for minutes; such a literal is now refused.
+- **Seventeen more site extractors are pure-data specs (DSL batch 48).** 1,031 of 1,124 routes (91.7%) are pure data.
+  The output changes where the old one was wrong or incomplete:
+  - Storefront product pages (`vtex`, `sap-commerce-occ`, `oracle-commerce`, `hcl-websphere-commerce`,
+    `lightspeed-ecom`, `smartetailing`, `ecwid`, `big-cartel`, `spree-solidus`, `saleor`) show availability, category,
+    MPN, color, material, rating, all images and a variant table. SKUs no longer carry Markdown escapes, prices in
+    "R$" or "HK$" are no longer labelled USD, and a shop's own number is no longer printed as GTIN.
+  - `smartetailing` shows the full description, the specification table and the part numbers.
+  - `upcitemdb-barcodelookup` uses the product name as title, shows category, store prices and other names, and no
+    longer prints the barcode as the model.
+  - `open-icecat` product pages show brand, GTIN, product code and category.
+  - `open-product-wikidata-gtin` reads the product entry of opengtindb.org instead of the page layout.
+  - `fcc-id` reads every details table of fccid.io, with applicant, device, model and frequencies.
+- Generated manifests, schema and inventory are regenerated.
+
+## [2.8.56] - 2026-12-13
+
+### Fixed
+- `scrape` of a text or data file between 4 and 16 MiB that nothing can convert to Markdown (for example a large XML
+  index) returned empty text, and for some users no artifact ID, while saying the file was stored. The node now keeps
+  it like any larger file: the reply has its start and a `set:` artifact ID. Nodes need this version. The warning no
+  longer claims a stored copy when there is none.
+- A short adapter card followed by the page text keeps the facts that only the page's structured data names, such as a
+  Zenodo record's license.
+- A site whose `robots.txt` redirects to `http://` on the same host is read: the file is fetched over HTTPS instead. Where
+  that is not possible the refusal now says `scheme_downgrade`, not that the address is private. Nodes need this version.
+- **A stray quote in a tag no longer hides the rest of the page.** Markup such as `<svg role="img" ">` made the tag
+  scanners skip ahead to the next quote. EUR-Lex regulations came back as about 100 words; they are now complete. A
+  quote opens a value only after `=`, as in browsers.
+- CPSC recall API links (`saferproducts.gov/RestWebServices/Recall`) filtered by title, manufacturer, date, hazard and
+  the API's other filters were refused as unfiltered. They now work; only requests with no real filter are refused.
+- `bosch-ebike-help`: error-code links of the form `/help-center/errorcodes/error/<code>` return the code's details.
+- Traces record a path excluded by `robots.txt` as `robots_disallowed` instead of `error`.
+- `acalog`: a catalog's "Javascript is currently not supported" notice is no longer part of the description.
+- **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
+  (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
+  then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried
+  on another node, or replaced by the SPA or Wayback fallback, also when an older node reports them as `ok`.
+- The browser refuses a challenge page before its script can run, also with `renderMode: "always"`, after a click, and
+  in a kept session.
+- A challenge on a site's own API endpoint is final for the page too; the page itself is no longer fetched afterwards.
+- `musicbrainz-coverart`: artist pages list their releases under "Discography" with the real columns, not as a
+  tracklist. Release pages keep the tracklist.
+- `edx-coursera` no longer cuts financial aid, credits, workload, language and similar course facts mid-word.
+- Greenhouse job locations name each place once ("Dublin, IE", not "Dublin, IE, IE").
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 46), so cached pages get these fixes.
+- **Twelve more site extractors are pure-data specs (DSL batch 47).** TMDB, Discogs, Podcast Index, IGDB, Spotify,
+  setlist.fm and Last.fm, Threads, Farcaster, Product Hunt, Bugzilla, the VS Code Marketplace and the Chrome Web Store
+  no longer need Go code. 1,014 of 1,124 routes (90.2%) are pure data. The output changes where the old one was wrong:
+  - `spotify-web-api` shows the artist's name instead of the artist's URL.
+  - `tmdb` shows the first air date of TV series.
+  - `bugzilla` reads status, product, component and comments on bugzilla.mozilla.org, and no longer prints
+    "(show other bugs)" in the component.
+  - `vscode-open-vsx` shows item name, version, installs, rating and price, without the page banner in the text.
+  - `browser-addons-amo-cws` shows Chrome Web Store user counts and ratings.
+  - `setlist-lastfm` lists each song once.
+  - `discogs` shows the artist, label, catalog number, format, country, year and genres of a release.
+  - `igdb` game pages show release date, developer, publisher, platforms, genres and the long description.
+  - `discogs`, `tmdb` and the other catalog sites no longer refuse items whose ID starts with 404.
+- Generated manifests, schema and inventory are regenerated.
+
+## [2.8.55] - 2026-12-12
+
+### Added
+- **Large text, JSON, XML and CSV downloads are kept instead of failing** (#479). A file over the hub's request limit used to return `too_large`, or only a finished site document. The node now streams it to disk and stores all of it in R2 (or the self-hosted hub's data directory), in blocks of about 1 MiB, up to 256 MiB. `fetch_url` and `scrape` return the start of the file and a `set:` artifact ID that `read_artifact`, `search_artifact` and `GET /v1/artifacts/{id}` accept. Reads and searches open only the blocks they need. Hub and node both need this version; with an older one, results are as before. See "Large Downloads" in `docs/USAGE.md`.
+
+### Fixed
+- Site adapters no longer use a logo or banner heading as the page title: `sheldon-brown`, `mitre-cwe-capec`,
+  `bugzilla`, `bis-entity-list`, `bts-transtats`, `eia`, `fed-h15-datadownload`, `openstreetmap`, `finalsite` and
+  `enterprise-ats-full` (Avature) now use the heading of the page itself (#480).
+- `supremecourt-gov` lists every opinion of a term instead of the first table only (67 of 67 instead of 10 of 10).
+- `eia` reads all three price tables of the Gasoline and Diesel Fuel Update, each under its own heading and with its
+  real column names.
+- `us-ebike-oems` shows the model specification tables of Benno pages as label and value pairs instead of empty rows.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 45), so cached pages get these fixes (#480).
+- Generated manifests, schema and inventory are regenerated.
+
+## [2.8.54] - 2026-12-12
+
+### Added
+- **`search_artifact` finds things inside a stored artifact** (#476). Agents could page a large artifact with `read_artifact` but not search it. The new MCP tool, `GET /v1/artifacts/{id}/search` and the SDK methods take literal `text`, an RE2 `pattern` or a `jsonFilter`-style record `filter`, and return only the matching parts with their line and `offset` (which works in `read_artifact`). No LLM is involved, access rules are those of `read_artifact`, and replies stay under 40,000 characters with a `nextCursor`. One call does a bounded amount of work; `totalMatchesComplete: false` means the rest of the artifact is behind the cursor. `/v1/agent` runs can use it too.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 44), so cached pages get these fixes (#477).
+- Generated manifests, schema and inventory are regenerated.
+
+### Fixed
+- `GET /v1/artifacts/{id}` accepts a percent-encoded `md:` ID (`md%3A...`), which is what both SDKs send (#476).
+- **Adapters read every link on long pages** (#475). 32 adapters looked at only the first 60 to 200 links and then kept the relevant ones, so a Finalsite calendar listed 1 event of 18. They now read up to 500.
+- `ftc-cases` takes the date from the page's own date field, not from a promoted article (#475).
+- npm pages for packages with a large registry file, such as `react`, include the README again. Since 2.8.53 a node finished that file itself and skipped the separate README read (#477).
+- Page text added below an adapter's summary no longer repeats what the summary already has, and recipe and PyPI pages get none. A PyPI page had grown from 7,600 to 65,000 characters. Adapters opt out with `completeOutput: true` (#477).
+
+## [2.8.53] - 2026-12-12
+
+### Added
+- **Large site feeds are read instead of failing** (#470). When a feed is over the hub's request limit, the node streams it to disk, runs the site adapter there and returns only the finished document. Feeds up to 256 MiB are accepted (`EDGEFETCH_MAX_FEED_BYTES` changes that). Nodes need 2.8.53 for this.
+
+### Changed
+- Five more Schema.org page adapters are pure-data `dsl: 2` (#471).
+- Generated schema, adapter READMEs and inventory are regenerated.
+
+### Fixed
+- **Pages keep their text when an adapter returns only a summary** (#472). Adapters that build a short card from structured data used to replace the whole page with it, so `nhs.uk/conditions/asthma/` returned about 30 words. When the card holds less than half of the page's words, the page text now follows it under `## Page Text`.
+- Shops that wrap only gallery images in `<article>` no longer lose the rest of the page (#472).
+- Stored Markdown is rebuilt on the next read (pipeline version 43), so pages cached earlier get these fixes (#472).
+- Adapters no longer refuse a good page because its heading is the site's name, or because its title contains an error code such as `429` inside a longer word or number (#473).
+- Packages with more than 500 development branches listed first no longer report a branch as their latest version (#470).
+
+## [2.8.52] - 2026-12-12
+
+### Fixed
+- **eCFR pages return the regulation they name** (#467). Every `/current/` URL used to search for the words "title N" and return unrelated rules. It now lists the section, part or title in the URL. Results are headings and dates, because eCFR refuses automated reads of the regulation text.
+- `mtb-geometry-brands` keeps the page text beside spec and geometry tables (#466).
+- `idx-broker-showcase` fills the brokerage phone number in its record (#466).
+
+### Added
+- `scanSegment.requirePrefix` lets an adapter route require a path segment such as `part-1512` at any depth (#467).
+
+## [2.8.51] - 2026-12-12
+
+### Changed
+- **Breaking: the hub no longer requests sites itself** (#459). Every page, `robots.txt` and site-map request runs on a connected node. With no node connected, calls fail with `503 no_agents`; when every node is rate-limited, callers get the nodes' `429` and its `Retry-After`. `target: "container"` is still accepted and now means `auto`. Official-API calls that use a key stored on the hub, search providers and external browser services are still sent from the hub.
+- **88.7% of adapter routes are now pure-data `dsl: 2`**, 995 of 1,122 (#454): all 33 remaining Wave 3 HTML modes are migrated and their Go is deleted.
+- Job boards are read through nodes, and bot challenges are reported as such (#457).
+- Generated manifests, schema, adapter READMEs and inventory are regenerated (#460, #464).
+
+### Added
+- **Adapter diagnostics startup switch** (#461): `--adapter-diagnostics`, `EDGEFETCH_ADAPTER_DIAGNOSTICS=1` or the add-on's `adapter_diagnostics` option logs when an adapter refuses a page, falls back to generic extraction or returns no records. Off by default. Entries hold the host name, never the path, query or page content.
+
+### Fixed
+- **Content that migrated adapters lost since 2.8.49**, found by comparing versions on altered fixtures and more than 300 live pages:
+  - output that 2.8.50 lost on several migrated adapters (#458);
+  - five adapters flattened articles into one line and let menu and cart text crowd them out (#462);
+  - `metaKeys` missed `<meta>` tags after the first 120 KB of a page (#462);
+  - `acalog`, `finalsite`, `blackboard-wcm` and `company-newsrooms` claimed unrelated pages (#462);
+  - `fox-ridefox` dropped long product details (#462);
+  - pages whose first `<h1>` is "Search" or "Menu" were refused as empty shells (#463);
+  - `schema-menu`, `canvas-public-courses`, `idx-broker-showcase` and `google-my-maps-kml` lost content or reported a wrong total (#463).
+- The NEOGOV feed route works again, and stale example URLs are refreshed (#456).
+- `fediverse-pack` reads Misskey notes from page metadata when the API is blocked by robots.txt (#455).
+- JSON fetches honor a vendor `+json` Accept header (#453).
+
+## [2.8.50] - 2026-12-11
+
+### Changed
+- **86% of adapter routes are now pure-data `dsl: 2`**: 961 of 1,121 (85.73%), up from 566 (50.49%) in 2.8.49, across DSL v2 batches 23–44 (#421–#449). Each migration is byte-identical to the Go formatter or HTML extractor it replaces, proven by frozen-legacy parity tests with mutation fuzzing, and the Go is deleted. `commerceMode` Go entry points are retired to 0, and every Wave 2D HTML mode is migrated. The CI ratchet rises to 85.7%.
+- Generated manifests, schema, adapter READMEs and inventory are regenerated (#450).
+- Dependency updates: `github.com/coder/websocket` 1.8.16 (#428), Alpine 3.25 (#429, #430), `jose` 6.3.0 (#432), hub dev dependencies (#431), `actions/setup-node` (#433).
+
+### Added
+- **New general DSL v2 primitives** used by the migrations, each mirrored in the hub validator and documented in `docs/dsl/PRIMITIVES-RFC.md`:
+  - list aggregation `max`/`min` (#421) and version/status sort ranking with `reverse`/`pinFirst` (#425);
+  - `urlSlugTitle`, community date formats, `unnest.keepParent` and `preferWhere` (#423);
+  - `SectionSpec.limitVar` (#427), `tupleRows`, `parseJsonFields` and raw TSV (#441), delimited headers, `skippedRows`, `listStyle`, `preserveNewlines` and `eachEntries` (#440);
+  - `html_document`, `treeText`, inline map records and `ancestorFields` (#442), `recordTypes`, pagination extensions, `editorjs` and `escapeMarkdown` (#443);
+  - shared `htmlRoutes`, WAF and title steps, and `selectAll.withinCss`/`excludeCss` (#445), HTML `allTables`/`slidingPairs` (#446);
+  - a `claimsOnly` manifest-set check that keeps `validate_manifest_set` far under its 4 MiB budget (#448);
+  - header-keyed table records, `minCols`, `rowHrefField`, `jsObjects` `maxOccurrences` and `guard.gateChallengePlatform` (#449).
+- `validate_manifest` returns specs as authored (#422).
+
+### Fixed
+- npm scoped-package URL encoding now matches between Go and the hub (#424).
+
+## [2.8.49] - 2026-12-06
+
+### Added
+- **P35 shared route spec** (#414): a top-level `dslV2` next to `routes[]` is inherited by every route that sets no `extract`, `dslV2` or `uses`. No new keys. The 2,048-byte signed-pack template-literal cap is unchanged but now counts bytes as authored (each distinct spec once, defaults once), so one shared spec no longer counts once per route.
+- **P20 `rowNumberVar`** (#417): the 1-based number of the section rows actually kept, counted after `requireItemVar` and the limit, across `groupBy` groups. Readable from columns, templates and records (not from `itemVars`).
+
+### Changed
+- **Half of all adapter routes are now pure-data `dsl: 2`**: 566 of 1,121 (50.49%), up from 514 (45.9%) in 2.8.48 (#414, #415, #417). Each migration is byte-identical to the Go formatter it replaces, and the formatter is deleted. The CI ratchet rises to 50.4%. Migrated in this release:
+  - research repositories (Zenodo, Dryad, OSF, Figshare), Discogs, NCAA/ESPN, Regulations.gov and the small-site search APIs (Nosto, Findify, Searchanise, Doofinder);
+  - Congress.gov, CourtListener v4, Rumble/Odysee, Twitch/Kick, USITC HTS, the Steam store and Last.fm;
+  - Bike Index, IGDB and setlist.fm.
+- **The Go engine shrinks as adapters migrate**: deleting the replaced formatters removed about 69 KB of WASM code in batch 22 alone; the Worker upload is 8.91 MiB gzip.
+- **Faster signed adapter-pack validation** (#416): the manifest validators allocate about 60% less (about 360 MB instead of 880 MB per full-bundle validation natively). Error labels are built only on failure, struct field tables are parsed once per type, and subtrees that cannot hold a condition or path field are skipped. The hub adapter-packs suite drops from 194 s to 113 s locally (140 s in CI, down from up to the 480 s limit). Checks, limits and error text are unchanged.
+
+## [2.8.48] - 2026-12-06
+
+### Added
+- **SOCKS5 egress proxy for self-hosted nodes** (#411): `--proxy=<url>` or `EDGEFETCH_PROXY_URL` sends crawl fetches through a SOCKS5 proxy. It works in `--mode=agent`, the standalone server/hub binary, the one-shot CLI, `edgefetch mcp`, `serve` and `desktop`.
+  - `socks5://` resolves DNS locally and keeps the full dial-time SSRF check: the proxy is only ever asked to reach a public IP that already passed `RejectNonPublicPeer`.
+  - `socks5h://` lets the proxy resolve DNS. IP-literal and local-only hostnames are still refused, but the resolved address is the proxy's responsibility (see `docs/USAGE.md`).
+  - Optional `user:pass@` authentication (RFC 1929). Credentials are redacted in logs, errors and config dumps.
+  - Headless Chromium tunnels go through the same proxy. `robots.txt`, pacing and `Retry-After` are unchanged.
+  - The SOCKS client is in-repo (`internal/socks5`); `go.mod` is unchanged. The Cloudflare Worker hub is not affected.
+- **DSL v2 primitives P23–P34** (#394, #398, #400):
+  - `autoColumns.from: headerRow` and `objectEntries.valueField` for government and portal tables;
+  - page-state readers: `jsonLd`, `jsObjects`, `fallbackUnlessVars`, `eachVars`, `plainField`, `pathTypes`;
+  - rich text and coercion: `cssRichText`, `selectAll.keepEmpty`, `regexSplit`, `toInt`.
+- **DSL v2 primitive extensions:**
+  - P1 `type: objects` (#403);
+  - P3 `ConditionSpec.fieldTypes` and P5 section link fan-out (#404);
+  - a `formatDate` layout table with `date.min`/`date.max` (#406) and `output: isoPassThrough` (#410);
+  - P7 `autoColumns.order: document` and `records.keepEmpty`, and P11 `recordLimit` on `autoColumns` sections (#408).
+- [`docs/adapters/MIGRATION.md`](docs/adapters/MIGRATION.md): the DSL v2 migration strategy, the byte-identical migration recipe, the extend-first primitive rule, and why pure-data adapters are easier to write and fix (#409).
+
+### Changed
+- **More adapters are pure-data `dsl: 2`.** Each migration produces byte-identical output to the Go formatter it replaces; the formatter is then deleted. The pure-data route share rose from 43.2% to 45.9% (514 of 1,121 routes) in batches 9–19 (#394, #397, #398, #400, #403, #404, #406, #407, #408, #410). Migrated in this release:
+  - generic government and portal HTML routes;
+  - USAJOBS, enterprise ATS full HTML, AUR, ORCID, the Spotify Web API, Open Icecat, Laserfiche WebLink, Opendatasoft records, Typeform, the MCP registry and Smithery;
+  - six headless CMS delivery APIs (Contentful, Storyblok, Builder.io, Sanity, Prismic, Strapi).
+- **Commerce twins:** the Go node and the Cloudflare Worker now return the same catalog output for Shopify and WooCommerce product routes (#403).
+- **Worker:** manifest data is served lazily from the Go WASM engine, cutting the gzipped Worker upload from about 9.4 MiB to about 8.8 MiB. A bundle budget check now runs in CI (#401).
+- The release gate runs CPU-budget tests apart from the race suite (#396).
+
+### Fixed
+- USAJOBS JSON-LD scalar fields are read with `pathTypes` (#402).
+
+## [2.8.47] - 2026-12-05
+
+### Added
+- **DSL v2 primitives P14–P17** (#385): regex `mode: findAll` (P14), case-insensitive key lookup `caseInsensitive` on vars and collections (P15), `emit.headingTemplate` and `pagination.omitTruncated` (P16), and an `op: sanitizeUntrusted` step (P17).
+- **DSL v2 primitives P19–P22** (#390): `caseInsensitive` on conditions (P19), section `limitAfterRequire` (P20), `pagination.pageSize` (P21), and a bounded `findArray` collection source that finds the first array of records anywhere in a response (P22).
+- **`cssHtmlToMdExclude`:** a DSL v2 var option that drops elements matching up to 16 CSS selectors from the `cssHtmlToMd` container before the Markdown conversion. Adapters can keep a broad container such as `main` and still leave out in-page navigation and share bars (#391).
+
+### Changed
+- **DSL v2 migration batches 5–8:** 62 more routes move to pure-data `dsl: 2`. They cover:
+  - the remaining batch-2 twins (#381);
+  - wave2c money, elections and contracts twins (#384);
+  - wave3 local-government portals (#389);
+  - jobs ATS JSON routes for NEOGOV, Bullhorn, staffing ATS, Manatal, Paycom, ADP and Eightfold (#390);
+  - the routes migrated alongside P14–P17 (#385).
+
+  The pure-data share of combined routes rises to **41.1%** (461 / 1,121). CI enforces the ratchet.
+- **`dns_not_found` answers HTTP 422 instead of 502** in both the Cloudflare hub and the self-hosted hub (#391):
+  - This applies on `scrape`, `interact`, single-URL `fetch_url` over MCP, and keyed overflow fetches.
+  - An unresolvable domain is a problem with the requested URL, not a hub or gateway fault.
+  - The body is unchanged (`outcome`/`error: "dns_not_found"`, `retryable: false`), except that its `status` field is now 422.
+- **WASM memory:** dslV2 specs are decoded lazily, and the embedded bundle is decoded in place. This cuts the Worker's memory on its first request from 39.5 to 23.5 MiB (#388). The startup budget now warns above 14 MiB and fails above 16 MiB (#387).
+
+### Fixed
+- **Large documents:** a 2xx response whose body is over the size cap is now reported as outcome `too_large`, with HTTP 413 and `retryable: false` (#391).
+  - One example is a PDF over the 64 MiB streaming limit.
+  - Before, these were a generic `error` with HTTP 422.
+  - Crawler nodes log it as a warning, not an error.
+  - Non-2xx responses over the cap are unchanged.
+- **GAO reports:** product pages no longer start with the site-wide "Jump To" menu and the share bar (#391).
+- **Universal-engine scoping:** the migrated ArcGIS Hub, Tyler EnerGov and Accela routes only claim their own portals, not any page with Dataset JSON-LD (#389).
+
+### Security
+- **CI reliability:** hub tests no longer exhaust runner memory. At most 4 builds run at once, and each test file runs in its own process with hang and low-memory guards (#386).
+
+## [2.8.46] - 2026-12-05
+
+### Added
+- **DSL v2 primitives P7–P13:** data-driven table columns `autoColumns` (P7, #372), identifier check-digit validation `checkDigit` (P8, #370), version ordering with `sort.type: version`, `op: prerelease` and `pagination.totalOnly` (P9, #376), shared defaults across variants (P10, #329), line readers `text.mode: lines | keyValue` with CSV/TSV header projection (P11, #377), a bounded XML tree reader `source.xml.mode: tree` (P12, #378), and HTML selection over JSON-embedded fragments `htmlFragments` (P13, #375). These follow P1–P6 from earlier in this cycle: typed record fields (#320), scalar ops `regex`, `math`/`lenOf`, `joinNonEmpty`, `urlEncode` (#337), one `ConditionSpec` everywhere (#328), per-element mapping `each` (#334), path extensions `[-1]`, `[*]`, `*` (#365) and collection sources (#363).
+- **`guard: { never: true }`** marks a route as deliberately unreachable, so companion HTML routes can be pure data (#380).
+- **FRED and Hugging Face:** FRED series pages drop the waffle-menu chrome and name the recent-observations table columns (#318). Hugging Face READMEs keep a blank line before code fences (#351).
+- **Table output:** `tableSeparator: compact` gives section tables a compact separator row (#340).
+
+### Changed
+- **DSL v2 migration batches 1–4:** 87 more routes move to pure-data `dsl: 2` (#345, #374, #379, #380), plus the routes migrated alongside each primitive. The pure-data share of combined routes rises to **35.6%** (399 / 1,121). CI enforces the ratchet.
+- **Performance:** DSL v2 builds constant `strings.Replacer`s once instead of on every call (#355).
+
+### Fixed
+- **`jobs`:** never fails over on a deterministic 4xx and stops repeating Workday site guesses (#368). With `strictPay`, every posting with unknown pay is excluded and the response says how many (#356). An unverified, guessed board with few postings is never reported as full coverage (#354).
+- **HTTP 429 classification:** a 429 from a node is reported as `rate_limited` for every request kind, and fetch spans carry `crawler.problem` (#369).
+- **Wayback:** API twins are never derived on the Wayback Machine replay host (#367).
+- **`scrape`:** a trimmed first record is kept instead of returning `records: []` with `total: 1` (#344).
+
+### Security
+- **CI and supply-chain hardening:** gitleaks scans every commit a PR or push adds (#346, #359). A guard fails changes that add maintainer-held private names (#347). Fixtures redact key-like values, including base64 Google keys (#350, #353). `regen-pr.sh` no longer runs a global `git worktree prune` (#362). The vulnerability reporting contact is at the top of `SECURITY.md` (#348).
+- **CI reliability:** Go and hub jobs run in parallel and superseded PR runs are cancelled (#360). CI regenerates compiled manifests itself, so pull requests no longer commit them (#357). Timing-sensitive fuzz and wall-clock checks are less flaky (#341, #349, #352, #366).
+
+## [2.8.45] - 2026-12-04
+
+### BREAKING
+- **`search_providers_not_configured` is renamed `search_backend_unavailable`** and is now marked retryable. The message no longer names environment variables. `jobs` returns the same code when it needs a search backend and none is reachable, instead of an empty `ok` result. Clients that matched the old code must match the new one (#299, #304).
+
+### Added
+- `jobs` reports `coverage: "none" | "partial" | "full"` and `complete`, so a count of 0 no longer looks like "no openings" when the board was not read (#296).
+- `jobs` resolves `company:` through the careers page like `domains:` and reports `boardSource` (#298).
+- `adapterinv` classifies every Go entry point against DSL v2 (`needs-migration`, `needs-new-primitive`, `needs-code`) (#321). `docs/dsl/PRIMITIVES-RFC.md` describes the remaining DSL v2 primitives (#313).
+- `jobs` takes an opt-in `fallbackSearch: true`. When coverage is `none`, it runs one web search and returns the hits as `unverifiedLeads` (title, URL, snippet, `verified: false`); they are never counted as jobs. Without a search backend you get a `search_backend_unavailable` warning, not a failure (#339).
+### Changed
+- `jobs` with `strictPay` keeps matches that have no pay data and returns them with `payVerified: false`; it no longer drops them (#301).
+- `salaries` pairs pay bands with locations by currency. When the currencies don't match, the location is `unknown` instead of a guess; ties prefer the region's currency (#295).
+- `company` keeps its Phase 2 budget, reports real `openRoles`, and sends an SEC contact in its User-Agent. **Operators:** set the `SEC_CONTACT` variable (an email address) before deploying; SEC EDGAR asks every automated client to identify itself (#293).
+- MCP tool output is capped at 40K characters inline unless the call sets `allowLarge`; larger output is stored as an artifact you can page with `read_artifact` (#300). `scrape` caps its `chunks` array to the same budget (#324).
+- JSON stays JSON: raw artifacts, `scrape` with `format: "json"`, and `fetch_batch` artifacts keep the original JSON instead of Markdown (#308).
+- The agent planner no longer advertises a fixed adapter count (#312). The OpenAPI document derives its keyless adapter count from `compiled.json` (#309).
+- Six Go dispatch modes that no manifest selects are deleted (#335).
+
+### Fixed
+- `interact`: screenshot schema fields are documented, action screenshots are returned as refs, and the Go and TypeScript MCP schemas match (#302).
+- An unknown MCP tool gets a JSON-RPC error that tells the client to re-initialize, on both hubs (#306).
+- `robots_unreachable` after HTTP 429 says the site is rate-limiting, not that it returned a 5xx (#311).
+- Homepage extraction keeps the body text and removes duplicate bullets from `SoftwareApplication` schema data (#303).
+- Agent `budget_reached` is reported only when the loop wanted more steps; `routedAdapters` is quieter (#297).
+- Rerank accepts the `voyage/` and `voyageai/` `rerank-2.5` aliases (#294).
+- DSL v2 output keeps BMP emoji variation selectors, matching v1 (#314).
+- Adapters: `fdic-bankfind` returns an `https://` website from a bare `WEBADDR` and plain thousands-of-dollars assets (#310); `endoflife-date` shows LTS as Yes/No (#331); `reverb` removes duplicate Make/Model rows and gains a marketplace search route (#307).
+- Research adapter fixtures (crossref, openalex, pubmed, pmc) use synthetic author names (#338).
+### Tests
+- Fixtures for the developer, commerce-social, research, public-records and genai adapters, and coverage of every pure-data route (#315, #316, #325, #326, #330). Fuzz targets for the html, hydration, xml and delimited readers and the emitter (#327). Pack vectors are built on a frozen synthetic baseline, so adapter changes no longer break them (#322, #332). Wall-clock budgets on shared CI runners have more headroom (#305, #317, #323). The committed adapter INVENTORY no longer records line spans and sizes, so unrelated edits stop conflicting on it (#333).
+
 ## [2.8.44] - 2026-12-02
 
 ### Added

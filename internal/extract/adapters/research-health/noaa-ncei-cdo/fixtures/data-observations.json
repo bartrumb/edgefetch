@@ -1,0 +1,13 @@
+{
+  "adapterId": "noaa-ncei-cdo",
+  "mode": "twin",
+  "inputUrl": "https://www.ncei.noaa.gov/cdo-web/api/v2/data?datasetid=GHCND&stationid=GHCND:USW00094728&startdate=2024-01-01&enddate=2024-01-02&limit=3",
+  "expectedFetchUrl": "https://www.ncei.noaa.gov/cdo-web/api/v2/data?datasetid=GHCND&stationid=GHCND:USW00094728&startdate=2024-01-01&enddate=2024-01-02&limit=3",
+  "mockPayload": "{\"metadata\":{\"resultset\":{\"offset\":1,\"count\":120,\"limit\":3}},\"results\":[{\"date\":\"2024-01-01T00:00:00\",\"datatype\":\"PRCP\",\"station\":\"GHCND:USW00094728\",\"attributes\":\",,W,2400\",\"value\":0},{\"date\":\"2024-01-01T00:00:00\",\"datatype\":\"TMAX\",\"station\":\"GHCND:USW00094728\",\"attributes\":\",,W,2400\",\"value\":89},{\"date\":\"2024-01-02T00:00:00\",\"datatype\":\"TMIN\",\"station\":\"GHCND:USW00094728\",\"attributes\":\",,W,2400\",\"value\":-21}]}",
+  "expectTitleIncludes": "NOAA NCEI Climate Observations",
+  "expectMarkdownIncludes": [
+    "TMAX",
+    "GHCND:USW00094728"
+  ],
+  "negativeCases": []
+}

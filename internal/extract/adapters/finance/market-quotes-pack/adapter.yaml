@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Market Quotes Pack (#389)
 id: market-quotes-pack
-name: "Market Quotes Pack (Alpha Vantage, Polygon/Massive, Tiingo)"
+name: Market Quotes Pack (Alpha Vantage, Polygon/Massive, Tiingo)
 category: finance
-description: "Extracts equity, FX, and market quote JSON feeds from Alpha Vantage, Polygon/Massive, and Tiingo official keyed APIs."
+description: Extracts equity, FX, and market quote JSON feeds from Alpha Vantage, Polygon/Massive, and Tiingo official keyed APIs.
 domains:
   - www.alphavantage.co
   - alphavantage.co
@@ -13,12 +13,11 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM"
-  - "https://api.polygon.io/v2/aggs/ticker/AAPL/prev"
-  - "https://api.massive.com/v2/aggs/ticker/AAPL/prev"
-  - "https://api.tiingo.com/tiingo/daily/aapl/prices"
+  - https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM
+  - https://api.polygon.io/v2/aggs/ticker/AAPL/prev
+  - https://api.massive.com/v2/aggs/ticker/AAPL/prev
+  - https://api.tiingo.com/tiingo/daily/aapl/prices
 dsl: 2
-
 routes:
   - match:
       hosts:
@@ -35,69 +34,83 @@ routes:
     dslV2:
       variants:
         - when:
-            hasPath: "Global Quote"
+            hasPath: Global Quote
           extract:
             guard:
               rejectJsonError: true
-              requireVars: [ sym, price ]
+              requireVars:
+                - sym
+                - price
             source:
               kind: json
             vars:
               sym:
-                paths: [ "Global Quote.01. symbol" ]
+                paths:
+                  - Global Quote.01. symbol
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               open:
-                paths: [ "Global Quote.02. open" ]
+                paths:
+                  - Global Quote.02. open
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               high:
-                paths: [ "Global Quote.03. high" ]
+                paths:
+                  - Global Quote.03. high
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               low:
-                paths: [ "Global Quote.04. low" ]
+                paths:
+                  - Global Quote.04. low
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               price:
-                paths: [ "Global Quote.05. price" ]
+                paths:
+                  - Global Quote.05. price
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               vol:
-                paths: [ "Global Quote.06. volume" ]
+                paths:
+                  - Global Quote.06. volume
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               day:
-                paths: [ "Global Quote.07. latest trading day" ]
+                paths:
+                  - Global Quote.07. latest trading day
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               prev:
-                paths: [ "Global Quote.08. previous close" ]
+                paths:
+                  - Global Quote.08. previous close
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               chg:
-                paths: [ "Global Quote.09. change" ]
+                paths:
+                  - Global Quote.09. change
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               chgPct:
-                paths: [ "Global Quote.10. change percent" ]
+                paths:
+                  - Global Quote.10. change percent
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               chgLine:
                 template: "{chg} ({chgPct})"
-                whenAnyVars: [ chg, chgPct ]
+                whenAnyVars:
+                  - chg
+                  - chgPct
             emit:
-              titleTemplate: "{sym} Global Quote \u2014 Alpha Vantage"
+              titleTemplate: "{sym} Global Quote — Alpha Vantage"
               descriptionTemplate: "Alpha Vantage global quote for {sym}: {price}"
               bullets:
                 - label: Symbol
@@ -115,39 +128,47 @@ routes:
                   whenVar: chgLine
                   colonInsideBold: true
               sections:
-                - singleObjectPath: "Global Quote"
+                - singleObjectPath: Global Quote
                   keepEmptyRecordFields: true
                   columns:
                     - header: Symbol
-                      paths: [ "01. symbol" ]
+                      paths:
+                        - 01. symbol
                       format: raw_scalar
                       emptyValue: ""
                     - header: Open
-                      paths: [ "02. open" ]
+                      paths:
+                        - 02. open
                       format: raw_scalar
                       emptyValue: ""
                     - header: High
-                      paths: [ "03. high" ]
+                      paths:
+                        - 03. high
                       format: raw_scalar
                       emptyValue: ""
                     - header: Low
-                      paths: [ "04. low" ]
+                      paths:
+                        - 04. low
                       format: raw_scalar
                       emptyValue: ""
                     - header: Price
-                      paths: [ "05. price" ]
+                      paths:
+                        - 05. price
                       format: raw_scalar
                       emptyValue: ""
                     - header: Prev Close
-                      paths: [ "08. previous close" ]
+                      paths:
+                        - 08. previous close
                       format: raw_scalar
                       emptyValue: ""
                     - header: Volume
-                      paths: [ "06. volume" ]
+                      paths:
+                        - 06. volume
                       format: raw_scalar
                       emptyValue: ""
                     - header: Date
-                      paths: [ "07. latest trading day" ]
+                      paths:
+                        - 07. latest trading day
                       format: raw_scalar
                       emptyValue: ""
                   recordFields:
@@ -165,58 +186,62 @@ routes:
               pagination:
                 defaultTotal: 1
                 omitFalseTruncated: true
-
         - when:
             nonEmptyObjectPaths:
-              - "Time Series (Daily)"
-              - "Time Series (60min)"
-              - "Time Series (30min)"
-              - "Time Series (15min)"
-              - "Time Series (5min)"
-              - "Time Series (1min)"
-              - "Weekly Time Series"
-              - "Weekly Adjusted Time Series"
-              - "Monthly Time Series"
-              - "Monthly Adjusted Time Series"
+              - Time Series (Daily)
+              - Time Series (60min)
+              - Time Series (30min)
+              - Time Series (15min)
+              - Time Series (5min)
+              - Time Series (1min)
+              - Weekly Time Series
+              - Weekly Adjusted Time Series
+              - Monthly Time Series
+              - Monthly Adjusted Time Series
           extract:
             guard:
               rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ "Error Message" ]
+              rejectIfAnyFieldTruthy:
+                - Error Message
             source:
               kind: json
             vars:
               tsKey:
                 firstMatchingObjectKey:
-                  - "Time Series (Daily)"
-                  - "Time Series (60min)"
-                  - "Time Series (30min)"
-                  - "Time Series (15min)"
-                  - "Time Series (5min)"
-                  - "Time Series (1min)"
-                  - "Weekly Time Series"
-                  - "Weekly Adjusted Time Series"
-                  - "Monthly Time Series"
-                  - "Monthly Adjusted Time Series"
+                  - Time Series (Daily)
+                  - Time Series (60min)
+                  - Time Series (30min)
+                  - Time Series (15min)
+                  - Time Series (5min)
+                  - Time Series (1min)
+                  - Weekly Time Series
+                  - Weekly Adjusted Time Series
+                  - Monthly Time Series
+                  - Monthly Adjusted Time Series
               sym:
-                paths: [ "Meta Data.2. Symbol" ]
+                paths:
+                  - Meta Data.2. Symbol
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               symTitle:
-                coalesceVars: [ sym ]
+                coalesceVars:
+                  - sym
                 default: Market
               info:
-                paths: [ "Meta Data.1. Information" ]
+                paths:
+                  - Meta Data.1. Information
                 format: raw_scalar
                 sliceMax: 120
                 trim: true
               lastRef:
-                paths: [ "Meta Data.3. Last Refreshed" ]
+                paths:
+                  - Meta Data.3. Last Refreshed
                 format: raw_scalar
                 sliceMax: 40
                 trim: true
             emit:
-              titleTemplate: "{symTitle} {tsKey} \u2014 Alpha Vantage"
+              titleTemplate: "{symTitle} {tsKey} — Alpha Vantage"
               bullets:
                 - label: Series
                   template: "{info}"
@@ -229,16 +254,16 @@ routes:
               sections:
                 - objectEntries:
                     paths:
-                      - "Time Series (Daily)"
-                      - "Time Series (60min)"
-                      - "Time Series (30min)"
-                      - "Time Series (15min)"
-                      - "Time Series (5min)"
-                      - "Time Series (1min)"
-                      - "Weekly Time Series"
-                      - "Weekly Adjusted Time Series"
-                      - "Monthly Time Series"
-                      - "Monthly Adjusted Time Series"
+                      - Time Series (Daily)
+                      - Time Series (60min)
+                      - Time Series (30min)
+                      - Time Series (15min)
+                      - Time Series (5min)
+                      - Time Series (1min)
+                      - Weekly Time Series
+                      - Weekly Adjusted Time Series
+                      - Monthly Time Series
+                      - Monthly Adjusted Time Series
                     keyField: date
                   sort:
                     - field: date
@@ -248,27 +273,33 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     o:
-                      paths: [ "1. open" ]
+                      paths:
+                        - 1. open
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     h:
-                      paths: [ "2. high" ]
+                      paths:
+                        - 2. high
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     l:
-                      paths: [ "3. low" ]
+                      paths:
+                        - 3. low
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     c:
-                      paths: [ "4. close" ]
+                      paths:
+                        - 4. close
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     v:
-                      paths: [ "5. volume", "6. volume" ]
+                      paths:
+                        - 5. volume
+                        - 6. volume
                       format: raw_scalar
                       sliceMax: 32
                       trim: true
@@ -304,7 +335,6 @@ routes:
                 totalFromCollection: true
                 omitFalseTruncated: true
                 cursorMode: offset
-
   - match:
       hosts:
         - api.polygon.io
@@ -319,50 +349,65 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     dslV2:
+      defaults:
+        vars:
+          provider:
+            coalesceVars:
+              - host
+            steps:
+              - op: when
+                when:
+                  op: contains
+                  value: api.massive.com
+                then: massive
+                else: polygon
+          providerLabel:
+            coalesceVars:
+              - provider
+            steps:
+              - op: lookup
+                map:
+                  massive: Massive
+                default: Polygon.io
+          topTicker:
+            paths:
+              - ticker
+            format: raw_scalar
+            sliceMax: 32
+            trim: true
+          titleTicker:
+            coalesceVars:
+              - topTicker
+            default: Reference
+        guard:
+          rejectJsonError: true
+          rejectIfAnyFieldTruthy:
+            - Error Message
+            - Note
+            - Information
+            - detail
+        emit:
+          titleTemplate: "{titleTicker} Market Results — {providerLabel}"
+          bullets:
+            - label: Ticker
+              template: "`{topTicker}`"
+              whenVar: topTicker
+              colonInsideBold: true
+            - label: Results
+              template: "{_total}"
+              colonInsideBold: true
+          pagination:
+            totalPath: resultsCount
+            totalFromCollection: true
+            omitFalseTruncated: true
+            cursorMode: offset
       variants:
         - when:
             hasPath: results.0.c
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ "Error Message", Note, Information, detail ]
             source:
               kind: json
-            vars:
-              provider:
-                coalesceVars: [ host ]
-                steps:
-                  - op: when
-                    when:
-                      op: contains
-                      value: api.massive.com
-                    then: massive
-                    else: polygon
-              providerLabel:
-                coalesceVars: [ provider ]
-                steps:
-                  - op: lookup
-                    map:
-                      massive: Massive
-                    default: Polygon.io
-              topTicker:
-                paths: [ ticker ]
-                format: raw_scalar
-                sliceMax: 32
-                trim: true
-              titleTicker:
-                coalesceVars: [ topTicker ]
-                default: Reference
             emit:
-              titleTemplate: "{titleTicker} Market Results \u2014 {providerLabel}"
-              bullets:
-                - label: Ticker
-                  template: "`{topTicker}`"
-                  whenVar: topTicker
-                  colonInsideBold: true
-                - label: Results
-                  template: "{_total}"
-                  colonInsideBold: true
               sections:
                 - arrayPath: results
                   limit: 25
@@ -370,45 +415,55 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     dt:
-                      paths: [ t ]
+                      paths:
+                        - t
                       steps:
                         - op: formatDate
                           date:
                             output: isoDateOrDateTime
                     itemTkr:
-                      paths: [ T ]
+                      paths:
+                        - T
                       format: raw_scalar
                       sliceMax: 32
                       trim: true
                     rowTicker:
-                      coalesceVars: [ itemTkr, topTicker ]
+                      coalesceVars:
+                        - itemTkr
+                        - topTicker
                     o:
-                      paths: [ o ]
+                      paths:
+                        - o
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     h:
-                      paths: [ h ]
+                      paths:
+                        - h
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     l:
-                      paths: [ l ]
+                      paths:
+                        - l
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     c:
-                      paths: [ c ]
+                      paths:
+                        - c
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     v:
-                      paths: [ v ]
+                      paths:
+                        - v
                       format: raw_scalar
                       sliceMax: 32
                       trim: true
                     vw:
-                      paths: [ vw ]
+                      paths:
+                        - vw
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
@@ -444,55 +499,12 @@ routes:
                     close: "{c}"
                     volume: "{v}"
                     vwap: "{vw}"
-              pagination:
-                totalPath: resultsCount
-                totalFromCollection: true
-                omitFalseTruncated: true
-                cursorMode: offset
-
         - when:
             nonEmptyArray: results
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ "Error Message", Note, Information, detail ]
             source:
               kind: json
-            vars:
-              provider:
-                coalesceVars: [ host ]
-                steps:
-                  - op: when
-                    when:
-                      op: contains
-                      value: api.massive.com
-                    then: massive
-                    else: polygon
-              providerLabel:
-                coalesceVars: [ provider ]
-                steps:
-                  - op: lookup
-                    map:
-                      massive: Massive
-                    default: Polygon.io
-              topTicker:
-                paths: [ ticker ]
-                format: raw_scalar
-                sliceMax: 32
-                trim: true
-              titleTicker:
-                coalesceVars: [ topTicker ]
-                default: Reference
             emit:
-              titleTemplate: "{titleTicker} Market Results \u2014 {providerLabel}"
-              bullets:
-                - label: Ticker
-                  template: "`{topTicker}`"
-                  whenVar: topTicker
-                  colonInsideBold: true
-                - label: Results
-                  template: "{_total}"
-                  colonInsideBold: true
               sections:
                 - arrayPath: results
                   limit: 25
@@ -501,22 +513,26 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     tkr:
-                      paths: [ ticker ]
+                      paths:
+                        - ticker
                       format: raw_scalar
                       sliceMax: 32
                       trim: true
                     name:
-                      paths: [ name ]
+                      paths:
+                        - name
                       format: raw_scalar
                       sliceMax: 140
                       trim: true
                     mkt:
-                      paths: [ market ]
+                      paths:
+                        - market
                       format: raw_scalar
                       sliceMax: 40
                       trim: true
                     ex:
-                      paths: [ primary_exchange ]
+                      paths:
+                        - primary_exchange
                       format: raw_scalar
                       sliceMax: 40
                       trim: true
@@ -539,88 +555,78 @@ routes:
                     name: "{name}"
                     market: "{mkt}"
                     primaryExchange: "{ex}"
-              pagination:
-                totalPath: resultsCount
-                totalFromCollection: true
-                omitFalseTruncated: true
-                cursorMode: offset
-
         - when:
-            hasAnyPath: [ results.ticker, results.name ]
+            hasAnyPath:
+              - results.ticker
+              - results.name
           extract:
             guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ "Error Message", Note, Information, detail ]
-              requireVars: [ nameOrTkr ]
+              requireVars:
+                - nameOrTkr
             source:
               kind: json
             vars:
-              provider:
-                coalesceVars: [ host ]
-                steps:
-                  - op: when
-                    when:
-                      op: contains
-                      value: api.massive.com
-                    then: massive
-                    else: polygon
-              providerLabel:
-                coalesceVars: [ provider ]
-                steps:
-                  - op: lookup
-                    map:
-                      massive: Massive
-                    default: Polygon.io
               tkr:
-                paths: [ results.ticker ]
+                paths:
+                  - results.ticker
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               name:
-                paths: [ results.name ]
+                paths:
+                  - results.name
                 format: raw_scalar
                 sliceMax: 200
                 trim: true
               nameOrTkr:
-                coalesceVars: [ name, tkr ]
+                coalesceVars:
+                  - name
+                  - tkr
               mkt:
-                paths: [ results.market ]
+                paths:
+                  - results.market
                 format: raw_scalar
                 sliceMax: 40
                 trim: true
               ex:
-                paths: [ results.primary_exchange ]
+                paths:
+                  - results.primary_exchange
                 format: raw_scalar
                 sliceMax: 40
                 trim: true
               cur:
-                paths: [ results.currency_name ]
+                paths:
+                  - results.currency_name
                 format: raw_scalar
                 sliceMax: 20
                 trim: true
                 upper: true
               mcap:
-                paths: [ results.market_cap ]
+                paths:
+                  - results.market_cap
                 format: raw_scalar
                 sliceMax: 40
                 trim: true
               sic:
-                paths: [ results.sic_description ]
+                paths:
+                  - results.sic_description
                 format: raw_scalar
                 sliceMax: 120
                 trim: true
               desc:
-                paths: [ results.description ]
+                paths:
+                  - results.description
                 format: raw_scalar
                 sliceMax: 400
                 trim: true
               descMeta:
-                paths: [ results.description ]
+                paths:
+                  - results.description
                 format: raw_scalar
                 sliceMax: 300
                 trim: true
             emit:
-              titleTemplate: "{nameOrTkr} ({tkr}) \u2014 {providerLabel}"
+              titleTemplate: "{nameOrTkr} ({tkr}) — {providerLabel}"
               descriptionVar: descMeta
               bullets:
                 - label: Ticker
@@ -661,7 +667,6 @@ routes:
               pagination:
                 defaultTotal: 1
                 omitFalseTruncated: true
-
   - match:
       hosts:
         - api.tiingo.com
@@ -690,7 +695,8 @@ routes:
                 upper: true
               inferredTicker:
                 template: "{seg2}"
-                whenVars: [ seg2 ]
+                whenVars:
+                  - seg2
                 steps:
                   - op: when
                     when:
@@ -700,10 +706,11 @@ routes:
                     then: "{seg2}"
                     else: ""
               titleTicker:
-                coalesceVars: [ inferredTicker ]
+                coalesceVars:
+                  - inferredTicker
                 default: Tiingo
             emit:
-              titleTemplate: "{titleTicker} Market Prices \u2014 Tiingo"
+              titleTemplate: "{titleTicker} Market Prices — Tiingo"
               bullets:
                 - label: Ticker
                   template: "`{inferredTicker}`"
@@ -719,51 +726,66 @@ routes:
                   requireItemVar: hasBar
                   itemVars:
                     dt:
-                      paths: [ date, timestamp ]
+                      paths:
+                        - date
+                        - timestamp
                       format: raw_scalar
                       sliceMax: 32
                       trim: true
-                      stripSuffix: "T00:00:00.000Z"
+                      stripSuffix: T00:00:00.000Z
                     itemTkr:
-                      paths: [ ticker ]
+                      paths:
+                        - ticker
                       format: raw_scalar
                       sliceMax: 32
                       trim: true
                       upper: true
                     tkr:
-                      coalesceVars: [ itemTkr, inferredTicker ]
+                      coalesceVars:
+                        - itemTkr
+                        - inferredTicker
                     o:
-                      paths: [ open ]
+                      paths:
+                        - open
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     h:
-                      paths: [ high ]
+                      paths:
+                        - high
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     l:
-                      paths: [ low ]
+                      paths:
+                        - low
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     c:
-                      paths: [ close, tngoLast, last ]
+                      paths:
+                        - close
+                        - tngoLast
+                        - last
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     adj:
-                      paths: [ adjClose ]
+                      paths:
+                        - adjClose
                       format: raw_scalar
                       sliceMax: 24
                       trim: true
                     v:
-                      paths: [ volume ]
+                      paths:
+                        - volume
                       format: raw_scalar
                       sliceMax: 32
                       trim: true
                     hasBar:
-                      coalesceVars: [ dt, c ]
+                      coalesceVars:
+                        - dt
+                        - c
                   columns:
                     - header: Date
                       template: "{dt}"
@@ -800,57 +822,70 @@ routes:
                 totalFromCollection: true
                 omitFalseTruncated: true
                 cursorMode: offset
-
         - when:
             hasPath: ticker
           extract:
             guard:
               rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ "Error Message", Note, Information, detail ]
-              requireVars: [ tkr ]
+              rejectIfAnyFieldTruthy:
+                - Error Message
+                - Note
+                - Information
+                - detail
+              requireVars:
+                - tkr
             source:
               kind: json
             vars:
               tkrRaw:
-                paths: [ ticker ]
+                paths:
+                  - ticker
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
               tkr:
-                paths: [ ticker ]
+                paths:
+                  - ticker
                 format: raw_scalar
                 sliceMax: 32
                 trim: true
                 upper: true
               name:
-                paths: [ name ]
+                paths:
+                  - name
                 format: raw_scalar
                 sliceMax: 200
                 trim: true
               nameOrTkr:
-                coalesceVars: [ name, tkrRaw ]
+                coalesceVars:
+                  - name
+                  - tkrRaw
               ex:
-                paths: [ exchangeCode ]
+                paths:
+                  - exchangeCode
                 format: raw_scalar
                 sliceMax: 40
                 trim: true
               start:
-                paths: [ startDate ]
+                paths:
+                  - startDate
                 format: raw_scalar
                 sliceMax: 30
                 trim: true
               end:
-                paths: [ endDate ]
+                paths:
+                  - endDate
                 format: raw_scalar
                 sliceMax: 30
                 trim: true
               desc:
-                paths: [ description ]
+                paths:
+                  - description
                 format: raw_scalar
                 sliceMax: 400
                 trim: true
             emit:
-              titleTemplate: "{nameOrTkr} ({tkr}) \u2014 Tiingo"
+              titleTemplate: "{nameOrTkr} ({tkr}) — Tiingo"
               descriptionVar: desc
               bullets:
                 - label: Ticker

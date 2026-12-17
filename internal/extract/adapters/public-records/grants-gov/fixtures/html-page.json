@@ -1,0 +1,23 @@
+{
+  "adapterId": "grants-gov",
+  "mode": "html",
+  "inputUrl": "https://www.grants.gov/search-grants",
+  "mockPayload": "<!doctype html><html><head><title>Search Grants | Grants.gov</title><meta name=\"description\" content=\"Search and apply for federal grant opportunities.\"></head><body><h1>Search Grants</h1><p>Search for federal grant opportunities from over 26 federal grant-making agencies.</p><p>Applicants must register in SAM.gov before submitting an application.</p><p>Applicants must register in SAM.gov before submitting an application.</p></body></html>",
+  "expectTitleIncludes": "Search Grants",
+  "expectMarkdownIncludes": [
+    "26 federal grant-making agencies",
+    "register in SAM.gov"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

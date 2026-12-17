@@ -265,6 +265,21 @@ func (r *blockedHubRule) ensureResolved() ([]netip.Addr, bool) {
 	return cleanIPs, lb
 }
 
+// isCloudMetadataAddr reports addresses that hand a machine's own cloud credentials to whoever asks: the link-local range
+// (AWS, Google, Azure and others at 169.254.169.254, ECS and EKS next to it), AWS over IPv6, Alibaba, and Azure's host
+// agent. --allow-private opens a home or office network, never these.
+func isCloudMetadataAddr(addr netip.Addr) bool {
+	addr = addr.Unmap().WithZone("")
+	if addr.Is4() && addr.IsLinkLocalUnicast() {
+		return true
+	}
+	switch addr.String() {
+	case "100.100.100.200", "168.63.129.16", "fd00:ec2::254", "fd00:ec2::23", "fd20:ce::254":
+		return true
+	}
+	return false
+}
+
 func newAgentPrivateControl(hubURLs []string) func(network, address string, c syscall.RawConn) error {
 	return newAgentPrivateControlWithLookup(hubURLs, nil)
 }
@@ -307,6 +322,9 @@ func newAgentPrivateControlWithLookup(hubURLs []string, lookupFn func(context.Co
 		}
 		if addr.IsUnspecified() {
 			return fmt.Errorf("refusing dial to unspecified IP %q", host)
+		}
+		if isCloudMetadataAddr(addr) {
+			return fmt.Errorf("refusing dial to cloud metadata address %q", host)
 		}
 		for _, r := range rules {
 			if r.port != "" && port != r.port {
@@ -560,6 +578,22 @@ func flagValue(args []string, prefix string) string {
 		}
 	}
 	return ""
+}
+
+const maxJobsFlagPrefix = "--max-jobs="
+
+// withMaxJobsFlag lets --max-jobs=N win over EDGEFETCH_MAX_JOBS, with the same checks.
+func withMaxJobsFlag(args []string, getenv func(string) string) func(string) string {
+	v := flagValue(args, maxJobsFlagPrefix)
+	if v == "" {
+		return getenv
+	}
+	return func(key string) string {
+		if key == "EDGEFETCH_MAX_JOBS" {
+			return v
+		}
+		return getenv(key)
+	}
 }
 
 func isTruthyEnv(v string) bool {
@@ -902,6 +936,16 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		deps.runDesktop = runDesktopMode
 	}
 
+	args, diagnosticsFlag := takeFlag(args, adapterDiagnosticsFlag)
+	if diagnosticsFlag || isTruthyEnv(deps.getenv("EDGEFETCH_ADAPTER_DIAGNOSTICS")) || addonWantsAdapterDiagnostics(deps.haPath) {
+		enableAdapterDiagnostics(stderr)
+	}
+	args, browserFlag, hasBrowserFlag := takeValueFlag(args, browserFlagPrefix)
+	if err := applyBrowserChoice(browserFlag, hasBrowserFlag); err != nil {
+		_, _ = fmt.Fprintf(stderr, "edgefetch: %v\n", err)
+		return 2
+	}
+
 	var cliArgs []string
 	if len(args) > 1 {
 		cliArgs = args[1:]
@@ -949,9 +993,11 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	hubTr := newHubTransport()
+	logBrowserSelection(log)
+	agentGetenv := withMaxJobsFlag(cliArgs, deps.getenv)
 
 	if modes.agent && !modes.hub && !modes.server {
-		cfg, err := agent.LoadConfigFrom(deps.haPath, deps.getenv)
+		cfg, err := agent.LoadConfigFrom(deps.haPath, agentGetenv)
 		if err != nil {
 			log.Error("agent_config", slog.String("error", err.Error()))
 			return 2
@@ -970,15 +1016,25 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		}
 
 		allowPrivate := shouldAllowPrivateOrigin(cliArgs, deps.getenv)
+		egressProxy, proxyErr := resolveEgressProxy(flagValue(cliArgs, proxyFlagPrefix), deps.getenv)
+		if proxyErr != nil {
+			log.Error("egress_proxy_config", slog.String("error", proxyErr.Error()))
+			return 2
+		}
 		allow, crawlTr := newAgentCrawlPolicy(allowPrivate, cfg.AllowedHosts, cfg.HubURLs, 90*time.Second, 4)
+		applyEgressProxy(crawlTr, egressProxy, allowPrivate, cfg.HubURLs)
 		siteLog := log.With(slog.String("site", cfg.SiteID))
 		siteLog.Info("agent_startup",
 			slog.Int("controllers", len(cfg.HubURLs)),
+			slog.Int("max_jobs", cfg.MaxJobs),
 			slog.Bool("allow_private", allowPrivate),
+			slog.String("egress_proxy", egressProxyLabel(egressProxy)),
+			slog.String("token", agent.TokenHint(cfg.AgentToken)),
 			slog.Int("gomaxprocs", runtime.GOMAXPROCS(0)),
 			slog.String("go", runtime.Version()))
 		crawler := crawl.NewCrawler(crawlTr, allow, cfg.UserAgent, siteLog)
 		defer func() { _ = crawler.Close() }()
+		attachBrowserEgress(crawler, egressProxy)
 		crawler.SetRobotsBypassHosts(mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts))
 		crawler.SetAllowNoSandboxBrowser(cfg.AllowNoSandboxBrowser)
 		crawler.SetOtelExporter(otel.NewExporterFromEnv(deps.getenv, "edgefetch-agent-"+cfg.SiteID, agent.Version, hubTr))
@@ -1069,7 +1125,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	)
 	if modes.agent {
 		var err error
-		agentCfg, err = agent.LoadConfigFrom(deps.haPath, deps.getenv)
+		agentCfg, err = agent.LoadConfigFrom(deps.haPath, agentGetenv)
 		if err != nil {
 			log.Error("hybrid_agent_config", slog.String("error", err.Error()))
 			return 2
@@ -1081,6 +1137,15 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			allow = crawl.WithAllowedHosts(allow, haAddon.AllowedHosts)
 		}
 	}
+	egressProxy, proxyErr := resolveEgressProxy(flagValue(cliArgs, proxyFlagPrefix), deps.getenv)
+	if proxyErr != nil {
+		log.Error("egress_proxy_config", slog.String("error", proxyErr.Error()))
+		return 2
+	}
+	applyEgressProxy(crawlTr, egressProxy, allowPrivate, agentCfg.HubURLs)
+	if egressProxy != nil {
+		log.Info("egress_proxy", slog.String("proxy", egressProxyLabel(egressProxy)), slog.Bool("remote_dns", egressProxy.RemoteDNS()))
+	}
 
 	defaultOtelSvc := "edgefetch-server"
 	if modes.hub {
@@ -1091,6 +1156,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if !(modes.hub && !modes.agent && disableFallback) {
 		crawler = crawl.NewCrawler(crawlTr, allow, ua, log)
 		defer func() { _ = crawler.Close() }()
+		attachBrowserEgress(crawler, egressProxy)
 	}
 	bypassHosts := mcpfed.NormalizeRobotsBypassHosts(splitCSV(firstNonEmpty(deps.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), deps.getenv("ROBOTS_BYPASS_HOSTS"), deps.getenv("CRAWLER_ROBOTS_BYPASS_HOSTS"))))
 	if len(bypassHosts) == 0 && len(agentCfg.RobotsBypassHosts) > 0 {
@@ -1220,6 +1286,11 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			Getenv:             deps.getenv,
 		})
 		defer func() { _ = goHub.Close() }()
+		if err := goHub.AuthSetupError(); err != nil {
+			log.Error("hub_not_started", slog.String("error", "sign-in setup failed: "+err.Error()))
+			_ = ln.Close()
+			return 2
+		}
 		handler = goHub
 	} else {
 		handler = crawl.NewAuthenticatedHandler(crawler, allow, serverToken)

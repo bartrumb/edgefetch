@@ -1,0 +1,18 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://careers.phenom.com/us/en/job/WA-7/warehouse-associate",
+  "mockPayload": "<!doctype html><html><head><title>Warehouse Associate</title></head><body><main><p>Join the fulfillment team at our Reno distribution center and help ship orders on time.</p></main><script>window.phState = {\"lang\": \"en_us\", \"ddo\": {\"jobDetail\": {\"data\": {\"job\": {\"title\": \"Warehouse Associate | Night Shift\", \"type\": \"Part time\", \"postedDate\": \"11/02/2026\", \"location\": \"Reno, NV\", \"description\": \"Pick, pack and ship customer orders during the overnight shift.\"}}}}};</script></body></html>",
+  "expectTitleIncludes": "Warehouse Associate",
+  "expectMarkdownIncludes": [
+    "Reno, NV",
+    "Part time"
+  ],
+  "negativeCases": [
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

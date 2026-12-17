@@ -1,0 +1,2 @@
+go test fuzz v1
+string("<feed\xca\xca\xca\xca\xca7 xmlns=a0Xx#1aC02Xyc78007CB8207)08A<entry><title>X1</title><link 82002001Y110C11 href=\"0y82107ZY1098Y0(0X7Y00\"/>911c271c \"7A#>ZX00XA2880C00z02b<updated>1194-08-1270Y1100X82</updated></entrY>87)192A")

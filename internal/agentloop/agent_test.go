@@ -252,6 +252,58 @@ func TestRunAgentLoopAutonomousBudgetAndZDR(t *testing.T) {
 	}
 }
 
+// Reading exactly maxPages and then answering is a completed run; only a refused page request (or running out of
+// steps while the model still calls tools) is budget_reached + partial.
+func TestRunAgentLoopExactMaxPagesIsCompleted(t *testing.T) {
+	scrape := func(id, u string) LLMTransportResponse {
+		return LLMTransportResponse{Status: 200, Body: []byte(`{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[` +
+			`{"id":"` + id + `","type":"function","function":{"name":"scrape_url","arguments":"{\"url\":\"` + u + `\"}"}}]}}]}`)}
+	}
+	answer := LLMTransportResponse{Status: 200, Body: []byte(`{"choices":[{"message":{"role":"assistant","content":"The self-hosted plan costs $0 per month."}}]}`)}
+	run := func(turns []LLMTransportResponse) *AgentRunRecord {
+		t.Helper()
+		turn := 0
+		rec, err := RunAgentLoop(context.Background(), RunAgentLoopInput{
+			AgentID:   "agt_budget_exact",
+			UserID:    "owner",
+			Prompt:    "What does the self-hosted plan cost?",
+			SeedURLs:  []string{"https://example.com/pricing"},
+			MaxSteps:  4,
+			MaxPages:  1,
+			LLMConfig: &ResolvedLLMConfig{Provider: ProviderOllama, BaseURL: "http://127.0.0.1:11434/v1", Model: "qwen2.5:7b", IsOfflineLocal: true},
+		}, AgentLoopCallbacks{
+			LLMTransport: func(_ context.Context, _ LLMTransportRequest) (LLMTransportResponse, error) {
+				r := turns[min(turn, len(turns)-1)]
+				turn++
+				return r, nil
+			},
+			ExecuteTool: func(_ context.Context, inv AgentToolInvocation) (AgentToolExecutionOutput, error) {
+				u, _ := inv.ToolCall.Arguments["url"].(string)
+				return AgentToolExecutionOutput{
+					OK:            true,
+					SummaryForLLM: "URL: " + u + "\n\n# Self-Hosted Free\n$0/month",
+					Sources:       []AgentSourceRef{{URL: u, Title: "Pricing", Via: "agent"}},
+					Evidence:      []AgentEvidenceItem{{URL: u, Title: "Pricing", Markdown: "# Self-Hosted Free\n$0/month"}},
+				}, nil
+			},
+		})
+		if err != nil {
+			t.Fatalf("RunAgentLoop: %v", err)
+		}
+		return rec
+	}
+
+	exact := run([]LLMTransportResponse{scrape("p1", "https://example.com/pricing"), answer})
+	if exact.PagesRead != 1 || exact.StopReason != StopCompleted || exact.Partial {
+		t.Fatalf("exact maxPages then answer: pagesRead=%d stopReason=%s partial=%v", exact.PagesRead, exact.StopReason, exact.Partial)
+	}
+
+	over := run([]LLMTransportResponse{scrape("o1", "https://example.com/pricing"), scrape("o2", "https://example.com/enterprise"), answer})
+	if over.StopReason != StopBudgetReached || !over.Partial {
+		t.Fatalf("refused page request: stopReason=%s partial=%v", over.StopReason, over.Partial)
+	}
+}
+
 func TestBuildBudgetFinalAnswerMessage(t *testing.T) {
 	m := BuildBudgetFinalAnswerMessage()
 	if m.Role != "user" || !strings.Contains(m.Content, "cannot call any more tools") || !strings.Contains(m.Content, "Cite the source URLs") {

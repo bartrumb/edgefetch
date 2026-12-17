@@ -1,0 +1,13 @@
+{
+  "adapterId": "artifact-hub",
+  "mode": "twin",
+  "inputUrl": "https://artifacthub.io/api/v1/packages/helm/example-charts/demo-app",
+  "expectedFetchUrl": "https://artifacthub.io/api/v1/packages/helm/example-charts/demo-app",
+  "mockPayload": "{\"package_id\":\"00000000-0000-0000-0000-000000000002\",\"name\":\"demo-app\",\"version\":\"v1.2\",\"app_version\":\"latest\",\"description\":\"Synthetic demo chart.\",\"license\":\"MIT\",\"stars\":3,\"home_url\":\"https://charts.example.com/demo-app\",\"repository\":{\"name\":\"example-charts\",\"user_alias\":\"example-user\",\"url\":\"https://charts.example.com/\"},\"links\":[{\"name\":\"source\",\"url\":\"https://git.example.com/demo-app\"},{\"name\":\"dup\",\"url\":\"https://charts.example.com/demo-app\"},{\"name\":\"insecure\",\"url\":\"http://insecure.example.com/\"}],\"readme\":\"Demo [readme] text with `code`.\"}",
+  "expectTitleIncludes": "demo-app",
+  "expectMarkdownIncludes": [
+    "- **Package**: `demo-app`",
+    "example-user / example-charts",
+    "README Excerpt"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "adapterId": "irs-teos",
+  "mode": "twin",
+  "inputUrl": "https://apps.irs.gov/app/eos/allSearch?names=wildlife&state=DC",
+  "expectedFetchUrl": "https://apps.irs.gov/app/eos/allSearch?names=wildlife&state=DC",
+  "mockPayload": "{\"items\":[{\"ein\":\"52-1693387\",\"organizationName\":\"World Wildlife Fund Inc\",\"city\":\"Washington\",\"state\":\"DC\",\"deductibility\":\"PC\"},{\"ein\":\"12345\",\"name\":\"Odd [EIN] Org\",\"state\":\"VA\"},{\"name\":\"No EIN Org\",\"city\":\"Reston\"},{\"city\":\"Nowhere\"},\"bad\"]}",
+  "expectTitleIncludes": "IRS Tax Exempt Organization Search",
+  "expectMarkdownIncludes": [
+    "52-1693387",
+    "Odd"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty",
+      "payload": "{\"organizations\":[]}"
+    },
+    {
+      "name": "canonical",
+      "payload": "{\"id\":\"teos-1\",\"title\":\"TEOS Canonical\",\"summary\":\"Summary text.\",\"updatedAt\":\"2026-03-04\"}"
+    }
+  ]
+}

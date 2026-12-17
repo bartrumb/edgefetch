@@ -1,0 +1,11 @@
+{
+  "adapterId": "kb-platform-pack",
+  "mode": "html",
+  "inputUrl": "https://kb.lumo-desk.example/help/bulbs",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Bulbs | Lumo Desk</title></head><body><div class=\"faq-nav-content\"><h1 class=\"faq-header\">Bulbs</h1><div class=\"faq-top-description\">Everything about bulbs.</div><div class=\"article-block\"><a href=\"/help/fit-a-new-bulb\">Fit a new bulb</a></div><div class=\"article-block\"><a href=\"/help/bulb-sizes\">Bulb sizes</a></div></div></body></html>",
+  "expectTitleIncludes": "Bulbs",
+  "expectMarkdownIncludes": [
+    "Fit a new bulb",
+    "Bulb sizes"
+  ]
+}

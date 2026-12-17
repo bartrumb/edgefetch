@@ -15,6 +15,199 @@ exampleUrls:
   - "https://api.census.gov/data/2023/acs/acs1.json"
   - "https://www.census.gov/topics/population.html"
 
+# DSL v2 batch 36: shared top-level dslV2 for all 3 Census JSON twin routes (2D matrix, DCAT /data.json catalog,
+# and variables.json dictionary; adapter is 100% pure-data).
+dsl: 2
+dslV2:
+  variants:
+    # 1. Standard Census Data API 2D matrix: `[["NAME","B01001_001E","state"], ["California","38965193","06"]]`.
+    - when: { checkRootArray: true }
+      extract:
+        source:
+          kind: json
+          json: { wrapRootArrayAs: matrix }
+        collections:
+          rows:
+            arrayPath: matrix
+            tupleRows:
+              headerFromFirstRow: true
+              maxCols: 12
+              headerMaxChars: 64
+              emptyHeaderFallback: "col_{i}"
+              minLength: 1
+        vars:
+          matrixLen: { lenOf: matrix, pathTypes: [ array ] }
+          totalRows: { coalesceVars: [ matrixLen ], steps: [ { op: math, fn: sub, args: [ ".", "1" ] } ] }
+          urlPath:
+            template: "{requestUrl}"
+            steps:
+              - { op: regex, mode: capture, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*/([^?#]*)', group: 1 }
+              - { op: regex, mode: replace, pattern: '^/+|/+$', to: "" }
+          urlIntl:
+            template: "{requestUrl}"
+            steps: [ { op: when, when: { op: contains, value: "/intltrade/", ignoreCase: true }, then: "1", else: "" } ]
+          hdrIntl:
+            paths: [ "matrix[0]" ]
+            pathTypes: [ array ]
+            limit: 12
+            join: ","
+            each:
+              paths: [ _value ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: plainField, maxChars: 64 }
+                - op: when
+                  when:
+                    op: in
+                    values: [ I_COMMODITY, E_COMMODITY, GEN_VAL_MO, CON_VAL_MO, ALL_VAL_MO, CTY_CODE, CTY_NAME ]
+                    ignoreCase: true
+                  then: "1"
+                  else: ""
+          isIntlTrade: { coalesceVars: [ urlIntl, hdrIntl ] }
+          intlPathTitle: { template: "U.S. Census International Trade: {urlPath}", whenVars: [ isIntlTrade, urlPath ] }
+          intlBaseTitle: { template: "U.S. Census International Trade", whenVars: [ isIntlTrade ] }
+          stdPathTitle: { template: "U.S. Census: {urlPath}", whenVars: [ urlPath ] }
+          title: { coalesceVars: [ intlPathTitle, intlBaseTitle, stdPathTitle ], default: "U.S. Census Data Query" }
+        emit:
+          titleTemplate: "{title}"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} rows" }
+          sections:
+            - heading: Results
+              whenVar: isIntlTrade
+              arrayPath: rows
+              limit: 25
+              failIfEmptyRows: true
+              autoColumns:
+                from: firstRowKeys
+                order: document
+                maxCols: 8
+                headerMaxChars: 64
+                cellMaxChars: 160
+                emptyValue: "-"
+                records: { keys: row, maxFields: 12, maxChars: 160, keepEmptyValues: true }
+              recordFields:
+                source: census
+                dataset: intltrade
+            - heading: Results
+              unlessVar: isIntlTrade
+              arrayPath: rows
+              limit: 25
+              failIfEmptyRows: true
+              autoColumns:
+                from: firstRowKeys
+                order: document
+                maxCols: 6
+                headerMaxChars: 64
+                cellMaxChars: 160
+                emptyValue: "-"
+                records: { keys: row, maxFields: 12, maxChars: 160, keepEmptyValues: true }
+              recordFields:
+                source: census
+          pagination: { totalVar: totalRows, cursorMode: offset }
+
+    # 2. `/data.json` DCAT catalog: `{"dataset": [...]}`.
+    - when: { nonEmptyArray: dataset }
+      extract:
+        source: { kind: json }
+        guard:
+          rejectJsonError: true
+          rejectWhen:
+            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ string, array, object ] }
+        vars:
+          dsTotal: { lenOf: dataset, pathTypes: [ array ] }
+        emit:
+          titleTemplate: "U.S. Census Bureau Data Catalog"
+          bullets:
+            - { label: Datasets, template: "{_returned} returned of {_total}" }
+          sections:
+            - heading: Datasets
+              arrayPath: dataset
+              limit: 25
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              requireItemVar: hasTitleOrId
+              collectLinkVars: [ lp, varLink, exLink ]
+              itemVars:
+                dTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                ident: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                hasTitleOrId: { coalesceVars: [ dTitle, ident ] }
+                vintage: { paths: [ c_vintage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                mod:
+                  paths: [ modified ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - op: formatDate
+                      date:
+                        layouts: [ isoDate, mdy ]
+                        min: "1700-01-01"
+                        max: "2100-12-31"
+                        output: isoDate
+                lp: { paths: [ landingPage ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
+                varLink: { paths: [ c_variablesLink ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
+                exLink: { paths: [ c_examplesLink ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
+                dsPath:
+                  paths: [ c_dataset ]
+                  pathTypes: [ array ]
+                  join: "/"
+                  each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+              columns:
+                - { header: Title, template: "{dTitle}" }
+                - { header: Vintage, template: "{vintage}" }
+                - { header: Modified, template: "{mod}" }
+                - { header: Identifier, template: "{ident}" }
+              recordFields:
+                source: census-catalog
+                title: "{dTitle}"
+                identifier: "{ident}"
+                vintage: "{vintage}"
+                modified: "{mod}"
+                url: "{lp}"
+                datasetPath: "{dsPath}"
+          pagination: { totalVar: dsTotal, cursorMode: offset }
+
+    # 3. `variables.json`: `{"variables": {...}}`.
+    - when: { nonEmptyObjectPaths: [ variables ] }
+      extract:
+        source: { kind: json }
+        guard:
+          rejectJsonError: true
+          rejectWhen:
+            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ string, array, object ] }
+        collections:
+          varRows:
+            objectEntries: { paths: [ variables ], keyField: _varKey }
+        vars:
+          varsTotal: { lenOf: variables, pathTypes: [ object ] }
+        emit:
+          titleTemplate: "U.S. Census API Variables"
+          sections:
+            - arrayPath: varRows
+              limit: 25
+              failIfEmptyRows: true
+              itemVars:
+                vKey: { paths: [ _varKey ] }
+                label: { paths: [ label ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+                concept: { paths: [ concept ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              columns:
+                - { header: Variable, template: "{vKey}" }
+                - { header: Label, template: "{label}" }
+                - { header: Concept, template: "{concept}" }
+              keepEmptyRecordFields: true
+              recordFields:
+                source: census-variables
+                variable: "{vKey}"
+                "label": "{label}"
+                concept: "{concept}"
+          pagination: { totalVar: varsTotal, cursorMode: offset }
+
 routes:
   - match:
       hosts:
@@ -28,8 +221,6 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-    uses: legacy/census_json
-    justification: "Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON."
 
   - match:
       hosts:
@@ -45,8 +236,6 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/census_json
-    justification: "Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON."
 
   - match:
       hosts:
@@ -60,8 +249,6 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-    uses: legacy/census_json
-    justification: "Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON."
 
 htmlRoutes:
   - id: census
@@ -71,5 +258,121 @@ htmlRoutes:
         - census.gov
         - www.census.gov
       exactSegments: false
-    uses: legacy/census_html
-    justification: Twin-primary adapter (default.json tests Census API twin); shares compact wave2cEconExtractSpaGuardedHTML fallback helper.
+    mode: dsl_v2
+    # Was legacy/census_html (the shared wave2c econ gov fallback, wave2cEconExtractGenericGovHTML): the first non-generic
+    # title of h1 > og:title > <title> > h2 > site/slug (a "Home | Site" title drops its generic segments; a negative,
+    # error-separator or missing-key title rejects), og:description > description, the first table (header row + up
+    # to 25 non-empty rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters (<main>/<article> first);
+    # one record and link for the page. Pages without a usable generic title or content fall back to JSON-LD.
+    dslV2:
+      defaults:
+        source:
+          kind: html
+          html:
+            jsonLdTypes: [ Dataset, DataCatalog, WebPage, WebSite, CreativeWork, Organization, Place, Thing ]
+            selectAll:
+              parasMain: { css: "main p, article p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
+              parasAll: { css: "p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
+              h2s: { css: "main h2, article h2, h2", maxItems: 6, fields: { text: { cssText: [ ":scope" ] } } }
+            tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
+        collections:
+          h2Rows: { arrayPath: h2s, filter: { all: [ { field: text, op: matches, value: '(?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$', not: true } ] }, limit: 1 }
+          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          # <main>/<article> paragraphs when any qualify, otherwise every <p> on the page.
+          paraRows: { arrayPaths: [ paraMain, paraAll ] }
+        vars:
+          h1: { cssText: [ "h1" ], sliceMax: 256 }
+          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
+          docTitle: { cssText: [ "title" ], sliceMax: 256 }
+          # The first of the page's first six h2s that is not blank or a bare generic word.
+          h2: { paths: [ "h2Rows.0.text" ], sliceMax: 256 }
+          siteName: { metaKeys: [ "og:site_name" ], sliceMax: 256 }
+          # The URL slug title: the last path segment that is not a generic word (api, search, v1, ...) and has 3+
+          # characters with a letter, its .html/.htm/.json/.xml extension dropped and "-" / "_" read as spaces.
+          hostName: { template: "{host}" }
+          slug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
+          h1C: { template: "{h1}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          ogTitleC: { template: "{ogTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          docTitleC: { template: "{docTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          h2C: { template: "{h2}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          siteNameC: { template: "{siteName}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          slugC: { template: "{slug}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          siteSlug:
+            template: "{siteNameC} — {slugC}"
+            whenVars: [ siteNameC, slugC ]
+            sliceMax: 256
+            steps: [ { op: when, when: { var: siteNameC, op: equals, valueVar: slugC, ignoreCase: true, not: true }, else: "" } ]
+          # h1 > og:title > <title> > first h2 > "site — slug" > slug > og:site_name > host, each cleaned.
+          title: { coalesceVars: [ h1C, ogTitleC, docTitleC, h2C, siteSlug, slugC, siteNameC, hostName ] }
+          # The chosen title and the <title> element (each line) must not read as an error, block, maintenance
+          # or missing-key page; a matching line blanks the check and guard.requireVars rejects.
+          titleChk:
+            template: "{title}\n{docTitle}"
+            steps:
+              - { op: rejectNegativeTitle }
+              - { op: when, when: { op: matches, value: '(?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
+          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
+          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+          gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
+          content: { coalesceVars: [ desc, paraCount, gridRows ] }
+          one: { literal: "1" }
+          # Legacy negative URL check: soft-404, maintenance, error and missing-key URLs never emit.
+          urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)', not: true }, else: "" } ] }
+          # Legacy census fallback: when the generic page has no usable title or no content, the first JSON-LD
+          # object's name / headline, description (or the description meta) and https url make the page.
+          shellChk:
+            template: "ok\n{docTitle}"
+            steps:
+              - { op: rejectNegativeTitle }
+              - { op: when, when: { op: matches, value: '(?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
+          titleOk:
+            template: "{title}"
+            steps:
+              - { op: rejectNegativeTitle }
+              - { op: when, when: { op: matches, value: '(?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
+          genOK: { template: "1", whenVars: [ titleOk, content ] }
+          ldName: { jsonLdPaths: [ name, headline ], sliceMax: 240 }
+          ldNameOk:
+            template: "{ldName}"
+            steps:
+              - { op: rejectNegativeTitle }
+              - { op: when, when: { op: matches, value: '(?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
+          ldDescLd: { jsonLdPaths: [ description ], sliceMax: 1000 }
+          ldDescMeta: { metaKeys: [ "description" ], sliceMax: 1000 }
+          ldDesc: { coalesceVars: [ ldDescLd, ldDescMeta ] }
+          ldUrl: { jsonLdPaths: [ url ], steps: [ { op: resolveUrl } ] }
+          ldUrlLine: { template: "- **URL**: {ldUrl}", whenVars: [ ldUrl ] }
+          ldContent: { coalesceVars: [ ldDesc, ldUrl ] }
+          ldOK: { template: "1", whenVars: [ ldNameOk, ldContent ] }
+          genTitle: { template: "{title}", whenVars: [ genOK ] }
+          ldTitle: { template: "{ldName}", whenVars: [ ldOK ] }
+          outTitle: { coalesceVars: [ genTitle, ldTitle ] }
+          genDesc: { template: "{desc}", whenVars: [ genOK ] }
+          ldDescOut: { template: "{ldDesc}", whenVars: [ ldOK ], steps: [ { op: when, when: { var: genOK, op: truthy, not: true }, else: "" } ] }
+          outDesc: { coalesceVars: [ genDesc, ldDescOut ] }
+        emit:
+          titleTemplate: "{outTitle}"
+          descriptionVar: outDesc
+          sections:
+            - { textVar: desc, whenVar: genOK }
+            - { whenVar: genOK, arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
+            - { whenVar: genOK, arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
+            - { textVar: ldDesc, unlessVar: genOK }
+            - { textVar: ldUrlLine, unlessVar: genOK }
+          recordFields: { source: census, title: "{outTitle}", url: "{requestUrl}" }
+          linkTemplates: [ "{requestUrl}" ]
+          pagination: { totalVar: one, returnedVar: one }
+      variants:
+        # Legacy empty SPA / CSR shell check: an empty root mount without real body markers never emits.
+        - when: { probeContains: [ "<h1", "<article", "<table", "application/ld+json", "__next_data__", "__nuxt" ] }
+          extract:
+            guard: { rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ outTitle, shellChk, urlChk ] }
+        - { when: { probeContains: [ "<div id=\"root\"></div>", "<div id='root'></div>", "<div id=\"app\"></div>", "<div id='app'></div>", "<div id=\"__next\"></div>", "<div id=\"__nuxt\"></div>", "<app-root></app-root>" ] }, extract: { guard: { never: true } } }
+        - when: { probeContains: [ "<" ] }
+          extract:
+            guard: { rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ outTitle, shellChk, urlChk ] }

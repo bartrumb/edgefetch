@@ -299,6 +299,7 @@ class EdgeFetchClient:
         fmt: Union[str, None] = "raw",
         traceparent: Optional[str] = None,
     ) -> Dict[str, Any]:
+        """Read a slice of a stored artifact: a hex SHA-256, ``md:<sha256>``, or ``set:<sha256>`` (artifactSet.id)."""
         sha = urllib.parse.quote(blob_sha256, safe="")
         q_fmt = "markdown" if fmt == "markdown" else "json"
         return self._request_json(
@@ -306,3 +307,32 @@ class EdgeFetchClient:
             f"/v1/artifacts/{sha}?format={q_fmt}&offset={offset}&limit={limit}",
             traceparent=traceparent,
         )
+
+    def search_artifact(
+        self,
+        blob_sha256: str,
+        *,
+        text: Optional[str] = None,
+        pattern: Optional[str] = None,
+        filter: Optional[str] = None,
+        case_sensitive: Optional[bool] = None,
+        context: Optional[int] = None,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+        fmt: Optional[str] = None,
+        traceparent: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Search inside a stored artifact. Pass exactly one of text, pattern (RE2) or filter (jsonFilter syntax)."""
+        sha = urllib.parse.quote(blob_sha256, safe="")
+        params = {
+            "text": text,
+            "pattern": pattern,
+            "filter": filter,
+            "caseSensitive": None if case_sensitive is None else str(case_sensitive).lower(),
+            "context": context,
+            "limit": limit,
+            "cursor": cursor,
+            "format": fmt,
+        }
+        query = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
+        return self._request_json("GET", f"/v1/artifacts/{sha}/search?{query}", traceparent=traceparent)

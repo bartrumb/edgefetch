@@ -260,6 +260,8 @@ type retainedSession struct {
 	targetID                    string
 	cdpSessionID                string
 	mainFrameID                 string
+	challengeGuardOn            bool              // Document responses are paused even though requests are not
+	challenge                   *blockedChallenge // set once a top-level document was refused as a bot challenge
 	viewportWidth               int
 	viewportHeight              int
 	deviceScaleFactor           float64
@@ -521,7 +523,7 @@ func (s *retainedSession) ensureFetchInterceptionEnabled(ctx context.Context, cd
 		return nil
 	}
 	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{
-		"patterns": []map[string]any{{"urlPattern": "*"}},
+		"patterns": fetchPatterns(true),
 	}, nil); err != nil {
 		s.mu.Lock()
 		s.fetchEnabled = false
@@ -615,7 +617,7 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 				case "Network.loadingFailed":
 					s.noteNetworkLoadingFailed(ev.Params)
 				case "Fetch.requestPaused":
-					if s.isFetchEnabled() {
+					if !s.handleResponsePaused(cdp, ev.Params) && s.isFetchEnabled() {
 						s.handleRequestPaused(cdp, ev.Params)
 					}
 				}
@@ -703,7 +705,7 @@ func (s *retainedSession) enableOriginScopedHeaders(ctx context.Context, cdp *cd
 	}
 
 	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{
-		"patterns": []map[string]any{{"urlPattern": "*"}},
+		"patterns": fetchPatterns(true),
 	}, nil); err != nil {
 		s.mu.Lock()
 		s.fetchEnabled = false
@@ -1768,15 +1770,14 @@ func (s *retainedSession) snapshotResponseMeta() (int, http.Header) {
 
 // FindChromeBinary locates an installed headless Chromium/Chrome/Edge/Brave executable across Linux, macOS, and Windows,
 // enabling a ~8 MB desktop binary download to render JavaScript (`browser-v1` + `interact-v1`) using pre-installed OS browsers.
+// EDGEFETCH_CHROME_BIN (a path) wins, then the EDGEFETCH_BROWSER / --browser choice (see SelectBrowser), then the
+// auto search below.
 func FindChromeBinary() string {
-	if custom := strings.TrimSpace(os.Getenv("EDGEFETCH_CHROME_BIN")); custom != "" {
-		if p, err := exec.LookPath(custom); err == nil {
-			return p
-		}
-		if st, err := os.Stat(custom); err == nil && !st.IsDir() {
-			return custom
-		}
-	}
+	return SelectBrowser().Path
+}
+
+// findAnyBrowser is the auto search: the first installed Chromium-based browser in a fixed order per OS.
+func findAnyBrowser() string {
 	var snapFallback string
 	for _, candidate := range []string{
 		"chromium-browser",
@@ -2201,6 +2202,19 @@ func (r *Renderer) Available() bool {
 	disabled := r.disabledByPolicy
 	r.mu.Unlock()
 	return !disabled && (r.chromeBin != "" || r.dialOverrideWS != "")
+}
+
+// SetUpstreamDial routes the loopback CONNECT proxy's upstream TCP dials through fn instead of the default direct
+// dialer guarded by `politeness.RejectNonPublicPeer`. fn MUST enforce an equivalent public-peer policy itself (for
+// example `socks5.Dialer`, which checks every target before it reaches the SOCKS proxy). Nil restores the default.
+// It takes effect the next time Chromium is launched.
+func (r *Renderer) SetUpstreamDial(fn func(ctx context.Context, network, addr string) (net.Conn, error)) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.proxyDial = fn
+	r.mu.Unlock()
 }
 
 // SetAllowNoSandbox configures whether Chromium may fall back to `--no-sandbox` when the host OS or
@@ -2729,7 +2743,8 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 	cleanupOnExit := !task.KeepSession || task.CloseSession
 	defer func() {
 		sess.clearUncommittedStepHeaders()
-		if retErr != nil && !resumed {
+		// A challenge always ends the session: an open tab would keep running the challenge script until the next turn.
+		if retErr != nil && (!resumed || errors.Is(retErr, ErrChallengeDetected)) {
 			cleanupOnExit = true
 		}
 		if cleanupOnExit {
@@ -2756,6 +2771,15 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 			r.mu.Unlock()
 		}
 	}()
+
+	defer func() {
+		if ch := sess.blockedByChallenge(); ch != nil {
+			out, retErr = ch.output(out)
+		}
+	}()
+	if err := sess.ensureChallengeGuard(ctx, cdp); err != nil {
+		return Output{}, err
+	}
 
 	events, unsub := cdp.subscribe()
 	defer unsub()
@@ -2824,7 +2848,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 					// Interactive CAPTCHA (or a silent challenge that didn't resolve): try the solver.
 					if _, _, solved := r.solveCaptchaIfConfigured(ctx, cdp, sess, task.URL); !solved {
 						st, hClone := sess.snapshotResponseMeta()
-						return Output{Status: st, Headers: hClone, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+						return Output{Status: st, Headers: hClone, FinalURL: preURL, HTML: preHTML, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
 					}
 				}
 			}
@@ -2842,6 +2866,9 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 		actionResults = make([]ActionResult, 0, len(task.Actions))
 	}
 	for i, act := range task.Actions {
+		if sess.blockedByChallenge() != nil {
+			return Output{ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, ErrChallengeDetected
+		}
 		if task.IncludeActionScreenshots && strings.EqualFold(strings.TrimSpace(act.Type), "observe") {
 			act.Screenshot = true
 		}
@@ -2878,7 +2905,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 				return Output{ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, vErr
 			}
 		} else {
-			return Output{Status: st, Headers: hClone, FinalURL: finalURL, ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+			return Output{Status: st, Headers: hClone, FinalURL: finalURL, HTML: htmlStr, ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
 		}
 	}
 
@@ -3545,6 +3572,8 @@ func (r *Renderer) finishActionNavigationIfStarted(
 	}
 	if tracker.navStarted {
 		loadTimer := time.NewTimer(actionNavLoadTimeout)
+		guardTick := time.NewTicker(50 * time.Millisecond)
+		defer guardTick.Stop()
 		for !tracker.loadFired {
 			select {
 			case ev := <-events:
@@ -3555,6 +3584,11 @@ func (r *Renderer) finishActionNavigationIfStarted(
 				}
 			case <-loadTimer.C:
 				tracker.loadFired = true
+			case <-guardTick.C:
+				if sess.blockedByChallenge() != nil {
+					loadTimer.Stop()
+					return ErrChallengeDetected
+				}
 			case <-cdp.closeCh:
 				loadTimer.Stop()
 				return cdp.crashError("during interact Page.loadEventFired wait")

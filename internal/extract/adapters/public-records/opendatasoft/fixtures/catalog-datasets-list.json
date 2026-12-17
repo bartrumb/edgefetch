@@ -1,0 +1,42 @@
+{
+  "adapterId": "opendatasoft",
+  "mode": "twin",
+  "inputUrl": "https://data.townofcary.org/api/explore/v2.1/catalog/datasets",
+  "expectedFetchUrl": "https://data.townofcary.org/api/explore/v2.1/catalog/datasets",
+  "mockPayload": "{\"total_count\":120,\"results\":[{\"dataset_id\":\"building-permits\",\"metas\":{\"default\":{\"title\":\"Building Permits\",\"publisher\":\"Town of Cary\",\"modified\":\"2026-10-20T15:30:00+00:00\"}}},{\"dataset_id\":\"parks-and-greenways\",\"metas\":{\"default\":{\"title\":\"\",\"publisher\":\"\",\"modified\":\"2026-09-01\"}}}]}",
+  "expectTitleIncludes": "data.townofcary.org Opendatasoft catalog",
+  "expectMarkdownIncludes": [
+    "120 total (showing 2)",
+    "`building-permits`",
+    "2026-10-20"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Not found\",\"status\":404}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.townofcary.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"total_count\":0,\"results\":[]}"
+    }
+  ]
+}

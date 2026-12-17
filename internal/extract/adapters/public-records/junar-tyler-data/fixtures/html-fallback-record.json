@@ -1,0 +1,22 @@
+{
+  "adapterId": "junar-tyler-data",
+  "mode": "html",
+  "inputUrl": "https://data.paloalto.gov/home",
+  "mockPayload": "<!doctype html><html><head><title>City of Palo Alto Open Data</title></head><body><h1>Open Data Home</h1><main id=\"main\"><p>Browse published datasets about city services, budgets, utilities and public safety from the Junar portal.</p><a href=\"/about\">About the portal</a></main></body></html>",
+  "expectTitleIncludes": "Open Data Home",
+  "expectMarkdownIncludes": [
+    "Junar / Tyler Open Data",
+    "Browse published datasets"
+  ],
+  "negativeCases": [],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-search-title",
+      "payload": "<!doctype html><html><head><title>Search</title></head><body><h1>Search</h1><main id=\"main\"><p>Junar search.</p></main></body></html>"
+    },
+    {
+      "name": "thin-no-links",
+      "payload": "<!doctype html><html><head><title>Junar Portal</title></head><body><h1>Portal Welcome</h1><main id=\"main\"><p>Coming soon.</p></main></body></html>"
+    }
+  ]
+}

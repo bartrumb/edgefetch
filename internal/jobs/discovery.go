@@ -2,6 +2,8 @@ package jobs
 
 import (
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
 var (
@@ -106,10 +108,15 @@ type ClassifyBoardStatusParams struct {
 	FinalURL     string `json:"finalUrl,omitempty"`
 	ContentState string `json:"contentState,omitempty"`
 	JobCount     int    `json:"jobCount,omitempty"`
+	Outcome      string `json:"outcome,omitempty"` // fetch outcome; a challenge can arrive as 403, 429 or 503
 }
 
-// ClassifyATSBoardStatus classifies an ATS board HTTP response into `ok`, `empty_board`, `wrong_slug`, or `blocked_or_down`.
+// ClassifyATSBoardStatus classifies an ATS board HTTP response into `ok`, `empty_board`, `wrong_slug`, `challenged`, or
+// `blocked_or_down`.
 func ClassifyATSBoardStatus(params ClassifyBoardStatusParams) ATSBoardStatus {
+	if params.Outcome == string(classify.OutcomeChallenge) {
+		return BoardStatusChallenged
+	}
 	if params.HTTPStatus == 404 || params.HTTPStatus == 410 || params.ContentState == "soft_404" {
 		return BoardStatusWrongSlug
 	}

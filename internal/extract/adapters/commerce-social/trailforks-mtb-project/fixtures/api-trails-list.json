@@ -1,0 +1,24 @@
+{
+  "adapterId": "trailforks-mtb-project",
+  "mode": "twin",
+  "inputUrl": "https://www.trailforks.com/api/1/trails",
+  "expectedFetchUrl": "https://www.trailforks.com/api/1/trails",
+  "mockPayload": "{\"status\":1,\"data\":[{\"trailid\":\"40401\",\"title\":\"Betasso Preserve Canyon Loop\",\"difficulty\":\"Blue Square\",\"distance_km\":\"5.15\",\"status\":\"Open / Dry\",\"rating\":4.6,\"region\":\"Boulder, CO\",\"latitude\":40.0156,\"longitude\":-105.3352},{\"id\":\"51209\",\"name\":\"Walker Ranch Loop\",\"difficulty\":\"Black Diamond\",\"length\":\"12.4\",\"condition\":\"Snowy / Icy\",\"rating\":\"4.75\",\"city\":\"Nederland, CO\",\"lat\":\"39.9512\",\"lng\":\"-105.3374\",\"url\":\"https://www.trailforks.com/trails/walker-ranch-loop/\"}]}",
+  "expectTitleIncludes": "Trailforks Trails",
+  "expectMarkdownIncludes": [
+    "Betasso Preserve Canyon Loop",
+    "Walker Ranch Loop",
+    "Black Diamond",
+    "Returned**: 2 of 2"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "status-zero-rejected",
+      "payload": "{\"status\":0,\"data\":[{\"trailid\":\"1\",\"title\":\"Closed\"}]}"
+    },
+    {
+      "name": "empty-data-array",
+      "payload": "{\"status\":1,\"data\":[]}"
+    }
+  ]
+}

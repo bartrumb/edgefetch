@@ -3,12 +3,12 @@
   "mode": "twin",
   "inputUrl": "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346",
   "expectedFetchUrl": "https://api.nsf.gov/services/v1/awards/2535346.json",
-  "mockPayload": "{\"response\":{\"award\":[{\"id\":\"2535346\",\"agency\":\"NSF\",\"title\":\"EPSCoR Graduate Fellowship Program (EGFP): Fueling the Research Pathway\",\"awardeeName\":\"University of Nebraska-Lincoln\",\"awardeeCity\":\"LINCOLN\",\"awardeeStateCode\":\"NE\",\"pdPIName\":\"Brigitte Tenhumberg\",\"fundsObligatedAmt\":\"1749000\",\"date\":\"08/25/2026\",\"startDate\":\"03/15/2027\",\"expDate\":\"02/28/2030\",\"fundProgramName\":\"EGF-EPSCoR Graduate Fellowship\",\"abstractText\":\"The National Science Foundation supports graduate fellowships for eligible applicants in EPSCoR jurisdictions.\"}]}}",
+  "mockPayload": "{\"response\":{\"award\":[{\"id\":\"2535346\",\"agency\":\"NSF\",\"title\":\"EPSCoR Graduate Fellowship Program (EGFP): Fueling the Research Pathway\",\"awardeeName\":\"University of Nebraska-Lincoln\",\"awardeeCity\":\"LINCOLN\",\"awardeeStateCode\":\"NE\",\"pdPIName\":\"Dana Q. Example\",\"fundsObligatedAmt\":\"1749000\",\"date\":\"08/25/2026\",\"startDate\":\"03/15/2027\",\"expDate\":\"02/28/2030\",\"fundProgramName\":\"EGF-EPSCoR Graduate Fellowship\",\"abstractText\":\"The National Science Foundation supports graduate fellowships for eligible applicants in EPSCoR jurisdictions.\"}]}}",
   "expectTitleIncludes": "EPSCoR Graduate Fellowship Program",
   "expectMarkdownIncludes": [
     "2535346",
     "University of Nebraska-Lincoln",
-    "Brigitte Tenhumberg",
+    "Dana Q. Example",
     "$1,749,000"
   ],
   "negativeCases": [

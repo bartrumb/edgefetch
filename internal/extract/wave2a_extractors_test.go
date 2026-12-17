@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -74,15 +75,26 @@ func TestWave2aAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 		t.Fatal("expected non-AEM JSON to return false")
 	}
 
-	// Deeply nested Sling tree (> aemMaxWalkDepth) must terminate safely without overflow.
+	// Deeply nested Sling/JCR tree (> 24 levels, within Stage 1 MaxJSONDepth=32) must terminate safely at maxDepth=24.
 	deep := map[string]any{":type": "core/text", "text": "Leaf text"}
-	for i := 0; i < 35; i++ {
-		deep = map[string]any{":type": "core/container", ":items": map[string]any{"child": deep}}
+	for i := 0; i < 28; i++ {
+		deep = map[string]any{":type": "core/container", "child": deep}
 	}
 	deep["title"] = "Deep AEM Root"
-	parsedDoc, ok := formatAEMModelJSON(deep, "https://example.com/content/site/en/home.model.json", nil)
+	deepBytes, _ := json.Marshal(deep)
+	parsedDoc, ok := FormatWave2aJSONPublic("aem_model", deepBytes, "https://example.com/content/site/en/home.model.json", nil)
 	if !ok || parsedDoc == nil || parsedDoc.Title != "Deep AEM Root" {
 		t.Fatalf("expected bounded deep AEM walk to succeed cleanly, got ok=%v doc=%+v", ok, parsedDoc)
+	}
+	// Payloads exceeding Stage 1 MaxJSONDepth (32 JSON nesting levels) fail closed cleanly without stack overflow.
+	tooDeep := map[string]any{":type": "core/text", "text": "Leaf text"}
+	for i := 0; i < 35; i++ {
+		tooDeep = map[string]any{":type": "core/container", ":items": map[string]any{"child": tooDeep}}
+	}
+	tooDeep["title"] = "Too Deep AEM Root"
+	tooDeepBytes, _ := json.Marshal(tooDeep)
+	if _, okDeep := FormatWave2aJSONPublic("aem_model", tooDeepBytes, "https://example.com/content/site/en/home.model.json", nil); okDeep {
+		t.Fatal("expected >32 JSON nesting depth to fail closed cleanly")
 	}
 
 	// GovInfo /content/pkg/ must resolve to us-cfr-govinfo, NEVER aem!

@@ -1,0 +1,12 @@
+{
+  "adapterId": "mlb-statsapi",
+  "mode": "twin",
+  "inputUrl": "https://statsapi.mlb.com/api/v1/game/775296/linescore",
+  "expectedFetchUrl": "https://statsapi.mlb.com/api/v1/game/775296/linescore",
+  "mockPayload": "{\"currentInning\":9,\"currentInningOrdinal\":\"9th\",\"inningState\":\"Final\",\"innings\":[{\"num\":1,\"away\":{\"runs\":0},\"home\":{\"runs\":4}},{\"num\":5,\"away\":{\"runs\":5},\"home\":{\"runs\":0}},{\"num\":8,\"away\":{\"runs\":2},\"home\":{\"runs\":0}}],\"teams\":{\"away\":{\"runs\":7,\"hits\":7,\"errors\":2},\"home\":{\"runs\":6,\"hits\":6,\"errors\":3}}}",
+  "expectTitleIncludes": "MLB Game Linescore",
+  "expectMarkdownIncludes": [
+    "Final 9th",
+    "Away 7 R / 7 H / 2 E — Home 6 R / 6 H / 3 E"
+  ]
+}

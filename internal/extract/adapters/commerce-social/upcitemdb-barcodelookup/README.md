@@ -5,7 +5,7 @@ Extracts GTIN/UPC/EAN product identity, brand, category, and pricing from UPCite
 
 - **ID:** `upcitemdb-barcodelookup`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.upcitemdb.com`, `www.upcitemdb.com`, `upcitemdb.com`, `api.barcodelookup.com`, `www.barcodelookup.com`, `barcodelookup.com`
 
@@ -19,14 +19,17 @@ Extracts GTIN/UPC/EAN product identity, brand, category, and pricing from UPCite
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `upcitemdb-barcodelookup#twin-0` | query: `upc` \| query: `upc` | `legacy/upcitemdb_json` ([wave3GTINFormatUPCItemDBJSON](../../../wave3_gtin_identity.go#L1116-L1271)) | Migrate me: `already-expressible` — Shared formatter across trial and paid keyed (/prod/v1/lookup) UPCitemdb routes; route[1] lacks keyless live fixture and validates mod-10 GTINs. |
-| `twin` | `upcitemdb-barcodelookup#twin-1` | query: `upc` \| query: `upc` | `legacy/upcitemdb_json` ([wave3GTINFormatUPCItemDBJSON](../../../wave3_gtin_identity.go#L1116-L1271)) | Migrate me: `already-expressible` — Shared formatter across trial and paid keyed (/prod/v1/lookup) UPCitemdb routes; route[1] lacks keyless live fixture and validates mod-10 GTINs. |
-| `twin` | `upcitemdb-barcodelookup#twin-2` | query: `barcode` \| query: `barcode` | `legacy/barcodelookup_json` ([wave3GTINFormatBarcodeLookupJSON](../../../wave3_gtin_identity.go#L1273-L1405)) | Migrate me: `already-expressible` — Keyed API (BARCODELOOKUP_API_KEY) without committed live fixture; validates strict mod-10 GTIN check digits. |
-| `html` | `upcitemdb-barcodelookup` | hosts: `www.upcitemdb.com, upcitemdb.com, www.barcodelookup.com, barcodelookup.com` | `legacy/upcitemdb_barcodelookup_html` ([wave3GTINExtractUPCItemDBBarcodeLookupHTML](../../../wave3_gtin_identity.go#L1407-L1493)) | Migrate me: `needs-primitive:html-table-kv` — Key-gated barcode lookup HTML fallback requiring strict GS1 GTIN check-digit validation. |
+| `twin` | `upcitemdb-barcodelookup#twin-0` | query: `upc` \| query: `upc` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `upcitemdb-barcodelookup#twin-1` | query: `upc` \| query: `upc` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `upcitemdb-barcodelookup#twin-2` | query: `barcode` \| query: `barcode` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `upcitemdb-barcodelookup` | hosts: `www.upcitemdb.com, upcitemdb.com, www.barcodelookup.com, barcodelookup.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/barcodelookup-products.json`](./fixtures/barcodelookup-products.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-barcode-as-model.json`](./fixtures/product-page-barcode-as-model.json)
+- [`fixtures/upcitemdb-v1-single-bound.json`](./fixtures/upcitemdb-v1-single-bound.json)
 
 ```bash
 npm --prefix hub run adapter:test -- upcitemdb-barcodelookup

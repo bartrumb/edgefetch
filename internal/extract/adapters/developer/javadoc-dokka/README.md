@@ -5,7 +5,7 @@ Universal extractor for Javadoc and Kotlin Dokka HTML API pages as well as eleme
 
 - **ID:** `javadoc-dokka`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `docs.oracle.com`, `kotlinlang.org`
@@ -20,12 +20,15 @@ Universal extractor for Javadoc and Kotlin Dokka HTML API pages as well as eleme
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `javadoc-dokka` | `*` \| `*` | `legacy/javadoc_element_list_text` ([wave2dDevFormatJavadocElementListText](../../../wave2d_dev.go#L1046-L1128)) | Migrate me: `already-expressible` — Stateful module:/$dokka.format: line-by-line manifest parser with dynamic origin hostname heading. |
+| `twin` | `javadoc-dokka` | `*` \| `*` | Pure Data (`DSL v2`, `text` twin) | - |
 | `html` | `javadoc-dokka` | `/{reqPath...}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/dokka-package-list.json`](./fixtures/dokka-package-list.json)
+- [`fixtures/element-list.json`](./fixtures/element-list.json)
+- [`fixtures/package-list-plain.json`](./fixtures/package-list-plain.json)
 
 ```bash
 npm --prefix hub run adapter:test -- javadoc-dokka

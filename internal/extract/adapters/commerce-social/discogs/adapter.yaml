@@ -3,7 +3,7 @@
 id: discogs
 name: Discogs Music Database & Marketplace
 category: commerce-social
-description: "Public and optionally keyed Discogs REST API adapter for releases, masters, artists, labels, and catalog search, with www.discogs.com HTML fallback and Cloudflare challenge rejection."
+description: Public and optionally keyed Discogs REST API adapter for releases, masters, artists, labels, and catalog search, with www.discogs.com HTML fallback and Cloudflare challenge rejection.
 domains:
   - api.discogs.com
   - www.discogs.com
@@ -11,10 +11,778 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.discogs.com/releases/249504"
-  - "https://api.discogs.com/masters/1000"
-  - "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up"
-
+  - https://api.discogs.com/releases/249504
+  - https://api.discogs.com/masters/1000
+  - https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up
+dsl: 2
+dslV2:
+  dsl: 2
+  defaults:
+    source:
+      kind: json
+    guard:
+      rejectWhen:
+        - fields:
+            - error
+            - errors
+            - error_message
+            - errorMessage
+            - error_description
+          fieldTypes:
+            - number
+          op: truthy
+        - field: fault
+          op: truthy
+          fieldTypes:
+            - number
+        - all:
+            - field: success
+              op: gte
+              num: 0
+            - field: success
+              op: lte
+              num: 0
+        - field: status
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
+        - any:
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 6
+                - field: status_code
+                  op: lt
+                  num: 8
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 34
+                - field: status_code
+                  op: lt
+                  num: 35
+      rejectStrictJsonError: true
+    vars:
+      gMsg:
+        paths:
+          - message
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 240
+      gStatusMsg:
+        paths:
+          - status_message
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 240
+      gDetail:
+        paths:
+          - detail
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 240
+      gDesc:
+        paths:
+          - description
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 240
+      notMsgErrA:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              not: true
+              all:
+                - field: .
+                  op: lenLte
+                  num: 5
+                - any:
+                    - var: gMsg
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+            then: "1"
+            else: ""
+      notMsgErrB:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              not: true
+              all:
+                - field: .
+                  op: lenLte
+                  num: 5
+                - any:
+                    - var: gDetail
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+            then: "1"
+            else: ""
+  variants:
+    - when:
+        condition:
+          field: results
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
+      extract:
+        guard:
+          requireVars:
+            - notMsgErrA
+            - notMsgErrB
+        emit:
+          titleTemplate: Discogs Search Results
+          sections:
+            - arrayPath: results
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: title
+              failIfEmptyRows: true
+              itemVars:
+                title:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 200
+                rid:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                rType:
+                  paths:
+                    - type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                rYear:
+                  paths:
+                    - year
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 16
+                rCountry:
+                  paths:
+                    - country
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+              columns:
+                - header: Title
+                  template: "{title}"
+                - header: ID
+                  template: "{rid}"
+                - header: Type
+                  template: "{rType}"
+                - header: Year
+                  template: "{rYear}"
+                - header: Country
+                  template: "{rCountry}"
+              recordFields:
+                id: "{rid}"
+                title: "{title}"
+                type: "{rType}"
+                year: "{rYear}"
+              keepEmptyRecordFields: true
+    - when:
+        condition:
+          field: results
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
+          not: true
+      extract:
+        guard:
+          requireVars:
+            - title
+            - idStr
+            - notMsgErrA
+            - notMsgErrB
+        vars:
+          titleT:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 240
+          nameT:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 240
+          title:
+            coalesceVars:
+              - titleT
+              - nameT
+          idStr:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 32
+          artistsSort:
+            paths:
+              - artists_sort
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 160
+          artistsNL:
+            paths:
+              - artists
+            pathTypes:
+              - array
+            each:
+              coalesceVars:
+                - aStr
+                - aObj
+            eachVars:
+              aStr:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 100
+              aObj:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 100
+            dedupe: {}
+            limit: 6
+            join: |+
+              
+          artistsJ:
+            coalesceVars:
+              - artistsNL
+            steps:
+              - op: regex
+                mode: replace
+                pattern: \n
+                to: ", "
+          artist:
+            coalesceVars:
+              - artistsSort
+              - artistsJ
+          year0:
+            paths:
+              - year
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 16
+          year:
+            coalesceVars:
+              - year0
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          country:
+            paths:
+              - country
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 48
+          released:
+            paths:
+              - released
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 32
+          notesN:
+            paths:
+              - notes
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 1800
+          profileN:
+            paths:
+              - profile
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 1800
+          notes:
+            coalesceVars:
+              - notesN
+              - profileN
+          descMeta:
+            coalesceVars:
+              - notes
+            sliceMax: 260
+          lowestPrice:
+            paths:
+              - lowest_price
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 24
+          numForSale:
+            paths:
+              - num_for_sale
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 24
+          genresNL:
+            paths:
+              - genres
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 100
+            dedupe: {}
+            limit: 8
+            join: |+
+              
+          genres:
+            coalesceVars:
+              - genresNL
+            steps:
+              - op: regex
+                mode: replace
+                pattern: \n
+                to: ", "
+          stylesNL:
+            paths:
+              - styles
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 100
+            dedupe: {}
+            limit: 8
+            join: |+
+              
+          styles:
+            coalesceVars:
+              - stylesNL
+            steps:
+              - op: regex
+                mode: replace
+                pattern: \n
+                to: ", "
+          labels:
+            paths:
+              - labels
+            pathTypes:
+              - array
+            each:
+              coalesceVars:
+                - lItem
+            eachVars:
+              lName:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 80
+              lCat:
+                paths:
+                  - catno
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 40
+              lCatP:
+                template: ({lCat})
+                whenVars:
+                  - lCat
+              lFull:
+                literal: "-"
+                steps:
+                  - op: joinNonEmpty
+                    values:
+                      - "{lName}"
+                      - "{lCatP}"
+                    sep: " "
+              lItem:
+                template: "{lFull}"
+                whenVars:
+                  - lName
+            join: ", "
+          uri:
+            paths:
+              - uri
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: descMeta
+          authorVar: artist
+          publishedTimeVar: released
+          bullets:
+            - label: Discogs ID
+              template: "{idStr}"
+            - label: Artist
+              template: "{artist}"
+              whenVar: artist
+            - label: Year
+              template: "{year}"
+              whenVar: year
+            - label: Released
+              template: "{released}"
+              whenVar: released
+            - label: Country
+              template: "{country}"
+              whenVar: country
+            - label: Genres
+              template: "{genres}"
+              whenVar: genres
+            - label: Styles
+              template: "{styles}"
+              whenVar: styles
+            - label: Labels
+              template: "{labels}"
+              whenVar: labels
+            - label: Lowest Price
+              template: ${lowestPrice}
+              whenVar: lowestPrice
+            - label: For Sale
+              template: "{numForSale}"
+              whenVar: numForSale
+          sections:
+            - heading: Notes
+              textVar: notes
+              whenVar: notes
+            - heading: Tracklist
+              arrayPath: tracklist
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: tTitle
+              itemVars:
+                tTitle:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 180
+                tPos:
+                  paths:
+                    - position
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 16
+                tDur:
+                  paths:
+                    - duration
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 24
+              columns:
+                - header: Pos
+                  template: "{tPos}"
+                - header: Title
+                  template: "{tTitle}"
+                - header: Duration
+                  template: "{tDur}"
+          linksVars:
+            - uri
+          recordFields:
+            id: "{idStr}"
+            title: "{title}"
+            artist: "{artist}"
+            year: "{year}"
+            genres: "{genresNL}"
+            url: "{uri}"
+          recordTypes:
+            genres:
+              type: array
+              sep: |+
+                
 routes:
   - match:
       hosts:
@@ -31,9 +799,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
-
   - match:
       hosts:
         - www.discogs.com
@@ -48,13 +813,10 @@ routes:
           minLen: 1
           maxLen: 220
     twin:
-      fetchUrl: "https://api.discogs.com/releases/{discogsId}"
+      fetchUrl: https://api.discogs.com/releases/{discogsId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
-
   - match:
       hosts:
         - www.discogs.com
@@ -69,13 +831,10 @@ routes:
           minLen: 1
           maxLen: 220
     twin:
-      fetchUrl: "https://api.discogs.com/masters/{discogsId}"
+      fetchUrl: https://api.discogs.com/masters/{discogsId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
-
   - match:
       hosts:
         - www.discogs.com
@@ -90,13 +849,10 @@ routes:
           minLen: 1
           maxLen: 220
     twin:
-      fetchUrl: "https://api.discogs.com/artists/{discogsId}"
+      fetchUrl: https://api.discogs.com/artists/{discogsId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
-
   - match:
       hosts:
         - www.discogs.com
@@ -111,13 +867,10 @@ routes:
           minLen: 1
           maxLen: 220
     twin:
-      fetchUrl: "https://api.discogs.com/labels/{discogsId}"
+      fetchUrl: https://api.discogs.com/labels/{discogsId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
-
 htmlRoutes:
   - id: discogs
     match:
@@ -125,5 +878,86 @@ htmlRoutes:
         - www.discogs.com
         - discogs.com
       exactSegments: false
-    uses: legacy/discogs_html
-    justification: "Twin-first Discogs adapter; live HTML pages return HTTP 403 Cloudflare WAF challenge."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - cf-mitigated
+          - checking your browser
+          - verifying your browser
+          - '/__meb_verify'
+          - '/_fs-ch-'
+          - fastly client challenge
+          - whitelabel error page
+          - '<error><code'
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - 'oops! we can''t find the page'
+              - 'we couldn''t find that'
+              - 'sorry, that something isn''t here'
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ user not found, profile not found, post not found, release not found, event not found, note not found, item currently unavailable ]
+        # Item IDs and names such as 404 or "Error" are not error pages here.
+        pathExemptions: [ /release/, /master/, /artist/, /label/ ]
+        requireVars: [ title, _content ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            music: { types: [ MusicAlbum, MusicRelease, MusicGroup, MusicRecording ], exactTypes: true, maxNodes: 16 }
+      vars:
+        _generic: { literal: "forbidden\nblocked\nwelcome to steam\nsearch\nlogin\nlog in\nsignin\nsign in\nthe movie database (tmdb)\nimdb datasets\ntvmaze\nmusicbrainz\ndiscogs\npodcast index\nspotify\nsetlist.fm\nlast.fm\nigdb\nbandcamp\ngenius\nazlyrics\nmusixmatch\nsongmeanings" }
+        _h1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        _name: { paths: [ 'music[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ _name, _h1, _ogTitle, _titleTag ] }
+        # A release names its artists on the album it is a release of.
+        _artist: { paths: [ 'music[0].byArtist' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, limit: 8, join: ", " }
+        _albumArtist: { paths: [ 'music[0].releaseOf.byArtist' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 8, join: ", " }
+        artist: { coalesceVars: [ _artist, _albumArtist ] }
+        label: { paths: [ 'music[0].recordLabel' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 6, join: ", " }
+        catalogNumber: { paths: [ 'music[0].catalogNumber' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        format: { paths: [ 'music[0].musicReleaseFormat' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 6, join: ", " }
+        country: { paths: [ 'music[0].releasedEvent.location.name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+        released: { paths: [ 'music[0].datePublished' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+        genres: { paths: [ 'music[0].genre' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 8, join: ", " }
+        _content: { coalesceVars: [ artist, _metaDesc ] }
+        _card: { coalesceVars: [ _metaDesc ], steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _card
+        authorVar: artist
+        bullets:
+          - { label: Artist, template: "{artist}", whenVar: artist }
+          - { label: Label, template: "{label}", whenVar: label }
+          - { label: Catalog Number, template: "{catalogNumber}", whenVar: catalogNumber }
+          - { label: Format, template: "{format}", whenVar: format }
+          - { label: Country, template: "{country}", whenVar: country }
+          - { label: Released, template: "{released}", whenVar: released }
+          - { label: Genres, template: "{genres}", whenVar: genres }
+        sections:
+          - { textVar: _metaDesc }
+        recordFields:
+          title: "{title}"
+          artist: "{artist}"
+          recordLabel: "{label}"
+          catalogNumber: "{catalogNumber}"
+          format: "{format}"
+          country: "{country}"
+          released: "{released}"
+          genres: "{genres}"
+        recordTypes:
+          genres: { type: array, sep: "," }

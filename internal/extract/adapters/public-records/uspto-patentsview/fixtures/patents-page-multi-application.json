@@ -1,0 +1,12 @@
+{
+  "adapterId": "uspto-patentsview",
+  "mode": "twin",
+  "inputUrl": "https://www.patentsview.org/patents/US10000001B2",
+  "expectedFetchUrl": "https://api.uspto.gov/api/v1/patent/applications/search?q=US10000001B2",
+  "mockPayload": "{\"count\":40,\"patentFileWrapperDataBag\":[{\"applicationNumberText\":\"17123-456\",\"applicationMetaData\":{\"inventionTitle\":\"Modular Solar Racking Bracket\",\"applicationTypeLabelName\":\"Utility\",\"applicationStatusDescriptionText\":\"Docketed New Case - Ready for Examination\",\"filingDate\":\"2021-05-02T00:00:00\",\"inventorBag\":[{\"inventorNameText\":\"Avery Quinn\"}]}},{\"applicationNumberText\":\"29812345\",\"filingDate\":\"2022-11-30\",\"applicationMetaData\":{\"inventionTitle\":\"Ornamental Design for a Lamp\",\"applicationTypeLabelName\":\"Design\",\"patentNumber\":\"US11,223,345\",\"grantDate\":\"2023-06-20\",\"firstInventorName\":\"Riley Chen\"}},{\"applicationMetaData\":{\"applicationTypeLabelName\":\"Utility\"}}]}",
+  "expectTitleIncludes": "USPTO Patent Applications",
+  "expectMarkdownIncludes": [
+    "Modular Solar Racking Bracket",
+    "US11223345"
+  ]
+}

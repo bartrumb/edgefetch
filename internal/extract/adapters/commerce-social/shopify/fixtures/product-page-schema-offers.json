@@ -1,0 +1,31 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-wall-lamp",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Wall Lamp</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script type=\"application/ld+json\">{\"@type\": \"WebPage\", \"name\": \"x\"}</script><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo Wall Lamp\", \"sku\": \"WL_1\", \"category\": \"Lamps\", \"productID\": \"88\", \"brand\": {\"name\": \"Lumo\"}, \"description\": \"A <i>wall<\\/i> lamp.\", \"image\": [\"https://cdn.shopify.com/s/files/1/0001/wall.jpg\"], \"releaseDate\": \"2025-01-02\", \"dateModified\": \"2025-03-04\", \"offers\": [{\"@type\": \"Offer\", \"sku\": \"w1\", \"name\": \"Black\", \"price\": \"12.00\", \"priceCurrency\": \"EUR\", \"availability\": \"http://schema.org/InStock\", \"gtin13\": \"4006381333931\", \"image\": \"https://cdn.shopify.com/s/files/1/0001/black.jpg\"}, {\"@type\": \"Offer\", \"sku\": \"w2\", \"name\": \"Lumo Wall Lamp\", \"price\": \"1,300\", \"availability\": \"http://schema.org/PreOrder\", \"gtin\": \"L-12345678\"}, {\"@type\": \"Offer\", \"sku\": \"w3\", \"name\": \"White\", \"price\": 14, \"priceCurrency\": \"EUR\", \"availability\": \"SoldOut\"}, {\"@type\": \"Offer\", \"sku\": \"w4\", \"name\": \"Red\", \"price\": 15, \"availability\": \"https://schema.org/MadeToOrder\"}]}</script></head><body></body></html>",
+  "expectTitleIncludes": "Lumo Wall Lamp",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `WL_1`",
+    "| Black | `w1` | EUR 12.00 | In Stock |",
+    "| Lumo Wall Lamp | `w2` | EUR 1300.00 | Backorder / Preorder |",
+    "| White | `w3` | EUR 14.00 | Out of Stock |",
+    "| Red | `w4` | EUR 15.00 | MadeToOrder |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

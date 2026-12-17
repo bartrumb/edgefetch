@@ -1,0 +1,44 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Austin Apartment Association",
+      "markdown": "# Austin Apartment Association\n\n- **Platform**: Novi AMS\n- **Association**: Austin Apartment Association\n- **Source**: https://www.austinaptassoc.com/events\n\n## Events \u0026 Directory\n\n- [2026 Annual Trade Show \u0026 Expo](https://www.austinaptassoc.com/events/2026-annual-trade-show)\n- [2026 Annual Trade Show \u0026 Expo](https://www.austinaptassoc.com/events/2026-annual-trade-show)\n\n## Overview\n\nConnect with multifamily property managers and suppliers across Central Texas.",
+      "links": [
+        "https://www.austinaptassoc.com/events/2026-annual-trade-show"
+      ],
+      "records": [
+        {
+          "title": "2026 Annual Trade Show \u0026 Expo",
+          "url": "https://www.austinaptassoc.com/events/2026-annual-trade-show"
+        },
+        {
+          "title": "2026 Annual Trade Show \u0026 Expo",
+          "url": "https://www.austinaptassoc.com/events/2026-annual-trade-show"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

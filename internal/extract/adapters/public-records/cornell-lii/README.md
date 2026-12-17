@@ -22,7 +22,7 @@ Extracts clean statutory and CFR regulatory text from www.law.cornell.edu/cfr/* 
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cornell-lii

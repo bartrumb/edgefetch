@@ -1,0 +1,113 @@
+[
+  {
+    "fixture": "api-direct.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CFPB Complaint #3204968 — Action Revenue Recovery, LLC",
+      "description": "Incorrect information on your report",
+      "publishedTime": "2019-04-08T16:37:54.000Z",
+      "markdown": "# CFPB Complaint #3204968 — Action Revenue Recovery, LLC\n\n- **Complaint ID**: `3204968`\n- **Company**: Action Revenue Recovery, LLC\n- **Product**: Credit reporting, credit repair services, or other personal consumer reports (Credit reporting)\n- **Issue**: Incorrect information on your report — Information belongs to someone else\n- **State**: TX\n- **Date Received**: 2019-04-08T16:37:54.000Z\n- **Company Response**: Closed with explanation\n- **Timely Response**: Yes",
+      "records": [
+        {
+          "company": "Action Revenue Recovery, LLC",
+          "companyResponse": "Closed with explanation",
+          "complaintId": "3204968",
+          "dateReceived": "2019-04-08T16:37:54.000Z",
+          "issue": "Incorrect information on your report",
+          "product": "Credit reporting, credit repair services, or other personal consumer reports",
+          "source": "cfpb-complaints",
+          "state": "TX",
+          "subIssue": "Information belongs to someone else",
+          "subProduct": "Credit reporting",
+          "timely": "Yes"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CFPB Complaint #3204968 — EQUIFAX, INC.",
+      "description": "Incorrect information on your report",
+      "publishedTime": "2019-04-08",
+      "markdown": "# CFPB Complaint #3204968 — EQUIFAX, INC.\n\n- **Complaint ID**: `3204968`\n- **Company**: EQUIFAX, INC.\n- **Product**: Credit reporting, credit repair services, or other personal consumer reports (Credit reporting)\n- **Issue**: Incorrect information on your report — Information belongs to someone else\n- **State**: TX\n- **Date Received**: 2019-04-08\n- **Company Response**: Closed with explanation\n- **Timely Response**: Yes",
+      "records": [
+        {
+          "company": "EQUIFAX, INC.",
+          "companyResponse": "Closed with explanation",
+          "complaintId": "3204968",
+          "dateReceived": "2019-04-08",
+          "issue": "Incorrect information on your report",
+          "product": "Credit reporting, credit repair services, or other personal consumer reports",
+          "source": "cfpb-complaints",
+          "state": "TX",
+          "subIssue": "Information belongs to someone else",
+          "subProduct": "Credit reporting",
+          "timely": "Yes"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-hits-array",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Consumer Complaint Database",
+      "description": "Search the Consumer Complaint Database.",
+      "markdown": "# Consumer Complaint Database\n\n- **complaints received**: Over 5 million\n- **published**: Weekdays\n\nSearch the Consumer Complaint Database.\n\nThe Consumer Complaint Database is a collection of complaints about consumer financial products and services.",
+      "links": [
+        "https://www.consumerfinance.gov/data-research/consumer-complaints/search/"
+      ],
+      "records": [
+        {
+          "source": "cfpb-complaints",
+          "title": "Consumer Complaint Database",
+          "url": "https://www.consumerfinance.gov/data-research/consumer-complaints/search/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

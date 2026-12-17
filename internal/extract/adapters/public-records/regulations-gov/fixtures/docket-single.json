@@ -1,0 +1,55 @@
+{
+  "adapterId": "regulations-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.regulations.gov/docket/EPA-HQ-OAR-2021-0317",
+  "expectedFetchUrl": "https://api.regulations.gov/v4/dockets/EPA-HQ-OAR-2021-0317",
+  "mockPayload": "{\"data\": {\"id\": \"EPA-HQ-OAR-2021-0317\", \"type\": \"dockets\", \"links\": {\"self\": \"https://api.regulations.gov/v4/dockets/EPA-HQ-OAR-2021-0317\"}, \"attributes\": {\"title\": \"Standards of Performance [Oil & Gas] | Methane <Review>\", \"agencyId\": \"EPA\", \"docketType\": \"Rulemaking\", \"modifyDate\": \"2023-12-02T15:04:05Z\", \"rin\": \"2060-AV16\", \"openForComment\": true, \"dkAbstract\": \"<p>The EPA is <b>finalizing</b> standards &amp; guidelines for methane.</p>\", \"keywords\": [\"methane\", \"oil and gas\"]}}}",
+  "expectTitleIncludes": "Standards of Performance",
+  "expectMarkdownIncludes": [
+    "EPA-HQ-OAR-2021-0317",
+    "Rulemaking",
+    "2060-AV16"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "data-empty-object",
+      "payload": "{\"data\": {}}"
+    },
+    {
+      "name": "no-data",
+      "payload": "{\"meta\": {\"totalElements\": 3}}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"id\": \"EPA-HQ-OAR-2021-0317\", \"type\": \"dockets\"}]"
+    },
+    {
+      "name": "status-fail-word",
+      "payload": "{\"status\": \" Not_Found \", \"data\": {\"id\": \"X-1\", \"attributes\": {\"title\": \"T\"}}}"
+    },
+    {
+      "name": "code-unauthorized",
+      "payload": "{\"code\": \"UNAUTHORIZED\", \"data\": {\"id\": \"X-1\", \"attributes\": {\"title\": \"T\"}}}"
+    },
+    {
+      "name": "detail-envelope",
+      "payload": "{\"detail\": \"Document not available\", \"data\": {\"id\": \"X-1\", \"attributes\": {\"title\": \"T\"}}}"
+    },
+    {
+      "name": "alert-key",
+      "payload": "{\"alert\": {\"message\": \"maintenance\"}, \"data\": {\"id\": \"X-1\", \"attributes\": {\"title\": \"T\"}}}"
+    },
+    {
+      "name": "errors-array",
+      "payload": "{\"errors\": [{\"status\": \"404\"}], \"data\": {\"id\": \"X-1\", \"attributes\": {\"title\": \"T\"}}}"
+    },
+    {
+      "name": "status-code-404",
+      "payload": "{\"statusCode\": \"404\", \"data\": {\"id\": \"X-1\", \"attributes\": {\"title\": \"T\"}}}"
+    },
+    {
+      "name": "untitled-without-id",
+      "payload": "{\"data\": {\"type\": \"dockets\", \"attributes\": {\"title\": \"  <br> \", \"agencyId\": \"EPA\"}}}"
+    }
+  ]
+}

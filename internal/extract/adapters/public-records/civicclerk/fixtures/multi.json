@@ -1,0 +1,12 @@
+{
+  "adapterId": "civicclerk",
+  "mode": "twin",
+  "inputUrl": "https://mauicounty.portal.civicclerk.com/events",
+  "expectedFetchUrl": "https://mauicounty.api.civicclerk.com/v1/Events?$top=25",
+  "mockPayload": "{\"value\":[{\"id\":2001,\"eventName\":\"County Council Regular Meeting\",\"startDateTime\":\"2026-12-04T09:00:00Z\",\"categoryName\":\"County Council\",\"agendaName\":\"Regular Agenda\",\"eventDescription\":\"Regular | session\",\"mediaSourcePath\":\"https://mauicounty.api.civicclerk.com/v1/Meetings/2001/Files/1\",\"isPublished\":true},{\"id\":2002,\"eventName\":\"Draft Workshop\",\"startDateTime\":\"2026-12-05T09:00:00Z\",\"isPublished\":false},{\"id\":2003,\"eventName\":\"Budget Committee\",\"eventDate\":\"2026-12-06\",\"categoryName\":\"Budget, Finance & Economic Development\"},{\"id\":2004,\"startDateTime\":\"2026-12-07T09:00:00Z\",\"categoryName\":\"No Name\"},{\"id\":2005,\"eventName\":\"Water Authority\",\"startDateTime\":\"2026-12-08T09:00:00Z\",\"mediaSourcePath\":\"http://mauicounty.api.civicclerk.com/v1/Meetings/2005/Files/2\"}]}",
+  "expectTitleIncludes": "CivicClerk Events",
+  "expectMarkdownIncludes": [
+    "Budget Committee",
+    "Water Authority"
+  ]
+}

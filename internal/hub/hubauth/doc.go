@@ -561,16 +561,15 @@ func (m *Manager) AuthorizeCaller(r *http.Request, requiredScope string, allowMc
 			at, ok := m.st.AccessTokens[sha256B64URL(tok)]
 			grant := m.st.Grants[at.GrantID]
 			valid := ok && at.ExpiresAt > nowMs && grant != nil && !grant.Revoked && grant.ExpiresAt > nowMs
-			if valid && at.UserID != "" && at.UserID != "owner" {
-				if u, uOK := m.st.Users[at.UserID]; !uOK || u.Disabled {
-					valid = false
-				}
-			}
 			m.mu.Unlock()
+			role := at.Role
+			if valid {
+				role, valid = m.liveRole(at.UserID, at.Role)
+			}
 			if !valid {
 				return Decision{Allowed: false, Status: http.StatusUnauthorized, WWWAuthenticate: unauthHdr}
 			}
-			p := Principal{Authenticated: true, Kind: "oauth", UserID: at.UserID, Role: at.Role, Scopes: append([]string(nil), at.Scopes...), GrantID: at.GrantID, ClientID: at.ClientID}
+			p := Principal{Authenticated: true, Kind: "oauth", UserID: at.UserID, Role: role, Scopes: append([]string(nil), at.Scopes...), GrantID: at.GrantID, ClientID: at.ClientID}
 			if ownerOnly {
 				return Decision{Allowed: false, Status: http.StatusForbidden, Principal: p}
 			}

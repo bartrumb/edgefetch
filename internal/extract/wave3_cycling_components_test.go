@@ -121,10 +121,10 @@ func TestWave3CyclingComponentsManifestsAndRouting(t *testing.T) {
 
 	// #343 ifixit twin route resolution for guides & wikis
 	ifx := byID["ifixit"]
-	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/guides/1"); !ok || tm.ExtractMode() != "ifixit_json" {
+	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/guides/1"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("ifixit /api/2.0/guides/1 route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle"); !ok || tm.ExtractMode() != "ifixit_json" {
+	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("ifixit /api/2.0/wikis/CATEGORY/Bicycle route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"); ok || tm != nil {

@@ -33,7 +33,7 @@ process.once('exit', cleanupTempBundleDir);
 
 export async function buildWorkerdBundle(outfile) {
   await esbuildBuild({
-    entryPoints: [join(HUB_ROOT, 'src', 'index.ts')],
+    entryPoints: [join(HUB_ROOT, 'test', 'helpers', 'e2e-worker-entry.ts')],
     bundle: true,
     platform: 'neutral',
     mainFields: ['module', 'main'],

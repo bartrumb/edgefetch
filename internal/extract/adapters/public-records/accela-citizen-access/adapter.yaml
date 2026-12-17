@@ -3,17 +3,147 @@
 id: accela-citizen-access
 name: Accela Citizen Access Permitting Portals
 category: public-records
-description: "Strictly read-only GET HTML extractor for Accela Citizen Access permit and license CapDetail pages (never submits forms)."
+description: Strictly read-only GET HTML extractor for Accela Citizen Access permit and license CapDetail pages (never submits forms).
 domains:
   - aca-prod.accela.com
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - "https://aca-prod.accela.com/SANDIEGO/Cap/CapDetail.aspx?Module=DSD&TabName=DSD&capID1=REC26&capID2=00000&capID3=008YQ&agencyCode=SANDIEGO"
-
+  - https://aca-prod.accela.com/SANDIEGO/Cap/CapDetail.aspx?Module=DSD&TabName=DSD&capID1=REC26&capID2=00000&capID3=008YQ&agencyCode=SANDIEGO
 htmlRoutes:
   - id: accela-citizen-access
     match:
       exactSegments: false
-    uses: legacy/accela_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe:
+            - error from cloudfront
+            - the request could not be satisfied
+            - <title>not acceptable</title>
+            - window.kpsdk
+            - kp_uidz
+            - incapsula incident
+            - x-amzn-waf-action
+          requireVars:
+            - title
+          rejectWafProbe: true
+        source:
+          kind: html
+          html:
+            selectAll:
+              docAnchors:
+                css: div#ctl00_PlaceHolderMain_divDocumentlist a[href]
+                maxItems: 60
+                fields:
+                  href:
+                    cssAttr:
+                      selector: :scope
+                      attr: href
+                  text:
+                    cssText:
+                      - :scope
+        vars:
+          num:
+            cssText:
+              - span#ctl00_PlaceHolderMain_lblPermitNumber
+          permitType:
+            cssText:
+              - span#ctl00_PlaceHolderMain_lblPermitType
+          status:
+            cssText:
+              - span#ctl00_PlaceHolderMain_lblRecordStatus
+          expDate:
+            cssText:
+              - span#ctl00_PlaceHolderMain_lblExpirtionDate
+              - span#ctl00_PlaceHolderMain_lblExpirationDate
+          workLoc:
+            cssText:
+              - div#ctl00_PlaceHolderMain_divWorkLocation
+          projDesc:
+            cssText:
+              - div#ctl00_PlaceHolderMain_divProjectDescription
+          both:
+            template: "{num} - {permitType}"
+            whenVars:
+              - num
+              - permitType
+          title:
+            coalesceVars:
+              - both
+              - num
+              - permitType
+          docLinks:
+            paths:
+              - docAnchors[*]
+            each:
+              template: "{href}"
+              whenVars:
+                - text
+              steps:
+                - op: resolveUrl
+            dedupe: {}
+            limit: 20
+            join: |+
+              
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: projDesc
+          bullets:
+            - label: Platform
+              template: Accela Citizen Access (Read-Only)
+            - label: Permit Number
+              template: "`{num}`"
+              whenVar: num
+            - label: Record Type
+              template: "{permitType}"
+              whenVar: permitType
+            - label: Record Status
+              template: "{status}"
+              whenVar: status
+            - label: Expiration Date
+              template: "{expDate}"
+              whenVar: expDate
+            - label: Work Location
+              template: "{workLoc}"
+              whenVar: workLoc
+          sections:
+            - heading: Project Description
+              textVar: projDesc
+              whenVar: projDesc
+          linksVars:
+            - docLinks
+          recordFields:
+            source: accela-citizen-access
+            title: "{title}"
+            url: "{requestUrl}"
+            permitNumber: "{num}"
+            permitType: "{permitType}"
+            status: "{status}"
+            expirationDate: "{expDate}"
+            workLocation: "{workLoc}"
+          pagination:
+            defaultTotal: 1
+            omitFalseTruncated: true
+      variants:
+        - when:
+            probeContains:
+              - accela
+              - ctl00_placeholdermain_lblpermitnumber
+              - ctl00_placeholdermain_lblpermittype
+          extract: {}
+        - when:
+            urlContains: capdetail.aspx
+          extract: {}
+        - when:
+            urlContains: /citizenaccess/
+          extract: {}
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectAnyProbe:
+                - <

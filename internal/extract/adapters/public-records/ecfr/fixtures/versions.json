@@ -1,0 +1,12 @@
+{
+  "adapterId": "ecfr",
+  "mode": "twin",
+  "inputUrl": "https://www.ecfr.gov/api/versioner/v1/versions/title-16.json",
+  "expectedFetchUrl": "https://www.ecfr.gov/api/versioner/v1/versions/title-16.json",
+  "mockPayload": "{\"content_versions\":[{\"date\":\"2024-05-01\",\"amendment_date\":\"2024-05-01\",\"identifier\":\"1512.4\",\"name\":\"§ 1512.4 Mechanical requirements.\",\"part\":\"1512\",\"section\":\"1512.4\"}]}",
+  "expectTitleIncludes": "eCFR Content Versions",
+  "expectMarkdownIncludes": [
+    "1512.4",
+    "Mechanical requirements"
+  ]
+}

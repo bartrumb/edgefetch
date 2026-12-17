@@ -3,6 +3,7 @@
 id: courseleaf
 name: CourseLeaf University Course Catalogs
 category: public-records
+dsl: 2
 description: "Universal extractor for CourseLeaf catalog pages (catalog.<university>.edu/courses/<dept>/ and program pages): course code, title, credits, description, requisites, and grading from div.courseblock. Fingerprint-gated; never calls /ribbit/, which CourseLeaf robots.txt files disallow."
 domains:
   - catalog.unc.edu
@@ -21,5 +22,173 @@ htmlRoutes:
   - id: courseleaf
     match:
       exactSegments: false
-    uses: legacy/courseleaf_courses_html
-    justification: Parses classic .courseblocktitle period-delimited code/title/hours fallback and span.text .label prefix stripping into details[].
+    mode: dsl_v2
+    dslV2:
+      guard: { requireAnyProbe: [ courseleaf, courseblocktitle, detail-code ], rejectNegativeShell: true, requireVars: [ known ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            blocks:
+              css: div.courseblock
+              maxItems: 500
+              keepEmpty: true
+              fields:
+                code: { cssText: [ '.detail-code' ] }
+                title: { cssText: [ '.detail-title' ] }
+                hours: { cssText: [ '.detail-hours' ] }
+                classic: { cssText: [ '.courseblocktitle' ] }
+                desc: { cssText: [ '.courseblockdesc' ] }
+                extra: { cssText: [ '.courseblockextra' ] }
+                extraMd: { cssHtmlToMd: [ '.courseblockextra' ] }
+                spans: { cssAllText: { selector: span.text, limit: 30, join: "\n" } }
+                # catalog.utexas.edu: three plain spans in the title line (code, title, hours) and one block per detail.
+                parts: { cssAllText: { selector: '.courseblocktitle span', limit: 4, join: '|' } }
+                rows: { cssAllText: { selector: div, limit: 20, join: "\n" } }
+                labels: { cssAllText: { selector: span.text .label, limit: 30, join: "\n" } }
+      collections:
+        courses:
+          arrayPath: blocks
+          filter:
+            any:
+              - { all: [ { field: code, op: matches, value: '[^\s.]' }, { field: title, op: matches, value: '[^\s.]' } ] }
+              - { field: parts, op: matches, value: '^[^|]*[0-9][^|]*\|[^|]+\|[0-9][^|]{0,20} (?i:hour|credit|unit)s?$' }
+              - { field: classic, op: matches, value: '^[^.]*[^.\s][^.]*\.[\s.]*[^.\s]|[0-9][0-9A-Za-z/-]*[\s\x{00A0}]+\([^()]*\)[\s\x{00A0}]+\S' }
+      vars:
+        headingText: { cssText: [ h1.page-title, '#page-title', h1 ], steps: [ { op: plainField, maxChars: 200 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: regex, mode: capture, pattern: '^[^<]+' }, { op: plainField, maxChars: 200 } ] }
+        title: { coalesceVars: [ headingText, pageTitle ], default: Course Catalog }
+        total: { lenOf: blocks }
+        known: { lenOf: courses, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        shown: { coalesceVars: [ known ], steps: [ { op: math, fn: min, args: [ '.', '300' ] } ] }
+        hostCode: { whenVars: [ host ], template: '(`{host}`)', markdownFormatted: true }
+      emit:
+        titleTemplate: '{title}'
+        bullets: [ { label: Catalog, template: 'CourseLeaf {hostCode}' }, { label: Courses, template: '{shown}' } ]
+        sections:
+          - arrayPath: courses
+            limit: 300
+            requireItemVar: both
+            itemVars:
+              # The classic title line in one form, "code|title|credits", from "ACCT 2010. Title. 3 Credit Hours." or "CSCI 1300 (4) Title".
+              line:
+                paths: [ classic ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '\x{00A0}', to: ' ' }
+                  - { op: plainField, maxChars: 300 }
+                  - { op: replaceLiteral, from: '|', to: / }
+                  - op: regex
+                    mode: replace
+                    pattern: '^([A-Za-z&/ -]{2,12}\s?[0-9][0-9A-Za-z/-]*)\s+\(([^()]*)\)\s+(\S.*)$'
+                    to: '${1}|${3}|${2}'
+                  - op: regex
+                    mode: replace
+                    pattern: '^([^.|]+)\.\s*([^|]+?)\.\s+([^.|]*[0-9][^.|]*(?:\.[0-9][^.|]*)*)\.?\s*$'
+                    to: '${1}|${2}|${3}'
+                  - { op: regex, mode: replace, pattern: '^([^.|]+)\.\s*([^.|]*[^.\s|][^.|]*)(?:\.\s*([^|]*?))?\.?\s*$', to: '${1}|${2}|${3}' }
+                  - { op: regex, pattern: '^[^|]*\S[^|]*\|\s*\S' }
+              split: { paths: [ parts ], steps: [ { op: regex, pattern: '^[^|]*[0-9][^|]*\|[^|]+\|[0-9][^|]{0,20} (?i:hour|credit|unit)s?$' } ] }
+              codeSplit: { coalesceVars: [ split ], steps: [ { op: split, sep: '|', index: 0 }, { op: plainField, maxChars: 80 } ] }
+              nameSplit: { coalesceVars: [ split ], steps: [ { op: split, sep: '|', index: 1 }, { op: plainField, maxChars: 240 } ] }
+              hoursSplit: { coalesceVars: [ split ], steps: [ { op: split, sep: '|', index: 2 }, { op: plainField, maxChars: 60 } ] }
+              splitRows: { whenVars: [ split ], paths: [ rows ] }
+              splitAbout:
+                regexSplit: { template: '{splitRows}', pattern: "\n", limit: 40 }
+                each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 2000 }, { op: when, when: { op: matches, value: '^(?:[A-Z][A-Za-z/ -]{2,30}:|\(TCCN|.{0,39}$)', not: true } } ] }
+                limit: 1
+                join: "\n"
+              splitLines:
+                regexSplit: { template: '{splitRows}', pattern: "\n", limit: 40 }
+                each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 680 }, { op: regex, pattern: '^[A-Z][A-Za-z/ -]{2,30}: ?\S' }, { op: regex, mode: replace, pattern: '[.\s]+$', to: '' } ] }
+                join: "\n"
+              codeSpan:
+                paths: [ code ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '\x{00A0}', to: ' ' }
+                  - { op: plainField, maxChars: 40 }
+                  - { op: regex, mode: replace, pattern: '[.\s]+$', to: '' }
+              codeLine:
+                coalesceVars: [ line ]
+                steps:
+                  - { op: regex, mode: capture, pattern: '^[^|]+' }
+                  - { op: regex, mode: replace, pattern: '[.\s]+$', to: '' }
+                  - { op: plainField, maxChars: 40 }
+              cno: { coalesceVars: [ codeSplit, codeSpan, codeLine ] }
+              nameSpan:
+                paths: [ title ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '\x{00A0}', to: ' ' }
+                  - { op: plainField, maxChars: 240 }
+                  - { op: regex, mode: replace, pattern: '[.\s]+$', to: '' }
+              nameLine:
+                coalesceVars: [ line ]
+                steps: [ { op: regex, mode: capture, pattern: '^[^|]*\|([^|]*)', group: 1 }, { op: plainField, maxChars: 240 } ]
+              name: { coalesceVars: [ nameSplit, nameSpan, nameLine ] }
+              hoursSpan:
+                paths: [ hours ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '\x{00A0}', to: ' ' }
+                  - { op: plainField, maxChars: 60 }
+                  - { op: regex, mode: replace, pattern: '[.\s]+$', to: '' }
+              hoursLine:
+                coalesceVars: [ line ]
+                steps: [ { op: regex, mode: capture, pattern: '^[^|]*\|[^|]*\|(.*)$', group: 1 }, { op: plainField, maxChars: 60 } ]
+              credits: { coalesceVars: [ hoursSplit, hoursSpan, hoursLine ] }
+              aboutBlock: { paths: [ desc, extra ], steps: [ { op: plainField, maxChars: 2000 } ] }
+              about: { coalesceVars: [ splitAbout, aboutBlock ] }
+              spanText: { paths: [ spans ] }
+              labelText: { paths: [ labels ] }
+              extraText: { paths: [ extraMd ] }
+              descText: { paths: [ desc ] }
+              spanLines:
+                regexSplit: { template: '{spanText}', pattern: "\n", limit: 40 }
+                eachVars: { label: { paths: [ _value ], steps: [ { op: regex, mode: capture, pattern: '^\s*([^:]{1,80}?)\s*:', group: 1 } ] } }
+                each:
+                  paths: [ _value ]
+                  steps:
+                    - { op: when, when: { var: label, op: exists } }
+                    - { op: when, when: { var: labelText, op: contains, valueVar: label } }
+                    - { op: plainField, maxChars: 680 }
+                    - { op: regex, pattern: ':\s*[^.\s]' }
+                    - { op: regex, mode: replace, pattern: '^([^:]{1,80}?)\s*:\s*', to: '${1}: ' }
+                    - { op: regex, mode: replace, pattern: '[.\s]+$', to: '' }
+                join: "\n"
+              extraLines:
+                regexSplit: { template: '{extraText}', pattern: '\n+', limit: 40 }
+                each:
+                  paths: [ _value ]
+                  steps:
+                    - { op: when, when: { var: descText, op: exists } }
+                    - { op: regex, mode: replace, pattern: '\[([^\]]*)\]\([^)]*\)', to: '${1}' }
+                    - { op: replaceLiteral, from: '**', to: '' }
+                    - { op: plainField, maxChars: 680 }
+                    - { op: regex, mode: replace, pattern: '^([^:]{1,80}?)\s*:\s*', to: '${1}: ' }
+                    - { op: regex, mode: replace, pattern: '[.\s]+$', to: '' }
+                join: "\n"
+              details: { template: "{spanLines}\n{extraLines}\n{splitLines}", steps: [ { op: trim } ] }
+              requisites:
+                coalesceVars: [ details ]
+                steps: [ { op: regex, mode: capture, pattern: '(?im)^(?:requisite|prereq|pre/coreq)[^:\n]*: (.+)$', group: 1 } ]
+              grading: { coalesceVars: [ details ], steps: [ { op: regex, mode: capture, pattern: '(?im)^grading[^:\n]*: (.+)$', group: 1 } ] }
+              creditsLine: { whenVars: [ credits ], template: "- **Credits**: {credits}\n", steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+              requisitesLine: { whenVars: [ requisites ], template: "- **Requisites**: {requisites}\n", steps: [ { op: when, when: { var: splitLines, op: exists, not: true } }, { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+              gradingLine: { whenVars: [ grading ], template: "- **Grading**: {grading}\n", steps: [ { op: when, when: { var: splitLines, op: exists, not: true } }, { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+              splitBullets:
+                whenVars: [ splitLines ]
+                template: "{splitLines}"
+                steps:
+                  - { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }
+                  - { op: replaceLiteral, from: '\](', to: '\]\(' }
+                  - { op: regex, mode: replace, pattern: '(?m)^([^:\n]+):', to: '- **${1}**:' }
+                markdownFormatted: true
+              both: { whenVars: [ cno, name ], literal: '1' }
+            itemBlockTemplate: "## {cno} \u2014 {name}\n\n{creditsLine}{requisitesLine}{gradingLine}{splitBullets}\n\n{about}"
+            recordTypes:
+              code: { type: string, template: '{cno}' }
+              title: { type: string, template: '{name}' }
+              credits: { type: string, template: '{credits}' }
+              description: { type: string, template: '{about}' }
+              requisites: { type: string, template: '{requisites}' }
+              grading: { type: string, template: '{grading}' }
+              details: { type: array, template: '{details}', sep: "\n" }
+        pagination: { totalVar: total }

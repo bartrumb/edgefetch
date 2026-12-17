@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { hasHtmlSiteAdapterForHost, listRegisteredAdapters, resolveSiteExtractorTwin } from '../src/extractors/registry';
 import {
   backfillProductFromRecord,
@@ -12,6 +12,7 @@ import {
   extractHtmlDocument,
   isTrustedTwinRedirectUrl,
 } from '../src/scrape';
+import { executeExtractCall } from '../src/search-index';
 import { MAX_WASM_INPUT_BYTES, resetIsolateBudgetForTests } from '../src/wasm-bridge';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
@@ -70,9 +71,9 @@ test('M3-1: All M3 adapters registered, maxBytes bounded <= 4 MiB, telemetry all
   const byId = new Map(all.map((a) => [a.id, a]));
   for (const id of expectedIds) {
     assert.ok(byId.has(id), `missing M3 adapter ${id} in listRegisteredAdapters()`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `missing M3 adapter ${id} in KNOWN_TELEMETRY_ADAPTER_IDS`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `missing M3 adapter ${id} in getKnownTelemetryAdapterIds()`);
   }
-  assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 75);
+  assert.ok(getDeclarativeSiteAdapters().length >= 75);
   assert.equal(existsSync(resolve(process.cwd(), '{})')), false, 'stray 0-byte hub/{}) must be deleted');
 });
 
@@ -263,7 +264,7 @@ test('M3-4 (Item #3): xenforo-thread extracts posts/authors/timestamps/quotes wi
   assert.equal(res.body.detected?.adapter, 'xenforo-thread');
   const md = String(res.body.markdown ?? '');
   assert.ok(md.includes('Original Post — TorqueRider'));
-  assert.ok(md.includes('> **TorqueRider said:**'));
+  assert.ok(md.includes('> TorqueRider said:'));
   assert.equal(md.includes('Click to expand...'), false);
   assert.equal(md.includes('Hidden signature footer'), false);
   assert.equal(md.includes('Sidebar Ads'), false);
@@ -401,6 +402,34 @@ test('M3-6 (Item #5): bigcommerce-store Stencil BCData + /xmlsitemap.php twin + 
   // 3. Declared BigCommerce domains request HTML instead of origin text/markdown
   assert.equal(hasHtmlSiteAdapterForHost('https://ascolour.com/classic-organic-tee-5026g/'), true);
   assert.equal(hasHtmlSiteAdapterForHost('https://demo.mybigcommerce.com/helmet-1/'), true);
+
+  // 4. `extract` does the same: the store answers Markdown unless the request asks for HTML.
+  const extractSeat = async (url: string, headers?: Record<string, string>) => {
+    const accepts: string[] = [];
+    const out = await executeExtractCall({
+      payload: { urls: [url], noCache: true, ephemeral: true, ...(headers ? { headers } : {}) },
+      env: {},
+      selfHost: 'hub.test.local',
+      executeHubFetch: async (_target, rawBody) => {
+        const req = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string; accept?: string }> }).requests[0]!;
+        accepts.push(req.accept ?? '');
+        const html = (req.accept ?? '').startsWith('text/html');
+        const reply = okFetchReply(req.url, html ? 'text/html' : 'text/markdown', html ? bcHtml : '# Sign in\n\nEmail Address');
+        const parsed = JSON.parse(reply.bodyText) as { results: Array<Record<string, unknown>> };
+        parsed.results[0]!.id = req.id;
+        return { ...reply, bodyText: JSON.stringify(parsed) };
+      },
+    });
+    assert.equal(out.status, 200);
+    return { accepts, result: (out.body.results as Array<Record<string, unknown>>)[0]! };
+  };
+  const ext = await extractSeat('https://demo.mybigcommerce.com/carbon-seatpost/');
+  assert.match(ext.accepts[0]!, /^text\/html/);
+  assert.match(JSON.stringify(ext.result), /BC-900/);
+  assert.doesNotMatch(JSON.stringify(ext.result), /Sign in/);
+  // A host without an HTML adapter, and a caller's own Accept header, are left alone.
+  assert.equal((await extractSeat('https://plain.example.com/a/')).accepts[0], '');
+  assert.equal((await extractSeat('https://demo.mybigcommerce.com/b/', { Accept: 'text/plain' })).accepts[0], '');
 });
 
 test('M3-7 (Item #6): sfcc-demandware structural detection, Product-Variation twin, and 403 fail-open to geometry HTML', async () => {
@@ -833,7 +862,7 @@ test('M3-14: Declarative twinFetchUrl forwarding & custom-domain WooCommerce red
 
   const noopHtmlToMd = (frag: string) => ({ markdown: frag, links: [] });
 
-  // 1. *.myshopify.com/collections/ebikes forwards resolved.fetchUrl (?limit=50) into formatCommerceTwinDoc
+  // 1. *.myshopify.com/collections/ebikes forwards resolved.fetchUrl (?limit=50) into the Go commerce twin formatter (manifest_format_twin)
   const shopColUrl = 'https://acme.myshopify.com/collections/ebikes';
   const twin = resolveSiteExtractorTwin(shopColUrl);
   assert.ok(twin);

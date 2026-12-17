@@ -1,0 +1,21 @@
+{
+  "adapterId": "steam-store",
+  "mode": "twin",
+  "inputUrl": "https://store.steampowered.com/api/appdetails?appids=440",
+  "expectedFetchUrl": "https://store.steampowered.com/api/appdetails?appids=440",
+  "mockPayload": "{\"440\":{\"success\":true,\"data\":{\"type\":\"game\",\"name\":\"Example Fortress [Classic]\",\"is_free\":true,\"short_description\":\"A *sample* team game.\\nSecond line with [brackets] and <b>tags</b> & entities &amp; more.\",\"developers\":[\"Demo Studio\",\"\",\"Demo Studio\",\"Placeholder Works\"],\"publishers\":[\"Demo Studio\"],\"genres\":[{\"id\":\"1\",\"description\":\"Action\"},{\"id\":\"37\",\"description\":\"Free to Play\"},{\"id\":\"1\",\"description\":\"Action\"},{\"id\":\"99\"}],\"release_date\":{\"coming_soon\":true,\"date\":\"To be announced\"}}}}",
+  "expectTitleIncludes": "Example Fortress",
+  "expectMarkdownIncludes": [
+    "440",
+    "Free",
+    "Demo Studio, Placeholder Works",
+    "Action, Free to Play"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-403-appdetails-false",
+      "status": 403,
+      "payload": "{\"440\":{\"success\":false}}"
+    }
+  ]
+}

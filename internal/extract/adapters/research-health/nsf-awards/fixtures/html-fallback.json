@@ -1,0 +1,33 @@
+{
+  "adapterId": "nsf-awards",
+  "mode": "html",
+  "inputUrl": "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>NSF Award #2535346</title></head><body><main><h1 class=\"award-title\">CAREER: Formal Verification of Distributed Edge Storage Systems</h1><div class=\"award-abstract\">This award develops compositional refinement proofs and fault-injection model checking for geo-replicated storage protocols under partial network partitions.</div></main></body></html>",
+  "expectTitleIncludes": "Formal Verification of Distributed Edge Storage Systems",
+  "expectMarkdownIncludes": [
+    "Formal Verification",
+    "compositional refinement proofs"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on www.nsf.gov.</noscript></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "adapterId": "musicbrainz-coverart",
+  "mode": "html",
+  "inputUrl": "https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+  "mockPayload": "<!doctype html><!-- Synthetic fixture written by hand from the public page structure of MusicBrainz; not a saved live page. --><html lang=\"en\"><head><title>Release “Dummy” by Portishead - MusicBrainz</title></head><body><div id=\"page\"><div class=\"releaseheader\"><h1><a href=\"/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd\"><bdi>Dummy</bdi></a></h1><p class=\"subheader\"><span class=\"prefix\">~</span> Release by <a href=\"/artist/8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11\"><bdi>Portishead</bdi></a></p></div><div id=\"content\"><h2 class=\"tracklist\">Tracklist</h2><table class=\"tbl medium\"><thead><tr><th colspan=\"4\"><a class=\"expand-medium\">CD 1</a></th></tr></thead><tbody><tr class=\"subh\"><th class=\"pos t\">#</th><th>Title</th><th class=\"rating c\">Rating</th><th class=\"treleases\">Length</th></tr><tr class=\"odd\"><td class=\"pos t\">1</td><td><a href=\"/recording/1\"><bdi>Mysterons</bdi></a></td><td class=\"rating c\">4.2</td><td class=\"treleases\">5:02</td></tr><tr class=\"even\"><td class=\"pos t\">2</td><td><a href=\"/recording/2\"><bdi>Sour Times</bdi></a></td><td class=\"rating c\"></td><td class=\"treleases\">4:11</td></tr></tbody></table></div></div></body></html>",
+  "expectTitleIncludes": "Dummy",
+  "expectMarkdownIncludes": [
+    "- **Details**: Release by Portishead",
+    "## Tracklist\n\n| CD 1 | | | |\n| --- | --- | --- | --- |\n| # | Title | Rating | Length |",
+    "| 1 | [Mysterons](https://musicbrainz.org/recording/1) | 4.2 | 5:02 |",
+    "| 2 | [Sour Times](https://musicbrainz.org/recording/2) | | 4:11 |"
+  ]
+}

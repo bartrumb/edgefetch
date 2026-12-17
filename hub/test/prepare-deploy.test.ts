@@ -102,4 +102,11 @@ test('prepare-deploy fetches hub release assets only when signature and SHA-256 
     server.close();
     rmSync(work, { recursive: true, force: true });
   }
+  // The dozen fetch() calls above make V8 tier up undici's WebAssembly HTTP parser on a background thread. On Windows,
+  // --test-force-exit exiting while that tier-up is still posting its result aborts the process with
+  // `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c` after every test passed (39 of 40
+  // standalone runs on Node 24; never with --liftoff-only or --no-liftoff, never after a 100 ms pause). Give it time.
+  if (process.platform === 'win32') {
+    await new Promise((r) => setTimeout(r, 250));
+  }
 });

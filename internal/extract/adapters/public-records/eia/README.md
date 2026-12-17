@@ -5,7 +5,7 @@ U.S. Energy Information Administration Open Data v2 JSON API adapter with eia.go
 
 - **ID:** `eia`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `eia.gov`, `www.eia.gov`, `api.eia.gov`
 
@@ -19,12 +19,17 @@ U.S. Energy Information Administration Open Data v2 JSON API adapter with eia.go
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `eia` | hosts: `api.eia.gov`, prefix: `/v2/` | `legacy/eia_json` ([wave2cEconFormatEiaJSON](../../../wave2c_econ.go#L638-L810)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dynamically selects and sorts up to 6 arbitrary observation column keys from response.data[0] in wave2cEconFormatEiaJSON. |
-| `html` | `eia` | hosts: `eia.gov, www.eia.gov` | `legacy/eia_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1239-L1300)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests EIA v2 API twin); shares compact wave2cEconExtractSpaGuardedHTML fallback helper. |
+| `twin` | `eia` | hosts: `api.eia.gov`, prefix: `/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `eia` | hosts: `eia.gov, www.eia.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/data-slug-and-extra-cols.json`](./fixtures/data-slug-and-extra-cols.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/gasdiesel-price-tables.json`](./fixtures/gasdiesel-price-tables.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/opendata-logo-h1.json`](./fixtures/opendata-logo-h1.json)
+- [`fixtures/routes-list.json`](./fixtures/routes-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- eia

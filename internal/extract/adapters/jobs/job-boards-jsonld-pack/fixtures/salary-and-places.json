@@ -1,0 +1,20 @@
+{
+  "adapterId": "job-boards-jsonld-pack",
+  "mode": "html",
+  "inputUrl": "https://www.reed.co.uk/jobs/night-nurse/57550000",
+  "mockPayload": "<!doctype html><html><head><title>Night Nurse in Leeds</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org/\", \"@type\": \"JobPosting\", \"title\": \"Night Nurse\", \"description\": \" <p><b>About the role</b></p> <p>You look after <strong>two wards</strong>.</p> <ul> <li>Write the rota</li> <li>Train new staff</li> </ul> <p>Read <a href=\\\"https://www.example.org/benefits\\\">our benefits</a>.</p>\", \"identifier\": {\"@type\": \"PropertyValue\", \"name\": \"Example Care\", \"value\": 57550000}, \"datePosted\": \"2026-11-10T11:12:04.000Z\", \"validThrough\": \"2026-12-22T23:55:00.000Z\", \"employmentType\": [\"FULL_TIME\", \"PART_TIME\"], \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Example Care\"}, \"jobLocation\": [{\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Leeds\", \"addressRegion\": \"Yorkshire\", \"addressCountry\": \"GB\"}}, {\"@type\": \"Place\", \"address\": [{\"@type\": \"PostalAddress\", \"addressLocality\": \"York\", \"addressCountry\": \"GB\"}]}], \"jobLocationType\": \"TELECOMMUTE\", \"baseSalary\": {\"@type\": \"MonetaryAmount\", \"currency\": \"GBP\", \"value\": {\"@type\": \"QuantitativeValue\", \"minValue\": 38000, \"maxValue\": 56000, \"unitText\": \"YEAR\"}}}</script></head><body><main><h1>Night Nurse</h1></main></body></html>",
+  "expectTitleIncludes": "Night Nurse — Example Care",
+  "expectMarkdownIncludes": [
+    "**Location**: Leeds, Yorkshire, GB; York, GB; Remote",
+    "**Salary**: GBP 38000–56000 per year",
+    "- Write the rota",
+    "[our benefits](https://www.example.org/benefits)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AMD Ryzen 7 7800X3D Raphael AM5 4.2GHz 8-Core Boxed Processor",
+      "description": "8-core desktop processor with 3D V-Cache technology for Socket AM5.",
+      "markdown": "# AMD Ryzen 7 7800X3D Raphael AM5 4.2GHz 8-Core Boxed Processor\n\n- **Brand**: AMD\n- **SKU**: `682542`\n- **MPN**: `1000001922`\n- **GTIN**: `730143314930`\n- **Price**: 389.99 USD\n- **Availability**: InStock\n\n8-core desktop processor with 3D V-Cache technology for Socket AM5.",
+      "links": [
+        "https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d-raphael-am5-42ghz-8-core-boxed-processor-heatsink-not-included"
+      ],
+      "records": [
+        {
+          "availability": "InStock",
+          "brand": "AMD",
+          "currency": "USD",
+          "gtin": "730143314930",
+          "mpn": "1000001922",
+          "name": "AMD Ryzen 7 7800X3D Raphael AM5 4.2GHz 8-Core Boxed Processor",
+          "price": "389.99",
+          "sku": "682542",
+          "source": "electronics-retail-specs",
+          "type": "product",
+          "url": "https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d-raphael-am5-42ghz-8-core-boxed-processor-heatsink-not-included"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-cloudflare",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

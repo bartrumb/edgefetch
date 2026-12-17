@@ -5,7 +5,7 @@ USPS Addresses v3 API for address standardization, city/state, and ZIP lookup (U
 
 - **ID:** `usps-addresses`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `apis.usps.com`, `apis-tem.usps.com`, `developers.usps.com`
 
@@ -18,12 +18,15 @@ USPS Addresses v3 API for address standardization, city/state, and ZIP lookup (U
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usps-addresses` | prefix: `/addresses/v3/address` \| prefix: `/addresses/v3/city-state` \| prefix: `/addresses/v3/zipcode` | `legacy/usps_addresses_json` ([wave3K2FormatUSPSAddressesJSON](../../../wave3_regulators_health.go#L2209-L2280)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires USPS OAuth bearer token and preserves exact multi-part street/secondary spacing in USPS v3 address titles. |
-| `html` | `usps-addresses` | hosts: `developers.usps.com` | `legacy/usps_docs_html` ([wave3K2ExtractPortalDocsHTML](../../../wave3_regulators_health.go#L68-L87)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests USPS v3 API twin); shares wave3K2ExtractPortalDocsHTML fallback helper. |
+| `twin` | `usps-addresses` | prefix: `/addresses/v3/address` \| prefix: `/addresses/v3/city-state` \| prefix: `/addresses/v3/zipcode` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `usps-addresses` | hosts: `developers.usps.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/address-secondary.json`](./fixtures/address-secondary.json)
+- [`fixtures/city-state.json`](./fixtures/city-state.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/developer-portal-html.json`](./fixtures/developer-portal-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- usps-addresses

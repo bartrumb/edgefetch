@@ -3,7 +3,7 @@
 id: trade-gov-csl
 name: Trade.gov Consolidated Screening List
 category: public-records
-description: "Official keyed Trade.gov Consolidated Screening List (CSL) API adapter (TRADE_GOV_CSL_API_KEY via subscription-key header) with HTML fallback on www.trade.gov."
+description: Official keyed Trade.gov Consolidated Screening List (CSL) API adapter (TRADE_GOV_CSL_API_KEY via subscription-key header) with HTML fallback on www.trade.gov.
 domains:
   - data.trade.gov
   - api.trade.gov
@@ -11,9 +11,8 @@ domains:
   - trade.gov
 auth_mode: key
 exampleUrls:
-  - "https://data.trade.gov/consolidated_screening_list/v1/search?q=huawei"
-  - "https://www.trade.gov/consolidated-screening-list"
-
+  - https://data.trade.gov/consolidated_screening_list/v1/search?q=huawei
+  - https://www.trade.gov/consolidated-screening-list
 routes:
   - match:
       hosts:
@@ -26,9 +25,370 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/trade_gov_csl_json
-    justification: "Emits typed string-slice programs[], addresses[], and alt_names[] on Consolidated Screening List entries."
-
+    dslV2:
+      source:
+        kind: json
+      guard:
+        requireWhen:
+          - field: results
+            fieldTypes:
+              - array
+            op: lenGte
+            num: 1
+        rejectWhen:
+          - field: err
+            fieldTypes:
+              - string
+              - number
+              - bool
+              - array
+              - object
+            op: lenGte
+            num: 0
+          - any:
+              - field: WebServiceError
+                op: truthy
+                fieldTypes:
+                  - string
+                  - bool
+              - field: WebServiceError
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+                  - object
+          - field: status
+            fieldTypes:
+              - string
+            op: matches
+            value: (?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+          - all:
+              - op: lenLte
+                num: 4
+              - any:
+                  - fields:
+                      - message
+                      - detail
+                      - Message
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                    op: matches
+                    value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)
+        rejectStrictJsonError: true
+      vars:
+        arrLen:
+          lenOf: results
+          pathTypes:
+            - array
+        totRaw:
+          paths:
+            - total
+          pathTypes:
+            - number
+            - string
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: toInt
+              mode: truncate
+            - op: when
+              when:
+                op: gt
+                num: 0
+        totBase:
+          coalesceVars:
+            - totRaw
+            - arrLen
+        totalCount:
+          coalesceVars:
+            - totBase
+          steps:
+            - op: math
+              fn: max
+              args:
+                - .
+                - "{arrLen}"
+            - op: toInt
+              mode: truncate
+        qParam:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^[^?#]*\?(?:[^#]*&)?q=([^&#]*)
+            - op: urlDecode
+            - op: plainField
+              maxChars: 80
+        nmParam:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^[^?#]*\?(?:[^#]*&)?name=([^&#]*)
+            - op: urlDecode
+            - op: plainField
+              maxChars: 80
+        searchTerm:
+          coalesceVars:
+            - qParam
+            - nmParam
+      emit:
+        titleTemplate: "Trade.gov CSL Search: {searchTerm}"
+        titleWhenVar: searchTerm
+        titleFallbackTemplate: Trade.gov Consolidated Screening List
+        bullets:
+          - label: Returned
+            template: "{_returned} of {_total} matching entities"
+        sections:
+          - heading: Screening Matches
+            arrayPath: results
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: rowOk
+            failIfEmptyRows: true
+            keepEmptyRecordFields: true
+            collectLinkVars:
+              - srcUrl
+            itemVars:
+              name:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              src:
+                paths:
+                  - source
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              entType:
+                paths:
+                  - type
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              en1:
+                paths:
+                  - entity_number
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              en2:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              entNum:
+                coalesceVars:
+                  - en1
+                  - en2
+              rowOk:
+                coalesceVars:
+                  - name
+                  - entNum
+              progCsv:
+                paths:
+                  - programs
+                pathTypes:
+                  - array
+                join: ", "
+                limit: 4
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+              progLines:
+                paths:
+                  - programs
+                pathTypes:
+                  - array
+                join: |+
+                  
+                limit: 4
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+              altLines:
+                paths:
+                  - alt_names
+                pathTypes:
+                  - array
+                join: |+
+                  
+                limit: 4
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+              ctryRawLines:
+                paths:
+                  - addresses
+                pathTypes:
+                  - array
+                join: |+
+                  
+                each:
+                  paths:
+                    - country
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+              ctryList:
+                coalesceVars:
+                  - ctryRawLines
+                steps:
+                  - op: regex
+                    mode: findAll
+                    pattern: "[^\\n]+"
+                    dedupe: true
+              ctryCsv:
+                coalesceVars:
+                  - ctryRawLines
+                steps:
+                  - op: regex
+                    mode: findAll
+                    pattern: "[^\\n]+"
+                    dedupe: true
+                  - op: join
+                    sep: ", "
+              ctryLines:
+                coalesceVars:
+                  - ctryRawLines
+                steps:
+                  - op: regex
+                    mode: findAll
+                    pattern: "[^\\n]+"
+                    dedupe: true
+                  - op: join
+                    sep: |+
+                      
+              u1:
+                paths:
+                  - source_information_url
+                pathTypes:
+                  - string
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)$
+                    to: ${1}/
+              u2:
+                paths:
+                  - source_list_url
+                pathTypes:
+                  - string
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)$
+                    to: ${1}/
+              srcUrl:
+                coalesceVars:
+                  - u1
+                  - u2
+            columns:
+              - header: Name
+                template: "{name}"
+              - header: List Source
+                template: "{src}"
+              - header: Type
+                template: "{entType}"
+              - header: Programs
+                template: "{progCsv}"
+              - header: Country
+                template: "{ctryCsv}"
+              - header: ID
+                template: "{entNum}"
+            recordFields:
+              source: trade-gov-csl
+              name: "{name}"
+              listSource: "{src}"
+              type: "{entType}"
+              id: "{entNum}"
+              programs: "{progLines}"
+              altNames: "{altLines}"
+              countries: "{ctryLines}"
+              url: "{srcUrl}"
+            recordTypes:
+              listSource:
+                omitEmpty: true
+              type:
+                omitEmpty: true
+              id:
+                omitEmpty: true
+              programs:
+                type: array
+                sep: |+
+                  
+                omitEmpty: true
+              altNames:
+                type: array
+                sep: |+
+                  
+                omitEmpty: true
+              countries:
+                type: array
+                sep: |+
+                  
+                omitEmpty: true
+              url:
+                omitEmpty: true
+        pagination:
+          totalVar: totalCount
+          cursorMode: offset
 htmlRoutes:
   - id: trade-gov-csl
     match:
@@ -36,5 +396,354 @@ htmlRoutes:
         - www.trade.gov
         - trade.gov
       exactSegments: false
-    uses: legacy/trade_gov_csl_html
-    justification: Twin-primary adapter (default.json tests Trade.gov CSL JSON twin); shares wave3TradeExtractScreeningPortalHTML fallback helper.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - missing_key.html
+          - security parameters are missing
+          - missing subscription key
+          - invalid subscription key
+          - <hts-root></hts-root>
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - ruling not found
+          - invalid key
+        genericTitles:
+          - search
+          - menu
+          - navigation
+          - harmonized tariff schedule
+          - customs rulings online search system (cross)
+          - usa trade online
+        requireVars:
+          - pfOk
+          - urlChk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+          selectAll:
+            pMain:
+              css: main p, article p, .field--name-body p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            anchors:
+              css: a[href]
+              maxItems: 500
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        cMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        cAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        paraRows:
+          arrayPaths:
+            - cMain
+            - cAll
+          limit: 10
+        nonEmptyGrid:
+          arrayPath: grid
+          filter:
+            all:
+              - fields:
+                  - col0
+                  - col1
+                  - col2
+                  - col3
+                  - col4
+                  - col5
+                op: truthy
+          limit: 26
+        validAnchors:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: text
+                op: truthy
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 24
+        matchedAnchors:
+          arrayPath: validAnchors
+          filter:
+            all:
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (consolidated|csl|\.(?:csv|tsv|json)$)
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                ignoreCase: true
+                not: true
+                value: missing_key.html
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: trade\.gov
+              then: "1"
+              else: ""
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(trade\.gov|consolidated screening list|international trade administration)
+        pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tTag:
+          cssText:
+            - title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+            - tTag
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - "406"
+                - forbidden
+                - ruling not found
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                not: true
+                value: invalid key
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+            - dc.description
+          trim: true
+          sliceMax: 600
+        paras:
+          format: plain_text
+          paths:
+            - paraRows
+          each:
+            paths:
+              - text
+            trim: true
+            sliceMax: 800
+          join: |+
+            
+
+        hasTable:
+          lenOf: nonEmptyGrid
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              then: "1"
+              else: ""
+        matchedLinks:
+          paths:
+            - validAnchors
+          dedupe: {}
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  value: (consolidated|csl|\.(?:csv|tsv|json)$)
+                else: ""
+            requireHttps: true
+        hasContent:
+          coalesceVars:
+            - desc
+            - hasTable
+            - paras
+            - matchedLinks
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - heading: Screening Resources
+            arrayPath: matchedAnchors
+            limit: 8
+            itemVars:
+              lText:
+                paths:
+                  - text
+                trim: true
+                sliceMax: 140
+              lUrl:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      value: (consolidated|csl|\.(?:csv|tsv|json)$)
+                    else: ""
+                requireHttps: true
+            requireItemVar: lUrl
+            itemTemplate: "[{lText}]({lUrl})"
+            listStyle: bullet
+          - arrayPath: grid
+            whenVar: hasTable
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              emptyValue: ""
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - textVar: paras
+            whenVar: paras
+        linksVars:
+          - pageUrl
+          - matchedLinks
+        recordFields:
+          source: trade-gov-csl
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+dsl: 2

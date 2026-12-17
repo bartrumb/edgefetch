@@ -3,6 +3,7 @@ package dsl
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"strconv"
@@ -16,6 +17,12 @@ type stage1Result struct {
 	usedFindIn   bool
 	htmlCtx      *htmlReadContext
 	directDoc    *Document // populated by specialized XML/text/preset readers that emit directly
+	varLinks     []string  // links from top-level `collectLinks` vars' HTML-to-Markdown conversion, in order
+	// fragOrderedKeys holds the source order of `kv` table and `dlKv` outputs of `source.json.htmlFragments`.
+	fragOrderedKeys map[string][]string
+	// delimitedInto and delimitedColOrder preserve CSV/TSV column order for `autoColumns.order: document` and `kvTable`.
+	delimitedInto     string
+	delimitedColOrder []string
 }
 
 // capJSONArraysAndCheckLimitsLinear verifies max nesting depth and (when maxKeys > 0) max object key count
@@ -182,7 +189,7 @@ func extractInertiaDataPageBytes(rawHTML string) ([]byte, bool) {
 	return []byte(unesc), true
 }
 
-func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*stage1Result, bool, bool) {
+func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool, bool) {
 	var js JSONSourceSpec
 	if spec != nil {
 		js = *spec
@@ -197,7 +204,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*s
 			return nil, false, false
 		}
 		rawBytes = jb
-		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 	case "script_id":
 		if js.ScriptID == "" {
 			return nil, false, false
@@ -210,7 +217,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*s
 			return nil, false, false
 		}
 		rawBytes = []byte(strings.TrimPrefix(strings.TrimSpace(inner), "\ufeff"))
-		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 	case "data_attr":
 		if js.DataAttr == "" || indexFoldASCII(input.Body, strings.ToLower(js.DataAttr)) < 0 {
 			return nil, false, false
@@ -230,14 +237,14 @@ func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*s
 			return nil, false, false
 		}
 		rawBytes = []byte(strings.TrimPrefix(strings.TrimSpace(html.UnescapeString(rawAttr)), "\ufeff"))
-		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 	case "xssi":
 		if vc != nil && (strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(input.Body, "\ufeff")), "])}while(1);") || strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(input.Body, "\ufeff")), ")]}'")) {
 			parsed, rawBytes = vc.getJSONWithRaw()
 			ok = parsed != nil
 		} else {
 			rawBytes = []byte(stripXSSIPrefix(input.Body))
-			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 		}
 	default:
 		if vc != nil {
@@ -245,7 +252,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*s
 			ok = parsed != nil
 		} else {
 			rawBytes = []byte(strings.TrimPrefix(input.Body, "\ufeff"))
-			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 		}
 	}
 
@@ -292,7 +299,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*s
 	}
 
 	if js.ParallelArrays != nil {
-		rows := zipParallelArrays(rootObj, js.ParallelArrays, 0)
+		rows := zipParallelArrays(rootObj, js.ParallelArrays, input.Params, 0)
 		into := js.IntoField
 		if into == "" {
 			into = "items"
@@ -309,12 +316,87 @@ func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*s
 		rootObj = cloned
 	}
 
+	if len(js.ResolveRefs) > 0 {
+		rootObj = applyResolveRefs(rootObj, js.ResolveRefs)
+	}
+
+	if len(js.ParseJSONFields) > 0 {
+		rootObj = applyParseJSONFields(rootObj, js.ParseJSONFields)
+	}
+
+	var fragOrderedKeys map[string][]string
+	if len(js.HTMLFragments) > 0 {
+		fragOrderedKeys = make(map[string][]string)
+		rootObj = applyHTMLFragments(rootObj, js.HTMLFragments, input, opts, fragOrderedKeys)
+	}
+
 	return &stage1Result{
-		rootObj:      rootObj,
-		rawJSONBytes: rawBytes,
-		unwrappedArr: unwrappedArray,
-		usedFindIn:   usedFindIn,
+		rootObj:         rootObj,
+		rawJSONBytes:    rawBytes,
+		unwrappedArr:    unwrappedArray,
+		usedFindIn:      usedFindIn,
+		fragOrderedKeys: fragOrderedKeys,
 	}, false, true
+}
+
+// ValidateParseJSONFields checks `source.json.parseJsonFields` and returns "" or the first validation error
+// relative to the spec (`source.json.parseJsonFields[0].path is required`). Mirrored by validateJsonParseJsonFieldsV2
+// in hub/scripts/adapter-schema-and-docs.mjs.
+func ValidateParseJSONFields(fields []ParseJSONFieldSpec) string {
+	const base = "source.json.parseJsonFields"
+	if len(fields) > MaxParseJSONFields {
+		return fmt.Sprintf("%s: at most %d fields", base, MaxParseJSONFields)
+	}
+	seen := make(map[string]bool, len(fields))
+	for i, pf := range fields {
+		ctx := fmt.Sprintf("%s[%d]", base, i)
+		if strings.TrimSpace(pf.Path) == "" {
+			return ctx + ".path is required"
+		}
+		if len(pf.Path) > MaxHTMLFragmentPathLen {
+			return fmt.Sprintf("%s.path must be <= %d chars", ctx, MaxHTMLFragmentPathLen)
+		}
+		if PathHasFanOut(pf.Path) {
+			return ctx + ".path must not fan out ([*])"
+		}
+		if !validHTMLFragmentName(pf.IntoField) {
+			return fmt.Sprintf("%s.intoField: must be an identifier of at most %d chars", ctx, MaxHTMLFragmentNameLen)
+		}
+		if seen[pf.IntoField] {
+			return ctx + ".intoField: duplicate target field"
+		}
+		seen[pf.IntoField] = true
+	}
+	return ""
+}
+
+func applyParseJSONFields(rootObj map[string]any, fields []ParseJSONFieldSpec) map[string]any {
+	cloned := false
+	capFields := minInt(len(fields), MaxParseJSONFields)
+	for i := 0; i < capFields; i++ {
+		pf := fields[i]
+		if pf.Path == "" || pf.IntoField == "" {
+			continue
+		}
+		rawStr, ok := GetByDotPath(rootObj, pf.Path).(string)
+		if !ok || strings.TrimSpace(rawStr) == "" {
+			continue
+		}
+		decoded := ParseEmbeddedJSON(rawStr, MaxParseJSONBytes, MaxParseJSONDepth)
+		if decoded == nil {
+			continue
+		}
+		if !cloned {
+			cp := make(map[string]any, len(rootObj)+capFields)
+			for k, v := range rootObj {
+				cp[k] = v
+			}
+			rootObj = cp
+			cloned = true
+		}
+		rootObj[pf.IntoField] = decoded
+	}
+	return rootObj
 }
 
 func evalFindInArray(rootObj map[string]any, fia *FindInArraySpec, params map[string]string) (matched map[string]any, tryFallback bool, ok bool) {
@@ -365,7 +447,7 @@ func evalFindInArray(rootObj map[string]any, fia *FindInArraySpec, params map[st
 }
 
 // zipParallelArrays zips parallel column arrays under BasePath into `[]map[string]any` (`maxItems <= 2000`).
-func zipParallelArrays(rootObj map[string]any, pa *ParallelArraysSpec, sectionLimit int) []map[string]any {
+func zipParallelArrays(rootObj map[string]any, pa *ParallelArraysSpec, params map[string]string, sectionLimit int) []map[string]any {
 	if pa == nil || len(pa.Fields) == 0 {
 		return nil
 	}
@@ -387,9 +469,16 @@ func zipParallelArrays(rootObj map[string]any, pa *ParallelArraysSpec, sectionLi
 			}
 		}
 	}
+	wantPrefix := ""
+	if pa.PrefixFilter != nil {
+		wantPrefix = strings.ToLower(strings.TrimSpace(params[pa.PrefixFilter.Param]))
+	}
 	capItems := pa.MaxItems
 	if capItems <= 0 {
 		capItems = 500
+		if wantPrefix != "" {
+			capItems = MaxCollectionItems
+		}
 	}
 	if capItems > MaxCollectionItems {
 		capItems = MaxCollectionItems
@@ -411,7 +500,11 @@ func zipParallelArrays(rootObj map[string]any, pa *ParallelArraysSpec, sectionLi
 				rowObj[alias] = colMap[alias][i]
 			}
 		}
-		if pa.PriorityFilterAfter != nil && len(out) >= pa.PriorityFilterAfter.Index {
+		if wantPrefix != "" {
+			if !strings.HasPrefix(strings.ToLower(ScalarToString(rowObj[pa.PrefixFilter.Field])), wantPrefix) {
+				continue
+			}
+		} else if pa.PriorityFilterAfter != nil && len(out) >= pa.PriorityFilterAfter.Index {
 			if !allowSet[ScalarToString(rowObj[pa.PriorityFilterAfter.Field])] {
 				continue
 			}

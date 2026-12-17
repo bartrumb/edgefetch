@@ -120,8 +120,8 @@ func TestWave2bCommerceHTMLAndGuards(t *testing.T) {
 	// Empty SPA shell MUST NOT match any Wave 2B extractor
 	emptyShell := `<!doctype html><html><head><title>Loading</title></head><body><div id="root"></div><noscript>Please enable JavaScript to continue.</noscript><script src="/app.js"></script></body></html>`
 	for _, id := range []string{"ecwid", "big-cartel", "wix-stores", "square-online", "spree-solidus", "medusa", "saleor", "prestashop", "legacy-cart", "headless-commerce"} {
-		if r := ExtractWave2bCommerceHTML("https://example.com/product", emptyShell, "", id); r != nil {
-			t.Fatalf("adapter %q matched empty SPA shell: %+v", id, r)
+		if r := extract.ApplyAdapterDSLV2HTML(id, emptyShell, "https://example.com/product"); r != nil {
+			t.Fatalf("adapter %q dslV2 route matched empty SPA shell: %+v", id, r)
 		}
 	}
 
@@ -141,7 +141,7 @@ func TestWave2bCommerceHTMLAndGuards(t *testing.T) {
 
 	// Non-commerce Big Cartel marketing URL (www.bigcartel.com) must return nil
 	bcMarketing := `<!doctype html><html><head><meta name="generator" content="Big Cartel"><script type="application/ld+json">{"@type":"Product","name":"Pricing Plan"}</script></head><body><h1>Pricing</h1></body></html>`
-	if r := ExtractWave2bCommerceHTML("https://www.bigcartel.com/product/pricing", bcMarketing, "", "big-cartel"); r != nil {
+	if r := extract.ApplyAdapterDSLV2HTML("big-cartel", bcMarketing, "https://www.bigcartel.com/product/pricing"); r != nil {
 		t.Fatalf("expected www.bigcartel.com to be excluded, got %+v", r)
 	}
 
@@ -169,11 +169,11 @@ func TestWave2bCommerceHTMLAndGuards(t *testing.T) {
 func TestWave2bPrestaShopPrefilterAndLateHeadlessMarkers(t *testing.T) {
 	// 1. PrestaShop ASCII-fold prefilter: non-PrestaShop returns nil; case-insensitive DATA-PRODUCT + id_product matches.
 	nonPS := `<!doctype html><html><head><title>Generic Store</title></head><body><div data-custom="id_product">Widget</div></body></html>`
-	if got := ExtractWave2bCommerceHTML("https://shop.example.com/item", nonPS, "", "prestashop"); got != nil {
+	if got := extract.ApplyAdapterDSLV2HTML("prestashop", nonPS, "https://shop.example.com/item"); got != nil {
 		t.Fatalf("expected non-PrestaShop HTML without data-product to return nil, got %+v", got)
 	}
 	upperPS := `<!doctype html><html><head><title>Grill</title></head><body><div id="product-details" DATA-PRODUCT='{"id_product":42,"name":"Weber Master-Touch","reference":"W5770","price_amount":299.9,"currency":{"iso_code":"EUR"}}'></div></body></html>`
-	psRes := ExtractWave2bCommerceHTML("https://shop.example.com/barbecues/42-weber.html", upperPS, "", "prestashop")
+	psRes := extract.ApplyAdapterDSLV2HTML("prestashop", upperPS, "https://shop.example.com/barbecues/42-weber.html")
 	if psRes == nil || psRes.ExtractorID != "prestashop" || !strings.Contains(psRes.Title, "Weber Master-Touch") {
 		t.Fatalf("expected uppercase DATA-PRODUCT PrestaShop HTML to extract, got %+v", psRes)
 	}
@@ -181,7 +181,7 @@ func TestWave2bPrestaShopPrefilterAndLateHeadlessMarkers(t *testing.T) {
 	// 2. Headless commerce late marker (>150KB, <512KB) + negative cases
 	pad := "<style>" + strings.Repeat(".cls{margin:0}", 14_000) + "</style>" // ~210KB
 	lateHC := `<!doctype html><html><head><title>Beoplay H100</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Beoplay H100","sku":"H100-BLK","offers":{"@type":"Offer","price":"1549.00","priceCurrency":"USD"}}</script>` + pad + `</head><body><script>window.__STATE__="productDetailPageSaga";</script><h1>Beoplay H100</h1></body></html>`
-	hcRes := ExtractWave2bCommerceHTML("https://www.bang-olufsen.com/en/us/headphones/beoplay-h100", lateHC, "", "headless-commerce")
+	hcRes := extract.ApplyAdapterDSLV2HTML("headless-commerce", lateHC, "https://www.bang-olufsen.com/en/us/headphones/beoplay-h100")
 	if hcRes == nil || hcRes.ExtractorID != "headless-commerce" || !strings.Contains(hcRes.Markdown, "1549.00") {
 		t.Fatalf("expected headless-commerce >150KB marker to extract, got %+v", hcRes)
 	}
@@ -191,7 +191,7 @@ func TestWave2bPrestaShopPrefilterAndLateHeadlessMarkers(t *testing.T) {
 		{"https://www.bang-olufsen.com/maintenance", `<html><head><title>Scheduled Maintenance</title></head><body><script>window.__STATE__="productDetailPageSaga";</script><h1>We will be back shortly</h1></body></html>`},
 		{"https://www.bang-olufsen.com/en/us/headphones/empty", `<!doctype html><html><head><title>Loading</title></head><body><div id="__next"></div><script>window.__STATE__="productDetailPageSaga";</script></body></html>`},
 	} {
-		if got := ExtractWave2bCommerceHTML(neg.url, neg.html, "", "headless-commerce"); got != nil {
+		if got := extract.ApplyAdapterDSLV2HTML("headless-commerce", neg.html, neg.url); got != nil {
 			t.Fatalf("expected negative shell %s to return nil, got %+v", neg.url, got)
 		}
 	}

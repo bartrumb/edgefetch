@@ -1,0 +1,21 @@
+{
+  "adapterId": "openstreetmap",
+  "mode": "twin",
+  "inputUrl": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%3Bnode(1)%3Bout%3B",
+  "expectedFetchUrl": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%3Bnode(1)%3Bout%3B",
+  "mockPayload": "{\"version\":0.6,\"elements\":[{\"type\":\"node\",\"id\":358777768,\"lat\":37.74557,\"lon\":-119.5936,\"tags\":{\"zeta\":\"ignored_6th\",\"tourism\":\"viewpoint\",\"natural\":\"valley\",\"name\":\"Yosemite Valley View\",\"ele\":\"1209\",\"access\":\"yes\"}},{\"type\":\"way\",\"id\":5013364,\"center\":{\"lat\":48.85837,\"lon\":2.29448},\"tags\":{\"name\":\"Tour Eiffel\",\"building\":\"yes\"}}]}",
+  "expectTitleIncludes": "OpenStreetMap Overpass Elements",
+  "expectMarkdownIncludes": [
+    "node/358777768",
+    "way/5013364",
+    "48.8584, 2.2945",
+    "access=yes; ele=1209"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-elements",
+      "status": 404,
+      "payload": "{\"version\":0.6,\"elements\":[]}"
+    }
+  ]
+}

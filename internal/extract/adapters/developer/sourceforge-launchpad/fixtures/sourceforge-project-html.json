@@ -1,0 +1,19 @@
+{
+  "adapterId": "sourceforge-launchpad",
+  "mode": "html",
+  "inputUrl": "https://sourceforge.net/projects/exampletool/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>exampletool download | SourceForge.net</title><meta property=\"og:title\" content=\"exampletool\"><meta name=\"description\" content=\"Download exampletool for free. A command-line tool for tidying CSV files.\"></head><body><header><a href=\"/\">SourceForge</a></header><main><h1>exampletool</h1><section class=\"project-info\"><p>exampletool cleans and normalizes CSV files from the command line.</p><h2>Features</h2><ul><li>Header detection</li><li>Encoding repair</li></ul></section></main></body></html>",
+  "expectTitleIncludes": "exampletool",
+  "expectMarkdownIncludes": [
+    "tidying CSV files",
+    "Encoding repair",
+    "Features"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | SourceForge.net</title></head><body><h1>Whoops, we can't find that page.</h1><p>sourceforge</p></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "junar-tyler-data",
+  "mode": "html",
+  "inputUrl": "https://data.paloalto.gov/dataviews/300100/parking-occupancy/",
+  "mockPayload": "<!doctype html><html><head><title>Parking - Junar</title><meta property=\"og:title\" content=\"Parking Occupancy Dashboard\"><meta name=\"description\" content=\"Hourly garage occupancy.\"></head><body><nav><a href=\"/dataviews/999/nav-link/\">Nav dataview</a></nav><div class=\"col datastream-panel\"><p>Garage occupancy sampled hourly.</p><a href=\"/dataviews/300100/parking-occupancy/data.csv\">Download CSV</a><a href=\"/datastreams/PARK-OCC/\">API &amp; datastream</a><a href=\"https://data.paloalto.gov/dataviews/300101/garage-list/\">Garage list</a><a href=\"/about\">About</a><a href=\"/datastreams/PARK-OCC/\">Duplicate</a><a href=\"/dataviews/300102/\"><img src=\"x.png\"></a><a href=\"/dataviews/300103/permits/\">  Permit <b>zones</b> </a></div></body></html>",
+  "expectTitleIncludes": "Parking Occupancy Dashboard",
+  "expectMarkdownIncludes": [
+    "Junar / Tyler Open Data",
+    "Garage occupancy"
+  ],
+  "negativeCases": []
+}

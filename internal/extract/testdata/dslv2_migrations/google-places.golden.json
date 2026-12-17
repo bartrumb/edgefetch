@@ -1,0 +1,97 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Googleplex",
+      "markdown": "# Googleplex\n\n- **Place ID**: `ChIJj61dQgK6j4AR4GeTYWZsKWw`\n- **Type**: corporate_office\n- **Rating**: 4.6 (4218 ratings)\n- **Address**: 1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA\n- **Phone**: (650) 253-0000\n- **Website**: https://about.google/\n- **Status**: OPERATIONAL\n\n## Opening Hours\n\n- Monday: Open 24 hours\n- Tuesday: Open 24 hours",
+      "links": [
+        "https://about.google/",
+        "https://maps.google.com/?cid=12405609515654408160"
+      ],
+      "records": [
+        {
+          "address": "1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA",
+          "businessStatus": "OPERATIONAL",
+          "googleMapsUri": "https://maps.google.com/?cid=12405609515654408160",
+          "id": "ChIJj61dQgK6j4AR4GeTYWZsKWw",
+          "name": "Googleplex",
+          "phone": "(650) 253-0000",
+          "primaryType": "corporate_office",
+          "rating": 4.6,
+          "source": "google-places",
+          "userRatingCount": 4218,
+          "website": "https://about.google/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-permission-denied",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-400-missing-fieldmask",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-places-array",
+    "ok": false
+  },
+  {
+    "fixture": "places-search-text.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Google Places Search (2 of 2)",
+      "markdown": "# Google Places Search (2 of 2)\n\n| Place | Type | Rating | Reviews | Address | URL |\n| --- | --- | --- | --- | --- | --- |\n| Olympia Coffee Roasting | coffee_shop | 4.8 | 912 | 600 4th Ave E, Olympia, WA 98501 | https://www.olympiacoffee.com/ |\n| Broadcast Coffee | cafe | 4.5 | 438 | 1918 E Yesler Way, Seattle, WA 98122 | https://maps.google.com/?cid=99887766 |",
+      "links": [
+        "https://www.olympiacoffee.com/",
+        "https://maps.google.com/?cid=99887766"
+      ],
+      "records": [
+        {
+          "address": "600 4th Ave E, Olympia, WA 98501",
+          "businessStatus": "OPERATIONAL",
+          "id": "ChIJ123abc",
+          "name": "Olympia Coffee Roasting",
+          "primaryType": "coffee_shop",
+          "rating": 4.8,
+          "source": "google-places",
+          "userRatingCount": 912,
+          "website": "https://www.olympiacoffee.com/"
+        },
+        {
+          "address": "1918 E Yesler Way, Seattle, WA 98122",
+          "googleMapsUri": "https://maps.google.com/?cid=99887766",
+          "id": "ChIJ456def",
+          "name": "Broadcast Coffee",
+          "primaryType": "cafe",
+          "rating": 4.5,
+          "source": "google-places",
+          "userRatingCount": 438
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

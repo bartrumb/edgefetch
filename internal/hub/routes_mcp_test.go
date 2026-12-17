@@ -78,7 +78,8 @@ func newRouteTestEnv(t *testing.T, opClient *http.Client) *routeTestEnv {
 			if ep == "" {
 				return nil, nil
 			}
-			return []ConnectedMcpConfig{{ID: "docs-mcp", Name: "Docs MCP", EndpointURL: ep, Transport: "streamable-http", AuthType: "headers", Enabled: true, PlainHeaders: map[string]string{"X-Custom-Token": "secret-tok-999"}}}, nil
+			return []ConnectedMcpConfig{{ID: "docs-mcp", Name: "Docs MCP", EndpointURL: ep, Transport: "streamable-http", AuthType: "headers", Enabled: true, PlainHeaders: map[string]string{"X-Custom-Token": "secret-tok-999"},
+				ToolsCache: []map[string]any{{"name": "read_doc", "readOnlyHint": true, "inputSchema": map[string]any{"type": "object"}}}}}, nil
 		},
 	}
 	rte.handler = NewRouteHandler(deps)
@@ -515,7 +516,7 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 		t.Fatalf("expected 400 on [] and 21-item batches, got %d and %d", recEmptyBatch.Code, rec21.Code)
 	}
 
-	// Notifications (202), initialize, server/discover (2026-07-28), tools/list (all 17 canonical tools)
+	// Notifications (202), initialize, server/discover (2026-07-28), tools/list (all 18 canonical tools)
 	recNotif, _ := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"}, nil, nil)
 	if recNotif.Code != http.StatusAccepted {
 		t.Fatalf("expected 202 on notification, got %d", recNotif.Code)
@@ -565,11 +566,11 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 	}
 	_, bList := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/list"}, nil, nil)
 	toolsArr := bList["result"].(map[string]any)["tools"].([]any)
-	if len(toolsArr) != 17 {
-		t.Fatalf("expected 17 canonical tools, got %d", len(toolsArr))
+	if len(toolsArr) != 18 {
+		t.Fatalf("expected 18 canonical tools, got %d", len(toolsArr))
 	}
 
-	// Exercise all 17 canonical tools via JSON-RPC batch (chunks of <= 20)
+	// Exercise all 18 canonical tools via JSON-RPC batch (chunks of <= 20)
 	toolCalls := []struct {
 		name string
 		args map[string]any
@@ -585,6 +586,7 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 		{"search_collection", map[string]any{"collectionId": "default", "query": "test"}},
 		{"interact", map[string]any{"url": "https://example.com"}},
 		{"read_artifact", map[string]any{"artifactId": artID}},
+		{"search_artifact", map[string]any{"artifactId": artID, "text": "a"}},
 		{"jobs", map[string]any{"url": "https://example.com/jobs"}},
 		{"find_extractors", map[string]any{"query": "github"}},
 		{"catalog", map[string]any{"url": "https://shop.example.com", "maxPages": 1}},
@@ -599,12 +601,12 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 	bBytes, _ := json.Marshal(batchReq)
 	recBatch, _ := doJSONReq(t, rte.handler, "POST", "/mcp", bBytes, nil, nil)
 	if recBatch.Code != 200 {
-		t.Fatalf("17-tool batch failed: %d %s", recBatch.Code, recBatch.Body.String())
+		t.Fatalf("18-tool batch failed: %d %s", recBatch.Code, recBatch.Body.String())
 	}
 	var batchReplies []map[string]any
 	_ = json.Unmarshal(recBatch.Body.Bytes(), &batchReplies)
-	if len(batchReplies) != 17 {
-		t.Fatalf("expected 17 batch replies, got %d", len(batchReplies))
+	if len(batchReplies) != 18 {
+		t.Fatalf("expected 18 batch replies, got %d", len(batchReplies))
 	}
 	for i, rep := range batchReplies {
 		if resObj, _ := rep["result"].(map[string]any); resObj == nil || resObj["isError"] == true {
@@ -731,10 +733,10 @@ func TestExecuteFederatedMcpQueryWriteConsentAndCommunityMetadataParity(t *testi
 		t.Fatalf("expected 200 and 1 upstream call with exact allowedMcpTools, got %d calls=%d", recAllow.Code, upstreamCalls)
 	}
 
-	// 5. call_connected_mcp inputSchema includes allowedMcpTools, writeConsent, and refresh
+	// 5. query_mcp (formerly call_connected_mcp) inputSchema includes allowedMcpTools, writeConsent, and refresh
 	var callConnectedSchema map[string]any
 	for _, def := range buildMCPCanonicalToolDefinitions() {
-		if def["name"] == "call_connected_mcp" {
+		if def["name"] == "query_mcp" {
 			callConnectedSchema, _ = def["inputSchema"].(map[string]any)
 			break
 		}

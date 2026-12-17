@@ -8,23 +8,26 @@ Universal extractor for OpenAPI 2/3 JSON specs, Postman Collection JSON, and Red
 - **Tier:** **Go-Backed**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
-- **Domains:** `petstore3.swagger.io`, `redocly.com`, `www.postman.com`, `learn.openapis.org`
+- **Domains:** `petstore3.swagger.io`, `redocly.com`, `www.postman.com`, `petstore.swagger.io`
 
 ## Example URLs
 
 - `https://petstore3.swagger.io/api/v3/openapi.json`
-- `https://learn.openapis.org/`
+- `https://petstore.swagger.io/`
 
 ## Routes
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `api-docs-portals` | equals: `/openapi.json, /swagger.json, /api-docs, /v2/api-docs, /v3/api-docs` \| `*` \| `*` \| `*` | `legacy/openapi_postman_json` ([wave2dDevFormatOpenAPIPostmanJSON](../../../wave2d_dev.go#L2651-L2850)) | `needs-code:complex-graph-or-state-machine` — Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6. |
-| `html` | `api-docs-portals` | `*` | `legacy/api_docs_portal_html` ([wave2dDevRunAPIDocsPortalHTML](../../../wave2d_dev.go#L2852-L2935)) | Migrate me: `needs-primitive:negative-shell-guard` — Universal-host Redocly/Postman/Stoplight portal detection with relative OpenAPI spec URL resolution. |
+| `twin` | `api-docs-portals` | equals: `/openapi.json, /swagger.json, /api-docs, /v2/api-docs, /v3/api-docs` \| `*` \| `*` \| `*` | `legacy/openapi_postman_json` ([wave2dDevFormatOpenAPIPostmanJSON](../../../wave2d_dev.go#L255-L454)) | `needs-code:complex-graph-or-state-machine` — Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6. |
+| `html` | `api-docs-portals` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/redoc-relative-spec.json`](./fixtures/redoc-relative-spec.json)
+- [`fixtures/swagger-ui.json`](./fixtures/swagger-ui.json)
 
 ```bash
 npm --prefix hub run adapter:test -- api-docs-portals

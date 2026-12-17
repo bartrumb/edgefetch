@@ -1,0 +1,40 @@
+{
+  "adapterId": "midmarket-career-portals",
+  "mode": "twin",
+  "inputUrl": "https://acme.paycomonline.net/api/ats/job-postings/list",
+  "expectedFetchUrl": "https://acme.paycomonline.net/api/ats/job-postings/list",
+  "mockPayload": "{\"total\":40,\"jobs\":[{\"title\":\"Warehouse Associate Job Details\",\"department\":\"Operations\",\"location\":\"Tulsa, OK\",\"url\":\"/v4/ats/web.php/jobs/ViewJobDetails?job=101\"},{\"jobTitle\":\"Payroll <b>Specialist</b>\",\"category\":\"Finance\",\"city\":\"Dallas\",\"applyUrl\":\"https://acme.paycomonline.net/v4/ats/web.php/jobs/ViewJobDetails?job=102\"},{\"title\":\"Careers\",\"department\":\"Ignored\"},{\"name\":\"Forklift | Reach Truck Operator\",\"location\":\"\",\"city\":\"\"},{\"title\":\"\",\"name\":\"\"},\"not-an-object\"]}",
+  "expectTitleIncludes": "Paycom Open Positions",
+  "expectMarkdownIncludes": [
+    "Warehouse Associate",
+    "Payroll Specialist",
+    "Reach Truck Operator"
+  ],
+  "negativeCases": [
+    {
+      "name": "error-envelope",
+      "status": 200,
+      "payload": "{\"error\":\"Job board not found\"}"
+    },
+    {
+      "name": "empty-jobs",
+      "status": 200,
+      "payload": "{\"jobs\":[],\"total\":0}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "message-does-not-exist",
+      "payload": "{\"message\":\"This job board does not exist\",\"jobs\":[{\"title\":\"Ghost Role\"}]}"
+    },
+    {
+      "name": "only-generic-titles",
+      "payload": "{\"data\":[{\"title\":\"Careers\"},{\"title\":\"Open Positions\"}]}"
+    }
+  ]
+}

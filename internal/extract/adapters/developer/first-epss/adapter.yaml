@@ -21,5 +21,89 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/first_epss_json
-    justification: "Emits typed numeric epss: float64 and percentile: float64 records with dual decimal/percentage formatting."
+    dslV2:
+      guard:
+        rejectJsonError: true
+        rejectWhen:
+          - all:
+              - { field: status, op: truthy }
+              - { field: status, op: notEquals, value: OK, ignoreCase: true }
+        requireWhen:
+          - { field: data, op: lenGte, num: 1 }
+      source: { kind: json }
+      collections:
+        scores:
+          arrayPath: data
+          filter:
+            all:
+              - { field: cve, op: matches, value: '\S' }
+          limit: 25
+      vars:
+        total:
+          lenOf: data
+          steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ], decimals: 0 } ]
+        metaTotal: { paths: [ total ] }
+        scoreCount: { lenOf: scores }
+        firstCVE: { paths: [ scores.0.cve ], sliceMax: 32, trim: true, upper: true }
+        firstDate:
+          paths: [ scores ]
+          each:
+            paths: [ date ]
+            sliceMax: 48
+            trim: true
+            steps:
+              - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" }
+          limit: 1
+        modelVer: { paths: [ model_version ], sliceMax: 48, trim: true }
+        title:
+          coalesceVars: [ scoreCount ]
+          steps:
+            - op: when
+              when: { op: equals, value: "1" }
+              then: "FIRST EPSS — {firstCVE}"
+              else: "FIRST EPSS Exploit Prediction Scores"
+      emit:
+        titleTemplate: "{title}"
+        publishedTimeVar: firstDate
+        bullets:
+          - { label: Model Version, template: "`{modelVer}`", whenVar: modelVer }
+          - { label: Score Date, template: "{firstDate}", whenVar: firstDate }
+        sections:
+          - arrayPath: scores
+            itemVars:
+              cve: { paths: [ cve ], sliceMax: 32, trim: true, upper: true }
+              epss5:
+                paths: [ epss ]
+                steps: [ { op: math, fn: max, decimals: 5 } ]
+              epssPct:
+                paths: [ epss ]
+                steps: [ { op: math, fn: mul, args: [ ".", "100" ], decimals: 2 } ]
+              pctPct:
+                paths: [ percentile ]
+                steps: [ { op: math, fn: mul, args: [ ".", "100" ], decimals: 2 } ]
+              epssRaw: { paths: [ epss ], steps: [ { op: math, fn: max } ] }
+              pctRaw: { paths: [ percentile ], steps: [ { op: math, fn: max } ] }
+              epssDisp: { template: "{epss5} ({epssPct}%)", whenVars: [ epss5 ], default: "-" }
+              pctDisp: { template: "{pctPct}%", whenVars: [ pctPct ], default: "-" }
+              date:
+                paths: [ date ]
+                sliceMax: 48
+                trim: true
+                steps:
+                  - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" }
+              dateCell: { coalesceVars: [ date ], default: "-" }
+            columns:
+              - { header: CVE, template: "{cve}", code: true }
+              - { header: EPSS Score, template: "{epssDisp}" }
+              - { header: Percentile, template: "{pctDisp}" }
+              - { header: Date, template: "{dateCell}" }
+            keepEmptyRecordFields: true
+            recordFields:
+              cve: "{cve}"
+              date: "{date}"
+              epss: "{epssRaw}"
+              percentile: "{pctRaw}"
+            recordTypes:
+              epss: { type: number, omitEmpty: true }
+              percentile: { type: number, omitEmpty: true }
+        pagination: { totalVar: total }

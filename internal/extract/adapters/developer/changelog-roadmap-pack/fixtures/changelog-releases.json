@@ -1,0 +1,24 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "twin",
+  "inputUrl": "https://updates.launchnotes.io/changelog.json",
+  "expectedFetchUrl": "https://updates.launchnotes.io/changelog.json",
+  "mockPayload": "{\"title\":\"Edge Platform Releases\",\"releases\":[{\"title\":\"Zero-Copy Streaming Parser\",\"category\":\"Performance\",\"publishedAt\":\"2026-11-28T14:00:00Z\"},{\"name\":\"Signed Pack Hot-Reload\",\"status\":\"Security\",\"date\":\"Nov 19, 2026\"}]}",
+  "expectTitleIncludes": "Edge Platform Releases",
+  "expectMarkdownIncludes": [
+    "Zero-Copy Streaming Parser",
+    "Signed Pack Hot-Reload",
+    "2026-11-28T14:00:00Z",
+    "2026-11-19"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-releases-short-circuit",
+      "payload": "{\"title\":\"Edge Platform Releases\",\"releases\":[],\"updates\":[{\"title\":\"Ignored Fallback\"}]}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\":\"Not authorized\",\"releases\":[{\"title\":\"Hidden\"}]}"
+    }
+  ]
+}

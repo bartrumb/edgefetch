@@ -513,7 +513,7 @@ describe('Tier 3 — Public Records, Forums, Tech Docs & Registry Twins', () => 
 
     // T3.23: NuGet (with maintainer email PII) + Homebrew deprecated formula
     const nugetPii = structuredClone(F18_NUGET.newtonsoftIndexJson);
-    nugetPii.items[0].items[0].catalogEntry.authors = 'James Newton-King (maint@nuget-t3.example.com)';
+    nugetPii.items[0].items[0].catalogEntry.authors = 'Author One (maint@nuget-t3.example.com)';
     router.json('https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/index.json', nugetPii);
     router.json(
       (u) =>

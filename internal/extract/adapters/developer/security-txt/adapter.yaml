@@ -23,5 +23,75 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 262144
-    uses: legacy/security_txt_text
-    justification: "Strips OpenPGP cleartext armor/signatures, validates RFC 9116 Contact schemes, and emits multi-value string-slice records."
+    # PRIMITIVES-RFC P11: `text.mode: keyValue` skips the OpenPGP cleartext armor (`skipBlocks`), strips dash-escaping
+    # and keeps the RFC 9116 directives (`allowKeys`); a valid Contact scheme is required.
+    dslV2:
+      guard:
+        rejectAnyProbe: [ "<!doctype", "<html", "<head", "<title", "<body" ]
+        requireVars: [ validContact ]
+      source:
+        kind: text
+        text:
+          mode: keyValue
+          lines:
+            skipBlocks:
+              - { start: "-----BEGIN PGP SIGNED MESSAGE-----", end: "" }
+              - { start: "-----BEGIN PGP SIGNATURE-----", end: "-----END PGP SIGNATURE-----" }
+            stripPrefixes: [ "- " ]
+            commentPrefixes: [ "#" ]
+            keyCase: lower
+            allowKeys: [ contact, expires, encryption, acknowledgments, preferred-languages, canonical, policy, hiring, csaf ]
+      collections:
+        contactOk:
+          arrayPath: entries
+          filter:
+            all:
+              - { field: key, op: equals, value: contact }
+              - { field: value, op: matches, value: '^(?i:mailto:|https://|http://|tel:)' }
+      vars:
+        validContact: { paths: [ "contactOk[0].value" ] }
+        one: { template: "1" }
+        expiresRaw: { paths: [ "fields.expires[0]" ], steps: [ { op: stripTags } ], sliceMax: 48 }
+        expires:
+          coalesceVars: [ expiresRaw ]
+          steps:
+            - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2}).*$', to: "$1" }
+            - { op: regex, mode: replace, pattern: '^.*?(?:^|[^0-9A-Za-z_])([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[^0-9A-Za-z_].*)?$', to: "$1" }
+        httpsLinks:
+          paths: [ "entries[*].value" ]
+          each: { paths: [ _value ], steps: [ { op: regex, pattern: '^(?i:https://).*$' }, { op: replaceLiteral, from: " ", to: "%20" }, { op: replaceLiteral, from: "[", to: "%5B" }, { op: replaceLiteral, from: "]", to: "%5D" }, { op: resolveUrl } ] }
+          join: "\n"
+      emit:
+        titleTemplate: "security.txt — {host}"
+        titleWhenVar: host
+        titleFallbackTemplate: security.txt
+        sections:
+          - arrayPath: entries
+            sort: [ { field: keyIndex, type: num } ]
+            itemVars:
+              label:
+                paths: [ key ]
+                steps:
+                  - op: lookup
+                    map:
+                      contact: Contact
+                      expires: Expires
+                      encryption: Encryption
+                      acknowledgments: Acknowledgments
+                      preferred-languages: Preferred-languages
+                      canonical: Canonical
+                      policy: Policy
+                      hiring: Hiring
+                      csaf: Csaf
+              val: { paths: [ value ], steps: [ { op: stripTags } ], sliceMax: 300, markdownFormatted: true }
+            itemTemplate: "**{label}**: {val}"
+        linksVars: [ httpsLinks ]
+        recordFields:
+          host: "{host}"
+          expires: "{expires}"
+        recordTypes:
+          contacts: { type: array, path: fields.contact }
+          canonical: { type: array, path: fields.canonical }
+          policy: { type: array, path: fields.policy }
+          encryption: { type: array, path: fields.encryption }
+        pagination: { defaultTotal: 1, returnedVar: one, omitFalseTruncated: true }

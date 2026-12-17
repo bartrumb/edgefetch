@@ -1,0 +1,24 @@
+{
+  "adapterId": "apis-guru",
+  "mode": "html",
+  "inputUrl": "https://apis.guru/about",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>About - APIs.guru</title><meta property=\"og:title\" content=\"About APIs.guru\"><meta name=\"description\" content=\"APIs.guru is the Wikipedia for Web APIs: an OpenAPI directory of machine-readable API definitions.\"></head><body><header><a href=\"/\">APIs.guru</a></header><main><h1>About APIs.guru</h1><p>Our goal is to create a machine-readable Wikipedia for Web APIs in the OpenAPI format.</p><h2>How it works</h2><ul><li>Definitions are collected from public sources</li><li>Every definition is validated and converted to OpenAPI 3</li></ul><p>Browse the <a href=\"https://github.com/APIs-guru/openapi-directory\">openapi-directory</a> repository.</p></main><footer>apis.guru</footer></body></html>",
+  "expectTitleIncludes": "About APIs.guru",
+  "expectMarkdownIncludes": [
+    "Wikipedia for Web APIs",
+    "How it works",
+    "converted to OpenAPI 3"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title><meta name=\"description\" content=\"apis.guru\"></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Down for maintenance</h1><p>apis.guru openapi directory</p></body></html>"
+    }
+  ]
+}

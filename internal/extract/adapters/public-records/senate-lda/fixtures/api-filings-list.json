@@ -1,0 +1,12 @@
+{
+  "adapterId": "senate-lda",
+  "mode": "twin",
+  "inputUrl": "https://lda.gov/api/v1/filings/?filing_year=2026&page=1",
+  "expectedFetchUrl": "https://lda.gov/api/v1/filings/?filing_year=2026&page=1",
+  "mockPayload": "{\"count\":250,\"next\":\"https://lda.gov/api/v1/filings/?page=2\",\"results\":[{\"filing_uuid\":\"aaaa1111-0000-0000-0000-000000000001\",\"filing_type_display\":\"Registration\",\"filing_year\":2026,\"filing_period_display\":\"Q1\",\"dt_posted\":\"2026-01-05T10:00:00-05:00\",\"registrant\":{\"name\":\"Alpha LLC\",\"city\":\"Washington\",\"state\":\"DC\"},\"client\":{\"name\":\"Beta Corp\",\"general_description\":\"Widgets\"},\"income\":\"20,000.00\",\"filing_document_url\":\"https://lda.gov/filings/public/filing/aaaa/print/\"},{\"filing_uuid\":\"\",\"registrant\":{\"name\":\"Skipped\"}},{\"filing_uuid\":\"aaaa1111-0000-0000-0000-000000000003\",\"filing_type\":\"Q2\"},\"string-item\"]}",
+  "expectTitleIncludes": "Senate LDA Lobbying Disclosures",
+  "expectMarkdownIncludes": [
+    "Alpha LLC",
+    "Beta Corp"
+  ]
+}

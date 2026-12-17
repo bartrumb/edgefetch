@@ -1,0 +1,20 @@
+{
+  "adapterId": "edx-coursera",
+  "mode": "twin",
+  "inputUrl": "https://courses.edx.org/api/courses/v1/courses/?org=HarvardX",
+  "expectedFetchUrl": "https://courses.edx.org/api/courses/v1/courses/?org=HarvardX",
+  "mockPayload": "{\"pagination\":{\"count\":3,\"next\":null},\"results\":[{\"id\":\"course-v1:HarvardX+CS50+X\",\"name\":\"CS50's Introduction to Computer Science\",\"number\":\"CS50\",\"org\":\"HarvardX\",\"pacing\":\"self\",\"start\":\"2026-01-01T00:00:00Z\",\"short_description\":\"An introduction to the intellectual enterprises of computer science.\"},{\"id\":\"course-v1:HarvardX+PH125.1x+2T2026\",\"name\":\"Data Science: R Basics\",\"number\":\"PH125.1x\",\"org\":\"HarvardX\",\"effort\":\"1-2 hours per week\",\"start\":\"2026-03-15\",\"end\":\"2026-06-30T00:00:00Z\"},{\"id\":\"course-v1:HarvardX+Draft+X\",\"name\":\"\"}]}",
+  "expectTitleIncludes": "edX Courses (3)",
+  "expectMarkdownIncludes": [
+    "### Data Science: R Basics",
+    "`PH125.1x`",
+    "1-2 hours per week"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-results",
+      "status": 200,
+      "payload": "{\"pagination\":{\"count\":0},\"results\":[]}"
+    }
+  ]
+}

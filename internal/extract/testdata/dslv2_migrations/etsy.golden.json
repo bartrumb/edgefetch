@@ -1,0 +1,123 @@
+[
+  {
+    "fixture": "api-listings-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Etsy Listings (2 of 42)",
+      "markdown": "# Etsy Listings (2 of 42)\n\n| Listing ID | Title | Price | SKU | State |\n| --- | --- | --- | --- | --- |\n| 134000134 | Hand-Finished Black Walnut Desk Tray | 45.00 USD | WALNUT-134 | active |\n| 134000135 | Brass Pen Rest | 22.50 GBP | BRASS-135 | active |",
+      "links": [
+        "https://www.etsy.com/listing/134000134/walnut-desk-tray",
+        "https://www.etsy.com/listing/134000135/brass-pen-rest"
+      ],
+      "records": [
+        {
+          "currency": "USD",
+          "listingId": "134000134",
+          "price": "45.00",
+          "quantity": "8",
+          "sku": "WALNUT-134",
+          "source": "etsy",
+          "state": "active",
+          "title": "Hand-Finished Black Walnut Desk Tray",
+          "url": "https://www.etsy.com/listing/134000134/walnut-desk-tray"
+        },
+        {
+          "currency": "GBP",
+          "listingId": "134000135",
+          "price": "22.50",
+          "quantity": "0",
+          "sku": "BRASS-135",
+          "source": "etsy",
+          "state": "active",
+          "title": "Brass Pen Rest",
+          "url": "https://www.etsy.com/listing/134000135/brass-pen-rest"
+        }
+      ],
+      "total": 42,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "api-listings-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-listings-list.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-listings-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "api-listings-list.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "api-listings-list.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hand-Finished Black Walnut Desk Tray",
+      "description": "Solid American black walnut valet tray finished with natural beeswax.",
+      "markdown": "# Hand-Finished Black Walnut Desk Tray\n\n- **Listing ID**: `134000134`\n- **Price**: 45.00 USD\n- **SKU**: `WALNUT-134`\n- **Quantity**: 8\n- **State**: active\n\nSolid American black walnut valet tray finished with natural beeswax.",
+      "links": [
+        "https://www.etsy.com/listing/134000134/walnut-desk-tray"
+      ],
+      "records": [
+        {
+          "currency": "USD",
+          "description": "Solid American black walnut valet tray finished with natural beeswax.",
+          "listingId": "134000134",
+          "price": "45.00",
+          "quantity": "8",
+          "sku": "WALNUT-134",
+          "source": "etsy",
+          "state": "active",
+          "title": "Hand-Finished Black Walnut Desk Tray",
+          "url": "https://www.etsy.com/listing/134000134/walnut-desk-tray"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

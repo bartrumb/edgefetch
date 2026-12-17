@@ -1,0 +1,23 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.avature.net/careers/JobDetail/Inventory-Analyst/4520",
+  "mockPayload": "<!doctype html><html><head><title>Careers</title></head><body><h1>Careers</h1><div class=\"article__header__text__title\">Inventory Analyst</div><main><h2>About the role</h2><p>Forecast stock levels and reconcile cycle counts across three regional warehouses.</p></main></body></html>",
+  "expectTitleIncludes": "Inventory Analyst",
+  "expectMarkdownIncludes": [
+    "cycle counts"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-only-titles",
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><h1>Job Details</h1><main><p>Forecast stock levels and reconcile cycle counts across three regional warehouses.</p></main></body></html>"
+    }
+  ]
+}

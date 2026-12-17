@@ -1,0 +1,256 @@
+[
+  {
+    "name": "P19 caseInsensitive condition in a guard",
+    "valid": true,
+    "spec": {
+      "guard": { "rejectWhen": [ { "field": "error", "op": "exists", "caseInsensitive": true } ] },
+      "source": { "kind": "json" },
+      "vars": { "t": { "paths": ["title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P19 caseInsensitive condition in a variant when",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "t": { "paths": ["title"] } },
+      "emit": { "titleTemplate": "{t}" },
+      "variants": [
+        {
+          "when": { "condition": { "field": "position_name", "op": "exists", "caseInsensitive": true } },
+          "extract": { "source": { "kind": "json" }, "vars": { "t": { "paths": ["position_name"] } }, "emit": { "titleTemplate": "{t}" } }
+        }
+      ]
+    }
+  },
+  {
+    "name": "P19 caseInsensitive without field",
+    "valid": false,
+    "error": "caseInsensitive requires field",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "a": { "paths": ["a"] },
+        "t": { "paths": ["title"], "steps": [ { "op": "when", "when": { "var": "a", "op": "exists", "caseInsensitive": true }, "else": "" } ] }
+      },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P19 caseInsensitive on a group",
+    "valid": false,
+    "error": "caseInsensitive",
+    "spec": {
+      "guard": { "rejectWhen": [ { "caseInsensitive": true, "all": [ { "field": "error", "op": "exists" } ] } ] },
+      "source": { "kind": "json" },
+      "vars": { "t": { "paths": ["title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P20 limitAfterRequire on a table section",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "Jobs",
+        "sections": [
+          {
+            "arrayPath": "jobs", "limit": 25, "limitAfterRequire": true, "requireItemVar": "t",
+            "itemVars": { "t": { "paths": ["title"] } },
+            "columns": [ { "header": "Role", "template": "{t}" } ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "P20 limitAfterRequire without requireItemVar",
+    "valid": false,
+    "error": "limitAfterRequire requires requireItemVar and columns",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "Jobs",
+        "sections": [
+          {
+            "arrayPath": "jobs", "limit": 25, "limitAfterRequire": true,
+            "itemVars": { "t": { "paths": ["title"] } },
+            "columns": [ { "header": "Role", "template": "{t}" } ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "P20 limitAfterRequire without columns",
+    "valid": false,
+    "error": "limitAfterRequire requires requireItemVar and columns",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "Jobs",
+        "sections": [
+          { "arrayPath": "jobs", "limitAfterRequire": true, "requireItemVar": "t", "itemVars": { "t": { "paths": ["title"] } }, "itemTemplate": "- {t}" }
+        ]
+      }
+    }
+  },
+  {
+    "name": "P20 limitAfterRequire with recordLimit",
+    "valid": false,
+    "error": "cannot be combined with groupBy, autoColumns or recordLimit",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "Jobs",
+        "sections": [
+          {
+            "arrayPath": "jobs", "limitAfterRequire": true, "requireItemVar": "t", "recordLimit": 5,
+            "itemVars": { "t": { "paths": ["title"] } },
+            "columns": [ { "header": "Role", "template": "{t}" } ],
+            "recordFields": { "title": "{t}" }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "P21 pageSize with totalVar and truncatedVar",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "paths": ["total"] }, "next": { "paths": ["next"] } },
+      "emit": {
+        "titleTemplate": "Jobs",
+        "pagination": { "totalVar": "n", "totalFromCollection": true, "pageSize": 25, "cursorMode": "offset", "truncatedVar": "next" }
+      }
+    }
+  },
+  {
+    "name": "P21 pageSize over the cap",
+    "valid": false,
+    "error": "pagination.pageSize must be 1..2000",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "paths": ["total"] } },
+      "emit": { "titleTemplate": "Jobs", "pagination": { "totalVar": "n", "pageSize": 2001 } }
+    }
+  },
+  {
+    "name": "P21 pageSize negative",
+    "valid": false,
+    "error": "pagination.pageSize must be 1..2000",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "paths": ["total"] } },
+      "emit": { "titleTemplate": "Jobs", "pagination": { "totalVar": "n", "pageSize": -5 } }
+    }
+  },
+  {
+    "name": "P21 pageSize with omitTruncated",
+    "valid": false,
+    "error": "pagination.pageSize cannot be combined with omitTruncated or totalOnly",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "paths": ["total"] } },
+      "emit": { "titleTemplate": "Jobs", "pagination": { "totalVar": "n", "pageSize": 25, "omitTruncated": true } }
+    }
+  },
+  {
+    "name": "P22 findArray collection",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json", "json": { "wrapRootArrayAs": "rootJobs" } },
+      "collections": {
+        "rows": {
+          "caseInsensitive": true,
+          "findArray": {
+            "keys": ["rootJobs", "jobs", "results", "data"],
+            "descend": ["props", "pageProps", "data"],
+            "itemKeys": ["title", "name"],
+            "maxDepth": 6
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "Jobs",
+        "sections": [ { "arrayPath": "rows", "itemVars": { "t": { "paths": ["title"] } }, "columns": [ { "header": "Role", "template": "{t}" } ] } ]
+      }
+    }
+  },
+  {
+    "name": "P22 findArray without itemKeys",
+    "valid": false,
+    "error": "collections.rows.findArray.itemKeys must list at least one key",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "rows": { "findArray": { "keys": ["jobs"] } } },
+      "emit": { "titleTemplate": "Jobs" }
+    }
+  },
+  {
+    "name": "P22 findArray dotted key",
+    "valid": false,
+    "error": "collections.rows.findArray.keys entries must be non-empty keys without dots",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "rows": { "findArray": { "keys": ["data.jobs"], "itemKeys": ["title"] } } },
+      "emit": { "titleTemplate": "Jobs" }
+    }
+  },
+  {
+    "name": "P22 findArray maxDepth over the cap",
+    "valid": false,
+    "error": "collections.rows.findArray.maxDepth must be 0..8",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "rows": { "findArray": { "keys": ["jobs"], "itemKeys": ["title"], "maxDepth": 9 } } },
+      "emit": { "titleTemplate": "Jobs" }
+    }
+  },
+  {
+    "name": "P22 findArray with arrayPath",
+    "valid": false,
+    "error": "collections.rows.findArray cannot be combined with arrayPath",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "rows": { "arrayPath": "jobs", "findArray": { "keys": ["jobs"], "itemKeys": ["title"] } } },
+      "emit": { "titleTemplate": "Jobs" }
+    }
+  },
+  {
+    "name": "P22 findArray with too many keys",
+    "valid": false,
+    "error": "collections.rows.findArray.descend has more than 16 keys",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "rows": { "findArray": { "keys": ["jobs"], "itemKeys": ["title"], "descend": ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q"] } } },
+      "emit": { "titleTemplate": "Jobs" }
+    }
+  },
+  {"name":"rowNumberVar on a table with limitAfterRequire","valid":true,"spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"n","limit":25,"limitAfterRequire":true,"columns":[{"header":"#","template":"{n}"},{"header":"Title","template":"{t}"}]}]}}},
+  {"name":"rowNumberVar on an itemTemplate list","valid":true,"spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"rank","itemTemplate":"{rank}. {t}"}]}}},
+  {"name":"rowNumberVar on an itemBlockTemplate","valid":true,"spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"_pos","itemBlockTemplate":"### {_pos}\n\n{t}"}]}}},
+  {"name":"rowNumberVar read by recordFields","valid":true,"spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"n","columns":[{"header":"Title","template":"{t}"}],"recordFields":{"position":"{n}","title":"{t}"}}]}}},
+  {"name":"rowNumberVar starting with a digit","valid":false,"error":"must be a name of 1..64 letters, digits or underscores","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"1n","columns":[{"header":"A","template":"{t}"}]}]}}},
+  {"name":"rowNumberVar with a dot","valid":false,"error":"must be a name of 1..64 letters, digits or underscores","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"a.b","columns":[{"header":"A","template":"{t}"}]}]}}},
+  {"name":"rowNumberVar over 64 characters","valid":false,"error":"must be a name of 1..64 letters, digits or underscores","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn","columns":[{"header":"A","template":"{t}"}]}]}}},
+  {"name":"rowNumberVar shadowing an itemVars key","valid":false,"error":"must be a name of 1..64 letters, digits or underscores","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"t","columns":[{"header":"A","template":"{t}"}]}]}}},
+  {"name":"rowNumberVar named index1","valid":false,"error":"must be a name of 1..64 letters, digits or underscores","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"index1","columns":[{"header":"A","template":"{t}"}]}]}}},
+  {"name":"rowNumberVar without per-row output","valid":false,"error":"rowNumberVar requires columns, itemTemplate or itemBlockTemplate","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Tracks","sections":[{"arrayPath":"tracks","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","rowNumberVar":"n","recordFields":{"title":"{t}"}}]}}},
+  {"name":"limitVar on a table section with limitAfterRequire","valid":true,"spec":{"source":{"kind":"json"},"vars":{"cap":{"literal":"10"}},"emit":{"titleTemplate":"Status","sections":[{"arrayPath":"components","itemVars":{"t":{"paths":["name"]}},"requireItemVar":"t","limitVar":"cap","limitAfterRequire":true,"columns":[{"header":"Component","template":"{t}"}]}]}}},
+  {"name":"limitVar on an itemTemplate bullet list","valid":true,"spec":{"source":{"kind":"json"},"vars":{"rem":{"literal":"15"}},"emit":{"titleTemplate":"Status","sections":[{"arrayPath":"incidents","itemVars":{"t":{"paths":["name"]}},"limitVar":"rem","itemTemplate":"- {t}"}]}}},
+  {"name":"limitVar starting with a digit","valid":false,"error":"limitVar must be a var name of 1..64 letters, digits or underscores","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Status","sections":[{"arrayPath":"items","limitVar":"1cap","columns":[{"header":"A","paths":["a"]}]}]}}},
+  {"name":"limitVar with a dot","valid":false,"error":"limitVar must be a var name of 1..64 letters, digits or underscores","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Status","sections":[{"arrayPath":"items","limitVar":"a.b","columns":[{"header":"A","paths":["a"]}]}]}}},
+  {"name":"limitVar over 64 characters","valid":false,"error":"limitVar must be a var name of 1..64 letters, digits or underscores","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Status","sections":[{"arrayPath":"items","limitVar":"ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","columns":[{"header":"A","paths":["a"]}]}]}}},
+  {"name":"limitVar combined with limit","valid":false,"error":"limitVar cannot be combined with limit, textVar, treeComments or kvTable","spec":{"source":{"kind":"json"},"vars":{"cap":{"literal":"10"}},"emit":{"titleTemplate":"Status","sections":[{"arrayPath":"items","limit":10,"limitVar":"cap","columns":[{"header":"A","paths":["a"]}]}]}}},
+  {"name":"limitVar combined with textVar","valid":false,"error":"limitVar cannot be combined with limit, textVar, treeComments or kvTable","spec":{"source":{"kind":"json"},"vars":{"cap":{"literal":"10"},"txt":{"paths":["body"]}},"emit":{"titleTemplate":"Status","sections":[{"textVar":"txt","limitVar":"cap"}]}}},
+  {"name":"limitVar combined with kvTable","valid":false,"error":"limitVar cannot be combined with limit, textVar, treeComments or kvTable","spec":{"source":{"kind":"json"},"vars":{"cap":{"literal":"10"}},"emit":{"titleTemplate":"Status","sections":[{"limitVar":"cap","kvTable":{"includeRest":true}}]}}},
+  {"name":"listStyle bullet on itemTemplate","valid":true,"spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Guide","sections":[{"heading":"Tools","arrayPath":"tools","itemVars":{"t":{"paths":["text"]}},"requireItemVar":"t","listStyle":"bullet","itemTemplate":"{t}"}]}}},
+  {"name":"listStyle ordered on itemTemplate","valid":true,"spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Guide","sections":[{"heading":"Steps","arrayPath":"steps","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","listStyle":"ordered","itemTemplate":"{t}"}]}}},
+  {"name":"listStyle none on itemTemplate","valid":true,"spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Guide","sections":[{"heading":"Steps","arrayPath":"steps","itemVars":{"t":{"paths":["title"]}},"requireItemVar":"t","listStyle":"none","itemTemplate":"{index1}. {t}"}]}}},
+  {"name":"listStyle unknown value","valid":false,"error":"listStyle must be bullet, ordered or none","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Guide","sections":[{"arrayPath":"steps","listStyle":"roman","itemTemplate":"{title}"}]}}},
+  {"name":"listStyle without itemTemplate","valid":false,"error":"listStyle requires itemTemplate","spec":{"source":{"kind":"json"},"emit":{"titleTemplate":"Guide","sections":[{"arrayPath":"steps","listStyle":"ordered","columns":[{"header":"Step","paths":["title"]}]}]}}}
+]

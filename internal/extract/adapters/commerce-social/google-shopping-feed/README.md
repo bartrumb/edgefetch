@@ -5,7 +5,7 @@ Universal XML/Atom parser for Google Merchant Center RSS 2.0 and Atom 1.0 produc
 
 - **ID:** `google-shopping-feed`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `btrsports.co.uk`
@@ -18,10 +18,11 @@ Universal XML/Atom parser for Google Merchant Center RSS 2.0 and Atom 1.0 produc
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `google-shopping-feed` | equals: `/google-merchant.xml, /google-shopping.xml, /merchant-feed.xml, /product-feed.xml, /shopping-feed.xml` \| prefix: `/feeds/` \| prefix: `/feeds/` \| prefix: `/feeds/` \| `*` \| `*` \| hosts: `raw.githubusercontent.com`, equals: `/web3at50/btr-feed/main/affiliate-feed.xml` | `legacy/google_shopping_feed_xml` ([FormatWave2dRetailTextDoc](../../../wave2d_retail.go#L114-L126)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Validates strict GS1 mod-10 GTIN check digits via NormalizeStrictGTIN and parses multi-currency g:price/g:sale_price XML items. |
+| `twin` | `google-shopping-feed` | equals: `/google-merchant.xml, /google-shopping.xml, /merchant-feed.xml, /product-feed.xml, /shopping-feed.xml` \| prefix: `/feeds/` \| prefix: `/feeds/` \| prefix: `/feeds/` \| `*` \| `*` \| hosts: `raw.githubusercontent.com`, equals: `/web3at50/btr-feed/main/affiliate-feed.xml` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/atom-feed-sale.json`](./fixtures/atom-feed-sale.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

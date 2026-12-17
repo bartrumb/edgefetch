@@ -1,0 +1,11 @@
+{
+  "adapterId": "lang-registry-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.anaconda.org/package/conda-forge/legacy-tool",
+  "expectedFetchUrl": "https://api.anaconda.org/package/conda-forge/legacy-tool",
+  "mockPayload": "{\"name\":\"legacy-tool\",\"latest_version\":\"latest\",\"owner\":{\"login\":\"conda-forge\"},\"summary\":\"A package whose latest_version is not version-shaped.\"}",
+  "expectTitleIncludes": "legacy-tool latest",
+  "expectMarkdownIncludes": [
+    "Latest Stable**: `latest`"
+  ]
+}

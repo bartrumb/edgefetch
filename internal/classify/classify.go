@@ -56,13 +56,14 @@ type Outcome string
 const (
 	OutcomeOK              Outcome = "ok"
 	OutcomeChallenge       Outcome = "challenge"        // Edge anti-bot challenge (`cf-mitigated`) — never retried
-	OutcomeStop            Outcome = "stop"             // Origin answered 403, 429, or 503 — halt remaining URLs for this host
-	OutcomeRateLimited     Outcome = "rate_limited"     // Explicit rate-limit outcome — halts remaining URLs for this host
+	OutcomeStop            Outcome = "stop"             // Origin answered 403 or 503 — halt remaining URLs for this host
+	OutcomeRateLimited     Outcome = "rate_limited"     // Origin answered HTTP 429 (no WAF challenge) on any kind — halts remaining URLs for this host
 	OutcomePaymentRequired Outcome = "payment_required" // Origin answered HTTP 402 (e.g. x402 / Monetization Gateway) — halt host, never auto-pay
 	OutcomeNotFound        Outcome = "not_found"        // Document answered HTTP 404
 	OutcomeGone            Outcome = "gone"             // Document answered HTTP 410
 	OutcomeDNSNotFound     Outcome = "dns_not_found"    // Domain does not exist in DNS (NXDOMAIN) — never retried
 	OutcomeBlockedSSRF     Outcome = "blocked_ssrf"     // Target or redirect blocked by SSRF policy — never retried
+	OutcomeTooLarge        Outcome = "too_large"        // Origin answered 2xx but the body is over the size cap — never retried
 	OutcomeSkip            Outcome = "skip"             // Non-200 or non-HTML/Markdown page that can be skipped without failing the host
 	OutcomeError           Outcome = "error"            // Feed/transport failure
 	OutcomeNotTried        Outcome = "not_tried"        // Left unsent because an earlier request stopped the host or timed out
@@ -71,7 +72,7 @@ const (
 // Classify evaluates status code, response headers, and body bytes to determine `(Outcome, problem)`.
 //
 // Note that Go `switch` cases do NOT fall through unless `fallthrough` is written explicitly, and multiple values
-// can share one `case 403, 429, 503:` branch cleanly.
+// can share one `case 403, 503:` branch cleanly.
 func Classify(kind Kind, status int, header map[string][]string, body []byte) (Outcome, string) {
 	if waf := ClassifyWAF(status, header, body); waf != nil {
 		return OutcomeChallenge, waf.Summary
@@ -79,12 +80,19 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 	if status == 402 {
 		return OutcomePaymentRequired, "http 402 payment required"
 	}
+	// A plain HTTP 429 (no WAF / edge challenge marker, handled above) is a rate limit on EVERY kind. Before this,
+	// `feed`/`json`/`catalog` fell through to the generic non-2xx `error` branch and page-like kinds returned `stop`,
+	// so worker-node results disagreed with the in-Worker container path (`rate_limited`) and outcome-keyed host
+	// cooldowns/failover skipped node 429s.
+	if status == 429 {
+		return OutcomeRateLimited, "HTTP 429"
+	}
 	ok := status >= 200 && status <= 299
 
 	switch kind {
 	case KindText:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		}
 		if !ok {
@@ -100,7 +108,7 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 
 	case KindPage:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		case 404:
 			return OutcomeNotFound, ""
@@ -127,7 +135,7 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 
 	case KindScrape, KindRender:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		case 404:
 			return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)
@@ -141,7 +149,7 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 
 	case KindPDF:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		case 404:
 			return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)
@@ -163,7 +171,7 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 
 	case KindBinary:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		case 404:
 			return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)
@@ -260,10 +268,77 @@ func StopsHost(kind Kind, o Outcome) bool {
 // DefaultAgentPageAccept negotiates Markdown for Agents first (`G1`), falling back cleanly to HTML.
 const DefaultAgentPageAccept = "text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.8, */*;q=0.7"
 
+// maxJSONFamilyAcceptLen bounds a caller-requested `KindJSON` Accept header.
+const maxJSONFamilyAcceptLen = 128
+
+// IsJSONFamilyAccept reports whether `accept` is a bounded list of JSON media ranges that `KindJSON` may send verbatim:
+// every comma-separated range is `application/json` or a structured-syntax `application/<vendor>+json` type (RFC 6839),
+// optionally followed by `;q=` / `;` parameters. Vendor types matter for content negotiation: NIP-11 relays answer
+// `application/nostr+json`, ActivityPub servers `application/activity+json`, and both return HTML to plain
+// `application/json`. Anything else (wildcards, non-JSON types, control characters, overlong values) is rejected so
+// `AcceptFor` falls back to `application/json` and no caller-controlled bytes reach the request header.
+func IsJSONFamilyAccept(accept string) bool {
+	accept = strings.TrimSpace(accept)
+	if accept == "" || len(accept) > maxJSONFamilyAcceptLen {
+		return false
+	}
+	for _, r := range accept {
+		if r < 0x20 || r > 0x7e {
+			return false
+		}
+	}
+	for _, part := range strings.Split(accept, ",") {
+		media, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		media = strings.ToLower(strings.TrimSpace(media))
+		if media != "application/json" {
+			sub, ok := strings.CutPrefix(media, "application/")
+			if !ok {
+				return false
+			}
+			vendor, ok := strings.CutSuffix(sub, "+json")
+			if !ok || vendor == "" || !isMediaTypeToken(vendor) {
+				return false
+			}
+		}
+		for _, p := range strings.Split(params, ";") {
+			if p = strings.TrimSpace(p); p != "" && !isMediaTypeParam(p) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// isMediaTypeToken reports whether s uses only RFC 6838 restricted-name characters.
+func isMediaTypeToken(s string) bool {
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+		case strings.ContainsRune("!#$&-^_.+", r):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// isMediaTypeParam reports whether p is a simple `name=value` media-type parameter with token characters only.
+func isMediaTypeParam(p string) bool {
+	name, value, ok := strings.Cut(p, "=")
+	name = strings.ToLower(strings.TrimSpace(name))
+	value = strings.ToLower(strings.TrimSpace(value))
+	return ok && name != "" && value != "" && isMediaTypeToken(name) && isMediaTypeToken(value)
+}
+
 // AcceptFor validates `(kind, requestedAccept)` and returns the outbound `Accept` header value.
 func AcceptFor(kind Kind, requested string) (string, error) {
 	switch kind {
-	case KindFeed, KindJSON:
+	case KindFeed:
+		return "application/json", nil
+	case KindJSON:
+		if IsJSONFamilyAccept(requested) {
+			return strings.TrimSpace(requested), nil
+		}
 		return "application/json", nil
 	case KindPage:
 		return DefaultAgentPageAccept, nil

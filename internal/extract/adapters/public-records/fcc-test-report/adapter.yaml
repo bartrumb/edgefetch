@@ -3,14 +3,13 @@
 id: fcc-test-report
 name: FCC OET Equipment Authorization & Test Reports
 category: public-records
-description: "Extracts FCC OET Equipment Authorization System (EAS) grant metadata and test-report exhibit links on apps.fcc.gov while strictly rejecting Akamai Access Denied and empty search form shells."
+description: Extracts FCC OET Equipment Authorization System (EAS) grant metadata and test-report exhibit links on apps.fcc.gov while strictly rejecting Akamai Access Denied and empty search form shells.
 domains:
   - apps.fcc.gov
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm"
-
+  - https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm
 routes:
   - match:
       hosts:
@@ -22,9 +21,238 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/fcc_test_report_json
-    justification: "No public keyless FCC OET JSON twin fixture available; parses multi-table exhibit metadata in wave3GTINFormatFCCTestReportJSON."
-
+    dslV2:
+      source:
+        kind: json
+        json:
+          wrapRootArrayAs: rootArr
+      guard:
+        rejectStrictJsonError: true
+        rejectWhen:
+          - all:
+              - field: .
+                op: lenLte
+                num: 4
+              - any:
+                  - fields:
+                      - message
+                      - detail
+                      - Message
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                    op: matches
+                    value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit)|(?:does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied))
+      collections:
+        grantRows:
+          arrayPaths:
+            - rootArr
+            - results
+            - grants
+            - applications
+            - exhibits
+            - items
+            - .
+          asArray: true
+      vars:
+        firstFccId:
+          paths:
+            - grantRows
+          eachVars:
+            fid:
+              paths:
+                - fcc_id
+                - fccId
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            app:
+              paths:
+                - applicant
+                - grantee_name
+                - granteeName
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            ok:
+              coalesceVars:
+                - fid
+                - app
+            firstTag:
+              coalesceVars:
+                - fid
+              default: __NO_FCC_ID__
+          each:
+            template: "{firstTag}"
+            whenVars:
+              - firstTag
+              - ok
+        titleFccId:
+          coalesceVars:
+            - firstFccId
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                value: __NO_FCC_ID__
+        withIdTitle:
+          template: "FCC OET Equipment Authorization: {titleFccId}"
+          whenVars:
+            - titleFccId
+      emit:
+        titleTemplate: "{withIdTitle}"
+        titleWhenVar: withIdTitle
+        titleFallbackTemplate: FCC OET Equipment Authorization
+        sections:
+          - arrayPath: grantRows
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: hasRow
+            failIfEmptyRows: true
+            collectLinkVars:
+              - exLinks
+            itemVars:
+              fccId:
+                paths:
+                  - fcc_id
+                  - fccId
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              applicant:
+                paths:
+                  - applicant
+                  - grantee_name
+                  - granteeName
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              eqClass:
+                paths:
+                  - equipment_class
+                  - equipmentClass
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              grantDate:
+                paths:
+                  - grant_date
+                  - grantDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              freq:
+                paths:
+                  - frequency_range
+                  - frequencyRange
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              hasRow:
+                coalesceVars:
+                  - fccId
+                  - applicant
+              hasEx:
+                lenOf: exhibits
+                pathTypes:
+                  - array
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              exLinks:
+                paths:
+                  - exhibits
+                join: |+
+                  
+                eachVars:
+                  isObj:
+                    lenOf: .
+                    pathTypes:
+                      - object
+                    steps:
+                      - op: when
+                        when:
+                          var: hasEx
+                          op: exists
+                      - op: when
+                        when:
+                          op: gte
+                          num: 0
+                  u:
+                    paths:
+                      - url
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: when
+                        when:
+                          var: isObj
+                          op: exists
+                      - op: resolveUrl
+                      - op: regex
+                        mode: replace
+                        pattern: ^(https://[^/?#]+)(\?|#|$)
+                        to: $1/$2
+                    requireHttps: true
+                each:
+                  coalesceVars:
+                    - u
+            columns:
+              - header: FCC ID
+                template: "{fccId}"
+                emptyValue: "-"
+              - header: Applicant
+                template: "{applicant}"
+                emptyValue: "-"
+              - header: Class
+                template: "{eqClass}"
+                emptyValue: "-"
+              - header: Frequency
+                template: "{freq}"
+                emptyValue: "-"
+              - header: Grant Date
+                template: "{grantDate}"
+                emptyValue: "-"
+            recordFields:
+              fccId: "{fccId}"
+              applicant: "{applicant}"
+              equipmentClass: "{eqClass}"
+              grantDate: "{grantDate}"
+              frequencyRange: "{freq}"
 htmlRoutes:
   - id: fcc-test-report
     match:
@@ -32,5 +260,92 @@ htmlRoutes:
         - apps.fcc.gov
       pathPrefix: /oetcf/eas/
       exactSegments: false
-    uses: legacy/fcc_test_report_html
-    justification: Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering on OET exhibit attachments plus dynamic KV table rows.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        extraNotFoundSubstrings: [ forbidden, upc not found, product not found, chemical not found ]
+        rejectAnyProbe: [ _incapsula_resource, incapsula incident id, cf-mitigated, /_fs-ch-, /__meb_verify, barcode lookup security verification, security check | fcc id, enable javascript and cookies to continue, __next_error__ ]
+        requireVars: [ _pageOk, _siteOk, title, _content ]
+      source:
+        kind: html
+        html:
+          tables:
+            cells: { css: table, headers: [ k, v, x ], hasHeader: false, maxRows: 60, maxCols: 3 }
+          selectAll:
+            anchors:
+              css: "a[href]"
+              maxItems: 500
+              fields:
+                href: { cssAttr: { attr: href } }
+                text: { cssText: [ ":scope" ] }
+      collections:
+        exhibits:
+          arrayPath: anchors
+          filter:
+            all:
+              - { field: href, op: matches, value: '(?i)^\s*#|/viewexhibitreport\.cfm|subscribe\.php|/frequency', not: true }
+              - any:
+                  - { field: href, op: matches, value: '(?i)\.pdf(?:\?|\s*$)' }
+                  - { fields: [ href, text ], op: matches, value: '(?i)test[ -]report|rf[ -]exposure|user[ -]manual|internal-photos|external-photos|block-diagram|schematics|exhibit|eas/reports/getapplication' }
+          dedupeBy: { keyPaths: [ href ] }
+        facts: { arrayPath: cells, filter: { all: [ { field: k, op: matches, value: '\S' }, { field: v, op: matches, value: '\S' } ] } }
+        applicantRow: { arrayPath: cells, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)^(?:applicant|grantee)(?: name)?:?$' }, { field: v, op: matches, value: '\S' } ] } }
+        classRow: { arrayPath: cells, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)^equipment class:?$' }, { field: v, op: matches, value: '\S' } ] } }
+        grantRow: { arrayPath: cells, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)^grant date:?$' }, { field: v, op: matches, value: '\S' } ] } }
+      vars:
+        _badPath: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)error=(?:1|true)|/(?:404|not-found|maintenance|page-not-found)|/error\.(?:aspx|html?)(?:[?#]|$)' } ] }
+        # A page that hides itself from robots and shows almost no text is an interstitial.
+        _hidden: { metaKeys: [ robots ], steps: [ { op: regex, pattern: '(?i)noindex.*nofollow' } ] }
+        _bodyText: { whenVars: [ _hidden ], cssText: [ body ], steps: [ { op: regex, pattern: '(?s)^.{40}' } ] }
+        _blank: { whenVars: [ _hidden ], literal: "1", steps: [ { op: when, when: { var: _bodyText, op: truthy, not: true } } ] }
+        _pageOk: { literal: "1", steps: [ { op: when, when: { all: [ { var: _badPath, op: truthy, not: true }, { var: _blank, op: truthy, not: true } ] } } ] }
+        _siteUrl: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)^https?://[^/]*(?:apps\.fcc\.gov)' } ] }
+        _siteText: { regexExtract: { source: probe, pattern: '(?i)(oetcf|equipment authorization|viewexhibitreport|fcc id|fcc_id)', group: 1 } }
+        _siteOk: { coalesceVars: [ _siteUrl, _siteText ] }
+        _genericTitles: { literal: "search\nlogin\nlog in\nsignin\nsign in\ngs1us\ngs1 us\nicecat\nupcitemdb\nbarcodelookup\nbarcode lookup\nenergystar\nenergy star\nprop65\nprop 65" }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        ogTitle: { metaKeys: [ og:title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        metaText: { metaKeys: [ og:description, description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        title: { coalesceVars: [ headingText, ogTitle, pageTitle ] }
+        queryId: { queryParams: [ fcc_id, fccId, FCC_ID, fccid ], steps: [ { op: plainField, maxChars: 64 } ] }
+        titleId: { coalesceVars: [ title ], steps: [ { op: regex, mode: capture, pattern: '(?i)\bFCC\s*ID\s*[:#]?\s*([A-Z0-9][A-Z0-9\-]{2,31})\b', group: 1 } ] }
+        fccId: { coalesceVars: [ queryId, titleId ] }
+        _factCount: { lenOf: facts, steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }
+        _link: { paths: [ exhibits ], each: { paths: [ href ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '(?i)^https://' } ] }, limit: 1 }
+        _content: { coalesceVars: [ _factCount, _link ] }
+        applicant: { paths: [ 'applicantRow[0].v' ], steps: [ { op: plainField, maxChars: 180 } ] }
+        equipmentClass: { paths: [ 'classRow[0].v' ], steps: [ { op: plainField, maxChars: 180 } ] }
+        grantDate: { paths: [ 'grantRow[0].v' ], steps: [ { op: plainField, maxChars: 60 } ] }
+      emit:
+        titleTemplate: "{title}"
+        replaceLinks: true
+        bullets:
+          - { label: FCC ID, template: "`{fccId}`", whenVar: fccId }
+        sections:
+          - heading: Equipment Authorization Details
+            arrayPath: facts
+            limit: 25
+            requireItemVar: row
+            itemVars:
+              key: { paths: [ k ], steps: [ { op: plainField, maxChars: 90 } ] }
+              val: { paths: [ v ], steps: [ { op: plainField, maxChars: 180 } ] }
+              row: { whenVars: [ key, val ], literal: "1" }
+            columns:
+              - { header: Field, template: "{key}" }
+              - { header: Value, template: "{val}" }
+          - heading: Test Reports & Exhibits
+            arrayPath: exhibits
+            limit: 25
+            requireItemVar: href
+            itemVars:
+              href: { paths: [ href ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '(?i)^https://' } ] }
+              caption: { paths: [ text ], default: Exhibit, steps: [ { op: plainField, maxChars: 140 } ] }
+            collectLinkVars: [ href ]
+            columns:
+              - { header: Exhibit, template: "{caption}" }
+              - { header: URL, template: "{href}" }
+        recordFields: { title: "{title}", fccId: "{fccId}", applicant: "{applicant}", equipmentClass: "{equipmentClass}", grantDate: "{grantDate}" }

@@ -1,0 +1,73 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Credit Union and Corporate Call Report Data",
+      "description": "Quarterly 5300 Call Report financial data for federally insured credit unions.",
+      "markdown": "# Credit Union and Corporate Call Report Data\n\nQuarterly 5300 Call Report financial data for federally insured credit unions.\n\nNCUA publishes quarterly Call Report financial performance data for federally insured credit unions.",
+      "links": [
+        "https://ncua.gov/analysis/credit-union-corporate-call-report-data"
+      ],
+      "records": [
+        {
+          "source": "ncua-credit-unions",
+          "title": "Credit Union and Corporate Call Report Data",
+          "url": "https://ncua.gov/analysis/credit-union-corporate-call-report-data"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angular-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-analysis-linked-sections.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Credit Union and Corporate Call Report Data",
+      "description": "Learn more about the financial trends affecting the performance of credit unions and corporate credit unions",
+      "markdown": "# Credit Union and Corporate Call Report Data\n\nLearn more about the financial trends affecting the performance of credit unions and corporate credit unions\n\n## Quarterly Data\n\nThese files consist of the quarterly Call Report financial and miscellaneous information from natural person credit unions available from March 1994. Each quarter’s Zip file has comma delimited text files that can be easily imported into a spreadsheet or database program.\n\n## Quarterly Data Summary\n\nProvides quarterly listings of summarized accounts collected from all federally insured credit unions.\n\n## Quarterly U.S. Map Review\n\n*The NCUA Quarterly U.S. Map Review* covers several key indicators of the financial health and viability of federally insured credit unions across the U.S. by state.\n\n## List of Active Federally Insured Credit Unions\n\nThis spreadsheet lists all active federally insured credit unions as of the end of the most recent quarter and includes essential metrics, including membership, assets, and loans.\n\n## Custom Query\n\nThis query allows the user to select financial information collected during the Call Report cycle.\n\n## CUOnline Data Web Service\n\nThe CUOnline data web service is generally for bulk data and is typically used by large industry data aggregators.\n\n## Links\n\n- [Quarterly Data](https://ncua.gov/analysis/credit-union-corporate-call-report-data/quarterly-data)\n- [Quarterly Data Summary](https://ncua.gov/analysis/credit-union-corporate-call-report-data/quarterly-data-summary-reports)\n- [Quarterly U.S. Map Review](https://ncua.gov/analysis/credit-union-corporate-call-report-data/ncua-quarterly-us-map-review)\n- [List of Active Federally Insured Credit Unions](https://ncua.gov/files/publications/analysis/federally-insured-credit-union-list-september-2026.zip)\n- [Custom Query](https://webapps2.ncua.gov/CustomQuery/)",
+      "links": [
+        "https://ncua.gov/analysis/credit-union-corporate-call-report-data/quarterly-data",
+        "https://ncua.gov/analysis/credit-union-corporate-call-report-data/quarterly-data-summary-reports",
+        "https://ncua.gov/analysis/credit-union-corporate-call-report-data/ncua-quarterly-us-map-review",
+        "https://ncua.gov/files/publications/analysis/federally-insured-credit-union-list-september-2026.zip",
+        "https://webapps2.ncua.gov/CustomQuery/",
+        "https://ncua.gov/analysis/credit-union-corporate-call-report-data"
+      ],
+      "records": [
+        {
+          "source": "ncua-credit-unions",
+          "title": "Credit Union and Corporate Call Report Data",
+          "url": "https://ncua.gov/analysis/credit-union-corporate-call-report-data"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "adapterId": "threads-api",
+  "mode": "twin",
+  "inputUrl": "https://graph.threads.net/v1.0/18009?fields=id,text,permalink",
+  "expectedFetchUrl": "https://graph.threads.net/v1.0/18009?fields=id,text,permalink",
+  "mockPayload": "{\"id\":\"18009\",\"username\":\"example_dev\",\"text\":\"Release notes:\\n- faster XML tree reader\\n- <a href=\\\"javascript:alert(1)\\\">safer</a> sanitizer\\n\\nVBScript:test end\",\"media_type\":\"CAROUSEL_ALBUM\",\"timestamp\":\"2026-11-28T08:30:00+0000\",\"permalink\":\"https://www.threads.net/@example_dev/post/BBB9\",\"shortcode\":\"BBB9\",\"media_url\":\"https://scontent.cdninstagram.com/v/example.jpg\"}",
+  "expectTitleIncludes": "@example_dev on Threads",
+  "expectMarkdownIncludes": [
+    "faster XML tree reader",
+    "BBB9"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

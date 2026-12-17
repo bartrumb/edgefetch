@@ -11,6 +11,9 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 // UniversalSchemaOrgResult holds structured metadata, records, and synthesized Markdown
@@ -330,6 +333,7 @@ func ExtractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 				pushItem(el, depth+1)
 			}
 		case map[string]any:
+			dsl.DecodeJSONLDListStrings(v)
 			results = append(results, v)
 			if graph, ok := v["@graph"].([]any); ok {
 				for _, g := range graph {
@@ -454,6 +458,15 @@ func SanitizeSchemaPlainField(raw any, maxLen int) string {
 	decoded := tagStripped
 	if strings.IndexByte(tagStripped, '&') >= 0 {
 		decoded = decodeBasicEntitiesSchemaGo(tagStripped)
+		// Entity-encoded markup (`&lt;table&gt;...` in an HTML-escaped hydration payload, e.g. a model README) decodes
+		// to real tags here: strip those too, so the field reads as text instead of escaped `&lt;td>` tag soup.
+		for pass := 0; pass < 4 && decoded != tagStripped && strings.IndexByte(decoded, '<') >= 0 && strings.IndexByte(decoded, '>') >= 0; pass++ {
+			next := stripHTMLTagsQuoteAwareSchemaGo(decoded, " ", maxHTMLScanBytesSchemaGo)
+			if next == decoded {
+				break
+			}
+			decoded = next
+		}
 	}
 	// Strip again after entity decoding so `&#xE0069;` / `&#x202E;` never survive.
 	clean := collapseWhitespaceSchemaGo(StripInvisibleSchemaChars(decoded))
@@ -2533,10 +2546,7 @@ func escapeGFMCellSchemaGo(val string, maxLen int) string {
 	if s == "" {
 		return "-"
 	}
-	if utf8.RuneCountInString(s) > maxLen {
-		return sliceRunesMax(s, maxLen-1) + "…"
-	}
-	return s
+	return dsl.CutTableCell(s, maxLen)
 }
 
 func formatGFMTableSchemaGo(headers []string, rows [][]string) string {
@@ -2611,9 +2621,9 @@ func markDeadTagScanPathSchemaGo(src string, fromIdx, stopIdx int, mask []uint8)
 			if ch == '\'' {
 				state = 0
 			}
-		} else if ch == '"' {
+		} else if ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if ch == '\'' {
+		} else if ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		}
 	}
@@ -2655,9 +2665,9 @@ func findTagOpenEndQuoteAwareSchemaGo(src string, fromIdx int, dead *htmlDeadSta
 			if ch == '\'' {
 				state = 0
 			}
-		} else if ch == '"' {
+		} else if ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if ch == '\'' {
+		} else if ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		} else if ch == '>' {
 			return i

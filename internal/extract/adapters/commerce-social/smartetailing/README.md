@@ -5,7 +5,7 @@ Structurally detects SmartEtailing independent bicycle dealer storefronts and ex
 
 - **ID:** `smartetailing`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.trekchicago.com`
@@ -18,11 +18,12 @@ Structurally detects SmartEtailing independent bicycle dealer storefronts and ex
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `smartetailing` | `*` | `legacy/smartetailing_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Shared SmartEtailing bike shop catalog HTML engine with spec table and inventory matrix parsing. |
+| `html` | `smartetailing` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-spec-tables.json`](./fixtures/product-page-spec-tables.json)
 
 ```bash
 npm --prefix hub run adapter:test -- smartetailing

@@ -3,7 +3,7 @@
 id: fcc-uls
 name: FCC Universal Licensing System (ULS)
 category: public-records
-description: "Extracts FCC Universal Licensing System (ULS) Socrata datasets and catalog records on opendata.fcc.gov, legacy License View JSON on data.fcc.gov, and wireless2.fcc.gov HTML pages."
+description: Extracts FCC Universal Licensing System (ULS) Socrata datasets and catalog records on opendata.fcc.gov, legacy License View JSON on data.fcc.gov, and wireless2.fcc.gov HTML pages.
 domains:
   - opendata.fcc.gov
   - data.fcc.gov
@@ -11,10 +11,907 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=2"
-  - "https://opendata.fcc.gov/api/catalog/v1?q=ULS&limit=3"
-  - "https://opendata.fcc.gov/api/views/dpvg-tvcx.json"
-
+  - https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=2
+  - https://opendata.fcc.gov/api/catalog/v1?q=ULS&limit=3
+  - https://opendata.fcc.gov/api/views/dpvg-tvcx.json
+dsl: 2
+dslV2:
+  defaults:
+    guard:
+      rejectWhen:
+        - any:
+            - field: Errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: Errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: Errors.Err
+              op: truthy
+              fieldTypes:
+                - string
+            - field: Errors.Err
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - array
+                - object
+                - number
+                - bool
+        - any:
+            - field: status
+              op: matches
+              value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+        - all:
+            - field: .
+              op: lenLte
+              num: 3
+            - any:
+                - fields:
+                    - message
+                    - detail
+                    - Message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+      rejectStrictJsonError: true
+    emit:
+      titleTemplate: FCC ULS Licensing Records
+      descriptionTemplate: FCC ULS licensing & dataset records ({_returned} shown).
+      bullets:
+        - label: Source
+          template: FCC Universal Licensing System / Open Data (`{host}`)
+        - label: Latest Date
+          template: "{latest}"
+          whenVar: latest
+      pagination:
+        totalFromCollection: true
+        omitFalseTruncated: true
+  variants:
+    - when:
+        checkRootArray: true
+      extract:
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: rows
+        vars:
+          allDates:
+            paths:
+              - rows
+            join: |+
+              
+            eachVars:
+              isObj:
+                lenOf: .
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              d1:
+                paths:
+                  - u_status_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              d2:
+                paths:
+                  - grant_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              d3:
+                paths:
+                  - expired_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              dRaw:
+                coalesceVars:
+                  - d1
+                  - d2
+                  - d3
+              dIso:
+                coalesceVars:
+                  - dRaw
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (\d{4}-\d{2}-\d{2})
+                    group: 1
+            each:
+              coalesceVars:
+                - dIso
+          latest:
+            coalesceVars:
+              - allDates
+            steps:
+              - op: split
+                sep: |+
+                  
+              - op: max
+                type: str
+        emit:
+          publishedTimeVar: latest
+          sections:
+            - arrayPath: rows
+              limit: 25
+              requireItemVar: hasKey
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              tableSeparator: compact
+              itemVars:
+                callSign:
+                  paths:
+                    - u_call_sign
+                    - call_sign
+                    - callsign
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                licensee:
+                  paths:
+                    - u_license_name
+                    - license_name
+                    - lic_name
+                    - entity_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                frn:
+                  paths:
+                    - u_frns
+                    - frn
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                hasKey:
+                  coalesceVars:
+                    - callSign
+                    - licensee
+                    - frn
+                status:
+                  paths:
+                    - u_application_status
+                    - status_desc
+                    - license_status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                city:
+                  paths:
+                    - u_location_city
+                    - city
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                state:
+                  paths:
+                    - u_location_state
+                    - state
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                location:
+                  template: "{city}, {state}"
+                  whenAnyVars:
+                    - city
+                    - state
+                  steps:
+                    - op: trimPrefix
+                      prefix: ", "
+                    - op: trimSuffix
+                      suffix: ", "
+                date:
+                  paths:
+                    - u_status_date
+                    - grant_date
+                    - expired_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: (\d{4}-\d{2}-\d{2})
+                      group: 1
+                callCell:
+                  coalesceVars:
+                    - callSign
+                  default: "-"
+              columns:
+                - header: Call Sign
+                  template: "`{callCell}`"
+                - header: Licensee
+                  template: "{licensee}"
+                  emptyValue: "-"
+                - header: FRN
+                  template: "{frn}"
+                  emptyValue: "-"
+                - header: Status
+                  template: "{status}"
+                  emptyValue: "-"
+                - header: Service / Location
+                  template: "{location}"
+                  emptyValue: "-"
+              recordFields:
+                source: fcc-uls
+                callSign: "{callSign}"
+                licensee: "{licensee}"
+                frn: "{frn}"
+                status: "{status}"
+                location: "{location}"
+                date: "{date}"
+    - when:
+        condition:
+          field: Licenses
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - object
+      extract:
+        source:
+          kind: json
+        collections:
+          lics:
+            arrayPaths:
+              - Licenses.License
+            asArray: true
+        vars:
+          apiTot:
+            paths:
+              - Licenses.totalRows
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: toInt
+                mode: truncate
+        emit:
+          bullets:
+            - label: Source
+              template: FCC Universal Licensing System / Open Data (`{host}`)
+          sections:
+            - arrayPath: lics
+              limit: 25
+              requireItemVar: hasKey
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              tableSeparator: compact
+              collectLinkVars:
+                - detailUrl
+              keepEmptyRecordFields: true
+              itemVars:
+                callSign:
+                  paths:
+                    - callsign
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                licensee:
+                  paths:
+                    - licName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                hasKey:
+                  coalesceVars:
+                    - callSign
+                    - licensee
+                frn:
+                  paths:
+                    - frn
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                service:
+                  paths:
+                    - serviceDesc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                status:
+                  paths:
+                    - statusDesc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                expDate:
+                  paths:
+                    - expiredDate
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                rawDetail:
+                  paths:
+                    - licDetailURL
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                absDetail:
+                  coalesceVars:
+                    - rawDetail
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: "^[a-zA-Z][a-zA-Z0-9+.-]*:"
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                relDetailPart:
+                  coalesceVars:
+                    - rawDetail
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: "^[^/]*:"
+                        not: true
+                    - op: trimPrefix
+                      prefix: /
+                relDetail:
+                  template: https://wireless2.fcc.gov/{relDetailPart}
+                  whenVars:
+                    - rawDetail
+                  steps:
+                    - op: when
+                      when:
+                        var: rawDetail
+                        op: matches
+                        value: "^[^/]*:"
+                        not: true
+                    - op: replaceLiteral
+                      from: " "
+                      to: "%20"
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                detailUrl:
+                  coalesceVars:
+                    - absDetail
+                    - relDetail
+                callCell:
+                  coalesceVars:
+                    - callSign
+                  default: "-"
+              columns:
+                - header: Call Sign
+                  template: "`{callCell}`"
+                - header: Licensee
+                  template: "{licensee}"
+                  emptyValue: "-"
+                - header: FRN
+                  template: "{frn}"
+                  emptyValue: "-"
+                - header: Status
+                  template: "{status}"
+                  emptyValue: "-"
+                - header: Service / Location
+                  template: "{service}"
+                  emptyValue: "-"
+              recordFields:
+                source: fcc-uls
+                callSign: "{callSign}"
+                licensee: "{licensee}"
+                frn: "{frn}"
+                service: "{service}"
+                status: "{status}"
+                expiredDate: "{expDate}"
+                url: "{detailUrl}"
+              recordTypes:
+                frn:
+                  omitEmpty: true
+                service:
+                  omitEmpty: true
+                status:
+                  omitEmpty: true
+                expiredDate:
+                  omitEmpty: true
+                url:
+                  omitEmpty: true
+          pagination:
+            totalVar: apiTot
+            totalFromCollection: true
+            omitFalseTruncated: true
+    - when:
+        condition:
+          field: results
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        source:
+          kind: json
+        collections:
+          validRes:
+            arrayPath: results
+            filter:
+              all:
+                - field: resource
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - object
+              any:
+                - fields:
+                    - resource.id
+                    - resource.name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
+        vars:
+          allUpds:
+            paths:
+              - results
+            join: |+
+              
+            eachVars:
+              hasRes:
+                lenOf: resource
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              u:
+                paths:
+                  - resource.updatedAt
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasRes
+                      op: exists
+                  - op: regex
+                    mode: capture
+                    pattern: (\d{4}-\d{2}-\d{2})
+                    group: 1
+            each:
+              coalesceVars:
+                - u
+          latest:
+            coalesceVars:
+              - allUpds
+            steps:
+              - op: split
+                sep: |+
+                  
+              - op: max
+                type: str
+          apiTot:
+            paths:
+              - resultSetSize
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: toInt
+                mode: truncate
+        emit:
+          titleTemplate: FCC Open Data Catalog (ULS)
+          publishedTimeVar: latest
+          sections:
+            - arrayPath: validRes
+              limit: 25
+              requireItemVar: hasKey
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              tableSeparator: compact
+              collectLinkVars:
+                - dsUrl
+              keepEmptyRecordFields: true
+              itemVars:
+                datasetId:
+                  paths:
+                    - resource.id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 24
+                name:
+                  paths:
+                    - resource.name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                hasKey:
+                  coalesceVars:
+                    - datasetId
+                    - name
+                desc:
+                  paths:
+                    - resource.description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                upd:
+                  paths:
+                    - resource.updatedAt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: (\d{4}-\d{2}-\d{2})
+                      group: 1
+                rawLink:
+                  paths:
+                    - link
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                absLink:
+                  coalesceVars:
+                    - rawLink
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: "^[a-zA-Z][a-zA-Z0-9+.-]*:"
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                relLinkPart:
+                  coalesceVars:
+                    - rawLink
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: "^[^/]*:"
+                        not: true
+                    - op: trimPrefix
+                      prefix: /
+                relLink:
+                  template: https://opendata.fcc.gov/{relLinkPart}
+                  whenVars:
+                    - rawLink
+                  steps:
+                    - op: when
+                      when:
+                        var: rawLink
+                        op: matches
+                        value: "^[^/]*:"
+                        not: true
+                    - op: replaceLiteral
+                      from: " "
+                      to: "%20"
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                directUrl:
+                  coalesceVars:
+                    - absLink
+                    - relLink
+                fallbackUrl:
+                  template: https://opendata.fcc.gov/resource/{datasetId}.json
+                  whenVars:
+                    - datasetId
+                dsUrl:
+                  coalesceVars:
+                    - directUrl
+                    - fallbackUrl
+              columns:
+                - header: ID
+                  template: "`{datasetId}`"
+                - header: Name / Field
+                  template: "{name}"
+                  emptyValue: "-"
+                - header: Detail
+                  template: "{desc}"
+                  emptyValue: "-"
+                - header: URL
+                  template: "{dsUrl}"
+                  emptyValue: "-"
+              recordFields:
+                source: fcc-uls
+                datasetId: "{datasetId}"
+                name: "{name}"
+                description: "{desc}"
+                updatedAt: "{upd}"
+                url: "{dsUrl}"
+          pagination:
+            totalVar: apiTot
+            totalFromCollection: true
+            omitFalseTruncated: true
+    - when:
+        condition:
+          all:
+            - field: id
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - field: name
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+      extract:
+        guard:
+          requireVars:
+            - viewId
+            - viewName
+        source:
+          kind: json
+        collections:
+          validCols:
+            arrayPath: columns
+            filter:
+              all:
+                - field: fieldName
+                  op: matches
+                  value: \S
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: fieldName
+                  op: notPrefix
+                  value: :@
+        vars:
+          viewId:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 24
+          viewName:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          viewDesc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 300
+          firstCol:
+            paths:
+              - validCols.0.fieldName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+        emit:
+          titleTemplate: "{viewName} (FCC Open Data)"
+          bullets:
+            - label: Source
+              template: FCC Universal Licensing System / Open Data (`{host}`)
+          sections:
+            - arrayPath: validCols
+              whenVar: firstCol
+              limit: 25
+              requireItemVar: fieldName
+              limitAfterRequire: true
+              tableSeparator: compact
+              keepEmptyRecordFields: true
+              itemVars:
+                fieldName:
+                  paths:
+                    - fieldName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: when
+                      when:
+                        op: notPrefix
+                        value: :@
+                dataType:
+                  paths:
+                    - dataTypeName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+              columns:
+                - header: ID
+                  template: "`{viewId}`"
+                - header: Name / Field
+                  template: "{fieldName}"
+                  emptyValue: "-"
+                - header: Detail
+                  template: "{dataType}"
+                  emptyValue: "-"
+                - header: URL
+                  template: "-"
+              recordFields:
+                source: fcc-uls
+                datasetId: "{viewId}"
+                fieldName: "{fieldName}"
+                dataType: "{dataType}"
+            - singleObjectPath: .
+              unlessVar: firstCol
+              tableSeparator: compact
+              keepEmptyRecordFields: true
+              columns:
+                - header: ID
+                  template: "`{viewId}`"
+                - header: Name / Field
+                  template: "{viewName}"
+                  emptyValue: "-"
+                - header: Detail
+                  template: "{viewDesc}"
+                  emptyValue: "-"
+                - header: URL
+                  template: "-"
+              recordFields:
+                source: fcc-uls
+                datasetId: "{viewId}"
+                name: "{viewName}"
+                description: "{viewDesc}"
 routes:
   - match:
       hosts:
@@ -26,9 +923,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/fcc_uls_json
-    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
-
   - match:
       hosts:
         - opendata.fcc.gov
@@ -39,9 +933,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/fcc_uls_json
-    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
-
   - match:
       hosts:
         - opendata.fcc.gov
@@ -51,9 +942,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/fcc_uls_json
-    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
-
   - match:
       hosts:
         - data.fcc.gov
@@ -63,9 +951,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/fcc_uls_json
-    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
-
 htmlRoutes:
   - id: fcc-uls
     match:
@@ -74,5 +959,288 @@ htmlRoutes:
         - opendata.fcc.gov
         - data.fcc.gov
       exactSegments: false
-    uses: legacy/fcc_uls_html
-    justification: Twin-primary adapter (default.json tests FCC ULS JSON twin); HTML license table fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - cf-turnstile
+          - just a moment...
+          - error from cloudfront
+          - generated by cloudfront
+          - the request could not be satisfied
+          - <title>403 error</title>
+          - <title>not acceptable</title>
+          - <title>406 not acceptable</title>
+          - "bad request. reference:"
+          - missing authentication token
+          - api key is either incorrect or missing
+          - api_key_missing
+          - no api_key was supplied
+          - rx-contentitemname" content="404"
+          - page not found | fincen.gov
+          - 404 page not found
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - <app-root></app-root>
+        extraNotFoundSubstrings:
+          - "406"
+          - case not found
+          - not acceptable
+          - bad request
+          - forbidden
+        requireVars:
+          - _uOk
+          - _pfOk
+          - title
+          - _contentOk
+      source:
+        kind: html
+        html:
+          tables:
+            tbl:
+              css: table
+              withinFirst:
+                - main
+                - "div#main-content"
+                - "div#main_content"
+                - "div#block-mainpagecontent"
+                - "div#content"
+                - article
+              hasHeader: false
+              allTables: true
+              minCols: 2
+              maxCols: 12
+              maxRows: 26
+              rowHrefField: _href
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|missing_key\.html|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _emptyRootRaw:
+          regexExtract:
+            source: raw
+            pattern: (?is)(<div\b[^>]{0,120}\bid\s*=\s*["'](?:root|app|__next)["'][^>]*>\s*</div>)
+        _richDom:
+          cssText:
+            - main
+            - article
+            - table
+            - h1
+          whenVars:
+            - _emptyRootRaw
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: _uBad
+                    op: equals
+                    value: ""
+                  - any:
+                      - var: _emptyRootRaw
+                        op: equals
+                        value: ""
+                      - var: _richDom
+                        op: truthy
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?:wireless2|opendata|data)\.fcc\.gov
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(universal licensing system|ulsapp)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _h1:
+          cssText:
+            - h1
+        _ogT:
+          metaKeys:
+            - og:title
+        _pgT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - _h1
+            - _ogT
+            - _pgT
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - cases
+                  - legal library
+                  - ecfs
+                  - uls
+                  - adams
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - description
+        body:
+          cssHtmlToMd:
+            - main
+            - div#main-content
+            - div#main_content
+            - div#block-mainpagecontent
+            - div#content
+            - article
+            - body
+          cssHtmlToMdNoImages: true
+        _body12:
+          coalesceVars:
+            - body
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \S+
+              maxMatches: 12
+              limit: 12
+            - op: count
+            - op: when
+              when:
+                op: gte
+                num: 12
+              then: "1"
+              else: ""
+        _csTitle:
+          coalesceVars:
+            - title
+          steps:
+            - op: regex
+              mode: capture
+              pattern: \b([KW][A-Z0-9]{2,6})\b
+              group: 1
+        _csBody:
+          coalesceVars:
+            - body
+          steps:
+            - op: regex
+              mode: capture
+              pattern: \b([KW][A-Z0-9]{2,6})\b
+              group: 1
+        callSign:
+          coalesceVars:
+            - _csTitle
+            - _csBody
+        _tblLen:
+          lenOf: tbl
+        _hasTbl:
+          coalesceVars:
+            - _tblLen
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              then: "1"
+              else: ""
+        _contentOk:
+          coalesceVars:
+            - _hasTbl
+            - _body12
+        _tblRows:
+          coalesceVars:
+            - _tblLen
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              else: "1"
+            - op: math
+              fn: sub
+              args:
+                - .
+                - "1"
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+        _retRows:
+          coalesceVars:
+            - _tblRows
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "25"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: System
+            template: FCC Universal Licensing System (ULS)
+          - label: Call Sign
+            template: "`{callSign}`"
+            whenVar: callSign
+        sections:
+          - arrayPath: tbl
+            limit: 25
+            tableSeparator: compactTrailingSpace
+            itemVars:
+              _rowUrl:
+                paths:
+                  - _href
+                steps:
+                  - op: resolveUrl
+            collectLinkVars:
+              - _rowUrl
+            recordFields:
+              source: fcc-uls
+              url: "{_rowUrl}"
+            emptyRecordFields:
+              source: fcc-uls
+              title: "{title}"
+              url: "{requestUrl}"
+              callSign: "{callSign}"
+            autoColumns:
+              from: headerRow
+              maxCols: 12
+              headerFallback: Column
+              skipEmptyRows: true
+              records:
+                keys: headersSnake
+          - textVar: body
+            whenVar: body
+        pagination:
+          totalVar: _tblRows
+          returnedVar: _retRows
+          omitFalseTruncated: true

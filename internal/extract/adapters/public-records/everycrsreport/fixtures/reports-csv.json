@@ -1,0 +1,37 @@
+{
+  "adapterId": "everycrsreport",
+  "mode": "twin",
+  "inputUrl": "https://www.everycrsreport.com/reports.csv",
+  "expectedFetchUrl": "https://www.everycrsreport.com/reports.csv",
+  "mockPayload": "﻿number,url,sha1,latestPubDate,title,latestPDF,latestHTML\nR12345,reports/R12345.html,abc,2024-05-01,\"Budget [FY2025] Overview, Part 1\",files/2024/R12345.pdf,files/2024/R12345.html\nIN11532,/reports/IN11532.html,def,2024-06-02,Tariffs & Trade,,\n,,,,,,\n,reports/x.html,,2024-07-01,Untitled Number Missing,,\nRL9`9,http://insecure.example.com/r.html,,2024-08-01,Backtick `code` title,,\nR99999,reports/R99999.html,zzz,2024-09-01,\"Cut mid quote",
+  "expectTitleIncludes": "EveryCRSReport Index",
+  "expectMarkdownIncludes": [
+    "R12345",
+    "Budget",
+    "IN11532"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-number-or-title-column",
+      "status": 200,
+      "payload": "id,name\n1,x\n"
+    },
+    {
+      "name": "single-column-header",
+      "status": 200,
+      "payload": "number\nR1\n"
+    },
+    {
+      "name": "header-only",
+      "status": 200,
+      "payload": "number,url,sha1,latestPubDate,title,latestPDF,latestHTML\n"
+    }
+  ]
+}

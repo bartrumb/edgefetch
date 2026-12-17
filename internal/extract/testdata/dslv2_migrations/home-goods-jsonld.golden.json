@@ -1,0 +1,52 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Perdue 81.5\" Velvet Square Arm Futon",
+      "description": "Convertible velvet sofa that transitions into a twin-size bed.",
+      "markdown": "# Perdue 81.5\" Velvet Square Arm Futon\n\n- **Brand**: Mercury Row\n- **SKU**: `W009315804-1134429065`\n- **Price**: 344.99 USD\n- **Availability**: InStock\n- **Material**: Blue Velvet\n\nConvertible velvet sofa that transitions into a twin-size bed.",
+      "links": [
+        "https://www.wayfair.com/furniture/pdp/mercury-row-perdue-815-velvet-square-arm-convertible-sofa-w009315804.html?piid=1134429065"
+      ],
+      "records": [
+        {
+          "availability": "InStock",
+          "brand": "Mercury Row",
+          "currency": "USD",
+          "material": "Blue Velvet",
+          "name": "Perdue 81.5\" Velvet Square Arm Futon",
+          "price": "344.99",
+          "sku": "W009315804-1134429065",
+          "source": "home-goods-jsonld",
+          "type": "product",
+          "url": "https://www.wayfair.com/furniture/pdp/mercury-row-perdue-815-velvet-square-arm-convertible-sofa-w009315804.html?piid=1134429065"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

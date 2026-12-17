@@ -1,0 +1,51 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: shoes",
+      "markdown": "# Search Results: shoes\n\n- **Query**: `shoes`\n- **Total Results**: 2\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Summit Trail Running Shoes | `BR-901` | - | 139.99 |\n| City Walker Sneakers | `BR-902` | - | 89.50 |",
+      "links": [
+        "https://www.example.com/p/summit-trail-shoes",
+        "https://www.example.com/p/city-walker"
+      ],
+      "records": [
+        {
+          "pid": "BR-901",
+          "price": 139.99,
+          "title": "Summit Trail Running Shoes",
+          "url": "https://www.example.com/p/summit-trail-shoes"
+        },
+        {
+          "pid": "BR-902",
+          "price": 89.5,
+          "title": "City Walker Sneakers",
+          "url": "https://www.example.com/p/city-walker"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

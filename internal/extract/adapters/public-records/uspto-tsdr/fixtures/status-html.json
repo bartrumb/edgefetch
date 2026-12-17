@@ -1,0 +1,26 @@
+{
+  "adapterId": "uspto-tsdr",
+  "mode": "html",
+  "inputUrl": "https://tsdr.uspto.gov/#caseNumber=88123456&caseType=SERIAL_NO&searchType=statusSearch",
+  "mockPayload": "<!doctype html><html><head><title>Trademark Status &amp; Document Retrieval</title></head><body><div class=\"row\"><div class=\"key\">Mark:</div><div class=\"value\">ACME CLOUD</div></div><div class=\"row\"><div class=\"key\">US Serial Number:</div><div class=\"value\">88123456</div></div><div class=\"row\"><div class=\"key\">US Registration Number:</div><div class=\"value\">6123456</div></div><div class=\"row\"><div class=\"key\">Application Filing Date:</div><div class=\"value\">Sep. 14, 2018</div></div><div class=\"row\"><div class=\"key\">Registration Date:</div><div class=\"value\">2020-05-19</div></div><div class=\"row\"><div class=\"key\">Status:</div><div class=\"value\">Registered</div></div><div class=\"row\"><div class=\"key\">Mark Drawing Type:</div><div class=\"value\">4 - STANDARD CHARACTER MARK</div></div></body></html>",
+  "expectTitleIncludes": "ACME CLOUD (SN 88123456)",
+  "expectMarkdownIncludes": [
+    "88123456",
+    "6123456",
+    "Registered"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-uspto-shell",
+      "status": 200,
+      "payload": "<html><head><title>USPTO</title></head><body><div>Welcome</div></body></html>"
+    }
+  ]
+}

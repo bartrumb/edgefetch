@@ -108,20 +108,35 @@ func TestWave2dDevManifestsAndRoutingGuards(t *testing.T) {
 		manifests[slug] = m
 	}
 
-	// #169 deps-dev: unscoped + scoped npm + direct API
+	// #169 deps-dev: unscoped + scoped npm (both raw @scope and %40scope) + direct API
 	if tw, ok := wave2dDevTestResolveManifest(t, manifests["deps-dev"], "https://deps.dev/npm/express", DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://api.deps.dev/v3/systems/npm/packages/express" {
 		t.Fatalf("deps-dev unscoped failed: ok=%v tw=%+v", ok, tw)
 	}
-	if tw, ok := wave2dDevTestResolveManifest(t, manifests["deps-dev"], "https://deps.dev/npm/@babel/core", DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore" {
-		t.Fatalf("deps-dev scoped npm failed: ok=%v tw=%+v", ok, tw)
+	for _, scopedURL := range []string{"https://deps.dev/npm/@babel/core", "https://deps.dev/npm/%40babel/core"} {
+		if tw, ok := wave2dDevTestResolveManifest(t, manifests["deps-dev"], scopedURL, DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore" {
+			t.Fatalf("deps-dev scoped npm (%s) failed: ok=%v tw=%+v", scopedURL, ok, tw)
+		}
 	}
 
-	// #170 libraries-io: auth_mode=key, no HTML fallback
+	// #170 libraries-io: auth_mode=key, no HTML fallback, scoped npm (@scope and %40scope) -> %40babel%2Fcore
 	if manifests["libraries-io"].AuthMode != "key" || len(manifests["libraries-io"].HTMLRoutes) != 0 {
 		t.Fatalf("libraries-io must have auth_mode=key and no htmlRoutes")
 	}
 	if tw, ok := wave2dDevTestResolveManifest(t, manifests["libraries-io"], "https://libraries.io/api/npm/express", DeclarativeResolveOptions{}); !ok || tw == nil || tw.AuthMode != "key" {
 		t.Fatalf("libraries-io API route failed: ok=%v tw=%+v", ok, tw)
+	}
+	for _, scopedURL := range []string{"https://libraries.io/npm/@babel/core", "https://libraries.io/npm/%40babel/core"} {
+		if tw, ok := wave2dDevTestResolveManifest(t, manifests["libraries-io"], scopedURL, DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://libraries.io/api/npm/%40babel%2Fcore" {
+			t.Fatalf("libraries-io scoped npm (%s) failed: ok=%v tw=%+v", scopedURL, ok, tw)
+		}
+	}
+
+	// jsr-io: htmlRoutes npm_scope matches both raw /@std/path and percent-encoded /%40std/path
+	jsrMD := "Skip to main content\n[Packages](/packages)\n# @std/path\nPublished 1.0.8\n[Overview](/@std/path) [Docs](/@std/path/doc)\nCross-platform path utilities for Deno and the web."
+	for _, jsrURL := range []string{"https://jsr.io/@std/path", "https://jsr.io/%40std/path"} {
+		if res, ok := ApplyDeclarativeHTMLExtractor("", jsrURL, jsrMD, nil); !ok || res == nil || res.ExtractorID != "jsr-io" || !strings.Contains(res.Markdown, "Cross-platform path utilities") {
+			t.Fatalf("jsr-io npm_scope extraction failed for %s: ok=%v res=%+v", jsrURL, ok, res)
+		}
 	}
 
 	// #171 docs-rs: never resolve /json (application/zstd)

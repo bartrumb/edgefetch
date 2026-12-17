@@ -1,0 +1,12 @@
+{
+  "adapterId": "boarddocs",
+  "mode": "twin",
+  "inputUrl": "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetAgenda",
+  "expectedFetchUrl": "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetAgenda",
+  "mockPayload": "<meetings><meeting><name>October Session</name><date>2026-10-14</date><id>M-101</id></meeting><meeting><title>November Session</title><start>2026-11-12</start><id>M-102</id></meeting></meetings>",
+  "expectTitleIncludes": "BoardDocs Meetings: SANDI",
+  "expectMarkdownIncludes": [
+    "October Session",
+    "M-101"
+  ]
+}

@@ -5,7 +5,7 @@ Extracts Best Buy product pricing, SKU, UPC/GTIN, availability, and search resul
 
 - **ID:** `bestbuy`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `bestbuy.com`, `www.bestbuy.com`, `api.bestbuy.com`
 
@@ -18,12 +18,14 @@ Extracts Best Buy product pricing, SKU, UPC/GTIN, availability, and search resul
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bestbuy#twin-0` | hosts: `bestbuy.com, www.bestbuy.com`, `/site/{slug}/{sku}` | `legacy/bestbuy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed API (BESTBUY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON with ebay/etsy/walmart. |
-| `twin` | `bestbuy#twin-1` | hosts: `api.bestbuy.com`, prefix: `/v1/products` | `legacy/bestbuy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed API (BESTBUY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON with ebay/etsy/walmart. |
+| `twin` | `bestbuy#twin-0` | hosts: `bestbuy.com, www.bestbuy.com`, `/site/{slug}/{sku}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `bestbuy#twin-1` | hosts: `api.bestbuy.com`, prefix: `/v1/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-products-list.json`](./fixtures/api-products-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/simple-envelope.json`](./fixtures/simple-envelope.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bestbuy

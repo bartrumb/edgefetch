@@ -1,0 +1,36 @@
+{
+  "adapterId": "model-hub-pack",
+  "mode": "html",
+  "inputUrl": "https://civitai.com/models/101055/sdxl-base",
+  "mockPayload": "<!doctype html><html><head><title>SDXL Base 1.0 | Civitai</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"trpcState\":{\"json\":{\"queries\":[{\"state\":{\"data\":{\"id\":101055,\"name\":\"SDXL Base\",\"type\":\"Checkpoint\",\"description\":\"<p>High-resolution latent diffusion base checkpoint for image generation.</p>\",\"creator\":{\"username\":\"stabilityai\"},\"tags\":[\"sdxl\",\"base\",\"photorealistic\"],\"modelVersions\":[{\"status\":\"Published\",\"name\":\"1.0.0\",\"baseModel\":\"SDXL 1.0\",\"publishedAt\":\"2023-07-26T16:00:00Z\"}]}}}]}}}}}</script><main><h1>SDXL Base</h1></main></body></html>",
+  "expectTitleIncludes": "SDXL Base",
+  "expectMarkdownIncludes": [
+    "Civitai",
+    "`Checkpoint`",
+    "1.0.0",
+    "`SDXL 1.0`",
+    "stabilityai"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -78,7 +78,7 @@ func TestOriginScopedExtraHeadersViaCDPFetchAndWarmBrowserRecycle(t *testing.T) 
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
 
 			case "Fetch.enable":
-				fetchEnabled = true
+				fetchEnabled = pausesRequests(req.Params)
 				fetchEnableCalls.Add(1)
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
 
@@ -545,7 +545,7 @@ func TestResumedNavigateOriginScopingAndCrossOrigin302HeaderStripping(t *testing
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-r5"}})
 			case "Fetch.enable":
-				fetchEnabled = true
+				fetchEnabled = pausesRequests(req.Params)
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
 			case "Fetch.continueRequest":
 				var p struct {

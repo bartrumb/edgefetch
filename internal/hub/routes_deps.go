@@ -16,9 +16,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -59,6 +64,17 @@ type ArtifactSlicePage struct {
 	Offset        int    `json:"offset"`
 	Truncated     bool   `json:"truncated"`
 	NextOffset    *int   `json:"nextOffset,omitempty"`
+	// LimitClamped is set by the MCP read_artifact tool when the requested limit was lowered to
+	// extract.MCPSafeInlineChars because the caller did not pass allowLarge:true.
+	LimitClamped bool   `json:"limitClamped,omitempty"`
+	Hint         string `json:"hint,omitempty"`
+}
+
+// ArtifactDocument is a whole artifact opened for one caller. Slice returns the bytes [start, end) as read_artifact
+// would serve them (sanitized when the store sanitizes slices).
+type ArtifactDocument struct {
+	Text  string
+	Slice func(start, end int) string
 }
 
 type HostTelemetryEvent struct {
@@ -177,17 +193,23 @@ type RouteDeps struct {
 	StoreScrapeCache        func(ctx context.Context, entry ScrapeCacheEntry) error
 	PersistMarkdownArtifact func(ctx context.Context, markdown, ownerID, visibility string) (artifactID string, err error)
 	ReadArtifactPage        func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error)
-	RecordHostTelemetry     func(ctx context.Context, ev HostTelemetryEvent)
-	ListHosts               func(ctx context.Context, limit int) ([]map[string]any, error)
-	ListHostGaps            func(ctx context.Context, limit int) ([]map[string]any, error)
-	PutAsyncJob             func(ctx context.Context, rec AsyncJobRecord) error
-	GetAsyncJob             func(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool)
-	CancelAsyncJob          func(ctx context.Context, kind, id, ownerID string) bool
-	IngestCollectionPage    func(ctx context.Context, doc CollectionDocInput) (indexedChunks int, err error)
-	SearchCollection        func(ctx context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error)
-	ExecuteWebSearch        func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error)
-	CatalogStore            *catalog.CatalogStore
-	ListConnectedMcp        func(ctx context.Context, ownerID string) ([]ConnectedMcpConfig, error)
+	// OpenArtifactSet opens a large download by the hash in its `set:` ID, under the same access rules.
+	OpenArtifactSet func(ctx context.Context, req ArtifactSliceRequest, sha string) (*hubstore.ArtifactSet, bool)
+	// OpenArtifactText backs search_artifact with the same access rules as ReadArtifactPage.
+	OpenArtifactText     func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string)
+	RecordHostTelemetry  func(ctx context.Context, ev HostTelemetryEvent)
+	ListHosts            func(ctx context.Context, limit int) ([]map[string]any, error)
+	ListHostGaps         func(ctx context.Context, limit int) ([]map[string]any, error)
+	PutAsyncJob          func(ctx context.Context, rec AsyncJobRecord) error
+	GetAsyncJob          func(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool)
+	CancelAsyncJob       func(ctx context.Context, kind, id, ownerID string) bool
+	IngestCollectionPage func(ctx context.Context, doc CollectionDocInput) (indexedChunks int, err error)
+	SearchCollection     func(ctx context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error)
+	ExecuteWebSearch     func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error)
+	CatalogStore         *catalog.CatalogStore
+	ListConnectedMcp     func(ctx context.Context, ownerID string) ([]ConnectedMcpConfig, error)
+	// SaveConnectedMcpTools stores the sanitised tool list of a connector, which call_tool is later checked against.
+	SaveConnectedMcpTools func(ownerID, serverID, remoteURL string, tools []mcpfed.CachedMCPToolSchema)
 }
 
 const interactSessionTTL = 3 * time.Minute
@@ -412,30 +434,28 @@ func (h *RouteHandler) persistArtifact(ctx context.Context, md, ownerID, visibil
 }
 
 func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string) {
+	if set, isSet := h.openSet(ctx, req); isSet {
+		if set == nil {
+			return nil, http.StatusNotFound, "artifact_not_found"
+		}
+		text, start, ok := set.Page(req.Offset, req.Limit)
+		if !ok {
+			return nil, http.StatusNotFound, "artifact_not_found"
+		}
+		pg := &ArtifactSlicePage{ArtifactID: set.ID, Content: text, Format: "raw", TotalChars: set.Index.Bytes, ReturnedChars: len(text), Offset: start}
+		if end := start + len(text); end < set.Index.Bytes {
+			pg.Truncated, pg.NextOffset = true, &end
+		}
+		return pg, http.StatusOK, ""
+	}
 	if h.deps.ReadArtifactPage != nil {
 		pg, st, code, _ := h.deps.ReadArtifactPage(ctx, req)
 		return pg, st, code
 	}
-	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
-	h.mem.mu.RLock()
-	ent, ok := h.mem.artifacts[cleanID]
-	if !ok && strings.HasPrefix(cleanID, "md:") {
-		ent, ok = h.mem.artifacts[cleanID[3:]]
+	md, st, code := h.memoryArtifact(req)
+	if st != http.StatusOK {
+		return nil, st, code
 	}
-	h.mem.mu.RUnlock()
-	if !ok {
-		return nil, http.StatusNotFound, "artifact_not_found"
-	}
-	reqOwner := firstNonEmpty(strings.TrimSpace(req.OwnerID), "owner")
-	if !req.CallerIsOwner {
-		if ent.visibility == "private" && ent.ownerID != reqOwner {
-			return nil, http.StatusNotFound, "artifact_not_found"
-		}
-		if req.Visibility == "private" && ent.ownerID != reqOwner {
-			return nil, http.StatusNotFound, "artifact_not_found"
-		}
-	}
-	md := ent.content
 	off := max(0, min(req.Offset, len(md)))
 	for off > 0 && off < len(md) && !utf8.RuneStart(md[off]) {
 		off--
@@ -468,6 +488,78 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	}
 	s := md[off:end]
 	return &ArtifactSlicePage{ArtifactID: req.ArtifactID, Content: s, Format: firstNonEmpty(req.Format, "markdown"), TotalChars: len(md), ReturnedChars: len(s), Offset: off, Truncated: truncated, NextOffset: next}, http.StatusOK, ""
+}
+
+// openSet resolves a `set:` ID. isSet is false for any other ID; set is nil when the caller cannot have it.
+func (h *RouteHandler) openSet(ctx context.Context, req ArtifactSliceRequest) (set *hubstore.ArtifactSet, isSet bool) {
+	id := strings.ToLower(strings.TrimSpace(req.ArtifactID))
+	if !strings.HasPrefix(id, artifactset.IDPrefix) {
+		return nil, false
+	}
+	if sha, ok := artifactset.SHAFromID(id); ok && h.deps.OpenArtifactSet != nil {
+		if found, ok := h.deps.OpenArtifactSet(ctx, req, sha); ok {
+			return found, true
+		}
+	}
+	return nil, true
+}
+
+// memoryArtifact looks an artifact up in the process-local store used when no disk store is configured.
+func (h *RouteHandler) memoryArtifact(req ArtifactSliceRequest) (text string, status int, errCode string) {
+	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
+	h.mem.mu.RLock()
+	ent, ok := h.mem.artifacts[cleanID]
+	if !ok && strings.HasPrefix(cleanID, "md:") {
+		ent, ok = h.mem.artifacts[cleanID[3:]]
+	}
+	h.mem.mu.RUnlock()
+	if !ok {
+		return "", http.StatusNotFound, "artifact_not_found"
+	}
+	reqOwner := firstNonEmpty(strings.TrimSpace(req.OwnerID), "owner")
+	if !req.CallerIsOwner && ent.ownerID != reqOwner && (ent.visibility == "private" || req.Visibility == "private") {
+		return "", http.StatusNotFound, "artifact_not_found"
+	}
+	return ent.content, http.StatusOK, ""
+}
+
+// searchArtifact runs search_artifact (internal/artifactsearch) over an artifact opened with read_artifact's access
+// rules, keeping the reply within maxChars. Offsets are bytes, the unit readArtifact pages in.
+func (h *RouteHandler) searchArtifact(ctx context.Context, req ArtifactSliceRequest, args map[string]any, maxChars int) (*artifactsearch.Result, *artifactsearch.Error) {
+	format := firstNonEmpty(req.Format, "markdown")
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.ArtifactID)), artifactset.IDPrefix) {
+		format = "raw" // a set has one form, so its cursors work whatever format says
+	}
+	q, qErr := artifactsearch.ParseQuery(args, strings.ToLower(strings.TrimSpace(req.ArtifactID))+"|"+format)
+	if qErr != nil {
+		return nil, qErr
+	}
+	if set, isSet := h.openSet(ctx, req); isSet {
+		if set == nil {
+			return nil, &artifactsearch.Error{Status: http.StatusNotFound, Code: "artifact_not_found", Message: "Artifact was not found or has expired."}
+		}
+		return set.Search(q, set.ID, maxChars)
+	}
+	var doc *ArtifactDocument
+	var st int
+	var code string
+	switch {
+	case h.deps.OpenArtifactText != nil:
+		doc, st, code = h.deps.OpenArtifactText(ctx, req)
+	case h.deps.ReadArtifactPage == nil:
+		var text string
+		if text, st, code = h.memoryArtifact(req); st == http.StatusOK {
+			doc = &ArtifactDocument{Text: text, Slice: func(start, end int) string { return text[start:end] }}
+		}
+	default:
+		return nil, &artifactsearch.Error{Status: http.StatusNotImplemented, Code: "search_not_supported", Message: "This artifact store cannot be searched."}
+	}
+	if doc == nil {
+		return nil, &artifactsearch.Error{Status: st, Code: firstNonEmpty(code, "artifact_not_found"), Message: "Artifact was not found or has expired."}
+	}
+	return artifactsearch.Run(q, false, doc.Text, req.ArtifactID, format, maxChars, func(w artifactsearch.Window) string {
+		return doc.Slice(w.Offset, w.Offset+w.Length)
+	})
 }
 
 func (h *RouteHandler) putJob(ctx context.Context, rec AsyncJobRecord) {
@@ -517,7 +609,8 @@ func (h *RouteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// HandleArtifactByID serves `GET /v1/artifacts/:id` with checkpoint-safe slice paging and tenant isolation.
+// HandleArtifactByID serves `GET /v1/artifacts/:id` with checkpoint-safe slice paging and tenant isolation, and
+// `GET /v1/artifacts/:id/search` (search_artifact) under the same scope and access rules.
 func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request, artifactID string) {
 	p, ok := h.requireScope(w, r, "crawl:read")
 	if !ok {
@@ -527,6 +620,7 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 	statusOut := http.StatusOK
 	defer func() { span.End(statusOut < 400, "") }()
 
+	artifactID, search := strings.CutSuffix(strings.TrimSpace(artifactID), "/search")
 	q := r.URL.Query()
 	offset, _ := strconv.Atoi(strings.TrimSpace(q.Get("offset")))
 	limit, _ := strconv.Atoi(strings.TrimSpace(firstNonEmpty(q.Get("maxChars"), q.Get("limit"))))
@@ -534,7 +628,7 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 	if !p.IsTrueOwner() && p.EffectiveOwnerID() != "owner" {
 		vis = "private"
 	}
-	pg, st, errCode := h.readArtifact(r.Context(), ArtifactSliceRequest{
+	req := ArtifactSliceRequest{
 		ArtifactID:    strings.TrimSpace(artifactID),
 		OwnerID:       p.EffectiveOwnerID(),
 		Visibility:    vis,
@@ -542,7 +636,22 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 		Format:        strings.TrimSpace(q.Get("format")),
 		Offset:        offset,
 		Limit:         limit,
-	})
+	}
+	if search {
+		args := make(map[string]any, len(q))
+		for k := range q {
+			args[k] = q.Get(k)
+		}
+		res, sErr := h.searchArtifact(r.Context(), req, args, extract.MCPSafeInlineChars)
+		if sErr != nil {
+			statusOut = sErr.Status
+			writeJSON(w, sErr.Status, artifactSearchErrorBody(sErr))
+			return
+		}
+		writeJSON(w, http.StatusOK, res)
+		return
+	}
+	pg, st, errCode := h.readArtifact(r.Context(), req)
 	statusOut = st
 	if st != http.StatusOK || pg == nil {
 		if errCode == "" {
@@ -565,6 +674,10 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 		"hasMore":       pg.Truncated,
 		"nextOffset":    pg.NextOffset,
 	})
+}
+
+func artifactSearchErrorBody(e *artifactsearch.Error) map[string]any {
+	return map[string]any{"ok": false, "status": e.Status, "error": e.Code, "message": e.Message}
 }
 
 func (h *RouteHandler) TryServeRoute(w http.ResponseWriter, r *http.Request) bool {

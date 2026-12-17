@@ -1,0 +1,20 @@
+{
+  "adapterId": "census",
+  "mode": "twin",
+  "inputUrl": "https://api.census.gov/data.json",
+  "expectedFetchUrl": "https://api.census.gov/data.json",
+  "mockPayload": "{\"dataset\":[{\"title\":\"American Community Survey: 1-Year Estimates\",\"identifier\":\"https://api.census.gov/data/id/ACSDT1Y2023\",\"c_vintage\":2023,\"c_dataset\":[\"acs\",\"acs1\"],\"modified\":\"2024-09-12\",\"landingPage\":\"https://www.census.gov/data/developers/data-sets/acs-1year.html\",\"c_variablesLink\":\"https://api.census.gov/data/2023/acs/acs1/variables.json\"}]}",
+  "expectTitleIncludes": "U.S. Census Bureau Data Catalog",
+  "expectMarkdownIncludes": [
+    "American Community Survey: 1-Year Estimates",
+    "2023",
+    "2024-09-12"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

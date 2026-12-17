@@ -1,0 +1,14 @@
+{
+  "adapterId": "arc-xp",
+  "mode": "twin",
+  "inputUrl": "https://www.clickondetroit.com/pf/api/v3/content/fetch/content-api?query=%7B%22_id%22%3A%22ARC9921%22%7D",
+  "expectedFetchUrl": "https://www.clickondetroit.com/pf/api/v3/content/fetch/content-api?query=%7B%22_id%22%3A%22ARC9921%22%7D",
+  "mockPayload": "{\"_id\":\"ARC9921\",\"headlines\":{\"basic\":\"Great Lakes Freighter Season Extended Through January\"},\"subheadlines\":{\"basic\":\"Lock maintenance schedule adjusted for winter iron-ore shipments.\"},\"publish_date\":\"2026-11-29T13:45:00Z\",\"credits\":{\"by\":[{\"name\":\"Elena Vance\"},{\"name\":\"Marcus Cole\"}]},\"content_elements\":[{\"type\":\"text\",\"content\":\"<p>Maritime authorities confirmed the Soo Locks schedule update in a <a href=\\\"https://www.clickondetroit.com/news/maritime-briefing/\\\">public briefing</a> on Friday.</p>\"},{\"type\":\"header\",\"content\":\"Key Schedule Changes\"},{\"type\":\"list\",\"items\":[{\"content\":\"Poe Lock remains open until Jan. 22\"},{\"content\":\"Icebreaker escort staging begins Dec. 18\"}]},{\"type\":\"quote\",\"content\":\"Extending the window avoids a four-week raw material bottleneck.\"}]}",
+  "expectTitleIncludes": "Great Lakes Freighter Season Extended Through January",
+  "expectMarkdownIncludes": [
+    "Elena Vance, Marcus Cole",
+    "Key Schedule Changes",
+    "Poe Lock remains open until Jan. 22",
+    "Extending the window avoids"
+  ]
+}

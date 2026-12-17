@@ -1,0 +1,14 @@
+{
+  "adapterId": "core-ac",
+  "mode": "twin",
+  "inputUrl": "https://core.ac.uk/works/11689643",
+  "expectedFetchUrl": "https://api.core.ac.uk/v3/works/11689643",
+  "mockPayload": "{\"id\": 11689643, \"title\": \"Grid-Tied Photovoltaic Inverter Control\", \"authors\": [{\"name\": \"Elena Vance\"}, \"Marcus Patel\"], \"publishedDate\": \"2021-03-18T00:00:00Z\", \"publisher\": \"Open Energy Press\", \"doi\": \"doi:10.1016/j.solener.2021.01.005\", \"downloadUrl\": \"https://core.ac.uk/download/pdf/11689643.pdf\", \"sourceFulltextUrls\": [\"https://repo.example.edu/papers/11689643.pdf\"], \"abstract\": \"Control strategies for grid-tied solar microinverters under voltage sag.\"}",
+  "expectTitleIncludes": "Grid-Tied Photovoltaic Inverter Control",
+  "expectMarkdownIncludes": [
+    "Elena Vance, Marcus Patel",
+    "Open Energy Press",
+    "2021-03-18"
+  ],
+  "negativeCases": []
+}

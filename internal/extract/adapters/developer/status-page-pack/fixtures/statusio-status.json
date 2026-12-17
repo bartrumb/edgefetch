@@ -1,0 +1,13 @@
+{
+  "adapterId": "status-page-pack",
+  "mode": "twin",
+  "inputUrl": "https://status.gitlab.com/1.0/status/5b36dc6502d06804c08349f7",
+  "expectedFetchUrl": "https://status.gitlab.com/1.0/status/5b36dc6502d06804c08349f7",
+  "mockPayload": "{\"result\":{\"status_overall\":{\"updated\":\"2026-12-01T09:15:00.000Z\",\"status\":\"Degraded Performance\",\"status_code\":300},\"status\":[{\"id\":\"st-web\",\"name\":\"Website & API\",\"status\":\"Operational\",\"status_code\":100},{\"id\":\"st-ci\",\"name\":\"CI/CD Runners\",\"status\":\"Degraded Performance\",\"status_code\":300}],\"incidents\":[{\"_id\":\"inc-gl-1\",\"name\":\"Shared Runner Queue Backlog\",\"datetime_open\":\"2026-12-01T08:50:00.000Z\"}]}}",
+  "expectTitleIncludes": "Status",
+  "expectMarkdownIncludes": [
+    "Degraded Performance",
+    "CI/CD Runners",
+    "Shared Runner Queue Backlog"
+  ]
+}

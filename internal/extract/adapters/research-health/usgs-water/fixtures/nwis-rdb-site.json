@@ -1,0 +1,29 @@
+{
+  "adapterId": "usgs-water",
+  "mode": "twin",
+  "inputUrl": "https://waterservices.usgs.gov/nwis/site/?format=rdb&sites=01646500",
+  "expectedFetchUrl": "https://waterservices.usgs.gov/nwis/site/?format=rdb&sites=01646500",
+  "mockPayload": "# USGS National Water Information System\n# Site File tabular output\nagency_cd\tsite_no\tstation_nm\tsite_tp_cd\tdec_lat_va\tdec_long_va\talt_va\n5s\t15s\t50s\t7s\t16s\t16s\t8s\nUSGS\t01646500\tPOTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA\tST\t38.94977778\t-77.12763889\t37.20",
+  "expectTitleIncludes": "POTOMAC RIVER",
+  "expectMarkdownIncludes": [
+    "01646500",
+    "38.94977778"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-html",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body>Not Found</body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "missing-rdb-spec-row",
+      "payload": "agency_cd\tsite_no\nUSGS\t01646500\nUSGS\t01646501"
+    },
+    {
+      "name": "header-and-spec-only",
+      "payload": "agency_cd\tsite_no\n5s\t15s"
+    }
+  ]
+}

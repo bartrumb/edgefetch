@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -6,11 +7,11 @@ import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
-import { cloudflareOverflowFetch, resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
@@ -90,10 +91,10 @@ function createMemoryVaultStore() {
 }
 
 test('Wave 2C Category I: All 12 Federal Law & Courts adapters registered with Rule 7 allowlists intact', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2C_LAW_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2C Category I manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,
@@ -219,9 +220,9 @@ test('Wave 2C Category I: #67 eCFR enforces robots.txt disallow on /full/* & /co
     null,
     'disallowed /api/versioner/v1/full/* must never resolve a twin',
   );
-  const currentTwin = resolveSiteExtractorTwin('https://www.ecfr.gov/current/title-16/chapter-II');
+  const currentTwin = resolveSiteExtractorTwin('https://www.ecfr.gov/current/title-16/chapter-II/subchapter-C/part-1512');
   assert.ok(currentTwin);
-  assert.equal(currentTwin.fetchUrl, 'https://www.ecfr.gov/api/search/v1/results?query=title+16');
+  assert.equal(currentTwin.fetchUrl, 'https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D=16&hierarchy%5Bpart%5D=1512&date=current&order=hierarchy&per_page=100');
   assert.equal(
     isTrustedTwinRedirectUrl('ecfr', 'https://www.ecfr.gov/api/versioner/v1/titles.json', {
       finalUrl: 'https://unblock.federalregister.gov/',
@@ -237,7 +238,7 @@ test('Wave 2C Category I: #67 eCFR enforces robots.txt disallow on /full/* & /co
     'Disallow: /api/renderer/v1/content/',
   ].join('\n');
 
-  const blockedRes = await cloudflareOverflowFetch(
+  const blockedRes = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 5,
       requests: [{ id: 'full-1', url: 'https://www.ecfr.gov/api/versioner/v1/full/2025-01-01/title-16.xml', kind: 'page' }],

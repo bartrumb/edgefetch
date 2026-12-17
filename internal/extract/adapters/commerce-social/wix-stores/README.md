@@ -5,7 +5,7 @@ Extracts Wix Stores product details, pricing, stock, options, and media from wix
 
 - **ID:** `wix-stores`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.vivietmargot.com`
@@ -18,11 +18,16 @@ Extracts Wix Stores product details, pricing, stock, options, and media from wix
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `wix-stores` | `*` | `legacy/wix_stores_html` ([extractWixStoresHTML](../../../../catalog/wave2b_commerce.go#L1841-L1882)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Universal Wix Stores HTML engine decoding warmupData and wix-warmup-data catalog state. |
+| `html` | `wix-stores` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-dearer-sale-price.json`](./fixtures/product-dearer-sale-price.json)
+- [`fixtures/product-options-page-state.json`](./fixtures/product-options-page-state.json)
+- [`fixtures/product-plain-page-state.json`](./fixtures/product-plain-page-state.json)
+- [`fixtures/product-stores-app-schema.json`](./fixtures/product-stores-app-schema.json)
+- [`fixtures/product-viewer-model-schema.json`](./fixtures/product-viewer-model-schema.json)
 
 ```bash
 npm --prefix hub run adapter:test -- wix-stores

@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,13 +10,11 @@ import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import {
-  cloudflareOverflowFetch,
-  resetOverflowRobotsCacheForTests,
   validateCallRobotsPolicy,
 } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
@@ -93,10 +92,10 @@ test('Wave 2C Category J: All 14 manifests & fixtures pass schema validation and
     .sort((a, b) => `${String(a.obj?.id ?? a.label)}.yaml`.localeCompare(`${String(b.obj?.id ?? b.label)}.yaml`));
   validateManifestSet(entries);
 
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of CATEGORY_J_IDS) {
     assert.ok(registered.has(id), `Missing compiled manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,
@@ -229,7 +228,7 @@ test('Wave 2C Category J: #83 finra-brokercheck pub twin API resolution & #82/#8
   assert.equal(ncuaBypass.ok, false);
 
   let ncuaOriginHits = 0;
-  const ncuaBlocked = await cloudflareOverflowFetch(
+  const ncuaBlocked = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 5,
       requests: [{ id: 'n2', url: 'https://mapping.ncua.gov/CreditUnionDetails/60006', kind: 'page' }],

@@ -1,0 +1,21 @@
+{
+  "adapterId": "confluence-public",
+  "mode": "twin",
+  "inputUrl": "https://ecosystem.atlassian.net/wiki/api/v2/pages/424242",
+  "expectedFetchUrl": "https://ecosystem.atlassian.net/wiki/api/v2/pages/424242?body-format=view",
+  "mockPayload": "{\"id\":\"424242\",\"status\":\"CURRENT\",\"title\":\"Synthetic [Guide] & <b>Setup</b>\",\"space\":{\"key\":\"SYN\"},\"version\":{\"number\":\"7\",\"createdAt\":\"2026-03-04T05:06:07Z\",\"by\":{\"displayName\":\"Fixture Author [Docs]\"}},\"ancestors\":[{\"title\":\"Level 1\"},{\"title\":\"Level 2\"},{\"title\":\"Level 3\"},{\"title\":\"Level 4\"},{\"title\":\"Level 5\"},{\"title\":\"Level 6\"},{\"title\":\"Level 7\"},{\"title\":\"Level 8\"},{\"title\":\"Level 9\"},{\"title\":\"Level 10\"},{\"title\":\"Level 11\"},{\"title\":\"Level 12\"}],\"body\":{\"view\":{\"value\":\"   \"},\"export_view\":{\"value\":\"<h2>Install</h2><p>See <a href=\\\"https://docs.example.com/install\\\">the install guide</a>, <a href=\\\"/wiki/spaces/SYN/pages/1/Overview\\\">the overview</a>, <a href=\\\"http://insecure.example.com/x\\\">an insecure mirror</a>, <a href=\\\"javascript:alert(1)\\\">a script link</a> and <a href=\\\"https://docs.example.com/install\\\">the guide again</a>.</p><ul><li>Step one</li><li>Step [two]</li></ul>\"}}}",
+  "expectTitleIncludes": "Synthetic",
+  "expectMarkdownIncludes": [
+    "**Space**: SYN",
+    "**Version**: 7",
+    "Install",
+    "Step one"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-permitted-403",
+      "status": 403,
+      "payload": "{\"statusCode\":403,\"message\":\"Not permitted to view this page\"}"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "adapterId": "sam-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.sam.gov/opportunities/v2/search?limit=1&noticeid=sam-opp-75001",
+  "expectedFetchUrl": "https://api.sam.gov/opportunities/v2/search?limit=1&noticeid=sam-opp-75001",
+  "mockPayload": "{\"totalRecords\":1,\"opportunitiesData\":[{\"noticeId\":\"sam-opp-75001\",\"title\":\"Edge Telemetry Modernization\",\"solicitationNumber\":\"SOL-75001\",\"fullParentPathName\":\"DEPT OF INTERIOR\",\"postedDate\":\"2026-10-15\",\"responseDeadLine\":\"2026-11-30\",\"type\":\"Solicitation\",\"naicsCode\":\"541512\",\"uiLink\":\"https://sam.gov/opp/sam-opp-75001/view\"}]}",
+  "expectTitleIncludes": "Edge Telemetry Modernization",
+  "expectMarkdownIncludes": [
+    "SOL-75001",
+    "DEPT OF INTERIOR",
+    "2026-10-15"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":404,\"message\":\"Opportunity not found\"}}"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>SAM.gov Maintenance</h1><p>Service temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-angular-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>SAM.gov</title></head><body><app-root></app-root><script src=\"main.js\"></script></body></html>"
+    },
+    {
+      "name": "empty-opportunities-json",
+      "status": 200,
+      "payload": "{\"totalRecords\":0,\"opportunitiesData\":[]}"
+    }
+  ]
+}

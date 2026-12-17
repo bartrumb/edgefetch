@@ -1,0 +1,22 @@
+{
+  "adapterId": "vscode-open-vsx",
+  "mode": "html",
+  "inputUrl": "https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Prettier - Code formatter - Visual Studio Marketplace</title><meta property=\"og:description\" content=\"Extension for Visual Studio Code - Code formatter using prettier\"></head><body><div class=\"ux-item-details\"><table class=\"item-banner\"><tr><td><h1><span class=\"ux-item-name\">Prettier - Code formatter</span></h1><a class=\"ux-item-publisher\">Prettier</a><span class=\"installs-text\" title=\"installs\"> 73,500,467 installs</span><span class=\"ux-item-review-rating\" title=\"Average rating: 3.5 out of 5\"></span><span class=\"ux-item-rating-count\"> (492)</span><span class=\"item-price-category\">Free</span></td></tr></table><div class=\"itemdetails\"><div class=\"itemDetails\"><div class=\"markdown\"><h2>Installation</h2><p>Install through VS Code extensions.</p></div></div></div></div><script class=\"jiContent\" type=\"application/json\">{\"GitHubLink\": \"\", \"MoreInfo\": {\"VersionValue\": \"12.4.0\", \"PublisherValue\": \"Prettier\", \"UniqueIdentifierValue\": \"esbenp.prettier-vscode\"}, \"Resources\": {\"PublisherName\": \"esbenp\", \"ExtensionName\": \"prettier-vscode\", \"Version\": \"12.4.0\"}}</script></body></html>",
+  "expectTitleIncludes": "Prettier - Code formatter",
+  "expectMarkdownIncludes": [
+    "- **Item Name**: `esbenp.prettier-vscode`\n- **Publisher**: Prettier\n- **Version**: `12.4.0`\n- **Installs**: 73,500,467\n- **Rating**: 3.5 out of 5, ratings: 492\n- **Price**: Free\n\nExtension for Visual Studio Code - Code formatter using prettier\n\n## Installation\n\nInstall through VS Code extensions."
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

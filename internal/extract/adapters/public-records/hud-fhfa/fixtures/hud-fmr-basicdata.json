@@ -1,0 +1,13 @@
+{
+  "adapterId": "hud-fhfa",
+  "mode": "twin",
+  "inputUrl": "https://www.huduser.gov/hudapi/public/fmr/data/METRO41860MM7360",
+  "expectedFetchUrl": "https://www.huduser.gov/hudapi/public/fmr/data/METRO41860MM7360",
+  "mockPayload": "{\"data\":{\"metro_name\":\"San Francisco-Oakland-Hayward, CA HUD Metro FMR Area\",\"year\":\"2026\",\"basicdata\":[{\"zip_code\":\"94102\",\"Efficiency\":2190,\"One-Bedroom\":2680,\"Two-Bedroom\":3270,\"Three-Bedroom\":4120,\"Four-Bedroom\":4480},{\"zip_code\":\"94107\",\"fips_code\":\"0607599999\",\"Efficiency\":2510,\"One-Bedroom\":3080,\"Two-Bedroom\":3750,\"Three-Bedroom\":4730,\"Four-Bedroom\":5140}]}}",
+  "expectTitleIncludes": "HUD Fair Market Rents — San Francisco-Oakland-Hayward",
+  "expectMarkdownIncludes": [
+    "94102",
+    "3270.00",
+    "94107"
+  ]
+}

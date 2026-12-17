@@ -3,6 +3,7 @@
  * (Consolidated from Rounds 7–10 telemetry/OpenAPI/manifests/live-traces suites)
  */
 
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests, withNodeRobots } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -21,7 +22,7 @@ import {
   AgentHubEngine,
   createMemoryCooldownStore,
   type HubSocketLike,
-  routeFetchWithFailover,
+  routeFetchToNodes,
 } from '../src/agent-hub.ts';
 import {
   executeCatalogCall,
@@ -47,12 +48,12 @@ import {
   compileDeclarativeAdapter,
   type CompiledManifestBundle,
   compileValidatedManifestSet,
-  DECLARATIVE_SITE_ADAPTERS,
+  getDeclarativeSiteAdapters,
   type DeclarativeAdapterManifest,
   parseDeclarativeManifest,
   matchesApprovedWildcard as runtimeWildcardMatch,
 } from '../src/extractors/declarative.ts';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import {
   discoverAtsBoardsFromHtml,
   executeJobsCall,
@@ -84,11 +85,9 @@ import {
   UNAUTH_OTLP_EXPORT_CAPACITY,
 } from '../src/otel.ts';
 import {
-  cloudflareOverflowFetch,
   fetchOverflowRobots,
   isRobotsAllowed,
   parseOverflowRobotsTxt,
-  resetOverflowRobotsCacheForTests,
 } from '../src/overflow.ts';
 import { getRegistrableDomain, hasPrivateSharedHostingSuffix, isPublicOrPrivateSuffix } from '../src/psl.ts';
 import {
@@ -833,6 +832,7 @@ test('Round 8 [New Medium — 7 Un-Scoped Endpoints]: mcp:call-only OAuth token 
       { method: 'GET', path: '/v1/capabilities', readAllowed: true },
       { method: 'GET', path: '/v1/extractors', readAllowed: true },
       { method: 'GET', path: `/v1/artifacts/${'a'.repeat(64)}`, readAllowed: true },
+      { method: 'GET', path: `/v1/artifacts/${'a'.repeat(64)}/search?text=a`, readAllowed: true },
       { method: 'POST', path: '/v1/crawl/params-preview', body: '{"url":"https://example.com","prompt":"docs"}', readAllowed: true },
       { method: 'GET', path: '/v1/batch/scrape/bat_nonexistent', readAllowed: true },
       { method: 'GET', path: '/v1/agent/agt_nonexistent', readAllowed: true },
@@ -1093,7 +1093,7 @@ test('Round 8 [Robots Parity + Redirect-to-NXDOMAIN Low]: /robots.txt redirect t
   assert.equal(Boolean(robRedirectNx.dnsNotFound), false, 'Origin itself exists; redirect target NXDOMAIN must not set dnsNotFound');
   assert.equal(isRobotsAllowed(robRedirectNx, '/app'), false, 'isRobotsAllowed must return false when /robots.txt redirect target has no DNS');
 
-  const ovRes = await cloudflareOverflowFetch(
+  const ovRes = await fakeNodeFetch(
     JSON.stringify({
       requests: [{ id: 'r1', url: 'https://spa-origin.example/app', kind: 'page' }],
       options: { includeBody: true, respectRobots: true },
@@ -1113,11 +1113,11 @@ test('Round 8 [Robots Parity + Redirect-to-NXDOMAIN Low]: /robots.txt redirect t
       SAFE_PUBLIC_FETCH: mockPublicFetch,
       SAFE_FETCH: mockPublicFetch,
     } as Record<string, unknown>,
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 503,
       via: 'hub',
       bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'No browser-capable worker connected' }),
-    }),
+    }), { status: 0, outcome: 'error', problem: 'getaddrinfo ENOTFOUND missing-cdn.example' }),
   });
   assert.equal(crawl4AiCalled, 0, 'External SPA fallback must NEVER be called when /robots.txt redirects to NXDOMAIN!');
   assert.equal(scrapeOut.status, 503);
@@ -1284,6 +1284,10 @@ function extractCanonicalRoutesFromSource(sources: {
       // Store exact per-method security on multi-method paths
       (routes.get(detectedPath) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> }).methodSecurity ??= {};
       (routes.get(detectedPath) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> }).methodSecurity![m] = sec;
+      // The artifact reader's `/search` suffix is served by the same block, under the same scope check.
+      if (detectedPath === '/v1/artifacts/{blobSha256}' && block.includes("endsWith('/search')")) {
+        upsert(`${detectedPath}/search`, m, sec, []);
+      }
     }
   }
 
@@ -1503,9 +1507,9 @@ function assertOpenApiSourceAndSchemaContract(params: {
     }
   }
 
-  // 3. Verify ALL 17 canonical MCP tool schemas match `McpTool_*Input` AND shared REST request schemas!
+  // 3. Verify ALL 20 canonical MCP tool schemas match `McpTool_*Input` AND shared REST request schemas!
   const mcpTools = params.mcpTools ?? buildCanonicalMcpToolSchemas();
-  assert.equal(mcpTools.length, 19);
+  assert.equal(mcpTools.length, 20);
   for (const tool of mcpTools) {
     const pascal = tool.name
       .split('_')
@@ -1839,7 +1843,7 @@ test('R8-H7-1: matchesApprovedWildcard matches identically in compiler and runti
 });
 
 test('R8-H7-2: Compiler & runtime reject exact-subdomain hijack of *.wikipedia.org, careers.*.com, jobs.*.com, and gitlab.*', () => {
-  assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 68, `expected >= 68 declarative adapters, got ${DECLARATIVE_SITE_ADAPTERS.length}`);
+  assert.ok(getDeclarativeSiteAdapters().length >= 68, `expected >= 68 declarative adapters, got ${getDeclarativeSiteAdapters().length}`);
   assert.doesNotThrow(() =>
     validateManifestSet(COMPILED_BUNDLE.manifests.map((obj) => ({ obj, label: `${obj.id}.yaml` }))),
   );
@@ -2397,23 +2401,16 @@ test('R10-1: browser_worker_required & HAOS jargon retirement + legacy fat_agent
     );
   }
 
-  // 3. routeFetchWithFailover, isEligibleForExternalSpaFallback, and executeExtractCall accept BOTH browser_worker_required & legacy fat_agent_required
+  // 3. routeFetchToNodes, isEligibleForExternalSpaFallback, and executeExtractCall accept BOTH browser_worker_required & legacy fat_agent_required
   for (const errCode of ['browser_worker_required', 'fat_agent_required'] as const) {
     assert.equal(isEligibleForExternalSpaFallback({ errorCode: errCode, status: 503 }), true);
 
-    let containerCalled = false;
-    const routed = await routeFetchWithFailover({
-      target: 'auto',
+    const routed = await routeFetchToNodes({
       body: JSON.stringify({ requests: [{ id: '1', url: 'https://example.com/', kind: 'render' }] }),
       trace: {},
       callAgent: async () => ({ ok: false, status: 503, error: errCode, message: 'no chromium' }),
-      callContainer: async () => {
-        containerCalled = true;
-        return new Response('{}', { status: 200 });
-      },
     });
     assert.equal(routed.status, 503);
-    assert.equal(containerCalled, false, `${errCode} must never fail over to non-browser container`);
     assert.equal(((await routed.json()) as { error: string }).error, errCode);
 
     const extractRes = await executeExtractCall({
@@ -2429,11 +2426,11 @@ test('R10-1: browser_worker_required & HAOS jargon retirement + legacy fat_agent
           });
         },
       } as never,
-      executeHubFetch: async () => ({
+      executeHubFetch: withNodeRobots(async () => ({
         status: 503,
         via: 'hub',
         bodyText: JSON.stringify({ error: errCode, message: 'no browser worker' }),
-      }),
+      })),
     });
     assert.equal(extractRes.status, 200);
     assert.equal((extractRes.body.results as Array<{ renderedVia?: string }>)[0]?.renderedVia, 'crawl4ai');
@@ -4835,3 +4832,14 @@ test('Job-Hunt-Kit Parity Retest (Items A–E) & Clean-Room Security Audit (F1�
   assert.equal(quotedGtPiRes.status, 403, 'data-x=">" on JSON-LD script must not desync checkPromptInjection');
 });
 }
+
+// v2.8.44 live-bench finding #8: the OpenAPI description hard-coded "49+ keyless site adapters" long after the
+// manifest bundle grew past 400. The count must come from the generated manifest bundle.
+test('OpenAPI adapter counts are derived from compiled.json, never a stale hard-coded "49+"', () => {
+  const manifests = (compiledBundleJson as { manifests: Array<{ auth_mode?: string }> }).manifests;
+  const keyless = manifests.filter((m) => m.auth_mode !== 'key').length;
+  assert.ok(keyless > 49, `expected far more than 49 keyless adapters, got ${keyless}`);
+  const specText = JSON.stringify(buildOpenApiSpec({ origin: 'https://edgefetch.dev', version: '0.0.0' }));
+  assert.equal(specText.includes('49+'), false, 'OpenAPI spec still contains a hard-coded "49+" adapter count');
+  assert.ok(specText.includes(`${keyless} keyless site adapters`), `OpenAPI spec must cite ${keyless} keyless site adapters`);
+});

@@ -1,0 +1,77 @@
+[
+  {
+    "name": "format html_to_md",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "body": { "paths": ["body.view.value"], "format": "html_to_md", "markdownFormatted": true, "collectLinks": true } },
+      "emit": { "titleTemplate": "T", "sections": [{ "heading": "Body", "textVar": "body" }] }
+    }
+  },
+  {
+    "name": "htmlToMd step",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "body": { "paths": ["body"], "steps": [{ "op": "htmlToMd" }], "markdownFormatted": true, "collectLinks": true } },
+      "emit": { "titleTemplate": "T", "sections": [{ "heading": "Body", "textVar": "body" }] }
+    }
+  },
+  {
+    "name": "false needs no conversion",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "body": { "paths": ["body"], "collectLinks": false } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "true without an HTML conversion",
+    "valid": false,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "body": { "paths": ["body"], "steps": [{ "op": "stripTags" }], "collectLinks": true } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "item var",
+    "valid": false,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [{
+          "heading": "Rows",
+          "arrayPath": "rows",
+          "itemVars": { "body": { "paths": ["html"], "format": "html_to_md", "collectLinks": true } },
+          "itemTemplate": "- {body}"
+        }]
+      }
+    }
+  },
+  {
+    "name": "inside a variant",
+    "valid": false,
+    "spec": {
+      "variants": [{
+        "when": { "nonEmptyArray": "rows" },
+        "extract": {
+          "source": { "kind": "json" },
+          "vars": { "body": { "paths": ["body"], "collectLinks": true } },
+          "emit": { "titleTemplate": "T" }
+        }
+      }]
+    }
+  },
+  {
+    "name": "not a boolean",
+    "valid": false,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "body": { "paths": ["body"], "format": "html_to_md", "collectLinks": "yes" } },
+      "emit": { "titleTemplate": "T" }
+    }
+  }
+]

@@ -5,7 +5,7 @@ Strictly read-only extractor for Klaviyo onsite company/form IDs, signup offer m
 
 - **ID:** `klaviyo-attentive-forms`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.getcasely.com`, `www.klaviyo.com`, `static.klaviyo.com`, `cdn.attn.tv`
@@ -18,11 +18,13 @@ Strictly read-only extractor for Klaviyo onsite company/form IDs, signup offer m
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `klaviyo-attentive-forms` | `*` | `legacy/klaviyo_attentive_forms_html` ([wave3StoreExtractKlaviyoAttentiveHTML](../../../wave3_store_addons.go#L1869-L2026)) | Migrate me: `needs-primitive:hydration-balanced-json` — Detects embedded Klaviyo company/form IDs and Attentive SMS signup units across script/DOM attributes. |
+| `html` | `klaviyo-attentive-forms` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/attentive-only.json`](./fixtures/attentive-only.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/inline-scripts.json`](./fixtures/inline-scripts.json)
 
 ```bash
 npm --prefix hub run adapter:test -- klaviyo-attentive-forms

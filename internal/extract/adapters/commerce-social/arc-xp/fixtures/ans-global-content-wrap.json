@@ -1,0 +1,12 @@
+{
+  "adapterId": "arc-xp",
+  "mode": "twin",
+  "inputUrl": "https://www.clickondetroit.com/pf/api/v3/content/fetch/story-feed",
+  "expectedFetchUrl": "https://www.clickondetroit.com/pf/api/v3/content/fetch/story-feed",
+  "mockPayload": "{\"globalContent\":{\"_id\":\"ARC4410\",\"title\":\"Regional Rail Corridor Study Enters Final Review\",\"description\":{\"basic\":\"Transit agencies publish station siting options.\"},\"display_date\":\"2026-11-24T09:15:00Z\",\"content_elements\":[{\"type\":\"text\",\"content\":\"Public comment closes on December 15.\"}]}}",
+  "expectTitleIncludes": "Regional Rail Corridor Study Enters Final Review",
+  "expectMarkdownIncludes": [
+    "Transit agencies publish station siting options.",
+    "Public comment closes on December 15."
+  ]
+}

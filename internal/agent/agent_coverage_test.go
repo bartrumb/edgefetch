@@ -550,7 +550,7 @@ func TestRunSessionDispatchBackpressureAndPingLoop(t *testing.T) {
 	// 2. dispatchQueue full (cap 8) hitting immediate agent_busy uploadReply + clean sessionCtx cancel.
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	cr := crawl.NewCrawler(http.DefaultTransport, crawl.PublicHTTPS, crawl.DefaultUserAgent, log)
-	queue := newDispatchQueue()
+	queue := newDispatchQueue(1, nil)
 	for i := 0; i < maxQueuedDispatches; i++ {
 		queue.enqueue(controlMessage{Type: "dispatch", JobID: "prefill-" + string(rune('a'+i)), JobNonce: "n"})
 	}

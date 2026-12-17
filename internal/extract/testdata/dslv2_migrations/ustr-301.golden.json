@@ -1,0 +1,142 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "China Section 301-Tariff Actions and Exclusion Process",
+      "description": "USTR Section 301 tariff actions, lists, and exclusion processes.",
+      "markdown": "# China Section 301-Tariff Actions and Exclusion Process\n\nUSTR Section 301 tariff actions, lists, and exclusion processes.\n\n## Section 301 Actions\n\n| Action | Annual Trade Value | Tariff Rate |\n| --- | --- | --- |\n| List 1 ($34 Billion Trade Action) | $34B | 25% |\n| List 2 ($16 Billion Trade Action) | $16B | 25% |\n\nThe Office of the United States Trade Representative (USTR) conducts Section 301 investigations and administers tariff lists and product exclusion processes.\n\n| Action | Annual Trade Value | Tariff Rate |\n| --- | --- | --- |\n| List 1 ($34 Billion Trade Action) | $34B | 25% |\n| List 2 ($16 Billion Trade Action) | $16B | 25% |\n\n[$34 Billion Trade Action](https://ustr.gov/issue-areas/enforcement/section-301-investigations/section-301-china/34-billion-trade-action)",
+      "links": [
+        "https://ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions",
+        "https://ustr.gov/issue-areas/enforcement/section-301-investigations/section-301-china/34-billion-trade-action"
+      ],
+      "records": [
+        {
+          "source": "ustr-301",
+          "title": "China Section 301-Tariff Actions and Exclusion Process",
+          "url": "https://ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "route-0-rss.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "United States Trade Representative (10 items)",
+      "markdown": "# United States Trade Representative (10 items)\n\n## Feed Items\n\n| Date | Title | Summary |\n| --- | --- | --- |\n| Mon, 20 Jul 2009 18:28:39 +0000 | Weekly Trade Focus: APEC | Weekly Trade Focus: APEC Every week, the USTR website will explore a new trade topic, with background information and current trade data. On July 21 and 22, U.S. Trade Representat… |\n| Wed, 02 Dec 2026 16:26:19 +0000 | American Farmers and Businesses Applaud President Trump’s Proposed Modifications to the Section 301 Action Regarding Brazil’s Unreasonable Acts, Polices, and Practices | American Farmers and Businesses Applaud President Trump’s Proposed Modifications to the Section 301 Action Regarding Brazil’s Unreasonable Acts, Polices, and Practices pbrouillett… |\n| Tue, 01 Dec 2026 19:43:56 +0000 | Iraq | Iraq pbrouillette Tue, 12/01/2026 - 14:43 Iraq Trade Summary U.S. goods and services trade with Iraq totaled an estimated $10.4 billion in 2025, down 13.5% ($1.6 billion) from 202… |\n| Tue, 01 Dec 2026 19:41:02 +0000 | Serbia | Serbia pbrouillette Tue, 12/01/2026 - 14:41 Serbia Trade Summary U.S. goods and services trade with Serbia totaled an estimated $2.4 billion in 2025, up 11.1% ($242 million) from … |\n| Tue, 01 Dec 2026 19:38:20 +0000 | North Macedonia | North Macedonia pbrouillette Tue, 12/01/2026 - 14:38 North Macedonia Trade Summary U.S. goods and services trade with North Macedonia totaled an estimated $578 million in 2025, up… |\n| Tue, 01 Dec 2026 19:35:18 +0000 | Moldova | Moldova pbrouillette Tue, 12/01/2026 - 14:35 Moldova Trade Summary U.S. goods and services trade with Moldova totaled an estimated $454 million in 2025, up 1.1% ($5 million) from … |\n| Tue, 01 Dec 2026 19:33:17 +0000 | Bosnia and Herzegovina | Bosnia and Herzegovina pbrouillette Tue, 12/01/2026 - 14:33 Bosnia and Herzegovina Trade Summary U.S. goods and services trade with Bosnia and Herzegovina totaled an estimated $52… |\n| Tue, 01 Dec 2026 17:06:11 +0000 | Ambassador Greer to Travel to Boston to Tour Advanced Robotics Facilities and Meet with Students and Faculty in Cambridge | Ambassador Greer to Travel to Boston to Tour Advanced Robotics Facilities and Meet with Students and Faculty in Cambridge myarbrough Tue, 12/01/2026 - 12:06 WASHINGTON — This week… |\n| Wed, 25 Nov 2026 18:09:43 +0000 | Readout of First Meeting of the Agricultural Working Group Under the Framework of the U.S.-China Board of Trade | Readout of First Meeting of the Agricultural Working Group Under the Framework of the U.S.-China Board of Trade pbrouillette Wed, 11/25/2026 - 13:09 BEIJING — This week, the Offic… |\n| Wed, 25 Nov 2026 11:40:40 +0000 | USTR Invites Public Comment on Proposed Modifications of the Section 301 Action Regarding Brazil’s Unreasonable Acts, Policies, and Practices | USTR Invites Public Comment on Proposed Modifications of the Section 301 Action Regarding Brazil’s Unreasonable Acts, Policies, and Practices myarbrough Wed, 11/25/2026 - 06:40 WA… |",
+      "links": [
+        "https://ustr.gov/about-us/policy-offices/press-office/blog/weekly-trade-focus-apec",
+        "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/december/american-farmers-and-businesses-applaud-president-trumps-proposed-modifications-section-301-action",
+        "https://ustr.gov/countries-regions/europe-middle-east/middle-east-and-north-africa/iraq",
+        "https://ustr.gov/countries-regions/europe-middle-east/europe/serbia",
+        "https://ustr.gov/countries-regions/europe-middle-east/europe/north-macedonia",
+        "https://ustr.gov/countries-regions/europe-middle-east/europe/moldova",
+        "https://ustr.gov/countries-regions/europe-middle-east/europe/bosnia-and-herzegovina",
+        "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/december/ambassador-greer-travel-boston-tour-advanced-robotics-facilities-and-meet-students-and-faculty",
+        "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/readout-first-meeting-agricultural-working-group-under-framework-us-china-board-trade",
+        "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/ustr-invites-public-comment-proposed-modifications-section-301-action-regarding-brazils-unreasonable"
+      ],
+      "records": [
+        {
+          "description": "Weekly Trade Focus: APEC Every week, the USTR website will explore a new trade topic, with background information and current trade data. On July 21 and 22, U.S. Trade Representative Ron Kirk will be in Singapore at the annual Asia-Pacific",
+          "publishedAt": "Mon, 20 Jul 2009 18:28:39 +0000",
+          "source": "ustr-301",
+          "title": "Weekly Trade Focus: APEC",
+          "url": "https://ustr.gov/about-us/policy-offices/press-office/blog/weekly-trade-focus-apec"
+        },
+        {
+          "description": "American Farmers and Businesses Applaud President Trump’s Proposed Modifications to the Section 301 Action Regarding Brazil’s Unreasonable Acts, Polices, and Practices pbrouillette Wed, 12/02/2026 - 11:26 WASHINGTON – Last week, Ambassador",
+          "publishedAt": "Wed, 02 Dec 2026 16:26:19 +0000",
+          "source": "ustr-301",
+          "title": "American Farmers and Businesses Applaud President Trump’s Proposed Modifications to the Section 301 Action Regarding Brazil’s Unreasonable Acts, Polices, and Practices",
+          "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/december/american-farmers-and-businesses-applaud-president-trumps-proposed-modifications-section-301-action"
+        },
+        {
+          "description": "Iraq pbrouillette Tue, 12/01/2026 - 14:43 Iraq Trade Summary U.S. goods and services trade with Iraq totaled an estimated $10.4 billion in 2025, down 13.5% ($1.6 billion) from 2024. U.S. goods trade with Iraq totaled an estimated $7.9 billi",
+          "publishedAt": "Tue, 01 Dec 2026 19:43:56 +0000",
+          "source": "ustr-301",
+          "title": "Iraq",
+          "url": "https://ustr.gov/countries-regions/europe-middle-east/middle-east-and-north-africa/iraq"
+        },
+        {
+          "description": "Serbia pbrouillette Tue, 12/01/2026 - 14:41 Serbia Trade Summary U.S. goods and services trade with Serbia totaled an estimated $2.4 billion in 2025, up 11.1% ($242 million) from 2024. U.S. goods trade with Serbia totaled an estimated $1.2",
+          "publishedAt": "Tue, 01 Dec 2026 19:41:02 +0000",
+          "source": "ustr-301",
+          "title": "Serbia",
+          "url": "https://ustr.gov/countries-regions/europe-middle-east/europe/serbia"
+        },
+        {
+          "description": "North Macedonia pbrouillette Tue, 12/01/2026 - 14:38 North Macedonia Trade Summary U.S. goods and services trade with North Macedonia totaled an estimated $578 million in 2025, up 33.3% ($144 million) from 2024. U.S. goods trade with North",
+          "publishedAt": "Tue, 01 Dec 2026 19:38:20 +0000",
+          "source": "ustr-301",
+          "title": "North Macedonia",
+          "url": "https://ustr.gov/countries-regions/europe-middle-east/europe/north-macedonia"
+        },
+        {
+          "description": "Moldova pbrouillette Tue, 12/01/2026 - 14:35 Moldova Trade Summary U.S. goods and services trade with Moldova totaled an estimated $454 million in 2025, up 1.1% ($5 million) from 2024. U.S. goods trade with Moldova totaled an estimated $176",
+          "publishedAt": "Tue, 01 Dec 2026 19:35:18 +0000",
+          "source": "ustr-301",
+          "title": "Moldova",
+          "url": "https://ustr.gov/countries-regions/europe-middle-east/europe/moldova"
+        },
+        {
+          "description": "Bosnia and Herzegovina pbrouillette Tue, 12/01/2026 - 14:33 Bosnia and Herzegovina Trade Summary U.S. goods and services trade with Bosnia and Herzegovina totaled an estimated $520 million in 2025, down 8.5% ($48 million) from 2024. U.S. go",
+          "publishedAt": "Tue, 01 Dec 2026 19:33:17 +0000",
+          "source": "ustr-301",
+          "title": "Bosnia and Herzegovina",
+          "url": "https://ustr.gov/countries-regions/europe-middle-east/europe/bosnia-and-herzegovina"
+        },
+        {
+          "description": "Ambassador Greer to Travel to Boston to Tour Advanced Robotics Facilities and Meet with Students and Faculty in Cambridge myarbrough Tue, 12/01/2026 - 12:06 WASHINGTON — This week, Ambassador Jamieson Greer travels to Boston, Massachusetts",
+          "publishedAt": "Tue, 01 Dec 2026 17:06:11 +0000",
+          "source": "ustr-301",
+          "title": "Ambassador Greer to Travel to Boston to Tour Advanced Robotics Facilities and Meet with Students and Faculty in Cambridge",
+          "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/december/ambassador-greer-travel-boston-tour-advanced-robotics-facilities-and-meet-students-and-faculty"
+        },
+        {
+          "description": "Readout of First Meeting of the Agricultural Working Group Under the Framework of the U.S.-China Board of Trade pbrouillette Wed, 11/25/2026 - 13:09 BEIJING — This week, the Office of the United States Trade Representative and China’s Minis",
+          "publishedAt": "Wed, 25 Nov 2026 18:09:43 +0000",
+          "source": "ustr-301",
+          "title": "Readout of First Meeting of the Agricultural Working Group Under the Framework of the U.S.-China Board of Trade",
+          "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/readout-first-meeting-agricultural-working-group-under-framework-us-china-board-trade"
+        },
+        {
+          "description": "USTR Invites Public Comment on Proposed Modifications of the Section 301 Action Regarding Brazil’s Unreasonable Acts, Policies, and Practices myarbrough Wed, 11/25/2026 - 06:40 WASHINGTON – Today, Ambassador Jamieson Greer invited public co",
+          "publishedAt": "Wed, 25 Nov 2026 11:40:40 +0000",
+          "source": "ustr-301",
+          "title": "USTR Invites Public Comment on Proposed Modifications of the Section 301 Action Regarding Brazil’s Unreasonable Acts, Policies, and Practices",
+          "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/ustr-invites-public-comment-proposed-modifications-section-301-action-regarding-brazils-unreasonable"
+        }
+      ],
+      "total": 10,
+      "returned": 10,
+      "truncated": false
+    }
+  }
+]

@@ -1,0 +1,35 @@
+{
+  "adapterId": "kroger",
+  "mode": "twin",
+  "inputUrl": "https://api.kroger.com/v1/products?filter.productId=0001111085135",
+  "expectedFetchUrl": "https://api.kroger.com/v1/products?filter.productId=0001111085135",
+  "mockPayload": "{\"meta\":{\"pagination\":{\"start\":0,\"limit\":1,\"total\":1}},\"data\":[{\"productId\":\"0001111085135\",\"upc\":\"0001111085135\",\"description\":\"Simple Truth Organic Rolled Oats 32oz\",\"brand\":\"Simple Truth\",\"items\":[{\"size\":\"32 oz\",\"price\":{\"regular\":4.49,\"promo\":4.49}}]}]}",
+  "expectTitleIncludes": "Simple Truth Organic Rolled Oats 32oz",
+  "expectMarkdownIncludes": [
+    "0001111085135",
+    "4.49 USD"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errors\":{\"code\":\"404\",\"reason\":\"Not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.kroger.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-data",
+      "status": 200,
+      "payload": "{\"data\":[]}"
+    }
+  ]
+}

@@ -124,9 +124,10 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 
 	routerStart := nowFn()
 	initialMatches := FindRelevantAdapters(FindRelevantAdaptersInput{
-		Query: prompt,
-		URLs:  in.SeedURLs,
-		Limit: 8,
+		Query:   prompt,
+		URLs:    in.SeedURLs,
+		Limit:   8,
+		Routing: true,
 	})
 	routedOrder := make([]string, 0, len(in.RoutedMCPs)+len(initialMatches))
 	routedSeen := map[string]bool{}
@@ -524,8 +525,10 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 			}
 
 			persistIfAllowed()
-			if hitBudget || rec.PagesRead >= rec.MaxPages {
-				hitBudget = true
+			// Budget is "reached" only when the loop wanted more: a page request was refused (BudgetExhausted), or
+			// steps ran out with the model still calling tools. Reading exactly MaxPages lets the model answer next
+			// turn; any further page request is refused and marks the run budget_reached then.
+			if hitBudget {
 				break
 			}
 			if step+1 >= rec.MaxSteps {

@@ -37,6 +37,7 @@ type jsonFilterClause struct {
 	field string
 	op    string // "=", "!=", "~"
 	value string
+	re    *regexp.Regexp // compiled "~" value; nil when value is not a safe regex
 }
 
 func parseJSONFilterClauses(filterStr string) []jsonFilterClause {
@@ -54,7 +55,11 @@ func parseJSONFilterClauses(filterStr string) []jsonFilterClause {
 		if len(val) >= 2 && ((val[0] == '\'' && val[len(val)-1] == '\'') || (val[0] == '"' && val[len(val)-1] == '"')) {
 			val = val[1 : len(val)-1]
 		}
-		clauses = append(clauses, jsonFilterClause{field: m[1], op: op, value: val})
+		clause := jsonFilterClause{field: m[1], op: op, value: val}
+		if op == "~" {
+			clause.re, _ = isSafeUserFilterRegex(val)
+		}
+		clauses = append(clauses, clause)
 	}
 	return clauses
 }
@@ -313,38 +318,7 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 	if len(clauses) > 0 {
 		filtered = make([]map[string]any, 0, len(records))
 		for _, rec := range records {
-			matchAll := true
-			for _, c := range clauses {
-				val := readNestedField(rec, c.field)
-				switch c.op {
-				case "=":
-					if !strings.EqualFold(val, c.value) {
-						matchAll = false
-					}
-				case "!=":
-					if strings.EqualFold(val, c.value) {
-						matchAll = false
-					}
-				default:
-					safeRe, ok := isSafeUserFilterRegex(c.value)
-					if !ok {
-						if reRegexMetachar.MatchString(c.value) || len(c.value) > 256 {
-							matchAll = false
-						} else if !strings.Contains(strings.ToLower(val), strings.ToLower(c.value)) {
-							matchAll = false
-						}
-					} else {
-						subj := sliceUTF16Max(val, 2048)
-						if !safeRe.MatchString(subj) {
-							matchAll = false
-						}
-					}
-				}
-				if !matchAll {
-					break
-				}
-			}
-			if matchAll {
+			if recordMatchesJSONFilter(rec, clauses) {
 				filtered = append(filtered, rec)
 			}
 		}
@@ -353,13 +327,15 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 	scalarFields := []string{
 		"id", "location", "locationsText", "workplaceType", "department", "team",
 		"employmentType", "publishedAt", "postedOn", "jobUrl", "applyUrl", "hostedUrl", "absolute_url",
+		// Workable
+		"city", "state", "country", "employment_type", "published_on", "url", "application_url",
 	}
 	htmlFields := []string{"descriptionHtml", "content", "description", "body_html", "jobDescription"}
 
 	chunks := make([]JSONRecordChunk, 0, len(filtered))
 	mdParts := make([]string, 0, len(filtered))
 	for i, rec := range filtered {
-		recID := firstNonEmpty(anyString(rec["id"]), anyString(rec["reqId"]), anyString(rec["jobId"]), anyString(rec["slug"]))
+		recID := firstNonEmpty(anyString(rec["id"]), anyString(rec["reqId"]), anyString(rec["jobId"]), anyString(rec["shortcode"]), anyString(rec["slug"]))
 		if recID == "" {
 			recID = strconv.Itoa(i + 1)
 		}
@@ -390,6 +366,11 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 		for _, fk := range scalarFields {
 			if fv, ok := rec[fk].(string); ok && strings.TrimSpace(fv) != "" {
 				lines = append(lines, fmt.Sprintf("- **%s**: %s", fk, strings.TrimSpace(fv)))
+			} else if loc, ok := rec[fk].(map[string]any); ok && fk == "location" {
+				// Greenhouse: {"location": {"name": "Berlin"}}
+				if name := strings.TrimSpace(anyString(loc["name"])); name != "" {
+					lines = append(lines, "- **location**: "+name)
+				}
 			}
 		}
 		if cats, ok := rec["categories"].(map[string]any); ok {
@@ -511,4 +492,40 @@ func orderedMapKeys(m map[string]any) []string {
 	}
 	raw := MarshalNoEscape(m)
 	return extractOrderedKeysFromRaw(raw)
+}
+
+// recordMatchesJSONFilter reports whether rec satisfies every jsonFilter clause (shared by ChunkJSONRecords and
+// FilterJSONRecordsRaw so Markdown and JSON output select exactly the same records).
+func recordMatchesJSONFilter(rec map[string]any, clauses []jsonFilterClause) bool {
+	matchAll := true
+	for _, c := range clauses {
+		val := readNestedField(rec, c.field)
+		switch c.op {
+		case "=":
+			if !strings.EqualFold(val, c.value) {
+				matchAll = false
+			}
+		case "!=":
+			if strings.EqualFold(val, c.value) {
+				matchAll = false
+			}
+		default:
+			if c.re == nil {
+				if reRegexMetachar.MatchString(c.value) || len(c.value) > 256 {
+					matchAll = false
+				} else if !strings.Contains(strings.ToLower(val), strings.ToLower(c.value)) {
+					matchAll = false
+				}
+			} else {
+				subj := sliceUTF16Max(val, 2048)
+				if !c.re.MatchString(subj) {
+					matchAll = false
+				}
+			}
+		}
+		if !matchAll {
+			break
+		}
+	}
+	return matchAll
 }

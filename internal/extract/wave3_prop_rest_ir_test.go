@@ -314,7 +314,7 @@ func TestWave3PropRestIRNonHijackAndCisionRegressions(t *testing.T) {
 		t.Fatalf("idx-broker-showcase hijacked standalone RealEstateAgent without IDX markers: %+v", got)
 	}
 	// Standalone RealEstateAgent MUST resolve cleanly to schema-localbusiness
-	if lb := Round2RunHTML("schema_localbusiness_html", standaloneAgentHTML, "https://janedoerealty.example.com/", ""); lb == nil || lb.ExtractorID != "schema-localbusiness" {
+	if lb := runSchemaHTMLMode(t, "schema_localbusiness_html", standaloneAgentHTML, "https://janedoerealty.example.com/", ""); lb == nil || lb.ExtractorID != "schema-localbusiness" {
 		t.Fatalf("standalone RealEstateAgent should resolve to schema-localbusiness, got %+v", lb)
 	}
 }

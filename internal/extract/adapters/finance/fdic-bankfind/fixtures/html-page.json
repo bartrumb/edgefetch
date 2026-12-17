@@ -1,0 +1,23 @@
+{
+  "adapterId": "fdic-bankfind",
+  "mode": "html",
+  "inputUrl": "https://www.fdic.gov/resources/resolutions/bank-failures/failed-bank-list",
+  "mockPayload": "<!doctype html><html><head><title>Failed Bank List | FDIC.gov</title><meta property=\"og:title\" content=\"Failed Bank List\"><meta name=\"description\" content=\"The FDIC is often appointed as receiver for failed banks.\"></head><body><main><h1>Failed Bank List</h1><p>The FDIC is often appointed as receiver for failed banks. This page contains useful information for customers.</p><p>Short one.</p><p>Information about the acquiring institution is listed for each failed bank.</p></main></body></html>",
+  "expectTitleIncludes": "Failed Bank List",
+  "expectMarkdownIncludes": [
+    "appointed as receiver",
+    "acquiring institution"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

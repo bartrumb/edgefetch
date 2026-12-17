@@ -1,0 +1,20 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.avature.net/careers/JobDetail/Senior-Payments-Engineer/5120",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Senior Payments Engineer - 5120 - Acme</title><meta property=\"og:title\" content=\"Senior Payments Engineer\"></head><body><header class=\"header\"><div class=\"header__logo\"><a class=\"logo logo--header\" href=\"/careers\"><h1 class=\"visibility--hidden--visually\">Acme</h1></a></div></header><main><section class=\"section\"><article class=\"article article--details regular-fields--cols-2Z\"><div class=\"article__header\"><div class=\"article__header__text\"><div class=\"article__header__text__title\">Senior Payments Engineer</div></div></div><div class=\"article__content\"><div class=\"article__content__view\"><div class=\"article__content__view__field\"><div class=\"article__content__view__field__label\">Location</div><div class=\"article__content__view__field__value\">Lisbon</div></div><div class=\"article__content__view__field\"><div class=\"article__content__view__field__label\">Business Area</div><div class=\"article__content__view__field__value\">Engineering</div></div><div class=\"article__content__view__field\"><div class=\"article__content__view__field__label\">Ref #</div><div class=\"article__content__view__field__value\">10005120</div></div></div></div></article><article class=\"article article--details\"><div class=\"article__header\"><div class=\"article__header__text\"><h3 class=\"article__header__text__title\">Description &amp; Requirements</h3></div></div><div class=\"article__content\"><div class=\"article__content__view\"><div class=\"article__content__view__field tf_replaceFieldVideoTokens\"><div class=\"article__content__view__field__value\"><p>Build the settlement ledger that reconciles card payments across twelve currencies.</p><p><img src=\"/img/team.png\" alt=\"Team\"> Read about our <a href=\"https://acme.avature.net/careers/benefits\">benefits</a>.</p></div></div></div></div></article></section></main></body></html>",
+  "expectTitleIncludes": "Senior Payments Engineer",
+  "expectMarkdownIncludes": [
+    "- **Location**: Lisbon",
+    "- **Business Area**: Engineering",
+    "Description & Requirements",
+    "settlement ledger"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

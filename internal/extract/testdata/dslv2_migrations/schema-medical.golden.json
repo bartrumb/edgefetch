@@ -1,0 +1,43 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Asthma",
+      "description": "Asthma is a condition that causes your airways to swell, narrow and fill with mucus.",
+      "author": "Cleveland Clinic",
+      "publishedTime": "2026-03-30T20:48:10Z",
+      "markdown": "# Asthma\n\n- **Schema Type**: MedicalWebPage\n- **Headline**: Asthma: Types, Causes, Symptoms, Diagnosis \u0026 Treatment\n- **Medical Specialty**: Pulmonology\n- **Signs or Symptoms**: Wheezing, Shortness of breath\n- **Possible Treatments**: Inhaled corticosteroids\n- **Last Reviewed / Modified**: 2026-03-30T20:48:10Z\n- **Publisher**: Cleveland Clinic\n\nAsthma is a condition that causes your airways to swell, narrow and fill with mucus.",
+      "records": [
+        {
+          "kind": "MedicalEntity",
+          "lastReviewed": "2026-03-30T20:48:10Z",
+          "medicalSpecialty": "Pulmonology",
+          "name": "Asthma",
+          "schemaType": "MedicalWebPage"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -13,7 +13,7 @@ import (
 
 const (
 	maxYAMLBytes = 1 << 20 // 1 MiB manifest ceiling
-	maxYAMLDepth = 32
+	maxYAMLDepth = 48
 )
 
 type yamlLine struct {

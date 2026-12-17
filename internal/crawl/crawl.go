@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"net/http/httptrace"
 	"net/url"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +26,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/captcha"
@@ -99,6 +102,11 @@ type Request struct {
 	UserAgentProfile   string            `json:"userAgentProfile,omitempty"`
 	MinIntervalMs      int               `json:"minIntervalMs,omitempty"`
 	Interact           *InteractSpec     `json:"interact,omitempty"`
+	// SiteDoc lets the node finish an adapter feed that is over MaxBytes (see SiteDocSpec).
+	SiteDoc *SiteDocSpec `json:"siteDoc,omitempty"`
+	// StoreLarge keeps a text body over MaxBytes as an artifact set when the hub allows it (see SetStore). Without
+	// SiteDoc the result is then ok and truncated, with the start of the text as Body, instead of too_large.
+	StoreLarge bool `json:"storeLarge,omitempty"`
 }
 
 // Timing records where a single HTTP attempt spent wall-clock milliseconds via Go's `net/http/httptrace` hooks.
@@ -278,41 +286,46 @@ type Result struct {
 	// ContentScopingApplied confirms the node applied the request's IncludeTags/ExcludeTags to node-extracted
 	// markdown. The Hub only accepts node markdown for a tag-scoped request when this is true, so an older node that
 	// ignores the fields can never leak excluded content.
-	ContentScopingApplied bool                           `json:"contentScopingApplied,omitempty"`
-	ExtractorID           string                         `json:"extractorId,omitempty"`
-	Records               []map[string]any               `json:"records,omitempty"`
-	Attempts              int                            `json:"attempts"`
-	DurationMs            int64                          `json:"durationMs"`
-	Timing                Timing                         `json:"timing"`
-	Body                  string                         `json:"body,omitempty"`
-	BodyEncoding          string                         `json:"bodyEncoding,omitempty"`
-	Artifact              *ArtifactRef                   `json:"artifact,omitempty"`
-	ArtifactError         string                         `json:"artifactError,omitempty"`
-	FinalURL              string                         `json:"finalUrl,omitempty"`
-	Title                 string                         `json:"title,omitempty"`
-	Description           string                         `json:"description,omitempty"`
-	Favicon               string                         `json:"favicon,omitempty"`
-	Language              string                         `json:"language,omitempty"`
-	CanonicalURL          string                         `json:"canonicalUrl,omitempty"`
-	Markdown              string                         `json:"markdown,omitempty"`
-	Text                  string                         `json:"text,omitempty"`
-	Links                 []string                       `json:"links,omitempty"`
-	Images                []extract.ImageInfo            `json:"images,omitempty"`
-	Branding              *extract.BrandingProfile       `json:"branding,omitempty"`
-	Llms                  *extract.LlmsDiscovery         `json:"llms,omitempty"`
-	Rendered              bool                           `json:"rendered,omitempty"`
-	BlockedTrackers       *int                           `json:"blockedTrackers,omitempty"`
-	SessionID             string                         `json:"sessionId,omitempty"`
-	ScreenshotBase64      string                         `json:"screenshotBase64,omitempty"`
-	ActionScreenshots     []string                       `json:"actionScreenshots,omitempty"`
-	ActionScrapes         []browser.ActionScrapeSnapshot `json:"actionScrapes,omitempty"`
-	JavascriptReturns     []browser.ActionJSReturn       `json:"javascriptReturns,omitempty"`
-	ActionResults         []browser.ActionResult         `json:"actionResults,omitempty"`
-	CapturedJSON          []browser.CapturedJSONResponse `json:"capturedJson,omitempty"`
-	PDFBase64             string                         `json:"pdfBase64,omitempty"`
-	PDFEngine             string                         `json:"pdfEngine,omitempty"`
-	SHA256                string                         `json:"sha256,omitempty"`
-	BodyBase64            string                         `json:"bodyBase64,omitempty"`
+	ContentScopingApplied bool             `json:"contentScopingApplied,omitempty"`
+	ExtractorID           string           `json:"extractorId,omitempty"`
+	Records               []map[string]any `json:"records,omitempty"`
+	Attempts              int              `json:"attempts"`
+	DurationMs            int64            `json:"durationMs"`
+	Timing                Timing           `json:"timing"`
+	Body                  string           `json:"body,omitempty"`
+	BodyEncoding          string           `json:"bodyEncoding,omitempty"`
+	Artifact              *ArtifactRef     `json:"artifact,omitempty"`
+	// SiteDoc is the document a site adapter produced on the node from a feed over the request's byte cap, and
+	// SiteDocAdapter the adapter that produced it. The raw feed is not returned (BodyOmitted).
+	SiteDoc           json.RawMessage                `json:"siteDoc,omitempty"`
+	SiteDocAdapter    string                         `json:"siteDocAdapter,omitempty"`
+	ArtifactSet       *artifactset.Summary           `json:"artifactSet,omitempty"`
+	ArtifactError     string                         `json:"artifactError,omitempty"`
+	FinalURL          string                         `json:"finalUrl,omitempty"`
+	Title             string                         `json:"title,omitempty"`
+	Description       string                         `json:"description,omitempty"`
+	Favicon           string                         `json:"favicon,omitempty"`
+	Language          string                         `json:"language,omitempty"`
+	CanonicalURL      string                         `json:"canonicalUrl,omitempty"`
+	Markdown          string                         `json:"markdown,omitempty"`
+	Text              string                         `json:"text,omitempty"`
+	Links             []string                       `json:"links,omitempty"`
+	Images            []extract.ImageInfo            `json:"images,omitempty"`
+	Branding          *extract.BrandingProfile       `json:"branding,omitempty"`
+	Llms              *extract.LlmsDiscovery         `json:"llms,omitempty"`
+	Rendered          bool                           `json:"rendered,omitempty"`
+	BlockedTrackers   *int                           `json:"blockedTrackers,omitempty"`
+	SessionID         string                         `json:"sessionId,omitempty"`
+	ScreenshotBase64  string                         `json:"screenshotBase64,omitempty"`
+	ActionScreenshots []string                       `json:"actionScreenshots,omitempty"`
+	ActionScrapes     []browser.ActionScrapeSnapshot `json:"actionScrapes,omitempty"`
+	JavascriptReturns []browser.ActionJSReturn       `json:"javascriptReturns,omitempty"`
+	ActionResults     []browser.ActionResult         `json:"actionResults,omitempty"`
+	CapturedJSON      []browser.CapturedJSONResponse `json:"capturedJson,omitempty"`
+	PDFBase64         string                         `json:"pdfBase64,omitempty"`
+	PDFEngine         string                         `json:"pdfEngine,omitempty"`
+	SHA256            string                         `json:"sha256,omitempty"`
+	BodyBase64        string                         `json:"bodyBase64,omitempty"`
 	// BodyBase64Omitted is set when BodyBase64 was dropped because it did not fit the batch MaxTotalBytes budget.
 	BodyBase64Omitted bool        `json:"bodyBase64Omitted,omitempty"`
 	Trace             []TraceStep `json:"trace,omitempty"`
@@ -584,6 +597,15 @@ func (c *Crawler) SetAllowNoSandboxBrowser(allow bool) {
 	c.renderer.SetAllowNoSandbox(allow)
 }
 
+// SetBrowserUpstreamDial routes headless-browser (`interact` / rendered fetch) tunnels through fn, for example a
+// SOCKS5 egress dialer. fn must enforce the public-peer policy itself; see browser.Renderer.SetUpstreamDial.
+func (c *Crawler) SetBrowserUpstreamDial(fn func(ctx context.Context, network, addr string) (net.Conn, error)) {
+	if c == nil || c.renderer == nil {
+		return
+	}
+	c.renderer.SetUpstreamDial(fn)
+}
+
 // SetOtelExporter attaches an optional non-blocking OpenTelemetry OTLP/HTTP span exporter.
 func (c *Crawler) SetOtelExporter(exp *otel.Exporter) {
 	c.otelExp = exp
@@ -692,11 +714,16 @@ func (c *Crawler) BrowserInfo() (string, string) {
 	return c.renderer.BrowserInfo()
 }
 
-// Capabilities returns the runtime feature tokens advertised in `X-Agent-Capabilities` (`artifacts-v1`, plus
+// CanRender reports whether this node can run a headless browser render (`browser-v1`).
+func (c *Crawler) CanRender() bool {
+	return c != nil && c.renderer != nil && c.renderer.Available()
+}
+
+// Capabilities returns the runtime feature tokens advertised in `X-Agent-Capabilities` (`artifacts-v1`, `site-doc-v1`, `artifact-sets-v1`, plus
 // `browser-v1` when Chromium is present and `pdf-v1` when Poppler `pdftotext` is installed).
 func (c *Crawler) Capabilities() []string {
-	caps := []string{"artifacts-v1"}
-	if c != nil && c.renderer != nil && c.renderer.Available() {
+	caps := []string{"artifacts-v1", "site-doc-v1", "artifact-sets-v1"}
+	if c.CanRender() {
 		caps = append(caps, "browser-v1")
 	}
 	if extract.HasPDFToText() {
@@ -955,7 +982,7 @@ func (c *Crawler) RunWithSink(ctx context.Context, reqs []Request, opts Options,
 					})
 				}
 				reqStart := time.Now()
-				res, cancelled := c.runRequestWithRedirects(reqCtx, r, opts, n > 0, minPause, maxJitter, gap, log)
+				res, cancelled := c.runRequest(reqCtx, r, opts, n > 0, minPause, maxJitter, gap, log)
 				reqEnd := time.Now()
 				res.traceSpanID = fetchSpanID
 				res.traceStart = reqStart
@@ -1029,6 +1056,45 @@ func isRedirectStatus(status int) bool {
 	default:
 		return false
 	}
+}
+
+// runRequest runs one request of a batch. A page that makes a parser panic fails only its own request: without the
+// recover it would end the whole process and every other job on the node.
+func (c *Crawler) runRequest(
+	ctx context.Context,
+	r Request,
+	opts Options,
+	paceInitialHop bool,
+	minPause, maxJitter, gap time.Duration,
+	log *slog.Logger,
+) (res Result, cancelled bool) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Error("crawl_request_panic",
+				slog.String("request_id", r.ID),
+				slog.String("url", redactURLForLog(r.URL)),
+				slog.String("panic", RedactEmbeddedURLs(fmt.Sprint(p))),
+				slog.String("stack", string(debug.Stack())))
+			res = Result{ID: r.ID, URL: r.URL, Kind: r.Kind, Outcome: classify.OutcomeError, Problem: "internal_error: the response could not be processed"}
+			cancelled = false
+		}
+	}()
+	res, cancelled = c.runRequestWithRedirects(ctx, r, opts, paceInitialHop, minPause, maxJitter, gap, log)
+	keepUnextractedText(ctx, r, opts, &res)
+	return res, cancelled
+}
+
+// holdingHost runs work on remote content for a caller that holds hs. If it panics, hs is freed first; the host would
+// otherwise stay locked for every later request to that site.
+func holdingHost(hs *politeness.HostState, work func()) {
+	done := false
+	defer func() {
+		if !done {
+			hs.Release()
+		}
+	}()
+	work()
+	done = true
 }
 
 func (c *Crawler) runRequestWithRedirects(
@@ -1134,7 +1200,8 @@ func (c *Crawler) runRequestWithRedirects(
 		var traceSteps []TraceStep
 		if c.shouldCheckRobots(ctx, curHost, opts) {
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
-			robRes := c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA)
+			var robRes robotsCheckResult
+			holdingHost(hs, func() { robRes = c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA) })
 			if !robRes.allowed {
 				hs.Release()
 				outcome := classify.OutcomeError
@@ -1193,6 +1260,9 @@ func (c *Crawler) runRequestWithRedirects(
 	prevHost := ""
 	totalAttempts := 0
 	anyBotSigned := false
+	// leftOrigin stays true once a redirect leaves the requested origin: the caller's headers may hold credentials, and a
+	// chain that comes back was steered by the other origin.
+	leftOrigin := false
 	var traceSteps []TraceStep
 	withTrace := func(r Result) Result {
 		if len(traceSteps) > 0 {
@@ -1305,7 +1375,8 @@ func (c *Crawler) runRequestWithRedirects(
 		if c.shouldCheckRobots(ctx, curHost, opts) {
 			robStart := c.Now()
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
-			robRes := c.checkRobotsDetailed(ctx, hs, curURLStr, effUA)
+			var robRes robotsCheckResult
+			holdingHost(hs, func() { robRes = c.checkRobotsDetailed(ctx, hs, curURLStr, effUA) })
 			robotsElapsedMs = c.Now().Sub(robStart).Milliseconds()
 			if !robRes.allowed {
 				hs.Release()
@@ -1363,11 +1434,15 @@ func (c *Crawler) runRequestWithRedirects(
 			hopReq.ContentType = ""
 			hopReq.IfNoneMatch = ""
 			hopReq.IfModifiedSince = ""
-			if origParsed, oErr := url.Parse(origReq.URL); oErr != nil || !strings.EqualFold(origParsed.Hostname(), parsedCur.Hostname()) {
+			leftOrigin = leftOrigin || !sameOriginURL(origReq.URL, curURLStr)
+			if leftOrigin {
 				hopReq.Headers = nil
 			}
 		}
-		res, loc, rawBody := c.fetchSingleHop(ctx, hopReq, opts)
+		var res Result
+		var loc string
+		var rawBody []byte
+		holdingHost(hs, func() { res, loc, rawBody = c.fetchSingleHop(ctx, hopReq, opts) })
 		if res.botAuthSigned {
 			anyBotSigned = true
 		} else if anyBotSigned {
@@ -1446,10 +1521,8 @@ func (c *Crawler) runRequestWithRedirects(
 			}
 			upReq := origReq
 			upReq.URL = targetForRender
-			if origParsed, oErr := url.Parse(origReq.URL); oErr == nil {
-				if tgtParsed, tErr := url.Parse(targetForRender); tErr != nil || !strings.EqualFold(origParsed.Hostname(), tgtParsed.Hostname()) {
-					upReq.Headers = nil
-				}
+			if leftOrigin || !sameOriginURL(origReq.URL, targetForRender) {
+				upReq.Headers = nil
 			}
 			renderedRes := c.runBrowserStep(ctx, upReq, opts, started)
 			if renderedRes.Outcome == classify.OutcomeOK || renderedRes.Outcome == classify.OutcomeChallenge {
@@ -1496,7 +1569,7 @@ func rateLimitedCooldownResult(r Request, remMs int64) Result {
 		Kind:         k,
 		Status:       http.StatusTooManyRequests,
 		RetryAfterMs: remMs,
-		Outcome:      classify.OutcomeStop,
+		Outcome:      classify.OutcomeRateLimited,
 		Problem:      fmt.Sprintf("HTTP 429 host cooling down (%dms remaining)", remMs),
 	}
 }
@@ -1566,6 +1639,20 @@ func isSchemeDowngradeRedirect(origURL string, hop int, parsedCur *url.URL, allo
 		cloned.Host = strings.TrimSuffix(cloned.Host, ":80")
 	}
 	return allow(&cloned) == nil
+}
+
+const robotsDowngradeReason = "robots_unreachable: robots.txt is only served over http (HTTPS-to-HTTP redirect downgrade is not permitted)"
+
+// sameHostHTTPSUpgrade returns next over HTTPS when an HTTPS page redirects to plain HTTP on its own host and default
+// port, else nil.
+func sameHostHTTPSUpgrade(cur, next *url.URL) *url.URL {
+	if cur.Scheme != "https" || next.Scheme != "http" || !strings.EqualFold(cur.Hostname(), next.Hostname()) ||
+		(next.Port() != "" && next.Port() != "80") || (cur.Port() != "" && cur.Port() != "443") {
+		return nil
+	}
+	up := *next
+	up.Scheme, up.Host = "https", cur.Host
+	return &up
 }
 
 func isSyntheticRedirectBlockBody(status int, body []byte) bool {
@@ -1677,6 +1764,7 @@ type streamedPDFResult struct {
 	text        string
 	usedPoppler bool
 	err         error
+	spooled     *spooledResult // set instead of the PDF fields for a body over the byte cap handled on the node
 }
 
 func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (Result, string, []byte) {
@@ -1723,7 +1811,7 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 			}
 			break
 		}
-		if retriableStatus(status) && header.Get("cf-mitigated") == "" && attempt <= opts.Retries {
+		if retriableStatus(status) && header.Get("cf-mitigated") == "" && attempt <= opts.Retries && classify.ClassifyWAF(status, header, body) == nil {
 			c.backoff(ctx, attempt)
 			continue
 		}
@@ -1775,8 +1863,27 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 		if truncated {
 			if status == http.StatusPaymentRequired || status == http.StatusTooManyRequests || header.Get("cf-mitigated") != "" {
 				res.Outcome, res.Problem = classify.Classify(r.Kind, status, header, body)
+			} else if status >= 200 && status <= 299 {
+				// The origin served the document; it is simply bigger than this request may read. Report that as its own
+				// outcome (the hub answers 413) instead of a generic error, so callers stop retrying and know to fetch
+				// the file elsewhere or raise the cap.
+				res.Outcome, res.Problem = classify.OutcomeTooLarge, fmt.Sprintf("body over %d bytes", maxLimitUsed)
 			} else {
 				res.Outcome, res.Problem = classify.OutcomeError, fmt.Sprintf("body over %d bytes", maxLimitUsed)
+			}
+		} else if pdfStream != nil && pdfStream.spooled != nil {
+			sp := pdfStream.spooled
+			res.Outcome, res.Problem = classify.OutcomeOK, ""
+			res.Bytes = int(sp.bytes)
+			res.ArtifactSet = sp.set
+			if sp.doc != nil {
+				res.SiteDoc, res.SiteDocAdapter = sp.doc, sp.adapterID
+				res.BodyOmitted = true
+			} else {
+				res.Truncated = true
+				if opts.IncludeBody {
+					res.Body, res.BodyEncoding = sp.text, "utf-8"
+				}
 			}
 		} else if pdfStream != nil {
 			res.Bytes = pdfStream.rawBytes
@@ -1910,7 +2017,31 @@ func ms(from, to time.Time) int64 {
 	return to.Sub(from).Milliseconds()
 }
 
+// errRequestTimeout reports a request that ran past its per-request timeout. That timer cancels a context whose own
+// deadline is longer (site feeds may need more time once they are known to be large), so Go would otherwise report
+// the timeout as "context canceled", and the hub could not tell it from a cancelled job.
+type errRequestTimeout struct{ after time.Duration }
+
+func (e errRequestTimeout) Error() string {
+	return fmt.Sprintf("context deadline exceeded (no answer within the %s request timeout)", e.after)
+}
+func (e errRequestTimeout) Is(target error) bool { return target == context.DeadlineExceeded }
+func (e errRequestTimeout) Timeout() bool        { return true }
+
 func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept string, opts Options) (int, http.Header, []byte, bool, int, *streamedPDFResult, Timing, bool, error) {
+	var headFired atomic.Bool
+	var headAfter time.Duration
+	status, header, body, truncated, maxUsed, pdf, tm, botSigned, err := c.onceWithPDFStreamTimed(ctx, r, accept, opts, &headFired, &headAfter)
+	// When this request's own timer fired (and the caller did not cancel), whatever came back is cut short: the read may
+	// surface "context canceled", another transport error, or even a clean EOF with a partial body. Report all of them
+	// as a timeout so the hub can tell a slow source from a broken one.
+	if headFired.Load() && ctx.Err() == nil {
+		return 0, nil, nil, false, maxUsed, nil, tm, botSigned, errRequestTimeout{after: headAfter}
+	}
+	return status, header, body, truncated, maxUsed, pdf, tm, botSigned, err
+}
+
+func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept string, opts Options, headFired *atomic.Bool, headAfter *time.Duration) (int, http.Header, []byte, bool, int, *streamedPDFResult, Timing, bool, error) {
 	var tm Timing
 	var dnsStart, dnsDone, connStart, connDone, tlsStart, tlsDone, wrote, firstByte time.Time
 	var mu sync.Mutex
@@ -1951,8 +2082,16 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 			timeoutDur = 95 * time.Second
 		}
 	}
-	actx, cancel := context.WithTimeout(httptrace.WithClientTrace(ctx, trace), timeoutDur)
+	actx, cancel := context.WithTimeout(httptrace.WithClientTrace(ctx, trace), max(timeoutDur, siteDocTimeoutFor(ctx, r)))
 	defer cancel()
+	// A site feed gets the longer deadline only once it is known to be over the byte cap. Until then the normal
+	// timeout applies, so a slow origin still fails over as quickly as before.
+	*headAfter = timeoutDur
+	headTimer := time.AfterFunc(timeoutDur, func() {
+		headFired.Store(true)
+		cancel()
+	})
+	defer headTimer.Stop()
 
 	method := http.MethodGet
 	var reqBodyReader io.Reader
@@ -2089,6 +2228,18 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 		limited = append(limited, tail...)
 	}
 	truncated := len(limited) > effMaxBytes
+	if truncated {
+		store := setStoreFor(ctx, r)
+		if (wantsSiteDoc(r, resp, limited) || (store != nil && wantsLargeText(r, resp, limited))) && headTimer.Stop() {
+			sp, spErr := spoolLargeBody(r, resp, limited, store)
+			if spErr != nil {
+				return 0, nil, nil, false, effMaxBytes, nil, tm, botSigned, spErr
+			}
+			if sp != nil {
+				return resp.StatusCode, resp.Header, nil, false, effMaxBytes, &streamedPDFResult{spooled: sp}, tm, botSigned, nil
+			}
+		}
+	}
 	if truncated {
 		limited = limited[:effMaxBytes]
 	}
@@ -2281,6 +2432,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 	robotsCtx, cancelAll := context.WithTimeout(context.WithoutCancel(ctx), robTimeout)
 	defer cancelAll()
 	curURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
+	visited := map[string]bool{curURL.String(): true}
 
 	for hop := 0; hop <= MaxRedirects; hop++ {
 		if c.allow != nil {
@@ -2368,11 +2520,28 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 				}, politeness.DefaultThrottlePause
 			}
 			nextURL := curURL.ResolveReference(locURL)
-			if c.allow != nil {
-				if err := c.allow(nextURL); err != nil {
+			if upgraded := sameHostHTTPSUpgrade(curURL, nextURL); upgraded != nil {
+				// The file is asked for over HTTPS instead; nothing is ever sent in clear text. A site that answers the
+				// upgraded address with the same redirect has no HTTPS copy, and that is not the same as having no rules.
+				if visited[upgraded.String()] {
 					return &politeness.RobotsEntry{
 						Distressed: true,
-						Reason:     "robots_unreachable: robots.txt disallowed redirect target: " + RedactEmbeddedURLs(err.Error()),
+						Reason:     robotsDowngradeReason,
+						ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+					}, politeness.DefaultThrottlePause
+				}
+				nextURL = upgraded
+			}
+			visited[nextURL.String()] = true
+			if c.allow != nil {
+				if err := c.allow(nextURL); err != nil {
+					reason := "robots_unreachable: robots.txt disallowed redirect target: " + RedactEmbeddedURLs(err.Error())
+					if isSchemeDowngradeRedirect(curURL.String(), 1, nextURL, c.allow) {
+						reason = robotsDowngradeReason
+					}
+					return &politeness.RobotsEntry{
+						Distressed: true,
+						Reason:     reason,
 						ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
 					}, politeness.DefaultThrottlePause
 				}
@@ -2470,4 +2639,23 @@ func Summarize(results []Result) Summary {
 		s.ByStatus[fmt.Sprintf("%d", r.Status)]++
 	}
 	return s
+}
+
+// sameOriginURL reports whether two URLs share scheme, host and effective port.
+func sameOriginURL(a, b string) bool {
+	ua, errA := url.Parse(a)
+	ub, errB := url.Parse(b)
+	if errA != nil || errB != nil || !strings.EqualFold(ua.Scheme, ub.Scheme) || !strings.EqualFold(ua.Hostname(), ub.Hostname()) {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" {
+			return p
+		}
+		if strings.EqualFold(u.Scheme, "http") {
+			return "80"
+		}
+		return "443"
+	}
+	return port(ua) == port(ub)
 }

@@ -1,0 +1,23 @@
+{
+  "adapterId": "senate-lda",
+  "mode": "html",
+  "inputUrl": "https://lda.senate.gov/filings/public/filing/search/",
+  "mockPayload": "<!doctype html><html><head><title>Lobbying Disclosure Filing Search</title><meta property=\"og:description\" content=\"Search lobbying registrations and reports filed under the LDA.\"></head><body><main><h1>Lobbying Disclosure Filing Search</h1><p>Search registrations and quarterly activity reports filed under the Lobbying Disclosure Act.</p><p>Contribution reports (LD-203) are filed semiannually by registrants and lobbyists.</p></main></body></html>",
+  "expectTitleIncludes": "Lobbying Disclosure",
+  "expectMarkdownIncludes": [
+    "quarterly activity reports",
+    "semiannually"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

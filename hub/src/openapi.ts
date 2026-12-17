@@ -8,10 +8,19 @@
  *   `Host` header poisoning of `servers[].url` and OAuth 2.1 endpoint URLs.
  */
 
+import { memoizeOnManifestView } from './manifest-view';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS, TEXT_ACCEPTS } from './mcp';
 
+/**
+ * Built-in adapters that need no caller API key, counted from the embedded manifest bundle (never hard-coded). Read
+ * from the Go engine's registry view on the first `GET /openapi.json` of an isolate, not at module load.
+ */
+export const getKeylessAdapterCount: () => number = memoizeOnManifestView(
+  (view) => (view.manifests ?? []).filter((m) => m.auth_mode !== 'key').length,
+);
+
 export const DEFAULT_OPENAPI_ORIGIN = 'https://edgefetch.dev';
-export const DEFAULT_OPENAPI_VERSION = '2.8.44';
+export const DEFAULT_OPENAPI_VERSION = '2.8.70';
 
 export interface BuildOpenApiOptions {
   origin?: string;
@@ -113,6 +122,7 @@ function standardAuthErrorResponses() {
 export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<string, unknown> {
   const safeOrigin = sanitizeOpenApiOrigin(options.origin);
   const version = (options.version ?? DEFAULT_OPENAPI_VERSION).trim() || DEFAULT_OPENAPI_VERSION;
+  const keylessAdapterCount = getKeylessAdapterCount();
 
   const mcpTools = buildCanonicalMcpToolSchemas();
   const mcpToolSchemaEntries: Record<string, Record<string, unknown>> = {};
@@ -141,7 +151,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
       summary: 'Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.',
       version,
       description:
-        'EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 49+ keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).',
+        `EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and ${keylessAdapterCount} keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (\`POST /mcp\`).`,
       contact: {
         name: 'EdgeFetch',
         url: 'https://edgefetch.dev',
@@ -373,7 +383,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'listExtractors',
           summary: 'List built-in keyless site and API adapters',
           description:
-            'Lists EdgeFetch’s 49+ built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).',
+            `Lists EdgeFetch’s ${keylessAdapterCount} built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).`,
           security: authReadSecurity(),
           parameters: [
             {
@@ -493,14 +503,14 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'getArtifact',
           summary: 'Read or page a stored artifact from R2',
           description:
-            'Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256` or `md:<sha256>` derived Markdown) using character `offset` and `limit`.',
+            'Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256`, `md:<sha256>` derived Markdown, or `set:<sha256>` for a large download stored in blocks) using character `offset` and `limit`.',
           security: authReadSecurity(),
           parameters: [
             {
               name: 'blobSha256',
               in: 'path',
               required: true,
-              description: '64-character lowercase hex SHA-256 (`blobSha256`) or `md:<sha256>` derived Markdown ID.',
+              description: '64-character lowercase hex SHA-256 (`blobSha256`), `md:<sha256>` derived Markdown ID, or `set:<sha256>` ID of a large download (`artifactSet.id`).',
               schema: { type: 'string' },
             },
             {
@@ -546,6 +556,107 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             },
             '404': {
               description: 'Artifact not found or expired.',
+              content: jsonContent(schemaRef('ErrorResponse')),
+            },
+            ...standardAuthErrorResponses(),
+          },
+        },
+      },
+      '/v1/artifacts/{blobSha256}/search': {
+        get: {
+          tags: ['System'],
+          operationId: 'searchArtifact',
+          summary: 'Search inside a stored artifact',
+          description:
+            'Finds text, RE2 regex matches or JSON records inside one stored artifact (the `search_artifact` MCP tool) and returns them with positions. Pass exactly one of `text`, `pattern` or `filter`. Access rules and errors are those of `GET /v1/artifacts/{blobSha256}`; a bad query is `400`, and no match is `200` with an empty `matches` array.',
+          security: authReadSecurity(),
+          parameters: [
+            {
+              name: 'blobSha256',
+              in: 'path',
+              required: true,
+              description: '64-character lowercase hex SHA-256 (`blobSha256`), `md:<sha256>` derived Markdown ID, or `set:<sha256>` ID of a large download (`artifactSet.id`).',
+              schema: { type: 'string' },
+            },
+            {
+              name: 'text',
+              in: 'query',
+              required: false,
+              description: 'Literal text to find (case-insensitive unless `caseSensitive=true`).',
+              schema: { type: 'string', maxLength: 512 },
+            },
+            {
+              name: 'pattern',
+              in: 'query',
+              required: false,
+              description: 'RE2 regular expression applied to each line (case-sensitive unless `(?i)` or `caseSensitive=false`).',
+              schema: { type: 'string', maxLength: 512 },
+            },
+            {
+              name: 'filter',
+              in: 'query',
+              required: false,
+              description: 'Record filter in the scrape `jsonFilter` syntax, over a JSON array, NDJSON or an object holding a record array.',
+              schema: { type: 'string', maxLength: 512 },
+            },
+            {
+              name: 'caseSensitive',
+              in: 'query',
+              required: false,
+              schema: { type: 'boolean' },
+            },
+            {
+              name: 'context',
+              in: 'query',
+              required: false,
+              description: 'Characters returned on each side of a text or pattern match.',
+              schema: { type: 'integer', minimum: 0, maximum: 2000, default: 200 },
+            },
+            {
+              name: 'limit',
+              in: 'query',
+              required: false,
+              description: 'Maximum matches to return.',
+              schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+            },
+            {
+              name: 'cursor',
+              in: 'query',
+              required: false,
+              description: '`nextCursor` from the previous reply to the same artifact, format and query.',
+              schema: { type: 'string' },
+            },
+            {
+              name: 'format',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['raw', 'markdown'] },
+            },
+            {
+              name: 'retention',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['transient', 'stored'] },
+            },
+            {
+              name: 'visibility',
+              in: 'query',
+              required: false,
+              description: 'Set to `private` to search strictly in the authenticated user’s `private/<userId>/...` R2 namespace.',
+              schema: { type: 'string', enum: ['public', 'private'] },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Matches with positions.',
+              content: jsonContent(schemaRef('ArtifactSearchResponse')),
+            },
+            '404': {
+              description: 'Artifact not found or expired.',
+              content: jsonContent(schemaRef('ErrorResponse')),
+            },
+            '422': {
+              description: 'The artifact is binary (`artifact_not_text`), or not JSON when `filter` is used (`artifact_not_json`).',
               content: jsonContent(schemaRef('ErrorResponse')),
             },
             ...standardAuthErrorResponses(),
@@ -955,8 +1066,14 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           },
           responses: {
             '200': {
-              description: 'Normalized job postings or batch verification statuses.',
-              content: jsonContent(schemaRef('GenericOkResponse')),
+              description:
+                'Normalized job postings or batch verification statuses. Search responses carry `coverage` (`none` | `partial` | `full`) and `complete`: `count: 0` with `coverage: "none"` means no board could be read, not that no roles exist.',
+              content: jsonContent(schemaRef('JobsResponse')),
+            },
+            '503': {
+              description:
+                'Search mode needed the job-board web search and it was unavailable: `{ ok: false, error: "search_backend_unavailable", retryable: true }`. Retry later or pass `company` / `domains`.',
+              content: jsonContent(schemaRef('ErrorResponse')),
             },
             ...standardAuthErrorResponses(),
           },
@@ -1137,7 +1254,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'runAgent',
           summary: 'Run autonomous multi-step web research and structured JSON extraction',
           description:
-            'Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 49+ keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention.',
+            `Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all ${keylessAdapterCount} keyless site adapters with optional JSON Schema validation, SSE streaming (\`Accept: text/event-stream\`), and Zero Data Retention.`,
           security: authFetchSecurity(),
           requestBody: {
             required: true,
@@ -1372,7 +1489,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
               name: 'target',
               in: 'query',
               required: false,
-              schema: { type: 'string', enum: ['auto', 'agent', 'container'], default: 'auto' },
+              schema: { type: 'string', enum: ['auto', 'agent'], default: 'auto' },
             },
             {
               name: 'site',
@@ -1414,7 +1531,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'handleMcpJsonRpc',
           summary: 'Streamable HTTP Model Context Protocol (MCP) JSON-RPC endpoint',
           description:
-            'Stateless Streamable HTTP MCP endpoint supporting protocol versions `2026-07-28` through `2024-11-05` (`initialize`, `tools/list`, `tools/call`, `server/discover`, `ping`) across all 17 canonical EdgeFetch tools.',
+            'Stateless Streamable HTTP MCP endpoint supporting protocol versions `2026-07-28` through `2024-11-05` (`initialize`, `tools/list`, `tools/call`, `server/discover`, `ping`) across all 20 canonical EdgeFetch tools.',
           security: [{ bearerAuth: [] }, { oauth2Pkce: ['crawl:read', 'crawl:fetch', 'mcp:call'] }],
           requestBody: {
             required: true,
@@ -1813,6 +1930,8 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
                   body: { type: 'string' },
                   timing: { type: 'object' },
                   artifact: { type: 'object' },
+                  truncated: { type: 'boolean' },
+                  artifactSet: schemaRef('ArtifactSet'),
                   trace: {
                     type: 'array',
                     items: schemaRef('TraceStep'),
@@ -1966,6 +2085,57 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             totalChars: { type: 'integer' },
           },
         },
+        ArtifactSearchResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            artifactId: { type: 'string' },
+            format: { type: 'string', enum: ['raw', 'markdown'], description: 'The text searched; offsets refer to it.' },
+            matches: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  offset: { type: 'integer', description: 'Start of the match, usable as `offset` when reading the artifact in the same format.' },
+                  line: { type: 'integer', description: '1-based line of the match.' },
+                  length: { type: 'integer', description: 'Length of the match in the same units as `offset`.' },
+                  text: {
+                    type: 'string',
+                    description: 'The match with its context, or the whole JSON record for `filter`. Untrusted page content.',
+                  },
+                  textOffset: { type: 'integer', description: 'Offset of the first character of `text`.' },
+                  textTruncated: { type: 'boolean', description: 'Present (true) when `text` does not hold the whole match or record.' },
+                },
+              },
+            },
+            totalMatches: { type: 'integer', description: 'Matches found in the whole artifact.' },
+            totalMatchesComplete: {
+              type: 'boolean',
+              description: 'False when the work budget ended the scan early or records were too large to test; the count is then a minimum.',
+            },
+            nextCursor: { type: ['string', 'null'], description: 'Pass back as `cursor` for the next matches; null when there are none left.' },
+            totalChars: { type: 'integer' },
+            totalRecords: { type: 'integer', description: 'Records examined (`filter` only).' },
+            skippedRecords: { type: 'integer', description: 'Records over 1 MiB that were not tested (`filter` only).' },
+          },
+        },
+        ArtifactSet: {
+          type: 'object',
+          description:
+            'A text, JSON, XML or CSV download over the hub request limit, stored in blocks of about 1 MiB (up to 256 MiB in all). The reply holds its start; read or search the rest with `id`.',
+          properties: {
+            id: { type: 'string', pattern: '^set:[0-9a-f]{64}$' },
+            contentType: { type: 'string' },
+            contentSha256: { type: 'string', description: 'SHA-256 of the whole file.' },
+            bytes: { type: 'integer' },
+            chars: { type: 'integer', description: 'Length in UTF-16 code units.' },
+            lines: { type: 'integer' },
+            blocks: { type: 'integer' },
+            retention: { type: 'string', enum: ['transient', 'stored'] },
+            visibility: { type: 'string', enum: ['private'] },
+          },
+          required: ['id', 'contentSha256', 'bytes', 'blocks'],
+        },
         ScrapeResponse: {
           type: 'object',
           properties: {
@@ -1987,6 +2157,28 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             favicon: { type: 'string' },
             contentType: { type: 'string' },
             markdown: { type: 'string' },
+            artifactId: {
+              type: 'string',
+              description: 'Stored raw response, readable with `read_artifact` / `GET /v1/artifacts/{id}`. Starts with `set:` for a large download.',
+            },
+            artifactSet: schemaRef('ArtifactSet'),
+            chunks: {
+              type: 'array',
+              items: { type: 'object' },
+              description:
+                'Query-ranked passages (`queryFiltered`) or JSON record chunks. Capped to the same inline budget as `markdown` (maxChars; 40000 on MCP unless allowLarge:true): whole chunks, in order.',
+            },
+            chunksTruncated: {
+              type: 'boolean',
+              description: 'Present (true) when `chunks` was trimmed to fit maxChars; see `chunksReturned` / `chunksTotal` / `chunksHint`.',
+            },
+            chunksReturned: { type: 'integer', minimum: 0, description: 'Chunks returned inline when `chunksTruncated`.' },
+            chunksTotal: { type: 'integer', minimum: 0, description: 'Chunks before trimming when `chunksTruncated`.' },
+            chunksHint: {
+              type: 'string',
+              description:
+                'How to get the dropped chunks: page the full content with read_artifact(markdownArtifactId or artifactId), raise maxChars, or pass allowLarge:true on MCP.',
+            },
             json: { type: 'object' },
             jsonExtractionMode: { type: 'string', enum: ['heuristic', 'llm'] },
             warnings: { type: 'array', items: { type: 'string' } },
@@ -2040,6 +2232,23 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             screenshotArtifactId: { type: 'string' },
             screenshotMimeType: { type: 'string' },
             screenshotBytes: { type: 'integer' },
+            actionScreenshots: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Base64 per-action screenshots (PNG, or JPEG for annotated observe captures) when includeScreenshots is true.',
+            },
+            actionScreenshotArtifacts: {
+              type: 'array',
+              description: 'Stored-artifact refs for actionScreenshots, in the same order; read each with read_artifact (format "raw").',
+              items: {
+                type: 'object',
+                properties: {
+                  artifactId: { type: 'string' },
+                  mimeType: { type: 'string', enum: ['image/png', 'image/jpeg'] },
+                  bytes: { type: 'integer' },
+                },
+              },
+            },
             metadata: { type: 'object' },
           },
         },
@@ -2119,6 +2328,60 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           },
           required: ['success'],
         },
+        JobsResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            query: { type: 'string' },
+            coverage: {
+              type: 'string',
+              enum: ['none', 'partial', 'full'],
+              description:
+                '`none`: no postings were evaluated (board not_found / wrong_slug / challenged / blocked_or_down, or nothing checked), so `count: 0` is not evidence of no roles. `partial`: some boards or candidates were skipped, failed, or cut short. `full`: every candidate board was read.',
+            },
+            complete: {
+              type: 'boolean',
+              description: 'True only when `coverage` is `full`; false whenever candidates remain (`continueCursor`), a budget ran out, or a board could not be read.',
+            },
+            boardSource: {
+              type: 'string',
+              enum: ['discovered', 'guess'],
+              description:
+                'For `company` / `domains` searches: `discovered` when the board was linked from the company careers page, `guess` when it came only from slug guesses or search hits.',
+            },
+            count: { type: 'integer' },
+            candidatesChecked: { type: 'integer' },
+            postingsEvaluated: { type: 'integer' },
+            remainingCandidates: { type: 'integer' },
+            continueCursor: { type: 'string' },
+            nextCursor: { type: 'string' },
+            jobs: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            discoveredBoards: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            unverifiedLeads: {
+              type: 'array',
+              description:
+                'Only with `fallbackSearch: true` and `coverage: "none"`: web-search hits for `<company> <query> careers`. No posting was read from them; they are never counted in `count` or mixed into `jobs`.',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  url: { type: 'string', format: 'uri' },
+                  snippet: { type: 'string' },
+                  source: { type: 'string', enum: ['web_search'] },
+                  verified: { type: 'boolean', enum: [false] },
+                },
+                required: ['title', 'url', 'source', 'verified'],
+              },
+            },
+            warnings: {
+              type: 'array',
+              items: { type: 'string', enum: ['search_backend_unavailable'] },
+              description: 'Non-fatal problems. `search_backend_unavailable`: the opted-in fallback search had no working search backend.',
+            },
+            notes: { type: 'array', items: { type: 'string' } },
+          },
+          additionalProperties: true,
+        },
         GenericOkResponse: {
           type: 'object',
           properties: {
@@ -2132,6 +2395,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             ok: { type: 'boolean' },
             error: { type: 'string' },
             message: { type: 'string' },
+            retryable: { type: 'boolean', description: 'True when the same request may succeed if retried later.' },
           },
           required: ['error'],
         },

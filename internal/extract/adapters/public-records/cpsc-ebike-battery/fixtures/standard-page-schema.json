@@ -1,0 +1,29 @@
+{
+  "adapterId": "cpsc-ebike-battery",
+  "mode": "html",
+  "inputUrl": "https://www.ul.com/insights/lumo-battery-safety",
+  "mockPayload": "<!doctype html><html><head><title>Battery Safety for E-Bikes</title><meta property=\"og:description\" content=\"What UL 2271 covers.\"><script type=\"application/ld+json\">{\"@type\": \"Article\", \"headline\": \"x\", \"author\": {\"name\": \"UL Solutions\"}, \"datePublished\": \"2025-01-02T00:00:00Z\", \"dateModified\": \"2025-02-03T00:00:00Z\"}</script></head><body><main><h1>Battery Safety for E-Bikes</h1><p>UL 2271 and ANSI/CAN/UL 2849 apply to the battery pack and to the whole electrical system.</p><p>See 16 CFR 1203 for helmets and ASTM F2641-08 for other small electric vehicles.</p></main></body></html>",
+  "expectTitleIncludes": "Battery Safety for E-Bikes",
+  "expectMarkdownIncludes": [
+    "- **Standards**: UL 2271, ANSI/CAN/UL 2849, 16 CFR 1203, ASTM F2641-08",
+    "- **Updated**: 2025-02-03",
+    "ASTM F2641-08 for other small"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

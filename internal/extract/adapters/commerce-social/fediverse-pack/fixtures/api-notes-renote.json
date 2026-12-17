@@ -1,0 +1,31 @@
+{
+  "adapterId": "fediverse-pack",
+  "mode": "twin",
+  "inputUrl": "https://misskey.io/api/notes/show",
+  "expectedFetchUrl": "https://misskey.io/api/notes/show",
+  "mockPayload": "{\"id\":\"renote88112233\",\"createdAt\":\"/Date(1751328000000-0400)/\",\"user\":{\"username\":\"relaybot\",\"host\":\"federation.example.org\"},\"text\":\"\",\"cw\":\"Release Announcement [v2]\",\"visibility\":\"home\",\"reactionCount\":4,\"renote\":{\"text\":\"Shared federation specification update.\"}}",
+  "expectTitleIncludes": "@relaybot@federation.example.org",
+  "expectMarkdownIncludes": [
+    "2025-06-30T20:00:00-04:00",
+    "Release Announcement",
+    "## Renote",
+    "Shared federation specification update."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"message\":\"No such note.\"}}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "missing-user-object",
+      "payload": "{\"id\":\"note1\",\"text\":\"No user map\"}"
+    },
+    {
+      "name": "empty-text-no-renote-no-cw",
+      "payload": "{\"id\":\"note1\",\"user\":{\"username\":\"u1\"},\"text\":\"\"}"
+    }
+  ]
+}

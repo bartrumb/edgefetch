@@ -1,0 +1,11 @@
+{
+  "adapterId": "arcgis-hub",
+  "mode": "html",
+  "inputUrl": "https://opendata.dc.gov/search",
+  "mockPayload": "<!doctype html><html><head><title>  Open Data Catalog of the District  </title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"schema:DataCatalog\",\"description\":\"Catalog of <b>all</b> District datasets.\"}</script></head><body><main class=\"content\"><p>Short.</p></main></body></html>",
+  "expectTitleIncludes": "Open Data Catalog of the District",
+  "expectMarkdownIncludes": [
+    "ArcGIS Hub"
+  ],
+  "negativeCases": []
+}

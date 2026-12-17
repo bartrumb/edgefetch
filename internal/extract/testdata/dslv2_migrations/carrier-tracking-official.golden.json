@@ -1,0 +1,113 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPS Tracking: 9400111899223344556677",
+      "markdown": "# USPS Tracking: 9400111899223344556677\n\n- **Carrier**: USPS\n- **Tracking Number**: `9400111899223344556677`\n- **Status**: Delivered, In/At Mailbox\n- **Service**: USPS Ground Advantage\n- **Expected Delivery**: 2026-11-26\n\nYour item was delivered in or at the mailbox at 1:14 pm on November 26, 2026 in WASHINGTON, DC 20260.\n\n## Checkpoints\n\n| Timestamp | Event | Location |\n| --- | --- | --- |\n| 2026-11-26T13:14:00-05:00 | Delivered, In/At Mailbox | WASHINGTON, DC, 20260 |",
+      "records": [
+        {
+          "carrier": "USPS",
+          "event": "Delivered, In/At Mailbox",
+          "location": "WASHINGTON, DC, 20260",
+          "timestamp": "2026-11-26T13:14:00-05:00",
+          "trackingNumber": "9400111899223344556677"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-invalid-token",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:tracking-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "fedex-track.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FedEx Tracking: 784592018372",
+      "markdown": "# FedEx Tracking: 784592018372\n\n- **Carrier**: FedEx\n- **Tracking Number**: `784592018372`\n- **Status**: Delivered\n\n## Checkpoints\n\n| Timestamp | Event | Location |\n| --- | --- | --- |\n| 2026-11-24T10:12:00-06:00 | Delivered | MEMPHIS, TN, US |\n| 2026-11-24T07:40:00-06:00 | On FedEx vehicle for delivery | MEMPHIS, , US |",
+      "records": [
+        {
+          "carrier": "FedEx",
+          "event": "Delivered",
+          "location": "MEMPHIS, TN, US",
+          "timestamp": "2026-11-24T10:12:00-06:00",
+          "trackingNumber": "784592018372"
+        },
+        {
+          "carrier": "FedEx",
+          "event": "On FedEx vehicle for delivery",
+          "location": "MEMPHIS, , US",
+          "timestamp": "2026-11-24T07:40:00-06:00",
+          "trackingNumber": "784592018372"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "ups-track.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "UPS Tracking: 1Z999AA10123456784",
+      "markdown": "# UPS Tracking: 1Z999AA10123456784\n\n- **Carrier**: UPS\n- **Tracking Number**: `1Z999AA10123456784`\n- **Status**: DELIVERED\n- **Delivery Date**: 20261125\n\n## Checkpoints\n\n| Timestamp | Event | Location |\n| --- | --- | --- |\n| 20261125 143000 | DELIVERED | ATLANTA, GA, US |\n| 20261125 080000 | Out For Delivery Today | GA, US |\n| 20261123 | Shipper created a label | - |",
+      "records": [
+        {
+          "carrier": "UPS",
+          "event": "DELIVERED",
+          "location": "ATLANTA, GA, US",
+          "timestamp": "20261125 143000",
+          "trackingNumber": "1Z999AA10123456784"
+        },
+        {
+          "carrier": "UPS",
+          "event": "Out For Delivery Today",
+          "location": "GA, US",
+          "timestamp": "20261125 080000",
+          "trackingNumber": "1Z999AA10123456784"
+        },
+        {
+          "carrier": "UPS",
+          "event": "Shipper created a label",
+          "location": "",
+          "timestamp": "20261123",
+          "trackingNumber": "1Z999AA10123456784"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "usps-no-events.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPS Tracking: 9400111899223344550000",
+      "markdown": "# USPS Tracking: 9400111899223344550000\n\n- **Carrier**: USPS\n- **Tracking Number**: `9400111899223344550000`\n- **Status**: Label Created, not yet in system\n- **Service**: Priority Mail",
+      "records": [
+        {
+          "carrier": "USPS",
+          "status": "Label Created, not yet in system",
+          "trackingNumber": "9400111899223344550000"
+        }
+      ]
+    }
+  }
+]

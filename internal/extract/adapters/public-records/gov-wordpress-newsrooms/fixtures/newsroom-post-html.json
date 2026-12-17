@@ -1,0 +1,29 @@
+{
+  "adapterId": "gov-wordpress-newsrooms",
+  "mode": "html",
+  "inputUrl": "https://news.va.gov/140321/va-expands-telehealth-access/",
+  "mockPayload": "<!doctype html><html lang=\"en-US\"><head><meta charset=\"UTF-8\"><title>VA expands telehealth access - VA News</title><meta property=\"og:title\" content=\"VA expands telehealth access\"><meta property=\"article:published_time\" content=\"2026-11-20T14:00:00+00:00\"><meta property=\"article:modified_time\" content=\"2026-11-21T09:30:00+00:00\"><meta name=\"description\" content=\"VA is adding telehealth hubs in rural communities.\"><link rel=\"stylesheet\" href=\"https://news.va.gov/wp-content/themes/vanews/style.css\"></head><body class=\"post-template-default single single-post\"><header><a href=\"/\">VA News</a></header><main id=\"main\"><article class=\"post\"><h1 class=\"entry-title\">VA expands telehealth access</h1><div class=\"entry-content wp-block-group\"><p>VA is opening 40 new telehealth hubs in rural communities this year, so Veterans can see specialists without long drives.</p><h2>How to schedule</h2><p>Ask your care team about a telehealth appointment or call your local VA medical center.</p></div></article></main><footer><p>U.S. Department of Veterans Affairs</p></footer></body></html>",
+  "expectTitleIncludes": "VA expands telehealth access",
+  "expectMarkdownIncludes": [
+    "U.S. Department of Veterans Affairs (VA News)",
+    "2026-11-20T14:00:00+00:00",
+    "How to schedule"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found - VA News</title><link rel=\"stylesheet\" href=\"/wp-content/style.css\"></head><body><h1>Page not found</h1><p>Nothing found for this address.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Briefly unavailable for scheduled maintenance</title></head><body><h1>Briefly unavailable for scheduled maintenance. Check back in a minute.</h1><p>wp-content</p></body></html>"
+    },
+    {
+      "name": "woocommerce-store",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Shop</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/style.css\"></head><body><h1>Shop</h1><main><p>Products from the agency gift shop and other merchandise for sale.</p></main></body></html>"
+    }
+  ]
+}

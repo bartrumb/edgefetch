@@ -1,0 +1,163 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Soap Brush",
+      "markdown": "# Soap Brush\n\n- **Average Rating**: 5\n- **Total Reviews**: 4\n\n## Reviews\n\n### Great!\n**Author**: Reviewer A. | **Rating**: 5\nGreat product, sturdy bristles.",
+      "records": [
+        {
+          "author": "Reviewer A.",
+          "date": "2025-11-28T16:17:22.777Z",
+          "id": "155964250",
+          "rating": "5",
+          "text": "Great product, sturdy bristles.",
+          "title": "Great!"
+        }
+      ],
+      "total": 4,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "junip-display-settings.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Alpine Gear Co",
+      "description": "Backcountry equipment tested in the Cascades.",
+      "markdown": "# Alpine Gear Co\n\nBackcountry equipment tested in the Cascades.\n\n- **Website**: https://alpinegear.example.com/\n- **Locale**: en-US\n- **Average Rating**: 4.9\n- **Total Reviews**: 512\n- **Recommended**: 97.4% (499)\n\n## Display Settings\n\n| Store | Layout | Sort Order | Page Size | Average Rating |\n| --- | --- | --- | --- | --- |\n| Alpine Gear Co | grid | most_recent | 10 | 4.9 |",
+      "links": [
+        "https://alpinegear.example.com/"
+      ],
+      "records": [
+        {
+          "id": "ds-1",
+          "onsiteEnabled": true,
+          "rating": "4.9",
+          "ratingCount": 512,
+          "reviewFeedLayout": "grid",
+          "reviewMediaEnabled": true,
+          "reviewPageSize": 10,
+          "reviewSortOrder": "most_recent",
+          "searchEnabled": false,
+          "storeId": "st-9",
+          "storeName": "Alpine Gear Co",
+          "updatedAt": "2026-11-25T16:00:00Z",
+          "url": "https://alpinegear.example.com/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "junip-product-reviews.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Carbon Trail Pole",
+      "markdown": "# Carbon Trail Pole\n\n- **Total Reviews**: 2\n\n## Reviews\n\n### Ultralight \u0026 stiff\n**Author**: Maya K. | **Rating**: 5\nHeld up across 140 miles of rocky switchbacks.\n\n### Good grip\n**Author**: Devon R. | **Rating**: 4\nCork handle feels comfortable in rain.",
+      "records": [
+        {
+          "author": "Maya K.",
+          "date": "2026-11-18T14:22:00Z",
+          "id": "jrev-1",
+          "rating": "5",
+          "text": "Held up across 140 miles of rocky switchbacks.",
+          "title": "Ultralight \u0026 stiff"
+        },
+        {
+          "author": "Devon R.",
+          "date": "2026-11-12T09:10:00Z",
+          "id": "jrev-2",
+          "rating": "4",
+          "text": "Cork handle feels comfortable in rain.",
+          "title": "Good grip"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "junip-product-summary.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Apex Trail Running Shoe",
+      "markdown": "# Apex Trail Running Shoe\n\n- **Average Rating**: 4.85\n- **Total Reviews**: 142",
+      "total": 142,
+      "returned": 0,
+      "truncated": true,
+      "nextCursor": "0"
+    }
+  },
+  {
+    "fixture": "loox-bottomline.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Titanium Camp Mug",
+      "markdown": "# Titanium Camp Mug\n\n- **Average Rating**: 4.9\n- **Total Reviews**: 84",
+      "total": 84,
+      "returned": 0,
+      "truncated": true,
+      "nextCursor": "0"
+    }
+  },
+  {
+    "fixture": "loox-product-reviews.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Merino Base Layer",
+      "markdown": "# Merino Base Layer\n\n- **Average Rating**: 4.75\n- **Total Reviews**: 28\n\n## Reviews\n\n### Warm without bulk\n**Author**: Elena S. | **Rating**: 5\nWore it skiing at 15F and stayed dry all day.\n\n### True to size\n**Author**: Liam T. | **Rating**: 4.5\nFits cleanly under a midlayer.",
+      "records": [
+        {
+          "author": "Elena S.",
+          "date": "2026-11-20",
+          "id": "lx-101",
+          "rating": "5",
+          "text": "Wore it skiing at 15F and stayed dry all day.",
+          "title": "Warm without bulk"
+        },
+        {
+          "author": "Liam T.",
+          "date": "2026-11-15T11:00:00Z",
+          "id": "lx-102",
+          "rating": "4.5",
+          "text": "Fits cleanly under a midlayer.",
+          "title": "True to size"
+        }
+      ],
+      "total": 28,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  }
+]

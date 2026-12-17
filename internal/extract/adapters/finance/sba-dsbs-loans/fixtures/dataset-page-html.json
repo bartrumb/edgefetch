@@ -1,0 +1,25 @@
+{
+  "adapterId": "sba-dsbs-loans",
+  "mode": "html",
+  "inputUrl": "https://data.sba.gov/dataset/7-a-504-foia",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>7(a) &amp; 504 FOIA | SBA open data</title><meta property=\"og:title\" content=\"7(a) &amp; 504 FOIA | SBA open data\"><meta name=\"description\" content=\"Loan-level 7(a) and 504 data released under FOIA.\"></head><body><header><a href=\"/\">SBA open data</a></header><main><h1>7(a) &amp; 504 FOIA</h1><p>The Small Business Administration publishes loan-level data for the 7(a) and 504 loan programs, updated quarterly.</p><h2>Resources</h2><ul><li>FOIA - 7(a) FY2020-Present (CSV)</li><li>FOIA - 504 FY2010-Present (CSV)</li></ul><p>Data dictionary available on the dataset page.</p></main></body></html>",
+  "expectTitleIncludes": "504 FOIA",
+  "expectMarkdownIncludes": [
+    "U.S. Small Business Administration (SBA)",
+    "updated quarterly",
+    "FOIA - 504 FY2010-Present (CSV)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | SBA open data</title></head><body><h1>Page not found</h1><p>dkan</p></body></html>"
+    },
+    {
+      "name": "react-root-shell",
+      "status": 404,
+      "inputUrl": "https://search.certifications.sba.gov/",
+      "payload": "<!doctype html><html><head><title>SBA Small Business Search</title></head><body><div id=\"root\"></div><script src=\"/static/js/main.js\"></script></body></html>"
+    }
+  ]
+}

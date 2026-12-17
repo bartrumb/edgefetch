@@ -5,7 +5,7 @@ Extracts academic and K-12 JobPosting JSON-LD, Chronicle RSS feeds, and job boar
 
 - **ID:** `edu-job-boards`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `jobs.chronicle.com`, `www.higheredjobs.com`, `higheredjobs.com`, `www.k12jobspot.com`, `k12jobspot.com`, `www.edjoin.org`, `edjoin.org`
 
@@ -13,7 +13,6 @@ Extracts academic and K-12 JobPosting JSON-LD, Chronicle RSS feeds, and job boar
 
 - `https://jobs.chronicle.com/job/38070836/director-of-occupational-therapy/`
 - `https://jobs.chronicle.com/jobsrss/?countrycode=US`
-- `https://www.k12jobspot.com/en`
 - `https://www.edjoin.org/Home/Jobs?keywords=teacher&searchType=all`
 
 ## Routes
@@ -21,11 +20,12 @@ Extracts academic and K-12 JobPosting JSON-LD, Chronicle RSS feeds, and job boar
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `edu-job-boards` | hosts: `jobs.chronicle.com`, prefix: `/jobsrss` | Pure Data (`DSL v1`, `text` twin) | - |
-| `html` | `edu-job-boards` | hosts: `jobs.chronicle.com, www.higheredjobs.com, higheredjobs.com, www.k12jobspot.com, k12jobspot.com, www.edjoin.org, edjoin.org` | `legacy/edu_job_boards_html` ([wave3JobsExtractEduJobBoardsHTML](../../../wave3_jobs_public.go#L2295-L2399)) | Migrate me: `needs-primitive:html-select-all` — Rejects Incapsula WAF iframes and unhydrated EdJoin Underscore (<%- item.) CSR templates while normalizing academic JobPosting JSON-LD and multi-board DOM cards. |
+| `html` | `edu-job-boards` | hosts: `jobs.chronicle.com, www.higheredjobs.com, higheredjobs.com, www.k12jobspot.com, k12jobspot.com, www.edjoin.org, edjoin.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/listing-lister-items.json`](./fixtures/listing-lister-items.json)
 
 ```bash
 npm --prefix hub run adapter:test -- edu-job-boards

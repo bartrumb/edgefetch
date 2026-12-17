@@ -1,0 +1,36 @@
+{
+  "adapterId": "public-share-links",
+  "mode": "twin",
+  "inputUrl": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv",
+  "expectedFetchUrl": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv",
+  "mockPayload": "\"Student Name\",\"Gender\",\"Class Level\",\"Home State\"\n\"Alexandra\",\"Female\",\"4. Senior\",\"CA\"\n\"Andrew\",\"Male\",\"1. Freshman\",\"SD\"",
+  "expectTitleIncludes": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+  "expectMarkdownIncludes": [
+    "Student Name",
+    "Alexandra",
+    "Andrew",
+    "CA"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-signin-html",
+      "status": 401,
+      "payload": "<!doctype html><html><head><title>Sign in - Google Accounts</title></head><body><h1>Sign in</h1><p>You need permission to access this spreadsheet.</p></body></html>"
+    },
+    {
+      "name": "empty-csv",
+      "status": 200,
+      "payload": ""
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "header-only-csv",
+      "payload": "Student Name,Gender,Class Level"
+    },
+    {
+      "name": "json-error-body",
+      "payload": "{\"error\":\"permission_denied\"}"
+    }
+  ]
+}

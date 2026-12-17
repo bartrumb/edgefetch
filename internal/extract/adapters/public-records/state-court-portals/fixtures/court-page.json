@@ -1,0 +1,12 @@
+{
+  "adapterId": "state-court-portals",
+  "mode": "html",
+  "inputUrl": "https://www.txcourts.gov/supreme/practice",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>TJB | Supreme Court | Practice</title><meta name=\"description\" content=\"Filing rules and forms of the Supreme Court.\"></head><body><nav>Menu</nav><div id=\"main\"><div class=\"breadcrumb\">Home / Practice</div><h1>Practice before the Court</h1><p>Filings are made electronically.</p><table><tr><th>Form</th><th>Fee</th></tr><tr><td>Petition</td><td>$155</td></tr></table><p><a href=\"/media/rules.pdf\">Rules of procedure</a></p></div></body></html>",
+  "expectTitleIncludes": "Practice before the Court",
+  "expectMarkdownIncludes": [
+    "Filings are made electronically.",
+    "$155",
+    "[Rules of procedure](https://www.txcourts.gov/media/rules.pdf)"
+  ]
+}

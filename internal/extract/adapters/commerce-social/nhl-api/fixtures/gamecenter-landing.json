@@ -1,0 +1,20 @@
+{
+  "adapterId": "nhl-api",
+  "mode": "twin",
+  "inputUrl": "https://api-web.nhle.com/v1/gamecenter/2026020391/landing",
+  "expectedFetchUrl": "https://api-web.nhle.com/v1/gamecenter/2026020391/landing",
+  "mockPayload": "{\"gameDate\":\"2026-11-30\",\"gameState\":\"OFF\",\"venue\":{\"default\":\"Ball Arena\"},\"awayTeam\":{\"placeName\":{\"default\":\"Dallas\"},\"name\":{\"default\":\"Stars\"},\"abbrev\":\"DAL\",\"score\":2},\"homeTeam\":{\"placeName\":{\"default\":\"Colorado\"},\"name\":{\"default\":\"Avalanche\"},\"abbrev\":\"COL\",\"score\":4}}",
+  "expectTitleIncludes": "Dallas Stars 2 - 4 Colorado Avalanche",
+  "expectMarkdownIncludes": [
+    "Ball Arena",
+    "2026-11-30",
+    "OFF"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Game not found\"}"
+    }
+  ]
+}

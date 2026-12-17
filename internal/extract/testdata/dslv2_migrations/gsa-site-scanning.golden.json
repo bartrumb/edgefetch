@@ -1,0 +1,73 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GSA Site Scan: usa.gov",
+      "markdown": "# GSA Site Scan: usa.gov\n\n| Domain | Agency | Status | USWDS | DAP |\n| --- | --- | --- | --- | --- |\n| `usa.gov` | General Services Administration | 200 | 3.8.1 | true |",
+      "links": [
+        "https://www.usa.gov/"
+      ],
+      "records": [
+        {
+          "agency": "General Services Administration",
+          "bureau": "Technology Transformation Services",
+          "dap": "true",
+          "domain": "usa.gov",
+          "finalUrl": "https://www.usa.gov/",
+          "scanDate": "2026-11-27T22:36:29.025Z",
+          "status": "200",
+          "uswds": "3.8.1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-missing-key",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-items",
+    "ok": false
+  },
+  {
+    "fixture": "portal-docs-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Site Scanning API",
+      "markdown": "# Site Scanning API\n\n- **Source**: GSA Site Scanning\n\n# Site Scanning API\n\nThe Site Scanning program automates scans of public federal websites and publishes the results through api.gsa.gov.\n\n## Getting started\n\nRequest an API key, then call the websites endpoint with your key in the `x-api-key` header.\n\n- Daily scans of every federal .gov domain\n- USWDS and DAP detection fields\n\nSee the [endpoint reference](https://open.gsa.gov/api/site-scanning-api/#endpoints) for parameters."
+    }
+  },
+  {
+    "fixture": "portal-docs-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "portal-docs-html.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "portal-docs-html.json",
+    "case": "negative:waf-challenge",
+    "ok": false
+  }
+]

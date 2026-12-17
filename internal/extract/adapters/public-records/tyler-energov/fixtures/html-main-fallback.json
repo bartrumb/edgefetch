@@ -1,0 +1,17 @@
+{
+  "adapterId": "tyler-energov",
+  "mode": "html",
+  "inputUrl": "https://energovweb.capecoral.gov/EnerGovProd/selfservice#/plan/PLN-2026-0101",
+  "mockPayload": "<!doctype html><html><head><title>EnerGovProd SelfService</title></head><body><header><nav>Home | Apply | Search</nav></header><main id=\"main\"><h1>Plan PLN-2026-0101 &amp; Review</h1><table><tr><th>Field</th><th>Value</th></tr><tr><td>Plan Type</td><td>Commercial Site Plan</td></tr><tr><td>Status</td><td>Under Review</td></tr><tr><td>Address</td><td>4400 Example Blvd</td></tr></table><p>Applicant submitted revised drawings for the second review cycle.</p></main></body></html>",
+  "expectTitleIncludes": "PLN-2026-0101",
+  "expectMarkdownIncludes": [
+    "Commercial Site Plan"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ]
+}

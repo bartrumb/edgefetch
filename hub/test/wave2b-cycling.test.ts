@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,13 +6,11 @@ import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, fetchWithOfficialApiKey, type StoredUserApiKeyRow } from '../src/api-keys';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import {
-  cloudflareOverflowFetch,
-  resetOverflowRobotsCacheForTests,
   validateCallRobotsPolicy,
 } from '../src/overflow';
 import { executeScrapeCall } from '../src/scrape';
@@ -58,10 +57,10 @@ function createMemoryR2Bucket() {
 }
 
 test('Wave 2B M2A-3: All 6 bicycle adapter IDs registered in manifests and telemetry allowlists', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2B_CYCLING_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2B M2A-3 manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,
@@ -108,9 +107,9 @@ test('Wave 2B M2A-3: Strict robots, maxConcurrent=1 & per-host serialization can
     assert.equal(bypassRes.error, 'robots_required');
   }
 
-  // Also test hop-level enforcement inside cloudflareOverflowFetch when respectRobots=false & host is in bypassAllowlist
+  // Also test hop-level enforcement inside fakeNodeFetch when respectRobots=false & host is in bypassAllowlist
   let originHits = 0;
-  const disallowedResp = await cloudflareOverflowFetch(
+  const disallowedResp = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 5,
       options: { respectRobots: false },
@@ -136,7 +135,7 @@ test('Wave 2B M2A-3: Strict robots, maxConcurrent=1 & per-host serialization can
   assert.equal(originHits, 0);
 
   // Redirect hop onto a strictRobots host must STILL enforce robots.txt even if caller passed respectRobots=false for an allowlisted hop-0 host
-  const hopResp = await cloudflareOverflowFetch(
+  const hopResp = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 5,
       options: { respectRobots: false },
@@ -199,13 +198,13 @@ test('Wave 2B M2A-3: Strict robots, maxConcurrent=1 & per-host serialization can
     };
 
     const [r1, r2] = await Promise.all([
-      cloudflareOverflowFetch(
+      fakeNodeFetch(
         JSON.stringify({ maxSeconds: 30, requests: [{ id: 'c1', url: 'https://www.rei.com/product/1', kind: 'page' }] }),
         'EdgeFetchTest/1.0',
         'hub.example',
         { fetchFn: fetchMock, sleepFn: sleepMock },
       ),
-      cloudflareOverflowFetch(
+      fakeNodeFetch(
         JSON.stringify({ maxSeconds: 30, requests: [{ id: 'c2', url: 'https://www.rei.com/product/2', kind: 'page' }] }),
         'EdgeFetchTest/1.0',
         'hub.example',

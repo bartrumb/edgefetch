@@ -5,7 +5,7 @@ Upgrades public Confluence /wiki/spaces/.../pages/{pageId} URLs to same-origin R
 
 - **ID:** `confluence-public`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `openmrs.atlassian.net`, `ecosystem.atlassian.net`
@@ -19,14 +19,18 @@ Upgrades public Confluence /wiki/spaces/.../pages/{pageId} URLs to same-origin R
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `confluence-public#twin-0` | prefix: `/wiki/spaces/`, `/wiki/spaces/{space}/pages/{pageId}/{slug...}` | `legacy/confluence_public` ([formatConfluencePublicJSON](../../../wave2b_help_centers.go#L2071-L2198)) | Migrate me: `needs-primitive:date-format` — Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links. |
-| `twin` | `confluence-public#twin-1` | `/wiki/rest/api/content/{pageId}` | `legacy/confluence_public` ([formatConfluencePublicJSON](../../../wave2b_help_centers.go#L2071-L2198)) | Migrate me: `needs-primitive:date-format` — Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links. |
-| `twin` | `confluence-public#twin-2` | `/wiki/api/v2/pages/{pageId}` | `legacy/confluence_public` ([formatConfluencePublicJSON](../../../wave2b_help_centers.go#L2071-L2198)) | Migrate me: `needs-primitive:date-format` — Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links. |
-| `html` | `confluence-public` | `*` | `legacy/confluence_public_html` ([runConfluencePublicHTML](../../../wave2b_help_centers.go#L2200-L2324)) | Migrate me: `needs-primitive:negative-shell-guard` — Strips >512 KiB Atlassian inline <style> blocks before probe matching and enforces portal-wrapper soft-404 heuristics. |
+| `twin` | `confluence-public#twin-0` | prefix: `/wiki/spaces/`, `/wiki/spaces/{space}/pages/{pageId}/{slug...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `confluence-public#twin-1` | `/wiki/rest/api/content/{pageId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `confluence-public#twin-2` | `/wiki/api/v2/pages/{pageId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `confluence-public` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-v2-page.json`](./fixtures/api-v2-page.json)
+- [`fixtures/cloud-page.json`](./fixtures/cloud-page.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/rest-storage-body.json`](./fixtures/rest-storage-body.json)
+- [`fixtures/server-page.json`](./fixtures/server-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- confluence-public

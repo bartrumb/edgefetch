@@ -1,0 +1,31 @@
+{
+  "adapterId": "headless-cms-delivery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://cms.example.org/api/articles/12",
+  "expectedFetchUrl": "https://cms.example.org/api/articles/12",
+  "mockPayload": "{\"data\": {\"id\": 12, \"attributes\": {\"title\": \"Strapi v4 Article\", \"content\": \"<p>Body with <a href=\\\"/rel\\\">relative</a> link.</p>\", \"publishedAt\": \"2024-05-06T07:08:09.000Z\", \"locale\": \"en\"}}, \"meta\": {}}",
+  "expectTitleIncludes": "Strapi v4 Article",
+  "expectMarkdownIncludes": [
+    "CMS Provider**: strapi",
+    "**Document ID**: 12"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "errors-present",
+      "payload": "{\"data\": {\"id\": 1, \"attributes\": {\"title\": \"T\"}}, \"errors\": false}"
+    },
+    {
+      "name": "data-array",
+      "payload": "{\"data\": [{\"id\": 1, \"attributes\": {\"title\": \"T\"}}]}"
+    },
+    {
+      "name": "no-strapi-markers",
+      "payload": "{\"data\": {\"title\": \"T\"}}"
+    },
+    {
+      "name": "meta-response-code",
+      "payload": "{\"data\": {\"id\": 1, \"attributes\": {\"title\": \"T\"}}, \"meta\": {\"responseCode\": 404}}"
+    }
+  ]
+}

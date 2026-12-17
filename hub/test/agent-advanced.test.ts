@@ -1,3 +1,4 @@
+import { fakeNodeFetch } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -52,7 +53,6 @@ import {
   detectWorkdayRedirectStub,
   discoverAtsBoardsFromHtml,
   executeJobsCall,
-  JOBS_ATS_API_HOST_CONCURRENCY,
   jobsKnownBoardCompanyKey,
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
@@ -75,7 +75,7 @@ import {
   encodeJobsContinuation,
   resetJobsCacheForTests,
 } from '../src/jobs';
-import { cloudflareOverflowFetch } from '../src/overflow';
+
 import {
   buildCrawlWorkflowFetchExecutor,
   cancelBatchScrape,
@@ -5810,11 +5810,11 @@ test('R17: jobs returns partial results inside its wall-clock budget instead of 
     executeScrape: slowScrape,
   });
   const notesB = (empty.body.notes as string[] | undefined) ?? [];
-  assert.ok(notesB.some((n) => /matched no ATS boards/.test(n)), `notes: ${JSON.stringify(notesB)}`);
+  assert.ok(notesB.some((n) => /found 0 company boards: the web search returned/.test(n)), `notes: ${JSON.stringify(notesB)}`);
   assert.ok(!notesB.some((n) => /SERPER_API_KEY/.test(n)));
   assert.equal(empty.body.timeBudgetExhausted, undefined);
 
-  // C. No provider configured at all: the configuration hint is still given.
+  // C. No provider configured at all: says the search backend is unavailable, without naming env vars (J6).
   resetJobsCacheForTests();
   const noProvider = await executeJobsCall({
     payload: { query: 'Solutions Engineer', includeBuiltIn: false },
@@ -5823,7 +5823,8 @@ test('R17: jobs returns partial results inside its wall-clock budget instead of 
     executeScrape: slowScrape,
   });
   const notesC = (noProvider.body.notes as string[] | undefined) ?? [];
-  assert.ok(notesC.some((n) => /no search provider is configured/.test(n) && /SERPER_API_KEY/.test(n)), `notes: ${JSON.stringify(notesC)}`);
+  assert.ok(notesC.some((n) => /search backend is unavailable/.test(n)), `notes: ${JSON.stringify(notesC)}`);
+  assert.ok(!/SERPER|SEARXNG|_API_KEY/.test(JSON.stringify(noProvider.body)), 'client-facing text names no env vars');
 });
 
 test('R18: broad jobs searches return results in chunks with a continueCursor that resumes without a new web search', async () => {
@@ -5984,46 +5985,147 @@ test('R21: the known-boards index learns a company board from a successful searc
   }
 });
 
-test('R22: ATS JSON-API fetches go to the Cloudflare edge, fall back to the normal route on failure, and honour a pinned target', async () => {
-  const board = 'https://boards.greenhouse.io/edgeco';
-  const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/edgeco/jobs/1', company: 'edgeco', locations: ['Remote'] };
+test('R22: ATS JSON-API fetches are never sent to the hub itself, and a pinned target is honoured', async () => {
+  const board = 'https://boards.greenhouse.io/nodeco';
+  const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/nodeco/jobs/1', company: 'nodeco', locations: ['Remote'] };
   const seen: Array<{ url: string; target: unknown }> = [];
-  const mk = (edgeStatus: number) => async (args: Record<string, unknown>) => {
+  const executeScrape = async (args: Record<string, unknown>) => {
     seen.push({ url: String(args.url), target: args.target });
     if (String(args.url).startsWith(board)) {
-      if (args.target === 'container' && edgeStatus !== 200) return { status: edgeStatus, body: { ok: false, error: 'hub_unavailable' } };
       return { status: 200, body: { ok: true, extractorId: 'greenhouse-board', total: 1, jobs: [job], links: [job.url] } };
     }
     return { status: 404, body: { ok: false, status: 404 } };
   };
   const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
-  const payload = { query: 'Platform Engineer', company: 'edgeco', includeBuiltIn: false, limit: 5 };
+  const payload = { query: 'Platform Engineer', company: 'nodeco', includeBuiltIn: false, limit: 5 };
 
   resetJobsCacheForTests();
-  seen.length = 0;
-  const ok = await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape: mk(200) });
+  const ok = await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape });
   assert.equal(ok.status, 200);
-  const boardCalls = seen.filter((c) => c.url.startsWith(board));
-  assert.ok(boardCalls.length >= 1 && boardCalls.every((c) => c.target === 'container'), 'ATS board API is fetched from the edge');
+  assert.ok(seen.some((c) => c.url.startsWith(board)));
+  assert.ok(seen.every((c) => c.target === undefined), 'every jobs fetch takes the normal node route');
   assert.ok(((ok.body.jobs as Array<{ url: string }>) ?? []).some((j) => j.url === job.url));
 
-  // Edge failure -> one retry through the normal route, and the jobs still come back.
   resetJobsCacheForTests();
   seen.length = 0;
-  const fallback = await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape: mk(503) });
-  assert.equal(fallback.status, 200);
-  const fbCalls = seen.filter((c) => c.url.startsWith(board));
-  assert.deepEqual(fbCalls.map((c) => c.target), ['container', undefined], 'edge 503 retries once via the normal route');
-  assert.ok(((fallback.body.jobs as Array<{ url: string }>) ?? []).some((j) => j.url === job.url));
-
-  // A caller-pinned target is never overridden.
-  resetJobsCacheForTests();
-  seen.length = 0;
-  await executeJobsCall({ payload: { ...payload, target: 'agent' }, env: {} as never, executeSearch, executeScrape: mk(200) });
+  await executeJobsCall({ payload: { ...payload, target: 'agent' }, env: {} as never, executeSearch, executeScrape });
   assert.ok(seen.filter((c) => c.url.startsWith(board)).every((c) => c.target === 'agent'));
 });
 
-test('R23: edge-routed ATS API hosts allow JOBS_ATS_API_HOST_CONCURRENCY parallel fetches; other hosts stay serial', async () => {
+test('R22b: a deterministic 4xx (Workday unknown-site 422) is never re-run, and a guess is fetched once per call', async () => {
+  const seen: Array<{ url: string; target: unknown }> = [];
+  const executeScrape = async (args: Record<string, unknown>) => {
+    const u = String(args.url);
+    seen.push({ url: u, target: args.target });
+    if (/\.myworkdayjobs\.com\//.test(u)) {
+      // What the scrape route answered for a Workday guess before the fix: an origin 422 reported as a 422 failure.
+      return { status: 422, body: { ok: false, url: u, outcome: 'error', status: 422, problem: 'HTTP 422' } };
+    }
+    return { status: 404, body: { ok: false, status: 404 } };
+  };
+  const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
+
+  // Two domains with the same brand produce the same Workday guesses (`synthco.wd5/External`, ...).
+  resetJobsCacheForTests();
+  await executeJobsCall({
+    payload: { query: 'Platform Engineer', domains: ['synthco.com', 'synthco.io'], includeBuiltIn: false, limit: 5 },
+    env: {} as never,
+    executeSearch,
+    executeScrape,
+  });
+  const wdCalls = seen.filter((c) => /\.myworkdayjobs\.com\//.test(c.url));
+  assert.ok(wdCalls.length > 0, 'Workday site guesses are probed');
+  const perUrl = new Map<string, number>();
+  for (const c of wdCalls) perUrl.set(c.url, (perUrl.get(c.url) ?? 0) + 1);
+  for (const [u, n] of perUrl) assert.equal(n, 1, `${u} fetched ${n} times in one call`);
+});
+
+test('R22c: a bot challenge is fetched once and reported as challenged, not as down or missing', async () => {
+  const challenge = { status: 429, body: { ok: false, outcome: 'challenge', status: 429 } };
+  const board = 'https://chalco.wd12.myworkdayjobs.com/ChalcoExternal';
+  const run = async (hits: string[], domain: string, isChallenged: (u: string) => boolean) => {
+    const seen: string[] = [];
+    resetJobsCacheForTests();
+    const res = await executeJobsCall({
+      payload: { query: 'Engineer', domains: [domain], includeBuiltIn: false, limit: 5 },
+      env: {} as never,
+      executeSearch: async () => ({ status: 200, body: { ok: true, results: hits.map((url) => ({ url, title: 'Careers' })) } }),
+      executeScrape: async (args: Record<string, unknown>) => {
+        seen.push(String(args.url));
+        return isChallenged(String(args.url)) ? challenge : { status: 404, body: { ok: false, outcome: 'not_found', status: 404 } };
+      },
+    });
+    const boards = (res.body.discoveredBoards ?? []) as Array<{ boardStatus?: string; boardUrl: string }>;
+    return { seen, boards, notes: ((res.body.notes ?? []) as string[]).join(' '), coverage: res.body.coverage };
+  };
+
+  // A board found through search.
+  const found = await run([board], 'chalco.com', (u) => u.startsWith(board));
+  assert.equal(found.boards.find((b) => b.boardUrl === board)?.boardStatus, 'challenged', JSON.stringify(found.boards));
+  assert.equal(found.seen.filter((u) => u.startsWith(board)).length, 1, 'a challenge is never retried');
+  assert.match(found.notes, /bot challenge/);
+  assert.equal(found.coverage, 'none');
+
+  // Only guessed URLs, some of them challenged: existence is unknown, so neither not_found nor a board URL.
+  const guessed = await run([], 'chalguess.com', (u) => u.includes('.myworkdayjobs.com/'));
+  assert.deepEqual(guessed.boards.map((b) => [b.boardStatus, b.boardUrl]), [['challenged', '']]);
+  assert.match(guessed.notes, /a board may exist there/);
+
+  // Saved postings on a challenged board are unknown, never closed.
+  resetJobsCacheForTests();
+  const verify = await executeJobsCall({
+    payload: { mode: 'verify', verify: [`${board}/job/Remote/Engineer_R1`] },
+    env: {} as never,
+    executeSearch: async () => ({ status: 200, body: { ok: true, results: [] } }),
+    executeScrape: async () => challenge,
+  });
+  const [v] = verify.body.results as Array<{ status: string; reason?: string }>;
+  assert.deepEqual([v?.status, v?.reason], ['unknown', 'bot_challenge']);
+});
+
+test('R22d: an explicit Workday tenant domain probes known-good boards from jobs_known_boards before guessing site names', async () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'ef-wd-known-'));
+  const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
+  try {
+    const env = { META: metaDb } as never;
+    const knownBoard = 'https://synthwd.wd5.myworkdayjobs.com/SynthCareers';
+    const job = { title: 'Platform Engineer', url: `${knownBoard}/job/Remote/Platform-Engineer_R1`, company: 'synthwd', locations: ['Remote'] };
+    const seen: string[] = [];
+    const executeScrape = async (args: Record<string, unknown>) => {
+      const u = String(args.url);
+      seen.push(u);
+      if (u === knownBoard) return { status: 200, body: { ok: true, extractorId: 'workday-board', total: 1, jobs: [job], links: [job.url] } };
+      return { status: 404, body: { ok: false, outcome: 'not_found', status: 404 } };
+    };
+    const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
+    await metaDb
+      .prepare(
+        'CREATE TABLE IF NOT EXISTS jobs_known_boards (company_key TEXT NOT NULL, board_url TEXT NOT NULL, platform TEXT NOT NULL, ' +
+          'hits INTEGER NOT NULL DEFAULT 1, last_ok_at INTEGER NOT NULL, PRIMARY KEY (company_key, board_url))',
+      )
+      .run();
+    await metaDb
+      .prepare('INSERT INTO jobs_known_boards (company_key, board_url, platform, hits, last_ok_at) VALUES (?, ?, ?, 1, ?)')
+      .bind(jobsKnownBoardCompanyKey('synthwd'), knownBoard, 'workday', Date.now())
+      .run();
+
+    resetJobsCacheForTests();
+    await executeJobsCall({
+      payload: { query: 'Platform Engineer', domains: ['synthwd.wd5.myworkdayjobs.com'], includeBuiltIn: false, limit: 5 },
+      env,
+      executeSearch,
+      executeScrape,
+    });
+    const wdSeen = seen.filter((u) => u.includes('.myworkdayjobs.com/'));
+    assert.equal(wdSeen[0], knownBoard, `known-good board is probed first: ${JSON.stringify(wdSeen)}`);
+    assert.ok(!wdSeen.some((u) => u.endsWith('/External')), 'no site-name guessing once a known board answers');
+  } finally {
+    metaDb.close();
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('R23: every host, ATS APIs included, is fetched one request at a time', async () => {
   resetJobsCacheForTests();
   const activeByHost = new Map<string, number>();
   const maxByHost = new Map<string, number>();
@@ -6033,7 +6135,7 @@ test('R23: edge-routed ATS API hosts allow JOBS_ATS_API_HOST_CONCURRENCY paralle
     body: { ok: true, results: postings.map((url) => ({ url, title: 'Platform Engineer at paraco' })) },
   });
   const executeScrape = async (args: Record<string, unknown>) => {
-    const host = args.target === 'container' ? 'edge:' + new URL(String(args.url)).hostname : new URL(String(args.url)).hostname;
+    const host = new URL(String(args.url)).hostname;
     const n = (activeByHost.get(host) ?? 0) + 1;
     activeByHost.set(host, n);
     maxByHost.set(host, Math.max(maxByHost.get(host) ?? 0, n));
@@ -6047,11 +6149,8 @@ test('R23: edge-routed ATS API hosts allow JOBS_ATS_API_HOST_CONCURRENCY paralle
     executeSearch,
     executeScrape,
   });
-  for (const [host, max] of maxByHost) {
-    if (host.startsWith('edge:')) assert.ok(max <= JOBS_ATS_API_HOST_CONCURRENCY, `${host} ran ${max} > cap`);
-    else assert.equal(max, 1, `${host} must stay serial`);
-  }
-  assert.ok([...maxByHost.entries()].some(([h, m]) => h.startsWith('edge:') && m > 1), 'edge ATS host actually runs in parallel');
+  assert.ok(maxByHost.size > 0);
+  for (const [host, max] of maxByHost) assert.equal(max, 1, `${host} must stay serial`);
 });
 
 test('R24: ATS board responses are cached across calls (R2 + META index) and served without refetching', async () => {
@@ -6570,7 +6669,7 @@ test('Q2: at most 5 calls per origin run at once, spread over idle nodes, with d
   assert.equal(peak, 1);
 });
 
-const makeFakeHub = (siteCount: number) => {
+const makeFakeHub = (siteCount: number, meta: { maxJobs?: string | number; capabilities?: string } = {}) => {
   let clock = 1_700_000_000_000;
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
   const sends: Array<{ site: string; host: string; at: number; release: () => void }> = [];
@@ -6611,19 +6710,29 @@ const makeFakeHub = (siteCount: number) => {
   });
   for (let i = 1; i <= siteCount; i++) {
     const id = `site-${i}`;
-    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}` });
+    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}`, ...meta });
     clock += 1;
   }
   const settle = async () => {
     for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
   };
-  const call = (url: string, preferredSite?: string) =>
+  const call = (url: string, preferredSite?: string, fields: Record<string, unknown> = {}) =>
     engine.dispatchFetch(
-      JSON.stringify({ requests: [{ id: url, url, kind: 'page' }] }),
+      JSON.stringify({ requests: [{ id: url, url, kind: 'page', ...fields }] }),
       {},
       preferredSite ? { preferredSite } : {},
     );
-  return { engine, sends, settle, call, now: () => clock };
+  return {
+    engine,
+    sends,
+    sockets,
+    settle,
+    call,
+    now: () => clock,
+    advance: (ms: number) => {
+      clock += ms;
+    },
+  };
 };
 
 test('N3: a call queued behind a busy node does not hold the per-host pacing lock', async () => {
@@ -6695,6 +6804,143 @@ test('N4: when every node is busy, a call queues on the least-loaded node instea
   }
   const outs = await Promise.all([next, ...loadCalls]);
   assert.ok(outs.every((o) => o.ok));
+});
+
+const hostsOf = (hub: ReturnType<typeof makeFakeHub>) => hub.sends.map((s) => s.host);
+
+test('S1: a node with several job slots starts a quick job while a slow one runs; a node that announces none does not', async () => {
+  const parallel = makeFakeHub(1, { maxJobs: '3' });
+  const slow = parallel.call('https://slow.example.com/');
+  await parallel.settle();
+  const quick = parallel.call('https://quick.example.com/');
+  await parallel.settle();
+  assert.deepEqual(hostsOf(parallel), ['slow.example.com', 'quick.example.com']);
+  parallel.sends[1]!.release();
+  const quickOut = await quick;
+  assert.ok(quickOut.ok, 'the quick job finishes while the slow one still runs');
+  assert.deepEqual(quickOut.queueWaitMs, { hostMs: 0, nodeMs: 0 });
+  parallel.sends[0]!.release();
+  assert.ok((await slow).ok);
+
+  const serial = makeFakeHub(1);
+  const calls = [serial.call('https://slow.example.com/'), serial.call('https://quick.example.com/')];
+  await serial.settle();
+  assert.deepEqual(hostsOf(serial), ['slow.example.com'], 'an old node gets one job at a time');
+  serial.sends[0]!.release();
+  await serial.settle();
+  serial.sends[1]!.release();
+  assert.ok((await Promise.all(calls)).every((o) => o.ok));
+});
+
+test('S2: jobs for one site never overlap on a node and keep their order, while other sites pass', async () => {
+  const hub = makeFakeHub(1, { maxJobs: 3 });
+  const calls = [hub.call('https://docs.example.com/1')];
+  await hub.settle();
+  calls.push(hub.call('https://www.docs.example.com/2'));
+  await hub.settle();
+  calls.push(hub.call('https://docs.example.com/3'));
+  await hub.settle();
+  calls.push(hub.call('https://other.example.com/'));
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub), ['docs.example.com', 'other.example.com']);
+  const firstAt = hub.sends[0]!.at;
+  hub.sends[0]!.release();
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub).slice(2), ['www.docs.example.com'], 'the earlier waiter goes first, alone');
+  hub.sends[2]!.release();
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub).slice(3), ['docs.example.com']);
+  assert.ok(hub.sends[3]!.at - firstAt >= 1_000, 'the pause between dispatches to one host is kept');
+  for (const s of hub.sends) s.release();
+  assert.ok((await Promise.all(calls)).every((o) => o.ok));
+});
+
+test('S3: renders leave one slot free for plain fetches', async () => {
+  const hub = makeFakeHub(1, { maxJobs: 3, capabilities: 'http2-v1,browser-v1' });
+  const render = { renderMode: 'always' };
+  const calls = ['a', 'b', 'c'].map((h) => hub.call(`https://${h}.example.com/`, undefined, render));
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub), ['a.example.com', 'b.example.com'], 'two renders at most');
+  calls.push(hub.call('https://plain.example.com/', undefined, { renderMode: 'off' }));
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub).slice(2), ['plain.example.com'], 'the plain fetch passes the waiting render');
+  hub.sends[0]!.release();
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub).slice(3), ['c.example.com']);
+  for (const s of hub.sends) s.release();
+  assert.ok((await Promise.all(calls)).every((o) => o.ok));
+});
+
+test('S4: the announced job capacity is untrusted, clamped, and kept in the socket attachment', () => {
+  const hub = makeFakeHub(1);
+  const ws = hub.sockets[0]!;
+  const capacity = () => (ws.deserializeAttachment() as { maxJobs?: number }).maxJobs;
+  for (const [raw, want] of [
+    [null, undefined],
+    ['', undefined],
+    ['0', undefined],
+    ['-2', undefined],
+    ['1.5', undefined],
+    ['abc', undefined],
+    ['1', 1],
+    [' 3 ', 3],
+    ['4', 4],
+    ['5', 4],
+    ['9'.repeat(400), 4],
+  ] as const) {
+    hub.engine.registerAgent(ws, 'site-1', 'amd64', { maxJobs: raw });
+    assert.equal(capacity(), want, `header ${JSON.stringify(raw)?.slice(0, 12)}`);
+  }
+  hub.engine.registerAgent(ws, 'site-1', 'amd64', { maxJobs: '2' });
+  hub.engine.updateAgentHello(ws, { version: '2.9.0' });
+  assert.equal(capacity(), 2, 'a hello without the field keeps the header value');
+  hub.engine.updateAgentHello(ws, { maxJobs: 1e9 });
+  assert.equal(capacity(), 4);
+  hub.engine.updateAgentHello(ws, { maxJobs: {} as unknown as number });
+  assert.equal(capacity(), 4);
+  assert.equal(hub.engine.listAgents().agents[0]!.maxJobs, 4);
+});
+
+test('S5: new hosts go to the node with the most free capacity, and a pinned host overflows only when it must wait', async () => {
+  const hub = makeFakeHub(2, { maxJobs: 2 });
+  hub.engine.updateAgentHello(hub.sockets[1]!, { maxJobs: 4 });
+  const calls = ['a', 'b', 'c'].map((h) => hub.call(`https://${h}.example.com/`));
+  await hub.settle();
+  const perSite = (site: string) => hub.sends.filter((s) => s.site === site).length;
+  assert.deepEqual([perSite('site-1'), perSite('site-2')], [1, 2]);
+
+  // a.example.com is pinned to the node that still runs its job, so a second call goes to the other node.
+  const pinned = hub.sends.find((s) => s.host === 'a.example.com')!;
+  calls.push(hub.call('https://a.example.com/2'));
+  await hub.settle();
+  assert.notEqual(hub.sends[3]!.site, pinned.site);
+  for (const s of hub.sends) s.release();
+  await Promise.all(calls);
+  // With that job done the pinned node can start the next one, so the host goes back to it.
+  calls.push(hub.call('https://a.example.com/3'));
+  await hub.settle();
+  assert.equal(hub.sends[4]!.site, pinned.site);
+  hub.sends[4]!.release();
+  assert.ok((await Promise.all(calls)).every((o) => o.ok));
+});
+
+test('S6: a job whose deadline passed while it waited for a node slot gets 504 and frees its place in the queue', async () => {
+  const hub = makeFakeHub(1, { maxJobs: 2 });
+  const running = hub.call('https://docs.example.com/1');
+  await hub.settle();
+  const expired = hub.call('https://docs.example.com/2');
+  await hub.settle();
+  hub.advance(61_000);
+  hub.sends[0]!.release();
+  await running;
+  const out = await expired;
+  assert.equal(out.ok, false);
+  if (!out.ok) assert.equal(out.status, 504);
+  const next = hub.call('https://docs.example.com/3');
+  await hub.settle();
+  assert.equal(hub.sends.length, 2);
+  hub.sends[1]!.release();
+  assert.ok((await next).ok);
 });
 
 test('P1: map remembers probe 404s per origin and skips them on the next run, reporting them as cached', async () => {
@@ -6781,14 +7027,9 @@ test('P2: the agent sees the opening of a long page plus the passages relevant t
   assert.equal(focusPageForAgent(long, 'zzzz qqqq', 6_500).focused, false);
 });
 
-test('C1: crawl Workflow fetches go through the worker nodes, with Cloudflare egress only as fallback', async () => {
+test('C1: crawl Workflow fetches go through the worker nodes and fail without one', async () => {
   const crawlBody = JSON.stringify({ maxSeconds: 20, options: { pauseMs: 800 }, requests: [{ id: 'c-0-0', url: 'https://docs.example.com/' }] });
   const dispatched: Array<{ shard: string; site?: string }> = [];
-  let overflowCalls = 0;
-  const overflowFetch = async () => {
-    overflowCalls++;
-    return Response.json({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] });
-  };
   const makeHub = (answer: (shard: string) => AgentDispatchResultLike) => ({
     idFromName: (name: string) => name,
     get: (id: unknown) => ({
@@ -6803,38 +7044,38 @@ test('C1: crawl Workflow fetches go through the worker nodes, with Cloudflare eg
     | { ok: true; siteId: string; bodyText: string }
     | { ok: false; status: number; error: string; message: string };
 
-  // Nodes connected: the wave runs on a node; Cloudflare egress is untouched.
   const viaNodes = buildCrawlWorkflowFetchExecutor({
     agentHub: makeHub(() => ({
       ok: true,
       siteId: 'site-a',
       bodyText: JSON.stringify({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] }),
     })),
-    selfHost: 'hub.example.com',
-    overflowFetch,
   });
   const out = await viaNodes('auto', crawlBody, 'site-a', 'crawl:test');
   assert.equal(out.status, 200);
   assert.match(out.via, /site-a/);
-  assert.equal(overflowCalls, 0);
   assert.deepEqual(dispatched, [{ shard: 'global', site: 'site-a' }]);
 
-  // No node connected: documented fallback to Cloudflare egress.
-  dispatched.length = 0;
-  const noNodes = buildCrawlWorkflowFetchExecutor({
-    agentHub: makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'no connected agents' })),
-    selfHost: 'hub.example.com',
-    overflowFetch,
-  });
-  const fallback = await noNodes('auto', crawlBody);
-  assert.equal(fallback.status, 200);
-  assert.equal(overflowCalls, 1, 'falls back to Cloudflare egress when no node can take the job');
-
-  // No AGENT_HUB binding (tests / minimal self-host): Cloudflare egress directly, as before.
-  const unbound = buildCrawlWorkflowFetchExecutor({ selfHost: 'hub.example.com', overflowFetch });
-  const direct = await unbound('auto', crawlBody);
-  assert.equal(direct.via, 'cf');
-  assert.equal(overflowCalls, 2);
+  // No node connected, or no coordinator binding at all: the fetch fails. The hub never requests the site itself.
+  const realFetch = globalThis.fetch;
+  let hubFetches = 0;
+  globalThis.fetch = (async () => {
+    hubFetches++;
+    return new Response('');
+  }) as typeof fetch;
+  try {
+    const noNodes = buildCrawlWorkflowFetchExecutor({
+      agentHub: makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'no connected agents' })),
+    });
+    for (const exec of [noNodes, buildCrawlWorkflowFetchExecutor({})]) {
+      const res = await exec('auto', crawlBody);
+      assert.equal(res.status, 503);
+      assert.equal((JSON.parse(res.bodyText) as { error: string }).error, 'no_agents');
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(hubFetches, 0);
 });
 
 test('C2: Cloudflare egress answers an explicit /robots.txt request from the robots check it already did', async () => {
@@ -6847,7 +7088,7 @@ test('C2: Cloudflare egress answers an explicit /robots.txt request from the rob
     }
     return new Response('<html><body>home</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
   };
-  const res = await cloudflareOverflowFetch(
+  const res = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 10,
       options: { includeBody: true, pauseMs: 1 },
@@ -7265,6 +7506,7 @@ test('B1: /v1/agent truncation marker points to stored artifactId and read_artif
     let sawReadArtifactTool = false;
     let capturedArtifactId = '';
     let pagedSliceSeenByModel = '';
+    let searchSeenByModel = '';
 
     const llmFetchFn: typeof fetch = async (_url, init) => {
       llmTurn++;
@@ -7321,7 +7563,28 @@ test('B1: /v1/agent truncation marker points to stored artifactId and read_artif
           ],
         });
       }
-      pagedSliceSeenByModel = [...(reqBody.messages ?? [])].reverse().find((m) => m.role === 'tool')?.content ?? '';
+      const lastToolMsg = [...(reqBody.messages ?? [])].reverse().find((m) => m.role === 'tool')?.content ?? '';
+      if (llmTurn === 3) {
+        pagedSliceSeenByModel = lastToolMsg;
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'tc_search_3',
+                    type: 'function',
+                    function: { name: 'search_artifact', arguments: JSON.stringify({ artifactId: capturedArtifactId, text: 'aurora-7749' }) },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      searchSeenByModel = lastToolMsg;
       return Response.json({
         choices: [
           {
@@ -7377,6 +7640,8 @@ test('B1: /v1/agent truncation marker points to stored artifactId and read_artif
     assert.equal(sawReadArtifactTool, true, 'read_artifact must be in agent tools');
     assert.match(capturedArtifactId, /^md:[0-9a-f]{64}$/);
     assert.match(pagedSliceSeenByModel, /AURORA-7749-WORKER/);
+    assert.match(searchSeenByModel, /AURORA-7749-WORKER/);
+    assert.equal((JSON.parse(searchSeenByModel) as { totalMatches: number }).totalMatches, 1);
     assert.match(body.markdown, /AURORA-7749-WORKER/);
     assert.equal(body.pagesRead, 1, 'read_artifact must not consume extra maxPages budget');
   } finally {
@@ -7778,4 +8043,104 @@ test('AGENT-SECURITY-REVIEW: surrogate-safe readArtifactPage, NaN offset safety,
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('AGENT-BUDGET-1: reading exactly maxPages then answering is completed; a refused page request is budget_reached', async () => {
+  const pricingHubFetch = async (_target: string, body: string) => {
+    const parsed = JSON.parse(body) as { requests: Array<{ url: string }> };
+    const reqUrl = parsed.requests[0]?.url ?? 'https://example.com/pricing';
+    return {
+      status: 200,
+      via: 'agent:site-arm64',
+      bodyText: JSON.stringify({
+        results: [
+          {
+            id: 'scrape-1',
+            url: reqUrl,
+            finalUrl: reqUrl,
+            outcome: 'ok',
+            status: 200,
+            contentType: 'text/html; charset=utf-8',
+            body: '<!doctype html><html><head><title>Pricing</title></head><body><main><h1>Self-Hosted Free</h1><p>Cost is $0 per month forever.</p></main></body></html>',
+          },
+        ],
+      }),
+    };
+  };
+  const scrapeCall = (id: string, url: string) =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            role: 'assistant',
+            content: '',
+            tool_calls: [{ id, type: 'function', function: { name: 'scrape_url', arguments: JSON.stringify({ url }) } }],
+          },
+        },
+      ],
+    });
+  const answer = (text: string) => Response.json({ choices: [{ message: { role: 'assistant', content: text } }] });
+  const llmEnv = {
+    EDGEFETCH_LLM_PROVIDER: 'ollama',
+    EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1',
+    EDGEFETCH_LLM_MODEL: 'qwen2.5:7b',
+  };
+
+  // maxPages 1: one page read, then a final answer -> completed, not partial.
+  let turn = 0;
+  const exact = await startOrExecuteAgentCall({
+    payload: { prompt: 'What does the self-hosted plan cost?', urls: ['https://example.com/pricing'], maxSteps: 4, maxPages: 1 },
+    env: llmEnv,
+    executeHubFetch: pricingHubFetch,
+    selfHost: '127.0.0.1',
+    llmFetchFn: (async () => {
+      turn++;
+      return turn === 1 ? scrapeCall('tc_p1', 'https://example.com/pricing') : answer('The self-hosted plan is free: $0 per month.');
+    }) as unknown as typeof fetch,
+  });
+  assert.equal(exact.kind, 'json');
+  if (exact.kind === 'json') {
+    assert.equal(exact.body.pagesRead, 1);
+    assert.equal(exact.body.stopReason, 'completed', JSON.stringify({ stopReason: exact.body.stopReason, partial: exact.body.partial }));
+    assert.notEqual(exact.body.partial, true);
+    assert.match(String(exact.body.markdown ?? ''), /\$0 per month/);
+  }
+
+  // The model asks for a second page past maxPages 1 -> refused -> budget_reached + partial.
+  turn = 0;
+  const over = await startOrExecuteAgentCall({
+    payload: { prompt: 'What does the self-hosted plan cost?', urls: ['https://example.com/pricing'], maxSteps: 4, maxPages: 1 },
+    env: llmEnv,
+    executeHubFetch: pricingHubFetch,
+    selfHost: '127.0.0.1',
+    llmFetchFn: (async () => {
+      turn++;
+      if (turn === 1) return scrapeCall('tc_o1', 'https://example.com/pricing');
+      if (turn === 2) return scrapeCall('tc_o2', 'https://example.com/enterprise');
+      return answer('From what was read: the self-hosted plan costs $0 per month.');
+    }) as unknown as typeof fetch,
+  });
+  assert.equal(over.kind, 'json');
+  if (over.kind === 'json') {
+    assert.equal(over.body.stopReason, 'budget_reached');
+    assert.equal(over.body.partial, true);
+  }
+});
+
+test('AGENT-ROUTE-1: routedAdapters ignores filler words and routes by seed URL host first', async () => {
+  const out = await startOrExecuteAgentCall({
+    payload: {
+      prompt: 'What is the latest version of EdgeFetch listed on the site, and what is the total number of adapters listed?',
+      urls: ['https://edgefetch.dev/'],
+      maxSteps: 2,
+      maxPages: 1,
+    },
+    env: { EDGEFETCH_LLM_PROVIDER: 'ollama', EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1', EDGEFETCH_LLM_MODEL: 'qwen2.5:7b' },
+    executeHubFetch: async () => ({ status: 502, via: 'agent:none', bodyText: '{}' }),
+    selfHost: '127.0.0.1',
+    llmFetchFn: (async () =>
+      Response.json({ choices: [{ message: { role: 'assistant', content: 'No page was read, so I cannot say.' } }] })) as unknown as typeof fetch,
+  });
+  assert.equal(out.kind, 'json');
+  if (out.kind === 'json') assert.deepEqual(out.body.routedAdapters, [], 'zero unrelated adapters');
 });

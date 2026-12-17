@@ -1,0 +1,12 @@
+{
+  "adapterId": "edge-cloud-changelogs",
+  "mode": "twin",
+  "inputUrl": "https://www.netlify.com/changelog",
+  "expectedFetchUrl": "https://www.netlify.com/changelog/feed.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Netlify Changelog</title><link>https://www.netlify.com/changelog/</link><item><title>Deploy Previews Cache Controls</title><link>https://www.netlify.com/changelog/deploy-previews-cache/</link><pubDate>Mon, 09 Nov 2026 14:00:00 GMT</pubDate><description>Granular cache headers on branch previews.</description></item></channel></rss>",
+  "expectTitleIncludes": "Netlify Changelog",
+  "expectMarkdownIncludes": [
+    "Deploy Previews Cache Controls",
+    "2026-11-09T14:00:00Z"
+  ]
+}

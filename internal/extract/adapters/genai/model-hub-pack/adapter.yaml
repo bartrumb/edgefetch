@@ -3,7 +3,7 @@
 id: model-hub-pack
 name: Model Hub Pack (Replicate & Civitai)
 category: genai
-description: "Extracts ML model metadata, versions, hardware, and descriptions from Replicate and Civitai SSR/Next.js HTML pages while honoring robots.txt."
+description: Extracts ML model metadata, versions, hardware, and descriptions from Replicate and Civitai SSR/Next.js HTML pages while honoring robots.txt.
 domains:
   - replicate.com
   - www.replicate.com
@@ -11,9 +11,8 @@ domains:
   - www.civitai.com
 auth_mode: pub
 exampleUrls:
-  - "https://replicate.com/meta/meta-llama-3-8b-instruct"
-  - "https://civitai.com/models/4201/realistic-vision-v60-b1"
-
+  - https://replicate.com/meta/meta-llama-3-8b-instruct
+  - https://civitai.com/models/4201/realistic-vision-v60-b1
 htmlRoutes:
   - id: model-hub-pack
     match:
@@ -21,14 +20,523 @@ htmlRoutes:
         - replicate.com
         - www.replicate.com
       exactSegments: false
-    uses: legacy/replicate_html
-    justification: "Merges Next.js __NEXT_DATA__ model/version/hardware props with JSON-LD SoftwareSourceCode and SSR Markdown fallback."
-
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsObjects:
+            mod:
+              locate:
+                - anchor: '"model"'
+                  assign: true
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      vars:
+        shellOk:
+          literal: "1"
+        owner:
+          paths:
+            - mod.owner
+          steps:
+            - op: plainField
+              maxChars: 100
+        mName:
+          paths:
+            - mod.name
+          steps:
+            - op: plainField
+              maxChars: 140
+        modTitle:
+          template: "{owner}/{mName}"
+          whenVars:
+            - owner
+            - mName
+        ogT:
+          metaKeys:
+            - og:title
+        h1:
+          cssText:
+            - h1
+        docT:
+          cssText:
+            - title
+        domTitle:
+          coalesceVars:
+            - ogT
+            - h1
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - modTitle
+            - domTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        modDesc:
+          paths:
+            - mod.description
+          steps:
+            - op: plainField
+              maxChars: 800
+        domDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        desc:
+          coalesceVars:
+            - modDesc
+            - domDesc
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        hardware:
+          paths:
+            - mod.default_example_hardware
+            - mod.hardware
+          steps:
+            - op: plainField
+              maxChars: 120
+        hwCode:
+          template: "`{hardware}`"
+          whenVars:
+            - hardware
+          markdownFormatted: true
+        verId:
+          paths:
+            - mod.latest_version.id
+          steps:
+            - op: plainField
+              maxChars: 96
+        verIdCode:
+          template: "`{verId}`"
+          whenVars:
+            - verId
+          markdownFormatted: true
+        strictVer:
+          coalesceVars:
+            - verId
+          steps:
+            - op: regex
+              mode: match
+              pattern: ^[vV]?\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$
+        runCount:
+          paths:
+            - mod.run_count
+          pathTypes:
+            - number
+          steps:
+            - op: toInt
+              mode: truncate
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        githubUrl:
+          paths:
+            - mod.github_url
+          steps:
+            - op: plainField
+              maxChars: 300
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+        licenseUrl:
+          paths:
+            - mod.license_url
+          steps:
+            - op: plainField
+              maxChars: 300
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+        mainOk:
+          cssText:
+            - main
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 40
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - desc
+            - verId
+            - mainOk
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        authorVar: owner
+        bullets:
+          - label: Hub
+            template: Replicate
+          - label: Latest Version ID
+            template: "{verIdCode}"
+            whenVar: verId
+          - label: Hardware
+            template: "{hwCode}"
+            whenVar: hardware
+          - label: Run Count
+            template: "{runCount}"
+            whenVar: runCount
+          - label: GitHub
+            template: "{githubUrl}"
+            whenVar: githubUrl
+          - label: License
+            template: "{licenseUrl}"
+            whenVar: licenseUrl
+        bodyVar: desc
+        linksVars:
+          - requestUrl
+          - githubUrl
+          - licenseUrl
+        recordFields:
+          source: model-hub-pack
+          hub: replicate
+          title: "{title}"
+          url: "{requestUrl}"
+          versionId: "{verId}"
+          version: "{strictVer}"
+          hardware: "{hardware}"
+        pagination:
+          defaultTotal: 1
   - id: model-hub-pack
     match:
       hosts:
         - civitai.com
         - www.civitai.com
       exactSegments: false
-    uses: legacy/civitai_html
-    justification: "Traverses tRPC dehydratedState query cache inside Next.js __NEXT_DATA__ to join model metadata with latest modelVersions files."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsObjects:
+            nd:
+              locate:
+                - anchor: id="__NEXT_DATA__"
+                - anchor: id='__NEXT_DATA__'
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - nsfwGateOk
+          - hasContent
+      collections:
+        models:
+          treeWalk:
+            rootPaths:
+              - nd
+            walkObjectFields: true
+            walkArrays: true
+            includeRoot: true
+            maxDepth: 12
+            maxNodes: 800
+          filter:
+            all:
+              - field: modelVersions
+                op: exists
+              - field: name
+                op: truthy
+          limit: 1
+        pubVers:
+          arrayPath: models.0.modelVersions
+          filter:
+            all:
+              - field: status
+                op: notEquals
+                ignoreCase: true
+                value: draft
+          limit: 1
+      vars:
+        shellOk:
+          literal: "1"
+        hasNextScript:
+          regexExtract:
+            source: probe
+            pattern: (__next_data__)
+        mTitle:
+          paths:
+            - models.0.name
+          steps:
+            - op: plainField
+              maxChars: 240
+        ogT:
+          metaKeys:
+            - og:title
+        h1:
+          cssText:
+            - h1
+        docT:
+          cssText:
+            - title
+        domTitle:
+          coalesceVars:
+            - ogT
+            - h1
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - mTitle
+            - domTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        modelType:
+          paths:
+            - models.0.type
+          steps:
+            - op: plainField
+              maxChars: 64
+        typeCode:
+          template: "`{modelType}`"
+          whenVars:
+            - modelType
+          markdownFormatted: true
+        creator:
+          paths:
+            - models.0.creator.username
+          steps:
+            - op: plainField
+              maxChars: 120
+        mDesc:
+          paths:
+            - models.0.description
+          steps:
+            - op: htmlToMd
+              noImages: true
+            - op: trim
+          sliceMax: 1500
+        domDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        desc:
+          coalesceVars:
+            - mDesc
+            - domDesc
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        latestVer:
+          paths:
+            - pubVers.0.name
+          steps:
+            - op: plainField
+              maxChars: 120
+        strictVer:
+          coalesceVars:
+            - latestVer
+          steps:
+            - op: regex
+              mode: match
+              pattern: ^[vV]?\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$
+        verName:
+          coalesceVars:
+            - latestVer
+          steps:
+            - op: when
+              when:
+                var: strictVer
+                op: truthy
+                not: true
+              then: "{latestVer}"
+              else: ""
+        baseModel:
+          paths:
+            - pubVers.0.baseModel
+          steps:
+            - op: plainField
+              maxChars: 80
+        bmCode:
+          template: "`{baseModel}`"
+          whenVars:
+            - baseModel
+          markdownFormatted: true
+        pubRaw:
+          paths:
+            - pubVers.0.publishedAt
+          steps:
+            - op: plainField
+              maxChars: 48
+        pubDateIsoPfx:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(\d{4}-\d{2}-\d{2})(?:$|[^0-9])
+              group: 1
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+        pubDateIsoKeep:
+          coalesceVars:
+            - pubRaw
+          whenVars:
+            - pubDateIsoPfx
+        pubDateRfc:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                layouts:
+                  - rfc3339
+                  - rfc1123
+                  - rfc822
+                output: isoDateTime
+        pubDate:
+          coalesceVars:
+            - pubDateIsoKeep
+            - pubDateRfc
+        tagsCsv:
+          paths:
+            - models.0.tags
+          pathTypes:
+            - array
+          each:
+            paths:
+              - name
+              - _value
+            steps:
+              - op: plainField
+                maxChars: 120
+          limit: 10
+          join: ", "
+        anyModelData:
+          coalesceVars:
+            - modelType
+            - latestVer
+            - desc
+        nsfwGateOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                not: true
+                all:
+                  - var: hasNextScript
+                    op: truthy
+                  - var: anyModelData
+                    op: truthy
+                    not: true
+              then: "1"
+              else: ""
+        mainOk:
+          cssText:
+            - main
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 40
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - desc
+            - latestVer
+            - mainOk
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        authorVar: creator
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Hub
+            template: Civitai
+          - label: Type
+            template: "{typeCode}"
+            whenVar: modelType
+          - label: Latest Version
+            template: "{latestVer}"
+            whenVar: latestVer
+          - label: Base Model
+            template: "{bmCode}"
+            whenVar: baseModel
+          - label: Creator
+            template: "{creator}"
+            whenVar: creator
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Tags
+            template: "{tagsCsv}"
+            whenVar: tagsCsv
+        bodyVar: desc
+        recordFields:
+          source: model-hub-pack
+          hub: civitai
+          title: "{title}"
+          url: "{requestUrl}"
+          type: "{modelType}"
+          version: "{strictVer}"
+          versionName: "{verName}"
+          baseModel: "{baseModel}"
+        pagination:
+          defaultTotal: 1
+dsl: 2

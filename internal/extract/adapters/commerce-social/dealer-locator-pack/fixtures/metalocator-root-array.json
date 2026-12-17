@@ -1,0 +1,14 @@
+{
+  "adapterId": "dealer-locator-pack",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://api.metalocator.com/api/locations",
+  "expectedFetchUrl": "https://api.metalocator.com/api/locations",
+  "mockPayload": "[{\"ID\":8801,\"Title\":\"Boulder Cyclery\",\"Address\":\"2410 Pearl St\",\"City\":\"Boulder\",\"State\":\"CO\",\"PostalCode\":\"80302\",\"Country\":\"US\",\"Phone\":\"303-555-0148\",\"WebSite\":\"https://bouldercyclery.example.com\",\"latitude\":\"40.02185\",\"longitude\":\"-105.26391\"}]",
+  "expectTitleIncludes": "Boulder Cyclery",
+  "expectMarkdownIncludes": [
+    "2410 Pearl St",
+    "Boulder, CO 80302",
+    "40.02185, -105.26391"
+  ]
+}

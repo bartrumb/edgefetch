@@ -1,0 +1,70 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Specialized Stumpjumper EVO 2021",
+      "description": "Frame geometry table for Specialized Stumpjumper EVO 2021 across S1-S6 sizes.",
+      "markdown": "# Specialized Stumpjumper EVO 2021\n\n## Geometry Table\n\n| Metric | S2 | S3 | S4 |\n| --- | --- | --- | --- |\n| Reach | 425 | 448 | 475 |\n| Stack | 611 | 620 | 629 |\n| Head Angle | 64.5 | 64.5 | 64.5 |\n| Seat Angle | 76.9 | 76.9 | 76.9 |\n| Chainstay | 438 | 438 | 443 |\n| Wheelbase | 1192 | 1218 | 1253 |",
+      "records": [
+        {
+          "S2": "425",
+          "S3": "448",
+          "S4": "475",
+          "metric": "Reach"
+        },
+        {
+          "S2": "611",
+          "S3": "620",
+          "S4": "629",
+          "metric": "Stack"
+        },
+        {
+          "S2": "64.5",
+          "S3": "64.5",
+          "S4": "64.5",
+          "metric": "Head Angle"
+        },
+        {
+          "S2": "76.9",
+          "S3": "76.9",
+          "S4": "76.9",
+          "metric": "Seat Angle"
+        },
+        {
+          "S2": "438",
+          "S3": "438",
+          "S4": "443",
+          "metric": "Chainstay"
+        },
+        {
+          "S2": "1192",
+          "S3": "1218",
+          "S4": "1253",
+          "metric": "Wheelbase"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-next-spa-shell",
+    "ok": false
+  }
+]

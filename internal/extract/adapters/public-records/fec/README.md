@@ -5,7 +5,7 @@ Upgrades fec.gov candidate and committee pages to official OpenFEC API v1 JSON s
 
 - **ID:** `fec`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `www.fec.gov`, `fec.gov`, `api.open.fec.gov`
 
@@ -18,14 +18,19 @@ Upgrades fec.gov candidate and committee pages to official OpenFEC API v1 JSON s
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fec#twin-0` | hosts: `www.fec.gov, fec.gov`, `/data/candidate/{candId}` | `legacy/fec_json` ([wave2cMoneyFormatFECJSON](../../../wave2c_money.go#L458-L679)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures. |
-| `twin` | `fec#twin-1` | hosts: `www.fec.gov, fec.gov`, `/data/committee/{commId}` | `legacy/fec_json` ([wave2cMoneyFormatFECJSON](../../../wave2c_money.go#L458-L679)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures. |
-| `twin` | `fec#twin-2` | hosts: `api.open.fec.gov`, prefix: `/v1/` | `legacy/fec_json` ([wave2cMoneyFormatFECJSON](../../../wave2c_money.go#L458-L679)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures. |
-| `html` | `fec` | hosts: `www.fec.gov, fec.gov` | `legacy/fec_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenFEC API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `twin` | `fec#twin-0` | hosts: `www.fec.gov, fec.gov`, `/data/candidate/{candId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fec#twin-1` | hosts: `www.fec.gov, fec.gov`, `/data/committee/{commId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fec#twin-2` | hosts: `api.open.fec.gov`, prefix: `/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `fec` | hosts: `www.fec.gov, fec.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-candidate-district.json`](./fixtures/api-candidate-district.json)
+- [`fixtures/api-candidates-search.json`](./fixtures/api-candidates-search.json)
+- [`fixtures/api-canonical.json`](./fixtures/api-canonical.json)
+- [`fixtures/committee.json`](./fixtures/committee.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fec

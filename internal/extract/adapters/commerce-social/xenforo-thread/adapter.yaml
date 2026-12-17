@@ -19,5 +19,78 @@ htmlRoutes:
   - id: xenforo-thread
     match:
       pathContainsSegment: threads
-    uses: legacy/xenforo_html
-    justification: "Universal XenForo thread HTML engine with quote-block stripping and post pagination."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, _threadPage, title, _postCount ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            posts:
+              css: 'article.message--post, div.MessageCard.js-post'
+              maxItems: 50
+              fields:
+                author: { cssAttr: { selector: ':scope', attr: data-author } }
+                name: { cssText: [ .message-name, .MessageCard__user-info__name, a.username, .username ] }
+                content: { cssAttr: { selector: ':scope', attr: data-content } }
+                id: { cssAttr: { selector: ':scope', attr: id } }
+                # The thread number of the post, "#21" on the second page.
+                marks: { cssAllText: { selector: '.message-attribution a', limit: 12, join: ' ' } }
+                time: { cssAttr: { selector: 'time.u-dt', attr: datetime } }
+                otherTime: { cssAttr: { selector: 'time[datetime]', attr: datetime } }
+                epoch: { cssAttr: { selector: 'time[data-time]', attr: data-time } }
+                timeText: { cssText: [ time.u-dt, time ] }
+                md: { cssHtmlToMd: [ .bbWrapper ], cssHtmlToMdExclude: [ 'script, style, noscript, template, svg', '.bbCodeBlock-expandLink, .message-signature, .message-footer, .js-selectToQuoteEnd' ], cssHtmlToMdQuotes: true }
+      collections:
+        shown: { arrayPath: posts, filter: { all: [ { field: md, op: matches, value: '\S' } ] } }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(bbWrapper)', group: 1 } }
+        _threadPage: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/?#]+/(?:[^?#]*/)?threads/' }, { op: when, when: { op: matches, value: '(?i)^[^?#]*/(?:forums|forums-old|search)/', not: true } } ] }
+        # Only the first page opens with the original post.
+        _laterPage: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)/page-(?:[2-9]|1[0-9])|[?&]page=(?:[2-9]|1[0-9])' } ] }
+        _postCount: { lenOf: shown, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        heading: { cssText: [ h1.p-title-value, h1.MessageCard__thread-title, h1 ], steps: [ { op: plainField, maxChars: 400 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 400 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 400 } ] }
+        title: { coalesceVars: [ heading, ogTitle, pageTitle ] }
+        _opPage: { literal: '1', steps: [ { op: when, when: { var: _laterPage, op: truthy, not: true } } ] }
+        opAuthor: { whenVars: [ _opPage ], paths: [ 'shown[0].author', 'shown[0].name' ], steps: [ { op: plainField, maxChars: 160 } ] }
+        opTime: { paths: [ 'shown[0].time', 'shown[0].otherTime' ], steps: [ { op: plainField, maxChars: 64 } ] }
+        opEpoch: { paths: [ 'shown[0].epoch' ], steps: [ { op: regex, pattern: '^[1-9][0-9]{8,10}$' }, { op: formatDate, date: { epochUnit: s, output: '2006-01-02T15:04:05Z' } } ] }
+        published: { whenVars: [ _opPage ], coalesceVars: [ opTime, opEpoch ] }
+        nextPage: { cssAttr: { selector: a.pageNav-jump--next, attr: href }, steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+        canonical: { cssAttr: { selector: 'link[rel="canonical"]', attr: href }, steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+      emit:
+        titleTemplate: '{title}'
+        authorVar: opAuthor
+        publishedTimeVar: published
+        preserveBodyLinksFromVar: posts
+        linkTemplates: [ '{requestUrl}', '{nextPage}', '{canonical}' ]
+        sections:
+          - arrayPath: shown
+            requireItemVar: md
+            itemVars:
+              md: { paths: [ md ], markdownFormatted: true }
+              author: { paths: [ author, name ], steps: [ { op: plainField, maxChars: 160 } ] }
+              isoTime: { paths: [ time, otherTime ], steps: [ { op: plainField, maxChars: 64 } ] }
+              unixTime: { paths: [ epoch ], steps: [ { op: regex, pattern: '^[1-9][0-9]{8,10}$' }, { op: formatDate, date: { epochUnit: s, output: '2006-01-02T15:04:05Z' } } ] }
+              textTime: { paths: [ timeText ], steps: [ { op: plainField, maxChars: 64 } ] }
+              when: { coalesceVars: [ isoTime, unixTime, textTime ] }
+              number: { paths: [ marks ], steps: [ { op: regex, mode: capture, pattern: '#([0-9][0-9,]{0,9})(?:\s|$)', group: 1 }, { op: replaceLiteral, from: ',', to: '' } ] }
+              replyNumber: { coalesceVars: [ number ], steps: [ { op: when, when: { op: notEquals, value: '1' } }, { op: math, fn: sub, args: [ '.', '1' ] } ] }
+              place: { template: '{index1}', steps: [ { op: when, when: { var: _laterPage, op: truthy, not: true } } ] }
+              placeReply: { coalesceVars: [ place ], steps: [ { op: when, when: { op: notEquals, value: '1' } }, { op: math, fn: sub, args: [ '.', '1' ] } ] }
+              isFirst: { coalesceVars: [ number, place ], steps: [ { op: when, when: { op: equals, value: '1' } } ] }
+              firstLabel: { whenVars: [ isFirst ], literal: Original Post }
+              replyLabel: { whenVars: [ replyNumber ], template: 'Reply #{replyNumber}' }
+              placeLabel: { whenVars: [ placeReply ], template: 'Reply #{placeReply}' }
+              label: { coalesceVars: [ firstLabel, replyLabel, placeLabel ], default: Reply }
+              byline: { whenVars: [ author ], template: ' — {author}' }
+              stamp: { whenVars: [ when ], template: ' ({when})' }
+              postId: { paths: [ content, id ], steps: [ { op: plainField, maxChars: 80 } ] }
+            itemBlockTemplate: "## {label}{byline}{stamp}\n\n{md}"
+            recordTypes:
+              author: { type: string, template: '{author}' }
+              body: { type: string, path: md, preserveNewlines: true }
+              postId: { type: string, template: '{postId}' }
+              publishedAt: { type: string, template: '{when}' }

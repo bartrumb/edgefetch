@@ -158,7 +158,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dJobsTestResolveManifest(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); ok || m != nil {
 		t.Fatalf("www.usajobs.gov should fall back to HTML, not key twin")
 	}
-	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); !ok || mode != "usajobs_html" {
+	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); !ok || mode != "dsl_v2" { // batch 11: usajobs_html migrated to a pure-data dslV2 route
 		t.Fatalf("www.usajobs.gov HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -167,10 +167,10 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	if !mm.UniversalEngine {
 		t.Fatalf("midmarket-career-portals must set universalEngine: true")
 	}
-	if m, ok := wave2dJobsTestResolveManifest(t, mm, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=abc"); !ok || m.ExtractMode() != "adp_wfn_json" {
-		t.Fatalf("adp twin mismatch: ok=%v", ok)
+	if m, ok := wave2dJobsTestResolveManifest(t, mm, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=abc"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
+		t.Fatalf("adp twin must be pure-data dslV2: ok=%v", ok)
 	}
-	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, mm, "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173/career-page"); !ok || mode != "midmarket_career_html" {
+	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, mm, "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173/career-page"); !ok || mode != "dsl_v2" {
 		t.Fatalf("paycom portal HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 	if _, ok := wave2dJobsTestMatchHTMLRoute(t, mm, "https://www.paycomonline.net/v4/ats/web.php/jobs"); ok {
@@ -197,7 +197,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		"https://acme.applicantpro.com/jobs/",
 		"https://jobs.workstream.us/acme",
 	} {
-		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, smb, u); !ok || mode != "hourly_smb_ats_html" {
+		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, smb, u); !ok || mode != "dsl_v2" {
 			t.Fatalf("hourly-smb-ats failed to match %s: ok=%v mode=%q", u, ok, mode)
 		}
 	}
@@ -230,7 +230,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		"https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354",
 		"https://acme.csod.com/ux/ats/careersite/1/home/requisition/42",
 	} {
-		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, ent, u); !ok || mode != "enterprise_ats_full_html" {
+		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, ent, u); !ok || mode != "dsl_v2" { // batch 12: enterprise_ats_full_html migrated to a pure-data dslV2 route
 			t.Fatalf("enterprise-ats-full failed to match %s: ok=%v mode=%q", u, ok, mode)
 		}
 	}
@@ -246,7 +246,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		"https://calcareers.ca.gov/CalHrPublic/Search/JobSearchResults.aspx",
 		"https://florida.usnlx.com/",
 	} {
-		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, sw, u); !ok || mode != "state_workforce_boards_html" {
+		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, sw, u); !ok || mode != "dsl_v2" {
 			t.Fatalf("state-workforce-boards failed to match %s: ok=%v mode=%q", u, ok, mode)
 		}
 	}
@@ -470,11 +470,20 @@ func TestWave2dJobsFixtures(t *testing.T) {
 			if !okMode {
 				t.Fatalf("%s failed HTML route match for %s", slug, fx.InputURL)
 			}
-			outRaw, okHTML := RunWave2dJobsHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-			if !okHTML {
-				t.Fatalf("%s RunWave2dJobsHTMLMode failed", slug)
+			var res *DeclarativePostFetchResult
+			if htmlMode == "dsl_v2" {
+				gotRes, okD := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
+				if !okD || gotRes == nil {
+					t.Fatalf("%s dsl_v2 HTML extractor failed", slug)
+				}
+				res = gotRes
+			} else {
+				outRaw, okHTML := RunWave2dJobsHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+				if !okHTML {
+					t.Fatalf("%s RunWave2dJobsHTMLMode failed", slug)
+				}
+				res = wave2dJobsDecodeHTMLResult(t, outRaw)
 			}
-			res := wave2dJobsDecodeHTMLResult(t, outRaw)
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", slug, res.Title, fx.ExpectTitleIncludes)
 			}
@@ -488,7 +497,14 @@ func TestWave2dJobsFixtures(t *testing.T) {
 				if nc.FinalURL != "" {
 					targetURL = nc.FinalURL
 				}
-				if _, okNeg := RunWave2dJobsHTMLMode(htmlMode, nc.Payload, targetURL); okNeg {
+				var okNeg bool
+				if htmlMode == "dsl_v2" {
+					negRes, okD := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil)
+					okNeg = okD && negRes != nil
+				} else {
+					_, okNeg = RunWave2dJobsHTMLMode(htmlMode, nc.Payload, targetURL)
+				}
+				if okNeg {
 					t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
 				}
 			}
@@ -550,6 +566,88 @@ func TestWave2dJobsNormalizeTimestampUnixHandles64BitValues(t *testing.T) {
 	for _, c := range cases {
 		if got := wave2dJobsNormalizeTimestampUnix(c.in); got != c.want {
 			t.Errorf("wave2dJobsNormalizeTimestampUnix(%#v) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// TestUSAJobsJSONLDScalarPathTypes pins the usajobs level-1 JSON-LD reads to scalar values (PRIMITIVES-RFC P30
+// `pathTypes: [string, number, bool]`, as on the enterprise-ats-full route). Legacy wave2dJobsNormalizeJobPostingLD
+// read every field through a scalar switch, so an array- or object-valued `title`, `name`, location part, salary
+// field, date or URL read "" there and must read "" here too, instead of the DSL's first-element path read.
+func TestUSAJobsJSONLDScalarPathTypes(t *testing.T) {
+	const u = "https://www.usajobs.gov/job/800100201"
+	page := func(posting string) string {
+		return `<!doctype html><html><head><title>USAJOBS - Job Announcement</title><script type="application/ld+json">` +
+			posting + `</script></head><body><main><h1 id="job-title">Announcement</h1></main></body></html>`
+	}
+	run := func(posting string) (*DeclarativePostFetchResult, bool) {
+		raw, ok := RunWave2dJobsHTMLMode("usajobs_html", page(posting), u)
+		if !ok {
+			return nil, false
+		}
+		return wave2dJobsDecodeHTMLResult(t, raw), true
+	}
+
+	// An array-valued title is ignored, so the string `name` supplies the title.
+	res, ok := run(`{"@type":"JobPosting","title":["Array Title"],"name":"Hydrologist","hiringOrganization":"U.S. Geological Survey","description":"Conduct streamflow measurement."}`)
+	if !ok {
+		t.Fatal("array title with a string name must format")
+	}
+	if !strings.HasPrefix(res.Title, "Hydrologist") || strings.Contains(res.Markdown, "Array Title") {
+		t.Fatalf("array title must be ignored: title=%q markdown=%q", res.Title, res.Markdown)
+	}
+
+	// Numbers and booleans are scalars and stay readable.
+	if res, ok := run(`{"@type":"JobPosting","title":12345,"hiringOrganization":{"name":"Example Agency"},"description":"Numeric title."}`); !ok || !strings.HasPrefix(res.Title, "12345") {
+		t.Fatalf("numeric title must stay readable: ok=%v res=%+v", ok, res)
+	}
+
+	// Array- or object-valued fields do not leak into the bullets.
+	res, ok = run(`{"@type":"JobPosting","title":"Cartographer","hiringOrganization":{"name":["Array Agency"]},` +
+		`"jobLocation":{"address":{"addressLocality":["Array City"],"addressRegion":"VA"}},` +
+		`"jobLocationType":["TELECOMMUTE"],"baseSalary":{"currency":["USD"],"value":{"value":[98000],"unitText":"YEAR"}},` +
+		`"datePosted":["2026-11-18"],"validThrough":{"v":"12/19/2026"},"url":["https://www.usajobs.gov/job/1"],` +
+		`"description":["Array description"]}`)
+	if !ok {
+		t.Fatal("scalar title with array-valued fields must format")
+	}
+	for _, leak := range []string{"Array Agency", "Array City", "Remote", "USD", "98000", "2026-11-18", "2026-12-19", "https://www.usajobs.gov/job/1", "Array description"} {
+		if strings.Contains(res.Markdown, leak) {
+			t.Errorf("non-scalar value %q leaked into the markdown:\n%s", leak, res.Markdown)
+		}
+	}
+	if !strings.Contains(res.Markdown, "VA") {
+		t.Errorf("scalar region must still render:\n%s", res.Markdown)
+	}
+
+	// With only an array title and no usable name, level 1 yields nothing and the page falls through to the
+	// later levels; it must never render the array element as the title.
+	if res, ok := run(`{"@type":"JobPosting","title":["Only Array"],"description":"x"}`); ok && strings.Contains(res.Title, "Only Array") {
+		t.Fatalf("array-only title must not become the title: %q", res.Title)
+	}
+}
+
+// The NEOGOV feed cannot filter or page, so a filtered careers URL must not be answered with the agency's full list.
+func TestNeogovCareersPageUsesFeedOnlyWithoutFilters(t *testing.T) {
+	raw, err := os.ReadFile(resolveManifestPath("neogov"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := ParseDeclarativeYAMLManifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for u, want := range map[string]bool{
+		"https://www.governmentjobs.com/careers/lacounty":                       true,
+		"https://www.governmentjobs.com/careers/lacounty?sort=PostingDate":      true,
+		"https://www.governmentjobs.com/careers/lacounty?keywords=nurse":        false,
+		"https://www.governmentjobs.com/careers/lacounty?page=2":                false,
+		"https://www.governmentjobs.com/careers/lacounty?department%5B0%5D=DHS": false,
+		"https://www.governmentjobs.com/careers/lacounty/jobs/4050839-0":        false,
+		"https://www.governmentjobs.com/careers/home":                           false,
+	} {
+		if m, ok := wave2dJobsTestResolveManifest(t, manifest, u); ok != want {
+			t.Errorf("%s: matched=%v (%+v), want %v", u, ok, m, want)
 		}
 	}
 }

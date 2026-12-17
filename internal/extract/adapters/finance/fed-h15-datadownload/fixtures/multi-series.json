@@ -1,0 +1,13 @@
+{
+  "adapterId": "fed-h15-datadownload",
+  "mode": "twin",
+  "inputUrl": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&filetype=csv",
+  "expectedFetchUrl": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&filetype=csv",
+  "mockPayload": "\"Series Description\",\"10-Year Treasury Constant Maturity\",\"Federal Funds Effective Rate\"\n\"Unit:\",\"Percent:_Per_Year\",\"Percent:_Per_Year\"\n\"Multiplier:\",\"1\",\"1\"\n\"Currency:\",\"NA\",\"NA\"\n\"Unique Identifier:\",\"H15/H15/RIFLGFCY10_N.B\",\"H15/H15/RIFSPFF_N.B\"\n\"Time Period\",\"RIFLGFCY10_N.B\",\"RIFSPFF_N.B\"\n2026-10-01,4.21,4.58\n2026-10-02,4.24,4.58\n",
+  "expectTitleIncludes": "Federal Reserve H.15 Selected Interest Rates",
+  "expectMarkdownIncludes": [
+    "10-Year Treasury Constant Maturity",
+    "RIFLGFCY10_N.B",
+    "2026-10-02"
+  ]
+}

@@ -5,7 +5,7 @@ Extracts Finalsite K-12 school and independent school calendar events, news anno
 
 - **ID:** `finalsite`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.finalsite.com`, `finalsite.com`, `www.greenwichschools.org`, `www.choate.edu`
@@ -19,11 +19,12 @@ Extracts Finalsite K-12 school and independent school calendar events, news anno
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `finalsite` | `*` | `legacy/finalsite_html` ([wave3EduExtractFinalsiteHTML](../../../wave3_edu.go#L667-L868)) | Migrate me: `needs-primitive:date-format` — Requires >180 KiB post-header Finalsite /fs/ marker scan and multi-element fsCalendar/fsResource card extraction. |
+| `html` | `finalsite` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/home-element-h1.json`](./fixtures/home-element-h1.json)
 
 ```bash
 npm --prefix hub run adapter:test -- finalsite

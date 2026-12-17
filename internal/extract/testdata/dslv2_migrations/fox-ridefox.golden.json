@@ -1,0 +1,51 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2019 FACTORY SERIES FLOAT",
+      "description": "FOX 2019 Factory Series 36 FLOAT fork specifications, tune ID DKC6, and 125-hour service intervals.",
+      "markdown": "# 2019 FACTORY SERIES FLOAT\n\n- **FOX Tune ID**: `DKC6`\n- **model year**: 2019\n- **chassis**: 36 Factory Series\n- **travel**: 160 mm\n- **damper**: GRIP2\n- **service interval**: Every 125 hours or annually\n\nFOX 2019 Factory Series 36 FLOAT fork specifications, tune ID DKC6, and 125-hour service intervals.\n\n## Specifications\n\n| Specification | Value |\n| --- | --- |\n| chassis | 36 Factory Series |\n| damper | GRIP2 |\n| model year | 2019 |\n| service interval | Every 125 hours or annually |\n| travel | 160 mm |\n\n## Technical \u0026 Service Tables\n\n| Rider Weight (lbs) | Air Pressure (psi) | LSR Clicks Out |\n| --- | --- | --- |\n| 160-170 | 82 | 8 |\n| 170-180 | 87 | 7 |\n\n## Service Docs \u0026 Manuals\n\n- [36mm Bath Oil Volume Chart PDF](https://tech.ridefox.com/bike/service-procedures/860/36mm-bath-oil-volume-chart.pdf)\n\n## Details\n\n# 2019 FACTORY SERIES FLOAT\n\nTune ID: DKC6 - 36, K, FLOAT, 29in, F-S, 160, Grip 2, HSC, LSC, HSR, LSR, Matte Blk, Kabolt 110, 44mm Rake.\n\n**Model Year**\n\n2019\n\n**Chassis**\n\n36 Factory Series\n\n**Travel**\n\n160 mm\n\n**Damper**\n\nGRIP2\n\n**Service Interval**\n\nEvery 125 hours or annually\n\n| Rider Weight (lbs) | Air Pressure (psi) | LSR Clicks Out |\n| --- | --- | --- |\n| 160-170 | 82 | 8 |\n| 170-180 | 87 | 7 |\n\n[36mm Bath Oil Volume Chart PDF](https://tech.ridefox.com/bike/service-procedures/860/36mm-bath-oil-volume-chart.pdf)",
+      "links": [
+        "https://tech.ridefox.com/bike/search/code/DKC6",
+        "https://tech.ridefox.com/bike/service-procedures/860/36mm-bath-oil-volume-chart.pdf"
+      ],
+      "records": [
+        {
+          "source": "fox-ridefox",
+          "specs": {
+            "chassis": "36 Factory Series",
+            "damper": "GRIP2",
+            "model year": "2019",
+            "service interval": "Every 125 hours or annually",
+            "travel": "160 mm"
+          },
+          "title": "2019 FACTORY SERIES FLOAT",
+          "tuneCode": "DKC6",
+          "url": "https://tech.ridefox.com/bike/search/code/DKC6"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -196,6 +197,11 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		revalPayload, revalETag = h.peekScrapeCacheForRevalidation(ctx, u, ownerID)
 	}
 
+	// Text and data files over the byte cap are kept as artifact sets, except for a private scrape, which stores nothing.
+	if respectRobots && strings.TrimSpace(req.Visibility) != "private" {
+		ctx = withSetOwner(ctx, ownerID)
+	}
+
 	formats, wantScreenshot := normalizeScrapeFormats(req.Formats)
 	kind := classify.KindScrape
 	interactSpec := req.interactSpec
@@ -209,7 +215,19 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	}
 
 	if respectRobots && kind == classify.KindScrape && revalETag == "" {
-		if twinOut, twinVia, twinOK := h.tryPreFetchTwin(ctx, u, req, hdr, ownerID); twinOK {
+		twinOut, twinVia, twinOK := h.tryPreFetchTwin(ctx, u, req, hdr, ownerID)
+		if !twinOK && twinOut != nil { // a bot challenge on the page's own host, or an entry that does not exist
+			statusOut = http.StatusForbidden
+			errMsg = fmt.Sprint(twinOut["outcome"])
+			if errMsg == string(classify.OutcomeNotFound) {
+				statusOut = http.StatusUnprocessableEntity
+			}
+			if span != nil {
+				span.SetAttribute("crawler.outcome", errMsg)
+			}
+			return twinOut, twinVia, statusOut
+		}
+		if twinOK {
 			if span != nil {
 				span.SetAttribute("edgefetch.adapter_id", fmt.Sprint(twinOut["extractorId"]))
 				span.SetAttribute("crawler.outcome", "ok")
@@ -239,6 +257,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		Requests: []crawl.Request{{
 			ID: "scrape-1", URL: u, Kind: kind, Formats: formats, OnlyMainContent: crawl.Bool(onlyMain), IncludeImages: req.IncludeImages, IfNoneMatch: revalETag,
 			DiscoverLlms: crawl.Bool(true), Query: req.Query, RenderMode: req.RenderMode, WaitForMs: waitMs, Mobile: req.Mobile, Interact: interactSpec,
+			StoreLarge: interactSpec == nil,
 		}},
 	}
 
@@ -253,6 +272,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		errMsg = "empty_reply"
 		return map[string]any{"ok": false, "error": "empty_reply"}, via, statusOut
 	}
+	markChallengeResults(&reply)
 	res := reply.Results[0]
 	if bypassHost := crawl.RobotsBypassHostFromTrace(res.Trace); bypassHost != "" && span != nil {
 		span.SetAttribute("edgefetch.robots.bypassed", true)
@@ -318,6 +338,15 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		return payOut, via, statusOut
 	}
 
+	if res.ArtifactSet != nil && res.Truncated && res.Outcome == classify.OutcomeOK {
+		out := largeTextScrapeOutput(u, res, rawBody, via, req.MaxChars)
+		if span != nil {
+			span.SetAttribute("crawler.outcome", string(res.Outcome))
+		}
+		projectScrapeFormats(out, askedFormats)
+		return out, via, statusOut
+	}
+
 	out, finalVia := h.buildExtractedScrapeOutput(ctx, u, res, rawBody, via, onlyMain, req, hdr, ownerID)
 	if len(res.Trace) > 0 {
 		out["trace"] = res.Trace
@@ -356,6 +385,32 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	return out, finalVia, statusOut
 }
 
+// largeTextScrapeOutput answers a scrape of a text or data file the hub keeps as an artifact set: its start, and the
+// ID to read and search the rest. Offsets count in the stored text.
+func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxChars int) map[string]any {
+	set := res.ArtifactSet
+	next := len(start)
+	if maxChars > 0 && maxChars < next {
+		for next = maxChars; next > 0 && !utf8.RuneStart(start[next]); next-- {
+		}
+	}
+	md := extract.SanitizeScrapedMarkdown(start[:next])
+	out := map[string]any{
+		"ok": true, "cached": false, "url": u, "finalUrl": firstNonEmpty(res.FinalURL, res.URL, u), "via": via,
+		"status": res.Status, "outcome": res.Outcome, "rendered": false, "timing": res.Timing,
+		"markdown": md, "text": md, "metadata": map[string]any{"sourceURL": u, "contentType": res.ContentType},
+		"contentSha256": set.ContentSHA256, "artifactId": set.ID, "artifactSet": set,
+		"truncated": true, "totalChars": set.Bytes, "nextOffset": next, "remainingChars": set.Bytes - next,
+		"warnings": []string{mcpLargeTextHint + " Other formats and filters were not applied."},
+	}
+	if len(res.Trace) > 0 {
+		out["trace"] = res.Trace
+	}
+	return out
+}
+
+// tryPreFetchTwin serves u from its adapter's twin. A non-nil body with ok=false is the final answer for a twin that met
+// a bot challenge on the page's own host, or that said the entry does not exist.
 func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, bool) {
 	if h.deps.DispatchFetch == nil {
 		return nil, "", false
@@ -366,6 +421,12 @@ func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req Scrape
 	}
 	doc, ok := ResolvePreFetchTwin(ctx, u, h.allowURL, dispatch, h.deps.OtelExporter)
 	if !ok {
+		if doc != nil && (doc.Result.Outcome == classify.OutcomeChallenge || doc.Result.Outcome == classify.OutcomeNotFound) {
+			body, _ := originErrorResponse(u, doc.Result, decodeReplyBodyString(doc.Result), time.Now())
+			body["via"] = doc.Via
+			body["extractorId"] = doc.AdapterID
+			return body, doc.Via, false
+		}
 		return nil, "", false
 	}
 	out := map[string]any{
@@ -374,6 +435,9 @@ func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req Scrape
 		"title": doc.Title, "description": doc.Description, "markdown": doc.Markdown, "text": doc.Markdown,
 		"links": doc.Links, "metadata": map[string]any{"title": doc.Title, "description": doc.Description, "sourceURL": u},
 		"rendered": false, "timing": doc.Result.Timing,
+	}
+	if set := doc.Result.ArtifactSet; set != nil {
+		out["artifactId"], out["artifactSet"] = set.ID, set
 	}
 	if doc.Author != "" {
 		out["author"] = doc.Author
@@ -413,7 +477,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		if so := extract.ExtractUniversalSchemaOrg(rawBody, finalURL, htmlToMD); so != nil && (so.PrimaryType != "" || len(so.Records) > 0 || len(so.Structured) > 0) {
 			schemaOrgOut = so
 		}
-		if md == "" {
+		if md == "" && res.Outcome != classify.OutcomeChallenge {
 			if wpURL := extract.DiscoverWordPressRestTwinURL(rawBody, finalURL, ""); wpURL != "" {
 				if cmsMD, cmsTitle, ok := h.tryFetchCMSTwin(ctx, wpURL, finalURL, htmlToMD, req, hdr, "wordpress-rest"); ok {
 					md, txt, title, extractorID = cmsMD, cmsMD, firstNonEmpty(cmsTitle, title), "wordpress-rest"

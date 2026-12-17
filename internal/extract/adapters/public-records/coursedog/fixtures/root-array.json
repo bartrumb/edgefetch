@@ -1,0 +1,19 @@
+{
+  "adapterId": "coursedog",
+  "mode": "twin",
+  "inputUrl": "https://app.coursedog.com/api/v1/cm/demo/courses/search?limit=2",
+  "expectedFetchUrl": "https://app.coursedog.com/api/v1/cm/demo/courses/search?limit=2",
+  "mockPayload": "[{\"subjectCode\":\"EXM\",\"courseNumber\":\"220\",\"name\":\"Example Methods\",\"credits\":{\"value\":4}},{\"title\":\"Placeholder Seminar\",\"credits\":\"2\"}]",
+  "expectTitleIncludes": "Coursedog Catalog (2 courses)",
+  "expectMarkdownIncludes": [
+    "EXM 220",
+    "Placeholder Seminar"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ]
+}

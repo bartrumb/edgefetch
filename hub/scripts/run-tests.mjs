@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync }
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build, stop as stopEsbuild } from 'esbuild';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
 import { createNodeWasmPlugin, createWorkerdWasmExternalPlugin } from './esbuild-wasm-plugin.mjs';
 import { buildWorkerdBundle } from '../test/e2e-wave2/harness.mjs';
 import { collectAndPrintCoverage } from './v8-coverage.mjs';
+import { printSlowest, runTestFiles } from './run-test-files.mjs';
 
 const args = process.argv.slice(2);
 const coverageEnabled = args.includes('--coverage') || process.env.EDGEFETCH_COVERAGE === '1';
@@ -62,8 +63,23 @@ function buildNodeTestBundle(entryPoint, outfile) {
 }
 
 const suiteSpecs = [
+  // Schedule the heaviest compiler/pack suites first so 4-vCPU CI runners never idle 3 cores at the tail of `core suites`.
+  ['test/schema-vs-compiler-mutations.test.ts', 'schema-vs-compiler-mutations.test.mjs'],
+  ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
   ['test/hub.test.ts', 'hub.test.mjs'],
   ['test/adapters.test.ts', 'adapters.test.mjs'],
+  ['test/adapter-dsl-collect-links.test.ts', 'adapter-dsl-collect-links.test.mjs'],
+  ['test/adapter-dsl-paths.test.ts', 'adapter-dsl-paths.test.mjs'],
+  ['test/adapter-dsl-auto-columns.test.ts', 'adapter-dsl-auto-columns.test.mjs'],
+  ['test/adapter-dsl-object-entries.test.ts', 'adapter-dsl-object-entries.test.mjs'],
+  ['test/adapter-dsl-line-readers.test.ts', 'adapter-dsl-line-readers.test.mjs'],
+  ['test/adapter-dsl-version-order.test.ts', 'adapter-dsl-version-order.test.mjs'],
+  ['test/adapter-dsl-html-fragments.test.ts', 'adapter-dsl-html-fragments.test.mjs'],
+  ['test/adapter-dsl-xml-tree.test.ts', 'adapter-dsl-xml-tree.test.mjs'],
+  ['test/adapter-dsl-never-guard.test.ts', 'adapter-dsl-never-guard.test.mjs'],
+  ['test/adapter-shared-route-spec.test.ts', 'adapter-shared-route-spec.test.mjs'],
+  ['test/adapter-dsl-small-primitives.test.ts', 'adapter-dsl-small-primitives.test.mjs'],
+  ['test/adapter-dsl-listing-primitives.test.ts', 'adapter-dsl-listing-primitives.test.mjs'],
   ['test/agent-advanced.test.ts', 'agent-advanced.test.mjs'],
   ['test/security-audit.test.ts', 'security-audit.test.mjs'],
   ['test/github-auth-multiuser.test.ts', 'github-auth-multiuser.test.mjs'],
@@ -72,15 +88,36 @@ const suiteSpecs = [
   ['test/updates-telemetry.test.ts', 'updates-telemetry.test.mjs'],
   ...(existsSync(resolve('test/sdk-ts.test.ts')) ? [['test/sdk-ts.test.ts', 'sdk-ts.test.mjs']] : []),
   ['test/live-mcp-audit.test.ts', 'live-mcp-audit.test.mjs'],
+  ['test/artifact-search.test.ts', 'artifact-search.test.mjs'],
   ['test/universal-extraction-scale.test.ts', 'universal-extraction-scale.test.mjs'],
   ['test/tracker-blocking.test.ts', 'tracker-blocking.test.mjs'],
   ['test/auth-mcp-isolation.test.ts', 'auth-mcp-isolation.test.mjs'],
   ['test/telemetry-openapi-traces.test.ts', 'telemetry-openapi-traces.test.mjs'],
+  ['test/otel-crawl-problem.test.ts', 'otel-crawl-problem.test.mjs'],
   ['test/wasm-memory-budget.test.ts', 'wasm-memory-budget.test.mjs'],
   ['test/m7-core-regressions.test.ts', 'm7-core-regressions.test.mjs'],
+  ['test/schema-software-app-header.test.ts', 'schema-software-app-header.test.mjs'],
   ['test/sweep-fixes.test.ts', 'sweep-fixes.test.mjs'],
+  ['test/node-tokens.test.ts', 'node-tokens.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
+  ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
+  ['test/challenge-final.test.ts', 'challenge-final.test.mjs'],
+  ['test/twin-not-found.test.ts', 'twin-not-found.test.mjs'],
+  ['test/artifact-set.test.ts', 'artifact-set.test.mjs'],
+  ['test/adapter-dsl-batch36.test.ts', 'adapter-dsl-batch36.test.mjs'],
+  ['test/adapter-dsl-batch37.test.ts', 'adapter-dsl-batch37.test.mjs'],
+  ['test/adapter-dsl-batch38.test.ts', 'adapter-dsl-batch38.test.mjs'],
+  ['test/adapter-dsl-batch39.test.ts', 'adapter-dsl-batch39.test.mjs'],
+  ['test/adapter-dsl-batch40.test.ts', 'adapter-dsl-batch40.test.mjs'],
+  ['test/adapter-dsl-batch41.test.ts', 'adapter-dsl-batch41.test.mjs'],
+  ['test/adapter-dsl-batch42.test.ts', 'adapter-dsl-batch42.test.mjs'],
+  ['test/adapter-dsl-collection-sources.test.ts', 'adapter-dsl-collection-sources.test.mjs'],
+  ['test/adapter-dsl-date-layouts.test.ts', 'adapter-dsl-date-layouts.test.mjs'],
+  ['test/adapter-dsl-page-state-primitives.test.ts', 'adapter-dsl-page-state-primitives.test.mjs'],
+  ['test/adapter-dsl-record-objects.test.ts', 'adapter-dsl-record-objects.test.mjs'],
+  ['test/adapter-dsl-rich-text-split-primitives.test.ts', 'adapter-dsl-rich-text-split-primitives.test.mjs'],
+  ['test/scrape-chunks-inline-cap.test.ts', 'scrape-chunks-inline-cap.test.mjs'],
   ['test/m2-adapters.test.ts', 'm2-adapters.test.mjs'],
   ['test/m3-adapters.test.ts', 'm3-adapters.test.mjs'],
   ['test/m4-adapters.test.ts', 'm4-adapters.test.mjs'],
@@ -101,6 +138,11 @@ const suiteSpecs = [
   ['test/wave2d-retail.test.ts', 'wave2d-retail.test.mjs'],
   ['test/wave2d-media-video.test.ts', 'wave2d-media-video.test.mjs'],
   ['test/wave2d-jobs.test.ts', 'wave2d-jobs.test.mjs'],
+  ['test/jobs-coverage.test.ts', 'jobs-coverage.test.mjs'],
+  ['test/jobs-company-resolver.test.ts', 'jobs-company-resolver.test.mjs'],
+  ['test/jobs-search-backend.test.ts', 'jobs-search-backend.test.mjs'],
+  ['test/jobs-fallback-search.test.ts', 'jobs-fallback-search.test.mjs'],
+  ['test/jobs-strictpay-unenriched.test.ts', 'jobs-strictpay-unenriched.test.mjs'],
   ['test/wave2d-dev.test.ts', 'wave2d-dev.test.mjs'],
   ['test/wave2d-local.test.ts', 'wave2d-local.test.mjs'],
   ['test/wave2d-sports-misc.test.ts', 'wave2d-sports-misc.test.mjs'],
@@ -115,26 +157,43 @@ const suiteSpecs = [
   ['test/wave2-security-fixes.test.ts', 'wave2-security-fixes.test.mjs'],
   ['test/hub-secrets-policy.test.ts', 'hub-secrets-policy.test.mjs'],
   ['test/hub-policy-integration.test.ts', 'hub-policy-integration.test.mjs'],
+  ['test/manifest-view.test.ts', 'manifest-view.test.mjs'],
   ['test/admin-robots-bypass.test.ts', 'admin-robots-bypass.test.mjs'],
   ['test/vertical-tools.test.ts', 'vertical-tools.test.mjs'],
   ['test/favicon.test.ts', 'favicon.test.mjs'],
+  ['test/adapter-diagnostics.test.ts', 'adapter-diagnostics.test.mjs'],
   ['test/prepare-deploy.test.ts', 'prepare-deploy.test.mjs'],
   ['test/node-relay.test.ts', 'node-relay.test.mjs'],
   ['test/hub-parity.test.ts', 'hub-parity.test.mjs'],
+  ['test/mcp-schema-parity.test.ts', 'mcp-schema-parity.test.mjs'],
+  ['test/mcp-session-redeploy.test.ts', 'mcp-session-redeploy.test.mjs'],
   ['test/adapter-dev.test.ts', 'adapter-dev.test.mjs'],
   ['test/template-prompt-injection-guard.test.ts', 'template-prompt-injection-guard.test.mjs'],
-  ['test/schema-vs-compiler-mutations.test.ts', 'schema-vs-compiler-mutations.test.mjs'],
   ['test/part-c-compiler-schema-tooling.test.ts', 'part-c-compiler-schema-tooling.test.mjs'],
-  ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
   ['test/part-e-fleet-wasm-parity.test.ts', 'part-e-fleet-wasm-parity.test.mjs'],
   ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
+  ['test/rerank-models-schema.test.ts', 'rerank-models-schema.test.mjs'],
+  ['test/superlinear-check.test.ts', 'superlinear-check.test.mjs'],
 ];
+
+// A suite missing from the list above would silently never run, here or in CI.
+const listedEntries = new Set(suiteSpecs.map(([entry]) => entry));
+const unlisted = readdirSync('test')
+  .filter((name) => name.endsWith('.test.ts') && !listedEntries.has(`test/${name}`))
+  .sort();
+if (unlisted.length > 0) {
+  throw new Error(`test files missing from suiteSpecs in scripts/run-tests.mjs: ${unlisted.join(', ')}`);
+}
 
 try {
   // Wave 2 adapter suites run as their own pass after the core suites: run together, the extra parallel CPU load
-  // pushed the core files' wall-clock perf budgets (e.g. SEC-AUDIT-5 M4) over on 4-vCPU CI runners.
+  // pushed the core files' wall-clock perf budgets (e.g. SEC-AUDIT-5 M4) over on 4-vCPU CI runners. The adapter-dsl
+  // suites run there for the same reason (R11-M10's 100ms budget measured 122ms beside them).
   const isAdapterSuite = (outName) =>
-    outName.startsWith('wave2') || outName.startsWith('wave3') || outName === 'mcp-part2-wave2e.test.mjs';
+    outName.startsWith('wave2') ||
+    outName.startsWith('wave3') ||
+    outName.startsWith('adapter-dsl-') ||
+    outName === 'mcp-part2-wave2e.test.mjs';
   // security-audit and sanitizer-extraction hold unscaled wall-clock budgets and O(N) scaling ratios (SEC-AUDIT-5 M4:
   // 350ms for 40k unclosed tags; R7-PI: 2 MiB within 16x of 256 KiB). Beside the other core files, test-file
   // parallelism on a 4-vCPU runner moved M4's best-of-5 between ~300ms and ~460ms for the same commit and pushed R7-PI
@@ -171,11 +230,11 @@ try {
   const buildTasks = [];
   if (!wave2Only) {
     buildTasks.push(
-      ...activeSpecs.map(([entry, outName]) => buildNodeTestBundle(entry, join(dir, outName))),
+      ...activeSpecs.map(([entry, outName]) => () => buildNodeTestBundle(entry, join(dir, outName))),
       ...(filterSubstr
         ? []
         : [
-            build({
+            () => build({
               entryPoints: ['test/workerd-harness-entry.ts'],
               bundle: true,
               platform: 'neutral',
@@ -191,10 +250,20 @@ try {
     );
   }
   if (wave2TestFiles.length > 0) {
-    buildTasks.push(buildWorkerdBundle(wave2Outfile));
+    buildTasks.push(() => buildWorkerdBundle(wave2Outfile));
   }
 
-  await Promise.all(buildTasks);
+  // Bounded build concurrency, then stop the esbuild service. Started all at once, the ~88 bundles (each with the hub
+  // source, the WASM glue and, under --coverage, inline source maps and no tree shaking) took the esbuild process to
+  // ~9 GiB, and it kept ~2.6 GiB for the whole test run. On a 16 GiB CI runner that left ~1.2 GiB free before the
+  // first test file started, and the runner was shut down mid-suite ("lost communication").
+  const buildQueue = [...buildTasks];
+  await Promise.all(
+    Array.from({ length: Math.min(4, buildQueue.length) }, async () => {
+      while (buildQueue.length > 0) await buildQueue.shift()();
+    }),
+  );
+  await stopEsbuild();
 
   const covDir = join(dir, 'v8-coverage');
   if (coverageEnabled && !wave2Only) {
@@ -212,57 +281,44 @@ try {
   }
 
   const testConcurrency = Math.min(6, availableParallelism());
+  // Each file runs in its own `node --test` process under a hard wall-clock limit (see run-test-files.mjs), so a hung
+  // file is killed and named instead of running until GitHub loses the runner.
+  const fileTimeoutMs = Number(process.env.EDGEFETCH_TEST_FILE_TIMEOUT_MS) || (coverageEnabled ? 12 : 8) * 60_000;
+  const fmtLimit = `${fileTimeoutMs / 1000}s`;
+  const timings = [];
+  const runPass = async (label, files, concurrency, env = childEnv) => {
+    if (files.length === 0) return;
+    const { failed, killed, leaked } = await runTestFiles({ label, files, concurrency, env, fileTimeoutMs, timings });
+    if (leaked.length > 0) {
+      console.log(`[test-runner] ${label}: file(s) that left processes running: ${leaked.join(', ')}`);
+    }
+    if (failed.length > 0 || killed.length > 0) {
+      const parts = [];
+      if (failed.length > 0) parts.push(`failed: ${failed.join(', ')}`);
+      if (killed.length > 0) parts.push(`killed (limit ${fmtLimit} or low memory): ${killed.join(', ')}`);
+      throw new Error(`${label}: ${parts.join('; ')}`);
+    }
+  };
   let testErr = null;
   try {
     if (!wave2Only) {
-      if (nodeTestFiles.length > 0) {
-        execFileSync(
-          process.execPath,
-          ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...nodeTestFiles],
-          {
-            stdio: 'inherit',
-            env: childEnv,
-          },
-        );
-      }
-      if (perfIsolatedFiles.length > 0) {
-        execFileSync(process.execPath, ['--test', '--test-concurrency=1', '--test-force-exit', ...perfIsolatedFiles], {
-          stdio: 'inherit',
-          env: childEnv,
-        });
-      }
+      await runPass('core suites', nodeTestFiles, testConcurrency);
+      await runPass('perf-isolated suites', perfIsolatedFiles, 1);
       if (!filterSubstr) {
-        execFileSync(process.execPath, ['--test', '--test-force-exit', e2eTestFile], {
-          stdio: 'inherit',
-          env: childEnv,
-        });
+        await runPass('workerd e2e', [e2eTestFile], 1);
       }
-      if (adapterSuiteFiles.length > 0) {
-        execFileSync(
-          process.execPath,
-          ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...adapterSuiteFiles],
-          { stdio: 'inherit', env: childEnv },
-        );
-      }
+      await runPass('adapter suites', adapterSuiteFiles, testConcurrency);
     }
-    if (wave2TestFiles.length > 0) {
-      execFileSync(
-        process.execPath,
-        ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...wave2TestFiles],
-        {
-          stdio: 'inherit',
-          env: {
-            ...childEnv,
-            EDGEFETCH_WORKERD_BUNDLE: wave2Outfile,
-          },
-        },
-      );
-    }
+    await runPass('e2e-wave2', wave2TestFiles, testConcurrency, { ...childEnv, EDGEFETCH_WORKERD_BUNDLE: wave2Outfile });
   } catch (err) {
     testErr = err;
   }
+  printSlowest(timings);
 
   if (coverageEnabled && !wave2Only) {
+    const covStart = Date.now();
+    const rssMiB = () => (process.memoryUsage().rss / 1024 ** 2).toFixed(0);
+    console.log(`[test-runner] merging V8 coverage (rss ${rssMiB()} MiB)`);
     collectAndPrintCoverage({
       hubRoot: resolve('.'),
       bundles: [...nodeTestFiles, ...perfIsolatedFiles],
@@ -270,6 +326,7 @@ try {
       jsonOutPath,
       includeSdk,
     });
+    console.log(`[test-runner] V8 coverage merged in ${((Date.now() - covStart) / 1000).toFixed(1)}s (rss ${rssMiB()} MiB)`);
   }
 
   if (testErr) {

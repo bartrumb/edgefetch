@@ -1,0 +1,18 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.avature.net/careers/SearchJobs",
+  "mockPayload": "<!doctype html><html><head><title>Open Roles | Acme Careers</title></head><body><main><h1>Search Jobs</h1><a href=\"/careers/JobDetail/Buyer/5001\">Buyer</a> <a href=\"/careers/JobDetail/Planner/5002\">Demand | Planner</a><a href=\"/careers/JobDetail/x/5003\">Apply</a><a href=\"/careers/About\">About us</a><a href=\"https://acme.avature.net/careers/jobdetail/Analyst/5004\">Pricing Analyst</a></main></body></html>",
+  "expectTitleIncludes": "Open Roles",
+  "expectMarkdownIncludes": [
+    "Buyer",
+    "Pricing Analyst"
+  ],
+  "negativeCases": [
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

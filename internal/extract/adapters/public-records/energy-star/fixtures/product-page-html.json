@@ -1,0 +1,28 @@
+{
+  "adapterId": "energy-star",
+  "mode": "html",
+  "inputUrl": "https://www.energystar.gov/products/example-refrigerator",
+  "mockPayload": "<!doctype html><html><head><title>Example Refrigerator</title><meta name=\"description\" content=\"A certified refrigerator.\"></head><body><main><h1>Example Refrigerator 300</h1><p>This refrigerator is certified and saves energy every year.</p><dl><dt>Volume</dt><dd>300 L</dd></dl></main></body></html>",
+  "expectTitleIncludes": "Example Refrigerator 300",
+  "expectMarkdownIncludes": [
+    "300 L",
+    "saves energy every year"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

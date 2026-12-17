@@ -1,0 +1,107 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Used Vehicles | John Eagle Honda of Houston",
+      "markdown": "# Used Vehicles | John Eagle Honda of Houston\n\n- **Dealer**: John Eagle Honda of Houston\n\n- **Vehicle**: 2025 Honda CR-V Hybrid Sport-L\n- **VIN**: `7FARS6H85SE012345`\n- **Stock #**: `SE012345`\n- **Price**: $36980\n- **Color**: Platinum White Pearl",
+      "links": [
+        "https://www.johneaglehonda.com/used/Honda/2025-Honda-CR-V-Hybrid--for-sale-houston-texas-8e0c5706ac1813b262e6ac10394f14b7.htm"
+      ],
+      "records": [
+        {
+          "color": "Platinum White Pearl",
+          "currency": "USD",
+          "make": "Honda",
+          "model": "CR-V Hybrid",
+          "price": 36980,
+          "source": "auto-dealer-inventory",
+          "stockNumber": "SE012345",
+          "title": "2025 Honda CR-V Hybrid Sport-L",
+          "url": "https://www.johneaglehonda.com/used/Honda/2025-Honda-CR-V-Hybrid--for-sale-houston-texas-8e0c5706ac1813b262e6ac10394f14b7.htm",
+          "vin": "7FARS6H85SE012345",
+          "year": 2025
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "dom-cards.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Certified Pre-Owned Inventory | John Eagle Honda",
+      "markdown": "# Certified Pre-Owned Inventory | John Eagle Honda\n\n- **Platform**: Dealer.com Inventory\n\n## Inventory\n\n| Vehicle | VIN / Stock | Price | Color |\n| --- | --- | --- | --- |\n| 2022 Honda Accord Sport | 1HGCV1F34NA011223 | $25490 | - |\n| 2023 Honda CR-V EX-L | 5J6RW2H80NA099887 | $29850 | - |",
+      "links": [
+        "https://www.johneaglehonda.com/used/Honda/2022-Honda-Accord-11223.htm",
+        "https://www.johneaglehonda.com/used/Honda/2023-Honda-CRV-99887.htm"
+      ],
+      "records": [
+        {
+          "currency": "USD",
+          "make": "Honda",
+          "model": "Accord",
+          "price": 25490,
+          "source": "auto-dealer-inventory",
+          "title": "2022 Honda Accord Sport",
+          "url": "https://www.johneaglehonda.com/used/Honda/2022-Honda-Accord-11223.htm",
+          "vin": "1HGCV1F34NA011223",
+          "year": 2022
+        },
+        {
+          "currency": "USD",
+          "make": "Honda",
+          "model": "CR-V",
+          "price": 29850,
+          "source": "auto-dealer-inventory",
+          "title": "2023 Honda CR-V EX-L",
+          "url": "https://www.johneaglehonda.com/used/Honda/2023-Honda-CRV-99887.htm",
+          "vin": "5J6RW2H80NA099887",
+          "year": 2023
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "dom-cards.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "dom-cards.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "dom-cards.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

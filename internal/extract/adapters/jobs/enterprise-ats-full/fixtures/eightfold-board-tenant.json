@@ -1,0 +1,19 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://acme.eightfold.ai/careers",
+  "expectedFetchUrl": "https://acme.eightfold.ai/api/pcsx/search?domain=acme.com&query=&start=0",
+  "mockPayload": "{\"positions\":[{\"id\":\"x 1\",\"name\":\"Support Engineer\",\"locations\":[\"Toronto, ON\"],\"workLocationOption\":\"onsite\"}],\"count\":\"1\"}",
+  "expectTitleIncludes": "Open Positions",
+  "expectMarkdownIncludes": [
+    "Support Engineer",
+    "Toronto, ON"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

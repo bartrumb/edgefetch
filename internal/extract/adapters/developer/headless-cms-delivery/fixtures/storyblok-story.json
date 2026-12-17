@@ -1,0 +1,20 @@
+{
+  "adapterId": "headless-cms-delivery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://api.storyblok.com/v2/cdn/stories/blog/my-first-post",
+  "expectedFetchUrl": "https://api.storyblok.com/v2/cdn/stories/blog/my-first-post",
+  "mockPayload": "{\"story\": {\"name\": \"My First Post\", \"uuid\": \"  \", \"id\": 123456, \"published_at\": \"2024-02-01 09:30\", \"created_at\": \"2024-01-01T00:00:00.000Z\", \"content\": {\"headline\": {\"text\": \"Hello <em>World</em>\"}, \"body\": \"\", \"content\": \"Line one\\nLine two [x]\"}}}",
+  "expectTitleIncludes": "Hello",
+  "expectMarkdownIncludes": [
+    "CMS Provider**: storyblok",
+    "123456",
+    "2024-02-01 09:30"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "stories-list",
+      "payload": "{\"stories\": [{\"name\": \"A\"}], \"story\": {\"name\": \"B\"}}"
+    }
+  ]
+}

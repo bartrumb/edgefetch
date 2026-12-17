@@ -2,12 +2,14 @@ package packverify
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -36,10 +38,49 @@ type PackVectorEntry struct {
 }
 
 type PackVectorsFixture struct {
-	Notice   string                   `json:"notice"`
-	Now      string                   `json:"now"`
-	TestKeys []extract.PackSigningKey `json:"testKeys"`
-	Vectors  []PackVectorEntry        `json:"vectors"`
+	Notice        string                   `json:"notice"`
+	Now           string                   `json:"now"`
+	EngineVersion string                   `json:"engineVersion"`
+	TestKeys      []extract.PackSigningKey `json:"testKeys"`
+	Vectors       []PackVectorEntry        `json:"vectors"`
+}
+
+// TestPackVectorsPinTestEngineVersion keeps pack_vectors.json independent of the release version: every signed
+// envelope must carry the fixed test engine version recorded in the fixture, never extract.DefaultEngineVersion,
+// so `scripts/release-version.mjs bump` cannot change the signed bytes.
+func TestPackVectorsPinTestEngineVersion(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "pack_vectors.json"))
+	if err != nil {
+		t.Fatalf("read pack_vectors.json: %v", err)
+	}
+	var fx struct {
+		EngineVersion string `json:"engineVersion"`
+		Vectors       []struct {
+			ID                string `json:"id"`
+			EnvelopeJSON      string `json:"envelopeJson"`
+			CanonicalPreimage string `json:"canonicalPreimage"`
+		} `json:"vectors"`
+	}
+	if err := json.Unmarshal(raw, &fx); err != nil {
+		t.Fatalf("decode pack_vectors.json: %v", err)
+	}
+	if fx.EngineVersion != packVectorEngineVersion {
+		t.Fatalf("pack_vectors.json engineVersion = %q, want the fixed test engine version %q", fx.EngineVersion, packVectorEngineVersion)
+	}
+	for _, vec := range fx.Vectors {
+		var env struct {
+			MinEngineVersion string `json:"minEngineVersion"`
+		}
+		if err := json.Unmarshal([]byte(vec.EnvelopeJSON), &env); err != nil {
+			t.Fatalf("vector %q envelope: %v", vec.ID, err)
+		}
+		if env.MinEngineVersion != packVectorEngineVersion {
+			t.Errorf("vector %q minEngineVersion = %q, want %q", vec.ID, env.MinEngineVersion, packVectorEngineVersion)
+		}
+		if strings.Contains(vec.CanonicalPreimage, "minEngineVersion:"+extract.DefaultEngineVersion+"\n") {
+			t.Errorf("vector %q preimage embeds the release engine version %q", vec.ID, extract.DefaultEngineVersion)
+		}
+	}
 }
 
 func deterministicTestKeypair(label string) (ed25519.PublicKey, ed25519.PrivateKey) {
@@ -60,39 +101,64 @@ func marshalCompactJSON(t *testing.T, v any) string {
 	return strings.TrimRight(buf.String(), "\n")
 }
 
-func buildCrossLanguageVectorsFixture(t *testing.T) PackVectorsFixture {
+// packVectorBaselinePath is the frozen compiled-manifest snapshot that pack_vectors.json is built against. It holds
+// two synthetic pure-data adapters with no Go formatters, so neither adapter migrations nor deleted legacy
+// formatters can invalidate the vectors. Every consumer installs it with extract.SetPackNarrowingBaselineForTests
+// before loading a vector. It is edited by hand only; EDGEFETCH_GENERATE_PACK_VECTORS=1 never rewrites it.
+// TestLiveManifestPackActivatesAgainstEmbeddedBaseline covers the live manifest separately.
+var packVectorBaselinePath = filepath.Join("testdata", "pack_vectors_baseline.json")
+
+// packVectorEngineVersion is the fixed engine version pack_vectors.json is signed for and run under. It is not a
+// release version: consumers install it with extract.SetEngineVersionForTests (Go) or the `engineVersion` load
+// option (hub, forwarded to WASM), so release bumps of extract.DefaultEngineVersion never touch the vectors.
+const packVectorEngineVersion = "1.0.0"
+
+func loadFrozenPackVectorBaseline(t *testing.T) ([]byte, rawBundleForBuild) {
 	t.Helper()
-
-	activePub, activePriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-active-v1")
-	revokedPub, revokedPriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-revoked-v1")
-	_, unknownPriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-unknown-v1")
-
-	testKeys := []extract.PackSigningKey{
-		{
-			Kid:                "test-ef-pack-2026-q4",
-			Alg:                "Ed25519",
-			PublicKeyBase64URL: base64.RawURLEncoding.EncodeToString(activePub),
-			NotBeforeSeq:       1,
-		},
-		{
-			Kid:                "test-ef-pack-revoked-2025",
-			Alg:                "Ed25519",
-			PublicKeyBase64URL: base64.RawURLEncoding.EncodeToString(revokedPub),
-			NotBeforeSeq:       1,
-			Revoked:            true,
-		},
-	}
-
-	rawBase, err := extract.EmbeddedCompiledManifestJSON()
+	raw, err := os.ReadFile(packVectorBaselinePath)
 	if err != nil {
-		t.Fatalf("EmbeddedCompiledManifestJSON: %v", err)
+		t.Fatalf("read %s: %v", packVectorBaselinePath, err)
 	}
-	var baseBundle rawBundleForBuild
-	if err := json.Unmarshal(rawBase, &baseBundle); err != nil {
-		t.Fatalf("Unmarshal baseline compiled.json: %v", err)
+	raw = bytes.TrimRight(bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n")), "\n")
+	var bundle rawBundleForBuild
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&bundle); err != nil {
+		t.Fatalf("decode %s: %v", packVectorBaselinePath, err)
 	}
+	if len(bundle.Manifests) == 0 {
+		t.Fatalf("%s has no manifests", packVectorBaselinePath)
+	}
+	return raw, bundle
+}
 
-	// Add a pure-data DSL v2 manifest so activating the `valid` vector observably registers a new adapter route.
+// packVectorsComparable encodes fx with every PayloadGzipBase64 replaced by the SHA-256 of its decompressed bytes.
+func packVectorsComparable(t *testing.T, fx PackVectorsFixture) []byte {
+	t.Helper()
+	norm := fx
+	norm.Vectors = append([]PackVectorEntry(nil), fx.Vectors...)
+	for i := range norm.Vectors {
+		gz, err := base64.StdEncoding.DecodeString(norm.Vectors[i].PayloadGzipBase64)
+		if err != nil {
+			t.Fatalf("vector %q: decode PayloadGzipBase64: %v", norm.Vectors[i].ID, err)
+		}
+		zr, err := gzip.NewReader(bytes.NewReader(gz))
+		if err != nil {
+			t.Fatalf("vector %q: gzip header: %v", norm.Vectors[i].ID, err)
+		}
+		h := sha256.New()
+		if _, err := io.Copy(h, zr); err != nil {
+			t.Fatalf("vector %q: gunzip payload: %v", norm.Vectors[i].ID, err)
+		}
+		norm.Vectors[i].PayloadGzipBase64 = "gunzip-sha256:" + hex.EncodeToString(h.Sum(nil))
+	}
+	return []byte(marshalCompactJSON(t, norm))
+}
+
+// packVectorDemoManifest is the pure-data DSL v2 adapter that the `valid` vector adds on top of the baseline, so
+// activating it observably registers a new adapter route.
+func packVectorDemoManifest(t *testing.T) extract.DeclarativeAdapterManifest {
+	t.Helper()
 	demoYAML := `
 id: pack-vector-demo
 name: Pack Vector Demo Adapter
@@ -129,10 +195,36 @@ dslV2:
 	if err != nil {
 		t.Fatalf("ParseDeclarativeYAMLManifest: %v", err)
 	}
+	return *demoMan
+}
 
+func buildCrossLanguageVectorsFixture(t *testing.T) PackVectorsFixture {
+	t.Helper()
+
+	activePub, activePriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-active-v1")
+	revokedPub, revokedPriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-revoked-v1")
+	_, unknownPriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-unknown-v1")
+
+	testKeys := []extract.PackSigningKey{
+		{
+			Kid:                "test-ef-pack-2026-q4",
+			Alg:                "Ed25519",
+			PublicKeyBase64URL: base64.RawURLEncoding.EncodeToString(activePub),
+			NotBeforeSeq:       1,
+		},
+		{
+			Kid:                "test-ef-pack-revoked-2025",
+			Alg:                "Ed25519",
+			PublicKeyBase64URL: base64.RawURLEncoding.EncodeToString(revokedPub),
+			NotBeforeSeq:       1,
+			Revoked:            true,
+		},
+	}
+
+	rawBase, baseBundle := loadFrozenPackVectorBaseline(t)
 	candBundle := rawBundleForBuild{
 		Version:   baseBundle.Version,
-		Manifests: append(append([]extract.DeclarativeAdapterManifest(nil), baseBundle.Manifests...), *demoMan),
+		Manifests: append(append([]extract.DeclarativeAdapterManifest(nil), baseBundle.Manifests...), packVectorDemoManifest(t)),
 	}
 	candJSON := []byte(marshalCompactJSON(t, candBundle))
 
@@ -145,7 +237,7 @@ dslV2:
 		GitTag:           "pack-v2026.12.02.1",
 		IssuedAt:         issuedAt,
 		ExpiresAt:        expiresAtValid,
-		MinEngineVersion: extract.DefaultEngineVersion,
+		MinEngineVersion: packVectorEngineVersion,
 		MaxDSLVersion:    2,
 		BaselineJSON:     rawBase,
 	})
@@ -249,9 +341,10 @@ dslV2:
 	missingFmtEnvJSON, missingFmtPre := signClone(missingFmtEnv, "test-ef-pack-2026-q4", activePriv)
 
 	return PackVectorsFixture{
-		Notice:   "TEST-ONLY CROSS-LANGUAGE ADAPTER PACK VERIFICATION VECTORS — deterministic Ed25519 test keys only; NO production signing key exists (PACKS-RFC §1 & §3).",
-		Now:      "2026-12-15T12:00:00Z",
-		TestKeys: testKeys,
+		Notice:        "TEST-ONLY CROSS-LANGUAGE ADAPTER PACK VERIFICATION VECTORS — deterministic Ed25519 test keys only; NO production signing key exists (PACKS-RFC §1 & §3).",
+		Now:           "2026-12-15T12:00:00Z",
+		EngineVersion: packVectorEngineVersion,
+		TestKeys:      testKeys,
 		Vectors: []PackVectorEntry{
 			{
 				ID:                        "valid",
@@ -406,13 +499,15 @@ func TestSharedCrossLanguagePackVectors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s (run with EDGEFETCH_GENERATE_PACK_VECTORS=1 to generate): %v", vectorsPath, err)
 	}
-	if !bytes.Equal(bytes.ReplaceAll(diskBytes, []byte("\r\n"), []byte("\n")), wantBytes) {
-		t.Fatalf("%s is out of sync with buildCrossLanguageVectorsFixture; regenerate with EDGEFETCH_GENERATE_PACK_VECTORS=1", vectorsPath)
-	}
-
 	var fx PackVectorsFixture
 	if err := json.Unmarshal(diskBytes, &fx); err != nil {
 		t.Fatalf("decode %s: %v", vectorsPath, err)
+	}
+	// compress/flate output is not stable across Go releases (local 1.26 vs CI 1.27 differ), so gzip payloads
+	// are compared by their decompressed content. Everything signed (payloadSha256, payloadBytes, envelopes,
+	// preimages) hashes the raw JSON and is still compared byte for byte.
+	if !bytes.Equal(packVectorsComparable(t, fx), packVectorsComparable(t, expectedFixture)) {
+		t.Fatalf("%s is out of sync with buildCrossLanguageVectorsFixture; regenerate with EDGEFETCH_GENERATE_PACK_VECTORS=1", vectorsPath)
 	}
 	if len(fx.Vectors) != 11 {
 		t.Fatalf("expected 11 vectors in pack_vectors.json, got %d", len(fx.Vectors))
@@ -426,6 +521,18 @@ func TestSharedCrossLanguagePackVectors(t *testing.T) {
 	restoreKeys := extract.SetTestAdapterPackKeys(fx.TestKeys)
 	defer restoreKeys()
 	defer extract.ResetAdapterPackStateForTests()
+	// Run under the fixed test engine version the vectors were signed for, not the release version.
+	restoreVer := extract.SetEngineVersionForTests(fx.EngineVersion)
+	defer restoreVer()
+
+	// The vectors are signed against the frozen baseline, so the narrow-only and match-capture gates must
+	// compare against that same snapshot rather than the live embedded compiled.json.
+	_, frozenBase := loadFrozenPackVectorBaseline(t)
+	restoreBase, err := extract.SetPackNarrowingBaselineForTests(frozenBase.Manifests)
+	if err != nil {
+		t.Fatalf("SetPackNarrowingBaselineForTests: %v", err)
+	}
+	defer restoreBase()
 
 	wantOrder := []string{
 		"valid",
@@ -480,6 +587,67 @@ func TestSharedCrossLanguagePackVectors(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestLiveManifestPackActivatesAgainstEmbeddedBaseline is the live counterpart of the frozen `valid` vector: it
+// builds a pack from the current embedded compiled.json plus the demo adapter at test time (no committed fixture),
+// signs it with the deterministic test key, and checks that it activates against the real embedded baseline with
+// every required formatter compiled in. Adapter PRs change this pack's bytes freely without touching testdata.
+func TestLiveManifestPackActivatesAgainstEmbeddedBaseline(t *testing.T) {
+	activePub, activePriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-active-v1")
+	restoreKeys := extract.SetTestAdapterPackKeys([]extract.PackSigningKey{{
+		Kid:                "test-ef-pack-live",
+		Alg:                "Ed25519",
+		PublicKeyBase64URL: base64.RawURLEncoding.EncodeToString(activePub),
+		NotBeforeSeq:       1,
+	}})
+	defer restoreKeys()
+	extract.ResetAdapterPackStateForTests()
+	defer extract.ResetAdapterPackStateForTests()
+
+	rawBase, err := extract.EmbeddedCompiledManifestJSON()
+	if err != nil {
+		t.Fatalf("EmbeddedCompiledManifestJSON: %v", err)
+	}
+	var baseBundle rawBundleForBuild
+	if err := json.Unmarshal(rawBase, &baseBundle); err != nil {
+		t.Fatalf("Unmarshal embedded compiled.json: %v", err)
+	}
+	candBundle := rawBundleForBuild{
+		Version:   baseBundle.Version,
+		Manifests: append(append([]extract.DeclarativeAdapterManifest(nil), baseBundle.Manifests...), packVectorDemoManifest(t)),
+	}
+	candJSON := []byte(marshalCompactJSON(t, candBundle))
+
+	gz, env, _, err := BuildUnsignedPack(candJSON, BuildOptions{
+		PackVersion:      "2026.12.02.1",
+		PackSeq:          1042,
+		IssuedAt:         time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC),
+		ExpiresAt:        time.Date(2027, 3, 2, 6, 0, 0, 0, time.UTC),
+		MinEngineVersion: extract.DefaultEngineVersion,
+		MaxDSLVersion:    2,
+		BaselineJSON:     rawBase,
+	})
+	if err != nil {
+		t.Fatalf("BuildUnsignedPack(live manifest): %v", err)
+	}
+	for _, rf := range env.RequiredFormatters {
+		if !extract.IsCompiledInFormatterID(rf) {
+			t.Errorf("live manifest requires formatter %q that is not compiled into this engine", rf)
+		}
+	}
+	if err := SignPackEnvelope(&env, "test-ef-pack-live", activePriv); err != nil {
+		t.Fatalf("SignPackEnvelope: %v", err)
+	}
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	res := VerifyAndLoadAdapterPack(gz, []byte(marshalCompactJSON(t, env)), now)
+	if !res.OK || res.Status != "activated" || res.ActivePackSeq != 1042 {
+		t.Fatalf("live manifest pack did not activate against the embedded baseline: %+v", res)
+	}
+	twin, matched := extract.ResolveDeclarativeTwin("https://pack-vector-demo.example.org/items/widget-1")
+	if !matched || twin == nil || twin.FetchURL != "https://pack-vector-demo.example.org/api/items/widget-1.json" {
+		t.Fatalf("demo twin did not resolve after live pack activation (matched=%v twin=%+v)", matched, twin)
 	}
 }
 

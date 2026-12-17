@@ -1,0 +1,29 @@
+{
+  "adapterId": "medium",
+  "mode": "html",
+  "inputUrl": "https://medium.com/engineering-notes/zero-copy-parsers-in-go-9a8b7c6d5e4f",
+  "mockPayload": "<!doctype html><html><head><title>Zero-Copy Parsers in Go | Medium</title><meta property=\"og:site_name\" content=\"Medium\" /><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Article\",\"headline\":\"Zero-Copy Parsers in Go\",\"description\":\"Practical Arena and slice lifetime patterns for high-throughput services.\",\"author\":{\"name\":\"Devon Park\"},\"datePublished\":\"2026-10-28T16:45:00Z\"}</script></head><body><article><h1>Zero-Copy Parsers in Go</h1><p>Designing bounded zero-copy scanners in Go starts with slicing immutable byte buffers and bounding token allocations up front across every request.</p></article></body></html>",
+  "expectTitleIncludes": "Zero-Copy Parsers in Go",
+  "expectMarkdownIncludes": [
+    "Devon Park",
+    "2026-10-28T16:45:00Z",
+    "immutable byte buffers"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

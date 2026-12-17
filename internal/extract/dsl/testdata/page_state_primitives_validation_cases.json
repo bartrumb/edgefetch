@@ -1,0 +1,746 @@
+[
+  {
+    "name": "P25 jsonLd named node list",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html", "html": { "jsonLd": { "postings": { "types": ["jobposting"], "scriptContains": "jobposting", "expandItemLists": true, "maxNodes": 60 } } } },
+      "vars": { "t": { "paths": ["postings.0.title"], "caseInsensitive": true } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P26 jsObjects with an assignment and a key locator",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html", "html": { "jsObjects": { "ddo": { "locate": [ { "anchor": "phApp.ddo", "assign": true, "maxBytes": 250000 }, { "anchor": "\"ddo\"", "maxBytes": 120000 } ], "maxDepth": 32 } } } },
+      "vars": { "t": { "paths": ["ddo.jobDetail.data.job.title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P27 fallbackUnlessVars with a fallback",
+    "valid": true,
+    "spec": {
+      "guard": { "fallbackUnlessVars": ["t"] },
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" },
+      "fallback": { "source": { "kind": "html" }, "vars": { "u": { "cssText": ["h2"] } }, "emit": { "titleTemplate": "{u}" } }
+    }
+  },
+  {
+    "name": "P28 eachVars element-local vars",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "locs": {
+          "paths": ["jobLocation"],
+          "each": { "coalesceVars": ["s", "addr"] },
+          "eachVars": {
+            "s": { "paths": ["_value"], "pathTypes": ["string"] },
+            "addr": { "template": "", "steps": [ { "op": "joinNonEmpty", "values": ["{city}", "{region}"], "sep": ", " } ] },
+            "city": { "paths": ["address.addressLocality"] },
+            "region": { "paths": ["address.addressRegion"] }
+          },
+          "dedupe": {},
+          "join": "; "
+        }
+      },
+      "emit": { "titleTemplate": "{locs}" }
+    }
+  },
+  {
+    "name": "P29 plainField, htmlToMd noImages, cssHtmlToMdNoImages and regexExtract probe / raw",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html" },
+      "vars": {
+        "a": { "cssText": ["h1"], "steps": [ { "op": "plainField", "maxChars": 220 } ] },
+        "b": { "cssText": ["p"], "steps": [ { "op": "htmlToMd", "noImages": true } ] },
+        "c": { "cssHtmlToMd": ["main"], "cssHtmlToMdNoImages": true },
+        "d": { "regexExtract": { "source": "probe", "pattern": "(id=\"root\")" } },
+        "e": { "regexExtract": { "source": "raw", "pattern": "(jobposting)" } }
+      },
+      "emit": { "titleTemplate": "{a}" }
+    }
+  },
+  {
+    "name": "P30 pathTypes on paths and on lenOf",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "emp": { "paths": ["employmentType"], "pathTypes": ["string"] },
+        "hasAddr": { "lenOf": "address", "pathTypes": ["object"] }
+      },
+      "emit": { "titleTemplate": "{emp}" }
+    }
+  },
+  {
+    "name": "P20 limitAfterRequire on an itemBlockTemplate section",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "Jobs",
+        "sections": [
+          { "arrayPath": "jobs", "limit": 25, "limitAfterRequire": true, "requireItemVar": "t", "itemVars": { "t": { "paths": ["title"] } }, "itemBlockTemplate": "{t}" }
+        ]
+      }
+    }
+  },
+  {
+    "name": "P25 jsonLd without types",
+    "valid": false,
+    "error": "types needs 1..8 entries",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "p": { "types": [] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P25 jsonLd with too many types",
+    "valid": false,
+    "error": "types needs 1..8 entries",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "p": { "types": ["a", "b", "c", "d", "e", "f", "g", "h", "i"] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P25 jsonLd type with surrounding whitespace",
+    "valid": false,
+    "error": "entries must be 1..64 chars without surrounding whitespace",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "p": { "types": [" jobposting"] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P25 jsonLd type outside printable ASCII",
+    "valid": false,
+    "error": "entries must be printable ASCII",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "p": { "types": ["jöb"] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P25 jsonLd scriptContains with a control character",
+    "valid": false,
+    "error": "entries must be printable ASCII",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "p": { "types": ["jobposting"], "scriptContains": "job\tposting" } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P25 jsonLd maxNodes over the cap",
+    "valid": false,
+    "error": "maxNodes must be 0..100",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "p": { "types": ["jobposting"], "maxNodes": 101 } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P25 jsonLd name with a dot",
+    "valid": false,
+    "error": "name must be 1..64 chars",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "a.b": { "types": ["jobposting"] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P25 jsonLd name with a $ prefix",
+    "valid": false,
+    "error": "name must be 1..64 chars",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "$embedded": { "types": ["jobposting"] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P25 too many jsonLd entries",
+    "valid": false,
+    "error": "jsonLd allows at most 4 entries",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "a": { "types": ["x"] }, "b": { "types": ["x"] }, "c": { "types": ["x"] }, "d": { "types": ["x"] }, "e": { "types": ["x"] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects without locators",
+    "valid": false,
+    "error": "locate needs 1..4 locators",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects with too many locators",
+    "valid": false,
+    "error": "locate needs 1..4 locators",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "a" }, { "anchor": "b" }, { "anchor": "c" }, { "anchor": "d" }, { "anchor": "e" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects anchor with a brace",
+    "valid": false,
+    "error": "anchor must not contain braces, newlines or NUL",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "state = {" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects anchor with a newline",
+    "valid": false,
+    "error": "anchor must not contain braces, newlines or NUL",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "a\nb" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects anchor with surrounding whitespace",
+    "valid": false,
+    "error": "anchor must not start or end with whitespace",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "phApp.ddo " } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects empty anchor",
+    "valid": false,
+    "error": "anchor must be 1..128 bytes",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects anchor over 128 bytes",
+    "valid": false,
+    "error": "anchor must be 1..128 bytes",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects maxBytes over the cap",
+    "valid": false,
+    "error": "maxBytes must be 0..1500000",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "x", "maxBytes": 1500001 } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects jsLiteral",
+    "valid": true,
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "window.x", "assign": true, "jsLiteral": true, "maxBytes": 1500000 } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects jsLiteral needs assign",
+    "valid": false,
+    "error": "jsLiteral needs assign and an object",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "window.x", "jsLiteral": true } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects scriptTag and requirePaths",
+    "valid": true,
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "requirePaths": [ "title", "product.title" ], "locate": [ { "anchor": "data-product", "scriptTag": true, "maxOccurrences": 8 } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects scriptTag with assign",
+    "valid": false,
+    "error": "scriptTag reads one JSON object",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "data-product", "scriptTag": true, "assign": true } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects attribute",
+    "valid": true,
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "data-product", "attribute": true, "maxOccurrences": 8 } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects attribute with scriptTag",
+    "valid": false,
+    "error": "attribute reads one JSON object",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "data-product", "attribute": true, "scriptTag": true } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects too many requirePaths",
+    "valid": false,
+    "error": "requirePaths allows at most 4",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "requirePaths": [ "a", "b", "c", "d", "e" ], "locate": [ { "anchor": "x" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects blank requirePaths entry",
+    "valid": false,
+    "error": "requirePaths entries must be",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "requirePaths": [ " " ], "locate": [ { "anchor": "x" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects maxDepth over the cap",
+    "valid": false,
+    "error": "maxDepth must be 0..64",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "x" } ], "maxDepth": 65 } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects name also used by jsonLd",
+    "valid": false,
+    "error": "name is also a jsonLd entry",
+    "spec": { "source": { "kind": "html", "html": { "jsonLd": { "s": { "types": ["x"] } }, "jsObjects": { "s": { "locate": [ { "anchor": "x" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects name also used by selectAll",
+    "valid": false,
+    "error": "name is also a selectAll entry",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "x" } ] } }, "selectAll": { "s": { "css": "li", "maxItems": 5 } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P27 fallbackUnlessVars without a fallback",
+    "valid": false,
+    "error": "guard.fallbackUnlessVars requires a fallback",
+    "spec": { "guard": { "fallbackUnlessVars": ["t"] }, "source": { "kind": "html" }, "vars": { "t": { "cssText": ["h1"] } }, "emit": { "titleTemplate": "{t}" } }
+  },
+  {
+    "name": "P27 fallbackUnlessVars naming an undeclared var",
+    "valid": false,
+    "error": "guard.fallbackUnlessVars names undeclared var \"nope\"",
+    "spec": {
+      "guard": { "fallbackUnlessVars": ["nope"] },
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" },
+      "fallback": { "source": { "kind": "html" }, "emit": { "titleTemplate": "F" } }
+    }
+  },
+  {
+    "name": "P27 fallbackUnlessVars repeating a var",
+    "valid": false,
+    "error": "guard.fallbackUnlessVars repeats \"t\"",
+    "spec": {
+      "guard": { "fallbackUnlessVars": ["t", "t"] },
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" },
+      "fallback": { "source": { "kind": "html" }, "emit": { "titleTemplate": "F" } }
+    }
+  },
+  {
+    "name": "P28 eachVars without each",
+    "valid": false,
+    "error": "eachVars requires each",
+    "spec": { "source": { "kind": "json" }, "vars": { "x": { "paths": ["a"], "eachVars": { "y": { "paths": ["b"] } } } }, "emit": { "titleTemplate": "{x}" } }
+  },
+  {
+    "name": "P28 eachVars entry using each",
+    "valid": false,
+    "error": "an element var cannot use each, eachVars or dedupe",
+    "spec": { "source": { "kind": "json" }, "vars": { "x": { "paths": ["a"], "each": { "paths": ["_value"] }, "eachVars": { "y": { "paths": ["b"], "each": { "paths": ["_value"] } } } } }, "emit": { "titleTemplate": "{x}" } }
+  },
+  {
+    "name": "P28 eachVars named _value",
+    "valid": false,
+    "error": "eachVars: invalid name \"_value\"",
+    "spec": { "source": { "kind": "json" }, "vars": { "x": { "paths": ["a"], "each": { "paths": ["_value"] }, "eachVars": { "_value": { "paths": ["b"] } } } }, "emit": { "titleTemplate": "{x}" } }
+  },
+  {
+    "name": "P28 eachVars with a page-scoped selector",
+    "valid": false,
+    "error": "page-scoped selector cssText is not allowed inside an element scope",
+    "spec": { "source": { "kind": "html" }, "vars": { "x": { "paths": ["a"], "each": { "paths": ["_value"] }, "eachVars": { "y": { "cssText": ["h1"] } } } }, "emit": { "titleTemplate": "{x}" } }
+  },
+  {
+    "name": "P28 eachVars entry with collectLinks",
+    "valid": false,
+    "error": "collectLinks is top-level only",
+    "spec": { "source": { "kind": "json" }, "vars": { "x": { "paths": ["a"], "each": { "paths": ["_value"] }, "eachVars": { "y": { "paths": ["b"], "collectLinks": true, "steps": [ { "op": "htmlToMd" } ] } } } }, "emit": { "titleTemplate": "{x}" } }
+  },
+  {
+    "name": "P28 too many eachVars",
+    "valid": false,
+    "error": "eachVars allows at most 16 entries",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "x": {
+          "paths": ["a"],
+          "each": { "paths": ["_value"] },
+          "eachVars": {
+            "v01": { "paths": ["a"] }, "v02": { "paths": ["a"] }, "v03": { "paths": ["a"] }, "v04": { "paths": ["a"] },
+            "v05": { "paths": ["a"] }, "v06": { "paths": ["a"] }, "v07": { "paths": ["a"] }, "v08": { "paths": ["a"] },
+            "v09": { "paths": ["a"] }, "v10": { "paths": ["a"] }, "v11": { "paths": ["a"] }, "v12": { "paths": ["a"] },
+            "v13": { "paths": ["a"] }, "v14": { "paths": ["a"] }, "v15": { "paths": ["a"] }, "v16": { "paths": ["a"] },
+            "v17": { "paths": ["a"] }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "P29 plainField without maxChars",
+    "valid": false,
+    "error": "plainField requires maxChars 1..32000",
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssText": ["h1"], "steps": [ { "op": "plainField" } ] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P29 plainField over the cap",
+    "valid": false,
+    "error": "plainField requires maxChars 1..32000",
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssText": ["h1"], "steps": [ { "op": "plainField", "maxChars": 32001 } ] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P29 noImages on another op",
+    "valid": false,
+    "error": "noImages applies only to op htmlToMd",
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssText": ["h1"], "steps": [ { "op": "trim", "noImages": true } ] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "mainContentMd on its own",
+    "valid": true,
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssText": ["h1"] }, "b": { "mainContentMd": true } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "mainContentMd combined with cssHtmlToMd",
+    "valid": false,
+    "error": "mainContentMd cannot be combined with cssHtmlToMd",
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssHtmlToMd": ["main"], "mainContentMd": true } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P29 cssHtmlToMdNoImages without cssHtmlToMd",
+    "valid": false,
+    "error": "cssHtmlToMdNoImages requires cssHtmlToMd",
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssText": ["h1"], "cssHtmlToMdNoImages": true } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P29 regexExtract with an unknown source",
+    "valid": false,
+    "error": "must be doc_text_and_img_alts, probe, raw or markup",
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "regexExtract": { "source": "headers", "pattern": "(x)" } } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P30 pathTypes with an unknown type",
+    "valid": false,
+    "error": "must be string, number, bool, array or object",
+    "spec": { "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"], "pathTypes": ["integer"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P30 pathTypes repeating a type",
+    "valid": false,
+    "error": "pathTypes repeats \"string\"",
+    "spec": { "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"], "pathTypes": ["string", "string"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P30 pathTypes without paths or lenOf",
+    "valid": false,
+    "error": "pathTypes requires paths or lenOf",
+    "spec": { "source": { "kind": "json" }, "vars": { "a": { "literal": "x", "pathTypes": ["string"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P3 fieldTypes on guard rejectWhen leaves",
+    "valid": true,
+    "spec": {
+      "guard": { "rejectWhen": [ { "any": [ { "field": "error", "op": "truthy", "fieldTypes": ["string", "array", "object", "bool"] }, { "field": "errorCode", "op": "truthy", "fieldTypes": ["number"], "not": false } ] } ] },
+      "source": { "kind": "json" },
+      "vars": { "a": { "paths": ["x"] } },
+      "emit": { "titleTemplate": "{a}" }
+    }
+  },
+  {
+    "name": "P3 fieldTypes on a var leaf",
+    "valid": false,
+    "error": "fieldTypes requires field",
+    "spec": { "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"], "steps": [ { "op": "when", "when": { "var": "a", "op": "truthy", "fieldTypes": ["string"] }, "then": "y", "else": "" } ] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P3 fieldTypes with an unknown type",
+    "valid": false,
+    "error": "fieldTypes entry \"integer\" must be string, number, bool, array or object",
+    "spec": { "guard": { "rejectWhen": [ { "field": "error", "op": "truthy", "fieldTypes": ["integer"] } ] }, "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P3 fieldTypes repeating a type",
+    "valid": false,
+    "error": "fieldTypes repeats \"string\"",
+    "spec": { "guard": { "rejectWhen": [ { "field": "error", "op": "truthy", "fieldTypes": ["string", "string"] } ] }, "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P3 fieldTypes on an all/any group",
+    "valid": false,
+    "error": "fieldTypes",
+    "spec": { "guard": { "rejectWhen": [ { "any": [ { "field": "error", "op": "truthy" } ], "fieldTypes": ["string"] } ] }, "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P26 jsObjects locator with maxOccurrences",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html", "html": { "jsObjects": { "gon": { "locate": [ { "anchor": "window.gon", "assign": true, "maxOccurrences": 8 } ] } } } },
+      "vars": { "t": { "paths": ["gon.title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P26 jsObjects locator maxOccurrences out of range",
+    "valid": false,
+    "error": "maxOccurrences must be 0..32",
+    "spec": {
+      "source": { "kind": "html", "html": { "jsObjects": { "gon": { "locate": [ { "anchor": "window.gon", "assign": true, "maxOccurrences": 33 } ] } } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "B45 nuxtData valid entry",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html", "html": { "nuxtData": { "nuxt": { "scriptId": "__NUXT_DATA__", "maxBytes": 250000, "maxObjects": 60 } } } },
+      "vars": { "t": { "paths": ["nuxt.0.title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "B45 nuxtData name collision with jsonLd",
+    "valid": false,
+    "error": "name is also a jsonLd entry",
+    "spec": {
+      "source": { "kind": "html", "html": { "jsonLd": { "shared": { "types": ["Course"] } }, "nuxtData": { "shared": {} } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "B45 nuxtData maxObjects out of range",
+    "valid": false,
+    "error": "maxObjects must be 0..200",
+    "spec": {
+      "source": { "kind": "html", "html": { "nuxtData": { "nuxt": { "maxObjects": 201 } } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "B45 title steps share a generic-title list through valuesVar",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html" },
+      "vars": {
+        "_generic": { "literal": "search\nlog in" },
+        "t": { "cssText": ["title"], "steps": [ { "op": "rejectNegativeTitle", "valuesVar": "_generic" }, { "op": "cleanCompositeTitle", "maxChars": 240, "valuesVar": "_generic" } ] }
+      },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "B45 valuesVar on a non-title step",
+    "valid": false,
+    "error": "valuesVar applies only to rejectNegativeTitle and cleanCompositeTitle",
+    "spec": {
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["title"], "steps": [ { "op": "trim", "valuesVar": "x" } ] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "B45 valuesVar is not an identifier",
+    "valid": false,
+    "error": "valuesVar must be a 1..64-char ASCII identifier",
+    "spec": {
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["title"], "steps": [ { "op": "rejectNegativeTitle", "valuesVar": "a.b" } ] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P25 jsonLd graph options",
+    "valid": true,
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset", "*"], "exactTypes": true, "nested": true, "resolveRefs": ["creator", "offers.seller", "a.b.c.d"], "maxNodes": 100}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd nested without exactTypes",
+    "valid": false,
+    "error": "nested requires exactTypes",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "nested": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs without exactTypes",
+    "valid": false,
+    "error": "resolveRefs requires exactTypes",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "resolveRefs": ["creator"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd exactTypes with expandItemLists",
+    "valid": false,
+    "error": "exactTypes cannot be combined with expandItemLists",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "expandItemLists": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata",
+    "valid": true,
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["product"], "maxNodes": 100, "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata with exactTypes",
+    "valid": true,
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Product"], "exactTypes": true, "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata with expandItemLists",
+    "valid": false,
+    "error": "microdata cannot be combined with expandItemLists, nested or resolveRefs",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["product"], "expandItemLists": true, "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata with nested",
+    "valid": false,
+    "error": "microdata cannot be combined with expandItemLists, nested or resolveRefs",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Product"], "exactTypes": true, "nested": true, "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata with resolveRefs",
+    "valid": false,
+    "error": "microdata cannot be combined with expandItemLists, nested or resolveRefs",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Product"], "exactTypes": true, "resolveRefs": ["brand"], "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata not a boolean",
+    "valid": false,
+    "error": "microdata",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["product"], "microdata": "yes"}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd too many resolveRefs",
+    "valid": false,
+    "error": "resolveRefs allows at most 12 paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs path with a fan-out",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["offers[*].seller"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs path too deep",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["a.b.c.d.e"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs empty path",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": [""]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs path with a trailing newline",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["creator\n"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs path over the length cap",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage",
+    "valid": true,
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 49152, "anyOf": ["down for maintenance"]}, {"maxBytes": 16384, "anyOf": ["<app-root></app-root>"], "unlessAny": ["<h1"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage without rules",
+    "valid": false,
+    "error": "rejectSmallPage needs 1..4 rules",
+    "spec": {"guard": {"rejectSmallPage": []}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage too many rules",
+    "valid": false,
+    "error": "rejectSmallPage needs 1..4 rules",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 1, "anyOf": ["x"]}, {"maxBytes": 1, "anyOf": ["x"]}, {"maxBytes": 1, "anyOf": ["x"]}, {"maxBytes": 1, "anyOf": ["x"]}, {"maxBytes": 1, "anyOf": ["x"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage maxBytes over the probe",
+    "valid": false,
+    "error": "maxBytes must be 1..65536",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 65537, "anyOf": ["x"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage maxBytes missing",
+    "valid": false,
+    "error": "maxBytes must be 1..65536",
+    "spec": {"guard": {"rejectSmallPage": [{"anyOf": ["x"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage without anyOf",
+    "valid": false,
+    "error": "needs 1..16 anyOf texts",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 100, "anyOf": []}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage too many unlessAny",
+    "valid": false,
+    "error": "at most 16 unlessAny texts",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 100, "anyOf": ["x"], "unlessAny": ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage blank text",
+    "valid": false,
+    "error": "texts must be 1..128 printable ASCII chars",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 100, "anyOf": [" "]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage non-ASCII text",
+    "valid": false,
+    "error": "texts must be 1..128 printable ASCII chars",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 100, "anyOf": ["x"], "unlessAny": ["é"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "plainField richMarkdown and resolveUrl encode",
+    "valid": true,
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "richMarkdown", "maxChars": 100}, {"op": "resolveUrl", "mode": "encode"}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "plainField textLines",
+    "valid": true,
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "textLines", "maxChars": 16000}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "plainField textLines needs maxChars",
+    "valid": false,
+    "error": "plainField requires maxChars",
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "textLines"}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "plainField unknown mode",
+    "valid": false,
+    "error": "must be escapeMarkdown, richMarkdown or textLines",
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "html", "maxChars": 100}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "resolveUrl unknown mode",
+    "valid": false,
+    "error": "must be encode",
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "resolveUrl", "mode": "query"}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "table column keepLink",
+    "valid": true,
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Event"], "exactTypes": true}}}}, "emit": {"titleTemplate": "T", "sections": [{"arrayPath": "p", "columns": [{"header": "Event", "template": "{name}", "keepLink": true}]}]}}
+  },
+  {
+    "name": "guard allowMountShell",
+    "valid": true,
+    "spec": {"guard": {"rejectNegativeShell": true, "allowMountShell": true, "requireVars": ["t"]}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
+  },
+  {
+    "name": "guard allowMountShell without requireVars",
+    "valid": false,
+    "error": "needs rejectNegativeShell and requireVars",
+    "spec": {"guard": {"rejectNegativeShell": true, "allowMountShell": true}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
+  },
+  {
+    "name": "guard allowMountShell without rejectNegativeShell",
+    "valid": false,
+    "error": "needs rejectNegativeShell and requireVars",
+    "spec": {"guard": {"allowMountShell": true, "requireVars": ["t"]}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
+  },
+  {
+    "name": "guard allowMountShell not a boolean",
+    "valid": false,
+    "error": "allowMountShell",
+    "spec": {"guard": {"rejectNegativeShell": true, "allowMountShell": "yes", "requireVars": ["t"]}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
+  },
+  {
+    "name": "emit replaceLinks on an HTML source",
+    "valid": true,
+    "spec": {"source": {"kind": "html"}, "emit": {"titleTemplate": "T", "replaceLinks": true}}
+  },
+  {
+    "name": "emit replaceLinks on a JSON source",
+    "valid": false,
+    "error": "emit.replaceLinks needs source.kind html or hydration",
+    "spec": {"source": {"kind": "json"}, "emit": {"titleTemplate": "T", "replaceLinks": true}}
+  },
+  {
+    "name": "emit replaceLinks not a boolean",
+    "valid": false,
+    "error": "replaceLinks",
+    "spec": {"source": {"kind": "html"}, "emit": {"titleTemplate": "T", "replaceLinks": "yes"}}
+  },
+  {
+    "name": "P26 jsObjects nextFlight",
+    "valid": true,
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "nextFlight": true, "requirePaths": [ "data.id" ], "locate": [ { "anchor": "\"campaign\"", "assign": true } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects nextFlight with scriptTag",
+    "valid": false,
+    "error": "nextFlight reads the page's data stream",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "nextFlight": true, "locate": [ { "anchor": "data-product", "scriptTag": true } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects nextFlight not a boolean",
+    "valid": false,
+    "error": "nextFlight",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "nextFlight": "yes", "locate": [ { "anchor": "window.x" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  }
+]

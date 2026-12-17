@@ -1,0 +1,12 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.winget.run/v2/packages/Microsoft/PowerToys",
+  "expectedFetchUrl": "https://api.winget.run/v2/packages/Microsoft/PowerToys",
+  "mockPayload": "{\"Package\":{\"Id\":\"Microsoft.PowerToys\",\"Versions\":[\"0.84.1\",\"0.86.0-preview\",\"0.9.0\",\"0.85.0\",\"nightly\",\"\",\"0.85.0-rc.1\",\"v0.85.0\"],\"Latest\":{\"Name\":\"PowerToys [Preview Channel]\",\"Publisher\":\"Microsoft Corporation\",\"Description\":\"Windows system utilities to maximize productivity. Includes FancyZones & PowerRename.\",\"License\":\"MIT\",\"Homepage\":\"https://github.com/microsoft/PowerToys\"},\"UpdatedAt\":\"2026-10-21T17:04:11.000Z\"}}",
+  "expectTitleIncludes": "PowerToys",
+  "expectMarkdownIncludes": [
+    "Latest Stable**: `v0.85.0`",
+    "winget install --id Microsoft.PowerToys"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "adapterId": "igdb",
+  "mode": "html",
+  "inputUrl": "https://www.igdb.com/games/hades-ii",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Hades II (2025) | IGDB.com</title><meta property=\"og:title\" content=\"Hades II (2025) | IGDB.com\"><meta property=\"og:description\" content=\"Short text from the page head.\"><script type=\"application/ld+json\">{\"@type\": \"VideoGame\", \"name\": \"Hades II\", \"@context\": \"https://schema.org\", \"abstract\": \"Short text from the page head.\", \"text\": \"Longer text about the game.\", \"gamePlatform\": [{\"@type\": \"Thing\", \"name\": \"Mac\"}, {\"@type\": \"Thing\", \"name\": \"Mac\"}, {\"@type\": \"Thing\", \"name\": \"PlayStation 5\"}, {\"@type\": \"Thing\", \"name\": \"Xbox Series X|S\"}], \"genre\": [\"Role-playing (RPG)\", \"Adventure\"], \"publisher\": [{\"@type\": \"Organization\", \"name\": \"Supergiant Games\"}], \"author\": [{\"@type\": \"Organization\", \"name\": \"Supergiant Games\"}], \"datePublished\": \"2025-09-25\"}</script></head><body><div id=\"app\"><main><p>Page content</p></main></div></body></html>",
+  "expectTitleIncludes": "Hades II",
+  "expectMarkdownIncludes": [
+    "- **Release Date**: 2025-09-25\n- **Developer**: Supergiant Games\n- **Publisher**: Supergiant Games\n- **Platforms**: Mac, PlayStation 5, Xbox Series X",
+    "- **Genres**: Role-playing (RPG), Adventure",
+    "## About\n\nLonger text about the game."
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

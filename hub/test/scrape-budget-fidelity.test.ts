@@ -619,10 +619,17 @@ test('R16: inline records[] stay within the scrape maxChars budget (catalog twin
   assert.equal(cappedJobs.jobsTotal, 200);
   assert.equal((cappedJobs.jobs as unknown[]).length, cappedJobs.jobsReturned);
 
-  // C. A single record larger than the budget: none kept, still reported.
-  const huge = capInlineRecordsToBudget({ records: [{ body: 'y'.repeat(5_000) }] }, 1_000);
-  assert.deepEqual(huge.records, []);
+  // C. A single record larger than the budget: the first record is kept with its long strings trimmed (Go
+  // `budget_records`), never collapsed to [] with total 1.
+  const huge = capInlineRecordsToBudget({ records: [{ id: 'r1', body: 'y'.repeat(5_000) }] }, 1_000);
+  const hugeKept = huge.records as Array<{ id: string; body: string }>;
+  assert.equal(hugeKept.length, 1);
+  assert.equal(hugeKept[0]!.id, 'r1');
+  assert.ok(hugeKept[0]!.body.endsWith('…') && hugeKept[0]!.body.length < 1_000);
+  assert.ok(JSON.stringify(hugeKept).length <= 1_000, `kept ${JSON.stringify(hugeKept).length} chars`);
   assert.equal(huge.recordsTotal, 1);
+  assert.equal(huge.recordsReturned, 1);
+  assert.equal(huge.recordsTruncated, true);
 
   // D. Budget source: explicit maxChars, else the MCP default, else none (REST callers keep full records).
   assert.equal(resolveScrapeMaxChars({ maxChars: 600 }), 600);
@@ -632,6 +639,47 @@ test('R16: inline records[] stay within the scrape maxChars budget (catalog twin
   assert.equal(resolveScrapeMaxChars({ maxChars: 10 }), 500, 'clamped to the same 500..500000 range as markdown');
 });
 
+
+test('Phase 0 datacite: maxChars 2000 keeps a single large record (trimmed) instead of records [] with total 1', async () => {
+  const doiUrl = 'https://api.datacite.org/dois/10.0000/example.records-budget';
+  const payload = {
+    data: {
+      id: '10.0000/example.records-budget',
+      type: 'dois',
+      attributes: {
+        doi: '10.0000/example.records-budget',
+        titles: [{ title: 'Synthetic Records Budget Dataset' }],
+        publisher: 'Example Repository',
+        publicationYear: 2025,
+        types: { resourceTypeGeneral: 'Dataset' },
+        descriptions: [{ description: 'Synthetic description sentence for a budget test. '.repeat(150), descriptionType: 'Abstract' }],
+        url: 'https://example.org/records/1',
+      },
+    },
+  };
+  const res = await executeScrapeCall({
+    payload: { url: doiUrl, formats: ['markdown', 'records'], maxChars: 2000, discoverLlmsTxt: false },
+    env: {},
+    executeHubFetch: async (_t, rawReq) => {
+      const req = (JSON.parse(rawReq) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+      return {
+        status: 200,
+        via: 'container',
+        bodyText: JSON.stringify({
+          results: [{ id: req.id, url: req.url, finalUrl: req.url, status: 200, outcome: 'ok', contentType: 'application/json', body: JSON.stringify(payload) }],
+        }),
+      };
+    },
+  });
+  assert.equal(res.status, 200);
+  const body = res.body as Record<string, unknown>;
+  const records = body.records as Array<Record<string, unknown>> | undefined;
+  assert.ok(Array.isArray(records) && records.length === 1, `expected the single record to be kept, got ${JSON.stringify(body.records)}`);
+  assert.equal(body.total ?? 1, 1);
+  assert.ok(JSON.stringify(records).includes('10.0000/example.records-budget'), 'the trimmed record keeps its short identifying fields');
+  const md = String(body.markdown ?? '');
+  assert.ok(md.length + JSON.stringify(records).length <= 2000, `combined md=${md.length} records=${JSON.stringify(records).length}`);
+});
 
 test('R19b: scrape asks for HTML (not origin Markdown) when a DOM site adapter is registered for the host', async () => {
   const sentAccept = new Map<string, string>();

@@ -1,0 +1,141 @@
+[
+  {
+    "fixture": "beehiiv-post.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Launch Recap [2026]",
+      "description": "Everything from launch week",
+      "author": "Example Editor",
+      "publishedTime": "2025-11-25T19:46:40Z",
+      "markdown": "# Launch Recap \\[2026\\]\n\n- **ID**: post_0009\n- **Authors**: Example Editor\n- **Published**: 2025-11-25T19:46:40Z\n- **Status**: confirmed\n- **URL**: https://example.beehiiv.com/p/launch-recap\n\nHighlights We shipped three features \u0026 fixed bugs. alert(1)",
+      "links": [
+        "https://example.beehiiv.com/p/launch-recap"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Example Editor"
+          ],
+          "id": "post_0009",
+          "publishDate": "2025-11-25T19:46:40Z",
+          "status": "confirmed",
+          "subtitle": "Everything from launch week",
+          "title": "Launch Recap [2026]",
+          "url": "https://example.beehiiv.com/p/launch-recap"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "beehiiv-post.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "beehiiv-post.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "beehiiv-posts.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Beehiiv Publication Posts",
+      "markdown": "# Beehiiv Publication Posts\n\n| Title | Authors | Status | Published |\n| --- | --- | --- | --- |\n| Weekly Digest #12 | Example Editor, Guest | confirmed | 2025-11-24T16:00:00Z |\n| Draft \\[Notes\\] \\\\| Q4 | - | draft | 2025-11-23T12:13:20Z |\n| post_0003 | - | - | - |",
+      "links": [
+        "https://example.beehiiv.com/p/weekly-digest-12",
+        "https://api.beehiiv.com/p/draft-notes"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Example Editor",
+            "Guest"
+          ],
+          "id": "post_0001",
+          "publishDate": "2025-11-24T16:00:00Z",
+          "status": "confirmed",
+          "subtitle": "What shipped",
+          "title": "Weekly Digest #12",
+          "url": "https://example.beehiiv.com/p/weekly-digest-12"
+        },
+        {
+          "id": "post_0002",
+          "publishDate": "2025-11-23T12:13:20Z",
+          "status": "draft",
+          "title": "Draft [Notes] | Q4",
+          "url": "https://api.beehiiv.com/p/draft-notes"
+        },
+        {
+          "id": "post_0003",
+          "title": "post_0003"
+        }
+      ],
+      "total": 42,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "beehiiv-posts.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "beehiiv-posts.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hamish McKenzie",
+      "description": "Co-founder at Substack writing about independent publishing.",
+      "author": "Hamish McKenzie",
+      "markdown": "# Hamish McKenzie\n\n- **Handle**: @hamish\n- **Subscribers**: 12K subscribers\n\n## Bio\n\nCo-founder at Substack writing about independent publishing.\n\n## Notes\n\n| Author | Note | Date |\n| --- | --- | --- |\n| Hamish McKenzie | Independent writers thrive when they own the direct relationship with readers. | 2026-11-22T18:10:00Z |",
+      "links": [
+        "https://substack.com/@hamish/note/c-696062135"
+      ],
+      "records": [
+        {
+          "author": "Hamish McKenzie",
+          "body": "Independent writers thrive when they own the direct relationship with readers.",
+          "date": "2026-11-22T18:10:00Z",
+          "handle": "hamish",
+          "id": "696062135",
+          "url": "https://substack.com/@hamish/note/c-696062135"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:beehiiv-api-401",
+    "ok": false
+  }
+]

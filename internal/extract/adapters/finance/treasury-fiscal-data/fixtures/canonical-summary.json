@@ -1,0 +1,19 @@
+{
+  "adapterId": "treasury-fiscal-data",
+  "mode": "twin",
+  "inputUrl": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/mts/mts_table_1",
+  "expectedFetchUrl": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/mts/mts_table_1",
+  "mockPayload": "{\"id\":\"mts_table_1\",\"title\":\"Monthly Treasury Statement Table 1\",\"summary\":\"Summary of receipts, outlays, and the deficit or surplus of the U.S. Government.\",\"updatedAt\":\"2026-11-12T14:30:00Z\"}",
+  "expectTitleIncludes": "Monthly Treasury Statement",
+  "expectMarkdownIncludes": [
+    "mts_table_1",
+    "Summary of receipts"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Invalid Endpoint\",\"message\":\"Endpoint not found\"}"
+    }
+  ]
+}

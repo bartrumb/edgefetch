@@ -1,0 +1,50 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Used 2024 Toyota Highlander Platinum",
+      "description": "Used 2024 Toyota Highlander Platinum for sale in Seattle, WA.",
+      "markdown": "# Used 2024 Toyota Highlander Platinum\n\n- **Schema Type**: Vehicle\n- **VIN**: `5TDKDRBH0RS544979`\n- **Make**: Toyota\n- **Model**: Highlander\n- **Year**: 2024\n- **Mileage**: 92020 mi\n- **Price**: 33688 USD\n- **Seller**: Honda of Seattle\n- **URL**: https://www.hondaofseattle.com/viewdetails/used/5tdkdrbh0rs544979/2024-toyota-highlander-sport-utility\n\nUsed 2024 Toyota Highlander Platinum for sale in Seattle, WA.",
+      "links": [
+        "https://www.hondaofseattle.com/viewdetails/used/5tdkdrbh0rs544979/2024-toyota-highlander-sport-utility"
+      ],
+      "records": [
+        {
+          "kind": "Vehicle",
+          "make": "Toyota",
+          "mileage": "92020 mi",
+          "model": "Highlander",
+          "name": "Used 2024 Toyota Highlander Platinum",
+          "price": "33688 USD",
+          "schemaType": "Vehicle",
+          "seller": "Honda of Seattle",
+          "url": "https://www.hondaofseattle.com/viewdetails/used/5tdkdrbh0rs544979/2024-toyota-highlander-sport-utility",
+          "vin": "5TDKDRBH0RS544979",
+          "year": "2024"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

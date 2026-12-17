@@ -27,9 +27,23 @@ test('adapter:dev --once passes cleanly on built-in rubygems adapter (< 50 ms wa
   assert.equal(pass.ok, true, pass.output);
   assert.equal(pass.exitCode, 0);
   assert.ok(bestCompileMs < budgetMs, `Expected single-YAML validation to stay fast (< ${budgetMs} ms), got ${bestCompileMs.toFixed(2)} ms`);
-  assert.match(pass.output, /\[PASS\] hub\/test\/fixtures\/adapter-dev\/rubygems\.json/);
-  assert.match(pass.output, /\[PASS\] negative:redirect-to-error/);
-  assert.match(pass.output, /All 4\/4 case\(s\) passed/);
+  // An adapter-local recorded fixture takes precedence; the adapter-dev seed is only the fallback when none exists.
+  assert.match(pass.output, /\[PASS\] internal\/extract\/adapters\/developer\/rubygems\/fixtures\/default\.json/);
+  assert.doesNotMatch(pass.output, /hub\/test\/fixtures\/adapter-dev\/rubygems\.json/);
+
+  // The adapter-dev seed (with its negative cases) still passes when selected explicitly.
+  const seedPass = runAdapterDevPass({
+    adapterId: 'rubygems',
+    fixturePaths: [join(hubRoot, 'test', 'fixtures', 'adapter-dev', 'rubygems.json')],
+    hubRoot,
+    repoRoot,
+    wasmPath,
+    useColor: false,
+  });
+  assert.equal(seedPass.ok, true, seedPass.output);
+  assert.match(seedPass.output, /\[PASS\] hub\/test\/fixtures\/adapter-dev\/rubygems\.json/);
+  assert.match(seedPass.output, /\[PASS\] negative:redirect-to-error/);
+  assert.match(seedPass.output, /All 4\/4 case\(s\) passed/);
 
   // Also verify an adapter backed by hub/test/fixtures/adapters/<id>.json (homebrew-formulae)
   const brewPass = runAdapterDevPass({
@@ -51,7 +65,8 @@ test('adapter:dev --once passes cleanly on built-in rubygems adapter (< 50 ms wa
     encoding: 'utf8',
     env: { ...process.env, EDGEFETCH_WASM_PATH: wasmPath, EDGEFETCH_HUB_ROOT: hubRoot },
   });
-  assert.match(cliOut, /All 4\/4 case\(s\) passed/);
+  assert.match(cliOut, /\[PASS\] internal\/extract\/adapters\/developer\/rubygems\/fixtures\/default\.json/);
+  assert.match(cliOut, /All \d+\/\d+ case\(s\) passed/);
   assert.equal(cliOut.includes('\x1b['), false, '--no-color must emit zero ANSI escape sequences');
 });
 

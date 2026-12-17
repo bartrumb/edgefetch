@@ -1,0 +1,13 @@
+{
+  "adapterId": "bike-index",
+  "mode": "twin",
+  "inputUrl": "https://bikeindex.org/api/v3/search?page=1&per_page=30&query=domane",
+  "expectedFetchUrl": "https://bikeindex.org/api/v3/search?page=1&per_page=30&query=domane",
+  "mockPayload": "{\"bikes\":[{\"id\":4100001,\"title\":\"2016 Trek Domane AL 1\",\"serial\":\"WTU100001X\",\"manufacturer_name\":\"Trek\",\"frame_model\":\"Domane AL 1\",\"year\":2016,\"frame_colors\":[\"Blue\"],\"stolen\":false,\"date_stolen\":null,\"stolen_location\":null,\"status\":\"with owner\",\"url\":\"https://bikeindex.org/bikes/4100001\"},{\"id\":4200002,\"title\":null,\"manufacturer_name\":\"Cannondale\",\"frame_model\":\"Synapse\",\"year\":\"2019\",\"stolen\":true,\"date_stolen\":\"1712345678\",\"stolen_location\":\"Seattle, WA\",\"url\":\"http://bikeindex.org/bikes/4200002\"},\"not-a-bike\",{},{\"id\":4200005,\"stolen\":false,\"stolen_record\":{\"latitude\":0,\"longitude\":0}},{\"id\":4100006,\"title\":\"2021 Trek Domane AL 6\",\"serial\":\"WTU100006X\",\"manufacturer_name\":\"Trek\",\"frame_model\":\"Domane AL 6\",\"year\":2021,\"frame_colors\":[\"Blue\"],\"stolen\":true,\"date_stolen\":1700518400,\"stolen_location\":\"Portland, OR 97201\",\"status\":\"stolen\",\"url\":\"https://bikeindex.org/bikes/4100006\"}]}",
+  "expectTitleIncludes": "Bike Index Search: domane",
+  "expectMarkdownIncludes": [
+    "Trek Domane AL 1",
+    "Cannondale",
+    "## Bikes"
+  ]
+}

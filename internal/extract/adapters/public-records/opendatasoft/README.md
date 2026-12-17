@@ -5,7 +5,7 @@ Universal Opendatasoft adapter: /explore/dataset/<id>/ pages and /api/explore/v2
 
 - **ID:** `opendatasoft`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `public.opendatasoft.com`, `*.opendatasoft.com`, `data.townofcary.org`, `data.jerseycitynj.gov`
@@ -20,14 +20,20 @@ Universal Opendatasoft adapter: /explore/dataset/<id>/ pages and /api/explore/v2
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `opendatasoft#twin-0` | `/api/explore/v2.1/catalog/datasets/{datasetId}/records` | `legacy/opendatasoft_records_json` ([round2FormatODSRecords](../../../round2_platforms_json.go#L417-L429)) | Migrate me: `already-expressible` — Dynamically discovers arbitrary dataset record field keys from results[]/records[] in round2FormatODSRecords; lacks fixture. |
-| `twin` | `opendatasoft#twin-1` | equals: `/api/explore/v2.1/catalog/datasets` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L295-L415)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures. |
-| `twin` | `opendatasoft#twin-2` | `/api/explore/v2.1/catalog/datasets/{datasetId}` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L295-L415)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures. |
-| `twin` | `opendatasoft#twin-3` | `/explore/dataset/{datasetId}` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L295-L415)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures. |
+| `twin` | `opendatasoft#twin-0` | `/api/explore/v2.1/catalog/datasets/{datasetId}/records` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `opendatasoft#twin-1` | equals: `/api/explore/v2.1/catalog/datasets` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `opendatasoft#twin-2` | `/api/explore/v2.1/catalog/datasets/{datasetId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `opendatasoft#twin-3` | `/explore/dataset/{datasetId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-dataset-direct.json`](./fixtures/api-dataset-direct.json)
+- [`fixtures/catalog-datasets-list.json`](./fixtures/catalog-datasets-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/records-empty.json`](./fixtures/records-empty.json)
+- [`fixtures/records-geo-only.json`](./fixtures/records-geo-only.json)
+- [`fixtures/records-many.json`](./fixtures/records-many.json)
+- [`fixtures/records-ordered.json`](./fixtures/records-ordered.json)
 
 ```bash
 npm --prefix hub run adapter:test -- opendatasoft

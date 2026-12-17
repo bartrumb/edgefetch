@@ -1,0 +1,85 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FRED Series GDP Observations",
+      "publishedTime": "9999-12-31",
+      "markdown": "# FRED Series GDP Observations\n\n- **Series ID**: `GDP`\n- **Units**: lin\n- **Window**: 1776-07-04 to 9999-12-31\n- **Observations**: 2 returned of 2\n\n## Observations\n\n| Date | Value |\n| --- | --- |\n| 2026-07-01 | 29354.321 |\n| 2026-04-01 | 29016.714 |",
+      "links": [
+        "https://fred.stlouisfed.org/series/GDP"
+      ],
+      "records": [
+        {
+          "date": "2026-07-01",
+          "realtimeEnd": "2026-10-01",
+          "realtimeStart": "2026-10-01",
+          "seriesId": "GDP",
+          "source": "fred",
+          "value": "29354.321"
+        },
+        {
+          "date": "2026-04-01",
+          "realtimeEnd": "2026-10-01",
+          "realtimeStart": "2026-10-01",
+          "seriesId": "GDP",
+          "source": "fred",
+          "value": "29016.714"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-key-missing-400",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "series-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Gross Domestic Product (GDP)",
+      "description": "View economic output, reported as the nominal value of all new goods and services produced by labor and property located in the U.S.",
+      "markdown": "# Gross Domestic Product (GDP)\n\n- **Series ID**: `GDP`\n\nView economic output, reported as the nominal value of all new goods and services produced by labor and property located in the U.S.\n\n| Period | Value |\n| --- | --- |\n| Q3 2026 | 33,056.203 |\n| Q2 2026 | 32,563.030 |\n| Q1 2026 | 31,906.274 |\n| Q4 2025 | 31,462.523 |\n| Q3 2025 | 31,180.493 |\n\nQ3 2026: 33,056.203 | Billions of Dollars, Seasonally Adjusted Annual Rate | Quarterly\n\nUpdated: Nov 25, 2026 7:57 AM CST\n\nNext Release Date: Dec 23, 2026\n\nSource: U.S. Bureau of Economic Analysis\n\nRelease: Gross Domestic Product\n\nUnits: Billions of Dollars, Seasonally Adjusted Annual Rate\n\nFrequency: Quarterly\n\nBEA Account Code: A191RC Gross domestic product (GDP), the featured measure of U.S. output, is the market value of the goods and services produced by labor and property located in the United States.For more information, see the Guide to the National Income and Product Accounts of the United States (NIPA) and the Bureau of Economic Analysis.",
+      "links": [
+        "https://fred.stlouisfed.org/series/GDP"
+      ],
+      "records": [
+        {
+          "seriesId": "GDP",
+          "source": "fred",
+          "title": "Gross Domestic Product (GDP)",
+          "url": "https://fred.stlouisfed.org/series/GDP"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

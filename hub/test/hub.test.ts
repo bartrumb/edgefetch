@@ -1,3 +1,4 @@
+import { allowAllRobots, fakeNodeFetch, withNodeRobots } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { createConnection } from 'node:net';
@@ -35,7 +36,7 @@ import {
   createMemoryHostWindowStore,
   createMemorySiteStatsStore,
   extractPrimaryHost,
-  routeFetchWithFailover,
+  routeFetchToNodes,
   runFleetPlan,
   type CooldownStore,
   type HubSocketLike,
@@ -107,7 +108,6 @@ import {
   setActiveSpanAttribute,
 } from '../src/otel.ts';
 import {
-  cloudflareOverflowFetch,
   encodeBodyForWire,
   isRobotsAllowed,
   parseOverflowRobotsTxt,
@@ -451,62 +451,42 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   engine.registerAgent(ws1b, 'site-1b', 'amd64', { publicIp: '73.14.10.20' });
   engine.registerAgent(ws2, 'site-2', 'arm64', { publicIp: '98.42.55.10' });
 
-  // Case A: Retry-After = 45s within maxSeconds = 120s -> skips site-1b (shared IP!), waits 45,000ms before site-2, then waits 45,000ms before Cloudflare overflow!
-  let cfCalledAt = 0;
-  const resA = await routeFetchWithFailover({
-    target: 'auto',
+  // Case A: Retry-After = 45s within maxSeconds = 120s -> skips site-1b (shared IP!), waits 45,000ms before site-2. When
+  // site-2 is throttled too the 429 goes back to the caller: the hub never requests the site itself.
+  const resA = await routeFetchToNodes({
     body: JSON.stringify({ maxSeconds: 120, requests: [{ id: '1', url: 'https://throttled-a.example.com/', kind: 'page' }] }),
     trace: {},
-    now: () => clock,
     callAgent: (body, trace, site) => engine.dispatchFetch(body, trace, { preferredSite: site }),
-    waitForHostWindow: (hosts, p, dl) => engine.waitForHostWindow(hosts, p, dl),
-    callContainer: async () => {
-      cfCalledAt = clock;
-      return Response.json({ results: [{ id: '1', status: 200, outcome: 'ok' }] });
-    },
   });
   assert.equal(ws1b.sent.length, 0, 'sibling node sharing rate-limited WAN IP must not be tried');
-  assert.equal(resA.headers.get('x-crawler-via'), 'agent:site-1+site-2+container');
-  assert.deepEqual(slept, [45_000, 45_000], 'must wait full 45s Retry-After before peer AND before Cloudflare overflow');
-  assert.equal(cfCalledAt, 1_700_000_090_000);
+  assert.equal(resA.headers.get('x-crawler-via'), 'agent:site-1+site-2');
+  assert.deepEqual(slept, [45_000], 'must wait the full 45s Retry-After before the peer node');
+  assert.equal(((await resA.json()) as { results: Array<{ status: number }> }).results[0]?.status, 429);
 
   // Case B: No Retry-After header -> waits DEFAULT_429_NO_HEADER_WAIT_MS (15,000ms), never 2s!
   slept.length = 0;
   retryHeader = undefined;
-  await routeFetchWithFailover({
-    target: 'auto',
+  await routeFetchToNodes({
     body: JSON.stringify({ maxSeconds: 60, requests: [{ id: '1', url: 'https://throttled-b.example.com/', kind: 'page' }] }),
     trace: {},
-    now: () => clock,
     callAgent: (body, trace, site) => engine.dispatchFetch(body, trace, { preferredSite: site }),
-    waitForHostWindow: (hosts, p, dl) => engine.waitForHostWindow(hosts, p, dl),
-    callContainer: async () => Response.json({ results: [{ id: '1', status: 200, outcome: 'ok' }] }),
   });
-  assert.deepEqual(slept, [DEFAULT_429_NO_HEADER_WAIT_MS, DEFAULT_429_NO_HEADER_WAIT_MS]);
+  assert.deepEqual(slept, [DEFAULT_429_NO_HEADER_WAIT_MS]);
 
-  // Case C: Retry-After = 300s (> maxSeconds = 60s) -> NEVER sneaks around via peer or Cloudflare! Returns 429 directly.
+  // Case C: Retry-After = 300s (> maxSeconds = 60s) -> NEVER sneaks around via a peer! Returns 429 directly.
   slept.length = 0;
   retryHeader = '300';
-  let cfSneak = false;
-  const resC = await routeFetchWithFailover({
-    target: 'auto',
+  const resC = await routeFetchToNodes({
     body: JSON.stringify({ maxSeconds: 60, requests: [{ id: '1', url: 'https://throttled-c.example.com/', kind: 'page' }] }),
     trace: {},
-    now: () => clock,
     callAgent: (body, trace, site) => engine.dispatchFetch(body, trace, { preferredSite: site }),
-    waitForHostWindow: (hosts, p, dl) => engine.waitForHostWindow(hosts, p, dl),
-    callContainer: async () => {
-      cfSneak = true;
-      return Response.json({ results: [{ id: '1', status: 200, outcome: 'ok' }] });
-    },
   });
-  assert.equal(cfSneak, false, 'must NOT bypass a 300s Retry-After via Cloudflare overflow');
   const bodyC = (await resC.json()) as { results: Array<{ status: number; retryAfter: string }> };
   assert.equal(bodyC.results[0]?.status, 429);
   assert.equal(bodyC.results[0]?.retryAfter, '300');
 
   // Case D: Follow-up calls 10s into that 300s Retry-After window (even after a Hub DO restart!) return 429 + Retry-After: 290
-  // on BOTH unpinned target='auto' AND pinned target='agent' (never 502, never dispatching to idle site-2 or Cloudflare).
+  // on BOTH unpinned target='auto' AND pinned target='agent' (never 502, never dispatching to idle site-2).
   clock += 10_000;
   const restartedEngine = new AgentHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
@@ -520,38 +500,23 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   });
   const ws2SentBefore = ws2.sent.length;
 
-  const pinnedRes = await routeFetchWithFailover({
-    target: 'agent',
+  const pinnedRes = await routeFetchToNodes({
     site: 'site-2',
     body: JSON.stringify({ maxSeconds: 60, requests: [{ id: '2', url: 'https://throttled-c.example.com/page-2', kind: 'page' }] }),
     trace: {},
-    now: () => clock,
     callAgent: (body, trace, site) => restartedEngine.dispatchFetch(body, trace, { preferredSite: site }),
-    waitForHostWindow: (hosts, p, dl) => restartedEngine.waitForHostWindow(hosts, p, dl),
-    callContainer: async () => {
-      cfSneak = true;
-      return Response.json({ results: [{ id: '2', status: 200, outcome: 'ok' }] });
-    },
   });
   assert.equal(pinnedRes.status, 429, 'pinned target=agent must return 429 instead of 502 when Retry-After exceeds budget');
   assert.equal(pinnedRes.headers.get('retry-after'), '290');
   assert.equal(ws2.sent.length, ws2SentBefore, 'idle peer must not be dispatched during active Retry-After');
 
-  const autoRes = await routeFetchWithFailover({
-    target: 'auto',
+  const autoRes = await routeFetchToNodes({
     body: JSON.stringify({ maxSeconds: 60, requests: [{ id: '3', url: 'https://throttled-c.example.com/page-3', kind: 'page' }] }),
     trace: {},
-    now: () => clock,
     callAgent: (body, trace, site) => restartedEngine.dispatchFetch(body, trace, { preferredSite: site }),
-    waitForHostWindow: (hosts, p, dl) => restartedEngine.waitForHostWindow(hosts, p, dl),
-    callContainer: async () => {
-      cfSneak = true;
-      return Response.json({ results: [{ id: '3', status: 200, outcome: 'ok' }] });
-    },
   });
   assert.equal(autoRes.status, 429);
   assert.equal(autoRes.headers.get('retry-after'), '290');
-  assert.equal(cfSneak, false);
   assert.equal(ws2.sent.length, ws2SentBefore);
 });
 
@@ -612,7 +577,7 @@ test('MCP cross-language contract emits respectRobots matching Go FetchCall wire
   assert.equal('robots' in sent.options, false);
 });
 
-test('H-S4 & A4/A5: cloudflareOverflowFetch enforces manual redirects + per-hop robots + URL policy + BOM/percent-encoding + robots_required', async () => {
+test('H-S4 & A4/A5: fakeNodeFetch enforces manual redirects + per-hop robots + URL policy + BOM/percent-encoding + robots_required', async () => {
   // 1. BOM + percent-encoding + exact product token in overflow robots parser.
   const bomEntry = parseOverflowRobotsTxt('\uFEFFUser-agent: *\nDisallow: /\n', 'EdgeFetch/1.0');
   assert.equal(isRobotsAllowed(bomEntry, '/x'), false);
@@ -655,7 +620,7 @@ test('H-S4 & A4/A5: cloudflareOverflowFetch enforces manual redirects + per-hop 
     return new Response('ok', { status: 200, headers: { 'content-type': 'text/html' } });
   };
 
-  const res = await cloudflareOverflowFetch(
+  const res = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 10,
       options: { includeBody: true, pauseMs: 1 },
@@ -1014,7 +979,7 @@ test('H-S1, H-S2, H-S3, H-S5: OAuth registration/redirect/scope/replay/lockout s
   });
   assert.deepEqual(
     authorizeAgent(spoofReq, { AGENT_TOKENS: JSON.stringify({ 'site-1': site1Tok }), AGENT_TOKEN: sharedTok }),
-    { ok: false },
+    { ok: false, reason: 'shared_token_site_reserved' },
     'H-S5: shared AGENT_TOKEN must not claim a siteId configured in AGENT_TOKENS',
   );
 
@@ -1033,26 +998,13 @@ test('H-S1, H-S2, H-S3, H-S5: OAuth registration/redirect/scope/replay/lockout s
 });
 
 test('H4, H5, H6, A11: DO reset handling, bounded per-host lock queue deadline, attachment re-read on mid-job hello, and MCP json/text kinds', async () => {
-  // 1. H4: routeFetchWithFailover catches DO reset from callAgent (falls over on auto, returns 503 hub_unavailable on agent).
-  const autoFallbackRes = await routeFetchWithFailover({
-    target: 'auto',
+  // 1. H4: routeFetchToNodes turns a DO reset during dispatch into a clean 503.
+  const agentResetRes = await routeFetchToNodes({
     body: JSON.stringify({ maxSeconds: 60, requests: [{ id: '1', url: 'https://t.example.com/', kind: 'page' }] }),
     trace: {},
     callAgent: async () => {
       throw new Error('Durable Object reset because its code was updated');
     },
-    callContainer: async () => Response.json({ results: [{ id: '1', status: 200, outcome: 'ok' }] }),
-  });
-  assert.equal(autoFallbackRes.status, 200, 'H4: auto target must fall over to container when DO stub throws');
-
-  const agentResetRes = await routeFetchWithFailover({
-    target: 'agent',
-    body: JSON.stringify({ maxSeconds: 60, requests: [{ id: '1', url: 'https://t.example.com/', kind: 'page' }] }),
-    trace: {},
-    callAgent: async () => {
-      throw new Error('Durable Object reset because its code was updated');
-    },
-    callContainer: async () => Response.json({ results: [] }),
   });
   assert.equal(agentResetRes.status, 503);
   const agentResetBody = (await agentResetRes.json()) as { error: string };
@@ -1617,7 +1569,7 @@ test('V2-9: Worker Hub serves /health, /admin, /v1/capabilities, and /mcp over n
     );
     assert.equal(mcpTools.status, 200);
     const mcpJson = (await mcpTools.json()) as { result: { tools: Array<{ name: string }> } };
-    assert.equal(mcpJson.result.tools.length, 19);
+    assert.equal(mcpJson.result.tools.length, 20);
   } finally {
     coord.close();
     metaDb.close();
@@ -2757,9 +2709,9 @@ test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardr
   assert.equal(botDoc.policies.antiBotChallenges, 'halt-immediately-never-bypass');
   assert.deepEqual(botDoc.webBotAuth.activeKeyIds, [kp.kid]);
 
-  // Verify `cloudflareOverflowFetch` attaches valid RFC 9421 signatures on outbound origin requests!
+  // Verify `fakeNodeFetch` attaches valid RFC 9421 signatures on outbound origin requests!
   let capturedOriginReq: Request | null = null;
-  const overflowSignedRes = await cloudflareOverflowFetch(
+  const overflowSignedRes = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 10,
       options: { includeBody: true, respectRobots: true },
@@ -3243,7 +3195,7 @@ test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardr
       fetchFn: v24Fetch,
     });
     const caps = await sdk.capabilities();
-    assert.equal(caps.version, '2.8.44');
+    assert.equal(caps.version, '2.8.70');
     assert.equal((caps.capabilities as { webBotAuth: boolean }).webBotAuth, true);
     const hostsOut = await sdk.hosts(25);
     assert.equal(hostsOut.ok, true);
@@ -3399,14 +3351,13 @@ test('V2-14: v2.4.1 Next.js App Router RSC Hydration + Ethical Crawl4AI & Firecr
   // 3. Rescue `503 fat_agent_required` (Lite-only fleet) via self-hosted Crawl4AI after verifying `/robots.txt` allows the URL!
   const fallbackCalls: string[] = [];
   let crawl4AiShouldFail = false;
-  let robotsDisallowSpa = false;
 
   const mockSpaFetch: typeof fetch = async (input, init) => {
     const reqUrl = input instanceof Request ? input.url : String(input);
     fallbackCalls.push(reqUrl);
     if (reqUrl.endsWith('/robots.txt')) {
       return new Response(
-        robotsDisallowSpa ? 'User-agent: *\nDisallow: /private-spa\n' : 'User-agent: *\nAllow: /\n',
+        'User-agent: *\nAllow: /\n',
         { status: 200, headers: { 'content-type': 'text/plain' } },
       );
     }
@@ -3461,20 +3412,18 @@ test('V2-14: v2.4.1 Next.js App Router RSC Hydration + Ethical Crawl4AI & Firecr
   const liteFleetRescue = await executeScrapeCall({
     payload: { url: 'https://heavy-spa.example.com/dashboard', renderMode: 'always', discoverLlmsTxt: false },
     env: spaEnv,
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 503,
       via: 'hub',
       bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'No browser-v1 agent connected' }),
-    }),
+    })),
   });
   assert.equal(liteFleetRescue.status, 200);
   assert.equal(liteFleetRescue.via, 'fallback:crawl4ai');
   assert.equal(liteFleetRescue.body.renderedVia, 'crawl4ai');
   assert.match(String(liteFleetRescue.body.markdown), /recovered cleanly via self-hosted Crawl4AI/);
-  assert.deepEqual(fallbackCalls, [
-    'https://heavy-spa.example.com/robots.txt',
-    'http://crawl4ai.internal:11235/crawl',
-  ]);
+  // robots.txt is read by a node, so the hub only talks to Crawl4AI.
+  assert.deepEqual(fallbackCalls, ['http://crawl4ai.internal:11235/crawl']);
 
   // Case B: Thin `200 OK` `<script>` SPA shell (`< 50` words) when Crawl4AI is down -> cascades automatically to Firecrawl!
   fallbackCalls.length = 0;
@@ -3509,11 +3458,11 @@ test('V2-14: v2.4.1 Next.js App Router RSC Hydration + Ethical Crawl4AI & Firecr
   const extractSpaRescue = await executeExtractCall({
     payload: { urls: ['https://heavy-spa.example.com/dashboard'], query: 'WebGL Shadow DOM', renderMode: 'always' },
     env: spaEnv,
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 503,
       via: 'hub',
       bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'No browser-v1 agent connected' }),
-    }),
+    })),
   });
   assert.equal(extractSpaRescue.status, 200);
   assert.equal(extractSpaRescue.via, 'fallback:crawl4ai');
@@ -3522,19 +3471,17 @@ test('V2-14: v2.4.1 Next.js App Router RSC Hydration + Ethical Crawl4AI & Firecr
 
   // 4. STRICT ETHICAL GUARDRAILS: Crawl4AI & Firecrawl MUST NEVER be called on `robots.txt` blocks, `403`, `429`, WAF challenges, or login walls!
   fallbackCalls.length = 0;
-  robotsDisallowSpa = true;
   const robotsPrecheckBlocked = await executeScrapeCall({
     payload: { url: 'https://heavy-spa.example.com/private-spa', renderMode: 'always', discoverLlmsTxt: false },
     env: spaEnv,
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 503,
       via: 'hub',
       bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'No browser-v1 agent connected' }),
-    }),
+    }), { status: 200, outcome: 'ok', contentType: 'text/plain', body: 'User-agent: *\nDisallow: /private-spa\n' }),
   });
   assert.equal(robotsPrecheckBlocked.status, 503);
-  assert.deepEqual(fallbackCalls, ['https://heavy-spa.example.com/robots.txt'], 'Disallowed robots.txt must halt before calling Crawl4AI or Firecrawl!');
-  robotsDisallowSpa = false;
+  assert.deepEqual(fallbackCalls, [], 'Disallowed robots.txt must halt before calling Crawl4AI or Firecrawl!');
 
   fallbackCalls.length = 0;
   for (const unethicalCase of [
@@ -3740,7 +3687,7 @@ test('M1-A RequestTracer: ALS concurrency, explicit traceCtx fallback, nested sp
   assert.equal(injectTraceHeaders(fakeWsResponse, t1), fakeWsResponse);
 });
 
-test('M1-A Hub HTTP root trace headers, route spans, 15 MCP tool spans, OAuth/Admin zero-leak audit spans, & bot_auth.signed via SAFE_FETCH', async () => {
+test('M1-A Hub HTTP root trace headers, route spans, 15 MCP tool spans, OAuth/Admin zero-leak audit spans via SAFE_FETCH', async () => {
   const callerToken = 'm1a-caller-canary-secret-0123456789abcdef';
   const botKeys = await generateBotAuthKeyPair();
   const oauth = createMemoryOAuthStore();
@@ -4032,7 +3979,7 @@ test('M1-A Hub HTTP root trace headers, route spans, 15 MCP tool spans, OAuth/Ad
     assert.match(res503.headers.get('traceparent') ?? '', /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
     await drainWaitUntil();
 
-    // C. bot_auth.signed + env.SAFE_FETCH on container & partial-429 agent+container + msg.traceparent match
+    // C. target=container is an alias of auto (a node answers), a throttled node reply is passed on + msg.traceparent match
     otlpBatches.length = 0;
     capturedWsTraces.length = 0;
     const containerTrace = '00-66666666666666666666666666666666-1234567890abcdef-01';
@@ -4056,9 +4003,9 @@ test('M1-A Hub HTTP root trace headers, route spans, 15 MCP tool spans, OAuth/Ad
     const dispatchSpanContainer = otlpBatches.flatMap((b) => b.spans).find((s) => s.name === 'edgefetch.dispatch');
     assert.ok(dispatchSpanContainer);
     assert.equal(dispatchSpanContainer.traceId, '66666666666666666666666666666666');
-    assert.equal(spanAttr(dispatchSpanContainer, 'bot_auth.signed'), true);
+    assert.equal(containerRes.headers.get('x-crawler-via'), 'agent:site-a');
 
-    // Partial-429 failover path (agent:site-a+container)
+    // A 429 from the only node goes back to the caller
     otlpBatches.length = 0;
     capturedWsTraces.length = 0;
     forcePartial429Failover = true;
@@ -4077,11 +4024,10 @@ test('M1-A Hub HTTP root trace headers, route spans, 15 MCP tool spans, OAuth/Ad
     );
     forcePartial429Failover = false;
     assert.equal(partialRes.status, 200);
-    assert.equal(partialRes.headers.get('x-crawler-via'), 'agent:site-a+container');
+    assert.equal(partialRes.headers.get('x-crawler-via'), 'agent:site-a');
     await drainWaitUntil();
     const partialDispatch = otlpBatches.flatMap((b) => b.spans).find((s) => s.name === 'edgefetch.dispatch');
     assert.ok(partialDispatch);
-    assert.equal(spanAttr(partialDispatch, 'bot_auth.signed'), true);
     assert.equal(capturedWsTraces.length, 1);
     assert.equal(
       capturedWsTraces[0]!.traceparent,
@@ -5168,8 +5114,6 @@ test('M1-B Search providers, Agent SSE/async/no-ctx waitUntil, Jobs, Catalog, Ma
     WEBHOOK_SECRET: webhookSecret,
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
     OTEL_SERVICE_NAME: 'edgefetch-hub-m1b-orch',
-    // ATS boards in this suite are mocked on the node (agent) path only; keep jobs off the edge route.
-    JOBS_EDGE_ATS_FETCH: 'off',
     SAFE_FETCH: mockSafeFetch,
     SAFE_PUBLIC_FETCH: mockPublicFetch,
     META: metaDb as unknown as D1Database,
@@ -10208,11 +10152,11 @@ test('M1-C-R2 Batch 4: src/scrape.ts runPdfOcrFallback, executeScrapeCall & exec
     const pay402 = await executeScrapeCall({
       payload: { url: 'https://news.example.com/paywall', discoverLlmsTxt: false },
       env: {},
-      executeHubFetch: async () => ({
+      executeHubFetch: withNodeRobots(async () => ({
         status: 200,
         via: 'cf',
         bodyText: JSON.stringify({ results: [{ outcome: 'payment_required', status: 402, problem: 'Payment required' }] }),
-      }),
+      })),
     });
     assert.equal(pay402.status, 402);
 
@@ -11750,6 +11694,7 @@ test('M1-C-R3 Group 1: src/mcp.ts batch scope enforcement & helpers, src/storage
       'fetch_url',
       'fetch_batch',
       'read_artifact',
+      'search_artifact',
       'scrape',
       'extract',
       'search_collection',
@@ -12871,6 +12816,7 @@ test('M1-C-R3 Group 4: src/oauth.ts, src/otel.ts, src/admin.ts, src/auth.ts, src
       url: 'https://spa.example.com',
       mode: 'firecrawl',
       robotsAlreadyVerified: false,
+      robotsFetchFn: allowAllRobots,
       env: {
         CRAWL4AI_API_URL: 'https://c4.example.com',
         SPA_FALLBACK_FETCH: async (u) => {
@@ -13060,6 +13006,7 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
     const prefix = m[1]!;
     if (prefix === '/v1/artifacts/') {
       discoveredV1Routes.add('/v1/artifacts/{blobSha256}');
+      if (indexSrc.includes("artifactPath.endsWith('/search')")) discoveredV1Routes.add('/v1/artifacts/{blobSha256}/search');
     } else {
       discoveredV1Routes.add(`${prefix}{id}`);
     }
@@ -13083,9 +13030,9 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
     );
   }
 
-  // Also verify zero-drift sharing with all 19 canonical MCP tool schemas
+  // Also verify zero-drift sharing with all 20 canonical MCP tool schemas
   const canonicalTools = buildCanonicalMcpToolSchemas();
-  assert.equal(canonicalTools.length, 19);
+  assert.equal(canonicalTools.length, 20);
   assert.deepEqual(components.schemas.ScrapeRequest, MCP_TOOL_SCHEMAS.scrape);
   assert.deepEqual(components.schemas.ExtractRequest, MCP_TOOL_SCHEMAS.extract);
   assert.deepEqual(components.schemas.InteractRequest, MCP_TOOL_SCHEMAS.interact);
@@ -13393,9 +13340,9 @@ test('Bug A1 & Bug A3: key-auth twin upstream 5xx maps to 502 while preserving 4
     searchDb.close();
   }
 
-  // blockCrossOriginRedirects: cloudflareOverflowFetch must NOT follow cross-origin 302 when enabled
+  // blockCrossOriginRedirects: fakeNodeFetch must NOT follow cross-origin 302 when enabled
   const seenRedirectHosts: string[] = [];
-  const blockRedirRes = await cloudflareOverflowFetch(
+  const blockRedirRes = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 10,
       options: { includeBody: true, respectRobots: true },
@@ -13565,7 +13512,7 @@ test('M6 P1 R2: /v1/extract 5xx->502, private non-twin soft_404/login_wall FTS5 
     if (parsed.requests?.[0]) {
       seenRequestFlags.push(parsed.requests[0].blockCrossOriginRedirects === true);
     }
-    const resp = await cloudflareOverflowFetch(body, 'EdgeFetchTestBot/1.0', 'hub.example.com', {
+    const resp = await fakeNodeFetch(body, 'EdgeFetchTestBot/1.0', 'hub.example.com', {
       useSharedRobotsCache: false,
       fetchFn: async (input) => {
         const u = new URL(String(input));
@@ -14109,7 +14056,7 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
   const cur = makeFakeSocket(['site:site-new']);
   sockets.push(cur);
-  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.8.44' });
+  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.8.70' });
   const pending = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
   const msg = lastRelay(cur)!;
@@ -14125,7 +14072,7 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   // A busy node is skipped for the next one.
   const cur2 = makeFakeSocket(['site:site-new2']);
   sockets.push(cur2);
-  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.8.44' });
+  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.8.70' });
   const busy = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
   const p2 = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
@@ -14199,7 +14146,7 @@ test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects an
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, arch, { version: '2.8.44', publicIp });
+    engine.registerAgent(ws, siteId, arch, { version: '2.8.70', publicIp });
     return ws;
   };
 
@@ -14291,7 +14238,7 @@ test('node processing: relayToNode distributes evenly across 3 nodes across DO h
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, arch, { version: '2.8.44', publicIp });
+    engine.registerAgent(ws, siteId, arch, { version: '2.8.70', publicIp });
     return ws;
   };
 
@@ -14383,7 +14330,7 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
       }
     });
     sockets.push(ws);
-    const att = engine.registerAgent(ws, c.siteId, 'amd64', { version: '2.8.44', publicIp: c.publicIp });
+    const att = engine.registerAgent(ws, c.siteId, 'amd64', { version: '2.8.70', publicIp: c.publicIp });
     ws.serializeAttachment({ ...att, connectedAt: c.connectedAt, lastJobAt: c.lastJobAt });
   }
   const triedOrder: string[] = [];

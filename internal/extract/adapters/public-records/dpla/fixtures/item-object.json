@@ -1,0 +1,13 @@
+{
+  "adapterId": "dpla",
+  "mode": "twin",
+  "inputUrl": "https://api.dp.la/v2/items/c3e08f4945e5b7d26386942a4a7f24a2",
+  "expectedFetchUrl": "https://api.dp.la/v2/items/c3e08f4945e5b7d26386942a4a7f24a2",
+  "mockPayload": "{\"id\":\"c3e08f4945e5b7d26386942a4a7f24a2\",\"isShownAt\":\"https://collections.example.org/item/root\",\"dataProvider\":\"Root Library\",\"sourceResource\":{\"title\":[\"Root object title\"],\"creator\":\"Solo Creator\",\"description\":\"Root description text.\"}}",
+  "expectTitleIncludes": "Root object title",
+  "expectMarkdownIncludes": [
+    "Root description text.",
+    "Solo Creator"
+  ],
+  "negativeCases": []
+}

@@ -5,7 +5,7 @@ HTML extractor for U.S. House Office of the Law Revision Counsel United States C
 
 - **ID:** `uscode-house`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `uscode.house.gov`
 
@@ -19,11 +19,14 @@ HTML extractor for U.S. House Office of the Law Revision Counsel United States C
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `uscode-house` | prefix: `/us/usc/` \| equals: `/browse.html` \| prefix: `/browse-tree/` \| equals: `/view.xhtml` | `legacy/uscode_house_html` ([wave2cLawRunUscodeHouseHTML](../../../wave2c_law.go#L3120-L3228)) | Migrate me: `needs-primitive:html-select-all` — Dispatches between browse.html <details class="tree-title"> hierarchy and OLRC statutory sections with editorial note blocks. |
+| `html` | `uscode-house` | prefix: `/us/usc/` \| equals: `/browse.html` \| prefix: `/browse-tree/` \| equals: `/view.xhtml` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/browse.json`](./fixtures/browse.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/service-notice-banner.json`](./fixtures/service-notice-banner.json)
+- [`fixtures/temporary-site-section.json`](./fixtures/temporary-site-section.json)
 
 ```bash
 npm --prefix hub run adapter:test -- uscode-house

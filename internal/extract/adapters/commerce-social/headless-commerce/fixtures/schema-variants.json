@@ -1,0 +1,12 @@
+{
+  "adapterId": "headless-commerce",
+  "mode": "html",
+  "inputUrl": "https://shop.lumo-outdoor.example/p/lumo-day-pack",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Day Pack</title><script src=\"https://cdn.contentful.example/commercetools.js\"></script><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"Product\", \"name\": \"Lumo Day Pack\", \"sku\": \"LU-DP\", \"mpn\": \"DP-22\", \"color\": \"Moss\", \"category\": \"Bags\", \"brand\": {\"@type\": \"Brand\", \"name\": \"Lumo & Sons\"}, \"description\": \"Twenty litres, two pockets.\", \"aggregateRating\": {\"@type\": \"AggregateRating\", \"ratingValue\": \"4.6\", \"reviewCount\": \"31\"}, \"offers\": [{\"@type\": \"Offer\", \"name\": \"Moss\", \"sku\": \"LU-DP-MO\", \"price\": \"79.00\", \"priceCurrency\": \"EUR\", \"availability\": \"https://schema.org/InStock\"}, {\"@type\": \"Offer\", \"name\": \"Sand\", \"sku\": \"LU-DP-SA\", \"price\": \"82.00\", \"priceCurrency\": \"EUR\", \"availability\": \"https://schema.org/OutOfStock\"}]}</script></head><body><main><h1>Lumo Day Pack</h1></main></body></html>",
+  "expectTitleIncludes": "Lumo Day Pack",
+  "expectMarkdownIncludes": [
+    "79.00",
+    "LU-DP",
+    "Lumo & Sons"
+  ]
+}

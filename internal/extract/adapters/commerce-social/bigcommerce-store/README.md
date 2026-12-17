@@ -19,12 +19,14 @@ Extracts BigCommerce Stencil BCData, JSON-LD, Microdata, cart-form options, prod
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bigcommerce-store` | equals: `/xmlsitemap.php` | `legacy/bigcommerce_sitemap` ([FormatBigCommerceXMLSitemap](../../../../catalog/bigcommerce.go#L739-L851)) | Migrate me: `needs-primitive:parse-json-in-string` — Multi-platform BigCommerce XML sitemap discovery engine in bigcommerce.go (and lacks twin fixture). |
-| `html` | `bigcommerce-store` | `*` | `legacy/bigcommerce_html` ([ExtractBigCommerceHTML](../../../../catalog/bigcommerce.go#L83-L718)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal BigCommerce Stencil HTML engine with BCData hydration and variant pricing. |
+| `twin` | `bigcommerce-store` | equals: `/xmlsitemap.php` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `html` | `bigcommerce-store` | `*` | `legacy/bigcommerce_html` ([ExtractBigCommerceHTML](../../../../catalog/bigcommerce.go#L82-L717)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal BigCommerce Stencil HTML engine with BCData hydration and variant pricing. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/sitemap-index.json`](./fixtures/sitemap-index.json)
+- [`fixtures/sitemap.json`](./fixtures/sitemap.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bigcommerce-store

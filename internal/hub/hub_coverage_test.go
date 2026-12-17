@@ -24,6 +24,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -721,15 +722,16 @@ func TestHubArtifactPutEvictionHydrationAndReplyErrors(t *testing.T) {
 	// 4. completePending edge cases: missing job, session jobsErr++, invalid URL, OutcomeStop cooldown clearing affinity, full doneCh
 	s.completePending("no_such_job", "n", "site-1", jobOutcome{})
 
-	sess := &agentSession{siteID: "site-1", busy: true}
-	jErr := &pendingJob{jobID: "job_cp_err", jobNonce: "ncp", siteID: "site-1", session: sess, doneCh: make(chan jobOutcome, 1)}
+	slot := &agent.JobShape{}
+	sess := &agentSession{siteID: "site-1", running: []*agent.JobShape{slot}}
+	jErr := &pendingJob{jobID: "job_cp_err", jobNonce: "ncp", siteID: "site-1", session: sess, slot: slot, doneCh: make(chan jobOutcome, 1)}
 	s.mu.Lock()
 	s.pending[jErr.jobID] = jErr
 	s.affinities["bad-cd.example"] = affinityEntry{siteID: "site-1", expiresAt: time.Now().Add(time.Minute)}
 	s.mu.Unlock()
 	s.completePending(jErr.jobID, jErr.jobNonce, "site-1", jobOutcome{err: errors.New("boom")})
-	if sess.jobsErr != 1 || sess.busy {
-		t.Fatalf("expected jobsErr=1 and busy=false, got jobsErr=%d busy=%v", sess.jobsErr, sess.busy)
+	if sess.jobsErr != 1 || len(sess.running) != 0 {
+		t.Fatalf("expected jobsErr=1 and a free slot, got jobsErr=%d running=%d", sess.jobsErr, len(sess.running))
 	}
 
 	jStop := &pendingJob{jobID: "job_cp_stop", jobNonce: "ncps", siteID: "site-1", doneCh: make(chan jobOutcome, 1)}
@@ -826,43 +828,35 @@ func TestHubPickAgentCapabilitiesLRUStickyAndCooldowns(t *testing.T) {
 	s.mu.Unlock()
 
 	// Render request on cool.example: site-http lacks browser-v1, site-br-new cooled down, site-br-old expired cooldown cleaned & picked!
-	picked := s.pickAgent("cool.example", "", true, map[string]bool{})
+	picked, pickedSlot := s.pickAgent(agent.JobShape{}, "cool.example", "", true, map[string]bool{})
 	if picked == nil || picked.siteID != "site-br-old" {
 		t.Fatalf("expected site-br-old picked, got %+v", picked)
 	}
-	picked.mu.Lock()
-	picked.busy = false
-	picked.mu.Unlock()
+	picked.release(pickedSlot)
 
 	// LRU picks site-br-old over site-br-new for render on fresh.example
-	lru := s.pickAgent("fresh.example", "", true, map[string]bool{})
+	lru, lruSlot := s.pickAgent(agent.JobShape{}, "fresh.example", "", true, map[string]bool{})
 	if lru == nil || lru.siteID != "site-br-old" {
 		t.Fatalf("expected LRU site-br-old, got %+v", lru)
 	}
-	lru.mu.Lock()
-	lru.busy = false
-	lru.mu.Unlock()
+	lru.release(lruSlot)
 
 	// Sticky affinity picks site-br-new for sticky.example
-	sticky := s.pickAgent("sticky.example", "", false, map[string]bool{})
+	sticky, stickySlot := s.pickAgent(agent.JobShape{}, "sticky.example", "", false, map[string]bool{})
 	if sticky == nil || sticky.siteID != "site-br-new" {
 		t.Fatalf("expected sticky site-br-new, got %+v", sticky)
 	}
-	sticky.mu.Lock()
-	sticky.busy = false
-	sticky.mu.Unlock()
+	sticky.release(stickySlot)
 
 	// Expired affinity cleaned up when preferredSite == ""
-	expPicked := s.pickAgent("expired.example", "", false, map[string]bool{})
+	expPicked, expPickedSlot := s.pickAgent(agent.JobShape{}, "expired.example", "", false, map[string]bool{})
 	if expPicked == nil {
 		t.Fatal("expected agent picked for expired.example")
 	}
-	expPicked.mu.Lock()
-	expPicked.busy = false
-	expPicked.mu.Unlock()
+	expPicked.release(expPickedSlot)
 
 	// preferredSite skips mismatches
-	pref := s.pickAgent("expired.example", "site-br-old", false, map[string]bool{})
+	pref, _ := s.pickAgent(agent.JobShape{}, "expired.example", "site-br-old", false, map[string]bool{})
 	if pref == nil || pref.siteID != "site-br-old" {
 		t.Fatalf("expected preferredSite site-br-old, got %+v", pref)
 	}
@@ -964,7 +958,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		t.Fatalf("expected expired peer cooldown cleanup & peer success, got via=%q err=%v", viaCooldownExpired, errCooldownExpired)
 	}
 
-	// Connect 2 agents over WS: agent-1 returns OutcomeChallenge -> fails over to agent-2!
+	// Connect 2 agents over WS: agent-1 returns Stop -> fails over to agent-2. A challenge stays with agent-1.
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/agent/ws"
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -1010,12 +1004,14 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		}
 	}
 
-	var mode atomic.Int32 // 0: challenge->ok failover, 1: stop->peer, 2: stop->lastAgentReply, 3: timeout
+	var mode atomic.Int32 // 4: challenge is final, 0: stop->ok failover, 1: stop->peer, 2: stop->lastAgentReply, 3: timeout
 	c1 := dialAgent("site-1", func(jid, jn string) {
 		switch mode.Load() {
-		case 0:
+		case 4:
 			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeChallenge}}})
-		case 1, 2:
+		case 5: // a node older than the hub reports the challenge page as a rate limit
+			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Status: 429, Outcome: classify.OutcomeRateLimited, Body: browserCheckPage}}})
+		case 0, 1, 2:
 			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeStop}}})
 		case 3:
 			// do not reply -> dispatchToSession times out!
@@ -1023,9 +1019,11 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	})
 	defer c1.CloseNow()
 
+	var site2Jobs atomic.Int32
 	c2 := dialAgent("site-2", func(jid, jn string) {
+		site2Jobs.Add(1)
 		switch mode.Load() {
-		case 0:
+		case 0, 4, 5:
 			sendAgentReply("site-2", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Status: 200, Outcome: classify.OutcomeOK, Markdown: "failover-ok"}}})
 		case 1, 2:
 			sendAgentReply("site-2", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeStop}}})
@@ -1041,7 +1039,27 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	// Case 0: site-1 returns Challenge -> automatic failover to site-2
+	// Cases 4 and 5: a challenge is final. No other agent and no peer hub is asked, even when the node did not name it.
+	for _, m := range []int32{4, 5} {
+		s.mu.Lock()
+		s.affinities["ex.example"] = affinityEntry{siteID: "site-1", expiresAt: time.Now().Add(time.Minute)}
+		s.mu.Unlock()
+		mode.Store(m)
+		peerAccepts.Store(true)
+		repC, viaC, _, errC := s.DispatchOrFallback(ctx, crawl.FetchCall{
+			MaxSeconds: 5,
+			Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
+		}, "auto", "", nil)
+		if errC != nil || viaC != "agent:site-1" || len(repC.Results) != 1 || repC.Results[0].Outcome != classify.OutcomeChallenge || site2Jobs.Load() != 0 {
+			t.Fatalf("mode %d: a challenge must be final, got via=%q rep=%+v site2Jobs=%d err=%v", m, viaC, repC, site2Jobs.Load(), errC)
+		}
+		s.mu.Lock()
+		s.cooldowns = map[string]time.Time{}
+		s.mu.Unlock()
+	}
+	mode.Store(0)
+
+	// Case 0: site-1 returns Stop -> automatic failover to site-2
 	rep0, via0, _, err0 := s.DispatchOrFallback(ctx, crawl.FetchCall{
 		MaxSeconds: 5,
 		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
@@ -1088,7 +1106,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	// Make site-1 idle & hit DispatchTimeout (80ms)
 	if sess1 := s.agents["site-1"]; sess1 != nil {
 		sess1.mu.Lock()
-		sess1.busy = false
+		sess1.running = nil
 		sess1.mu.Unlock()
 	}
 	s.mu.Unlock()
@@ -1104,7 +1122,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 
 	// Direct dispatchToSession write error on closed conn + non-preferred DispatchOrFallback write error
 	closedSess := &agentSession{siteID: "site-closed", conn: c2}
-	if _, wErr := s.dispatchToSession(ctx, closedSess, crawl.FetchCall{
+	if _, wErr := s.dispatchToSession(ctx, closedSess, &agent.JobShape{}, crawl.FetchCall{
 		MaxSeconds: 1,
 		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
 	}, nil); wErr == nil {
@@ -1126,7 +1144,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	s.mu.Lock()
 	if sess2 := s.agents["site-2"]; sess2 != nil {
 		sess2.mu.Lock()
-		sess2.busy = false
+		sess2.running = nil
 		sess2.mu.Unlock()
 	}
 	s.mu.Unlock()

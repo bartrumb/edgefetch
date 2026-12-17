@@ -1,0 +1,20 @@
+{
+  "adapterId": "runsignup",
+  "mode": "twin",
+  "inputUrl": "https://runsignup.com/Rest/races?events=T",
+  "expectedFetchUrl": "https://runsignup.com/Rest/races?events=T&format=json",
+  "mockPayload": "{\"races\":[{\"race\":{\"race_id\":68640,\"name\":\"Bacon & Bubbles 5K or 1 Mile\",\"url\":\"https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\",\"last_date\":\"06/13/2026\",\"next_date\":\"06/12/2027\",\"is_registration_open\":\"T\",\"address\":{\"city\":\"Port Huron\",\"state\":\"MI\",\"zipcode\":\"48060\"},\"description\":\"<p>Riverfront 5K and 1 Mile walk.</p>\",\"events\":[{\"event_id\":1,\"name\":\"5K Run\",\"distance\":\"5K\",\"start_time\":\"06/12/2027 09:00\"}]}},{\"race\":{\"race_id\":70001,\"name\":\"Blue Water Half Marathon\",\"url\":\"https://runsignup.com/Race/MI/PortHuron/BlueWaterHalf\",\"next_date\":\"09/20/2027\",\"is_registration_open\":\"T\",\"address\":{\"city\":\"Port Huron\",\"state\":\"MI\"}}}]}",
+  "expectTitleIncludes": "RunSignup Races (2)",
+  "expectMarkdownIncludes": [
+    "Bacon & Bubbles 5K or 1 Mile",
+    "Blue Water Half Marathon",
+    "2027-09-20"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"error_code\":404,\"error_msg\":\"Not found\"}}"
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+[
+  {
+    "fixture": "business-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Gary Danko",
+      "markdown": "# Gary Danko\n\n- **Yelp ID**: `gary-danko-san-francisco`\n- **Rating**: 4.5 (5492 reviews)\n- **Price**: $$$$\n- **Categories**: American (New), French\n- **Address**: 800 N Point St, San Francisco, CA, 94109\n- **Phone**: +14157492060\n- **Status**: Open",
+      "links": [
+        "https://www.yelp.com/biz/gary-danko-san-francisco",
+        "https://api.yelp.com/v3/businesses/gary-danko-san-francisco"
+      ],
+      "records": [
+        {
+          "address": "800 N Point St, San Francisco, CA, 94109",
+          "alias": "gary-danko-san-francisco",
+          "categories": "American (New), French",
+          "city": "San Francisco",
+          "id": "gary-danko-san-francisco",
+          "isClosed": false,
+          "name": "Gary Danko",
+          "phone": "+14157492060",
+          "postalCode": "94109",
+          "price": "$$$$",
+          "rating": 4.5,
+          "reviewCount": 5492,
+          "source": "yelp-fusion",
+          "state": "CA",
+          "url": "https://www.yelp.com/biz/gary-danko-san-francisco"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "business-reviews.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Yelp Business Reviews (2 of 18)",
+      "markdown": "# Yelp Business Reviews (2 of 18)\n\n| Author | Rating | Created | Excerpt |\n| --- | --- | --- | --- |\n| Claire H. | 5.0 | 2026-11-18 20:14:33 | Tasting menu and cheese cart service remain unmatched. |\n| Devon M. | 4.0 | 2026-11-10 19:05:10 | Seared scallops and Sonoma pinot pairing were highlights. |",
+      "links": [
+        "https://www.yelp.com/biz/gary-danko-san-francisco?hrid=rev-101"
+      ],
+      "records": [
+        {
+          "author": "Claire H.",
+          "createdAt": "2026-11-18 20:14:33",
+          "id": "rev-101",
+          "rating": 5,
+          "source": "yelp-fusion",
+          "text": "Tasting menu and cheese cart service remain unmatched.",
+          "url": "https://www.yelp.com/biz/gary-danko-san-francisco?hrid=rev-101"
+        },
+        {
+          "author": "Devon M.",
+          "createdAt": "2026-11-10 19:05:10",
+          "id": "rev-102",
+          "rating": 4,
+          "source": "yelp-fusion",
+          "text": "Seared scallops and Sonoma pinot pairing were highlights."
+        }
+      ],
+      "total": 18,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Yelp Fusion Businesses (2 of 2)",
+      "markdown": "# Yelp Fusion Businesses (2 of 2)\n\n| Business | Rating | Reviews | Price | Categories | Location |\n| --- | --- | --- | --- | --- | --- |\n| Sightglass Coffee | 4.5 | 842 | $$ | Coffee \u0026 Tea | 270 7th St, San Francisco, CA 94103 |\n| Blue Bottle Coffee | 4.3 | 615 | $$ | Coffee \u0026 Tea | 66 Mint St, San Francisco, CA 94103 |",
+      "links": [
+        "https://www.yelp.com/biz/sightglass-coffee-san-francisco",
+        "https://www.yelp.com/biz/blue-bottle-coffee-san-francisco"
+      ],
+      "records": [
+        {
+          "address": "270 7th St, San Francisco, CA 94103",
+          "alias": "sightglass-coffee-san-francisco",
+          "categories": "Coffee \u0026 Tea",
+          "city": "San Francisco",
+          "id": "WavvLdfdP6g8aZTtbBQHTw",
+          "isClosed": false,
+          "name": "Sightglass Coffee",
+          "phone": "(415) 861-1313",
+          "postalCode": "94103",
+          "price": "$$",
+          "rating": 4.5,
+          "reviewCount": 842,
+          "source": "yelp-fusion",
+          "state": "CA",
+          "url": "https://www.yelp.com/biz/sightglass-coffee-san-francisco"
+        },
+        {
+          "address": "66 Mint St, San Francisco, CA 94103",
+          "alias": "blue-bottle-coffee-san-francisco",
+          "categories": "Coffee \u0026 Tea",
+          "city": "San Francisco",
+          "id": "4kMBvIEWPxWkWKFN__8SxQ",
+          "isClosed": false,
+          "name": "Blue Bottle Coffee",
+          "phone": "(510) 653-3394",
+          "postalCode": "94103",
+          "price": "$$",
+          "rating": 4.3,
+          "reviewCount": 615,
+          "source": "yelp-fusion",
+          "state": "CA",
+          "url": "https://www.yelp.com/biz/blue-bottle-coffee-san-francisco"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-400-validation-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-businesses-array",
+    "ok": false
+  }
+]

@@ -5,7 +5,7 @@ Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1
 
 - **ID:** `grants-gov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `grants.gov`, `www.grants.gov`, `api.grants.gov`
 
@@ -18,13 +18,18 @@ Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `grants-gov#twin-0` | hosts: `grants.gov, www.grants.gov`, `/search-results-detail/{oppId}` | `legacy/grants_gov_json` ([wave2cMoneyFormatGrantsGovJSON](../../../wave2c_money.go#L1112-L1239)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Unifies POST search2 and fetchOpportunity envelopes with floor/ceiling currency range synthesis; GET route lacks committed fixture. |
-| `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | `legacy/grants_gov_json` ([wave2cMoneyFormatGrantsGovJSON](../../../wave2c_money.go#L1112-L1239)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Unifies POST search2 and fetchOpportunity envelopes with floor/ceiling currency range synthesis; GET route lacks committed fixture. |
-| `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | `legacy/grants_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Grants.gov API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `twin` | `grants-gov#twin-0` | hosts: `grants.gov, www.grants.gov`, `/search-results-detail/{oppId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/agency-code-ceiling.json`](./fixtures/agency-code-ceiling.json)
+- [`fixtures/api-fetch-opportunity.json`](./fixtures/api-fetch-opportunity.json)
+- [`fixtures/canonical-summary.json`](./fixtures/canonical-summary.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/floor-only.json`](./fixtures/floor-only.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- grants-gov

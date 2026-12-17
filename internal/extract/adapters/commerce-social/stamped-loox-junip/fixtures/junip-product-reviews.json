@@ -1,0 +1,13 @@
+{
+  "adapterId": "stamped-loox-junip",
+  "mode": "twin",
+  "inputUrl": "https://api.juniphq.com/v1/product_reviews?product_id=101",
+  "expectedFetchUrl": "https://api.juniphq.com/v1/product_reviews?product_id=101",
+  "mockPayload": "{\"product_reviews\":[{\"id\":\"jrev-1\",\"target_title\":\"Carbon Trail Pole\",\"title\":\"Ultralight & stiff\",\"body\":\"Held up across 140 miles of rocky switchbacks.\",\"rating\":5,\"respondent_display_name\":\"Maya K.\",\"created_at\":\"2026-11-18T14:22:00Z\"},{\"id\":\"jrev-2\",\"target_title\":\"Carbon Trail Pole\",\"title\":\"Good grip\",\"body\":\"Cork handle feels comfortable in rain.\",\"rating\":4,\"author\":\"Devon R.\",\"created_at\":\"2026-11-12T09:10:00Z\"}]}",
+  "expectTitleIncludes": "Carbon Trail Pole",
+  "expectMarkdownIncludes": [
+    "Ultralight & stiff",
+    "Maya K.",
+    "Cork handle feels comfortable in rain."
+  ]
+}

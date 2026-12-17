@@ -1,0 +1,26 @@
+{
+  "adapterId": "bugzilla",
+  "mode": "html",
+  "inputUrl": "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>1800000 - Add an intervention for a book-a-service page</title><meta property=\"og:title\" content=\"1800000 - Add an intervention for a book-a-service page\"><meta property=\"og:description\" content=\"RESOLVED (nobody) in Web Compatibility - Interventions.\"></head><body><header><h1 class=\"title\"><a href=\"/home\">Bugzilla</a></h1></header><h1 id=\"field-value-short_desc\">Add an intervention for a book-a-service page</h1><span id=\"field-value-status-view\">RESOLVED <span>FIXED</span></span><span id=\"product-name\" role=\"button\">Web Compatibility <span class=\"icon\">▾</span></span><span id=\"component-name\" role=\"button\">Interventions <span class=\"icon\">▾</span></span><div class=\"change-set\"><div class=\"comment-text\">The \"choose dealer\" buttons are broken.</div></div><div class=\"change-set\"><div class=\"comment-text\">Awesome bug number!</div></div></body></html>",
+  "expectTitleIncludes": "Add an intervention",
+  "expectMarkdownIncludes": [
+    "- **Status**: RESOLVED FIXED\n- **Product**: Web Compatibility\n- **Component**: Interventions",
+    "### Comment 0\n\nThe \"choose dealer\" buttons are broken.",
+    "### Comment 1\n\nAwesome bug number!"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-authorized",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Access Denied</title></head><body><div id=\"error_msg\">You are not authorized to access bug 1800000.</div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "invalid-id",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Invalid Bug ID</title></head><body><h1>Bugzilla</h1><p>Invalid bug ID.</p></body></html>"
+    }
+  ]
+}

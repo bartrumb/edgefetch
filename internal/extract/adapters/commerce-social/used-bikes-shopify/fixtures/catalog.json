@@ -1,0 +1,20 @@
+{
+  "adapterId": "used-bikes-shopify",
+  "mode": "twin",
+  "inputUrl": "https://www.theproscloset.com/products.json?limit=5&page=1",
+  "expectedFetchUrl": "https://www.theproscloset.com/products.json?limit=5&page=1",
+  "mockPayload": "{\"products\":[{\"id\":10226226168000,\"title\":\"Cervelo P-Series Red AXS Time Trial Bike - 2022, 58cm\",\"handle\":\"10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm\",\"vendor\":\"Cervelo\",\"product_type\":\"Triathlon/Time Trial\",\"updated_at\":\"2026-10-15T12:00:00Z\",\"variants\":[{\"id\":501,\"title\":\"58cm\",\"sku\":\"TPC-10226226\",\"price\":\"5499.99\",\"available\":true}]}]}",
+  "expectTitleIncludes": "Shopify Catalog Inventory",
+  "expectMarkdownIncludes": [
+    "Cervelo P-Series Red AXS",
+    "TPC-10226226",
+    "$5499.99"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errors\":\"Not Found\"}"
+    }
+  ]
+}

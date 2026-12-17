@@ -1,0 +1,12 @@
+{
+  "adapterId": "ticketmaster-discovery",
+  "mode": "twin",
+  "inputUrl": "https://www.ticketmaster.com/pacific-symphony-winter-gala-costa-mesa-california/event/3C006457CF441F75",
+  "expectedFetchUrl": "https://app.ticketmaster.com/discovery/v2/events/3C006457CF441F75.json",
+  "mockPayload": "{\"id\":\"3C006457CF441F75\",\"name\":\"Pacific Symphony Winter Gala\",\"url\":\"https://www.ticketmaster.com/pacific-symphony-winter-gala-costa-mesa-california/event/3C006457CF441F75\",\"dates\":{\"start\":{\"localDate\":\"2026-12-12\",\"dateTime\":\"2026-12-12T03:00:00Z\"},\"status\":{\"code\":\"onsale\"}},\"priceRanges\":[{\"type\":\"standard\",\"currency\":\"CAD\",\"min\":45.0,\"max\":185.0}]}",
+  "expectTitleIncludes": "Pacific Symphony Winter Gala",
+  "expectMarkdownIncludes": [
+    "3C006457CF441F75",
+    "45.00 - 185.00 CAD"
+  ]
+}

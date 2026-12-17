@@ -113,3 +113,25 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+func TestMCPClampInlineCharsWasmOp(t *testing.T) {
+	out := callHubPolicyOp(t, "mcp_clamp_inline_chars", map[string]any{"requested": 262144, "fallback": 65536, "hardMax": 262144})
+	if out["chars"] != float64(40000) || out["clamped"] != true || out["safeCap"] != float64(40000) {
+		t.Fatalf("clamp %+v", out)
+	}
+	out = callHubPolicyOp(t, "mcp_clamp_inline_chars", map[string]any{"requested": 262144, "fallback": 65536, "hardMax": 262144, "allowLarge": true})
+	if out["chars"] != float64(262144) || out["clamped"] != false {
+		t.Fatalf("allowLarge %+v", out)
+	}
+}
+
+func TestMCPCapInlineChunksWasmOp(t *testing.T) {
+	out := callHubPolicyOp(t, "mcp_cap_inline_chunks", map[string]any{"lengths": []int{15000, 15000, 15000}, "budget": 40000})
+	if out["keep"] != float64(2) || out["truncated"] != true {
+		t.Fatalf("capped %+v", out)
+	}
+	out = callHubPolicyOp(t, "mcp_cap_inline_chunks", map[string]any{"lengths": []int{15000, 15000, 15000}, "budget": 0})
+	if out["keep"] != float64(3) || out["truncated"] != false {
+		t.Fatalf("unbudgeted %+v", out)
+	}
+}

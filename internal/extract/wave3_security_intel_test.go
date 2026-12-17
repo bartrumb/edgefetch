@@ -101,7 +101,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		}
 		allCatM = append(allCatM, *em)
 	}
-	if err := ValidateDeclarativeManifests(allCatM); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(allCatM); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 
@@ -110,13 +110,13 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 	if !kev.UniversalEngine {
 		t.Fatalf("cisa-kev must set universalEngine: true")
 	}
-	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.EffectiveMaxBytes() != 4194304 || tm.ExtractMode() != "cisa_kev_json" {
+	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.EffectiveMaxBytes() != 4194304 || tm.route.DSLV2 == nil {
 		t.Fatalf("cisa-kev JSON route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"); !ok || tm.RouteExtractTextMode() != "cisa_kev_csv" {
+	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("cisa-kev CSV route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SecResolveManifest(t, kev, "https://cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.ExtractMode() != "cisa_kev_json" {
+	if tm, ok := wave3SecResolveManifest(t, kev, "https://cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("cisa-kev bare cisa.gov JSON route failed: ok=%v tm=%+v", ok, tm)
 	}
 	cisaAdv := byID["cisa-advisories-ics"]
@@ -136,7 +136,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		"https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml",
 		"https://cisa.gov/cybersecurity-advisories/ics-advisories.xml",
 	} {
-		if tm, ok := wave3SecResolveManifest(t, cisaAdv, advXML); !ok || tm.RouteExtractTextMode() != "cisa_advisories_rss" {
+		if tm, ok := wave3SecResolveManifest(t, cisaAdv, advXML); !ok || tm.route.DSLV2.Spec() == nil || tm.route.DSLV2.Spec().Source.Kind != "xml" {
 			t.Fatalf("cisa-advisories-ics RSS route failed for %s: ok=%v tm=%+v", advXML, ok, tm)
 		}
 	}
@@ -163,7 +163,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 
 	// #319 cve-org zero cross-domain twin
 	cve := byID["cve-org"]
-	if tm, ok := wave3SecResolveManifest(t, cve, "https://cveawg.mitre.org/api/cve/CVE-2024-3094"); !ok || tm.ExtractMode() != "cve_org_json" {
+	if tm, ok := wave3SecResolveManifest(t, cve, "https://cveawg.mitre.org/api/cve/CVE-2024-3094"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("cve-org API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SecResolveManifest(t, cve, "https://www.cve.org/CVERecord?id=CVE-2024-3094"); ok || tm != nil {
@@ -172,7 +172,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 
 	// #323 exploit-db GitLab CSV Range route must not match gitlab-forgejo
 	edb := byID["exploit-db"]
-	if tm, ok := wave3SecResolveManifest(t, edb, "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"); !ok || tm.RouteExtractTextMode() != "exploit_db_csv" || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" {
+	if tm, ok := wave3SecResolveManifest(t, edb, "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"); !ok || tm.route.DSLV2 == nil || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" {
 		t.Fatalf("exploit-db GitLab CSV route failed: ok=%v tm=%+v", ok, tm)
 	}
 	gitlabRaw, _ := os.ReadFile(resolveManifestPath("gitlab-forgejo"))
@@ -350,11 +350,7 @@ func TestWave3SecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("rdap_json IP failed")
 	}
 
-	// 12. #326 bgp_asn_ripe_json
-	ripePayload := `{"status":"ok","data":{"type":"as","resource":"13335","holder":"CLOUDFLARENET","announced":true,"block":{"resource":"13172-14195","name":"Administered by ARIN"}}}`
-	if ripeRaw, ok := FormatWave3SecurityIntelJSONMode("bgp_asn_ripe_json", []byte(ripePayload), nil, "https://stat.ripe.net/data/as-overview/data.json?resource=AS13335"); !ok || !strings.Contains(ripeRaw, "AS13335") || !strings.Contains(ripeRaw, "CLOUDFLARENET") {
-		t.Fatalf("bgp_asn_ripe_json failed")
-	}
+	// 12. #326 bgp_asn_ripe_json migrated to dsl: 2 (TestDSLV2MigrationGolden).
 }
 
 func TestWave3SecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {

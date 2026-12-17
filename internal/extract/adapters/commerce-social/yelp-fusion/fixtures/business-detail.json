@@ -1,0 +1,14 @@
+{
+  "adapterId": "yelp-fusion",
+  "mode": "twin",
+  "inputUrl": "https://api.yelp.com/v3/businesses/gary-danko-san-francisco",
+  "expectedFetchUrl": "https://api.yelp.com/v3/businesses/gary-danko-san-francisco",
+  "mockPayload": "{\"id\":\"gary-danko-san-francisco\",\"alias\":\"gary-danko-san-francisco\",\"name\":\"Gary Danko\",\"rating\":4.5,\"review_count\":5492,\"price\":\"$$$$\",\"categories\":[{\"alias\":\"newamerican\",\"title\":\"American (New)\"},{\"alias\":\"french\",\"title\":\"French\"}],\"location\":{\"address1\":\"800 N Point St\",\"city\":\"San Francisco\",\"state\":\"CA\",\"zip_code\":\"94109\"},\"phone\":\"+14157492060\",\"is_closed\":false,\"url\":\"https://www.yelp.com/biz/gary-danko-san-francisco\"}",
+  "expectTitleIncludes": "Gary Danko",
+  "expectMarkdownIncludes": [
+    "gary-danko-san-francisco",
+    "4.5 (5492 reviews)",
+    "800 N Point St, San Francisco, CA, 94109",
+    "Status**: Open"
+  ]
+}

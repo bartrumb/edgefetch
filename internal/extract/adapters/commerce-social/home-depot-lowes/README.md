@@ -5,7 +5,7 @@ Strictly low-rate, robots-enforced JSON-LD Product/ProductGroup extractor for Ho
 
 - **ID:** `home-depot-lowes`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `homedepot.com`, `www.homedepot.com`, `lowes.com`, `www.lowes.com`
 
@@ -18,7 +18,7 @@ Strictly low-rate, robots-enforced JSON-LD Product/ProductGroup extractor for Ho
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `home-depot-lowes` | `*` | `legacy/home_depot_lowes_html` ([wave2dRetailRunHomeDepotLowesHTML](../../../wave2d_retail.go#L1861-L1867)) | Migrate me: `needs-primitive:negative-shell-guard` — Parses Apollo/Redux hydration graphs with typed spec maps and strict GTIN check-digit validation. |
+| `html` | `home-depot-lowes` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

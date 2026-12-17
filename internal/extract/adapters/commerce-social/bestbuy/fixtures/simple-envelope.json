@@ -1,0 +1,46 @@
+{
+  "adapterId": "bestbuy",
+  "mode": "twin",
+  "inputUrl": "https://api.bestbuy.com/v1/products/categories/cat001.json",
+  "expectedFetchUrl": "https://api.bestbuy.com/v1/products/categories/cat001.json",
+  "mockPayload": "{\"id\":\"abcat0500000\",\"title\":\"Computers & Tablets\",\"summary\":\"Desktops, laptops, monitors, and accessories.\",\"updatedAt\":\"2026-10-15T12:00:00Z\",\"url\":\"https://www.bestbuy.com/site/electronics/computers-pcs/abcat0500000.c\"}",
+  "expectTitleIncludes": "Computers & Tablets",
+  "expectMarkdownIncludes": [
+    "abcat0500000",
+    "2026-10-15T12:00:00Z",
+    "Desktops, laptops, monitors"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errorCode\":\"404\",\"errorMessage\":\"Category not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.bestbuy.com/error",
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-products-envelope",
+      "payload": "{\"total\":0,\"products\":[]}"
+    },
+    {
+      "name": "invalid-api-key-title",
+      "payload": "{\"id\":\"cat0\",\"title\":\"Invalid API Key\"}"
+    }
+  ]
+}

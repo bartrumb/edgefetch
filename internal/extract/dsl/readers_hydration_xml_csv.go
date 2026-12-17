@@ -1,7 +1,6 @@
 package dsl
 
 import (
-	"encoding/csv"
 	"fmt"
 	stdhtml "html"
 	"io"
@@ -38,10 +37,10 @@ func (vc *variantEvalCache) getJSONWithRaw() (any, []byte) {
 		raw := strings.TrimSpace(strings.TrimPrefix(vc.input.Body, "\ufeff"))
 		if len(raw) > 0 && (raw[0] == '{' || raw[0] == '[') {
 			vc.rawJSONBytes = []byte(raw)
-			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONBytes, MaxJSONDepth, 0)
+			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 		} else if strings.HasPrefix(raw, "])}while(1);") || strings.HasPrefix(raw, ")]}'") {
 			vc.rawJSONBytes = []byte(stripXSSIPrefix(raw))
-			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONBytes, MaxJSONDepth, 0)
+			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 		}
 	}
 	return vc.parsedJSON, vc.rawJSONBytes
@@ -204,6 +203,13 @@ func matchesShapePredicate(pred ShapePredicate, vc *variantEvalCache) bool {
 	if pred.CSSExists != "" {
 		checkedAny = true
 		if vc.getDoc().first(pred.CSSExists) == nil {
+			return false
+		}
+	}
+	if pred.Condition != nil {
+		checkedAny = true
+		root := vc.getJSON()
+		if !evalConditionAny(*pred.Condition, root, root, nil, 0) {
 			return false
 		}
 	}
@@ -825,6 +831,14 @@ func readXMLSource(input Input, spec *XMLFeedSpec, opts ExecuteOptions) (*stage1
 		}
 	}
 
+	if spec.Mode == "tree" {
+		rootObj, okTree := readXMLTree(clean, spec.Tree)
+		if !okTree {
+			return nil, false
+		}
+		return &stage1Result{rootObj: rootObj}, true
+	}
+
 	if spec.Mode == "jats_article" {
 		title := sanitizeMetaField(extractXMLTagText(clean, "article-title"), opts.Sanitizer)
 		if title == "" {
@@ -959,129 +973,6 @@ func readXMLSource(input Input, spec *XMLFeedSpec, opts ExecuteOptions) (*stage1
 	return &stage1Result{rootObj: rootObj}, true
 }
 
-// ── Bounded RFC 4180 CSV / TSV Reader (`delimited`, max 2 MiB, max 1,000 rows) ──────────────────
-
-func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool) {
-	var ds DelimitedSpec
-	if spec != nil {
-		ds = *spec
-	}
-	maxBytes := ds.MaxBytes
-	if maxBytes <= 0 || maxBytes > MaxDelimitedBytes {
-		maxBytes = MaxDelimitedBytes
-	}
-	maxRows := ds.MaxRows
-	if maxRows <= 0 || maxRows > MaxDelimitedRows {
-		maxRows = MaxDelimitedRows
-	}
-
-	raw := strings.TrimPrefix(input.Body, "\ufeff")
-	if len(raw) > maxBytes {
-		cut := maxBytes
-		for cut > 0 && (raw[cut]&0xC0) == 0x80 {
-			cut--
-		}
-		raw = raw[:cut]
-	}
-	if strings.TrimSpace(raw) == "" {
-		return nil, false
-	}
-	if isLikelyHTMLSoft404(raw) {
-		return nil, false
-	}
-
-	sepRune := ','
-	if ds.Sep != "" {
-		for _, r := range ds.Sep {
-			sepRune = r
-			break
-		}
-	}
-
-	cr := csv.NewReader(io.LimitReader(strings.NewReader(raw), int64(maxBytes)))
-	cr.Comma = sepRune
-	cr.FieldsPerRecord = -1
-	cr.LazyQuotes = true
-
-	hasHeader := ds.Header == nil || *ds.Header
-	var headers []string
-	if len(ds.Columns) > 0 {
-		headers = append([]string(nil), ds.Columns...)
-		if len(headers) > MaxDelimitedCols {
-			headers = headers[:MaxDelimitedCols]
-		}
-		if hasHeader {
-			_, _ = cr.Read()
-		}
-	} else if hasHeader {
-		hdrRec, err := cr.Read()
-		if err != nil {
-			return nil, false
-		}
-		colCap := minInt(len(hdrRec), MaxDelimitedCols)
-		headers = make([]string, colCap)
-		for i := 0; i < colCap; i++ {
-			h := strings.TrimSpace(hdrRec[i])
-			if h == "" {
-				h = "col" + strconv.Itoa(i)
-			}
-			headers[i] = h
-		}
-	}
-
-	rows := make([]any, 0, 32)
-	for len(rows) < maxRows {
-		rec, err := cr.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			// Stop cleanly on truncated final line if we already read valid rows; fail closed on completely broken CSV.
-			if len(rows) > 0 {
-				break
-			}
-			return nil, false
-		}
-		colCap := minInt(len(rec), MaxDelimitedCols)
-		hasNonEmpty := false
-		rowMap := make(map[string]any, colCap)
-		for i := 0; i < colCap; i++ {
-			v := strings.TrimSpace(rec[i])
-			if v != "" {
-				hasNonEmpty = true
-			}
-			key := ""
-			if i < len(headers) && headers[i] != "" {
-				key = headers[i]
-			} else {
-				key = "col" + strconv.Itoa(i)
-			}
-			rowMap[key] = v
-		}
-		if hasNonEmpty {
-			rows = append(rows, rowMap)
-		}
-	}
-	if len(rows) == 0 && len(headers) == 0 {
-		return nil, false
-	}
-
-	into := ds.IntoField
-	if into == "" {
-		into = "rows"
-	}
-	hdrAny := make([]any, len(headers))
-	for i, h := range headers {
-		hdrAny[i] = h
-	}
-	rootObj := map[string]any{
-		into:       rows,
-		"headers":  hdrAny,
-		"rowCount": len(rows),
-	}
-	return &stage1Result{rootObj: rootObj}, true
-}
-
 // ── Plain Text / YAML Frontmatter / Code-by-Path Source Reader ──────────────────────────────────
 
 func isLikelyHTMLSoft404(s string) bool {
@@ -1112,10 +1003,19 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 	fallbackTitle := strings.TrimSpace(expandPlainTemplate(emit.TitleTemplate, func(k string) string { return input.Params[k] }))
 	safeHeadingTitle := escapeMarkdownBrackets(sanitizeMetaField(fallbackTitle, hooks))
 	cleanRaw := stripInvisibleSmugglingChars(rawBody)
+	// Markdown bodies may opt in to a blank line before paragraph-interrupting fences; code bodies never change.
+	mdRaw := cleanRaw
+	if ts.BlankLineBeforeFences {
+		mdRaw = normalizeBlankLineBeforeFences(cleanRaw)
+	}
 
 	switch ts.Mode {
+	case "lines", "keyValue":
+		// PRIMITIVES-RFC P11 (line_readers.go): rows for Stage 2, not a direct document.
+		return readLineSource(cleanRaw, ts.Mode, ts.Lines)
+
 	case "yaml_frontmatter_card":
-		card := formatYAMLFrontmatterCard(cleanRaw, fallbackTitle, hooks)
+		card := formatYAMLFrontmatterCard(mdRaw, fallbackTitle, hooks)
 		if card == nil || strings.TrimSpace(card.Markdown) == "" {
 			return nil, false
 		}
@@ -1125,7 +1025,7 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 		filePath := input.Params[ts.PathParam]
 		lang, isMd := detectFenceLang(filePath)
 		if isMd {
-			card := formatYAMLFrontmatterCard(cleanRaw, fallbackTitle, hooks)
+			card := formatYAMLFrontmatterCard(mdRaw, fallbackTitle, hooks)
 			if card == nil || strings.TrimSpace(card.Markdown) == "" {
 				return nil, false
 			}
@@ -1140,7 +1040,7 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 		}, true
 
 	default:
-		sanitized := sanitizeMarkdownBody(cleanRaw, hooks)
+		sanitized := sanitizeMarkdownBody(mdRaw, hooks)
 		trimmed := strings.TrimSpace(sanitized)
 		if trimmed == "" {
 			return nil, false

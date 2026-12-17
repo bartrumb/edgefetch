@@ -1,0 +1,14 @@
+{
+  "adapterId": "foursquare-places",
+  "mode": "twin",
+  "inputUrl": "https://api.foursquare.com/v3/places/4b86a9f7f964a520d69331e3",
+  "expectedFetchUrl": "https://api.foursquare.com/v3/places/4b86a9f7f964a520d69331e3",
+  "mockPayload": "{\"fsq_place_id\":\"4b86a9f7f964a520d69331e3\",\"name\":\"Victrola Coffee Roasters\",\"categories\":[{\"name\":\"Coffee Shop\"},{\"name\":\"Bakery\"}],\"location\":{\"address\":\"310 E Pike St\",\"locality\":\"Seattle\",\"region\":\"WA\"},\"rating\":8.9,\"tel\":\"(206) 624-1725\",\"website\":\"https://www.victrolacoffee.com\"}",
+  "expectTitleIncludes": "Victrola Coffee Roasters",
+  "expectMarkdownIncludes": [
+    "4b86a9f7f964a520d69331e3",
+    "Coffee Shop, Bakery",
+    "310 E Pike St, Seattle, WA",
+    "8.9"
+  ]
+}

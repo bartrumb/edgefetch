@@ -103,12 +103,12 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #329 gerrit: universalEngine, min_interval_ms=2000, kind=text, textMode=gerrit_json
+	// #329 gerrit: universalEngine, min_interval_ms=2000, kind=text, dslV2 route (`embeddedFrom: xssi`; was textMode=gerrit_json)
 	gerrit := byID["gerrit"]
 	if !gerrit.UniversalEngine || gerrit.MinIntervalMs != 2000 {
 		t.Fatalf("gerrit must have universalEngine=true and min_interval_ms=2000: %+v", gerrit)
 	}
-	if tm, ok := wave3DevResolveManifest(t, gerrit, "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"); !ok || tm.route.Twin.Kind != "text" || tm.RouteExtractTextMode() != "gerrit_json" {
+	if tm, ok := wave3DevResolveManifest(t, gerrit, "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"); !ok || tm.route.Twin.Kind != "text" || tm.route.DSLV2 == nil {
 		t.Fatalf("gerrit /r/changes/ route failed: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -123,7 +123,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 
 	// #331 jira-public: must NOT rewrite /browse/ -> /rest/api/
 	jira := byID["jira-public"]
-	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"); !ok || tm.ExtractMode() != "jira_public_json" {
+	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("jira /rest/api/2/issue/ route failed: ok=%v", ok)
 	}
 	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/browse/MDEV-30000"); ok || tm != nil {
@@ -169,7 +169,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 		"https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json",
 		"https://api.webstatus.dev/v1/features/aborting",
 	} {
-		if tm, ok := wave3DevResolveManifest(t, wcd, u); !ok || tm.ExtractMode() != "web_compat_json" {
+		if tm, ok := wave3DevResolveManifest(t, wcd, u); !ok || tm.ExtractMode() != "" {
 			t.Fatalf("web-compat-data route failed for %s: ok=%v", u, ok)
 		}
 	}

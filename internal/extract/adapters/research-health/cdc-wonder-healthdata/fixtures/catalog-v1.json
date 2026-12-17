@@ -1,0 +1,42 @@
+{
+  "adapterId": "cdc-wonder-healthdata",
+  "mode": "twin",
+  "inputUrl": "https://healthdata.gov/api/catalog/v1",
+  "expectedFetchUrl": "https://healthdata.gov/api/catalog/v1",
+  "mockPayload": "{\"resultSetSize\":140,\"results\":[{\"resource\":{\"id\":\"j8mb-icvb\",\"name\":\"COVID-19 Diagnostic Laboratory Testing Time Series\",\"updatedAt\":\"2026-10-12T10:00:00.000Z\"},\"permalink\":\"https://healthdata.gov/d/j8mb-icvb\"},{\"resource\":{\"id\":\"g62h-syeh\",\"name\":\"COVID-19 Reported Patient Impact and Hospital Capacity\",\"updatedAt\":\"2026-10-11T09:00:00.000Z\"},\"permalink\":\"https://healthdata.gov/d/g62h-syeh\"}]}",
+  "expectTitleIncludes": "CDC / HealthData.gov Catalog",
+  "expectMarkdownIncludes": [
+    "j8mb-icvb",
+    "g62h-syeh"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"not_found\",\"error\":true,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://wonder.cdc.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>HealthData</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"resultSetSize\":0,\"results\":[]}"
+    }
+  ]
+}

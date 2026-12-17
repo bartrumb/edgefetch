@@ -20,7 +20,7 @@ Extracts data.sec.gov XBRL frames, companyconcept, and bounded companyfacts JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sec-xbrl-frames` | prefix: `/api/xbrl/frames/` \| prefix: `/api/xbrl/companyconcept/` \| prefix: `/api/xbrl/companyfacts/` | `legacy/sec_xbrl_frames_json` ([wave3FinFormatSECCompanyFactsStream](../../../wave3_finance.go#L1402-L1581)) | `needs-code:streaming-partial-json` — Streams multi-megabyte SEC EDGAR companyfacts JSON via json.Decoder token scanning and prioritises dynamic XBRL taxonomy/unit maps. |
+| `twin` | `sec-xbrl-frames` | prefix: `/api/xbrl/frames/` \| prefix: `/api/xbrl/companyconcept/` \| prefix: `/api/xbrl/companyfacts/` | `legacy/sec_xbrl_frames_json` ([wave3FinFormatSECCompanyFactsStream](../../../wave3_finance.go#L633-L812)) | `needs-code:streaming-partial-json` — Streams multi-megabyte SEC EDGAR companyfacts JSON via json.Decoder token scanning and prioritises dynamic XBRL taxonomy/unit maps. |
 
 ## Fixtures & Testing
 

@@ -13,6 +13,68 @@ min_interval_ms: 1000
 exampleUrls:
   - "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module"
   - "https://openmrs.atlassian.net/wiki/spaces/docs/overview"
+dsl: 2
+dslV2:
+  guard:
+    rejectJsonError: true
+    rejectWhen:
+      - any:
+          - { field: message, op: contains, value: notfoundexception, ignoreCase: true }
+          - { field: message, op: contains, value: forbidden, ignoreCase: true }
+          - { field: message, op: contains, value: cannot access confluence, ignoreCase: true }
+          - { field: message, op: contains, value: not permitted, ignoreCase: true }
+      - { field: status, op: in, values: [ trashed, deleted ], ignoreCase: true }
+    requireVars: [ title, body ]
+  source: { kind: json }
+  vars:
+    title: { paths: [ title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    pageId: { paths: [ id ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    spaceName: { paths: [ space.name ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    spaceKey: { paths: [ space.key ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    spaceBoth: { template: "{spaceName} ({spaceKey})", whenVars: [ spaceName, spaceKey ] }
+    spaceLabel: { coalesceVars: [ spaceBoth, spaceName, spaceKey ] }
+    ancestorPath:
+      paths: [ ancestors ]
+      subField: title
+      join: " > "
+      limit: 10
+      steps: [ { op: stripTags }, { op: trim } ]
+    version:
+      paths: [ version.number ]
+      sliceMax: 32
+      trim: true
+      steps: [ { op: when, when: { op: matches, value: "^[+-]?[0-9]+$" }, else: "" } ]
+    author: { paths: [ version.by.publicName, version.by.displayName ], sliceMax: 120, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    updatedRaw: { paths: [ version.when, version.createdAt, createdAt ], sliceMax: 96, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    updatedValid:
+      coalesceVars: [ updatedRaw ]
+      steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
+    updated: { template: "{updatedRaw}", whenVars: [ updatedValid ] }
+    body:
+      paths: [ body.view.value, body.export_view.value, body.styled_view.value, body.storage.value ]
+      format: html_to_md
+      markdownFormatted: true
+      collectLinks: true
+  emit:
+    titleTemplate: "{title}"
+    authorVar: author
+    publishedTimeVar: updated
+    bulletsAsBlocks: true
+    bullets:
+      - { label: Space, template: "{spaceLabel}", whenVar: spaceLabel }
+      - { label: Path, template: "{ancestorPath}", whenVar: ancestorPath }
+      - { label: Version, template: "{version}", whenVar: version }
+      - { label: Author, template: "{author}", whenVar: author }
+      - { label: Updated, template: "{updated}", whenVar: updated }
+    bodyVar: body
+    recordFields:
+      source: confluence-public
+      title: "{title}"
+      id: "{pageId}"
+      spaceKey: "{spaceKey}"
+      spaceName: "{spaceName}"
+      version: "{version}"
+      updatedAt: "{updated}"
 
 routes:
   - match:
@@ -38,8 +100,6 @@ routes:
       fetchUrl: "https://{host}/wiki/rest/api/content/{pageId}?expand=body.view,space,version,ancestors"
       kind: json
       accept: application/json
-    uses: legacy/confluence_public
-    justification: "Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links."
 
   - match:
       exactSegments: true
@@ -58,8 +118,6 @@ routes:
         expand: "body.view,space,version,ancestors"
       kind: json
       accept: application/json
-    uses: legacy/confluence_public
-    justification: "Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links."
 
   - match:
       exactSegments: true
@@ -78,12 +136,53 @@ routes:
         body-format: view
       kind: json
       accept: application/json
-    uses: legacy/confluence_public
-    justification: "Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links."
 
 htmlRoutes:
   - id: confluence-public
     match:
       exactSegments: false
-    uses: legacy/confluence_public_html
-    justification: "Strips >512 KiB Atlassian inline <style> blocks before probe matching and enforces portal-wrapper soft-404 heuristics."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectAnyProbe: [ 'id="login-form"' ]
+        requireVars: [ _page, _noError, _noLogin, title, body ]
+      source: { kind: html }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(ajs-site-title|confluence-base-url|ak-renderer-document|contentLayout2|wiki-content)', group: 1 } }
+        _address: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/]*\.atlassian\.net/(?:[^?#]*/)?wiki/' } ] }
+        _page: { coalesceVars: [ _address, _marker ] }
+        # Only an error text in the article box: the page does not exist or is private.
+        _errorText: { cssText: [ '.ak-renderer-document', '.wiki-content', '#main-content', main ], steps: [ { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?i)^\W*(?:(?:we[''\x{2019}]?re sorry|we are sorry|sorry|oops|error|notice|warning)\W+)+', to: '' }, { op: regex, mode: match, pattern: '(?i)^\W*(?:40[34](?:\W*$|\s+(?:page|article))|(?:page|article|discussion|topic|post) (?:was )?not found|not found\W*$|access denied(?:\W*$|[.!])|forbidden\W*$|you (?:don[''\x{2019}]?t|do not) have permission|error 40[34]\W*$|the (?:page|article|discussion|topic|post) you (?:requested|(?:are|were) looking for)|we (?:could|can)(?: ?not|n[''\x{2019}]?t) find|this (?:article|page) (?:is no longer available|does(?: not|n[''\x{2019}]?t) exist|(?:could|can)(?: ?not|[''\x{2019}]?t) be found))' } ] }
+        # The title and the first heading of an error page.
+        _titleText: { cssAllText: { selector: 'head title', limit: 4, join: ' | ' }, steps: [ { op: plainField, maxChars: 400 } ] }
+        _goodTitle: { coalesceVars: [ _titleText ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _firstH1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        _goodH1: { coalesceVars: [ _firstH1 ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _badTitle: { whenVars: [ _titleText ], literal: '1', steps: [ { op: when, when: { var: _goodTitle, op: truthy, not: true } } ] }
+        _badH1: { whenVars: [ _firstH1 ], literal: '1', steps: [ { op: when, when: { var: _goodH1, op: truthy, not: true } } ] }
+        _anyError: { coalesceVars: [ _errorText, _badTitle, _badH1 ] }
+        _noError: { literal: '1', steps: [ { op: when, when: { var: _anyError, op: truthy, not: true } } ] }
+        _login: { cssAttr: { selector: '#login-form', attr: id } }
+        _noLogin: { literal: '1', steps: [ { op: when, when: { var: _login, op: truthy, not: true } } ] }
+        rendered: { cssHtmlToMd: [ '.ak-renderer-document', '.wiki-content' ], cssHtmlToMdExclude: [ 'script, style, noscript' ] }
+        # Themes rename the article box; other boxes count only on a page that names itself Confluence.
+        _siteMeta: { metaKeys: [ ajs-site-title, confluence-base-url ], steps: [ { op: plainField, maxChars: 160 } ] }
+        _layout: { cssAttr: { selector: '.contentLayout2', attr: class } }
+        _confluence: { coalesceVars: [ _address, _siteMeta, _layout ] }
+        themed: { whenVars: [ _confluence ], cssHtmlToMd: [ '#main-content', article, main ], cssHtmlToMdExclude: [ 'script, style, noscript' ], steps: [ { op: stripLeadingH1 } ] }
+        body: { coalesceVars: [ rendered, themed ], markdownFormatted: true }
+        metaTitle: { metaKeys: [ ajs-page-title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        headingText: { cssText: [ 'h1#title-text', '[data-testid="title-text"]', h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle }, { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ metaTitle, headingText, ogTitle, pageTitle, slugTitle ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        spaceName: { metaKeys: [ ajs-space-name ], steps: [ { op: plainField, maxChars: 140 } ] }
+        spaceKey: { metaKeys: [ ajs-space-key ], steps: [ { op: plainField, maxChars: 64 } ] }
+        bothSpace: { whenVars: [ spaceName, spaceKey ], template: '{spaceName} ({spaceKey})' }
+        space: { coalesceVars: [ bothSpace, spaceName, spaceKey ] }
+      emit:
+        titleTemplate: '{title}'
+        bullets: [ { label: Space, template: '{space}', whenVar: space } ]
+        bodyVar: body
+        preserveBodyLinksFromVar: body

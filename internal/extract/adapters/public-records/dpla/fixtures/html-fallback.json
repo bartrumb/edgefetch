@@ -1,0 +1,18 @@
+{
+  "adapterId": "dpla",
+  "mode": "html",
+  "inputUrl": "https://dp.la/item/4a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d",
+  "mockPayload": "<!doctype html><html><head><title>Transcontinental Railroad Construction Photograph</title><meta property=\"og:description\" content=\"Digital Public Library of America item record.\"></head><body><main><h1>Transcontinental Railroad Construction Photograph</h1><dl><dt>Partner:</dt><dd>Mountain West Digital Library</dd><dt>Date:</dt><dd>1869-05-10</dd></dl><p>Historic albumen print documenting the joining of the rails at Promontory Summit, Utah.</p></main></body></html>",
+  "expectTitleIncludes": "Transcontinental Railroad Construction Photograph",
+  "expectMarkdownIncludes": [
+    "Mountain West Digital Library",
+    "Promontory Summit"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

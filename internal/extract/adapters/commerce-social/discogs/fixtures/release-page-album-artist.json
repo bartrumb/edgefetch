@@ -1,0 +1,22 @@
+{
+  "adapterId": "discogs",
+  "mode": "html",
+  "inputUrl": "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Rick Astley – Never Gonna Give You Up | Discogs</title><meta property=\"og:title\" content=\"Rick Astley - Never Gonna Give You Up\"><meta property=\"og:description\" content=\"View credits, reviews and tracks for the 1987 Vinyl release.\"><script type=\"application/ld+json\">{\"@context\": \"http://schema.org\", \"@type\": [\"MusicRelease\", \"Product\"], \"name\": \"Never Gonna Give You Up\", \"musicReleaseFormat\": \"Vinyl\", \"genre\": [\"Electronic\", \"Pop\"], \"datePublished\": 1987, \"catalogNumber\": \"PB 41447\", \"recordLabel\": [{\"@type\": \"Organization\", \"name\": \"RCA\"}], \"releaseOf\": {\"@type\": \"MusicAlbum\", \"name\": \"Never Gonna Give You Up\", \"byArtist\": [{\"@type\": \"MusicGroup\", \"name\": \"Rick Astley\"}]}, \"releasedEvent\": {\"@type\": \"PublicationEvent\", \"startDate\": 1987, \"location\": {\"@type\": \"Country\", \"name\": \"UK\"}}}</script></head><body><div id=\"app\"><main><p>Page content</p></main></div></body></html>",
+  "expectTitleIncludes": "Never Gonna Give You Up",
+  "expectMarkdownIncludes": [
+    "- **Artist**: Rick Astley\n- **Label**: RCA\n- **Catalog Number**: PB 41447\n- **Format**: Vinyl\n- **Country**: UK\n- **Released**: 1987\n- **Genres**: Electronic, Pop"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

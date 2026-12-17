@@ -26,5 +26,94 @@ routes:
       kind: text
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/gerrit_json
-    justification: "Strips Gerrit )]}' XSSI prefix across both change-list arrays and change-detail objects while preserving universal-host canonical URLs."
+    dslV2:
+      defaults:
+        source: { kind: json, json: { embeddedFrom: xssi } }
+      variants:
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { embeddedFrom: xssi, wrapRootArrayAs: changes } }
+            emit:
+              titleTemplate: "Gerrit Changes"
+              sections:
+                - arrayPath: changes
+                  limit: 25
+                  requireItemVar: key
+                  failIfEmptyRows: true
+                  itemVars:
+                    num: { paths: [ _number ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+                    subj: { paths: [ subject ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 180 } ] }
+                    key: { coalesceVars: [ subj, num ] }
+                    proj: { paths: [ project ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+                    branch: { paths: [ branch ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 }, { op: coalesce, values: [ "-" ] } ] }
+                    status: { paths: [ status ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 }, { op: coalesce, values: [ "-" ] } ] }
+                    upd: { paths: [ updated ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 }, { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 } ] }
+                    cid: { paths: [ change_id ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
+                  columns:
+                    - { header: "#", template: "{num}" }
+                    - { header: Project, template: "{proj}" }
+                    - { header: Branch, template: "{branch}" }
+                    - { header: Status, template: "{status}" }
+                    - { header: Updated, template: "{upd}" }
+                    - { header: Subject, template: "{subj}" }
+                  keepEmptyRecordFields: true
+                  recordFields: { number: "{num}", project: "{proj}", branch: "{branch}", status: "{status}", subject: "{subj}", changeId: "{cid}", updated: "{upd}" }
+                  recordTypes:
+                    changeId: { omitEmpty: true }
+                    updated: { omitEmpty: true }
+      fallback:
+        guard: { rejectJsonError: true, requireVars: [ key ] }
+        vars:
+          subj: { paths: [ subject ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 240 } ] }
+          num: { paths: [ _number ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+          cid: { paths: [ change_id ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
+          key: { coalesceVars: [ subj, cid, num ] }
+          proj: { paths: [ project ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+          branch: { paths: [ branch ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
+          topic: { paths: [ topic ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+          status: { paths: [ status ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+          created: { paths: [ created ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 }, { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 } ] }
+          updated: { paths: [ updated ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 }, { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 } ] }
+          ins: { paths: [ insertions ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+          del: { paths: [ deletions ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+          diffAny: { coalesceVars: [ ins, del ] }
+          insD: { coalesceVars: [ ins ], steps: [ { op: coalesce, values: [ "0" ] } ] }
+          delD: { coalesceVars: [ del ], steps: [ { op: coalesce, values: [ "0" ] } ] }
+          owner: { paths: [ owner.name, owner.username ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+          tNum: { template: "Change {num}: {subj}", whenVars: [ num, subj ] }
+          nc: { coalesceVars: [ num, cid ] }
+          tId: { template: "Gerrit Change {nc}" }
+          title: { coalesceVars: [ tNum, subj, tId ] }
+        emit:
+          titleTemplate: "{title}"
+          authorVar: owner
+          publishedTimeVar: updated
+          bullets:
+            - { label: Change Number, template: "`{num}`", whenVar: num }
+            - { label: Change-Id, template: "`{cid}`", whenVar: cid }
+            - { label: Project, template: "`{proj}`", whenVar: proj }
+            - { label: Branch, template: "`{branch}`", whenVar: branch }
+            - { label: Topic, template: "{topic}", whenVar: topic }
+            - { label: Status, template: "{status}", whenVar: status }
+            - { label: Owner, template: "{owner}", whenVar: owner }
+            - { label: Diff Stats, template: "+{insD} / -{delD}", whenVar: diffAny }
+            - { label: Created, template: "{created}", whenVar: created }
+            - { label: Updated, template: "{updated}", whenVar: updated }
+          sections:
+            - heading: Recent Messages
+              arrayPath: messages
+              limit: 10
+              requireItemVar: txt
+              itemVars:
+                mDate: { paths: [ date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 }, { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 } ] }
+                mAuthor: { paths: [ author.name, author.username ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
+                txt: { paths: [ message ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 200 } ] }
+              columns:
+                - { header: Date, template: "{mDate}" }
+                - { header: Author, template: "{mAuthor}" }
+                - { header: Message, template: "{txt}" }
+          linkTemplates: [ "{requestUrl}" ]
+          keepEmptyRecordFields: true
+          recordFields: { number: "{num}", changeId: "{cid}", project: "{proj}", branch: "{branch}", status: "{status}", subject: "{subj}", updated: "{updated}" }
+          recordTypes:
+            updated: { omitEmpty: true }

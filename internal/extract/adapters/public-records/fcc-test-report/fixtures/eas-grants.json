@@ -1,0 +1,36 @@
+{
+  "adapterId": "fcc-test-report",
+  "mode": "twin",
+  "inputUrl": "https://apps.fcc.gov/oetcf/eas/reports/grants.json",
+  "expectedFetchUrl": "https://apps.fcc.gov/oetcf/eas/reports/grants.json",
+  "mockPayload": "{\"grants\":[{\"fcc_id\":\"BCG-E3542A\",\"applicant\":\"Apple Inc.\",\"equipment_class\":\"DTS\",\"frequency_range\":\"2402 - 2480 MHz\",\"grant_date\":\"2026-09-10\",\"exhibits\":[{\"url\":\"https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=9001\"}]},{\"fcc_id\":\"A3LSMS928U\",\"grantee_name\":\"Samsung Electronics Co Ltd\",\"equipment_class\":\"PCE\",\"frequency_range\":\"699 - 2690 MHz\",\"grant_date\":\"2026-01-15\"}]}",
+  "expectTitleIncludes": "FCC OET Equipment Authorization: BCG-E3542A",
+  "expectMarkdownIncludes": [
+    "BCG-E3542A",
+    "Apple Inc.",
+    "A3LSMS928U",
+    "Samsung Electronics Co Ltd"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-object",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "error-envelope",
+      "status": 404,
+      "payload": "{\"error\":true,\"message\":\"No grants found\"}"
+    },
+    {
+      "name": "akamai-access-denied-403",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

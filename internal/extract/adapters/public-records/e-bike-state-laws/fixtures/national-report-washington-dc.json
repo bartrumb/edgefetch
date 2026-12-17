@@ -1,0 +1,11 @@
+{
+  "adapterId": "e-bike-state-laws",
+  "mode": "html",
+  "inputUrl": "https://www.ncsl.org/transportation/example-traffic-safety-trends",
+  "mockPayload": "<!doctype html><html><head><title>Example Traffic Safety Trends | State Legislative Action</title><meta name=\"description\" content=\"State legislatures continue to debate traffic safety legislation, with 47 states, Washington, D.C., and two territories enacting bills.\"></head><body><main><article><h1>Example Traffic Safety Trends | State Legislative Action</h1><p>Several states revised their electric bicycle rules. Most of them use the Class 1, Class 2 and Class 3 system for e-bikes and set a minimum rider age for the fastest class.</p></article></main></body></html>",
+  "expectTitleIncludes": "Traffic Safety Trends",
+  "expectMarkdownIncludes": [
+    "**E-Bike Classes Referenced**",
+    "(https://legiscan.com/)"
+  ]
+}

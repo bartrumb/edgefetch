@@ -1,0 +1,13 @@
+{
+  "adapterId": "headless-cms-delivery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://cdn.contentful.com/spaces/abc123/environments/master/entries/5KsDBWseXY6QegucYAoacS",
+  "expectedFetchUrl": "https://cdn.contentful.com/spaces/abc123/environments/master/entries/5KsDBWseXY6QegucYAoacS",
+  "mockPayload": "{\"sys\": {\"type\": \"Entry\", \"id\": \"\", \"createdAt\": \"Tue, 05 Mar 2024 10:20:30 GMT\"}, \"fields\": {\"title\": \"   \", \"headline\": 42, \"name\": {\"current\": \"\", \"text\": \"\"}, \"summary\": \"Plain summary without markup.\"}}",
+  "expectTitleIncludes": "5KsDBWseXY6QegucYAoacS",
+  "expectMarkdownIncludes": [
+    "CMS Provider**: contentful",
+    "Plain summary without markup."
+  ]
+}

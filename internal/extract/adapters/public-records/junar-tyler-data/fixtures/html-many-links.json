@@ -1,0 +1,11 @@
+{
+  "adapterId": "junar-tyler-data",
+  "mode": "html",
+  "inputUrl": "https://data.paloalto.gov/dataviews/",
+  "mockPayload": "<!doctype html><html><head><title>All Dataviews</title></head><body><h1>All Junar Dataviews</h1><section><a href=\"/dataviews/400001/view-1/\">Dataview 1</a><a href=\"/dataviews/400002/view-2/\">Dataview 2</a><a href=\"/dataviews/400003/view-3/\">Dataview 3</a><a href=\"/dataviews/400004/view-4/\">Dataview 4</a><a href=\"/dataviews/400005/view-5/\">Dataview 5</a><a href=\"/dataviews/400006/view-6/\">Dataview 6</a><a href=\"/dataviews/400007/view-7/\">Dataview 7</a><a href=\"/dataviews/400008/view-8/\">Dataview 8</a><a href=\"/dataviews/400009/view-9/\">Dataview 9</a><a href=\"/dataviews/400010/view-10/\">Dataview 10</a><a href=\"/dataviews/400011/view-11/\">Dataview 11</a><a href=\"/dataviews/400012/view-12/\">Dataview 12</a><a href=\"/dataviews/400013/view-13/\">Dataview 13</a><a href=\"/dataviews/400014/view-14/\">Dataview 14</a><a href=\"/dataviews/400015/view-15/\">Dataview 15</a><a href=\"/dataviews/400016/view-16/\">Dataview 16</a><a href=\"/dataviews/400017/view-17/\">Dataview 17</a><a href=\"/dataviews/400018/view-18/\">Dataview 18</a><a href=\"/dataviews/400019/view-19/\">Dataview 19</a><a href=\"/dataviews/400020/view-20/\">Dataview 20</a><a href=\"/dataviews/400021/view-21/\">Dataview 21</a><a href=\"/dataviews/400022/view-22/\">Dataview 22</a><a href=\"/dataviews/400023/view-23/\">Dataview 23</a><a href=\"/dataviews/400024/view-24/\">Dataview 24</a><a href=\"/dataviews/400025/view-25/\">Dataview 25</a><a href=\"/dataviews/400026/view-26/\">Dataview 26</a><a href=\"/dataviews/400027/view-27/\">Dataview 27</a><a href=\"/dataviews/400028/view-28/\">Dataview 28</a><a href=\"/dataviews/400029/view-29/\">Dataview 29</a><a href=\"/dataviews/400030/view-30/\">Dataview 30</a></section></body></html>",
+  "expectTitleIncludes": "All Junar Dataviews",
+  "expectMarkdownIncludes": [
+    "Junar / Tyler Open Data"
+  ],
+  "negativeCases": []
+}

@@ -1,6 +1,6 @@
 /**
- * Pure coordination engine for outbound Home Assistant OS remote crawler nodes (`AgentHubEngine`) and the remote-first
- * failover router (`routeFetchWithFailover`).
+ * Pure coordination engine for outbound Home Assistant OS remote crawler nodes (`AgentHubEngine`) and the router that
+ * hands every fetch call to them (`routeFetchToNodes`). The hub itself never requests a site.
  *
  * Routing, Public-IP Load Splitting, Sticky Host Affinity & Polite 429 Failover:
  *  - Public-IP-Aware Load Splitting + Host-Sticky Affinity (Tier 1 Primary):
@@ -12,20 +12,25 @@
  *    At most `maxHostConcurrency` (default 5) calls touching one origin host hold a FIFO slot at once (`withHostSlots`).
  *    Each slot holder then passes a short in-DO FIFO pacing mutex (`withHostLocks`) that awaits and re-stamps
  *    `hostNextAllowed` (`pauseMs`, 1s default, or `Retry-After`) atomically, so dispatch starts to one host stay spaced
- *    and overlapping calls never sleep together and burst it. A pinned node that is busy overflows the call to an idle
- *    node without moving the pin.
- *  - Polite HTTP `429` Cooldown + Wait Before Failover (Peer & Cloudflare Overflow):
+ *    and overlapping calls never sleep together and burst it. A pinned node that cannot start the job yet overflows the
+ *    call to a node that can, without moving the pin.
+ *  - Parallel Jobs Per Node:
+ *    A node announces how many jobs it runs at once (`maxJobs`, 1 when it announces none, at most `MAX_NODE_JOBS`). Jobs
+ *    for the same site never overlap on one node, and one slot stays free of renders (`canJoinNode`).
+ *  - Polite HTTP `429` Cooldown + Wait Before Failover To Another Node:
  *    When an origin returns HTTP `429` (`outcome !== 'challenge'`), `AgentHubEngine` cools down both `siteId` and
- *    `ip:<publicIp>` in SQLite (`site_cooldowns`). Before any failover node or Cloudflare overflow (`callContainer`)
+ *    `ip:<publicIp>` in SQLite (`site_cooldowns`). Before any failover node
  *    re-attempts that host, the coordinator waits out the origin's full `Retry-After` header (or `15s` default throttle
  *    pause when `Retry-After` is absent). If `Retry-After` exceeds the caller's remaining `maxSeconds` budget, the `429`
  *    is returned directly to the caller without failing over to another IP.
  */
-import { resolveAdapterPolicyForUrl } from './adapter-policy';
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
 import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
+import { isChallengeWireItem } from './twin-transport';
+import type { ArtifactSetSummary } from './artifact-set';
+import type { ArtifactSetPartAuthorization } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 
 export interface FleetPlanResult {
@@ -55,12 +60,14 @@ const MAX_TRACKED_HOSTS = 512;
 export const MAX_HOST_QUEUE_DEPTH = 16;
 /**
  * Default ceiling on calls in flight to one origin host at once, across all worker nodes. Dispatch starts to that host
- * stay spaced by `pauseMs` (1s default) or Retry-After, and each Go node still runs one job at a time (H1), so real
- * parallelism per origin is min(this, connected nodes).
+ * stay spaced by `pauseMs` (1s default) or Retry-After, and each Go node runs jobs for one site one after another
+ * (`canJoinNode`), so real parallelism per origin is min(this, connected nodes).
  */
 export const DEFAULT_MAX_HOST_CONCURRENCY = 5;
 /** Times a bucket gives its pacing turn back because its node got busy during the pause, before it queues anyway. */
 const MAX_PACE_NODE_RETRIES = 3;
+/** Hard cap on jobs one node runs at once, whatever it announces. Same as `agent.MaxJobsCeiling` in Go. */
+export const MAX_NODE_JOBS = 4;
 const utf8Encoder = new TextEncoder();
 
 export class PermanentJobError extends Error {
@@ -85,6 +92,8 @@ export interface AgentAttachment {
   trackerListVersion?: string;
   publicIp?: string;
   capabilities?: string[];
+  /** Jobs this node runs at once, as announced and clamped to `MAX_NODE_JOBS`. Absent means 1. */
+  maxJobs?: number;
   connectedAt: number;
   lastJobAt: number;
   jobsOk: number;
@@ -93,9 +102,14 @@ export interface AgentAttachment {
 }
 
 export interface ArtifactDispatchPolicy {
-  mode: 'r2';
+  /** `sets` allows only artifact sets; nodes that do not know them ignore the policy. */
+  mode: 'r2' | 'sets';
   retention: 'transient' | 'stored';
   maxContentBytes: number;
+  /** Bodies over the byte cap may be stored as artifact sets. Sent only to nodes with `artifact-sets-v1`. */
+  sets?: { maxBytes: number };
+  /** Store sets in this user's private namespace. Never sent to the node. */
+  setUserId?: string;
 }
 
 export interface AuthorizeArtifactUploadParams {
@@ -108,10 +122,13 @@ export interface AuthorizeArtifactUploadParams {
   retention: string;
   storedBytes: number;
   contentBytes: number;
+  setPart?: ArtifactSetPartAuthorization['setPart'];
+  setContent?: string;
+  setIndex?: ArtifactSetPartAuthorization['setIndex'];
 }
 
 export type AuthorizeArtifactUploadResult =
-  | { ok: true }
+  | { ok: true; setUserId?: string }
   | { ok: false; status: number; error: string };
 
 const MAX_JOB_ARTIFACT_OBJECTS = 400;
@@ -461,6 +478,12 @@ export function parseRetryAfterCooldownMs(rawRetryAfter: unknown, now: number): 
   return DEFAULT_429_COOLDOWN_MS;
 }
 
+interface JobReply {
+  bodyText: string;
+  authorizedBlobs: Set<string>;
+  sets: Map<string, ArtifactSetSummary>;
+}
+
 interface PendingJob {
   jobId: string;
   jobNonce: string;
@@ -469,11 +492,14 @@ interface PendingJob {
   timer: ReturnType<typeof setTimeout>;
   requestIds: Set<string>;
   authorizedBlobs: Set<string>;
+  /** Verified set blocks (blob -> `<contentSha256>:<bytes>`) and accepted indexes (set ID -> hub-computed summary). */
+  setBlocks: Map<string, string>;
+  sets: Map<string, ArtifactSetSummary>;
   artifactPolicy?: ArtifactDispatchPolicy;
   uploadedObjects: number;
   uploadedStoredBytes: number;
   uploadedContentBytes: number;
-  resolve: (res: { bodyText: string; authorizedBlobs: Set<string> }) => void;
+  resolve: (res: JobReply) => void;
   reject: (err: Error) => void;
 }
 
@@ -486,7 +512,7 @@ export type AgentDispatchResult =
       /**
        * Time this call spent queued before a node worked on it: `hostMs` behind other calls to the same origin
        * (FIFO per-host lock + `pauseMs` / Retry-After pacing, H5) and `nodeMs` behind other jobs on the chosen
-       * serial worker node (H1). Lets callers tell politeness queueing apart from a slow fetch.
+       * worker node (H1). Lets callers tell politeness queueing apart from a slow fetch.
        */
       queueWaitMs?: { hostMs: number; nodeMs: number };
     }
@@ -515,6 +541,18 @@ function isAttachment(v: unknown): v is AgentAttachment {
 export const MIN_RELAY_NODE_VERSION = '2.8.37';
 /** The node allows 120 s per relayed request, plus the reply upload. */
 export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
+
+/**
+ * An adapter source (twin request, id `twin-…`) that timed out at the site is not sent to another node: the other node
+ * waits on the same slow site, and the scrape already falls back to the page itself. Production traces showed a
+ * 30 s Europe PMC timeout followed by a 14 s second attempt on the other node before the 2 s page fallback.
+ */
+export function isAdapterSourceTimeout(req: unknown, problem: unknown): boolean {
+  const id = (req as { id?: unknown } | undefined)?.id;
+  if (typeof id !== 'string' || !id.startsWith('twin-')) return false;
+  // Nodes up to 2.8.63 report their per-request timer on a site feed as "context canceled", not as a deadline.
+  return /context deadline exceeded|context canceled|Client\.Timeout|timeout awaiting response headers/i.test(String(problem ?? ''));
+}
 
 export interface NodeRelayResult {
   siteId: string;
@@ -598,6 +636,71 @@ function sanitizeCapabilities(raw?: string | string[] | null): string[] | undefi
     ),
   ];
   return clean.length > 0 ? clean : undefined;
+}
+
+/** A node's announced job capacity is untrusted: anything but a positive whole number counts as not announced. */
+function sanitizeMaxJobs(raw: unknown): number | undefined {
+  const text = typeof raw === 'number' || typeof raw === 'string' ? String(raw).trim() : '';
+  const n = /^\d+$/.test(text) ? Number(text) : 0;
+  return n >= 1 ? Math.min(n, MAX_NODE_JOBS) : undefined;
+}
+
+function jobCapacity(att: AgentAttachment): number {
+  return sanitizeMaxJobs(att.maxJobs) ?? 1;
+}
+
+/**
+ * What decides whether a job may run next to others on one node. Mirrors `agent.JobShape` (internal/agent/slots.go),
+ * which the node enforces itself: the hub keeps a job that cannot start yet in its own queue, where it may still go to
+ * another node and where its timer has not started.
+ */
+interface NodeJob {
+  keys: string[];
+  mayRender: boolean;
+}
+
+interface NodeTurn {
+  job: NodeJob;
+  start: () => void;
+}
+
+type FetchRequestShape = { url?: unknown; [k: string]: unknown };
+
+/** Mirrors `agent.ShapeOf`. */
+function nodeJobOf(requests: ReadonlyArray<FetchRequestShape | undefined>, att: AgentAttachment): NodeJob {
+  const keys = new Set<string>();
+  let mayRender = false;
+  for (const r of requests) {
+    const host = extractPrimaryHost(r?.url);
+    if (host) keys.add(`site:${host.replace(/^www\./, '')}`);
+    const interact = r?.interact as { sessionId?: unknown } | null | undefined;
+    if (typeof interact?.sessionId === 'string' && interact.sessionId) keys.add(`session:${interact.sessionId}`);
+    const mode = typeof r?.renderMode === 'string' ? r.renderMode.toLowerCase() : '';
+    if (r?.kind === 'render' || interact || mode === 'always' || mode === 'auto') mayRender = true;
+  }
+  return { keys: [...keys], mayRender: mayRender && Boolean(att.capabilities?.includes('browser-v1')) };
+}
+
+function sharesKey(a: NodeJob, b: NodeJob): boolean {
+  return a.keys.some((k) => b.keys.includes(k));
+}
+
+/** Mirrors `agent.JobShape.CanJoin`: a free slot, no shared site, and one slot left for jobs that do not render. */
+function canJoinNode(job: NodeJob, running: NodeJob[], capacity: number): boolean {
+  if (running.length >= capacity || running.some((r) => sharesKey(r, job))) return false;
+  return !job.mayRender || capacity === 1 || running.filter((r) => r.mayRender).length < capacity - 1;
+}
+
+/** Moves every waiting entry that may start to `running`, in order. An entry never overtakes one for the same site. */
+function startJobs<T>(running: T[], waiting: T[], jobOf: (entry: T) => NodeJob, capacity: number): { running: T[]; waiting: T[] } {
+  const started = [...running];
+  const left: T[] = [];
+  for (const entry of waiting) {
+    const job = jobOf(entry);
+    if (canJoinNode(job, started.map(jobOf), capacity) && !left.some((w) => sharesKey(jobOf(w), job))) started.push(entry);
+    else left.push(entry);
+  }
+  return { running: started, waiting: left };
 }
 
 export function sanitizePublicIp(raw: string | null | undefined): string | undefined {
@@ -697,11 +800,11 @@ export class AgentHubEngine {
   private readonly pending = new Map<string, PendingJob>();
   private readonly hostLocks = new Map<string, Promise<void>>();
   private readonly hostLockDepth = new Map<string, number>();
-  private readonly siteLocks = new Map<string, Promise<void>>();
+  private readonly nodeSlots = new Map<string, { capacity: number; running: NodeTurn[]; waiting: NodeTurn[] }>();
   private readonly hostSlots = new Map<string, { active: number; waiters: Array<() => void> }>();
   private readonly maxHostConcurrency: number;
   /** Nodes chosen by a dispatch round that has not yet finished its job (claimed synchronously at selection). */
-  private readonly siteClaims = new Map<string, number>();
+  private readonly nodeClaims = new Map<string, NodeJob[]>();
   private activeTrackerListVersion: string | null = null;
   private activeTrackerListFrames: string[] = [];
   private readonly pendingRelays = new Map<string, { nonce: string; siteId: string; resolve: (r: RelayReplyBody) => void }>();
@@ -920,56 +1023,82 @@ export class AgentHubEngine {
     return runAt(0);
   }
 
-  /** True while a job is claimed, queued or in flight on this node's serial slot (H1). */
+  /** True while any job is claimed, queued or in flight on this node. */
   private isSiteBusy(siteId: string): boolean {
-    const key = siteId.toLowerCase();
-    return this.siteLocks.has(key) || (this.siteClaims.get(key) ?? 0) > 0;
+    return this.nodeClaims.has(siteId) || this.nodeSlots.has(siteId);
   }
 
-  /** Jobs claimed (in flight or queued) on this node's serial slot; a busy slot with no claim still counts as 1. */
-  private siteLoad(siteId: string): number {
-    const key = siteId.toLowerCase();
-    const claims = this.siteClaims.get(key) ?? 0;
-    return claims > 0 ? claims : this.siteLocks.has(key) ? 1 : 0;
+  /** Jobs claimed (in flight or queued) on this node, relative to its job capacity. */
+  private nodeLoad(att: AgentAttachment): number {
+    return (this.nodeClaims.get(att.siteId)?.length ?? 0) / jobCapacity(att);
   }
 
-  private claimSite(siteId: string): void {
-    const key = siteId.toLowerCase();
-    this.siteClaims.set(key, (this.siteClaims.get(key) ?? 0) + 1);
+  /** Whether `job` would start right away on this node, next to the jobs already claimed there. */
+  private wouldStart(att: AgentAttachment, job: NodeJob): boolean {
+    const { running, waiting } = startJobs([], this.nodeClaims.get(att.siteId) ?? [], (j) => j, jobCapacity(att));
+    return canJoinNode(job, running, jobCapacity(att)) && !waiting.some((w) => sharesKey(w, job));
   }
 
-  private releaseSiteClaim(siteId: string): void {
-    const key = siteId.toLowerCase();
-    const n = (this.siteClaims.get(key) ?? 1) - 1;
-    if (n <= 0) this.siteClaims.delete(key);
-    else this.siteClaims.set(key, n);
+  private claimNode(siteId: string, job: NodeJob): void {
+    this.nodeClaims.set(siteId, [...(this.nodeClaims.get(siteId) ?? []), job]);
   }
 
-  /** Serializes dispatches per remote agent socket (`H1`: one in-flight job per serial Go agent, timer starts at send). */
-  private async withSiteSlot<T>(siteId: string, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
-    const key = siteId.toLowerCase();
-    const prev = this.siteLocks.get(key) ?? Promise.resolve();
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
+  private releaseNodeClaim(siteId: string, job: NodeJob): void {
+    const left = (this.nodeClaims.get(siteId) ?? []).filter((j) => j !== job);
+    if (left.length > 0) this.nodeClaims.set(siteId, left);
+    else this.nodeClaims.delete(siteId);
+  }
+
+  /** True when `job` has to wait before this node can take it. */
+  private mustWaitForNode(att: AgentAttachment, job: NodeJob): boolean {
+    const slots = this.nodeSlots.get(att.siteId);
+    if (!slots) return false;
+    return (
+      slots.waiting.some((w) => sharesKey(w.job, job)) ||
+      !canJoinNode(job, slots.running.map((r) => r.job), jobCapacity(att))
+    );
+  }
+
+  /** Starts every waiting job that may start, in arrival order. Drops the node's record once nothing is left. */
+  private startWaitingJobs(siteId: string): void {
+    const slots = this.nodeSlots.get(siteId);
+    if (!slots) return;
+    const next = startJobs(slots.running, slots.waiting, (t) => t.job, slots.capacity);
+    const started = next.running.slice(slots.running.length);
+    slots.running = next.running;
+    slots.waiting = next.waiting;
+    if (slots.running.length === 0 && slots.waiting.length === 0) this.nodeSlots.delete(siteId);
+    for (const turn of started) turn.start();
+  }
+
+  /**
+   * Runs `fn` in one of the node's job slots (H1), waiting in arrival order until the job may start there. The job's
+   * own timer starts at send, so this wait never eats into it.
+   */
+  private async withNodeSlot<T>(att: AgentAttachment, job: NodeJob, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
+    const siteId = att.siteId;
+    let slots = this.nodeSlots.get(siteId);
+    if (!slots) {
+      slots = { capacity: 1, running: [], waiting: [] };
+      this.nodeSlots.set(siteId, slots);
+    }
+    slots.capacity = jobCapacity(att);
+    let start!: () => void;
+    const started = new Promise<void>((resolve) => {
+      start = resolve;
     });
-    const tail = prev.then(() => gate);
-    this.siteLocks.set(key, tail);
-    const finish = () => {
-      release();
-      if (this.siteLocks.get(key) === tail) {
-        this.siteLocks.delete(key);
-      }
-    };
+    const turn: NodeTurn = { job, start };
+    slots.waiting.push(turn);
+    this.startWaitingJobs(siteId);
     try {
       if (deadlineAt !== undefined && !this.now.toString().includes('clock')) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           await Promise.race([
-            prev,
+            started,
             new Promise<never>((_, reject) => {
               timer = setTimeout(
-                () => reject(new PermanentJobError(504, 'timeout', `timed out waiting for worker node ${key}`)),
+                () => reject(new PermanentJobError(504, 'timeout', `timed out waiting for worker node ${siteId}`)),
                 Math.max(0, deadlineAt - this.now()),
               );
             }),
@@ -978,26 +1107,22 @@ export class AgentHubEngine {
           if (timer !== undefined) clearTimeout(timer);
         }
       } else {
-        await prev;
+        await started;
       }
       if (deadlineAt !== undefined && this.now() >= deadlineAt) {
-        throw new PermanentJobError(504, 'timeout', `request deadline expired while queued for worker node ${key}`);
+        throw new PermanentJobError(504, 'timeout', `request deadline expired while queued for worker node ${siteId}`);
       }
-    } catch (e) {
-      // Gave up waiting: keep the chain intact so later jobs on this node still run once the earlier one finishes.
-      void prev.then(finish, finish);
-      throw e;
-    }
-    try {
       return await fn();
     } finally {
-      finish();
+      slots.running = slots.running.filter((t) => t !== turn);
+      slots.waiting = slots.waiting.filter((t) => t !== turn);
+      this.startWaitingJobs(siteId);
     }
   }
 
   /**
    * Waits inside the FIFO per-host lock until `hostNextAllowed` is reached and stamps `pauseMs` for the upcoming call.
-   * Used by both remote dispatches AND Cloudflare overflow (`callContainer`) so Retry-After / pauseMs is never bypassed.
+   * Used by remote dispatches so Retry-After / pauseMs is never bypassed.
    */
   async waitForHostWindow(
     hosts: string[],
@@ -1048,9 +1173,11 @@ export class AgentHubEngine {
    *  1. Honors existing 30m sticky `host -> siteId` affinity so one origin never rotates IPs across sequential calls.
    *  2. For unpinned hosts, groups eligible nodes by `publicIp` (falling back to `siteId` when IP is unknown), picks
    *     the Least-Recently-Used `publicIp` egress group first, and picks the LRU node within that group.
+   *  Nodes that can start `job` right away go first, and among those the least loaded relative to its capacity.
    */
   private chooseCandidateForHost(
     host: string | null,
+    job: FetchRequestShape | undefined,
     eligibleIn: Array<{ ws: HubSocketLike; att: AgentAttachment }>,
     virtualLastJobAt: Map<string, number>,
     now: number,
@@ -1058,30 +1185,30 @@ export class AgentHubEngine {
   ): { ws: HubSocketLike; att: AgentAttachment } {
     let eligible = eligibleIn;
     let pinnedBusy = false;
+    const startsNow = (c: { att: AgentAttachment }) => this.wouldStart(c.att, nodeJobOf([job], c.att));
     if (!wantSite && host) {
       const stickySite = this.getStickySite(host, now);
       if (stickySite) {
         const match = eligible.find((c) => c.att.siteId === stickySite);
         if (match) {
           this.setStickyHost(host, match.att.siteId, now);
-          // The pinned node keeps the host unless it is busy and another eligible node is less loaded (idle, or
-          // with a shorter job queue when every node is busy): then this call overflows to that node (bounded by
+          // The pinned node keeps the host unless the job has to wait there and another eligible node can start it
+          // now, or has a shorter job queue when none can: then this call overflows to that node (bounded by
           // maxHostConcurrency) while the pin stays on the original node. Ties keep the pinned node.
-          const minLoad = Math.min(...eligible.map((c) => this.siteLoad(c.att.siteId)));
-          if (!this.isSiteBusy(match.att.siteId) || this.siteLoad(match.att.siteId) <= minLoad) {
+          if (startsNow(match)) return match;
+          if (!eligible.some(startsNow) && this.nodeLoad(match.att) <= Math.min(...eligible.map((c) => this.nodeLoad(c.att)))) {
             return match;
           }
           pinnedBusy = true;
         }
       }
     }
-    const idle = eligible.filter((c) => !this.isSiteBusy(c.att.siteId));
-    if (idle.length > 0) {
-      eligible = idle;
-    } else if (eligible.length > 1) {
-      // Every node is busy: queue behind the shortest job queue rather than stacking on one node.
-      const minLoad = Math.min(...eligible.map((c) => this.siteLoad(c.att.siteId)));
-      eligible = eligible.filter((c) => this.siteLoad(c.att.siteId) === minLoad);
+    const free = eligible.filter(startsNow);
+    if (free.length > 0) eligible = free;
+    if (eligible.length > 1) {
+      // Spread jobs by free capacity; when every node is full, queue behind the shortest job queue.
+      const minLoad = Math.min(...eligible.map((c) => this.nodeLoad(c.att)));
+      eligible = eligible.filter((c) => this.nodeLoad(c.att) === minLoad);
     }
 
     let chosen = eligible[0]!;
@@ -1117,6 +1244,7 @@ export class AgentHubEngine {
       browserSandbox?: string | boolean | null;
       publicIp?: string | null;
       capabilities?: string | string[] | null;
+      maxJobs?: string | number | null;
     },
   ): AgentAttachment {
     const normalized = siteId.trim().toLowerCase();
@@ -1141,6 +1269,7 @@ export class AgentHubEngine {
     const browserSandbox = sanitizeBrowserSandbox(meta?.browserSandbox);
     const publicIp = sanitizePublicIp(meta?.publicIp);
     const capabilities = sanitizeCapabilities(meta?.capabilities);
+    const maxJobs = sanitizeMaxJobs(meta?.maxJobs);
     const att: AgentAttachment = {
       siteId: normalized,
       arch: sanitizeArch(arch),
@@ -1150,6 +1279,7 @@ export class AgentHubEngine {
       ...(browserSandbox ? { browserSandbox } : {}),
       ...(publicIp ? { publicIp } : {}),
       ...(capabilities ? { capabilities } : {}),
+      ...(maxJobs ? { maxJobs } : {}),
       connectedAt: this.now(),
       lastJobAt: prev?.lastJobAt ?? 0,
       jobsOk: prev?.jobsOk ?? 0,
@@ -1170,6 +1300,7 @@ export class AgentHubEngine {
       trackerListVersion?: string | null;
       arch?: string | null;
       capabilities?: string[] | null;
+      maxJobs?: number | null;
     },
   ): AgentAttachment | null {
     const raw = ws.deserializeAttachment();
@@ -1181,6 +1312,7 @@ export class AgentHubEngine {
     const trackerListVersion = sanitizeVersion(hello.trackerListVersion) ?? raw.trackerListVersion;
     const arch = hello.arch ? sanitizeArch(hello.arch) : raw.arch;
     const capabilities = sanitizeCapabilities(hello.capabilities) ?? raw.capabilities;
+    const maxJobs = sanitizeMaxJobs(hello.maxJobs) ?? raw.maxJobs;
     const updated: AgentAttachment = {
       ...raw,
       arch,
@@ -1190,6 +1322,7 @@ export class AgentHubEngine {
       ...(browserSandbox ? { browserSandbox } : {}),
       ...(trackerListVersion ? { trackerListVersion } : {}),
       ...(capabilities ? { capabilities } : {}),
+      ...(maxJobs ? { maxJobs } : {}),
     };
     ws.serializeAttachment(updated);
     return updated;
@@ -1269,6 +1402,18 @@ export class AgentHubEngine {
         this.affinities.clearSite(raw.siteId);
       }
     }
+  }
+
+  /** Closes every live socket of one site (its token was revoked or rotated) and fails its in-flight jobs. */
+  retireSite(siteId: string, reason: string): number {
+    const normalized = siteId.trim().toLowerCase();
+    let closed = 0;
+    for (const ws of this.getSockets(`site:${normalized}`)) {
+      this.abortJobsForSocket(ws, reason);
+      retireSocket(ws, reason);
+      closed++;
+    }
+    return closed;
   }
 
   private abortJobsForSocket(ws: HubSocketLike, reason: string): void {
@@ -1551,7 +1696,10 @@ export class AgentHubEngine {
           : activeCandidatesAll;
         if (activeCandidates.length === 0) break;
 
-        const bySiteBatch = new Map<string, { candidate: { ws: HubSocketLike; att: AgentAttachment }; reqIndices: number[] }>();
+        const bySiteBatch = new Map<
+          string,
+          { candidate: { ws: HubSocketLike; att: AgentAttachment }; reqIndices: number[]; job: NodeJob }
+        >();
         const chosenByHost = new Map<string, { ws: HubSocketLike; att: AgentAttachment }>();
         const virtualLastJobAt = new Map<string, number>();
         const virtualBase =
@@ -1576,11 +1724,16 @@ export class AgentHubEngine {
           const fatSubset = prefersFat
             ? eligibleAll.filter((c) => c.att.capabilities?.includes('browser-v1') || c.att.capabilities?.includes('pdf-v1'))
             : [];
-          const eligible = fatSubset.length > 0 ? fatSubset : eligibleAll;
+          const baseEligible = fatSubset.length > 0 ? fatSubset : eligibleAll;
+          // A node without `site-doc-v1` cannot finish a feed over the byte cap, so use one that can while the fleet is mixed.
+          const siteDocSubset = call.requests![reqIdx]?.siteDoc
+            ? baseEligible.filter((c) => c.att.capabilities?.includes('site-doc-v1'))
+            : [];
+          const eligible = siteDocSubset.length > 0 ? siteDocSubset : baseEligible;
 
           let chosen = host ? chosenByHost.get(host) : undefined;
           if (!chosen || !eligible.some((c) => c.att.siteId === chosen!.att.siteId)) {
-            chosen = this.chooseCandidateForHost(host, eligible, virtualLastJobAt, roundLookupNow, wantSite);
+            chosen = this.chooseCandidateForHost(host, call.requests![reqIdx], eligible, virtualLastJobAt, roundLookupNow, wantSite);
             virtualTick++;
             virtualLastJobAt.set(chosen.att.siteId, virtualBase + virtualTick);
             if (host) chosenByHost.set(host, chosen);
@@ -1588,7 +1741,7 @@ export class AgentHubEngine {
 
           let bucket = bySiteBatch.get(chosen.att.siteId);
           if (!bucket) {
-            bucket = { candidate: chosen, reqIndices: [] };
+            bucket = { candidate: chosen, reqIndices: [], job: { keys: [], mayRender: false } };
             bySiteBatch.set(chosen.att.siteId, bucket);
           }
           bucket.reqIndices.push(reqIdx);
@@ -1612,9 +1765,11 @@ export class AgentHubEngine {
           break;
         }
 
-        // Claim the chosen nodes synchronously so overlapping calls see them busy and overflow to idle nodes.
-        const claimedSites = [...bySiteBatch.keys()];
-        for (const siteId of claimedSites) this.claimSite(siteId);
+        // Claim the chosen nodes synchronously so overlapping calls see them busy and overflow to free nodes.
+        for (const [siteId, bucket] of bySiteBatch) {
+          bucket.job = nodeJobOf(bucket.reqIndices.map((idx) => call.requests![idx]), bucket.candidate.att);
+          this.claimNode(siteId, bucket.job);
+        }
 
         // Pacing runs per bucket AFTER its node slot is acquired (below): a call queued behind a busy node never holds
         // the per-host pacing mutex, so other calls to the same host on free nodes are not blocked behind it. Inside
@@ -1635,7 +1790,7 @@ export class AgentHubEngine {
         const nextPending: number[] = [];
 
         await Promise.all(
-          [...bySiteBatch.values()].map(async ({ candidate, reqIndices }) => {
+          [...bySiteBatch.values()].map(async ({ candidate, reqIndices, job: nodeJob }) => {
             const { ws, att } = candidate;
             for (const idx of reqIndices) {
               triedSites[idx]!.add(att.siteId);
@@ -1665,7 +1820,12 @@ export class AgentHubEngine {
                 Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, remainingSecs * 1_000 + 10_000));
 
               const agentSupportsArtifacts = Boolean(currentAtt.capabilities?.includes('artifacts-v1'));
-              const effectiveArtifactPolicy = agentSupportsArtifacts ? opts.artifactPolicy : undefined;
+              const agentSupportsSets = Boolean(currentAtt.capabilities?.includes('artifact-sets-v1'));
+              let effectiveArtifactPolicy = agentSupportsArtifacts ? opts.artifactPolicy : undefined;
+              if (effectiveArtifactPolicy?.sets && !agentSupportsSets) {
+                const { sets: _sets, setUserId: _setUserId, ...plain } = effectiveArtifactPolicy;
+                effectiveArtifactPolicy = plain.mode === 'r2' ? plain : undefined;
+              }
               const reqIds = new Set(
                 subRequests
                   .map((r) => (typeof (r as { id?: unknown })?.id === 'string' ? (r as { id: string }).id : ''))
@@ -1687,17 +1847,18 @@ export class AgentHubEngine {
               return jobPromise;
             };
 
-            const siteKey = att.siteId.toLowerCase();
             let bucketPaceWaitMs = 0;
             let bucketNodeWaitMs = 0;
 
             try {
               let jobResult: Awaited<ReturnType<typeof startJob>> | null = null;
               for (let attempt = 0; ; attempt++) {
-                // 1. Wait for the chosen node to finish anyone else's job WITHOUT holding the per-host pacing mutex, so a
+                // 1. Wait until the chosen node can take this job WITHOUT holding the per-host pacing mutex, so a
                 //    call stuck behind a busy node never blocks other calls to the same host on free nodes.
                 const idleRequestedAt = this.now();
-                if (this.siteLocks.has(siteKey)) await this.withSiteSlot(att.siteId, async () => undefined, hostQueueDeadlineAt);
+                if (this.mustWaitForNode(att, nodeJob)) {
+                  await this.withNodeSlot(att, nodeJob, async () => undefined, hostQueueDeadlineAt);
+                }
                 bucketNodeWaitMs += Math.max(0, this.now() - idleRequestedAt);
 
                 // 2. Inside the short FIFO pacing mutex: wait out pauseMs / Retry-After, then (node still free) enter its
@@ -1719,16 +1880,17 @@ export class AgentHubEngine {
                       }
                       await this.sleep(maxWaitMs);
                     }
-                    // Another job took the node during the pause: give the turn back (unstamped) and wait again.
-                    if (this.siteLocks.has(siteKey) && !lastAttempt) return { kind: 'retry' as const, at: this.now() };
+                    // Another job took the slot during the pause: give the turn back (unstamped) and wait again.
+                    if (this.mustWaitForNode(att, nodeJob) && !lastAttempt) return { kind: 'retry' as const, at: this.now() };
                     let sentAt = this.now();
                     let markSent!: () => void;
                     const sent = new Promise<void>((resolve) => {
                       markSent = resolve;
                     });
                     const slotRequestedAt = this.now();
-                    const job = this.withSiteSlot(
-                      att.siteId,
+                    const job = this.withNodeSlot(
+                      att,
+                      nodeJob,
                       async () => {
                         bucketNodeWaitMs += Math.max(0, this.now() - slotRequestedAt);
                         const pending = startJob();
@@ -1763,7 +1925,7 @@ export class AgentHubEngine {
               roundPaceWaitMs = Math.max(roundPaceWaitMs, bucketPaceWaitMs);
               if (jobResult === null) return; // this host's pause / Retry-After window outlasts the call budget
 
-              const { bodyText, authorizedBlobs } = jobResult;
+              const { bodyText, authorizedBlobs, sets } = jobResult;
               this.recordSocketJob(ws, att, 'ok');
               sitesUsed.push(att.siteId);
 
@@ -1847,6 +2009,15 @@ export class AgentHubEngine {
                     delete item.artifact;
                   }
                 }
+                if (item.artifactSet !== undefined) {
+                  // Only a set this job stored, described by what the hub itself read from the index.
+                  const recorded = sets.get(String((item.artifactSet as { id?: unknown } | null)?.id ?? ''));
+                  if (recorded) {
+                    const isPrivateSet = opts.artifactPolicy?.setUserId !== undefined;
+                    item.artifactSet = isPrivateSet ? { ...recorded, visibility: 'private' } : recorded;
+                  }
+                  else delete item.artifactSet;
+                }
                 finalResults[origIdx] = item;
                 const itemHost = extractPrimaryHost(dispatchedReq?.url);
                 const exactRetryMsForHealth = parseExactRetryAfterMs(item.retryAfter, replyNow);
@@ -1869,7 +2040,7 @@ export class AgentHubEngine {
                 );
                 this.recordHostPacing(itemHost, replyNow + effectiveHostPause);
 
-                if (item.status === 429 && item.outcome !== 'challenge') {
+                if (item.status === 429 && !isChallengeWireItem(item as Record<string, unknown>)) {
                   if (att.publicIp) triedIps[origIdx]!.add(att.publicIp);
                   const exactRetryMs = parseExactRetryAfterMs(item.retryAfter, replyNow);
                   const rawRequiredWaitMs = exactRetryMs !== null ? exactRetryMs : DEFAULT_429_NO_HEADER_WAIT_MS;
@@ -1897,7 +2068,8 @@ export class AgentHubEngine {
                   !/robots\.txt|interact action \d+|selector_not_found|\bselector\b[\s\S]{0,120}\bnot found\b|invalid_|validation|unsupported protocol|refusing connection to non-public ip/i.test(
                     String((item as { problem?: unknown }).problem ?? ''),
                   ) &&
-                  !Boolean((call.requests![origIdx] as { interact?: { sessionId?: unknown } } | undefined)?.interact?.sessionId)
+                  !Boolean((call.requests![origIdx] as { interact?: { sessionId?: unknown } } | undefined)?.interact?.sessionId) &&
+                  !isAdapterSourceTimeout(call.requests![origIdx], (item as { problem?: unknown }).problem)
                 ) {
                   if (itemHost && this.affinities.getStickySite(itemHost, replyNow) === att.siteId) {
                     this.affinities.deleteStickyHost(itemHost);
@@ -1928,11 +2100,10 @@ export class AgentHubEngine {
                 nextPending.push(idx);
               }
             } finally {
-              this.releaseSiteClaim(att.siteId);
+              this.releaseNodeClaim(att.siteId, nodeJob);
             }
           }),
         );
-        claimedSites.length = 0;
         hostWaitMs += roundPaceWaitMs;
         if (hubLockError !== undefined) throw hubLockError;
         if (pacingBudgetExceeded) {
@@ -2031,13 +2202,14 @@ export class AgentHubEngine {
     requestIds: Set<string> = new Set(),
     artifactPolicy?: ArtifactDispatchPolicy,
     robotsBypassHosts?: string[],
-  ): Promise<{ bodyText: string; authorizedBlobs: Set<string> }> {
+  ): Promise<JobReply> {
+    const { setUserId: _setUserId, ...framePolicy } = artifactPolicy ?? {};
     const frameText = JSON.stringify({
       type: 'dispatch',
       jobId,
       jobNonce,
       trace,
-      ...(artifactPolicy ? { artifacts: artifactPolicy } : {}),
+      ...(artifactPolicy ? { artifacts: framePolicy } : {}),
       ...(robotsBypassHosts && robotsBypassHosts.length > 0 ? { robotsBypassHosts } : {}),
       call,
     });
@@ -2048,7 +2220,7 @@ export class AgentHubEngine {
       );
     }
 
-    return new Promise<{ bodyText: string; authorizedBlobs: Set<string> }>((resolve, reject) => {
+    return new Promise<JobReply>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(jobId);
         reject(new Error(`agent ${siteId} timed out after ${timeoutMs}ms`));
@@ -2062,6 +2234,8 @@ export class AgentHubEngine {
         timer,
         requestIds,
         authorizedBlobs: new Set<string>(),
+        setBlocks: new Map(),
+        sets: new Map(),
         ...(artifactPolicy ? { artifactPolicy } : {}),
         uploadedObjects: 0,
         uploadedStoredBytes: 0,
@@ -2099,7 +2273,7 @@ export class AgentHubEngine {
     if (!nonceOk || !siteOk) {
       return { ok: false, status: 403, error: 'invalid_job_credentials' };
     }
-    if (!job.artifactPolicy || job.artifactPolicy.mode !== 'r2') {
+    if (!job.artifactPolicy || (params.setPart ? !job.artifactPolicy.sets : job.artifactPolicy.mode !== 'r2')) {
       return { ok: false, status: 400, error: 'artifacts_not_enabled_for_job' };
     }
     if (params.retention !== job.artifactPolicy.retention) {
@@ -2122,6 +2296,20 @@ export class AgentHubEngine {
       job.uploadedObjects += 1;
       job.uploadedStoredBytes += params.storedBytes;
       job.uploadedContentBytes += params.contentBytes;
+    }
+    if (params.setPart) {
+      // Set parts never count as artifacts of the reply. An index is accepted only when this job uploaded every block
+      // it lists with that content, so a node cannot point a set at objects it has not shown.
+      const { blobSha256: blob = '', setContent, setIndex } = params;
+      if (setContent && blob) job.setBlocks.set(blob, setContent);
+      if (setIndex) {
+        if (!setIndex.blocks.every(([b, content]) => job.setBlocks.get(b) === content)) {
+          return { ok: false, status: 422, error: 'artifact_set_block_missing' };
+        }
+        job.sets.set(setIndex.summary.id, setIndex.summary);
+      }
+      const { setUserId } = job.artifactPolicy;
+      return { ok: true, ...(setUserId !== undefined ? { setUserId } : {}) };
     }
     if (typeof params.blobSha256 === 'string' && /^[0-9a-f]{64}$/i.test(params.blobSha256.trim())) {
       job.authorizedBlobs.add(params.blobSha256.trim().toLowerCase());
@@ -2158,30 +2346,32 @@ export class AgentHubEngine {
     }
     clearTimeout(job.timer);
     this.pending.delete(jobId);
-    job.resolve({ bodyText, authorizedBlobs: new Set(job.authorizedBlobs) });
+    job.resolve({ bodyText, authorizedBlobs: new Set(job.authorizedBlobs), sets: job.sets });
     return { ok: true, status: 200 };
   }
 }
 
-export type FetchTarget = 'auto' | 'container' | 'agent';
+/** `auto` picks any connected node; `agent` is the same and is kept for callers that pin a `site`. */
+export type FetchTarget = 'auto' | 'agent';
+
+/**
+ * Normalizes a caller's `target`. `container` used to fetch from Cloudflare itself; the hub no longer requests any
+ * site, so it is accepted as an alias of `auto` to keep existing callers working.
+ */
+export function normalizeFetchTarget(raw: unknown): FetchTarget {
+  return raw === 'agent' ? 'agent' : 'auto';
+}
 
 export function parseFetchTarget(url: URL): { ok: true; target: FetchTarget; site?: string } | { ok: false; message: string } {
   const rawTarget = (url.searchParams.get('target') ?? 'auto').trim().toLowerCase();
   if (rawTarget !== 'auto' && rawTarget !== 'container' && rawTarget !== 'agent') {
-    return { ok: false, message: `unsupported target '${rawTarget}' (expected auto, container, or agent)` };
+    return { ok: false, message: `unsupported target '${rawTarget}' (expected auto or agent)` };
   }
   const rawSite = (url.searchParams.get('site') ?? '').trim().toLowerCase();
   if (rawSite && !SITE_ID_PATTERN.test(rawSite)) {
     return { ok: false, message: `invalid site '${rawSite}'` };
   }
-  return { ok: true, target: rawTarget, ...(rawSite ? { site: rawSite } : {}) };
-}
-
-function withViaHeader(res: Response, via: string): Response {
-  const headers = new Headers(res.headers);
-  headers.set('x-crawler-via', via);
-  headers.set('cache-control', 'no-store');
-  return new Response(res.body, { status: res.status, headers });
+  return { ok: true, target: normalizeFetchTarget(rawTarget), ...(rawSite ? { site: rawSite } : {}) };
 }
 
 /** Response header carrying `AgentDispatchResult.queueWaitMs` as `host=<ms>;node=<ms>`. */
@@ -2205,259 +2395,40 @@ function jsonWithVia(bodyText: string, status: number, via: string, agentOut?: A
   });
 }
 
-export async function routeFetchWithFailover(params: {
-  target: FetchTarget;
+/**
+ * Sends a fetch call to the connected nodes and returns the reply as a Response. The coordinator already retries other
+ * nodes and waits out `Retry-After`; when no node can serve the call the caller gets that error. The hub itself never
+ * requests the site.
+ */
+export async function routeFetchToNodes(params: {
   site?: string;
   body: string;
   trace: Record<string, string>;
-  callContainer: (body: string, trace: Record<string, string>) => Promise<Response>;
   callAgent: (body: string, trace: Record<string, string>, site?: string) => Promise<AgentDispatchResult>;
-  waitForHostWindow?: (
-    hosts: string[],
-    pauseMs?: number,
-    budgetDeadlineAt?: number,
-  ) => Promise<{ ok: true } | { ok: false; retryAfterWaitMs: number }>;
-  now?: () => number;
-  onFailover?: (info: { reason: string; siteId: string; count: number }) => void;
 }): Promise<Response> {
-  const { target, site, body, trace, callContainer, callAgent, waitForHostWindow, now = Date.now, onFailover } = params;
-
-  let parsedMeta: {
-    requests?: Array<{ url?: unknown; minIntervalMs?: unknown }>;
-    options?: { pauseMs?: number };
-    maxSeconds?: number;
-  } = {};
+  const { site, body, trace, callAgent } = params;
+  let out: AgentDispatchResult;
   try {
-    parsedMeta = JSON.parse(body) as typeof parsedMeta;
-  } catch {
-    // handled downstream
-  }
-  const maxSeconds = parsedMeta.maxSeconds && parsedMeta.maxSeconds > 0 ? parsedMeta.maxSeconds : 60;
-  const budgetDeadlineAt = now() + maxSeconds * 1_000;
-  let hostPauseFloor = 0;
-  for (const r of parsedMeta.requests ?? []) {
-    if (typeof r?.url === 'string') {
-      const pol = resolveAdapterPolicyForUrl(r.url);
-      if (pol.minIntervalMs && pol.minIntervalMs > hostPauseFloor) {
-        hostPauseFloor = pol.minIntervalMs;
-      }
-    }
-    if (typeof r?.minIntervalMs === 'number' && Number.isFinite(r.minIntervalMs) && r.minIntervalMs > hostPauseFloor) {
-      hostPauseFloor = Math.floor(r.minIntervalMs);
-    }
-  }
-  const rawPauseMs =
-    typeof parsedMeta.options?.pauseMs === 'number' && parsedMeta.options.pauseMs > 0
-      ? Math.min(30_000, Math.floor(parsedMeta.options.pauseMs))
-      : DEFAULT_CROSS_NODE_PAUSE_MS;
-  const pauseMs = Math.max(rawPauseMs, hostPauseFloor);
-
-  if (target === 'container') {
-    if (waitForHostWindow) {
-      try {
-        const gate = await waitForHostWindow(extractDistinctHostsFromBody(body), pauseMs, budgetDeadlineAt);
-        if (!gate.ok) {
-          return Response.json(
-            { error: 'rate_limited', message: `host Retry-After requires waiting ${Math.ceil(gate.retryAfterWaitMs / 1000)}s` },
-            { status: 429, headers: { 'cache-control': 'no-store', 'retry-after': String(Math.ceil(gate.retryAfterWaitMs / 1000)) } },
-          );
-        }
-      } catch {
-        // Proceed if DO window check was interrupted by a DO reset
-      }
-    }
-    try {
-      const res = await callContainer(body, trace);
-      return withViaHeader(res, 'container');
-    } catch (e) {
-      return Response.json(
-        { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'overflow fetch failed' },
-        { status: 503, headers: { 'cache-control': 'no-store' } },
-      );
-    }
-  }
-
-  if (target === 'agent') {
-    let out: AgentDispatchResult;
-    try {
-      out = await callAgent(body, trace, site);
-    } catch (e) {
-      return Response.json(
-        { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'coordinator reset during dispatch' },
-        { status: 503, headers: { 'cache-control': 'no-store' } },
-      );
-    }
-    if (!out.ok) {
-      return Response.json(
-        { error: out.error, message: out.message },
-        {
-          status: out.status,
-          headers: {
-            'cache-control': 'no-store',
-            ...(out.status === 429 && out.retryAfterSec ? { 'retry-after': String(out.retryAfterSec) } : {}),
-          },
-        },
-      );
-    }
-    return jsonWithVia(out.bodyText, 200, `agent:${out.siteId}`, out);
-  }
-
-  let agentOut: AgentDispatchResult;
-  try {
-    agentOut = await callAgent(body, trace, site);
+    out = await callAgent(body, trace, site);
   } catch (e) {
-    agentOut = {
-      ok: false,
-      status: 503,
-      error: 'hub_unavailable',
-      message: e instanceof Error ? e.message : 'coordinator reset during dispatch',
-    };
+    return Response.json(
+      { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'coordinator reset during dispatch' },
+      { status: 503, headers: { 'cache-control': 'no-store' } },
+    );
   }
-  if (!agentOut.ok) {
-    if (
-      agentOut.status === 400 ||
-      agentOut.status === 413 ||
-      agentOut.error === 'browser_worker_required' ||
-      agentOut.error === 'fat_agent_required'
-    ) {
-      return Response.json(
-        { error: agentOut.error, message: agentOut.message },
-        { status: agentOut.status, headers: { 'cache-control': 'no-store' } },
-      );
-    }
-    // Never bypass an origin Retry-After window that exceeds the caller's maxSeconds budget.
-    if (agentOut.status === 429 && agentOut.retryAfterBudgetExceeded) {
-      return Response.json(
-        { error: agentOut.error, message: agentOut.message },
-        {
-          status: 429,
-          headers: {
-            'cache-control': 'no-store',
-            ...(agentOut.retryAfterSec ? { 'retry-after': String(agentOut.retryAfterSec) } : {}),
-          },
+  if (!out.ok) {
+    return Response.json(
+      { error: out.error, message: out.message },
+      {
+        status: out.status,
+        headers: {
+          'cache-control': 'no-store',
+          ...(out.status === 429 && out.retryAfterSec ? { 'retry-after': String(out.retryAfterSec) } : {}),
         },
-      );
-    }
-    if (waitForHostWindow) {
-      try {
-        const gate = await waitForHostWindow(extractDistinctHostsFromBody(body), pauseMs, budgetDeadlineAt);
-        if (!gate.ok) {
-          return Response.json(
-            { error: 'all_agents_rate_limited', message: agentOut.message },
-            { status: 429, headers: { 'cache-control': 'no-store', 'retry-after': String(Math.ceil(gate.retryAfterWaitMs / 1000)) } },
-          );
-        }
-      } catch {
-        // Proceed to container fallback if DO reset interrupted host-window check
-      }
-    }
-    const viaLabel = agentOut.error === 'all_agents_rate_limited' ? 'agent-429+container' : 'agent-unavail+container';
-    onFailover?.({ reason: agentOut.error, siteId: site ?? 'all', count: 1 });
-    try {
-      const cfRes = await callContainer(body, trace);
-      return withViaHeader(cfRes, viaLabel);
-    } catch (e) {
-      return Response.json(
-        { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'overflow fetch failed' },
-        { status: 503, headers: { 'cache-control': 'no-store' } },
-      );
-    }
+      },
+    );
   }
-
-  if (agentOut.retryAfterBudgetExceeded) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  let reply: CrawlReplyShape;
-  let parsedCall: { requests?: Array<{ url?: unknown }>; options?: unknown; maxSeconds?: number };
-  try {
-    reply = JSON.parse(agentOut.bodyText) as CrawlReplyShape;
-    parsedCall = JSON.parse(body) as typeof parsedCall;
-  } catch {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  const results = reply.results;
-  const requests = parsedCall.requests;
-  if (!Array.isArray(results) || !Array.isArray(requests) || results.length !== requests.length) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  const rateLimitedIndices: number[] = [];
-  let maxOverflowWaitMs = 0;
-  const postAgentNow = now();
-  for (let i = 0; i < results.length; i++) {
-    const r = results[i]!;
-    if (r.status === 429 && r.outcome !== 'challenge') {
-      const exactMs = parseExactRetryAfterMs(r.retryAfter, postAgentNow);
-      const waitNeeded = exactMs !== null ? exactMs : DEFAULT_429_NO_HEADER_WAIT_MS;
-      if (postAgentNow + waitNeeded > budgetDeadlineAt) {
-        // Origin Retry-After exceeds budget — return the 429 honestly without sneaking around via Cloudflare!
-        continue;
-      }
-      maxOverflowWaitMs = Math.max(maxOverflowWaitMs, waitNeeded);
-      rateLimitedIndices.push(i);
-    }
-  }
-
-  if (rateLimitedIndices.length === 0) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  const overflowHosts = [
-    ...new Set(
-      rateLimitedIndices
-        .map((idx) => extractPrimaryHost(requests[idx]?.url))
-        .filter((h): h is string => Boolean(h)),
-    ),
-  ];
-
-  // Wait out the full Retry-After (or 15s default 429 pause) BEFORE Cloudflare overflow touches the origin!
-  if (waitForHostWindow) {
-    const gate = await waitForHostWindow(overflowHosts, pauseMs, budgetDeadlineAt);
-    if (!gate.ok) {
-      return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-    }
-  } else if (maxOverflowWaitMs > 0) {
-    await new Promise<void>((resolve) => setTimeout(resolve, maxOverflowWaitMs));
-  }
-
-  const subCall = JSON.stringify({
-    ...parsedCall,
-    requests: rateLimitedIndices.map((idx) => requests[idx]),
-  });
-
-  let cfRes: Response;
-  try {
-    cfRes = await callContainer(subCall, trace);
-  } catch {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-  if (!cfRes.ok) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  let subReply: CrawlReplyShape;
-  try {
-    subReply = (await cfRes.json()) as CrawlReplyShape;
-  } catch {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-  if (!Array.isArray(subReply.results) || subReply.results.length !== rateLimitedIndices.length) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  const merged = [...results];
-  for (let j = 0; j < rateLimitedIndices.length; j++) {
-    merged[rateLimitedIndices[j]!] = subReply.results[j]!;
-  }
-  onFailover?.({ reason: 'agent_http_429', siteId: agentOut.siteId, count: rateLimitedIndices.length });
-  const mergedReply: CrawlReplyShape = {
-    ...reply,
-    results: merged,
-    summary: recomputeSummary(merged),
-  };
-  return jsonWithVia(JSON.stringify(mergedReply), 200, `agent:${agentOut.siteId}+container`, agentOut);
+  return jsonWithVia(out.bodyText, 200, `agent:${out.siteId}`, out);
 }
 
 export async function readAgentReplyBody(

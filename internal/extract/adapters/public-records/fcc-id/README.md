@@ -5,7 +5,7 @@ Extracts FCC ID grant metadata, technical frequency/power tables, and exhibit PD
 
 - **ID:** `fcc-id`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `fccid.io`, `www.fccid.io`
 
@@ -17,11 +17,13 @@ Extracts FCC ID grant metadata, technical frequency/power tables, and exhibit PD
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `fcc-id` | `/{grantee}/{product?}` | `legacy/fcc_id_html` ([wave3GTINExtractFCCIDHTML](../../../wave3_gtin_identity.go#L2015-L2116)) | Migrate me: `needs-primitive:html-table-kv` — Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering to exclude robots-disallowed ViewExhibitReport.cfm links. |
+| `html` | `fcc-id` | `/{grantee}/{product?}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/device-page-detail-tables.json`](./fixtures/device-page-detail-tables.json)
+- [`fixtures/device-page-plain.json`](./fixtures/device-page-plain.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fcc-id

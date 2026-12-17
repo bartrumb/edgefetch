@@ -1,0 +1,19 @@
+{
+  "adapterId": "mcp-directories",
+  "mode": "html",
+  "inputUrl": "https://smithery.ai/explore",
+  "mockPayload": "<!doctype html><html><head><title>Explore MCP Servers | Smithery</title><meta name=\"description\" content=\"Browse Model Context Protocol servers and tools on Smithery.\"></head><body><main><h1>Explore MCP Servers</h1><ul><li><a href=\"/server/@modelcontextprotocol/filesystem\">Filesystem MCP Server</a></li><li><a href=\"/server/@modelcontextprotocol/fetch\">Fetch MCP Server</a></li></ul></main></body></html>",
+  "expectTitleIncludes": "Explore MCP Servers",
+  "expectMarkdownIncludes": [
+    "smithery",
+    "community (untrusted)",
+    "Filesystem MCP Server"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    }
+  ]
+}

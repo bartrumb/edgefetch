@@ -1,0 +1,12 @@
+{
+  "adapterId": "grants-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.grants.gov/search-results-detail/358812",
+  "expectedFetchUrl": "https://api.grants.gov/v1/api/fetchOpportunity",
+  "mockPayload": "{\"errorcode\":0,\"msg\":\"Webservice Succeeds\",\"data\":{\"id\":358812,\"opportunityNumber\":\"DE-FOA-0003500\",\"opportunityTitle\":\"Grid Resilience Utility and Industry Grants\",\"owningAgencyCode\":\"DOE-GFO\",\"synopsis\":{\"postingDate\":\"2026-10-01T00:00:00-04:00\",\"awardCeiling\":\"2500000\",\"synopsisDesc\":\"\"}}}",
+  "expectTitleIncludes": "Grid Resilience Utility and Industry Grants",
+  "expectMarkdownIncludes": [
+    "- **Agency Code**: DOE-GFO",
+    "- **Award Ceiling**: $2,500,000.00"
+  ]
+}

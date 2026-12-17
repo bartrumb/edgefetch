@@ -1,0 +1,17 @@
+{
+  "adapterId": "accela-citizen-access",
+  "mode": "html",
+  "inputUrl": "https://aca-prod.accela.com/EXAMPLECITY/Cap/CapDetail.aspx?Module=Building&TabName=Building&agencyCode=EXAMPLECITY&capID1=REC26&capID2=00000&capID3=00ABC",
+  "mockPayload": "<!doctype html><html><head><title>Accela Citizen Access</title></head><body><span id=\"ctl00_PlaceHolderMain_lblPermitType\">Residential <b>Solar</b> Permit</span><span id=\"ctl00_PlaceHolderMain_lblRecordStatus\"></span><div id=\"ctl00_PlaceHolderMain_divProjectDescription\"><p>Install a 6 kW rooftop solar array.</p><p>Includes battery storage.</p></div></body></html>",
+  "expectTitleIncludes": "Residential Solar Permit",
+  "expectMarkdownIncludes": [
+    "rooftop solar array"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ]
+}

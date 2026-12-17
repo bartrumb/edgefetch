@@ -1,0 +1,31 @@
+{
+  "adapterId": "courseleaf",
+  "mode": "html",
+  "inputUrl": "https://catalog.unc.edu/courses/lumo/",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Studies &lt; Lumo University</title><link rel=\"stylesheet\" href=\"/css/courseleaf.css\"></head><body><main id=\"contentarea\"><h1>Lumo Studies</h1><div class=\"courseblock\"><div><span class=\"text detail-code\"><strong>LUMO 101.</strong></span> <span class=\"text detail-title\"><strong>First Light.</strong></span> <span class=\"text detail-hours\"><strong>3 Credits.</strong></span></div><p class=\"courseblockextra\">Light and its uses.</p><span class=\"text detail-requisites\"><span class=\"label\"><strong>Requisites:</strong></span> Prerequisite, LUMO 100.</span><span class=\"text detail-grading\"><span class=\"label\"><strong>Grading Status:</strong></span> Letter grade.</span></div></main></body></html>",
+  "expectTitleIncludes": "Lumo Studies",
+  "expectMarkdownIncludes": [
+    "## LUMO 101 — First Light",
+    "- **Credits**: 3 Credits",
+    "- **Requisites**: Prerequisite, LUMO 100",
+    "- **Grading**: Letter grade",
+    "Light and its uses."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.congress.gov/bill/118th-congress/house-concurrent-resolution/12",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill/118/hconres/12?format=json",
+  "mockPayload": "{\"bill\": {\"congress\": 118, \"type\": \"HCONRES\", \"number\": \"12\", \"title\": \"Authorizing the use of the Capitol Grounds\", \"originChamber\": \"House\", \"introducedDate\": \"2023-03-08\", \"updateDate\": \"2024-01-10T12:00:00Z\", \"legislationUrl\": \"https://www.congress.gov/bill/118th-congress/house-concurrent-resolution/12\", \"sponsors\": [{\"fullName\": \"Rep. Example HCONRES [D-NY-1]\"}], \"latestAction\": {\"actionDate\": \"2023-04-01\", \"text\": \"Referred to the Committee on Rules.\"}, \"cosponsors\": {\"count\": 2}, \"actions\": {\"count\": 3}}}",
+  "expectTitleIncludes": "Authorizing the use of the Capitol Grounds",
+  "expectMarkdownIncludes": [
+    "HCONRES 12",
+    "Referred to the Committee on Rules."
+  ]
+}

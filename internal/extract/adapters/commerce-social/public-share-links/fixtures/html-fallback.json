@@ -1,0 +1,34 @@
+{
+  "adapterId": "public-share-links",
+  "mode": "html",
+  "inputUrl": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview",
+  "mockPayload": "<!doctype html><html><head><title>Q1 Engineering Milestones - Google Sheets</title><meta property=\"og:title\" content=\"Q1 Engineering Milestones - Google Sheets\"><meta name=\"description\" content=\"Quarterly milestone tracking sheet.\"></head><body><main><h1>Q1 Engineering Milestones</h1><table><tr><th>Milestone</th><th>Owner</th><th>Status</th></tr><tr><td>WASM Bulkhead Hardening</td><td>Platform</td><td>Shipped</td></tr><tr><td>Pure-Data DSL Migration</td><td>Adapters</td><td>In Progress</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Q1 Engineering Milestones",
+  "expectMarkdownIncludes": [
+    "google-sheets",
+    "gviz/tq?tqx=out:csv",
+    "WASM Bulkhead Hardening"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

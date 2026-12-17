@@ -1,0 +1,148 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Classic Organic Tee 5026G",
+      "markdown": "# Classic Organic Tee 5026G\n\n- **SKU**: `5026G`\n- **Price**: USD 18.20\n- **Availability**: In Stock\n\n## Specifications\n\n| Attribute | Value |\n| --- | --- |\n| Fabric | 100% organic combed cotton |",
+      "links": [
+        "https://ascolour.com/classic-organic-tee-5026g/"
+      ],
+      "records": [
+        {
+          "descriptionText": "",
+          "handle": "classic-organic-tee-5026g",
+          "images": [],
+          "options": [],
+          "origin": "https://ascolour.com",
+          "platform": "bigcommerce",
+          "productId": "5026G",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Classic Organic Tee 5026G",
+          "updatedAt": null,
+          "url": "https://ascolour.com/classic-organic-tee-5026g/",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 18.2,
+              "sku": "5026G",
+              "title": null,
+              "variantId": "5026G"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "sitemap-index.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ascolour.com — BigCommerce XML Sitemap Index (2 sitemaps)",
+      "markdown": "# ascolour.com — BigCommerce XML Sitemap Index (2 sitemaps)\n\n| Sitemap URL | Last Modified |\n| --- | --- |\n| [https://ascolour.com/xmlsitemap.php?type=products\u0026page=1](https://ascolour.com/xmlsitemap.php?type=products\u0026page=1) | 2026-05-14 |\n| [https://ascolour.com/xmlsitemap.php?type=categories\u0026page=1](https://ascolour.com/xmlsitemap.php?type=categories\u0026page=1) | - |",
+      "links": [
+        "https://ascolour.com/xmlsitemap.php?type=products\u0026page=1",
+        "https://ascolour.com/xmlsitemap.php?type=categories\u0026page=1"
+      ]
+    }
+  },
+  {
+    "fixture": "sitemap-index.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "sitemap.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ascolour.com — BigCommerce XML Sitemap (2 URLs)",
+      "markdown": "# ascolour.com — BigCommerce XML Sitemap (2 URLs)\n\n| URL | Last Modified | Image |\n| --- | --- | --- |\n| [https://ascolour.com/classic-organic-tee-5026g/](https://ascolour.com/classic-organic-tee-5026g/) | 2026-05-14T09:30:00Z | https://cdn11.bigcommerce.com/s-demo/products/5026g.jpg |\n| [https://ascolour.com/heavy-hood-5146/](https://ascolour.com/heavy-hood-5146/) | 2026-05-15 | - |",
+      "links": [
+        "https://ascolour.com/classic-organic-tee-5026g/",
+        "https://ascolour.com/heavy-hood-5146/"
+      ],
+      "records": [
+        {
+          "handle": "classic-organic-tee-5026g",
+          "images": [
+            "https://cdn11.bigcommerce.com/s-demo/products/5026g.jpg"
+          ],
+          "options": [],
+          "origin": "https://ascolour.com",
+          "platform": "bigcommerce",
+          "productId": "classic-organic-tee-5026g",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "classic-organic-tee-5026g",
+          "updatedAt": "2026-05-14T09:30:00Z",
+          "url": "https://ascolour.com/classic-organic-tee-5026g/",
+          "variants": [],
+          "vendor": null
+        },
+        {
+          "handle": "heavy-hood-5146",
+          "images": [],
+          "options": [],
+          "origin": "https://ascolour.com",
+          "platform": "bigcommerce",
+          "productId": "heavy-hood-5146",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "heavy-hood-5146",
+          "updatedAt": "2026-05-15",
+          "url": "https://ascolour.com/heavy-hood-5146/",
+          "variants": [],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "sitemap.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "sitemap.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "sitemap.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

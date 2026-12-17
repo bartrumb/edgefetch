@@ -3,6 +3,7 @@
 id: shopify-hydrogen
 name: "Shopify Hydrogen Storefronts"
 category: commerce-social
+dsl: 2
 description: "Page-key adapter extracting Shopify Hydrogen SSR __remixContext loaderData (shop, products, collections) while rejecting non-Shopify Remix apps and empty shells."
 domains:
   - hydrogen.shop
@@ -16,5 +17,158 @@ htmlRoutes:
   - id: shopify-hydrogen
     match:
       exactSegments: false
-    uses: legacy/shopify_hydrogen_html
-    justification: "Extracts Remix/Hydrogen __remixContext and Oxygen storefront GraphQL hydration payloads."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ _remix, _hydrogen, _any ] }
+      source:
+        kind: html
+        html:
+          jsObjects:
+            page: { requirePaths: [ state.loaderData ], locate: [ { anchor: __remixContext, assign: true, maxOccurrences: 4, maxBytes: 1500000 } ] }
+      collections:
+        nodes:
+          treeWalk:
+            rootPaths: [ page.state.loaderData ]
+            walkObjectFields: true
+            walkArrays: true
+            maxDepth: 14
+            maxNodes: 2000
+            skipKeys: [ variants, images, media, options, adjacentVariants, sellingPlanGroups, seo, analytics, menu, headerMenu, footerMenu, footer, cart, i18n, localization ]
+        shops: { arrayPath: nodes, filter: { all: [ { field: _key, op: equals, value: shop }, { field: name, op: truthy } ] }, limit: 1 }
+        listedProducts:
+          arrayPath: nodes
+          filter:
+            all:
+              - { field: title, op: truthy }
+              - any:
+                  - field: _path
+                    op: matches
+                    value: '(?:^|\.)(?:product|(?:products|recommendedProducts|featuredProducts)(?:\.nodes|\.edges)?\.[0-9]+(?:\.node)?)$'
+                  - all:
+                      - { field: _path, op: matches, value: '(?:^|\.)items(?:\.nodes|\.edges)?\.[0-9]+(?:\.node)?$' }
+                      - { field: handle, op: truthy }
+        ownProducts: { arrayPath: listedProducts, filter: { all: [ { field: _path, op: matches, value: '(?:^|\.)product$' } ] } }
+        pricedProducts:
+          arrayPath: listedProducts
+          filter:
+            any:
+              - { field: priceRange.minVariantPrice.amount, op: truthy }
+              - { field: selectedVariant.price.amount, op: truthy }
+              - { field: selectedOrFirstAvailableVariant.price.amount, op: truthy }
+              - { field: 'variants.nodes[0].price.amount', op: truthy }
+        products: { concat: [ ownProducts, pricedProducts, listedProducts ], dedupeBy: { keyPaths: [ handle, title ] } }
+        collections:
+          arrayPath: nodes
+          filter:
+            all:
+              - { field: title, op: truthy }
+              - field: _path
+                op: matches
+                value: '(?:^|\.)(?:collection|(?:collections|featuredCollections)(?:\.nodes|\.edges)?\.[0-9]+(?:\.node)?)$'
+          dedupeBy: { keyPaths: [ handle, title ] }
+      vars:
+        _remix: { regexExtract: { source: raw, pattern: '(__remixContext)', group: 1 } }
+        _hydrogen:
+          regexExtract: { source: raw, pattern: '__remixContext\s*=[^<]*?(gid://shopify/|checkout\.hydrogen\.shop|shopify\.com)', group: 1 }
+        shopName: { paths: [ 'shops[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 160 } ] }
+        shopDesc:
+          paths: [ 'shops[0].description' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 400 } ]
+        shopUrl:
+          paths: [ 'shops[0].primaryDomain.url' ]
+          pathTypes: [ string ]
+          steps: [ { op: trim }, { op: regex, pattern: '(?i)^https?://[^\s<>()\[\]]+$' } ]
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 220 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 220 } ] }
+        title: { coalesceVars: [ headingText, pageTitle, shopName ], default: Shopify Hydrogen Storefront }
+        firstProduct:
+          paths: [ 'products[0].title' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ]
+        firstCollection:
+          paths: [ 'collections[0].title' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 160 } ]
+        _any: { coalesceVars: [ firstProduct, firstCollection, shopName ] }
+        _onlyShop:
+          whenVars: [ shopName ]
+          literal: '1'
+          steps: [ { op: when, when: { all: [ { var: firstProduct, op: truthy, not: true }, { var: firstCollection, op: truthy, not: true } ] } } ]
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: shopDesc
+        linksVars: [ shopUrl ]
+        bullets:
+          - { label: Store, template: '{shopName}', whenVar: shopName }
+          - { label: Framework, template: Shopify Hydrogen (Remix SSR) }
+          - { label: Domain, template: '{shopUrl}', whenVar: shopUrl }
+        sections:
+          - { textVar: shopDesc, whenVar: shopDesc }
+          - heading: Products
+            arrayPath: products
+            limit: 50
+            requireItemVar: ptitle
+            itemVars:
+              ptitle: { paths: [ title ], pathTypes: [ string, number ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ] }
+              phandle:
+                paths: [ handle ]
+                pathTypes: [ string, number ]
+                steps: [ { op: trim }, { op: regex, pattern: '^[^\s/?#<>&:|\[\]()"*`{}\x27\\]{1,255}$' } ]
+              pslug: { template: '{phandle}', steps: [ { op: urlEncode, mode: component } ] }
+              pvendor: { paths: [ vendor ], pathTypes: [ string, number ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 120 } ] }
+              pamount:
+                paths: [ priceRange.minVariantPrice.amount, selectedVariant.price.amount, selectedOrFirstAvailableVariant.price.amount, 'variants.nodes[0].price.amount' ]
+                pathTypes: [ string, number ]
+                steps:
+                  - { op: trim }
+                  - { op: replaceLiteral, from: ',', to: '' }
+                  - { op: regex, pattern: '^[0-9]+(?:\.[0-9]+)?$' }
+                  - { op: math, fn: add, args: [ '.' ], decimals: 2 }
+              pcur:
+                paths: [ priceRange.minVariantPrice.currencyCode, selectedVariant.price.currencyCode, selectedOrFirstAvailableVariant.price.currencyCode, 'variants.nodes[0].price.currencyCode' ]
+                pathTypes: [ string ]
+                steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ]
+              pprice: { whenVars: [ pamount ], template: '{pcur} {pamount}', steps: [ { op: trim } ] }
+              purl: { whenVars: [ pslug ], template: '{origin}/products/{pslug}' }
+              plink: { whenVars: [ purl ], template: '[{ptitle}]({purl})', markdownFormatted: true }
+              pcell: { coalesceVars: [ plink, ptitle ], markdownFormatted: true }
+            collectLinkVars: [ purl ]
+            columns:
+              - { header: Product, template: '{pcell}', keepLink: true }
+              - { header: Vendor, template: '{pvendor}' }
+              - { header: Price, template: '{pprice}' }
+            recordTypes:
+              type: { type: string, template: product }
+              title: { type: string, template: '{ptitle}' }
+              handle: { type: string, template: '{phandle}' }
+              vendor: { type: string, template: '{pvendor}' }
+              price: { type: string, template: '{pprice}' }
+              url: { type: string, template: '{purl}' }
+          - heading: Collections
+            arrayPath: collections
+            limit: 15
+            requireItemVar: ctitle
+            itemVars:
+              ctitle: { paths: [ title ], pathTypes: [ string, number ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 160 } ] }
+              chandle:
+                paths: [ handle ]
+                pathTypes: [ string, number ]
+                steps: [ { op: trim }, { op: regex, pattern: '^[^\s/?#<>&:|\[\]()"*`{}\x27\\]{1,255}$' } ]
+              cslug: { template: '{chandle}', steps: [ { op: urlEncode, mode: component } ] }
+              curl: { whenVars: [ cslug ], template: '{origin}/collections/{cslug}' }
+              clink: { whenVars: [ curl ], template: '[{ctitle}]({curl})', markdownFormatted: true }
+              ccell: { coalesceVars: [ clink, ctitle ], markdownFormatted: true }
+            collectLinkVars: [ curl ]
+            itemTemplate: '{ccell}'
+            recordTypes:
+              type: { type: string, template: collection }
+              title: { type: string, template: '{ctitle}' }
+              handle: { type: string, template: '{chandle}' }
+              url: { type: string, template: '{curl}' }
+          - arrayPath: shops
+            whenVar: _onlyShop
+            recordTypes:
+              type: { type: string, template: shop }
+              name: { type: string, template: '{shopName}' }
+              framework: { type: string, template: shopify-hydrogen }

@@ -1,0 +1,14 @@
+{
+  "adapterId": "mlb-statsapi",
+  "mode": "twin",
+  "inputUrl": "https://statsapi.mlb.com/api/v1/people/660271",
+  "expectedFetchUrl": "https://statsapi.mlb.com/api/v1/people/660271",
+  "mockPayload": "{\"people\":[{\"id\":660271,\"fullName\":\"Shohei Ohtani\",\"primaryNumber\":\"17\",\"birthDate\":\"1994-07-05\",\"currentTeam\":{\"id\":119,\"name\":\"Los Angeles Dodgers\"},\"primaryPosition\":{\"code\":\"Y\",\"abbreviation\":\"TWP\"}}]}",
+  "expectTitleIncludes": "Shohei Ohtani",
+  "expectMarkdownIncludes": [
+    "Shohei Ohtani",
+    "17",
+    "TWP",
+    "Los Angeles Dodgers"
+  ]
+}

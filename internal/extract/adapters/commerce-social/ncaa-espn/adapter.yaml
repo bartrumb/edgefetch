@@ -2,9 +2,9 @@
 # Shared Go + TypeScript Declarative Site Adapter: NCAA & ESPN (#195)
 # NOTE: Do NOT rewrite www.espn.com HTML routes to site.api.espn.com (AkamaiGHost 403).
 id: ncaa-espn
-name: "NCAA & ESPN"
+name: NCAA & ESPN
 category: commerce-social
-description: "Extracts NCAA and ESPN sports articles, scoreboards, standings, and public sports API JSON plus HTML JSON-LD and __espnfitt__ / turner_metadata hydration."
+description: Extracts NCAA and ESPN sports articles, scoreboards, standings, and public sports API JSON plus HTML JSON-LD and __espnfitt__ / turner_metadata hydration.
 domains:
   - ncaa.com
   - www.ncaa.com
@@ -18,10 +18,467 @@ domains:
 auth_mode: pub
 strict_robots: true
 exampleUrls:
-  - "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027"
-  - "https://www.espn.com/nfl/scoreboard"
-  - "https://www.ncaa.com/news/football/article/2026-11-25/4-games-storylines-rivalry-week-could-impact-college-football-playoff-bracket"
-  - "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"
+  - https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027
+  - https://www.espn.com/nfl/scoreboard
+  - https://www.ncaa.com/news/football/article/2026-11-25/4-games-storylines-rivalry-week-could-impact-college-football-playoff-bracket
+  - https://sports.core.api.espn.com/v2/sports/football/leagues/nfl
+dsl: 2
+dslV2:
+  variants:
+    - when:
+        condition:
+          any:
+            - field: error
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+            - fields:
+                - status
+                - code
+              fieldTypes:
+                - number
+              num: 400
+              op: gte
+            - fields:
+                - status
+                - code
+              fieldTypes:
+                - string
+              op: matches
+              value: ^[^0-9]*[0,]*(?:[4-9],*[0-9],*[0-9]|[1-9],*[0-9],*[0-9],*[0-9])
+            - all:
+                - field: message
+                  op: matches
+                  value: "[^\\t\\n\\v\\f\\r \\x{85}\\p{Z}]"
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - op: lenLte
+                  num: 3
+                - field: events
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  not: true
+                - field: name
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  not: true
+      extract:
+        source:
+          kind: json
+        guard:
+          never: true
+        emit:
+          titleTemplate: ""
+    - when:
+        condition:
+          field: events
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
+      extract:
+        source:
+          kind: json
+        vars:
+          lgName:
+            paths:
+              - leagues.0.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            trim: true
+          lgAbbr:
+            paths:
+              - leagues.0.abbreviation
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            trim: true
+          title:
+            coalesceVars:
+              - lgName
+              - lgAbbr
+            default: ESPN Scoreboard
+        emit:
+          titleTemplate: "{title}"
+          sections:
+            - arrayPath: events
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: game
+              failIfEmptyRows: true
+              tableSeparator: compact
+              itemVars:
+                sn:
+                  paths:
+                    - shortName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  trim: true
+                nm:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  trim: true
+                eName:
+                  coalesceVars:
+                    - sn
+                    - nm
+                eDate:
+                  paths:
+                    - date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  trim: true
+                eStatus:
+                  paths:
+                    - status.type.description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  trim: true
+                eId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  trim: true
+                game:
+                  coalesceVars:
+                    - eName
+                  steps:
+                    - op: replaceLiteral
+                      from: "|"
+                      to: /
+                  markdownFormatted: true
+                dateC:
+                  coalesceVars:
+                    - eDate
+                  steps:
+                    - op: replaceLiteral
+                      from: "|"
+                      to: /
+                  markdownFormatted: true
+                statusC:
+                  coalesceVars:
+                    - eStatus
+                  steps:
+                    - op: replaceLiteral
+                      from: "|"
+                      to: /
+                  markdownFormatted: true
+              columns:
+                - header: Game
+                  template: "{game}"
+                  emptyValue: ""
+                - header: Date
+                  template: "{dateC}"
+                  emptyValue: ""
+                - header: Status
+                  template: "{statusC}"
+                  emptyValue: ""
+              keepEmptyRecordFields: true
+              recordFields:
+                id: "{eId}"
+                name: "{eName}"
+                date: "{eDate}"
+                status: "{eStatus}"
+          pagination:
+            totalPath: events
+  fallback:
+    source:
+      kind: json
+    collections:
+      teams:
+        arrayPath: children
+        unnest:
+          - childPath: standings.entries
+            parentFields:
+              _cn: name
+              _ca: abbreviation
+              _ce: standings.entries
+        filter:
+          all:
+            - field: _ce
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - array
+            - any:
+                - fields:
+                    - team.displayName
+                    - team.name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: "[^\\t\\n\\v\\f\\r \\x{85}\\p{Z}]"
+    vars:
+      hasRows:
+        lenOf: teams
+        steps:
+          - op: regex
+            mode: replace
+            pattern: ^0$
+            to: ""
+      stName:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        trim: true
+      stAbbr:
+        paths:
+          - abbreviation
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        trim: true
+      title:
+        coalesceVars:
+          - stName
+          - stAbbr
+        default: ESPN Standings
+    guard:
+      fallbackUnlessVars:
+        - hasRows
+    emit:
+      titleTemplate: "{title}"
+      sections:
+        - arrayPath: teams
+          limit: 25
+          tableSeparator: compact
+          itemVars:
+            cn:
+              paths:
+                - _cn
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              trim: true
+            ca:
+              paths:
+                - _ca
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              trim: true
+            tdn:
+              paths:
+                - team.displayName
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              trim: true
+            tnm:
+              paths:
+                - team.name
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              trim: true
+            conf:
+              coalesceVars:
+                - cn
+                - ca
+            team:
+              coalesceVars:
+                - tdn
+                - tnm
+            confC:
+              coalesceVars:
+                - conf
+              steps:
+                - op: replaceLiteral
+                  from: "|"
+                  to: /
+              markdownFormatted: true
+            teamC:
+              coalesceVars:
+                - team
+              steps:
+                - op: replaceLiteral
+                  from: "|"
+                  to: /
+              markdownFormatted: true
+          columns:
+            - header: Conference
+              template: "{confC}"
+              emptyValue: ""
+            - header: Team
+              template: "{teamC}"
+              emptyValue: ""
+          keepEmptyRecordFields: true
+          recordFields:
+            conference: "{conf}"
+            team: "{team}"
+      pagination:
+        totalFromCollection: true
+    fallback:
+      source:
+        kind: json
+      vars:
+        dn:
+          paths:
+            - displayName
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          trim: true
+        nm:
+          paths:
+            - name
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          trim: true
+        sn:
+          paths:
+            - shortName
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          trim: true
+        title:
+          coalesceVars:
+            - dn
+            - nm
+            - sn
+        id:
+          paths:
+            - id
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          trim: true
+          markdownFormatted: true
+        abbr:
+          paths:
+            - abbreviation
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          trim: true
+          markdownFormatted: true
+        slug:
+          paths:
+            - slug
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          trim: true
+          markdownFormatted: true
+        year:
+          paths:
+            - season.year
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          trim: true
+        sName:
+          paths:
+            - season.displayName
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          trim: true
+        season:
+          coalesceVars:
+            - sName
+            - year
+          markdownFormatted: true
+      guard:
+        requireVars:
+          - title
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - label: Abbreviation
+            template: "{abbr}"
+            whenVar: abbr
+          - label: ID
+            template: "{id}"
+            whenVar: id
+          - label: Slug
+            template: "{slug}"
+            whenVar: slug
+          - label: Season
+            template: "{season}"
+            whenVar: season
+        recordFields:
+          name: "{title}"
+          url: "{requestUrl}"
+          id: "{id}"
+          abbreviation: "{abbr}"
+          season: "{year}"
 routes:
   - match:
       hosts:
@@ -32,8 +489,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ncaa_espn_json
-    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - site.web.api.espn.com
@@ -43,8 +498,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ncaa_espn_json
-    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - site.api.espn.com
@@ -54,8 +507,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ncaa_espn_json
-    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - data.ncaa.com
@@ -65,8 +516,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ncaa_espn_json
-    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
 htmlRoutes:
   - id: ncaa-espn
     match:
@@ -75,5 +524,141 @@ htmlRoutes:
         - www.espn.com
         - ncaa.com
         - www.ncaa.com
-    uses: legacy/ncaa_espn_html
-    justification: "Twin-first NCAA/ESPN scoreboard and boxscore parser with multi-sport hydration state."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title, _page ], rejectNegativeShell: true, gateChallengePlatform: true, genericTitles: [ search, espn, ncaa ], extraNotFoundSubstrings: [ forbidden, uh-oh ], rejectAnyProbe: [ window.kpsdk, kp_uidz, _incapsula_resource, incapsula incident ] }
+      source:
+        kind: html
+        html:
+          jsObjects:
+            # ESPN repeats the word for advertising; the object with the games is the one that has "evts".
+            board: { locate: [ { anchor: '"scoreboard":', maxBytes: 1500000, maxOccurrences: 8 } ], requirePaths: [ evts ] }
+            turner: { locate: [ { anchor: turner_metadata, maxBytes: 32768, assign: true, jsLiteral: true, maxOccurrences: 4 } ], requirePaths: [ title, publishDate ] }
+          jsonLd:
+            articles: { types: [ NewsArticle, Article, ReportageNewsArticle, BlogPosting ], exactTypes: true, maxNodes: 30 }
+            events: { types: [ SportsEvent, Event ], exactTypes: true, maxNodes: 30 }
+            pages: { types: [ WebPage ], exactTypes: true, maxNodes: 30 }
+      collections:
+        games: { arrayPath: board.evts, filter: { any: [ { field: shortName, op: matches, value: '\S' }, { field: name, op: matches, value: '\S' }, { field: 'competitors[0]', op: truthy } ] }, limit: 100 }
+        teams: { arrayPath: games, unnest: [ { childPath: competitors, parentFields: { game: shortName } } ], limit: 200 }
+        leaders: { arrayPath: games, unnest: [ { childPath: ldrs, parentFields: { game: shortName } } ], limit: 300 }
+      vars:
+        gameCount: { lenOf: games, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        total: { whenVars: [ gameCount ], lenOf: board.evts }
+        heading: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 350 }, { op: rejectNegativeTitle, values: [ search, espn, ncaa ] } ] }
+        boardTitle: { whenVars: [ gameCount ], paths: [ board.pgeHding ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
+        ldTitle: { paths: [ 'articles[0].headline', 'articles[0].name', 'events[0].name', turner.title, 'pages[0].headline', 'pages[0].name' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 350 } ] }
+        metaTitle: { metaKeys: [ 'og:title' ], cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 350 } ] }
+        # The name of the site is not part of the title.
+        title: { coalesceVars: [ boardTitle, ldTitle, heading, metaTitle ], steps: [ { op: regex, mode: replace, pattern: '\s+[|-]\s+(?:ESPN|NCAA\.com)(?:\s+\([A-Z]{2}\))?$', to: '' } ] }
+        description: { paths: [ 'articles[0].description', 'events[0].description', 'pages[0].description' ], pathTypes: [ string ], metaKeys: [ description, 'og:description' ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        authorOne: { paths: [ 'articles[0].author.name', 'articles[0].author' ], pathTypes: [ string ] }
+        authors: { paths: [ 'articles[0].author' ], pathTypes: [ array ], join: ', ', limit: 8, each: { paths: [ name, . ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] } }
+        # NCAA.com writes "Name | NCAA.com".
+        author: { coalesceVars: [ authorOne, authors ], steps: [ { op: plainField, maxChars: 200 }, { op: regex, mode: replace, pattern: '\s*\|\s*NCAA\.com$', to: '' } ] }
+        publisher: { paths: [ 'articles[0].publisher.name', 'articles[0].publisher' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+        published: { paths: [ 'articles[0].datePublished', turner.publishDate ], pathTypes: [ string ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+        starts: { paths: [ 'events[0].startDate' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
+        place: { paths: [ 'events[0].location.name' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+        body:
+          cssHtmlToMd: [ 'div[class*="article-body"]', article, main ]
+          cssHtmlToMdExclude: [ 'h1, script, style, noscript, template, form, button', '.article-meta, .content-reactions, .article-flag, .article-related, .primary-media', 'article > header, aside, footer', '[class*="share-"], .inline-video, .ad-slot' ]
+          cssHtmlToMdNoImages: true
+          markdownFormatted: true
+        bodyText: { coalesceVars: [ body ], steps: [ { op: regex, mode: match, pattern: '(?s)^.{40}' } ] }
+        longDescription: { coalesceVars: [ description ], steps: [ { op: regex, mode: match, pattern: '(?s)^.{20}' } ] }
+        _hasData: { paths: [ 'articles[0].@type', 'events[0].@type' ] }
+        _page: { coalesceVars: [ gameCount, _hasData, bodyText, longDescription ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        authorVar: author
+        publishedTimeVar: published
+        bullets:
+          - { label: Publisher, template: '{publisher}', whenVar: publisher }
+          - { label: Author, template: '{author}', whenVar: author }
+          - { label: Published, template: '{published}', whenVar: published }
+          - { label: Starts, template: '{starts}', whenVar: starts }
+          - { label: Venue, template: '{place}', whenVar: place }
+        introVar: description
+        preserveBodyLinksFromVar: body
+        recordFields: { title: '{title}', publisher: '{publisher}', author: '{author}', publishedTime: '{published}', url: '{requestUrl}' }
+        sections:
+          - { unlessVar: gameCount, textVar: body }
+          - arrayPath: games
+            itemVars:
+              name: { paths: [ shortName, name ], steps: [ { op: plainField, maxChars: 200 } ] }
+              url: { paths: [ link ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              teams: { paths: [ competitors ], join: ' - ', limit: 4, each: { paths: [ abbrev, displayName, shortDisplayName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 } ] } }
+              score: { paths: [ competitors ], join: ' - ', limit: 4, each: { template: '{abbrev} {score}', steps: [ { op: regex, pattern: '^\s*\S.* \S+$' }, { op: plainField, maxChars: 80 } ] } }
+              status: { paths: [ status.detail, status.description, status.desc ], steps: [ { op: plainField, maxChars: 120 } ] }
+              date: { paths: [ date ], steps: [ { op: plainField, maxChars: 64 } ] }
+              venue: { paths: [ vnue.fullName ], steps: [ { op: plainField, maxChars: 160 } ] }
+              label: { coalesceVars: [ name, teams ] }
+              link: { whenVars: [ url ], template: '[{label}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              linked: { coalesceVars: [ link, label ] }
+            columns:
+              - { header: Matchup, template: '{linked}' }
+              - { header: Score, template: '{score}' }
+              - { header: Status, template: '{status}' }
+              - { header: Date, template: '{date}' }
+              - { header: Venue, template: '{venue}' }
+            collectLinkVars: [ url ]
+            recordTypes:
+              id: { type: string, path: id }
+              matchup: { type: string, template: '{label}' }
+              score: { type: string, template: '{score}' }
+              status: { type: string, template: '{status}' }
+              date: { type: string, template: '{date}' }
+              venue: { type: string, template: '{venue}' }
+              url: { type: string, template: '{url}' }
+          - heading: Teams
+            arrayPath: teams
+            requireItemVar: record
+            itemVars:
+              record: { paths: [ 'records[0].summary', recordSummary ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+              team: { paths: [ displayName, shortDisplayName, abbrev ], steps: [ { op: plainField, maxChars: 120 } ] }
+              side: { paths: [ isHome ], format: bool_map, trueValue: Home, falseValue: Away }
+              url: { paths: [ links ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              link: { whenVars: [ url ], template: '[{team}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              linked: { coalesceVars: [ link, team ] }
+            columns:
+              - { header: Game, paths: [ game ] }
+              - { header: Team, template: '{linked}' }
+              - { header: Side, template: '{side}' }
+              - { header: Record, template: '{record}' }
+            collectLinkVars: [ url ]
+          - heading: Leaders
+            arrayPath: leaders
+            requireItemVar: player
+            itemVars:
+              player: { paths: [ name, shortName ], steps: [ { op: plainField, maxChars: 120 } ] }
+              url: { paths: [ href ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              link: { whenVars: [ url ], template: '[{player}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              linked: { coalesceVars: [ link, player ] }
+              stats: { paths: [ stats ], join: ', ', limit: 8, each: { template: '{value} {label}', steps: [ { op: trim }, { op: plainField, maxChars: 60 } ] } }
+            columns:
+              - { header: Game, paths: [ game ] }
+              - { header: Team, paths: [ teamAbbrev ] }
+              - { header: Category, paths: [ category ] }
+              - { header: Player, template: '{linked}' }
+              - { header: Stats, template: '{stats}' }
+            collectLinkVars: [ url ]
+          - heading: Game Details
+            arrayPath: games
+            listStyle: bullet
+            requireItemVar: facts
+            itemVars:
+              name: { paths: [ shortName, name ], steps: [ { op: plainField, maxChars: 200 } ], default: Game }
+              away: { paths: [ lnescrs.awy ], join: '-', limit: 20 }
+              home: { paths: [ lnescrs.hme ], join: '-', limit: 20 }
+              tv: { paths: [ broadcasts ], join: ', ', limit: 6, each: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 60 } ] } }
+              recap: { paths: [ rcpDta.text ], steps: [ { op: plainField, maxChars: 240 } ] }
+              recapUrl: { whenVars: [ recap ], paths: [ rcpDta.hrf ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              periodsPart: { whenVars: [ away, home ], template: 'By period: away {away}, home {home}. ' }
+              tvPart: { whenVars: [ tv ], template: 'TV: {tv}. ' }
+              recapPart: { whenVars: [ recapUrl ], template: 'Recap: [{recap}]({recapUrl})', safeMarkdownTpl: true, markdownFormatted: true }
+              facts: { template: '{periodsPart}{tvPart}' }
+            collectLinkVars: [ recapUrl ]
+            itemTemplate: '**{name}**: {facts}{recapPart}'
+        pagination: { totalVar: total }

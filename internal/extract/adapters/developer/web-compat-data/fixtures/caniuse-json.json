@@ -1,0 +1,20 @@
+{
+  "adapterId": "web-compat-data",
+  "mode": "twin",
+  "inputUrl": "https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json",
+  "expectedFetchUrl": "https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json",
+  "mockPayload": "{\"title\":\"CSS Grid Layout (level 1)\",\"description\":\"Method of using a grid concept to lay out content.\",\"spec\":\"https://www.w3.org/TR/css-grid-1/\",\"status\":\"cr\",\"stats\":{\"chrome\":{\"56\":\"n\",\"57\":\"y\"},\"firefox\":{\"51\":\"n\",\"52\":\"y\"},\"safari\":{\"10\":\"n\",\"10.1\":\"y\"}}}",
+  "expectTitleIncludes": "CSS Grid Layout (level 1) (Can I Use)",
+  "expectMarkdownIncludes": [
+    "Supported (57+)",
+    "Supported (52+)",
+    "Supported (10.1+)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    }
+  ]
+}

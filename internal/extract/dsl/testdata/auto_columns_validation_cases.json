@@ -1,0 +1,1207 @@
+[
+  {
+    "name": "firstRowKeys",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "unionKeysFirstN with firstN and exclude",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "unionKeysFirstN",
+              "firstN": 5,
+              "exclude": {
+                "prefixes": [
+                  ":@"
+                ],
+                "keys": [
+                  "id"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "labels with fallback, pinFirst and records",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "labels",
+              "labelsPath": "meta.labels",
+              "pinFirst": [
+                "record_date"
+              ],
+              "fallback": {
+                "from": "firstRowKeys"
+              },
+              "maxCols": 6,
+              "headerMaxChars": 64,
+              "cellMaxChars": 160,
+              "emptyValue": "",
+              "records": {
+                "keys": "columns",
+                "maxChars": 160
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records row with maxFields at the limits",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "unionKeysFirstN",
+              "firstN": 50,
+              "maxCols": 32,
+              "records": {
+                "keys": "row",
+                "maxFields": 32,
+                "maxChars": 1000
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "singleObjectPath section",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "autoColumns": {
+              "from": "firstRowKeys"
+            },
+            "singleObjectPath": "item"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "unknown from",
+    "valid": false,
+    "error": "autoColumns.from \"allKeys\" must be one of firstRowKeys, unionKeysFirstN, labels, headerRow",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "allKeys"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing from",
+    "valid": false,
+    "error": "autoColumns.from \"\" must be one of firstRowKeys, unionKeysFirstN, labels, headerRow",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {}
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "labels without labelsPath",
+    "valid": false,
+    "error": "autoColumns.from labels requires autoColumns.labelsPath",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "labels"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "fallback labels without labelsPath",
+    "valid": false,
+    "error": "autoColumns.fallback.from labels requires autoColumns.labelsPath",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "fallback": {
+                "from": "labels"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "firstN above max",
+    "valid": false,
+    "error": "autoColumns.firstN (51) out of range 0..50",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "unionKeysFirstN",
+              "firstN": 51
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "firstN on firstRowKeys",
+    "valid": false,
+    "error": "autoColumns.firstN only applies to from unionKeysFirstN",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "firstN": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "maxCols above 32",
+    "valid": false,
+    "error": "autoColumns.maxCols (33) out of range 0..32",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "maxCols": 33
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "negative maxCols",
+    "valid": false,
+    "error": "autoColumns.maxCols (-1) out of range 0..32",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "maxCols": -1
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "cellMaxChars above max",
+    "valid": false,
+    "error": "autoColumns.cellMaxChars (1001) out of range 0..1000",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "cellMaxChars": 1001
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerMaxChars above max",
+    "valid": false,
+    "error": "autoColumns.headerMaxChars (1001) out of range 0..1000",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "headerMaxChars": 1001
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "too many pinFirst keys",
+    "valid": false,
+    "error": "autoColumns.pinFirst has 17 keys (max 16)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "pinFirst": [
+                "k0",
+                "k1",
+                "k2",
+                "k3",
+                "k4",
+                "k5",
+                "k6",
+                "k7",
+                "k8",
+                "k9",
+                "k10",
+                "k11",
+                "k12",
+                "k13",
+                "k14",
+                "k15",
+                "k16"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "blank pinFirst key",
+    "valid": false,
+    "error": "autoColumns.pinFirst keys must be non-empty",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "pinFirst": [
+                " "
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "empty exclude prefix",
+    "valid": false,
+    "error": "autoColumns.exclude.prefixes entries must be non-empty",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "exclude": {
+                "prefixes": [
+                  ""
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "too many exclude keys",
+    "valid": false,
+    "error": "autoColumns.exclude.keys has 17 entries (max 16)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "exclude": {
+                "keys": [
+                  "k0",
+                  "k1",
+                  "k2",
+                  "k3",
+                  "k4",
+                  "k5",
+                  "k6",
+                  "k7",
+                  "k8",
+                  "k9",
+                  "k10",
+                  "k11",
+                  "k12",
+                  "k13",
+                  "k14",
+                  "k15",
+                  "k16"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "fan-out labelsPath",
+    "valid": false,
+    "error": "autoColumns.labelsPath must be a plain path (no [*] fan-out)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "labels",
+              "labelsPath": "meta[*].labels"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "emptyValue too long",
+    "valid": false,
+    "error": "autoColumns.emptyValue must be <= 64 chars",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "emptyValue": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records keys unknown",
+    "valid": false,
+    "error": "autoColumns.records.keys \"all\" must be columns, row, headers or headersSnake",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "records": {
+                "keys": "all"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records maxFields on columns",
+    "valid": false,
+    "error": "autoColumns.records.maxFields only applies to keys row",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "records": {
+                "maxFields": 4
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records maxFields above max",
+    "valid": false,
+    "error": "autoColumns.records.maxFields (33) out of range 0..32",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "records": {
+                "keys": "row",
+                "maxFields": 33
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records maxChars above max",
+    "valid": false,
+    "error": "autoColumns.records.maxChars (1001) out of range 0..1000",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "records": {
+                "maxChars": 1001
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "with columns",
+    "valid": false,
+    "error": "autoColumns and columns are mutually exclusive",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys"
+            },
+            "columns": [
+              {
+                "header": "A",
+                "template": "{a}"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "with itemTemplate",
+    "valid": false,
+    "error": "autoColumns renders a table: it cannot be combined with itemTemplate, itemBlockTemplate, groupBy, subsectionsArrayPath, listArrayPath, textVar, treeComments or kvTable",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys"
+            },
+            "itemTemplate": "- {a}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "no collection",
+    "valid": false,
+    "error": "autoColumns requires a collection-backed section (arrayPath, singleObjectPath, objectEntries or parallelArrays)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "autoColumns": {
+              "from": "firstRowKeys"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerRow with headerFallback and skipEmptyRows",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "maxCols": 6,
+              "headerMaxChars": 80,
+              "cellMaxChars": 140,
+              "headerFallback": "Col {n}",
+              "skipEmptyRows": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "skipEmptyRows on firstRowKeys",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "skipEmptyRows": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerRow with fallback",
+    "valid": false,
+    "error": "autoColumns.from headerRow cannot be combined with fallback, labelsPath, pinFirst or exclude",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "fallback": {
+                "from": "firstRowKeys"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerRow with pinFirst",
+    "valid": false,
+    "error": "autoColumns.from headerRow cannot be combined with fallback, labelsPath, pinFirst or exclude",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "pinFirst": [
+                "col0"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerFallback without headerRow",
+    "valid": false,
+    "error": "autoColumns.headerFallback only applies to from headerRow",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "headerFallback": "Col {n}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerFallback too long",
+    "valid": false,
+    "error": "autoColumns.headerFallback must be <= 64 chars",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "headerFallback": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "fallback from headerRow",
+    "valid": false,
+    "error": "autoColumns.fallback.from headerRow is not supported (headerRow is a primary source only)",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "fallback": {
+                "from": "headerRow"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document on firstRowKeys",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document",
+              "exclude": {
+                "prefixes": [
+                  "_"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document on fallback firstRowKeys",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "labels",
+              "labelsPath": "meta.labels",
+              "fallback": {
+                "from": "firstRowKeys",
+                "order": "document"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document on singleObjectPath",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "singleObjectPath": "row",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order unknown value",
+    "valid": false,
+    "error": "autoColumns.order \"source\" must be document",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "source"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order on unionKeysFirstN",
+    "valid": false,
+    "error": "autoColumns.order only applies to from firstRowKeys",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "unionKeysFirstN",
+              "order": "document"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "fallback order on labels",
+    "valid": false,
+    "error": "autoColumns.fallback.order only applies to from firstRowKeys",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "labelsPath": "meta.labels",
+              "fallback": {
+                "from": "labels",
+                "order": "document"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document with objectEntries",
+    "valid": false,
+    "error": "autoColumns.order document requires a plain arrayPath or singleObjectPath (no [*] fan-out or [n] index)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "objectEntries": {
+              "paths": [
+                "byKey"
+              ]
+            },
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document with fan-out arrayPath",
+    "valid": false,
+    "error": "autoColumns.order document requires a plain arrayPath or singleObjectPath (no [*] fan-out or [n] index)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "groups[*].rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records keepEmpty",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "recordLimit": 25,
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document",
+              "records": {
+                "keys": "columns",
+                "keepEmpty": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records headers with col0Key",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "headerFallback": "Col {n}",
+              "skipEmptyRows": true,
+              "records": {
+                "keys": "headers",
+                "col0Key": "instrument"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records headersSnake",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "headerFallback": "Column",
+              "records": {
+                "keys": "headersSnake"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records col0Key on columns",
+    "valid": false,
+    "error": "autoColumns.records.col0Key only applies to keys headers or headersSnake",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "records": {
+                "keys": "columns",
+                "col0Key": "instrument"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records col0Key invalid identifier",
+    "valid": false,
+    "error": "autoColumns.records.col0Key must be a 1..64-char ASCII identifier",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "records": {
+                "keys": "headers",
+                "col0Key": "bad key!"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+]

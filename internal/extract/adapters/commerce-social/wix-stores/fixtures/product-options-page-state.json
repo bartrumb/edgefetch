@@ -1,0 +1,46 @@
+{
+  "adapterId": "wix-stores",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/product-page/linen-napkin",
+  "mockPayload": "<!doctype html><html><head><title>Napkin | Shop</title><script type=\"application/ld+json\">{\"@type\":\"Product\",\"name\":\"Linen Napkin\",\"brand\":\"Vivi\",\"gtin13\":\"4006381333931\",\"sku\":\"OTHER\",\"image\":\"https://cdn.example.com/ld.jpg\",\"offers\":{\"price\":\"99\",\"priceCurrency\":\"EUR\",\"availability\":\"InStock\"}}</script></head><body><p>Lamps for every room of the house, shipped in two days.</p><script type=\"application/json\" id=\"wix-warmup-data\">{\"appsWarmupData\": {\"1380b703-ce81-ff05-f115-39571d94dfcd\": {\"a\": {\"catalog\": {\"product\": {\"name\": \" \", \"price\": 5}}}, \"b\": {\"name\": \"Not a product\"}, \"productPage_USD_x\": {\"catalog\": {\"product\": {\"id\": \"w`101\", \"name\": \"Linen | Napkin\", \"sku\": \"VM`_LN_01\", \"price\": \" 24 \", \"discountedPrice\": \" 12 \", \"currency\": \" usd \", \"isInStock\": false, \"description\": \"<p>Stonewashed <b>linen<\\/b>.<\\/p>\", \"media\": [{\"fullUrl\": \"https://static.wixstatic.com/media/a b.jpg\"}, {\"url\": \"//static.wixstatic.com/media/b.jpg\"}, {\"url\": \"https://static.wixstatic.com/media/b.jpg\"}, {\"url\": \"javascript:alert(1)\"}], \"options\": [{\"name\": \"Colour #\", \"choices\": [{\"description\": \" \", \"value\": \"blue #\"}, {\"description\": [1], \"value\": [2]}, {\"description\": \"Red & co\", \"value\": \"r\"}, {\"x\": 1}]}, {\"name\": \" \", \"choices\": [{\"value\": \"lost\"}]}], \"productItems\": [{\"id\": \"i`1\", \"sku\": \"VM`_1\", \"price\": \" 11.5 \", \"comparePrice\": \" 23 \", \"inventory\": {\"inStock\": true, \"quantity\": 4}, \"optionsSelections\": [\"Blue #\", \"L\", 3, true, {\"a\": 1}]}, {\"id\": 2, \"price\": \"call us\", \"comparePrice\": \"-1\", \"inventory\": {\"quantity\": -2}, \"optionsSelections\": []}, {\"sku\": 3, \"comparePrice\": 0, \"inventory\": {\"inStock\": \"yes\", \"quantity\": \"7\"}}, {\"price\": true, \"id\": false, \"sku\": true, \"comparePrice\": true, \"optionsSelections\": \"x\"}]}}}}}}</script></body></html>",
+  "expectTitleIncludes": "Linen",
+  "expectMarkdownIncludes": [
+    "- **Price**: USD 12.00",
+    "- **Compare At**: USD 24.00",
+    "- **Availability**: Out of Stock",
+    "| Blue \\# / L / 3 / true | `VM_1` | USD 11.50 | In Stock | USD 23.00 |",
+    "- **Brand**: Vivi"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "app-without-product",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Shop</title><script>var a=\"wixstores\"</script></head><body><p>Lamps for every room of the house, shipped in two days.</p><script type=\"application/json\" id=\"wix-warmup-data\">{\"appsWarmupData\": {\"1380b703-ce81-ff05-f115-39571d94dfcd\": {\"productPage_USD_x\": {\"catalog\": {\"product\": {\"name\": \" \"}}}}}}</script></body></html>"
+    },
+    {
+      "name": "wix-blog",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Blog</title><script id=\"wix-viewer-model\">{}</script></head><body><h1>Blog</h1><p>Lamps for every room of the house, shipped in two days.</p></body></html>"
+    },
+    {
+      "name": "other-site",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Linen Napkin</title><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Linen Napkin\", \"sku\": \"A\"}</script></head><body><p>Lamps for every room of the house, shipped in two days.</p></body></html>"
+    }
+  ]
+}

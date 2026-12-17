@@ -1,0 +1,49 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Service Advisor — Northside Auto Group",
+      "author": "Northside Auto Group",
+      "publishedTime": "2026-11-15",
+      "markdown": "# Service Advisor — Northside Auto Group\n\n- **Company**: Northside Auto Group\n- **Location**: Chicago, IL, US\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-11-15\n- **URL**: https://careers.hireology.com/hireology2/2908935/description\n\n## Description\n\nCoordinate vehicle maintenance estimates, repair orders, and customer updates.",
+      "links": [
+        "https://careers.hireology.com/hireology2/2908935/description"
+      ],
+      "records": [
+        {
+          "company": "Northside Auto Group",
+          "datePosted": "2026-11-15",
+          "employmentType": "FULL_TIME",
+          "location": "Chicago, IL, US",
+          "title": "Service Advisor",
+          "url": "https://careers.hireology.com/hireology2/2908935/description"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:applicantpro-disabled-board",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-next-spa-shell",
+    "ok": false
+  }
+]

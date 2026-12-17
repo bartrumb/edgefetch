@@ -1,0 +1,24 @@
+{
+  "adapterId": "cisa-advisories-ics",
+  "mode": "twin",
+  "inputUrl": "https://www.cisa.gov/cybersecurity-advisories/cybersecurity-advisories.xml",
+  "expectedFetchUrl": "https://www.cisa.gov/cybersecurity-advisories/cybersecurity-advisories.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><rss version=\"2.0\"><channel><link>https://www.cisa.gov/</link><item><title>AA26-330A Example Joint Advisory</title><link>https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-330a</link><pubDate>Thu, 26 Nov 2026 15:00:00 +0000</pubDate><description>&lt;p&gt;Actors exploit CVE-2023-20198 and CVE-2023-20273.&lt;/p&gt;</description></item><item><title>  AA26-329A   Spaced   Title  </title><link>  https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-329a  </link><pubDate></pubDate></item></channel></rss>",
+  "expectTitleIncludes": "CISA Cybersecurity Advisories",
+  "expectMarkdownIncludes": [
+    "AA26-330A Example Joint Advisory",
+    "CVE-2023-20198, CVE-2023-20273"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

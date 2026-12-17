@@ -5,7 +5,7 @@ Extracts Etsy listing title, converted price, SKU, quantity, state, and shop sea
 
 - **ID:** `etsy`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `etsy.com`, `www.etsy.com`, `openapi.etsy.com`
 
@@ -18,11 +18,12 @@ Extracts Etsy listing title, converted price, SKU, quantity, state, and shop sea
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `etsy#twin-0` | hosts: `etsy.com, www.etsy.com`, `/listing/{listingId}` | `legacy/etsy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed API v3 (ETSY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
-| `twin` | `etsy#twin-1` | hosts: `openapi.etsy.com`, prefix: `/v3/application/listings` | `legacy/etsy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed API v3 (ETSY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
+| `twin` | `etsy#twin-0` | hosts: `etsy.com, www.etsy.com`, `/listing/{listingId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `etsy#twin-1` | hosts: `openapi.etsy.com`, prefix: `/v3/application/listings` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-listings-list.json`](./fixtures/api-listings-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

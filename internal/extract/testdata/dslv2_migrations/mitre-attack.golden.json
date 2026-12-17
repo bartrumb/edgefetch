@@ -1,0 +1,108 @@
+[
+  {
+    "fixture": "attack-index.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MITRE ATT\u0026CK",
+      "markdown": "# MITRE ATT\u0026CK\n\n| Collection | Latest Version | Modified | STIX URL |\n| --- | --- | --- | --- |\n| Enterprise ATT\u0026CK | 20.1 | 2026-11-05 | https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack-20.1.json |\n| ICS ATT\u0026CK | 20.1 | 2026-11-05 | https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/ics-attack/ics-attack-20.1.json |\n| Mobile ATT\u0026CK | 20.1 | 2026-11-05 | https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/mobile-attack/mobile-attack-20.1.json |",
+      "links": [
+        "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack-20.1.json",
+        "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/ics-attack/ics-attack-20.1.json",
+        "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/mobile-attack/mobile-attack-20.1.json"
+      ],
+      "records": [
+        {
+          "id": "x-mitre-collection--1f5f1533-f617-4ca8-9ab4-6a02367fa019",
+          "latestVersion": "20.1",
+          "modified": "2026-11-05",
+          "name": "Enterprise ATT\u0026CK",
+          "url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack-20.1.json"
+        },
+        {
+          "id": "x-mitre-collection--90c00720-636b-4485-b342-8751d232bf09",
+          "latestVersion": "20.1",
+          "modified": "2026-11-05",
+          "name": "ICS ATT\u0026CK",
+          "url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/ics-attack/ics-attack-20.1.json"
+        },
+        {
+          "id": "x-mitre-collection--dac0d2d7-8653-445c-9bff-82f934c1e858",
+          "latestVersion": "20.1",
+          "modified": "2026-11-05",
+          "name": "Mobile ATT\u0026CK",
+          "url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/mobile-attack/mobile-attack-20.1.json"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Enterprise ATT\u0026CK (v16.1)",
+      "description": "MITRE ATT\u0026CK Enterprise Matrix STIX 2.1 collection.",
+      "publishedTime": "2026-10-31",
+      "markdown": "# Enterprise ATT\u0026CK (v16.1)\n\n\u003e MITRE ATT\u0026CK Enterprise Matrix STIX 2.1 collection.\n\n- **ATT\u0026CK Version**: `16.1`\n- **Modified**: 2026-10-31\n- **Returned Objects**: 1 (bounded STIX prefix scan)\n\n| ATT\u0026CK ID | Type | Name | Platforms |\n| --- | --- | --- | --- |\n| T1059 | attack-pattern | Command and Scripting Interpreter | Linux, macOS, Windows |",
+      "links": [
+        "https://attack.mitre.org/techniques/T1059"
+      ],
+      "records": [
+        {
+          "description": "Adversaries may abuse command and script interpreters to execute commands.",
+          "id": "attack-pattern--7385dfaf-6886-4229-9ecd-6fd678040830",
+          "mitreId": "T1059",
+          "name": "Command and Scripting Interpreter",
+          "platforms": [
+            "Linux",
+            "macOS",
+            "Windows"
+          ],
+          "type": "attack-pattern"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Command and Scripting Interpreter: PowerShell",
+      "description": "Adversaries may abuse PowerShell commands and scripts for execution across Windows environments.",
+      "markdown": "# Command and Scripting Interpreter: PowerShell\n\n\u003e Adversaries may abuse PowerShell commands and scripts for execution across Windows environments.\n\n- ID: T1059.001\n- Tactic: Execution\n- Platforms: Windows\n\n# Command and Scripting Interpreter: PowerShell\n\nID: T1059.001\n\nTactic: Execution\n\nPlatforms: Windows\n\nAdversaries may abuse PowerShell commands and scripts for execution. PowerShell is a powerful interactive command-line interface and scripting environment included in the Windows operating system.\n\nReference: [Command and Scripting Interpreter (T1059)](https://attack.mitre.org/techniques/T1059/).",
+      "links": [
+        "https://attack.mitre.org/techniques/T1059/"
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

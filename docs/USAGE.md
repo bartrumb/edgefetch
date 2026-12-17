@@ -46,9 +46,9 @@ sequenceDiagram
 ```
 
 ### Public-IP Load Splitting, Host-Sticky Affinity & Polite `429` Failover
-- **Public-IP Egress Grouping + 30m Host-Sticky Affinity (Tier 1 Primary):** `AgentHubDO` captures each node's verified public IP (`cf-connecting-ip`) and EdgeFetch/Go version on connect. Unpinned origin hosts are assigned to the Least-Recently-Used `publicIp` group (so two VMs sharing one WAN router receive 1 combined share, not 2) and stay **sticky to that node for 30 minutes** (`HOST_STICKY_TTL_MS`) so single origins never rotate IPs across sequential calls. At most 5 calls to one origin run at once across all nodes (`DEFAULT_MAX_HOST_CONCURRENCY`, FIFO `withHostSlots`), and their dispatch starts stay at least `pauseMs` (1 s default) or `Retry-After` apart via a race-free pacing lock (`withHostLocks`). When the pinned node is busy, an overlapping call overflows to an idle node while the pin stays put. Each tool result reports the wait in `stageTimingsMs.hostQueueMs` / `nodeQueueMs`.
-- **Polite 3-Strikes `429` Adaptive Backoff + Full `Retry-After` Wait:** On HTTP `429` (`outcome !== "challenge"`), each node executes up to **3 adaptive attempts ("3 strikes and you're out")**, honoring `Retry-After` (or `4 s` → `10 s` exponential backoff + jitter when `Retry-After` is absent) whenever within the call's remaining deadline. If all 3 strikes return `429` (or `Retry-After` exceeds the call budget), `AgentHubDO` cools down both `siteId` and `ip:<publicIp>` in SQLite (`site_cooldowns`) and waits out `Retry-After` (`15 s` default) before dispatching failover to a distinct-IP node or Cloudflare overflow.
-- **Cloudflare Overflow ONLY on `429` (Tier 2 Fallback):** Cloudflare egress (`cloudflareOverflowFetch`, enforcing `pauseMs` and `/robots.txt` by default) stays asleep during normal operation and runs **only** after waiting out `Retry-After` / `15 s` when remote nodes hit `429` (or when zero remote nodes are connected). Responses like `200`, `304`, `403`, `404`, `503`, and `cf-mitigated` challenges never wake Cloudflare.
+- **Public-IP Egress Grouping + 30m Host-Sticky Affinity (Tier 1 Primary):** `AgentHubDO` captures each node's verified public IP (`cf-connecting-ip`) and EdgeFetch/Go version on connect. Unpinned origin hosts are assigned to the Least-Recently-Used `publicIp` group (so two VMs sharing one WAN router receive 1 combined share, not 2) and stay **sticky to that node for 30 minutes** (`HOST_STICKY_TTL_MS`) so single origins never rotate IPs across sequential calls. At most 5 calls to one origin run at once across all nodes (`DEFAULT_MAX_HOST_CONCURRENCY`, FIFO `withHostSlots`), and their dispatch starts stay at least `pauseMs` (1 s default) or `Retry-After` apart via a race-free pacing lock (`withHostLocks`). When the pinned node cannot start the call yet, it goes to a node that can, while the pin stays put. Each tool result reports the wait in `stageTimingsMs.hostQueueMs` / `nodeQueueMs`.
+- **Polite 3-Strikes `429` Adaptive Backoff + Full `Retry-After` Wait:** On HTTP `429` (`outcome !== "challenge"`), each node executes up to **3 adaptive attempts ("3 strikes and you're out")**, honoring `Retry-After` (or `4 s` → `10 s` exponential backoff + jitter when `Retry-After` is absent) whenever within the call's remaining deadline. If all 3 strikes return `429` (or `Retry-After` exceeds the call budget), `AgentHubDO` cools down both `siteId` and `ip:<publicIp>` in SQLite (`site_cooldowns`) and waits out `Retry-After` (`15 s` default) before dispatching failover to a distinct-IP node.
+- **The Hub never fetches pages:** Every page, `robots.txt` and site-map request runs on a connected node. With no node connected, calls fail with `503 no_agents`; when every node is rate-limited they fail with `429` and `Retry-After`. `target: "container"`, which used to fetch from Cloudflare, is accepted as an alias of `auto`. The one exception is a call to an official API with a key stored on the Hub, which the Hub still makes itself so the key never leaves it.
 
 ---
 
@@ -64,7 +64,65 @@ EdgeFetch uses a **two-tier tuning model** so upstream callers can tune crawls p
 | `pause_jitter_ms` (`EDGEFETCH_PAUSE_JITTER_MS`) | `400` (add-on and env default) | **Hard minimum** random positive jitter (`[0, jitter)`) added to `pause_ms` on every fetch. |
 | `allowed_hosts` (`EDGEFETCH_ALLOWED_HOSTS`) | `[]` (all public HTTPS) | Optional domain suffix allowlist (e.g. `example.com` permits `example.com` and `*.example.com`). Regardless of this list, `RejectNonPublicPeer` **always** blocks RFC 1918 LANs, loopback, Tailscale `100.64/10`, cloud metadata, and NAT64/6to4/Teredo IPv6 ranges at dial time. |
 | `robots_bypass_hosts` (`EDGEFETCH_ROBOTS_BYPASS_HOSTS`) | `[]` (strict RFC 9309 on all hosts) | Owner-attested external public FQDN allowlist (paired with `ROBOTS_BYPASS_HOSTS` and/or `/admin` **Settings → Owned-Host `robots.txt` Bypass** on the Hub) permitting `respectRobots: false` **only** on external public domains you operate or hold written authorization to crawl. Performs **no automated DNS TXT or `/.well-known` ownership verification** today (relies on Hub owner attestation), never bypasses SSRF, DNS-rebinding, redirect IP checks, private/LAN restrictions, or `strict_robots: true` site adapters, and records every bypassed fetch in both response `trace` (`robots_bypass`) and Hub audit logs / OTel traces (`robots_bypass_used`). |
-| `Concurrency` | Fixed `1` on agents | Edge nodes always serialize outbound jobs (`Concurrency = 1`) to protect residential upload bandwidth. |
+| `max_jobs` (`EDGEFETCH_MAX_JOBS`, `--max-jobs=<n>`) | `3` (add-on). Elsewhere one job per 128 MiB of `GOMEMLIMIT`, at most `3` | How many dispatched jobs the node runs at once, `1`-`4`. `1` runs them one after another. |
+
+### Parallel Jobs on One Node (`max_jobs`)
+
+A page render can take 10 to 40 seconds. With more than one job slot, quick fetches for other sites run beside it.
+
+- **Same site:** jobs for one site never run at the same time on a node (`www.` counts as the same site). The per-host pause, `Crawl-delay` and `Retry-After` work as they do with one slot.
+- **Renders:** with more than one slot, one always stays free of jobs that render or may render (`renderMode: "auto"`). At most two browser tabs are open at once, as before.
+- **Memory:** batches share three extra download workers on the whole node, and one large feed or file is processed at a time. Use `1` or `2` on a machine with little memory.
+- **Versions:** the node announces the number to the hub (`X-Agent-Max-Jobs`), and the hub accepts at most 4. An older node gets one job at a time, and an older hub sends one job at a time.
+- **Several hubs:** with `EDGEFETCH_HUB_URLS` the limit applies to each hub connection. The per-host pause is shared between them.
+
+### Large Site Feeds (`EDGEFETCH_MAX_FEED_BYTES`)
+
+Some adapter feeds (job boards, package registries) are bigger than the 4 MiB the hub accepts. The node then streams the feed to a temp file, runs the adapter itself and returns only the finished document.
+
+- **Size:** up to 256 MiB per feed by default. Set `EDGEFETCH_MAX_FEED_BYTES` (bytes, at most 1 GiB) to change it. The temp directory needs that much free space. The file is deleted after each request, and one large feed is processed at a time.
+- **Memory:** feeds up to 32 MiB are parsed in memory. Above that, Ashby boards and JSON feeds of `dsl: 2` adapters are read as a stream; other formats are still reported as `too_large`.
+- **Finished document:** at most 4 MiB.
+- **Versions:** nodes that can do this advertise `site-doc-v1`. The hub prefers them for adapter feeds. With only older nodes connected, a large feed behaves as it did before.
+
+### Large Downloads (`set:` Artifacts)
+
+A text, JSON, NDJSON, XML or CSV body over the request's byte limit used to come back as `too_large`. The node now streams it to the same temp file and stores all of it in the hub, in blocks of about 1 MiB of text. The reply has `outcome: "ok"`, `truncated: true`, the start of the file and an `artifactSet` with its ID, size and whole-file SHA-256. Feeds that a site adapter finishes on the node get an `artifactSet` beside the finished document.
+
+- **Read and search:** pass the ID (`set:<sha256>`) to `read_artifact`, `search_artifact` or `GET /v1/artifacts/{id}`. A read opens only the blocks it needs. A search reads at most 64 MiB of text per call; follow `nextCursor` for the rest.
+- **Limits:** 256 MiB of text (or `EDGEFETCH_MAX_FEED_BYTES` if lower) and 128 MiB compressed per file. A file over them, an error page, a bot challenge or a binary file is never stored, and the result is `too_large` as before.
+- **Where:** R2 on Cloudflare, with the same `tmp/` and `raw/` expiry as other artifacts. The self-hosted hub keeps them in `sets/` in its data directory for 24 hours, 4 GiB in all; without a data directory it stores none.
+- **Access:** the rules of every other artifact. A member's sets open only for that member. Private scrapes store nothing.
+- **Time:** the whole file has to download and upload within the request's time limit (`maxSeconds` on `POST /fetch`). If the limit is too short, the result is `too_large`.
+- **Versions:** nodes that can do this advertise `artifact-sets-v1`. With an older node or hub, results are as they were.
+
+### Egress Through a SOCKS5 Proxy (`--proxy` / `EDGEFETCH_PROXY_URL`)
+
+A self-hosted node (`--mode=agent`, the standalone server/hub binary, `edgefetch scrape|map|crawl`, `edgefetch mcp`, `serve` and `desktop`) can send its crawl traffic through one SOCKS5 proxy:
+
+```bash
+EDGEFETCH_PROXY_URL='socks5://user:pass@proxy.lan:1080' edgefetch --mode=agent
+edgefetch scrape --proxy=socks5h://127.0.0.1:9050 https://example.com
+```
+
+`--proxy=<url>` takes precedence over `EDGEFETCH_PROXY_URL`. Prefer the env var when the URL holds credentials, because command-line flags are visible in process listings. The port defaults to `1080`. Credentials are never logged: startup logs, errors and config dumps show `socks5://***:***@proxy.lan:1080`.
+
+| Scheme | Who resolves DNS | SSRF guarantee |
+|---|---|---|
+| `socks5://` | EdgeFetch, locally | **Full.** EdgeFetch resolves the target, applies the same public-IP check as a direct dial (`RejectNonPublicPeer`), and sends the proxy the exact IP that passed. The proxy never resolves anything, so there is no DNS-rebinding window. |
+| `socks5h://` | The proxy | **Reduced.** Nothing is looked up locally (no DNS leak from the node). IP-literal targets are still checked, and local-only names (`localhost`, `*.local`, `*.internal`, `*.home.arpa`, single-label) are refused, on top of the usual URL policy. But EdgeFetch cannot see the address the proxy resolves, so a public name that points at a private IP is the proxy's responsibility. Use `socks5h` only with egress filtering on the proxy host, or use `socks5` when SSRF protection matters most. |
+
+What stays the same and what is covered:
+
+- **The proxy itself may be on the LAN or loopback.** Only the configured proxy address is exempt from the public-peer check, and EdgeFetch only ever sends it a SOCKS handshake. A target equal to the proxy's own address is refused.
+- **`robots.txt`, per-host pacing, `Retry-After`, `429`/`503` halts, the circuit breaker and `Content-Signal`** work above the transport, so they behave the same through the proxy. They stay keyed by the target host, not the proxy.
+- **`--allow-private`** keeps its meaning: the private-mode target policy (LAN allowed, coordination-hub authorities blocked) is applied before the proxy, and local-only `socks5h` names are then allowed.
+- **Headless Chromium** (`interact` and rendered fetches) is covered. Its loopback CONNECT tunnel dials upstream through the same SOCKS proxy, always with the strict public-only policy.
+- **Not proxied:** the Hub WebSocket control plane and `/agent/reply` uploads, OTLP export, update checks, MCP federation (`query_mcp`), and the hub's own operator and public-egress clients. These keep dialing directly.
+- **Cloudflare Worker hub:** not applicable. Workers cannot open SOCKS connections, so this setting only affects Go nodes. Configure it on the nodes that do the fetching.
+- **Home Assistant add-on:** there is no add-on option yet. Set the env var on Docker, Kubernetes or bare-metal nodes. The Kubernetes example `NetworkPolicy` blocks RFC 1918 egress, so allow the proxy's address there if it sits on a private network.
+
+Only SOCKS5 is supported (`socks5`, `socks5h`). HTTP `CONNECT` proxies and ambient `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` variables are still ignored on purpose.
 
 ### Tier B — Per-Call Request & Tuning Schema (`POST /fetch`)
 
@@ -165,7 +223,7 @@ claude mcp add --transport http edgefetch https://<your-hub>.workers.dev/mcp
 
 When Claude Code connects for the first time, it discovers `/.well-known/oauth-protected-resource`, registers dynamically, and opens your browser to `/oauth/authorize`. Paste your `CALLER_TOKEN` once (or click **Approve** immediately if already signed into `/admin`) — **no raw bearer tokens are ever saved in `.claude.json` or shell history**.
 
-### Exposed MCP Tools (17-Tool Surface)
+### Exposed MCP Tools (18-Tool Surface)
 
 | Tool | Required Scope | Description |
 |---|---|---|
@@ -183,7 +241,8 @@ When Claude Code connects for the first time, it discovers `/.well-known/oauth-p
 | `catalog` | `crawl:fetch` | Polite full-store product & variant inventory extraction (`Shopify` custom domains & `/products.json`, `WooCommerce` Store API) with `1s` per-host pacing, `429 Retry-After` cooldowns, `<50%` shrink guard, R2 NDJSON snapshots, and variant-level diffs. |
 | `search_collection` | `crawl:read` | Queries a specific crawled `SEARCH` D1 FTS5 collection directly via BM25 ranking. |
 | `interact` | `crawl:fetch` | Drives a sandboxed headless Chromium session on a `browser-v1` node (`click`, `fill`, `press`, `scroll`, `wait`, PNG screenshots, YouTube transcripts). |
-| `read_artifact` | `crawl:read` | Pages stored artifacts by `artifactId` (`blobSha256` or `md:<sha256>`) + `offset` + `limit` (`format: "raw"\|"markdown"`). |
+| `read_artifact` | `crawl:read` | Pages stored artifacts by `artifactId` (`blobSha256`, `md:<sha256>` or `set:<sha256>`) + `offset` + `limit` (`format: "raw"\|"markdown"`). |
+| `search_artifact` | `crawl:read` | Finds `text`, an RE2 `pattern` or JSON records (`filter`, `jsonFilter` syntax) inside one stored artifact without paging it. Each match's `offset` works in `read_artifact`; follow `nextCursor` for more. |
 | `fetch_url` | `crawl:fetch` | Low-level single-URL fetch returning status, `httptrace` phase timing, `stageTimingsMs`, headers, `waf`, and outcome. |
 | `fetch_batch` | `crawl:fetch` | Low-level multi-URL batch fetch (`concurrency: 4`) across `page` / `json` / `text` / `feed` / `pdf` kinds. |
 
@@ -200,16 +259,18 @@ When Claude Code connects for the first time, it discovers `/.well-known/oauth-p
 | `POST /v1/scrape` | Clean Markdown, `/llms.txt` + `.md` upgrade, `{type:"json",schema}`, `jsonFilter`, `304` `ETag` revalidation, Next.js RSC / `__NEXT_DATA__` / Nuxt SSR hydration, `spaFallback` (`Crawl4AI` / `Firecrawl`), `contentState`, `waybackFallback`. |
 | `POST /v1/extract` | Multi-URL polite batch extraction + BM25 query-ranked chunks (`urls`, `query`, `jsonFilter`, `chunksPerSource`, `waybackFallback`). |
 | `POST /v1/jobs` | Structured multi-ATS job discovery & extraction (`query`, `company`, `remote`, `locations`, `minBase`, `postedWithinDays`, `exclude`). |
+| `POST /v1/company` | Company profile (`name` and/or `domain`, `includeHiring`, `includePlaces`) merged from the company's own pages, Wikidata, SEC EDGAR, GitHub and the `jobs` tool, with per-field sources (Cloudflare Worker hub). SEC EDGAR's fair-access policy asks every `data.sec.gov` client to name a contact in its User-Agent: operators should set the `SEC_CONTACT` var to their **own** contact email (a Worker variable, for example `SEC_CONTACT = "ops@example.com"` under `[vars]` in `wrangler.toml`, or `npx wrangler secret put SEC_CONTACT`), which is appended to the User-Agent of the tool's public-API requests. Unset, requests carry the default EdgeFetch User-Agent with no contact. |
 | `POST /v1/map` | Rapid polite URL discovery (`robots.txt`, sitemaps, `/llms.txt`, homepage links, `search` filter). |
 | `POST /v1/crawl`, `GET\|DELETE /v1/crawl/:id` | Async site crawl tracked in `META` D1 `crawls` + indexed in `SEARCH` D1 FTS5 + HMAC-SHA256 webhooks (`X-EdgeFetch-Signature`). |
-| `POST /v1/search` & `POST /v1/collections/:id/search` | Waterfall / RRF web + private D1 FTS5 search (`SERPER_API_KEY`, `BRAVE_API_KEY`, `SEARXNG_URL`, `collections`, `include_raw_content`). Optional cross-encoder rerank of the fused results through OpenRouter: set `OPENROUTER_API_KEY` and `SEARCH_RERANK_MODEL` (e.g. `cohere/rerank-5-fast`, `mongodb/rerank-2.5`), or pass `rerank: true` / `rerank: "<model>"` / `rerank: false` per request. The response's `rerank` object reports the model, latency and any fallback; a failed rerank keeps the fused order. Each result carries `scoreBreakdown` (per source: provider, rank, weight, score; the parts sum to `rrfScore`). At most 2 results per site lead the list (`diversity: false` turns that off). Per request, `budgetUsd` skips providers whose list price would exceed it and `timeoutMs` (1-60 s) bounds the whole search. Operators can cap a provider's monthly spend with `SEARCH_BUDGET_<PROVIDER>_USD_MONTH` (for example `SEARCH_BUDGET_TAVILY_USD_MONTH=20`); when the spend cannot be read the provider is skipped. A provider that fails 5 times in a row (errors, empty or very slow answers) is skipped for 60 s, then retried with one probe. Every response has `trace` (cache outcome, then each provider with a stable `code`, ms, hits and list-price `costUsd`) and `costUsd`; `providerErrors` carry stable codes, never upstream text. `GET /v1/search/spend?days=30` (owner) returns spend per provider per day. Each query gets a `class` (`news`, `docs`, `academic`, `reference`, `general`; a `timeRange` or `topic: "news"` means news): news queries call high-freshness providers first and skip stale-index engines unless named in `providers`. Each provider's results are cached on their own, keyed by the normalized query (case, whitespace, full-width forms, trailing punctuation), for 1 h (news), 24 h (docs, academic, general) or 7 d (reference); `cacheTtl` (seconds, up to 7 days) overrides that, and `noCache` / `maxAgeMs` still bound reads. There is no semantic cache: reusing a "similar" query's results risks answering a different question. `detail` sets result size: `compact` (title, URL, a 300-character snippet, score), `standard` (default) or `full` (adds `rrfScore` and `scoreBreakdown`). `SEARXNG_URL` takes one base URL or several replicas separated by `;`, tried in order on errors; an instance with JSON output turned off is read through its HTML results page. |
+| `POST /v1/search` & `POST /v1/collections/:id/search` | Waterfall / RRF web + private D1 FTS5 search (`SERPER_API_KEY`, `BRAVE_API_KEY`, `SEARXNG_URL`, `collections`, `include_raw_content`). Optional cross-encoder rerank of the fused results through OpenRouter: set `OPENROUTER_API_KEY` and `SEARCH_RERANK_MODEL` to one of `cohere/rerank-5-fast`, `cohere/rerank-5-pro`, `cohere/rerank-4-fast`, `cohere/rerank-4-pro`, `cohere/rerank-v3.5`, `mongodb/rerank-2.5` or `mongodb/rerank-2.5-lite` (Voyage names such as `voyage/rerank-2.5` or `voyageai/rerank-2.5-lite` are accepted as aliases of the `mongodb/` slugs), or pass `rerank: true` / `rerank: "<model>"` / `rerank: false` per request. The response's `rerank` object reports the model, latency and any fallback; a failed rerank keeps the fused order. Each result carries `scoreBreakdown` (per source: provider, rank, weight, score; the parts sum to `rrfScore`). At most 2 results per site lead the list (`diversity: false` turns that off). Per request, `budgetUsd` skips providers whose list price would exceed it and `timeoutMs` (1-60 s) bounds the whole search. Operators can cap a provider's monthly spend with `SEARCH_BUDGET_<PROVIDER>_USD_MONTH` (for example `SEARCH_BUDGET_TAVILY_USD_MONTH=20`); when the spend cannot be read the provider is skipped. A provider that fails 5 times in a row (errors, empty or very slow answers) is skipped for 60 s, then retried with one probe. Every response has `trace` (cache outcome, then each provider with a stable `code`, ms, hits and list-price `costUsd`) and `costUsd`; `providerErrors` carry stable codes, never upstream text. `GET /v1/search/spend?days=30` (owner) returns spend per provider per day. Each query gets a `class` (`news`, `docs`, `academic`, `reference`, `general`; a `timeRange` or `topic: "news"` means news): news queries call high-freshness providers first and skip stale-index engines unless named in `providers`. Each provider's results are cached on their own, keyed by the normalized query (case, whitespace, full-width forms, trailing punctuation), for 1 h (news), 24 h (docs, academic, general) or 7 d (reference); `cacheTtl` (seconds, up to 7 days) overrides that, and `noCache` / `maxAgeMs` still bound reads. There is no semantic cache: reusing a "similar" query's results risks answering a different question. `detail` sets result size: `compact` (title, URL, a 300-character snippet, score), `standard` (default) or `full` (adds `rrfScore` and `scoreBreakdown`). `SEARXNG_URL` takes one base URL or several replicas separated by `;`, tried in order on errors; an instance with JSON output turned off is read through its HTML results page. |
 | `POST /v1/interact` | Stateful headless browser interaction routed to browser-capable (`browser-v1`) worker nodes (`ghcr.io/bartrumb/edgefetch-agent:2.7.7` or native desktop/VM workers). |
 | `GET /v1/artifacts/:blobSha256` | Authenticated offset-paged artifact reader (`text/plain; charset=utf-8`, `nosniff`, `CSP: sandbox`, `410 Gone` when expired). |
+| `GET /v1/artifacts/:blobSha256/search` | Search inside an artifact (`?text=`, `?pattern=` or `?filter=`, plus `context`, `limit`, `cursor`, `format`, `caseSensitive`); JSON matches with offsets and line numbers. Same access rules as the reader. |
 | `/compat/firecrawl/v2/*` & `/compat/tavily/*` | Drop-in compatibility routes for existing Firecrawl v2 and Tavily SDK clients. |
 
 ### Optional Three-Layer Cloudflare Storage (`ARTIFACTS` R2 + `META` D1 + `SEARCH` D1 FTS5)
 All storage bindings in [`hub/wrangler.toml`](../hub/wrangler.toml) are optional. When enabled:
-- **`ARTIFACTS` R2 Bucket:** Configure two prefix lifecycle expiration rules: `tmp/` -> **1 day**, `raw/` -> **30 days**. Derived Markdown lives under `derived/<pipelineVersion>/markdown/<contentSha256>`.
+- **`ARTIFACTS` R2 Bucket:** Large downloads are many objects, so one 256 MiB file is up to 275 writes. Configure two prefix lifecycle expiration rules: `tmp/` -> **1 day**, `raw/` -> **30 days**. Derived Markdown lives under `derived/<pipelineVersion>/markdown/<contentSha256>`.
 - **`META` D1 (`hub/migrations/meta/0001_tracking.sql`):** Tracks `artifacts` (`verified_at`), `pages`, `fetches` (90-day scheduled prune), `documents`, and `crawls`.
 - **`SEARCH` D1 (`hub/migrations/search/0001_fts.sql`):** External-content `FTS5` (`porter unicode61 remove_diacritics 2`) with atomic `DELETE` + `INSERT` page replacement and a 7 GB warn / 9 GB stop capacity guard.
 
@@ -239,6 +300,46 @@ Spans flush via `ctx.waitUntil(...)` on Edge runtimes and a bounded non-blocking
 1. Open **Cloudflare Dashboard -> Workers & Pages -> `edgefetch-hub` -> Observability**.
 2. **Traces tab:** Inspect end-to-end `edgefetch.dispatch` spans tagged with `edgefetch.via` and HTTP status codes.
 3. **Logs tab:** Query structured JSON events (`agent_ready`, `agent_reconnected`, `fetch_forwarded`, `agent_failover`) across every connected edge site in one place.
+
+### C. Adapter Diagnostics
+
+Off by default. Turn it on at startup, with no rebuild, to see when a site adapter does not deliver:
+
+| Where | Switch |
+|---|---|
+| `edgefetch` binary, any mode | `--adapter-diagnostics` or `EDGEFETCH_ADAPTER_DIAGNOSTICS=1` |
+| Home Assistant add-on | **Log Adapter Diagnostics** (`adapter_diagnostics: true`), then restart |
+| Cloudflare Worker hub | Worker variable `EDGEFETCH_ADAPTER_DIAGNOSTICS=1` |
+
+The binary writes `adapter_diagnostic` JSON lines to stderr. The Worker writes them to its logs, and puts `edgefetch.adapter_diagnostics` (`<adapter>:<outcome>`) on the active span. Each entry has the adapter, route, stage, outcome and host name. It never has the path, query or page content.
+
+| Outcome | Meaning |
+|---|---|
+| `twin_rejected` | The adapter's API response was fetched, but the adapter refused it or could not read it. |
+| `guard_rejected` | An adapter's page route matched the address but refused the page, and another adapter took it. |
+| `generic_fallback` | Every matching page route refused the page, so it gets generic extraction. |
+| `empty_records` | The adapter accepted the document but returned none of the records it declares. |
+
+A page fetched through a node is extracted by that node or by the hub, depending on the call, so turn the switch on in both places to see everything.
+
+### D. Node Sign-In Diagnostics
+
+When a node keeps getting `401` from a Cloudflare hub, set the Worker variable `EDGEFETCH_AGENT_AUTH_LOG=1` (off by
+default). Each refused node request then writes one `edgefetch.agent_auth_rejected` line to the Worker's logs with the
+route, the site ID the node sent, a token hint and the reason:
+
+| Reason | Meaning |
+|---|---|
+| `unknown_token` | No token in `AGENT_TOKENS` or the dashboard's Node Tokens matches the one the node sent. |
+| `site_mismatch` | The token is valid, but for a different site ID than the node sends. |
+| `shared_token_site_reserved` | The node sent the shared `AGENT_TOKEN` for a site that has its own token. |
+| `no_token` | The node sent no token. |
+| `secrets_malformed` | The `AGENT_TOKENS` secret is not a JSON object. |
+
+The token hint is the dashboard prefix (`efn_` and 6 characters) for a dashboard node token, otherwise only the token's
+length. The node itself logs the same hint as `token` in its `agent_startup` line, so you can compare the two with the
+prefix in **Fleet → Node Tokens**. The node never gets the reason back, so a caller cannot use it to find out which site
+IDs have tokens.
 
 ---
 

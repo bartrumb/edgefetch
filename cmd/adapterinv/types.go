@@ -5,6 +5,7 @@ type InventoryReport struct {
 	SchemaVersion         int                   `json:"schemaVersion"`
 	Summary               SummaryMetrics        `json:"summary"`
 	TopMissingDSLPrims    []PrimitiveUnlockRank `json:"topMissingPrimitives"`
+	DSLV2Migration        DSLV2MigrationReport  `json:"dslV2Migration"`
 	WaveGuardRegexDiffs   []WaveGuardRoleDiff   `json:"waveGuardRegexDiffs"`
 	DuplicateClusters     []DuplicateCluster    `json:"duplicateClusters"`
 	ClassifierManualAudit ClassifierManualAudit `json:"classifierManualAudit"`
@@ -25,19 +26,19 @@ type SummaryMetrics struct {
 	AdaptersWithGoCodePct      float64               `json:"adaptersWithGoCodePct"`
 	DistinctEntryPoints        EntryPointKindCounts  `json:"distinctEntryPoints"`
 	UniqueGoExtractorFunctions int                   `json:"uniqueGoExtractorFunctions"`
-	ExtractPackageStats        PackageCodeStats      `json:"extractPackageStats"`
-	CatalogPackageStats        PackageCodeStats      `json:"catalogPackageStats"`
-	WaveFilesStats             WaveCodeStats         `json:"waveFilesStats"`
+	ExtractPackageStats        PackageCodeStats      `json:"extractPackageStats,omitzero"`
+	CatalogPackageStats        PackageCodeStats      `json:"catalogPackageStats,omitzero"`
+	WaveFilesStats             WaveCodeStats         `json:"waveFilesStats,omitzero"`
 	WaveGuardHelperTotalCopies int                   `json:"waveGuardHelperTotalCopies"`
-	WaveGuardHelperTotalLOC    int                   `json:"waveGuardHelperTotalLoc"`
+	WaveGuardHelperTotalLOC    int                   `json:"waveGuardHelperTotalLoc,omitempty"`
 	DuplicateClusterCounts     map[string]int        `json:"duplicateClusterCounts"`
 	TotalDuplicateClusters     int                   `json:"totalDuplicateClusters"`
 	TotalRemovableFunctions    int                   `json:"totalRemovableFunctions"`
-	TotalRemovableLoc          int                   `json:"totalRemovableLoc"`
+	TotalRemovableLoc          int                   `json:"totalRemovableLoc,omitempty"`
 	HelperIslandRemovableFuncs int                   `json:"helperIslandRemovableFunctions"`
-	HelperIslandRemovableLoc   int                   `json:"helperIslandRemovableLoc"`
+	HelperIslandRemovableLoc   int                   `json:"helperIslandRemovableLoc,omitempty"`
 	FormatterRemovableFuncs    int                   `json:"formatterRemovableFunctions"`
-	FormatterRemovableLoc      int                   `json:"formatterRemovableLoc"`
+	FormatterRemovableLoc      int                   `json:"formatterRemovableLoc,omitempty"`
 	Expressibility             ExpressibilitySummary `json:"expressibility"`
 	FixturesTotalFiles         int                   `json:"fixturesTotalFiles"`
 	FixturesVerifiedCases      int                   `json:"fixturesVerifiedCases"`
@@ -105,6 +106,10 @@ type ExpressibilitySummary struct {
 	NeedsCodeRoutes               int            `json:"needsCodeRoutes"`
 	ByClassEntryPoints            map[string]int `json:"byClassEntryPoints"`
 	ByClassRoutes                 map[string]int `json:"byClassRoutes"`
+	NeedsMigrationEntryPoints     int            `json:"needsMigrationEntryPoints"`
+	NeedsMigrationRoutes          int            `json:"needsMigrationRoutes"`
+	NeedsNewPrimitiveEntryPoints  int            `json:"needsNewPrimitiveEntryPoints"`
+	NeedsNewPrimitiveRoutes       int            `json:"needsNewPrimitiveRoutes"`
 }
 
 // PrimitiveUnlockRank ranks a missing cross-compatible DSL primitive by individual and cumulative unlock impact.
@@ -130,8 +135,8 @@ type WaveGuardRoleDiff struct {
 	Kind                  string                 `json:"kind"` // "regex" | "guard-func"
 	CopyCount             int                    `json:"copyCount"`
 	DistinctVariants      int                    `json:"distinctVariants"`
-	TotalLOC              int                    `json:"totalLoc"`
-	RemovableLOC          int                    `json:"removableLoc"`
+	TotalLOC              int                    `json:"totalLoc,omitempty"`
+	RemovableLOC          int                    `json:"removableLoc,omitempty"`
 	CommonTokens          []string               `json:"commonTokens"`
 	DeltaTokensByVariant  []WaveGuardVariantDiff `json:"variants"`
 	AdapterSpecificTokens []string               `json:"adapterSpecificTokens,omitempty"`
@@ -165,7 +170,7 @@ type ClassifierAuditSample struct {
 	Function          string   `json:"function"`
 	Kind              string   `json:"kind"`
 	File              string   `json:"file"`
-	Lines             string   `json:"lines"`
+	Lines             string   `json:"lines,omitempty"`
 	EmittedLabel      string   `json:"emittedLabel"`
 	MissingPrimitives []string `json:"missingPrimitives"`
 	ManualVerdict     string   `json:"manualVerdict"`
@@ -184,10 +189,10 @@ type EntryPoint struct {
 	InlineInSwitch    bool              `json:"inlineInSwitch,omitempty"`
 	NoOpCompanionStub bool              `json:"noOpCompanionStub,omitempty"`
 	File              string            `json:"file"`
-	StartLine         int               `json:"startLine"`
-	EndLine           int               `json:"endLine"`
-	LOC               int               `json:"loc"`
-	ReachableLOC      int               `json:"reachableLoc"`
+	StartLine         int               `json:"startLine,omitempty"`
+	EndLine           int               `json:"endLine,omitempty"`
+	LOC               int               `json:"loc,omitempty"`
+	ReachableLOC      int               `json:"reachableLoc,omitempty"`
 	ModeHelpers       []string          `json:"modeHelpers,omitempty"`
 	DocComment        string            `json:"docComment"`
 	HasDocComment     bool              `json:"hasDocComment"`
@@ -202,6 +207,10 @@ type EntryPoint struct {
 	BehavioralSig     string            `json:"behavioralSignature"`
 	Expressibility    string            `json:"expressibility"`
 	MissingPrimitives []string          `json:"missingPrimitives"`
+	// MigrationStatus is `needs-migration`, `needs-new-primitive`, or `needs-code` against DSL v2 (`dsl: 2`);
+	// UncoveredPrimitives lists the capabilities DSL v2 still lacks for this entry point.
+	MigrationStatus     string   `json:"migrationStatus"`
+	UncoveredPrimitives []string `json:"uncoveredPrimitives"`
 }
 
 // EntryAdapterRef links an entry point to a manifest in compiled.json.
@@ -252,7 +261,7 @@ type DuplicateCluster struct {
 	AdapterCount            int                     `json:"adapterCount,omitempty"`
 	RouteCount              int                     `json:"routeCount,omitempty"`
 	RemovableFunctions      int                     `json:"removableFunctions"`
-	RemovableLOC            int                     `json:"removableLoc"`
+	RemovableLOC            int                     `json:"removableLoc,omitempty"`
 	DifferencesSummary      string                  `json:"differencesSummary"`
 	ProposedSharedFormatter ProposedSharedFormatter `json:"proposedSharedFormatter"`
 }
@@ -271,4 +280,36 @@ type PureDataAdapterRef struct {
 	HTMLRoutes      int      `json:"htmlRoutes"`
 	Modes           []string `json:"modes"`
 	UniversalEngine bool     `json:"universalEngine"`
+}
+
+// DSLV2MigrationReport ranks what stands between the Go entry points and DSL v2 (`dsl: 2`).
+type DSLV2MigrationReport struct {
+	CoveredPrimitives    int                    `json:"coveredPrimitives"`
+	ClassifierPrimitives int                    `json:"classifierPrimitives"`
+	TopBlockers          []MigrationBlockerRank `json:"topBlockers"`
+	TopMigrationTargets  []MigrationTargetRef   `json:"topMigrationTargets"`
+}
+
+// MigrationBlockerRank is a capability DSL v2 lacks (`new-primitive`) or a `needs-code:*` class (`code`), with the
+// Go entry points and routes it keeps out of DSL v2.
+type MigrationBlockerRank struct {
+	Rank               int      `json:"rank"`
+	Blocker            string   `json:"blocker"`
+	Kind               string   `json:"kind"`
+	Description        string   `json:"description"`
+	EntryPoints        int      `json:"entryPoints"`
+	Routes             int      `json:"routes"`
+	ExampleEntryPoints []string `json:"exampleEntryPoints"`
+}
+
+// MigrationTargetRef is a Go entry point DSL v2 can already express, with the DSL v2 features it would use.
+type MigrationTargetRef struct {
+	Rank           int      `json:"rank"`
+	EntryPointID   string   `json:"entryPointId"`
+	Function       string   `json:"function"`
+	Kind           string   `json:"kind"`
+	Routes         int      `json:"routes"`
+	Adapters       int      `json:"adapters"`
+	Expressibility string   `json:"expressibility"`
+	DSLV2Features  []string `json:"dslV2Features"`
 }

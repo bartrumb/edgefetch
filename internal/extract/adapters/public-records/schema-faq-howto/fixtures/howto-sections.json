@@ -1,0 +1,23 @@
+{
+  "adapterId": "schema-faq-howto",
+  "mode": "html",
+  "inputUrl": "https://www.example.com/fix-a-tap",
+  "mockPayload": "<!doctype html><html><head><title>How to fix a tap</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"HowTo\", \"name\": \"How to fix a tap\", \"description\": \"Stop a dripping tap in a few minutes.\", \"totalTime\": \"PT20M\", \"supply\": [{\"@type\": \"HowToSupply\", \"name\": \"Washer\"}, \"Tape\"], \"tool\": {\"@type\": \"HowToTool\", \"name\": \"Wrench\"}, \"step\": [{\"@type\": \"HowToSection\", \"name\": \"Prepare\", \"itemListElement\": [{\"@type\": \"HowToStep\", \"text\": \"Close the valve.\\nTip: turn it clockwise.\"}, {\"@type\": \"HowToStep\", \"name\": \"Drain\", \"text\": \"<p>Open the tap. See <a href=\\\"https://www.example.com/drain\\\">this guide</a>.</p><ul><li>Cold side</li><li>Hot side</li></ul>\"}]}, {\"@type\": \"HowToSection\", \"name\": \"Repair\", \"itemListElement\": [{\"@type\": \"HowToStep\", \"name\": \"Change the washer.\", \"text\": \"Change the washer. Use the same size.\", \"url\": \"https://www.example.com/fix-a-tap#s3\"}, {\"@type\": \"HowToStep\", \"text\": \"Open the valve.\"}]}]}</script></head><body><main><h1>How to fix a tap</h1></main></body></html>",
+  "expectTitleIncludes": "How to fix a tap",
+  "expectMarkdownIncludes": [
+    "**Supplies**: Washer, Tape",
+    "**Tools**: Wrench",
+    "### Prepare",
+    "**Drain** — Open the tap. See [this guide](https://www.example.com/drain).",
+    "   - Hot side",
+    "### Repair",
+    "2. Open the valve."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

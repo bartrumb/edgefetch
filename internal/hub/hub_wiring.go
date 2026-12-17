@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"os"
@@ -195,7 +196,11 @@ func (s *Server) initSubsystems() {
 			},
 		},
 	})
-	if aErr == nil {
+	if aErr != nil {
+		// Without the manager nobody can be authenticated, so ServeHTTP refuses every request that needs it.
+		s.authInitErr = aErr
+		s.log.Error("hub_auth_setup_failed", slog.String("error", aErr.Error()))
+	} else {
 		s.authMgr = authMgr
 	}
 
@@ -229,6 +234,9 @@ func (s *Server) initSubsystems() {
 			id, _, _, err := s.store.PersistMarkdownArtifact(firstNonEmpty(ownerID, "owner"), "", "", md, isPriv)
 			return id, err
 		}
+		deps.OpenArtifactSet = func(_ context.Context, req ArtifactSliceRequest, sha string) (*hubstore.ArtifactSet, bool) {
+			return s.store.OpenSet(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.Visibility == "private", sha)
+		}
 		deps.ReadArtifactPage = func(_ context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error) {
 			pg, st, code := s.store.ReadArtifactPage(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID, req.Offset, req.Limit)
 			if st != http.StatusOK || pg == nil {
@@ -255,6 +263,13 @@ func (s *Server) initSubsystems() {
 				Truncated:     hasMore,
 				NextOffset:    nextPtr,
 			}, http.StatusOK, "", nil
+		}
+		deps.OpenArtifactText = func(_ context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string) {
+			art, st, code := s.store.OpenArtifactText(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID)
+			if art == nil {
+				return nil, st, code
+			}
+			return &ArtifactDocument{Text: art.Text, Slice: art.Slice}, st, ""
 		}
 		deps.RecordHostTelemetry = func(_ context.Context, ev HostTelemetryEvent) {
 			s.store.RecordHostTelemetry(ev.Host, ev.Outcome, ev.Status, "", "", ev.AdapterID, ev.DurationMs)
@@ -372,6 +387,7 @@ func (s *Server) initSubsystems() {
 	}
 
 	if s.authMgr != nil {
+		deps.SaveConnectedMcpTools = s.authMgr.SaveMcpServerTools
 		deps.ListConnectedMcp = func(_ context.Context, ownerID string) ([]ConnectedMcpConfig, error) {
 			srvList, err := s.authMgr.ListDecryptedMcpServers(ownerID)
 			if err != nil {

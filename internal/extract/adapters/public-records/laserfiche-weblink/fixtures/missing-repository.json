@@ -1,0 +1,11 @@
+{
+  "adapterId": "laserfiche-weblink",
+  "mode": "html",
+  "inputUrl": "https://records.example.gov/WebLink/DocView.aspx?id=204418",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>STR_ERROR_PAGE_TITLE - Laserfiche WebLink</title></head><body><div id=\"index_cookie_warning\">Cookies are not enabled on your browser. Please enable cookies and reload this WebLink page.</div></body></html>",
+  "expectTitleIncludes": "missing repo parameter",
+  "expectMarkdownIncludes": [
+    "204418",
+    "repo=REPOSITORY_NAME"
+  ]
+}

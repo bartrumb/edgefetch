@@ -1,0 +1,29 @@
+{
+  "adapterId": "canvas-public-courses",
+  "mode": "html",
+  "inputUrl": "https://ocw.instructure.com/courses/44012",
+  "mockPayload": "<!doctype html><html><head><title>Introduction to Distributed Systems | Canvas</title><script>var ENV = {\"COURSE_ID\":\"44012\"};</script></head><body class=\"ic-app\"><h1>Introduction to Distributed Systems</h1><div id=\"course_syllabus\"><p>Topics include consensus, Raft, Paxos, and fault-tolerant storage.</p><p>Weekly lab assignments and readings.</p></div></body></html>",
+  "expectTitleIncludes": "Introduction to Distributed Systems",
+  "expectMarkdownIncludes": [
+    "Canvas LMS",
+    "Raft, Paxos"
+  ],
+  "negativeCases": [
+    {
+      "name": "saml-login-wall",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Sign In | University SSO</title></head><body><form action=\"/idp/profile/SAML2/Redirect/SSO\"><input type=\"hidden\" name=\"SAMLRequest\" value=\"abc\"/><input type=\"password\" name=\"password\"/></form></body></html>",
+      "finalUrl": "https://canvas.harvard.edu/login/saml"
+    },
+    {
+      "name": "fft-maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Free-for-Teacher Platform</h1><p>This service is temporarily unavailable due to scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ]
+}

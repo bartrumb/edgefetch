@@ -1,0 +1,35 @@
+{
+  "adapterId": "khoros-lithium",
+  "mode": "twin",
+  "inputUrl": "https://community.qlik.com/api/2.0/messages/5142",
+  "expectedFetchUrl": "https://community.qlik.com/api/2.0/messages/5142",
+  "mockPayload": "{\"id\":\"5142\",\"title\":\"OAuth Token Refresh Guidance\",\"author\":\"PlatformMod\",\"board\":{\"title\":\"API Security\"},\"publishedTime\":\"Wed, 28 Oct 2026 12:30:00 GMT\",\"summary\":\"<p>Rotate refresh tokens and see the <a href=\\\"https://docs.example.com/pkce\\\">PKCE reference</a> and <a href=\\\"http://insecure.example.com/skip\\\">legacy note</a> plus <a href=\\\"https://docs.example.com/pkce\\\">duplicate link</a>.</p>\"}",
+  "expectTitleIncludes": "OAuth Token Refresh Guidance",
+  "expectMarkdownIncludes": [
+    "PlatformMod",
+    "API Security",
+    "2026-10-28T12:30:00Z",
+    "PKCE reference"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-json-object",
+      "payload": "{}"
+    },
+    {
+      "name": "missing-subject-and-title",
+      "payload": "{\"data\":{\"id\":\"5142\",\"body\":\"<p>No subject here.</p>\"}}"
+    },
+    {
+      "name": "items-all-unnamed",
+      "payload": "{\"data\":{\"items\":[\"skip\",{\"id\":\"1\",\"subject\":\"\"}]}}"
+    }
+  ]
+}

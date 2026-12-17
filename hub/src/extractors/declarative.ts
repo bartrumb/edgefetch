@@ -7,19 +7,10 @@
  * compiled into `edgefetch-core.wasm` — zero `yaml` or `htmlparser2` runtime dependencies.
  */
 
-import compiledBundleJson from '../generated/compiled.json';
+import { memoizeOnManifestView } from '../manifest-view';
 import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawMetaPair } from '../wasm-bridge';
 import {
   buildDeclarativeCatalogSpec,
-  enrichShopifyProductFromJson,
-  formatBigCommerceXmlSitemap,
-  formatMagento2RenderInfoJson,
-  formatSfccProductVariationJson,
-  formatShopifyProductsFeedTwin,
-  formatSquarespaceCommerceJson,
-  formatWave2aCommerceMode,
-  formatWcStoreApiListTwin,
-  formatWcStoreApiProductTwin,
   VALID_CATALOG_PLATFORMS,
   type DeclarativeCatalogConfig,
 } from './commerce-engine';
@@ -122,6 +113,7 @@ export interface DeclarativeScanSegmentSpec {
   param: string;
   charset?: DeclarativeCharset;
   stripPrefix?: string;
+  requirePrefix?: boolean;
   stripSuffix?: string;
   minLen?: number;
   maxLen?: number;
@@ -454,7 +446,6 @@ export type DeclarativeJsonMode =
   | 'dealer_locator_pack'
   | 'bike_index_json'
   | 'trailforks_api_json'
-  | 'confluence_public'
   | 'notion_public_site'
   | 'vanilla_forums'
   | 'status_page_pack'
@@ -466,7 +457,6 @@ export type DeclarativeJsonMode =
   | 'courtlistener_v4_json'
   | 'ecfr_api_json'
   | 'state_legislatures_json'
-  | 'municode_json'
   | 'fec_json'
   | 'senate_lda_json'
   | 'sam_gov_json'
@@ -521,7 +511,6 @@ export type DeclarativeJsonMode =
   | 'nyt_api_json'
   | 'medium_json'
   | 'newsletter_ghost_json'
-  | 'apple_podcast_lookup_json'
   | 'vimeo_oembed_json'
   | 'wistia_media_json'
   | 'brightcove_playback_json'
@@ -564,14 +553,11 @@ export type DeclarativeJsonMode =
   | 'mlb_statsapi_json'
   | 'nhl_api_json'
   | 'strava_segments_json'
-  | 'speakerdeck_oembed_json'
   | 'typeform_json'
-  | 'calendly_booking_json'
   | 'bosch_ebike_error_code_json'
   | 'finra_brokercheck_json'
   | 'ncaa_espn_json'
   | 'civicclerk_json'
-  | 'primegov_json'
   | 'tyler_energov_json'
   | 'opengov_json'
   | 'arcgis_hub_json'
@@ -585,7 +571,6 @@ export type DeclarativeJsonMode =
   | 'runsignup_json'
   | 'bikereg_json'
   | 'lemmy_json'
-  | 'peertube_json'
   | 'fediverse_pack_json'
   | 'shopify_filter_apps_json'
   | 'rebuy_searchanise_json'
@@ -593,12 +578,10 @@ export type DeclarativeJsonMode =
   | 'cbp_cross_json'
   | 'trade_gov_csl_json'
   | 'dol_enforcement_json'
-  | 'fcc_ecfs_json'
   | 'fcc_uls_json'
   | 'healthcare_marketplace_json'
   | 'cms_mrf_json'
   | 'medicaid_nadac_json'
-  | 'usps_addresses_json'
   | 'carrier_tracking_json'
   | 'sba_dkan_json'
   | 'semantic_scholar_json'
@@ -608,7 +591,6 @@ export type DeclarativeJsonMode =
   | 'ror_json'
   | 'nasa_ads_json'
   | 'nih_reporter_json'
-  | 'nsf_awards_json'
   | 'doe_osti_json'
   | 'research_repo_pack_json'
   | 'cisa_kev_json'
@@ -620,9 +602,7 @@ export type DeclarativeJsonMode =
   | 'cert_transparency_json'
   | 'rdap_bootstrap_json'
   | 'rdap_json'
-  | 'bgp_asn_ripe_json'
   | 'bitbucket_json'
-  | 'sourceforge_json'
   | 'launchpad_json'
   | 'bugzilla_json'
   | 'jira_public_json'
@@ -631,14 +611,12 @@ export type DeclarativeJsonMode =
   | 'amo_addon_json'
   | 'artifact_hub_json'
   | 'ansible_galaxy_json'
-  | 'puppet_forge_json'
   | 'apis_guru_json'
   | 'endoflife_json'
   | 'web_compat_json'
   | 'bundlephobia_json'
   | 'packagephobia_json'
   | 'ifixit_json'
-  | 'cpsc_ebike_incidents_json'
   | 'reverb_listing_json'
   | 'reverb_search_json'
   | 'gs1_us_json'
@@ -650,7 +628,6 @@ export type DeclarativeJsonMode =
   | 'tmdb_json'
   | 'tvmaze_json'
   | 'musicbrainz_json'
-  | 'coverart_archive_json'
   | 'discogs_json'
   | 'podcast_index_json'
   | 'spotify_api_json'
@@ -685,7 +662,6 @@ export interface DeclarativeExtractSpec {
     | 'fpds_atom_xml'
     | 'dailymed_spl_xml'
     | 'medlineplus_xml'
-    | 'fueleconomy_xml'
     | 'usgs_water_rdb'
     | 'google_shopping_feed_xml'
     | 'product_feed_discovery_xml'
@@ -1023,7 +999,6 @@ export type DeclarativeHtmlMode =
   | 'schema_dataset_html'
   | 'schema_software_app_html'
   | 'schema_medical_html'
-  | 'chambermaster_growthzone_html'
   | 'wild_apricot_html'
   | 'association_ams_html'
   | 'bikereg_usacycling_html'
@@ -1192,6 +1167,7 @@ export interface DeclarativeAdapterManifest {
   domains: string[];
   universalEngine?: boolean;
   hashRoutes?: boolean;
+  completeOutput?: boolean;
   exampleUrls: string[];
   auth_mode?: AdapterAuthMode;
   requires_page_key_opt_in?: boolean;
@@ -1242,99 +1218,14 @@ export function isSafeDeclarativeTwinUrl(fetchUrl: string): boolean {
   return callCoreWasm<{ ok: boolean }>('is_safe_twin_url', { url: fetchUrl }).ok;
 }
 
-const defaultHtmlFragmentToMd: HtmlFragmentConverter = (frag: string, base?: string) => {
-  const res = callCoreWasm<{ markdown: string; links: string[] }>('extract_html', {
-    html: `<!doctype html><html><body>${String(frag ?? '')}</body></html>`,
-    baseUrl: String(base ?? ''),
-    onlyMainContent: false,
-    includeImages: true,
-  });
-  return { markdown: res.markdown ?? '', links: res.links ?? [] };
-};
-
-function sanitizeMetaWasm(text: string, maxLen: number): string {
-  return callCoreWasm<{ out: string }>('sanitize_meta', { text: String(text ?? ''), maxLen }).out;
-}
-
-function formatCommerceTwinDoc(
-  mode: DeclarativeCommerceMode,
-  rawBody: string,
-  origUrl: string,
-  htmlToMd: HtmlFragmentConverter = defaultHtmlFragmentToMd,
-  twinFetchUrl?: string,
-): TwinFormattedDoc | null {
-  let commDoc: TwinFormattedDoc | null = null;
-  switch (mode) {
-    case 'shopify_product':
-      commDoc = enrichShopifyProductFromJson({ rawJson: rawBody, productUrl: origUrl, htmlToMd, isAjaxJs: false });
-      break;
-    case 'shopify_product_js':
-      commDoc = enrichShopifyProductFromJson({ rawJson: rawBody, productUrl: origUrl, htmlToMd, isAjaxJs: true });
-      break;
-    case 'shopify_catalog_page':
-      commDoc = formatShopifyProductsFeedTwin(
-        rawBody,
-        origUrl,
-        twinFetchUrl ? { twinUrl: twinFetchUrl } : undefined,
-      );
-      break;
-    case 'woocommerce_catalog_page':
-      commDoc = formatWcStoreApiListTwin(
-        rawBody,
-        origUrl,
-        twinFetchUrl && twinFetchUrl !== origUrl ? twinFetchUrl : undefined,
-      );
-      break;
-    case 'woocommerce_product':
-      commDoc = formatWcStoreApiProductTwin(rawBody, origUrl, htmlToMd);
-      break;
-    case 'squarespace_json':
-      commDoc = formatSquarespaceCommerceJson(rawBody, origUrl);
-      break;
-    case 'bigcommerce_sitemap':
-      commDoc = formatBigCommerceXmlSitemap(rawBody, origUrl);
-      break;
-    case 'sfcc_variation':
-      commDoc = formatSfccProductVariationJson(rawBody, origUrl);
-      break;
-    case 'magento2_render_info':
-      commDoc = formatMagento2RenderInfoJson(rawBody, origUrl);
-      break;
-    case 'vtex_product':
-    case 'sap_occ_product':
-    case 'oracle_commerce_product':
-    case 'hcl_wcs_product':
-    case 'lightspeed_ecom_json':
-    case 'ecwid_v3_json':
-    case 'big_cartel_json':
-    case 'spree_solidus_json':
-    case 'medusa_product':
-    case 'saleor_graphql':
-    case 'prestashop_quickview':
-      commDoc = formatWave2aCommerceMode(mode, rawBody, origUrl);
-      break;
-  }
-  if (!commDoc) return null;
-  return {
-    ...commDoc,
-    title: sanitizeMetaWasm(commDoc.title, 400),
-    ...(commDoc.description ? { description: sanitizeMetaWasm(commDoc.description, 600) } : {}),
-    ...(commDoc.author ? { author: sanitizeMetaWasm(commDoc.author, 240) } : {}),
-    ...(commDoc.publishedTime ? { publishedTime: sanitizeMetaWasm(commDoc.publishedTime, 120) } : {}),
-    ...(commDoc.links ? { links: commDoc.links.filter((l) => isSafeDeclarativeTwinUrl(l.trim())) } : {}),
-  };
-}
-
 export function formatJsonWithExtractSpec(
   rawBody: string,
   ext: DeclarativeExtractSpec,
   params: Record<string, string>,
   origUrl: string,
-  htmlToMd?: HtmlFragmentConverter,
+  _htmlToMd?: HtmlFragmentConverter,
 ): TwinFormattedDoc | null {
-  if (ext?.commerceMode) {
-    return formatCommerceTwinDoc(ext.commerceMode, String(rawBody ?? ''), String(origUrl ?? ''), htmlToMd);
-  }
+  // commerceMode specs format in Go too (internal/catalog, registered with extract's commerce registry).
   const res = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
     'format_json_extract_spec',
     {
@@ -1391,6 +1282,7 @@ interface ResolvedTwinWasmPayload {
   adapterId?: string;
   fetchUrl?: string;
   fallbackFetchUrl?: string;
+  notFoundText?: string;
   companion?: TwinCompanion;
   kind?: 'json' | 'text';
   accept?: string;
@@ -1424,6 +1316,7 @@ function buildTwinFromResolvedWasm(
     id: resolved.id || fallbackId,
     fetchUrl: resolved.fetchUrl,
     ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
+    ...(resolved.notFoundText ? { notFoundText: resolved.notFoundText } : {}),
     ...(resolved.companion?.fetchUrl && resolved.companion.intoField
       ? { companion: resolved.companion }
       : {}),
@@ -1455,16 +1348,9 @@ function buildTwinFromResolvedWasm(
     ...(resolved.strictRobots ? { strictRobots: true } : {}),
     ...(resolved.allowCrossOriginRedirects ? { allowCrossOriginRedirects: true } : {}),
     ...(resolved.allowTruncatedStream ? { allowTruncatedStream: true } : {}),
-    formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
-      if (resolved.commerceMode) {
-        return formatCommerceTwinDoc(
-          resolved.commerceMode,
-          String(rawBody ?? ''),
-          String(originalUrl || reqUrl),
-          htmlToMd,
-          resolved.fetchUrl,
-        );
-      }
+    // Every twin, commerceMode included, formats in Go (DeclarativeTwinMatch.Format), so the Worker, the Go node and
+    // the self-hosted Go hub return byte-identical documents for one URL.
+    formatTwin: (rawBody: string, originalUrl: string) => {
       const fmt = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
         'manifest_format_twin',
         {
@@ -1548,17 +1434,23 @@ export function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterMa
       ? {
           hasHtmlRouteForUrl(u: URL): boolean {
             const host = u.hostname.toLowerCase();
-            const path = u.pathname;
+            let decodedPath = u.pathname;
+            try {
+              decodedPath = decodeURIComponent(u.pathname);
+            } catch {
+              decodedPath = u.pathname;
+            }
+            const pathLower = decodedPath.toLowerCase();
             return manifest.htmlRoutes!.some((hr) => {
               const m = hr.match;
               if (!m) return true;
               if (m.hosts && m.hosts.length > 0 && !m.hosts.some((h) => h.toLowerCase() === host)) {
                 return false;
               }
-              if (m.pathEquals && m.pathEquals.length > 0 && !m.pathEquals.includes(path)) {
+              if (m.pathEquals && m.pathEquals.length > 0 && !m.pathEquals.some((pe) => pe.toLowerCase() === pathLower)) {
                 return false;
               }
-              if (m.pathPrefix && !path.startsWith(m.pathPrefix)) {
+              if (m.pathPrefix && !pathLower.startsWith(m.pathPrefix.toLowerCase())) {
                 return false;
               }
               return true;
@@ -1593,7 +1485,18 @@ export function compileValidatedManifestSet(manifests: readonly DeclarativeAdapt
     validatedList.push(validateDeclarativeManifestObject(raw));
   }
   const setRes = callCoreWasm<{ ok: boolean; error?: string }>('validate_manifest_set', {
-    manifests: validatedList,
+    claimsOnly: true,
+    manifests: validatedList.map(({ id, name, category, description, domains, catalog, match, twin, routes }) => ({
+      id,
+      name,
+      category,
+      description,
+      domains,
+      ...(catalog ? { catalog } : {}),
+      ...(match ? { match } : {}),
+      ...(twin ? { twin } : {}),
+      ...(routes ? { routes: routes.map((r) => ({ match: r.match, twin: r.twin })) } : {}),
+    })),
   });
   if (!setRes.ok) {
     throw new Error(setRes.error || 'Manifest set validation failed');
@@ -1601,8 +1504,12 @@ export function compileValidatedManifestSet(manifests: readonly DeclarativeAdapt
   return validatedList.map((m) => buildAdapterFromValidatedManifest(m, true));
 }
 
-const COMPILED_BUNDLE = compiledBundleJson as unknown as CompiledManifestBundle;
-
-export const DECLARATIVE_SITE_ADAPTERS: readonly SiteAdapter[] = (COMPILED_BUNDLE.manifests ?? []).map((m) =>
-  buildAdapterFromValidatedManifest(m, true),
+/**
+ * The built-in declarative `SiteAdapter`s, built on first use (once per isolate) from the Go engine's registry view of
+ * the embedded bundle (`../manifest-view.ts`). The view carries every manifest field `buildAdapterFromValidatedManifest`
+ * reads for a built-in adapter (built-ins resolve twins and extract HTML in Go by `adapterId`), so the adapters are the
+ * same as those built from the full `compiled.json`.
+ */
+export const getDeclarativeSiteAdapters: () => readonly SiteAdapter[] = memoizeOnManifestView((view) =>
+  (view.manifests ?? []).map((m) => buildAdapterFromValidatedManifest(m, true)),
 );

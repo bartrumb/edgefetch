@@ -28,7 +28,7 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 	clusters, fmtRemFuncs, fmtRemLOC, helperRemFuncs, helperRemLOC := ComputeDuplicateClusters(idx, res, guardDiffs)
 	topPrims := ComputeTopMissingPrimitives(res.EntryPoints, res.CombinedRoutes)
 
-	// Count distinct Go extractor functions (deduping shared functions like parseIcimsPortalHTMLDeclHTML or ExtractWave2aCommerceHTML).
+	// Count distinct Go extractor functions (deduping shared functions like parseIcimsPortalHTMLDeclHTML or ExtractWave2bCommerceHTML).
 	uniqGoFuncs := make(map[string]bool)
 	var kindCounts EntryPointKindCounts
 	kindCounts.Total = len(res.EntryPoints)
@@ -71,6 +71,14 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 		case strings.HasPrefix(ep.Expressibility, "needs-code:"):
 			expSummary.NeedsCodeEntryPoints++
 			expSummary.NeedsCodeRoutes += ep.RouteCount
+		}
+		switch ep.MigrationStatus {
+		case migrationNeedsMigration:
+			expSummary.NeedsMigrationEntryPoints++
+			expSummary.NeedsMigrationRoutes += ep.RouteCount
+		case migrationNeedsNewPrimitive:
+			expSummary.NeedsNewPrimitiveEntryPoints++
+			expSummary.NeedsNewPrimitiveRoutes += ep.RouteCount
 		}
 
 		outEps = append(outEps, *ep)
@@ -118,6 +126,7 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 		SchemaVersion:         1,
 		Summary:               summary,
 		TopMissingDSLPrims:    topPrims,
+		DSLV2Migration:        BuildDSLV2MigrationReport(res.EntryPoints, 10),
 		WaveGuardRegexDiffs:   guardDiffs,
 		DuplicateClusters:     clusters,
 		ClassifierManualAudit: audit,
@@ -148,6 +157,7 @@ func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 	}
 
 	var picked []EntryPoint
+	pickedIDs := make(map[string]bool, 20)
 	for _, q := range quotas {
 		var pool []EntryPoint
 		for _, ep := range eps {
@@ -166,7 +176,32 @@ func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 		if len(pool) < take {
 			take = len(pool)
 		}
-		picked = append(picked, pool[:take]...)
+		for _, ep := range pool[:take] {
+			picked = append(picked, ep)
+			pickedIDs[ep.ID] = true
+		}
+	}
+	// Backfill any quota shortfall (e.g. once DSL v2 migrations shrink remaining jsonMode entry points below 7)
+	// deterministically from the remaining unpicked entry points so the audit stays at 20 samples whenever len(eps) >= 20.
+	if len(picked) < 20 && len(eps) > len(picked) {
+		var rest []EntryPoint
+		for _, ep := range eps {
+			if !pickedIDs[ep.ID] {
+				rest = append(rest, ep)
+			}
+		}
+		sort.Slice(rest, func(i, j int) bool {
+			si, sj := scoreOf(rest[i].ID), scoreOf(rest[j].ID)
+			if si != sj {
+				return si < sj
+			}
+			return rest[i].ID < rest[j].ID
+		})
+		need := 20 - len(picked)
+		if len(rest) < need {
+			need = len(rest)
+		}
+		picked = append(picked, rest[:need]...)
 	}
 	return picked
 }
@@ -197,10 +232,6 @@ var manualAuditAnnotations = map[string]struct {
 		verdict: "needs-primitive:html-table-kv",
 		notes:   "Verified wave3GTINExtractFCCTestReportHTML (L2327-2408): extracts 2-col table KV rows via doc.TableRows, scans exhibit <a> links with wave3GTINIsFCCExhibitLink filter, and extracts fcc_id via query/regex.",
 	},
-	"htmlMode:prop65_warnings_html": {
-		verdict: "needs-primitive:html-table-kv",
-		notes:   "Verified wave3GTINExtractProp65WarningsHTML (L2518-2681): combines doc.DLMap('dl'), multi-column doc.TableRows('table') with header-based Record mapping, paragraph selection, and CAS regex capture.",
-	},
 	"htmlMode:jira_public_html": {
 		verdict: "needs-primitive:negative-shell-guard",
 		notes:   "Verified wave3DevExtractJiraHTML (L1853-1908): reads fixed DOM IDs (#summary-val, #key-val, #type-val, #status-val, #priority-val, #resolution-val, #description-val) into KV bullets + prose; only blocked by negative-shell-guard.",
@@ -216,10 +247,6 @@ var manualAuditAnnotations = map[string]struct {
 	"htmlMode:deps_dev_html": {
 		verdict: "needs-primitive:negative-shell-guard",
 		notes:   "Verified wave2dDevRunDepsDevHTML (L904-926): enforces >=180-char bodyText CSR-shell guard + wave2dDevRxGenericTitle check, then formats h1/og:title + body text.",
-	},
-	"jsonMode:speakerdeck_oembed_json": {
-		verdict: "needs-primitive:string-split-join",
-		notes:   "Verified wave2dSportsFormatSpeakerDeckOEmbedJSON (L1826-1898): flat oEmbed JSON scalar bullets + regex submatch extraction of iframe player src from obj['html'] (regexExtract missing on JSON vars in DSL v1).",
 	},
 	"jsonMode:yelp_fusion_json": {
 		verdict: "needs-primitive:multi-shape-dispatch",

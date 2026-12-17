@@ -1,0 +1,33 @@
+{
+  "adapterId": "cbp-cross-rulings",
+  "mode": "html",
+  "inputUrl": "https://rulings.cbp.gov/ruling/N328640",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>NY N328640 — Tariff Classification of Aluminum Bicycle Frames | CROSS</title><meta name=\"description\" content=\"U.S. Customs and Border Protection CROSS binding tariff classification ruling NY N328640.\"></head><body><main><h1>NY N328640: Tariff Classification of Aluminum Bicycle Frames</h1><p>The merchandise under consideration consists of welded 6061-T6 aluminum alloy road bicycle frames imported unpainted without forks or drivetrain components.</p><table><thead><tr><th>Ruling</th><th>Category</th><th>HTSUS</th></tr></thead><tbody><tr><td>N328640</td><td>Classification</td><td>8714.91.3000</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "NY N328640",
+  "expectMarkdownIncludes": [
+    "8714.91.3000",
+    "6061-T6 aluminum alloy"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on rulings.cbp.gov.</noscript></body></html>"
+    }
+  ]
+}

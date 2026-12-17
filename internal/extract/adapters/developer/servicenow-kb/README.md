@@ -5,7 +5,7 @@ Extracts public ServiceNow Knowledge Base articles from TechArticle JSON-LD and 
 
 - **ID:** `servicenow-kb`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `support.servicenow.com`
@@ -18,11 +18,12 @@ Extracts public ServiceNow Knowledge Base articles from TechArticle JSON-LD and 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `servicenow-kb` | `*` | `legacy/servicenow_kb_html` ([runServiceNowKBHTML](../../../wave2b_help_centers.go#L1710-L1867)) | `needs-code:complex-graph-or-state-machine` — Combines ServiceNow Angular Portal TechArticle JSON-LD metadata with KB widget DOM body and portal soft-404 guards. |
+| `html` | `servicenow-kb` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/shown-article.json`](./fixtures/shown-article.json)
 
 ```bash
 npm --prefix hub run adapter:test -- servicenow-kb

@@ -1,0 +1,12 @@
+{
+  "adapterId": "setlist-lastfm",
+  "mode": "twin",
+  "inputUrl": "https://ws.audioscrobbler.com/2.0/?method=track.getInfo&artist=Cher&track=Believe&format=json",
+  "expectedFetchUrl": "https://ws.audioscrobbler.com/2.0/?method=track.getInfo&artist=Cher&track=Believe&format=json",
+  "mockPayload": "{\"track\": {\"name\": \"Believe\", \"artist\": {\"name\": \"Cher\", \"url\": \"https://www.last.fm/music/Cher\"}, \"listeners\": 1503443, \"playcount\": \"11,000,000\"}}",
+  "expectTitleIncludes": "Believe",
+  "expectMarkdownIncludes": [
+    "- **Artist**: Cher",
+    "- **Listeners**: 1503443"
+  ]
+}

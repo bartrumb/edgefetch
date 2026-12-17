@@ -1,0 +1,20 @@
+{
+  "adapterId": "mcp-registry",
+  "mode": "twin",
+  "inputUrl": "https://registry.modelcontextprotocol.io/v0/servers?limit=2",
+  "expectedFetchUrl": "https://registry.modelcontextprotocol.io/v0/servers?limit=2",
+  "mockPayload": "{\"servers\":[{\"server\":{\"name\":\"io.github.example/alpha\",\"title\":\"Alpha MCP Server\",\"description\":\"Synthetic alpha server for tests.\",\"version\":\"1.4.0\",\"websiteUrl\":\"https://alpha.example.com/docs\",\"repository\":{\"url\":\"https://github.com/example/alpha\",\"source\":\"github\"},\"remotes\":[{\"type\":\"streamable-http\",\"url\":\"https://mcp.alpha.example.com/mcp\"},{\"type\":\"sse\",\"url\":\"http://insecure.example.com/sse\"}]}},{\"server\":{\"name\":\"io.github.example/beta\",\"description\":\"Beta server without a title.\",\"version\":\"0.2.1\",\"repository\":{\"url\":\"https://github.com/example/beta\"}}},{\"server\":{\"description\":\"No name or title: skipped.\"}}],\"metadata\":{\"count\":42,\"nextCursor\":\"opaque\"}}",
+  "expectTitleIncludes": "Official MCP Registry",
+  "expectMarkdownIncludes": [
+    "Alpha MCP Server",
+    "io.github.example/beta",
+    "official"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

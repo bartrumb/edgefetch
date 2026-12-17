@@ -1,0 +1,11 @@
+{
+  "adapterId": "lang-registry-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.anaconda.org/package/example-channel/example-pkg",
+  "expectedFetchUrl": "https://api.anaconda.org/package/example-channel/example-pkg",
+  "mockPayload": "{\"name\":\"example-pkg\",\"latest_version\":\"not-a-version\",\"versions\":[\"0.1.0-alpha\",\"0.2.0-dev.1\"],\"owner\":{\"login\":\"example-channel\"}}",
+  "expectTitleIncludes": "example-pkg 0.2.0-dev.1",
+  "expectMarkdownIncludes": [
+    "Latest Stable**: `0.2.0-dev.1`"
+  ]
+}

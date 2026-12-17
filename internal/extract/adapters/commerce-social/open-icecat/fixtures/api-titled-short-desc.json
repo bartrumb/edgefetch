@@ -1,0 +1,29 @@
+{
+  "adapterId": "open-icecat",
+  "mode": "twin",
+  "inputUrl": "https://live.icecat.biz/api?lang=en&GTIN=40063813",
+  "expectedFetchUrl": "https://live.icecat.biz/api?lang=en&GTIN=40063813",
+  "mockPayload": "{\"data\":{\"GeneralInfo\":{\"Title\":\"Titled Synthetic Monitor\",\"ProductName\":\"Ignored Product Name\",\"Brand\":\"Brand <i>Direct</i>\",\"GTIN\":4006381333931,\"Description\":{\"ShortDesc\":\"# Short description only, used as the summary too.\",\"URL\":\"https://example.com/monitor\"},\"ProductPicture\":{\"HighPic\":\"https://example.com/monitor\"}},\"FeaturesGroups\":[]}}",
+  "expectTitleIncludes": "Titled Synthetic Monitor",
+  "expectMarkdownIncludes": [
+    "4006381333931",
+    "Short description only"
+  ],
+  "negativeCases": [
+    {
+      "name": "status-code-nonzero",
+      "status": 404,
+      "payload": "{\"msg\":\"Error\",\"StatusCode\":4,\"Message\":\"The requested product is not present in the Icecat database\"}"
+    },
+    {
+      "name": "access-denied",
+      "status": 403,
+      "payload": "{\"message\":\"Access denied for this shop\"}"
+    },
+    {
+      "name": "msg-not-ok",
+      "status": 400,
+      "payload": "{\"msg\":\"Wrong parameters\",\"data\":{\"GeneralInfo\":{\"Title\":\"Not Used\"}}}"
+    }
+  ]
+}

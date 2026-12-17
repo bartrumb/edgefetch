@@ -221,7 +221,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 	tools = append(tools,
 		LLMToolDefinition{
 			Name:        "find_extractors",
-			Description: "Search EdgeFetch’s 49+ keyless site/API extractors (SEC EDGAR, YC, Polymarket, Ashby/Greenhouse/Lever/Workday/Workable/Gem/Rippling ATS, arXiv, OpenAlex, DOI/Crossref, ClinicalTrials, openFDA, PubChem, Socrata, CKAN, ArcGIS, Legistar, USAspending, NIST NVD CVEs, npm, PyPI, Crates, Shopify, etc.) by keyword or domain to discover example URLs and capabilities on demand.",
+			Description: "Search EdgeFetch’s 400+ keyless site/API extractors (SEC EDGAR, YC, Polymarket, Ashby/Greenhouse/Lever/Workday/Workable/Gem/Rippling ATS, arXiv, OpenAlex, DOI/Crossref, ClinicalTrials, openFDA, PubChem, Socrata, CKAN, ArcGIS, Legistar, USAspending, NIST NVD CVEs, npm, PyPI, Crates, Shopify, etc.) by keyword or domain to discover example URLs and capabilities on demand.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -249,14 +249,32 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 		},
 		LLMToolDefinition{
 			Name:        "read_artifact",
-			Description: "Read a slice of a stored response artifact by artifactId (a 64-character hex SHA-256 or md:<sha256>) using offset and limit paging, e.g. to follow a [truncated: ...] marker.",
+			Description: "Read a slice of a stored response artifact by artifactId (a 64-character hex SHA-256, md:<sha256> or set:<sha256>) using offset and limit paging, e.g. to follow a [truncated: ...] marker.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID or md:<sha256> markdownArtifactId."},
+					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID, md:<sha256> markdownArtifactId, or set:<sha256> large download."},
 					"format":     map[string]any{"type": "string", "enum": []string{"raw", "markdown"}, "description": "Optional output format (\"raw\" or \"markdown\")."},
 					"offset":     map[string]any{"type": "integer", "minimum": 0, "description": "Character/byte offset to start reading from (default 0)."},
 					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": 262144, "description": "Maximum characters to return in this page."},
+				},
+				"required": []string{"artifactId"},
+			},
+		},
+		LLMToolDefinition{
+			Name:        "search_artifact",
+			Description: "Find text, RE2 regex matches or JSON records inside one stored artifact without reading all of it. Pass exactly one of text, pattern or filter. Each match's offset works as read_artifact's offset; pass nextCursor back as cursor for more.",
+			Parameters: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID, md:<sha256> markdownArtifactId, or set:<sha256> large download."},
+					"text":       map[string]any{"type": "string", "description": "Literal text to find (case-insensitive)."},
+					"pattern":    map[string]any{"type": "string", "description": "RE2 regular expression applied to each line; use (?i) to ignore case."},
+					"filter":     map[string]any{"type": "string", "description": "JSON record filter such as \"status=open, title~engineer\" for JSON arrays and NDJSON."},
+					"context":    map[string]any{"type": "integer", "minimum": 0, "maximum": 2000, "description": "Characters of context on each side of a match (default 200)."},
+					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum matches to return (default 20)."},
+					"cursor":     map[string]any{"type": "string", "description": "nextCursor from the previous reply to the same search."},
+					"format":     map[string]any{"type": "string", "enum": []string{"raw", "markdown"}, "description": "Text to search; read_artifact must use the same format for the offsets to line up."},
 				},
 				"required": []string{"artifactId"},
 			},
@@ -364,7 +382,7 @@ func BuildBudgetFinalAnswerMessage() LLMMessage {
 }
 
 func BuildAgentInitialMessages(in AgentInitialMessagesInput) []LLMMessage {
-	rule4 := "4. You can call multiple tools in parallel per step to gather sources rapidly, and use find_extractors(query) to discover specialized keyless adapters across 49+ providers."
+	rule4 := "4. You can call multiple tools in parallel per step to gather sources rapidly, and use find_extractors(query) to discover specialized keyless adapters across 400+ providers."
 	if in.StrictConstrainToURLs && len(in.SeedURLs) > 0 {
 		rule4 = "4. STRICT URL CONSTRAINT: Only inspect URLs matching these seed prefixes: " + strings.Join(in.SeedURLs, ", ") + "."
 	}

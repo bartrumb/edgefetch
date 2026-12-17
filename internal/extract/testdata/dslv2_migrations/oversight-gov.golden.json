@@ -1,0 +1,53 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Inspector General Reports",
+      "description": "Inspector General reports published by CIGIE member agencies.",
+      "publishedTime": "2026-10-08",
+      "markdown": "# Inspector General Reports\n\n- **Source**: Oversight.gov (CIGIE Inspector General Reports)\n- **Date**: 2026-10-08\n\n## Reports\n\n| Report Title | Agency OIG | Date | Report ID | \n|---|---|---|---|\n| Audit of Cybersecurity Controls | DOJ OIG | 2026-10-08 | 26-104 | \n\n# Inspector General Reports\n\nPublic audit, evaluation, and investigation reports from federal Offices of Inspector General.\n\n| Report Title | Agency OIG | Date | Report ID |\n| --- | --- | --- | --- |\n| [Audit of Cybersecurity Controls](https://www.oversight.gov/report/DOJ/Audit-of-Cybersecurity-Controls-2026) | DOJ OIG | 2026-10-08 | 26-104 |",
+      "links": [
+        "https://www.oversight.gov/report/DOJ/Audit-of-Cybersecurity-Controls-2026"
+      ],
+      "records": [
+        {
+          "agency_oig": "DOJ OIG",
+          "date": "2026-10-08",
+          "report_id": "26-104",
+          "report_title": "Audit of Cybersecurity Controls",
+          "source": "oversight-gov",
+          "url": "https://www.oversight.gov/report/DOJ/Audit-of-Cybersecurity-Controls-2026"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:azure-app-gw-406",
+    "ok": false
+  }
+]

@@ -34,6 +34,7 @@ import {
   type TargetUrlRejectionReason,
 } from './overflow';
 import { readBodyTextCapped } from './safe-input';
+import { callCoreWasm } from './wasm-bridge';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -62,10 +63,34 @@ const SUPPORTED_PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '
 const LEGACY_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
 const DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 const MCP_INSTRUCTIONS =
-  'Choose the right tool for the task: (1) Use scrape to read a single web page, article, documentation page, PDF, or RSS/Atom feed as clean Markdown with metadata. (2) Use extract to retrieve query-ranked passages across 1 to 20 URLs at once. (3) Use search for open-web, news (topic="news"), and indexed collection discovery. (4) Use interact when a page requires live browser actions (click, fill, press, scroll, screenshots, or video transcripts). (5) Use fetch_url or fetch_batch ONLY for raw unparsed HTTP bytes and response headers on JSON/XML APIs or raw text files — never for HTML articles or web pages. (6) Use map to list a site\'s URLs, crawl for multi-page site indexing, search_collection to query saved collections, read_artifact to page through large stored outputs, jobs for structured job-board search and verification, catalog for full Shopify/WooCommerce product catalogs, find_extractors to look up built-in site/API adapters, agent for multi-step LLM-guided research and semantic JSON-Schema extraction, discover_mcps / query_mcp for federated MCP servers, and list_agents for crawler node health.';
+  'Choose the right tool for the task: (1) Use scrape to read a single web page, article, documentation page, PDF, or RSS/Atom feed as clean Markdown with metadata. (2) Use extract to retrieve query-ranked passages across 1 to 20 URLs at once. (3) Use search for open-web, news (topic="news"), and indexed collection discovery. (4) Use interact when a page requires live browser actions (click, fill, press, scroll, screenshots, or video transcripts). (5) Use fetch_url or fetch_batch ONLY for raw unparsed HTTP bytes and response headers on JSON/XML APIs or raw text files — never for HTML articles or web pages. (6) Use map to list a site\'s URLs, crawl for multi-page site indexing, search_collection to query saved collections, read_artifact to page through large stored outputs, search_artifact to find text, regex matches or JSON records inside one without paging it, jobs for structured job-board search and verification, catalog for full Shopify/WooCommerce product catalogs, find_extractors to look up built-in site/API adapters, agent for multi-step LLM-guided research and semantic JSON-Schema extraction, discover_mcps / query_mcp for federated MCP servers, and list_agents for crawler node health.';
 const MAX_MCP_REQUEST_BYTES = 256 * 1024;
 const MAX_BODY_PREVIEW_CHARS = 64 * 1024;
 const DEFAULT_MCP_SCRAPE_MAX_CHARS = 100_000;
+const MCP_INLINE_CAP_DOC =
+  'Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.';
+const MCP_INLINE_CAP_HINT =
+  'Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true.';
+const ALLOW_LARGE_SCHEMA = {
+  type: 'boolean',
+  default: false,
+  description: 'Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens.',
+} as const;
+
+/** K1 (R7): the MCP inline output cap. The policy is Go `extract.ClampMCPInlineChars`; this only passes params. */
+function clampMcpInlineChars(
+  requested: number | undefined,
+  fallback: number,
+  hardMax: number,
+  allowLarge: unknown,
+): { chars: number; clamped: boolean } {
+  return callCoreWasm<{ chars: number; clamped: boolean }>('mcp_clamp_inline_chars', {
+    requested: typeof requested === 'number' && Number.isFinite(requested) ? Math.floor(requested) : 0,
+    fallback,
+    hardMax,
+    allowLarge: allowLarge === true,
+  });
+}
 const DEFAULT_BATCH_PREVIEW_CHARS = 3 * 1024;
 const MAX_BATCH_URLS = 25;
 
@@ -225,6 +250,15 @@ export interface McpServerDeps {
     limit?: number;
     userId?: string;
   }) => Promise<{ ok: true; page: Record<string, unknown> } | { ok: false; status: number; via?: string; error: string; message?: string }>;
+  searchArtifact?: (params: {
+    blobSha256: string;
+    retention?: 'transient' | 'stored';
+    format?: 'raw' | 'markdown';
+    visibility?: 'public' | 'private';
+    userId?: string;
+    /** The caller's unvalidated tool arguments; the Go scanner validates them. */
+    args: Record<string, unknown>;
+  }) => Promise<{ ok: true; result: Record<string, unknown> } | { ok: false; status: number; via?: string; error: string; message?: string }>;
   executeScrape?: (params: {
     args: Record<string, unknown>;
     principal?: string;
@@ -387,6 +421,7 @@ function requiredScopeForTool(toolName: string): 'crawl:read' | 'crawl:fetch' | 
   if (
     toolName === 'list_agents' ||
     toolName === 'read_artifact' ||
+    toolName === 'search_artifact' ||
     toolName === 'search' ||
     toolName === 'search_collection' ||
     toolName === 'find_extractors' ||
@@ -476,7 +511,7 @@ export function sanitizeFleetForMcp(fleet: {
   };
 }
 
-export const DEFAULT_ALLOWED_TARGETS: readonly FetchTarget[] = ['auto', 'agent', 'container'];
+export const DEFAULT_ALLOWED_TARGETS: readonly FetchTarget[] = ['auto', 'agent'];
 
 export interface CanonicalMcpToolSchema {
   type: 'object';
@@ -529,7 +564,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'fetch_url',
       description:
-        'Fetches a single public HTTPS URL and returns raw, unparsed HTTP body bytes, status code, safe response headers, and timing. Use this ONLY for JSON/XML APIs, raw data files, or HTTP header inspection — NEVER for HTML web pages or articles (use scrape for 1 page or extract for multiple pages instead).',
+        'Fetches a single public HTTPS URL and returns raw, unparsed HTTP body bytes, status code, safe response headers, and timing. Use this ONLY for JSON/XML APIs, raw data files, or HTTP header inspection — NEVER for HTML web pages or articles (use scrape for 1 page or extract for multiple pages instead). ' +
+        MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Low-Level Raw HTTP Fetch (APIs/XML/Headers — Use scrape for Web Pages)',
         readOnlyHint: true,
@@ -558,7 +594,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             enum: allowedTargets,
             default: defaultTarget,
             description:
-              'Execution route ("auto" uses connected crawler nodes first with automatic overflow, "agent" forces a connected node, "container" forces cloud overflow).',
+              'Execution route (every fetch runs on a connected crawler node: "auto" picks one, "agent" allows pinning one with site).',
           },
           site: {
             type: 'string',
@@ -572,8 +608,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
             minimum: 256,
             maximum: 16777216,
             description:
-              'Maximum inline preview size in characters/bytes (256..16777216). Larger bodies return an artifactId readable via read_artifact.',
+              'Maximum inline preview size in characters/bytes (256..16777216; inline is capped at 40000 unless allowLarge:true). Larger bodies return an artifactId readable via read_artifact.',
           },
+          allowLarge: ALLOW_LARGE_SCHEMA,
           ifNoneMatch: { type: 'string', description: 'Optional ETag for conditional 304 Not Modified checks.' },
           ifModifiedSince: { type: 'string', description: 'Optional Last-Modified timestamp for conditional 304 checks.' },
         },
@@ -584,7 +621,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'fetch_batch',
       description:
-        'Fetches 1 to 25 public HTTPS URLs in one polite batch and returns per-URL HTTP status, outcome ("ok", "not_found" for 404, "gone" for 410, "dns_not_found", "blocked", or "rate_limited"), headers, and optional raw body previews. Use this for batch API/feed/status checks; prefer extract when you want clean readable passages from web pages.',
+        'Fetches 1 to 25 public HTTPS URLs in one polite batch and returns per-URL HTTP status, outcome ("ok", "not_found" for 404, "gone" for 410, "dns_not_found", "blocked", or "rate_limited"), headers, and optional raw body previews. Use this for batch API/feed/status checks; prefer extract when you want clean readable passages from web pages. ' +
+        MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Batch Fetch Public HTTPS URLs',
         readOnlyHint: true,
@@ -631,6 +669,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             default: DEFAULT_BATCH_PREVIEW_CHARS,
             description: 'Maximum inline body preview characters per URL when includeBody=true (default 3072; full body can be paged via read_artifact).',
           },
+          allowLarge: ALLOW_LARGE_SCHEMA,
         },
         required: ['urls'],
         additionalProperties: false,
@@ -639,7 +678,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'scrape',
       description:
-        'Reads a single public HTTPS web page, PDF, RSS/Atom feed, OpenAPI spec, or Jupyter notebook and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, links, and images). Prefer scrape for reading 1 URL, extract for query-focused passages across multiple URLs, and interact when clicking or typing in a browser is required.',
+        'Reads a single public HTTPS web page, PDF, RSS/Atom feed, OpenAPI spec, or Jupyter notebook and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, links, and images). Prefer scrape for reading 1 URL, extract for query-focused passages across multiple URLs, and interact when clicking or typing in a browser is required. ' +
+        MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Scrape URL to Markdown & Metadata',
         readOnlyHint: true,
@@ -673,6 +713,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
                     'screenshot',
                     'changes',
                     'changeTracking',
+                    'json',
                   ],
                 },
                 {
@@ -707,7 +748,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             },
             default: ['markdown'],
             description:
-              'Desired output formats (e.g. ["markdown", "links"] or [{ type: "json", schema }]). Note: keyless { type: "json", schema } extraction is structural/heuristic; prefer agent for semantic extraction.',
+              'Desired output formats (e.g. ["markdown", "links"] or [{ type: "json", schema }]). "json" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format "raw". Note: keyless { type: "json", schema } extraction is structural/heuristic; prefer agent for semantic extraction.',
           },
           renderMode: {
             type: 'string',
@@ -746,8 +787,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
             minimum: 500,
             maximum: 500000,
             description:
-              'Maximum Markdown characters returned inline (default 100000 on MCP; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact).',
+              'Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact). The chunks array gets the same budget: whole chunks in order, with chunksTruncated/chunksReturned/chunksTotal/chunksHint when some are dropped.',
           },
+          allowLarge: ALLOW_LARGE_SCHEMA,
           discoverLlmsTxt: { type: 'boolean', default: true, description: 'Check /llms.txt and prefer publisher-provided companion .md files when available.' },
           preferOriginMarkdown: {
             type: 'boolean',
@@ -783,7 +825,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           query: { type: 'string', description: 'Optional focus query to surface only the most relevant passages.' },
           jsonFilter: {
             type: 'string',
-            description: 'Optional filter for JSON array responses (e.g. `title~"Engineer"` or `id=abc123`), emitting one chunk per matching record.',
+            description:
+              'Optional filter for JSON array responses (e.g. `title~"Engineer"` or `id=abc123`), emitting one chunk per matching record (with formats ["json"], the matching records as a JSON array instead).',
           },
           collectionId: { type: 'string', description: 'Optional collection ID to index the extracted Markdown into for search_collection.' },
           visibility: {
@@ -1037,7 +1080,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           },
           rerank: {
             type: ['boolean', 'string'],
-            description: 'Rerank results: false, true (operator default) or a model such as "cohere/rerank-5-fast".',
+            description:
+              'Rerank results: false, true (operator default) or a model: "cohere/rerank-5-fast", "cohere/rerank-5-pro", "cohere/rerank-4-fast", "cohere/rerank-4-pro", "cohere/rerank-v3.5", "mongodb/rerank-2.5" or "mongodb/rerank-2.5-lite" ("voyage/" and "voyageai/" rerank-2.5 names are accepted as aliases).',
           },
           detail: {
             type: 'string',
@@ -1093,7 +1137,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'interact',
       description:
-        'Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.',
+        'Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.',
       annotations: {
         title: 'Interact with Page in Sandboxed Headless Browser',
         readOnlyHint: false,
@@ -1108,13 +1152,22 @@ export function buildCanonicalMcpToolSchemas(options?: {
           sessionId: { type: 'string', description: 'Session token returned from a prior interact call with keepSession=true.' },
           keepSession: { type: 'boolean', default: false, description: 'Keep the isolated browser tab open for follow-up interact calls.' },
           closeSession: { type: 'boolean', default: false, description: 'Close an open browser session after this call.' },
+          includeScreenshots: {
+            type: 'boolean',
+            default: false,
+            description:
+              'Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: "raw" }).',
+          },
           actions: {
             type: 'array',
             maxItems: 25,
             items: {
               type: 'object',
               properties: {
-                type: { type: 'string', enum: ['observe', 'click', 'fill', 'type', 'press', 'wait', 'scroll', 'select', 'hover', 'navigate'] },
+                type: {
+                  type: 'string',
+                  enum: ['observe', 'click', 'fill', 'type', 'press', 'wait', 'scroll', 'select', 'hover', 'navigate', 'screenshot'],
+                },
                 selector: { type: 'string' },
                 ref: {
                   type: 'integer',
@@ -1125,8 +1178,18 @@ export function buildCanonicalMcpToolSchemas(options?: {
                 },
                 value: { type: 'string' },
                 key: { type: 'string' },
+                direction: { type: 'string', enum: ['down', 'up'], description: 'On a scroll action, scroll down (default) or up.' },
                 url: { type: 'string' },
                 waitMs: { type: 'integer', minimum: 0, maximum: 15000 },
+                screenshot: {
+                  type: 'boolean',
+                  description:
+                    'On an observe action, also capture a JPEG screenshot annotated with the element refs (returned in actionScreenshots when includeScreenshots is true).',
+                },
+                fullPage: {
+                  type: 'boolean',
+                  description: 'On a screenshot action, capture the full scrollable page instead of the viewport.',
+                },
               },
               required: ['type'],
               additionalProperties: false,
@@ -1171,7 +1234,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'read_artifact',
       description:
-        'Reads a character slice of a stored response artifact by artifactId (either a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, or an `md:<sha256>` markdownArtifactId from scrape) using offset and limit paging.',
+        'Reads a character slice of a stored response artifact by artifactId (a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, an `md:<sha256>` markdownArtifactId from scrape, or a `set:<sha256>` large download) using offset and limit paging. ' +
+        MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Read Paged Crawl Artifact',
         readOnlyHint: true,
@@ -1184,16 +1248,80 @@ export function buildCanonicalMcpToolSchemas(options?: {
         properties: {
           artifactId: {
             type: 'string',
-            description: '64-character hex SHA-256 artifact ID (from fetch_url/fetch_batch/scrape) OR `md:<sha256>` (markdownArtifactId from scrape).',
+            description: 'The artifactId, markdownArtifactId or artifactSet.id from an earlier reply: a 64-character hex SHA-256, `md:<sha256>`, or `set:<sha256>` for a large download.',
           },
           format: {
             type: 'string',
             enum: ['raw', 'markdown'],
-            description: 'Optional output format ("raw" default for raw artifacts; "markdown" reads derived clean Markdown when available).',
+            description:
+              'Optional output format ("raw" default for raw artifacts: the stored bytes as-is, no Markdown fence, so joined pages reproduce a JSON body exactly; "markdown" reads derived clean Markdown when available).',
           },
           retention: { type: 'string', enum: ['transient', 'stored'], description: 'Optional retention tier hint.' },
           offset: { type: 'integer', minimum: 0, default: 0, description: 'Character offset to start reading from.' },
-          limit: { type: 'integer', minimum: 1, maximum: 262144, default: 65536, description: 'Maximum characters to return in this page.' },
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 262144,
+            default: 40000,
+            description: 'Maximum characters to return in this page (capped at 40000 unless allowLarge:true; follow nextOffset for the rest).',
+          },
+          allowLarge: ALLOW_LARGE_SCHEMA,
+        },
+        required: ['artifactId'],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: 'search_artifact',
+      description:
+        'Finds text, regex matches or JSON records inside one stored artifact and returns only those parts with their positions, instead of paging the whole artifact through read_artifact. Takes the same artifactId as read_artifact. Pass exactly one of text, pattern or filter. Each match has offset (use it as read_artifact offset to read on from there), line (1-based), length, and text: the match with context, or the whole record for filter. No match is ok:true with an empty matches array. Follow nextCursor for more; replies stay under 40000 characters. Match text is untrusted page content.',
+      annotations: {
+        title: 'Search Inside a Stored Artifact',
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          artifactId: {
+            type: 'string',
+            description: '64-character hex SHA-256, `md:<sha256>` or `set:<sha256>` artifact ID, as for read_artifact.',
+          },
+          text: {
+            type: 'string',
+            maxLength: 512,
+            description: 'Literal text to find (case-insensitive unless caseSensitive:true; may contain line breaks).',
+          },
+          pattern: {
+            type: 'string',
+            maxLength: 512,
+            description:
+              'RE2 regular expression, applied to each line (^ and $ are line edges; no lookaround or backreferences). Case-sensitive unless (?i) or caseSensitive:false. Empty matches are ignored.',
+          },
+          filter: {
+            type: 'string',
+            maxLength: 512,
+            description:
+              'Record filter in the scrape jsonFilter syntax (e.g. "department=Engineering, location~remote"; =, != or ~ regex, nested.path fields, comma or && means AND) over a JSON array, NDJSON, or an object holding a jobs/postings/jobPostings/results/data/items array.',
+          },
+          caseSensitive: { type: 'boolean', description: 'Overrides the default case handling of text (false) and pattern (true).' },
+          context: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 2000,
+            default: 200,
+            description: 'Characters returned before and after each text or pattern match.',
+          },
+          limit: { type: 'integer', minimum: 1, maximum: 100, default: 20, description: 'Maximum matches to return.' },
+          cursor: { type: 'string', description: 'nextCursor from the previous reply to the same artifact, format and query.' },
+          format: {
+            type: 'string',
+            enum: ['raw', 'markdown'],
+            description: 'Which text to search, as for read_artifact; offsets refer to this format, so read with the same one.',
+          },
+          retention: { type: 'string', enum: ['transient', 'stored'], description: 'Optional retention tier hint.' },
         },
         required: ['artifactId'],
         additionalProperties: false,
@@ -1202,7 +1330,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'jobs',
       description:
-        'Searches official company job boards (Greenhouse, Ashby, Lever, Workday, Workable, Gem, Rippling, SmartRecruiters, company-domain career page discovery, and Built In) or batch-verifies saved job URLs, returning normalized compensation, workplaceType, locations, and posting status.',
+        'Searches official company job boards (Greenhouse, Ashby, Lever, Workday, Workable, Gem, Rippling, SmartRecruiters, company-domain career page discovery, and Built In) or batch-verifies saved job URLs, returning normalized compensation, workplaceType, locations, and posting status. Search results include `coverage` ("none" | "partial" | "full") and `complete`: count 0 with coverage "none" means no board could be read (not that no roles exist), and complete:false means candidates remain or a board failed. `company` resolves through the company careers page like `domains`; boardSource says whether the board was "discovered" there or is a slug "guess".',
       annotations: {
         title: 'Search & Verify Structured Job Postings',
         readOnlyHint: true,
@@ -1242,9 +1370,16 @@ export function buildCanonicalMcpToolSchemas(options?: {
           strictPay: {
             type: 'boolean',
             default: false,
-            description: 'When true and minBase is set, exclude postings that do not list compensation.',
+            description:
+              'When true and minBase is set, exclude every posting whose pay cannot be compared: not listed, not checked because it was past the detail-enrichment limit, or listed in another currency. The response counts them in payUnknownExcludedCount (of which payUnverifiedCount were never checked) and a note says how many were excluded. Without strictPay such postings are returned with payUnknown: true (no pay found) or payCurrencyMismatch: true (pay listed, not in USD).',
           },
           postedWithinDays: { type: 'integer', minimum: 1, maximum: 365, description: 'Keep postings published within the last N days.' },
+          fallbackSearch: {
+            type: 'boolean',
+            default: false,
+            description:
+              'Opt in: when coverage is "none" (no board could be read), run one web search for "<company> <query> careers" and return its hits as unverifiedLeads (verified: false), never mixed into jobs. Spends search budget. If the search backend is unavailable the call still succeeds with warnings: ["search_backend_unavailable"].',
+          },
           limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
           offset: {
             type: 'integer',
@@ -1256,7 +1391,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
             type: 'string',
             description: 'Pagination cursor returned in nextCursor from a previous truncated jobs response.',
           },
-          includeBuiltIn: { type: 'boolean', default: true, description: 'Include Built In job listings (disabled automatically when company or domains is set).' },
+          includeHybrid: { type: 'boolean', default: false, description: "With remote: true, also return postings marked hybrid that list a remote location. Off by default: postings marked hybrid or onsite are not remote. Each returned posting has remoteBasis: workplace_type (the job board marks it remote), location_text (a location says remote) or hybrid." },
+          includeBuiltIn: { type: 'boolean', default: false, description: "Include Built In listings. Off by default: Built In's robots.txt forbids its job search pages, so this usually returns a `builtin_unavailable` warning instead of jobs." },
           includePublicFeeds: {
             type: 'boolean',
             default: false,
@@ -1585,6 +1721,7 @@ function buildToolDefinitions(deps: McpServerDeps) {
       if (t.name === 'search_collection') return Boolean(deps.searchCollection);
       if (t.name === 'interact') return Boolean(deps.executeInteract);
       if (t.name === 'read_artifact') return Boolean(deps.readArtifact);
+      if (t.name === 'search_artifact') return Boolean(deps.searchArtifact);
       if (t.name === 'jobs') return Boolean(deps.executeJobs);
       if (t.name === 'catalog') return Boolean(deps.executeCatalog);
       if (t.name === 'company') return Boolean(deps.executeCompany);
@@ -1596,6 +1733,55 @@ function buildToolDefinitions(deps: McpServerDeps) {
       return true;
     })
     .map((t) => ({ ...t, title: t.annotations.title }));
+}
+
+/** The artifact ID, tier, format and visibility arguments shared by read_artifact and search_artifact. */
+function artifactLookupFromArgs(
+  args: Record<string, unknown>,
+  userId: string | undefined,
+): { rawId: string; lookup: Omit<Parameters<NonNullable<McpServerDeps['searchArtifact']>>[0], 'args'> } {
+  const rawIdArg =
+    typeof args.artifactId === 'string' && args.artifactId.trim()
+      ? args.artifactId
+      : typeof args.blobSha256 === 'string'
+        ? args.blobSha256
+        : '';
+  const rawId = rawIdArg.trim();
+  const retention = args.retention === 'stored' ? 'stored' : args.retention === 'transient' ? 'transient' : undefined;
+  const format = args.format === 'markdown' ? 'markdown' : args.format === 'raw' ? 'raw' : undefined;
+  const visibility = args.visibility === 'private' ? 'private' : args.visibility === 'public' ? 'public' : undefined;
+  return {
+    rawId,
+    lookup: {
+      blobSha256: rawId.toLowerCase(),
+      ...(retention ? { retention } : {}),
+      ...(format ? { format } : {}),
+      ...(visibility ? { visibility } : {}),
+      ...(userId !== undefined ? { userId } : {}),
+    },
+  };
+}
+
+/** Artifact errors as MCP clients see them: missing, expired and not-yours are one indistinguishable 404. */
+function artifactFailureResult(out: { status: number; error: string; message?: string }) {
+  const isMissing =
+    out.error === 'artifact_not_found' || out.error === 'artifact_expired' || out.status === 404 || out.status === 410;
+  const errBody = isMissing
+    ? {
+        ok: false,
+        status: 404,
+        via: 'hub',
+        error: 'artifact_not_found',
+        message: 'Artifact was not found or has expired.',
+      }
+    : {
+        ok: false,
+        status: out.status,
+        via: 'hub',
+        error: out.error,
+        ...(out.message ? { message: out.message } : {}),
+      };
+  return { content: [{ type: 'text' as const, text: JSON.stringify(errBody, null, 2) }], isError: true };
 }
 
 function editDistance(a: string, b: string): number {
@@ -1820,7 +2006,17 @@ export function truncateResultBodies(
       recordOutcomeShift(origOutcome, copy.outcome);
     }
 
-    if (typeof copy.body === 'string' && copy.body.length > inlineMaxChars) {
+    const set = copy.artifactSet as { id?: string; chars?: number } | undefined;
+    if (set?.id && copy.truncated === true) {
+      // The body is the start of a large download the hub keeps as an artifact set; offsets count in the whole text.
+      copy.artifactId = set.id;
+      if (typeof copy.body === 'string') copy.body = copy.body.slice(0, inlineMaxChars);
+      copy.offset = 0;
+      copy.nextOffset = typeof copy.body === 'string' ? copy.body.length : 0;
+      copy.hasMore = true;
+      copy.bodyOriginalChars = set.chars;
+      copy.bodyPreviewTruncated = true;
+    } else if (typeof copy.body === 'string' && copy.body.length > inlineMaxChars) {
       const totalChars = copy.body.length;
       copy.body = copy.body.slice(0, inlineMaxChars);
       copy.truncated = true;
@@ -1856,15 +2052,28 @@ export function truncateResultBodies(
 }
 
 function compactMcpScreenshotBody(body: Record<string, unknown>): Record<string, unknown> {
-  if (typeof body.screenshotArtifactId !== 'string' || !body.screenshotArtifactId) {
+  const hasPageShotRef = typeof body.screenshotArtifactId === 'string' && Boolean(body.screenshotArtifactId);
+  // Inline per-action screenshots are dropped only when every one has an R2 ref (same order), so none go missing.
+  const hasActionShotRefs =
+    Array.isArray(body.actionScreenshots) &&
+    Array.isArray(body.actionScreenshotArtifacts) &&
+    body.actionScreenshotArtifacts.length === body.actionScreenshots.length;
+  if (!hasPageShotRef && !hasActionShotRefs) {
     return body;
   }
   const copy: Record<string, unknown> = { ...body };
-  delete copy.screenshotBase64;
-  delete copy.screenshot;
-  if (!copy.screenshotNote) {
-    copy.screenshotNote =
-      'PNG screenshot stored as an R2 artifact; call read_artifact({ artifactId: screenshotArtifactId, format: "raw" }) on demand.';
+  if (hasPageShotRef) {
+    delete copy.screenshotBase64;
+    delete copy.screenshot;
+    if (!copy.screenshotNote) {
+      copy.screenshotNote =
+        'PNG screenshot stored as an R2 artifact; call read_artifact({ artifactId: screenshotArtifactId, format: "raw" }) on demand.';
+    }
+  }
+  if (hasActionShotRefs) {
+    delete copy.actionScreenshots;
+    copy.actionScreenshotsNote =
+      'Per-action screenshots stored as artifacts; call read_artifact({ artifactId: actionScreenshotArtifacts[i].artifactId, format: "raw" }) on demand.';
   }
   return copy;
 }
@@ -1899,7 +2108,8 @@ async function handleToolCallInner(
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
     }
 
-    const rawTarget = (typeof args.target === 'string' ? args.target.trim().toLowerCase() : deps.defaultTarget) as FetchTarget;
+    const givenTarget = typeof args.target === 'string' ? args.target.trim().toLowerCase() : deps.defaultTarget;
+    const rawTarget = (givenTarget === 'container' ? 'auto' : givenTarget) as FetchTarget;
     if (!deps.allowedTargets.includes(rawTarget)) {
       return {
         content: [{ type: 'text', text: `Unsupported target '${rawTarget}' (allowed: ${deps.allowedTargets.join(', ')})` }],
@@ -2149,14 +2359,20 @@ async function handleToolCallInner(
     // Only forward `options.maxBytes` to the Go agent when the caller asks to RAISE Go's 8 MiB ceiling (up to 16 MiB).
     const requestedMaxBytes =
       typeof args.maxBytes === 'number' && Number.isFinite(args.maxBytes) ? Math.floor(args.maxBytes) : undefined;
-    const inlineMaxChars =
+    const requestedInline =
       name === 'fetch_batch'
         ? typeof args.previewBytes === 'number' && Number.isFinite(args.previewBytes)
-          ? Math.min(MAX_BODY_PREVIEW_CHARS, Math.max(256, Math.floor(args.previewBytes)))
-          : DEFAULT_BATCH_PREVIEW_CHARS
+          ? Math.max(256, Math.floor(args.previewBytes))
+          : undefined
         : requestedMaxBytes !== undefined
-          ? Math.min(MAX_BODY_PREVIEW_CHARS, Math.max(256, requestedMaxBytes))
-          : MAX_BODY_PREVIEW_CHARS;
+          ? Math.max(256, requestedMaxBytes)
+          : undefined;
+    const inlineMaxChars = clampMcpInlineChars(
+      requestedInline,
+      name === 'fetch_batch' ? DEFAULT_BATCH_PREVIEW_CHARS : MAX_BODY_PREVIEW_CHARS,
+      MAX_BODY_PREVIEW_CHARS,
+      args.allowLarge,
+    ).chars;
 
     // `includeBody: false` means "don't return bodies inline", not "don't keep them": the fetcher (Go node R2 sink and
     // the hub dispatch artifact policy) only stores an artifact when bodies are requested, so always request them and
@@ -2272,7 +2488,7 @@ async function handleToolCallInner(
       formatted = {
         ...topDnsFields,
         via: res.via,
-        httpStatus: firstItem?.outcome === 'dns_not_found' ? 502 : res.status,
+        httpStatus: firstItem?.outcome === 'dns_not_found' ? 422 : res.status,
         ...pacingEchoFields,
         ...(res.stageTimingsMs ? { stageTimingsMs: res.stageTimingsMs } : {}),
         ...truncatedObj,
@@ -2313,59 +2529,37 @@ async function handleToolCallInner(
     if (!deps.readArtifact) {
       return { content: [{ type: 'text', text: 'Artifact storage is not configured on this hub.' }], isError: true };
     }
-    const rawIdArg =
-      typeof args.artifactId === 'string' && args.artifactId.trim()
-        ? args.artifactId
-        : typeof args.blobSha256 === 'string'
-          ? args.blobSha256
-          : '';
-    const blobSha256 = rawIdArg.trim().toLowerCase();
-    const retention = args.retention === 'stored' ? 'stored' : args.retention === 'transient' ? 'transient' : undefined;
-    const format = args.format === 'markdown' ? 'markdown' : args.format === 'raw' ? 'raw' : undefined;
-    const visibility = args.visibility === 'private' ? 'private' : args.visibility === 'public' ? 'public' : undefined;
+    const { rawId, lookup } = artifactLookupFromArgs(args, userId);
     const offset = typeof args.offset === 'number' ? Math.max(0, Math.floor(args.offset)) : 0;
-    const limit = typeof args.limit === 'number' ? Math.min(262_144, Math.max(1, Math.floor(args.limit))) : MAX_BODY_PREVIEW_CHARS;
+    const { chars: limit, clamped: limitClamped } = clampMcpInlineChars(
+      typeof args.limit === 'number' ? args.limit : undefined,
+      MAX_BODY_PREVIEW_CHARS,
+      262_144,
+      args.allowLarge,
+    );
     const out = await deps.readArtifact({
-      blobSha256,
-      ...(retention ? { retention } : {}),
-      ...(format ? { format } : {}),
-      ...(visibility ? { visibility } : {}),
+      ...lookup,
       offset,
       limit,
-      userId,
     });
-    if (!out.ok) {
-      const isMissing =
-        out.error === 'artifact_not_found' ||
-        out.error === 'artifact_expired' ||
-        out.status === 404 ||
-        out.status === 410;
-      const errBody = isMissing
-        ? {
-            ok: false,
-            status: 404,
-            via: 'hub',
-            error: 'artifact_not_found',
-            message: 'Artifact was not found or has expired.',
-          }
-        : {
-            ok: false,
-            status: out.status,
-            via: 'hub',
-            error: out.error,
-            ...(out.message ? { message: out.message } : {}),
-          };
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(errBody, null, 2),
-          },
-        ],
-        isError: true,
-      };
+    if (!out.ok) return artifactFailureResult(out);
+    const page =
+      limitClamped && out.page.nextOffset !== null && out.page.nextOffset !== undefined
+        ? { ...out.page, artifactId: rawId, limitClamped: true, hint: MCP_INLINE_CAP_HINT }
+        : out.page;
+    return { content: [{ type: 'text', text: JSON.stringify(page, null, 2) }] };
+  }
+
+  if (name === 'search_artifact') {
+    if (!scopes.includes('crawl:read') && !scopes.includes('crawl:fetch')) {
+      return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:read is required.' }], isError: true };
     }
-    return { content: [{ type: 'text', text: JSON.stringify(out.page, null, 2) }] };
+    if (!deps.searchArtifact) {
+      return { content: [{ type: 'text', text: 'Artifact storage is not configured on this hub.' }], isError: true };
+    }
+    const out = await deps.searchArtifact({ ...artifactLookupFromArgs(args, userId).lookup, args });
+    if (!out.ok) return artifactFailureResult(out);
+    return { content: [{ type: 'text', text: JSON.stringify(out.result, null, 2) }] };
   }
 
   if (name === 'scrape') {
@@ -2398,8 +2592,23 @@ async function handleToolCallInner(
     if (!deps.executeScrape) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'scrape_not_configured' }) }], isError: true };
     }
+    const allowLarge = args.allowLarge === true;
+    const { allowLarge: _allowLarge, ...scrapeArgsBase } = args;
     const scrapeArgs =
-      args.maxChars === undefined ? { ...args, defaultMaxChars: DEFAULT_MCP_SCRAPE_MAX_CHARS } : args;
+      args.maxChars === undefined
+        ? {
+            ...scrapeArgsBase,
+            defaultMaxChars: clampMcpInlineChars(undefined, DEFAULT_MCP_SCRAPE_MAX_CHARS, 500_000, allowLarge).chars,
+          }
+        : {
+            ...scrapeArgsBase,
+            maxChars: clampMcpInlineChars(
+              typeof args.maxChars === 'number' ? args.maxChars : undefined,
+              DEFAULT_MCP_SCRAPE_MAX_CHARS,
+              500_000,
+              allowLarge,
+            ).chars,
+          };
     const res = await deps.executeScrape({ args: scrapeArgs, principal, userId });
     const scrapeBypassHosts = extractRobotsBypassHostsFromTrace((res.body as { trace?: unknown } | undefined)?.trace);
     if (scrapeBypassHosts.length > 0) {
@@ -3235,6 +3444,19 @@ async function dispatchRpcMessage(
           ...(unknownArgs.length > 0 ? { unknownArguments: unknownArgs.map((u) => u.name).join(',').slice(0, 256) } : {}),
         }),
       });
+      if (!Object.hasOwn(MCP_TOOL_SCHEMAS, toolName)) {
+        // The hub keeps no per-session state, so a tool it lists keeps working across deploys. A name it does not
+        // have usually comes from a client's tools/list cached before a deploy renamed or removed it (the hub
+        // advertises listChanged: false), so tell the client to re-initialize instead of returning a bare result.
+        return {
+          body: jsonRpcError(
+            id,
+            -32602,
+            `Unknown tool: ${toolName}. This hub does not provide it (its tools may have changed in a deploy); re-initialize the MCP session and call tools/list again.`,
+            { error: 'unknown_tool', tool: toolName, reinitialize: true, tools: buildToolDefinitions(deps).map((t) => t.name) },
+          ),
+        };
+      }
       return { body: jsonRpcResult(id, { ...modernMeta, ...out }) };
     }
     default:
@@ -3423,6 +3645,8 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     ownerSecret: resolvedDeps.ownerSecret,
     mcpToken: resolvedDeps.mcpToken,
     store: resolvedDeps.oauthStore,
+    // MCP is also served at `/`, so the scope cannot come from the path.
+    callerKeyScope: 'mcp',
   });
   if (!auth.ok) {
     return Response.json(

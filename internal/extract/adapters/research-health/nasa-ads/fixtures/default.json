@@ -3,11 +3,11 @@
   "mode": "twin",
   "inputUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author",
   "expectedFetchUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author",
-  "mockPayload": "{\"responseHeader\":{\"status\":0},\"response\":{\"numFound\":1,\"docs\":[{\"bibcode\":\"2017arXiv170603762V\",\"title\":[\"Attention Is All You Need\"],\"author\":[\"Vaswani, Ashish\",\"Shazeer, Noam\",\"Parmar, Niki\"],\"pub\":\"arXiv e-prints\",\"year\":\"2017\",\"pubdate\":\"2017-06-00\",\"citation_count\":95000,\"doi\":[\"10.48550/arXiv.1706.03762\"],\"abstract\":\"The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.\"}]}}",
+  "mockPayload": "{\"responseHeader\":{\"status\":0},\"response\":{\"numFound\":1,\"docs\":[{\"bibcode\":\"2017arXiv170603762V\",\"title\":[\"Attention Is All You Need\"],\"author\":[\"Example, Author\",\"Sample, Author\",\"Placeholder, Author\"],\"pub\":\"arXiv e-prints\",\"year\":\"2017\",\"pubdate\":\"2017-06-00\",\"citation_count\":95000,\"doi\":[\"10.48550/arXiv.1706.03762\"],\"abstract\":\"The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.\"}]}}",
   "expectTitleIncludes": "Attention Is All You Need",
   "expectMarkdownIncludes": [
     "2017arXiv170603762V",
-    "Vaswani, Ashish",
+    "Example, Author",
     "10.48550/arXiv.1706.03762",
     "95000"
   ],

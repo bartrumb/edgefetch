@@ -20,7 +20,7 @@ Formats Jibe /api/jobs JSON feeds and SAP SuccessFactors Recruiting Marketing (R
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `jibe-careers` | equals: `/api/jobs` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `sap-rmk-jibe` | `*` | Pure Data (`DSL v1`, `text` twin) | - |
+| `twin` | `sap-rmk-jibe` | hosts: `careers.*.com, jobs.*.com` | Pure Data (`DSL v1`, `text` twin) | - |
 | `html` | `sap-rmk-jibe` | `*` | Pure Data (DSL v1 `xml_items_table`) | - |
 
 ## Fixtures & Testing

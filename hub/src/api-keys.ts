@@ -1347,7 +1347,7 @@ export async function fetchWithOfficialApiKey(params: {
         params.selfHost ?? '',
       );
       if (robots.dnsNotFound) {
-        return { ok: false, status: 502, error: 'dns_not_found', message: DNS_NOT_FOUND_MESSAGE };
+        return { ok: false, status: 422, error: 'dns_not_found', message: DNS_NOT_FOUND_MESSAGE };
       }
       const pathAndQuery = `${parsedUrl.pathname || '/'}${parsedUrl.search || ''}`;
       if (!isRobotsAllowed(robots, pathAndQuery)) {

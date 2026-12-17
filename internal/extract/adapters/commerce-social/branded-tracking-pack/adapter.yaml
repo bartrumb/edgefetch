@@ -17,5 +17,78 @@ htmlRoutes:
   - id: branded-tracking-pack
     match:
       exactSegments: false
-    uses: legacy/branded_tracking_pack_html
-    justification: "Caps HTML DOM parsing at 256 KiB to meet <75ms latency budget on >2 MiB storefront pages."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, _content ], rejectNegativeShell: true, allowMountShell: true, genericTitles: [ search, menu, navigation, route tracking ], extraNotFoundSubstrings: [ forbidden, tracking not found, shipment not found ] }
+      source:
+        kind: html
+        html:
+          jsObjects: { next: { locate: [ { anchor: __NEXT_DATA__, maxBytes: 1000000 } ], maxDepth: 64 } }
+          selectAll:
+            pageRows:
+              css: '.pp_checkpoint, .tracking-event, .checkpoint-item'
+              maxItems: 20
+              fields: { message: { cssText: [ ':scope' ] } }
+      collections:
+        page: { arrayPath: next.props.pageProps, asArray: true, limit: 1 }
+        longRows: { arrayPath: pageRows, filter: { all: [ { field: message, op: matches, value: '^.{7}' } ] } }
+        checkpoints: { arrayPaths: [ 'page[0].tracking.checkpoints', longRows ], filter: { any: [ { field: message, op: matches, value: '\S' }, { field: description, op: matches, value: '\S' }, { field: status, op: matches, value: '\S' } ] }, limit: 20 }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(narvar|parcelpanel|routeapp\.io|tracking\.route\.com|route tracking|malomo|wonderment)', group: 1 } }
+        platform: { coalesceVars: [ _marker ], steps: [ { op: case, case: lower }, { op: lookup, map: { narvar: Narvar, parcelpanel: ParcelPanel, routeapp.io: Route, tracking.route.com: Route, route tracking: Route, malomo: Malomo, wonderment: Wonderment } } ] }
+        heading: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 200 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 200 } ] }
+        plainTitle: { template: '{platform} Tracking' }
+        title: { coalesceVars: [ heading, pageTitle, plainTitle ] }
+        retailer: { paths: [ 'page[0].retailer', 'page[0].retailerName', 'page[0].brand' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] }
+        dataNumber: { paths: [ 'page[0].trackingNumber', 'page[0].tracking_number', 'page[0].tracking.trackingNumber', 'page[0].tracking.tracking_number' ], pathTypes: [ string, number ] }
+        pageNumber: { cssText: [ .tracking-number, .pp_tracking_number, '[data-testid="tracking-number"]' ] }
+        number: { coalesceVars: [ dataNumber, pageNumber ], steps: [ { op: plainField, maxChars: 80 }, { op: replaceLiteral, from: '`', to: '' } ] }
+        order: { paths: [ 'page[0].orderNumber', 'page[0].order_number' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 }, { op: replaceLiteral, from: '`', to: '' } ] }
+        dataCarrier: { paths: [ 'page[0].carrier', 'page[0].carrierName', 'page[0].tracking.carrier' ], pathTypes: [ string ] }
+        pageCarrier: { cssText: [ .carrier-name, .pp_carrier_name ] }
+        carrier: { coalesceVars: [ dataCarrier, pageCarrier ], steps: [ { op: plainField, maxChars: 100 } ] }
+        dataStatus: { paths: [ 'page[0].status', 'page[0].deliveryStatus', 'page[0].tracking.status' ], pathTypes: [ string ] }
+        pageStatus: { cssText: [ .tracking-status, .pp_tracking_status, .shipment-status ], steps: [ { op: plainField, maxChars: 120 } ] }
+        status: { coalesceVars: [ dataStatus, pageStatus ], steps: [ { op: plainField, maxChars: 120 } ] }
+        rowCount: { lenOf: checkpoints, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        pageText: { cssText: [ body ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        _longText: { coalesceVars: [ pageText ], steps: [ { op: regex, mode: match, pattern: '^.{120}' } ] }
+        # Shops load the scripts of these services on every page, so a status or a brand alone is not a shipment.
+        _trackingHost: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://(?:[^/?#]*\.)?(?:narvar\.com|route\.com|wonderment\.com|gomalomo\.com|malomo\.com)(?:[/?#]|$)' } ] }
+        _hosted: { whenVars: [ _trackingHost, _longText ], whenAnyVars: [ retailer, status ], literal: hosted }
+        _content: { coalesceVars: [ number, order, rowCount, pageStatus, _hosted ] }
+        details: { coalesceVars: [ pageText ], steps: [ { op: when, when: { var: rowCount, op: truthy, not: true } } ] }
+      emit:
+        titleTemplate: '{title}'
+        bullets:
+          - { label: Tracking Platform, template: '{platform}' }
+          - { label: Retailer, template: '{retailer}', whenVar: retailer }
+          - { label: Order, template: '`{order}`', whenVar: order }
+          - { label: Tracking Number, template: '`{number}`', whenVar: number }
+          - { label: Carrier, template: '{carrier}', whenVar: carrier }
+          - { label: Status, template: '{status}', whenVar: status }
+        sections:
+          - heading: Checkpoints
+            arrayPath: checkpoints
+            requireItemVar: message
+            itemVars:
+              time: { paths: [ time, date ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+              location: { paths: [ location ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] }
+              message: { paths: [ message, description, status ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 220 } ] }
+              line: { template: '', steps: [ { op: joinNonEmpty, values: [ '{time}', '{location}', '{message}' ], sep: ' ' } ] }
+            listStyle: bullet
+            itemTemplate: '{line}'
+            recordTypes:
+              type: { type: string, template: checkpoint }
+              time: { type: string, template: '{time}' }
+              location: { type: string, template: '{location}' }
+              message: { type: string, template: '{message}' }
+          - heading: Tracking Details
+            whenVar: details
+            textVar: details
+        recordTypes:
+          type: { type: string, template: tracking }
+          platform: { type: string, template: '{platform}' }
+          retailer: { type: string, template: '{retailer}' }
+          status: { type: string, template: '{status}' }

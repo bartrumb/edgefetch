@@ -1,0 +1,864 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Smith v. United States",
+      "markdown": "# Smith v. United States\n\n- **Docket Number**: `23-939`\n- **Term**: 2024\n- **Case Type**: Certiorari\n- **Docketed**: February 28, 2024\n- **Petitioner**: Smith\n- **Respondent**: United States\n- **Lower Ct**: United States Court of Appeals for the Ninth Circuit\n\n## Proceedings\n\n| Date | Proceeding |\n| --- | --- |\n| Feb 28 2024 | Petition for a writ of certiorari filed. Petition |",
+      "links": [
+        "https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf"
+      ],
+      "records": [
+        {
+          "caseNumber": "23-939",
+          "date": "Feb 28 2024",
+          "proceeding": "Petition for a writ of certiorari filed. Petition",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-docket-shell",
+    "ok": false
+  },
+  {
+    "fixture": "opinions-two-tables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Opinions of the Court - 2024",
+      "markdown": "# Opinions of the Court - 2024\n\n- **Returned**: 67 of 67\n\n## Slip Opinions\n\n| Date | Docket | Name | Justice | Citation |\n| --- | --- | --- | --- | --- |\n| 6/30/25 | 24-809 | Goldey v. Fields | PC | 606 U.S. 942 |\n| 6/27/25 | 24A884 | Trump v. CASA, Inc. | AB | 606 U.S. 831 |\n| 6/27/25 | 24-316 | Kennedy v. Braidwood Management, Inc. | BK | 606 U.S. 748 |\n| 6/27/25 | 24-354 | FCC v. Consumers’ Research | EK | 606 U.S. 656 |\n| 6/27/25 | 24-297 | Mahmoud v. Taylor | A | 606 U.S. 522 |\n| 6/27/25 | 23-1122 | Free Speech Coalition, Inc. v. Paxton | T | 606 U.S. 461 |\n| 6/26/25 | 23-1002 | Hewitt v. United States | KJ | 606 U.S. 419 |\n| 6/26/25 | 23-1275 | Medina v. Planned Parenthood South Atlantic | NG | 606 U.S. 357 |\n| 6/26/25 | 23-7809 | Gutierrez v. Saenz | SS | 606 U.S. 305 |\n| 6/26/25 | 23-1270 | Riley v. Bondi | A | 606 U.S. 259 |\n| 6/20/25 | 23-1187 | FDA v. R. J. Reynolds Vapor Co. | AB | 606 U.S. 226 |\n| 6/20/25 | 23-7483 | Esteras v. United States | AB | 606 U.S. 185 |\n| 6/20/25 | 23-1226 | McLaughlin Chiropractic Associates, Inc. v. McKesson Corp. | BK | 606 U.S. 146 |\n| 6/20/25 | 24-7 | Diamond Alternative Energy, LLC v. EPA | BK | 606 U.S. 100 |\n| 6/20/25 | 23-997 | Stanley v. City of Sanford | NG | 606 U.S. 46 |\n| 6/20/25 | 24-20 | Fuld v. Palestine Liberation Organization | R | 606 U.S. 1 |\n| 6/18/25 | 23-1300 | NRC v. Texas | BK | 605 U.S. 665 |\n| 6/18/25 | 23-1229 | EPA v. Calumet Shreveport Refining, L.L.C. | T | 605 U.S. 627 |\n| 6/18/25 | 23-1067 | Oklahoma v. EPA | T | 605 U.S. 609 |\n| 6/18/25 | 23-477 | United States v. Skrmetti | R | 605 U.S. 495 |\n| 6/18/25 | 23-1324 | Perttu v. Richards | R | 605 U.S. 460 |\n| 6/12/25 | 23-1345 | Rivers v. Guerrero | KJ | 605 U.S. 443 |\n| 6/12/25 | 24-416 | Commissioner v. Zuch | AB | 605 U.S. 422 |\n| 6/12/25 | 24-362 | Martin v. United States | NG | 605 U.S. 395 |\n| 6/12/25 | 24-275 | Parrish v. United States | SS | 605 U.S. 376 |\n| 6/12/25 | 24-320 | Soto v. United States | T | 605 U.S. 360 |\n| 6/12/25 | 24-249 | A. J. T. v. Osseo Area Schools, Independent School Dist. No. 279 | R | 605 U.S. 335 |\n| 6/05/25 | 24-304 | Laboratory Corp. of America Holdings v. Davis | PC | 605 U.S. 327 |\n| 6/05/25 | 23-1039 | Ames v. Ohio Department of Youth Services | KJ | 605 U.S. 303 |\n| 6/05/25 | 23-1141 | Smith \u0026 Wesson Brands, Inc. v. Estados Unidos Mexicanos | EK | 605 U.S. 280 |\n| 6/05/25 | 24-154 | Catholic Charities Bureau, Inc. v. Wisconsin Labor and Industry Review Comm’n. | SS | 605 U.S. 238 |\n| 6/05/25 | 23-1201 | CC/Devas (Mauritius) Ltd. v. Antrix Corp. | A | 605 U.S. 223 |\n| 6/05/25 | 23-1259 | BLOM Bank SAL v. Honickman | T | 605 U.S. 204 |\n| 5/29/25 | 23-975 | Seven County Infrastructure Coalition v. Eagle County | BK | 605 U.S. 168 |\n| 5/22/25 | 24-394 | OK Charter School Board v. Drummond | PC | 605 U.S. 165 |\n| 5/22/25 | 23-909 | Kousisis v. United States | AB | 605 U.S. 114 |\n| 5/16/25 | 24A1007 | A.A.R.P. v. Trump | PC | 605 U.S. 91 |\n| 5/15/25 | 23-1239 | Barnes v. Felix | EK | 605 U.S. 73 |\n| 4/30/25 | 23-861 | Feliciano v. Department Of Transportation | NG | 605 U.S. 38 |\n| 4/29/25 | 23-715 | Advocate Christ Medical Center v. Kennedy | AB | 605 U.S. 1 |\n| 4/22/25 | 23-929 | Monsalvo Velazquez v. Bondi | NG | 604 U.S. 712 |\n| 4/17/25 | 23-1007 | Cunningham v. Cornell Univ. | SS | 604 U.S. 693 |\n| 4/07/25 | 24A931 | Trump v. J. G. G. | PC | 604 U.S. 670 |\n| 4/04/25 | 24A910 | Department of Education v. California | PC | 604 U.S. 650 |\n| 4/02/25 | 23-365 | Medical Marijuana, Inc. v. Horn | AB | 604 U.S. 593 |\n| 4/02/25 | 23-1038 | FDA v. Wages and White Lion Investments, LLC | A | 604 U.S. 542 |\n| 3/26/25 | 23-824 | United States v. Miller | KJ | 604 U.S. 518 |\n| 3/26/25 | 23-852 | Bondi v. Vanderstok | NG | 604 U.S. 458 |\n| 3/21/25 | 23-825 | Delligatti v. United States | T | 604 U.S. 423 |\n| 3/21/25 | 23-1095 | Thompson v. United States | R | 604 U.S. 408 |\n| 3/05/25 | 23-713 | Bufkin v. Collins | T | 604 U.S. 369 |\n| 3/04/25 | 23-753 | City and County of San Francisco v. EPA | A | 604 U.S. 334 |\n| 2/26/25 | 23-900 | Dewberry Group, Inc. v. Dewberry Engineers Inc. | EK | 604 U.S. 321 |\n| 2/26/25 | 23-971 | Waetzig v. Halliburton Energy Services, Inc. | A | 604 U.S. 305 |\n| 2/25/25 | 22-7466 | Glossip v. Oklahoma | SS | 604 U.S. 226 |\n| 2/25/25 | 23-621 | Lackey v. Stinnie | R | 604 U.S. 192 |\n| 2/21/25 | 23-191 | Williams v. Reed | BK | 604 U.S. 168 |\n| 2/21/25 | 23-1127 | Wisconsin Bell, Inc. v. United States ex rel. Heath | EK | 604 U.S. 140 |\n| 2/21/25 | 23-867 | Hungary v. Simon | SS | 604 U.S. 115 |\n| 1/21/25 | 23-6573 | Andrew v. White | PC | 604 U.S. 86 |\n| 1/17/25 | 24-656 | TikTok Inc. v. Garland | PC | 604 U.S. 56 |\n| 1/15/25 | 23-217 | E.M.D. Sales, Inc. v. Carrera | BK | 604 U.S. 45 |\n| 1/15/25 | 23-677 | Royal Canin U. S. A. v. Wullschleger | EK | 604 U.S. 22 |\n| 12/11/24 | 23-970 | NVIDIA v. E. Ohman J:or Fonder AB | PC | 604 U.S. 20 |\n| 12/10/24 | 23-583 | Bouarfa v. Mayorkas | KJ | 604 U.S. 6 |\n| 11/22/24 | 23-980 | Facebook, Inc. v. Amalgamated Bank | PC | 604 U.S. 4 |\n| 11/4/24 | 23-167 | Hamm v. Smith | PC | 604 U.S. 1 |",
+      "links": [
+        "https://www.supremecourt.gov/opinions/24pdf/606us2r67_8nka.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us2r66_j426.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us2r65_3314.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us2r64_8nj9.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us2r63_n648.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us2r62_986b.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r61_2dp3.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r60_h3ci.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r59_g31h.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r58_5h25.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r57_n6io.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r56_bq7d.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r55_3d9g.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r54_j4ek.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r53_5i36.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/606us1r52_3eah.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r51_4f57.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r50_g2hk.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r49_pok0.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r48_m648.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r47_bqm2.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r46_kjfm.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r45_3f14.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r44_4f57.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r43_e29g.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r42_k5fl.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us2r41_bp7c.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r40_el8d.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r39_82o9.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r38_7m4d.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r37_d29l.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r36_n2im.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r35_m648.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r34_b8cf.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r33_gnbf.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r32_21o3.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r31_3146.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r30_09m1.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r29_1co5.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/605us1r28_4256.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r27_7lho.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r26_9p6h.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r25_e29g.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r24_f2qg.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r23_6jgm.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r22_1bo2.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r21_d1o2.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r20_21p3.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r19_7khn.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us2r18_4425.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r17_olp1.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r16_o759.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r15_dc8f.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r14_6kg7.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r13_c0n2.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r12_8njq.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r11_2b8e.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r10_mlio.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r09_1b7d.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r08_db8e.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r07_k536.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r06_5ifl.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r05_db8e.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r04_5i36.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r03_3f14.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r02_j4ek.pdf",
+        "https://www.supremecourt.gov/opinions/24pdf/604us1r01_2dq3.pdf"
+      ],
+      "records": [
+        {
+          "citation": "606 U.S. 942",
+          "date": "6/30/25",
+          "docket": "24-809",
+          "justice": "PC",
+          "name": "Goldey v. Fields",
+          "rNumber": "67",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us2r67_8nka.pdf"
+        },
+        {
+          "citation": "606 U.S. 831",
+          "date": "6/27/25",
+          "docket": "24A884",
+          "justice": "AB",
+          "name": "Trump v. CASA, Inc.",
+          "rNumber": "66",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us2r66_j426.pdf"
+        },
+        {
+          "citation": "606 U.S. 748",
+          "date": "6/27/25",
+          "docket": "24-316",
+          "justice": "BK",
+          "name": "Kennedy v. Braidwood Management, Inc.",
+          "rNumber": "65",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us2r65_3314.pdf"
+        },
+        {
+          "citation": "606 U.S. 656",
+          "date": "6/27/25",
+          "docket": "24-354",
+          "justice": "EK",
+          "name": "FCC v. Consumers’ Research",
+          "rNumber": "64",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us2r64_8nj9.pdf"
+        },
+        {
+          "citation": "606 U.S. 522",
+          "date": "6/27/25",
+          "docket": "24-297",
+          "justice": "A",
+          "name": "Mahmoud v. Taylor",
+          "rNumber": "63",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us2r63_n648.pdf"
+        },
+        {
+          "citation": "606 U.S. 461",
+          "date": "6/27/25",
+          "docket": "23-1122",
+          "justice": "T",
+          "name": "Free Speech Coalition, Inc. v. Paxton",
+          "rNumber": "62",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us2r62_986b.pdf"
+        },
+        {
+          "citation": "606 U.S. 419",
+          "date": "6/26/25",
+          "docket": "23-1002",
+          "justice": "KJ",
+          "name": "Hewitt v. United States",
+          "rNumber": "61",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r61_2dp3.pdf"
+        },
+        {
+          "citation": "606 U.S. 357",
+          "date": "6/26/25",
+          "docket": "23-1275",
+          "justice": "NG",
+          "name": "Medina v. Planned Parenthood South Atlantic",
+          "rNumber": "60",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r60_h3ci.pdf"
+        },
+        {
+          "citation": "606 U.S. 305",
+          "date": "6/26/25",
+          "docket": "23-7809",
+          "justice": "SS",
+          "name": "Gutierrez v. Saenz",
+          "rNumber": "59",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r59_g31h.pdf"
+        },
+        {
+          "citation": "606 U.S. 259",
+          "date": "6/26/25",
+          "docket": "23-1270",
+          "justice": "A",
+          "name": "Riley v. Bondi",
+          "rNumber": "58",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r58_5h25.pdf"
+        },
+        {
+          "citation": "606 U.S. 226",
+          "date": "6/20/25",
+          "docket": "23-1187",
+          "justice": "AB",
+          "name": "FDA v. R. J. Reynolds Vapor Co.",
+          "rNumber": "57",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r57_n6io.pdf"
+        },
+        {
+          "citation": "606 U.S. 185",
+          "date": "6/20/25",
+          "docket": "23-7483",
+          "justice": "AB",
+          "name": "Esteras v. United States",
+          "rNumber": "56",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r56_bq7d.pdf"
+        },
+        {
+          "citation": "606 U.S. 146",
+          "date": "6/20/25",
+          "docket": "23-1226",
+          "justice": "BK",
+          "name": "McLaughlin Chiropractic Associates, Inc. v. McKesson Corp.",
+          "rNumber": "55",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r55_3d9g.pdf"
+        },
+        {
+          "citation": "606 U.S. 100",
+          "date": "6/20/25",
+          "docket": "24-7",
+          "justice": "BK",
+          "name": "Diamond Alternative Energy, LLC v. EPA",
+          "rNumber": "54",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r54_j4ek.pdf"
+        },
+        {
+          "citation": "606 U.S. 46",
+          "date": "6/20/25",
+          "docket": "23-997",
+          "justice": "NG",
+          "name": "Stanley v. City of Sanford",
+          "rNumber": "53",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r53_5i36.pdf"
+        },
+        {
+          "citation": "606 U.S. 1",
+          "date": "6/20/25",
+          "docket": "24-20",
+          "justice": "R",
+          "name": "Fuld v. Palestine Liberation Organization",
+          "rNumber": "52",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/606us1r52_3eah.pdf"
+        },
+        {
+          "citation": "605 U.S. 665",
+          "date": "6/18/25",
+          "docket": "23-1300",
+          "justice": "BK",
+          "name": "NRC v. Texas",
+          "rNumber": "51",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r51_4f57.pdf"
+        },
+        {
+          "citation": "605 U.S. 627",
+          "date": "6/18/25",
+          "docket": "23-1229",
+          "justice": "T",
+          "name": "EPA v. Calumet Shreveport Refining, L.L.C.",
+          "rNumber": "50",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r50_g2hk.pdf"
+        },
+        {
+          "citation": "605 U.S. 609",
+          "date": "6/18/25",
+          "docket": "23-1067",
+          "justice": "T",
+          "name": "Oklahoma v. EPA",
+          "rNumber": "49",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r49_pok0.pdf"
+        },
+        {
+          "citation": "605 U.S. 495",
+          "date": "6/18/25",
+          "docket": "23-477",
+          "justice": "R",
+          "name": "United States v. Skrmetti",
+          "rNumber": "48",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r48_m648.pdf"
+        },
+        {
+          "citation": "605 U.S. 460",
+          "date": "6/18/25",
+          "docket": "23-1324",
+          "justice": "R",
+          "name": "Perttu v. Richards",
+          "rNumber": "47",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r47_bqm2.pdf"
+        },
+        {
+          "citation": "605 U.S. 443",
+          "date": "6/12/25",
+          "docket": "23-1345",
+          "justice": "KJ",
+          "name": "Rivers v. Guerrero",
+          "rNumber": "46",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r46_kjfm.pdf"
+        },
+        {
+          "citation": "605 U.S. 422",
+          "date": "6/12/25",
+          "docket": "24-416",
+          "justice": "AB",
+          "name": "Commissioner v. Zuch",
+          "rNumber": "45",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r45_3f14.pdf"
+        },
+        {
+          "citation": "605 U.S. 395",
+          "date": "6/12/25",
+          "docket": "24-362",
+          "justice": "NG",
+          "name": "Martin v. United States",
+          "rNumber": "44",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r44_4f57.pdf"
+        },
+        {
+          "citation": "605 U.S. 376",
+          "date": "6/12/25",
+          "docket": "24-275",
+          "justice": "SS",
+          "name": "Parrish v. United States",
+          "rNumber": "43",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r43_e29g.pdf"
+        },
+        {
+          "citation": "605 U.S. 360",
+          "date": "6/12/25",
+          "docket": "24-320",
+          "justice": "T",
+          "name": "Soto v. United States",
+          "rNumber": "42",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r42_k5fl.pdf"
+        },
+        {
+          "citation": "605 U.S. 335",
+          "date": "6/12/25",
+          "docket": "24-249",
+          "justice": "R",
+          "name": "A. J. T. v. Osseo Area Schools, Independent School Dist. No. 279",
+          "rNumber": "41",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us2r41_bp7c.pdf"
+        },
+        {
+          "citation": "605 U.S. 327",
+          "date": "6/05/25",
+          "docket": "24-304",
+          "justice": "PC",
+          "name": "Laboratory Corp. of America Holdings v. Davis",
+          "rNumber": "40",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r40_el8d.pdf"
+        },
+        {
+          "citation": "605 U.S. 303",
+          "date": "6/05/25",
+          "docket": "23-1039",
+          "justice": "KJ",
+          "name": "Ames v. Ohio Department of Youth Services",
+          "rNumber": "39",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r39_82o9.pdf"
+        },
+        {
+          "citation": "605 U.S. 280",
+          "date": "6/05/25",
+          "docket": "23-1141",
+          "justice": "EK",
+          "name": "Smith \u0026 Wesson Brands, Inc. v. Estados Unidos Mexicanos",
+          "rNumber": "38",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r38_7m4d.pdf"
+        },
+        {
+          "citation": "605 U.S. 238",
+          "date": "6/05/25",
+          "docket": "24-154",
+          "justice": "SS",
+          "name": "Catholic Charities Bureau, Inc. v. Wisconsin Labor and Industry Review Comm’n.",
+          "rNumber": "37",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r37_d29l.pdf"
+        },
+        {
+          "citation": "605 U.S. 223",
+          "date": "6/05/25",
+          "docket": "23-1201",
+          "justice": "A",
+          "name": "CC/Devas (Mauritius) Ltd. v. Antrix Corp.",
+          "rNumber": "36",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r36_n2im.pdf"
+        },
+        {
+          "citation": "605 U.S. 204",
+          "date": "6/05/25",
+          "docket": "23-1259",
+          "justice": "T",
+          "name": "BLOM Bank SAL v. Honickman",
+          "rNumber": "35",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r35_m648.pdf"
+        },
+        {
+          "citation": "605 U.S. 168",
+          "date": "5/29/25",
+          "docket": "23-975",
+          "justice": "BK",
+          "name": "Seven County Infrastructure Coalition v. Eagle County",
+          "rNumber": "34",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r34_b8cf.pdf"
+        },
+        {
+          "citation": "605 U.S. 165",
+          "date": "5/22/25",
+          "docket": "24-394",
+          "justice": "PC",
+          "name": "OK Charter School Board v. Drummond",
+          "rNumber": "33",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r33_gnbf.pdf"
+        },
+        {
+          "citation": "605 U.S. 114",
+          "date": "5/22/25",
+          "docket": "23-909",
+          "justice": "AB",
+          "name": "Kousisis v. United States",
+          "rNumber": "32",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r32_21o3.pdf"
+        },
+        {
+          "citation": "605 U.S. 91",
+          "date": "5/16/25",
+          "docket": "24A1007",
+          "justice": "PC",
+          "name": "A.A.R.P. v. Trump",
+          "rNumber": "31",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r31_3146.pdf"
+        },
+        {
+          "citation": "605 U.S. 73",
+          "date": "5/15/25",
+          "docket": "23-1239",
+          "justice": "EK",
+          "name": "Barnes v. Felix",
+          "rNumber": "30",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r30_09m1.pdf"
+        },
+        {
+          "citation": "605 U.S. 38",
+          "date": "4/30/25",
+          "docket": "23-861",
+          "justice": "NG",
+          "name": "Feliciano v. Department Of Transportation",
+          "rNumber": "29",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r29_1co5.pdf"
+        },
+        {
+          "citation": "605 U.S. 1",
+          "date": "4/29/25",
+          "docket": "23-715",
+          "justice": "AB",
+          "name": "Advocate Christ Medical Center v. Kennedy",
+          "rNumber": "28",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/605us1r28_4256.pdf"
+        },
+        {
+          "citation": "604 U.S. 712",
+          "date": "4/22/25",
+          "docket": "23-929",
+          "justice": "NG",
+          "name": "Monsalvo Velazquez v. Bondi",
+          "rNumber": "27",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r27_7lho.pdf"
+        },
+        {
+          "citation": "604 U.S. 693",
+          "date": "4/17/25",
+          "docket": "23-1007",
+          "justice": "SS",
+          "name": "Cunningham v. Cornell Univ.",
+          "rNumber": "26",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r26_9p6h.pdf"
+        },
+        {
+          "citation": "604 U.S. 670",
+          "date": "4/07/25",
+          "docket": "24A931",
+          "justice": "PC",
+          "name": "Trump v. J. G. G.",
+          "rNumber": "25",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r25_e29g.pdf"
+        },
+        {
+          "citation": "604 U.S. 650",
+          "date": "4/04/25",
+          "docket": "24A910",
+          "justice": "PC",
+          "name": "Department of Education v. California",
+          "rNumber": "24",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r24_f2qg.pdf"
+        },
+        {
+          "citation": "604 U.S. 593",
+          "date": "4/02/25",
+          "docket": "23-365",
+          "justice": "AB",
+          "name": "Medical Marijuana, Inc. v. Horn",
+          "rNumber": "23",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r23_6jgm.pdf"
+        },
+        {
+          "citation": "604 U.S. 542",
+          "date": "4/02/25",
+          "docket": "23-1038",
+          "justice": "A",
+          "name": "FDA v. Wages and White Lion Investments, LLC",
+          "rNumber": "22",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r22_1bo2.pdf"
+        },
+        {
+          "citation": "604 U.S. 518",
+          "date": "3/26/25",
+          "docket": "23-824",
+          "justice": "KJ",
+          "name": "United States v. Miller",
+          "rNumber": "21",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r21_d1o2.pdf"
+        },
+        {
+          "citation": "604 U.S. 458",
+          "date": "3/26/25",
+          "docket": "23-852",
+          "justice": "NG",
+          "name": "Bondi v. Vanderstok",
+          "rNumber": "20",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r20_21p3.pdf"
+        },
+        {
+          "citation": "604 U.S. 423",
+          "date": "3/21/25",
+          "docket": "23-825",
+          "justice": "T",
+          "name": "Delligatti v. United States",
+          "rNumber": "19",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r19_7khn.pdf"
+        },
+        {
+          "citation": "604 U.S. 408",
+          "date": "3/21/25",
+          "docket": "23-1095",
+          "justice": "R",
+          "name": "Thompson v. United States",
+          "rNumber": "18",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us2r18_4425.pdf"
+        },
+        {
+          "citation": "604 U.S. 369",
+          "date": "3/05/25",
+          "docket": "23-713",
+          "justice": "T",
+          "name": "Bufkin v. Collins",
+          "rNumber": "17",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r17_olp1.pdf"
+        },
+        {
+          "citation": "604 U.S. 334",
+          "date": "3/04/25",
+          "docket": "23-753",
+          "justice": "A",
+          "name": "City and County of San Francisco v. EPA",
+          "rNumber": "16",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r16_o759.pdf"
+        },
+        {
+          "citation": "604 U.S. 321",
+          "date": "2/26/25",
+          "docket": "23-900",
+          "justice": "EK",
+          "name": "Dewberry Group, Inc. v. Dewberry Engineers Inc.",
+          "rNumber": "15",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r15_dc8f.pdf"
+        },
+        {
+          "citation": "604 U.S. 305",
+          "date": "2/26/25",
+          "docket": "23-971",
+          "justice": "A",
+          "name": "Waetzig v. Halliburton Energy Services, Inc.",
+          "rNumber": "14",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r14_6kg7.pdf"
+        },
+        {
+          "citation": "604 U.S. 226",
+          "date": "2/25/25",
+          "docket": "22-7466",
+          "justice": "SS",
+          "name": "Glossip v. Oklahoma",
+          "rNumber": "13",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r13_c0n2.pdf"
+        },
+        {
+          "citation": "604 U.S. 192",
+          "date": "2/25/25",
+          "docket": "23-621",
+          "justice": "R",
+          "name": "Lackey v. Stinnie",
+          "rNumber": "12",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r12_8njq.pdf"
+        },
+        {
+          "citation": "604 U.S. 168",
+          "date": "2/21/25",
+          "docket": "23-191",
+          "justice": "BK",
+          "name": "Williams v. Reed",
+          "rNumber": "11",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r11_2b8e.pdf"
+        },
+        {
+          "citation": "604 U.S. 140",
+          "date": "2/21/25",
+          "docket": "23-1127",
+          "justice": "EK",
+          "name": "Wisconsin Bell, Inc. v. United States ex rel. Heath",
+          "rNumber": "10",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r10_mlio.pdf"
+        },
+        {
+          "citation": "604 U.S. 115",
+          "date": "2/21/25",
+          "docket": "23-867",
+          "justice": "SS",
+          "name": "Hungary v. Simon",
+          "rNumber": "9",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r09_1b7d.pdf"
+        },
+        {
+          "citation": "604 U.S. 86",
+          "date": "1/21/25",
+          "docket": "23-6573",
+          "justice": "PC",
+          "name": "Andrew v. White",
+          "rNumber": "8",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r08_db8e.pdf"
+        },
+        {
+          "citation": "604 U.S. 56",
+          "date": "1/17/25",
+          "docket": "24-656",
+          "justice": "PC",
+          "name": "TikTok Inc. v. Garland",
+          "rNumber": "7",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r07_k536.pdf"
+        },
+        {
+          "citation": "604 U.S. 45",
+          "date": "1/15/25",
+          "docket": "23-217",
+          "justice": "BK",
+          "name": "E.M.D. Sales, Inc. v. Carrera",
+          "rNumber": "6",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r06_5ifl.pdf"
+        },
+        {
+          "citation": "604 U.S. 22",
+          "date": "1/15/25",
+          "docket": "23-677",
+          "justice": "EK",
+          "name": "Royal Canin U. S. A. v. Wullschleger",
+          "rNumber": "5",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r05_db8e.pdf"
+        },
+        {
+          "citation": "604 U.S. 20",
+          "date": "12/11/24",
+          "docket": "23-970",
+          "justice": "PC",
+          "name": "NVIDIA v. E. Ohman J:or Fonder AB",
+          "rNumber": "4",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r04_5i36.pdf"
+        },
+        {
+          "citation": "604 U.S. 6",
+          "date": "12/10/24",
+          "docket": "23-583",
+          "justice": "KJ",
+          "name": "Bouarfa v. Mayorkas",
+          "rNumber": "3",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r03_3f14.pdf"
+        },
+        {
+          "citation": "604 U.S. 4",
+          "date": "11/22/24",
+          "docket": "23-980",
+          "justice": "PC",
+          "name": "Facebook, Inc. v. Amalgamated Bank",
+          "rNumber": "2",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r02_j4ek.pdf"
+        },
+        {
+          "citation": "604 U.S. 1",
+          "date": "11/4/24",
+          "docket": "23-167",
+          "justice": "PC",
+          "name": "Hamm v. Smith",
+          "rNumber": "1",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/604us1r01_2dq3.pdf"
+        }
+      ],
+      "total": 67,
+      "returned": 67,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "opinions-two-tables.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "opinions.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Opinions of the Court - 2024",
+      "markdown": "# Opinions of the Court - 2024\n\n- **Returned**: 1 of 1\n\n## Slip Opinions\n\n| Date | Docket | Name | Justice | Citation |\n| --- | --- | --- | --- | --- |\n| 12/10/24 | 23-939 | Smith v. United States | JR | 604/1 |",
+      "links": [
+        "https://www.supremecourt.gov/opinions/24pdf/23-939_abc1.pdf"
+      ],
+      "records": [
+        {
+          "citation": "604/1",
+          "date": "12/10/24",
+          "docket": "23-939",
+          "justice": "JR",
+          "name": "Smith v. United States",
+          "rNumber": "1",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/23-939_abc1.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "opinions.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "orders.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Orders of the Court - Term Year 2024",
+      "markdown": "# Orders of the Court - Term Year 2024\n\n- **Returned**: 1 of 1\n\n## Orders\n\n| Date | Order |\n| --- | --- |\n| 12/09/2024 | Order List (185 KB) |",
+      "links": [
+        "https://www.supremecourt.gov/orders/courtorders/120924zor_1a2b.pdf"
+      ],
+      "records": [
+        {
+          "date": "12/09/2024",
+          "source": "supremecourt-gov",
+          "title": "Order List (185 KB)",
+          "url": "https://www.supremecourt.gov/orders/courtorders/120924zor_1a2b.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "orders.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

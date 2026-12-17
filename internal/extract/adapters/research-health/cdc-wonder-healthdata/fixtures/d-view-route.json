@@ -1,0 +1,37 @@
+{
+  "adapterId": "cdc-wonder-healthdata",
+  "mode": "twin",
+  "inputUrl": "https://healthdata.gov/d/j8mb-icvb",
+  "expectedFetchUrl": "https://healthdata.gov/api/views/j8mb-icvb.json",
+  "mockPayload": "{\"id\":\"j8mb-icvb\",\"name\":\"COVID-19 Diagnostic Laboratory Testing Time Series\",\"attribution\":\"HHS Protect\",\"category\":\"Health\",\"description\":\"State-level diagnostic laboratory testing counts and positivity metrics.\",\"rowsUpdatedAt\":1700000000,\"columns\":[{\"fieldName\":\":@computed_region_1\",\"name\":\"Computed\",\"dataTypeName\":\"text\"},{\"fieldName\":\"state\",\"name\":\"State\",\"dataTypeName\":\"text\"},{\"fieldName\":\"total_results_reported\",\"name\":\"Total Results Reported\",\"dataTypeName\":\"number\"}]}",
+  "expectTitleIncludes": "COVID-19 Diagnostic Laboratory Testing",
+  "expectMarkdownIncludes": [
+    "j8mb-icvb",
+    "HHS Protect",
+    "total_results_reported"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"not_found\",\"error\":true,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://wonder.cdc.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>HealthData</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

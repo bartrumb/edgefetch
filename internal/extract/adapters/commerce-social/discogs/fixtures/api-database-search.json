@@ -1,0 +1,38 @@
+{
+  "adapterId": "discogs",
+  "mode": "twin",
+  "inputUrl": "https://api.discogs.com/database/search?q=synthetic&type=release",
+  "expectedFetchUrl": "https://api.discogs.com/database/search?q=synthetic&type=release",
+  "mockPayload": "{\"pagination\":{\"page\":1,\"pages\":3,\"per_page\":50,\"items\":120},\"results\":[{\"id\":249504,\"type\":\"release\",\"title\":\"Rick Astley - Never Gonna Give You Up\",\"year\":\"1987\",\"country\":\"UK\"},{\"id\":\"1000\",\"type\":\"master\",\"title\":\"Synthetic [Master] | Edition\",\"year\":1988},{\"id\":7,\"type\":\"artist\",\"title\":\"  \"},\"not-an-object\",{\"type\":\"label\",\"title\":\"Example Records &amp; Co\",\"country\":\"US\"},{\"id\":3.5,\"title\":\"Float Id <b>Bold</b>\",\"year\":0,\"country\":true},null,{\"id\":99,\"type\":\"release\",\"title\":\"No Year Or Country\"},{\"id\":500000,\"type\":\"release\",\"title\":\"Bulk Result 00\",\"year\":2000,\"country\":\"DE\"},{\"id\":500001,\"type\":\"release\",\"title\":\"Bulk Result 01\",\"year\":2001,\"country\":\"DE\"},{\"id\":500002,\"type\":\"release\",\"title\":\"Bulk Result 02\",\"year\":2002,\"country\":\"DE\"},{\"id\":500003,\"type\":\"release\",\"title\":\"Bulk Result 03\",\"year\":2003,\"country\":\"DE\"},{\"id\":500004,\"type\":\"release\",\"title\":\"Bulk Result 04\",\"year\":2004,\"country\":\"DE\"},{\"id\":500005,\"type\":\"release\",\"title\":\"Bulk Result 05\",\"year\":2005,\"country\":\"DE\"},{\"id\":500006,\"type\":\"release\",\"title\":\"Bulk Result 06\",\"year\":2006,\"country\":\"DE\"},{\"id\":500007,\"type\":\"release\",\"title\":\"Bulk Result 07\",\"year\":2007,\"country\":\"DE\"},{\"id\":500008,\"type\":\"release\",\"title\":\"Bulk Result 08\",\"year\":2008,\"country\":\"DE\"},{\"id\":500009,\"type\":\"release\",\"title\":\"Bulk Result 09\",\"year\":2009,\"country\":\"DE\"},{\"id\":500010,\"type\":\"release\",\"title\":\"Bulk Result 10\",\"year\":2010,\"country\":\"DE\"},{\"id\":500011,\"type\":\"release\",\"title\":\"Bulk Result 11\",\"year\":2011,\"country\":\"DE\"},{\"id\":500012,\"type\":\"release\",\"title\":\"Bulk Result 12\",\"year\":2012,\"country\":\"DE\"},{\"id\":500013,\"type\":\"release\",\"title\":\"Bulk Result 13\",\"year\":2013,\"country\":\"DE\"},{\"id\":500014,\"type\":\"release\",\"title\":\"Bulk Result 14\",\"year\":2014,\"country\":\"DE\"},{\"id\":500015,\"type\":\"release\",\"title\":\"Bulk Result 15\",\"year\":2015,\"country\":\"DE\"},{\"id\":500016,\"type\":\"release\",\"title\":\"Bulk Result 16\",\"year\":2016,\"country\":\"DE\"},{\"id\":500017,\"type\":\"release\",\"title\":\"Bulk Result 17\",\"year\":2017,\"country\":\"DE\"},{\"id\":500018,\"type\":\"release\",\"title\":\"Bulk Result 18\",\"year\":2018,\"country\":\"DE\"},{\"id\":500019,\"type\":\"release\",\"title\":\"Bulk Result 19\",\"year\":2019,\"country\":\"DE\"},{\"id\":500020,\"type\":\"release\",\"title\":\"Bulk Result 20\",\"year\":2020,\"country\":\"DE\"},{\"id\":500021,\"type\":\"release\",\"title\":\"Bulk Result 21\",\"year\":2021,\"country\":\"DE\"},{\"id\":500022,\"type\":\"release\",\"title\":\"Bulk Result 22\",\"year\":2022,\"country\":\"DE\"},{\"id\":500023,\"type\":\"release\",\"title\":\"Bulk Result 23\",\"year\":2023,\"country\":\"DE\"},{\"id\":500024,\"type\":\"release\",\"title\":\"Bulk Result 24\",\"year\":2024,\"country\":\"DE\"},{\"id\":500025,\"type\":\"release\",\"title\":\"Bulk Result 25\",\"year\":2025,\"country\":\"DE\"},{\"id\":500026,\"type\":\"release\",\"title\":\"Bulk Result 26\",\"year\":2026,\"country\":\"DE\"},{\"id\":500027,\"type\":\"release\",\"title\":\"Bulk Result 27\",\"year\":2027,\"country\":\"DE\"},{\"id\":500028,\"type\":\"release\",\"title\":\"Bulk Result 28\",\"year\":2028,\"country\":\"DE\"},{\"id\":500029,\"type\":\"release\",\"title\":\"Bulk Result 29\",\"year\":2029,\"country\":\"DE\"}]}",
+  "expectTitleIncludes": "Discogs Search Results",
+  "expectMarkdownIncludes": [
+    "Never Gonna Give You Up",
+    "Bulk Result 05"
+  ],
+  "negativeCases": [
+    {
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"message\":\"You must authenticate to access this resource.\"}"
+    },
+    {
+      "name": "rate-limited-429",
+      "status": 429,
+      "payload": "{\"message\":\"You are making requests too quickly.\"}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"pagination\":{\"items\":0},\"results\":[]}"
+    },
+    {
+      "name": "untitled-results-only",
+      "payload": "{\"results\":[{\"id\":1,\"type\":\"release\"},{\"id\":2,\"title\":\"\"},\"x\"]}"
+    },
+    {
+      "name": "empty-results-beside-entity",
+      "payload": "{\"id\":5,\"title\":\"Entity With Empty Results\",\"results\":[]}"
+    }
+  ]
+}

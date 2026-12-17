@@ -3,7 +3,7 @@
 id: tmdb
 name: The Movie Database (TMDB)
 category: commerce-social
-description: "Official keyed TMDB v3 API adapter (TMDB_API_KEY) for movies, TV series, people, and collections, with public themoviedb.org JSON-LD and DOM fallback."
+description: Official keyed TMDB v3 API adapter (TMDB_API_KEY) for movies, TV series, people, and collections, with public themoviedb.org JSON-LD and DOM fallback.
 domains:
   - api.themoviedb.org
   - www.themoviedb.org
@@ -11,10 +11,754 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.themoviedb.org/movie/550"
-  - "https://api.themoviedb.org/3/movie/550"
-  - "https://www.themoviedb.org/tv/1396"
-
+  - https://www.themoviedb.org/movie/550
+  - https://api.themoviedb.org/3/movie/550
+  - https://www.themoviedb.org/tv/1396
+dsl: 2
+dslV2:
+  defaults:
+    source:
+      kind: json
+    guard:
+      rejectWhen:
+        - fields:
+            - error
+            - errors
+            - error_message
+            - errorMessage
+            - error_description
+          fieldTypes:
+            - number
+          op: truthy
+        - field: fault
+          op: truthy
+          fieldTypes:
+            - number
+        - all:
+            - field: success
+              op: gte
+              num: 0
+            - field: success
+              op: lte
+              num: 0
+        - field: status
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
+        - any:
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 6
+                - field: status_code
+                  op: lt
+                  num: 7
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 7
+                - field: status_code
+                  op: lt
+                  num: 8
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 34
+                - field: status_code
+                  op: lt
+                  num: 35
+        - all:
+            - field: .
+              op: lenLte
+              num: 5
+            - any:
+                - fields:
+                    - message
+                    - status_message
+                    - detail
+                    - description
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist
+      rejectStrictJsonError: true
+  variants:
+    - when:
+        isArray: results
+      extract:
+        collections:
+          resObjs:
+            arrayPath: results
+        emit:
+          titleTemplate: TMDB Search Results
+          sections:
+            - arrayPath: resObjs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: name
+              failIfEmptyRows: true
+              itemVars:
+                n1:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 200
+                n2:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 200
+                name:
+                  coalesceVars:
+                    - n1
+                    - n2
+                idStr:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 24
+                mtRaw:
+                  paths:
+                    - media_type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                mediaType:
+                  coalesceVars:
+                    - mtRaw
+                  default: item
+                rd1:
+                  paths:
+                    - release_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                rd2:
+                  paths:
+                    - first_air_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                relDate:
+                  coalesceVars:
+                    - rd1
+                    - rd2
+                vote:
+                  paths:
+                    - vote_average
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 16
+              columns:
+                - header: Title
+                  template: "{name}"
+                - header: ID
+                  template: "{idStr}"
+                  emptyValue: "-"
+                - header: Type
+                  template: "{mediaType}"
+                - header: Date
+                  template: "{relDate}"
+                  emptyValue: "-"
+                - header: Rating
+                  template: "{vote}"
+                  emptyValue: "-"
+              recordFields:
+                title: "{name}"
+                id: "{idStr}"
+                releaseDate: "{relDate}"
+                voteAverage: "{vote}"
+  fallback:
+    guard:
+      requireVars:
+        - title
+        - idStr
+    collections:
+      partsObjs:
+        arrayPath: parts
+    vars:
+      t1:
+        paths:
+          - title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      t2:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      title:
+        coalesceVars:
+          - t1
+          - t2
+      idStr:
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      ot1:
+        paths:
+          - original_title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      ot2:
+        paths:
+          - original_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      origTitle:
+        coalesceVars:
+          - ot1
+          - ot2
+        steps:
+          - op: when
+            when:
+              op: equals
+              valueVar: title
+              not: true
+      tagline:
+        paths:
+          - tagline
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      rd1:
+        paths:
+          - release_date
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      rd2:
+        paths:
+          - first_air_date
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      rd3:
+        paths:
+          - birthday
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      relDate:
+        coalesceVars:
+          - rd1
+          - rd2
+          - rd3
+      status:
+        paths:
+          - status
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 64
+      rt1:
+        paths:
+          - runtime
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      hasErtArr:
+        lenOf: episode_run_time
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      rt2:
+        paths:
+          - episode_run_time.0
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasErtArr
+              op: exists
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      runtime:
+        coalesceVars:
+          - rt1
+          - rt2
+      seasons:
+        paths:
+          - number_of_seasons
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 16
+      episodes:
+        paths:
+          - number_of_episodes
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 16
+      epDisp:
+        coalesceVars:
+          - episodes
+        default: "-"
+      voteAvg:
+        paths:
+          - vote_average
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 16
+      voteCnt:
+        paths:
+          - vote_count
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 16
+      ratingWithVotes:
+        template: "{voteAvg} ({voteCnt} votes)"
+        whenVars:
+          - voteAvg
+          - voteCnt
+      ratingDisp:
+        coalesceVars:
+          - ratingWithVotes
+          - voteAvg
+      imdbId:
+        paths:
+          - imdb_id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      knownFor:
+        paths:
+          - known_for_department
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 80
+      placeOfBirth:
+        paths:
+          - place_of_birth
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 140
+      ov1:
+        paths:
+          - overview
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 2000
+      ov2:
+        paths:
+          - biography
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 2000
+      overview:
+        coalesceVars:
+          - ov1
+          - ov2
+      descShort:
+        coalesceVars:
+          - overview
+        sliceMax: 260
+      hasGenresArr:
+        lenOf: genres
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      genresNl:
+        paths:
+          - genres
+        dedupe: {}
+        limit: 10
+        join: |+
+          
+        eachVars:
+          sStr:
+            paths:
+              - _value
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasGenresArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+          sObj:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGenresArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+        each:
+          coalesceVars:
+            - sStr
+            - sObj
+      genresComma:
+        coalesceVars:
+          - genresNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      hasNetsArr:
+        lenOf: networks
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      networksNl:
+        paths:
+          - networks
+        dedupe: {}
+        limit: 8
+        join: |+
+          
+        eachVars:
+          sStr:
+            paths:
+              - _value
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasNetsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+          sObj:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasNetsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+        each:
+          coalesceVars:
+            - sStr
+            - sObj
+      networksComma:
+        coalesceVars:
+          - networksNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      homepage:
+        paths:
+          - homepage
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)(\?|#|$)
+            to: $1/$2
+        requireHttps: true
+      hasPartsArr:
+        lenOf: parts
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+    emit:
+      titleTemplate: "{title}"
+      descriptionVar: descShort
+      publishedTimeVar: relDate
+      bullets:
+        - label: TMDB ID
+          template: "{idStr}"
+        - label: Original Title
+          template: "{origTitle}"
+          whenVar: origTitle
+        - label: Tagline
+          template: "{tagline}"
+          whenVar: tagline
+        - label: Date
+          template: "{relDate}"
+          whenVar: relDate
+        - label: Runtime
+          template: "{runtime} min"
+          whenVar: runtime
+        - label: Seasons / Episodes
+          template: "{seasons} / {epDisp}"
+          whenVar: seasons
+        - label: Genres
+          template: "{genresComma}"
+          whenVar: genresComma
+        - label: Networks
+          template: "{networksComma}"
+          whenVar: networksComma
+        - label: Rating
+          template: "{ratingDisp}"
+          whenVar: voteAvg
+        - label: Status
+          template: "{status}"
+          whenVar: status
+        - label: IMDb ID
+          template: "{imdbId}"
+          whenVar: imdbId
+        - label: Known For
+          template: "{knownFor}"
+          whenVar: knownFor
+        - label: Place of Birth
+          template: "{placeOfBirth}"
+          whenVar: placeOfBirth
+      sections:
+        - heading: Overview
+          textVar: overview
+          whenVar: overview
+        - heading: Parts
+          whenVar: hasPartsArr
+          arrayPath: partsObjs
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: pt
+          itemVars:
+            pt:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 180
+            prd:
+              paths:
+                - release_date
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 24
+            pva:
+              paths:
+                - vote_average
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 16
+          columns:
+            - header: Title
+              template: "{pt}"
+            - header: Release Date
+              template: "{prd}"
+              emptyValue: "-"
+            - header: Rating
+              template: "{pva}"
+              emptyValue: "-"
+      linksVars:
+        - homepage
+      recordFields:
+        id: "{idStr}"
+        title: "{title}"
+        releaseDate: "{relDate}"
+        genres: "{genresNl}"
+        voteAverage: "{voteAvg}"
+        imdbId: "{imdbId}"
+        status: "{status}"
+      recordTypes:
+        genres:
+          type: array
+          sep: |+
+            
 routes:
   - match:
       hosts:
@@ -27,9 +771,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/tmdb_json
-    justification: "Keyed TMDB v3 API (TMDB_API_KEY) missing live fixture on route[0]."
-
   - match:
       hosts:
         - www.themoviedb.org
@@ -49,14 +790,11 @@ routes:
           minLen: 1
           maxLen: 220
     twin:
-      fetchUrl: "https://api.themoviedb.org/3/{entityType}/{tmdbId}"
+      fetchUrl: https://api.themoviedb.org/3/{entityType}/{tmdbId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/tmdb_json
-    justification: "Keyed TMDB v3 API (TMDB_API_KEY) missing live fixture on route[0]."
-
 htmlRoutes:
   - id: tmdb
     match:
@@ -64,5 +802,85 @@ htmlRoutes:
         - www.themoviedb.org
         - themoviedb.org
       exactSegments: false
-    uses: legacy/tmdb_html
-    justification: "Key-gated TMDB adapter lacking a recorded HTML fixture for standalone HTML migration."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - cf-mitigated
+          - checking your browser
+          - verifying your browser
+          - '/__meb_verify'
+          - '/_fs-ch-'
+          - fastly client challenge
+          - whitelabel error page
+          - '<error><code'
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - 'oops! we can''t find the page'
+              - 'we couldn''t find that'
+              - 'sorry, that something isn''t here'
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ user not found, profile not found, post not found, release not found, event not found, note not found, item currently unavailable ]
+        # Item IDs and names such as 404 or "Error" are not error pages here.
+        pathExemptions: [ /movie/, /tv/, /person/ ]
+        requireVars: [ title, _content ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            entity: { types: [ Movie, TVSeries, Person, TVEpisode ], exactTypes: true, maxNodes: 16 }
+          selectAll:
+            genreLinks: { css: .facts .genres a, maxItems: 8, fields: { name: { cssText: [ "" ] } } }
+      vars:
+        _generic: { literal: "forbidden\nblocked\nwelcome to steam\nsearch\nlogin\nlog in\nsignin\nsign in\nthe movie database (tmdb)\nimdb datasets\ntvmaze\nmusicbrainz\ndiscogs\npodcast index\nspotify\nsetlist.fm\nlast.fm\nigdb\nbandcamp\ngenius\nazlyrics\nmusixmatch\nsongmeanings" }
+        _h1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        _name: { paths: [ 'entity[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
+        _h2: { cssText: [ '.title h2, section.header h2' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        title: { coalesceVars: [ _name, _ogTitle, _titleTag, _h1, _h2 ] }
+        _overview: { cssText: [ '.overview p, .overview' ], steps: [ { op: plainField, maxChars: 1600 } ] }
+        _entityDesc: { paths: [ 'entity[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1600 } ] }
+        desc: { coalesceVars: [ _overview, _entityDesc, _metaDesc ] }
+        runtime: { cssText: [ .facts .runtime ], steps: [ { op: plainField, maxChars: 32 } ] }
+        # A series has startDate, and dates carry a midnight time.
+        _ldReleased: { paths: [ 'entity[0].datePublished' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+        _ldStarted: { paths: [ 'entity[0].startDate' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+        _released: { cssText: [ .facts .release ], steps: [ { op: plainField, maxChars: 40 } ] }
+        released: { coalesceVars: [ _ldReleased, _ldStarted, _released ], steps: [ { op: regex, mode: replace, pattern: '^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?(?:Z|\+00:00)?$', to: "$1" } ] }
+        _ldGenres: { paths: [ 'entity[0].genre' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] } }, limit: 8, join: ", " }
+        _genres: { paths: [ genreLinks ], each: { paths: [ name ], steps: [ { op: plainField, maxChars: 48 } ] }, join: ", " }
+        genres: { coalesceVars: [ _ldGenres, _genres ] }
+        rating: { paths: [ 'entity[0].aggregateRating.ratingValue' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 16 } ] }
+        _content: { coalesceVars: [ runtime, released, genres, rating, desc ] }
+        _card: { coalesceVars: [ desc ], steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _card
+        publishedTimeVar: released
+        bullets:
+          - { label: Runtime, template: "{runtime}", whenVar: runtime }
+          - { label: Release Date, template: "{released}", whenVar: released }
+          - { label: Genres, template: "{genres}", whenVar: genres }
+          - { label: Rating, template: "{rating}", whenVar: rating }
+        sections:
+          - { heading: Overview, textVar: desc, whenVar: desc }
+        recordFields:
+          title: "{title}"
+          releaseDate: "{released}"
+          genres: "{genres}"
+          rating: "{rating}"
+        recordTypes:
+          genres: { type: array, sep: "," }

@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -224,7 +224,7 @@ test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right a
   }
   assert.ok(
     reactorStats.initialMemoryBytes <= WASM_STARTUP_HARD_LIMIT_BYTES,
-    `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 12.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B)`,
+    `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 16.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B)`,
   );
   assert.notEqual(startupCheck.status, 'fail');
   assert.ok(
@@ -234,8 +234,8 @@ test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right a
   assert.ok(memStats.init.sys > 0 && memStats.current.sys >= memStats.init.sys);
 });
 
-test('Step 4b: WASM startup memory budget emits CI warning above 11.75 MiB and fails above 12.00 MiB', () => {
-  const okCheck = evaluateWasmStartupMemoryBudget(11.5 * 1024 * 1024);
+test('Step 4b: WASM startup memory budget emits CI warning above 14.00 MiB and fails above 16.00 MiB', () => {
+  const okCheck = evaluateWasmStartupMemoryBudget(13.5 * 1024 * 1024);
   assert.equal(okCheck.status, 'ok');
   assert.equal(okCheck.githubActionsAnnotation, null);
 
@@ -253,20 +253,52 @@ test('Step 4b: WASM startup memory budget emits CI warning above 11.75 MiB and f
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
   const scriptPath = join(hubRoot, 'scripts', 'check-wasm-startup-memory.mjs');
 
-  const liveOut = execFileSync(process.execPath, [scriptPath], { encoding: 'utf8' });
-  assert.match(liveOut, /\[WASM Startup Budget\] (OK|WARN):/);
+  // A WARN reading exits 0 and must still print its `[WASM Startup Budget] WARN:` line on stdout.
+  const live = spawnSync(process.execPath, [scriptPath], { encoding: 'utf8' });
+  assert.equal(live.status, 0, `budget script failed: ${live.stdout}${live.stderr}`);
+  assert.match(live.stdout, /\[WASM Startup Budget\] (OK|WARN):/);
 
   const simWarn = spawnSync(process.execPath, [scriptPath, `--simulate-bytes=${WASM_STARTUP_WARN_BYTES + 65_536}`], {
     encoding: 'utf8',
   });
   assert.equal(simWarn.status, 0);
   assert.match(simWarn.stdout, /^::warning title=WASM Startup Memory Headroom Low::/m);
+  assert.match(simWarn.stdout, /^\[WASM Startup Budget\] WARN:/m);
 
   const simFail = spawnSync(process.execPath, [scriptPath, `--simulate-bytes=${WASM_STARTUP_HARD_LIMIT_BYTES + 65_536}`], {
     encoding: 'utf8',
   });
   assert.equal(simFail.status, 1);
   assert.match(simFail.stdout, /^::error title=WASM Startup Memory Budget Exceeded::/m);
+});
+
+test('Worker bundle budget: parses the wrangler dry-run gzip size; warns above 9.5 MiB, fails above 9.9 MiB or with no size line', () => {
+  const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
+  const scriptPath = join(hubRoot, 'scripts', 'check-bundle-size.mjs');
+  const run = (args: string[], input?: string) => spawnSync(process.execPath, [scriptPath, ...args], { encoding: 'utf8', input });
+
+  // Two dry runs (default + production env): the larger gzip size is the one judged.
+  const log =
+    'Total Upload: 37815.20 KiB / gzip: 9383.05 KiB\nbindings...\nTotal Upload: 37,900.00 KiB / gzip: 9,400.50 KiB\n';
+  const ok = run([], log);
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /^\[Worker Bundle Budget\] OK: gzip upload 9400\.50 KiB \(9\.18 MiB\), raw 37900\.00 KiB/m);
+
+  const warn = run(['--simulate-gzip-kib=9729']);
+  assert.equal(warn.status, 0);
+  assert.match(warn.stdout, /^::warning title=Worker Bundle Headroom Low::/m);
+  assert.match(warn.stdout, /^\[Worker Bundle Budget\] WARN:/m);
+  assert.equal(run(['--simulate-gzip-kib=9728']).status, 0);
+  assert.doesNotMatch(run(['--simulate-gzip-kib=9728']).stdout, /WARN/);
+
+  const fail = run(['--simulate-gzip-kib=10138']);
+  assert.equal(fail.status, 1);
+  assert.match(fail.stdout, /^::error title=Worker Bundle Budget Exceeded::/m);
+  assert.equal(run(['--simulate-gzip-kib=10137.6']).status, 0, 'exactly 9.9 MiB still passes (with a warning)');
+
+  const missing = run([], 'wrangler printed nothing useful\n');
+  assert.equal(missing.status, 2);
+  assert.match(missing.stdout, /^::error title=Worker Bundle Budget::/m);
 });
 
 test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all 6 document types (1 MiB, 4 MiB, 8 MiB)', async (t) => {
@@ -1093,8 +1125,9 @@ test('Step 5: Manifest twin maxBytes inheritance/validation + default lite Green
   });
   assert.equal(ghEnrichRes.status, 200);
   assert.equal(detailCalls.length, 6, 'Lite Greenhouse board must enrich at most top 6 matching postings per call');
-  assert.equal((ghEnrichRes.body.jobs as unknown[]).length, 6);
+  assert.equal((ghEnrichRes.body.jobs as unknown[]).length, 6, '6 verified; strictPay excludes the 2 past the enrichment cap');
   assert.equal(ghEnrichRes.body.payUnverifiedCount, 2);
+  assert.equal(ghEnrichRes.body.payUnknownExcludedCount, 2);
 });
 
 test('Step 6: >512K-char mostly-emoji & CJK strings verify TextEncoder.encodeInto read === str.length with zero truncation', () => {

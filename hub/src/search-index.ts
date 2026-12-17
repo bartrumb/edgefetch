@@ -31,6 +31,8 @@ import {
 import {
   buildTwinHubRequestSpec,
   classifyWireErrorItemWaf,
+  isFinalTwinChallenge,
+  isTwinNotFoundAnswer,
   decodeWireItemBodyText,
   evaluateTwinResponseRedirect,
   executeKeyedTwinOfficialFetch,
@@ -44,7 +46,7 @@ import {
   extractDetectOnlyJsonLdDoc,
   type DetectOnlyClassification,
 } from './detect-only';
-import { resolveSiteExtractorTwin } from './extractors/registry';
+import { hasHtmlSiteAdapterForHost, resolveSiteExtractorTwin } from './extractors/registry';
 import {
   checkUnboundedTwinEndpointGuard,
   resolveAndFetchPlatformCompanionTwin,
@@ -74,6 +76,7 @@ import {
 } from './jobs';
 import {
   DNS_NOT_FOUND_MESSAGE,
+  HTML_PAGE_ACCEPT,
   isDnsNotFoundError,
   isSchemeDowngradeError,
   isSsrfBlockedError,
@@ -144,6 +147,7 @@ import {
   isEligibleForExternalSpaFallback,
   listConfiguredSpaFallbacks,
   normalizeSpaFallbackMode,
+  robotsFetchViaNode,
   tryExternalSpaFallback,
   type SpaFallbackProvider,
 } from './spa-fallback';
@@ -1261,7 +1265,7 @@ export async function executeExtractCall(params: {
   payload: ExtractRequestPayload;
   env: OptionalStorageBindings;
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,
@@ -1516,6 +1520,11 @@ export async function executeExtractCall(params: {
   const normalizedCallerHeaders = normalizeCallerHeadersRecord(payload.headers);
   const hasNormalizedCallerHeaders = Object.keys(normalizedCallerHeaders).length > 0;
   const hasCallerHeaders = hasNormalizedCallerHeaders || hasAnyCallerHeader(payload.headers);
+  const callerSetsAccept = Object.keys(normalizedCallerHeaders).some((h) => h.toLowerCase() === 'accept');
+  // Like `scrape`: a page whose site adapter parses HTML is requested as HTML. A site that negotiates Markdown would
+  // otherwise answer with Markdown the adapter cannot read.
+  const htmlAdapterAccept = (pageUrl: string): { accept?: string } =>
+    !callerSetsAccept && hasHtmlSiteAdapterForHost(pageUrl) ? { accept: HTML_PAGE_ACCEPT } : {};
   const callerCookiesRaw = (payload as { cookies?: unknown }).cookies;
   const hasCallerCookies = hasAnyCallerCookies(callerCookiesRaw);
   const cookiesCacheHash = hasCallerCookies ? await hashCallerCookies(callerCookiesRaw) : undefined;
@@ -1556,8 +1565,8 @@ export async function executeExtractCall(params: {
     }
     collectionId = resolvedColl.scopedId;
   }
-  const target: 'auto' | 'agent' | 'container' =
-    payload.target === 'agent' || payload.target === 'container' ? payload.target : 'auto';
+  const target: 'auto' | 'agent' =
+    payload.target === 'agent' ? 'agent' : 'auto';
   const site = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim() : undefined;
 
   const htmlFragToMd = (frag: string, fragBase?: string) => {
@@ -1924,6 +1933,7 @@ export async function executeExtractCall(params: {
         id: `ext-${item.idx + 1}`,
         url: item.url,
         kind: itemRenderAlways ? 'render' : 'scrape',
+        ...(itemRenderAlways ? {} : htmlAdapterAccept(item.url)),
         renderMode: itemRenderAlways ? 'always' : 'off',
         ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
         ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
@@ -1961,6 +1971,7 @@ export async function executeExtractCall(params: {
             id: `ext-pagecheck-${item.idx + 1}`,
             url: item.url,
             kind: 'scrape',
+            ...htmlAdapterAccept(item.url),
             renderMode: 'off',
             ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
             ...(itemPolicy.minIntervalMs ? { minIntervalMs: itemPolicy.minIntervalMs } : {}),
@@ -2199,6 +2210,9 @@ export async function executeExtractCall(params: {
       const hadTwinOrComp = Boolean(atsSpec || twinSpec || compUrl);
       if (!hadTwinOrComp) return false;
       const r = resMap.get(`ext-${item.idx + 1}`);
+      const adapterFetchUrl = atsSpec?.fetchUrl ?? twinSpec?.fetchUrl ?? compUrl;
+      if (adapterFetchUrl && isFinalTwinChallenge(r, adapterFetchUrl, item.url)) return false;
+      if (twinSpec && isTwinNotFoundAnswer(r, twinSpec, typeof r?.body === 'string' ? r.body : '')) return false;
       if (!r || r.outcome !== 'ok') {
         if (twinSpec && twinSpec.fetchUrl === item.url && r && explicitRenderMode !== 'always') {
           return false;
@@ -2258,6 +2272,7 @@ export async function executeExtractCall(params: {
             id: `ext-${item.idx + 1}`,
             url: item.url,
             kind: explicitRenderMode === 'always' ? 'render' : 'scrape',
+            ...(explicitRenderMode === 'always' ? {} : htmlAdapterAccept(item.url)),
             ...(explicitRenderMode ? { renderMode: explicitRenderMode } : {}),
             ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
             ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
@@ -2361,6 +2376,7 @@ export async function executeExtractCall(params: {
             env,
             mode: spaFallbackMode,
             robotsAlreadyVerified: false,
+            robotsFetchFn: robotsFetchViaNode(executeHubFetch, site),
             onlyMainContent: true,
             noCache: Boolean(payload.noCache),
             ...(selfHost ? { selfHost } : {}),
@@ -2961,9 +2977,20 @@ export async function executeExtractCall(params: {
           !schemaUpgraded &&
           effectiveRenderMode === 'auto' &&
           r.rendered !== true &&
-          target !== 'container' &&
           isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') &&
-          hasBudgetFor(6)
+          hasBudgetFor(6) &&
+          !['closed_posting', 'temporarily_unavailable'].includes(
+            classifyContentState({
+              status: typeof r.status === 'number' ? r.status : 200,
+              url: item.url,
+              finalUrl,
+              title: extracted?.title,
+              markdown: extracted?.markdown ?? '',
+              rawHtml: rawBodyStr,
+              rendered: false,
+              nowMs: params.now ?? Date.now(),
+            }).state,
+          )
         ) {
           try {
             const autoRes = await executeHubFetch(
@@ -3060,7 +3087,7 @@ export async function executeExtractCall(params: {
 
         // P4: Prepend structured JobPosting facts header so pay/workplace/location rank #1 during passage selection!
         if (jobPosting) {
-          const jpHdr = formatJobPostingHeaderMarkdown(jobPosting);
+          const jpHdr = formatJobPostingHeaderMarkdown(jobPosting, md);
           if (jpHdr && !/\*\*Compensation\*\*:/.test(md.slice(0, 400))) {
             const safeJpTitle = sanitizeInlineHtmlInMarkdown(jobPosting.title, finalUrl).replace(/\s+/g, ' ').trim();
             const safeJpHdr = sanitizeInlineHtmlInMarkdown(jpHdr, finalUrl).trim();

@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"fmt"
 	"math"
 	"sort"
 	"strconv"
@@ -459,9 +460,15 @@ type FilterAndRankParams struct {
 	MinBase                 *float64              `json:"minBase"`
 	MinBaseMode             string                `json:"minBaseMode"`
 	StrictPay               bool                  `json:"strictPay"`
-	PostedWithinDays        *float64              `json:"postedWithinDays"`
-	Limit                   int                   `json:"limit"`
-	NowMs                   int64                 `json:"nowMs"`
+	// IncludeHybrid lets `remote: true` also return postings marked hybrid that name a remote location. Off by default:
+	// a hybrid posting is not remote, even when one of its locations says "Remote".
+	IncludeHybrid bool `json:"includeHybrid,omitempty"`
+	// PayUnverifiedURLs lists matching postings whose pay could not be checked because they were past the
+	// detail-enrichment limit (see PlanDetailEnrichment). Under StrictPay they are kept with payVerified:false.
+	PayUnverifiedURLs []string `json:"payUnverifiedUrls"`
+	PostedWithinDays  *float64 `json:"postedWithinDays"`
+	Limit             int      `json:"limit"`
+	NowMs             int64    `json:"nowMs"`
 }
 
 // RankedJobIndex records the surviving source index and computed relevance/pay flags.
@@ -469,6 +476,13 @@ type RankedJobIndex struct {
 	Index      int    `json:"index"`
 	MatchedOn  string `json:"matchedOn"`
 	PayUnknown bool   `json:"payUnknown,omitempty"`
+	// PayCurrencyMismatch is set when the posting lists pay, but not in USD, so minBase could not be compared.
+	PayCurrencyMismatch bool `json:"payCurrencyMismatch,omitempty"`
+	// RemoteBasis says why a posting passed `remote: true` (see RemoteBasisFor).
+	RemoteBasis string `json:"remoteBasis,omitempty"`
+	// PayVerified is no longer set: StrictPay now excludes postings whose pay was not checked (see
+	// FilterAndRankResult.PayUnverifiedCount). The field stays so older callers decode unchanged.
+	PayVerified *bool `json:"payVerified,omitempty"`
 }
 
 // FilterAndRankResult holds both the full ranked StructuredJobRecord slice and index mapping.
@@ -477,6 +491,14 @@ type FilterAndRankResult struct {
 	FinalIndices    []RankedJobIndex      `json:"finalIndices"`
 	MatchedTotal    int                   `json:"matchedTotal"`
 	PayUnknownCount *int                  `json:"payUnknownCount,omitempty"`
+	// PayUnverifiedCount counts the PayUnknownExcludedCount postings that were past the detail-enrichment limit
+	// (pay never checked).
+	PayUnverifiedCount int `json:"payUnverifiedCount"`
+	// PayUnknownExcludedCount counts postings that matched every other filter but were dropped by StrictPay because
+	// their pay is unknown (not listed, or not in USD).
+	PayUnknownExcludedCount int `json:"payUnknownExcludedCount"`
+	// Notes are client-facing notes about the filtering (for example how many postings StrictPay excluded).
+	Notes []string `json:"notes"`
 }
 
 func parseJSCompatibleTimestampMs(raw string) (int64, bool) {
@@ -519,6 +541,12 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	seenKeys := make(map[string]bool)
 	seenURLs := make(map[string]bool)
 	var matchedIndices []RankedJobIndex
+	payUnverified := make(map[string]bool, len(params.PayUnverifiedURLs))
+	for _, u := range params.PayUnverifiedURLs {
+		payUnverified[PayVerifyKey(u)] = true
+	}
+	payUnverifiedCount := 0
+	payUnknownExcludedCount := 0
 
 	for idx, rawJob := range params.Collected {
 		cleanURLKey := strings.ToLower(strings.TrimRight(rawJob.URL, "/"))
@@ -557,15 +585,10 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 			matchedOn = qMatch
 		}
 
+		remoteBasis := ""
 		if params.WantRemote != nil && *params.WantRemote {
-			hasRemLoc := false
-			for _, l := range rawJob.Locations {
-				if strings.Contains(strings.ToLower(l), "remote") {
-					hasRemLoc = true
-					break
-				}
-			}
-			if rawJob.WorkplaceType != WorkplaceRemote && !hasRemLoc {
+			remoteBasis = RemoteBasisFor(rawJob, params.IncludeHybrid)
+			if remoteBasis == "" {
 				continue
 			}
 		}
@@ -574,13 +597,23 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 			continue
 		}
 
-		payUnknown := false
+		payUnknown, payCurrencyMismatch := false, false
+		strictPayDrop, strictPayDropUnverified := false, false
 		if params.MinBase != nil {
 			if rawJob.Pay == nil || rawJob.Pay.Currency != "USD" {
 				if params.StrictPay {
-					continue
+					// strictPay never returns a posting whose pay is unknown. It is dropped once it passes every
+					// other filter, so the drop can be counted and reported (never silent); a posting past the
+					// detail-enrichment limit (pay never checked) is counted separately.
+					strictPayDrop = true
+					strictPayDropUnverified = rawJob.Pay == nil && payUnverified[PayVerifyKey(rawJob.URL)]
 				}
-				payUnknown = true
+				// Pay listed in another currency is known, just not comparable with a USD minBase: say which.
+				if rawJob.Pay != nil {
+					payCurrencyMismatch = true
+				} else {
+					payUnknown = true
+				}
 			} else {
 				if rawJob.Pay.Basis != PayBasisBase {
 					continue
@@ -636,10 +669,19 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 
 		seenURLs[cleanURLKey] = true
 		seenKeys[dedupKey] = true
+		if strictPayDrop {
+			payUnknownExcludedCount++
+			if strictPayDropUnverified {
+				payUnverifiedCount++
+			}
+			continue
+		}
 		matchedIndices = append(matchedIndices, RankedJobIndex{
-			Index:      idx,
-			MatchedOn:  matchedOn,
-			PayUnknown: payUnknown,
+			Index:               idx,
+			MatchedOn:           matchedOn,
+			PayUnknown:          payUnknown,
+			PayCurrencyMismatch: payCurrencyMismatch,
+			RemoteBasis:         remoteBasis,
 		})
 	}
 
@@ -680,6 +722,9 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		}
 		copied.MatchedOn = ri.MatchedOn
 		copied.PayUnknown = ri.PayUnknown
+		copied.PayCurrencyMismatch = ri.PayCurrencyMismatch
+		copied.RemoteBasis = ri.RemoteBasis
+		copied.PayVerified = ri.PayVerified
 		if ri.PayUnknown {
 			unknownCount++
 		}
@@ -694,11 +739,22 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	if finalIndices == nil {
 		finalIndices = []RankedJobIndex{}
 	}
+	notes := []string{}
+	if payUnknownExcludedCount > 0 {
+		n := fmt.Sprintf("strictPay excluded %d matching posting(s) whose pay is unknown (not listed, or not in USD)", payUnknownExcludedCount)
+		if payUnverifiedCount > 0 {
+			n += fmt.Sprintf("; %d of them were past the detail enrichment limit, so their pay was never checked", payUnverifiedCount)
+		}
+		notes = append(notes, n+". Drop `strictPay` to see them flagged `payUnknown: true`.")
+	}
 	return FilterAndRankResult{
-		FinalJobs:       finalJobs,
-		FinalIndices:    finalIndices,
-		MatchedTotal:    matchedTotal,
-		PayUnknownCount: payUnknownPtr,
+		FinalJobs:               finalJobs,
+		FinalIndices:            finalIndices,
+		MatchedTotal:            matchedTotal,
+		PayUnknownCount:         payUnknownPtr,
+		PayUnverifiedCount:      payUnverifiedCount,
+		PayUnknownExcludedCount: payUnknownExcludedCount,
+		Notes:                   notes,
 	}
 }
 
@@ -758,4 +814,37 @@ func MatchesScopedATSCandidateURL(u string, hasScope bool, allowedTokens []strin
 		}
 	}
 	return false
+}
+
+// RemoteBasisFor decides whether a posting is remote for `remote: true`, and says why:
+//   - "workplace_type": the ATS marks it remote. This is trusted even when the only location is an office city, since
+//     ATSs such as Ashby list the company's address as the location of remote roles.
+//   - "location_text": the ATS gives no workplace type, but a location names remote work.
+//   - "hybrid": marked hybrid with a remote location, returned only when includeHybrid is set.
+//
+// "" means not remote: postings marked onsite, or hybrid (unless includeHybrid), never pass, even when one of their
+// locations says "Remote".
+func RemoteBasisFor(job StructuredJobRecord, includeHybrid bool) string {
+	hasRemoteLoc := false
+	for _, l := range job.Locations {
+		if strings.Contains(strings.ToLower(l), "remote") {
+			hasRemoteLoc = true
+			break
+		}
+	}
+	switch job.WorkplaceType {
+	case WorkplaceRemote:
+		return "workplace_type"
+	case WorkplaceOnsite:
+		return ""
+	case WorkplaceHybrid:
+		if includeHybrid && hasRemoteLoc {
+			return "hybrid"
+		}
+		return ""
+	}
+	if hasRemoteLoc {
+		return "location_text"
+	}
+	return ""
 }

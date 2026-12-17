@@ -5,7 +5,7 @@ Universal Schema.org extractor for SoftwareApplication, WebApplication, and Mobi
 
 - **ID:** `schema-software-app`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `code.visualstudio.com`, `www.mozilla.org`
@@ -19,11 +19,13 @@ Universal Schema.org extractor for SoftwareApplication, WebApplication, and Mobi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-software-app` | `*` | `legacy/schema_software_app_html` ([wave3SchemaExtractSoftwareApp](../../../wave3_schema.go#L1487-L1604)) | Migrate me: `needs-primitive:hydration-balanced-json` — Verifies JSON-LD url/@id matches canonical URL and gates on <200 main-content words to avoid hijacking general documentation pages. |
+| `html` | `schema-software-app` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/edgefetch-dev.json`](./fixtures/edgefetch-dev.json)
+- [`fixtures/web-app-offers.json`](./fixtures/web-app-offers.json)
 
 ```bash
 npm --prefix hub run adapter:test -- schema-software-app

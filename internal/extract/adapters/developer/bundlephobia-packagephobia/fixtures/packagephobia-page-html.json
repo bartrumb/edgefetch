@@ -1,0 +1,10 @@
+{
+  "adapterId": "bundlephobia-packagephobia",
+  "mode": "html",
+  "inputUrl": "https://packagephobia.com/result?p=tiny-pkg",
+  "mockPayload": "<!doctype html><html><head><title>tiny-pkg - Package Phobia</title><meta property=\"og:title\" content=\"tiny-pkg install size\"><meta name=\"description\" content=\"Find the cost of adding tiny-pkg to your project: 12 kB install size.\"></head><body><main><h1>tiny-pkg</h1><p>Install size 12 kB</p></main></body></html>",
+  "expectTitleIncludes": "tiny-pkg",
+  "expectMarkdownIncludes": [
+    "install size"
+  ]
+}

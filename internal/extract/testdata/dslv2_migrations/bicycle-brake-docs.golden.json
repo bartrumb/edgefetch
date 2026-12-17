@@ -1,0 +1,60 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MAGURA MT7 PRO",
+      "description": "4-piston hydraulic disc brake using Magura Royal Blood mineral oil and 2.0mm Storm HC rotors.",
+      "markdown": "# MAGURA MT7 PRO\n\n- **Brand**: Magura\n- **SKU**: `2701944`\n- **Price**: 249.00 EUR\n- **Availability**: InStock\n- **Caliper Pistons**: 4-piston\n- **Brake Fluid**: Mineral Oil, Royal Blood\n- **Rotor Sizes**: 180, 203, 220 mm\n- **Rotor Thickness**: 2.0 mm\n- **Mount Standard**: Post Mount\n\n4-piston hydraulic disc brake using Magura Royal Blood mineral oil and 2.0mm Storm HC rotors.\n\n## Rotor \u0026 Pad Compatibility Tables\n\n| Parameter | Specification |\n| --- | --- |\n| Pistons | 4-piston |\n| Brake Fluid | Royal Blood Mineral Oil |\n| Recommended Rotors | 180 mm, 203 mm, 220 mm (2.0 mm) |\n| Pad Type | 8.P / 8.R / 9.P |\n\n## Service \u0026 Bleed Manuals\n\n- [MAGURA MT7 Service \u0026 Bleed Manual PDF](https://magura.com/media/manuals/mt7-bleed-manual.pdf)",
+      "links": [
+        "https://magura.com/product/mt7-pro/",
+        "https://magura.com/media/manuals/mt7-bleed-manual.pdf"
+      ],
+      "records": [
+        {
+          "availability": "InStock",
+          "brand": "Magura",
+          "currency": "EUR",
+          "fluid": [
+            "Mineral Oil",
+            "Royal Blood"
+          ],
+          "pistons": [
+            "4"
+          ],
+          "price": "249.00",
+          "rotorSizesMm": [
+            "180",
+            "203",
+            "220"
+          ],
+          "sku": "2701944",
+          "source": "bicycle-brake-docs",
+          "title": "MAGURA MT7 PRO",
+          "url": "https://magura.com/product/mt7-pro/"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

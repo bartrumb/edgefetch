@@ -1,0 +1,13 @@
+{
+  "adapterId": "status-page-pack",
+  "mode": "twin",
+  "inputUrl": "https://deno.instatus.com/summary.json",
+  "expectedFetchUrl": "https://deno.instatus.com/summary.json",
+  "mockPayload": "{\"page\":{\"name\":\"Deno Status\",\"url\":\"https://deno.instatus.com\",\"status\":\"HASISSUES\"},\"components\":[{\"id\":\"cmp-1\",\"name\":\"Deno Cloud\",\"description\":\"Managed runtime\",\"status\":\"OPERATIONAL\"},{\"id\":\"cmp-2\",\"name\":\"KV Replication\",\"description\":\"Multi-region sync\",\"status\":\"DEGRADEDPERFORMANCE\"}],\"incidents\":[{\"id\":\"inc-1\",\"name\":\"KV Replication Lag in us-east\",\"status\":\"INVESTIGATING\",\"impact\":\"MINOROUTAGE\",\"started\":\"2026-12-01T08:45:00.000Z\"}]}",
+  "expectTitleIncludes": "Deno Status",
+  "expectMarkdownIncludes": [
+    "HASISSUES",
+    "KV Replication",
+    "KV Replication Lag in us-east"
+  ]
+}

@@ -3,6 +3,7 @@
 id: fcc-ecfs
 name: FCC Electronic Comment Filing System (ECFS)
 category: public-records
+dsl: 2
 description: "Extracts FCC Electronic Comment Filing System (ECFS) filings, proceedings, filers, and comment text via publicapi.fcc.gov/ecfs/ (api.data.gov key) with HTML fallback on www.fcc.gov/ecfs/."
 domains:
   - publicapi.fcc.gov
@@ -24,8 +25,81 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/fcc_ecfs_json
-    justification: "Computes max date_disseminated across filings, collects nested documents[].src links, and emits compact GFM table separators."
+    dslV2:
+      guard:
+        rejectJsonError: true
+      source: { kind: json }
+      collections:
+        # Filings that carry a submission id, newest dissemination first (drives the "Latest" bullet).
+        newest:
+          arrayPath: filing
+          filter: { requireField: id_submission }
+          sort: [ { field: date_disseminated, dir: desc } ]
+        kept:
+          arrayPath: filing
+          filter: { requireField: id_submission }
+      vars:
+        latest: { paths: [ newest.0.date_disseminated ], steps: [ { op: trim }, { op: split, sep: "T", index: 0 } ] }
+        firstDockets: { paths: [ kept.0.proceedings ], subField: name, join: ", " }
+      emit:
+        titleTemplate: "FCC ECFS Filings — Docket {firstDockets}"
+        titleWhenVar: firstDockets
+        titleFallbackTemplate: "FCC ECFS Filings"
+        descriptionTemplate: "FCC ECFS public filings ({_returned} shown)."
+        publishedTimeVar: latest
+        bullets:
+          - label: Source
+            template: "FCC Electronic Comment Filing System (`publicapi.fcc.gov`)"
+          - label: Latest Disseminated Date
+            template: "{latest}"
+            whenVar: latest
+        sections:
+          - arrayPath: filing
+            filter: { requireField: id_submission }
+            limit: 25
+            requireItemVar: sid
+            failIfEmptyRows: true
+            tableSeparator: compact
+            itemVars:
+              sid: { paths: [ id_submission ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+              subType: { paths: [ submissiontype.description, submissiontype.short ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              status: { paths: [ filingstatus.description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+              filers: { paths: [ filers ], subField: name, join: "; " }
+              dockets: { paths: [ proceedings ], subField: name, join: ", " }
+              bureau: { paths: [ proceedings.0.bureau_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              date: { paths: [ date_disseminated, date_submission, date_received ], steps: [ { op: trim }, { op: split, sep: "T", index: 0 } ] }
+              excerpt: { paths: [ text_data ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              # Document links (first three per filing); root-relative paths resolve against www.fcc.gov, not the API host.
+              src0: { paths: [ documents.0.src ], steps: [ { op: trim } ] }
+              src1: { paths: [ documents.1.src ], steps: [ { op: trim } ] }
+              src2: { paths: [ documents.2.src ], steps: [ { op: trim } ] }
+              doc0: { paths: [ documents.0.src ], steps: [ { op: when, when: { op: prefix, value: "/" }, then: "https://www.fcc.gov{src0}", else: "{src0}" }, { op: resolveUrl } ] }
+              doc1: { paths: [ documents.1.src ], steps: [ { op: when, when: { op: prefix, value: "/" }, then: "https://www.fcc.gov{src1}", else: "{src1}" }, { op: resolveUrl } ] }
+              doc2: { paths: [ documents.2.src ], steps: [ { op: when, when: { op: prefix, value: "/" }, then: "https://www.fcc.gov{src2}", else: "{src2}" }, { op: resolveUrl } ] }
+              filingUrl: { template: "https://www.fcc.gov/ecfs/filing/{sid}" }
+            collectLinkVars: [ doc0, doc1, doc2, filingUrl ]
+            columns:
+              - { header: Submission ID, template: "`{sid}`" }
+              - { header: Type, template: "{subType}", emptyValue: "-" }
+              - { header: Proceeding(s), template: "{dockets}", emptyValue: "-" }
+              - { header: Filer(s), template: "{filers}", emptyValue: "-" }
+              - { header: Date, template: "{date}", emptyValue: "-" }
+              - { header: Excerpt, template: "{excerpt}", emptyValue: "-" }
+            recordFields:
+              source: "fcc-ecfs"
+              submissionId: "{sid}"
+              url: "{filingUrl}"
+              submissionType: "{subType}"
+              status: "{status}"
+              filers: "{filers}"
+              proceedings: "{dockets}"
+              bureau: "{bureau}"
+              date: "{date}"
+              excerpt: "{excerpt}"
+        pagination:
+          totalPath: aggregations.total
+          totalFromCollection: true
+          omitFalseTruncated: true
 
 htmlRoutes:
   - id: fcc-ecfs
@@ -34,5 +108,264 @@ htmlRoutes:
         - www.fcc.gov
         - fcc.gov
       pathPrefix: /ecfs
-    uses: legacy/fcc_ecfs_html
-    justification: Twin-primary adapter (default.json tests FCC ECFS JSON twin); HTML filing table fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - cf-turnstile
+          - just a moment...
+          - error from cloudfront
+          - generated by cloudfront
+          - the request could not be satisfied
+          - <title>403 error</title>
+          - <title>not acceptable</title>
+          - <title>406 not acceptable</title>
+          - "bad request. reference:"
+          - missing authentication token
+          - api key is either incorrect or missing
+          - api_key_missing
+          - no api_key was supplied
+          - rx-contentitemname" content="404"
+          - page not found | fincen.gov
+          - 404 page not found
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - <app-root></app-root>
+        extraNotFoundSubstrings:
+          - "406"
+          - case not found
+          - not acceptable
+          - bad request
+          - forbidden
+        requireVars:
+          - _uOk
+          - _pfOk
+          - title
+          - _contentOk
+      source:
+        kind: html
+        html:
+          tables:
+            tbl:
+              css: table
+              withinFirst:
+                - main
+                - "div#main-content"
+                - "div#main_content"
+                - "div#block-mainpagecontent"
+                - "div#content"
+                - article
+              hasHeader: false
+              allTables: true
+              minCols: 2
+              maxCols: 12
+              maxRows: 26
+              rowHrefField: _href
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|missing_key\.html|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _emptyRootRaw:
+          regexExtract:
+            source: raw
+            pattern: (?is)(<div\b[^>]{0,120}\bid\s*=\s*["'](?:root|app|__next)["'][^>]*>\s*</div>)
+        _richDom:
+          cssText:
+            - main
+            - article
+            - table
+            - h1
+          whenVars:
+            - _emptyRootRaw
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: _uBad
+                    op: equals
+                    value: ""
+                  - any:
+                      - var: _emptyRootRaw
+                        op: equals
+                        value: ""
+                      - var: _richDom
+                        op: truthy
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: fcc\.gov/ecfs
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(electronic comment filing|ecfs)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _h1:
+          cssText:
+            - h1
+        _ogT:
+          metaKeys:
+            - og:title
+        _pgT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - _h1
+            - _ogT
+            - _pgT
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - cases
+                  - legal library
+                  - ecfs
+                  - uls
+                  - adams
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - description
+        body:
+          cssHtmlToMd:
+            - main
+            - div#main-content
+            - div#main_content
+            - div#block-mainpagecontent
+            - div#content
+            - article
+            - body
+          cssHtmlToMdNoImages: true
+        _body15:
+          coalesceVars:
+            - body
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \S+
+              maxMatches: 15
+              limit: 15
+            - op: count
+            - op: when
+              when:
+                op: gte
+                num: 15
+              then: "1"
+              else: ""
+        _tblLen:
+          lenOf: tbl
+        _hasTbl:
+          coalesceVars:
+            - _tblLen
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              then: "1"
+              else: ""
+        _contentOk:
+          coalesceVars:
+            - _hasTbl
+            - _body15
+        _tblRows:
+          coalesceVars:
+            - _tblLen
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              else: "1"
+            - op: math
+              fn: sub
+              args:
+                - .
+                - "1"
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+        _retRows:
+          coalesceVars:
+            - _tblRows
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "25"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: System
+            template: FCC Electronic Comment Filing System (ECFS)
+        sections:
+          - arrayPath: tbl
+            limit: 25
+            tableSeparator: compactTrailingSpace
+            itemVars:
+              _rowUrl:
+                paths:
+                  - _href
+                steps:
+                  - op: resolveUrl
+            collectLinkVars:
+              - _rowUrl
+            recordFields:
+              source: fcc-ecfs
+              url: "{_rowUrl}"
+            emptyRecordFields:
+              source: fcc-ecfs
+              title: "{title}"
+              url: "{requestUrl}"
+            autoColumns:
+              from: headerRow
+              maxCols: 12
+              headerFallback: Column
+              skipEmptyRows: true
+              records:
+                keys: headersSnake
+          - textVar: body
+            whenVar: body
+        pagination:
+          totalVar: _tblRows
+          returnedVar: _retRows
+          omitFalseTruncated: true

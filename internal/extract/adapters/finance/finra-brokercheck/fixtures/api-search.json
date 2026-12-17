@@ -1,0 +1,20 @@
+{
+  "adapterId": "finra-brokercheck",
+  "mode": "twin",
+  "inputUrl": "https://api.brokercheck.finra.org/search/individual?query=advisor",
+  "expectedFetchUrl": "https://api.brokercheck.finra.org/search/individual?query=advisor",
+  "mockPayload": "{\"hits\":{\"total\":2,\"hits\":[{\"_source\":{\"ind_source_id\":\"810315\",\"ind_firstname\":\"Jane\",\"ind_middlename\":\"A.\",\"ind_lastname\":\"Advisor\",\"ind_bc_scope\":\"Active\"}},{\"_source\":{\"firm_source_id\":\"79\",\"firm_name\":\"Summit Wealth Advisors LLC\",\"firm_ia_scope\":\"Active\"}}]}}",
+  "expectTitleIncludes": "FINRA BrokerCheck Search Results",
+  "expectMarkdownIncludes": [
+    "Jane A. Advisor",
+    "810315",
+    "Summit Wealth Advisors LLC"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"hits\":{\"total\":0,\"hits\":[]}}"
+    }
+  ]
+}

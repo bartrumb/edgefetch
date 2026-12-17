@@ -5,7 +5,7 @@ Extracts open datasets and research artifacts from Zenodo (/records HTML, direct
 
 - **ID:** `research-repo-pack`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `zenodo.org`, `www.zenodo.org`, `api.figshare.com`, `figshare.com`, `www.figshare.com`, `datadryad.org`, `www.datadryad.org`, `api.osf.io`, `osf.io`, `www.osf.io`
 
@@ -20,16 +20,25 @@ Extracts open datasets and research artifacts from Zenodo (/records HTML, direct
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `research-repo-pack#twin-0` | hosts: `zenodo.org, www.zenodo.org`, prefix: `/api/records/` | `legacy/research_repo_pack_json` ([wave3ScholarlyFormatRepoPackJSON](../../../wave3_scholarly.go#L2724-L2919)) | Migrate me: `needs-primitive:date-format` — Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes. |
-| `twin` | `research-repo-pack#twin-1` | hosts: `api.figshare.com`, prefix: `/v2/articles/` | `legacy/research_repo_pack_json` ([wave3ScholarlyFormatRepoPackJSON](../../../wave3_scholarly.go#L2724-L2919)) | Migrate me: `needs-primitive:date-format` — Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes. |
-| `twin` | `research-repo-pack#twin-2` | hosts: `figshare.com, www.figshare.com`, prefix: `/articles/`, scan: `{articleId}` | `legacy/research_repo_pack_json` ([wave3ScholarlyFormatRepoPackJSON](../../../wave3_scholarly.go#L2724-L2919)) | Migrate me: `needs-primitive:date-format` — Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes. |
-| `twin` | `research-repo-pack#twin-3` | hosts: `datadryad.org, www.datadryad.org`, prefix: `/api/v2/datasets/` | `legacy/research_repo_pack_json` ([wave3ScholarlyFormatRepoPackJSON](../../../wave3_scholarly.go#L2724-L2919)) | Migrate me: `needs-primitive:date-format` — Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes. |
-| `twin` | `research-repo-pack#twin-4` | hosts: `api.osf.io`, prefix: `/v2/nodes/` | `legacy/research_repo_pack_json` ([wave3ScholarlyFormatRepoPackJSON](../../../wave3_scholarly.go#L2724-L2919)) | Migrate me: `needs-primitive:date-format` — Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes. |
-| `html` | `research-repo-pack` | hosts: `zenodo.org, www.zenodo.org, figshare.com, www.figshare.com, datadryad.org, www.datadryad.org, osf.io, www.osf.io` | `legacy/research_repo_pack_html` ([wave3ScholarlyExtractRepoPackHTML](../../../wave3_scholarly.go#L3243-L3445)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes. |
+| `twin` | `research-repo-pack#twin-0` | hosts: `zenodo.org, www.zenodo.org`, prefix: `/api/records/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `research-repo-pack#twin-1` | hosts: `api.figshare.com`, prefix: `/v2/articles/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `research-repo-pack#twin-2` | hosts: `figshare.com, www.figshare.com`, prefix: `/articles/`, scan: `{articleId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `research-repo-pack#twin-3` | hosts: `datadryad.org, www.datadryad.org`, prefix: `/api/v2/datasets/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `research-repo-pack#twin-4` | hosts: `api.osf.io`, prefix: `/v2/nodes/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `research-repo-pack` | hosts: `zenodo.org, www.zenodo.org, figshare.com, www.figshare.com, datadryad.org, www.datadryad.org, osf.io, www.osf.io` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/dryad-by-keys.json`](./fixtures/dryad-by-keys.json)
+- [`fixtures/dryad-dataset.json`](./fixtures/dryad-dataset.json)
+- [`fixtures/figshare-fallbacks.json`](./fixtures/figshare-fallbacks.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/osf-fallback-url.json`](./fixtures/osf-fallback-url.json)
+- [`fixtures/osf-node.json`](./fixtures/osf-node.json)
+- [`fixtures/zenodo-by-recid.json`](./fixtures/zenodo-by-recid.json)
+- [`fixtures/zenodo-meta-doi-fallback-url.json`](./fixtures/zenodo-meta-doi-fallback-url.json)
+- [`fixtures/zenodo-record.json`](./fixtures/zenodo-record.json)
 
 ```bash
 npm --prefix hub run adapter:test -- research-repo-pack

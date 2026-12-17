@@ -5,7 +5,7 @@ Structured Product and ProductGroup JSON-LD extractor for Wayfair and Overstock.
 
 - **ID:** `home-goods-jsonld`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `wayfair.com`, `www.wayfair.com`, `overstock.com`, `www.overstock.com`
 
@@ -18,7 +18,7 @@ Structured Product and ProductGroup JSON-LD extractor for Wayfair and Overstock.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `home-goods-jsonld` | `*` | `legacy/home_goods_jsonld_html` ([wave2dRetailRunHomeGoodsJSONLDHTML](../../../wave2d_retail.go#L1897-L1903)) | Migrate me: `needs-primitive:html-select-all` — Normalizes multi-variant ProductGroup offers with typed numeric pricing and strict GTIN validation. |
+| `html` | `home-goods-jsonld` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

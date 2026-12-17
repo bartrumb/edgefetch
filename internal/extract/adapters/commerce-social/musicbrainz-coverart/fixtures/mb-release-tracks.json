@@ -1,0 +1,38 @@
+{
+  "adapterId": "musicbrainz-coverart",
+  "mode": "twin",
+  "inputUrl": "https://musicbrainz.org/ws/2/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd?fmt=json",
+  "expectedFetchUrl": "https://musicbrainz.org/ws/2/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd?fmt=json",
+  "mockPayload": "{\"id\":\"76df3287-6cda-33eb-8e9a-044b5e15ffdd\",\"title\":\"Dummy\",\"status\":\"Official\",\"date\":\"1994-08-22\",\"country\":\"GB\",\"barcode\":\"042282855329\",\"artist-credit\":[{\"name\":\"Portishead\"}],\"genres\":[{\"name\":\"trip hop\"}],\"media\":[{\"position\":1,\"tracks\":[{\"number\":\"1\",\"title\":\"Mysterons\",\"length\":302000},{\"number\":\"2\",\"title\":\"Sour Times\",\"length\":251000}]}]}",
+  "expectTitleIncludes": "Dummy",
+  "expectMarkdownIncludes": [
+    "76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+    "Portishead",
+    "Mysterons",
+    "5:02",
+    "4:11"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\",\"help\":\"For usage, please see: https://musicbrainz.org/development/mmd\"}"
+    },
+    {
+      "name": "empty-object",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://musicbrainz.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "rate-limit-503",
+      "status": 503,
+      "payload": "{\"error\":\"Your requests are exceeding the allowable rate limit.\"}"
+    }
+  ]
+}

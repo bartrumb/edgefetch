@@ -3,16 +3,488 @@
 id: nps
 name: National Park Service (NPS)
 category: public-records
-description: "National Park Service developer.nps.gov v1 JSON API (via DATA_GOV_API_KEY) with www.nps.gov HTML fallback."
+description: National Park Service developer.nps.gov v1 JSON API (via DATA_GOV_API_KEY) with www.nps.gov HTML fallback.
 domains:
   - developer.nps.gov
   - www.nps.gov
   - nps.gov
 auth_mode: key
 exampleUrls:
-  - "https://www.nps.gov/yell/index.htm"
-  - "https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=1"
-
+  - https://www.nps.gov/yell/index.htm
+  - https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=1
+dsl: 2
+dslV2:
+  source:
+    kind: json
+  guard:
+    rejectWhen:
+      - any:
+          - field: WebServiceError
+            op: truthy
+            fieldTypes:
+              - string
+              - bool
+          - field: WebServiceError
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+    requireWhen:
+      - field: data
+        fieldTypes:
+          - array
+        op: lenGte
+        num: 1
+    rejectStrictJsonError: true
+  collections:
+    objs:
+      arrayPath: data
+    validParks:
+      arrayPath: data
+      filter:
+        any:
+          - fields:
+              - fullName
+              - title
+              - name
+              - parkCode
+            fieldTypes:
+              - string
+              - number
+              - bool
+            op: matches
+            value: \S
+      limit: 2
+  vars:
+    rawLen:
+      lenOf: data
+      pathTypes:
+        - array
+    tRaw:
+      paths:
+        - total
+      pathTypes:
+        - number
+        - string
+      steps:
+        - op: trim
+        - op: replaceLiteral
+          from: ","
+          to: ""
+        - op: when
+          when:
+            op: gte
+            num: 0
+        - op: toInt
+          mode: truncate
+    totBase:
+      coalesceVars:
+        - tRaw
+        - rawLen
+    totalCount:
+      coalesceVars:
+        - totBase
+      steps:
+        - op: math
+          fn: max
+          args:
+            - .
+            - "{rawLen}"
+        - op: toInt
+          mode: truncate
+    isDataLe3:
+      template: "1"
+      whenVars:
+        - rawLen
+      steps:
+        - op: when
+          when:
+            var: rawLen
+            op: lte
+            num: 3
+    isDataEq1:
+      template: "1"
+      whenVars:
+        - rawLen
+      steps:
+        - op: when
+          when:
+            var: rawLen
+            op: equals
+            value: "1"
+    validCnt:
+      lenOf: validParks
+      pathTypes:
+        - array
+    isSingleRec:
+      template: "1"
+      whenVars:
+        - validCnt
+      steps:
+        - op: when
+          when:
+            var: validCnt
+            op: equals
+            value: "1"
+    s0Full:
+      paths:
+        - validParks.0.fullName
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingleRec
+            op: exists
+        - op: plainField
+          maxChars: 200
+    s0Tit:
+      paths:
+        - validParks.0.title
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingleRec
+            op: exists
+        - op: plainField
+          maxChars: 200
+    s0Nam:
+      paths:
+        - validParks.0.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: isSingleRec
+            op: exists
+        - op: plainField
+          maxChars: 200
+    singleName:
+      coalesceVars:
+        - s0Full
+        - s0Tit
+        - s0Nam
+    hasData0Obj:
+      lenOf: data.0
+      pathTypes:
+        - object
+    singleDescRaw:
+      paths:
+        - data.0.description
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 1200
+    singleDesc:
+      template: "{singleDescRaw}"
+      whenVars:
+        - isDataEq1
+        - hasData0Obj
+        - singleDescRaw
+  emit:
+    titleTemplate: "{singleName}"
+    titleWhenVar: singleName
+    titleFallbackTemplate: National Park Service Results
+    bullets:
+      - label: Returned
+        template: "{_returned} of {_total} records"
+    sections:
+      - heading: Parks & Records
+        arrayPath: objs
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: rowOk
+        failIfEmptyRows: true
+        collectLinkVars:
+          - parkUrl
+        itemVars:
+          itemId:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          parkCode:
+            paths:
+              - parkCode
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 16
+          n1:
+            paths:
+              - fullName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          n2:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          n3:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          name:
+            coalesceVars:
+              - n1
+              - n2
+              - n3
+          rowOk:
+            coalesceVars:
+              - name
+              - parkCode
+          d1:
+            paths:
+              - designation
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          d2:
+            paths:
+              - category
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          desig:
+            coalesceVars:
+              - d1
+              - d2
+          states:
+            paths:
+              - states
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          descRaw:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 360
+          descRec:
+            template: "{descRaw}"
+            whenVars:
+              - isDataLe3
+              - descRaw
+          latDirect:
+            paths:
+              - latitude
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: -90
+                    - op: lte
+                      num: 90
+          lonDirect:
+            paths:
+              - longitude
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: -180
+                    - op: lte
+                      num: 180
+          hasDirectPair:
+            template: "1"
+            whenVars:
+              - latDirect
+              - lonDirect
+          lat1:
+            template: "{latDirect}"
+            whenVars:
+              - hasDirectPair
+          lon1:
+            template: "{lonDirect}"
+            whenVars:
+              - hasDirectPair
+          llPairLat:
+            paths:
+              - latLong
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasDirectPair
+                  not: true
+                  op: exists
+              - op: case
+                case: lower
+              - op: regex
+                mode: capture
+                pattern: lat\s*:\s*([+-]?\d+(?:\.\d+)?)\s*,\s*long(?:itude)?\s*:\s*([+-]?\d+(?:\.\d+)?)
+                group: 1
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: -90
+                    - op: lte
+                      num: 90
+          llPairLon:
+            paths:
+              - latLong
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasDirectPair
+                  not: true
+                  op: exists
+              - op: case
+                case: lower
+              - op: regex
+                mode: capture
+                pattern: lat\s*:\s*([+-]?\d+(?:\.\d+)?)\s*,\s*long(?:itude)?\s*:\s*([+-]?\d+(?:\.\d+)?)
+                group: 2
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: -180
+                    - op: lte
+                      num: 180
+          hasLlPair:
+            template: "1"
+            whenVars:
+              - llPairLat
+              - llPairLon
+          lat2:
+            template: "{llPairLat}"
+            whenVars:
+              - hasLlPair
+          lon2:
+            template: "{llPairLon}"
+            whenVars:
+              - hasLlPair
+          latRec:
+            coalesceVars:
+              - lat1
+              - lat2
+          lonRec:
+            coalesceVars:
+              - lon1
+              - lon2
+          parkUrl:
+            paths:
+              - url
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+        columns:
+          - header: Park Code
+            template: "{parkCode}"
+          - header: Name
+            template: "{name}"
+          - header: Designation
+            template: "{desig}"
+          - header: States
+            template: "{states}"
+        recordFields:
+          source: nps
+          id: "{itemId}"
+          parkCode: "{parkCode}"
+          name: "{name}"
+          designation: "{desig}"
+          states: "{states}"
+          description: "{descRec}"
+          lat: "{latRec}"
+          lon: "{lonRec}"
+          url: "{parkUrl}"
+        recordTypes:
+          lat:
+            type: number
+          lon:
+            type: number
+      - heading: Description
+        textVar: singleDesc
+        whenVar: singleDesc
+    pagination:
+      totalVar: totalCount
+      cursorMode: offset
 routes:
   - match:
       hosts:
@@ -24,9 +496,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/nps_json
-    justification: "Requires api.nps.gov API key across parks/alerts/campgrounds endpoints; secondary route lacks a committed twin fixture."
-
   - match:
       hosts:
         - www.nps.gov
@@ -59,14 +528,11 @@ routes:
           transform: lower
         - index.htm
     twin:
-      fetchUrl: "https://developer.nps.gov/api/v1/parks?parkCode={parkCode}&limit=5"
+      fetchUrl: https://developer.nps.gov/api/v1/parks?parkCode={parkCode}&limit=5
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/nps_json
-    justification: "Requires api.nps.gov API key across parks/alerts/campgrounds endpoints; secondary route lacks a committed twin fixture."
-
 htmlRoutes:
   - id: nps
     match:
@@ -74,5 +540,133 @@ htmlRoutes:
         - www.nps.gov
         - nps.gov
       exactSegments: false
-    uses: legacy/nps_html
-    justification: Twin-primary adapter (default.json tests NPS API twin); HTML park page fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - the request could not be satisfied
+          - all query workers are busy
+          - invalid api key
+        requireVars:
+          - title
+          - titleChk
+          - content
+      source:
+        kind: html
+        html:
+          selectAll:
+            paras:
+              css: main p, article p, p
+              maxItems: 24
+              fields:
+                text:
+                  cssText:
+                    - :scope
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+              maxRows: 500
+              maxCols: 32
+      collections:
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+      vars:
+        h1:
+          cssText:
+            - h1
+          sliceMax: 256
+        ogTitle:
+          metaKeys:
+            - og:title
+          sliceMax: 256
+        docTitle:
+          cssText:
+            - title
+          sliceMax: 256
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+        titleChk:
+          template: |-
+            {title}
+            {docTitle}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          sliceMax: 1000
+        paraCount:
+          paths:
+            - paraRows
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        gridRows:
+          lenOf: grid
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^[01]$
+              to: ""
+        content:
+          coalesceVars:
+            - desc
+            - paraCount
+            - gridRows
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        introVar: desc
+        sections:
+          - arrayPath: grid
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - arrayPath: paraRows
+            itemVars:
+              para:
+                paths:
+                  - text
+                sliceMax: 900
+            itemBlockTemplate: "{para}"
+        recordFields:
+          source: nps
+          title: "{title}"
+          url: "{requestUrl}"
+        linkTemplates:
+          - "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

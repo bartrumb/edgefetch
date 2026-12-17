@@ -3,7 +3,7 @@
 id: upcitemdb-barcodelookup
 name: UPCitemdb & Barcode Lookup
 category: commerce-social
-description: "Extracts GTIN/UPC/EAN product identity, brand, category, and pricing from UPCitemdb (public trial + keyed v1), Barcode Lookup v3 (keyed), and upcitemdb.com HTML with strict 8/12/13/14-digit GTIN validation."
+description: Extracts GTIN/UPC/EAN product identity, brand, category, and pricing from UPCitemdb (public trial + keyed v1), Barcode Lookup v3 (keyed), and upcitemdb.com HTML with strict 8/12/13/14-digit GTIN validation.
 domains:
   - api.upcitemdb.com
   - www.upcitemdb.com
@@ -14,10 +14,1225 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"
-  - "https://www.upcitemdb.com/upc/012000161155"
-  - "https://api.barcodelookup.com/v3/products?barcode=012000161155"
-
+  - https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155
+  - https://www.upcitemdb.com/upc/012000161155
+  - https://api.barcodelookup.com/v3/products?barcode=012000161155
+dsl: 2
+dslV2:
+  source:
+    kind: json
+  guard:
+    requireWhen:
+      - field: items
+        op: lenGte
+        num: 1
+        fieldTypes:
+          - array
+    requireVars:
+      - firstTuple
+    rejectStrictJsonError: true
+    rejectWhen:
+      - all:
+          - field: .
+            op: lenLte
+            num: 4
+          - any:
+              - fields:
+                  - message
+                  - detail
+                  - Message
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: matches
+                value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
+      - all:
+          - field: code
+            op: truthy
+            fieldTypes:
+              - string
+          - field: code
+            op: matches
+            value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*ok[\s\v\x{85}\x{A0}\p{Z}]*$
+            not: true
+      - field: code
+        op: lenGte
+        num: 0
+        fieldTypes:
+          - number
+          - bool
+  collections:
+    itemObjs:
+      arrayPath: items
+    validItems25:
+      arrayPath: items
+      filter:
+        any:
+          - var: reqUpc
+            op: exists
+          - field: title
+            op: matches
+            value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+            fieldTypes:
+              - string
+          - field: title
+            op: exists
+            fieldTypes:
+              - number
+              - bool
+          - fields:
+              - ean
+              - upc
+              - gtin
+            fieldTypes:
+              - string
+              - number
+            op: truthy
+          - fields:
+              - ean
+              - upc
+              - gtin
+            fieldTypes:
+              - array
+            num: 1
+            op: lenGte
+      limit: 25
+    offerObjs:
+      arrayPath: validItems25
+      unnest:
+        - childPath: offers
+          parentFields:
+            _offers: offers
+            _pTitle: title
+            _pEan: ean
+            _pUpc: upc
+            _pGtin: gtin
+      filter:
+        all:
+          - field: _offers
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+  vars:
+    reqP:
+      template: "{upc}"
+    reqQ:
+      queryParams:
+        - upc
+        - UPC
+        - ean
+        - EAN
+        - gtin
+        - GTIN
+    reqUpc:
+      coalesceVars:
+        - reqP
+        - reqQ
+      steps:
+        - op: trim
+        - op: when
+          when:
+            op: matches
+            value: ^(?:[0-9]{8}|[0-9]{12,14})$
+          else: ""
+    validTuples:
+      paths:
+        - itemObjs
+      join: |+
+        
+      eachVars:
+        g1:
+          paths:
+            - ean
+            - ean[*]
+          pathTypes:
+            - string
+            - number
+          format: raw_scalar
+          join: |+
+            
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: (?m)^[\t ]+|[\t ]+$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: (?m)^(?:.{33,}|.*[^0-9 \-\n].*)$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: "[ -]"
+              to: ""
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: (?m)^([0-9]{8}|[0-9]{12,14})$
+        g2:
+          paths:
+            - upc
+            - upc[*]
+          pathTypes:
+            - string
+            - number
+          format: raw_scalar
+          join: |+
+            
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: (?m)^[\t ]+|[\t ]+$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: (?m)^(?:.{33,}|.*[^0-9 \-\n].*)$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: "[ -]"
+              to: ""
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: (?m)^([0-9]{8}|[0-9]{12,14})$
+        g3:
+          paths:
+            - gtin
+            - gtin[*]
+          pathTypes:
+            - string
+            - number
+          format: raw_scalar
+          join: |+
+            
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: (?m)^[\t ]+|[\t ]+$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: (?m)^(?:.{33,}|.*[^0-9 \-\n].*)$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: "[ -]"
+              to: ""
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: (?m)^([0-9]{8}|[0-9]{12,14})$
+        gtin:
+          coalesceVars:
+            - g1
+            - g2
+            - g3
+            - reqUpc
+        title:
+          paths:
+            - title
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
+        brand:
+          paths:
+            - brand
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 140
+        model:
+          paths:
+            - model
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 120
+        category:
+          paths:
+            - category
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 180
+        lp:
+          paths:
+            - lowest_recorded_price
+          pathTypes:
+            - number
+            - string
+          format: raw_scalar
+          steps:
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: trim
+            - op: trimPrefix
+              prefix: $
+            - op: when
+              when:
+                op: matches
+                value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+            - op: when
+              when:
+                op: gt
+                num: 0
+            - op: math
+              fn: round
+              decimals: 2
+        hp:
+          paths:
+            - highest_recorded_price
+          pathTypes:
+            - number
+            - string
+          format: raw_scalar
+          steps:
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: trim
+            - op: trimPrefix
+              prefix: $
+            - op: when
+              when:
+                op: matches
+                value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+            - op: when
+              when:
+                op: gt
+                num: 0
+            - op: math
+              fn: round
+              decimals: 2
+        rowOk:
+          coalesceVars:
+            - title
+            - gtin
+      each:
+        template: 1	{title}	{gtin}	{brand}	{model}	{category}	{lp}	{hp}
+        whenVars:
+          - rowOk
+    firstTuple:
+      coalesceVars:
+        - validTuples
+      steps:
+        - op: split
+          sep: |+
+            
+          index: 0
+    fTitleRaw:
+      coalesceVars:
+        - firstTuple
+      steps:
+        - op: split
+          sep: "\t"
+          index: 1
+    fTitle:
+      coalesceVars:
+        - fTitleRaw
+      default: UPCitemdb Product
+    fGtin:
+      coalesceVars:
+        - firstTuple
+      steps:
+        - op: split
+          sep: "\t"
+          index: 2
+    fBrand:
+      coalesceVars:
+        - firstTuple
+      steps:
+        - op: split
+          sep: "\t"
+          index: 3
+    fModel:
+      coalesceVars:
+        - firstTuple
+      steps:
+        - op: split
+          sep: "\t"
+          index: 4
+    fCat:
+      coalesceVars:
+        - firstTuple
+      steps:
+        - op: split
+          sep: "\t"
+          index: 5
+    fLow:
+      coalesceVars:
+        - firstTuple
+      steps:
+        - op: split
+          sep: "\t"
+          index: 6
+    fHighRaw:
+      coalesceVars:
+        - firstTuple
+      steps:
+        - op: split
+          sep: "\t"
+          index: 7
+    fHighDiff:
+      coalesceVars:
+        - fHighRaw
+      steps:
+        - op: when
+          when:
+            var: fLow
+            op: exists
+        - op: when
+          when:
+            op: equals
+            valueVar: fLow
+            not: true
+    fLowOnly:
+      coalesceVars:
+        - fLow
+      steps:
+        - op: when
+          when:
+            var: fHighDiff
+            not: true
+            op: exists
+    hasFirstItemObj:
+      lenOf: items.0
+      pathTypes:
+        - object
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 0
+    firstItemDesc:
+      paths:
+        - items.0.description
+      pathTypes:
+        - string
+        - number
+        - bool
+      format: raw_scalar
+      steps:
+        - op: when
+          when:
+            var: hasFirstItemObj
+            op: exists
+        - op: plainField
+          maxChars: 1200
+    descMeta:
+      coalesceVars:
+        - firstItemDesc
+      sliceMax: 260
+    offerFlags:
+      paths:
+        - offerObjs
+      join: ","
+      eachVars:
+        pg1:
+          paths:
+            - _pEan
+            - _pEan[*]
+          pathTypes:
+            - string
+            - number
+          format: raw_scalar
+          join: |+
+            
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: (?m)^[\t ]+|[\t ]+$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: (?m)^(?:.{33,}|.*[^0-9 \-\n].*)$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: "[ -]"
+              to: ""
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: (?m)^([0-9]{8}|[0-9]{12,14})$
+        pg2:
+          paths:
+            - _pUpc
+            - _pUpc[*]
+          pathTypes:
+            - string
+            - number
+          format: raw_scalar
+          join: |+
+            
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: (?m)^[\t ]+|[\t ]+$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: (?m)^(?:.{33,}|.*[^0-9 \-\n].*)$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: "[ -]"
+              to: ""
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: (?m)^([0-9]{8}|[0-9]{12,14})$
+        pg3:
+          paths:
+            - _pGtin
+            - _pGtin[*]
+          pathTypes:
+            - string
+            - number
+          format: raw_scalar
+          join: |+
+            
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: (?m)^[\t ]+|[\t ]+$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: (?m)^(?:.{33,}|.*[^0-9 \-\n].*)$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: "[ -]"
+              to: ""
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: (?m)^([0-9]{8}|[0-9]{12,14})$
+        pTitle:
+          paths:
+            - _pTitle
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
+        parentOk:
+          coalesceVars:
+            - pTitle
+            - pg1
+            - pg2
+            - pg3
+            - reqUpc
+        m:
+          paths:
+            - merchant
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 100
+        flag:
+          literal: _
+          steps:
+            - op: when
+              when:
+                var: parentOk
+                op: exists
+            - op: when
+              when:
+                var: m
+                op: exists
+              then: M
+              else: _
+      each:
+        coalesceVars:
+          - flag
+    offerPrefixOnes:
+      coalesceVars:
+        - offerFlags
+      steps:
+        - op: replaceLiteral
+          from: ","
+          to: ""
+        - op: regex
+          mode: capture
+          group: 1
+          pattern: ^((?:_*M){15}|[M_]*)
+        - op: regex
+          mode: replace
+          pattern: "[M_]"
+          to: 1,
+        - op: trimSuffix
+          suffix: ","
+    offerPrefixJson:
+      template: "[{offerPrefixOnes}]"
+      whenVars:
+        - offerPrefixOnes
+    offersVisitedLimit:
+      coalesceVars:
+        - offerPrefixJson
+      steps:
+        - op: parseJson
+        - op: count
+    hasOffersVisited:
+      coalesceVars:
+        - offersVisitedLimit
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 0
+  emit:
+    titleTemplate: "{fTitle}"
+    descriptionVar: descMeta
+    authorVar: fBrand
+    bullets:
+      - label: GTIN
+        template: "`{fGtin}`"
+        whenVar: fGtin
+      - label: Brand
+        template: "{fBrand}"
+        whenVar: fBrand
+      - label: Model
+        template: "{fModel}"
+        whenVar: fModel
+      - label: Category
+        template: "{fCat}"
+        whenVar: fCat
+      - label: Recorded Price Range
+        template: ${fLow} - ${fHighDiff}
+        whenVar: fHighDiff
+      - label: Lowest Recorded Price
+        template: ${fLowOnly}
+        whenVar: fLowOnly
+    sections:
+      - arrayPath: itemObjs
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: rowOk
+        itemBlockTemplate: "{_none}"
+        itemVars:
+          _none:
+            literal: ""
+          g1:
+            paths:
+              - ean
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          g2:
+            paths:
+              - upc
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          g3:
+            paths:
+              - gtin
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          gField0:
+            coalesceVars:
+              - g1
+              - g2
+              - g3
+            steps:
+              - op: split
+                sep: |+
+                  
+                index: 0
+          gtin:
+            coalesceVars:
+              - gField0
+              - reqUpc
+          title:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          brand:
+            paths:
+              - brand
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 140
+          model:
+            paths:
+              - model
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 120
+          category:
+            paths:
+              - category
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 180
+          asin:
+            paths:
+              - asin
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 32
+          desc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 1200
+            sliceMax: 260
+          lp:
+            paths:
+              - lowest_recorded_price
+            pathTypes:
+              - number
+              - string
+            format: raw_scalar
+            steps:
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: trim
+              - op: trimPrefix
+                prefix: $
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: math
+                fn: round
+                decimals: 2
+          hp:
+            paths:
+              - highest_recorded_price
+            pathTypes:
+              - number
+              - string
+            format: raw_scalar
+            steps:
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: trim
+              - op: trimPrefix
+                prefix: $
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: math
+                fn: round
+                decimals: 2
+          rowOk:
+            coalesceVars:
+              - title
+              - gtin
+        recordFields:
+          title: "{title}"
+          gtin: "{gtin}"
+          brand: "{brand}"
+          model: "{model}"
+          category: "{category}"
+          asin: "{asin}"
+          description: "{desc}"
+          lowestPrice: "{lp}"
+          highestPrice: "{hp}"
+      - whenVar: hasOffersVisited
+        arrayPath: offerObjs
+        limitVar: offersVisitedLimit
+        limitAfterRequire: true
+        requireItemVar: parentOk
+        itemBlockTemplate: "{_none}"
+        collectLinkVars:
+          - offLink
+        itemVars:
+          _none:
+            literal: ""
+          pg1:
+            paths:
+              - _pEan
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          pg2:
+            paths:
+              - _pUpc
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          pg3:
+            paths:
+              - _pGtin
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          pTitle:
+            paths:
+              - _pTitle
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          parentOk:
+            coalesceVars:
+              - pTitle
+              - pg1
+              - pg2
+              - pg3
+              - reqUpc
+          offLink:
+            paths:
+              - link
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)(\?|#|$)
+                to: $1/$2
+            requireHttps: true
+      - heading: Description
+        textVar: firstItemDesc
+        whenVar: firstItemDesc
+      - heading: Merchant Offers
+        arrayPath: offerObjs
+        limit: 15
+        limitAfterRequire: true
+        requireItemVar: offerOk
+        itemVars:
+          pg1:
+            paths:
+              - _pEan
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          pg2:
+            paths:
+              - _pUpc
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          pg3:
+            paths:
+              - _pGtin
+            pathTypes:
+              - string
+              - number
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+            join: |+
+              
+          pTitle:
+            paths:
+              - _pTitle
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          parentOk:
+            coalesceVars:
+              - pTitle
+              - pg1
+              - pg2
+              - pg3
+              - reqUpc
+          merchant:
+            paths:
+              - merchant
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: when
+                when:
+                  var: parentOk
+                  op: exists
+              - op: plainField
+                maxChars: 100
+          offerOk:
+            coalesceVars:
+              - merchant
+          curRaw:
+            paths:
+              - currency
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 8
+          cur:
+            coalesceVars:
+              - curRaw
+            default: USD
+          pVal:
+            paths:
+              - price
+            pathTypes:
+              - number
+              - string
+            format: raw_scalar
+            steps:
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: trim
+              - op: trimPrefix
+                prefix: $
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: math
+                fn: round
+                decimals: 2
+          priceStr:
+            template: "{pVal} {cur}"
+            whenVars:
+              - pVal
+          cond:
+            paths:
+              - condition
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 48
+        columns:
+          - header: Merchant
+            template: "{merchant}"
+          - header: Price
+            template: "{priceStr}"
+            emptyValue: "-"
+          - header: Condition
+            template: "{cond}"
+            emptyValue: "-"
 routes:
   - match:
       hosts:
@@ -43,9 +1258,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/upcitemdb_json
-    justification: "Shared formatter across trial and paid keyed (/prod/v1/lookup) UPCitemdb routes; route[1] lacks keyless live fixture and validates mod-10 GTINs."
-
   - match:
       hosts:
         - api.upcitemdb.com
@@ -70,9 +1282,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/upcitemdb_json
-    justification: "Shared formatter across trial and paid keyed (/prod/v1/lookup) UPCitemdb routes; route[1] lacks keyless live fixture and validates mod-10 GTINs."
-
   - match:
       hosts:
         - api.barcodelookup.com
@@ -97,9 +1306,913 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/barcodelookup_json
-    justification: "Keyed API (BARCODELOOKUP_API_KEY) without committed live fixture; validates strict mod-10 GTIN check digits."
-
+    dslV2:
+      source:
+        kind: json
+      guard:
+        requireWhen:
+          - field: products
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+        requireVars:
+          - firstTuple
+        rejectStrictJsonError: true
+        rejectWhen:
+          - all:
+              - field: .
+                op: lenLte
+                num: 4
+              - any:
+                  - fields:
+                      - message
+                      - detail
+                      - Message
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                    op: matches
+                    value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
+      collections:
+        prodObjs:
+          arrayPath: products
+        validProds25:
+          arrayPath: products
+          filter:
+            any:
+              - var: reqBarcode
+                op: exists
+              - fields:
+                  - title
+                  - product_name
+                fieldTypes:
+                  - string
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+              - fields:
+                  - title
+                  - product_name
+                fieldTypes:
+                  - number
+                  - bool
+                op: exists
+              - field: barcode_number
+                op: truthy
+                fieldTypes:
+                  - string
+                  - number
+              - field: barcode_number
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+          limit: 25
+        storeObjs:
+          arrayPath: validProds25
+          unnest:
+            - childPath: stores
+              parentFields:
+                _stores: stores
+                _pTitle: title
+                _pProdName: product_name
+                _pBarcode: barcode_number
+          filter:
+            all:
+              - field: _stores
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+      vars:
+        reqP:
+          template: "{barcode}"
+        reqQ:
+          queryParams:
+            - barcode
+            - BARCODE
+            - upc
+            - UPC
+            - gtin
+            - GTIN
+        reqBarcode:
+          coalesceVars:
+            - reqP
+            - reqQ
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^(?:[0-9]{8}|[0-9]{12,14})$
+              else: ""
+        validTuples:
+          paths:
+            - prodObjs
+          join: |+
+            
+          eachVars:
+            g1:
+              paths:
+                - barcode_number
+                - barcode_number[*]
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              join: |+
+                
+              steps:
+                - op: trim
+                - op: regex
+                  mode: replace
+                  pattern: (?m)^[\t ]+|[\t ]+$
+                  to: ""
+                - op: regex
+                  mode: replace
+                  pattern: (?m)^(?:.{33,}|.*[^0-9 \-\n].*)$
+                  to: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: regex
+                  mode: capture
+                  group: 1
+                  pattern: (?m)^([0-9]{8}|[0-9]{12,14})$
+            gtin:
+              coalesceVars:
+                - g1
+                - reqBarcode
+            t1:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 240
+            t2:
+              paths:
+                - product_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 240
+            title:
+              coalesceVars:
+                - t1
+                - t2
+            b1:
+              paths:
+                - brand
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 140
+            b2:
+              paths:
+                - manufacturer
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 140
+            brand:
+              coalesceVars:
+                - b1
+                - b2
+            mpn:
+              paths:
+                - mpn
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 120
+            category:
+              paths:
+                - category
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 180
+            formats:
+              paths:
+                - barcode_formats
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 160
+            rowOk:
+              coalesceVars:
+                - title
+                - gtin
+          each:
+            template: 1	{title}	{gtin}	{formats}	{brand}	{mpn}	{category}
+            whenVars:
+              - rowOk
+        firstTuple:
+          coalesceVars:
+            - validTuples
+          steps:
+            - op: split
+              sep: |+
+                
+              index: 0
+        fTitleRaw:
+          coalesceVars:
+            - firstTuple
+          steps:
+            - op: split
+              sep: "\t"
+              index: 1
+        fTitle:
+          coalesceVars:
+            - fTitleRaw
+          default: Barcode Lookup Product
+        fGtin:
+          coalesceVars:
+            - firstTuple
+          steps:
+            - op: split
+              sep: "\t"
+              index: 2
+        fFormats:
+          coalesceVars:
+            - firstTuple
+          steps:
+            - op: split
+              sep: "\t"
+              index: 3
+        fBrand:
+          coalesceVars:
+            - firstTuple
+          steps:
+            - op: split
+              sep: "\t"
+              index: 4
+        fMpn:
+          coalesceVars:
+            - firstTuple
+          steps:
+            - op: split
+              sep: "\t"
+              index: 5
+        fMpnCode:
+          coalesceVars:
+            - fMpn
+          markdownFormatted: true
+          steps:
+            - op: regex
+              mode: replace
+              pattern: "`"
+              to: "'"
+            - op: regex
+              mode: replace
+              pattern: \|
+              to: "&#124;"
+        fCat:
+          coalesceVars:
+            - firstTuple
+          steps:
+            - op: split
+              sep: "\t"
+              index: 6
+        hasFirstProdObj:
+          lenOf: products.0
+          pathTypes:
+            - object
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        firstDesc:
+          paths:
+            - products.0.description
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: when
+              when:
+                var: hasFirstProdObj
+                op: exists
+            - op: plainField
+              maxChars: 1200
+        descMeta:
+          coalesceVars:
+            - firstDesc
+          sliceMax: 260
+        storeFlags:
+          paths:
+            - storeObjs
+          join: ","
+          eachVars:
+            pg1:
+              paths:
+                - _pBarcode
+                - _pBarcode[*]
+              pathTypes:
+                - string
+                - number
+              format: raw_scalar
+              join: |+
+                
+              steps:
+                - op: trim
+                - op: regex
+                  mode: replace
+                  pattern: (?m)^[\t ]+|[\t ]+$
+                  to: ""
+                - op: regex
+                  mode: replace
+                  pattern: (?m)^(?:.{33,}|.*[^0-9 \-\n].*)$
+                  to: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: regex
+                  mode: capture
+                  group: 1
+                  pattern: (?m)^([0-9]{8}|[0-9]{12,14})$
+            pt1:
+              paths:
+                - _pTitle
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 240
+            pt2:
+              paths:
+                - _pProdName
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 240
+            parentOk:
+              coalesceVars:
+                - pt1
+                - pt2
+                - pg1
+                - reqBarcode
+            s1:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: trim
+            s2:
+              paths:
+                - store_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: trim
+            sn:
+              coalesceVars:
+                - s1
+                - s2
+              steps:
+                - op: plainField
+                  maxChars: 100
+            flag:
+              literal: _
+              steps:
+                - op: when
+                  when:
+                    var: parentOk
+                    op: exists
+                - op: when
+                  when:
+                    var: sn
+                    op: exists
+                  then: M
+                  else: _
+          each:
+            coalesceVars:
+              - flag
+        storePrefixOnes:
+          coalesceVars:
+            - storeFlags
+          steps:
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^((?:_*M){15}|[M_]*)
+            - op: regex
+              mode: replace
+              pattern: "[M_]"
+              to: 1,
+            - op: trimSuffix
+              suffix: ","
+        storePrefixJson:
+          template: "[{storePrefixOnes}]"
+          whenVars:
+            - storePrefixOnes
+        storesVisitedLimit:
+          coalesceVars:
+            - storePrefixJson
+          steps:
+            - op: parseJson
+            - op: count
+        hasStoresVisited:
+          coalesceVars:
+            - storesVisitedLimit
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+      emit:
+        titleTemplate: "{fTitle}"
+        descriptionVar: descMeta
+        authorVar: fBrand
+        bullets:
+          - label: GTIN
+            template: "`{fGtin}`"
+            whenVar: fGtin
+          - label: Barcode Formats
+            template: "{fFormats}"
+            whenVar: fFormats
+          - label: Brand
+            template: "{fBrand}"
+            whenVar: fBrand
+          - label: MPN
+            template: "`{fMpnCode}`"
+            whenVar: fMpn
+          - label: Category
+            template: "{fCat}"
+            whenVar: fCat
+        sections:
+          - arrayPath: prodObjs
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: rowOk
+            itemBlockTemplate: "{_none}"
+            itemVars:
+              _none:
+                literal: ""
+              g1:
+                paths:
+                  - barcode_number
+                pathTypes:
+                  - string
+                  - number
+                  - array
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[0-9 -]{1,32}$
+                      else: ""
+                    - op: regex
+                      mode: replace
+                      pattern: "[ -]"
+                      to: ""
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                      else: ""
+                join: |+
+                  
+              gField0:
+                coalesceVars:
+                  - g1
+                steps:
+                  - op: split
+                    sep: |+
+                      
+                    index: 0
+              gtin:
+                coalesceVars:
+                  - gField0
+                  - reqBarcode
+              t1:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              t2:
+                paths:
+                  - product_name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              title:
+                coalesceVars:
+                  - t1
+                  - t2
+              b1:
+                paths:
+                  - brand
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              b2:
+                paths:
+                  - manufacturer
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              brand:
+                coalesceVars:
+                  - b1
+                  - b2
+              mpn:
+                paths:
+                  - mpn
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              model:
+                paths:
+                  - model
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              category:
+                paths:
+                  - category
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              formats:
+                paths:
+                  - barcode_formats
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              rowOk:
+                coalesceVars:
+                  - title
+                  - gtin
+            recordFields:
+              title: "{title}"
+              gtin: "{gtin}"
+              brand: "{brand}"
+              mpn: "{mpn}"
+              model: "{model}"
+              category: "{category}"
+              barcodeFormats: "{formats}"
+          - whenVar: hasStoresVisited
+            arrayPath: storeObjs
+            limitVar: storesVisitedLimit
+            limitAfterRequire: true
+            requireItemVar: parentOk
+            itemBlockTemplate: "{_none}"
+            collectLinkVars:
+              - stLink
+            itemVars:
+              _none:
+                literal: ""
+              pg1:
+                paths:
+                  - _pBarcode
+                pathTypes:
+                  - string
+                  - number
+                  - array
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[0-9 -]{1,32}$
+                      else: ""
+                    - op: regex
+                      mode: replace
+                      pattern: "[ -]"
+                      to: ""
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                      else: ""
+                join: |+
+                  
+              pt1:
+                paths:
+                  - _pTitle
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              pt2:
+                paths:
+                  - _pProdName
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              parentOk:
+                coalesceVars:
+                  - pt1
+                  - pt2
+                  - pg1
+                  - reqBarcode
+              stLink:
+                paths:
+                  - link
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)(\?|#|$)
+                    to: $1/$2
+                requireHttps: true
+          - heading: Description
+            textVar: firstDesc
+            whenVar: firstDesc
+          - heading: Store Pricing
+            arrayPath: storeObjs
+            limit: 15
+            limitAfterRequire: true
+            requireItemVar: storeOk
+            itemVars:
+              pg1:
+                paths:
+                  - _pBarcode
+                pathTypes:
+                  - string
+                  - number
+                  - array
+                each:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[0-9 -]{1,32}$
+                      else: ""
+                    - op: regex
+                      mode: replace
+                      pattern: "[ -]"
+                      to: ""
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                      else: ""
+                join: |+
+                  
+              pt1:
+                paths:
+                  - _pTitle
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              pt2:
+                paths:
+                  - _pProdName
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              parentOk:
+                coalesceVars:
+                  - pt1
+                  - pt2
+                  - pg1
+                  - reqBarcode
+              sn1:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: when
+                    when:
+                      var: parentOk
+                      op: exists
+                  - op: trim
+              sn2:
+                paths:
+                  - store_name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: when
+                    when:
+                      var: parentOk
+                      op: exists
+                  - op: trim
+              stName:
+                coalesceVars:
+                  - sn1
+                  - sn2
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              storeOk:
+                coalesceVars:
+                  - stName
+              c1:
+                paths:
+                  - currency
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: trim
+              c2:
+                paths:
+                  - currency_symbol
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: trim
+              cur:
+                coalesceVars:
+                  - c1
+                  - c2
+                steps:
+                  - op: plainField
+                    maxChars: 8
+              p1:
+                paths:
+                  - price
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: trim
+              p2:
+                paths:
+                  - store_price
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: trim
+              price:
+                coalesceVars:
+                  - p1
+                  - p2
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              priceCur:
+                template: "{price} {cur}"
+                whenAnyVars:
+                  - price
+                  - cur
+                steps:
+                  - op: trim
+            columns:
+              - header: Store
+                template: "{stName}"
+              - header: Price
+                template: "{priceCur}"
+                emptyValue: "-"
 htmlRoutes:
   - id: upcitemdb-barcodelookup
     match:
@@ -109,5 +2222,119 @@ htmlRoutes:
         - www.barcodelookup.com
         - barcodelookup.com
       exactSegments: false
-    uses: legacy/upcitemdb_barcodelookup_html
-    justification: "Key-gated barcode lookup HTML fallback requiring strict GS1 GTIN check-digit validation."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        extraNotFoundSubstrings: [ forbidden, upc not found, product not found, chemical not found ]
+        rejectAnyProbe: [ _incapsula_resource, incapsula incident id, cf-mitigated, /_fs-ch-, /__meb_verify, barcode lookup security verification, security check | fcc id, enable javascript and cookies to continue, __next_error__ ]
+        requireVars: [ _pageOk, _siteOk, title, _content ]
+      source:
+        kind: html
+        html:
+          tables:
+            cells: { css: table, headers: [ k, v, x ], hasHeader: false, maxRows: 60, maxCols: 3 }
+            offers: { css: table.list, headers: [ store, item, price, seen ], hasHeader: true, maxRows: 26, maxCols: 4 }
+          selectAll:
+            altNames: { css: ol.num li, maxItems: 10, fields: { text: { cssText: [ ":scope" ] } } }
+      collections:
+        codeRows: { arrayPath: cells, filter: { all: [ { field: k, op: matches, value: '(?i)gtin|upc|ean' } ] } }
+        brandRows: { arrayPath: cells, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)brand' }, { field: v, op: matches, value: '\S' } ] } }
+        modelRows: { arrayPath: cells, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)model' }, { field: v, op: matches, value: '\S' } ] } }
+        categoryRows: { arrayPath: cells, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)category' }, { field: v, op: matches, value: '\S' } ] } }
+      vars:
+        _badPath: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)error=(?:1|true)|/(?:404|not-found|maintenance|page-not-found)|/error\.(?:aspx|html?)(?:[?#]|$)' } ] }
+        # A page that hides itself from robots and shows almost no text is an interstitial.
+        _hidden: { metaKeys: [ robots ], steps: [ { op: regex, pattern: '(?i)noindex.*nofollow' } ] }
+        _bodyText: { whenVars: [ _hidden ], cssText: [ body ], steps: [ { op: regex, pattern: '(?s)^.{40}' } ] }
+        _blank: { whenVars: [ _hidden ], literal: "1", steps: [ { op: when, when: { var: _bodyText, op: truthy, not: true } } ] }
+        _pageOk: { literal: "1", steps: [ { op: when, when: { all: [ { var: _badPath, op: truthy, not: true }, { var: _blank, op: truthy, not: true } ] } } ] }
+        _siteUrl: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)^https?://[^/]*(?:upcitemdb\.com|barcodelookup\.com)' } ] }
+        _siteText: { regexExtract: { source: probe, pattern: '(?i)(upcitemdb|barcodelookup|detail-list|upc-a:)', group: 1 } }
+        _siteOk: { coalesceVars: [ _siteUrl, _siteText ] }
+        _genericTitles: { literal: "search\nlogin\nlog in\nsignin\nsign in\ngs1us\ngs1 us\nicecat\nupcitemdb\nbarcodelookup\nbarcode lookup\nenergystar\nenergy star\nprop65\nprop 65" }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        ogTitle: { metaKeys: [ og:title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        metaText: { metaKeys: [ og:description, description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        # UPCitemdb names the product in this line; its title is "UPC <code> - <name> | upcitemdb.com".
+        productLine: { cssText: [ p.detailtitle b ], steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ productLine, headingText, ogTitle, pageTitle ] }
+        gtin:
+          paths: [ codeRows ]
+          each: { paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+          limit: 1
+        brand: { paths: [ 'brandRows[0].v' ], steps: [ { op: plainField, maxChars: 180 } ] }
+        byline: { coalesceVars: [ brand ], steps: [ { op: plainField, maxChars: 160 } ] }
+        # Some entries repeat the barcode as the model number.
+        modelCode: { paths: [ 'modelRows[0].v' ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+        model: { paths: [ 'modelRows[0].v' ], steps: [ { op: plainField, maxChars: 180 }, { op: when, when: { any: [ { var: modelCode, op: truthy, not: true }, { var: modelCode, op: notEquals, valueVar: gtin } ] } } ] }
+        rowCategory: { paths: [ 'categoryRows[0].v' ], steps: [ { op: plainField, maxChars: 180 } ] }
+        trail: { cssText: [ ol.category li ], steps: [ { op: regex, mode: replace, pattern: ' *> *', to: " / " }, { op: plainField, maxChars: 180 } ] }
+        category: { coalesceVars: [ rowCategory, trail ] }
+        photo: { cssAttr: { selector: img.product, attr: src }, steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        summary: { coalesceVars: [ metaText ], steps: [ { op: plainField, maxChars: 260 } ] }
+        _rowCount: { lenOf: cells, steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }
+        _hasDetail:
+          paths: [ cells ]
+          each: { template: "1", whenVars: [ row ] }
+          eachVars:
+            key: { paths: [ k ], steps: [ { op: plainField, maxChars: 80 }, { op: regex, mode: replace, pattern: ':+$', to: "" } ] }
+            isCode: { coalesceVars: [ key ], steps: [ { op: regex, pattern: '(?i)gtin|upc|ean' } ] }
+            code: { whenVars: [ isCode ], paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+            plain: { paths: [ v ], steps: [ { op: when, when: { var: isCode, op: truthy, not: true } }, { op: plainField, maxChars: 180 } ] }
+            cell: { coalesceVars: [ code, plain ] }
+            row: { whenVars: [ key, cell ], literal: "1" }
+          limit: 1
+        descOnly: { coalesceVars: [ metaText ], steps: [ { op: when, when: { var: _hasDetail, op: truthy, not: true } } ] }
+        _content: { coalesceVars: [ _hasDetail, metaText ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: summary
+        authorVar: byline
+        linksVars: [ photo ]
+        bullets:
+          - { label: GTIN, template: "`{gtin}`", whenVar: gtin }
+          - { label: Brand, template: "{brand}", whenVar: brand }
+          - { label: Model, template: "{model}", whenVar: model }
+          - { label: Category, template: "{category}", whenVar: category }
+        sections:
+          - heading: Product Details
+            arrayPath: cells
+            limit: 20
+            requireItemVar: row
+            itemVars:
+              key: { paths: [ k ], steps: [ { op: plainField, maxChars: 80 }, { op: regex, mode: replace, pattern: ':+$', to: "" } ] }
+              isCode: { coalesceVars: [ key ], steps: [ { op: regex, pattern: '(?i)gtin|upc|ean' } ] }
+              code: { whenVars: [ isCode ], paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+              plain: { paths: [ v ], steps: [ { op: when, when: { var: isCode, op: truthy, not: true } }, { op: plainField, maxChars: 180 } ] }
+              cell: { coalesceVars: [ code, plain ] }
+              row: { whenVars: [ key, cell ], literal: "1" }
+            columns:
+              - { header: Field, template: "{key}" }
+              - { header: Value, template: "{cell}" }
+          - { heading: Description, textVar: descOnly, whenVar: descOnly }
+          - heading: Store Prices
+            arrayPath: offers
+            limit: 25
+            requireItemVar: cost
+            itemVars:
+              shop: { paths: [ store ], steps: [ { op: plainField, maxChars: 80 } ] }
+              listing: { paths: [ item ], steps: [ { op: plainField, maxChars: 180 } ] }
+              cost: { paths: [ price ], steps: [ { op: plainField, maxChars: 40 } ] }
+              when: { paths: [ seen ], steps: [ { op: plainField, maxChars: 40 } ] }
+            columns:
+              - { header: Store, template: "{shop}" }
+              - { header: Listing, template: "{listing}" }
+              - { header: Price, template: "{cost}" }
+              - { header: Last Updated, template: "{when}" }
+          - heading: Other Names
+            arrayPath: altNames
+            requireItemVar: alias
+            itemVars:
+              alias: { paths: [ text ], steps: [ { op: plainField, maxChars: 180 } ] }
+            columns:
+              - { header: Name, template: "{alias}" }
+        recordFields: { title: "{title}", gtin: "{gtin}", brand: "{brand}", model: "{model}", category: "{category}", image: "{photo}" }

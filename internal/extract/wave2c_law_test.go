@@ -66,7 +66,7 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 		allSlice = append(allSlice, *m)
 	}
 
-	if err := ValidateDeclarativeManifests(allSlice); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(allSlice); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 
@@ -100,7 +100,7 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 	}
 
 	// #64 pacer-case-locator upgraded to auth_mode: html (public pacer.uscourts.gov + login_wall on pcl/pacer.login)
-	if manifests["pacer-case-locator"].AuthMode != "html" || !manifests["pacer-case-locator"].StrictRobots || manifests["pacer-case-locator"].MinIntervalMs < 1500 || len(manifests["pacer-case-locator"].HTMLRoutes) == 0 || manifests["pacer-case-locator"].HTMLRoutes[0].EffectiveMode() != "pacer_case_locator_html" {
+	if manifests["pacer-case-locator"].AuthMode != "html" || !manifests["pacer-case-locator"].StrictRobots || manifests["pacer-case-locator"].MinIntervalMs < 1500 || len(manifests["pacer-case-locator"].HTMLRoutes) == 0 || manifests["pacer-case-locator"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("pacer-case-locator upgraded manifest mismatch: %+v", manifests["pacer-case-locator"])
 	}
 	if pacerHit := classify.ClassifyDetectOnly("https://ecf.nysd.uscourts.gov/cgi-bin/login.pl", ""); pacerHit.Matched {
@@ -125,9 +125,23 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 	if badEcfr, okBad := ResolveTwinOnManifest(manifests["ecfr"], "https://www.ecfr.gov/api/versioner/v1/full/2025-01-01/title-16.xml"); okBad || badEcfr != nil {
 		t.Fatalf("ecfr must never resolve disallowed full path, got %+v", badEcfr)
 	}
-	ecfrCur, okCur := ResolveTwinOnManifest(manifests["ecfr"], "https://www.ecfr.gov/current/title-16/chapter-II")
-	if !okCur || ecfrCur.FetchURL != "https://www.ecfr.gov/api/search/v1/results?query=title+16" {
-		t.Fatalf("ecfr current twin mismatch: ok=%v tm=%+v", okCur, ecfrCur)
+	// /current/ pages search the section, part or title the URL names, never the words "title 16".
+	const ecfrSearch = "https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D=16"
+	const ecfrTail = "&date=current&order=hierarchy&per_page=100"
+	for path, filter := range map[string]string{
+		"title-16":            "",
+		"title-16/chapter-II": "",
+		"title-16/chapter-II/subchapter-B/part-1512":                          "&hierarchy%5Bpart%5D=1512",
+		"title-16/part-1512/subpart-A":                                        "&hierarchy%5Bpart%5D=1512",
+		"title-16/chapter-II/subchapter-C/part-1512/subpart-A/section-1512.2": "&hierarchy%5Bsection%5D=1512.2",
+		"title-16/section-1512.2":                                             "&hierarchy%5Bsection%5D=1512.2",
+		"title-16/subpart-B":                                                  "",
+		"title-16/part-":                                                      "",
+	} {
+		tm, ok := ResolveTwinOnManifest(manifests["ecfr"], "https://www.ecfr.gov/current/"+path)
+		if want := ecfrSearch + filter + ecfrTail; !ok || tm.FetchURL != want {
+			t.Errorf("ecfr /current/%s: ok=%v tm=%+v, want %s", path, ok, tm, want)
+		}
 	}
 
 	// #68 state-legislatures routes
@@ -141,7 +155,7 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 	}
 
 	// #72 state-court-portals upgraded to auth_mode: html (www.txcourts.gov + research.txcourts.gov; never search.txcourts.gov)
-	if manifests["state-court-portals"].AuthMode != "html" || !manifests["state-court-portals"].StrictRobots || manifests["state-court-portals"].MinIntervalMs < 2000 || manifests["state-court-portals"].MaxConcurrent != 1 || len(manifests["state-court-portals"].HTMLRoutes) == 0 || manifests["state-court-portals"].HTMLRoutes[0].EffectiveMode() != "state_court_portals_html" {
+	if manifests["state-court-portals"].AuthMode != "html" || !manifests["state-court-portals"].StrictRobots || manifests["state-court-portals"].MinIntervalMs < 2000 || manifests["state-court-portals"].MaxConcurrent != 1 || len(manifests["state-court-portals"].HTMLRoutes) == 0 || manifests["state-court-portals"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("state-court-portals upgraded manifest mismatch: %+v", manifests["state-court-portals"])
 	}
 	if scHit := classify.ClassifyDetectOnly("https://research.txcourts.gov/CourtRecordsSearch/#!/home", ""); scHit.Matched {
@@ -217,11 +231,7 @@ func TestWave2cLawJSONExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("unexpected legiscan markdown: %s", lsBill.Markdown)
 	}
 
-	// #69 Municode JSON
-	mcDoc := mustDecode("municode_json", `{"NodeId":"15302","Title":"Title 12 - Vehicles and Traffic","OrdinanceNumber":"Ord. 2024-11","Content":"<p>Bicycle lane regulations.</p>","Docs":[{"NodeId":"15303","Title":"Chapter 12-2 Bicycles"}]}`, "https://api.municode.com/CodesContent?nodeId=15302")
-	if !strings.Contains(mcDoc.Markdown, "Vehicles and Traffic") || !strings.Contains(mcDoc.Markdown, "Bicycle lane regulations.") {
-		t.Fatalf("unexpected municode markdown: %s", mcDoc.Markdown)
-	}
+	// #69 Municode JSON is `dsl: 2` (covered by the batch-1 goldens).
 
 	// Negative JSON error payloads MUST return ("", false)
 	negatives := []struct {
@@ -235,8 +245,6 @@ func TestWave2cLawJSONExtractorsAndNegatives(t *testing.T) {
 		{"ecfr_api_json", `{"error":"Not Found"}`, "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-99.json"},
 		{"state_legislatures_json", `{"status":"ERROR","alert":{"message":"Invalid API key"}}`, "https://api.legiscan.com/?op=getBill&id=1"},
 		{"state_legislatures_json", `{"detail":"Must provide API Key as ?apikey or X-API-KEY"}`, "https://v3.openstates.org/jurisdictions"},
-		{"municode_json", `[]`, "https://api.municode.com/States"},
-		{"municode_json", `{}`, "https://api.municode.com/CodesContent"},
 	}
 	for _, tc := range negatives {
 		if got, ok := FormatWave2cLawJSONMode(tc.mode, []byte(tc.body), nil, tc.url); ok || got != "" {

@@ -1,0 +1,144 @@
+[
+  {
+    "fixture": "api-search-shows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "TVmaze Results",
+      "markdown": "# TVmaze Results\n\n| Name | ID | Date | Status |\n| --- | --- | --- | --- |\n| Under the Dome | 1 | 2013-06-24 | Ended |\n| Bio-Dome Chronicles | 412 | 2021-03-14 | Running |",
+      "links": [
+        "https://www.tvmaze.com/shows/1/under-the-dome",
+        "https://www.tvmaze.com/shows/412/bio-dome"
+      ],
+      "records": [
+        {
+          "id": "1",
+          "premiered": "2013-06-24",
+          "title": "Under the Dome",
+          "url": "https://www.tvmaze.com/shows/1/under-the-dome"
+        },
+        {
+          "id": "412",
+          "premiered": "2021-03-14",
+          "title": "Bio-Dome Chronicles",
+          "url": "https://www.tvmaze.com/shows/412/bio-dome"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-show-episodes.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Under the Dome",
+      "description": "An invisible force field descends upon a small town in Maine.",
+      "publishedTime": "2013-06-24",
+      "markdown": "# Under the Dome\n\n- **TVmaze ID**: 1\n- **Type**: Scripted\n- **Language**: English\n- **Status**: Ended\n- **Premiered / Airdate**: 2013-06-24\n- **Ended**: 2015-09-10\n- **Runtime**: 60 min\n- **Genres**: Drama, Science-Fiction, Thriller\n- **Rating**: 6.5\n- **Network**: CBS\n- **IMDb**: tt1553656\n\n## Summary\n\nAn invisible force field descends upon a small town in Maine.\n\n## Episodes\n\n| Episode | Title | Airdate |\n| --- | --- | --- |\n| S1E1 | Pilot | 2013-06-24 |\n| S1E2 | The Fire | 2013-07-01 |",
+      "links": [
+        "https://www.tvmaze.com/shows/1/under-the-dome"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Drama",
+            "Science-Fiction",
+            "Thriller"
+          ],
+          "id": "1",
+          "imdbId": "tt1553656",
+          "network": "CBS",
+          "premiered": "2013-06-24",
+          "status": "Ended",
+          "title": "Under the Dome",
+          "url": "https://www.tvmaze.com/shows/1/under-the-dome"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Under the Dome",
+      "description": "Under the Dome is the story of a small town that is suddenly and inexplicably sealed off from the rest of the world by an enormous transparent dome.",
+      "publishedTime": "2013-06-24",
+      "markdown": "# Under the Dome\n\n- **TVmaze ID**: 1\n- **Type**: Scripted\n- **Language**: English\n- **Status**: Ended\n- **Premiered / Airdate**: 2013-06-24\n- **Ended**: 2015-09-10\n- **Runtime**: 60 min\n- **Genres**: Drama, Science-Fiction, Thriller\n- **Rating**: 6.5\n- **Network**: CBS\n- **IMDb**: tt1553656\n\n## Summary\n\nUnder the Dome is the story of a small town that is suddenly and inexplicably sealed off from the rest of the world by an enormous transparent dome.\n\n## Episodes\n\n| Episode | Title | Airdate |\n| --- | --- | --- |\n| S1E1 | Pilot | 2013-06-24 |\n| S1E2 | The Fire | 2013-07-01 |",
+      "links": [
+        "https://www.tvmaze.com/shows/1/under-the-dome"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Drama",
+            "Science-Fiction",
+            "Thriller"
+          ],
+          "id": "1",
+          "imdbId": "tt1553656",
+          "network": "CBS",
+          "premiered": "2013-06-24",
+          "status": "Ended",
+          "title": "Under the Dome",
+          "url": "https://www.tvmaze.com/shows/1/under-the-dome"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Under the Dome",
+      "description": "Under the Dome is the story of a small town that is suddenly and inexplicably sealed off from the rest of the world by an enormous transparent dome. The town's inhabitants must deal with surviving the post-apocalyptic conditions while searching for answers abo",
+      "markdown": "# Under the Dome\n\n- **Info**: Show Info Network: CBS (2013 - 2015) Schedule: Thursdays at 22:00 (60 min) Status: Ended Show Type: Scripted Genres: DramaScience-FictionThriller Episodes ordered: 13 episodes Created by: Stephen King Official site: www.cbs.com 6.6 (338 votes)\n\n## Summary\n\nUnder the Dome is the story of a small town that is suddenly and inexplicably sealed off from the rest of the world by an enormous transparent dome. The town's inhabitants must deal with surviving the post-apocalyptic conditions while searching for answers about the dome, where it came from and if and when it will go away.",
+      "records": [
+        {
+          "title": "Under the Dome"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:empty-csr-shell",
+    "ok": false
+  }
+]

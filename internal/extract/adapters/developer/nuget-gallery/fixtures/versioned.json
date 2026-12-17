@@ -1,0 +1,13 @@
+{
+  "adapterId": "nuget-gallery",
+  "mode": "twin",
+  "inputUrl": "https://www.nuget.org/packages/Newtonsoft.Json/13.0.1",
+  "expectedFetchUrl": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/index.json",
+  "mockPayload": "{\"items\":[{\"@id\":\"https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/page/1.json\",\"count\":2,\"lower\":\"13.0.1\",\"upper\":\"13.0.3\",\"items\":[{\"catalogEntry\":{\"id\":\"Newtonsoft.Json\",\"version\":\"13.0.1\",\"description\":\"Json.NET 13.0.1 release\",\"authors\":[\"James Newton-King\"],\"licenseExpression\":\"MIT\",\"projectUrl\":\"https://www.newtonsoft.com/json\",\"published\":\"2021-03-22T20:10:00Z\",\"tags\":[\"json\",\"serialization\"],\"listed\":true,\"dependencyGroups\":[{\"targetFramework\":\".NETStandard2.0\",\"dependencies\":[{\"id\":\"Microsoft.CSharp\",\"range\":\"[4.7.0, )\"}]}]}},{\"catalogEntry\":{\"id\":\"Newtonsoft.Json\",\"version\":\"13.0.3\",\"description\":\"Json.NET 13.0.3 release\",\"authors\":[\"James Newton-King\"],\"licenseExpression\":\"MIT\",\"published\":\"2023-03-08T07:42:00Z\",\"listed\":true}}]}]}",
+  "expectTitleIncludes": "Newtonsoft.Json v13.0.1 (NuGet)",
+  "expectMarkdownIncludes": [
+    "dotnet add package Newtonsoft.Json --version 13.0.1",
+    ".NETStandard2.0",
+    "Microsoft.CSharp"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "adapterId": "slide-decks",
+  "mode": "html",
+  "inputUrl": "https://www.slideshare.net/slideshow/distributed-edge-caching-architecture/266100123",
+  "mockPayload": "<!doctype html><html><head><title>Distributed Edge Caching Architecture | SlideShare</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"slideshow\":{\"title\":\"Distributed Edge Caching Architecture\",\"description\":\"Practical patterns for tiered cache invalidation and request coalescing.\",\"username\":\"edgearchitect\",\"totalSlides\":18,\"createdAt\":\"2025-10-12T09:00:00Z\",\"canonicalUrl\":\"https://www.slideshare.net/slideshow/distributed-edge-caching-architecture/266100123\",\"transcript\":\"Slide 1: Distributed Edge Caching Architecture\\nSlide 2: Request Coalescing and Origin Shielding\"}}}}</script><main><h1>Distributed Edge Caching Architecture</h1></main></body></html>",
+  "expectTitleIncludes": "Distributed Edge Caching Architecture",
+  "expectMarkdownIncludes": [
+    "edgearchitect",
+    "## Transcript",
+    "**Slide 1**",
+    "Request Coalescing"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

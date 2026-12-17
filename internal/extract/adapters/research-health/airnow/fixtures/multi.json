@@ -1,0 +1,13 @@
+{
+  "adapterId": "airnow",
+  "mode": "twin",
+  "inputUrl": "https://www.airnowapi.org/aq/observation/latLong/current/?format=application%2Fjson&latitude=40.71&longitude=-74.01&distance=25",
+  "expectedFetchUrl": "https://www.airnowapi.org/aq/observation/latLong/current/?format=application%2Fjson&latitude=40.71&longitude=-74.01&distance=25",
+  "mockPayload": "[{\"DateObserved\":\"2026-11-28 \",\"HourObserved\":14,\"LocalTimeZone\":\"EST\",\"ReportingArea\":\"New York City Region\",\"StateCode\":\"NY\",\"Latitude\":40.7142,\"Longitude\":-74.0064,\"ParameterName\":\"O3\",\"AQI\":31,\"Category\":{\"Number\":1,\"Name\":\"Good\"}},{\"DateObserved\":\"2026-11-28 \",\"HourObserved\":14,\"LocalTimeZone\":\"EST\",\"ReportingArea\":\"New York City Region\",\"StateCode\":\"NY\",\"Latitude\":40.7142,\"Longitude\":-74.0064,\"ParameterName\":\"PM2.5\",\"AQI\":58,\"Category\":{\"Number\":2,\"Name\":\"Moderate\"}},{\"DateObserved\":\"2026-11-28 \",\"HourObserved\":14,\"LocalTimeZone\":\"EST\",\"ReportingArea\":\"New York City Region\",\"StateCode\":\"NY\",\"Latitude\":40.7142,\"Longitude\":-74.0064,\"ParameterName\":\"PM10\",\"AQI\":-1,\"Category\":{\"Number\":7,\"Name\":\"Unavailable\"}}]",
+  "expectTitleIncludes": "AirNow Air Quality",
+  "expectMarkdownIncludes": [
+    "O3",
+    "Moderate"
+  ],
+  "negativeCases": []
+}

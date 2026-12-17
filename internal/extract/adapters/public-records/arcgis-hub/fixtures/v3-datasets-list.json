@@ -1,0 +1,33 @@
+{
+  "adapterId": "arcgis-hub",
+  "mode": "twin",
+  "inputUrl": "https://opendata.dc.gov/api/v3/datasets?fields%5Bdatasets%5D=name%2Cdescription%2Cowner%2Cmodified%2Ccreated%2Curl%2CorgName%2CrecordCount%2ClicenseInfo%2Ctags%2ChubType&page%5Bsize%5D=4",
+  "mockPayload": "{\"data\":[{\"id\":\"ds-001\",\"type\":\"dataset\",\"attributes\":{\"name\":\"Street Trees\",\"owner\":\"UrbanForestry\",\"modified\":1767225600000,\"description\":\"Inventory of street trees.\",\"url\":\"https://opendata.dc.gov/datasets/ds-001\"}},{\"id\":\"ds-002\",\"type\":\"dataset\",\"title\":\"Bike Lanes\",\"orgName\":\"Transportation Office\",\"url\":\"/datasets/ds-002\",\"description\":\"<em>Protected</em> and painted lanes.\"},{\"id\":\"ds-003\",\"type\":\"dataset\",\"attributes\":{\"name\":\"\",\"title\":\"Snow Routes\",\"modified\":\"2026-02-02\"}},{\"id\":\"ds-004\",\"type\":\"dataset\",\"attributes\":{\"description\":\"no name or title\"}},{\"id\":\"ds-005\",\"type\":\"dataset\",\"attributes\":{\"name\":\"Bus Stops\",\"owner\":\"Transit\",\"url\":\"javascript:alert(1)\"}}],\"meta\":{\"stats\":{\"totalCount\":57,\"count\":5}}}",
+  "expectTitleIncludes": "ArcGIS Hub Datasets",
+  "expectMarkdownIncludes": [
+    "Street Trees",
+    "Bike Lanes",
+    "Snow Routes"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-data",
+      "status": 200,
+      "payload": "{\"data\":[],\"meta\":{\"stats\":{\"totalCount\":0}}}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-object-data",
+      "payload": "{\"data\":{}}"
+    },
+    {
+      "name": "untitled-items",
+      "payload": "{\"data\":[{\"id\":\"x\",\"attributes\":{\"owner\":\"A\"}}]}"
+    },
+    {
+      "name": "status-fail",
+      "payload": "{\"status\":\"fail\",\"message\":\"Invalid request\",\"data\":[{\"attributes\":{\"name\":\"X\"}}]}"
+    }
+  ]
+}

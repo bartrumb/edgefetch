@@ -276,7 +276,11 @@ func scanDSLV2VarLiteralsGo(sc *branchLiteralScannerGo, scope string, v dsl.VarS
 			return err
 		}
 	}
-	for si, st := range v.Steps {
+	return scanDSLV2StepsLiteralsGo(sc, scope, v.Steps)
+}
+
+func scanDSLV2StepsLiteralsGo(sc *branchLiteralScannerGo, scope string, steps []dsl.StepSpec) error {
+	for si, st := range steps {
 		stScope := fmt.Sprintf("%s.steps[%d]", scope, si)
 		for _, pair := range []struct{ k, val string }{
 			{".sep", st.Sep},
@@ -295,8 +299,17 @@ func scanDSLV2VarLiteralsGo(sc *branchLiteralScannerGo, scope string, v dsl.VarS
 				return err
 			}
 		}
+		for ai, arg := range st.Args {
+			if err := sc.scanTemplate(fmt.Sprintf("%s.args[%d]", stScope, ai), arg); err != nil {
+				return err
+			}
+		}
 		for _, mk := range sortedStringKeysGo(st.Map) {
-			if err := sc.scanLiteral(stScope+".map["+mk+"]", st.Map[mk]); err != nil {
+			if st.Op == "urlQuery" {
+				if err := sc.scanTemplate(stScope+".map["+mk+"]", st.Map[mk]); err != nil {
+					return err
+				}
+			} else if err := sc.scanLiteral(stScope+".map["+mk+"]", st.Map[mk]); err != nil {
 				return err
 			}
 		}
@@ -316,6 +329,30 @@ func scanDSLV2VarLiteralsGo(sc *branchLiteralScannerGo, scope string, v dsl.VarS
 		}
 		if st.Unit != nil {
 			if err := sc.scanLiteral(stScope+".unit.unit", st.Unit.Unit); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func scanDSLV2RecordTypesLiteralsGo(sc *branchLiteralScannerGo, scope string, rt map[string]dsl.RecordTypeSpec) error {
+	for _, rk := range sortedStringKeysGo(rt) {
+		ts := rt[rk]
+		rScope := scope + "." + rk
+		if err := sc.scanTemplate(rScope+".template", ts.Template); err != nil {
+			return err
+		}
+		if err := scanDSLV2StepsLiteralsGo(sc, rScope, ts.Steps); err != nil {
+			return err
+		}
+		for _, ivk := range sortedStringKeysGo(ts.ItemVars) {
+			if err := scanDSLV2VarLiteralsGo(sc, rScope+".itemVars."+ivk, ts.ItemVars[ivk]); err != nil {
+				return err
+			}
+		}
+		if len(ts.Fields) > 0 {
+			if err := scanDSLV2RecordTypesLiteralsGo(sc, rScope+".fields", ts.Fields); err != nil {
 				return err
 			}
 		}
@@ -370,6 +407,18 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 				return err
 			}
 		}
+		if tr := col.TupleRows; tr != nil {
+			tScope := scope + ".collections." + ck + ".tupleRows"
+			if err := sc.scanLiteral(tScope+".emptyHeaderFallback", tr.EmptyHeaderFallback); err != nil {
+				return err
+			}
+			if err := sc.scanLiteral(tScope+".defaultFirstHeader", tr.DefaultFirstHeader); err != nil {
+				return err
+			}
+			if err := sc.scanLiteral(tScope+".defaultHeaderFallback", tr.DefaultHeaderFallback); err != nil {
+				return err
+			}
+		}
 	}
 	for _, vk := range sortedStringKeysGo(spec.Vars) {
 		if err := scanDSLV2VarLiteralsGo(sc, scope+".vars."+vk, spec.Vars[vk]); err != nil {
@@ -379,6 +428,7 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 	em := spec.Emit
 	for _, pair := range []struct{ name, val string }{
 		{"titleTemplate", em.TitleTemplate},
+		{"headingTemplate", em.HeadingTemplate},
 		{"titleFallbackTemplate", em.TitleFallbackTemplate},
 		{"descriptionTemplate", em.DescriptionTemplate},
 		{"authorTemplate", em.AuthorTemplate},
@@ -481,6 +531,9 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 				return err
 			}
 		}
+		if err := scanDSLV2RecordTypesLiteralsGo(sc, sScope+".recordTypes", sec.RecordTypes); err != nil {
+			return err
+		}
 	}
 	for li, lt := range em.LinkTemplates {
 		if err := sc.scanTemplate(fmt.Sprintf("%s.emit.linkTemplates[%d]", scope, li), lt); err != nil {
@@ -491,6 +544,9 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 		if err := sc.scanTemplate(scope+".emit.recordFields."+rk, em.RecordFields[rk]); err != nil {
 			return err
 		}
+	}
+	if err := scanDSLV2RecordTypesLiteralsGo(sc, scope+".emit.recordTypes", em.RecordTypes); err != nil {
+		return err
 	}
 	if spec.Fallback != nil {
 		if err := validateDSLV2SpecTemplateLiteralsGo(manifestID, scope+".fallback", *spec.Fallback, depth+1); err != nil {
@@ -593,18 +649,30 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 			return err
 		}
 	}
-	if m.DSLV2 != nil && len(m.Routes) == 0 {
-		if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, "dslV2", *m.DSLV2, 0); err != nil {
+	if m.DSLV2 != nil && len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 {
+		if spec, err := m.DSLV2.Get(); err != nil {
+			return err
+		} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, "dslV2", *spec, 0); err != nil {
 			return err
 		}
 	}
+	var sharedChecked *dsl.LazySpec
 	for i, r := range m.Routes {
 		rScope := fmt.Sprintf("routes[%d]", i)
 		if err := validateDSL1ExtractLiteralsGo(m.ID, rScope+".extract", &r.Extract, 0); err != nil {
 			return err
 		}
+		if r.DSLV2 != nil && r.DSLV2 == m.DSLV2 {
+			// Routes that inherit the manifest's shared spec (P35) hold the same pointer: check it once.
+			if sharedChecked == r.DSLV2 {
+				continue
+			}
+			sharedChecked = r.DSLV2
+		}
 		if r.DSLV2 != nil {
-			if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, rScope+".dslV2", *r.DSLV2, 0); err != nil {
+			if spec, err := r.DSLV2.Get(); err != nil {
+				return err
+			} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, rScope+".dslV2", *spec, 0); err != nil {
 				return err
 			}
 		}
@@ -633,8 +701,16 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 		if err := validateDSL1ExtractLiteralsGo(m.ID, hrScope+".extract", hr.Extract, 0); err != nil {
 			return err
 		}
+		if hr.DSLV2 != nil && hr.DSLV2 == m.DSLV2 {
+			if sharedChecked == hr.DSLV2 {
+				continue
+			}
+			sharedChecked = hr.DSLV2
+		}
 		if hr.DSLV2 != nil {
-			if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, hrScope+".dslV2", *hr.DSLV2, 0); err != nil {
+			if spec, err := hr.DSLV2.Get(); err != nil {
+				return err
+			} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, hrScope+".dslV2", *spec, 0); err != nil {
 				return err
 			}
 		}

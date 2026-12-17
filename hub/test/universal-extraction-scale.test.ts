@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { PERF_SCALE } from './perf-budget';
 import test from 'node:test';
 import { discoverWordPressRestTwinUrlLinear, resolveGatsbyPageDataTwinUrl } from '../src/extractors/cms-twins';
 import {
@@ -11,7 +12,7 @@ import {
 import { extractUniversalSchemaOrg, inspectRawSchemaOrgJsonLdLinear } from '../src/extractors/schema-org';
 import { hasRawOrEncodedUnicodeTagLinear } from '../src/extractors/utils';
 import { queryHostGapRadar } from '../src/gap-radar';
-import hubWorker from '../src/index';
+import hubWorker from './helpers/worker-with-node';
 import { executeCatalogCall, resetCatalogStateForTests } from '../src/catalog';
 import { executeJobsCall, resetJobsCacheForTests, resolveAtsPreFetchSpec } from '../src/jobs';
 import { authorizeMcpRequest, createMemoryOAuthStore, sha256Base64Url } from '../src/oauth';
@@ -32,7 +33,7 @@ const htmlFragToMd = (frag: string, baseUrl?: string) => {
 };
 
 test('Tier 1A: Universal Schema.org JSON-LD extracts FAQPage, QAPage, DiscussionForumPosting, ItemList, Article, Event, SoftwareApplication & Dataset without false zeros', async () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 42);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 49);
 
   // 1. FAQPage hydrates thin shell directly without triggering browser auto-render
   const faqHtml = `<!doctype html><html><head><title>Pricing FAQ</title>
@@ -609,7 +610,7 @@ test('Tier 2: Framework State Hydrator v2 handles linear RSC, Nuxt 3 devalue cyc
   const rscAdvOut = extractNextRscFlightLinear(adversarialRsc, 'https://example.com', htmlFragToMd);
   const elapsedMs = performance.now() - t0;
   assert.equal(rscAdvOut, null);
-  assert.ok(elapsedMs < 80, `Linear RSC scanner took ${elapsedMs.toFixed(2)}ms on 1MiB unclosed string (expected < 80ms)`);
+  assert.ok(elapsedMs < 80 * PERF_SCALE, `Linear RSC scanner took ${elapsedMs.toFixed(2)}ms on 1MiB unclosed string (expected < 80ms)`);
 });
 
 test('Tier 3 (Phase 2): Hub distills Go CDP same-origin capturedJson[], drops cross-origin XHRs, and enforces checkPromptInjection', async () => {
@@ -1189,7 +1190,9 @@ test('Security Audit Regressions (HIGH-1..HIGH-4, MEDIUM-1..MEDIUM-3, LOW-1..LOW
   });
   assert.equal(rscShortKeysRes.status, 403, 'NEW-HIGH-1c: 4,500 short RSC keys must not exhaust escape-decoding budget');
 
-  // [ROUND3-HIGH-1] 2,000,000 backslashes + 'db40' and 400,000 '&amp;' + '#e00' MUST run in strictly linear O(N) time (< 40 ms)!
+  // [ROUND3-HIGH-1] 2,000,000 backslashes + 'db40' and 400,000 '&amp;' + '#e00' MUST run in strictly linear O(N) time (< 150 ms).
+  // The linear scan takes ~20-55 ms depending on the machine (53.6 ms seen on a CI runner). A quadratic or
+  // backtracking regression over 4M chars costs seconds, so 3x headroom still catches it without flaking.
   const backslashRun = `${'\\'.repeat(2_000_000)}db40_e001`;
   const ampRun = `${'&amp;'.repeat(400_000)}#not_tag`;
   const tTag0 = performance.now();
@@ -1200,8 +1203,8 @@ test('Security Audit Regressions (HIGH-1..HIGH-4, MEDIUM-1..MEDIUM-3, LOW-1..LOW
   assert.equal(hasRawOrEncodedUnicodeTagLinear('&amp;#xE0069;'), true);
   const tagElapsed = performance.now() - tTag0;
   assert.ok(
-    tagElapsed < 50,
-    `ROUND3-HIGH-1 regression: hasRawOrEncodedUnicodeTagLinear took ${tagElapsed.toFixed(2)}ms on 2M backslashes + 2M &amp; chars (expected < 50ms)`,
+    tagElapsed < 150,
+    `ROUND3-HIGH-1 regression: hasRawOrEncodedUnicodeTagLinear took ${tagElapsed.toFixed(2)}ms on 2M backslashes + 2M &amp; chars (expected < 150ms)`,
   );
 });
 

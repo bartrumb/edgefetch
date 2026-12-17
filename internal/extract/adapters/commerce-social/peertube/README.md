@@ -20,10 +20,10 @@ Upgrades PeerTube video permalinks (/w/{videoId} and /videos/watch/{videoId}) an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `peertube#twin-0` | `/api/v1/videos/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `peertube#twin-0` | `/api/v1/videos/{videoId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `peertube#twin-1` | `/api/v1/videos/{videoId}/captions` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `peertube#twin-2` | `/w/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `peertube#twin-3` | `/videos/watch/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `peertube#twin-2` | `/w/{videoId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `peertube#twin-3` | `/videos/watch/{videoId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `peertube` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

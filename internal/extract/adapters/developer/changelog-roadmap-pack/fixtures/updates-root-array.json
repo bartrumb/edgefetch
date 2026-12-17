@@ -1,0 +1,13 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "twin",
+  "inputUrl": "https://feedback.canny.io/updates.json",
+  "expectedFetchUrl": "https://feedback.canny.io/updates.json",
+  "mockPayload": "[{\"name\":\"Webhook Retry Policies\",\"status\":\"Shipped\",\"created\":\"21st November 2026, 22:02\"},{\"title\":\"Audit Log CSV Export\",\"category\":\"Enterprise\",\"publishedAt\":\"Modified on: Mon, 2 Nov, 2026 at 3:04 PM EST\"}]",
+  "expectTitleIncludes": "updates",
+  "expectMarkdownIncludes": [
+    "Webhook Retry Policies",
+    "Audit Log CSV Export",
+    "Shipped"
+  ]
+}

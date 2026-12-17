@@ -1,0 +1,14 @@
+{
+  "adapterId": "classic-forum-pack",
+  "mode": "html",
+  "inputUrl": "https://forum.doom9.org/showthread.php?t=190412",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Levels after a colour conversion - Doom9's Forum</title></head><body><table><tr><td class=\"navbar\"><strong>Levels after a colour conversion</strong></td></tr></table><h1 class=\"main-title\">Levels after a colour conversion</h1><div id=\"posts\"><table id=\"post2052901\" class=\"tborder\"><tr><td class=\"thead\"><a name=\"post2052901\"><img src=\"images/statusicon/post_old.gif\" alt=\"Old\"></a> 21st November 2026, 22:02</td><td class=\"thead\" align=\"right\">#<a href=\"showpost.php?p=2052901&amp;postcount=1\" id=\"postcount2052901\" name=\"1\"><strong>1</strong></a></td></tr><tr valign=\"top\"><td class=\"alt2\"><div id=\"postmenu_2052901\"><a class=\"bigusername\" href=\"member.php?u=71\">Iris Dunmore</a></div><div class=\"smallfont\">Registered User</div></td><td class=\"alt1\" id=\"td_post_2052901\"><div id=\"post_message_2052901\">The picture gets darker after the conversion.<br /><br />Which <a href=\"https://wiki.example.org/levels\">levels</a> should I keep?</div></td></tr></table><table id=\"post2052914\" class=\"tborder\"><tr><td class=\"thead\"><a name=\"post2052914\"><img src=\"images/statusicon/post_old.gif\" alt=\"Old\"></a> 22nd November 2026, 09:15</td><td class=\"thead\" align=\"right\">#<a href=\"showpost.php?p=2052914&amp;postcount=2\" id=\"postcount2052914\" name=\"2\"><strong>2</strong></a></td></tr><tr valign=\"top\"><td class=\"alt2\"><div id=\"postmenu_2052914\"><a class=\"bigusername\" href=\"member.php?u=72\">qua_rel</a></div><div class=\"smallfont\">Registered User</div></td><td class=\"alt1\" id=\"td_post_2052914\"><div id=\"post_message_2052914\"><div style=\"margin:20px\"><div class=\"smallfont\">Quote:</div><table cellpadding=\"6\"><tr><td class=\"alt2\"><div>Originally Posted by <strong>Iris Dunmore</strong></div><div style=\"font-style:italic\">Which levels should I keep?</div></td></tr></table></div>Keep the limited range until the last step.</div></td></tr></table></div></body></html>",
+  "expectTitleIncludes": "Levels after a colour conversion",
+  "expectMarkdownIncludes": [
+    "Iris Dunmore",
+    "22:02",
+    "Which [levels](https://wiki.example.org/levels) should I keep?",
+    "Reply 1",
+    "Keep the limited range until the last step."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "status-page-pack",
+  "mode": "twin",
+  "inputUrl": "https://demo.cachethq.io/api/v1/status",
+  "expectedFetchUrl": "https://demo.cachethq.io/api/v1/status",
+  "mockPayload": "{\"data\":{\"status\":\"Operational\",\"message\":\"All systems are operational\"}}",
+  "expectTitleIncludes": "status",
+  "expectMarkdownIncludes": [
+    "Operational",
+    "All systems are operational"
+  ]
+}

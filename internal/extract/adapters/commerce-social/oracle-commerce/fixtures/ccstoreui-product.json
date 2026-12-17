@@ -1,0 +1,20 @@
+{
+  "adapterId": "oracle-commerce",
+  "mode": "twin",
+  "inputUrl": "https://www.dollartree.com/ccstoreui/v1/products/805938",
+  "expectedFetchUrl": "https://www.dollartree.com/ccstoreui/v1/products/805938",
+  "mockPayload": "{\"id\":\"805938\",\"displayName\":\"Heavy-Duty Yard Waste Bags, 5-ct.\",\"brand\":\"Good Sense\",\"listPrice\":1.75,\"salePrice\":1.25,\"currencyCode\":\"USD\",\"longDescription\":\"<p>Tear-resistant 39-gallon lawn and leaf bags.</p>\",\"childSKUs\":[{\"repositoryId\":\"805938-A\",\"displayName\":\"39-Gallon 5-Pack\",\"salePrice\":1.25,\"listPrice\":1.75}]}",
+  "expectTitleIncludes": "Heavy-Duty Yard Waste Bags",
+  "expectMarkdownIncludes": [
+    "Good Sense",
+    "805938",
+    "USD 1.25"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Item unavailable.</p></body></html>"
+    }
+  ]
+}

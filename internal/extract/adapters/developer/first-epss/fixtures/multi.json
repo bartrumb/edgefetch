@@ -1,0 +1,13 @@
+{
+  "adapterId": "first-epss",
+  "mode": "twin",
+  "inputUrl": "https://api.first.org/data/v1/epss?cve=CVE-2099-0001,CVE-2099-0002,CVE-2099-0003",
+  "expectedFetchUrl": "https://api.first.org/data/v1/epss?cve=CVE-2099-0001,CVE-2099-0002,CVE-2099-0003",
+  "mockPayload": "{\"status\":\"OK\",\"status-code\":200,\"version\":\"1.0\",\"model_version\":\"v2099.01.01\",\"total\":5,\"offset\":0,\"limit\":3,\"data\":[{\"cve\":\"\",\"epss\":\"0.5\"},{\"cve\":\"cve-2099-0001\",\"epss\":\"0.000123450\",\"percentile\":\"0.051000000\"},{\"cve\":\"CVE-2099-0002\",\"epss\":0.25,\"percentile\":0.5,\"date\":\"2099-01-02T00:00:00+0000\"},{\"cve\":\"CVE-2099-0003\",\"percentile\":\"n/a\",\"date\":\"2099-01-03\"}]}",
+  "expectTitleIncludes": "FIRST EPSS",
+  "expectMarkdownIncludes": [
+    "CVE-2099-0001",
+    "0.25000 (25.00%)",
+    "Model Version"
+  ]
+}

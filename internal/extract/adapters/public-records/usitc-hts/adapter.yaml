@@ -3,14 +3,1582 @@
 id: usitc-hts
 name: USITC Harmonized Tariff Schedule
 category: public-records
-description: "Extracts U.S. Harmonized Tariff Schedule (HTS) tariff lines, duty rates, and Chapter 99 / Section 301 footnotes from hts.usitc.gov reststop JSON endpoints with SPA shell guards."
+description: Extracts U.S. Harmonized Tariff Schedule (HTS) tariff lines, duty rates, and Chapter 99 / Section 301 footnotes from hts.usitc.gov reststop JSON endpoints with SPA shell guards.
 domains:
   - hts.usitc.gov
 auth_mode: pub
 exampleUrls:
-  - "https://hts.usitc.gov/reststop/search?keyword=bicycle"
-  - "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"
-
+  - https://hts.usitc.gov/reststop/search?keyword=bicycle
+  - https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false
+dsl: 2
+dslV2:
+  defaults:
+    vars:
+      kw:
+        template: "{requestUrl}"
+        steps:
+          - op: regex
+            mode: capture
+            group: 1
+            pattern: ^[^?#]*\?(?:[^#]*&)?keyword=([^&#]*)
+          - op: urlDecode
+          - op: plainField
+            maxChars: 80
+      from:
+        template: "{requestUrl}"
+        steps:
+          - op: regex
+            mode: capture
+            group: 1
+            pattern: ^[^?#]*\?(?:[^#]*&)?from=([^&#]*)
+          - op: urlDecode
+          - op: plainField
+            maxChars: 32
+      to:
+        template: "{requestUrl}"
+        steps:
+          - op: regex
+            mode: capture
+            group: 1
+            pattern: ^[^?#]*\?(?:[^#]*&)?to=([^&#]*)
+          - op: urlDecode
+          - op: plainField
+            maxChars: 32
+      toDiff:
+        coalesceVars:
+          - to
+        steps:
+          - op: when
+            when:
+              op: notEquals
+              valueVar: from
+            else: ""
+      tKw:
+        template: "USITC HTS Search: {kw}"
+        whenVars:
+          - kw
+      tRange:
+        template: "USITC HTS Range: {from} to {toDiff}"
+        whenVars:
+          - from
+          - toDiff
+      tHead:
+        template: "USITC HTS Heading: {from}"
+        whenVars:
+          - from
+      title:
+        coalesceVars:
+          - tKw
+          - tRange
+          - tHead
+        default: USITC Harmonized Tariff Schedule
+      nItems:
+        lenOf: items
+    guard:
+      rejectStrictJsonError: true
+      rejectWhen:
+        - any:
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+        - any:
+            - field: status
+              op: matches
+              value: (?i)(?:(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$)|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+        - all:
+            - field: .
+              op: lenLte
+              num: 4
+            - any:
+                - field: message
+                  op: contains
+                  value: not found
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: unauthorized
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: invalid
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: forbidden
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: api key
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: access token
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: rate limit
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: does not exist
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: no http resource
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: notauthenticated
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: login required
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: authentication
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: missing
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: security parameters
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: message
+                  op: contains
+                  value: subscription key
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+        - all:
+            - field: .
+              op: lenLte
+              num: 4
+            - any:
+                - field: detail
+                  op: contains
+                  value: not found
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: unauthorized
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: invalid
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: forbidden
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: api key
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: access token
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: rate limit
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: does not exist
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: no http resource
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: notauthenticated
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: login required
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: authentication
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: missing
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: security parameters
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: contains
+                  value: subscription key
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+        - all:
+            - field: .
+              op: lenLte
+              num: 4
+            - any:
+                - field: Message
+                  op: contains
+                  value: not found
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: unauthorized
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: invalid
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: forbidden
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: api key
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: access token
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: rate limit
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: does not exist
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: no http resource
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: notauthenticated
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: login required
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: authentication
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: missing
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: security parameters
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: contains
+                  value: subscription key
+                  ignoreCase: true
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+    emit:
+      titleTemplate: "{title}"
+      bullets:
+        - label: Returned
+          template: "{_returned} of {_total} tariff lines"
+      sections:
+        - heading: Tariff Lines
+          arrayPath: items
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: keep
+          failIfEmptyRows: true
+          itemVars:
+            htsno:
+              paths:
+                - htsno
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 32
+            desc:
+              paths:
+                - description
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 240
+            keep:
+              coalesceVars:
+                - htsno
+                - desc
+            indent:
+              paths:
+                - indent
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 8
+            general:
+              paths:
+                - general
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 80
+            special:
+              paths:
+                - special
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 140
+            other:
+              paths:
+                - other
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 80
+            ad1:
+              paths:
+                - additionalDuties
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 120
+            ad2:
+              paths:
+                - addiitionalDuties
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 120
+            add:
+              coalesceVars:
+                - ad1
+                - ad2
+            units:
+              paths:
+                - units
+              each:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 24
+              join: |+
+                
+            fn:
+              paths:
+                - footnotes
+              each:
+                template: "{fCols}: {fVal}"
+                whenVars:
+                  - fCols
+                  - fVal
+                fallbackVar: fVal
+              eachVars:
+                fVal:
+                  paths:
+                    - value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                fCols:
+                  paths:
+                    - columns
+                  pathTypes:
+                    - array
+                  join: /
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                      to: /
+                    - op: regex
+                      mode: replace
+                      pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                      to: /
+                    - op: regex
+                      mode: replace
+                      pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                      to: /
+                    - op: regex
+                      mode: replace
+                      pattern: ^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$
+                      to: ""
+                    - op: plainField
+                      maxChars: 200
+              limit: 4
+              join: "; "
+            addPart:
+              template: "Additional: {add}"
+              whenVars:
+                - add
+            fnOrAdd:
+              coalesceVars:
+                - fn
+                - addPart
+            notes:
+              template: "{fn}; {addPart}"
+              whenVars:
+                - fn
+                - addPart
+              fallbackVar: fnOrAdd
+            cH:
+              coalesceVars:
+                - htsno
+              default: "-"
+              markdownFormatted: true
+            cD:
+              coalesceVars:
+                - desc
+              default: "-"
+              markdownFormatted: true
+            cG:
+              coalesceVars:
+                - general
+              default: "-"
+              markdownFormatted: true
+            cS:
+              coalesceVars:
+                - special
+              default: "-"
+              markdownFormatted: true
+            cO:
+              coalesceVars:
+                - other
+              default: "-"
+              markdownFormatted: true
+            cN:
+              coalesceVars:
+                - notes
+              default: "-"
+              markdownFormatted: true
+          columns:
+            - header: HTS No.
+              template: "{cH}"
+            - header: Description
+              template: "{cD}"
+            - header: General
+              template: "{cG}"
+            - header: Special
+              template: "{cS}"
+            - header: Other
+              template: "{cO}"
+            - header: Footnotes / Sec. 301
+              template: "{cN}"
+          keepEmptyRecordFields: true
+          recordFields:
+            source: usitc-hts
+            htsno: "{htsno}"
+            description: "{desc}"
+            indent: "{indent}"
+            units: "{units}"
+            general: "{general}"
+            special: "{special}"
+            other: "{other}"
+            footnotes: "{notes}"
+            additionalDuties: "{add}"
+          recordTypes:
+            indent:
+              type: string
+              omitEmpty: true
+            units:
+              type: array
+              sep: |+
+                
+              omitEmpty: true
+            general:
+              type: string
+              omitEmpty: true
+            special:
+              type: string
+              omitEmpty: true
+            other:
+              type: string
+              omitEmpty: true
+            footnotes:
+              type: string
+              omitEmpty: true
+            additionalDuties:
+              type: string
+              omitEmpty: true
+      pagination:
+        totalVar: nItems
+        cursorMode: offset
+  variants:
+    - when:
+        condition:
+          field: .
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: items
+        emit: {}
+    - when:
+        condition:
+          field: results
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        vars:
+          nItems:
+            lenOf: results
+        emit:
+          sections:
+            - heading: Tariff Lines
+              arrayPath: results
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: keep
+              failIfEmptyRows: true
+              itemVars:
+                htsno:
+                  paths:
+                    - htsno
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                desc:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                keep:
+                  coalesceVars:
+                    - htsno
+                    - desc
+                indent:
+                  paths:
+                    - indent
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 8
+                general:
+                  paths:
+                    - general
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                special:
+                  paths:
+                    - special
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                other:
+                  paths:
+                    - other
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                ad1:
+                  paths:
+                    - additionalDuties
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                ad2:
+                  paths:
+                    - addiitionalDuties
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                add:
+                  coalesceVars:
+                    - ad1
+                    - ad2
+                units:
+                  paths:
+                    - units
+                  each:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: plainField
+                        maxChars: 24
+                  join: |+
+                    
+                fn:
+                  paths:
+                    - footnotes
+                  each:
+                    template: "{fCols}: {fVal}"
+                    whenVars:
+                      - fCols
+                      - fVal
+                    fallbackVar: fVal
+                  eachVars:
+                    fVal:
+                      paths:
+                        - value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 160
+                    fCols:
+                      paths:
+                        - columns
+                      pathTypes:
+                        - array
+                      join: /
+                      steps:
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: ^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$
+                          to: ""
+                        - op: plainField
+                          maxChars: 200
+                  limit: 4
+                  join: "; "
+                addPart:
+                  template: "Additional: {add}"
+                  whenVars:
+                    - add
+                fnOrAdd:
+                  coalesceVars:
+                    - fn
+                    - addPart
+                notes:
+                  template: "{fn}; {addPart}"
+                  whenVars:
+                    - fn
+                    - addPart
+                  fallbackVar: fnOrAdd
+                cH:
+                  coalesceVars:
+                    - htsno
+                  default: "-"
+                  markdownFormatted: true
+                cD:
+                  coalesceVars:
+                    - desc
+                  default: "-"
+                  markdownFormatted: true
+                cG:
+                  coalesceVars:
+                    - general
+                  default: "-"
+                  markdownFormatted: true
+                cS:
+                  coalesceVars:
+                    - special
+                  default: "-"
+                  markdownFormatted: true
+                cO:
+                  coalesceVars:
+                    - other
+                  default: "-"
+                  markdownFormatted: true
+                cN:
+                  coalesceVars:
+                    - notes
+                  default: "-"
+                  markdownFormatted: true
+              columns:
+                - header: HTS No.
+                  template: "{cH}"
+                - header: Description
+                  template: "{cD}"
+                - header: General
+                  template: "{cG}"
+                - header: Special
+                  template: "{cS}"
+                - header: Other
+                  template: "{cO}"
+                - header: Footnotes / Sec. 301
+                  template: "{cN}"
+              keepEmptyRecordFields: true
+              recordFields:
+                source: usitc-hts
+                htsno: "{htsno}"
+                description: "{desc}"
+                indent: "{indent}"
+                units: "{units}"
+                general: "{general}"
+                special: "{special}"
+                other: "{other}"
+                footnotes: "{notes}"
+                additionalDuties: "{add}"
+              recordTypes:
+                indent:
+                  type: string
+                  omitEmpty: true
+                units:
+                  type: array
+                  sep: |+
+                    
+                  omitEmpty: true
+                general:
+                  type: string
+                  omitEmpty: true
+                special:
+                  type: string
+                  omitEmpty: true
+                other:
+                  type: string
+                  omitEmpty: true
+                footnotes:
+                  type: string
+                  omitEmpty: true
+                additionalDuties:
+                  type: string
+                  omitEmpty: true
+        source:
+          kind: json
+    - when:
+        condition:
+          field: items
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        emit: {}
+        source:
+          kind: json
+    - when:
+        condition:
+          field: hts
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        vars:
+          nItems:
+            lenOf: hts
+        emit:
+          sections:
+            - heading: Tariff Lines
+              arrayPath: hts
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: keep
+              failIfEmptyRows: true
+              itemVars:
+                htsno:
+                  paths:
+                    - htsno
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                desc:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                keep:
+                  coalesceVars:
+                    - htsno
+                    - desc
+                indent:
+                  paths:
+                    - indent
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 8
+                general:
+                  paths:
+                    - general
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                special:
+                  paths:
+                    - special
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                other:
+                  paths:
+                    - other
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                ad1:
+                  paths:
+                    - additionalDuties
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                ad2:
+                  paths:
+                    - addiitionalDuties
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                add:
+                  coalesceVars:
+                    - ad1
+                    - ad2
+                units:
+                  paths:
+                    - units
+                  each:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: plainField
+                        maxChars: 24
+                  join: |+
+                    
+                fn:
+                  paths:
+                    - footnotes
+                  each:
+                    template: "{fCols}: {fVal}"
+                    whenVars:
+                      - fCols
+                      - fVal
+                    fallbackVar: fVal
+                  eachVars:
+                    fVal:
+                      paths:
+                        - value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 160
+                    fCols:
+                      paths:
+                        - columns
+                      pathTypes:
+                        - array
+                      join: /
+                      steps:
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: ^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$
+                          to: ""
+                        - op: plainField
+                          maxChars: 200
+                  limit: 4
+                  join: "; "
+                addPart:
+                  template: "Additional: {add}"
+                  whenVars:
+                    - add
+                fnOrAdd:
+                  coalesceVars:
+                    - fn
+                    - addPart
+                notes:
+                  template: "{fn}; {addPart}"
+                  whenVars:
+                    - fn
+                    - addPart
+                  fallbackVar: fnOrAdd
+                cH:
+                  coalesceVars:
+                    - htsno
+                  default: "-"
+                  markdownFormatted: true
+                cD:
+                  coalesceVars:
+                    - desc
+                  default: "-"
+                  markdownFormatted: true
+                cG:
+                  coalesceVars:
+                    - general
+                  default: "-"
+                  markdownFormatted: true
+                cS:
+                  coalesceVars:
+                    - special
+                  default: "-"
+                  markdownFormatted: true
+                cO:
+                  coalesceVars:
+                    - other
+                  default: "-"
+                  markdownFormatted: true
+                cN:
+                  coalesceVars:
+                    - notes
+                  default: "-"
+                  markdownFormatted: true
+              columns:
+                - header: HTS No.
+                  template: "{cH}"
+                - header: Description
+                  template: "{cD}"
+                - header: General
+                  template: "{cG}"
+                - header: Special
+                  template: "{cS}"
+                - header: Other
+                  template: "{cO}"
+                - header: Footnotes / Sec. 301
+                  template: "{cN}"
+              keepEmptyRecordFields: true
+              recordFields:
+                source: usitc-hts
+                htsno: "{htsno}"
+                description: "{desc}"
+                indent: "{indent}"
+                units: "{units}"
+                general: "{general}"
+                special: "{special}"
+                other: "{other}"
+                footnotes: "{notes}"
+                additionalDuties: "{add}"
+              recordTypes:
+                indent:
+                  type: string
+                  omitEmpty: true
+                units:
+                  type: array
+                  sep: |+
+                    
+                  omitEmpty: true
+                general:
+                  type: string
+                  omitEmpty: true
+                special:
+                  type: string
+                  omitEmpty: true
+                other:
+                  type: string
+                  omitEmpty: true
+                footnotes:
+                  type: string
+                  omitEmpty: true
+                additionalDuties:
+                  type: string
+                  omitEmpty: true
+        source:
+          kind: json
+    - when:
+        condition:
+          field: data
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        vars:
+          nItems:
+            lenOf: data
+        emit:
+          sections:
+            - heading: Tariff Lines
+              arrayPath: data
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: keep
+              failIfEmptyRows: true
+              itemVars:
+                htsno:
+                  paths:
+                    - htsno
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                desc:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                keep:
+                  coalesceVars:
+                    - htsno
+                    - desc
+                indent:
+                  paths:
+                    - indent
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 8
+                general:
+                  paths:
+                    - general
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                special:
+                  paths:
+                    - special
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                other:
+                  paths:
+                    - other
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                ad1:
+                  paths:
+                    - additionalDuties
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                ad2:
+                  paths:
+                    - addiitionalDuties
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                add:
+                  coalesceVars:
+                    - ad1
+                    - ad2
+                units:
+                  paths:
+                    - units
+                  each:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: plainField
+                        maxChars: 24
+                  join: |+
+                    
+                fn:
+                  paths:
+                    - footnotes
+                  each:
+                    template: "{fCols}: {fVal}"
+                    whenVars:
+                      - fCols
+                      - fVal
+                    fallbackVar: fVal
+                  eachVars:
+                    fVal:
+                      paths:
+                        - value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 160
+                    fCols:
+                      paths:
+                        - columns
+                      pathTypes:
+                        - array
+                      join: /
+                      steps:
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: /[\s\x{85}\x{A0}\p{Z}]*/
+                          to: /
+                        - op: regex
+                          mode: replace
+                          pattern: ^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$
+                          to: ""
+                        - op: plainField
+                          maxChars: 200
+                  limit: 4
+                  join: "; "
+                addPart:
+                  template: "Additional: {add}"
+                  whenVars:
+                    - add
+                fnOrAdd:
+                  coalesceVars:
+                    - fn
+                    - addPart
+                notes:
+                  template: "{fn}; {addPart}"
+                  whenVars:
+                    - fn
+                    - addPart
+                  fallbackVar: fnOrAdd
+                cH:
+                  coalesceVars:
+                    - htsno
+                  default: "-"
+                  markdownFormatted: true
+                cD:
+                  coalesceVars:
+                    - desc
+                  default: "-"
+                  markdownFormatted: true
+                cG:
+                  coalesceVars:
+                    - general
+                  default: "-"
+                  markdownFormatted: true
+                cS:
+                  coalesceVars:
+                    - special
+                  default: "-"
+                  markdownFormatted: true
+                cO:
+                  coalesceVars:
+                    - other
+                  default: "-"
+                  markdownFormatted: true
+                cN:
+                  coalesceVars:
+                    - notes
+                  default: "-"
+                  markdownFormatted: true
+              columns:
+                - header: HTS No.
+                  template: "{cH}"
+                - header: Description
+                  template: "{cD}"
+                - header: General
+                  template: "{cG}"
+                - header: Special
+                  template: "{cS}"
+                - header: Other
+                  template: "{cO}"
+                - header: Footnotes / Sec. 301
+                  template: "{cN}"
+              keepEmptyRecordFields: true
+              recordFields:
+                source: usitc-hts
+                htsno: "{htsno}"
+                description: "{desc}"
+                indent: "{indent}"
+                units: "{units}"
+                general: "{general}"
+                special: "{special}"
+                other: "{other}"
+                footnotes: "{notes}"
+                additionalDuties: "{add}"
+              recordTypes:
+                indent:
+                  type: string
+                  omitEmpty: true
+                units:
+                  type: array
+                  sep: |+
+                    
+                  omitEmpty: true
+                general:
+                  type: string
+                  omitEmpty: true
+                special:
+                  type: string
+                  omitEmpty: true
+                other:
+                  type: string
+                  omitEmpty: true
+                footnotes:
+                  type: string
+                  omitEmpty: true
+                additionalDuties:
+                  type: string
+                  omitEmpty: true
+        source:
+          kind: json
 routes:
   - match:
       hosts:
@@ -28,9 +1596,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/usitc_hts_json
-    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
-
   - match:
       hosts:
         - hts.usitc.gov
@@ -58,9 +1623,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/usitc_hts_json
-    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
-
   - match:
       hosts:
         - hts.usitc.gov
@@ -74,14 +1636,288 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/usitc_hts_json
-    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
-
 htmlRoutes:
   - id: usitc-hts
     match:
       hosts:
         - hts.usitc.gov
       exactSegments: false
-    uses: legacy/usitc_hts_html
-    justification: Twin-primary adapter (default.json tests USITC HTS REST JSON twin); HTML tariff table fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - missing_key.html
+          - security parameters are missing
+          - missing subscription key
+          - invalid subscription key
+          - <hts-root></hts-root>
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - ruling not found
+          - invalid key
+        genericTitles:
+          - search
+          - menu
+          - navigation
+          - harmonized tariff schedule
+          - customs rulings online search system (cross)
+          - usa trade online
+        requireVars:
+          - pfOk
+          - urlChk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+          selectAll:
+            pMain:
+              css: main p, article p, .field--name-body p
+              maxItems: 16
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p
+              maxItems: 16
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      collections:
+        cMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 8
+        cAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 8
+        paraRows:
+          arrayPaths:
+            - cMain
+            - cAll
+          limit: 8
+        nonEmptyGrid:
+          arrayPath: grid
+          filter:
+            all:
+              - fields:
+                  - col0
+                  - col1
+                  - col2
+                  - col3
+                  - col4
+                  - col5
+                op: truthy
+          limit: 26
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                ignoreCase: true
+                not: true
+                value: missing_key.html
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: hts\.usitc\.gov
+              then: "1"
+              else: ""
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(hts\.usitc\.gov|harmonized tariff schedule|hts-root)
+        pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tTag:
+          cssText:
+            - title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tFallback:
+          literal: USITC Harmonized Tariff Schedule
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+            - tTag
+            - tFallback
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - "406"
+                - forbidden
+                - ruling not found
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                not: true
+                value: invalid key
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+            - dc.description
+          trim: true
+          sliceMax: 600
+        paras:
+          format: plain_text
+          paths:
+            - paraRows
+          each:
+            paths:
+              - text
+            trim: true
+            sliceMax: 800
+          join: |+
+            
+
+        rowCount:
+          lenOf: nonEmptyGrid
+          steps:
+            - op: math
+              fn: sub
+              args:
+                - .
+                - "1"
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        hasContent:
+          coalesceVars:
+            - rowCount
+            - paras
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        sections:
+          - heading: Tariff Schedule
+            arrayPath: grid
+            whenVar: rowCount
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              emptyValue: ""
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - textVar: paras
+            whenVar: paras
+        linksVars:
+          - pageUrl
+        recordFields:
+          source: usitc-hts
+          title: "{title}"
+          url: "{requestUrl}"
+          rowCount: "{rowCount}"
+        recordTypes:
+          rowCount:
+            type: int
+        pagination:
+          totalVar: one
+          returnedVar: one

@@ -10,7 +10,7 @@ import (
 // PackSigningKey defines a trusted Ed25519 public key entry in the adapter pack key ring.
 //
 // IMPORTANT: `internal/extract` MUST remain 100% free of Go stdlib `crypto/*` imports so
-// `cmd/edgefetch-wasm` (`GOOS=wasip1 GOARCH=wasm`) stays within its <= 12.00 MiB linear memory budget.
+// `cmd/edgefetch-wasm` (`GOOS=wasip1 GOARCH=wasm`) stays within its <= 16.00 MiB linear memory budget.
 // Actual Ed25519 signature verification runs in `internal/packverify` (native Go) and WebCrypto (`hub/src/`).
 type PackSigningKey struct {
 	Kid                string `json:"kid"`

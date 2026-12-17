@@ -256,6 +256,26 @@ func TestWasmPostExtractHTMLRawPairMatchesJSON(t *testing.T) {
 	}
 }
 
+func TestWasmAdapterDiagnosticsAreOptIn(t *testing.T) {
+	call := func(extra string) string {
+		const html = "<h1>T</h1><p>redesigned page</p>"
+		meta := `{"op":"post_extract_html","meta":{"baseUrl":"https://pubmed.ncbi.nlm.nih.gov/123/","htmlByteLen":` + strconv.Itoa(len(html)) + `}` + extra + `}`
+		_ = efInPtr(uint32(len(meta) + len(html)))
+		copy(wasmInBuf, meta)
+		copy(wasmInBuf[len(meta):], html)
+		return string(wasmOutBuf[:efCallRaw(uint32(len(meta)), uint32(len(meta)+len(html)))])
+	}
+	if out := call(""); strings.Contains(out, "adapterDiagnostics") {
+		t.Fatalf("diagnostics must be off by default, got %s", out)
+	}
+	if out := call(`,"diagnostics":true`); !strings.Contains(out, `"outcome":"generic_fallback"`) {
+		t.Fatalf("want a generic_fallback entry, got %s", out)
+	}
+	if out := call(""); strings.Contains(out, "adapterDiagnostics") {
+		t.Fatalf("one call must not turn diagnostics on for the next, got %s", out)
+	}
+}
+
 func TestWasip1DepsExcludeStdlibCrypto(t *testing.T) {
 	if runtime.GOOS == "wasip1" {
 		t.Skip("go toolchain subprocess not available inside wasip1")

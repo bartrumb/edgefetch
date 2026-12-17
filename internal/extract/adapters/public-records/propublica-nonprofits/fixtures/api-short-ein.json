@@ -1,0 +1,25 @@
+{
+  "adapterId": "propublica-nonprofits",
+  "mode": "twin",
+  "inputUrl": "https://projects.propublica.org/nonprofits/api/v2/organizations/12345678.json",
+  "expectedFetchUrl": "https://projects.propublica.org/nonprofits/api/v2/organizations/12345678.json",
+  "mockPayload": "{\"organization\":{\"ein\":\"12345678\",\"name\":\"Tiny Org\",\"city\":\"Austin\"},\"filings_with_data\":[]}",
+  "expectTitleIncludes": "Tiny Org",
+  "expectMarkdownIncludes": [
+    "12345678"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-org",
+      "payload": "{\"organization\":{}}"
+    },
+    {
+      "name": "no-name",
+      "payload": "{\"organization\":{\"ein\":12345678}}"
+    },
+    {
+      "name": "canonical",
+      "payload": "{\"id\":\"pp-1\",\"title\":\"Canonical Nonprofit\",\"summary\":\"\",\"updatedAt\":\"not a date\"}"
+    }
+  ]
+}

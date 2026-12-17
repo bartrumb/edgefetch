@@ -1,4 +1,5 @@
 import prodWorker, { AgentHubDO as ProdAgentHubDO, CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
+import { envWithNode } from './helpers/worker-with-node.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, pruneExpiredFetchHistory, writeJobManifestToR2 } from '../src/ingest.ts';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/map-crawl.ts';
 import { deriveMarkdownDocument } from '../src/scrape.ts';
@@ -472,6 +473,8 @@ export default {
         ftsHitCount: ftsHits.results.length,
       });
     }
-    return (prodWorker as { fetch(req: Request, e: unknown, c?: unknown): Promise<Response> }).fetch(request, env, ctx);
+    // TEST_NODE=1 connects a test node that answers fetches; without it the hub has no node.
+    const hubEnv = env.TEST_NODE === '1' ? envWithNode(env) : env;
+    return (prodWorker as { fetch(req: Request, e: unknown, c?: unknown): Promise<Response> }).fetch(request, hubEnv, ctx);
   },
 };

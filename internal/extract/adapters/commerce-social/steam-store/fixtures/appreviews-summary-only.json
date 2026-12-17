@@ -1,0 +1,12 @@
+{
+  "adapterId": "steam-store",
+  "mode": "twin",
+  "inputUrl": "https://store.steampowered.com/appreviews/440?json=1&num_per_page=0&language=all",
+  "expectedFetchUrl": "https://store.steampowered.com/appreviews/440?json=1&num_per_page=0&language=all",
+  "mockPayload": "{\"success\": 1, \"query_summary\": {\"review_score_desc\": \"Very Positive\", \"total_negative\": 12}, \"reviews\": [7, \"x\"]}",
+  "expectTitleIncludes": "Steam App Reviews",
+  "expectMarkdownIncludes": [
+    "- **Summary**: Very Positive",
+    "- **Positive / Negative**: 0 / 12 (Total: 0)"
+  ]
+}

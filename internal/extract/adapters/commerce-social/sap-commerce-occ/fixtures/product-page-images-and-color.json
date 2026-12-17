@@ -1,0 +1,29 @@
+{
+  "adapterId": "sap-commerce-occ",
+  "mode": "html",
+  "inputUrl": "https://www.kay.com/link-bracelet/p/V-238867701",
+  "mockPayload": "<!doctype html><html><head><title>Link Bracelet | KAY</title><meta name=\"occ-backend-base-url\" content=\"https://api.kay.com\"><script type=\"application/ld+json\">[{\"@context\": \"https://schema.org/\", \"@type\": \"Product\", \"name\": \"Large & Small Link Bracelet 8&quot;\", \"description\": \"Bezel-look links in sterling silver.\", \"image\": [\"/productimages/processed/V-238867701_0_800.jpg?pristine=true\", \"/productimages/processed/V-238867701_1_800.jpg?pristine=true\"], \"offers\": {\"@type\": \"Offer\", \"price\": \"199.99\", \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/InStock\"}, \"productID\": \"V-238867701\", \"sku\": \"238867701\", \"mpn\": \"238867701\", \"brand\": {\"@type\": \"Brand\", \"name\": \"kay\"}, \"color\": \"White\"}]</script></head><body><cx-storefront><h1>Link Bracelet</h1></cx-storefront></body></html>",
+  "expectTitleIncludes": "Link Bracelet",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `238867701`",
+    "- **Availability**: In Stock",
+    "- **Color**: White"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

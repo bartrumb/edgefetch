@@ -1,0 +1,28 @@
+{
+  "adapterId": "prestashop",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/grills/3364-kettle-grill.html",
+  "mockPayload": "<!doctype html><html><head><title>Rack</title><script>prestashop.urls</script></head><body><div id=\"product-details\" data-product=\"{&quot;name&quot;: &quot;Rack&quot;, &quot;id&quot;: 4, &quot;quantity&quot;: 0, &quot;availability&quot;: &quot;AVAILABLE&quot;, &quot;currency&quot;: &quot;usd&quot;, &quot;price_amount&quot;: 5}\"></div></body></html>",
+  "expectTitleIncludes": "Rack",
+  "expectMarkdownIncludes": [
+    "- **Price**: USD 5.00",
+    "- **Availability**: In Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

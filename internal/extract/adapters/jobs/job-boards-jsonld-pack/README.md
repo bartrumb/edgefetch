@@ -5,7 +5,7 @@ Extracts JobPosting JSON-LD from CareerArc, Nexxt, Reed.co.uk, and Alljobs posti
 
 - **ID:** `job-boards-jsonld-pack`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `www.careerarc.com`, `careerarc.com`, `www.nexxt.com`, `nexxt.com`, `www.reed.co.uk`, `reed.co.uk`, `www.alljobs.co.il`, `alljobs.co.il`
 
@@ -20,11 +20,13 @@ Extracts JobPosting JSON-LD from CareerArc, Nexxt, Reed.co.uk, and Alljobs posti
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `job-boards-jsonld-pack` | hosts: `www.careerarc.com, careerarc.com, www.nexxt.com, nexxt.com, www.reed.co.uk, reed.co.uk, www.alljobs.co.il, alljobs.co.il` | `legacy/job_boards_jsonld_html` ([round2RunJobBoards](../../../round2_platforms_schema.go#L680-L774)) | `needs-code:complex-graph-or-state-machine` — Repairs unescaped double quotes inside malformed CareerArc JobPosting JSON-LD string literals via a linear state-machine scanner before normalizing multi-location postings. |
+| `html` | `job-boards-jsonld-pack` | hosts: `www.careerarc.com, careerarc.com, www.nexxt.com, nexxt.com, www.reed.co.uk, reed.co.uk, www.alljobs.co.il, alljobs.co.il` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/salary-and-places.json`](./fixtures/salary-and-places.json)
+- [`fixtures/several-postings.json`](./fixtures/several-postings.json)
 
 ```bash
 npm --prefix hub run adapter:test -- job-boards-jsonld-pack

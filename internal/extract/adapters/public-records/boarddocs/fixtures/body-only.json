@@ -1,0 +1,23 @@
+{
+  "adapterId": "boarddocs",
+  "mode": "html",
+  "inputUrl": "https://go.boarddocs.com/ca/excoe/Board.nsf/Public",
+  "mockPayload": "<!doctype html><html><head><title>BoardDocs Fallback Title</title></head><body><h1>Example County Board of Education</h1><main id=\"main\"><p>policy0 policy1 policy2 policy3 policy4 policy5 policy6 policy7 policy8 policy9 policy10 policy11 policy12 policy13 policy14 policy15 policy16 policy17 policy18 policy19 BoardDocs</p><a href=\"/ca/excoe/help\">Help</a></main></body></html>",
+  "expectTitleIncludes": "Example County Board of Education",
+  "expectMarkdownIncludes": [
+    "BoardDocs",
+    "policy0"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "adapterId": "medusa",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://next.medusajs.com/dk/store/products/prod_02",
+  "expectedFetchUrl": "https://next.medusajs.com/dk/store/products/prod_02",
+  "mockPayload": "{\"product\":{\"id\":\"prod_02\",\"title\":\"Medusa Fleece Crewneck\",\"handle\":\"fleece-crewneck\",\"description\":\"<p>Brushed organic fleece crewneck sweatshirt.</p>\",\"thumbnail\":\"https://medusa-public-images.s3.eu-west-1.amazonaws.com/crewneck.png\",\"variants\":[{\"id\":\"var_02\",\"title\":\"Large\",\"sku\":\"CRW-L\",\"barcode\":\"7867694356973\",\"inventory_quantity\":18,\"calculated_price\":{\"calculated_amount\":54.99,\"original_amount\":69.99,\"currency_code\":\"usd\"}}]}}",
+  "expectTitleIncludes": "Medusa Fleece Crewneck",
+  "expectMarkdownIncludes": [
+    "CRW-L",
+    "7867694356973",
+    "USD 54.99",
+    "USD 69.99"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    }
+  ]
+}

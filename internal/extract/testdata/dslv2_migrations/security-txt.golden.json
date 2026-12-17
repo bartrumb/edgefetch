@@ -1,0 +1,137 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "security.txt — www.cloudflare.com",
+      "markdown": "# security.txt — www.cloudflare.com\n\n- **Contact**: https://hackerone.com/cloudflare\n- **Contact**: mailto:security@cloudflare.com\n- **Expires**: 2027-06-30T23:59:59Z\n- **Encryption**: https://www.cloudflare.com/gpg-key.asc\n- **Preferred-languages**: en\n- **Canonical**: https://www.cloudflare.com/.well-known/security.txt\n- **Policy**: https://www.cloudflare.com/disclosure-policy/",
+      "links": [
+        "https://hackerone.com/cloudflare",
+        "https://www.cloudflare.com/gpg-key.asc",
+        "https://www.cloudflare.com/.well-known/security.txt",
+        "https://www.cloudflare.com/disclosure-policy/"
+      ],
+      "records": [
+        {
+          "canonical": [
+            "https://www.cloudflare.com/.well-known/security.txt"
+          ],
+          "contacts": [
+            "https://hackerone.com/cloudflare",
+            "mailto:security@cloudflare.com"
+          ],
+          "encryption": [
+            "https://www.cloudflare.com/gpg-key.asc"
+          ],
+          "expires": "2027-06-30",
+          "host": "www.cloudflare.com",
+          "policy": [
+            "https://www.cloudflare.com/disclosure-policy/"
+          ]
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-contact-directive",
+    "ok": false
+  },
+  {
+    "fixture": "minimal-tel.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "security.txt — sub.example.net",
+      "markdown": "# security.txt — sub.example.net\n\n- **Contact**: TEL:+44-20-0000",
+      "records": [
+        {
+          "contacts": [
+            "TEL:+44-20-0000"
+          ],
+          "host": "sub.example.net"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "pgp-signed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "security.txt — example.org",
+      "markdown": "# security.txt — example.org\n\n- **Contact**: mailto:security@example.org\n- **Contact**: https://example.org/report\n- **Contact**: tel:+1-201-555-0123\n- **Expires**: 2027-01-31T23:00:00.000Z\n- **Encryption**: https://example.org/pgp-key.txt\n- **Encryption**: openpgp4fpr:5f2de5521c63a801ab59ccb603d49de44b29100f\n- **Acknowledgments**: https://example.org/hall-of-fame\n- **Preferred-languages**: en, fr\n- **Canonical**: https://example.org/.well-known/security.txt\n- **Policy**: http://example.org/policy\n- **Hiring**: https://example.org/jobs [security]\n- **Csaf**: https://example.org/.well-known/csaf/provider-metadata.json",
+      "links": [
+        "https://example.org/report",
+        "https://example.org/pgp-key.txt",
+        "https://example.org/hall-of-fame",
+        "https://example.org/.well-known/security.txt",
+        "https://example.org/jobs%20%5Bsecurity%5D",
+        "https://example.org/.well-known/csaf/provider-metadata.json"
+      ],
+      "records": [
+        {
+          "canonical": [
+            "https://example.org/.well-known/security.txt"
+          ],
+          "contacts": [
+            "mailto:security@example.org",
+            "https://example.org/report",
+            "tel:+1-201-555-0123"
+          ],
+          "encryption": [
+            "https://example.org/pgp-key.txt",
+            "openpgp4fpr:5f2de5521c63a801ab59ccb603d49de44b29100f"
+          ],
+          "expires": "2027-01-31",
+          "host": "example.org",
+          "policy": [
+            "http://example.org/policy"
+          ]
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "pgp-signed.json",
+    "case": "negative:html-shell",
+    "ok": false
+  },
+  {
+    "fixture": "pgp-signed.json",
+    "case": "negative:contact-only-in-signature",
+    "ok": false
+  },
+  {
+    "fixture": "pgp-signed.json",
+    "case": "negative:contact-in-signed-header",
+    "ok": false
+  },
+  {
+    "fixture": "pgp-signed.json",
+    "case": "negative:invalid-contact-scheme",
+    "ok": false
+  }
+]

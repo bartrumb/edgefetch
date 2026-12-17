@@ -1,0 +1,297 @@
+[
+  {
+    "fixture": "builder-entry.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Spring Sale",
+      "markdown": "# Spring Sale\n\n- **CMS Provider**: builder-io\n- **Document ID**: 9f6f5d07abc\n\nUp to **40%** off.",
+      "records": [
+        {
+          "id": "9f6f5d07abc",
+          "provider": "builder-io",
+          "title": "Spring Sale"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "contentful-entry.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Release [Notes] | Spring",
+      "publishedTime": "2024-03-05T10:20:30.123Z",
+      "markdown": "# Release \\[Notes\\] | Spring\n\n- **CMS Provider**: contentful\n- **Document ID**: 5KsDBWseXY6QegucYAoacS\n- **Published**: 2024-03-05T10:20:30.123Z\n\n## What's new\n\nFaster [API](https://docs.example.com/api) \u0026 fixes.\n\n- One\n- Two",
+      "links": [
+        "https://docs.example.com/api"
+      ],
+      "records": [
+        {
+          "id": "5KsDBWseXY6QegucYAoacS",
+          "provider": "contentful",
+          "publishedAt": "2024-03-05T10:20:30.123Z",
+          "title": "Release [Notes] | Spring"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "contentful-entry.json",
+    "case": "negative:sys-error",
+    "ok": false
+  },
+  {
+    "fixture": "contentful-entry.json",
+    "case": "negative:sys-array",
+    "ok": false
+  },
+  {
+    "fixture": "contentful-entry.json",
+    "case": "negative:entry-with-items",
+    "ok": false
+  },
+  {
+    "fixture": "contentful-entry.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "contentful-entry.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "contentful-slug-title.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "5KsDBWseXY6QegucYAoacS",
+      "publishedTime": "2024-03-05T10:20:30Z",
+      "markdown": "# 5KsDBWseXY6QegucYAoacS\n\n- **CMS Provider**: contentful\n- **Published**: 2024-03-05T10:20:30Z\n\nPlain summary without markup.",
+      "records": [
+        {
+          "provider": "contentful",
+          "publishedAt": "2024-03-05T10:20:30Z",
+          "title": "5KsDBWseXY6QegucYAoacS"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Content Lake (Datastore)",
+      "markdown": "# Content Lake (Datastore)\n\n- **CMS Provider**: sanity\n- **Document ID**: 60a6bcb5-9706-4cab-9153-57725e28f4d0",
+      "records": [
+        {
+          "id": "60a6bcb5-9706-4cab-9153-57725e28f4d0",
+          "provider": "sanity",
+          "title": "Content Lake (Datastore)"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-400-bulk-collection-rejected",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-invalid-token",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "prismic-doc.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hello World",
+      "markdown": "# Hello World\n\n- **CMS Provider**: prismic\n- **Document ID**: YlcmoRMAACMAI0gs\n\nShort excerpt.",
+      "records": [
+        {
+          "id": "YlcmoRMAACMAI0gs",
+          "provider": "prismic",
+          "title": "Hello World"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "prismic-doc.json",
+    "case": "negative:two-results",
+    "ok": false
+  },
+  {
+    "fixture": "prismic-doc.json",
+    "case": "negative:not-prismic",
+    "ok": false
+  },
+  {
+    "fixture": "prismic-doc.json",
+    "case": "negative:non-object-result",
+    "ok": false
+  },
+  {
+    "fixture": "sanity-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "groq-basics",
+      "publishedTime": "2023-11-30",
+      "markdown": "# groq-basics\n\n- **CMS Provider**: sanity\n- **Document ID**: post-1\n- **Published**: 2023-11-30\n\nGROQ is a query language.",
+      "records": [
+        {
+          "id": "post-1",
+          "provider": "sanity",
+          "publishedAt": "2023-11-30",
+          "title": "groq-basics"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "sanity-array.json",
+    "case": "negative:two-docs",
+    "ok": false
+  },
+  {
+    "fixture": "sanity-array.json",
+    "case": "negative:scalar-result",
+    "ok": false
+  },
+  {
+    "fixture": "sanity-docs-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Store and query structured content",
+      "description": "Sanity's Content Lake stores your content as structured data, making it queryable, referenceable, and ready for delivery to any channel.",
+      "publishedTime": "2026-04-15T12:43:37Z",
+      "markdown": "# Store and query structured content\n\n- **Published**: 2026-04-15T12:43:37Z\n\nContent Lake (Datastore) Last updated April 15, 2026\n\n# Store and query structured content\n\nSanity's Content Lake stores your content as structured data, making it queryable, referenceable, and ready for delivery to any channel.\n\n![a screen shot of a program that says sanityfetch](https://cdn.sanity.io/images/3do82whm/next/be191a79ccaf941b4dd08764e0aa3081cfbe4848-1220x592.png?auto=format\u0026w=1220)\n\n![a screen shot of a program that says sanityfetch](https://cdn.sanity.io/images/3do82whm/next/4d6222dfa2d2bd4247729494630d8626c08d3d78-1220x592.png?auto=format\u0026w=1220)\n\nQuery and retrieve content[#### GROQ introduction GROQ (Graph-Relational Object Queries) is Sanity's powerful query language designed to help you describe exactly what information your application needs.](https://www.sanity.io/docs/content-lake/groq-introduction) [#### GraphQL How to deploy and query GraphQL API for your Sanity projects](https://www.sanity.io/docs/content-lake/graphql) [#### Perspectives for Content Lake Perform the same query but with different results based on the published or draft status of a document.](https://www.sanity.io/docs/content-lake/perspectives) [#### Libraries and clients First and third-party libraries for interacting with your data in Content Lake](https://www.sanity.io/docs/libraries)\n\nDocument storage[#### Documents Sanity stores your data, and some system data, in JSON documents.](https://www.sanity.io/docs/content-lake/documents) [#### Drafts and versions How draft and version documents work, what they share, and how to disable drafts](https://www.sanity.io/docs/content-lake/drafts-and-versions) [#### IDs and paths How document IDs work, and what you can do with them](https://www.sanity.io/docs/content-lake/ids) [#### Datasets Managing multiple datasets within a project](https://www.sanity.io/docs/content-lake/datasets) [#### Assets Sanity provides extensible UI for managing assets, and an API for dealing with storage, resizing and deletion.](https://www.sanity.io/docs/content-lake/assets)\n\nCreate and mutate documents[#### Introduction to document mutations Sanity's Content Lake offers a variety of methods for creating, editing, and deleting documents.](https://www.sanity.io/docs/content-lake/mutations-introduction) [#### Mutate documents with actions The Actions API lets you use the same system Sanity Studio uses to mutate documents in Content Lake.](https://www.sanity.io/docs/content-lake/dispatch-actions) [#### Document mutation patterns Common patterns and snippets for mutating documents and data in the Sanity Content Lake.](https://www.sanity.io/docs/content-lake/mutation-patterns)\n\nReal-time \u0026 integration features[#### Live Content API The Live Content API is perfect for fast-moving events like sports, news, and commerce. Deliver real-time experiences at scale.](https://www.sanity.io/docs/content-lake/live-content-api) [#### API CDN How the API CDN caches query results, where it runs, its rate and concurrency limits, and how to protect your API CDN request quota from abusive traffic.](https://www.sanity.io/docs/content-lake/api-cdn)\n\nContent operations[#### Migrating your schema and content How to migrate schema and content within a Sanity project](https://www.sanity.io/docs/content-lake/schema-and-content-migrations) [#### Connected content Structured content is connected. It's what enables reusing and repurposing the same chunk of content in different contexts, and it's how you enable your content to be treated as data.](https://www.sanity.io/docs/studio/connected-content)",
+      "links": [
+        "https://www.sanity.io/docs/content-lake/groq-introduction",
+        "https://www.sanity.io/docs/content-lake/graphql",
+        "https://www.sanity.io/docs/content-lake/perspectives",
+        "https://www.sanity.io/docs/libraries",
+        "https://www.sanity.io/docs/content-lake/documents",
+        "https://www.sanity.io/docs/content-lake/drafts-and-versions",
+        "https://www.sanity.io/docs/content-lake/ids",
+        "https://www.sanity.io/docs/content-lake/datasets",
+        "https://www.sanity.io/docs/content-lake/assets",
+        "https://www.sanity.io/docs/content-lake/mutations-introduction",
+        "https://www.sanity.io/docs/content-lake/dispatch-actions",
+        "https://www.sanity.io/docs/content-lake/mutation-patterns",
+        "https://www.sanity.io/docs/content-lake/live-content-api",
+        "https://www.sanity.io/docs/content-lake/api-cdn",
+        "https://www.sanity.io/docs/content-lake/schema-and-content-migrations",
+        "https://www.sanity.io/docs/studio/connected-content"
+      ]
+    }
+  },
+  {
+    "fixture": "storyblok-story.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hello World",
+      "publishedTime": "2024-02-01 09:30",
+      "markdown": "# Hello World\n\n- **CMS Provider**: storyblok\n- **Document ID**: 123456\n- **Published**: 2024-02-01 09:30\n\nLine one Line two [x]",
+      "records": [
+        {
+          "id": "123456",
+          "provider": "storyblok",
+          "publishedAt": "2024-02-01 09:30",
+          "title": "Hello World"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "storyblok-story.json",
+    "case": "negative:stories-list",
+    "ok": false
+  },
+  {
+    "fixture": "strapi-v4.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Strapi v4 Article",
+      "publishedTime": "2024-05-06T07:08:09.000Z",
+      "markdown": "# Strapi v4 Article\n\n- **CMS Provider**: strapi\n- **Document ID**: 12\n- **Published**: 2024-05-06T07:08:09.000Z\n\nBody with [relative](https://cms.example.org/rel) link.",
+      "links": [
+        "https://cms.example.org/rel"
+      ],
+      "records": [
+        {
+          "id": "12",
+          "provider": "strapi",
+          "publishedAt": "2024-05-06T07:08:09.000Z",
+          "title": "Strapi v4 Article"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "strapi-v4.json",
+    "case": "negative:errors-present",
+    "ok": false
+  },
+  {
+    "fixture": "strapi-v4.json",
+    "case": "negative:data-array",
+    "ok": false
+  },
+  {
+    "fixture": "strapi-v4.json",
+    "case": "negative:no-strapi-markers",
+    "ok": false
+  },
+  {
+    "fixture": "strapi-v4.json",
+    "case": "negative:meta-response-code",
+    "ok": false
+  },
+  {
+    "fixture": "strapi-v5.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Strapi v5 Heading",
+      "publishedTime": "2024-05-06T07:08:09Z",
+      "markdown": "# Strapi v5 Heading\n\n- **CMS Provider**: strapi\n- **Document ID**: abc123def\n- **Published**: 2024-05-06T07:08:09Z\n\n## Already markdown Text.",
+      "records": [
+        {
+          "id": "abc123def",
+          "provider": "strapi",
+          "publishedAt": "2024-05-06T07:08:09Z",
+          "title": "Strapi v5 Heading"
+        }
+      ]
+    }
+  }
+]

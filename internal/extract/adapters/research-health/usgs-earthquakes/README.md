@@ -19,8 +19,8 @@ USGS GeoJSON earthquake summary feeds, FDSNWS Event Query API, and eventpage JSO
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usgs-earthquakes#twin-0` | prefix: `/earthquakes/feed/` \| prefix: `/fdsnws/event/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `usgs-earthquakes#twin-1` | hosts: `earthquake.usgs.gov`, `/earthquakes/eventpage/{eventId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `usgs-earthquakes#twin-0` | prefix: `/earthquakes/feed/` \| prefix: `/fdsnws/event/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `usgs-earthquakes#twin-1` | hosts: `earthquake.usgs.gov`, `/earthquakes/eventpage/{eventId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 

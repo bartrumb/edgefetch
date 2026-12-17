@@ -11,6 +11,1279 @@ min_interval_ms: 1000
 exampleUrls:
   - https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author
   - https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract
+dsl: 2
+dslV2:
+  defaults:
+    collections:
+      docObjs:
+        arrayPath: response.docs
+      validDocs:
+        arrayPath: docObjs
+        filter:
+          any:
+            - fields:
+                - bibcode
+                - title
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: truthy
+            - field: title
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+    vars:
+      validOnes:
+        paths:
+          - docObjs
+        join: ","
+        eachVars:
+          bib:
+            paths:
+              - bibcode
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          t0:
+            paths:
+              - title.0
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          t1:
+            paths:
+              - title.1
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          tScalar:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 260
+          ok:
+            coalesceVars:
+              - t0
+              - t1
+              - tScalar
+              - bib
+        each:
+          template: "1"
+          whenVars:
+            - ok
+      validOnesJson:
+        template: "[{validOnes}]"
+        whenVars:
+          - validOnes
+      validCount:
+        coalesceVars:
+          - validOnesJson
+        steps:
+          - op: parseJson
+          - op: count
+        default: "0"
+      validCountPos:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      isSingle:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: equals
+              value: "1"
+            then: "1"
+            else: ""
+      isMulti:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 1
+            then: "1"
+            else: ""
+      retCount:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: math
+            fn: min
+            args:
+              - .
+              - "25"
+          - op: toInt
+            mode: truncate
+      apiTotal:
+        paths:
+          - response.numFound
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: replaceLiteral
+            from: ","
+            to: ""
+          - op: trim
+          - op: when
+            when:
+              op: matches
+              value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+          - op: toInt
+            mode: truncate
+      finalTotal:
+        template: |-
+          {retCount}
+          {apiTotal}
+        steps:
+          - op: split
+            sep: |+
+              
+          - op: max
+            type: num
+          - op: toInt
+            mode: truncate
+      sBib:
+        paths:
+          - validDocs.0.bibcode
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 48
+      sHasTArr:
+        lenOf: validDocs.0.title
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
+      sTArr:
+        paths:
+          - validDocs.0.title
+        limit: 2
+        join: |+
+          
+        eachVars:
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: sHasTArr
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      sTArr0:
+        coalesceVars:
+          - sTArr
+        steps:
+          - op: split
+            sep: |+
+              
+            index: 0
+      sTScalar:
+        paths:
+          - validDocs.0.title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 260
+      sTitle:
+        coalesceVars:
+          - sTArr0
+          - sTScalar
+          - sBib
+      sHasAArr:
+        lenOf: validDocs.0.author
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
+      sAuthorsNl:
+        paths:
+          - validDocs.0.author
+        limit: 12
+        join: |+
+          
+        eachVars:
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: sHasAArr
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      sAuthorsDisp:
+        coalesceVars:
+          - sAuthorsNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      sAuthorsTop4:
+        paths:
+          - validDocs.0.author
+        limit: 4
+        join: ", "
+        eachVars:
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: sHasAArr
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      sPub:
+        paths:
+          - validDocs.0.pub
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 120
+      sPd1:
+        paths:
+          - validDocs.0.pubdate
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: trim
+      sPd2:
+        paths:
+          - validDocs.0.year
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: trim
+      sPubDate:
+        coalesceVars:
+          - sPd1
+          - sPd2
+        steps:
+          - op: plainField
+            maxChars: 48
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+            to: ${1}-0${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+            to: ${1}-0${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+            to: ${1}-${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+            to: ${1}-${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+            to: ${3}-0${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-0${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+            to: ${3}-${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+            to: ${1}
+      sCit:
+        paths:
+          - validDocs.0.citation_count
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 16
+      sAbs:
+        paths:
+          - validDocs.0.abstract
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 3000
+      sHasDArr:
+        lenOf: validDocs.0.doi
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
+      sDArr:
+        paths:
+          - validDocs.0.doi
+        limit: 2
+        join: |+
+          
+        eachVars:
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: sHasDArr
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      sDoi0:
+        coalesceVars:
+          - sDArr
+        steps:
+          - op: split
+            sep: |+
+              
+            index: 0
+      sDoi:
+        coalesceVars:
+          - sDoi0
+        steps:
+          - op: regex
+            mode: replace
+            pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+            to: ""
+          - op: trim
+          - op: regex
+            mode: match
+            pattern: ^10\.\d{4,9}/\S+$
+      sDescCut:
+        coalesceVars:
+          - sAbs
+        sliceMax: 260
+      sDescCutT:
+        coalesceVars:
+          - sDescCut
+        steps:
+          - op: trim
+      sDescShort:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              var: sDescCut
+              op: equals
+              valueVar: sAbs
+            then: "{sAbs}"
+            else: "{sDescCutT}..."
+      sAuthorsMd:
+        coalesceVars:
+          - sAuthorsDisp
+        markdownFormatted: true
+      sPubMd:
+        coalesceVars:
+          - sPub
+        markdownFormatted: true
+      sPubDateMd:
+        coalesceVars:
+          - sPubDate
+        markdownFormatted: true
+      sCitMd:
+        coalesceVars:
+          - sCit
+        markdownFormatted: true
+      sAbsMd:
+        coalesceVars:
+          - sAbs
+        markdownFormatted: true
+      multiTitle:
+        literal: NASA ADS Search Results
+        steps:
+          - op: when
+            when:
+              var: isMulti
+              op: exists
+      docTitle:
+        coalesceVars:
+          - multiTitle
+          - sTitle
+    guard:
+      requireWhen:
+        - field: response
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - object
+        - field: response.docs
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      rejectWhen:
+        - fields:
+            - error
+            - errors
+            - error_message
+            - errorMessage
+            - error_description
+          fieldTypes:
+            - number
+          op: truthy
+        - fields:
+            - developer-message
+            - fault
+          fieldTypes:
+            - number
+          op: truthy
+        - any:
+            - field: status
+              op: matches
+              value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+        - all:
+            - field: .
+              op: lenLte
+              num: 4
+            - any:
+                - fields:
+                    - message
+                    - detail
+                    - Message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+      requireVars:
+        - validCountPos
+      rejectStrictJsonError: true
+    emit:
+      titleTemplate: "{docTitle}"
+      descriptionVar: sDescShort
+      authorVar: sAuthorsTop4
+      publishedTimeVar: sPubDate
+      bullets:
+        - label: Bibcode
+          template: "`{sBib}`"
+          whenVar: sBib
+        - label: Authors
+          template: "{sAuthorsMd}"
+          whenVar: sAuthorsDisp
+        - label: Publication
+          template: "{sPubMd}"
+          whenVar: sPub
+        - label: Published
+          template: "{sPubDateMd}"
+          whenVar: sPubDate
+        - label: DOI
+          template: "`{sDoi}`"
+          whenVar: sDoi
+        - label: Citations
+          template: "{sCitMd}"
+          whenVar: sCit
+      sections:
+        - whenVar: isSingle
+          arrayPath: docObjs
+          limit: 1
+          limitAfterRequire: true
+          requireItemVar: titleFinal
+          itemBlockTemplate: "{_none}"
+          keepEmptyRecordFields: true
+          collectLinkVars:
+            - absUrl
+            - doiUrl
+          itemVars:
+            _none:
+              literal: ""
+            bibcode:
+              paths:
+                - bibcode
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+            hasTArr:
+              lenOf: title
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            tArr:
+              paths:
+                - title
+              limit: 2
+              join: |+
+                
+              eachVars:
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasTArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            tArr0:
+              coalesceVars:
+                - tArr
+              steps:
+                - op: split
+                  sep: |+
+                    
+                  index: 0
+            tScalar:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 260
+            titleFinal:
+              coalesceVars:
+                - tArr0
+                - tScalar
+                - bibcode
+            hasAArr:
+              lenOf: author
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            authorsNl:
+              paths:
+                - author
+              limit: 12
+              join: |+
+                
+              eachVars:
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasAArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            pub:
+              paths:
+                - pub
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            pd1:
+              paths:
+                - pubdate
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pd2:
+              paths:
+                - year
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pubDate:
+              coalesceVars:
+                - pd1
+                - pd2
+              steps:
+                - op: plainField
+                  maxChars: 48
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+                  to: ${1}-0${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+                  to: ${1}-0${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+                  to: ${1}-${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+                  to: ${1}-${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+                  to: ${3}-0${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-0${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+                  to: ${3}-${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+                  to: ${1}
+            citCount:
+              paths:
+                - citation_count
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 16
+            abstract:
+              paths:
+                - abstract
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 3000
+            hasDArr:
+              lenOf: doi
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            dArr:
+              paths:
+                - doi
+              limit: 2
+              join: |+
+                
+              eachVars:
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            doi0:
+              coalesceVars:
+                - dArr
+              steps:
+                - op: split
+                  sep: |+
+                    
+                  index: 0
+            doi:
+              coalesceVars:
+                - doi0
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+                  to: ""
+                - op: trim
+                - op: regex
+                  mode: match
+                  pattern: ^10\.\d{4,9}/\S+$
+            bibEnc:
+              coalesceVars:
+                - bibcode
+              steps:
+                - op: urlEncode
+                  mode: path
+            absUrl:
+              template: https://ui.adsabs.harvard.edu/abs/{bibEnc}/abstract
+              whenVars:
+                - bibEnc
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            doiUrl:
+              template: https://doi.org/{doi}
+              whenVars:
+                - doi
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+          recordFields:
+            source: nasa-ads
+            bibcode: "{bibcode}"
+            title: "{titleFinal}"
+            authors: "{authorsNl}"
+            publication: "{pub}"
+            publishedDate: "{pubDate}"
+            citationCount: "{citCount}"
+            doi: "{doi}"
+            abstract: "{abstract}"
+            url: "{absUrl}"
+          recordTypes:
+            authors:
+              type: array
+              sep: |+
+                
+              omitEmpty: true
+            publication:
+              omitEmpty: true
+            publishedDate:
+              omitEmpty: true
+            citationCount:
+              omitEmpty: true
+            doi:
+              omitEmpty: true
+            abstract:
+              omitEmpty: true
+            url:
+              omitEmpty: true
+        - heading: Abstract
+          textVar: sAbsMd
+          whenVar: sAbs
+        - whenVar: isMulti
+          arrayPath: docObjs
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: titleFinal
+          failIfEmptyRows: true
+          keepEmptyRecordFields: true
+          collectLinkVars:
+            - absUrl
+            - doiUrl
+          itemVars:
+            bibcode:
+              paths:
+                - bibcode
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+            hasTArr:
+              lenOf: title
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            tArr:
+              paths:
+                - title
+              limit: 2
+              join: |+
+                
+              eachVars:
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasTArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            tArr0:
+              coalesceVars:
+                - tArr
+              steps:
+                - op: split
+                  sep: |+
+                    
+                  index: 0
+            tScalar:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 260
+            titleFinal:
+              coalesceVars:
+                - tArr0
+                - tScalar
+                - bibcode
+            hasAArr:
+              lenOf: author
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            authorsNl:
+              paths:
+                - author
+              limit: 12
+              join: |+
+                
+              eachVars:
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasAArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            pub:
+              paths:
+                - pub
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            pd1:
+              paths:
+                - pubdate
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pd2:
+              paths:
+                - year
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pubDate:
+              coalesceVars:
+                - pd1
+                - pd2
+              steps:
+                - op: plainField
+                  maxChars: 48
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+                  to: ${1}-0${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+                  to: ${1}-0${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+                  to: ${1}-${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+                  to: ${1}-${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+                  to: ${3}-0${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-0${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+                  to: ${3}-${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+                  to: ${1}
+            citCount:
+              paths:
+                - citation_count
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 16
+            abstract:
+              paths:
+                - abstract
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 3000
+            hasDArr:
+              lenOf: doi
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
+            dArr:
+              paths:
+                - doi
+              limit: 2
+              join: |+
+                
+              eachVars:
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            doi0:
+              coalesceVars:
+                - dArr
+              steps:
+                - op: split
+                  sep: |+
+                    
+                  index: 0
+            doi:
+              coalesceVars:
+                - doi0
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+                  to: ""
+                - op: trim
+                - op: regex
+                  mode: match
+                  pattern: ^10\.\d{4,9}/\S+$
+            bibEnc:
+              coalesceVars:
+                - bibcode
+              steps:
+                - op: urlEncode
+                  mode: path
+            absUrl:
+              template: https://ui.adsabs.harvard.edu/abs/{bibEnc}/abstract
+              whenVars:
+                - bibEnc
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            doiUrl:
+              template: https://doi.org/{doi}
+              whenVars:
+                - doi
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            cBib:
+              coalesceVars:
+                - bibcode
+              default: "-"
+              markdownFormatted: true
+            cTitle:
+              coalesceVars:
+                - titleFinal
+              markdownFormatted: true
+            cDate:
+              coalesceVars:
+                - pubDate
+              default: "-"
+              markdownFormatted: true
+            cCit:
+              coalesceVars:
+                - citCount
+              default: "-"
+              markdownFormatted: true
+            cDoi:
+              coalesceVars:
+                - doi
+              default: "-"
+              markdownFormatted: true
+          columns:
+            - header: Bibcode
+              template: "{cBib}"
+            - header: Title
+              template: "{cTitle}"
+            - header: Date
+              template: "{cDate}"
+            - header: Citations
+              template: "{cCit}"
+            - header: DOI
+              template: "{cDoi}"
+          recordFields:
+            source: nasa-ads
+            bibcode: "{bibcode}"
+            title: "{titleFinal}"
+            authors: "{authorsNl}"
+            publication: "{pub}"
+            publishedDate: "{pubDate}"
+            citationCount: "{citCount}"
+            doi: "{doi}"
+            abstract: "{abstract}"
+            url: "{absUrl}"
+          recordTypes:
+            authors:
+              type: array
+              sep: |+
+                
+              omitEmpty: true
+            publication:
+              omitEmpty: true
+            publishedDate:
+              omitEmpty: true
+            citationCount:
+              omitEmpty: true
+            doi:
+              omitEmpty: true
+            abstract:
+              omitEmpty: true
+            url:
+              omitEmpty: true
+  variants:
+    - when:
+        condition:
+          all:
+            - field: response.docs
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: response.docs
+              op: lenLte
+              num: 1
+              fieldTypes:
+                - array
+      extract:
+        emit:
+          pagination:
+            totalVar: finalTotal
+            omitTruncated: true
+        source:
+          kind: json
+  fallback:
+    emit:
+      pagination:
+        totalVar: finalTotal
+    source:
+      kind: json
 routes:
   - match:
       hosts:
@@ -22,8 +1295,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/nasa_ads_json
-    justification: "Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback."
   - match:
       hosts:
         - ui.adsabs.harvard.edu
@@ -40,13 +1311,371 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/nasa_ads_json
-    justification: "Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback."
 htmlRoutes:
   - id: nasa-ads
     match:
       hosts:
         - ui.adsabs.harvard.edu
       exactSegments: false
-    uses: legacy/nasa_ads_html
-    justification: "Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireAnyProbe:
+          - citation_title
+          - s-abstract-content
+          - adsabs
+        requireVars:
+          - title
+          - hasSignal
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldObj:
+              types:
+                - "*"
+              maxNodes: 8
+      vars:
+        titleMeta:
+          metaKeys:
+            - citation_title
+            - og:title
+          trim: true
+          sliceMax: 280
+        titleDom:
+          cssText:
+            - h1
+            - title
+          trim: true
+          sliceMax: 280
+        title:
+          coalesceVars:
+            - titleMeta
+            - titleDom
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        authors:
+          allMetaKey: citation_author
+          limit: 20
+          join: ", "
+        authorsLines:
+          allMetaKey: citation_author
+          limit: 20
+          join: |+
+            
+        authorShort:
+          allMetaKey: citation_author
+          limit: 4
+          join: ", "
+        pubDateMeta:
+          metaKeys:
+            - citation_publication_date
+            - citation_date
+            - citation_online_date
+          trim: true
+          sliceMax: 48
+        pubDateLd:
+          paths:
+            - ldObj[*].datePublished
+          trim: true
+          sliceMax: 48
+        pubDate:
+          coalesceVars:
+            - pubDateMeta
+            - pubDateLd
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d)/
+              to: $1-0$2-
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})[-/](\d{2})/(\d)(?:$|\D.*)
+              to: $1-$2-0$3
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d{2})/(\d{2})(?:$|\D.*)
+              to: $1-$2-$3
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+                  - mdy
+                output: isoDate
+                onInvalid: keep
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-\d{2}-\d{2}).+$
+              to: $1
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-\d{2})(?:$|[^-\d].*)$
+              to: $1
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})(?:$|[^-/\d].*)$
+              to: $1
+        doiMeta:
+          metaKeys:
+            - citation_doi
+            - dc.identifier
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doiLd:
+          paths:
+            - ldObj[*].sameAs
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doi:
+          coalesceVars:
+            - doiMeta
+            - doiLd
+        journal:
+          metaKeys:
+            - citation_journal_title
+            - citation_conference_title
+            - citation_preprint_server
+          trim: true
+          sliceMax: 140
+        pdfUrl:
+          metaKeys:
+            - citation_pdf_url
+          trim: true
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+        absMeta:
+          metaKeys:
+            - citation_abstract
+            - description
+            - og:description
+          trim: true
+          sliceMax: 3500
+        absLd:
+          paths:
+            - ldObj[*].description
+          trim: true
+          sliceMax: 3500
+        absDom1:
+          cssText:
+            - "#abstract"
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom2:
+          cssText:
+            - .abstract
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom3:
+          cssText:
+            - .pane-biorxiv-abstract
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom4:
+          cssText:
+            - .abstract-content
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom5:
+          cssText:
+            - .s-abstract-content
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom6:
+          cssText:
+            - article p
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom7:
+          cssText:
+            - main p
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom:
+          coalesceVars:
+            - absDom1
+            - absDom2
+            - absDom3
+            - absDom4
+            - absDom5
+            - absDom6
+            - absDom7
+          steps:
+            - op: trimPrefix
+              prefix: Abstract
+            - op: trimPrefix
+              prefix: ":"
+            - op: trim
+        abstract:
+          coalesceVars:
+            - absMeta
+            - absLd
+            - absDom
+        shortDesc:
+          coalesceVars:
+            - abstract
+          steps:
+            - op: truncate
+              maxChars: 260
+              ellipsis: ...
+        hasSignal:
+          coalesceVars:
+            - authors
+            - doi
+            - abstract
+            - pdfUrl
+        pageUrl:
+          template: "{requestUrl}"
+        doiUrl:
+          template: https://doi.org/{doi}
+          whenVars:
+            - doi
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: shortDesc
+        authorVar: authorShort
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Authors
+            template: "{authors}"
+            whenVar: authors
+          - label: Venue / Journal
+            template: "{journal}"
+            whenVar: journal
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: DOI
+            template: "`{doi}`"
+            whenVar: doi
+          - label: PDF
+            template: "{pdfUrl}"
+            whenVar: pdfUrl
+        sections:
+          - heading: Abstract
+            textVar: abstract
+            whenVar: abstract
+        linksVars:
+          - pageUrl
+          - pdfUrl
+          - doiUrl
+        recordFields:
+          source: nasa-ads
+          title: "{title}"
+          url: "{requestUrl}"
+          authors: "{authorsLines}"
+          venue: "{journal}"
+          publishedDate: "{pubDate}"
+          doi: "{doi}"
+          pdfUrl: "{pdfUrl}"
+        recordTypes:
+          authors:
+            type: array
+            sep: |+
+              
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true

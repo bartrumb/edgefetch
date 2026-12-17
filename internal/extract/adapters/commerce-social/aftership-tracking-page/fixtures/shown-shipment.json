@@ -1,0 +1,13 @@
+{
+  "adapterId": "aftership-tracking-page",
+  "mode": "html",
+  "inputUrl": "https://lumo-lamps.aftership.com/LL204418",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Track your parcel | Lumo Lamps</title><link rel=\"stylesheet\" href=\"https://assets.aftership.com/pages.css\"></head><body><main><h1>Track your parcel</h1><p class=\"tracking-number\">LL204418</p><p class=\"courier-name\">DHL Express</p><p class=\"tracking-status\">Out for Delivery</p><ul class=\"checkpoints-list\"><li>28 Nov 08:10 Utrecht, NL With the courier</li><li>27 Nov 19:45 Leipzig, DE Left the sorting center</li></ul></main></body></html>",
+  "expectTitleIncludes": "Track your parcel",
+  "expectMarkdownIncludes": [
+    "LL204418",
+    "DHL Express",
+    "Out for Delivery",
+    "Left the sorting center"
+  ]
+}

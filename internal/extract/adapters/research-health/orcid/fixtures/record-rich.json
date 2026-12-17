@@ -1,0 +1,30 @@
+{
+  "adapterId": "orcid",
+  "mode": "twin",
+  "inputUrl": "https://pub.orcid.org/v3.0/0000-0009-1111-222X/record",
+  "expectedFetchUrl": "https://pub.orcid.org/v3.0/0000-0009-1111-222X/record",
+  "mockPayload": "{\"orcid-identifier\":{\"uri\":\"https://orcid.org/0000-0009-1111-222X\",\"path\":\"0000-0009-1111-222x\"},\"person\":{\"name\":{\"given-names\":{\"value\":\"Avery\"},\"family-name\":{\"value\":\"Example\"},\"credit-name\":{\"value\":\"Avery [Synthetic] Example\"}},\"biography\":{\"content\":\"Avery Example studies <em>synthetic</em> datasets &amp; test fixtures for parsers. Avery Example studies <em>synthetic</em> datasets &amp; test fixtures for parsers. Avery Example studies <em>synthetic</em> datasets &amp; test fixtures for parsers. Avery Example studies <em>synthetic</em> datasets &amp; test fixtures for parsers. Avery Example studies <em>synthetic</em> datasets &amp; test fixtures for parsers. \"},\"researcher-urls\":{\"researcher-url\":[{\"url\":{\"value\":\"https://lab.example.org/avery\"}},{\"url\":{\"value\":\"https://lab.example.org/avery\"}},{\"url\":{\"value\":\"http://insecure.example.org/page\"}},{\"url\":{\"value\":\"javascript:alert(1)\"}},{\"url\":{\"value\":\"https://example.com\"}},\"not-an-object\",{\"url\":{\"value\":\"\"}}]}},\"activities-summary\":{\"employments\":{\"affiliation-group\":[{\"summaries\":[{\"employment-summary\":{\"organization\":{\"name\":\"Example University\"},\"role-title\":\"Professor of Testing\",\"start-date\":{\"year\":{\"value\":\"2015\"}}}},{\"employment-summary\":{\"role-title\":\"Orphan Role\",\"start-date\":{\"year\":{\"value\":\"2010\"}}}},{\"employment-summary\":{\"organization\":{\"name\":\"Example Labs | R&D\"},\"start-date\":{\"year\":{\"value\":\"2008\"}},\"end-date\":{\"year\":{\"value\":\"2014\"}}}}]},\"skip-me\",{\"summaries\":\"not-a-list\"},{\"summaries\":[{\"employment-summary\":{\"organization\":{\"name\":\"Example Institute\"},\"role-title\":\"Visiting Fellow\",\"start-date\":{\"year\":{\"value\":2004}},\"end-date\":{\"year\":{\"value\":2006}}}}]}]},\"works\":{\"group\":[{\"work-summary\":[{\"title\":{\"title\":{\"value\":\"Parsing <b>Synthetic</b> Records\"}},\"type\":\"journal-article\",\"publication-date\":{\"year\":{\"value\":\"2021\"}}},{\"title\":{\"title\":{\"value\":\"Second copy ignored\"}},\"type\":\"other\",\"publication-date\":{\"year\":{\"value\":\"2020\"}}}]},{\"work-summary\":[]},{\"work-summary\":[{\"title\":{\"title\":{\"value\":\"\"}},\"type\":\"book\"}]},{\"work-summary\":[{\"title\":{\"title\":{\"value\":\"Tables | Pipes and [Brackets]\"}},\"type\":\"conference-paper\",\"publication-date\":{\"year\":{\"value\":2019}}}]},{\"work-summary\":[{\"title\":{\"title\":{\"value\":\"No Type Work\"}}}]}]}}}",
+  "expectTitleIncludes": "Avery",
+  "expectMarkdownIncludes": [
+    "0000-0009-1111-222X",
+    "Example University",
+    "Example Institute"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-error-code",
+      "status": 404,
+      "payload": "{\"response-code\":404,\"developer-message\":\"404 Not Found: The resource was not found.\",\"error-code\":9016}"
+    },
+    {
+      "name": "http-401-message",
+      "status": 401,
+      "payload": "{\"message\":\"Unauthorized: invalid access token\"}"
+    },
+    {
+      "name": "http-500-status-error",
+      "status": 500,
+      "payload": "{\"status\":\"error\",\"name\":{\"credit-name\":{\"value\":\"Not Used\"}}}"
+    }
+  ]
+}

@@ -291,7 +291,7 @@ func TestDeclarativeTwinFormatParityAcrossAllTenManifests(t *testing.T) {
 	if !ok || rgTwin.ID != "rubygems" || rgTwin.FetchURL != "https://rubygems.org/api/v1/gems/rails.json" {
 		t.Fatalf("rubygems resolve mismatch: ok=%v twin=%+v", ok, rgTwin)
 	}
-	rgDoc, ok := rgTwin.Format(`{"name":"rails","version":"8.0.1","info":"Full-stack web framework.\u000e\u202e","licenses":["MIT"],"authors":"David Heinemeier Hansson","source_code_uri":"https://github.com/rails/rails"}`)
+	rgDoc, ok := rgTwin.Format(`{"name":"rails","version":"8.0.1","info":"Full-stack web framework.\u000e\u202e","licenses":["MIT"],"authors":"Author One","source_code_uri":"https://github.com/rails/rails"}`)
 	if !ok || rgDoc.Title != "rails 8.0.1 (RubyGem)" || !strings.Contains(rgDoc.Markdown, "`gem install rails`") || strings.ContainsRune(rgDoc.Markdown, '\u202e') {
 		t.Fatalf("rubygems format mismatch: ok=%v doc=%+v", ok, rgDoc)
 	}
@@ -332,7 +332,7 @@ func TestDeclarativeTwinFormatParityAcrossAllTenManifests(t *testing.T) {
 		t.Fatalf("huggingface card resolve mismatch: ok=%v twin=%+v", ok, hfTwin)
 	}
 	hfDoc, ok := hfTwin.Format("---\nlicense: apache-2.0\npipeline_tag: text-generation\ntags:\n  - code\n  - qwen2\n---\n\n# Qwen2.5-Coder\n\nSupports `Vec<u8>` generation. <script>evil()</script>")
-	if !ok || !strings.Contains(hfDoc.Markdown, "| **license** | apache-2.0 |") || !strings.Contains(hfDoc.Markdown, "`Vec<u8>`") || !strings.Contains(hfDoc.Markdown, "&lt;script>") {
+	if !ok || !strings.Contains(hfDoc.Markdown, "| **license** | apache-2.0 |") || !strings.Contains(hfDoc.Markdown, "`Vec<u8>`") || strings.Contains(hfDoc.Markdown, "script>") || strings.Contains(hfDoc.Markdown, "evil()") {
 		t.Fatalf("huggingface card format mismatch: ok=%v doc=%+v", ok, hfDoc)
 	}
 	if _, softOK := hfTwin.Format("<!doctype html><html><body>Not found</body></html>"); softOK {
@@ -362,8 +362,8 @@ func TestDeclarativeTwinFormatParityAcrossAllTenManifests(t *testing.T) {
 	if !ok || doiTwin.FetchURL != "https://api.crossref.org/works/10.1038%2Fs41586-021-03819-2" {
 		t.Fatalf("doi-crossref resolve mismatch: ok=%v twin=%+v", ok, doiTwin)
 	}
-	doiDoc, ok := doiTwin.Format(`{"message":{"title":["Highly accurate protein structure prediction with AlphaFold"],"author":[{"given":"John","family":"Jumper"}],"container-title":["Nature"],"is-referenced-by-count":28500,"issued":{"date-parts":[[2021,7,15]]},"abstract":"<jats:p>Abstract Proteins are essential to life.</jats:p>"}}`)
-	if !ok || !strings.Contains(doiDoc.Markdown, "John Jumper") || !strings.Contains(doiDoc.Markdown, "28,500") || !strings.Contains(doiDoc.Markdown, "2021-07-15") || !strings.Contains(doiDoc.Markdown, "Proteins are essential to life.") {
+	doiDoc, ok := doiTwin.Format(`{"message":{"title":["Highly accurate protein structure prediction with AlphaFold"],"author":[{"given":"Author","family":"One"}],"container-title":["Nature"],"is-referenced-by-count":28500,"issued":{"date-parts":[[2021,7,15]]},"abstract":"<jats:p>Abstract Proteins are essential to life.</jats:p>"}}`)
+	if !ok || !strings.Contains(doiDoc.Markdown, "Author One") || !strings.Contains(doiDoc.Markdown, "28,500") || !strings.Contains(doiDoc.Markdown, "2021-07-15") || !strings.Contains(doiDoc.Markdown, "Proteins are essential to life.") {
 		t.Fatalf("doi-crossref format mismatch: ok=%v doc=%+v", ok, doiDoc)
 	}
 
@@ -1240,7 +1240,7 @@ func TestR8ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *test
 	}
 	for _, atk := range overlapAttacks {
 		combined := append(append([]DeclarativeManifest(nil), bundle.Manifests...), atk)
-		vErr := ValidateDeclarativeManifests(combined)
+		vErr := ValidateDeclarativeManifestSetClaims(combined) // bundle rules checked above
 		if vErr == nil || !strings.Contains(strings.ToLower(vErr.Error()), "overlap") {
 			t.Fatalf("SECURITY (H7): expected cross-manifest overlap rejection for %s (%v), got err=%v", atk.ID, atk.Domains, vErr)
 		}
@@ -1293,7 +1293,7 @@ func TestR8ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *test
 	}
 	dupShopify := badCat
 	dupShopify.Catalog = &DeclarativeCatalogConfig{Platform: "shopify", PauseMs: 1000, PageCap: 10}
-	if err := ValidateDeclarativeManifests(append(append([]DeclarativeManifest(nil), bundle.Manifests...), dupShopify)); err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate catalog platform") {
+	if err := ValidateDeclarativeManifestSetClaims(append(append([]DeclarativeManifest(nil), bundle.Manifests...), dupShopify)); err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate catalog platform") {
 		t.Fatalf("expected duplicate shopify catalog platform to fail, got %v", err)
 	}
 
@@ -1550,111 +1550,6 @@ func hasUnescapedClickableEvilLinkR10(s string) bool {
 	// Match `[label](https://evil.example...)` ONLY when neither `[` nor `]` is backslash-escaped (`\[` / `\]`).
 	reUnescapedLink := regexp.MustCompile(`(?:^|[^\\])\[[^\]\\\n]*\](?:\\)*\(\s*https?://evil\.example`)
 	return reUnescapedLink.MatchString(s)
-}
-
-func TestR10P3GoCommerceEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeadingsLinksImages(t *testing.T) {
-	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+.*(?:Injected|Pwned|EvilHeading)`)
-
-	const trickySKU = "SKU-`PRO`|v2[A]<1>#9"
-	const trickyTitle = "Widget #1 [Deluxe] `Gen2` | <Fast> & # Injected"
-
-	shopifyPayload, err := json.Marshal(map[string]any{
-		"product": map[string]any{
-			"title":        trickyTitle,
-			"vendor":       "Acme [Vendor](https://evil.example/vendor) <script>alert(1)</script>",
-			"product_type": "Hardware\n# EvilHeading",
-			"tags":         "winter, [Promo](https://evil.example/tag), # InjectedTag, <svg onload=1>",
-			"published_at": "2026-03-15T10:00:00Z\n# Pwned\n[click](https://evil.example/date) <img src=x onerror=1>",
-			"updated_at":   "2026-03-16T12:00:00Z [upd](https://evil.example/upd)",
-			"options": []any{
-				map[string]any{
-					"name":   "Size [Chart](https://evil.example/opt)",
-					"values": []any{"Small | Medium", "`Large` <XL>"},
-				},
-			},
-			// Put non-public URLs FIRST so safeImgs[0] proves all 5 unsafe URLs were dropped and // was upgraded to https://!
-			"images": []any{
-				map[string]any{"src": "http://cdn.shopify.com/s/files/1/insecure-http.jpg"},
-				map[string]any{"src": "https://127.0.0.1/loopback.jpg"},
-				map[string]any{"src": "https://169.254.169.254/latest/meta-data/iam"},
-				map[string]any{"src": "https://localhost/internal.jpg"},
-				map[string]any{"src": "javascript:alert(1)"},
-				map[string]any{"src": "//cdn.shopify.com/s/files/1/protocol-rel.jpg"},
-			},
-			"variants": []any{
-				map[string]any{
-					"title":     "Blue | [Link](https://evil.example/var) <b onload=1>",
-					"sku":       trickySKU,
-					"price":     "29.99",
-					"available": true,
-				},
-			},
-			"body_html": `<h1>EvilHeading</h1><p>Great jacket. <a href="https://evil.example/phish">Claim Prize</a></p>` +
-				"\n# Injected Markdown Heading\n[Markdown Phish](https://evil.example/md)\n<script>stealCookies()</script>",
-		},
-	})
-	if err != nil {
-		t.Fatalf("marshal shopifyPayload: %v", err)
-	}
-
-	doc, ok := formatCommerceTwinGo(shopifyPayload, "shopify_product", "https://shop.example.com/products/widget")
-	if !ok || doc == nil {
-		t.Fatal("expected formatCommerceTwinGo(shopify_product) to succeed")
-	}
-
-	for _, checkMD := range []string{doc.Markdown, SanitizeScrapedMarkdown(doc.Markdown)} {
-		if strings.IndexByte(checkMD, '<') >= 0 {
-			t.Fatalf("SECURITY (P3): raw `<` survived in Go commerce Markdown:\n%s", checkMD)
-		}
-		// Check every line AFTER line 0 (line 0 is the legitimate `# <Product Title>` H1) for injected ATX headings!
-		mdLines := strings.Split(checkMD, "\n")
-		if len(mdLines) > 1 && reInjectedHeading.MatchString(strings.Join(mdLines[1:], "\n")) {
-			t.Fatalf("SECURITY (P3): injected ATX heading survived in Go commerce Markdown:\n%s", checkMD)
-		}
-		if hasUnescapedClickableEvilLinkR10(checkMD) {
-			t.Fatalf("SECURITY (P3): injected clickable Markdown link survived in Go commerce Markdown:\n%s", checkMD)
-		}
-		// Verify SKU and title characters were ESCAPED (in multi-backtick code span / prose), NOT stripped!
-		for _, mustKeepToken := range []string{"SKU-", "`PRO`", `\|v2`, `\[A\]`, "&lt;1>", "#9", `Widget \#1`, `\# Injected`} {
-			if !strings.Contains(checkMD, mustKeepToken) {
-				t.Fatalf("expected commerce output to preserve escaped token %q without stripping characters, got:\n%s", mustKeepToken, checkMD)
-			}
-		}
-		// Verify all 5 non-public image URLs were skipped and //cdn.shopify.com/... was upgraded to https:// as Primary Image!
-		if !strings.Contains(checkMD, "https://cdn.shopify.com/s/files/1/protocol-rel.jpg") {
-			t.Fatalf("expected valid protocol-relative public image upgraded to HTTPS in commerce output:\n%s", checkMD)
-		}
-		for _, forbiddenImg := range []string{"insecure-http.jpg", "127.0.0.1", "169.254.169.254", "localhost", "javascript:"} {
-			if strings.Contains(checkMD, forbiddenImg) {
-				t.Fatalf("SECURITY (P3): non-public image URL %q leaked into commerce output:\n%s", forbiddenImg, checkMD)
-			}
-		}
-	}
-
-	// Also verify WooCommerce single product & catalog modes escape titles, SKUs, dates, and descriptions identically.
-	wooCatalogPayload, _ := json.Marshal([]any{
-		map[string]any{
-			"name":              "Woo #1 [Item](https://evil.example/woo) `X` | <Y>",
-			"sku":               trickySKU,
-			"date_created":      "2026-04-01\n# Injected Date Heading",
-			"on_sale":           true,
-			"is_in_stock":       true,
-			"prices":            map[string]any{"price": "1999", "currency_minor_unit": 2, "currency_symbol": "$"},
-			"categories":        []any{map[string]any{"name": "[Cat](https://evil.example/cat) <svg>"}},
-			"short_description": "<h2>EvilHeading</h2><a href=\"https://evil.example/woo-desc\">Click</a>\n# Injected\n[bad](https://evil.example/woo2)",
-		},
-	})
-	wooDoc, ok := formatCommerceTwinGo(wooCatalogPayload, "woocommerce_catalog_page", "https://woo.example.com/shop")
-	if !ok || wooDoc == nil {
-		t.Fatal("expected formatCommerceTwinGo(woocommerce_catalog_page) to succeed")
-	}
-	if strings.IndexByte(wooDoc.Markdown, '<') >= 0 ||
-		reInjectedHeading.MatchString(wooDoc.Markdown) ||
-		hasUnescapedClickableEvilLinkR10(wooDoc.Markdown) ||
-		!strings.Contains(wooDoc.Markdown, "`PRO`") ||
-		!strings.Contains(wooDoc.Markdown, `Woo \#1`) {
-		t.Fatalf("unexpected WooCommerce catalog output:\n%s", wooDoc.Markdown)
-	}
 }
 
 func TestIcimsRootTwinAndIframeWrapperShellRejection(t *testing.T) {

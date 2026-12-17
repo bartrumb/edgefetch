@@ -1,0 +1,79 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bowhead Specialty Press Releases",
+      "markdown": "# Bowhead Specialty Press Releases\n\n## [Bowhead Specialty Announces Third Quarter 2026 Results](https://ir.bowheadspecialty.com/news-events/press-releases/detail/102/q3-2026-results)\n\n*Wed, 04 Nov 2026 21:00:00 GMT*\n\nGross written premiums grew 21.4% year-over-year.",
+      "links": [
+        "https://ir.bowheadspecialty.com/news-events/press-releases/detail/102/q3-2026-results"
+      ],
+      "records": [
+        {
+          "description": "Gross written premiums grew 21.4% year-over-year.",
+          "publishedAt": "Wed, 04 Nov 2026 21:00:00 GMT",
+          "source": "ir-portal-pack",
+          "title": "Bowhead Specialty Announces Third Quarter 2026 Results",
+          "url": "https://ir.bowheadspecialty.com/news-events/press-releases/detail/102/q3-2026-results"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rss-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Press Releases | Iridium",
+      "markdown": "# Press Releases | Iridium\n\n## Investor News \u0026 Releases\n\n### [Iridium Expands Direct-to-Device Network](https://investor.iridium.com/2026-11-10-Iridium-Update)\n- Date: Nov 10, 2026\nNew satellite constellation milestones achieved.",
+      "links": [
+        "https://investor.iridium.com/2026-11-10-Iridium-Update"
+      ],
+      "records": [
+        {
+          "date": "Nov 10, 2026",
+          "source": "ir-portal-pack",
+          "summary": "New satellite constellation milestones achieved.",
+          "title": "Iridium Expands Direct-to-Device Network",
+          "url": "https://investor.iridium.com/2026-11-10-Iridium-Update"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -5,7 +5,7 @@ Extracts public Storemapper store locator JSON feeds and discovers Storemapper w
 
 - **ID:** `storemapper`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.storemapper.co`, `storemapper.co`
@@ -18,12 +18,14 @@ Extracts public Storemapper store locator JSON feeds and discovers Storemapper w
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `storemapper` | hosts: `www.storemapper.co, storemapper.co`, `/api/users/{userId}/stores.json` | `legacy/storemapper_locations` ([formatLocatorEnvelopeJSON](../../../wave2a_extractors.go#L877-L890)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
-| `html` | `storemapper` | `*` | `legacy/storemapper_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `twin` | `storemapper` | hosts: `www.storemapper.co, storemapper.co`, `/api/users/{userId}/stores.json` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `storemapper` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/locations-envelope.json`](./fixtures/locations-envelope.json)
+- [`fixtures/multi.json`](./fixtures/multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- storemapper

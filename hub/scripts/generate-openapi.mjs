@@ -2,7 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildSync } from 'esbuild';
+import { build } from 'esbuild';
+import { ensureCoreWasmBuilt } from './build-wasm.mjs';
+import { createNodeWasmPlugin } from './esbuild-wasm-plugin.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const hubRoot = resolve(scriptDir, '..');
@@ -12,7 +14,7 @@ const pkg = JSON.parse(readFileSync(resolve(hubRoot, 'package.json'), 'utf8'));
 const tmpDir = mkdtempSync(join(tmpdir(), 'edgefetch-openapi-'));
 const tmpEntry = join(tmpDir, 'openapi.mjs');
 try {
-  buildSync({
+  await build({
     entryPoints: [resolve(hubRoot, 'src', 'openapi.ts')],
     bundle: true,
     outfile: tmpEntry,
@@ -23,7 +25,9 @@ try {
       js: "import { createRequire as __efCreateRequire } from 'node:module'; const require = __efCreateRequire(import.meta.url);",
     },
     alias: { 'cloudflare:workers': resolve(hubRoot, 'test', 'cloudflare-workers-stub.ts') },
-    loader: { '.sql': 'text', '.yaml': 'text', '.yml': 'text', '.wasm': 'binary' },
+    loader: { '.sql': 'text', '.yaml': 'text', '.yml': 'text' },
+    // The keyless adapter count in the spec comes from the Go engine (src/manifest-view.ts), so load the real module.
+    plugins: [createNodeWasmPlugin({ wasmAbsPath: ensureCoreWasmBuilt() })],
   });
 
   const mod = await import(pathToFileURL(tmpEntry).href);

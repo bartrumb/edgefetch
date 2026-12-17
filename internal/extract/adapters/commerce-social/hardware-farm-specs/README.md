@@ -5,7 +5,7 @@ Extracts Product JSON-LD, specification tables, and Apollo SimpleProduct metadat
 
 - **ID:** `hardware-farm-specs`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `tractorsupply.com`, `www.tractorsupply.com`, `harborfreight.com`, `www.harborfreight.com`
 
@@ -17,7 +17,7 @@ Extracts Product JSON-LD, specification tables, and Apollo SimpleProduct metadat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `hardware-farm-specs` | `*` | `legacy/hardware_farm_specs_html` ([wave2dRetailRunHardwareFarmSpecsHTML](../../../wave2d_retail.go#L2312-L2348)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Tractor Supply, Grainger, and McMaster-Carr industrial/ag specification tables and SKUs. |
+| `html` | `hardware-farm-specs` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

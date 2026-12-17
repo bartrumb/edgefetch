@@ -5,7 +5,7 @@ Upgrades nuget.org/packages/<id>[/<version>] pages to the official api.nuget.org
 
 - **ID:** `nuget-gallery`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.nuget.org`, `nuget.org`
 
@@ -18,12 +18,14 @@ Upgrades nuget.org/packages/<id>[/<version>] pages to the official api.nuget.org
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nuget-gallery#twin-0` | `/packages/{pkgId}/{ver}` | `legacy/nuget_registration` ([formatNuGetRegistrationJSONGo](../../../nuget.go#L10-L397)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Traverses paged NuGet v3 registration catalog leaves (inline items or leaf page URLs) to select newest listed semver. |
-| `twin` | `nuget-gallery#twin-1` | `/packages/{pkgId}` | `legacy/nuget_registration` ([formatNuGetRegistrationJSONGo](../../../nuget.go#L10-L397)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Traverses paged NuGet v3 registration catalog leaves (inline items or leaf page URLs) to select newest listed semver. |
+| `twin` | `nuget-gallery#twin-0` | `/packages/{pkgId}/{ver}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nuget-gallery#twin-1` | `/packages/{pkgId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/catalog-pages.json`](./fixtures/catalog-pages.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/versioned.json`](./fixtures/versioned.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nuget-gallery

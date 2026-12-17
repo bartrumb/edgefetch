@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 // PayPeriod enumerates normalized compensation intervals.
@@ -50,7 +51,7 @@ const (
 	WorkplaceUnknown WorkplaceType = "unknown"
 )
 
-// ATSBoardStatus classifies an ATS board probe into 6 deterministic outcomes.
+// ATSBoardStatus classifies an ATS board probe into 7 deterministic outcomes.
 type ATSBoardStatus string
 
 const (
@@ -58,6 +59,7 @@ const (
 	BoardStatusEmptyBoard      ATSBoardStatus = "empty_board"
 	BoardStatusWrongSlug       ATSBoardStatus = "wrong_slug"
 	BoardStatusBlockedOrDown   ATSBoardStatus = "blocked_or_down"
+	BoardStatusChallenged      ATSBoardStatus = "challenged" // the site answered with a bot challenge; never retried elsewhere
 	BoardStatusNotFound        ATSBoardStatus = "not_found"
 	BoardStatusBudgetExhausted ATSBoardStatus = "budget_exhausted"
 )
@@ -117,20 +119,25 @@ type StructuredJobPosting struct {
 
 // StructuredJobRecord represents a normalized job listing row across ATS boards and feeds.
 type StructuredJobRecord struct {
-	Title          string         `json:"title"`
-	Company        string         `json:"company"`
-	URL            string         `json:"url"`
-	ApplyURL       string         `json:"applyUrl"`
-	WorkplaceType  WorkplaceType  `json:"workplaceType"`
-	Locations      []string       `json:"locations"`
-	Pay            *NormalizedPay `json:"pay"`
-	PayUnknown     bool           `json:"payUnknown,omitempty"`
-	MatchedOn      string         `json:"matchedOn,omitempty"`
-	PostedAt       *string        `json:"postedAt"`
-	PostedLabel    string         `json:"postedLabel,omitempty"`
-	Source         string         `json:"source"`
-	EmploymentType string         `json:"employmentType,omitempty"`
-	Snippet        string         `json:"snippet,omitempty"`
+	Title         string         `json:"title"`
+	Company       string         `json:"company"`
+	URL           string         `json:"url"`
+	ApplyURL      string         `json:"applyUrl"`
+	WorkplaceType WorkplaceType  `json:"workplaceType"`
+	Locations     []string       `json:"locations"`
+	Pay           *NormalizedPay `json:"pay"`
+	PayUnknown    bool           `json:"payUnknown,omitempty"`
+	// PayCurrencyMismatch: pay is listed, but not in USD, so a USD minBase could not be compared.
+	PayCurrencyMismatch bool `json:"payCurrencyMismatch,omitempty"`
+	// RemoteBasis says why the posting passed `remote: true`: "workplace_type", "location_text" or "hybrid".
+	RemoteBasis    string  `json:"remoteBasis,omitempty"`
+	PayVerified    *bool   `json:"payVerified,omitempty"`
+	MatchedOn      string  `json:"matchedOn,omitempty"`
+	PostedAt       *string `json:"postedAt"`
+	PostedLabel    string  `json:"postedLabel,omitempty"`
+	Source         string  `json:"source"`
+	EmploymentType string  `json:"employmentType,omitempty"`
+	Snippet        string  `json:"snippet,omitempty"`
 }
 
 // X402ExtraMetadata holds allowlisted depth-1 x402 token metadata.
@@ -546,9 +553,9 @@ func findQuoteAwareTagEnd(src string, fromIdx int, nextGtPos *int, deadMask *[]u
 			if ch == '\'' {
 				state = 0
 			}
-		} else if ch == '"' {
+		} else if ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if ch == '\'' {
+		} else if ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		} else if ch == '>' {
 			return i
@@ -575,9 +582,9 @@ func markDeadPath(src string, fromIdx, stopIdx int, mask []uint8) {
 			state = 0
 		} else if state == 2 && ch == '\'' {
 			state = 0
-		} else if state == 0 && ch == '"' {
+		} else if state == 0 && ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if state == 0 && ch == '\'' {
+		} else if state == 0 && ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		}
 	}

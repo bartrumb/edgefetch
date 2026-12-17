@@ -22,5 +22,143 @@ htmlRoutes:
   - id: chambermaster-growthzone
     match:
       exactSegments: false
-    uses: legacy/chambermaster_html
-    justification: "Parses ChamberMaster and GrowthZone member directory cards, contact fields, and chamber events."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, _open, title, _content ], rejectNegativeShell: true, allowMountShell: true, genericTitles: [ menu, navigation ], extraNotFoundSubstrings: [ forbidden ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            cards:
+              css: 'div.gz-results-card'
+              maxItems: 500
+              fields:
+                name: { cssText: [ '.gz-card-title a' ] }
+                href: { cssAttr: { selector: '.gz-card-title a', attr: href } }
+                street: { cssText: [ .gz-street-address ] }
+                city: { cssText: [ .gz-address-city ] }
+                region: { cssText: [ '[itemprop="addressRegion"]' ] }
+                zip: { cssText: [ '[itemprop="postalCode"]' ] }
+                cityLine: { cssText: [ '[itemprop="citystatezip"]' ] }
+                phone: { cssText: [ .gz-card-phone ] }
+                website: { cssAttr: { selector: '.gz-card-website a', attr: href } }
+                memberId: { cssAttr: { selector: ':scope', attr: data-memid } }
+                level: { cssAttr: { selector: ':scope', attr: data-gz-wp } }
+            rows:
+              css: 'div.mn-listing, div.mn-event, div.gz-events-card, div.gz-card'
+              maxItems: 100
+              fields:
+                name: { cssText: [ '.mn-title a', '.gz-card-title a', 'a[href]' ] }
+                href: { cssAttr: { selector: 'a[href]', attr: href } }
+                summary: { cssText: [ p ] }
+            social: { css: '.gz-card-social a[href]', maxItems: 10, fields: { href: { cssAttr: { selector: ':scope', attr: href } } } }
+      collections:
+        named: { arrayPath: cards, filter: { all: [ { field: name, op: matches, value: '\S' } ] }, limit: 500 }
+        namedRows: { arrayPath: rows, filter: { all: [ { field: name, op: matches, value: '\S' } ] }, limit: 100 }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(gz-results-card|gz-pagetitle|gz-events-card|mn-listing|mn-event|class="gz-card")', group: 1 } }
+        _login: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/?#]+/login' } ] }
+        _open: { literal: '1', steps: [ { op: when, when: { var: _login, op: truthy, not: true } } ] }
+        member: { cssText: [ 'h1.gz-pagetitle' ], steps: [ { op: plainField, maxChars: 200 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 200 } ] }
+        title: { coalesceVars: [ member, pageTitle ] }
+        categories: { whenVars: [ member ], cssAllText: { selector: '.gz-details-categories .gz-cat', limit: 20, join: "\n" } }
+        categoryText: { whenVars: [ member ], cssAllText: { selector: '.gz-details-categories .gz-cat', limit: 20, join: ', ' }, steps: [ { op: plainField, maxChars: 1200 } ] }
+        street: { whenVars: [ member ], cssText: [ .gz-street-address ], steps: [ { op: plainField, maxChars: 160 } ] }
+        city: { whenVars: [ member ], cssText: [ .gz-address-city ], steps: [ { op: plainField, maxChars: 160 } ] }
+        region: { whenVars: [ member ], cssText: [ '[itemprop="addressRegion"]' ], steps: [ { op: plainField, maxChars: 60 } ] }
+        zip: { whenVars: [ member ], cssText: [ '[itemprop="postalCode"]' ], steps: [ { op: plainField, maxChars: 40 } ] }
+        place: { literal: '.', steps: [ { op: joinNonEmpty, values: [ '{city}', '{region}', '{zip}' ], sep: ' ' } ] }
+        address: { literal: '.', steps: [ { op: joinNonEmpty, values: [ '{street}', '{place}' ], sep: ', ' } ] }
+        phone: { whenVars: [ member ], cssText: [ '[itemprop="telephone"]' ], steps: [ { op: plainField, maxChars: 40 } ] }
+        website: { whenVars: [ member ], cssAttr: { selector: 'a[itemprop="url"]', attr: href }, steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        hours: { whenVars: [ member ], cssText: [ .gz-details-hours ], steps: [ { op: regex, mode: replace, pattern: '(?i)^\s*hours\s*:?\s*', to: '' }, { op: plainField, maxChars: 400 } ] }
+        about: { whenVars: [ member ], cssHtmlToMd: [ .gz-details-about ], cssHtmlToMdExclude: [ h2, h3 ], markdownFormatted: true }
+        aboutText: { whenVars: [ member ], cssText: [ '.gz-details-about p' ], steps: [ { op: plainField, maxChars: 3000 } ] }
+        description: { coalesceVars: [ aboutText ], steps: [ { op: truncate, maxChars: 300 } ] }
+        socialLinks: { whenVars: [ member ], paths: [ social ], pathTypes: [ array ], join: "\n", each: { paths: [ href ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] } }
+        cardCount: { lenOf: named, steps: [ { op: when, when: { op: notEquals, value: '0' } }, { op: when, when: { var: member, op: truthy, not: true } } ] }
+        rowCount: { lenOf: namedRows, steps: [ { op: when, when: { op: notEquals, value: '0' } }, { op: when, when: { var: member, op: truthy, not: true } }, { op: when, when: { var: cardCount, op: truthy, not: true } } ] }
+        _content: { coalesceVars: [ member, cardCount, rowCount ] }
+        one: { whenVars: [ member ], literal: '1' }
+        total: { coalesceVars: [ one, cardCount, rowCount ] }
+        # The reader stops at 500 cards.
+        totalText: { coalesceVars: [ total ], steps: [ { op: regex, mode: replace, pattern: '^500$', to: '500 or more' } ] }
+        shown: { coalesceVars: [ total ], steps: [ { op: math, fn: min, args: [ '.', '50' ] } ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        bullets:
+          - { label: Categories, template: '{categoryText}', whenVar: categoryText }
+          - { label: Address, template: '{address}', whenVar: address }
+          - { label: Phone, template: '{phone}', whenVar: phone }
+          - { label: Website, template: '[{website}]({website})', whenVar: website }
+          - { label: Hours, template: '{hours}', whenVar: hours }
+          - { label: Directory, template: 'ChamberMaster / GrowthZone (`{host}`)' }
+          - { label: Members, template: '{totalText} (showing {shown})', whenVar: cardCount }
+          - { label: Entries, template: '{totalText} (showing {shown})', whenVar: rowCount }
+        linksVars: [ website, socialLinks ]
+        sections:
+          - { heading: About, textVar: about, whenVar: about }
+          - whenVar: cardCount
+            arrayPath: named
+            limit: 50
+            collectLinkVars: [ url ]
+            itemVars:
+              name: { paths: [ name ], steps: [ { op: plainField, maxChars: 200 } ] }
+              url: { paths: [ href ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              linked: { whenVars: [ url ], template: '[{name}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              cell: { coalesceVars: [ linked, name ] }
+              street: { paths: [ street ], steps: [ { op: plainField, maxChars: 160 } ] }
+              city: { paths: [ city ], steps: [ { op: plainField, maxChars: 80 } ] }
+              region: { paths: [ region ], steps: [ { op: plainField, maxChars: 60 } ] }
+              zip: { paths: [ zip ], steps: [ { op: plainField, maxChars: 40 } ] }
+              cityLine: { paths: [ cityLine ], steps: [ { op: plainField, maxChars: 160 } ] }
+              cityParts: { literal: '.', steps: [ { op: joinNonEmpty, values: [ '{city}', '{region}', '{zip}' ], sep: ' ' } ] }
+              place: { coalesceVars: [ cityLine, cityParts ] }
+              address: { literal: '.', steps: [ { op: joinNonEmpty, values: [ '{street}', '{place}' ], sep: ', ' } ] }
+              phone: { paths: [ phone ], steps: [ { op: plainField, maxChars: 40 } ] }
+              website: { paths: [ website ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              site: { whenVars: [ website ], template: '[Website]({website})', markdownFormatted: true }
+              memberId: { paths: [ memberId ], steps: [ { op: plainField, maxChars: 20 } ] }
+              level: { paths: [ level ], steps: [ { op: plainField, maxChars: 40 } ] }
+            columns:
+              - { header: Member, template: '{cell}' }
+              - { header: Address, template: '{address}', emptyValue: '-' }
+              - { header: Phone, template: '{phone}', emptyValue: '-' }
+              - { header: Website, template: '{site}', emptyValue: '-' }
+            recordTypes:
+              name: { type: string, template: '{name}' }
+              url: { type: string, template: '{url}' }
+              address: { type: string, template: '{address}' }
+              phone: { type: string, template: '{phone}' }
+              website: { type: string, template: '{website}' }
+              memberId: { type: string, template: '{memberId}' }
+              membershipLevel: { type: string, template: '{level}' }
+          - whenVar: rowCount
+            arrayPath: namedRows
+            limit: 50
+            collectLinkVars: [ url ]
+            itemVars:
+              name: { paths: [ name ], steps: [ { op: plainField, maxChars: 200 } ] }
+              url: { paths: [ href ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              linked: { whenVars: [ url ], template: '[{name}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              cell: { coalesceVars: [ linked, name ] }
+              summary: { paths: [ summary ], steps: [ { op: plainField, maxChars: 240 } ] }
+            columns:
+              - { header: Name, template: '{cell}' }
+              - { header: Summary, template: '{summary}', emptyValue: '-' }
+            recordTypes:
+              name: { type: string, template: '{name}' }
+              url: { type: string, template: '{url}' }
+              summary: { type: string, template: '{summary}' }
+        recordTypes:
+          name: { type: string, template: '{member}' }
+          address: { type: string, template: '{address}' }
+          phone: { type: string, template: '{phone}' }
+          website: { type: string, template: '{website}' }
+          hours: { type: string, template: '{hours}' }
+          about: { type: string, template: '{aboutText}' }
+          categories: { type: array, template: '{categories}', sep: "\n" }
+          social: { type: array, template: '{socialLinks}', sep: "\n" }
+        pagination: { totalVar: total, returnedVar: shown }

@@ -1,0 +1,13 @@
+{
+  "adapterId": "fec",
+  "mode": "twin",
+  "inputUrl": "https://www.fec.gov/data/committee/C00401224/",
+  "expectedFetchUrl": "https://api.open.fec.gov/v1/committee/C00401224/",
+  "mockPayload": "{\"api_version\":\"1.0\",\"pagination\":{\"count\":1,\"page\":1,\"pages\":1,\"per_page\":20},\"results\":[{\"committee_id\":\"c00401224\",\"name\":\"ACTBLUE [EXAMPLE] PAC\",\"committee_type\":\"V\",\"committee_type_full\":\"PAC with Non-Contribution Account - Nonqualified\",\"treasurer_name\":\"DOE, JANE\",\"state\":\"MA\",\"cycles\":[2020,2022,\"2024\",\"bad\",2026],\"receipts\":1234567.5,\"disbursements\":\"1,000.00\",\"cash_on_hand_end_period\":-42.1}]}",
+  "expectTitleIncludes": "ACTBLUE",
+  "expectMarkdownIncludes": [
+    "C00401224",
+    "DOE, JANE",
+    "$1,234,567.50"
+  ]
+}

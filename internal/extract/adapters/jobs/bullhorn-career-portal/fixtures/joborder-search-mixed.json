@@ -1,0 +1,25 @@
+{
+  "adapterId": "bullhorn-career-portal",
+  "mode": "twin",
+  "inputUrl": "https://public-rest91.bullhornstaffing.com/rest-services/2XYZ9/search/JobOrder?count=50&fields=address,dateLastPublished,employmentType,id,publishedCategory,title&query=isOpen:1",
+  "expectedFetchUrl": "https://public-rest91.bullhornstaffing.com/rest-services/2XYZ9/search/JobOrder?count=50&fields=address,dateLastPublished,employmentType,id,publishedCategory,title&query=isOpen:1",
+  "mockPayload": "{\"Total\":\"50\",\"start\":0,\"count\":6,\"Data\":[{\"id\":20001,\"title\":\"Forklift Operator\",\"employmentType\":\"Temp\",\"publishedCategory\":{\"name\":\"Warehouse\"},\"address\":{\"city\":\"\",\"state\":\"\",\"countryCode\":\"CA\"},\"dateLastPublished\":1795132800},{\"id\":20002,\"Title\":\"Payroll Specialist\",\"EmploymentType\":\"Direct Hire\",\"Address\":{\"City\":\"Toronto\",\"State\":\"ON\",\"CountryCode\":\"CA\"},\"DateLastPublished\":\"1795219200000\"},{\"id\":20003,\"title\":\"Jobs\"},{\"id\":20004,\"employmentType\":\"Contract\"},{\"id\":20005,\"title\":\"Line Cook | Evenings\",\"publishedCategory\":{\"id\":3},\"address\":{\"city\":\"Halifax\",\"state\":\"NS\",\"countryName\":\"Canada\",\"countryCode\":\"CA\"},\"dateLastPublished\":12},{\"id\":20006,\"title\":\"<i>Data Entry Clerk</i>\",\"publishedCategory\":\"Admin\",\"address\":\"Remote\",\"dateLastPublished\":null}]}",
+  "expectTitleIncludes": "Bullhorn Career Portal (public-rest91)",
+  "expectMarkdownIncludes": [
+    "Forklift Operator",
+    "Payroll Specialist",
+    "Toronto, ON"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "empty-results-json",
+      "status": 200,
+      "payload": "{\"total\":0,\"start\":0,\"count\":0,\"data\":[]}"
+    }
+  ]
+}

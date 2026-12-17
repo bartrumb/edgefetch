@@ -1,0 +1,21 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RFC 9110: HTTP Semantics",
+      "markdown": "# RFC 9110: HTTP Semantics\n\nThe Hypertext Transfer Protocol (HTTP) is a stateless application-level protocol for distributed, collaborative, hypertext information systems."
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:json-error",
+    "ok": false
+  }
+]

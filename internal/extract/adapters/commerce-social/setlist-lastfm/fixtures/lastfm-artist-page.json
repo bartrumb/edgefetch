@@ -1,0 +1,22 @@
+{
+  "adapterId": "setlist-lastfm",
+  "mode": "html",
+  "inputUrl": "https://www.last.fm/music/Nirvana",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Nirvana music, videos, stats, and photos | Last.fm</title><meta property=\"og:title\" content=\"Nirvana\"><meta property=\"og:description\" content=\"Listen to music from Nirvana.\"></head><body><h1 class=\"header-new-title\">Nirvana</h1><table class=\"chartlist\"><tr><td class=\"chartlist-name\"><a>Come as You Are</a></td></tr><tr><td class=\"chartlist-name\"><a>Lithium</a></td></tr></table></body></html>",
+  "expectTitleIncludes": "Nirvana",
+  "expectMarkdownIncludes": [
+    "Listen to music from Nirvana.\n\n## Tracks\n\n- Come as You Are\n- Lithium"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

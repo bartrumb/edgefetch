@@ -100,8 +100,94 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/puppet_forge_json
-    justification: "Disallowed by forgeapi.puppet.com/robots.txt so no live fixture can be recorded; kept on Go legacy formatter per fixture gate."
+    # P3: slug/name/version validity and the owner-name title rule are ConditionSpec `matches` checks in `when` steps.
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ titleBase ] }
+      source: { kind: json }
+      vars:
+        name:
+          paths: [ name ]
+          sliceMax: 200
+          trim: true
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: when, when: { op: matches, value: "^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$" }, else: "" }
+        slug:
+          paths: [ slug ]
+          sliceMax: 200
+          trim: true
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: when, when: { op: matches, value: "^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$" }, else: "" }
+        owner: { paths: [ owner.username ], sliceMax: 120, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        titleBase: { coalesceVars: [ slug, name ] }
+        ownerName: { template: "{owner}-{name}", whenVars: [ owner, name ] }
+        title:
+          coalesceVars: [ titleBase ]
+          steps:
+            - op: when
+              when:
+                all:
+                  - { op: matches, value: "^[^-/]*$" }
+                  - { var: ownerName, op: truthy }
+              then: "{ownerName}"
+              else: "{titleBase}"
+        downloads: { paths: [ downloads ], sliceMax: 32, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        score: { paths: [ feedback_score ], sliceMax: 24, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        endorsement: { paths: [ endorsement ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        supported:
+          paths: [ supported ]
+          steps: [ { op: when, when: { op: matches, value: "^(true|false)$" }, else: "" } ]
+        updatedAt:
+          paths: [ updated_at ]
+          sliceMax: 48
+          trim: true
+          steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
+        createdAt:
+          paths: [ current_release.created_at ]
+          sliceMax: 48
+          trim: true
+          steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
+        updated: { coalesceVars: [ updatedAt, createdAt ] }
+        ver:
+          paths: [ current_release.version ]
+          sliceMax: 64
+          trim: true
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: when, when: { op: matches, value: "^[vV]?\\d+(?:\\.\\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$" }, else: "" }
+        summary: { paths: [ current_release.metadata.summary ], sliceMax: 1200, trim: true, markdownFormatted: true, steps: [ { op: stripTags }, { op: trim } ] }
+        descMeta: { template: "{summary}", steps: [ { op: truncate, maxChars: 260 } ] }
+        lic: { paths: [ current_release.metadata.license ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        homepage: { paths: [ homepage_url ], trim: true }
+        src: { paths: [ current_release.metadata.source ], trim: true }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        authorVar: owner
+        publishedTimeVar: updated
+        bullets:
+          - { label: Module, template: "`{title}`" }
+          - { label: Owner, template: "{owner}", whenVar: owner }
+          - { label: Version, template: "`{ver}`", whenVar: ver }
+          - { label: Endorsement, template: "{endorsement}", whenVar: endorsement }
+          - { label: Supported, template: "{supported}", whenVar: supported }
+          - { label: Downloads, template: "{downloads}", whenVar: downloads }
+          - { label: Feedback Score, template: "{score}", whenVar: score }
+          - { label: License, template: "{lic}", whenVar: lic }
+          - { label: Updated, template: "{updated}", whenVar: updated }
+        sections:
+          - { heading: Summary, textVar: summary, whenVar: summary }
+        linksVars: [ homepage, src ]
+        recordFields:
+          slug: "{title}"
+          version: "{ver}"
+          downloads: "{downloads}"
+          license: "{lic}"
+        keepEmptyRecordFields: true
 
 htmlRoutes:
   - id: ansible-puppet-forge
@@ -109,5 +195,62 @@ htmlRoutes:
       hosts:
         - forge.puppet.com
       pathPrefix: /modules/
-    uses: legacy/puppet_forge_html
-    justification: "Streams multi-megabyte Puppet Forge __NEXT_DATA__ JSON via json.Decoder skipping bulk release/README fields within strict 25ms latency budget."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title, _page ], rejectNegativeShell: true, gateChallengePlatform: true }
+      source:
+        kind: html
+        html:
+          jsObjects:
+            # The page data also repeats the module, in short, inside every release. Nothing else of that data is read.
+            mod: { locate: [ { anchor: '"module":', maxBytes: 1000000, maxOccurrences: 8 } ], requirePaths: [ current_release, downloads, updated_at ] }
+            release: { locate: [ { anchor: '"release":', maxBytes: 1000000, maxOccurrences: 2 } ], requirePaths: [ readme ] }
+      vars:
+        name: { paths: [ mod.name ], steps: [ { op: plainField, maxChars: 200 }, { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' } ] }
+        slug: { paths: [ mod.slug ], steps: [ { op: plainField, maxChars: 200 }, { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' } ] }
+        owner: { paths: [ mod.owner.username ], steps: [ { op: plainField, maxChars: 120 } ] }
+        ownerName: { whenVars: [ owner, name ], template: '{owner}-{name}' }
+        module: { coalesceVars: [ slug, ownerName, name ] }
+        heading: { cssText: [ h1 ], metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle } ] }
+        title: { coalesceVars: [ module, heading ] }
+        metaText: { metaKeys: [ description, 'og:description' ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        summary: { paths: [ mod.current_release.metadata.summary ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        _page: { coalesceVars: [ module, metaText ] }
+        description: { coalesceVars: [ summary, metaText ], steps: [ { op: truncate, maxChars: 260 } ] }
+        version: { paths: [ mod.current_release.version ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+        endorsement: { paths: [ mod.endorsement ], steps: [ { op: plainField, maxChars: 64 } ] }
+        supported: { paths: [ mod.supported ], steps: [ { op: regex, pattern: '^(?:true|false)$' } ] }
+        downloads: { paths: [ mod.downloads ], steps: [ { op: plainField, maxChars: 32 } ] }
+        score: { paths: [ mod.feedback_score ], steps: [ { op: plainField, maxChars: 24 } ] }
+        license: { paths: [ mod.current_release.metadata.license ], steps: [ { op: plainField, maxChars: 64 } ] }
+        updated: { paths: [ mod.updated_at, mod.current_release.created_at ], steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+        deprecated: { paths: [ mod.deprecated_at ], steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+        successor: { paths: [ mod.superseded_by.slug ], steps: [ { op: plainField, maxChars: 200 } ] }
+        homepage: { paths: [ mod.homepage_url ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        code: { paths: [ mod.current_release.metadata.source ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        readme: { paths: [ release.readme ], pathTypes: [ string ], format: strip_leading_h1, sliceMax: 60000, trim: true, markdownFormatted: true }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        authorVar: owner
+        publishedTimeVar: updated
+        bullets:
+          - { label: Module, template: '`{module}`', whenVar: module }
+          - { label: Owner, template: '{owner}', whenVar: owner }
+          - { label: Version, template: '`{version}`', whenVar: version }
+          - { label: Endorsement, template: '{endorsement}', whenVar: endorsement }
+          - { label: Supported, template: '{supported}', whenVar: supported }
+          - { label: Deprecated, template: '{deprecated}', whenVar: deprecated }
+          - { label: Superseded by, template: '`{successor}`', whenVar: successor }
+          - { label: Downloads, template: '{downloads}', whenVar: downloads }
+          - { label: Feedback Score, template: '{score}', whenVar: score }
+          - { label: License, template: '{license}', whenVar: license }
+          - { label: Updated, template: '{updated}', whenVar: updated }
+          - { label: Homepage, template: '{homepage}', whenVar: homepage }
+          - { label: Source, template: '{code}', whenVar: code }
+        sections:
+          - { heading: Summary, whenVar: module, textVar: summary }
+          - { unlessVar: module, textVar: metaText }
+          - { heading: Readme, textVar: readme }
+        linksVars: [ homepage, code ]
+        recordFields: { slug: '{title}', version: '{version}', downloads: '{downloads}', license: '{license}' }

@@ -1,0 +1,23 @@
+{
+  "adapterId": "cms-data",
+  "mode": "html",
+  "inputUrl": "https://data.cms.gov/provider-characteristics/hospitals-and-other-facilities/hospital-enrollments",
+  "mockPayload": "<!doctype html><html><head><title>Hospital Enrollments - Centers for Medicare &amp; Medicaid Services Data</title><meta property=\"og:title\" content=\"Hospital Enrollments\"><meta name=\"description\" content=\"Enrollment information for hospitals currently enrolled in Medicare.\"></head><body><main><h1>Hospital Enrollments</h1><p>The Hospital Enrollments dataset provides enrollment information on all hospitals currently enrolled in Medicare.</p><table><tr><th>Column</th><th>Type</th><th>Description</th></tr><tr><td>ENROLLMENT_ID</td><td>Text</td><td>Unique enrollment identifier</td></tr><tr><td>NPI</td><td>Number</td><td>National Provider Identifier</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Hospital Enrollments",
+  "expectMarkdownIncludes": [
+    "National Provider Identifier",
+    "currently enrolled in Medicare"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

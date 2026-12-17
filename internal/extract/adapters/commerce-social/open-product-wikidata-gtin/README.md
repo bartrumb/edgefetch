@@ -5,7 +5,7 @@ Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 S
 
 - **ID:** `open-product-wikidata-gtin`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `opengtindb.org`, `www.opengtindb.org`, `query.wikidata.org`
 
@@ -17,13 +17,18 @@ Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 S
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `open-product-wikidata-gtin#twin-0` | query: `ean` \| query: `ean` | `legacy/opengtindb_text` ([FormatWave3GTINIdentityTextDoc](../../../wave3_gtin_identity.go#L306-L322)) | `needs-code:custom-markup-parser` — Parses custom OpenGTINDB --- delimited key=value plain-text blocks and validates strict mod-10 GTIN check digits. |
-| `twin` | `open-product-wikidata-gtin#twin-1` | hosts: `query.wikidata.org`, equals: `/sparql` | `legacy/wikidata_gtin_sparql_json` ([wave3GTINFormatWikidataSPARQLJSON](../../../wave3_gtin_identity.go#L1600-L1693)) | Migrate me: `already-expressible` — Disallowed by query.wikidata.org/robots.txt (Disallow: /sparql) so live fixture cannot be politely recorded. |
-| `html` | `open-product-wikidata-gtin` | hosts: `opengtindb.org, www.opengtindb.org, query.wikidata.org` | `legacy/open_product_wikidata_html` ([wave3GTINExtractOpenProductWikidataHTML](../../../wave3_gtin_identity.go#L1695-L1751)) | Migrate me: `needs-primitive:html-table-kv` — Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables. |
+| `twin` | `open-product-wikidata-gtin#twin-0` | query: `ean` \| query: `ean` | Pure Data (`DSL v2`, `text` twin) | - |
+| `twin` | `open-product-wikidata-gtin#twin-1` | hosts: `query.wikidata.org`, equals: `/sparql` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `open-product-wikidata-gtin` | hosts: `opengtindb.org, www.opengtindb.org, query.wikidata.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/entry-page-layout-tables.json`](./fixtures/entry-page-layout-tables.json)
+- [`fixtures/gtin-only.json`](./fixtures/gtin-only.json)
+- [`fixtures/name-invalid-gtin-field.json`](./fixtures/name-invalid-gtin-field.json)
+- [`fixtures/sparql-bindings.json`](./fixtures/sparql-bindings.json)
+- [`fixtures/sparql-single.json`](./fixtures/sparql-single.json)
 
 ```bash
 npm --prefix hub run adapter:test -- open-product-wikidata-gtin

@@ -6,6 +6,7 @@ import (
 	stdhtml "html"
 	"math"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -247,7 +248,25 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 	if spec != nil {
 		ds = *spec
 	}
-	if ds.Output == "isoDateKeepTime" {
+	if ds.Output == DateOutputISOPassThrough {
+		if out, ok := isoPassThroughDate(strings.TrimSpace(ScalarToString(raw))); ok {
+			return capScalarOutput(out)
+		}
+		if ds.OnInvalid == "keep" {
+			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))
+		}
+		return ""
+	}
+	if ds.Output == DateOutputCommunityPassThrough {
+		if out, ok := communityPassThroughDate(strings.TrimSpace(ScalarToString(raw))); ok {
+			return capScalarOutput(out)
+		}
+		if ds.OnInvalid == "keep" {
+			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))
+		}
+		return ""
+	}
+	if ds.Output == "isoDateKeepTime" && len(ds.Layouts) == 0 {
 		s := strings.TrimSpace(ScalarToString(raw))
 		if len(s) > 10 && s[4] == '-' && s[7] == '-' {
 			for _, layout := range []string{
@@ -258,13 +277,23 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 				"2006-01-02T15:04:05",
 				"2006-01-02 15:04:05",
 			} {
-				if _, err := time.Parse(layout, s); err == nil {
+				if kt, err := time.Parse(layout, s); err == nil && dateWithinBounds(kt, &ds) {
 					return capScalarOutput(s)
 				}
 			}
 		}
 	}
-	t, ok := ParseNormalizedDate(raw, ds.InputLayouts, ds.EpochUnit)
+	var t time.Time
+	var ok bool
+	if len(ds.Layouts) > 0 {
+		// DSL v2 batch 16: only the named DateLayoutTable rows, in order (date_layouts.go).
+		t, ok = parseDateLayouts(raw, ds.Layouts)
+	} else {
+		t, ok = ParseNormalizedDate(raw, ds.InputLayouts, ds.EpochUnit)
+	}
+	if ok && (ds.Min != "" || ds.Max != "") && !dateWithinBounds(t, &ds) {
+		ok = false
+	}
 	if !ok {
 		if ds.OnInvalid == "keep" {
 			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))
@@ -985,7 +1014,36 @@ func lookupPubchemTocField(obj map[string]any, targetHeading string, depth int) 
 
 // SelectPreferWhere narrows an array value to the best matching element (`#13`).
 func SelectPreferWhere(arr []any, pw *PreferWhereSpec) any {
-	if pw == nil || pw.Path == "" || pw.Equals == "" {
+	return SelectPreferWhereWithVars(arr, pw, nil)
+}
+
+var emptyNonNilConditionScope any = struct{}{}
+
+// SelectPreferWhereWithVars narrows an array value to the first element matching `pw.When` or `pw.Path == pw.Equals`,
+// falling back to `pw.FallbackEquals` or (when `pw.FallbackFirst` is set) `arr[0]`.
+func SelectPreferWhereWithVars(arr []any, pw *PreferWhereSpec, varLookup func(string) string) any {
+	if pw == nil {
+		return nil
+	}
+	if pw.When != nil {
+		for i, el := range arr {
+			if i >= MaxCollectionItems {
+				break
+			}
+			objScope := el
+			if objScope == nil {
+				objScope = emptyNonNilConditionScope
+			}
+			if evalConditionAny(*pw.When, el, objScope, varLookup, 0) {
+				return el
+			}
+		}
+		if pw.FallbackFirst && len(arr) > 0 {
+			return arr[0]
+		}
+		return nil
+	}
+	if pw.Path == "" || pw.Equals == "" {
 		return nil
 	}
 	var fallback any
@@ -1000,6 +1058,9 @@ func SelectPreferWhere(arr []any, pw *PreferWhereSpec) any {
 		if pw.FallbackEquals != "" && fv == pw.FallbackEquals && (fallback == nil || pw.FallbackLast) {
 			fallback = el
 		}
+	}
+	if fallback == nil && pw.FallbackFirst && len(arr) > 0 {
+		return arr[0]
 	}
 	return fallback
 }
@@ -1088,6 +1149,20 @@ func ApplyFilter(items []map[string]any, flt *FilterSpec, params map[string]stri
 		}
 	}
 	return filtered
+}
+
+// ApplyStopWhere truncates items strictly before the first element matching cond (`maxItems <= 2000`).
+func ApplyStopWhere(items []map[string]any, cond *ConditionSpec, varLookup func(string) string) []map[string]any {
+	if cond == nil || len(items) == 0 {
+		return items
+	}
+	capLen := minInt(len(items), MaxCollectionItems)
+	for i, it := range items[:capLen] {
+		if EvalCondition(*cond, it, it, varLookup) {
+			return items[:i]
+		}
+	}
+	return items[:capLen]
 }
 
 // ApplyDedupeBy deduplicates and merges items by `KeyPaths` (`#7`, `maxItems <= 2000`).
@@ -1222,7 +1297,36 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 }
 
 // ApplySort stably sorts up to `MaxCollectionItems` (`2,000`) items in O(n log n) (`#19`).
+func sortKeyRawValue(it map[string]any, sk SortKeySpec) any {
+	if len(sk.Paths) > 0 {
+		capP := minInt(len(sk.Paths), MaxSortKeyPaths)
+		for _, p := range sk.Paths[:capP] {
+			v := GetByDotPath(it, p)
+			if v == nil {
+				continue
+			}
+			switch v.(type) {
+			case map[string]any, []any:
+				continue
+			}
+			if strings.TrimSpace(ScalarToString(v)) != "" {
+				return v
+			}
+		}
+		return nil
+	}
+	return GetByDotPath(it, sk.Field)
+}
+
 func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
+	return ApplySortWithOptions(items, keys, nil, nil)
+}
+
+func ApplySortWithLookup(items []map[string]any, keys []SortKeySpec, varLookup func(string) string) []map[string]any {
+	return ApplySortWithOptions(items, keys, varLookup, nil)
+}
+
+func ApplySortWithOptions(items []map[string]any, keys []SortKeySpec, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
 	if len(items) == 0 {
 		return items
 	}
@@ -1233,20 +1337,94 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 		return sorted
 	}
 
-	// Precompute parsed dates if any sort key uses `type: "date"` so comparator stays O(1)!
+	keyCap := minInt(len(keys), MaxSortKeys)
+	activeKeys := keys[:keyCap]
+
+	// Precompile any optional RE2 pattern guards once per sort key.
+	patternRxs := make([]*regexp.Regexp, keyCap)
+	for kIdx, sk := range activeKeys {
+		if sk.Pattern != "" {
+			if rx, err := compileConditionRegex(sk.Pattern, false); err == nil {
+				patternRxs[kIdx] = rx
+			}
+		}
+	}
+	readStr := func(kIdx int, sk SortKeySpec, it map[string]any) string {
+		s := ScalarToString(sortKeyRawValue(it, sk))
+		if sk.PlainMaxChars > 0 {
+			s = evalPlainFieldStep(s, sk.PlainMaxChars, hooks)
+		}
+		if rx := patternRxs[kIdx]; rx != nil {
+			t := strings.TrimSpace(s)
+			if t == "" || !rx.MatchString(t) {
+				return ""
+			}
+			return t
+		}
+		return s
+	}
+
+	// Precompute parsed dates, versions, semverCore keys, explicit rank orders, and `when` predicates once per row.
 	type precomputedDateMap map[int]int64
-	dateCaches := make([]precomputedDateMap, len(keys))
-	for kIdx, sk := range keys {
-		if sk.Type == "date" {
+	dateCaches := make([]precomputedDateMap, keyCap)
+	versionCaches := make([][]ParsedVersion, keyCap)
+	semverCoreCaches := make([][]semverCoreKey, keyCap)
+	orderCaches := make([][]int, keyCap)
+	whenCaches := make([][]bool, keyCap)
+
+	for kIdx, sk := range activeKeys {
+		if sk.When != nil {
+			wc := make([]bool, capLen)
+			for i, it := range sorted {
+				wc[i] = EvalCondition(*sk.When, nil, it, varLookup)
+			}
+			whenCaches[kIdx] = wc
+			continue
+		}
+		if len(sk.Order) > 0 {
+			ordCap := minInt(len(sk.Order), MaxSortOrderValues)
+			lowerOrd := make([]string, ordCap)
+			for oi, ov := range sk.Order[:ordCap] {
+				lowerOrd[oi] = strings.ToLower(strings.TrimSpace(ov))
+			}
+			oc := make([]int, capLen)
+			for i, it := range sorted {
+				sv := strings.ToLower(strings.TrimSpace(readStr(kIdx, sk, it)))
+				rank := ordCap
+				for oi, want := range lowerOrd {
+					if sv == want {
+						rank = oi
+						break
+					}
+				}
+				oc[i] = rank
+			}
+			orderCaches[kIdx] = oc
+			continue
+		}
+		switch sk.Type {
+		case "date":
 			dm := make(precomputedDateMap, capLen)
 			for i, it := range sorted {
-				if t, ok := ParseNormalizedDate(GetByDotPath(it, sk.Field), nil, ""); ok {
+				if t, ok := ParseNormalizedDate(sortKeyRawValue(it, sk), nil, ""); ok {
 					dm[i] = t.UnixMilli()
 				} else {
 					dm[i] = math.MinInt64
 				}
 			}
 			dateCaches[kIdx] = dm
+		case "version":
+			pv := make([]ParsedVersion, capLen)
+			for i, it := range sorted {
+				pv[i] = ParseVersion(readStr(kIdx, sk, it))
+			}
+			versionCaches[kIdx] = pv
+		case "semverCore":
+			sc := make([]semverCoreKey, capLen)
+			for i, it := range sorted {
+				sc[i] = parseSemverCore(readStr(kIdx, sk, it))
+			}
+			semverCoreCaches[kIdx] = sc
 		}
 	}
 
@@ -1257,14 +1435,33 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 
 	sort.SliceStable(indices, func(a, b int) bool {
 		ia, ib := indices[a], indices[b]
-		for kIdx, sk := range keys {
+		for kIdx, sk := range activeKeys {
 			desc := sk.Dir == "desc"
-			va := GetByDotPath(sorted[ia], sk.Field)
-			vb := GetByDotPath(sorted[ib], sk.Field)
+			if sk.When != nil {
+				ba := whenCaches[kIdx][ia]
+				bb := whenCaches[kIdx][ib]
+				if ba != bb {
+					if desc {
+						return ba && !bb
+					}
+					return !ba && bb
+				}
+				continue
+			}
+			if oc := orderCaches[kIdx]; oc != nil {
+				ra, rb := oc[ia], oc[ib]
+				if ra != rb {
+					if desc {
+						return ra > rb
+					}
+					return ra < rb
+				}
+				continue
+			}
 			switch sk.Type {
 			case "bool":
-				ba := IsTruthy(va)
-				bb := IsTruthy(vb)
+				ba := IsTruthy(sortKeyRawValue(sorted[ia], sk))
+				bb := IsTruthy(sortKeyRawValue(sorted[ib], sk))
 				if ba != bb {
 					if desc {
 						return ba && !bb
@@ -1272,8 +1469,8 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 					return !ba && bb
 				}
 			case "num":
-				na, oka := ValueToFloat(va)
-				nb, okb := ValueToFloat(vb)
+				na, oka := ValueToFloat(sortKeyRawValue(sorted[ia], sk))
+				nb, okb := ValueToFloat(sortKeyRawValue(sorted[ib], sk))
 				if oka != okb {
 					// Valid finite numbers always precede missing/NaN/Inf values regardless of asc/desc,
 					// preserving strict weak ordering and stability among invalid items.
@@ -1285,6 +1482,31 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 					}
 					return na < nb
 				}
+			case "version":
+				pa := versionCaches[kIdx][ia]
+				pb := versionCaches[kIdx][ib]
+				if pa.OK != pb.OK {
+					// Parseable versions precede values that do not parse in both directions (like `num`);
+					// values that do not parse tie, so they keep their input order.
+					return pa.OK
+				}
+				if pa.OK {
+					if c := CompareParsedVersions(pa, pb); c != 0 {
+						if desc {
+							return c > 0
+						}
+						return c < 0
+					}
+				}
+			case "semverCore":
+				ca := semverCoreCaches[kIdx][ia]
+				cb := semverCoreCaches[kIdx][ib]
+				if c := compareSemverCoreKeys(ca, cb); c != 0 {
+					if desc {
+						return c > 0
+					}
+					return c < 0
+				}
 			case "date":
 				da := dateCaches[kIdx][ia]
 				db := dateCaches[kIdx][ib]
@@ -1295,8 +1517,8 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 					return da < db
 				}
 			default:
-				sa := ScalarToString(va)
-				sb := ScalarToString(vb)
+				sa := readStr(kIdx, sk, sorted[ia])
+				sb := readStr(kIdx, sk, sorted[ib])
 				if sa != sb {
 					if desc {
 						return sa > sb
@@ -1311,6 +1533,75 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 	out := make([]map[string]any, capLen)
 	for i, origIdx := range indices {
 		out[i] = sorted[origIdx]
+	}
+	return out
+}
+
+// ApplyReverse returns a new slice with the items in reverse order (capped at MaxCollectionItems).
+func ApplyReverse(items []map[string]any) []map[string]any {
+	if len(items) == 0 {
+		return items
+	}
+	capLen := minInt(len(items), MaxCollectionItems)
+	out := make([]map[string]any, capLen)
+	for i := 0; i < capLen; i++ {
+		out[i] = items[capLen-1-i]
+	}
+	return out
+}
+
+// ApplyPinFirst moves the first row matching pf.When to index 0, or places row 0 of pf.FromCollection at index 0
+// while skipping rows in items with the same trimmed pf.KeyField value.
+func ApplyPinFirst(items []map[string]any, rootObj map[string]any, pf *PinFirstSpec, varLookup func(string) string) []map[string]any {
+	if pf == nil {
+		return items
+	}
+	capLen := minInt(len(items), MaxCollectionItems)
+	if pf.When != nil {
+		if capLen <= 1 {
+			return items
+		}
+		winIdx := -1
+		for i := 0; i < capLen; i++ {
+			if EvalCondition(*pf.When, nil, items[i], varLookup) {
+				winIdx = i
+				break
+			}
+		}
+		if winIdx <= 0 {
+			return items[:capLen]
+		}
+		out := make([]map[string]any, 0, capLen)
+		out = append(out, items[winIdx])
+		out = append(out, items[:winIdx]...)
+		out = append(out, items[winIdx+1:capLen]...)
+		return out
+	}
+	if pf.FromCollection == "" || pf.KeyField == "" {
+		return items
+	}
+	fromArr, _ := rootObj[pf.FromCollection].([]any)
+	var target map[string]any
+	for _, el := range fromArr {
+		if m, ok := el.(map[string]any); ok {
+			target = m
+			break
+		}
+	}
+	if target == nil {
+		return items
+	}
+	targetKey := strings.TrimSpace(ScalarToString(GetByDotPath(target, pf.KeyField)))
+	out := make([]map[string]any, 0, minInt(capLen+1, MaxCollectionItems))
+	out = append(out, target)
+	for _, it := range items[:capLen] {
+		if len(out) >= MaxCollectionItems {
+			break
+		}
+		if targetKey != "" && strings.TrimSpace(ScalarToString(GetByDotPath(it, pf.KeyField))) == targetKey {
+			continue
+		}
+		out = append(out, it)
 	}
 	return out
 }
@@ -1331,7 +1622,7 @@ func ApplyGroupBy(items []map[string]any, gb *GroupBySpec) []GroupedItems {
 		maxGroups = MaxGroups
 	}
 	defaultGrp := gb.DefaultGroup
-	if defaultGrp == "" {
+	if defaultGrp == "" && !gb.CompactHeading {
 		defaultGrp = "Other"
 	}
 	capLen := minInt(len(items), MaxCollectionItems)
@@ -1365,6 +1656,8 @@ func EvalCount(raw any) int {
 	case []any:
 		return minInt(len(tv), MaxCollectionItems)
 	case []map[string]any:
+		return minInt(len(tv), MaxCollectionItems)
+	case []string:
 		return minInt(len(tv), MaxCollectionItems)
 	default:
 		return 0
@@ -1435,6 +1728,9 @@ func extractObjectEntries(rootObj map[string]any, spec *ObjectEntriesSpec) ([]ma
 		for _, k := range keys[:capLen] {
 			sub, isSub := m[k].(map[string]any)
 			if !isSub {
+				if spec.ValueField != "" && scalarRowValue(m[k]) {
+					rows = append(rows, map[string]any{keyField: k, spec.ValueField: m[k]})
+				}
 				continue
 			}
 			cloned := make(map[string]any, len(sub)+1)
@@ -1451,44 +1747,91 @@ func extractObjectEntries(rootObj map[string]any, spec *ObjectEntriesSpec) ([]ma
 
 func resolveSafePublicHTTPSURL(raw, baseURL string, hooks *SanitizerHooks) string {
 	t := strings.TrimSpace(raw)
-	if t == "" || strings.HasPrefix(t, "#") || isDangerousLinkDestination(t) {
+	if t == "" || strings.HasPrefix(t, "#") || strings.IndexByte(t, '\\') >= 0 || strings.ContainsAny(t, " \t\r\n<>()") || (!strings.HasPrefix(t, "//") && isDangerousLinkDestination(t)) {
 		return ""
 	}
 	if strings.HasPrefix(t, "https://") {
-		if isSafePublicHTTPSURL(t, hooks) && !strings.ContainsAny(t, " \t\r\n<>()") {
+		if isSafePublicHTTPSURL(t, hooks) {
 			return t
 		}
 		return ""
+	}
+	canonicalize := func(cand string) string {
+		u, err := url.Parse(cand)
+		if err != nil || !strings.EqualFold(u.Scheme, "https") || u.User != nil {
+			return ""
+		}
+		port := u.Port()
+		if port != "" && port != "443" {
+			return ""
+		}
+		u.Scheme = "https"
+		u.Host = strings.ToLower(u.Hostname())
+		out := u.String()
+		if isSafePublicHTTPSURL(out, hooks) && !strings.ContainsAny(out, " \t\r\n<>()") {
+			return out
+		}
+		return ""
+	}
+	if strings.HasPrefix(t, "//") {
+		if strings.HasPrefix(t, "///") {
+			return ""
+		}
+		return canonicalize("https:" + t)
+	}
+	if len(t) >= 8 && strings.EqualFold(t[:8], "https://") {
+		return canonicalize(t)
 	}
 	if baseURL != "" {
 		bu, err1 := url.Parse(strings.TrimSpace(baseURL))
 		ru, err2 := url.Parse(t)
 		if err1 == nil && err2 == nil {
-			abs := bu.ResolveReference(ru).String()
-			if isSafePublicHTTPSURL(abs, hooks) && !strings.ContainsAny(abs, " \t\r\n<>()") {
-				return abs
-			}
+			return canonicalize(bu.ResolveReference(ru).String())
 		}
 	}
 	return ""
 }
 
 func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string) []map[string]any {
+	return runCollectionPipelineWithHooks(rootObj, cp, params, varLookup, nil)
+}
+
+func runCollectionPipelineWithHooks(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
+	rows, _ := runCollectionPipelineWithTuple(rootObj, cp, params, varLookup, hooks)
+	return rows
+}
+
+func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) ([]map[string]any, []string) {
 	var rawArr []map[string]any
+	var tupleCols []string
 	if cp.ParallelArrays != nil {
-		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, MaxCollectionItems)
+		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, params, MaxCollectionItems)
 	} else if cp.ObjectEntries != nil {
 		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
-	} else if cp.ArrayPath != "" {
-		if got, isA := GetByDotPath(rootObj, cp.ArrayPath).([]any); isA {
-			capLen := minInt(len(got), MaxCollectionItems)
-			rawArr = make([]map[string]any, 0, capLen)
-			for _, el := range got[:capLen] {
-				if obj, okO := el.(map[string]any); okO {
-					rawArr = append(rawArr, obj)
-				}
-			}
+	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {
+		rawArr, tupleCols = collectionSourceRowsWithTuple(rootObj, cp, hooks)
+	} else if cp.FindArray != nil {
+		rawArr = findArrayRows(rootObj, cp.FindArray, cp.CaseInsensitive) // PRIMITIVES-RFC P22
+	} else if cp.TreeWalk != nil {
+		emitStopCap := 0
+		if cp.Limit > 0 && !cp.KeepLast && len(cp.Unnest) == 0 && len(cp.Concat) == 0 && cp.Join == nil &&
+			cp.StopWhere == nil && cp.Filter == nil && cp.DedupeBy == nil && len(cp.Sort) == 0 && !cp.Reverse && cp.PinFirst == nil {
+			emitStopCap = cp.Limit
 		}
+		rawArr = evalTreeWalk(rootObj, cp.TreeWalk, emitStopCap)
+	}
+	// P6: source -> unnest -> concat -> join -> filter -> dedupe -> sort -> limit.
+	if len(cp.Unnest) > 0 {
+		rawArr = applyUnnest(rawArr, cp.Unnest)
+	}
+	if len(cp.Concat) > 0 {
+		rawArr = appendConcatRows(rawArr, rootObj, cp.Concat)
+	}
+	if cp.Join != nil {
+		rawArr = applyCollectionJoin(rawArr, rootObj, cp.Join)
+	}
+	if cp.StopWhere != nil {
+		rawArr = ApplyStopWhere(rawArr, cp.StopWhere, varLookup)
 	}
 	if cp.Filter != nil {
 		rawArr = ApplyFilter(rawArr, cp.Filter, params, varLookup)
@@ -1497,12 +1840,22 @@ func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, pa
 		rawArr = ApplyDedupeBy(rawArr, cp.DedupeBy)
 	}
 	if len(cp.Sort) > 0 {
-		rawArr = ApplySort(rawArr, cp.Sort)
+		rawArr = ApplySortWithOptions(rawArr, cp.Sort, varLookup, hooks)
+	}
+	if cp.Reverse {
+		rawArr = ApplyReverse(rawArr)
+	}
+	if cp.PinFirst != nil {
+		rawArr = ApplyPinFirst(rawArr, rootObj, cp.PinFirst, varLookup)
 	}
 	if cp.Limit > 0 && len(rawArr) > cp.Limit {
-		rawArr = rawArr[:cp.Limit]
+		if cp.KeepLast {
+			rawArr = rawArr[len(rawArr)-cp.Limit:]
+		} else {
+			rawArr = rawArr[:cp.Limit]
+		}
 	}
-	return rawArr
+	return rawArr, tupleCols
 }
 
 func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, varLookup func(string) string, origURL string, opts ExecuteOptions) any {
@@ -1514,10 +1867,17 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "parseJson":
 			cur = ParseEmbeddedJSON(ScalarToString(cur), st.MaxBytes, st.MaxDepth)
 
+		case "treeText":
+			cur = evalTreeText(cur, st, origURL, opts)
+
 		case "path":
 			cur = GetByDotPath(cur, st.Path)
 
 		case "resolveUrl":
+			if h := opts.Sanitizer; st.Mode == "encode" && h != nil && h.ResolveEncodedHTTPSURL != nil {
+				// The resolver's result passes the same public-URL gate as every other resolved link.
+				cur = h.ResolveEncodedHTTPSURL(ScalarToString(cur), origURL)
+			}
 			cur = resolveSafePublicHTTPSURL(ScalarToString(cur), origURL, opts.Sanitizer)
 
 		case "split":
@@ -1585,6 +1945,15 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "slugToTitle":
 			cur = SlugToTitle(ScalarToString(cur))
 
+		case "urlSlugTitle":
+			cur = EvalURLSlugTitle(ScalarToString(cur), st, opts.Sanitizer)
+
+		case "rejectNegativeTitle":
+			cur = EvalRejectNegativeTitle(ScalarToString(cur), ResolveTitleStepValues(st, varLookup))
+
+		case "cleanCompositeTitle":
+			cur = EvalCleanCompositeTitle(ScalarToString(cur), ResolveTitleStepValues(st, varLookup), opts.Sanitizer)
+
 		case "trim":
 			cur = capScalarOutput(strings.TrimSpace(ScalarToString(cur)))
 
@@ -1598,7 +1967,58 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			cur = capScalarOutput(demoteLeadingMarkdownH1(ScalarToString(cur)))
 
 		case "htmlToMd":
-			cur = capScalarOutput(convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, opts))
+			convOpts := opts
+			if st.NoImages && opts.HTMLToMarkdownNoImages != nil {
+				convOpts.HTMLToMarkdown = opts.HTMLToMarkdownNoImages
+			}
+			mdOut := convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, convOpts)
+			if st.PublicHTTPSImagesOnly {
+				mdOut = filterPublicHTTPSMarkdownImages(mdOut, opts.Sanitizer)
+			}
+			cur = capScalarOutput(mdOut)
+
+		case "plainField":
+			if st.Mode == "escapeMarkdown" {
+				cur = capScalarOutput(evalEscapeMarkdownPlainField(ScalarToString(cur), st.MaxChars))
+			} else if st.Mode == "textLines" {
+				cur = capScalarOutput(evalTextLinesPlainField(ScalarToString(cur), st.MaxChars, opts.Sanitizer))
+			} else if h := opts.Sanitizer; st.Mode == "richMarkdown" && h != nil && h.SanitizeRichField != nil {
+				cur = capScalarOutput(h.SanitizeRichField(ScalarToString(cur), origURL, st.MaxChars))
+			} else {
+				cur = capScalarOutput(evalPlainFieldStep(ScalarToString(cur), st.MaxChars, opts.Sanitizer))
+			}
+
+		case "regex":
+			if st.Mode == "findAll" {
+				if found := evalRegexFindAll(ScalarToString(cur), st); found != nil {
+					cur = found
+				} else {
+					cur = ""
+				}
+			} else {
+				cur = evalRegexStep(ScalarToString(cur), st)
+			}
+
+		case "sanitizeUntrusted":
+			cur = evalSanitizeUntrustedStep(ScalarToString(cur), opts.Sanitizer)
+
+		case "math":
+			cur = evalMathStep(ScalarToString(cur), st, varLookup)
+
+		case "joinNonEmpty":
+			cur = evalJoinNonEmptyStep(st, varLookup)
+
+		case "urlEncode", "urlDecode":
+			cur = evalURLEscapeStep(ScalarToString(cur), st)
+
+		case "urlQuery":
+			cur = evalURLQueryStep(ScalarToString(cur), st, varLookup)
+
+		case "checkDigit":
+			cur = evalCheckDigitStep(ScalarToString(cur), st)
+
+		case "toInt":
+			cur = evalToIntStep(ScalarToString(cur), st)
 
 		case "coalesce":
 			if strings.TrimSpace(ScalarToString(cur)) == "" {
@@ -1677,6 +2097,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			} else {
 				cur = ""
 			}
+
+		case "max", "min":
+			cur = EvalAggregate(cur, st)
 		}
 	}
 	return cur
@@ -1698,7 +2121,46 @@ func convertHTMLScalarToMarkdown(s, origURL string, opts ExecuteOptions) string 
 	return stripTagsInlineLinear(stripScriptsStylesNoscriptLinear(s))
 }
 
-func formatExtractedValue(raw any, spec VarSpec, origURL string, opts ExecuteOptions) string {
+// varKeepsFanOutList reports whether a var consumes a P5 `[*]` fan-out as the whole list: `join`
+// (and `linksVars` over such a var), P4 `each`, and the list aggregations `count`, `sum`, `max` and `min`.
+// Every other var takes the first non-empty fan-out value.
+func varKeepsFanOutList(spec VarSpec) bool {
+	if spec.Join != "" || spec.Each != nil || spec.PreferWhere != nil {
+		return true
+	}
+	if len(spec.Steps) == 0 {
+		return false
+	}
+	op := spec.Steps[0].Op
+	return op == "count" || op == "sum" || IsAggregateOp(op)
+}
+
+// varStepsTakeRawValue reports whether the var's first step reads the raw selected path value instead of
+// its formatted string: parseJson, path, count, sum, and max / min without `each` (with `each`, max / min
+// read the element results; see evalEachValue).
+func varStepsTakeRawValue(spec VarSpec) bool {
+	if len(spec.Steps) == 0 {
+		return false
+	}
+	switch op := spec.Steps[0].Op; op {
+	case "parseJson", "count", "sum", "path", "treeText":
+		return true
+	default:
+		return IsAggregateOp(op) && spec.Each == nil
+	}
+}
+
+// varHasFanOutPath reports whether any of the var's `paths` contains a P5 `[*]` fan-out.
+func varHasFanOutPath(spec VarSpec) bool {
+	for _, p := range spec.Paths {
+		if PathHasFanOut(p) {
+			return true
+		}
+	}
+	return false
+}
+
+func formatExtractedValue(raw any, spec VarSpec, varLookup func(string) string, origURL string, opts ExecuteOptions) string {
 	if raw == nil {
 		return ""
 	}
@@ -1707,7 +2169,7 @@ func formatExtractedValue(raw any, spec VarSpec, origURL string, opts ExecuteOpt
 		if !isArr {
 			return ""
 		}
-		picked := SelectPreferWhere(arr, spec.PreferWhere)
+		picked := SelectPreferWhereWithVars(arr, spec.PreferWhere, varLookup)
 		if picked == nil {
 			return ""
 		}
@@ -1928,9 +2390,20 @@ func evalStage2Var(
 	plainText = spec.Format == "plain_text"
 	composed = spec.MarkdownFormatted
 
-	if spec.Literal != "" {
-		val = spec.Literal
-	} else if spec.Template != "" {
+	if spec.CollectLinks && isRootObj && s1 != nil && opts.HTMLToMarkdown != nil {
+		// opts is a copy: wrap the converter so this var's HTML-to-Markdown call also reports its links.
+		inner := opts.HTMLToMarkdown
+		opts.HTMLToMarkdown = func(frag, base string) (string, []string) {
+			md, links := inner(frag, base)
+			if strings.TrimSpace(md) != "" {
+				s1.varLinks = append(s1.varLinks, links...)
+			}
+			return md, links
+		}
+	}
+
+	whenBlocked := false
+	if len(spec.WhenVars) > 0 || len(spec.WhenAnyVars) > 0 {
 		allPresent := true
 		for _, w := range spec.WhenVars {
 			if varLookup(w) == "" {
@@ -1945,23 +2418,13 @@ func evalStage2Var(
 				break
 			}
 		}
-		if allPresent && anyPresent {
-			if spec.SafeMarkdownTpl && (strings.Contains(spec.Template, "`") || strings.Contains(spec.Template, "](")) {
-				val = expandSafeMarkdownTemplate(spec.Template, varLookup, isComposedParent)
-				composed = true
-			} else {
-				val = expandPlainTemplate(spec.Template, varLookup)
-				if strings.HasPrefix(spec.Template, "{") && strings.HasSuffix(spec.Template, "}") && strings.Count(spec.Template, "{") == 1 {
-					innerK := spec.Template[1 : len(spec.Template)-1]
-					if isComposedParent != nil && isComposedParent(innerK) {
-						composed = true
-					}
-					if isPlainTextParent != nil && isPlainTextParent(innerK) {
-						plainText = true
-					}
-				}
-			}
-		} else if spec.FallbackVar != "" {
+		if !allPresent || !anyPresent {
+			whenBlocked = true
+		}
+	}
+
+	if whenBlocked {
+		if spec.FallbackVar != "" {
 			val = varLookup(spec.FallbackVar)
 			if isComposedParent != nil && isComposedParent(spec.FallbackVar) {
 				composed = true
@@ -1970,12 +2433,50 @@ func evalStage2Var(
 				plainText = true
 			}
 		}
+	} else if spec.RegexSplit != nil {
+		// P33: the split parts are the `each` element list (validation requires `each`).
+		if spec.Each != nil {
+			got, comp := evalEachValue(evalRegexSplit(*spec.RegexSplit, varLookup), spec, varLookup, origURL, opts)
+			if comp && got != "" {
+				composed = true
+			}
+			val = got
+		}
+	} else if spec.LenOf != "" {
+		lv := GetByDotPath(activeObj, spec.LenOf)
+		if lv == nil && spec.CaseInsensitive {
+			lv = GetByDotPathFold(activeObj, spec.LenOf)
+		}
+		if len(spec.PathTypes) == 0 || jsonTypeListed(lv, spec.PathTypes) {
+			val = lenOfValue(lv)
+		}
+	} else if spec.Literal != "" {
+		val = spec.Literal
+	} else if spec.Template != "" {
+		if spec.SafeMarkdownTpl && (strings.Contains(spec.Template, "`") || strings.Contains(spec.Template, "](")) {
+			val = expandSafeMarkdownTemplate(spec.Template, varLookup, isComposedParent)
+			composed = true
+		} else {
+			val = expandPlainTemplate(spec.Template, varLookup)
+			if strings.HasPrefix(spec.Template, "{") && strings.HasSuffix(spec.Template, "}") && strings.Count(spec.Template, "{") == 1 {
+				innerK := spec.Template[1 : len(spec.Template)-1]
+				if isComposedParent != nil && isComposedParent(innerK) {
+					composed = true
+				}
+				if isPlainTextParent != nil && isPlainTextParent(innerK) {
+					plainText = true
+				}
+			}
+		}
 	} else if len(spec.CoalesceVars) > 0 {
 		for _, cv := range spec.CoalesceVars {
 			if got := varLookup(cv); got != "" {
 				val = got
 				if isComposedParent != nil && isComposedParent(cv) {
 					composed = true
+				}
+				if isRootObj && varName != "" && s1 != nil && s1.htmlCtx != nil && s1.htmlCtx.bodyLinksByVar[cv] != nil {
+					s1.htmlCtx.bodyLinksByVar[varName] = s1.htmlCtx.bodyLinksByVar[cv] // the links of a body chosen from several
 				}
 				break
 			}
@@ -2085,12 +2586,24 @@ func evalStage2Var(
 							entry = nil
 						}
 					}
-					val = formatExtractedValue(entry, spec, origURL, opts)
+					val = formatExtractedValue(entry, spec, varLookup, origURL, opts)
 				}
 			}
 		}
 	} else {
 		// 1. Standard JSON/Map paths (when Steps begins with non-scalar ops like parseJson/count/sum, pass raw value directly!)
+		// selectValue renders one selected raw value: P4 `each` maps it per element, otherwise the
+		// classic array/scalar projection in formatExtractedValue applies.
+		selectValue := func(raw any, fs VarSpec) string {
+			if spec.Each != nil {
+				got, comp := evalEachValue(raw, spec, varLookup, origURL, opts)
+				if comp && got != "" {
+					composed = true
+				}
+				return got
+			}
+			return formatExtractedValue(raw, fs, varLookup, origURL, opts)
+		}
 		var rawSelected any
 		hasRawSelected := false
 		if len(spec.FirstMatchingObjectKey) > 0 {
@@ -2101,13 +2614,31 @@ func evalStage2Var(
 				}
 			}
 		}
-		if val == "" && len(spec.Paths) > 0 {
+		// P15: with caseInsensitive, a second pass retries every path with case-insensitive keys.
+		pathPasses := 1
+		if spec.CaseInsensitive {
+			pathPasses = 2
+		}
+		for pass := 0; pass < pathPasses && val == "" && !hasRawSelected && len(spec.Paths) > 0; pass++ {
+			getPath := GetByDotPath
+			if pass == 1 {
+				getPath = GetByDotPathFold
+			}
 			for _, p := range spec.Paths {
-				raw := GetByDotPath(activeObj, p)
+				raw := getPath(activeObj, p)
+				if raw != nil && PathHasFanOut(p) && !varKeepsFanOutList(spec) {
+					raw = FirstNonEmptyPathValue(raw) // P5: a fan-out in `paths` yields its first non-empty value
+				}
 				if raw == nil {
 					continue
 				}
-				if len(spec.Steps) > 0 && (spec.Steps[0].Op == "parseJson" || spec.Steps[0].Op == "count" || spec.Steps[0].Op == "sum" || spec.Steps[0].Op == "path") {
+				if len(spec.PathTypes) > 0 && !jsonTypeListed(raw, spec.PathTypes) {
+					continue
+				}
+				if varStepsTakeRawValue(spec) {
+					if spec.Steps[0].Op == "treeText" && evalTreeText(raw, spec.Steps[0], origURL, opts) == "" {
+						continue
+					}
 					rawSelected = raw
 					hasRawSelected = true
 					break
@@ -2128,7 +2659,10 @@ func evalStage2Var(
 					}
 					continue
 				}
-				formatted := formatExtractedValue(raw, spec, origURL, opts)
+				formatted := selectValue(raw, spec)
+				if (spec.Trim || spec.Format == "trim") && strings.TrimSpace(formatted) == "" {
+					continue
+				}
 				if spec.ExcludeEquals != "" && formatted == spec.ExcludeEquals {
 					continue
 				}
@@ -2182,7 +2716,7 @@ func evalStage2Var(
 
 			if val == "" && hctx.embeddedObj != nil && len(spec.EmbeddedPaths) > 0 {
 				for _, ep := range spec.EmbeddedPaths {
-					got := strings.TrimSpace(formatExtractedValue(GetByDotPath(hctx.embeddedObj, ep), domSpec, origURL, opts))
+					got := strings.TrimSpace(selectValue(GetByDotPath(hctx.embeddedObj, ep), domSpec))
 					if got != "" {
 						val = got
 						break
@@ -2191,7 +2725,7 @@ func evalStage2Var(
 			}
 			if val == "" && hctx.ldObj != nil && len(spec.JSONLdPaths) > 0 && len(spec.CSSHTMLToMd) == 0 {
 				for _, lp := range spec.JSONLdPaths {
-					got := strings.TrimSpace(formatExtractedValue(GetByDotPath(hctx.ldObj, lp), domSpec, origURL, opts))
+					got := strings.TrimSpace(selectValue(GetByDotPath(hctx.ldObj, lp), domSpec))
 					if got != "" {
 						val = got
 						break
@@ -2217,7 +2751,7 @@ func evalStage2Var(
 			}
 			if val == "" && len(spec.MetaKeys) > 0 {
 				for _, mk := range spec.MetaKeys {
-					got := extractMetaContentLinear(hctx.rawHTML, mk)
+					got := hctx.metaContent(mk)
 					if got != "" && spec.StripRegexSuffix != "" {
 						if re := getCachedLinearRegex(spec.StripRegexSuffix); re != nil {
 							if loc := re.FindStringIndex(got); loc != nil {
@@ -2234,7 +2768,13 @@ func evalStage2Var(
 			if val == "" && len(spec.CSSText) > 0 {
 				doc := hctx.getDoc()
 				for _, sel := range spec.CSSText {
-					if got := doc.text(sel); got != "" {
+					var got string
+					if sel == ":scope" {
+						got = doc.text()
+					} else {
+						got = doc.text(sel)
+					}
+					if got != "" {
 						val = got
 						break
 					}
@@ -2279,13 +2819,29 @@ func evalStage2Var(
 					val = strings.Join(list, sep)
 				}
 			}
-			if val == "" && len(spec.CSSHTMLToMd) > 0 {
+			cssHTMLToMd := spec.CSSHTMLToMd
+			if val == "" && spec.MainContentMd {
+				if opts.ExtractMainMarkdownNoImages == nil {
+					cssHTMLToMd = []string{"main", "article", "body"}
+				} else if md, lnks := opts.ExtractMainMarkdownNoImages(hctx.rawHTML, hctx.baseURL); strings.TrimSpace(md) != "" {
+					val = strings.TrimSpace(md)
+					composed = true
+					if isRootObj && varName != "" {
+						hctx.bodyLinksByVar[varName] = lnks
+					}
+				}
+			}
+			if val == "" && len(cssHTMLToMd) > 0 {
 				doc := hctx.getDoc()
-				for _, sel := range spec.CSSHTMLToMd {
-					inner := doc.innerHTML(sel)
+				conv := hctx.htmlToMD
+				if spec.CSSHTMLToMdNoImages && opts.HTMLToMarkdownNoImages != nil {
+					conv = opts.HTMLToMarkdownNoImages // P29: images dropped, full scraped-Markdown sanitizer
+				}
+				for _, sel := range cssHTMLToMd {
+					inner := doc.innerHTMLExcluding(sel, spec.CSSHTMLToMdExclude)
 					if strings.TrimSpace(inner) != "" {
-						if hctx.htmlToMD != nil {
-							md, lnks := hctx.htmlToMD(inner, hctx.baseURL)
+						if conv != nil {
+							md, lnks := conv(inner, hctx.baseURL)
 							mdTrim := strings.TrimSpace(md)
 							if mdTrim != "" {
 								val = mdTrim
@@ -2324,7 +2880,7 @@ func evalStage2Var(
 				}
 			} else if val == "" && hctx.ldObj != nil && len(spec.JSONLdPaths) > 0 {
 				for _, lp := range spec.JSONLdPaths {
-					got := strings.TrimSpace(formatExtractedValue(GetByDotPath(hctx.ldObj, lp), domSpec, origURL, opts))
+					got := strings.TrimSpace(selectValue(GetByDotPath(hctx.ldObj, lp), domSpec))
 					if got != "" {
 						val = got
 						break
@@ -2333,30 +2889,16 @@ func evalStage2Var(
 			}
 			if val == "" && spec.RegexExtract != nil {
 				rx := spec.RegexExtract
-				if re := getCachedLinearRegex(rx.Pattern); re != nil {
-					var corpus string
-					if rx.Source == "doc_text_and_img_alts" {
-						doc := hctx.getDoc()
-						imgs := doc.selectNodes("img[alt]", 80)
-						alts := make([]string, 0, len(imgs))
-						for _, im := range imgs {
-							alts = append(alts, im.attrOrEmpty("alt"))
-						}
-						corpus = doc.text() + " " + strings.Join(alts, " ")
+				if getCachedLinearRegex(rx.Pattern) != nil {
+					var grp string
+					var okGrp bool
+					if rx.Source == "raw" || rx.Source == "markup" {
+						// The whole body (bounded by MaxHTMLBytes), or only its markup; RE2 keeps the scan linear.
+						grp, okGrp = evalRegexExtractOnPage(rx, hctx.rawHTML, hctx.baseURL)
 					} else {
-						ch := hctx.getCleanHTML()
-						if len(ch) > 200_000 {
-							ch = ch[:200_000]
-						}
-						corpus = ch
+						grp, okGrp = evalCachedLinearRegexSubmatch(rx.Pattern, hctx.regexCorpus(rx.Source), rx.Group)
 					}
-					m := re.FindStringSubmatch(corpus)
-					grpIdx := rx.Group
-					if grpIdx <= 0 {
-						grpIdx = 1
-					}
-					if grpIdx < len(m) && m[grpIdx] != "" {
-						grp := m[grpIdx]
+					if okGrp {
 						switch rx.Transform {
 						case "upper":
 							val = strings.ToUpper(grp)
@@ -2380,7 +2922,7 @@ func evalStage2Var(
 			stepOut := runStepPipeline(stepIn, spec.Steps, activeObj, varLookup, origURL, opts)
 			val = ScalarToString(stepOut)
 			for _, st := range spec.Steps {
-				if st.Op == "htmlToMd" {
+				if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode != "") {
 					composed = true
 				}
 			}
@@ -2461,8 +3003,13 @@ func evalStage2Var(
 	}
 
 	// If Steps were supplied ON TOP of a template/literal/fallback branch, run them here when not already run above.
-	if len(spec.Steps) > 0 && (spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0) {
+	if len(spec.Steps) > 0 && (!whenBlocked || val != "") && (spec.LenOf != "" || spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0 || spec.RegexSplit != nil || whenBlocked) {
 		val = ScalarToString(runStepPipeline(val, spec.Steps, activeObj, varLookup, origURL, opts))
+		for _, st := range spec.Steps {
+			if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode != "") {
+				composed = true
+			}
+		}
 	}
 
 	if spec.Trim {

@@ -2,14 +2,15 @@
  * Reference Cloudflare Hub Worker + Hibernating WebSocket Durable Object (`AgentHubDO`) for EdgeFetch.
  *
  * Routing & security boundary:
- *  - Tier 1 (Primary): Load-balances requests across all connected remote edge nodes (`amd64` / `aarch64` Go binaries)
+ *  - Load-balances requests across all connected remote edge nodes (`amd64` / `aarch64` Go binaries)
  *    via Least-Recently-Used (`lastJobAt` ascending), sharding multi-URL batches across healthy nodes and cooling down
  *    any `(host, siteId)` that receives HTTP `429` while failing over to remaining healthy remote nodes.
- *  - Tier 2 (Cloudflare Overflow): Reaches out directly from Cloudflare (`cloudflareOverflowFetch`) ONLY when remote
- *    nodes hit HTTP `429` (or when zero remote nodes are connected).
+ *  - The hub never fetches pages itself (only official-API calls that use a stored key leave from here). With no
+ *    connected node a fetch fails with `503 no_agents`.
  *  - ONLY this Cloudflare Hub hosts inbound HTTP routes (`/admin`, `/mcp`, `/oauth/*`, `/fetch`, `/agents`). Edge nodes
  *    host ZERO inbound endpoints.
  */
+import { configureAdapterDiagnostics } from './adapter-diagnostics';
 import { DurableObject, tracing } from 'cloudflare:workers';
 
 import { cloudflareNativeSpanSink } from './cf-native-spans';
@@ -75,7 +76,8 @@ import {
   parseQueueWaitHeader,
   QUEUE_WAIT_HEADER,
   readAgentReplyBody,
-  routeFetchWithFailover,
+  normalizeFetchTarget,
+  routeFetchToNodes,
   runFleetPlan,
   type AffinityPin,
   type AffinityStore,
@@ -94,6 +96,7 @@ import {
   type NodeRelayResult,
   type SiteStatsStore,
 } from './agent-hub';
+import { MAX_ARTIFACT_SET_BYTES } from './artifact-set';
 import { nodeProcessingEnabled, processOnNode, scrapeNeedsHub } from './node-processing';
 import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import {
@@ -104,7 +107,15 @@ import {
   MAX_CONCURRENT_AGENTS_PER_USER,
   startOrExecuteAgentCall,
 } from './agent-runner';
-import { authorizeAgent, isCallerAuthorized } from './auth';
+import { agentTokenHint, extractAgentCredentials, isCallerAuthorized, type AgentAuthResult } from './auth';
+import {
+  authorizeAgentRequest,
+  createSqliteNodeTokenStore,
+  type NodeTokenLookup,
+  type NodeTokenRow,
+  type NodeTokenStore,
+  type NodeTokenSummary,
+} from './node-tokens';
 import { handleBotTransparencyRoutes, type BotAuthEnv } from './bot-auth';
 import { handleCompatRoutes } from './compat';
 import {
@@ -218,8 +229,8 @@ import {
   setActiveSpanAttribute,
   type OtelEnvConfig,
 } from './otel';
-import { cloudflareOverflowFetch, isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from './overflow';
-import { MAX_WASM_INPUT_BYTES } from './wasm-bridge';
+import { isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from './overflow';
+import { callCoreWasm, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 import { readBodyTextCapped, safeDecodeURIComponent } from './safe-input';
 import {
   executeIngestPipeline,
@@ -266,6 +277,8 @@ import {
   r2DerivedKey,
   r2PrivateDerivedKey,
   readArtifactPage,
+  searchArtifact,
+  storeMissingReplyArtifacts,
   sanitizeStorageUserId,
   writePrivateArtifactToR2,
   type ArtifactRetention,
@@ -277,6 +290,8 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
   HUB_SHARDS?: string;
   /** `on`: hand processing to connected nodes (docs/HUB-NODE-PROCESSING-PLAN.md). Off by default. */
   NODE_PROCESSING?: string;
+  /** Startup switch: `1` logs why the hub refused a node (`edgefetch.agent_auth_rejected`). Off by default. */
+  EDGEFETCH_AGENT_AUTH_LOG?: string;
   SAFE_FETCH?: typeof fetch;
   SAFE_PUBLIC_FETCH?: typeof fetch;
   CALLER_TOKEN?: string;
@@ -303,12 +318,19 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
   EDGEFETCH_CF_NATIVE_SPANS?: string;
   /** Google Maps Platform key for Places API (New) Text Search in the `company` tool (admin-managed secret). */
   GOOGLE_MAPS_API_KEY?: string;
+  /**
+   * Contact (a monitored mailbox) appended to the `company` tool's public-API User-Agent. SEC EDGAR (data.sec.gov)
+   * requires a contact in the User-Agent; set it as a var. Unset keeps the default UA.
+   */
+  SEC_CONTACT?: string;
   /** Glama MCP directory API key; `discover_mcps` skips Glama without it (admin-managed secret). */
   GLAMA_API_KEY?: string;
   WEBHOOK_SECRET?: string;
   EDGEFETCH_PUBLIC_ORIGIN?: string;
   EDGEFETCH_DISABLE_UPDATE_CHECK?: string;
   EDGEFETCH_TRACKER_LIST?: string;
+  /** `1` logs adapter outcomes worth looking at (see adapter-diagnostics.ts). Off by default. */
+  EDGEFETCH_ADAPTER_DIAGNOSTICS?: string;
   TRACKER_BUCKET?: TrackerBucketLike;
   EDGEFETCH_ENABLE_REMOTE_PACKS?: string;
   EDGEFETCH_DISABLE_REMOTE_PACKS?: string;
@@ -321,8 +343,7 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
 }
 
 const JOB_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const DEFAULT_UA = 'EdgeFetch/2.7 (bot@edgefetch.dev)';
-const ALLOWED_TARGETS: FetchTarget[] = ['auto', 'agent', 'container'];
+const ALLOWED_TARGETS: FetchTarget[] = ['auto', 'agent'];
 const DAILY_CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
 const MAX_SQLITE_TRACKED_HOSTS = 512;
 
@@ -369,6 +390,7 @@ export class AgentHubDO extends DurableObject<Env> {
   private readonly activity: ActivityStore;
   private readonly settings: HubSettingsStore;
   private readonly hubSecrets: HubSecretsStore;
+  private readonly nodeTokens: NodeTokenStore;
   private readonly accessPolicy: AccessPolicyStore;
   private readonly helloLogBySocket = new WeakMap<WebSocket, number>();
   private alarmScheduled = false;
@@ -711,6 +733,7 @@ export class AgentHubDO extends DurableObject<Env> {
     this.activity = createSqliteActivityStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.settings = createSqliteHubSettingsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.hubSecrets = createSqliteHubSecretsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
+    this.nodeTokens = createSqliteNodeTokenStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.accessPolicy = createSqliteAccessPolicyStore(this.ctx.storage.sql as unknown as SqlStorageLike);
   }
 
@@ -813,6 +836,7 @@ export class AgentHubDO extends DurableObject<Env> {
     const browserVersion = request.headers.get('x-agent-browser-version');
     const browserSandbox = request.headers.get('x-agent-browser-sandbox');
     const capabilities = request.headers.get('x-agent-capabilities');
+    const maxJobs = request.headers.get('x-agent-max-jobs');
     const publicIp = request.headers.get('x-verified-ip') ?? request.headers.get('cf-connecting-ip');
 
     const pair = new WebSocketPair();
@@ -824,6 +848,7 @@ export class AgentHubDO extends DurableObject<Env> {
       browserSandbox,
       publicIp,
       capabilities,
+      maxJobs,
     });
     server.send(JSON.stringify({ type: 'hello', siteId: att.siteId }));
     this.engine.sendCurrentTrackerListToSocket(server as unknown as HubSocketLike);
@@ -1172,6 +1197,23 @@ export class AgentHubDO extends DurableObject<Env> {
   async deleteHubSecretRow(name: string): Promise<boolean> {
     return await this.hubSecrets.deleteHubSecretRow(name);
   }
+  // `agent_node_tokens` RPCs (hub/src/node-tokens.ts). Names match NodeTokenStore so the stub satisfies it directly.
+  async listNodeTokenRows(): Promise<NodeTokenSummary[]> {
+    return await this.nodeTokens.listNodeTokenRows();
+  }
+  async putNodeTokenRow(row: NodeTokenRow): Promise<void> {
+    await this.nodeTokens.putNodeTokenRow(row);
+  }
+  async deleteNodeTokenRow(siteId: string): Promise<boolean> {
+    return await this.nodeTokens.deleteNodeTokenRow(siteId);
+  }
+  async lookupNodeToken(tokenHash: string, siteHint: string): Promise<NodeTokenLookup> {
+    return await this.nodeTokens.lookupNodeToken(tokenHash, siteHint);
+  }
+  /** Closes the live sockets of one site on this shard; used when its dashboard token is revoked or rotated. */
+  async retireNodeSite(siteId: string, reason: string): Promise<number> {
+    return this.engine.retireSite(siteId, reason);
+  }
   async listAccessPolicyRules(): Promise<AccessPolicyRuleRow[]> {
     return await this.accessPolicy.listAccessPolicyRules();
   }
@@ -1209,6 +1251,7 @@ export class AgentHubDO extends DurableObject<Env> {
         browserVersion?: string;
         browserSandbox?: string | boolean;
         capabilities?: string[];
+        maxJobs?: number;
         reconnectAttempt?: number;
       };
       if (msg.type === 'agent_hello' || msg.type === 'hello') {
@@ -1550,6 +1593,7 @@ export default {
     // secrets (CALLER_TOKEN, VAULT_MASTER_KEY, ...) can never be overridden, so auth is unaffected. No-op without
     // VAULT_MASTER_KEY; cached 30 s per isolate; never throws.
     const deploymentEnv: Env = env;
+    configureAdapterDiagnostics(env);
     env = await applyHubSecretOverlayFromBinding(env);
     const url = new URL(request.url);
     if (typeof env.EDGEFETCH_PUBLIC_ORIGIN === 'string' && env.EDGEFETCH_PUBLIC_ORIGIN.trim() !== '') {
@@ -1571,6 +1615,24 @@ export default {
     if (shardNames.length === 0) shardNames.push('global');
     const hubShard = (name = shardNames[0]!) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
     const hub = () => hubShard(shardNames[0]!);
+    const nodeTokenStore = (): NodeTokenStore | undefined => (env.AGENT_HUB ? (hub() as unknown as NodeTokenStore) : undefined);
+    const agentAuthLogOn = /^(1|true|yes|on)$/i.test((env.EDGEFETCH_AGENT_AUTH_LOG ?? '').trim());
+    const authorizeNode = async (route: string): Promise<AgentAuthResult> => {
+      const auth = await authorizeAgentRequest(request, env, nodeTokenStore());
+      if (!auth.ok && agentAuthLogOn) {
+        const { token, siteHint } = extractAgentCredentials(request);
+        console.warn(
+          JSON.stringify({
+            msg: 'edgefetch.agent_auth_rejected',
+            route,
+            reason: auth.reason ?? 'unknown_token',
+            site: siteHint || null,
+            token: agentTokenHint(token),
+          }),
+        );
+      }
+      return auth;
+    };
 
     const getCachedDevTelemetrySetting = async (): Promise<string | null> => {
       if (isTruthyTelemetryFlag(env.DO_NOT_TRACK)) return null;
@@ -1688,7 +1750,6 @@ export default {
       if (lastRes) return lastRes;
       throw lastErr instanceof Error ? lastErr : new Error('hub_shard_unavailable');
     };
-    const ua = env.USER_AGENT?.trim() || DEFAULT_UA;
 
     const resolveEffectiveBypassAllowlist = async (): Promise<string[]> =>
       getEffectiveRobotsBypassHosts({
@@ -1711,6 +1772,10 @@ export default {
       hydrateInline = true,
       collectionId?: string,
       crawlId?: string,
+      // K2 (R8/F1): only the direct fetch endpoints (REST /v1/fetch, MCP fetch_url/fetch_batch) ask for this. Internal
+      // callers (scrape, crawl, catalog, agent) must keep seeing an artifact only when ingest owns it, because
+      // `item.artifact` gates their FTS5 indexing and cache keys.
+      storeMissingArtifacts = false,
     ) =>
       (tracing as unknown as { enterSpan<T>(n: string, fn: (s: { setAttribute(k: string, v: unknown): void }) => T): T }).enterSpan(
         'edgefetch.dispatch',
@@ -1736,6 +1801,9 @@ export default {
           let maxInlineBodyBytesOpt: number | undefined;
           let bodyRetentionOpt: ArtifactRetention | 'off' | undefined;
           let bodyCollectionId: string | undefined;
+          let mayStoreSets = false;
+          let wantsPrivateSet = false;
+          let bodyChanged = false;
           const rawBase64RequestIds = new Set<string>();
           try {
             const parsedCall = JSON.parse(body) as {
@@ -1749,6 +1817,8 @@ export default {
                 id?: unknown;
                 kind?: unknown;
                 formats?: unknown;
+                storeLarge?: unknown;
+                siteDoc?: unknown;
               }>;
             };
             wantsIncludeBody = Boolean(parsedCall.options?.includeBody);
@@ -1775,8 +1845,19 @@ export default {
               }
             }
             if (Array.isArray(parsedCall.requests)) {
+              const storesLarge = storeMissingArtifacts && wantsIncludeBody;
               for (const reqItem of parsedCall.requests) {
-                if (!reqItem || typeof reqItem.id !== 'string' || !reqItem.id) continue;
+                if (!reqItem || typeof reqItem !== 'object') continue;
+                // A private scrape turns retention off and still asks to keep a large file, for its caller only.
+                wantsPrivateSet ||= !storeMissingArtifacts && artifactRetention === 'off' && reqItem.storeLarge === true;
+                // A body over the byte cap is stored as an artifact set instead of failing with too_large.
+                // So is the raw feed a site adapter turned into a document on the node.
+                if (env.ARTIFACTS && reqItem.storeLarge !== true && (storesLarge || reqItem.siteDoc)) {
+                  reqItem.storeLarge = true;
+                  bodyChanged = true;
+                }
+                mayStoreSets ||= reqItem.storeLarge === true;
+                if (typeof reqItem.id !== 'string' || !reqItem.id) continue;
                 const isBinaryKind = reqItem.kind === 'binary';
                 const hasRawBase64Format =
                   Array.isArray(reqItem.formats) &&
@@ -1785,6 +1866,7 @@ export default {
                   rawBase64RequestIds.add(reqItem.id);
                 }
               }
+              if (bodyChanged) body = JSON.stringify(parsedCall);
             }
           } catch {
             wantsIncludeBody = false;
@@ -1796,10 +1878,29 @@ export default {
             effectiveRetentionPref === 'off'
               ? undefined
               : effectiveRetentionPref ?? (env.ARTIFACTS && wantsIncludeBody ? 'transient' : undefined);
+          const setPolicy = mayStoreSets ? { sets: { maxBytes: MAX_ARTIFACT_SET_BYTES } } : {};
           const artifactPolicy: ArtifactDispatchPolicy | undefined =
-            !isPrivateTenant && env.ARTIFACTS && (wantsIncludeBody || effectiveRetentionPref === 'stored') && resolvedRetention
-              ? { mode: 'r2', retention: resolvedRetention, maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES }
-              : undefined;
+            env.ARTIFACTS && wantsPrivateSet && wantsIncludeBody
+              ? {
+                  mode: 'sets',
+                  retention: 'transient',
+                  maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES,
+                  ...setPolicy,
+                  setUserId: tenantUserId,
+                }
+              : !env.ARTIFACTS || !resolvedRetention || !(wantsIncludeBody || effectiveRetentionPref === 'stored')
+              ? undefined
+              : !isPrivateTenant
+                ? { mode: 'r2', retention: resolvedRetention, maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES, ...setPolicy }
+                : mayStoreSets
+                  ? {
+                      mode: 'sets',
+                      retention: resolvedRetention,
+                      maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES,
+                      ...setPolicy,
+                      setUserId: tenantUserId,
+                    }
+                  : undefined;
 
           const startedAtMs = Date.now();
           const activeParent = getActiveRequestTracer();
@@ -1819,10 +1920,8 @@ export default {
               },
               async (dispatchSpan) => {
                 const trace = getActiveRequestTracer()?.getTraceHeaders() ?? localTracer.getTraceHeaders();
-                let botAuthSigned = false;
                 const dispatchStartMs = Date.now();
-                const res = await routeFetchWithFailover({
-                  target,
+                const res = await routeFetchToNodes({
                   site,
                   body,
                   trace,
@@ -1834,43 +1933,19 @@ export default {
                       artifactPolicy,
                       robotsCheck.bypassedHosts.length > 0 ? robotsCheck.bypassedHosts : undefined,
                     ),
-                  callContainer: (b, t) =>
-                    cloudflareOverflowFetch(b, ua, url.hostname, {
-                      bypassAllowlist,
-                      trace: t,
-                      onBotAuthSigned: () => {
-                        botAuthSigned = true;
-                      },
-                      ...(env.SAFE_PUBLIC_FETCH ? { fetchFn: env.SAFE_PUBLIC_FETCH } : env.SAFE_FETCH ? { fetchFn: env.SAFE_FETCH } : {}),
-                      ...(env.BOT_SIGNING_PRIVATE_KEY?.trim()
-                        ? {
-                            botAuth: {
-                              privateKey: env.BOT_SIGNING_PRIVATE_KEY.trim(),
-                              directoryUrl: `${url.origin}/.well-known/http-message-signatures-directory`,
-                            },
-                          }
-                        : {}),
-                    }),
-                  waitForHostWindow: (hosts, p, dl) =>
-                    hub()
-                      .waitForHostWindow(hosts, p, dl)
-                      .catch(() => ({ ok: true as const })),
-                  onFailover: ({ reason, siteId, count }) => {
-                    pendingEvents.push({
-                      level: 'warn',
-                      category: 'failover',
-                      event: 'cloudflare_overflow',
-                      summary: `Cloudflare overflow triggered (${reason}, site=${siteId}, urls=${count})`,
-                      details: { reason, siteId, count, source },
-                    });
-                  },
                 });
                 const dispatchMs = Date.now() - dispatchStartMs;
                 const via = res.headers.get('x-crawler-via') ?? target;
                 const queueWait = parseQueueWaitHeader(res.headers.get(QUEUE_WAIT_HEADER));
                 const retryAfter = res.headers.get('retry-after');
                 const rawCompletedBody = await res.text();
-                let bodyText = rawCompletedBody;
+                // K2 (R8): a node without artifact upload stores no artifact itself; keep each body pageable for the
+                // caller only. Ingest still sees the untouched reply so no etag-less cache record shadows a real one.
+                const callerReplyBody =
+                  storeMissingArtifacts && res.status === 200 && !isPrivateTenant && env.ARTIFACTS && artifactPolicy
+                    ? await storeMissingReplyArtifacts(rawCompletedBody, env.ARTIFACTS, artifactPolicy.retention)
+                    : rawCompletedBody;
+                let bodyText = callerReplyBody;
                 let hydrateR2Ms = 0;
                 if (res.status === 200 && isPrivateTenant && env.ARTIFACTS && resolvedRetention) {
                   try {
@@ -1881,7 +1956,7 @@ export default {
                     if (Array.isArray(parsedReply.results)) {
                       let mutated = false;
                       for (const item of parsedReply.results) {
-                        if (!item || typeof item !== 'object' || item.outcome !== 'ok' || typeof item.body !== 'string') {
+                        if (!item || typeof item !== 'object' || item.outcome !== 'ok' || typeof item.body !== 'string' || item.artifactSet) {
                           continue;
                         }
                         let rawBytes: Uint8Array;
@@ -1925,7 +2000,7 @@ export default {
                 } else if (res.status === 200 && env.ARTIFACTS && wantsIncludeBody && hydrateInline) {
                   const hydStart = Date.now();
                   bodyText = await hydrateReplyBodiesFromR2(
-                    rawCompletedBody,
+                    callerReplyBody,
                     env.ARTIFACTS,
                     undefined,
                     maxInlineBodyBytesOpt,
@@ -2119,12 +2194,9 @@ export default {
 
                 dispatchSpan.setAttribute('crawler.via', via);
                 dispatchSpan.setAttribute('http.response.status_code', res.status);
-                if (botAuthSigned) {
-                  span.setAttribute('bot_auth.signed', true);
-                  dispatchSpan.setAttribute('bot_auth.signed', true);
-                }
                 dispatchSpan.setStatus(res.status >= 200 && res.status < 400);
                 if (!localTracer.suppressed && localTracer.sampled) {
+                  const workdaySpecForSpans = /:ats:(workday-(?:board|job))$/.exec(source)?.[1];
                   localTracer.recordSpans(
                     buildCrawlChildSpans({
                       traceId: localTracer.traceId,
@@ -2132,6 +2204,20 @@ export default {
                       via,
                       endTimeMs: Date.now(),
                       replyText: bodyText,
+                      ...(workdaySpecForSpans
+                        ? {
+                            // A guessed Workday site answering its unknown-site 422 (or another definitive CXS miss)
+                            // is an expected probe result, not a fetch error (Go: jobs.IsWorkdayDefinitiveMiss).
+                            isExpectedMiss: (it: { status: number; contentType: string; body: string }) =>
+                              callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
+                                kind: 'workday_definitive_miss',
+                                specId: workdaySpecForSpans,
+                                status: it.status,
+                                contentType: it.contentType,
+                                body: it.body,
+                              }).ok,
+                          }
+                        : {}),
                     }),
                   );
                 }
@@ -2274,7 +2360,7 @@ export default {
       const botRes = await handleBotTransparencyRoutes(request, url, env, HUB_VERSION);
       if (botRes) return botRes;
       if (url.pathname === '/agent/ws') {
-        const auth = authorizeAgent(request, env);
+        const auth = await authorizeNode('/agent/ws');
         if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
         const headers = new Headers(request.headers);
         headers.set('x-verified-site', auth.siteId);
@@ -2293,7 +2379,7 @@ export default {
         return await hubShard(targetShard).fetch(new Request(request.url, { method: 'GET', headers }));
       }
       if (request.method === 'PUT' && url.pathname.startsWith('/agent/artifacts/')) {
-        const auth = authorizeAgent(request, env);
+        const auth = await authorizeNode('/agent/artifacts');
         if (!auth.ok) {
           await request.body?.cancel().catch(() => undefined);
           return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -2319,7 +2405,7 @@ export default {
       if (request.method === 'POST' && url.pathname === '/agent/relay-reply') {
         // A node's answer to a node-processing request (NODE_PROCESSING=on). Only the node the job was sent to, with
         // the job's nonce, can complete it; the body is read only once a shard confirms it is waiting for it.
-        const auth = authorizeAgent(request, env);
+        const auth = await authorizeNode('/agent/relay-reply');
         if (!auth.ok) {
           await request.body?.cancel().catch(() => undefined);
           return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -2356,7 +2442,7 @@ export default {
         return Response.json({ ok: delivered }, { status: delivered ? 200 : 404 });
       }
       if (request.method === 'POST' && url.pathname === '/agent/reply') {
-        const auth = authorizeAgent(request, env);
+        const auth = await authorizeNode('/agent/reply');
         if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
         const jobId = (request.headers.get('x-job-id') ?? '').trim();
         const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
@@ -2499,6 +2585,7 @@ export default {
                   return { status: scOut.status, body: scOut.body };
                 },
                 fetchFn: safePublicFetch,
+                ...(typeof env.SEC_CONTACT === 'string' && env.SEC_CONTACT.trim() ? { secContact: env.SEC_CONTACT.trim() } : {}),
                 runJobs: async ({ company, domains, limit }) =>
                   runJobs({ company, ...(domains ? { domains } : {}), limit, includeBuiltIn: false }),
                 ...(callMapsPlaces ? { callMapsPlaces } : {}),
@@ -2517,7 +2604,7 @@ export default {
       const makeCatalogHubFetch = (sourceLabel: string): CatalogHubFetchFn => {
         const boundTracer = getActiveRequestTracer();
         return async ({ url: pageUrl, kind = 'json', accept = 'application/json', maxBytes, timeoutMs, target: rawTgt, site: rawSite, tracer }) => {
-          const tgt: FetchTarget = rawTgt === 'agent' || rawTgt === 'container' ? rawTgt : 'auto';
+          const tgt = normalizeFetchTarget(rawTgt);
           const siteStr = typeof rawSite === 'string' && rawSite.trim() ? rawSite.trim() : undefined;
           const boundedMaxBytes =
             typeof maxBytes === 'number' && Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : undefined;
@@ -2669,6 +2756,9 @@ export default {
                 `mcp:${principal ?? 'client'}`,
                 undefined,
                 hydrateInline ?? true,
+                undefined,
+                undefined,
+                true,
               );
             } finally {
               releaseScrapeSlot();
@@ -3240,6 +3330,8 @@ export default {
                         ...(res.message ? { message: res.message } : {}),
                       };
                 },
+                searchArtifact: (params) =>
+                  searchArtifact({ bucket: env.ARTIFACTS!, ...(env.META ? { metaDb: env.META } : {}), ...params }),
               }
             : {}),
         });
@@ -3247,6 +3339,20 @@ export default {
 
       const adminRes = await handleAdminRoute(request, url, {
         ...(env.AGENT_HUB ? { hubSecretsStore: hub() as unknown as HubSecretsStore } : {}),
+        ...(env.AGENT_HUB
+          ? {
+              nodeTokenStore: hub() as unknown as NodeTokenStore,
+              retireNodeSite: async (siteId: string, reason: string) => {
+                await Promise.all(
+                  shardNames.map((name) =>
+                    (hubShard(name) as unknown as { retireNodeSite(s: string, r: string): Promise<number> })
+                      .retireNodeSite(siteId, reason)
+                      .catch(() => 0),
+                  ),
+                );
+              },
+            }
+          : {}),
         ...(env.AGENT_HUB ? { robotsBypassCacheScope: env.AGENT_HUB as unknown as object } : {}),
         ...(env.ROBOTS_BYPASS_HOSTS !== undefined ? { envRobotsBypassHosts: env.ROBOTS_BYPASS_HOSTS } : {}),
         secretsEnv: deploymentEnv as unknown as Record<string, unknown>,
@@ -3710,7 +3816,9 @@ export default {
               { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
             );
           }
-          const blobSha256 = url.pathname.slice('/v1/artifacts/'.length).trim().toLowerCase();
+          const artifactPath = url.pathname.slice('/v1/artifacts/'.length).trim().toLowerCase().replace(/^(md|set)%3a/, '$1:');
+          const search = artifactPath.endsWith('/search');
+          const blobSha256 = search ? artifactPath.slice(0, -'/search'.length) : artifactPath;
           return await handleArtifactGetRequest({
             request,
             url,
@@ -3718,6 +3826,7 @@ export default {
             bucket: env.ARTIFACTS,
             metaDb: env.META,
             userId: auth.userId,
+            search,
           });
         });
       }
@@ -5937,7 +6046,17 @@ export default {
                   ? 'off'
                   : undefined;
           const hydrateInline = url.searchParams.get('hydrate') !== 'false' && url.searchParams.get('hydrate') !== '0';
-          const out = await executeHubFetch(parsedTarget.target, body, parsedTarget.site, 'rest', artifactRetention, hydrateInline);
+          const out = await executeHubFetch(
+            parsedTarget.target,
+            body,
+            parsedTarget.site,
+            'rest',
+            artifactRetention,
+            hydrateInline,
+            undefined,
+            undefined,
+            true,
+          );
           return new Response(out.bodyText, {
             status: out.status,
             headers: {

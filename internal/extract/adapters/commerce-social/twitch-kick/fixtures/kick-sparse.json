@@ -1,0 +1,23 @@
+{
+  "adapterId": "twitch-kick",
+  "mode": "twin",
+  "inputUrl": "https://kick.com/api/v2/channels/solo",
+  "expectedFetchUrl": "https://kick.com/api/v2/channels/solo",
+  "mockPayload": "{\"slug\": \"solo_x\", \"chatroom\": {\"id\": 1}, \"followers_count\": \"12.9\", \"livestream\": {\"session_title\": \"  \", \"viewer_count\": -1}, \"user\": \"not-a-map\"}",
+  "expectTitleIncludes": "solo",
+  "expectMarkdownIncludes": [
+    "**Platform**: Kick",
+    "**Channel**: `solo_x`",
+    "**Followers**: 12"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "slug-only",
+      "payload": "{\"slug\": \"x\"}"
+    },
+    {
+      "name": "data-status-error",
+      "payload": "{\"data\": {\"status\": 500}, \"slug\": \"x\", \"user\": {}}"
+    }
+  ]
+}

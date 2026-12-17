@@ -1,0 +1,22 @@
+{
+  "adapterId": "ecwid",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://app.ecwid.com/api/v3/1003/products/100301?token=public_sample",
+  "expectedFetchUrl": "https://app.ecwid.com/api/v3/1003/products/100301?token=public_sample",
+  "mockPayload": "{\"id\":100301,\"sku\":\"ECW-DEMO-01\",\"name\":\"Ceramic Pour Over Set\",\"price\":44.95,\"compareToPrice\":54.00,\"currency\":\"USD\",\"inStock\":true,\"quantity\":14,\"gtin\":\"012345678905\",\"description\":\"<p>Stoneware pour-over coffee dripper and matching carafe.</p>\",\"url\":\"https://store1003.company.site/Ceramic-Pour-Over-Set-p100301\",\"imageUrl\":\"https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg\",\"options\":[{\"name\":\"Color\",\"choices\":[{\"text\":\"Matte White\"},{\"text\":\"Charcoal\"}]}],\"combinations\":[{\"id\":901,\"sku\":\"ECW-DEMO-01-WHT\",\"price\":44.95,\"inStock\":true,\"quantity\":8,\"options\":[{\"name\":\"Color\",\"value\":\"Matte White\"}]},{\"id\":902,\"sku\":\"ECW-DEMO-01-CHR\",\"price\":46.95,\"inStock\":false,\"quantity\":0,\"options\":[{\"name\":\"Color\",\"value\":\"Charcoal\"}]}]}",
+  "expectTitleIncludes": "Ceramic Pour Over Set",
+  "expectMarkdownIncludes": [
+    "ECW-DEMO-01-WHT",
+    "012345678905",
+    "USD 44.95",
+    "Matte White"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Store product not found.</p></body></html>"
+    }
+  ]
+}

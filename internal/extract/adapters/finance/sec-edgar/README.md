@@ -18,10 +18,11 @@ Upgrades sec.gov EDGAR company browse pages and CIK URLs to keyless data.sec.gov
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sec-edgar` | hosts: `www.sec.gov, sec.gov`, `/edgar/browse`, query: `CIK` \| hosts: `www.sec.gov, sec.gov`, `/cgi-bin/browse-edgar`, query: `CIK` \| hosts: `data.sec.gov`, `/submissions/{rawCik}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `sec-edgar` | hosts: `www.sec.gov, sec.gov`, `/edgar/browse`, query: `CIK` \| hosts: `www.sec.gov, sec.gov`, `/cgi-bin/browse-edgar`, query: `CIK, type` \| hosts: `data.sec.gov`, `/submissions/{rawCik}` | Pure Data (`DSL v1`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/company-filings-by-type.json`](./fixtures/company-filings-by-type.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

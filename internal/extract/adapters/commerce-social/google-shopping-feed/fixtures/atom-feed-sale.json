@@ -1,0 +1,51 @@
+{
+  "adapterId": "google-shopping-feed",
+  "mode": "twin",
+  "inputUrl": "https://btrsports.co.uk/feeds/products.atom",
+  "expectedFetchUrl": "https://btrsports.co.uk/feeds/products.atom",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:g=\"http://base.google.com/ns/1.0\"><title>BTR Atom Catalog</title><entry><g:id>ATOM-101</g:id><title>Reflective Running Vest</title><link rel=\"self\" href=\"https://btrsports.co.uk/feeds/atom-101.xml\"/><link rel=\"alternate\" href=\"https://btrsports.co.uk/products/reflective-running-vest\"/><g:price>$29.99</g:price><g:sale_price>$21.50</g:sale_price><g:availability>in stock</g:availability><g:brand>BTR Sports</g:brand><g:gtin>012345678905</g:gtin><g:mpn>RV-101</g:mpn><g:condition>new</g:condition><summary>High-visibility lightweight running vest.</summary></entry><entry><id>ATOM-102</id><title> Helmet Rain Cover </title><link href=\"https://btrsports.co.uk/products/helmet-rain-cover\"/><g:price>Call for quote</g:price><g:availability>preorder</g:availability><g:brand>BTR</g:brand><g:gtin>invalid-gtin</g:gtin></entry></feed>",
+  "expectTitleIncludes": "BTR Atom Catalog",
+  "expectMarkdownIncludes": [
+    "ATOM-101",
+    "21.50 USD",
+    "012345678905",
+    "Call for quote"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://btrsports.co.uk/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-atom-feed",
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:g=\"http://base.google.com/ns/1.0\"><title>Empty Atom</title></feed>"
+    },
+    {
+      "name": "sap-rmk-job-feed-rejected",
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>Jobs Feed</title><item><g:id>J1</g:id><title>Staff Engineer</title><g:employer>Example Corp</g:employer><g:job_title>Staff Engineer</g:job_title></item></channel></rss>"
+    },
+    {
+      "name": "plain-rss-without-google-ns",
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Blog Feed</title><item><title>Post One</title><link>https://btrsports.co.uk/blog/1</link></item></channel></rss>"
+    }
+  ]
+}

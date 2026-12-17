@@ -3,6 +3,7 @@
 id: us-cfr-govinfo
 name: U.S. CFR & GovInfo
 category: public-records
+dsl: 2
 description: "Bypasses the empty Angular /app/details/ SPA on govinfo.gov by fetching static /content/pkg/<PKGID>/html/*.htm documents or /wssearch/getContentDetail summary JSON."
 domains:
   - www.govinfo.gov
@@ -32,10 +33,10 @@ routes:
       kind: text
       accept: text/html
       maxBytes: 4194304
-    uses: legacy/html_document
-    justification: "Converts full HTML regulation/statute documents via shared Readability/GFM html_document textMode pipeline."
-    params:
-      titleTemplate: "{granuleId} ({pkgId})"
+    # Was legacy/html_document (DSL v2 batch 37): full-document Readability/GFM HTML twin extraction.
+    dslV2:
+      source: { kind: html, html: { cleanPreset: html_document } }
+      emit: { titleTemplate: "{granuleId} ({pkgId})" }
 
   # Route 2: Package HTML twin /app/details/<PKGID>
   - match:
@@ -52,10 +53,9 @@ routes:
       kind: text
       accept: text/html
       maxBytes: 4194304
-    uses: legacy/html_document
-    justification: "Converts full HTML regulation/statute documents via shared Readability/GFM html_document textMode pipeline."
-    params:
-      titleTemplate: "{pkgId}"
+    dslV2:
+      source: { kind: html, html: { cleanPreset: html_document } }
+      emit: { titleTemplate: "{pkgId}" }
 
   # Route 3: Bounded wssearch summary JSON endpoint
   - match:

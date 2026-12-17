@@ -5,7 +5,7 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 
 - **ID:** `sam-gov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `sam.gov`, `www.sam.gov`, `api.sam.gov`
 
@@ -19,16 +19,24 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sam-gov#twin-0` | hosts: `sam.gov, www.sam.gov`, `/opp/{noticeId}/view` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
-| `twin` | `sam-gov#twin-1` | hosts: `api.sam.gov`, prefix: `/opportunities/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
-| `twin` | `sam-gov#twin-2` | hosts: `api.sam.gov`, prefix: `/prod/opportunities/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
-| `twin` | `sam-gov#twin-3` | hosts: `api.sam.gov`, prefix: `/entity-information/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
-| `twin` | `sam-gov#twin-4` | hosts: `api.sam.gov`, prefix: `/prod/entity-information/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
-| `html` | `sam-gov` | hosts: `sam.gov, www.sam.gov` | `legacy/sam_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests SAM.gov Entity/Opportunities API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback. |
+| `twin` | `sam-gov#twin-0` | hosts: `sam.gov, www.sam.gov`, `/opp/{noticeId}/view` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `sam-gov#twin-1` | hosts: `api.sam.gov`, prefix: `/opportunities/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sam-gov#twin-2` | hosts: `api.sam.gov`, prefix: `/prod/opportunities/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sam-gov#twin-3` | hosts: `api.sam.gov`, prefix: `/entity-information/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sam-gov#twin-4` | hosts: `api.sam.gov`, prefix: `/prod/entity-information/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `sam-gov` | hosts: `sam.gov, www.sam.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-entity-information.json`](./fixtures/api-entity-information.json)
+- [`fixtures/api-opportunities.json`](./fixtures/api-opportunities.json)
+- [`fixtures/api-prod-entity-information.json`](./fixtures/api-prod-entity-information.json)
+- [`fixtures/api-prod-opportunities.json`](./fixtures/api-prod-opportunities.json)
+- [`fixtures/canonical.json`](./fixtures/canonical.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/entities.json`](./fixtures/entities.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/opportunities-multi.json`](./fixtures/opportunities-multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- sam-gov

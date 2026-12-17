@@ -1,0 +1,2 @@
+go test fuzz v1
+string("<sC0<s<sCri<sCr<sC0<sCri<sCri<sC<s<sCri<sCri<sCri<s<sC<sC0<sCri<sCri<sC<s<sCri<sCri<sCri><s000000")

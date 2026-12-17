@@ -1,0 +1,19 @@
+{
+  "adapterId": "municode",
+  "mode": "twin",
+  "inputUrl": "https://api.municode.com/Clients/stateAbbr?stateAbbr=tx",
+  "expectedFetchUrl": "https://api.municode.com/Clients/stateAbbr?stateAbbr=tx",
+  "mockPayload": "{\"Clients\":[{\"ClientID\":1234,\"ClientName\":\"Austin\",\"UrlSlug\":\"austin\"},{\"ClientID\":99,\"ClientName\":\"Travis County [TX]\",\"UrlSlug\":\"travis_county\"}]}",
+  "expectTitleIncludes": "Municode Directory",
+  "expectMarkdownIncludes": [
+    "Austin",
+    "travis_county"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-clients",
+      "status": 200,
+      "payload": "{\"Clients\":[]}"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "adapterId": "patreon-public",
+  "mode": "html",
+  "inputUrl": "https://www.patreon.com/posts/heron-502",
+  "mockPayload": "<!doctype html><html><head><title>Early look: the heron | Example Birds on Patreon</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org/\", \"@type\": \"Organization\", \"name\": \"Patreon\", \"url\": \"https://www.patreon.com\"}</script></head><body><div id=\"root\"></div><script>(self.__next_f=self.__next_f||[]).push([0])</script><script>self.__next_f.push([1,\"3b:[\\\"$\\\",\\\"$Ld3\\\",null,{\\\"pageBootstrap\\\":{\\\"post\\\":{\\\"data\\\":{\\\"id\\\":\\\"501\\\",\\\"type\\\":\\\"post\\\",\\\"attributes\\\":{\\\"content\\\":null,\\\"current_user_can_view\\\":false,\\\"published_at\\\":\\\"2026-11-30T15:00:22.000+00:00\\\",\\\"title\\\":\\\"Early look: the heron\\\",\\\"url\\\":\\\"https://www.patreon.com/ExampleBirds/posts/owl-film-501\\\"}},\\\"included\\\":[{\\\"id\\\":\\\"77\\\",\\\"type\\\":\\\"campaign\\\",\\\"attributes\\\":{\\\"creation_name\\\":\\\"creat\"])</script><script>self.__next_f.push([1,\"ing bird films\\\",\\\"currency\\\":\\\"EUR\\\",\\\"name\\\":\\\"Example Birds\\\",\\\"url\\\":\\\"https://www.patreon.com/ExampleBirds\\\"}},{\\\"id\\\":\\\"t\\\",\\\"type\\\":\\\"post_tag\\\",\\\"attributes\\\":{\\\"value\\\":\\\"Making of\\\"}},{\\\"id\\\":\\\"-1\\\",\\\"type\\\":\\\"reward\\\",\\\"attributes\\\":{\\\"amount_cents\\\":0,\\\"description\\\":\\\"Everyone\\\",\\\"title\\\":null}},{\\\"id\\\":\\\"1\\\",\\\"type\\\":\\\"reward\\\",\\\"attributes\\\":{\\\"amount_cents\\\":0,\\\"currency\\\":\\\"EUR\\\",\\\"description\\\":\\\"\\\",\\\"is_\"])</script><script>self.__next_f.push([1,\"free_tier\\\":true,\\\"title\\\":\\\"Free\\\",\\\"url\\\":\\\"https://www.patreon.com/checkout/ExampleBirds?rid=1\\\"}},{\\\"id\\\":\\\"2\\\",\\\"type\\\":\\\"reward\\\",\\\"attributes\\\":{\\\"amount_cents\\\":550,\\\"currency\\\":\\\"EUR\\\",\\\"description\\\":\\\"<p>You get:<\\/p><ul><li>Wallpapers<\\/li><li>Early films<\\/li><\\/ul>\\\",\\\"is_free_tier\\\":false,\\\"title\\\":\\\"Bird Friend\\\",\\\"url\\\":\\\"https://www.patreon.com/checkout/ExampleBirds?rid=2\\\"}}]}}}]\\n\"])</script></body></html>",
+  "expectTitleIncludes": "Early look: the heron",
+  "expectMarkdownIncludes": [
+    "- **Access**: Members only",
+    "5.50 EUR"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

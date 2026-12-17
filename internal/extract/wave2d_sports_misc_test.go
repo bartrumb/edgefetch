@@ -132,30 +132,30 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	}
 
 	// #193 mlb-statsapi
-	if m, ok := wave2dSportsTestResolveManifest(t, parsed["mlb-statsapi"], "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"); !ok || m.ExtractMode() != "mlb_statsapi_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, parsed["mlb-statsapi"], "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("mlb-statsapi twin mismatch: ok=%v", ok)
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["mlb-statsapi"], "https://www.mlb.com/dodgers"); !ok || mode != "mlb_statsapi_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["mlb-statsapi"], "https://www.mlb.com/dodgers"); !ok || mode != "dsl_v2" {
 		t.Fatalf("mlb-statsapi html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
 	// #194 nhl-api
-	if m, ok := wave2dSportsTestResolveManifest(t, parsed["nhl-api"], "https://api-web.nhle.com/v1/standings/now"); !ok || m.ExtractMode() != "nhl_api_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, parsed["nhl-api"], "https://api-web.nhle.com/v1/standings/now"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("nhl-api twin mismatch: ok=%v", ok)
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["nhl-api"], "https://www.nhl.com/standings"); !ok || mode != "nhl_api_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["nhl-api"], "https://www.nhl.com/standings"); !ok || mode != "dsl_v2" {
 		t.Fatalf("nhl-api html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #195 ncaa-espn (upgraded to auth_mode: pub with direct API JSON routes + ncaa_espn_html; never rewrites www.espn.com to site.api.espn.com)
+	// #195 ncaa-espn (upgraded to auth_mode: pub with direct API JSON routes and an HTML route; never rewrites www.espn.com to site.api.espn.com)
 	espn := parsed["ncaa-espn"]
-	if espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) < 4 || len(espn.HTMLRoutes) == 0 || espn.HTMLRoutes[0].EffectiveMode() != "ncaa_espn_html" {
+	if espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) < 4 || len(espn.HTMLRoutes) == 0 || espn.HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("ncaa-espn upgraded contract mismatch: %+v", espn)
 	}
 	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || m != nil {
 		t.Fatalf("www.espn.com HTML must NOT twin-rewrite to site.api.espn.com, got %+v", m)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || m.ExtractMode() != "ncaa_espn_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("ncaa-espn sports.core.api.espn.com route mismatch: ok=%v m=%+v", ok, m)
 	}
 	if res := classify.ClassifyDetectOnly("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard", ""); res.Matched {
@@ -167,7 +167,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if strava.AuthMode != "key" || !strava.StrictRobots {
 		t.Fatalf("strava-segments policy mismatch: %+v", strava)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/api/v3/segments/229781"); !ok || m.AuthMode != "key" || m.ExtractMode() != "strava_segments_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/api/v3/segments/229781"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" || m.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("strava-segments key twin mismatch: ok=%v m=%+v", ok, m)
 	}
 	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/segments/229781"); ok || m != nil {
@@ -185,7 +185,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, sd, "https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633"); ok || m != nil {
 		t.Fatalf("slideshare must NOT have /api/ twin (robots.txt Disallow: /api/)")
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, sd, "https://www.slideshare.net/slideshow/deck/123"); !ok || mode != "slideshare_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, sd, "https://www.slideshare.net/slideshow/deck/123"); !ok || mode != "dsl_v2" {
 		t.Fatalf("slideshare html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -197,7 +197,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"); !ok || m.FetchURL != "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv" {
 		t.Fatalf("google sheets csv twin mismatch: ok=%v m=%+v", ok, m)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview"); !ok || m.RouteExtractTextMode() != "public_share_csv" {
+	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview"); !ok || m.route.DSLV2 == nil || m.RouteExtractTextMode() != "" {
 		t.Fatalf("google sheets htmlview twin mismatch: ok=%v", ok)
 	}
 
@@ -209,7 +209,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, pf, "https://tfsales.typeform.com/to/PxcVKQGb"); !ok || m.FetchURL != "https://api.typeform.com/forms/PxcVKQGb" {
 		t.Fatalf("typeform subdomain twin mismatch: ok=%v m=%+v", ok, m)
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, pf, "https://form.jotform.com/240912145384959"); !ok || mode != "jotform_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, pf, "https://form.jotform.com/240912145384959"); !ok || mode != "dsl_v2" {
 		t.Fatalf("jotform html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -308,7 +308,7 @@ func TestWave2dSportsMiscJSONTextCapsAndGuards(t *testing.T) {
 		t.Fatalf("parse slide-decks.yaml: %v", errSDM)
 	}
 	sdURL := "https://speakerdeck.com/csswizardry/well-thats-weird"
-	if docSD, okSD := FormatTwinOnManifest(sdManifest, sdURL, `{"title":"Well, That's Weird","author_name":"Harry Roberts","author_url":"https://speakerdeck.com/csswizardry","provider_name":"Speaker Deck","width":710,"height":399,"ratio":1.77,"html":"<iframe src=\"https://speakerdeck.com/player/abc\"></iframe>"}`, sdURL); !okSD || docSD == nil || !strings.Contains(docSD.Markdown, "710x399") {
+	if docSD, okSD := FormatTwinOnManifest(sdManifest, sdURL, `{"title":"Well, That's Weird","author_name":"Author One","author_url":"https://speakerdeck.com/csswizardry","provider_name":"Speaker Deck","width":710,"height":399,"ratio":1.77,"html":"<iframe src=\"https://speakerdeck.com/player/abc\"></iframe>"}`, sdURL); !okSD || docSD == nil || !strings.Contains(docSD.Markdown, "710x399") {
 		t.Fatalf("slide-decks dsl:2 failed: ok=%v doc=%+v", okSD, docSD)
 	}
 }
@@ -508,13 +508,7 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 				}
 				res = gotRes
 			} else {
-				var outRaw string
-				var okHTML bool
-				if IsWave2UpgradedHTMLMode(htmlMode) {
-					outRaw, okHTML = RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-				} else {
-					outRaw, okHTML = RunWave2dSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-				}
+				outRaw, okHTML := RunWave2dSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
 				if !okHTML {
 					t.Fatalf("%s HTML extractor failed", slug)
 				}
@@ -554,8 +548,6 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 				if htmlMode == "dsl_v2" {
 					negRes, okD := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil)
 					okNeg = okD && negRes != nil
-				} else if IsWave2UpgradedHTMLMode(htmlMode) {
-					_, okNeg = RunWave2UpgradedHTMLMode(htmlMode, nc.Payload, targetURL)
 				} else {
 					_, okNeg = RunWave2dSportsMiscHTMLMode(htmlMode, nc.Payload, targetURL)
 				}
@@ -568,20 +560,20 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 		// Secondary HTML fixtures embedded in slide-decks & public-forms
 		if fx.SlideshareUrl != "" && fx.MockSlideshareHtml != "" {
 			mode, ok := wave2dSportsTestMatchHTMLRoute(t, manifest, fx.SlideshareUrl)
-			if !ok || mode != "slideshare_html" {
+			if !ok || mode != "dsl_v2" {
 				t.Fatalf("slideshare route mismatch: ok=%v mode=%q", ok, mode)
 			}
-			if out, okSS := RunWave2dSportsMiscHTMLMode(mode, fx.MockSlideshareHtml, fx.SlideshareUrl); !okSS || !strings.Contains(out, "SlideShare Rebrand") {
-				t.Fatalf("slideshare fixture failed: ok=%v out=%s", okSS, out)
+			if resSS, okSS := ExtractHTMLOnManifest(manifest, fx.MockSlideshareHtml, fx.SlideshareUrl, "", nil); !okSS || resSS == nil || !strings.Contains(resSS.Markdown, "SlideShare Rebrand") {
+				t.Fatalf("slideshare fixture failed: ok=%v res=%+v", okSS, resSS)
 			}
 		}
 		if fx.JotformUrl != "" && fx.MockJotformHtml != "" {
 			mode, ok := wave2dSportsTestMatchHTMLRoute(t, manifest, fx.JotformUrl)
-			if !ok || mode != "jotform_html" {
+			if !ok || mode != "dsl_v2" {
 				t.Fatalf("jotform route mismatch: ok=%v mode=%q", ok, mode)
 			}
-			if out, okJF := RunWave2dSportsMiscHTMLMode(mode, fx.MockJotformHtml, fx.JotformUrl); !okJF || !strings.Contains(out, "Contact Us Form") {
-				t.Fatalf("jotform fixture failed: ok=%v out=%s", okJF, out)
+			if resJF, okJF := ExtractHTMLOnManifest(manifest, fx.MockJotformHtml, fx.JotformUrl, "", nil); !okJF || resJF == nil || !strings.Contains(resJF.Markdown, "Contact Us Form") {
+				t.Fatalf("jotform fixture failed: ok=%v res=%+v", okJF, resJF)
 			}
 		}
 	}

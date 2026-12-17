@@ -1,0 +1,14 @@
+{
+  "adapterId": "kaggle",
+  "mode": "twin",
+  "inputUrl": "https://www.kaggle.com/datasets/heptapod/titanic",
+  "expectedFetchUrl": "https://www.kaggle.com/api/v1/datasets/view/heptapod/titanic",
+  "mockPayload": "{\"id\":12345,\"ref\":\"heptapod/titanic\",\"title\":\"Titanic Passenger Survival\",\"descriptionNullable\":\"Clean tabular dataset of Titanic passengers.\",\"creatorName\":\"Heptapod\",\"licenseName\":\"CC0: Public Domain\",\"usabilityRating\":0.941,\"currentVersionNumber\":2,\"creationDate\":\"2019-10-12T08:30:00Z\"}",
+  "expectTitleIncludes": "Titanic Passenger Survival",
+  "expectMarkdownIncludes": [
+    "`v2`",
+    "0.94",
+    "https://www.kaggle.com/datasets/heptapod/titanic",
+    "Clean tabular dataset of Titanic passengers."
+  ]
+}

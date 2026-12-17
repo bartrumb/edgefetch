@@ -1,0 +1,19 @@
+{
+  "adapterId": "aem",
+  "mode": "twin",
+  "inputUrl": "https://wknd.site/content/wknd/us/en.model.json",
+  "expectedFetchUrl": "https://wknd.site/content/wknd/us/en.model.json",
+  "mockPayload": "{\"id\":\"page-2eee4f8914\",\"title\":\"WKND Adventures and Travel\",\"description\":\"WKND is a collective of outdoors, music, crafts, adventure sports, and travel enthusiasts.\",\":type\":\"wknd/components/page\",\":items\":{\"root\":{\":items\":{\"container\":{\":type\":\"wknd/components/container\",\":items\":{\"hero\":{\":type\":\"wknd/components/teaser\",\"heading\":\"Featured Adventure\",\"text\":\"<p>Explore <a href=\\\"https://wknd.site/content/wknd/us/en/adventures/ski-touring.html\\\">Ski Touring</a> in the Alps.</p>\",\"isRichText\":true,\"actionLink\":\"/content/wknd/us/en/adventures.html\"}}}}}}}",
+  "expectTitleIncludes": "WKND Adventures and Travel",
+  "expectMarkdownIncludes": [
+    "Featured Adventure",
+    "Ski Touring"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "non-sling-json",
+      "status": 200,
+      "payload": "{\"message\":\"plain json without sling keys\"}"
+    }
+  ]
+}

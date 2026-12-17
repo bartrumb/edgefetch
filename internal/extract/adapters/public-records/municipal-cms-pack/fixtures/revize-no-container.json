@@ -1,0 +1,23 @@
+{
+  "adapterId": "municipal-cms-pack",
+  "mode": "html",
+  "inputUrl": "https://www.reno.gov/government/planning-commission",
+  "mockPayload": "<!doctype html><html><head><title>Planning Commission | Town of Sampleville</title><script>window.revizeBaseUrl = \"/revize/\";</script></head><body><div class=\"layout\"><ul><li><a href=\"/revize/sampleville/planning/commission_minutes_2026_10.pdf\">October 2026 Minutes</a></li><li><a href=\"/departments/planning/agenda_packet.php?id=7\">Agenda Packet (December)</a></li><li><a href=\"/departments/planning/contact.php\">Contact Planning</a></li><li><a href=\"mailto:clerk@example.org\">Email the clerk</a></li></ul></div></body></html>",
+  "expectTitleIncludes": "Planning Commission",
+  "expectMarkdownIncludes": [
+    "revize",
+    "October 2026 Minutes"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

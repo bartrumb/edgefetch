@@ -124,9 +124,11 @@ type DeclarativeScanSegmentSpec struct {
 	Charset             string `json:"charset,omitempty"`
 	StripPrefix         string `json:"stripPrefix,omitempty"`
 	StripSuffix         string `json:"stripSuffix,omitempty"`
-	MinLen              int    `json:"minLen,omitempty"`
-	MaxLen              int    `json:"maxLen,omitempty"`
-	Transform           string `json:"transform,omitempty"`
+	// RequirePrefix only accepts segments that start with StripPrefix (which is otherwise stripped when present).
+	RequirePrefix bool   `json:"requirePrefix,omitempty"`
+	MinLen        int    `json:"minLen,omitempty"`
+	MaxLen        int    `json:"maxLen,omitempty"`
+	Transform     string `json:"transform,omitempty"`
 }
 
 // DeclarativeSplitSegmentSpec splits path segments around a delimiter segment (e.g. GitLab `/-/blob/`).
@@ -234,6 +236,10 @@ type DeclarativeTwinSpec struct {
 	// FallbackFetchURL is fetched (same route params, same host as FetchURL) when the primary twin yields nothing,
 	// for example when its response exceeds MaxBytes.
 	FallbackFetchURL string `json:"fallbackFetchUrl,omitempty"`
+	// NotFoundText is what the endpoint writes when the requested entry does not exist, in a 404 answer or a short 200 error
+	// document. Such an answer is final (IsTwinNotFoundAnswer); any other 404 can mean that the endpoint moved, so the page
+	// itself is still read.
+	NotFoundText string `json:"notFoundText,omitempty"`
 	// Companion names one extra text document fetched when the served twin document (primary or fallback) lacks a
 	// non-empty IntoField (npm: the README, empty in many packuments and absent from per-version documents).
 	Companion            *DeclarativeTwinCompanionSpec `json:"companion,omitempty"`
@@ -435,6 +441,11 @@ type DeclarativeParallelArraysSpec struct {
 		Field       string   `json:"field"`
 		AllowValues []string `json:"allowValues"`
 	} `json:"priorityFilterAfter,omitempty"`
+	// PrefixFilter keeps only rows whose Field starts with the URL parameter Param. Without that parameter it is off.
+	PrefixFilter *struct {
+		Field string `json:"field"`
+		Param string `json:"param"`
+	} `json:"prefixFilter,omitempty"`
 }
 
 // DeclarativeSortSpec sorts array rows before rendering.
@@ -601,8 +612,8 @@ type DeclarativeExtractSpec struct {
 type DeclarativeRouteSpec struct {
 	Match         DeclarativeMatchSpec   `json:"match"`
 	Twin          DeclarativeTwinSpec    `json:"twin"`
-	Extract       DeclarativeExtractSpec `json:"extract,omitempty"`
-	DSLV2         *dsl.Spec              `json:"dslV2,omitempty"`
+	Extract       DeclarativeExtractSpec `json:"extract,omitempty,omitzero"`
+	DSLV2         *dsl.LazySpec          `json:"dslV2,omitempty"`
 	Uses          string                 `json:"uses,omitempty"`
 	Params        map[string]string      `json:"params,omitempty"`
 	Justification string                 `json:"justification,omitempty"`
@@ -693,7 +704,7 @@ type DeclarativeHTMLRouteSpec struct {
 	Extract                  *DeclarativeExtractSpec `json:"extract,omitempty"`
 	XML                      *DeclarativeXMLSpec     `json:"xml,omitempty"`
 	CleanPreset              string                  `json:"cleanPreset,omitempty"`
-	DSLV2                    *dsl.Spec               `json:"dslV2,omitempty"`
+	DSLV2                    *dsl.LazySpec           `json:"dslV2,omitempty"`
 }
 
 // DeclarativeCatalogConfig defines polite full-store catalog pagination (`shopify`, `woocommerce`).
@@ -719,7 +730,9 @@ type DeclarativeAdapterManifest struct {
 	// HashRoutes marks a hash-routed SPA host: a URL whose path is "/" and whose fragment starts with "/"
 	// (https://host/#/help-center/error/503) is matched as if the fragment were the path. Opt-in per adapter so
 	// fragments on other hosts never reach universal routes.
-	HashRoutes           bool                       `json:"hashRoutes,omitempty"`
+	HashRoutes bool `json:"hashRoutes,omitempty"`
+	// CompleteOutput marks an adapter whose output stands for the whole page, so the page text is never added below it.
+	CompleteOutput       bool                       `json:"completeOutput,omitempty"`
 	ExampleURLs          []string                   `json:"exampleUrls"`
 	AuthMode             string                     `json:"auth_mode,omitempty"`
 	RequiresPageKeyOptIn bool                       `json:"requires_page_key_opt_in,omitempty"`
@@ -730,7 +743,7 @@ type DeclarativeAdapterManifest struct {
 	StrictRobots         bool                       `json:"strict_robots,omitempty"`
 	DetectOnly           *DeclarativeDetectOnlySpec `json:"detect_only,omitempty"`
 	DSL                  int                        `json:"dsl,omitempty"`
-	DSLV2                *dsl.Spec                  `json:"dslV2,omitempty"`
+	DSLV2                *dsl.LazySpec              `json:"dslV2,omitempty"`
 	Uses                 string                     `json:"uses,omitempty"`
 	Params               map[string]string          `json:"params,omitempty"`
 	Justification        string                     `json:"justification,omitempty"`
@@ -796,6 +809,18 @@ type DeclarativeFormattedDoc struct {
 	Returned      *int             `json:"returned,omitempty"`
 	Truncated     *bool            `json:"truncated,omitempty"`
 	NextCursor    string           `json:"nextCursor,omitempty"`
+	// Pagination is the page-level paging summary a commerce catalog twin reports (internal/catalog PaginationInfo).
+	Pagination *DeclarativePagination `json:"pagination,omitempty"`
+}
+
+// DeclarativePagination mirrors internal/catalog PaginationInfo field for field (same JSON names), so a commerce
+// catalog page carries its paging summary through the Go node, the Go hub and the Worker unchanged.
+type DeclarativePagination struct {
+	Page     int    `json:"page"`
+	Returned int    `json:"returned"`
+	Limit    int    `json:"limit,omitempty"`
+	HasMore  bool   `json:"hasMore"`
+	NextURL  string `json:"nextUrl,omitempty"`
 }
 
 // DeclarativeTwinMatch represents a resolved 1-hop declarative twin upgrade ready to fetch and format.
@@ -887,6 +912,31 @@ func (m *DeclarativeTwinMatch) AllowCrossOriginRedirects() bool {
 		return true
 	}
 	return false
+}
+
+// maxTwinNotFoundTextChars caps `twin.notFoundText`.
+const maxTwinNotFoundTextChars = 128
+
+// NotFoundText returns the matched route's `twin.notFoundText`.
+func (m *DeclarativeTwinMatch) NotFoundText() string {
+	if m == nil {
+		return ""
+	}
+	return m.route.Twin.NotFoundText
+}
+
+// maxTwinNotFoundOKBodyBytes caps a 200 answer that can still be a not-found answer. Some endpoints answer an unknown key
+// with a short 200 error document instead of a 404 (NEOGOV's feed: `<Error>Invalid agency or RSS feed not enabled, ...`);
+// a real document that merely quotes the text is far longer.
+const maxTwinNotFoundOKBodyBytes = 1024
+
+// IsTwinNotFoundAnswer reports whether an adapter endpoint said that the requested entry does not exist: the manifest's
+// `twin.notFoundText` in an HTTP 404 body, or in a 200 body of at most maxTwinNotFoundOKBodyBytes.
+func IsTwinNotFoundAnswer(status int, body, notFoundText string) bool {
+	if notFoundText == "" || !strings.Contains(body, notFoundText) {
+		return false
+	}
+	return status == 404 || (status == 200 && len(body) <= maxTwinNotFoundOKBodyBytes)
 }
 
 // AllowTruncatedStream reports whether a bounded streaming prefix (`maxBytes < 4 MiB` for text twins, or `cms-price-transparency` / `web-compat-data`) may be formatted when truncated.
@@ -1200,19 +1250,69 @@ func checkASCIIPrintableKeyGo(k string) error {
 }
 
 func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) error {
+	return validateValueAgainstReflectType(v, t, newWalkPath(pathLabel))
+}
+
+var (
+	reflectLazySpecType        = reflect.TypeOf(dsl.LazySpec{})
+	reflectSpecType            = reflect.TypeOf(dsl.Spec{})
+	reflectSegmentSpecType     = reflect.TypeOf(DeclarativeSegmentSpec{})
+	reflectParamSegmentType    = reflect.TypeOf(DeclarativeParamSegment{})
+	reflectRecordTypeSpecType  = reflect.TypeOf(dsl.RecordTypeSpec{})
+	reflectExactSegmentsType   = reflect.TypeOf(DeclarativeExactSegments{})
+	reflectExactJSONFieldCache sync.Map // reflect.Type -> map[string]reflect.Type
+)
+
+// exactJSONFields maps a struct type's JSON field names (Go name when the tag gives none; `json:"-"`
+// skipped) to their types. Built once per type: the strict-key check runs over every pack manifest.
+func exactJSONFields(t reflect.Type) map[string]reflect.Type {
+	if v, ok := reflectExactJSONFieldCache.Load(t); ok {
+		return v.(map[string]reflect.Type)
+	}
+	exactFields := make(map[string]reflect.Type, t.NumField())
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		if f.PkgPath != "" {
+			continue
+		}
+		tag := f.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		jsonName, _, _ := strings.Cut(tag, ",")
+		if jsonName == "" {
+			jsonName = f.Name
+		}
+		exactFields[jsonName] = f.Type
+	}
+	v, _ := reflectExactJSONFieldCache.LoadOrStore(t, exactFields)
+	return v.(map[string]reflect.Type)
+}
+
+func validateValueAgainstReflectType(v any, t reflect.Type, pathLabel *walkPath) error {
 	if v == nil || t == nil {
 		return nil
 	}
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	if t == reflect.TypeOf(DeclarativeSegmentSpec{}) {
+	if t == reflectLazySpecType {
+		// `dslV2` fields hold the spec lazily; its JSON shape is dsl.Spec.
+		t = reflectSpecType
+	}
+	if t == reflectSegmentSpecType {
 		if _, isStr := v.(string); isStr {
 			return nil
 		}
-		return validateValueAgainstReflectTypeGo(v, reflect.TypeOf(DeclarativeParamSegment{}), pathLabel)
+		return validateValueAgainstReflectType(v, reflectParamSegmentType, pathLabel)
 	}
-	if t == reflect.TypeOf(DeclarativeExactSegments{}) {
+	if t == reflectRecordTypeSpecType {
+		// `recordTypes: {k: bool}` shorthand (dsl.RecordTypeSpec.UnmarshalJSON); the object form is checked strictly below.
+		if _, isStr := v.(string); isStr {
+			return nil
+		}
+	}
+	if t == reflectExactSegmentsType {
 		switch v.(type) {
 		case bool, float64:
 			return nil
@@ -1227,22 +1327,7 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 		if !ok {
 			return fmt.Errorf("%s: expected JSON object", pathLabel)
 		}
-		exactFields := make(map[string]reflect.Type, t.NumField())
-		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
-			if f.PkgPath != "" {
-				continue
-			}
-			tag := f.Tag.Get("json")
-			if tag == "-" {
-				continue
-			}
-			jsonName := strings.Split(tag, ",")[0]
-			if jsonName == "" {
-				jsonName = f.Name
-			}
-			exactFields[jsonName] = f.Type
-		}
+		exactFields := exactJSONFields(t)
 		for k, child := range obj {
 			if err := checkASCIIPrintableKeyGo(k); err != nil {
 				return err
@@ -1251,7 +1336,10 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 			if !found {
 				return fmt.Errorf("%s: unknown or case-mismatched JSON key %q", pathLabel, k)
 			}
-			if err := validateValueAgainstReflectTypeGo(child, ft, pathLabel+"."+k); err != nil {
+			pathLabel.field(k)
+			err := validateValueAgainstReflectType(child, ft, pathLabel)
+			pathLabel.pop()
+			if err != nil {
 				return err
 			}
 		}
@@ -1267,7 +1355,10 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 			if err := checkASCIIPrintableKeyGo(k); err != nil {
 				return err
 			}
-			if err := validateValueAgainstReflectTypeGo(child, elemType, pathLabel+"."+k); err != nil {
+			pathLabel.field(k)
+			err := validateValueAgainstReflectType(child, elemType, pathLabel)
+			pathLabel.pop()
+			if err != nil {
 				return err
 			}
 		}
@@ -1280,7 +1371,10 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 		}
 		elemType := t.Elem()
 		for idx, el := range arr {
-			if err := validateValueAgainstReflectTypeGo(el, elemType, fmt.Sprintf("%s[%d]", pathLabel, idx)); err != nil {
+			pathLabel.index(idx)
+			err := validateValueAgainstReflectType(el, elemType, pathLabel)
+			pathLabel.pop()
+			if err != nil {
 				return err
 			}
 		}
@@ -1294,13 +1388,19 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 				if err := checkASCIIPrintableKeyGo(k); err != nil {
 					return err
 				}
-				if err := validateValueAgainstReflectTypeGo(child, t, pathLabel+"."+k); err != nil {
+				pathLabel.field(k)
+				err := validateValueAgainstReflectType(child, t, pathLabel)
+				pathLabel.pop()
+				if err != nil {
 					return err
 				}
 			}
 		case []any:
 			for idx, el := range typed {
-				if err := validateValueAgainstReflectTypeGo(el, t, fmt.Sprintf("%s[%d]", pathLabel, idx)); err != nil {
+				pathLabel.index(idx)
+				err := validateValueAgainstReflectType(el, t, pathLabel)
+				pathLabel.pop()
+				if err != nil {
 					return err
 				}
 			}
@@ -1477,7 +1577,17 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		return fmt.Errorf("manifest %q has unsupported dsl version %d (expected 1 or 2)", m.ID, m.DSL)
 	}
 
-	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil || m.DSLV2 != nil || m.Uses != "" || len(m.Params) > 0 || m.Justification != ""
+	// A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec (P35), not the shorthand.
+	sharedRouteSpec := manifestSharesRouteDSLV2(m)
+	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil || (m.DSLV2 != nil && !sharedRouteSpec) || m.Uses != "" || len(m.Params) > 0 || m.Justification != ""
+	if sharedRouteSpec {
+		if m.DSL != dsl.Version2 {
+			return fmt.Errorf("manifest %q %s", m.ID, SharedRouteDSLV2ErrNeedsDSL2)
+		}
+		if resolveSharedRouteDSLV2(m) == 0 {
+			return fmt.Errorf("manifest %q %s", m.ID, SharedRouteDSLV2ErrUnused)
+		}
+	}
 	if m.Twin != nil {
 		if !isValidAuthModeGo(m.Twin.AuthMode) {
 			return fmt.Errorf("manifest %q twin has invalid auth_mode %q", m.ID, m.Twin.AuthMode)
@@ -1551,6 +1661,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		if !validTwinFallbackFetchURLGo(r.Twin.FallbackFetchURL) {
 			return fmt.Errorf("manifest %q route %d twin.fallbackFetchUrl must be an absolute https:// URL template", m.ID, i)
 		}
+		if t := r.Twin.NotFoundText; t != "" && (strings.TrimSpace(t) == "" || len(t) > maxTwinNotFoundTextChars) {
+			return fmt.Errorf("manifest %q route %d twin.notFoundText must be 1..%d chars", m.ID, i, maxTwinNotFoundTextChars)
+		}
 		if c := r.Twin.Companion; c != nil {
 			if r.Twin.Kind != "json" {
 				return fmt.Errorf("manifest %q route %d twin.companion requires a json twin", m.ID, i)
@@ -1614,6 +1727,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			}
 		}
 	}
+	sharedSpecChecked := false
 	for i, hr := range m.HTMLRoutes {
 		if hr.ID != "" && !isValidAdapterIDGo(hr.ID) {
 			return fmt.Errorf("manifest %q htmlRoute %d has invalid id %q", m.ID, i, hr.ID)
@@ -1636,8 +1750,14 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 				if hr.DSLV2 == nil {
 					return fmt.Errorf("manifest %q htmlRoute %d mode \"dsl_v2\" requires dslV2", m.ID, i)
 				}
-				if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, i), *hr.DSLV2, 0); err != nil {
-					return err
+				inherited := sharedRouteSpec && hr.DSLV2 == m.DSLV2
+				if !(inherited && sharedSpecChecked) {
+					sharedSpecChecked = sharedSpecChecked || inherited
+					if spec, err := hr.DSLV2.Get(); err != nil {
+						return err
+					} else if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, i), *spec, 0); err != nil {
+						return err
+					}
 				}
 			} else if hr.DSLV2 != nil {
 				return fmt.Errorf("manifest %q htmlRoute %d sets dslV2 without mode: \"dsl_v2\"", m.ID, i)
@@ -1662,8 +1782,13 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			if hasDSLV2 && hasExtract {
 				return fmt.Errorf("manifest %q route %d cannot combine dslV2 with extract (mutual exclusion)", m.ID, i)
 			}
-			if hasDSLV2 {
-				if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q route %d dslV2", m.ID, i), *r.DSLV2, 0); err != nil {
+			// An inherited shared spec (P35) is one definition: validate it once, not once per route.
+			inherited := sharedRouteSpec && r.DSLV2 == m.DSLV2
+			if hasDSLV2 && !(inherited && sharedSpecChecked) {
+				sharedSpecChecked = sharedSpecChecked || inherited
+				if spec, err := r.DSLV2.Get(); err != nil {
+					return err
+				} else if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q route %d dslV2", m.ID, i), *spec, 0); err != nil {
 					return err
 				}
 			}
@@ -1700,6 +1825,9 @@ func ParseDeclarativeManifest(raw []byte) (*DeclarativeAdapterManifest, error) {
 	if err := dec.Decode(&m); err != nil {
 		return nil, err
 	}
+	if err := MaterializeDSLV2Specs(&m); err != nil {
+		return nil, err
+	}
 	if err := validateManifestRulesGo(&m); err != nil {
 		return nil, err
 	}
@@ -1719,6 +1847,20 @@ func ParseDeclarativeYAMLManifest(raw []byte) (*DeclarativeAdapterManifest, erro
 // per-manifest schema/host/twin/catalog validation, approved wildcard allowlist, reserved core ATS domains,
 // exactOwners uniqueness + MatchesApprovedWildcard collision rejection, and same-registrable-domain twin.fetchUrl checks (H7).
 func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error {
+	for i := range manifests {
+		m := manifests[i]
+		if err := validateManifestRulesGo(&m); err != nil {
+			return err
+		}
+	}
+	return ValidateDeclarativeManifestSetClaims(manifests)
+}
+
+// ValidateDeclarativeManifestSetClaims enforces cross-manifest and host-claim invariants across a manifest slice
+// whose per-manifest schema/DSL rules were already validated via ParseDeclarativeManifest / validateManifestRulesGo:
+// unique manifest and twin IDs (M2), catalog.platform uniqueness (H7), reserved core ATS domains (M2), approved
+// wildcard allowlist + exact/wildcard overlap rejection (H7), and same-registrable-domain twin/companion fetchUrl checks (H7).
+func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest) error {
 	seenIDs := make(map[string]bool, len(manifests))
 	twinOwners := make(map[string]string, len(manifests))
 	exactOwners := make(map[string]string, len(manifests)*2)
@@ -1732,8 +1874,12 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 
 	for i := range manifests {
 		m := manifests[i]
-		if err := validateManifestRulesGo(&m); err != nil {
-			return err
+		routes := m.Routes
+		if len(routes) == 0 && m.Match != nil && m.Twin != nil {
+			routes = []DeclarativeRouteSpec{{
+				Match: *m.Match,
+				Twin:  *m.Twin,
+			}}
 		}
 		if seenIDs[m.ID] {
 			return fmt.Errorf("duplicate declarative adapter manifest id %q (M2)", m.ID)
@@ -1751,7 +1897,7 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 			catalogOwners[plat] = m.ID
 		}
 
-		for _, r := range m.Routes {
+		for _, r := range routes {
 			tid := r.Twin.ID
 			if tid == "" {
 				tid = m.ID
@@ -1809,7 +1955,7 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 			}
 		}
 
-		for rIdx, r := range m.Routes {
+		for rIdx, r := range routes {
 			twinURLs := []string{r.Twin.FetchURL}
 			if r.Twin.Companion != nil {
 				twinURLs = append(twinURLs, r.Twin.Companion.FetchURL)
@@ -2000,6 +2146,7 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 		m.Params = nil
 		m.Justification = ""
 	}
+	resolveSharedRouteDSLV2(m)
 
 	for _, r := range m.Routes {
 		tid := r.Twin.ID
@@ -2094,17 +2241,38 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 
 // EmbeddedCompiledManifestJSON returns a fresh copy of the binary's embedded manifests/compiled.json baseline bytes.
 func EmbeddedCompiledManifestJSON() ([]byte, error) {
-	f, err := embeddedManifestFS.Open("manifests/compiled.json.gz")
+	return gunzipEmbeddedCompiledManifests()
+}
+
+// maxEmbeddedCompiledManifestBytes caps the decompressed embedded bundle (the gzip ISIZE trailer is untrusted).
+const maxEmbeddedCompiledManifestBytes = 32 << 20
+
+// gunzipEmbeddedCompiledManifests decompresses manifests/compiled.json.gz into one buffer sized from the gzip
+// ISIZE trailer. Decoding that buffer in place with json.Unmarshal avoids the ~8 MiB of doubling read buffers a
+// streaming json.Decoder allocates for the 1.6 MB bundle, which in WASM would stay as grown linear memory.
+func gunzipEmbeddedCompiledManifests() ([]byte, error) {
+	gzBytes, err := fs.ReadFile(embeddedManifestFS, "manifests/compiled.json.gz")
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	gz, err := gzip.NewReader(f)
+	gz, err := gzip.NewReader(bytes.NewReader(gzBytes))
 	if err != nil {
 		return nil, err
 	}
 	defer gz.Close()
-	return io.ReadAll(io.LimitReader(gz, 32<<20))
+	sizeHint := 0
+	if n := len(gzBytes); n >= 4 {
+		isize := int(uint32(gzBytes[n-4]) | uint32(gzBytes[n-3])<<8 | uint32(gzBytes[n-2])<<16 | uint32(gzBytes[n-1])<<24)
+		if isize <= maxEmbeddedCompiledManifestBytes {
+			sizeHint = isize
+		}
+	}
+	var buf bytes.Buffer
+	buf.Grow(sizeHint + bytes.MinRead) // ReadFrom wants MinRead spare bytes to detect EOF without regrowing
+	if _, err := buf.ReadFrom(io.LimitReader(gz, maxEmbeddedCompiledManifestBytes)); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 func loadBaselineRegistry() *declarativeRegistry {
@@ -2118,27 +2286,22 @@ func loadBaselineRegistry() *declarativeRegistry {
 		// Load canonical pre-compiled bundle (`manifests/compiled.json.gz`) produced by `npm run adapter:compile`.
 		// Schema, strict ASCII keys, and PSL domain invariants are verified at compile time (`compile-manifests.mjs`)
 		// and explicitly via `ValidateDeclarativeManifests` / `ParseDeclarativeManifest`.
-		f, rErr := embeddedManifestFS.Open("manifests/compiled.json.gz")
+		//
+		// The bundle is decoded in place with json.Unmarshal (no streaming buffer copies) and each `dslV2` spec is
+		// kept as raw JSON inside `raw` (dsl.LazySpec), decoded on first use into a bounded LRU. Unknown-field strictness and
+		// spec decodability for these exact embedded bytes are pinned by TestEmbeddedCompiledBundleStrictDecode.
+		raw, rErr := gunzipEmbeddedCompiledManifests()
 		if rErr != nil {
 			regInitErr = fmt.Errorf("read embedded manifests/compiled.json.gz: %w", rErr)
 			defaultReg = reg
 			activeRegPtr.CompareAndSwap(nil, reg)
 			return
 		}
-		defer f.Close()
-		gz, gzErr := gzip.NewReader(f)
-		if gzErr != nil {
-			regInitErr = fmt.Errorf("gunzip embedded manifests/compiled.json.gz: %w", gzErr)
-			defaultReg = reg
-			activeRegPtr.CompareAndSwap(nil, reg)
-			return
-		}
-		defer gz.Close()
+
+		noteBaselineBundleForRegistryView(raw)
 
 		var bundle compiledManifestBundle
-		dec := json.NewDecoder(io.LimitReader(gz, 32<<20))
-		dec.DisallowUnknownFields()
-		if dErr := dec.Decode(&bundle); dErr != nil {
+		if dErr := dsl.UnmarshalSharingRaw(raw, &bundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)
 			panic("extract: " + regInitErr.Error())
 		}
@@ -2472,7 +2635,10 @@ func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string,
 		}
 	}
 
-	if len(reg.universal) == 0 {
+	// Universal (any-domain) routes build twins from `{host}` plus path segments. On the Wayback replay host the path
+	// belongs to the archived site, so `/web/<ts>/https://<store>/products/<h>.json` would yield
+	// `https://web.archive.org/products/<h>.json` (always 404). Only adapters that list the replay host itself apply.
+	if len(reg.universal) == 0 || IsWaybackReplayHost(host) {
 		return nil, false
 	}
 
@@ -3224,6 +3390,11 @@ func asciiLowerExtractByte(b byte) byte {
 	return b
 }
 
+// LowerASCII lowers A-Z only, so a position in the result is the same position in s. Use it, not strings.ToLower, when a
+// position found in the lowered copy is applied to the original: strings.ToLower changes the length of some letters, such
+// as "İ" and the Kelvin sign, and of bytes that are not valid UTF-8.
+func LowerASCII(s string) string { return asciiLowerExtractString(s) }
+
 func asciiLowerExtractString(s string) string {
 	hasUpper := false
 	for i := 0; i < len(s); i++ {
@@ -3851,6 +4022,10 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 
 	if spec.ScanSegment != nil {
 		sc := spec.ScanSegment
+		hasPrefix := func(seg string) bool {
+			return !sc.RequirePrefix || (sc.StripPrefix != "" && len(seg) > len(sc.StripPrefix) &&
+				strings.EqualFold(seg[:len(sc.StripPrefix)], sc.StripPrefix))
+		}
 		var candRaw string
 		hasCand := false
 		if sc.LastOrBeforeLiteral != "" {
@@ -3881,7 +4056,7 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 			for i := len(activeParts) - 1; i >= 0; i-- {
 				rp := activeParts[i]
 				dec, err := url.PathUnescape(rp)
-				if err == nil && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
+				if err == nil && hasPrefix(dec) && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
 					candRaw = rp
 					hasCand = true
 					break
@@ -3890,7 +4065,7 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 		} else {
 			for _, rp := range activeParts {
 				dec, err := url.PathUnescape(rp)
-				if err == nil && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
+				if err == nil && hasPrefix(dec) && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
 					candRaw = rp
 					hasCand = true
 					break
@@ -3901,7 +4076,7 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 			return nil, false
 		}
 		dec, err := url.PathUnescape(candRaw)
-		if err != nil {
+		if err != nil || !hasPrefix(dec) {
 			return nil, false
 		}
 		if sc.StripPrefix != "" && len(dec) >= len(sc.StripPrefix) && strings.EqualFold(dec[:len(sc.StripPrefix)], sc.StripPrefix) {
@@ -4845,9 +5020,19 @@ func (m *DeclarativeTwinMatch) Format(rawBody string) (*DeclarativeFormattedDoc,
 	if m == nil {
 		return nil, false
 	}
+	doc, ok := m.format(rawBody)
+	observeTwinOutcome(m, doc, ok)
+	return doc, ok
+}
+
+func (m *DeclarativeTwinMatch) format(rawBody string) (*DeclarativeFormattedDoc, bool) {
 	body := strings.TrimPrefix(rawBody, "\ufeff")
 	if m.route.DSLV2 != nil {
-		return formatDSLV2TwinRouteGo(*m.route.DSLV2, body, m.origURL, m.params)
+		spec := m.route.DSLV2.Spec()
+		if spec == nil {
+			return nil, false
+		}
+		return formatDSLV2TwinRouteWithFetchGo(*spec, body, m.origURL, m.FetchURL, m.params)
 	}
 	ext := m.route.Extract
 	if m.route.Uses != "" {
@@ -4867,7 +5052,11 @@ func (m *DeclarativeTwinMatch) Format(rawBody string) (*DeclarativeFormattedDoc,
 	}
 	var doc *DeclarativeFormattedDoc
 	var ok bool
-	if m.route.Twin.Kind == "text" || ext.TextMode != "" || ext.XML != nil || ext.IcimsPortal {
+	if ext.CommerceMode != "" {
+		// Commerce twins (JSON or text, e.g. the bigcommerce_sitemap XML) always format with their registered
+		// internal/catalog formatter, whatever the twin kind.
+		doc, ok = formatCommerceTwinGo([]byte(body), ext.CommerceMode, m.origURL, m.FetchURL)
+	} else if m.route.Twin.Kind == "text" || ext.TextMode != "" || ext.XML != nil || ext.IcimsPortal {
 		doc, ok = m.formatTextTwinWithExt(body, ext)
 	} else {
 		doc, ok = m.formatJSONTwin(body, ext)
@@ -4951,6 +5140,12 @@ func escapeDangerousRawHTMLInLineDeclGo(line string) string {
 	return out
 }
 
+// SanitizeDeclarativeTwinMarkdown applies the Markdown pass DeclarativeTwinMatch.Format runs over every twin
+// document: raw HTML outside fences is escaped and unsafe or bare-protocol links are neutralized.
+func SanitizeDeclarativeTwinMarkdown(md string) string {
+	return escapeDangerousRawHTMLOutsideFencesDeclGo(md)
+}
+
 func escapeDangerousRawHTMLOutsideFencesDeclGo(s string) string {
 	if s == "" {
 		return ""
@@ -4997,6 +5192,218 @@ func escapeDangerousRawHTMLOutsideFencesDeclGo(s string) string {
 		lines[i] = escapeDangerousRawHTMLInLineDeclGo(ln)
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+// ConvertEmbeddedHTMLInMarkdownDoc converts raw HTML blocks and inline tags embedded in a Markdown document (a
+// README or model card body) to Markdown, leaving fenced code blocks, indented code blocks and inline code spans
+// untouched. It runs before the twin Markdown pass (escapeDangerousRawHTMLOutsideFencesDeclGo), which still
+// escapes every `<` this conversion leaves behind, so the escaping guarantees are unchanged. Only Markdown
+// document bodies go through it: JSON/HTML field values keep the plain escape.
+func ConvertEmbeddedHTMLInMarkdownDoc(md string) string {
+	if strings.IndexByte(md, '<') < 0 || strings.IndexByte(md, '>') < 0 {
+		return md
+	}
+	md = stripInvisibleAndNUL(md)
+	lines := strings.Split(normalizeMarkdownLineEndings(md), "\n")
+	out := make([]string, 0, len(lines))
+	// Consecutive prose lines (outside fenced and indented code) are collected into one run, so an HTML block
+	// that spans several lines (a README badge row, a `<table>`) converts as a unit.
+	var run []string
+	flushRun := func() {
+		if len(run) == 0 {
+			return
+		}
+		out = append(out, convertEmbeddedHTMLInMarkdownProseDeclGo(strings.Join(run, "\n")))
+		run = run[:0]
+	}
+	inFence := false
+	var fenceCh byte
+	fenceLen := 0
+	inIndented := false
+	prevBlank := true
+	for _, ln := range lines {
+		lead := 0
+		for lead < len(ln) && lead < 4 && ln[lead] == ' ' {
+			lead++
+		}
+		if lead <= 3 && lead+3 <= len(ln) {
+			c0 := ln[lead]
+			if c0 == '`' || c0 == '~' {
+				p := lead
+				for p < len(ln) && ln[p] == c0 {
+					p++
+				}
+				rLen := p - lead
+				if !inFence && rLen >= 3 && !(c0 == '`' && strings.IndexByte(ln[p:], '`') >= 0) {
+					flushRun()
+					inFence = true
+					inIndented = false
+					fenceCh = c0
+					fenceLen = rLen
+					out = append(out, ln)
+					continue
+				}
+				if inFence && c0 == fenceCh && rLen >= fenceLen && isBlankASCIILineGo(ln[p:]) {
+					inFence = false
+					fenceCh = 0
+					fenceLen = 0
+					prevBlank = false
+					out = append(out, ln)
+					continue
+				}
+			}
+		}
+		if inFence {
+			out = append(out, ln)
+			continue
+		}
+		blank := isBlankASCIILineGo(ln)
+		indented := isIndentedCodeLineDeclGo(ln)
+		if inIndented && !blank && !indented {
+			inIndented = false
+		}
+		if !inIndented && !blank && indented && prevBlank {
+			inIndented = true
+		}
+		prevBlank = blank
+		if inIndented {
+			// Indented code blocks are literal text: never converted.
+			flushRun()
+			out = append(out, ln)
+			continue
+		}
+		run = append(run, ln)
+	}
+	flushRun()
+	return strings.Join(out, "\n")
+}
+
+// isIndentedCodeLineDeclGo reports whether ln starts with four columns of indentation (spaces, or a tab before
+// the fourth column), the CommonMark indented-code-block marker.
+func isIndentedCodeLineDeclGo(ln string) bool {
+	for i := 0; i < len(ln) && i < 4; i++ {
+		switch ln[i] {
+		case ' ':
+			continue
+		case '\t':
+			return true
+		default:
+			return false
+		}
+	}
+	return len(ln) >= 4
+}
+
+// embeddedHTMLConvertibleTagsDeclGo are the HTML elements convertEmbeddedHTMLInMarkdownProseDeclGo hands to the
+// shared prose converter (convertInlineHTMLInProseGo / convertSimpleHTMLTablesInProseGo) or to the dangerous
+// subtree stripper. Every other `<name` stays literal text and is escaped, so type syntax such as `Vec<String>`
+// is never mistaken for an MDX component and removed.
+var embeddedHTMLConvertibleTagsDeclGo = func() map[string]bool {
+	m := map[string]bool{
+		"br": true, "hr": true, "img": true,
+		"table": true, "thead": true, "tbody": true, "tfoot": true, "tr": true, "th": true, "td": true,
+		"caption": true, "colgroup": true, "col": true,
+	}
+	for k := range inlinePairedHTMLTagsGo {
+		m[k] = true
+	}
+	for k := range inlineWrapperStripTagsGo {
+		m[k] = true
+	}
+	for k := range dangerousHTMLBlockSetGo {
+		m[k] = true
+	}
+	return m
+}()
+
+// embeddedHTMLDropTagsDeclGo are presentational wrappers common in README HTML that the prose converter does not
+// know: the tag is removed and its content kept.
+var embeddedHTMLDropTagsDeclGo = map[string]bool{
+	"center": true, "picture": true, "source": true, "font": true, "small": true, "big": true,
+	"abbr": true, "mark": true, "ins": true, "figure": true, "figcaption": true, "tt": true,
+}
+
+// convertEmbeddedHTMLInMarkdownProseDeclGo converts raw HTML embedded in a Markdown prose run (no fences, no
+// indented code) to Markdown with the same converter SanitizeMarkdown uses: links become `[text](url)`, images
+// become Markdown images (tiny badges and unsafe sources are dropped), simple tables become GFM tables, and
+// wrappers are removed. Dangerous subtrees (script, style, iframe, ...) and hidden chrome are stripped first,
+// and inline code spans are stashed so their text is never touched. The twin Markdown pass still escapes every
+// `<` left over, so anything this pass does not convert is escaped exactly as before.
+func convertEmbeddedHTMLInMarkdownProseDeclGo(chunk string) string {
+	if strings.IndexByte(chunk, '<') < 0 || strings.IndexByte(chunk, '>') < 0 {
+		return chunk
+	}
+	var stash []string
+	work := stashMarkdownInlineCodeSpansLinearGo(chunk, &stash)
+	work, ok := isolateConvertibleEmbeddedHTMLTagsDeclGo(work)
+	if !ok {
+		return chunk
+	}
+	if strings.Contains(work, "<!--") && strings.Contains(work, "-->") {
+		work = stripHtmlCommentsLinearGo(work, false)
+	}
+	work = stripDangerousHTMLSubtreesGo(work)
+	work = stripHiddenAndChromeSubtreesGo(work)
+	work = convertInlineHTMLInProseGo(work, "", &stash)
+	work = restoreMarkdownInlineCodeStashGo(work, stash)
+	// Block conversions pad their output with blank lines; keep the run's own leading/trailing newlines instead,
+	// so a converted table or badge row sits next to a fence exactly as the source did.
+	lead := len(chunk) - len(strings.TrimLeft(chunk, "\n"))
+	trail := len(chunk) - len(strings.TrimRight(chunk, "\n"))
+	work = strings.Trim(collapseExcessBlankLinesGo(work), "\n")
+	if work == "" {
+		return strings.Repeat("\n", lead)
+	}
+	return strings.Repeat("\n", lead) + work + strings.Repeat("\n", trail)
+}
+
+// isolateConvertibleEmbeddedHTMLTagsDeclGo makes one linear pass over the tags of s: convertible tags are kept,
+// presentational drop tags are removed, and the `<` of every other tag is escaped to `&lt;`. ok is false when s
+// holds no convertible or drop tag, so the caller can leave the run untouched.
+func isolateConvertibleEmbeddedHTMLTagsDeclGo(s string) (string, bool) {
+	noDbl, noSgl := false, false
+	var sb strings.Builder
+	found := false
+	last := 0
+	pos := 0
+	for pos < len(s) {
+		tag, ok := scanNextHTMLTagQuoteAwareGo(s, pos, &noDbl, &noSgl)
+		if !ok {
+			break
+		}
+		switch {
+		case embeddedHTMLConvertibleTagsDeclGo[tag.tagLower]:
+			found = true
+			pos = tag.end
+		case embeddedHTMLDropTagsDeclGo[tag.tagLower]:
+			found = true
+			if sb.Cap() == 0 {
+				sb.Grow(len(s))
+			}
+			sb.WriteString(s[last:tag.start])
+			last = tag.end
+			pos = tag.end
+		default:
+			// Escape every `<` up to the tag's end and resume after it. Resuming one byte past the `<` instead would
+			// rescan the same span from each `<` inside it: a run like `<tag "unclosed <tag "unclosed ...`, whose
+			// quotes pair across tags, is one long tag and would cost O(n^2).
+			if sb.Cap() == 0 {
+				sb.Grow(len(s) + 16)
+			}
+			sb.WriteString(s[last:tag.start])
+			sb.WriteString(strings.ReplaceAll(s[tag.start:tag.end], "<", "&lt;"))
+			last = tag.end
+			pos = tag.end
+		}
+	}
+	if !found {
+		return s, false
+	}
+	if last == 0 {
+		return s, true
+	}
+	sb.WriteString(s[last:])
+	return sb.String(), true
 }
 
 func sanitizeDeclarativeFormattedDocGo(doc *DeclarativeFormattedDoc) (*DeclarativeFormattedDoc, bool) {
@@ -5452,30 +5859,8 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 
 func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
 	if ext.IcimsPortal {
-		res := parseIcimsPortalHTMLDeclHTML(rawBody, m.origURL, func(frag, base string) (string, []string) {
-			doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
-				BaseURL:         base,
-				OnlyMainContent: false,
-				IncludeImages:   true,
-			})
-			return doc.Markdown, doc.Links
-		}, m.ID)
-		if res == nil || strings.TrimSpace(res.Markdown) == "" {
-			return nil, false
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         res.Title,
-			Description:   res.Description,
-			Author:        res.Author,
-			PublishedTime: res.PublishedTime,
-			Markdown:      res.Markdown,
-			Links:         res.Links,
-			Records:       res.Records,
-			Total:         res.Total,
-			Returned:      res.Returned,
-			Truncated:     res.Truncated,
-			NextCursor:    res.NextCursor,
-		}, true
+		// DSL v2 batch 39: jobs/icims twin routes share one pure-data dslV2 spec.
+		return FormatAdapterDSLV2Twin("icims", rawBody, m.origURL)
 	}
 	if ext.XML != nil {
 		return formatXMLTwinGo(rawBody, ext.XML, m.params)
@@ -5539,33 +5924,14 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 		return m.formatJSONBytesTwin(jsonBytes, ext)
 	}
 	if ext.TextMode == "html_document" {
-		fallbackTitle := strings.TrimSpace(expandTemplate(ext.TitleTemplate, func(k string) string { return m.params[k] }))
-		trimmed := strings.TrimLeft(rawBody, " \t\r\n")
-		if trimmed == "" || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") || strings.IndexByte(trimmed, '<') < 0 {
-			return nil, false
-		}
-		extDoc := ExtractHTMLDocumentFull(rawBody, FullExtractOptions{
-			BaseURL:                 m.origURL,
-			OnlyMainContent:         true,
-			IncludeImages:           true,
-			SkipUniversalExtractors: true,
-			SkipPlainText:           true,
-		})
-		if strings.TrimSpace(extDoc.Markdown) == "" {
-			return nil, false
-		}
-		title := strings.TrimSpace(extDoc.Title)
-		if title == "" {
-			title = fallbackTitle
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   extDoc.Description,
-			Author:        extDoc.Author,
-			PublishedTime: extDoc.PublishedTime,
-			Markdown:      extDoc.Markdown,
-			Links:         extDoc.Links,
-		}, true
+		// DSL v2 batch 37: migrated to pure-data `source.html.cleanPreset: "html_document"`; legacy mode name kept for packs.
+		return formatDSLV2TwinRouteGo(dsl.Spec{
+			Source: dsl.SourceSpec{
+				Kind: "html",
+				HTML: &dsl.HTMLSourceSpec{CleanPreset: "html_document"},
+			},
+			Emit: dsl.EmitSpec{TitleFallbackTemplate: ext.TitleTemplate},
+		}, rawBody, m.origURL, m.params)
 	}
 	if isLikelyHTMLSoft404(rawBody) {
 		return nil, false
@@ -5576,7 +5942,8 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 
 	switch ext.TextMode {
 	case "kml_placemarks":
-		return formatKMLPlacemarksGo(rawBody, m.origURL)
+		// DSL v2 batch 37: migrated to pure-data `source.xml.mode: tree` (`ancestorFields`) on `google-my-maps-kml`.
+		return formatAdapterDSLV2XMLRouteParams("google-my-maps-kml", []byte(rawBody), m.origURL, m.params)
 	case "yaml_frontmatter_card":
 		card := formatDeclarativeYAMLFrontmatterCard(cleanRaw, fallbackTitle)
 		return card, card != nil && strings.TrimSpace(card.Markdown) != ""
@@ -5607,319 +5974,20 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 	}
 }
 
-func escapeCommerceTextGo(raw string, maxRunes int, unescapeEntities bool) string {
-	if raw == "" {
-		return ""
-	}
-	s := stripInvisibleAndNUL(raw)
-	if unescapeEntities && strings.IndexByte(s, '&') >= 0 {
-		s = html.UnescapeString(s)
-		s = stripInvisibleAndNUL(s)
-	}
-	var flat strings.Builder
-	flat.Grow(len(s))
-	prevSpace := true
-	for _, r := range s {
-		if r == '\r' || r == '\n' || r == '\t' || r == 0x0085 || r == 0x2028 || r == 0x2029 || r == ' ' {
-			if !prevSpace {
-				flat.WriteByte(' ')
-				prevSpace = true
-			}
-			continue
-		}
-		prevSpace = false
-		flat.WriteRune(r)
-	}
-	clean := strings.TrimSpace(flat.String())
-	if clean == "" {
-		return ""
-	}
-	if strings.Contains(clean, "](") || strings.Contains(clean, "]:") || strings.Contains(clean, "//") {
-		clean = NeutralizeAllUnsafeMarkdownLinks(clean)
-	}
-	if maxRunes > 0 {
-		clean = strings.TrimSpace(sliceRunesMax(clean, maxRunes))
-		if clean == "" {
-			return ""
-		}
-	}
-
-	var out strings.Builder
-	out.Grow(len(clean) + 8)
-	for i := 0; i < len(clean); i++ {
-		c := clean[i]
-		switch c {
-		case '<':
-			out.WriteString("&lt;")
-		case '[':
-			out.WriteString(`\[`)
-		case ']':
-			out.WriteString(`\]`)
-		case '`':
-			out.WriteString("\\`")
-		case '#':
-			if i == 0 || clean[i-1] == ' ' {
-				out.WriteString(`\#`)
-			} else {
-				out.WriteByte('#')
-			}
-		case '>':
-			if i == 0 {
-				out.WriteString(`\>`)
-			} else {
-				out.WriteByte('>')
-			}
-		case '-', '*', '+', '=':
-			if i == 0 && (i+1 == len(clean) || clean[i+1] == ' ' || clean[i+1] == c) {
-				out.WriteByte('\\')
-			}
-			out.WriteByte(c)
-		default:
-			out.WriteByte(c)
-		}
-	}
-	return escapeBareProtocolRelativeUrlsLinearGo(out.String())
-}
-
-func escapeCommerceDescriptionGo(rawHTML string, maxRunes int) string {
-	if strings.TrimSpace(rawHTML) == "" {
-		return ""
-	}
-	s := stripInvisibleAndNUL(rawHTML)
-	if strings.IndexByte(s, '<') >= 0 && strings.IndexByte(s, '>') >= 0 {
-		s = stripDangerousHTMLSubtreesGo(s)
-	}
-	plain := stripTagsInlineLinear(s)
-	return escapeCommerceTextGo(plain, maxRunes, false)
-}
-
-func formatCommerceSKUSpanGo(raw string) string {
-	if raw == "" {
-		return "`-`"
-	}
-	s := stripInvisibleAndNUL(raw)
-	var flat strings.Builder
-	flat.Grow(len(s))
-	prevSpace := true
-	for _, r := range s {
-		if r == '\r' || r == '\n' || r == '\t' || r == 0x0085 || r == 0x2028 || r == 0x2029 || r == ' ' {
-			if !prevSpace {
-				flat.WriteByte(' ')
-				prevSpace = true
-			}
-			continue
-		}
-		prevSpace = false
-		flat.WriteRune(r)
-	}
-	clean := strings.TrimSpace(sliceRunesMax(flat.String(), 160))
-	if clean == "" {
-		return "`-`"
-	}
-	if strings.Contains(clean, "](") || strings.Contains(clean, "]:") || strings.Contains(clean, "//") {
-		clean = NeutralizeAllUnsafeMarkdownLinks(clean)
-	}
-	// Escape `<`, `[`, `]` without stripping any SKU characters (`|`, `` ` ``, `#`, `<`, `[`, `]` all preserved!).
-	var esc strings.Builder
-	esc.Grow(len(clean) + 4)
-	maxTickRun := 0
-	curTickRun := 0
-	for i := 0; i < len(clean); i++ {
-		c := clean[i]
-		if c == '`' {
-			curTickRun++
-			if curTickRun > maxTickRun {
-				maxTickRun = curTickRun
-			}
-			esc.WriteByte('`')
-			continue
-		}
-		curTickRun = 0
-		switch c {
-		case '<':
-			esc.WriteString("&lt;")
-		case '[':
-			esc.WriteString(`\[`)
-		case ']':
-			esc.WriteString(`\]`)
-		default:
-			esc.WriteByte(c)
-		}
-	}
-	body := esc.String()
-	fence := strings.Repeat("`", maxTickRun+1)
-	if body[0] == '`' || body[len(body)-1] == '`' || body[0] == ' ' || body[len(body)-1] == ' ' {
-		return fence + " " + body + " " + fence
-	}
-	return fence + body + fence
-}
-
-func sanitizeCommerceDateGo(raw string) string {
-	return escapeCommerceTextGo(raw, 64, false)
-}
-
-func normalizeSafePublicCommerceImageURLGo(raw string) string {
-	s := strings.TrimSpace(stripInvisibleAndNUL(raw))
-	if s == "" {
-		return ""
-	}
-	if strings.HasPrefix(s, "//") {
-		s = "https:" + s
-	}
-	if !isSafePublicTwinURL(s) || !isSafePublicHTTPSFeedURL(s) {
-		return ""
-	}
-	u, err := url.Parse(s)
-	if err != nil {
-		return ""
-	}
-	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if IsPublicOrPrivateSuffix(h) {
-		return ""
-	}
-	return s
-}
-
-func collectSafeCommerceImagesGo(rawImages any, maxImages int) []string {
-	arr, isArr := rawImages.([]any)
-	if !isArr || len(arr) == 0 {
-		return nil
-	}
-	if maxImages <= 0 || maxImages > 50 {
-		maxImages = 20
-	}
-	var out []string
-	seen := make(map[string]bool)
-	for _, item := range arr {
-		var cand string
-		switch tv := item.(type) {
-		case string:
-			cand = tv
-		case map[string]any:
-			cand = jsonScalarToString(tv["src"])
-			if cand == "" {
-				cand = jsonScalarToString(tv["url"])
-			}
-		}
-		u := normalizeSafePublicCommerceImageURLGo(cand)
-		if u != "" && !seen[u] {
-			seen[u] = true
-			out = append(out, u)
-			if len(out) >= maxImages {
-				break
-			}
-		}
-	}
-	return out
-}
-
-func formatCommerceTagsGo(rawTags any) string {
-	var parts []string
-	switch tv := rawTags.(type) {
-	case string:
-		for _, tok := range strings.Split(tv, ",") {
-			if clean := escapeCommerceTextGo(tok, 120, false); clean != "" {
-				parts = append(parts, clean)
-				if len(parts) >= 30 {
-					break
-				}
-			}
-		}
-	case []any:
-		for _, el := range tv {
-			var cand string
-			if m, isM := el.(map[string]any); isM {
-				cand = jsonScalarToString(m["name"])
-			} else {
-				cand = jsonScalarToString(el)
-			}
-			if clean := escapeCommerceTextGo(cand, 120, true); clean != "" {
-				parts = append(parts, clean)
-				if len(parts) >= 30 {
-					break
-				}
-			}
-		}
-	}
-	return strings.Join(parts, ", ")
-}
-
-func formatCommerceOptionsGo(rawOpts any) []string {
-	arr, isArr := rawOpts.([]any)
-	if !isArr || len(arr) == 0 {
-		return nil
-	}
-	var lines []string
-	for i, el := range arr {
-		if i >= 20 {
-			break
-		}
-		switch tv := el.(type) {
-		case string:
-			clean := escapeCommerceTextGo(tv, 120, false)
-			if clean != "" && !strings.EqualFold(clean, "Title") {
-				lines = append(lines, clean)
-			}
-		case map[string]any:
-			name := escapeCommerceTextGo(jsonScalarToString(tv["name"]), 120, true)
-			if name == "" {
-				continue
-			}
-			var vals []string
-			if vArr, okV := tv["values"].([]any); okV {
-				for j, rv := range vArr {
-					if j >= 30 {
-						break
-					}
-					cv := escapeCommerceTextGo(jsonScalarToString(rv), 120, true)
-					if cv != "" && !strings.EqualFold(cv, "Default Title") {
-						vals = append(vals, cv)
-					}
-				}
-			} else if tArr, okT := tv["terms"].([]any); okT {
-				for j, rt := range tArr {
-					if j >= 30 {
-						break
-					}
-					if tm, isM := rt.(map[string]any); isM {
-						cv := escapeCommerceTextGo(jsonScalarToString(tm["name"]), 120, true)
-						if cv != "" {
-							vals = append(vals, cv)
-						}
-					}
-				}
-			}
-			if strings.EqualFold(name, "Title") && len(vals) == 0 {
-				continue
-			}
-			if len(vals) > 0 {
-				lines = append(lines, name+": "+strings.Join(vals, ", "))
-			} else {
-				lines = append(lines, name)
-			}
-		}
-	}
-	return lines
-}
-
-func safeCommerceHostLabelGo(origURL string) string {
-	u, err := url.Parse(origURL)
-	if err == nil && u != nil && u.Hostname() != "" {
-		if h := escapeCommerceTextGo(strings.ToLower(u.Hostname()), 120, false); h != "" {
-			return h
-		}
-	}
-	return "store"
-}
+// externalCommerceFormatter formats one commerceMode twin body. fetchURL is the resolved twin fetch URL (empty when
+// the caller has none, e.g. FormatJSONWithExtractSpec); catalog formatters read their page / limit query from it.
+type externalCommerceFormatter func(rawBytes []byte, origURL, fetchURL string) (*DeclarativeFormattedDoc, bool)
 
 var (
 	externalCommerceModesMu sync.RWMutex
-	externalCommerceModes   = make(map[string]func(rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool))
+	externalCommerceModes   = make(map[string]externalCommerceFormatter)
 )
 
-// RegisterExternalCommerceMode registers an external commerce twin formatter (e.g. from internal/catalog)
-// without creating a Go package import cycle.
-func RegisterExternalCommerceMode(mode string, fn func(rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool)) {
+// RegisterExternalCommerceMode registers the formatter for a declarative commerceMode twin. internal/catalog
+// registers every commerce mode (it imports this package, so it cannot be called directly without an import cycle).
+// internal/catalog is the single canonical implementation: the Go node, the self-hosted Go hub and the Cloudflare
+// Worker (through the WASM manifest_format_twin op) all reach the same registered function.
+func RegisterExternalCommerceMode(mode string, fn func(rawBytes []byte, origURL, fetchURL string) (*DeclarativeFormattedDoc, bool)) {
 	if mode == "" || fn == nil {
 		return
 	}
@@ -5928,324 +5996,26 @@ func RegisterExternalCommerceMode(mode string, fn func(rawBytes []byte, origURL 
 	externalCommerceModesMu.Unlock()
 }
 
-func getExternalCommerceMode(mode string) func(rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+func getExternalCommerceMode(mode string) externalCommerceFormatter {
 	externalCommerceModesMu.RLock()
 	fn := externalCommerceModes[mode]
 	externalCommerceModesMu.RUnlock()
 	return fn
 }
 
+// formatCommerceTwinGo dispatches a commerceMode twin to its registered internal/catalog formatter. There is no Go
+// fallback: a binary that does not link internal/catalog cannot format commerce twins (every shipped binary and the
+// WASM module link it).
 func formatCommerceTwinGo(rawBytes []byte, mode, origURL string, fetchURL ...string) (*DeclarativeFormattedDoc, bool) {
-	if fn := getExternalCommerceMode(mode); fn != nil {
-		return fn(rawBytes, origURL)
-	}
-	parsed, ok := decodeJSONWithNumbers(rawBytes)
-	if !ok || parsed == nil {
+	fn := getExternalCommerceMode(mode)
+	if fn == nil {
 		return nil, false
 	}
-	switch mode {
-	case "shopify_product", "shopify_product_js":
-		obj, isObj := parsed.(map[string]any)
-		if !isObj {
-			return nil, false
-		}
-		if sub, subOK := obj["product"].(map[string]any); subOK {
-			obj = sub
-		}
-		title := escapeCommerceTextGo(jsonScalarToString(obj["title"]), 400, false)
-		if title == "" {
-			return nil, false
-		}
-		vendor := escapeCommerceTextGo(jsonScalarToString(obj["vendor"]), 200, false)
-		prodTypeRaw := jsonScalarToString(obj["product_type"])
-		if prodTypeRaw == "" {
-			prodTypeRaw = jsonScalarToString(obj["type"])
-		}
-		prodType := escapeCommerceTextGo(prodTypeRaw, 200, false)
-		tagsStr := formatCommerceTagsGo(obj["tags"])
-		optSummaries := formatCommerceOptionsGo(obj["options"])
-		pubDate := sanitizeCommerceDateGo(jsonScalarToString(obj["published_at"]))
-		updDate := sanitizeCommerceDateGo(jsonScalarToString(obj["updated_at"]))
-		safeImgs := collectSafeCommerceImagesGo(obj["images"], 20)
-
-		bodyHTML := jsonScalarToString(obj["body_html"])
-		if bodyHTML == "" {
-			bodyHTML = jsonScalarToString(obj["description"])
-		}
-		desc := escapeCommerceDescriptionGo(bodyHTML, 4000)
-
-		var rows [][]string
-		if vars, isArr := obj["variants"].([]any); isArr {
-			for i, rv := range vars {
-				if i >= 60 {
-					break
-				}
-				vo, okV := rv.(map[string]any)
-				if !okV {
-					continue
-				}
-				rawVT := strings.TrimSpace(jsonScalarToString(vo["title"]))
-				vt := escapeCommerceTextGo(rawVT, 240, false)
-				if vt == "" || strings.EqualFold(rawVT, "Default Title") || strings.EqualFold(vt, "Default Title") {
-					vt = title
-				}
-				skuSpan := formatCommerceSKUSpanGo(jsonScalarToString(vo["sku"]))
-				price := "-"
-				if f, okP := jsonValueToFloat(vo["price"]); okP && f >= 0 {
-					if mode == "shopify_product_js" {
-						f = f / 100.0
-					}
-					price = fmt.Sprintf("$%.2f", f)
-				}
-				avail := "-"
-				if b, isB := vo["available"].(bool); isB {
-					if b {
-						avail = "Available"
-					} else {
-						avail = "Out of Stock"
-					}
-				}
-				rows = append(rows, []string{vt, skuSpan, price, avail})
-			}
-		}
-		var bullets []string
-		if vendor != "" {
-			bullets = append(bullets, "- **Brand / Vendor**: "+vendor)
-		}
-		if prodType != "" {
-			bullets = append(bullets, "- **Product Type**: "+prodType)
-		}
-		if tagsStr != "" {
-			bullets = append(bullets, "- **Tags**: "+tagsStr)
-		}
-		if len(optSummaries) > 0 {
-			bullets = append(bullets, "- **Options**: "+strings.Join(optSummaries, " · "))
-		}
-		if pubDate != "" {
-			bullets = append(bullets, "- **Published**: "+pubDate)
-		} else if updDate != "" {
-			bullets = append(bullets, "- **Updated**: "+updDate)
-		}
-		if len(safeImgs) > 0 {
-			bullets = append(bullets, "- **Primary Image**: "+safeImgs[0])
-		}
-
-		blocks := []string{"# " + title}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Variants & Pricing\n\n"+formatDeclarativeGFMTable([]string{"Variant", "SKU", "Price", "Availability"}, rows))
-		}
-		if desc != "" {
-			blocks = append(blocks, "## Product Details\n\n"+desc)
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   sliceRunesMax(desc, 260),
-			Author:        vendor,
-			PublishedTime: pubDate,
-			Markdown:      strings.Join(blocks, "\n\n"),
-		}, true
-
-	case "shopify_catalog_page":
-		obj, isObj := parsed.(map[string]any)
-		if !isObj {
-			return nil, false
-		}
-		prods, isArr := obj["products"].([]any)
-		if !isArr {
-			return nil, false
-		}
-		if len(prods) == 0 && len(fetchURL) > 0 {
-			if fTwin := strings.TrimSpace(fetchURL[0]); fTwin != "" && !strings.EqualFold(fTwin, strings.TrimSpace(origURL)) {
-				origPath := ""
-				if ou, errO := url.Parse(strings.TrimSpace(origURL)); errO == nil {
-					origPath = ou.Path
-				}
-				if !strings.HasSuffix(strings.ToLower(origPath), ".json") {
-					return nil, false
-				}
-			}
-		}
-		host := safeCommerceHostLabelGo(origURL)
-		title := fmt.Sprintf("%s — Shopify Catalog Inventory (%d products)", host, len(prods))
-		var rows [][]string
-		for i, rp := range prods {
-			if i >= 120 {
-				break
-			}
-			po, okP := rp.(map[string]any)
-			if !okP {
-				continue
-			}
-			pt := escapeCommerceTextGo(jsonScalarToString(po["title"]), 400, false)
-			if pt == "" {
-				continue
-			}
-			pv := escapeCommerceTextGo(jsonScalarToString(po["vendor"]), 200, false)
-			pType := escapeCommerceTextGo(jsonScalarToString(po["product_type"]), 200, false)
-			pUpd := sanitizeCommerceDateGo(sliceRunesMax(strings.TrimSpace(jsonScalarToString(po["updated_at"])), 10))
-			if pUpd == "" {
-				pUpd = "-"
-			}
-			rows = append(rows, []string{pt, pv, pType, pUpd})
-		}
-		tbl := "No products returned on this page."
-		if len(rows) > 0 {
-			tbl = formatDeclarativeGFMTable([]string{"Product", "Vendor", "Type", "Updated"}, rows)
-		}
-		return &DeclarativeFormattedDoc{Title: title, Markdown: "# " + title + "\n\n" + tbl}, true
-
-	case "woocommerce_catalog_page":
-		arr, isArr := parsed.([]any)
-		if !isArr {
-			return nil, false
-		}
-		host := safeCommerceHostLabelGo(origURL)
-		title := fmt.Sprintf("%s — WooCommerce Catalog (%d products)", host, len(arr))
-		var rows [][]string
-		for i, rp := range arr {
-			if i >= 120 {
-				break
-			}
-			po, okP := rp.(map[string]any)
-			if !okP {
-				continue
-			}
-			pt := escapeCommerceTextGo(jsonScalarToString(po["name"]), 400, true)
-			if pt == "" {
-				continue
-			}
-			skuSpan := formatCommerceSKUSpanGo(jsonScalarToString(po["sku"]))
-			rows = append(rows, []string{pt, skuSpan})
-		}
-		tbl := "No products returned on this page."
-		if len(rows) > 0 {
-			tbl = formatDeclarativeGFMTable([]string{"Product", "SKU"}, rows)
-		}
-		return &DeclarativeFormattedDoc{Title: title, Markdown: "# " + title + "\n\n" + tbl}, true
-
-	case "woocommerce_product":
-		po, isObj := parsed.(map[string]any)
-		if !isObj {
-			return nil, false
-		}
-		rawName := jsonScalarToString(po["name"])
-		if rawName == "" {
-			rawName = jsonScalarToString(po["title"])
-		}
-		title := escapeCommerceTextGo(rawName, 400, true)
-		if title == "" {
-			return nil, false
-		}
-		vendor := ""
-		if brands, isB := po["brands"].([]any); isB && len(brands) > 0 {
-			if bm, okB := brands[0].(map[string]any); okB {
-				vendor = escapeCommerceTextGo(jsonScalarToString(bm["name"]), 200, true)
-			}
-		}
-		catName := ""
-		if cats, isC := po["categories"].([]any); isC && len(cats) > 0 {
-			if cm, okC := cats[0].(map[string]any); okC {
-				catName = escapeCommerceTextGo(jsonScalarToString(cm["name"]), 200, true)
-			}
-		}
-		tagsStr := formatCommerceTagsGo(po["tags"])
-		optSummaries := formatCommerceOptionsGo(po["attributes"])
-		pubDate := sanitizeCommerceDateGo(jsonScalarToString(po["date_created"]))
-		safeImgs := collectSafeCommerceImagesGo(po["images"], 20)
-		topSKUSpan := formatCommerceSKUSpanGo(jsonScalarToString(po["sku"]))
-
-		descRaw := jsonScalarToString(po["description"])
-		if descRaw == "" {
-			descRaw = jsonScalarToString(po["short_description"])
-		}
-		desc := escapeCommerceDescriptionGo(descRaw, 4000)
-
-		var bullets []string
-		if vendor != "" {
-			bullets = append(bullets, "- **Brand / Vendor**: "+vendor)
-		}
-		if catName != "" {
-			bullets = append(bullets, "- **Category**: "+catName)
-		}
-		if topSKUSpan != "`-`" {
-			bullets = append(bullets, "- **SKU**: "+topSKUSpan)
-		}
-		if tagsStr != "" {
-			bullets = append(bullets, "- **Tags**: "+tagsStr)
-		}
-		if len(optSummaries) > 0 {
-			bullets = append(bullets, "- **Options**: "+strings.Join(optSummaries, " · "))
-		}
-		if pubDate != "" {
-			bullets = append(bullets, "- **Published**: "+pubDate)
-		}
-		if len(safeImgs) > 0 {
-			bullets = append(bullets, "- **Primary Image**: "+safeImgs[0])
-		}
-
-		var rows [][]string
-		if vars, isV := po["variations"].([]any); isV && len(vars) > 0 {
-			for i, rv := range vars {
-				if i >= 60 {
-					break
-				}
-				vo, okVO := rv.(map[string]any)
-				if !okVO {
-					continue
-				}
-				var attrVals []string
-				if aArr, okA := vo["attributes"].([]any); okA {
-					for _, ra := range aArr {
-						if am, okAM := ra.(map[string]any); okAM {
-							if av := escapeCommerceTextGo(jsonScalarToString(am["value"]), 120, true); av != "" {
-								attrVals = append(attrVals, av)
-							}
-						}
-					}
-				}
-				vt := title
-				if len(attrVals) > 0 {
-					vt = strings.Join(attrVals, " / ")
-				}
-				vSKU := jsonScalarToString(vo["sku"])
-				skuCell := topSKUSpan
-				if strings.TrimSpace(vSKU) != "" {
-					skuCell = formatCommerceSKUSpanGo(vSKU)
-				}
-				stock := "-"
-				if b, isB := vo["is_in_stock"].(bool); isB {
-					if b {
-						stock = "In Stock"
-					} else {
-						stock = "Out of Stock"
-					}
-				}
-				rows = append(rows, []string{vt, skuCell, stock})
-			}
-		}
-
-		blocks := []string{"# " + title}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Variants\n\n"+formatDeclarativeGFMTable([]string{"Variant", "SKU", "Stock"}, rows))
-		}
-		if desc != "" {
-			blocks = append(blocks, "## Description\n\n"+desc)
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   sliceRunesMax(desc, 260),
-			Author:        vendor,
-			PublishedTime: pubDate,
-			Markdown:      strings.Join(blocks, "\n\n"),
-		}, true
+	twinURL := ""
+	if len(fetchURL) > 0 {
+		twinURL = fetchURL[0]
 	}
-	return nil, false
+	return fn(rawBytes, origURL, twinURL)
 }
 
 func (m *DeclarativeTwinMatch) formatJSONTwin(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
@@ -6264,10 +6034,12 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		return formatCommerceTwinGo(rawBytes, ext.CommerceMode, m.origURL, m.FetchURL)
 	}
 	if ext.JSONMode == "nuget_registration" {
-		return formatNuGetRegistrationJSONGo(rawBytes, m.params, m.origURL)
+		// DSL v2 batch 37: migrated to pure-data dslV2 (`collections.stopWhere`) on `nuget-gallery`.
+		return formatAdapterDSLV2CompanionJSONParams("nuget-gallery", rawBytes, m.origURL, m.params)
 	}
 	if ext.JSONMode == "paylocity_feed" {
-		return formatPaylocityFeedJSONGo(rawBytes, m.params, m.origURL)
+		// Migrated to the ukg-paylocity-dover adapter's dslV2 feed route (PRIMITIVES-RFC P15).
+		return formatAdapterDSLV2CompanionJSONParams("ukg-paylocity-dover", rawBytes, m.origURL, m.params)
 	}
 	if ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode) {
 		return formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)
@@ -6276,15 +6048,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		if len(rawBytes) == 0 || len(rawBytes) > wave2cLawMaxJSONBytes {
 			return nil, false
 		}
-		parsedLaw, okLaw := decodeJSONWithNumbers(rawBytes)
-		if !okLaw || parsedLaw == nil {
-			return nil, false
-		}
-		doc, docOK := wave2cLawFormatJSONDoc(ext.JSONMode, parsedLaw, m.params, m.origURL)
-		if !docOK || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-			return nil, false
-		}
-		return doc, true
+		return wave2cLawFormatSharedSpecDSL(ext.JSONMode, rawBytes, m.origURL)
 	}
 	if IsWave2cMoneyJSONMode(ext.JSONMode) {
 		doc, okMoney := FormatWave2cMoneyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
@@ -6367,9 +6131,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave3CyclingComponentsJSONMode(ext.JSONMode) {
 		return FormatWave3CyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsWave3CyclingOEMsJSONMode(ext.JSONMode) {
-		return FormatWave3CyclingOEMsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	if IsWave3GTINIdentityJSONMode(ext.JSONMode) {
 		return FormatWave3GTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
@@ -7115,9 +6876,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 						}
 					}
 				}
-				if maxLen > 500 {
-					maxLen = 500
+				wantPrefix := ""
+				if pa.PrefixFilter != nil {
+					wantPrefix = strings.ToLower(strings.TrimSpace(m.params[pa.PrefixFilter.Param]))
 				}
+				maxRows := 500
+				if wantPrefix != "" {
+					maxRows = 2000
+				}
+				maxLen = min(maxLen, maxRows)
 				allowSet := make(map[string]bool)
 				if pa.PriorityFilterAfter != nil {
 					for _, av := range pa.PriorityFilterAfter.AllowValues {
@@ -7131,7 +6898,11 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 							rowObj[alias] = colMap[alias][i]
 						}
 					}
-					if pa.PriorityFilterAfter != nil && len(rawArr) >= pa.PriorityFilterAfter.Index {
+					if wantPrefix != "" {
+						if !strings.HasPrefix(strings.ToLower(jsonScalarToString(rowObj[pa.PrefixFilter.Field])), wantPrefix) {
+							continue
+						}
+					} else if pa.PriorityFilterAfter != nil && len(rawArr) >= pa.PriorityFilterAfter.Index {
 						if !allowSet[jsonScalarToString(rowObj[pa.PriorityFilterAfter.Field])] {
 							continue
 						}
@@ -8164,9 +7935,6 @@ func extractOrderedObjectKeys(raw []byte, pathSegs []string) []string {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	keys, _ := walkOrderedJSONKeys(dec, pathSegs)
-	if len(keys) > 500 {
-		keys = keys[:500]
-	}
 	return keys
 }
 
@@ -8559,10 +8327,7 @@ func escapeDeclarativeGFMCell(val string, maxLen int) string {
 	if clean == "" {
 		return "-"
 	}
-	if utf8.RuneCountInString(clean) > maxLen {
-		return sliceRunesMax(clean, maxLen-1) + "…"
-	}
-	return clean
+	return dsl.CutTableCell(clean, maxLen)
 }
 
 func formatDeclarativeGFMTable(headers []string, rows [][]string) string {
@@ -8683,6 +8448,7 @@ func firstMarkdownH1(s string) string {
 func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *DeclarativeFormattedDoc {
 	norm := strings.ReplaceAll(rawMd, "\r\n", "\n")
 	if !strings.HasPrefix(norm, "---\n") {
+		norm = ConvertEmbeddedHTMLInMarkdownDoc(norm)
 		title := firstMarkdownH1(norm)
 		if title == "" {
 			title = fallbackTitle
@@ -8701,6 +8467,7 @@ func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *Declarat
 	}
 	closeRel := strings.Index(norm[4:windowEnd], "\n---\n")
 	if closeRel < 0 {
+		norm = ConvertEmbeddedHTMLInMarkdownDoc(norm)
 		title := firstMarkdownH1(norm)
 		if title == "" {
 			title = fallbackTitle
@@ -8718,7 +8485,7 @@ func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *Declarat
 	for afterFM < len(norm) && norm[afterFM] == '\n' {
 		afterFM++
 	}
-	body := strings.TrimSpace(norm[afterFM:])
+	body := strings.TrimSpace(ConvertEmbeddedHTMLInMarkdownDoc(norm[afterFM:]))
 
 	type kvPair struct{ k, v string }
 	var kvPairs []kvPair
@@ -8830,3 +8597,28 @@ func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *Declarat
 }
 
 var _ = io.EOF
+
+// MaterializeDSLV2Specs decodes every `dslV2` spec of m (manifest, then routes, then htmlRoutes) and returns
+// the first decode error. `dslV2` fields are *dsl.LazySpec, whose UnmarshalJSON only records the JSON bytes so the
+// embedded bundle stays compact in WASM linear memory (see dsl.LazySpec). Every path that decodes a manifest from
+// untrusted input calls this right after json decoding, so malformed specs still fail at parse time with the same
+// error Spec.UnmarshalJSON returned when the fields were *dsl.Spec.
+func MaterializeDSLV2Specs(m *DeclarativeAdapterManifest) error {
+	if m == nil {
+		return nil
+	}
+	if err := m.DSLV2.Validate(); err != nil {
+		return err
+	}
+	for i := range m.Routes {
+		if err := m.Routes[i].DSLV2.Validate(); err != nil {
+			return err
+		}
+	}
+	for i := range m.HTMLRoutes {
+		if err := m.HTMLRoutes[i].DSLV2.Validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

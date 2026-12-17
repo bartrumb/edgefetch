@@ -1,6 +1,54 @@
 package agentloop
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+// The v2.8.44 live bench routed six unrelated adapters (readthedocs-sphinx, tmdb, weather-gov, used-bikes-shopify, ...)
+// for a plain "what version / how many are listed on this site" prompt: filler words such as "version", "site",
+// "total" and "listed" substring-matched adapter names and their weak hits summed past every real signal.
+func TestFindRelevantAdaptersRoutingIgnoresFillerWords(t *testing.T) {
+	prompt := "What is the latest version of EdgeFetch listed on the site, and what is the total number of adapters listed?"
+	got := FindRelevantAdapters(FindRelevantAdaptersInput{Query: prompt, URLs: []string{"https://edgefetch.dev/"}, Limit: 8, Routing: true})
+	if len(got) != 0 {
+		t.Fatalf("expected zero routed adapters for a filler-word prompt on an unindexed host, got %+v", got)
+	}
+
+	// A seed URL on an adapter's host is routed first, even when the prompt is all filler.
+	byHost := FindRelevantAdapters(FindRelevantAdaptersInput{
+		Query:   prompt,
+		URLs:    []string{"https://arxiv.org/abs/2401.00001"},
+		Limit:   8,
+		Routing: true,
+	})
+	if len(byHost) == 0 || byHost[0].ID != "arxiv" {
+		t.Fatalf("expected the URL-host adapter first, got %+v", byHost)
+	}
+	for _, m := range byHost[1:] {
+		hostMatch := false
+		for _, d := range m.Domains {
+			d = strings.TrimPrefix(strings.TrimPrefix(d, "*."), "www.")
+			if d == "arxiv.org" || strings.HasSuffix("arxiv.org", "."+d) {
+				hostMatch = true
+			}
+		}
+		if !hostMatch {
+			t.Errorf("unexpected keyword-routed adapter %q (score %.1f) next to the URL-host match", m.ID, m.Score)
+		}
+	}
+
+	// Real intent still routes on keywords alone.
+	for q, want := range map[string]string{
+		"Retrieve 10-K SEC EDGAR filings for CIK 0000320193":   "sec-edgar",
+		"Check NIST NVD CVE-2025-12345 vulnerability severity": "nist-nvd",
+	} {
+		ms := FindRelevantAdapters(FindRelevantAdaptersInput{Query: q, Limit: 8, Routing: true})
+		if len(ms) == 0 || ms[0].ID != want {
+			t.Fatalf("%q: expected %s first, got %+v", q, want, ms)
+		}
+	}
+}
 
 func TestFindRelevantAdaptersShortTokenBoundaryMatching(t *testing.T) {
 	matches := FindRelevantAdapters(FindRelevantAdaptersInput{

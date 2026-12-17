@@ -1,0 +1,14 @@
+{
+  "adapterId": "product-hunt",
+  "mode": "twin",
+  "inputUrl": "https://api.producthunt.com/v2/api/graphql",
+  "expectedFetchUrl": "https://api.producthunt.com/v2/api/graphql",
+  "mockPayload": "{\"data\": {\"post\": {\"id\": \"777\", \"name\": \"EdgeSchema\", \"tagline\": \"Declarative data extraction specs\", \"description\": \"Compile YAML manifests into deterministic extraction pipelines.\", \"votesCount\": 528, \"commentsCount\": 41, \"createdAt\": \"2026-11-01T08:00:00Z\", \"url\": \"https://www.producthunt.com/posts/edgeschema\", \"website\": \"https://edgeschema.example.com/\", \"topics\": {\"edges\": [{\"node\": {\"name\": \"APIs\"}}]}, \"makers\": [{\"name\": \"Maya Chen\"}]}}}",
+  "expectTitleIncludes": "EdgeSchema",
+  "expectMarkdownIncludes": [
+    "Declarative data extraction specs",
+    "Maya Chen",
+    "## Description"
+  ],
+  "negativeCases": []
+}

@@ -1,0 +1,70 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Audie L. Murphy Memorial Veterans' Hospital",
+      "markdown": "# Audie L. Murphy Memorial Veterans' Hospital\n\n| ID | Facility | Type | Address | Phone | Status |\n| --- | --- | --- | --- | --- | --- |\n| `vha_671` | [Audie L. Murphy Memorial Veterans' Hospital](https://www.va.gov/south-texas-health-care/locations/audie-l-murphy-memorial-veterans-hospital/) | VA Medical Center (VAMC) | 7400 Merton Minter Blvd, San Antonio, TX, 78229 | 210-617-5300 | NORMAL |",
+      "links": [
+        "https://www.va.gov/south-texas-health-care/locations/audie-l-murphy-memorial-veterans-hospital/"
+      ],
+      "records": [
+        {
+          "address": "7400 Merton Minter Blvd, San Antonio, TX, 78229",
+          "classification": "VA Medical Center (VAMC)",
+          "facilityType": "va_health_facility",
+          "id": "vha_671",
+          "name": "Audie L. Murphy Memorial Veterans' Hospital",
+          "phone": "210-617-5300",
+          "status": "NORMAL",
+          "website": "https://www.va.gov/south-texas-health-care/locations/audie-l-murphy-memorial-veterans-hospital/"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-no-key",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "facility-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Austin VA Clinic",
+      "markdown": "# Austin VA Clinic\n\n- **Source**: U.S. Department of Veterans Affairs\n\n# Austin VA Clinic\n\nThe Austin VA Clinic offers primary care, mental health care, and specialty services for Veterans in Central Texas.\n\n## Location and contact information\n\n7901 Metropolis Drive, Austin, TX 78744\n\n## Hours\n\n- Monday to Friday: 8:00 a.m. to 4:30 p.m.\n- Saturday and Sunday: Closed"
+    }
+  },
+  {
+    "fixture": "facility-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "facility-page-html.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "facility-page-html.json",
+    "case": "negative:react-shell",
+    "ok": false
+  }
+]

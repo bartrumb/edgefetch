@@ -5,7 +5,7 @@ SAMHSA FindTreatment.gov locator JSON export API adapter with HRSA/SAMHSA portal
 
 - **ID:** `hrsa-samhsa-locator`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `data.hrsa.gov`, `findahealthcenter.hrsa.gov`, `findtreatment.gov`, `www.findtreatment.gov`
 
@@ -19,11 +19,12 @@ SAMHSA FindTreatment.gov locator JSON export API adapter with HRSA/SAMHSA portal
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `hrsa-samhsa-locator` | hosts: `findtreatment.gov, www.findtreatment.gov`, prefix: `/locator/exportsAsJson/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `hrsa-samhsa-locator` | hosts: `data.hrsa.gov, findahealthcenter.hrsa.gov, findtreatment.gov, www.findtreatment.gov` | `legacy/hrsa_samhsa_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/hrsa_samhsa_html) lacks a dedicated HTML fixture. |
+| `html` | `hrsa-samhsa-locator` | hosts: `data.hrsa.gov, findahealthcenter.hrsa.gov, findtreatment.gov, www.findtreatment.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- hrsa-samhsa-locator

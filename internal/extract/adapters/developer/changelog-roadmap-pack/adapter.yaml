@@ -18,6 +18,148 @@ exampleUrls:
   - "https://app.getbeamer.com/beamer/changelog"
   - "https://updates.launchnotes.io/"
 
+# Was legacy/changelog_roadmap_json (DSL v2 batch 29).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectStrictJsonError: true
+      rejectWhen:
+        - { field: meta.responseCode, op: gte, num: 400 }
+    vars:
+      slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
+      t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+      t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+      topTitle: { coalesceVars: [ t1, t2 ], steps: [ { op: plainField, maxChars: 240 } ] }
+      defTitle: { literal: "Changelog" }
+      docTitle: { coalesceVars: [ topTitle, slugTitle, defTitle ] }
+    emit:
+      titleTemplate: "{docTitle}"
+      sections:
+        - arrayPath: rows
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: itTitle
+          failIfEmptyRows: true
+          itemVars:
+            it1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            it2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            itTitle: { coalesceVars: [ it1, it2 ], steps: [ { op: plainField, maxChars: 220 } ] }
+            c1: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            c2: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            itCat: { coalesceVars: [ c1, c2 ], steps: [ { op: plainField, maxChars: 80 } ] }
+            d1: { paths: [ publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            d2: { paths: [ created ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            d3: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            dRaw: { coalesceVars: [ d1, d2, d3 ], steps: [ { op: plainField, maxChars: 96 } ] }
+            dIso: { coalesceVars: [ dRaw ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+            dHc:
+              coalesceVars: [ dRaw ]
+              steps:
+                - { op: regex, mode: replace, pattern: '(?i)^(?:modified|last\s+modified|updated|published|last\s+updated)(?:\s+on)?\s*:\s*', to: '' }
+                - { op: regex, mode: replace, pattern: '(?i)\s+at\s+', to: ' ' }
+                - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
+                - { op: trim }
+                - { op: when, when: { op: contains, value: ":" } }
+                - op: formatDate
+                  date:
+                    inputLayouts:
+                      - "Mon, 2 Jan, 2006 3:04 PM"
+                      - "Mon, 2 Jan, 2006 3:04 pm"
+                      - "Mon, 2 Jan 2006 3:04 PM"
+                      - "2 Jan, 2006 3:04 PM"
+                      - "01/02/2006 3:04 pm"
+                      - "1/2/2006 3:04 pm"
+                      - "01/02/2006 3:04 PM"
+                      - "1/2/2006 3:04 PM"
+                    output: isoDateTime
+                    onInvalid: empty
+            dHcDay:
+              coalesceVars: [ dRaw ]
+              steps:
+                - { op: regex, mode: replace, pattern: '(?i)^(?:modified|last\s+modified|updated|published|last\s+updated)(?:\s+on)?\s*:\s*', to: '' }
+                - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
+                - { op: trim }
+                - { op: formatDate, date: { layouts: [ humanDate, mdy ], output: isoDate, onInvalid: empty } }
+            dOrd:
+              coalesceVars: [ dRaw ]
+              steps:
+                - { op: regex, mode: replace, pattern: '(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+', to: '${1} ' }
+                - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
+                - { op: trim }
+                - { op: when, when: { op: contains, value: ":" } }
+                - op: formatDate
+                  date:
+                    inputLayouts:
+                      - "2 January 2006, 15:04"
+                      - "2 January 2006, 3:04 PM"
+                      - "2 Jan 2006, 15:04"
+                      - "01-02-2006, 03:04 PM"
+                      - "1-2-2006, 3:04 PM"
+                      - "Mon Jan 2, 2006 3:04 pm"
+                      - "Mon Jan 02, 2006 3:04 pm"
+                      - "Mon Jan 2, 2006 3:04 PM"
+                      - "Jan 2, 2006 3:04 pm"
+                      - "Jan 2, 2006 3:04 PM"
+                      - "2006-01-02 15:04:05"
+                      - "2006-01-02 15:04"
+                    output: isoDateTime
+                    onInvalid: empty
+            itPub: { coalesceVars: [ dIso, dHc, dHcDay, dOrd ] }
+          columns:
+            - { header: Release, template: "{itTitle}" }
+            - { header: Category, template: "{itCat}" }
+            - { header: Date, template: "{itPub}" }
+          recordFields:
+            title: "{itTitle}"
+            publishedAt: "{itPub}"
+            category: "{itCat}"
+      pagination:
+        totalFromCollection: true
+
+  variants:
+    - when:
+        condition: { field: ".", fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        source:
+          kind: json
+          json: { wrapRootArrayAs: _rootItems }
+        collections:
+          rows: { arrayPath: _rootItems }
+        vars:
+          topTitle: { literal: "" }
+    - when:
+        condition: { field: releases, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: releases }
+    - when:
+        condition: { field: updates, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: updates }
+    - when:
+        condition: { field: entries, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: entries }
+    - when:
+        condition: { field: items, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: items }
+    - when:
+        condition: { field: changelogEntries, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: changelogEntries }
+    - when:
+        condition: { field: posts, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: posts }
+
 routes:
   - match:
       pathEquals:
@@ -28,12 +170,178 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/changelog_roadmap_json
-    justification: "Unfixtured generic /changelog.json route supporting heterogeneous Canny/Productboard/Headway schemas (+365 YAML lines vs 80 Go lines)."
 
 htmlRoutes:
   - id: changelog-roadmap-pack
     match:
       exactSegments: false
-    uses: legacy/changelog_roadmap_html
-    justification: "Parses Canny window.__data with JS :undefined literals, Productboard tab-ID joins, and Beamer skeleton companion upgrades."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, title, _rows ] }
+      source:
+        kind: html
+        html:
+          jsObjects:
+            canny: { locate: [ { anchor: window.__data, assign: true, jsLiteral: true, maxBytes: 1000000 } ], requirePaths: [ changelogEntries, posts, roadmapPosts ] }
+            pb: { locate: [ { anchor: window.pbData, assign: true, maxBytes: 1500000 } ], requirePaths: [ portalCards ] }
+          selectAll:
+            # Beamer, Headway, LaunchNotes. An empty Beamer page holds placeholders: "feature mockup" without any text.
+            items:
+              css: .feature, .changelogItem, .release.announcement
+              excludeCss: [ .mockup ]
+              maxItems: 100
+              fields:
+                id: { cssAttr: { selector: ':scope', attr: data-description-id } }
+                name: { cssAttr: { selector: ':scope', attr: data-post-title } }
+                heading: { cssText: [ .featureTitle, '.changelogItem [itemprop="headline"]', .changelogItem h2.title, .changelogItem h2, '.announcement-title-container h2', .release.announcement h2 ] }
+                href: { cssAttr: { selector: '.announcement a[href*="/announcements/"]', attr: href } }
+                category: { cssAllText: { selector: '.featureDate .category, h3.category, .category-badge .category-title', join: ', ' } }
+                stamp: { cssAttr: { selector: 'time[datetime]', attr: datetime } }
+                date: { cssText: [ '.featureDate > span', '.featureDate span', time, .announcement-date-container ] }
+                md: { cssHtmlToMd: [ .featureContent, '[itemprop="articleBody"]', .changelogItem .content, .announcement-excerpt-container ], cssHtmlToMdExclude: [ 'script, style, noscript, template, .fullscreen, img.emojified' ] }
+      collections:
+        # Canny keeps its entries in an object, one property for each address; the newest comes first on the page.
+        entries:
+          objectEntries: { paths: [ canny.changelogEntries ] }
+          filter: { all: [ { field: title, op: matches, value: '\S' }, { field: notFound, op: truthy, not: true } ] }
+          sort: [ { paths: [ publishedAt, created ], dir: desc } ]
+          limit: 100
+        # A board or a roadmap: posts of each board, by address. The page of one post also has comments, so it is left alone.
+        posts:
+          objectEntries: { paths: [ canny.posts ], keyField: boardKey }
+          unnest: [ { childPath: ., keyField: urlName } ]
+          filter: { all: [ { field: title, op: matches, value: '\S' }, { field: notFound, op: truthy, not: true }, { var: _onePost, op: truthy, not: true } ] }
+          sort: [ { field: score, type: num, dir: desc } ]
+          limit: 100
+        # The first page of a Canny site lists its boards.
+        boards: { objectEntries: { paths: [ canny.boards.items ] }, filter: { all: [ { field: name, op: matches, value: '\S' }, { var: _home, op: truthy } ] }, limit: 100 }
+        cards: { arrayPath: pb.portalCards, filter: { all: [ { field: name, op: matches, value: '\S' } ] }, join: { fromCollection: places, keyField: id, foreignField: portalCardId, intoField: place } }
+        places: { arrayPath: pb.portalCardAssignments }
+        tabs: { arrayPath: pb.portalTabs }
+        # The tab that the address names comes first.
+        shownCards:
+          arrayPath: cards
+          join: { fromCollection: tabs, keyField: place.portalTabId, foreignField: id, intoField: tab }
+          sort: [ { when: { field: tab.slug, op: equals, valueVar: tabSlug }, dir: desc }, { field: tab.position, type: num }, { field: place.position, type: num } ]
+          limit: 200
+        # A page comes from one platform, so only one of these has rows.
+        shown: { arrayPath: items, filter: { any: [ { field: name, op: matches, value: '\S' }, { field: heading, op: matches, value: '\S' }, { all: [ { field: id, op: matches, value: '\S' }, { field: md, op: matches, value: '\S' } ] } ] } }
+        rows: { arrayPath: entries, concat: [ shown ] }
+      vars:
+        _marker: { regexExtract: { source: markup, pattern: '(?i)(powered by beamer|getbeamer\.com|data-description-id|window\.__data|window\.pbData|changelogItem|launchnotes|release announcement)', group: 1 } }
+        _onePost: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '^[^?#]*/p/' } ] }
+        _home: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '^https?://[^/?#]+/?(?:[?#]|$)' } ] }
+        tabSlug: { template: '{requestUrl}', steps: [ { op: regex, mode: capture, pattern: '^[^?#]*/tabs/([^/?#]+)', group: 1 } ] }
+        rowCount: { lenOf: rows, whenVars: [ _marker ], steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        postCount: { lenOf: posts, whenVars: [ _marker ], steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        cardCount: { lenOf: shownCards, whenVars: [ _marker ], steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _rows: { coalesceVars: [ rowCount, postCount, cardCount ] }
+        portalName: { paths: [ 'pb.portals[0].name' ], steps: [ { op: plainField, maxChars: 200 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 240 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 } ] }
+        isPage: { cssAttr: { selector: '.changelogItem, .release.announcement', attr: class } }
+        heading: { whenVars: [ isPage ], cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle } ] }
+        title: { coalesceVars: [ portalName, heading, pageTitle, ogTitle, slugTitle ] }
+      emit:
+        titleTemplate: '{title}'
+        preserveBodyLinksFromVar: items
+        sections:
+          - arrayPath: rows
+            whenVar: rowCount
+            requireItemVar: name
+            itemVars:
+              name: { paths: [ title, name, heading ], steps: [ { op: plainField, maxChars: 240 } ], default: Changelog Update }
+              kind: { paths: [ types ], join: ', ', steps: [ { op: plainField, maxChars: 80 } ] }
+              category: { paths: [ category ], steps: [ { op: plainField, maxChars: 120 } ] }
+              stamp: { paths: [ publishedAt, stamp, created ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              written: { paths: [ date ], steps: [ { op: plainField, maxChars: 48 } ] }
+              day: { coalesceVars: [ written ], steps: [ { op: formatDate, date: { onInvalid: empty } } ] }
+              iso: { coalesceVars: [ stamp, day ] }
+              date: { coalesceVars: [ iso, written ] }
+              dateMd: { coalesceVars: [ date ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 192 } ] }
+              dateLine: { whenVars: [ dateMd ], template: "\n- **Published**: {dateMd}" }
+              kindMd: { coalesceVars: [ kind ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 320 } ] }
+              kindLine: { whenVars: [ kindMd ], template: "\n- **Type**: {kindMd}" }
+              categoryMd: { coalesceVars: [ category ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 480 } ] }
+              categoryLine: { whenVars: [ categoryMd ], template: "\n- **Category**: {categoryMd}" }
+              lines: { template: '{dateLine}{kindLine}{categoryLine}', markdownFormatted: true }
+              # The text of a Canny entry is Markdown.
+              details: { paths: [ details ], pathTypes: [ string ], sliceMax: 32000, trim: true }
+              content: { paths: [ md ] }
+              md: { coalesceVars: [ details, content ], markdownFormatted: true }
+              excerpt: { coalesceVars: [ md ], steps: [ { op: plainField, maxChars: 300 } ] }
+              url: { paths: [ href ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              linked: { whenVars: [ url ], template: '[{name}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              label: { coalesceVars: [ linked, name ] }
+            collectLinkVars: [ url ]
+            itemBlockTemplate: "## {label}\n{lines}\n\n{md}"
+            recordTypes:
+              id: { type: string, paths: [ _id, id ] }
+              title: { type: string, template: '{name}' }
+              type: { type: string, template: '{kind}' }
+              category: { type: string, template: '{category}' }
+              publishedAt: { type: string, template: '{iso}' }
+              url: { type: string, template: '{url}' }
+              excerpt: { type: string, template: '{excerpt}' }
+          - arrayPath: posts
+            unlessVar: rowCount
+            itemVars:
+              name: { paths: [ title ], steps: [ { op: plainField, maxChars: 240 } ] }
+              status: { paths: [ status ], steps: [ { op: plainField, maxChars: 64 } ] }
+              votes: { paths: [ score ] }
+              comments: { paths: [ commentCount ] }
+              board: { paths: [ board.name ], steps: [ { op: plainField, maxChars: 120 } ] }
+              boardSlug: { paths: [ board.urlName ], steps: [ { op: regex, pattern: '^[A-Za-z0-9._~-]+$' } ] }
+              slug: { paths: [ urlName ], steps: [ { op: regex, pattern: '^[A-Za-z0-9._~-]+$' } ] }
+              url: { whenVars: [ boardSlug, slug ], template: '/{boardSlug}/p/{slug}', steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              linked: { whenVars: [ url ], template: '[{name}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              label: { coalesceVars: [ linked, name ] }
+              statusMd: { coalesceVars: [ status ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 256 } ] }
+              statusLine: { whenVars: [ statusMd ], template: "\n- **Status**: {statusMd}" }
+              votesLine: { whenVars: [ votes ], template: "\n- **Votes**: {votes}" }
+              commentsLine: { whenVars: [ comments ], template: "\n- **Comments**: {comments}" }
+              boardMd: { coalesceVars: [ board ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 480 } ] }
+              boardLine: { whenVars: [ boardMd ], template: "\n- **Board**: {boardMd}" }
+              lines: { template: '{statusLine}{votesLine}{commentsLine}{boardLine}', markdownFormatted: true }
+              md: { paths: [ details ], pathTypes: [ string ], sliceMax: 32000, trim: true, markdownFormatted: true }
+              excerpt: { coalesceVars: [ md ], steps: [ { op: plainField, maxChars: 300 } ] }
+            collectLinkVars: [ url ]
+            itemBlockTemplate: "## {label}\n{lines}\n\n{md}"
+            recordTypes:
+              id: { type: string, path: _id }
+              title: { type: string, template: '{name}' }
+              status: { type: string, template: '{status}' }
+              votes: { type: int, path: score }
+              comments: { type: int, path: commentCount }
+              board: { type: string, template: '{board}' }
+              url: { type: string, template: '{url}' }
+              excerpt: { type: string, template: '{excerpt}' }
+          - heading: Boards
+            arrayPath: boards
+            whenVar: postCount
+            itemVars:
+              name: { paths: [ name ], steps: [ { op: plainField, maxChars: 120 } ] }
+              count: { paths: [ activePostCount ] }
+              posts: { whenVars: [ count ], template: ' ({count} active posts)' }
+              slug: { paths: [ urlName ], steps: [ { op: regex, pattern: '^[A-Za-z0-9._~-]+$' } ] }
+              url: { whenVars: [ slug ], template: '/{slug}', steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              linked: { whenVars: [ url ], template: '[{name}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              label: { coalesceVars: [ linked, name ] }
+            collectLinkVars: [ url ]
+            itemTemplate: '{label}{posts}'
+          - arrayPath: shownCards
+            itemVars:
+              name: { paths: [ name ], steps: [ { op: plainField, maxChars: 220 } ] }
+              tab: { paths: [ tab.name ], steps: [ { op: plainField, maxChars: 120 } ] }
+              stamp: { paths: [ updatedAt ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              tabLine: { whenVars: [ tab ], template: "- **Tab**: {tab}" }
+              # Productboard escapes every full stop and hyphen of its Markdown.
+              md: { paths: [ description ], pathTypes: [ string ], steps: [ { op: plainField, mode: richMarkdown, maxChars: 32000 }, { op: regex, mode: replace, pattern: '(\w)\\([.,:;?&%/-])', to: '$1$2' } ], markdownFormatted: true }
+              excerpt: { coalesceVars: [ md ], steps: [ { op: plainField, maxChars: 240 } ] }
+            itemBlockTemplate: "## {name}\n\n{tabLine}\n\n{md}"
+            recordTypes:
+              id: { type: string, path: id }
+              title: { type: string, template: '{name}' }
+              tab: { type: string, template: '{tab}' }
+              excerpt: { type: string, template: '{excerpt}' }

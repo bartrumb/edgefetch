@@ -12,6 +12,132 @@ universalEngine: true
 exampleUrls:
   - https://ascolour.com/xmlsitemap.php
   - https://ascolour.com/classic-organic-tee-5026g/
+dsl: 2
+
+dslV2:
+  defaults:
+    source:
+      kind: xml
+      xml:
+        mode: tree
+        tree:
+          maxBytes: 4194304
+          maxNodes: 50000
+          foldCase: true
+          alwaysArray: [sitemap, url, image]
+          select:
+            sitemaps:
+              tags: [sitemap]
+              maxItems: 500
+            urls:
+              tags: [url]
+              maxItems: 500
+    vars:
+      hostName:
+        template: "{host}"
+        lower: true
+        trim: true
+  variants:
+    - when:
+        probeContains: ["<sitemapindex"]
+      extract:
+        guard:
+          requireVars: [hostName]
+        emit:
+          titleTemplate: "{hostName} — BigCommerce XML Sitemap Index ({_returned} sitemaps)"
+          sections:
+            - arrayPath: sitemaps
+              failIfEmptyRows: true
+              requireItemVar: loc
+              collectLinkVars: [loc]
+              itemVars:
+                loc:
+                  paths: [loc, "#text"]
+                  trim: true
+                  steps:
+                    - { op: regex, pattern: "^(?i:https:)?//[^/\\s\\\\]+" }
+                    - { op: replaceLiteral, from: "(", to: "%28" }
+                    - { op: replaceLiteral, from: ")", to: "%29" }
+                    - { op: replaceLiteral, from: "[", to: "%5B" }
+                    - { op: replaceLiteral, from: "]", to: "%5D" }
+                    - { op: resolveUrl }
+                lastmod:
+                  paths: [lastmod]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 40 }
+                    - { op: replaceLiteral, from: "(", to: "\\(" }
+                    - { op: replaceLiteral, from: ")", to: "\\)" }
+              columns:
+                - header: Sitemap URL
+                  template: "[{loc}]({loc})"
+                - header: Last Modified
+                  template: "{lastmod}"
+    - when:
+        probeContains: ["<urlset"]
+      extract:
+        guard:
+          requireVars: [hostName]
+        emit:
+          titleTemplate: "{hostName} — BigCommerce XML Sitemap ({_returned} URLs)"
+          sections:
+            - arrayPath: urls
+              failIfEmptyRows: true
+              requireItemVar: loc
+              collectLinkVars: [loc]
+              itemVars:
+                loc:
+                  paths: [loc, "#text"]
+                  trim: true
+                  steps:
+                    - { op: regex, pattern: "^(?i:https:)?//[^/\\s\\\\]+" }
+                    - { op: replaceLiteral, from: "(", to: "%28" }
+                    - { op: replaceLiteral, from: ")", to: "%29" }
+                    - { op: replaceLiteral, from: "[", to: "%5B" }
+                    - { op: replaceLiteral, from: "]", to: "%5D" }
+                    - { op: resolveUrl }
+                lastmod:
+                  paths: [lastmod]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 40 }
+                    - { op: replaceLiteral, from: "(", to: "\\(" }
+                    - { op: replaceLiteral, from: ")", to: "\\)" }
+                img:
+                  paths: [image.0.loc, image.loc]
+                  trim: true
+                  steps:
+                    - { op: regex, pattern: "^(?i:https:)?//[^/\\s\\\\]+" }
+                    - { op: replaceLiteral, from: "(", to: "%28" }
+                    - { op: replaceLiteral, from: ")", to: "%29" }
+                    - { op: replaceLiteral, from: "[", to: "%5B" }
+                    - { op: replaceLiteral, from: "]", to: "%5D" }
+                    - { op: resolveUrl }
+                handle:
+                  template: "{loc}"
+                  steps:
+                    - { op: regex, pattern: "^https://[^/?#]+(?:/([^?#]*))?", mode: capture, group: 1 }
+                    - { op: regex, pattern: "^/+|/+$", mode: replace, to: "" }
+              columns:
+                - header: URL
+                  template: "[{loc}]({loc})"
+                - header: Last Modified
+                  template: "{lastmod}"
+                - header: Image
+                  template: "{img}"
+              recordTypes:
+                platform: { type: string, template: bigcommerce, defaultEmpty: true }
+                origin: { type: string, template: "{origin}", defaultEmpty: true }
+                productId: { type: string, template: "{handle}", defaultEmpty: true }
+                handle: { type: string, template: "{handle}", defaultEmpty: true }
+                url: { type: string, template: "{loc}", defaultEmpty: true }
+                title: { type: string, template: "{handle}", defaultEmpty: true }
+                vendor: { type: string, keepEmpty: true }
+                productType: { type: string, keepEmpty: true }
+                tags: { type: array, defaultEmpty: true }
+                publishedAt: { type: string, keepEmpty: true }
+                updatedAt: { type: string, template: "{lastmod}", keepEmpty: true }
+                images: { type: array, template: "{img}", defaultEmpty: true }
+                options: { type: array, defaultEmpty: true }
+                variants: { type: array, defaultEmpty: true }
 
 routes:
   - match:
@@ -24,8 +150,6 @@ routes:
       kind: text
       accept: application/xml
       maxBytes: 4194304
-    uses: legacy/bigcommerce_sitemap
-    justification: "Multi-platform BigCommerce XML sitemap discovery engine in bigcommerce.go (and lacks twin fixture)."
 
 htmlRoutes:
   - id: bigcommerce-store

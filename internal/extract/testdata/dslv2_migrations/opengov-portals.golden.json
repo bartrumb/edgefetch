@@ -1,0 +1,248 @@
+[
+  {
+    "fixture": "api-dataset-object.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OpenGov Transparency (sampletown.opengov.com)",
+      "markdown": "# OpenGov Transparency (sampletown.opengov.com)\n\n| Title | ID |\n|---|---|\n| General Fund Revenues | ds-7 |",
+      "records": [
+        {
+          "description": "Monthly revenue by source.",
+          "id": "ds-7",
+          "source": "opengov-portals",
+          "title": "General Fund Revenues"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "api-dataset-object.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-reports.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OpenGov Transparency (exampleville.opengov.com)",
+      "markdown": "# OpenGov Transparency (exampleville.opengov.com)\n\n| Title | ID |\n|---|---|\n| FY 2026 Adopted Budget | r-101 |\n| Capital \\| Projects Overview [draft] | r-102 |\n| Vendor Payments \u0026 Checks | - |",
+      "records": [
+        {
+          "description": "General fund and enterprise funds.",
+          "id": "r-101",
+          "source": "opengov-portals",
+          "title": "FY 2026 Adopted Budget"
+        },
+        {
+          "id": "r-102",
+          "source": "opengov-portals",
+          "title": "Capital | Projects Overview [draft]"
+        },
+        {
+          "source": "opengov-portals",
+          "title": "Vendor Payments \u0026 Checks"
+        }
+      ],
+      "total": 4,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "api-reports.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-reports.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City of Torrance",
+      "description": "Official City of Torrance open budget and financial transparency portal.",
+      "markdown": "# City of Torrance\n\n- **Platform**: OpenGov Portal\n- **Fiscal Year**: 2026\n- **Description**: Official City of Torrance open budget and financial transparency portal.\n\n# City of Torrance Financial Transparency\n\nExplore annual operating budgets, general fund revenues, departmental expenditures, and capital improvement projects.",
+      "records": [
+        {
+          "id": "v1",
+          "source": "opengov-portals",
+          "title": "FY 2026 Annual Operating Budget"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "transparency-results-truncated.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OpenGov Transparency (demo-county.opengov.com)",
+      "markdown": "# OpenGov Transparency (demo-county.opengov.com)\n\n| Title | ID |\n|---|---|\n| Monthly Expenditure Report 1 | rpt-001 |\n| Monthly Expenditure Report 2 | rpt-002 |\n| Monthly Expenditure Report 3 | rpt-003 |\n| Monthly Expenditure Report 4 | rpt-004 |\n| Monthly Expenditure Report 5 | rpt-005 |\n| Monthly Expenditure Report 6 | rpt-006 |\n| Monthly Expenditure Report 7 | rpt-007 |\n| Monthly Expenditure Report 8 | rpt-008 |\n| Monthly Expenditure Report 9 | rpt-009 |\n| Monthly Expenditure Report 10 | rpt-010 |\n| Monthly Expenditure Report 11 | rpt-011 |\n| Monthly Expenditure Report 12 | rpt-012 |\n| Monthly Expenditure Report 13 | rpt-013 |\n| Monthly Expenditure Report 14 | rpt-014 |\n| Monthly Expenditure Report 15 | rpt-015 |\n| Monthly Expenditure Report 16 | rpt-016 |\n| Monthly Expenditure Report 17 | rpt-017 |\n| Monthly Expenditure Report 18 | rpt-018 |\n| Monthly Expenditure Report 19 | rpt-019 |\n| Monthly Expenditure Report 20 | rpt-020 |\n| Monthly Expenditure Report 21 | rpt-021 |\n| Monthly Expenditure Report 22 | rpt-022 |\n| Monthly Expenditure Report 23 | rpt-023 |\n| Monthly Expenditure Report 24 | rpt-024 |\n| Monthly Expenditure Report 25 | rpt-025 |",
+      "records": [
+        {
+          "id": "rpt-001",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 1"
+        },
+        {
+          "id": "rpt-002",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 2"
+        },
+        {
+          "id": "rpt-003",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 3"
+        },
+        {
+          "id": "rpt-004",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 4"
+        },
+        {
+          "id": "rpt-005",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 5"
+        },
+        {
+          "id": "rpt-006",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 6"
+        },
+        {
+          "id": "rpt-007",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 7"
+        },
+        {
+          "id": "rpt-008",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 8"
+        },
+        {
+          "id": "rpt-009",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 9"
+        },
+        {
+          "id": "rpt-010",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 10"
+        },
+        {
+          "id": "rpt-011",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 11"
+        },
+        {
+          "id": "rpt-012",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 12"
+        },
+        {
+          "id": "rpt-013",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 13"
+        },
+        {
+          "id": "rpt-014",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 14"
+        },
+        {
+          "id": "rpt-015",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 15"
+        },
+        {
+          "id": "rpt-016",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 16"
+        },
+        {
+          "id": "rpt-017",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 17"
+        },
+        {
+          "id": "rpt-018",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 18"
+        },
+        {
+          "id": "rpt-019",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 19"
+        },
+        {
+          "id": "rpt-020",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 20"
+        },
+        {
+          "id": "rpt-021",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 21"
+        },
+        {
+          "id": "rpt-022",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 22"
+        },
+        {
+          "id": "rpt-023",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 23"
+        },
+        {
+          "id": "rpt-024",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 24"
+        },
+        {
+          "id": "rpt-025",
+          "source": "opengov-portals",
+          "title": "Monthly Expenditure Report 25"
+        }
+      ],
+      "total": 30,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "transparency-results-truncated.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

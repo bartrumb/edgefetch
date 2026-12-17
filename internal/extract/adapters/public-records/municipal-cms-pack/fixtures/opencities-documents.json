@@ -1,0 +1,37 @@
+{
+  "adapterId": "municipal-cms-pack",
+  "mode": "html",
+  "inputUrl": "https://www.glendaleaz.gov/Government/Agendas-Minutes",
+  "mockPayload": "<!doctype html><html><head><title>Agendas &amp; Minutes - City of Exampleton</title><meta property=\"og:title\" content=\"Council Agendas and Minutes\"><meta name=\"description\" content=\"Agendas, minutes and packets for Exampleton council meetings.\"><script src=\"/opencities/core.js\"></script><script>var h = \"<h1>Script Heading</h1>\";</script></head><body><header><nav><a href=\"/home\">Home</a><a href=\"/services\">Services</a></nav></header><div id=\"main-content\" class=\"oc-page\"><h1>Search</h1><p>Browse the council meeting archive below. Documents are published after each meeting.</p><a href=\"/about\">About the council</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-1.pdf\">Duplicate agenda link</a> <a href=\"/minutes/2026-11-04\"></a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-1.pdf\">Council Agenda 1 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-2.pdf\">Council Agenda 2 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-3.pdf\">Council Agenda 3 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-4.pdf\">Council Agenda 4 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-5.pdf\">Council Agenda 5 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-6.pdf\">Council Agenda 6 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-7.pdf\">Council Agenda 7 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-8.pdf\">Council Agenda 8 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-9.pdf\">Council Agenda 9 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-10.pdf\">Council Agenda 10 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-11.pdf\">Council Agenda 11 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-12.pdf\">Council Agenda 12 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-13.pdf\">Council Agenda 13 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-14.pdf\">Council Agenda 14 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-15.pdf\">Council Agenda 15 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-16.pdf\">Council Agenda 16 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-17.pdf\">Council Agenda 17 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-18.pdf\">Council Agenda 18 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-19.pdf\">Council Agenda 19 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-20.pdf\">Council Agenda 20 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-21.pdf\">Council Agenda 21 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-22.pdf\">Council Agenda 22 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-23.pdf\">Council Agenda 23 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-24.pdf\">Council Agenda 24 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-25.pdf\">Council Agenda 25 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-26.pdf\">Council Agenda 26 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-27.pdf\">Council Agenda 27 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-28.pdf\">Council Agenda 28 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-29.pdf\">Council Agenda 29 | Regular</a> <a href=\"/files/assets/city/v/1/agendas/council-agenda-30.pdf\">Council Agenda 30 | Regular</a> <a href=\"https://example.org/minutes/archive\">Minutes archive &amp; index</a></div><footer>Powered by OpenCities</footer></body></html>",
+  "expectTitleIncludes": "Council Agendas and Minutes",
+  "expectMarkdownIncludes": [
+    "opencities",
+    "Council Agenda 1"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "negative-h1",
+      "payload": "<!doctype html><html><head><title>Exampleton Agendas</title></head><body><div id=\"main\"><h1>Page Not Found</h1><p>revize</p><a href=\"/agenda.pdf\">Agenda</a></div></body></html>"
+    },
+    {
+      "name": "thin-no-documents",
+      "payload": "<!doctype html><html><head><title>Exampleton Parks</title></head><body><div class=\"document-center-wrap\"><h1>Parks</h1><p>revize page with few words.</p><a href=\"/parks/map\">Map</a></div></body></html>"
+    },
+    {
+      "name": "generic-only-title",
+      "payload": "<!doctype html><html><head><title>Search</title></head><body><main><h1>Search</h1><p>council0 council1 council2 council3 council4 council5 council6 council7 council8 council9 council10 council11 council12 council13 council14 council15 council16 council17 council18 council19 revize</p></main></body></html>"
+    }
+  ]
+}

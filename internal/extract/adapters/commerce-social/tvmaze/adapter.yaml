@@ -3,7 +3,7 @@
 id: tvmaze
 name: TVmaze TV Shows & Episodes
 category: commerce-social
-description: "Public TVmaze REST API adapter for TV shows, embedded episodes, people, and schedule data, with www.tvmaze.com HTML fallback."
+description: Public TVmaze REST API adapter for TV shows, embedded episodes, people, and schedule data, with www.tvmaze.com HTML fallback.
 domains:
   - api.tvmaze.com
   - www.tvmaze.com
@@ -11,9 +11,930 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.tvmaze.com/shows/1?embed=episodes"
-  - "https://www.tvmaze.com/shows/1/under-the-dome"
-
+  - https://api.tvmaze.com/shows/1?embed=episodes
+  - https://www.tvmaze.com/shows/1/under-the-dome
+dsl: 2
+dslV2:
+  variants:
+    - when:
+        checkRootArray: true
+      extract:
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: items
+        collections:
+          objs:
+            arrayPath: items
+        guard:
+          requireWhen:
+            - field: items
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
+        emit:
+          titleTemplate: TVmaze Results
+          sections:
+            - arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: name
+              failIfEmptyRows: true
+              collectLinkVars:
+                - itemUrl
+              itemVars:
+                hasShowObj:
+                  lenOf: show
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                sName:
+                  paths:
+                    - show.name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 200
+                mName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 200
+                name:
+                  coalesceVars:
+                    - sName
+                    - mName
+                sId:
+                  paths:
+                    - show.id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 24
+                mId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 24
+                idStr:
+                  coalesceVars:
+                    - sId
+                    - mId
+                sp1:
+                  paths:
+                    - show.premiered
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 32
+                sp2:
+                  paths:
+                    - show.airdate
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 32
+                mp1:
+                  paths:
+                    - premiered
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 32
+                mp2:
+                  paths:
+                    - airdate
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 32
+                premiered:
+                  coalesceVars:
+                    - sp1
+                    - sp2
+                    - mp1
+                    - mp2
+                sSt:
+                  paths:
+                    - show.status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 48
+                mSt:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 48
+                status:
+                  coalesceVars:
+                    - sSt
+                    - mSt
+                sUrl:
+                  paths:
+                    - show.url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        op: exists
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                mUrl:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasShowObj
+                        not: true
+                        op: exists
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                itemUrl:
+                  coalesceVars:
+                    - sUrl
+                    - mUrl
+              columns:
+                - header: Name
+                  template: "{name}"
+                - header: ID
+                  template: "{idStr}"
+                - header: Date
+                  template: "{premiered}"
+                - header: Status
+                  template: "{status}"
+              recordFields:
+                title: "{name}"
+                id: "{idStr}"
+                premiered: "{premiered}"
+                url: "{itemUrl}"
+  fallback:
+    source:
+      kind: json
+    guard:
+      rejectWhen:
+        - fields:
+            - error
+            - errors
+            - error_message
+            - errorMessage
+            - error_description
+          fieldTypes:
+            - number
+          op: truthy
+        - field: fault
+          op: truthy
+          fieldTypes:
+            - number
+        - all:
+            - field: success
+              op: gte
+              num: 0
+            - field: success
+              op: lte
+              num: 0
+        - field: status
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
+        - any:
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 6
+                - field: status_code
+                  op: lt
+                  num: 8
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 34
+                - field: status_code
+                  op: lt
+                  num: 35
+      requireVars:
+        - notMsgErrA
+        - notMsgErrB
+        - name
+        - idStr
+      rejectStrictJsonError: true
+    collections:
+      eps:
+        arrayPath: _embedded.episodes
+    vars:
+      gMsg:
+        paths:
+          - message
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
+      gStatusMsg:
+        paths:
+          - status_message
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
+      gDetail:
+        paths:
+          - detail
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
+      gDesc:
+        paths:
+          - description
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
+      notMsgErrA:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              not: true
+              all:
+                - field: .
+                  op: lenLte
+                  num: 5
+                - any:
+                    - var: gMsg
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+            then: "1"
+            else: ""
+      notMsgErrB:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              not: true
+              all:
+                - field: .
+                  op: lenLte
+                  num: 5
+                - any:
+                    - var: gDetail
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+            then: "1"
+            else: ""
+      name:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
+      idStr:
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 24
+      showType:
+        paths:
+          - type
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      lang:
+        paths:
+          - language
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 48
+      status:
+        paths:
+          - status
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      runtime:
+        paths:
+          - runtime
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 24
+      pr1:
+        paths:
+          - premiered
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 32
+      pr2:
+        paths:
+          - airdate
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 32
+      premiered:
+        coalesceVars:
+          - pr1
+          - pr2
+      ended:
+        paths:
+          - ended
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 32
+      summary:
+        paths:
+          - summary
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 1800
+      descShort:
+        coalesceVars:
+          - summary
+        steps:
+          - op: truncate
+            maxChars: 260
+      hasGenresArr:
+        lenOf: genres
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      genresNl:
+        paths:
+          - genres
+        dedupe: {}
+        limit: 10
+        join: |+
+          
+        eachVars:
+          sStr:
+            paths:
+              - _value
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasGenresArr
+                  op: exists
+              - op: plainField
+                maxChars: 100
+          sObj:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGenresArr
+                  op: exists
+              - op: plainField
+                maxChars: 100
+        each:
+          coalesceVars:
+            - sStr
+            - sObj
+      genresComma:
+        coalesceVars:
+          - genresNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      hasRatingObj:
+        lenOf: rating
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      rating:
+        paths:
+          - rating.average
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasRatingObj
+              op: exists
+          - op: plainField
+            maxChars: 16
+      hasNetObj:
+        lenOf: network
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              op: gte
+              num: 0
+      net1:
+        paths:
+          - network.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasNetObj
+              op: exists
+          - op: plainField
+            maxChars: 100
+      hasWebObj:
+        lenOf: webChannel
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              var: hasNetObj
+              not: true
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
+      net2:
+        paths:
+          - webChannel.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasWebObj
+              op: exists
+          - op: plainField
+            maxChars: 100
+      network:
+        coalesceVars:
+          - net1
+          - net2
+      hasExtObj:
+        lenOf: externals
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      imdbId:
+        paths:
+          - externals.imdb
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasExtObj
+              op: exists
+          - op: plainField
+            maxChars: 32
+      pageUrl:
+        paths:
+          - url
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)(\?|#|$)
+            to: $1/$2
+        requireHttps: true
+      hasEmbObj:
+        lenOf: _embedded
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      hasEpsArr:
+        lenOf: _embedded.episodes
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              var: hasEmbObj
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
+    emit:
+      titleTemplate: "{name}"
+      descriptionVar: descShort
+      publishedTimeVar: premiered
+      bullets:
+        - label: TVmaze ID
+          template: "{idStr}"
+          whenVar: idStr
+        - label: Type
+          template: "{showType}"
+          whenVar: showType
+        - label: Language
+          template: "{lang}"
+          whenVar: lang
+        - label: Status
+          template: "{status}"
+          whenVar: status
+        - label: Premiered / Airdate
+          template: "{premiered}"
+          whenVar: premiered
+        - label: Ended
+          template: "{ended}"
+          whenVar: ended
+        - label: Runtime
+          template: "{runtime} min"
+          whenVar: runtime
+        - label: Genres
+          template: "{genresComma}"
+          whenVar: genresComma
+        - label: Rating
+          template: "{rating}"
+          whenVar: rating
+        - label: Network
+          template: "{network}"
+          whenVar: network
+        - label: IMDb
+          template: "{imdbId}"
+          whenVar: imdbId
+      sections:
+        - heading: Summary
+          textVar: summary
+          whenVar: summary
+        - heading: Episodes
+          whenVar: hasEpsArr
+          arrayPath: eps
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: epName
+          itemVars:
+            epName:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            sRaw:
+              paths:
+                - season
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 8
+            eRaw:
+              paths:
+                - number
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 8
+            qMark:
+              literal: "?"
+            sNum:
+              coalesceVars:
+                - sRaw
+                - qMark
+            eNum:
+              coalesceVars:
+                - eRaw
+                - qMark
+            code:
+              template: S{sNum}E{eNum}
+            air:
+              paths:
+                - airdate
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 24
+          columns:
+            - header: Episode
+              template: "{code}"
+            - header: Title
+              template: "{epName}"
+            - header: Airdate
+              template: "{air}"
+      linksVars:
+        - pageUrl
+      recordFields:
+        id: "{idStr}"
+        title: "{name}"
+        premiered: "{premiered}"
+        status: "{status}"
+        genres: "{genresNl}"
+        network: "{network}"
+        imdbId: "{imdbId}"
+        url: "{pageUrl}"
+      recordTypes:
+        genres:
+          type: array
+          sep: |+
+            
 routes:
   - match:
       hosts:
@@ -29,9 +950,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/tvmaze_json
-    justification: "Multi-shape TVMaze formatter missing route[0] fixture and emitting typed []string genres in records[]."
-
   - match:
       hosts:
         - www.tvmaze.com
@@ -64,48 +982,101 @@ routes:
               minLen: 1
               maxLen: 120
     twin:
-      fetchUrl: "https://api.tvmaze.com/shows/{showId}?embed=episodes"
+      fetchUrl: https://api.tvmaze.com/shows/{showId}?embed=episodes
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/tvmaze_json
-    justification: "Multi-shape TVMaze formatter missing route[0] fixture and emitting typed []string genres in records[]."
-
 htmlRoutes:
   - id: tvmaze
     match:
-      hosts: [www.tvmaze.com, tvmaze.com]
+      hosts:
+        - www.tvmaze.com
+        - tvmaze.com
       exactSegments: false
     mode: dsl_v2
     dslV2:
       guard:
         rejectNegativeShell: true
-        genericTitles: [tvmaze, search, login, sign in]
-        requireVars: [title]
-        requireBulletsOrVars: [desc]
+        genericTitles:
+          - tvmaze
+          - search
+          - login
+          - sign in
+        requireVars:
+          - title
+        requireBulletsOrVars:
+          - desc
       source:
         kind: html
         html:
-          jsonLdTypes: [TVSeries, TVEpisode, Person]
+          jsonLdTypes:
+            - TVSeries
+            - TVEpisode
+            - Person
       vars:
-        ldName: { jsonLdPaths: [name], sliceMax: 240 }
-        h1Title: { cssText: [h1], sliceMax: 240 }
-        metaTitle: { metaKeys: ["og:title", title], sliceMax: 240 }
-        title: { coalesceVars: [ldName, h1Title, metaTitle] }
-        ldDesc: { jsonLdPaths: [description], sliceMax: 1600 }
-        metaDesc: { metaKeys: ["og:description", description], sliceMax: 1600 }
-        domDesc: { cssText: ["#general-info-panel p", ".show-summary"], sliceMax: 1600 }
-        desc: { coalesceVars: [ldDesc, metaDesc, domDesc] }
-        descShort: { coalesceVars: [desc], sliceMax: 260 }
-        datePublished: { jsonLdPaths: [datePublished], sliceMax: 32 }
-        rawInfo: { cssText: ["#general-info-panel"], sliceMax: 600 }
+        ldName:
+          jsonLdPaths:
+            - name
+          sliceMax: 240
+        h1Title:
+          cssText:
+            - h1
+          sliceMax: 240
+        metaTitle:
+          metaKeys:
+            - og:title
+            - title
+          sliceMax: 240
+        title:
+          coalesceVars:
+            - ldName
+            - h1Title
+            - metaTitle
+        ldDesc:
+          jsonLdPaths:
+            - description
+          sliceMax: 1600
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+          sliceMax: 1600
+        domDesc:
+          cssText:
+            - "#general-info-panel p"
+            - .show-summary
+          sliceMax: 1600
+        desc:
+          coalesceVars:
+            - ldDesc
+            - metaDesc
+            - domDesc
+        descShort:
+          coalesceVars:
+            - desc
+          sliceMax: 260
+        datePublished:
+          jsonLdPaths:
+            - datePublished
+          sliceMax: 32
+        rawInfo:
+          cssText:
+            - "#general-info-panel"
+          sliceMax: 600
       emit:
         titleTemplate: "{title}"
         descriptionVar: descShort
         bullets:
-          - { label: Published, template: "{datePublished}", whenVar: datePublished }
-          - { label: Info, template: "{rawInfo}", whenVar: rawInfo, unlessVar: datePublished }
+          - label: Published
+            template: "{datePublished}"
+            whenVar: datePublished
+          - label: Info
+            template: "{rawInfo}"
+            whenVar: rawInfo
+            unlessVar: datePublished
         sections:
-          - { heading: Summary, textVar: desc, whenVar: desc }
+          - heading: Summary
+            textVar: desc
+            whenVar: desc
         recordFields:
           title: "{title}"

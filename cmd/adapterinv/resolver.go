@@ -37,6 +37,7 @@ type rawManifest struct {
 	Uses            string         `json:"uses"`
 	Routes          []rawRoute     `json:"routes"`
 	HTMLRoutes      []rawHTMLRoute `json:"htmlRoutes"`
+	Catalog         map[string]any `json:"catalog"`
 }
 
 type rawRoute struct {
@@ -223,7 +224,13 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 				Uses:    m.Uses,
 			})
 		}
-		routes = append(routes, m.Routes...)
+		for _, r := range m.Routes {
+			// PRIMITIVES-RFC P35: a route that sets none of extract, dslV2 or uses runs the manifest's shared dslV2.
+			if m.DSLV2 != nil && m.Match == nil && r.DSLV2 == nil && r.Uses == "" && r.Extract == (rawExtract{}) {
+				r.DSLV2 = m.DSLV2
+			}
+			routes = append(routes, r)
+		}
 
 		adapterUsedGo := false
 		var pureModes []string
@@ -303,7 +310,8 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 			}
 		}
 
-		if adapterUsedGo {
+		// `catalog.platform` selects a Go catalog reader, so the adapter keeps Go code even when all its routes are data.
+		if adapterUsedGo || m.Catalog != nil {
 			res.AdaptersWithGoCode++
 		} else {
 			sort.Strings(pureModes)
@@ -506,7 +514,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 	nextChain := append(append([]string(nil), chain...), fn.DisplayName)
 
 	if matchedCase != nil {
-		// Only treat matchedCase as a dispatch/impl branch if it returns or assigns a doc/result (not a boolean marker check like ExtractWave2aCommerceHTML).
+		// Only treat matchedCase as a dispatch/impl branch if it returns or assigns a doc/result (not a boolean marker check like ExtractWave2bCommerceHTML).
 		if caseReturnsOrAssignsResult(idx, pp, matchedCase.Body) {
 			if isNoOpNilReturn(matchedCase.Body) {
 				sp := idx.Fset.Position(matchedCase.Pos())
@@ -521,7 +529,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 					Chain:             chain,
 				}, nil
 			}
-			cands := findExtractorCalleeInNodes(idx, pp, matchedCase.Body, fn.Key)
+			cands := narrowCandidatesToMode(idx, findExtractorCalleeInNodes(idx, pp, matchedCase.Body, fn.Key), modeVal)
 			if len(cands) == 1 && !nodesConstructResultStruct(matchedCase.Body) {
 				return traceDispatcherToLeaf(idx, cands[0], modeVal, nextChain, depth+1)
 			}
@@ -539,7 +547,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 	}
 
 	if matchedIf != nil {
-		cands := findExtractorCalleeInNodes(idx, pp, matchedIf.Body.List, fn.Key)
+		cands := narrowCandidatesToMode(idx, findExtractorCalleeInNodes(idx, pp, matchedIf.Body.List, fn.Key), modeVal)
 		if len(cands) == 1 && !nodesConstructResultStruct(matchedIf.Body.List) {
 			return traceDispatcherToLeaf(idx, cands[0], modeVal, nextChain, depth+1)
 		}
@@ -613,6 +621,65 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 		Func:  fn,
 		Chain: chain,
 	}, nil
+}
+
+// narrowCandidatesToMode picks the callee that handles modeVal when a matched mode branch calls several extractors.
+// A family branch such as `if IsWave2cLawJSONMode(ext.JSONMode) { ... }` can hold a nested special case for one
+// sibling mode (a migrated mode dispatched to its dslV2 spec) next to the family dispatcher. Only the callees whose
+// body names the mode literal, directly or through a string-keyed helper they call, handle it. When exactly one
+// does, it is the candidate; otherwise the list is returned unchanged (the caller then keeps the branch inline).
+func narrowCandidatesToMode(idx *CodebaseIndex, cands []*FuncInfo, modeVal string) []*FuncInfo {
+	if len(cands) < 2 || modeVal == "" {
+		return cands
+	}
+	var keep []*FuncInfo
+	for _, c := range cands {
+		if funcMentionsModeLiteral(idx, c, modeVal, 0) {
+			keep = append(keep, c)
+		}
+	}
+	if len(keep) == 1 {
+		return keep
+	}
+	return cands
+}
+
+// funcMentionsModeLiteral reports whether fn's body contains the string constant modeVal, or calls a function whose
+// first parameter is a string (a mode-keyed helper) that does, up to three calls deep.
+func funcMentionsModeLiteral(idx *CodebaseIndex, fn *FuncInfo, modeVal string, depth int) bool {
+	if fn == nil || fn.Decl == nil || fn.Decl.Body == nil || depth > 3 {
+		return false
+	}
+	pp := idx.Packages[fn.PkgRelDir]
+	found := false
+	ast.Inspect(fn.Decl.Body, func(n ast.Node) bool {
+		if found || n == nil {
+			return false
+		}
+		if expr, ok := n.(ast.Expr); ok {
+			if lit, okL := evalStringConstOrLit(pp, expr); okL && lit == modeVal {
+				found = true
+				return false
+			}
+		}
+		if ce, ok := n.(*ast.CallExpr); ok {
+			sub := resolveCallTarget(idx, pp, ce)
+			if sub != nil && sub.Key != fn.Key && firstParamIsString(sub) && funcMentionsModeLiteral(idx, sub, modeVal, depth+1) {
+				found = true
+				return false
+			}
+		}
+		return true
+	})
+	return found
+}
+
+func firstParamIsString(fn *FuncInfo) bool {
+	if fn == nil || fn.TypeObj == nil {
+		return false
+	}
+	sig, ok := fn.TypeObj.Type().(*types.Signature)
+	return ok && sig.Params().Len() > 0 && sig.Params().At(0).Type().String() == "string"
 }
 
 func callForwardsFirstParam(fn *FuncInfo, ce *ast.CallExpr) bool {
@@ -1120,7 +1187,7 @@ func findRegisteredClosureTarget(idx *CodebaseIndex, pp *ParsedPackage, fl *ast.
 		}
 		if isExtractorOrFormatterSig(callee) {
 			found = callee
-			// Check if last argument is a non-empty string literal (e.g. ExtractWave2aCommerceHTML(..., "vtex")).
+			// Check if last argument is a non-empty string literal (e.g. ExtractWave2bCommerceHTML(..., "vtex")).
 			if len(ce.Args) > 0 {
 				if lit, okL := stringLiteralValue(ce.Args[len(ce.Args)-1]); okL && lit != "" {
 					passLit = lit

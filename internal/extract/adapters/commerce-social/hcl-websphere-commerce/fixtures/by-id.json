@@ -1,0 +1,19 @@
+{
+  "adapterId": "hcl-websphere-commerce",
+  "mode": "twin",
+  "inputUrl": "https://www.childrensplace.com/wcs/resources/store/10151/productview/byId/3044219",
+  "expectedFetchUrl": "https://www.childrensplace.com/wcs/resources/store/10151/productview/byId/3044219",
+  "mockPayload": "{\"catalogEntryView\":[{\"uniqueID\":\"3044219\",\"partNumber\":\"TCP-3044219\",\"name\":\"Uniform Stretch Chino Pants\",\"manufacturer\":\"The Childrens Place\",\"buyable\":\"false\",\"shortDescription\":\"Classic school uniform stretch chino.\",\"price\":[{\"usage\":\"Offer\",\"value\":\"19.95\",\"currency\":\"USD\"}]}]}",
+  "expectTitleIncludes": "Uniform Stretch Chino Pants",
+  "expectMarkdownIncludes": [
+    "TCP-3044219",
+    "USD 19.95"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Catalog entry not found.</p></body></html>"
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: SMB ATS Full (#231)
 id: smb-ats-full
-name: "SMB ATS Full (Manatal, Homerun, Zoho Recruit, Freshteam)"
+name: SMB ATS Full (Manatal, Homerun, Zoho Recruit, Freshteam)
 category: jobs
-description: "Extracts open roles from Manatal career-page JSON API, Homerun JobPosting JSON-LD, Zoho Recruit, and Freshteam portals while rejecting 404.homerun.co and soft errors."
+description: Extracts open roles from Manatal career-page JSON API, Homerun JobPosting JSON-LD, Zoho Recruit, and Freshteam portals while rejecting 404.homerun.co and soft errors.
 domains:
   - api.manatal.com
   - core.api.manatal.com
@@ -13,11 +13,895 @@ domains:
   - "*.homerun.co"
 auth_mode: pub
 exampleUrls:
-  - "https://api.manatal.com/open/v3/career-page/manatal/jobs/"
-  - "https://jobs.homerun.co/sales-executive-amsterdam"
-
+  - https://api.manatal.com/open/v3/career-page/manatal/jobs/
+  - https://jobs.homerun.co/sales-executive-amsterdam
+dsl: 2
+dslV2:
+  guard:
+    rejectWhen:
+      - field: success
+        op: equals
+        value: "false"
+        caseInsensitive: true
+      - all:
+          - field: error
+            op: exists
+            caseInsensitive: true
+          - field: error
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: errors
+            op: exists
+            caseInsensitive: true
+          - field: errors
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: errorMessages
+            op: exists
+            caseInsensitive: true
+          - field: errorMessages
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: error_message
+            op: exists
+            caseInsensitive: true
+          - field: error_message
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: errorMessage
+            op: exists
+            caseInsensitive: true
+          - field: errorMessage
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: errorCode
+            op: truthy
+            caseInsensitive: true
+          - field: errorCode
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: error-code
+            op: truthy
+            caseInsensitive: true
+          - field: error-code
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: error_description
+            op: exists
+            caseInsensitive: true
+          - field: error_description
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: developer-message
+            op: exists
+            caseInsensitive: true
+          - field: developer-message
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: fault
+            op: exists
+            caseInsensitive: true
+          - field: fault
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: exception
+            op: exists
+            caseInsensitive: true
+          - field: exception
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - all:
+          - field: errorMessageKey
+            op: exists
+            caseInsensitive: true
+          - field: errorMessageKey
+            op: equals
+            value: "false"
+            not: true
+            caseInsensitive: true
+      - fields:
+          - error_code
+          - statusCode
+          - status_code
+          - HTTP_status_code
+          - status-code
+          - status
+          - code
+        caseInsensitive: true
+        num: 400
+        op: gte
+  source:
+    kind: json
+  collections:
+    rows:
+      arrayPaths:
+        - results
+      caseInsensitive: true
+    # One entry per organization. A company board lists one; an agency's or a company's team-tagged board lists several.
+    orgsDistinct:
+      arrayPaths:
+        - results
+      caseInsensitive: true
+      dedupeBy:
+        keyPaths:
+          - organization_name
+  vars:
+    rawCount:
+      paths:
+        - results
+      caseInsensitive: true
+      steps:
+        - op: count
+    countRaw:
+      paths:
+        - count
+      caseInsensitive: true
+      steps:
+        - op: regex
+          mode: capture
+          pattern: ^-?\d+
+    metaTotal:
+      template: "{rawCount}"
+      steps:
+        - op: math
+          fn: max
+          args:
+            - .
+            - "{countRaw}"
+    firstOrg:
+      paths:
+        - results[*].organization_name
+      caseInsensitive: true
+      steps:
+        - op: stripTags
+        - op: regex
+          mode: replace
+          pattern: \s+
+          to: " "
+        - op: trim
+      sliceMax: 120
+    nextUrl:
+      paths:
+        - next
+      caseInsensitive: true
+      trim: true
+      sliceMax: 500
+      steps:
+        - op: regex
+          pattern: ^(?:https://|/)
+        - op: resolveUrl
+    orgCount:
+      paths:
+        - orgsDistinct
+      steps:
+        - op: count
+    # The first job's organization names the board only when every job shares it; otherwise the board is the slug's.
+    soleOrg:
+      template: "{firstOrg}"
+      steps:
+        - op: when
+          when:
+            var: orgCount
+            op: equals
+            value: "1"
+          else: ""
+    urlSlug:
+      template: "{requestUrl}"
+      steps:
+        - op: regex
+          mode: capture
+          pattern: /career-page/([A-Za-z0-9_-]{1,120})/
+          group: 1
+    slugV:
+      coalesceVars:
+        - slug
+        - urlSlug
+      trim: true
+    headName:
+      coalesceVars:
+        - soleOrg
+        - slugV
+  emit:
+    titleTemplate: "{headName} — Open Roles"
+    titleWhenVar: headName
+    titleFallbackTemplate: Manatal Career Page
+    metaLine:
+      - template: Showing {_returned} of {_total} open roles.
+    sections:
+      - arrayPath: rows
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: title
+        failIfEmptyRows: true
+        collectLinkVars:
+          - url
+        itemVars:
+          rawTitle:
+            paths:
+              - position_name
+              - title
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 200
+          normTitle:
+            template: "{rawTitle}"
+            steps:
+              - op: case
+                case: lower
+              - op: regex
+                mode: replace
+                pattern: "[:.!]+$"
+                to: ""
+              - op: trim
+          title:
+            template: "{rawTitle}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  not: true
+                  value: ^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                else: ""
+              - when:
+                  var: normTitle
+                  op: notIn
+                  values:
+                    - job detail
+                    - job details
+                    - job description
+                    - job info
+                    - job information
+                    - job posting
+                    - career
+                    - careers
+                    - career home
+                    - career portal
+                    - career site
+                    - career page
+                    - career center
+                    - career opportunities
+                    - careers home
+                    - careers portal
+                    - careers site
+                    - careers page
+                    - careers center
+                    - careers opportunities
+                    - review vacancy
+                    - search jobs
+                    - search results
+                    - search openings
+                    - search positions
+                    - search careers
+                    - job search
+                    - job search results
+                    - job search - basic search
+                    - job search-basic search
+                    - job search | basic search
+                    - job search|basic search
+                    - job
+                    - jobs
+                    - job listing
+                    - job listings
+                    - job openings
+                    - job opportunities
+                    - current openings
+                    - open positions
+                    - position
+                    - positions
+                    - role
+                    - roles
+                    - search
+                    - apply
+                    - apply now
+                    - join our team
+                    - login
+                    - log in
+                    - sign in
+                    - application error
+                    - organization portal disabled
+                op: when
+                else: ""
+          mCity:
+            paths:
+              - city
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 60
+          mState:
+            paths:
+              - state
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 60
+          mCountry:
+            paths:
+              - country
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 60
+          locParts:
+            template: ""
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{mCity}"
+                  - "{mState}"
+                  - "{mCountry}"
+                sep: ", "
+          locDisplay:
+            paths:
+              - location_display
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 120
+          locAny:
+            coalesceVars:
+              - locParts
+              - locDisplay
+          remote:
+            paths:
+              - is_remote
+            caseInsensitive: true
+          remoteLoc:
+            template: "{locAny}"
+            steps:
+              - op: when
+                when:
+                  op: exists
+                then: "{locAny} (Remote)"
+                else: Remote
+          loc:
+            template: "{remote}"
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "true"
+                then: "{remoteLoc}"
+                else: "{locAny}"
+          org:
+            paths:
+              - organization_name
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 120
+          emp:
+            paths:
+              - contract_details
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 60
+          postRaw:
+            paths:
+              - created_at
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 40
+          isoDate:
+            template: "{postRaw}"
+            steps:
+              - op: regex
+                mode: capture
+                group: 1
+                pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+          slashDate:
+            template: "{postRaw}"
+            steps:
+              - op: regex
+                pattern: ^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 1/2/2006
+          monthDate:
+            template: "{postRaw}"
+            steps:
+              - op: regex
+                pattern: ^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - Jan 2, 2006
+                    - January 2, 2006
+                    - Jan 2, 2006, 3:04:05 PM
+                    - January 2, 2006, 3:04:05 PM
+          posted:
+            coalesceVars:
+              - isoDate
+              - slashDate
+              - monthDate
+          itemId:
+            paths:
+              - id
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 40
+          hash:
+            paths:
+              - hash
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 40
+          slugEnc:
+            template: "{slugV}"
+            steps:
+              - op: urlEncode
+                mode: path
+          hashEnc:
+            template: "{hash}"
+            steps:
+              - op: urlEncode
+                mode: path
+          url:
+            template: https://jobs.manatal.com/{slugEnc}/jobs/{hashEnc}
+            whenVars:
+              - slugEnc
+              - hashEnc
+          titleCell:
+            template: "{title}"
+            sliceMax: 140
+          orgCell:
+            template: "{org}"
+            sliceMax: 100
+          locCell:
+            template: "{loc}"
+            sliceMax: 100
+        columns:
+          - header: Role
+            template: "[{titleCell}]({url})"
+            strictHttpsLink: true
+          - header: Company / Org
+            template: "{orgCell}"
+          - header: Location
+            template: "{locCell}"
+          - header: Type
+            template: "{emp}"
+          - header: Posted
+            template: "{posted}"
+        recordFields:
+          title: "{title}"
+          id: "{itemId}"
+          company: "{org}"
+          location: "{loc}"
+          employmentType: "{emp}"
+          datePosted: "{posted}"
+          url: "{url}"
+    pagination:
+      totalVar: metaTotal
+      totalFromCollection: true
+      pageSize: 25
+      cursorMode: offset
+      truncatedVar: nextUrl
+      nextCursorPath: next
+  variants:
+    - when:
+        condition:
+          all:
+            - field: position_name
+              op: exists
+              caseInsensitive: true
+            - field: error
+              op: exists
+              not: true
+              caseInsensitive: true
+            - field: errors
+              op: exists
+              not: true
+              caseInsensitive: true
+            - field: errorMessage
+              op: exists
+              not: true
+              caseInsensitive: true
+            - field: errorMessageKey
+              op: exists
+              not: true
+              caseInsensitive: true
+            - field: errorCode
+              op: truthy
+              not: true
+              caseInsensitive: true
+            - field: status
+              op: gte
+              num: 400
+              not: true
+              caseInsensitive: true
+            - field: statusCode
+              op: gte
+              num: 400
+              not: true
+              caseInsensitive: true
+            - field: code
+              op: gte
+              num: 400
+              not: true
+              caseInsensitive: true
+      extract:
+        guard:
+          requireVars:
+            - title
+        source:
+          kind: json
+        vars:
+          rawTitle:
+            paths:
+              - position_name
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 200
+          normTitle:
+            template: "{rawTitle}"
+            steps:
+              - op: case
+                case: lower
+              - op: regex
+                mode: replace
+                pattern: "[:.!]+$"
+                to: ""
+              - op: trim
+          title:
+            template: "{rawTitle}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  not: true
+                  value: ^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                else: ""
+              - when:
+                  var: normTitle
+                  op: notIn
+                  values:
+                    - job detail
+                    - job details
+                    - job description
+                    - job info
+                    - job information
+                    - job posting
+                    - career
+                    - careers
+                    - career home
+                    - career portal
+                    - career site
+                    - career page
+                    - career center
+                    - career opportunities
+                    - careers home
+                    - careers portal
+                    - careers site
+                    - careers page
+                    - careers center
+                    - careers opportunities
+                    - review vacancy
+                    - search jobs
+                    - search results
+                    - search openings
+                    - search positions
+                    - search careers
+                    - job search
+                    - job search results
+                    - job search - basic search
+                    - job search-basic search
+                    - job search | basic search
+                    - job search|basic search
+                    - job
+                    - jobs
+                    - job listing
+                    - job listings
+                    - job openings
+                    - job opportunities
+                    - current openings
+                    - open positions
+                    - position
+                    - positions
+                    - role
+                    - roles
+                    - search
+                    - apply
+                    - apply now
+                    - join our team
+                    - login
+                    - log in
+                    - sign in
+                    - application error
+                    - organization portal disabled
+                op: when
+                else: ""
+          mCity:
+            paths:
+              - city
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 60
+          mState:
+            paths:
+              - state
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 60
+          mCountry:
+            paths:
+              - country
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 60
+          locParts:
+            template: ""
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{mCity}"
+                  - "{mState}"
+                  - "{mCountry}"
+                sep: ", "
+          locDisplay:
+            paths:
+              - location_display
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 120
+          locAny:
+            coalesceVars:
+              - locParts
+              - locDisplay
+          remote:
+            paths:
+              - is_remote
+            caseInsensitive: true
+          remoteLoc:
+            template: "{locAny}"
+            steps:
+              - op: when
+                when:
+                  op: exists
+                then: "{locAny} (Remote)"
+                else: Remote
+          loc:
+            template: "{remote}"
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "true"
+                then: "{remoteLoc}"
+                else: "{locAny}"
+          org:
+            paths:
+              - organization_name
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 120
+          emp:
+            paths:
+              - contract_details
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 60
+          postRaw:
+            paths:
+              - created_at
+            caseInsensitive: true
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 40
+          isoDate:
+            template: "{postRaw}"
+            steps:
+              - op: regex
+                mode: capture
+                group: 1
+                pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+          slashDate:
+            template: "{postRaw}"
+            steps:
+              - op: regex
+                pattern: ^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 1/2/2006
+          monthDate:
+            template: "{postRaw}"
+            steps:
+              - op: regex
+                pattern: ^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - Jan 2, 2006
+                    - January 2, 2006
+                    - Jan 2, 2006, 3:04:05 PM
+                    - January 2, 2006, 3:04:05 PM
+          posted:
+            coalesceVars:
+              - isoDate
+              - slashDate
+              - monthDate
+          descRaw:
+            paths:
+              - description
+            caseInsensitive: true
+            trim: true
+          descMd:
+            template: "{descRaw}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: <[a-zA-Z!/]
+                else: ""
+              - op: htmlToMd
+            markdownFormatted: true
+          descPlain:
+            template: "{descRaw}"
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+          desc:
+            coalesceVars:
+              - descMd
+              - descPlain
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{title} — {org}"
+          titleWhenVar: org
+          titleFallbackTemplate: "{title}"
+          authorVar: org
+          publishedTimeVar: posted
+          bullets:
+            - label: Company
+              template: "{org}"
+              whenVar: org
+            - label: Location
+              template: "{loc}"
+              whenVar: loc
+            - label: Contract
+              template: "{emp}"
+              whenVar: emp
+            - label: Posted
+              template: "{posted}"
+              whenVar: posted
+          sections:
+            - heading: Description
+              textVar: desc
+              whenVar: desc
+          recordFields:
+            title: "{title}"
+            company: "{org}"
+            location: "{loc}"
+            employmentType: "{emp}"
+            datePosted: "{posted}"
+          pagination:
+            defaultTotal: 1
 routes:
-  # 1. Manatal public career-page JSON API (api.manatal.com / core.api.manatal.com)
   - match:
       hosts:
         - api.manatal.com
@@ -30,10 +914,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/manatal_jobs_json
-    justification: "Dispatches between single Manatal job detail objects (with total/returned=1 metadata) and paginated career-page result lists across API and hosted board routes."
-
-  # 2. Manatal hosted career board (jobs.manatal.com/<slug> -> api.manatal.com/open/v3/career-page/<slug>/jobs/)
   - match:
       hosts:
         - jobs.manatal.com
@@ -54,14 +934,10 @@ routes:
           maxLen: 120
     twin:
       id: smb-ats-full-manatal
-      fetchUrl: "https://api.manatal.com/open/v3/career-page/{slug}/jobs/"
+      fetchUrl: https://api.manatal.com/open/v3/career-page/{slug}/jobs/
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/manatal_jobs_json
-    justification: "Dispatches between single Manatal job detail objects (with total/returned=1 metadata) and paginated career-page result lists across API and hosted board routes."
-
-  # 3. Freshteam & Zoho Recruit JSON endpoints
   - match:
       anyOf:
         - hosts:
@@ -78,13 +954,416 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/smb_ats_json
-    justification: "Recursively scans polymorphic Freshteam and Zoho Recruit JSON envelopes (root arrays and nested data/job_postings keys) with synthesized total/returned counts."
-
+    dslV2:
+      guard:
+        rejectWhen:
+          - field: success
+            op: equals
+            value: "false"
+            caseInsensitive: true
+          - all:
+              - field: error
+                op: exists
+                caseInsensitive: true
+              - field: error
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: errors
+                op: exists
+                caseInsensitive: true
+              - field: errors
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: errorMessages
+                op: exists
+                caseInsensitive: true
+              - field: errorMessages
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: error_message
+                op: exists
+                caseInsensitive: true
+              - field: error_message
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: errorMessage
+                op: exists
+                caseInsensitive: true
+              - field: errorMessage
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: errorCode
+                op: truthy
+                caseInsensitive: true
+              - field: errorCode
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: error-code
+                op: truthy
+                caseInsensitive: true
+              - field: error-code
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: error_description
+                op: exists
+                caseInsensitive: true
+              - field: error_description
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: developer-message
+                op: exists
+                caseInsensitive: true
+              - field: developer-message
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: fault
+                op: exists
+                caseInsensitive: true
+              - field: fault
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: exception
+                op: exists
+                caseInsensitive: true
+              - field: exception
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - all:
+              - field: errorMessageKey
+                op: exists
+                caseInsensitive: true
+              - field: errorMessageKey
+                op: equals
+                value: "false"
+                not: true
+                caseInsensitive: true
+          - fields:
+              - error_code
+              - statusCode
+              - status_code
+              - HTTP_status_code
+              - status-code
+              - status
+              - code
+            caseInsensitive: true
+            num: 400
+            op: gte
+      source:
+        kind: json
+        json:
+          wrapRootArrayAs: rootJobs
+      collections:
+        rows:
+          caseInsensitive: true
+          findArray:
+            keys:
+              - rootJobs
+              - jobs
+              - jobListings
+              - results
+              - data
+              - postings
+              - openings
+              - positions
+              - requisitionList
+              - items
+            descend:
+              - props
+              - pageProps
+              - initialState
+              - jobBoard
+              - careerPage
+              - data
+            itemKeys:
+              - title
+              - position_name
+              - job_title
+              - name
+      emit:
+        titleTemplate: SMB ATS Open Roles
+        metaLine:
+          - template: Showing {_returned} of {_total} open roles.
+        sections:
+          - arrayPath: rows
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            collectLinkVars:
+              - url
+            itemVars:
+              rawTitle:
+                paths:
+                  - title
+                  - position_name
+                  - job_title
+                  - name
+                caseInsensitive: true
+                steps:
+                  - op: stripTags
+                  - op: regex
+                    mode: replace
+                    pattern: \s+
+                    to: " "
+                  - op: trim
+                sliceMax: 180
+              normTitle:
+                template: "{rawTitle}"
+                steps:
+                  - op: case
+                    case: lower
+                  - op: regex
+                    mode: replace
+                    pattern: "[:.!]+$"
+                    to: ""
+                  - op: trim
+              title:
+                template: "{rawTitle}"
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      not: true
+                      value: ^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                    else: ""
+                  - when:
+                      var: normTitle
+                      op: notIn
+                      values:
+                        - job detail
+                        - job details
+                        - job description
+                        - job info
+                        - job information
+                        - job posting
+                        - career
+                        - careers
+                        - career home
+                        - career portal
+                        - career site
+                        - career page
+                        - career center
+                        - career opportunities
+                        - careers home
+                        - careers portal
+                        - careers site
+                        - careers page
+                        - careers center
+                        - careers opportunities
+                        - review vacancy
+                        - search jobs
+                        - search results
+                        - search openings
+                        - search positions
+                        - search careers
+                        - job search
+                        - job search results
+                        - job search - basic search
+                        - job search-basic search
+                        - job search | basic search
+                        - job search|basic search
+                        - job
+                        - jobs
+                        - job listing
+                        - job listings
+                        - job openings
+                        - job opportunities
+                        - current openings
+                        - open positions
+                        - position
+                        - positions
+                        - role
+                        - roles
+                        - search
+                        - apply
+                        - apply now
+                        - join our team
+                        - login
+                        - log in
+                        - sign in
+                        - application error
+                        - organization portal disabled
+                    op: when
+                    else: ""
+              company:
+                paths:
+                  - company
+                  - organization_name
+                  - department
+                caseInsensitive: true
+                steps:
+                  - op: stripTags
+                  - op: regex
+                    mode: replace
+                    pattern: \s+
+                    to: " "
+                  - op: trim
+                sliceMax: 100
+              locName:
+                paths:
+                  - location
+                  - location_name
+                caseInsensitive: true
+                steps:
+                  - op: stripTags
+                  - op: regex
+                    mode: replace
+                    pattern: \s+
+                    to: " "
+                  - op: trim
+                sliceMax: 120
+              locCity:
+                paths:
+                  - city
+                caseInsensitive: true
+                steps:
+                  - op: stripTags
+                  - op: regex
+                    mode: replace
+                    pattern: \s+
+                    to: " "
+                  - op: trim
+                sliceMax: 80
+              loc:
+                coalesceVars:
+                  - locName
+                  - locCity
+              emp:
+                paths:
+                  - employmentType
+                  - employment_type
+                  - contract_details
+                caseInsensitive: true
+                steps:
+                  - op: stripTags
+                  - op: regex
+                    mode: replace
+                    pattern: \s+
+                    to: " "
+                  - op: trim
+                sliceMax: 60
+              postRaw:
+                paths:
+                  - datePosted
+                  - posted_at
+                  - created_at
+                caseInsensitive: true
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 40
+              isoDate:
+                template: "{postRaw}"
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              slashDate:
+                template: "{postRaw}"
+                steps:
+                  - op: regex
+                    pattern: ^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$
+                  - op: formatDate
+                    date:
+                      inputLayouts:
+                        - 1/2/2006
+              monthDate:
+                template: "{postRaw}"
+                steps:
+                  - op: regex
+                    pattern: ^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$
+                  - op: formatDate
+                    date:
+                      inputLayouts:
+                        - Jan 2, 2006
+                        - January 2, 2006
+                        - Jan 2, 2006, 3:04:05 PM
+                        - January 2, 2006, 3:04:05 PM
+              posted:
+                coalesceVars:
+                  - isoDate
+                  - slashDate
+                  - monthDate
+              url:
+                paths:
+                  - url
+                  - apply_url
+                  - job_url
+                caseInsensitive: true
+                trim: true
+                sliceMax: 500
+                steps:
+                  - op: regex
+                    pattern: ^(?:https://|/)
+                  - op: resolveUrl
+              titleCell:
+                template: "{title}"
+                sliceMax: 140
+              orgCell:
+                template: "{company}"
+                sliceMax: 100
+              locCell:
+                template: "{loc}"
+                sliceMax: 100
+            columns:
+              - header: Role
+                template: "[{titleCell}]({url})"
+                strictHttpsLink: true
+              - header: Company / Org
+                template: "{orgCell}"
+              - header: Location
+                template: "{locCell}"
+              - header: Type
+                template: "{emp}"
+              - header: Posted
+                template: "{posted}"
+            recordFields:
+              title: "{title}"
+              company: "{company}"
+              location: "{loc}"
+              employmentType: "{emp}"
+              datePosted: "{posted}"
+              url: "{url}"
+        pagination:
+          totalFromCollection: true
+          pageSize: 25
+          cursorMode: offset
 htmlRoutes:
   - id: smb-ats-full
-    uses: legacy/smb_ats_full_html
-    justification: "Rejects 404.homerun.co soft-404 shells and combines single-vs-multi JobPosting JSON-LD normalization with Zoho Recruit, Freshteam, and Homerun DOM fallbacks."
     match:
       hosts:
         - "*.homerun.co"
@@ -92,3 +1371,1512 @@ htmlRoutes:
         - "*.freshteam.com"
         - jobs.manatal.com
       exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          pageUrl:
+            template: '{requestUrl}'
+            steps:
+              - op: regex
+                mode: match
+                pattern: ^https://
+              - op: resolveUrl
+          spaTok:
+            regexExtract:
+              source: raw
+              pattern: (jobposting)
+          spaBox:
+            regexExtract:
+              source: probe
+              pattern: (id="root"|id="app"|id="__next"|<app-root)
+          bodyTxt:
+            cssText:
+              - body
+            steps:
+              - op: plainField
+                maxChars: 400
+          notSpa:
+            template: ok
+            steps:
+              - op: when
+                else: ''
+                when:
+                  not: true
+                  all:
+                    - var: spaBox
+                      op: matches
+                      value: .
+                    - var: spaTok
+                      op: matches
+                      not: true
+                      value: .
+                    - any:
+                        - var: bodyTxt
+                          op: lenLte
+                          num: 59
+                        - all:
+                            - var: bodyTxt
+                              op: matches
+                              value: (?i)please enable javascript
+                            - var: bodyTxt
+                              op: lenLte
+                              num: 159
+      guard:
+        rejectAnyProbe:
+          - cf-browser-verification
+          - cf_chl_opt
+          - attention required! | cloudflare
+          - errors.edgesuite.net
+          - you don't have permission to access
+          - _incapsula_resource
+          - incapsula incident id
+          - request unsuccessful. incapsula
+          - turnstileload
+          - challenges.cloudflare.com/turnstile
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - organization portal disabled
+          - portal is currently disabled
+          - errors.badcorptoken
+          - 404.homerun.co
+          - job board does not exist
+          - job board is unavailable
+          - job board is currently disabled
+          - you have encountered a system error
+          - please verify that you have entered the correct url
+          - vacancy not found
+          - this job posting is no longer available
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - challenge-platform
+              - cf-turnstile
+            unlessAny:
+              - ld+json
+              - __next_data__
+        requireVars:
+          - urlChk
+          - titleChk
+        fallbackUnlessVars:
+          - title
+          - oneLd
+      source:
+        kind: html
+        html:
+          jsonLd:
+            postings:
+              types:
+                - jobposting
+              scriptContains: jobposting
+              expandItemLists: true
+              maxNodes: 60
+          selectAll:
+            titles:
+              css: title
+              maxItems: 4
+              fields:
+                t:
+                  cssText:
+                    - :scope
+            h1s:
+              css: h1
+              maxItems: 4
+              fields:
+                t:
+                  cssText:
+                    - :scope
+      vars:
+        tT:
+          paths:
+            - postings.0.title
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: stripTags
+            - op: plainField
+              maxChars: 240
+            - op: when
+              else: ''
+              when:
+                all:
+                  - op: matches
+                    not: true
+                    value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                  - op: matches
+                    not: true
+                    value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+        tN:
+          paths:
+            - postings.0.name
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: stripTags
+            - op: plainField
+              maxChars: 240
+            - op: when
+              else: ''
+              when:
+                all:
+                  - op: matches
+                    not: true
+                    value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                  - op: matches
+                    not: true
+                    value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+        title:
+          coalesceVars:
+            - tT
+            - tN
+        coObj:
+          paths:
+            - postings.0.hiringOrganization.name
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 140
+            - op: when
+              else: ''
+              when:
+                all:
+                  - op: matches
+                    not: true
+                    value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                  - op: matches
+                    not: true
+                    value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+        coStr:
+          paths:
+            - postings.0.hiringOrganization
+          caseInsensitive: true
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 140
+            - op: when
+              else: ''
+              when:
+                all:
+                  - op: matches
+                    not: true
+                    value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                  - op: matches
+                    not: true
+                    value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+        company:
+          coalesceVars:
+            - coObj
+            - coStr
+        locs:
+          paths:
+            - postings.0.jobLocation
+          caseInsensitive: true
+          each:
+            coalesceVars:
+              - lStr
+              - lAddr
+              - lSelf
+              - lName
+          eachVars:
+            lStr:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 120
+            hasAddr:
+              lenOf: address
+              caseInsensitive: true
+              pathTypes:
+                - object
+            a1:
+              paths:
+                - address.addressLocality
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            s1:
+              paths:
+                - addressLocality
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            a2:
+              paths:
+                - address.addressRegion
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            s2:
+              paths:
+                - addressRegion
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            a3:
+              paths:
+                - address.addressCountry
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            s3:
+              paths:
+                - addressCountry
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            lAddr:
+              template: ''
+              steps:
+                - op: joinNonEmpty
+                  values:
+                    - '{a1}'
+                    - '{a2}'
+                    - '{a3}'
+                  sep: ', '
+            lSelf:
+              template: ''
+              steps:
+                - op: when
+                  when:
+                    var: hasAddr
+                    op: matches
+                    not: true
+                    value: .
+                  then: '-'
+                  else: ''
+                - op: when
+                  when:
+                    op: matches
+                    value: .
+                  then: '{lSelfJ}'
+                  else: ''
+            lSelfJ:
+              template: ''
+              steps:
+                - op: joinNonEmpty
+                  values:
+                    - '{s1}'
+                    - '{s2}'
+                    - '{s3}'
+                  sep: ', '
+            lName:
+              paths:
+                - name
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+          dedupe: {}
+          join: '; '
+        empArr:
+          paths:
+            - postings.0.employmentType
+          caseInsensitive: true
+          pathTypes:
+            - array
+          each:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 40
+          join: ', '
+        empStr:
+          paths:
+            - postings.0.employmentType
+          caseInsensitive: true
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 80
+        emp:
+          coalesceVars:
+            - empArr
+            - empStr
+        datePosted:
+          paths:
+            - postings.0.datePosted
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^(\d)/
+              to: 0${1}/
+            - op: regex
+              mode: replace
+              pattern: ^(\d{2})/(\d)/
+              to: ${1}/0${2}/
+            - op: regex
+              mode: replace
+              pattern: ^(0[1-9]|1[0-2])/(0[1-9]|[12]\d|3[01])/(19\d\d|20\d\d|2100)$
+              to: ${3}-${1}-${2}
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}.*$)
+              to: ${1}
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - '2006-01-02'
+                  - Jan 2, 2006
+                  - January 2, 2006
+                  - Jan 2, 2006, 3:04:05 PM
+                  - January 2, 2006, 3:04:05 PM
+        url:
+          paths:
+            - postings.0.url
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 500
+            - op: regex
+              mode: match
+              pattern: ^(?:https://|/)
+            - op: resolveUrl
+              mode: encode
+        remote:
+          paths:
+            - postings.0.jobLocationType
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: when
+              when:
+                op: matches
+                value: (?i)^telecommute$
+              then: Remote
+              else: ''
+        locRemote:
+          template: '{locs} (Remote)'
+          whenVars:
+            - remote
+            - locs
+          steps:
+            - op: when
+              when:
+                var: locs
+                op: matches
+                not: true
+                value: (?i)remote
+              else: '{locs}'
+        locLine:
+          coalesceVars:
+            - locRemote
+            - locs
+            - remote
+        recLoc:
+          coalesceVars:
+            - locs
+            - remote
+        salObj:
+          lenOf: postings.0.baseSalary.value
+          caseInsensitive: true
+          pathTypes:
+            - object
+        salMinV:
+          paths:
+            - postings.0.baseSalary.value.minValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMinT:
+          paths:
+            - postings.0.baseSalary.minValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMin:
+          template: '-'
+          steps:
+            - op: when
+              when:
+                var: salObj
+                op: matches
+                value: .
+              then: '{salMinV}'
+              else: '{salMinT}'
+        salMaxV:
+          paths:
+            - postings.0.baseSalary.value.maxValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMaxT:
+          paths:
+            - postings.0.baseSalary.maxValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMax:
+          template: '-'
+          steps:
+            - op: when
+              when:
+                var: salObj
+                op: matches
+                value: .
+              then: '{salMaxV}'
+              else: '{salMaxT}'
+        salExV:
+          paths:
+            - postings.0.baseSalary.value.value
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salExT:
+          paths:
+            - postings.0.baseSalary.value
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salEx:
+          template: '-'
+          steps:
+            - op: when
+              when:
+                var: salObj
+                op: matches
+                value: .
+              then: '{salExV}'
+              else: '{salExT}'
+        salUnitV:
+          paths:
+            - postings.0.baseSalary.value.unitText
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 20
+        salUnitT:
+          paths:
+            - postings.0.baseSalary.unitText
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 20
+        salUnit:
+          template: '-'
+          steps:
+            - op: when
+              when:
+                var: salObj
+                op: matches
+                value: .
+              then: '{salUnitV}'
+              else: '{salUnitT}'
+            - op: case
+              case: lower
+        salCur:
+          paths:
+            - postings.0.baseSalary.currency
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 8
+        salRange:
+          template: '{salMin} - {salMax}'
+          whenVars:
+            - salMin
+            - salMax
+        salAmt:
+          coalesceVars:
+            - salRange
+            - salEx
+            - salMin
+            - salMax
+        salCurAmt:
+          template: '{salCur} {salAmt}'
+          whenVars:
+            - salAmt
+          steps:
+            - op: trim
+        salWithUnit:
+          template: '{salCurAmt} / {salUnit}'
+          whenVars:
+            - salCurAmt
+            - salUnit
+        salary:
+          coalesceVars:
+            - salWithUnit
+            - salCurAmt
+        closes:
+          paths:
+            - postings.0.validThrough
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^(\d)/
+              to: 0${1}/
+            - op: regex
+              mode: replace
+              pattern: ^(\d{2})/(\d)/
+              to: ${1}/0${2}/
+            - op: regex
+              mode: replace
+              pattern: ^(0[1-9]|1[0-2])/(0[1-9]|[12]\d|3[01])/(19\d\d|20\d\d|2100)$
+              to: ${3}-${1}-${2}
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}.*$)
+              to: ${1}
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - '2006-01-02'
+                  - Jan 2, 2006
+                  - January 2, 2006
+                  - Jan 2, 2006, 3:04:05 PM
+                  - January 2, 2006, 3:04:05 PM
+        desc:
+          paths:
+            - postings.0.description
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              mode: textLines
+              maxChars: 16000
+          markdownFormatted: true
+        heading2:
+          template: '{title} — {company}'
+          whenVars:
+            - title
+            - company
+        heading:
+          coalesceVars:
+            - heading2
+            - title
+        link:
+          coalesceVars:
+            - url
+            - pageUrl
+        bCo:
+          template: '- **Company**: {company}'
+          whenVars:
+            - company
+        bLoc:
+          template: '- **Location**: {locLine}'
+          whenVars:
+            - locLine
+        bEmp:
+          template: '- **Employment Type**: {emp}'
+          whenVars:
+            - emp
+        bSal:
+          template: '- **Compensation**: {salary}'
+          whenVars:
+            - salary
+        bPost:
+          template: '- **Posted**: {datePosted}'
+          whenVars:
+            - datePosted
+        bClose:
+          template: '- **Closes**: {closes}'
+          whenVars:
+            - closes
+        bUrl:
+          template: '- **URL**: {link}'
+          whenVars:
+            - link
+        bullets:
+          template: '-'
+          markdownFormatted: true
+          steps:
+            - op: joinNonEmpty
+              values:
+                - '{bCo}'
+                - '{bLoc}'
+                - '{bEmp}'
+                - '{bSal}'
+                - '{bPost}'
+                - '{bClose}'
+                - '{bUrl}'
+              sep: "\n"
+        bDesc:
+          template: |-
+            ## Description
+
+            {desc}
+          whenVars:
+            - desc
+          markdownFormatted: true
+        body:
+          template: '-'
+          markdownFormatted: true
+          steps:
+            - op: joinNonEmpty
+              values:
+                - '# {heading}'
+                - '{bullets}'
+                - '{bDesc}'
+              sep: "\n\n"
+        urlChk:
+          template: '{requestUrl}'
+          steps:
+            - op: when
+              when:
+                op: matches
+                not: true
+                value: (?i)/404|/not-found|/notfound|/error|/maintenance|/public/disabledportal|404\.homerun\.co|disabled=1|/users/sign_in|/cdn-cgi/|_incapsula_resource
+              else: ''
+        negT:
+          paths:
+            - titles
+          each:
+            paths:
+              - t
+            steps:
+              - op: plainField
+                maxChars: 220
+          join: "\n"
+        negH:
+          paths:
+            - h1s
+          each:
+            paths:
+              - t
+            steps:
+              - op: plainField
+                maxChars: 220
+          join: "\n"
+        titleChk:
+          template: |-
+            ok
+            {negT}
+            {negH}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                not: true
+                value: (?i)\b(?:(?:job|position|requisition|vacancy) not found|organization portal disabled)\b
+              else: ''
+        nLd:
+          lenOf: postings
+        oneLd:
+          coalesceVars:
+            - nLd
+          steps:
+            - op: when
+              when:
+                op: equals
+                value: '1'
+              then: '1'
+              else: ''
+      emit:
+        titleTemplate: '{heading}'
+        authorVar: company
+        publishedTimeVar: datePosted
+        bodyVar: body
+        recordFields:
+          title: '{title}'
+          company: '{company}'
+          location: '{recLoc}'
+          salary: '{salary}'
+          employmentType: '{emp}'
+          datePosted: '{datePosted}'
+          url: '{link}'
+        linkTemplates:
+          - '{link}'
+        pagination:
+          defaultTotal: 1
+      fallback:
+        defaults: {}
+        guard:
+          fallbackUnlessVars:
+            - hasRows
+        source:
+          kind: html
+          html:
+            jsonLd:
+              postings:
+                types:
+                  - jobposting
+                scriptContains: jobposting
+                expandItemLists: true
+                maxNodes: 60
+        collections:
+          rows:
+            arrayPath: postings
+            filter:
+              any:
+                - all:
+                    - field: title
+                      caseInsensitive: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: title
+                      caseInsensitive: true
+                      op: matches
+                      not: true
+                      value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                    - field: title
+                      caseInsensitive: true
+                      op: matches
+                      not: true
+                      value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+                - all:
+                    - field: name
+                      caseInsensitive: true
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: name
+                      caseInsensitive: true
+                      op: matches
+                      not: true
+                      value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                    - field: name
+                      caseInsensitive: true
+                      op: matches
+                      not: true
+                      value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+        vars:
+          nRows:
+            lenOf: rows
+          hasRows:
+            coalesceVars:
+              - nRows
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 1
+                then: '1'
+                else: ''
+        emit:
+          titleTemplate: ''
+          allowEmptyTitle: true
+          headingTemplate: Open Positions
+          metaLine:
+            - template: Showing {_returned} of {_total} open roles.
+          sections:
+            - arrayPath: rows
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: title
+              failIfEmptyRows: true
+              collectLinkVars:
+                - url
+              itemVars:
+                tT:
+                  paths:
+                    - title
+                  caseInsensitive: true
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 240
+                    - op: when
+                      else: ''
+                      when:
+                        all:
+                          - op: matches
+                            not: true
+                            value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                          - op: matches
+                            not: true
+                            value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+                tN:
+                  paths:
+                    - name
+                  caseInsensitive: true
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 240
+                    - op: when
+                      else: ''
+                      when:
+                        all:
+                          - op: matches
+                            not: true
+                            value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                          - op: matches
+                            not: true
+                            value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+                title:
+                  coalesceVars:
+                    - tT
+                    - tN
+                coObj:
+                  paths:
+                    - hiringOrganization.name
+                  caseInsensitive: true
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                    - op: when
+                      else: ''
+                      when:
+                        all:
+                          - op: matches
+                            not: true
+                            value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                          - op: matches
+                            not: true
+                            value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+                coStr:
+                  paths:
+                    - hiringOrganization
+                  caseInsensitive: true
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                    - op: when
+                      else: ''
+                      when:
+                        all:
+                          - op: matches
+                            not: true
+                            value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                          - op: matches
+                            not: true
+                            value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+                company:
+                  coalesceVars:
+                    - coObj
+                    - coStr
+                locs:
+                  paths:
+                    - jobLocation
+                  caseInsensitive: true
+                  each:
+                    coalesceVars:
+                      - lStr
+                      - lAddr
+                      - lSelf
+                      - lName
+                  eachVars:
+                    lStr:
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: plainField
+                          maxChars: 120
+                    hasAddr:
+                      lenOf: address
+                      caseInsensitive: true
+                      pathTypes:
+                        - object
+                    a1:
+                      paths:
+                        - address.addressLocality
+                      caseInsensitive: true
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                    s1:
+                      paths:
+                        - addressLocality
+                      caseInsensitive: true
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                    a2:
+                      paths:
+                        - address.addressRegion
+                      caseInsensitive: true
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                    s2:
+                      paths:
+                        - addressRegion
+                      caseInsensitive: true
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                    a3:
+                      paths:
+                        - address.addressCountry
+                      caseInsensitive: true
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                    s3:
+                      paths:
+                        - addressCountry
+                      caseInsensitive: true
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                    lAddr:
+                      template: ''
+                      steps:
+                        - op: joinNonEmpty
+                          values:
+                            - '{a1}'
+                            - '{a2}'
+                            - '{a3}'
+                          sep: ', '
+                    lSelf:
+                      template: ''
+                      steps:
+                        - op: when
+                          when:
+                            var: hasAddr
+                            op: matches
+                            not: true
+                            value: .
+                          then: '-'
+                          else: ''
+                        - op: when
+                          when:
+                            op: matches
+                            value: .
+                          then: '{lSelfJ}'
+                          else: ''
+                    lSelfJ:
+                      template: ''
+                      steps:
+                        - op: joinNonEmpty
+                          values:
+                            - '{s1}'
+                            - '{s2}'
+                            - '{s3}'
+                          sep: ', '
+                    lName:
+                      paths:
+                        - name
+                      caseInsensitive: true
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 120
+                  dedupe: {}
+                  join: '; '
+                empArr:
+                  paths:
+                    - employmentType
+                  caseInsensitive: true
+                  pathTypes:
+                    - array
+                  each:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 40
+                  join: ', '
+                empStr:
+                  paths:
+                    - employmentType
+                  caseInsensitive: true
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                emp:
+                  coalesceVars:
+                    - empArr
+                    - empStr
+                url:
+                  paths:
+                    - url
+                  caseInsensitive: true
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 500
+                    - op: regex
+                      mode: match
+                      pattern: ^(?:https://|/)
+                    - op: resolveUrl
+                      mode: encode
+                tC:
+                  coalesceVars:
+                    - title
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                  markdownFormatted: true
+                tLink:
+                  template: '[{tC}]({url})'
+                  whenVars:
+                    - url
+                  markdownFormatted: true
+                role:
+                  coalesceVars:
+                    - tLink
+                    - tC
+                companyC:
+                  coalesceVars:
+                    - company
+                  steps:
+                    - op: plainField
+                      maxChars: 100
+                  markdownFormatted: true
+                locsC:
+                  coalesceVars:
+                    - locs
+                  steps:
+                    - op: plainField
+                      maxChars: 100
+                  markdownFormatted: true
+                empC:
+                  coalesceVars:
+                    - emp
+                  steps:
+                    - op: plainField
+                      maxChars: 60
+                  markdownFormatted: true
+              columns:
+                - header: Role
+                  template: '{role}'
+                  keepLink: true
+                - header: Company / Org
+                  template: '{companyC}'
+                - header: Location
+                  template: '{locsC}'
+                - header: Type
+                  template: '{empC}'
+                - header: Posted
+                  template: '-'
+              recordFields:
+                title: '{title}'
+                company: '{company}'
+                location: '{locs}'
+                employmentType: '{emp}'
+                url: '{url}'
+          pagination:
+            totalFromCollection: true
+            pageSize: 25
+            cursorMode: offset
+        fallback:
+          defaults: {}
+          guard:
+            requireVars:
+              - notSpa
+            fallbackUnlessVars:
+              - hasRows
+          source:
+            kind: html
+            html:
+              selectAll:
+                cards:
+                  css: .job-list-item, .vacancy-item, .job-opening, li.job, tr.jobRow
+                  maxItems: 50
+                  keepEmpty: true
+                  fields:
+                    a:
+                      cssText:
+                        - a
+                    href:
+                      cssAttr:
+                        selector: a
+                        attr: href
+                    lo:
+                      cssText:
+                        - .location, .job-location
+          collections:
+            rows:
+              arrayPath: cards
+              filter:
+                any:
+                  - all:
+                      - field: a
+                        op: matches
+                        value: \S
+                      - field: a
+                        op: matches
+                        not: true
+                        value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                      - field: a
+                        op: matches
+                        not: true
+                        value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+          vars:
+            nRows:
+              lenOf: rows
+            hasRows:
+              coalesceVars:
+                - nRows
+              steps:
+                - op: when
+                  when:
+                    op: gte
+                    num: 1
+                  then: '1'
+                  else: ''
+          emit:
+            titleTemplate: ''
+            allowEmptyTitle: true
+            headingTemplate: Open Positions
+            metaLine:
+              - template: Showing {_returned} of {_total} open roles.
+            sections:
+              - arrayPath: rows
+                limit: 25
+                limitAfterRequire: true
+                requireItemVar: title
+                failIfEmptyRows: true
+                collectLinkVars:
+                  - url
+                itemVars:
+                  tA:
+                    paths:
+                      - a
+                    steps:
+                      - op: stripTags
+                      - op: plainField
+                        maxChars: 240
+                      - op: when
+                        else: ''
+                        when:
+                          all:
+                            - op: matches
+                              not: true
+                              value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                            - op: matches
+                              not: true
+                              value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+                  title:
+                    coalesceVars:
+                      - tA
+                  url:
+                    paths:
+                      - href
+                    steps:
+                      - op: regex
+                        mode: match
+                        pattern: ^(?:https://|/)
+                      - op: resolveUrl
+                        mode: encode
+                  locs:
+                    paths:
+                      - lo
+                    steps:
+                      - op: plainField
+                        maxChars: 100
+                  tC:
+                    coalesceVars:
+                      - title
+                    steps:
+                      - op: plainField
+                        maxChars: 140
+                    markdownFormatted: true
+                  tLink:
+                    template: '[{tC}]({url})'
+                    whenVars:
+                      - url
+                    markdownFormatted: true
+                  role:
+                    coalesceVars:
+                      - tLink
+                      - tC
+                  locsC:
+                    coalesceVars:
+                      - locs
+                    steps:
+                      - op: plainField
+                        maxChars: 100
+                    markdownFormatted: true
+                columns:
+                  - header: Role
+                    template: '{role}'
+                    keepLink: true
+                  - header: Company / Org
+                    template: '-'
+                  - header: Location
+                    template: '{locsC}'
+                  - header: Type
+                    template: '-'
+                  - header: Posted
+                    template: '-'
+                recordFields:
+                  title: '{title}'
+                  location: '{locs}'
+                  url: '{url}'
+            pagination:
+              totalFromCollection: true
+              pageSize: 25
+              cursorMode: offset
+          fallback:
+            guard:
+              requireVars:
+                - notSpa
+                - title
+                - desc
+            source:
+              kind: html
+              html:
+                selectAll:
+                  d1:
+                    css: .job-description, [itemprop="description"], main
+                    maxItems: 1
+                    keepEmpty: true
+                    fields:
+                      b:
+                        cssRichText:
+                          maxChars: 14000
+            vars:
+              t1:
+                cssText:
+                  - h1
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 240
+                  - op: when
+                    else: ''
+                    when:
+                      all:
+                        - op: matches
+                          not: true
+                          value: '(?i)^\s*(?:loading\.{0,3}|please wait\.{0,3}|redirecting\.{0,3}|just a moment\.{0,3}|home|welcome|index|untitled|application error|organization portal disabled|log ?in|sign in|join our team|apply(?: now)?|roles?|positions?) ?[:.!]*\s*$'
+                        - op: matches
+                          not: true
+                          value: '(?i)^\s*(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results| ?[-|] ?basic search)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions) ?[:.!]*\s*$'
+              title:
+                coalesceVars:
+                  - t1
+              b1:
+                paths:
+                  - d1.0.b
+                markdownFormatted: true
+                steps:
+                  - op: when
+                    when:
+                      op: lenGte
+                      num: 40
+                    else: ''
+              desc:
+                coalesceVars:
+                  - b1
+                markdownFormatted: true
+              heading:
+                coalesceVars:
+                  - title
+              link:
+                coalesceVars:
+                  - pageUrl
+              bUrl:
+                template: '- **URL**: {link}'
+                whenVars:
+                  - link
+              bullets:
+                template: '-'
+                markdownFormatted: true
+                steps:
+                  - op: joinNonEmpty
+                    values:
+                      - '{bUrl}'
+                    sep: "\n"
+              bDesc:
+                template: |-
+                  ## Description
+
+                  {desc}
+                whenVars:
+                  - desc
+                markdownFormatted: true
+              body:
+                template: '-'
+                markdownFormatted: true
+                steps:
+                  - op: joinNonEmpty
+                    values:
+                      - '# {heading}'
+                      - '{bullets}'
+                      - '{bDesc}'
+                    sep: "\n\n"
+            emit:
+              titleTemplate: '{heading}'
+              bodyVar: body
+              recordFields:
+                title: '{title}'
+                url: '{link}'
+              linkTemplates:
+                - '{link}'
+              pagination:
+                defaultTotal: 1

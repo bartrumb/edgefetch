@@ -1,0 +1,12 @@
+{
+  "adapterId": "libraries-io",
+  "mode": "twin",
+  "inputUrl": "https://libraries.io/pypi/torch-nightly",
+  "expectedFetchUrl": "https://libraries.io/api/pypi/torch-nightly",
+  "mockPayload": "{\"name\":\"torch-nightly\",\"platform\":\"Pypi\",\"description\":\"Nightly builds.\",\"normalized_licenses\":[\"BSD-3-Clause\",\"Apache-2.0\"],\"versions\":[{\"number\":\"2.6.0.dev20261101\"},{\"number\":\"2.6.0.dev20261130\"},{\"number\":\"2.6.0rc1\"},{\"number\":\"2.6.0-rc.1\"}],\"latest_release_published_at\":\"2026-11-30\",\"stars\":0,\"dependents_count\":3}",
+  "expectTitleIncludes": "torch-nightly 2.6.0rc1 (Pypi)",
+  "expectMarkdownIncludes": [
+    "**Latest Stable**: `2.6.0rc1`",
+    "BSD-3-Clause, Apache-2.0"
+  ]
+}

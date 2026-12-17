@@ -1,0 +1,13 @@
+{
+  "adapterId": "epa-envirofacts-echo",
+  "mode": "twin",
+  "inputUrl": "https://enviro.epa.gov/enviro/efservice/frs_program_facility/state_code/VA/rows/0:2/JSON",
+  "expectedFetchUrl": "https://enviro.epa.gov/enviro/efservice/frs_program_facility/state_code/VA/rows/0:2/JSON",
+  "mockPayload": "[{\"registry_id\":\"110000350174\",\"name\":\"ALEXANDRIA RENEW ENTERPRISES\",\"street_address\":\"1800 LIMERICK ST\",\"city\":\"ALEXANDRIA\",\"state\":\"VA\",\"zip\":\"22314\",\"latitude83\":38.7985,\"longitude83\":-77.0612}]",
+  "expectTitleIncludes": "EPA Envirofacts",
+  "expectMarkdownIncludes": [
+    "110000350174",
+    "ALEXANDRIA RENEW ENTERPRISES"
+  ],
+  "negativeCases": []
+}

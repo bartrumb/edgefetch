@@ -1,0 +1,18 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/committee/house/hsag00?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/committee/house/hsag00?format=json",
+  "mockPayload": "{\"committee\": {\"systemCode\": \"hsag00\", \"name\": \"Agriculture Committee\", \"chamber\": \"House\", \"committeeTypeCode\": \"Standing\"}}",
+  "expectTitleIncludes": "Agriculture Committee",
+  "expectMarkdownIncludes": [
+    "**System Code**: `hsag00`",
+    "**Type**: Standing"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "committee-no-name",
+      "payload": "{\"committee\": {\"chamber\": \"House\"}}"
+    }
+  ]
+}

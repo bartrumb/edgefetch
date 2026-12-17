@@ -1,0 +1,13 @@
+{
+  "adapterId": "smithsonian-open-access",
+  "mode": "twin",
+  "inputUrl": "https://api.si.edu/openaccess/api/v1.0/content/edanmdm:nasm_A19700102000",
+  "expectedFetchUrl": "https://api.si.edu/openaccess/api/v1.0/content/edanmdm:nasm_A19700102000",
+  "mockPayload": "{\"status\":200,\"responseCode\":1,\"response\":{\"id\":\"edanmdm-nasm_A19700102000\",\"title\":\"Command Module, Apollo 11\",\"unitCode\":\"NASM\",\"type\":\"edanmdm\",\"url\":\"edanmdm:nasm_A19700102000\",\"content\":{\"descriptiveNonRepeating\":{\"data_source\":\"National Air and Space Museum\",\"record_link\":\"https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000\"},\"freetext\":{\"date\":[{\"content\":\"1969\"}]}}}}",
+  "expectTitleIncludes": "Command Module, Apollo 11",
+  "expectMarkdownIncludes": [
+    "National Air and Space Museum",
+    "1969"
+  ],
+  "negativeCases": []
+}

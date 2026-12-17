@@ -1,0 +1,12 @@
+{
+  "adapterId": "healthcare-gov-marketplace",
+  "mode": "twin",
+  "inputUrl": "https://marketplace.api.healthcare.gov/api/v1/plans/11512NC0100020",
+  "expectedFetchUrl": "https://marketplace.api.healthcare.gov/api/v1/plans/11512NC0100020",
+  "mockPayload": "{\"plan\":{\"id\":\"11512NC0100020\",\"name\":\"Blue Advantage Silver 3500\",\"metal_level\":\"Silver\",\"type\":\"EPO\",\"premium\":412.5,\"issuer\":{\"name\":\"Blue Cross NC\"}}}",
+  "expectTitleIncludes": "Blue Advantage Silver 3500",
+  "expectMarkdownIncludes": [
+    "**Plan ID**",
+    "$412.5"
+  ]
+}

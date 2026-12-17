@@ -1,0 +1,12 @@
+{
+  "adapterId": "fcc-uls",
+  "mode": "twin",
+  "inputUrl": "https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=5",
+  "expectedFetchUrl": "https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=5",
+  "mockPayload": "[{\"u_call_sign\":\"WQAB123\",\"u_license_name\":\"COUNTY OF EXAMPLE\",\"u_frns\":\"0001234567\",\"u_application_status\":\"Active\",\"u_location_city\":\"SPRINGFIELD\",\"u_location_state\":\"IL\",\"u_status_date\":\"2025-03-01T00:00:00.000\"},{\"u_call_sign\":\"KA1234\",\"u_license_name\":\"Example Utility | Co\",\"u_frns\":\"0007654321\",\"u_application_status\":\"Expired\",\"u_location_state\":\"OH\",\"u_status_date\":\"2026-01-15T00:00:00.000\"},{\"u_license_name\":\"Only Licensee Name\",\"u_location_city\":\"DAYTON\"},{\"u_application_status\":\"Pending\",\"u_status_date\":\"2026-02-01T00:00:00.000\"},{\"u_call_sign\":\"WXYZ999\",\"u_license_name\":\"Third Licensee\",\"u_application_status\":\"Active\",\"u_status_date\":\"2024-12-31T00:00:00.000\"}]",
+  "expectTitleIncludes": "FCC ULS Licensing Records",
+  "expectMarkdownIncludes": [
+    "WQAB123",
+    "SPRINGFIELD, IL"
+  ]
+}

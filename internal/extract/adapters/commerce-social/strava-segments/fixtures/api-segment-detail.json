@@ -1,0 +1,24 @@
+{
+  "adapterId": "strava-segments",
+  "mode": "twin",
+  "inputUrl": "https://www.strava.com/api/v3/segments/229781",
+  "expectedFetchUrl": "https://www.strava.com/api/v3/segments/229781",
+  "mockPayload": "{\"id\":229781,\"name\":\"Hawk Hill\",\"activity_type\":\"Ride\",\"distance\":2684.8,\"average_grade\":5.7,\"maximum_grade\":14.2,\"total_elevation_gain\":152.8,\"climb_category\":4,\"city\":\"Mill Valley\",\"state\":\"CA\",\"country\":\"United States\",\"effort_count\":342100,\"athlete_count\":64120,\"created_at\":\"2008-09-21T20:29:41Z\"}",
+  "expectTitleIncludes": "Hawk Hill",
+  "expectMarkdownIncludes": [
+    "2.68 km (2685 m)",
+    "5.7%",
+    "Mill Valley, CA, United States",
+    "342100 efforts by 64120 athletes"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "message-number-presence-rejected",
+      "payload": "{\"messageNumber\":0,\"name\":\"Hawk Hill\"}"
+    },
+    {
+      "name": "generic-strava-title",
+      "payload": "{\"id\":1,\"name\":\"Strava\"}"
+    }
+  ]
+}

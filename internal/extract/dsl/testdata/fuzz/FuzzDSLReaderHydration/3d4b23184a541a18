@@ -1,0 +1,2 @@
+go test fuzz v1
+string("window.__INITIAL_STATE__=\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f\f0")

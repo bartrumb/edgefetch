@@ -51,20 +51,27 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.x'
+          check-latest: true
           cache: true
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: hub/package-lock.json
 
       - name: Run Go vet, staticcheck & race test suite
+        env:  # identical to ci.yml's
+          SINGLE_THREADED_TESTS: '^Test(DSLV2Batch[0-9]+|Batch[0-9]+DSLV2|AllPureDataRoutesV1ToV2ByteIdentical$|ReplyStaysUnderTheInlineCap$)'
         run: |
           go vet ./...
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
           "$(go env GOPATH)/bin/staticcheck" ./...
-          go test -race ./...
+          go test -race -timeout 30m -skip "$SINGLE_THREADED_TESTS" ./...
+          # These comparisons start no goroutines, so -race cannot find anything in them; it only made them ten times slower.
+          set -o pipefail
+          go test -v -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./... | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
+          test "$(grep -c '^--- PASS: ' single-threaded.log)" -ge 39
 
       - name: Run Hub adapter check, unit/E2E tests, type-check & deploy dry-run
         working-directory: hub

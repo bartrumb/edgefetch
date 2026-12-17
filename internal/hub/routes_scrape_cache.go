@@ -110,7 +110,7 @@ func (h *RouteHandler) shouldUseSpaFallback(req ScrapeRequest, res crawl.Result,
 	if c4 == "" && fc == "" {
 		return "", false
 	}
-	if res.BlockedReason != "" || res.Outcome == classify.OutcomeChallenge || res.Outcome == classify.OutcomeStop ||
+	if res.BlockedReason != "" || res.Outcome == classify.OutcomeChallenge || res.Outcome == classify.OutcomeStop || res.Outcome == classify.OutcomeRateLimited ||
 		strings.Contains(string(res.Outcome), "robots") || res.Status >= 400 {
 		return "", false
 	}

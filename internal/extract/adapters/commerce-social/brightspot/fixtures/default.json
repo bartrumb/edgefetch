@@ -2,10 +2,10 @@
   "adapterId": "brightspot",
   "mode": "html",
   "inputUrl": "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides",
-  "mockPayload": "<!doctype html><html><head><title>Los Angeles neighborhood city guides</title><meta property=\"og:title\" content=\"Los Angeles neighborhood city guides\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Los Angeles neighborhood city guides\",\"author\":{\"name\":\"Christopher Reynolds\"},\"datePublished\":\"2023-10-19T12:00:00Z\",\"articleBody\":\"Explore walkable neighborhoods across Los Angeles from Silver Lake to Venice.\"}</script></head><body><h1 class=\"Page-headline\">Los Angeles neighborhood city guides</h1><div class=\"RichTextArticleBody\"><p>Explore walkable neighborhoods across Los Angeles from Silver Lake to Venice.</p></div></body></html>",
+  "mockPayload": "<!doctype html><html><head><title>Los Angeles neighborhood city guides</title><meta property=\"og:title\" content=\"Los Angeles neighborhood city guides\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Los Angeles neighborhood city guides\",\"author\":{\"name\":\"Author One\"},\"datePublished\":\"2023-10-19T12:00:00Z\",\"articleBody\":\"Explore walkable neighborhoods across Los Angeles from Silver Lake to Venice.\"}</script></head><body><h1 class=\"Page-headline\">Los Angeles neighborhood city guides</h1><div class=\"RichTextArticleBody\"><p>Explore walkable neighborhoods across Los Angeles from Silver Lake to Venice.</p></div></body></html>",
   "expectTitleIncludes": "Los Angeles neighborhood city guides",
   "expectMarkdownIncludes": [
-    "Christopher Reynolds",
+    "Author One",
     "Explore walkable neighborhoods across Los Angeles"
   ],
   "negativeCases": [

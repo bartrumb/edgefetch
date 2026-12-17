@@ -5,7 +5,7 @@ Opt-in page-key adapter for Ecwid /api/v3/{storeId}/products JSON twins with cle
 
 - **ID:** `ecwid`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `app.ecwid.com`, `www.ecwid.com`
@@ -18,13 +18,15 @@ Opt-in page-key adapter for Ecwid /api/v3/{storeId}/products JSON twins with cle
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ecwid#twin-0` | hosts: `app.ecwid.com`, `/api/v3/{storeId}/products` | `legacy/ecwid_v3_json` ([FormatEcwidV3JSON](../../../../catalog/wave2b_commerce.go#L385-L669)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[1] lacks live fixture). |
-| `twin` | `ecwid#twin-1` | hosts: `app.ecwid.com`, `/api/v3/{storeId}/products/{productId}` | `legacy/ecwid_v3_json` ([FormatEcwidV3JSON](../../../../catalog/wave2b_commerce.go#L385-L669)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[1] lacks live fixture). |
-| `html` | `ecwid` | `*` | `legacy/ecwid_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Ecwid storefront HTML engine parsing xProductBrowser and SSR microdata. |
+| `twin` | `ecwid#twin-0` | hosts: `app.ecwid.com`, `/api/v3/{storeId}/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ecwid#twin-1` | hosts: `app.ecwid.com`, `/api/v3/{storeId}/products/{productId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `ecwid` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-image-objects.json`](./fixtures/product-page-image-objects.json)
+- [`fixtures/product.json`](./fixtures/product.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ecwid

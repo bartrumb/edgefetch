@@ -1,3 +1,4 @@
+import { resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -5,15 +6,15 @@ import { readAdapterFixture } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { handleAdminRoute } from '../src/admin';
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
+import { hasHtmlSiteAdapterForHost, resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { discoverMcps, resetMcpRegistryCacheForTests } from '../src/mcp-registry';
 import { buildMaskedAuthSummary, createMemoryMcpVaultStore, sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
 import { RequestTracer } from '../src/otel';
-import { resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
@@ -94,10 +95,10 @@ function loadWave2dDevFixture(slug: string): AdapterFixture {
 }
 
 test('Wave 2D Group A: All 14 Developer Ecosystem adapter IDs registered in manifests and telemetry allowlists', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2D_DEV_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Group A manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,
@@ -119,10 +120,25 @@ test('Wave 2D Group A: All 14 Developer Ecosystem adapter IDs registered in mani
 });
 
 test('Wave 2D Group A: Routing rules, Snapcraft header, AUR pacing, docs.rs/glama/cocoapods exclusions & trustTier flags', () => {
-  // #169 deps-dev scoped npm
-  const depsScoped = resolveSiteExtractorTwin('https://deps.dev/npm/@babel/core');
-  assert.equal(depsScoped?.id, 'deps-dev');
-  assert.equal(depsScoped?.fetchUrl, 'https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore');
+  // #169 deps-dev, #170 libraries-io, and jsr-io scoped npm URL encoding parity (raw @scope and %40scope)
+  for (const u of ['https://deps.dev/npm/@babel/core', 'https://deps.dev/npm/%40babel/core']) {
+    const depsScoped = resolveSiteExtractorTwin(u);
+    assert.equal(depsScoped?.id, 'deps-dev');
+    assert.equal(depsScoped?.fetchUrl, 'https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore');
+  }
+  for (const u of ['https://libraries.io/npm/@babel/core', 'https://libraries.io/npm/%40babel/core']) {
+    const libScoped = resolveSiteExtractorTwin(u);
+    assert.equal(libScoped?.id, 'libraries-io');
+    assert.equal(libScoped?.fetchUrl, 'https://libraries.io/api/npm/%40babel%2Fcore');
+  }
+  const jsrMd =
+    'Skip to main content [Packages](/p)\n# @std/path\nPublished 1.0.0\n[Overview](/o) [Docs](/d)\nReal docs';
+  for (const u of ['https://jsr.io/@std/path', 'https://jsr.io/%40std/path']) {
+    assert.equal(hasHtmlSiteAdapterForHost(u), true);
+    const jsrOut = postExtractHtml('', u, jsrMd);
+    assert.equal(jsrOut?.extractorId, 'jsr-io');
+    assert.match(jsrOut?.markdown ?? '', /Real docs/);
+  }
 
   // #171 docs-rs never routes /json (zstd)
   assert.equal(resolveSiteExtractorTwin('https://docs.rs/crate/serde/latest/json'), null);

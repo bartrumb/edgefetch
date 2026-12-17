@@ -1,0 +1,20 @@
+{
+  "adapterId": "fed-h15-datadownload",
+  "mode": "html",
+  "inputUrl": "https://www.federalreserve.gov/releases/h15/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Federal Reserve Board - H.15 - Selected Interest Rates (Daily)</title></head><body><main><h1>Selected Interest Rates (Daily) - H.15</h1><p>Daily interest rate observations published by the Board of Governors of the Federal Reserve System.</p><table id=\"h15table\"><thead><tr><th>Instruments</th><th>2026-11-18</th><th>2026-11-19</th><th>2026-11-20</th></tr></thead><tbody><tr><td>Federal funds (effective)</td><td>4.58</td><td>4.58</td><td>4.57</td></tr><tr><td>Treasury constant maturities - 10-year</td><td>4.41</td><td>4.39</td><td>4.42</td></tr></tbody></table><p><a href=\"/datadownload/Choose.aspx?rel=H15\">Build H.15 Data Download Package</a></p></main></body></html>",
+  "expectTitleIncludes": "Selected Interest Rates (Daily) - H.15",
+  "expectMarkdownIncludes": [
+    "Selected Interest Rates",
+    "Federal funds (effective)",
+    "4.58",
+    "Choose.aspx?rel=H15"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found | Federal Reserve Board</title></head><body><h1>Page Not Found</h1></body></html>"
+    }
+  ]
+}

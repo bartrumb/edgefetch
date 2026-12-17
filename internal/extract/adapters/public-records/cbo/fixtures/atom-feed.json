@@ -1,0 +1,12 @@
+{
+  "adapterId": "cbo",
+  "mode": "twin",
+  "inputUrl": "https://www.cbo.gov/publications/all/atom.xml",
+  "expectedFetchUrl": "https://www.cbo.gov/publications/all/atom.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><title>CBO Cost Estimates</title><link rel=\"self\" href=\"https://www.cbo.gov/publications/all/atom.xml\"/><updated>2026-11-25T14:00:00Z</updated><entry><title>Cost Estimate for S. 2210, Rural Broadband Act</title><link rel=\"alternate\" href=\"https://www.cbo.gov/publication/62905\"/><updated>2026-11-24T10:00:00Z</updated><summary>CBO estimates that enacting S. 2210 would cost $310 million over the 2027-2031 period, assuming appropriation of the necessary amounts, and would not affect direct spending or revenues in any year of that window.</summary></entry><entry><title>Monthly Budget Review: November 2026</title><link href=\"https://www.cbo.gov/publication/62906\"/><published>2026-11-09T08:00:00Z</published><summary>The federal deficit was $173 billion in October.</summary></entry><entry><summary>An entry with neither a title nor a link.</summary></entry></feed>",
+  "expectTitleIncludes": "CBO Cost Estimates",
+  "expectMarkdownIncludes": [
+    "Feed Items",
+    "62905"
+  ]
+}

@@ -1,0 +1,81 @@
+[
+  {
+    "name": "negative index and map wildcard",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "name": { "paths": ["*.data.name", "items[-1].title", "items.-1.title"] } },
+      "emit": { "titleTemplate": "{name}" }
+    }
+  },
+  {
+    "name": "two fan-outs in a var path",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "v": { "paths": ["a[*].b[*].c"], "join": ", " } },
+      "emit": { "titleTemplate": "{v}" }
+    }
+  },
+  {
+    "name": "fan-out in a typed array record and a column",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": { "scores": { "type": "array", "path": "scores[*].cvss.baseScore" } },
+        "sections": [{ "arrayPath": "rows", "columns": [{ "header": "V", "paths": ["branches[*].version"] }] }]
+      }
+    }
+  },
+  {
+    "name": "three fan-outs in a var path",
+    "valid": false,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "v": { "paths": ["a[*].b[*].c[*].d"] } },
+      "emit": { "titleTemplate": "{v}" }
+    }
+  },
+  {
+    "name": "chained fan-out in lenOf",
+    "valid": false,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "lenOf": "grid[*][*]" } },
+      "emit": { "titleTemplate": "{n}" }
+    }
+  },
+  {
+    "name": "three fan-outs in a typed record path",
+    "valid": false,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": { "x": { "type": "array", "path": "a[*].b[*].c[*]" } }
+      }
+    }
+  },
+  {
+    "name": "three fan-outs in a column path",
+    "valid": false,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [{ "arrayPath": "rows", "columns": [{ "header": "V", "paths": ["a[*].b[*].c[*]"] }] }]
+      }
+    }
+  },
+  {
+    "name": "chained fan-out in a collection arrayPath",
+    "valid": false,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "rows": { "arrayPath": "data[*][*]" } },
+      "emit": { "titleTemplate": "T", "sections": [{ "arrayPath": "rows", "columns": [{ "header": "V", "paths": ["v"] }] }] }
+    }
+  }
+]

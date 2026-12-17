@@ -1,0 +1,11 @@
+{
+  "adapterId": "helpscout-docs",
+  "mode": "html",
+  "inputUrl": "https://lumo.helpscoutdocs.com/collection/12-getting-started",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Getting started - Lumo Docs</title></head><body><section id=\"main-content\"><h1>Getting started</h1><ul class=\"articleList\"><li><a href=\"/article/21-install\">Install Lumo</a></li><li><a href=\"/article/22-first-run\">First run</a></li></ul></section></body></html>",
+  "expectTitleIncludes": "Getting started",
+  "expectMarkdownIncludes": [
+    "Install Lumo",
+    "First run"
+  ]
+}

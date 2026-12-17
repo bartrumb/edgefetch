@@ -1,0 +1,132 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "20V Brushless Cordless, 1/2 in. Drill/Driver - Tool Only",
+      "description": "Built with a high-performance brushless motor, this HERCULES® 20V Brushless Cordless, 1/2 in. Variable-Speed Drill/Driver delivers 80% more power* at 1200 in-lbs of max. torque to drill through demanding jobs. You can drill up to 350 holes on a single charge.** The 2-speed transmission and 14 clutch settings allow the user to match drilling speed and power to the application for accuracy and precision in all materials. An all-metal JACOBS 1/2 in. ratcheting chuck provides a tight grip on your bits so you won't have to stop and adjust in the middle of your work. With all-metal gear construction, this tool is heavy duty and ready to withstand tough conditions on the jobsite. Feel the comfort and reduced fatigue of the well-balanced tool with textured overmold grip that makes all-day jobs easier.",
+      "markdown": "# 20V Brushless Cordless, 1/2 in. Drill/Driver - Tool Only\n\n- **Brand**: HERCULES\n- **SKU**: `59420`\n- **Price**: 69.99 USD\n- **Availability**: InStock\n- **Dimensions**: weight: 3.26 lb.\n\nBuilt with a high-performance brushless motor, this HERCULES® 20V Brushless Cordless, 1/2 in. Variable-Speed Drill/Driver delivers 80% more power* at 1200 in-lbs of max. torque to drill through demanding jobs. You can drill up to 350 holes on a single charge.** The 2-speed transmission and 14 clutch settings allow the user to match drilling speed and power to the application for accuracy and precision in all materials. An all-metal JACOBS 1/2 in. ratcheting chuck provides a tight grip on your bits so you won't have to stop and adjust in the middle of your work. With all-metal gear construction, this tool is heavy duty and ready to withstand tough conditions on the jobsite. Feel the comfort and reduced fatigue of the well-balanced tool with textured overmold grip that makes all-day jobs easier.\n\n## Technical Specifications\n\n| Specification | Value |\n| --- | --- |\n| SKU(s) | 59420 |\n| Brand | HERCULES |\n| Model | HCB91B |\n| Bulb Type | LED |\n| Accessories Included | Belt clip, side handle, bit holder |\n| Battery Type | Lithium-ion |\n| Battery Voltage | 20 |\n| Battery Included | No |\n| Chuck Size | 1/2 in. |\n| Speed (Max.) | 550/2000 RPM |\n| Maximum Torque | 1200 in-lbs |\n| Motor Type | Brushless |\n| Product Length | 7.18 in. |\n| Product Weight | 3.26 lb. |\n| Shipping Weight | 5.06 lb. |",
+      "links": [
+        "https://www.harborfreight.com/20v-brushless-cordless-12-in-drilldriver-tool-only-59420.html"
+      ],
+      "records": [
+        {
+          "availability": "InStock",
+          "brand": "HERCULES",
+          "currency": "USD",
+          "dimensions": "weight: 3.26 lb.",
+          "name": "20V Brushless Cordless, 1/2 in. Drill/Driver - Tool Only",
+          "price": "69.99",
+          "sku": "59420",
+          "source": "hardware-farm-specs",
+          "type": "product",
+          "url": "https://www.harborfreight.com/20v-brushless-cordless-12-in-drilldriver-tool-only-59420.html"
+        },
+        {
+          "name": "SKU(s)",
+          "type": "spec",
+          "value": "59420"
+        },
+        {
+          "name": "Brand",
+          "type": "spec",
+          "value": "HERCULES"
+        },
+        {
+          "name": "Model",
+          "type": "spec",
+          "value": "HCB91B"
+        },
+        {
+          "name": "Bulb Type",
+          "type": "spec",
+          "value": "LED"
+        },
+        {
+          "name": "Accessories Included",
+          "type": "spec",
+          "value": "Belt clip, side handle, bit holder"
+        },
+        {
+          "name": "Battery Type",
+          "type": "spec",
+          "value": "Lithium-ion"
+        },
+        {
+          "name": "Battery Voltage",
+          "type": "spec",
+          "value": "20"
+        },
+        {
+          "name": "Battery Included",
+          "type": "spec",
+          "value": "No"
+        },
+        {
+          "name": "Chuck Size",
+          "type": "spec",
+          "value": "1/2 in."
+        },
+        {
+          "name": "Speed (Max.)",
+          "type": "spec",
+          "value": "550/2000 RPM"
+        },
+        {
+          "name": "Maximum Torque",
+          "type": "spec",
+          "value": "1200 in-lbs"
+        },
+        {
+          "name": "Motor Type",
+          "type": "spec",
+          "value": "Brushless"
+        },
+        {
+          "name": "Product Length",
+          "type": "spec",
+          "value": "7.18 in."
+        },
+        {
+          "name": "Product Weight",
+          "type": "spec",
+          "value": "3.26 lb."
+        },
+        {
+          "name": "Shipping Weight",
+          "type": "spec",
+          "value": "5.06 lb."
+        }
+      ],
+      "total": 16,
+      "returned": 16,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:apollo-client-redirect-shell",
+    "ok": false
+  }
+]

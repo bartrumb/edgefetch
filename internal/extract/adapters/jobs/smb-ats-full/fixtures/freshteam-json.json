@@ -1,0 +1,24 @@
+{
+  "adapterId": "smb-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://examplecorp.freshteam.com/api/job_postings",
+  "expectedFetchUrl": "https://examplecorp.freshteam.com/api/job_postings",
+  "mockPayload": "[{\"id\":11,\"title\":\"Customer Success Lead\",\"department\":\"Support\",\"location\":\"Chennai\",\"employment_type\":\"Full Time\",\"posted_at\":\"2026-11-01T05:00:00Z\",\"url\":\"https://examplecorp.freshteam.com/jobs/abc/customer-success-lead\"},{\"id\":12,\"title\":\"QA Engineer | Automation\",\"company\":\"Example Corp\",\"city\":\"Pune\",\"created_at\":\"November 3, 2026\",\"apply_url\":\"/jobs/def/qa-engineer\"},{\"id\":13,\"title\":\"Jobs\"}]",
+  "expectTitleIncludes": "SMB ATS Open Roles",
+  "expectMarkdownIncludes": [
+    "Customer Success Lead",
+    "QA Engineer"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ]
+}

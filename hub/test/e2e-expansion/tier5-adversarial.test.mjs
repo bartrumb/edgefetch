@@ -513,8 +513,11 @@ describe('Tier 5 — Iteration 2 Adversarial Hardening (R2-TS-1..R2-TS-8 & R2-GO
 
     // Case B: retry HTML fails with 503 no_agents (agent disconnects after first reply)
     await withFreshHub({ router: createOutboundRouter() }, async (h) => {
+      let replied = false;
       const conn = await h.connectMockAgent({
         onDispatch: async (_msg, helpers) => {
+          if (replied) return;
+          replied = true;
           const req0 = helpers.call.requests?.[0] ?? {};
           await helpers.sendReply({
             results: [
@@ -2727,7 +2730,7 @@ describe('Tier 5 — Iteration 4 Adversarial Hardening (R4-TS-1..R4-TS-4 & R4-GO
     assert.equal(xfQuoteRes.status, 200);
     const xfQuoteMd = xfQuoteRes.body.markdown ?? '';
     assert.ok(!hasUnescapedEvilLink(xfQuoteMd), `xenforo quoteTitle leaked clickable link: ${xfQuoteMd}`);
-    assert.ok(xfQuoteMd.includes('> **\\[QuotePhish\\]') && !xfQuoteMd.includes('\\\\['));
+    assert.ok(xfQuoteMd.includes('> \\[QuotePhish\\]') && !xfQuoteMd.includes('\\\\['));
 
     // R9-GO-3: giant-liv-bikes <main> p fallback and nfpa plain-text toBodyMD leading # heading escaping
     const giantR9Url = 'https://www.giant-bicycles.com/us/defy-r9-test';

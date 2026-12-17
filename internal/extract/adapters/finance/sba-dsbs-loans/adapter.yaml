@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: SBA DSBS & 7(a)/504 Loans (#300)
 id: sba-dsbs-loans
-name: "SBA DSBS & 7(a)/504 Loan Datasets (DKAN)"
+name: SBA DSBS & 7(a)/504 Loan Datasets (DKAN)
 category: finance
-description: "Extracts data.sba.gov DKAN 7(a)/504 loan datasets and dataset pages while rejecting empty React SPA shells on search.certifications.sba.gov."
+description: Extracts data.sba.gov DKAN 7(a)/504 loan datasets and dataset pages while rejecting empty React SPA shells on search.certifications.sba.gov.
 domains:
   - data.sba.gov
   - search.certifications.sba.gov
@@ -11,10 +11,500 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002"
-  - "https://data.sba.gov/dataset/sba-foia-quarterly-reports"
+  - https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002
+  - https://data.sba.gov/dataset/sba-foia-quarterly-reports
 dsl: 2
-
+dslV2:
+  defaults:
+    vars:
+      rawLen:
+        paths:
+          - results
+        steps:
+          - op: count
+      cntStr:
+        paths:
+          - count
+        pathTypes:
+          - string
+          - number
+        steps:
+          - op: replaceLiteral
+            from: ","
+            to: ""
+          - op: toInt
+            mode: truncate
+      maxCnt:
+        coalesceVars:
+          - cntStr
+        steps:
+          - op: math
+            fn: max
+            args:
+              - "{rawLen}"
+              - "{cntStr}"
+            decimals: 0
+      totalRows:
+        coalesceVars:
+          - maxCnt
+          - rawLen
+    guard:
+      rejectStrictJsonError: true
+      rejectWhen:
+        - all:
+            - field: .
+              op: lenLte
+              num: 3
+            - any:
+                - fields:
+                    - message
+                    - detail
+                    - Message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+  variants:
+    - when:
+        checkRootArray: true
+      extract:
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: datasets
+        emit:
+          titleTemplate: SBA Open Data (DKAN) Catalog
+          sections:
+            - arrayPath: datasets
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: hasItem
+              limitAfterRequire: true
+              keepEmptyRecordFields: true
+              itemVars:
+                ident:
+                  paths:
+                    - identifier
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                title:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                mod:
+                  paths:
+                    - modified
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                hasItem:
+                  coalesceVars:
+                    - title
+                    - ident
+              columns:
+                - header: Identifier
+                  template: "{ident}"
+                  code: true
+                - header: Title
+                  template: "{title}"
+                - header: Modified
+                  template: "{mod}"
+              recordFields:
+                identifier: "{ident}"
+                title: "{title}"
+                modified: "{mod}"
+          pagination:
+            totalFromCollection: true
+    - when:
+        condition:
+          all:
+            - field: results
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: results.0
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
+          any:
+            - fields:
+                - results.0.ndc_description
+                - results.0.nadac_per_unit
+              op: exists
+      extract:
+        source:
+          kind: json
+        emit:
+          titleTemplate: Medicaid NADAC Drug Pricing Query
+          bullets:
+            - label: Total Matching Rows
+              template: "{totalRows}"
+          sections:
+            - arrayPath: results
+              limit: 25
+              failIfEmptyRows: true
+              itemVars:
+                ndcDesc:
+                  paths:
+                    - ndc_description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                ndc:
+                  paths:
+                    - ndc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                nadacUnit:
+                  paths:
+                    - nadac_per_unit
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                unit:
+                  paths:
+                    - pricing_unit
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                effDate:
+                  paths:
+                    - effective_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+              columns:
+                - header: NDC Description
+                  template: "{ndcDesc}"
+                - header: NDC
+                  template: "{ndc}"
+                - header: NADAC / Unit
+                  template: "{nadacUnit}"
+                - header: Unit
+                  template: "{unit}"
+                - header: Effective Date
+                  template: "{effDate}"
+              recordFields:
+                ndc_description: "{ndcDesc}"
+                ndc: "{ndc}"
+                nadac_per_unit: "{nadacUnit}"
+                pricing_unit: "{unit}"
+                effective_date: "{effDate}"
+          pagination:
+            totalVar: totalRows
+    - when:
+        condition:
+          all:
+            - field: results
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: results.0
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
+      extract:
+        source:
+          kind: json
+        emit:
+          titleTemplate: SBA Open Data (DKAN) — Datastore Query
+          bullets:
+            - label: Total Matching Rows
+              template: "{totalRows}"
+          sections:
+            - arrayPath: results
+              limit: 25
+              failIfEmptyRows: true
+              autoColumns:
+                from: firstRowKeys
+                maxCols: 5
+                cellMaxChars: 120
+                emptyValue: "-"
+                records:
+                  keys: row
+                  maxChars: 160
+                  keepEmpty: true
+          pagination:
+            totalVar: totalRows
+    - when:
+        hasAnyPath:
+          - title
+          - identifier
+      extract:
+        guard:
+          requireVars:
+            - hasDs
+        source:
+          kind: json
+        vars:
+          title:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 280
+          ident:
+            paths:
+              - identifier
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          hasDs:
+            coalesceVars:
+              - title
+              - ident
+          desc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1600
+          descMeta:
+            coalesceVars:
+              - desc
+            sliceMax: 500
+          modified:
+            paths:
+              - modified
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          hasPubObj:
+            lenOf: publisher
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          hasPubDataObj:
+            lenOf: publisher.data
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          pubFromData:
+            paths:
+              - publisher.data.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPubDataObj
+                  op: exists
+              - op: plainField
+                maxChars: 120
+          pubDirect:
+            paths:
+              - publisher.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPubObj
+                  op: exists
+              - op: when
+                when:
+                  var: hasPubDataObj
+                  op: exists
+                  not: true
+              - op: plainField
+                maxChars: 120
+          pubName:
+            coalesceVars:
+              - pubFromData
+              - pubDirect
+        emit:
+          titleTemplate: "{title}"
+          titleWhenVar: title
+          titleFallbackTemplate: "{ident}"
+          descriptionVar: descMeta
+          publishedTimeVar: modified
+          bullets:
+            - label: Identifier
+              template: "`{ident}`"
+              whenVar: ident
+            - label: Publisher
+              template: "{pubName}"
+              whenVar: pubName
+            - label: Modified
+              template: "{modified}"
+              whenVar: modified
+          sections:
+            - textVar: desc
+              whenVar: desc
+            - heading: Distributions
+              arrayPath: distribution
+              limit: 200
+              requireItemVar: dl
+              collectLinkVars:
+                - dl
+              itemVars:
+                hasDataObj:
+                  lenOf: data
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                dlData:
+                  paths:
+                    - data.downloadURL
+                    - data.accessURL
+                  pathTypes:
+                    - string
+                  format: raw_scalar
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDataObj
+                        op: exists
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                dlOuter:
+                  paths:
+                    - downloadURL
+                    - accessURL
+                  pathTypes:
+                    - string
+                  format: raw_scalar
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDataObj
+                        op: exists
+                        not: true
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                dl:
+                  coalesceVars:
+                    - dlData
+                    - dlOuter
+                fmData:
+                  paths:
+                    - data.format
+                    - data.mediaType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDataObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 40
+                fmOuter:
+                  paths:
+                    - format
+                    - mediaType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDataObj
+                        op: exists
+                        not: true
+                    - op: plainField
+                      maxChars: 40
+                fm:
+                  coalesceVars:
+                    - fmData
+                    - fmOuter
+                  default: Data
+              columns:
+                - header: Format
+                  template: "{fm}"
+                - header: URL
+                  template: "[Download]({dl})"
+          recordFields:
+            identifier: "{ident}"
+            title: "{title}"
+            modified: "{modified}"
+            publisher: "{pubName}"
+          keepEmptyRecordFields: true
 routes:
   - match:
       hosts:
@@ -25,133 +515,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    dslV2:
-      variants:
-        - when:
-            checkRootArray: true
-          extract:
-            source:
-              kind: json
-              json:
-                wrapRootArrayAs: datasets
-            emit:
-              titleTemplate: "SBA Open Data (DKAN) Catalog"
-              sections:
-                - arrayPath: datasets
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasItem
-                  keepEmptyRecordFields: true
-                  itemVars:
-                    ident:
-                      paths: [ identifier ]
-                      sliceMax: 80
-                      trim: true
-                    title:
-                      paths: [ title ]
-                      sliceMax: 240
-                      trim: true
-                    mod:
-                      paths: [ modified ]
-                      sliceMax: 48
-                      trim: true
-                    hasItem:
-                      coalesceVars: [ title, ident ]
-                  columns:
-                    - header: Identifier
-                      template: "{ident}"
-                      code: true
-                    - header: Title
-                      template: "{title}"
-                    - header: Modified
-                      template: "{mod}"
-                  recordFields:
-                    identifier: "{ident}"
-                    title: "{title}"
-                    modified: "{mod}"
-              pagination:
-                totalFromCollection: true
-
-        - when:
-            hasAnyPath: [ title, identifier ]
-          extract:
-            guard:
-              rejectJsonError: true
-              requireVars: [ hasDs ]
-            source:
-              kind: json
-            vars:
-              title:
-                paths: [ title ]
-                sliceMax: 280
-                trim: true
-              ident:
-                paths: [ identifier ]
-                sliceMax: 80
-                trim: true
-              hasDs:
-                coalesceVars: [ title, ident ]
-              desc:
-                paths: [ description ]
-                sliceMax: 1600
-                trim: true
-              descMeta:
-                paths: [ description ]
-                sliceMax: 500
-                trim: true
-              modified:
-                paths: [ modified ]
-                sliceMax: 64
-                trim: true
-              pubName:
-                paths: [ publisher.data.name, publisher.name ]
-                sliceMax: 120
-                trim: true
-            emit:
-              titleTemplate: "{title}"
-              titleWhenVar: title
-              titleFallbackTemplate: "{ident}"
-              descriptionVar: descMeta
-              publishedTimeVar: modified
-              bullets:
-                - label: Identifier
-                  template: "`{ident}`"
-                  whenVar: ident
-                - label: Publisher
-                  template: "{pubName}"
-                  whenVar: pubName
-                - label: Modified
-                  template: "{modified}"
-                  whenVar: modified
-              sections:
-                - textVar: desc
-                  whenVar: desc
-                - heading: Distributions
-                  arrayPath: distribution
-                  requireItemVar: dl
-                  collectLinkVars: [ dl ]
-                  itemVars:
-                    dl:
-                      paths: [ data.downloadURL, data.accessURL, downloadURL, accessURL ]
-                      steps:
-                        - op: resolveUrl
-                    fm:
-                      paths: [ data.format, data.mediaType, format, mediaType ]
-                      sliceMax: 40
-                      trim: true
-                      default: Data
-                  columns:
-                    - header: Format
-                      template: "{fm}"
-                    - header: URL
-                      template: "[Download]({dl})"
-              recordFields:
-                identifier: "{ident}"
-                title: "{title}"
-                modified: "{modified}"
-                publisher: "{pubName}"
-              keepEmptyRecordFields: true
-
   - match:
       hosts:
         - data.sba.gov
@@ -161,12 +524,77 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/sba_dkan_json
-    justification: "Inspects runtime DKAN datastore schema/row keys dynamically across arbitrary 7(a)/504 loan query result columns."
-
 htmlRoutes:
   - id: sba-dsbs-loans
     match:
       exactSegments: false
-    uses: legacy/sba_dsbs_loans_html
-    justification: "Extracts data.sba.gov dataset HTML pages while rejecting unhydrated React <div id=\"root\"> SPA shells on search.certifications.sba.gov."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        source:
+          kind: html
+        vars:
+          h1:
+            cssText:
+              - h1
+          ogTitle:
+            metaKeys:
+              - og:title
+          docTitle:
+            cssText:
+              - title
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
+            steps:
+              - op: trimSuffix
+                suffix: "| SBA open data"
+              - op: trim
+          desc:
+            metaKeys:
+              - description
+          body:
+            cssHtmlToMd:
+              - main
+              - article
+              - body
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bullets:
+            - label: Source
+              template: U.S. Small Business Administration (SBA)
+          bodyVar: body
+      variants:
+        - when:
+            cssExists: h1, table
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectAnyProbe:
+                - var dd=
+                - var dd =
+                - dd={'rt'
+                - captcha-delivery.com
+                - please enable js and disable any ad blocker
+                - cf-mitigated
+                - error from cloudfront
+                - the request could not be satisfied
+                - <title>error 403</title>
+                - <title>not acceptable</title>
+                - window.kpsdk
+                - kp_uidz
+                - incapsula incident
+                - x-amzn-waf-action
+                - the requested url was rejected
+                - your support id is
+              genericTitles:
+                - search
+                - sba small business search
+                - sba open data
+              requireVars:
+                - title
+                - body
+              rejectWafProbe: true

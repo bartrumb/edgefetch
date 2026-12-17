@@ -37,7 +37,7 @@ func TestClassifyOutcomes(t *testing.T) {
 		{"page 402 payment required", KindPage, 402, "application/json", "", `{"x402Version":1}`, OutcomePaymentRequired, "http 402 payment required"},
 		{"page 404 not_found", KindPage, 404, "text/html", "", "not found", OutcomeNotFound, ""},
 		{"page 410 gone", KindPage, 410, "text/html", "", "gone", OutcomeGone, ""},
-		{"page 429 stops host", KindPage, 429, "text/plain", "", "slow down", OutcomeStop, "HTTP 429"},
+		{"page 429 rate_limited halts host", KindPage, 429, "text/plain", "", "slow down", OutcomeRateLimited, "HTTP 429"},
 		{"page 500 skipped", KindPage, 500, "text/html", "", "oops", OutcomeSkip, ""},
 		{"text 200 xml", KindText, 200, "application/xml", "", "<urlset/>", OutcomeOK, ""},
 		{"text 404 skipped", KindText, 404, "text/plain", "", "missing", OutcomeSkip, ""},
@@ -46,7 +46,7 @@ func TestClassifyOutcomes(t *testing.T) {
 		{"catalog 503 errors", KindCatalog, 503, "text/html", "", "down", OutcomeError, "HTTP 503"},
 		{"scrape 200 ok", KindScrape, 200, "text/html", "", "<main>hi</main>", OutcomeOK, ""},
 		{"scrape 402 x402 payment required", KindScrape, 402, "application/json", "", `{"accepts":[{"maxAmountRequired":"2000"}]}`, OutcomePaymentRequired, "http 402 payment required"},
-		{"scrape 429 stop", KindScrape, 429, "text/plain", "", "rate limited", OutcomeStop, "HTTP 429"},
+		{"scrape 429 rate_limited", KindScrape, 429, "text/plain", "", "rate limited", OutcomeRateLimited, "HTTP 429"},
 		{"scrape 404 not_found", KindScrape, 404, "text/html", "", "missing", OutcomeNotFound, "HTTP 404"},
 		{"scrape 500 error", KindScrape, 500, "text/html", "", "err", OutcomeError, "HTTP 500"},
 		{"render 200 ok", KindRender, 200, "text/html", "", "<html></html>", OutcomeOK, ""},
@@ -58,13 +58,13 @@ func TestClassifyOutcomes(t *testing.T) {
 		{"pdf 410 gone", KindPDF, 410, "text/plain", "", "gone", OutcomeGone, "HTTP 410"},
 		{"pdf 502 error", KindPDF, 502, "text/plain", "", "bad gateway", OutcomeError, "HTTP 502"},
 		{"binary 200 ok", KindBinary, 200, "application/octet-stream", "", "\x00\x01\x02", OutcomeOK, ""},
-		{"binary 429 stop", KindBinary, 429, "text/plain", "", "slow", OutcomeStop, "HTTP 429"},
+		{"binary 429 rate_limited", KindBinary, 429, "text/plain", "", "slow", OutcomeRateLimited, "HTTP 429"},
 		{"binary 404 not_found", KindBinary, 404, "text/plain", "", "missing", OutcomeNotFound, "HTTP 404"},
 		{"binary 410 gone", KindBinary, 410, "text/plain", "", "gone", OutcomeGone, "HTTP 410"},
 		{"binary 403 stop", KindBinary, 403, "text/plain", "", "denied", OutcomeStop, "HTTP 403"},
 		{"binary 503 stop", KindBinary, 503, "text/plain", "", "busy", OutcomeStop, "HTTP 503"},
 		{"binary 500 error", KindBinary, 500, "text/plain", "", "boom", OutcomeError, "HTTP 500"},
-		{"text 429 stop", KindText, 429, "text/plain", "", "slow", OutcomeStop, "HTTP 429"},
+		{"text 429 rate_limited", KindText, 429, "text/plain", "", "slow", OutcomeRateLimited, "HTTP 429"},
 		{"text 503 stop", KindText, 503, "text/plain", "", "busy", OutcomeStop, "HTTP 503"},
 		{"page 403 stop", KindPage, 403, "text/html", "", "denied", OutcomeStop, "HTTP 403"},
 		{"page 503 stop", KindPage, 503, "text/html", "", "busy", OutcomeStop, "HTTP 503"},
@@ -78,7 +78,7 @@ func TestClassifyOutcomes(t *testing.T) {
 		{"render 403 stop", KindRender, 403, "text/html", "", "denied", OutcomeStop, "HTTP 403"},
 		{"render 503 stop", KindRender, 503, "text/html", "", "busy", OutcomeStop, "HTTP 503"},
 		{"render 410 gone", KindRender, 410, "text/html", "", "gone", OutcomeGone, "HTTP 410"},
-		{"pdf 429 stop", KindPDF, 429, "text/plain", "", "slow", OutcomeStop, "HTTP 429"},
+		{"pdf 429 rate_limited", KindPDF, 429, "text/plain", "", "slow", OutcomeRateLimited, "HTTP 429"},
 		{"pdf 503 stop", KindPDF, 503, "text/plain", "", "busy", OutcomeStop, "HTTP 503"},
 		{"pdf 404 not_found", KindPDF, 404, "text/plain", "", "missing", OutcomeNotFound, "HTTP 404"},
 		{"pdf 200 >1024 prefix match ok", KindPDF, 200, "application/octet-stream", "", "%PDF-1.7 " + strings.Repeat("x", 2040), OutcomeOK, ""},
@@ -117,6 +117,18 @@ func TestAcceptForAndStopsHost(t *testing.T) {
 	}{
 		{KindFeed, "", "application/json", false},
 		{KindJSON, "", "application/json", false},
+		{KindFeed, "application/nostr+json", "application/json", false},
+		{KindJSON, "application/nostr+json", "application/nostr+json", false},
+		{KindJSON, "application/activity+json", "application/activity+json", false},
+		{KindJSON, "application/rdap+json, application/json", "application/rdap+json, application/json", false},
+		{KindJSON, "application/geo+json;q=0.9", "application/geo+json;q=0.9", false},
+		{KindJSON, " application/hal+json ", "application/hal+json", false},
+		{KindJSON, "text/html", "application/json", false},
+		{KindJSON, "*/*", "application/json", false},
+		{KindJSON, "application/+json", "application/json", false},
+		{KindJSON, "application/json, text/html", "application/json", false},
+		{KindJSON, "application/x+json\r\nX-Evil: 1", "application/json", false},
+		{KindJSON, "application/x+json;q", "application/json", false},
 		{KindPage, "", DefaultAgentPageAccept, false},
 		{KindCatalog, "", "text/html", false},
 		{KindRender, "", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", false},
@@ -211,5 +223,26 @@ func BenchmarkClassifyFeedJSON(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		_, _ = Classify(KindFeed, 200, h, payload)
+	}
+}
+
+func TestIsJSONFamilyAcceptBounds(t *testing.T) {
+	long := "application/" + strings.Repeat("a", maxJSONFamilyAcceptLen) + "+json"
+	for _, tc := range []struct {
+		in   string
+		want bool
+	}{
+		{"application/json", true},
+		{"Application/Activity+JSON", true},
+		{"application/ld+json; profile=x", true},
+		{long, false},
+		{"application/x+json\x00", false},
+		{"application/x+jsonfoo", false},
+		{"image/svg+json", false},
+		{"application/a b+json", false},
+	} {
+		if got := IsJSONFamilyAccept(tc.in); got != tc.want {
+			t.Fatalf("IsJSONFamilyAccept(%q) = %v, want %v", tc.in, got, tc.want)
+		}
 	}
 }

@@ -1,0 +1,17 @@
+{
+  "adapterId": "bis-entity-list",
+  "mode": "html",
+  "inputUrl": "https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"></head><body><section><svg><title id=\"banner-lock-title\">Lock</title></svg></section><header class=\"z-50\"><nav><a href=\"/\"><h1 class=\"inline\">Bureau of Industry and Security</h1><h2>U.S. Department of Commerce</h2></a></nav></header><main id=\"main-content\"><header class=\"press-release-header\"><h2>Bureau of Industry &amp; Security</h2></header><div class=\"grid gap-4\"><h2 class=\"leading-none mb-4\">BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology</h2><div class=\"press-release-container\"><p><strong>WASHINGTON, D.C</strong>. – Today, the U.S. Commerce Department’s Bureau of Industry and Security (BIS) released an interim final rule (IFR)—written by and at the direction of the Department of Treasury and the National Security Council—to address remote access to advanced super intelligence (SI) chips and servers. The rule is designed to ensure that existing restrictions on access to sensitive American technology cannot be circumvented through remote computing arrangements involving data centers in third countries.</p><p>The United States is the global leader in advanced computing and super intelligence technology and is committed to promoting the global adoption of American technology for legitimate commercial purposes while ensuring that sensitive technologies are not exploited in ways that threaten U.S. national security.</p></div></div></main></body></html>",
+  "expectTitleIncludes": "BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology",
+  "expectMarkdownIncludes": [
+    "# BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

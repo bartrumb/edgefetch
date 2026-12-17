@@ -1,0 +1,34 @@
+{
+  "adapterId": "mcp-directories",
+  "mode": "html",
+  "inputUrl": "https://glama.ai/mcp/servers",
+  "mockPayload": "<!doctype html><html><head><title>Open-Source MCP Servers Directory | Glama</title><meta name=\"description\" content=\"Browse community Model Context Protocol servers and integrations.\"></head><body><main><h1>MCP Servers Directory</h1><ul><li><a href=\"/mcp/servers/postgres-explorer\">Postgres Explorer</a></li><li><a href=\"/mcp/servers/sqlite-inspector\">SQLite Inspector</a></li></ul></main></body></html>",
+  "expectTitleIncludes": "MCP Servers Directory",
+  "expectMarkdownIncludes": [
+    "glama",
+    "community (untrusted)",
+    "Postgres Explorer"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

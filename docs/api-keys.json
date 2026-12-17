@@ -225,22 +225,6 @@
       "kind": "config"
     },
     {
-      "name": "CAPTCHA_TWOCAPTCHA_API_KEY",
-      "what": "2captcha API key for resolving interactive CAPTCHAs (reCAPTCHA, hCaptcha, Turnstile) on browser renders.",
-      "benefit": "Lets a browser node pass interactive CAPTCHAs through 2captcha, used with CapSolver for failover.",
-      "obtain": "Create an account at 2captcha and copy the API key from the dashboard.",
-      "url": "https://2captcha.com",
-      "kind": "secret"
-    },
-    {
-      "name": "CAPTCHA_CAPSOLVER_API_KEY",
-      "what": "CapSolver API key for resolving interactive CAPTCHAs (reCAPTCHA, hCaptcha, Turnstile, AWS WAF) on browser renders.",
-      "benefit": "Adds a second solving provider for redundancy and failover when 2captcha is unavailable or out of credits.",
-      "obtain": "Create an account at CapSolver and copy the API key from the dashboard.",
-      "url": "https://www.capsolver.com",
-      "kind": "secret"
-    },
-    {
       "name": "CALLER_TOKEN",
       "what": "Owner token for /admin, the REST API (/v1/*) and /mcp.",
       "benefit": "Required: it is how you and your tools authenticate to the hub.",

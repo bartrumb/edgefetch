@@ -496,7 +496,6 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
-	applyEvasion(crawler, deps.getenv)
 	defer func() { _ = crawler.Close() }()
 
 	kind := classify.KindScrape
@@ -680,7 +679,6 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
-	applyEvasion(crawler, deps.getenv)
 	defer func() { _ = crawler.Close() }()
 
 	origin := parsedU.Scheme + "://" + parsedU.Host
@@ -842,7 +840,6 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
-	applyEvasion(crawler, deps.getenv)
 	defer func() { _ = crawler.Close() }()
 
 	kind := classify.KindScrape

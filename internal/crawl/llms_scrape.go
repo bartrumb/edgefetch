@@ -22,7 +22,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -819,49 +818,7 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 		task.Actions = r.Interact.Actions
 	}
 
-	// Opt-in evasion: rotate identity and retry 403/429/challenge render results with exponential
-	// backoff. Off by default (maxAttempts == 1) so the default path still halts on the first challenge.
-	maxAttempts := 1
-	if c.evasion {
-		maxAttempts = c.evasionMaxAttempts
-		if maxAttempts < 1 {
-			maxAttempts = 4
-		}
-	}
-	var out browser.Output
-	var err error
-	attempt := 0
-	for attempt < maxAttempts {
-		attempt++
-		attemptTask := task
-		if c.evasion && c.identities != nil && c.identities.Len() > 0 {
-			id := c.identities.Next().Defaults()
-			attemptTask.UserAgent = id.UserAgent
-			attemptTask.AcceptLanguage = id.AcceptLanguage
-			attemptTask.ViewportWidth = id.ViewportWidth
-			attemptTask.ViewportHeight = id.ViewportHeight
-			attemptTask.CanvasSeed = id.CanvasSeed
-			attemptTask.Platform = id.Platform
-		}
-		out, err = c.renderer.Execute(rctx, attemptTask)
-		if attempt >= maxAttempts {
-			break
-		}
-		retryable := false
-		if err != nil {
-			retryable = errors.Is(err, browser.ErrChallengeDetected)
-		} else {
-			retryable = out.Status == http.StatusForbidden || out.Status == http.StatusTooManyRequests
-		}
-		if !retryable {
-			break
-		}
-		if waitErr := c.sleepEvasionBackoff(rctx, attempt); waitErr != nil {
-			err = waitErr
-			break
-		}
-	}
-	res.Attempts = attempt
+	out, err := c.renderer.Execute(rctx, task)
 	blockedCount := out.BlockedTrackers
 	res.BlockedTrackers = &blockedCount
 	if err != nil {
@@ -964,18 +921,4 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 	c.enrichResult(ctx, r, opts, rawBody, &res)
 	res.DurationMs = c.Now().Sub(started).Milliseconds()
 	return res
-}
-
-// sleepEvasionBackoff blocks for an exponentially-growing, jittered interval before the next evasion
-// retry: 2s, 4s, 8s for retry indices 1, 2, 3 (capped by maxAttempts). It is injectable via c.Sleep so
-// tests can assert retry counts without real wall-clock sleeps. A cancelled ctx short-circuits the wait.
-func (c *Crawler) sleepEvasionBackoff(ctx context.Context, retryIndex int) error {
-	if retryIndex < 1 {
-		retryIndex = 1
-	}
-	base := time.Duration(1<<uint(retryIndex)) * time.Second
-	if base > 8*time.Second {
-		base = 8 * time.Second
-	}
-	return c.Sleep(ctx, time.Duration(identity.RandJitter(int64(base))))
 }

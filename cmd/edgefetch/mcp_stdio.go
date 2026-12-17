@@ -60,7 +60,6 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-mcp-stdio", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
-	applyEvasion(crawler, deps.getenv)
 	defer func() { _ = crawler.Close() }()
 
 	scanner := bufio.NewScanner(stdin)

@@ -1863,7 +1863,9 @@ type Renderer struct {
 	userAgent   string
 	log         *slog.Logger
 	// botSigner signs Document requests (Web Bot Auth); see botsign.go.
-	botSigner      atomic.Pointer[botauth.Signer]
+	botSigner atomic.Pointer[botauth.Signer]
+	// consentDismiss closes cookie consent banners with their reject control after load (EDGEFETCH_CONSENT_BANNERS).
+	consentDismiss bool
 	sem            chan struct{}
 	requireSandbox bool
 	allowNoSandbox bool
@@ -2186,6 +2188,7 @@ func NewRenderer(chromeBin string, allow func(*url.URL) error, userAgent string,
 		sem:            make(chan struct{}, maxConcurrent),
 		requireSandbox: isSandboxRequiredByEnv(),
 		allowNoSandbox: isNoSandboxAllowedByEnv(),
+		consentDismiss: consentModeFromEnv(),
 		sessions:       make(map[string]*retainedSession),
 		sandboxState:   initialSandbox,
 	}
@@ -2794,6 +2797,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 				return Output{Status: st, Headers: hClone, FinalURL: preURL, HTML: preHTML, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
 			}
 		}
+		r.dismissConsentBanner(ctx, cdp, sess.cdpSessionID)
 	}
 
 	var (

@@ -173,12 +173,36 @@ export async function resolveConfiguredBotJwks(env: BotAuthEnv): Promise<PublicE
   return [...seen.values()];
 }
 
+/** The well-known path a signature agent publishes its key directory at. */
+export const BOT_DIRECTORY_PATH = '/.well-known/http-message-signatures-directory';
+
 /**
- * Signs a `/.well-known/http-message-signatures-directory` HTTP response per `draft-meunier-http-message-signatures-directory`
- * and Cloudflare Verified Bots requirements:
- *  - `Content-Digest: sha-256=:<base64>:` (RFC 9530)
- *  - `Signature-Input: directory=("@authority";req "content-digest");created=...;expires=...;keyid="<kid>";alg="ed25519";tag="http-message-signatures-directory"`
- *  - `Signature: directory=:<base64>:`
+ * The `Signature-Agent` URI for a configured directory URL: its origin when the URL is the standard
+ * `BOT_DIRECTORY_PATH` with no query, else the URL as given. Mirrors Go `botauth.SignatureAgentValue`.
+ */
+export function signatureAgentValue(directoryUrl: string): string {
+  const dir = directoryUrl.trim();
+  let u: URL;
+  try {
+    u = new URL(dir);
+  } catch {
+    return dir;
+  }
+  if (u.search || u.hash || u.pathname.replace(/\/$/, '') !== BOT_DIRECTORY_PATH) return dir;
+  return `${u.protocol}//${u.host}`.toLowerCase();
+}
+
+/** 32 random bytes as standard base64: the `nonce` signature parameter Cloudflare recommends. */
+function newNonce(): string {
+  return toBase64Std(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+/**
+ * Signs a `/.well-known/http-message-signatures-directory` HTTP response in the form Cloudflare's Web Bot Auth
+ * documentation shows:
+ *  - `Content-Digest: sha-256=:<base64>:` (RFC 9530, sent but not covered)
+ *  - `Signature-Input: sig1=("@authority";req);created=...;expires=...;keyid="<kid>";alg="ed25519";nonce="...";tag="http-message-signatures-directory"`
+ *  - `Signature: sig1=:<base64>:`
  */
 export async function signDirectoryResponse(params: {
   authority: string;
@@ -200,22 +224,21 @@ export async function signDirectoryResponse(params: {
   const authority = params.authority.trim().toLowerCase();
   const created = Math.floor((params.nowMs ?? Date.now()) / 1_000);
   const expires = created + (params.ttlSeconds ?? 300);
-  const sigParams = `("@authority";req "content-digest");created=${created};expires=${expires};keyid="${publicJwk.kid}";alg="ed25519";tag="http-message-signatures-directory"`;
-  const sigBase = [
-    `"@authority";req: ${authority}`,
-    `"content-digest": ${contentDigest}`,
-    `"@signature-params": ${sigParams}`,
-  ].join('\n');
+  const sigParams = `("@authority";req);created=${created};expires=${expires};keyid="${publicJwk.kid}";alg="ed25519";nonce="${newNonce()}";tag="http-message-signatures-directory"`;
+  const sigBase = [`"@authority";req: ${authority}`, `"@signature-params": ${sigParams}`].join('\n');
 
   const sigBuf = await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new TextEncoder().encode(sigBase));
   return {
     'content-digest': contentDigest,
-    'signature-input': `directory=${sigParams}`,
-    signature: `directory=:${toBase64Std(new Uint8Array(sigBuf))}:`,
+    'signature-input': `sig1=${sigParams}`,
+    signature: `sig1=:${toBase64Std(new Uint8Array(sigBuf))}:`,
   };
 }
 
-/** Verifies a `draft-meunier-http-message-signatures-directory` response (`Content-Digest` + `directory` Ed25519 signature). */
+/**
+ * Verifies a `draft-meunier-http-message-signatures-directory` response signature, labelled `sig1` or (older hubs)
+ * `directory`, covering `"@authority";req` and, in the older form, `content-digest`, which must then match the body.
+ */
 export async function verifyDirectoryResponseSignature(params: {
   requestUrl: string;
   response: Response;
@@ -225,12 +248,20 @@ export async function verifyDirectoryResponseSignature(params: {
   const digestHdr = params.response.headers.get('content-digest')?.trim() ?? '';
   const inHdr = params.response.headers.get('signature-input')?.trim() ?? '';
   const sigHdr = params.response.headers.get('signature')?.trim() ?? '';
-  const im = /^directory=(\(([^)]*)\)(?:;.*)?)$/.exec(inHdr);
-  const sm = /^directory=:([A-Za-z0-9+/=]+):$/.exec(sigHdr);
-  if (!digestHdr || !im || !sm) {
+  const im = /^(?:directory|sig1)=(\(([^)]*)\)(?:;.*)?)$/.exec(inHdr);
+  const sm = /^(?:directory|sig1)=:([A-Za-z0-9+/=]+):$/.exec(sigHdr);
+  if (!im || !sm) {
     return { ok: false, reason: 'missing_or_malformed_directory_signature_headers' };
   }
   const sigParams = im[1]!;
+  let coversDigest = false;
+  for (const comp of im[2]!.trim().split(/\s+/).filter(Boolean)) {
+    if (comp === '"content-digest"') coversDigest = true;
+    else if (comp !== '"@authority";req') return { ok: false, reason: `unsupported_component:${comp}` };
+  }
+  if (coversDigest && !digestHdr) {
+    return { ok: false, reason: 'missing_or_malformed_directory_signature_headers' };
+  }
   if (!sigParams.includes('tag="http-message-signatures-directory"')) {
     return { ok: false, reason: 'missing_directory_tag' };
   }
@@ -244,17 +275,19 @@ export async function verifyDirectoryResponseSignature(params: {
     return { ok: false, reason: 'signature_expired' };
   }
 
-  const bodyBytes = new Uint8Array(await params.response.clone().arrayBuffer());
-  const shaBuf = await crypto.subtle.digest('SHA-256', bodyBytes);
-  const expectedDigest = `sha-256=:${toBase64Std(new Uint8Array(shaBuf))}:`;
-  if (digestHdr !== expectedDigest) {
-    return { ok: false, reason: 'content_digest_mismatch' };
+  if (digestHdr) {
+    const bodyBytes = new Uint8Array(await params.response.clone().arrayBuffer());
+    const shaBuf = await crypto.subtle.digest('SHA-256', bodyBytes);
+    const expectedDigest = `sha-256=:${toBase64Std(new Uint8Array(shaBuf))}:`;
+    if (digestHdr !== expectedDigest) {
+      return { ok: false, reason: 'content_digest_mismatch' };
+    }
   }
 
   const authority = new URL(params.requestUrl).host.toLowerCase();
   const sigBase = [
     `"@authority";req: ${authority}`,
-    `"content-digest": ${digestHdr}`,
+    ...(coversDigest ? [`"content-digest": ${digestHdr}`] : []),
     `"@signature-params": ${sigParams}`,
   ].join('\n');
 
@@ -304,14 +337,15 @@ export async function signOutboundBotHeaders(params: {
   ];
   const outHeaders: Record<string, string> = {};
 
-  if (params.directoryUrl?.trim()) {
-    const sigAgentVal = `"${params.directoryUrl.trim()}"`;
+  const agent = params.directoryUrl?.trim() ? signatureAgentValue(params.directoryUrl) : '';
+  if (agent) {
+    const sigAgentVal = `"${agent}"`;
     outHeaders['signature-agent'] = sigAgentVal;
     comps.push('"signature-agent"');
     baseLines.push(`"signature-agent": ${sigAgentVal}`);
   }
 
-  const sigParams = `(${comps.join(' ')});created=${created};expires=${expires};keyid="${publicJwk.kid}";alg="ed25519";tag="web-bot-auth"`;
+  const sigParams = `(${comps.join(' ')});created=${created};expires=${expires};keyid="${publicJwk.kid}";alg="ed25519";nonce="${newNonce()}";tag="web-bot-auth"`;
   baseLines.push(`"@signature-params": ${sigParams}`);
   const sigBase = baseLines.join('\n');
 

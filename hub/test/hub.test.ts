@@ -2642,7 +2642,9 @@ test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardr
   assert.ok(signedHdrs['signature-input']!.includes(`keyid="${kp.kid}"`));
   assert.ok(signedHdrs['signature-input']!.includes('alg="ed25519"'));
   assert.ok(signedHdrs['signature-input']!.includes('tag="web-bot-auth"'));
-  assert.equal(signedHdrs['signature-agent'], `"${dirUrl}"`);
+  // A directory at the standard well-known path is named by its origin; verifiers append the path themselves.
+  assert.equal(signedHdrs['signature-agent'], '"https://hub.example.com"');
+  assert.match(signedHdrs['signature-input']!, /;nonce="[A-Za-z0-9+/=]{44}";/);
 
   const validSignedReq = new Request('https://docs.example.com/guide?page=2', {
     method: 'GET',
@@ -2671,7 +2673,7 @@ test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardr
   assert.equal(jwksRes.status, 200);
   assert.match(jwksRes.headers.get('content-type') ?? '', /application\/http-message-signatures-directory\+json/);
   assert.match(jwksRes.headers.get('content-digest') ?? '', /^sha-256=:[A-Za-z0-9+/=]+:$/);
-  assert.match(jwksRes.headers.get('signature-input') ?? '', /^directory=\("@authority";req "content-digest"\);.*tag="http-message-signatures-directory"/);
+  assert.match(jwksRes.headers.get('signature-input') ?? '', /^sig1=\("@authority";req\);.*;nonce="[A-Za-z0-9+/=]{44}";tag="http-message-signatures-directory"$/);
   const dirVerify = await verifyDirectoryResponseSignature({
     requestUrl: dirUrl,
     response: jwksRes.clone(),

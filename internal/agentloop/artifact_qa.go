@@ -28,6 +28,10 @@ const (
 	artifactQAMinQuoteRunes    = 4
 	artifactQAMaxQuoteRunes    = 500
 	artifactQAMaxQuoteSearches = 4
+	// artifactQAMaxScanUnits caps the artifact text all of a question's searches may scan, each counted as a whole
+	// scan of the artifact: a search for a rare term, or a quote that is not there, reads every block. It keeps a
+	// question on a 256 MiB set to four searches (a few seconds of Worker CPU) and leaves smaller files to MaxPages.
+	artifactQAMaxScanUnits = 1 << 30
 )
 
 // artifactQACaps returns the caps on artifact text shown to the model (characters) and on output tokens per run.
@@ -245,6 +249,9 @@ type ArtifactQA struct {
 	Chars        int  `json:"artifactChars"`
 	OutputTokens int  `json:"outputTokens"`
 	HitBudget    bool `json:"hitBudget,omitempty"`
+	// TotalChars is the artifact's size in offset units; Scanned is what the searches so far may have scanned.
+	TotalChars int `json:"totalChars,omitempty"`
+	Scanned    int `json:"scannedChars,omitempty"`
 
 	Phase    artifactQAPhase  `json:"phase"`
 	Question string           `json:"question"`
@@ -345,6 +352,7 @@ func (q *ArtifactQA) afterProbe(replies []ArtifactQAReply) ArtifactQAAction {
 	if r.Page.BodyEncoding == "base64" {
 		return refuse(422, "artifact_not_text", "This artifact is binary; questions work on text, Markdown and JSON artifacts.")
 	}
+	q.TotalChars = r.Page.TotalChars
 	q.Messages = q.firstMessages(r.Page.TotalChars)
 	return q.nextTurn()
 }
@@ -498,6 +506,10 @@ func (q *ArtifactQA) bind(tc LLMToolCall, room int) (call ArtifactQACall, refusa
 		call.Limit = min(room, argInt(tc.Arguments["limit"], artifactQADefaultReadChars, 1, artifactQAMaxReadChars))
 		return call, ""
 	}
+	if !q.chargeScan() {
+		q.HitBudget = true
+		return call, "budget_reached"
+	}
 	call.Search = map[string]any{"limit": argInt(tc.Arguments["limit"], 10, 1, 20)}
 	for _, k := range []string{"text", "pattern", "filter", "cursor", "context", "caseSensitive"} {
 		if v := tc.Arguments[k]; v != nil {
@@ -505,6 +517,15 @@ func (q *ArtifactQA) bind(tc LLMToolCall, room int) (call ArtifactQACall, refusa
 		}
 	}
 	return call, ""
+}
+
+// chargeScan counts one search as a scan of the whole artifact, or reports that the scan budget has no room for it.
+func (q *ArtifactQA) chargeScan() bool {
+	if q.Scanned+q.TotalChars > artifactQAMaxScanUnits {
+		return false
+	}
+	q.Scanned += q.TotalChars
+	return true
 }
 
 // argInt reads an integer argument leniently: models also send numbers as strings.
@@ -687,7 +708,7 @@ func (q *ArtifactQA) afterCheck(replies []ArtifactQAReply) ArtifactQAAction {
 		// The page is exactly as long as the quote. Contains, because a Markdown page may gain a code fence.
 		if i < len(replies) && replies[i].OK && replies[i].Page != nil && strings.Contains(replies[i].Page.Content, qs.Text) {
 			qs.OK, qs.Offset, qs.Line = true, replies[i].Page.Offset, q.lineAt(qs.Offset)
-		} else if len(act.Calls) < artifactQAMaxQuoteSearches {
+		} else if len(act.Calls) < artifactQAMaxQuoteSearches && q.chargeScan() {
 			act.Calls = append(act.Calls, ArtifactQACall{Search: map[string]any{
 				"text": qs.Text, "caseSensitive": true, "context": 0, "limit": 1,
 			}})

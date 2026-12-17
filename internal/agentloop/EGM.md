@@ -29,6 +29,7 @@ Package `agentloop` implements EdgeFetch's vendor-neutral BYO-LLM configuration,
 - `[artifact_qa.go:StartArtifactQA]`: The first action is a one-character read. Until it succeeds there is no LLM call and nothing is persisted; missing, expired and foreign artifacts give the same 404.
 - `[artifact_qa.go:ArtifactQA.afterCheck]`: A citation is returned only after the host read it at its offset or found it by search. Others are dropped and counted, and an answer without citations says so. Offsets are in the host's `read_artifact` unit (`UTF16`).
 - `[artifact_qa.go:ArtifactQA.nextTurn]`: A reached cap (steps, accesses, characters, output tokens) allows exactly one more LLM call, whose tool calls are ignored. Accesses honor the lower of `maxPages` and `maxCredits / 5`.
+- `[artifact_qa.go:ArtifactQA.chargeScan]`: Every search, the model's or a quote check's, is charged as a scan of the whole artifact against `artifactQAMaxScanUnits` (1 Gi units), so a question on a 256 MiB set does at most four searches and stays within Worker CPU limits. A refused search is `budget_reached`.
 
 ## Side Effects
 - Pure in-memory computation; all network I/O, storage persistence, and event streaming occur exclusively through caller-supplied callbacks (`LLMTransportFunc`, `ToolExecutorFunc`, `OnPersist`, `OnEvent`).

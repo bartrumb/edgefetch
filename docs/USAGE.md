@@ -128,7 +128,7 @@ curl -s "$HUB/v1/agent" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: appl
 | `medium` (default) | 6 | 12 | 60,000 characters | 8,192 |
 | `high` | 10 | 20 | 120,000 characters | 16,384 |
 
-`maxCredits` also limits searches and reads, at 5 credits each; the lower of it and `maxPages` holds. One more LLM call for the last answer can follow the steps. The earlier messages are sent again on each step, so input tokens grow with the number of steps.
+Each search can scan the whole artifact, so searches also stop once they could have scanned about 1 Gi characters in total: about four on an artifact near 256 MiB, counting the hub's own searches for quotes that are not where the model put them. Reads are not limited this way, and smaller artifacts reach `maxPages` first. `maxCredits` also limits searches and reads, at 5 credits each; the lower of it and `maxPages` holds. One more LLM call for the last answer can follow the steps. The earlier messages are sent again on each step, so input tokens grow with the number of steps.
 
 ### Egress Through a SOCKS5 Proxy (`--proxy` / `EDGEFETCH_PROXY_URL`)
 

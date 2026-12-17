@@ -147,8 +147,9 @@ jobs:
           go mod verify
           # Allowed: coder/websocket (base dep), refraction-networking/utls + its transitive pure-Go deps
           # (opt-in anti-bot evasion, gated behind EDGEFETCH_EVASION=1 and never imported by
-          # cmd/edgefetch-wasm), and the Go toolchain. Anything else fails the build.
-          extra=$(go mod graph | awk '$2 !~ /^github\.com\/(coder\/websocket|refraction-networking\/utls|andybalholm\/brotli|klauspost\/compress)@v/ && $2 !~ /^golang\.org\/x\/(crypto|net|sys|term|text)@v/ && $2 !~ /^go@/ && $2 !~ /^toolchain@/ { print $0 }')
+          # cmd/edgefetch-wasm), xyproto/randomstring (test-only dep of brotli), and the Go toolchain.
+          # Anything else fails the build.
+          extra=$(go mod graph | awk '$2 !~ /^github\.com\/(coder\/websocket|refraction-networking\/utls|andybalholm\/brotli|klauspost\/compress|xyproto\/randomstring)@v/ && $2 !~ /^golang\.org\/x\/(crypto|net|sys|term|text)@v/ && $2 !~ /^go@/ && $2 !~ /^toolchain@/ { print $0 }')
           if [ -n "$extra" ]; then
             echo "ERROR: unexpected Go dependencies in module graph:"
             echo "$extra"

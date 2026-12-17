@@ -22,7 +22,7 @@ func TestLiveSolverAgainst2Captcha(t *testing.T) {
 	res, err := solver.Solve(context.Background(), Task{
 		Type:       RecaptchaV2,
 		WebsiteURL: "https://2captcha.com/demo/recaptcha-v2",
-		WebsiteKey: "6LfD3PIbAAAAAJs_eEHvoOl75_83eXSqpPSRFJ_u",
+		WebsiteKey: "6LfD3PIbAAAAAJs_eEHvoOl75_83eXSqpPSRFJ_u", // gitleaks:allow (public 2captcha demo sitekey)
 	})
 	if err != nil {
 		t.Fatalf("live 2captcha solve failed: %v", err)
@@ -46,7 +46,7 @@ func TestLiveSolverAgainstCapSolver(t *testing.T) {
 	res, err := solver.Solve(context.Background(), Task{
 		Type:       RecaptchaV2,
 		WebsiteURL: "https://www.google.com/recaptcha/api2/demo",
-		WebsiteKey: "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI",
+		WebsiteKey: "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI", // gitleaks:allow (public Google demo sitekey)
 	})
 	if err != nil {
 		t.Fatalf("live capsolver solve failed: %v", err)

@@ -1667,7 +1667,7 @@ var safeResponseHeaderAllowlist = []string{
 // CartCurrencyHeader carries the ISO currency a storefront priced the response in, taken from Shopify's
 // `Set-Cookie: cart_currency=XXX`. Only that 3-letter code leaves the node; cookies themselves are never forwarded.
 // Shopify Markets prices `products.json` in the requester's market, and the body names no currency.
-const CartCurrencyHeader = "x-edgefetch-cart-currency"
+const CartCurrencyHeader = extract.CartCurrencyHeader
 
 // cartCurrencyFromSetCookie returns the `cart_currency` cookie's value when it is a 3-letter code, else "".
 func cartCurrencyFromSetCookie(h http.Header) string {

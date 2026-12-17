@@ -5145,6 +5145,22 @@ export function generateAdapterSchemaObject({
           },
           setQueryParams: { type: 'object', additionalProperties: { type: 'string' } },
           defaultQueryParams: { type: 'object', additionalProperties: { type: 'string' } },
+          forwardQueryParams: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['name'],
+              properties: propsFromSet(schemaKeys.forwardQueryParam, {
+                name: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$' },
+                charset: { $ref: '#/$defs/Charset' },
+                allowValues: { type: 'array', items: { type: 'string' } },
+                minLen: { type: 'integer', minimum: 0 },
+                maxLen: { type: 'integer', minimum: 1 },
+                transform: { $ref: '#/$defs/ParamTransform' },
+              }),
+            },
+          },
           kind: { type: 'string', enum: ['json', 'text'] },
           accept: { type: 'string', minLength: 1 },
           method: { type: 'string', enum: ['GET', 'POST'] },

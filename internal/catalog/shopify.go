@@ -3,6 +3,7 @@ package catalog
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -137,11 +138,40 @@ func ResolveCustomDomainShopifyProductTwinURL(productURL string) *ShopifyProduct
 	}
 	origin := "https://" + host
 	enc := EncodeURIComponent(handle)
+	country := shopifyCountryFromURL(productURL)
 	return &ShopifyProductTwinURLs{
-		JSONURL: origin + "/products/" + enc + ".json",
-		JSURL:   origin + "/products/" + enc + ".js",
+		JSONURL: withOptionalShopifyCountry(origin+"/products/"+enc+".json", country),
+		JSURL:   withOptionalShopifyCountry(origin+"/products/"+enc+".js", country),
 		Handle:  handle,
 	}
+}
+
+// shopifyCountryFromURL returns the Shopify market a page URL pins with exactly one valid `country=XX`, or "".
+func shopifyCountryFromURL(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.RawQuery == "" {
+		return ""
+	}
+	var vals []string
+	for k, vs := range u.Query() {
+		if strings.EqualFold(k, "country") {
+			vals = append(vals, vs...)
+		}
+	}
+	if len(vals) != 1 {
+		return ""
+	}
+	if cc := strings.ToUpper(strings.TrimSpace(vals[0])); isCountryCode(cc) {
+		return cc
+	}
+	return ""
+}
+
+func withOptionalShopifyCountry(twinURL, country string) string {
+	if country == "" {
+		return twinURL
+	}
+	return WithShopifyCountry(twinURL, country)
 }
 
 // ShopifyCollectionTwinURL holds the resolved `/collections/<handle>/products.json?limit=50` twin URL.
@@ -186,7 +216,7 @@ func ResolveCustomDomainShopifyCollectionTwinURL(pageURL string) *ShopifyCollect
 	origin := "https://" + host
 	enc := EncodeURIComponent(rawSeg)
 	return &ShopifyCollectionTwinURL{
-		JSONURL: origin + "/collections/" + enc + "/products.json?limit=50",
+		JSONURL: withOptionalShopifyCountry(origin+"/collections/"+enc+"/products.json?limit=50", shopifyCountryFromURL(pageURL)),
 		Handle:  rawSeg,
 	}
 }

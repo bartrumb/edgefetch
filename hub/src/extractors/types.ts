@@ -144,7 +144,16 @@ export interface SiteExtractorTwin {
   strictRobots?: boolean;
   allowCrossOriginRedirects?: boolean;
   allowTruncatedStream?: boolean;
-  formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => TwinFormattedDoc | null;
+  /**
+   * Formats a fetched twin body. `responseHeaders` are the node's reply headers for that body: Go reads what an
+   * adapter may use from them (the currency a storefront priced the response in, `x-edgefetch-cart-currency`).
+   */
+  formatTwin: (
+    rawBody: string,
+    originalUrl: string,
+    htmlToMd: HtmlFragmentConverter,
+    responseHeaders?: Record<string, string>,
+  ) => TwinFormattedDoc | null;
 }
 
 export interface PostFetchSiteResult {

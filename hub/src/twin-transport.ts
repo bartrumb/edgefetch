@@ -319,6 +319,20 @@ export async function decodeBoundedGzipTsvFromBase64(
   return res.ok === true && typeof res.text === 'string' ? res.text : null;
 }
 
+/**
+ * The node's reply headers for one fetched item, as strings. They go to Go with the body, which reads what an adapter
+ * may use from them (the currency a storefront priced the response in, `x-edgefetch-cart-currency`).
+ */
+export function wireItemHeaders(item: Record<string, unknown> | null | undefined): Record<string, string> | undefined {
+  const raw = item?.headers;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string') out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export async function decodeWireItemBodyText(
   item: Record<string, unknown> | undefined,
   twinId?: string,

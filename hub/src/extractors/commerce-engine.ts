@@ -61,6 +61,11 @@ export function extractShopifyCurrencyFromHtml(rawHtml: string): string | null {
   return rawHtml ? (callCoreWasmRaw<{ currency: string | null }>('commerce_extract_shopify_currency', null, String(rawHtml)).currency ?? null) : null;
 }
 
+/** The currency a storefront priced one response in, as the node reported it (`x-edgefetch-cart-currency`), or null. */
+export function responseCurrency(headers?: Record<string, string>): string | null {
+  return headers ? (callCoreWasmRaw<{ currency: string | null }>('commerce_response_currency', { headers }, '').currency ?? null) : null;
+}
+
 export function resolveCustomDomainShopifyProductTwinUrl(productUrl: string): { jsonUrl: string; jsUrl: string; handle: string } | null {
   return callCoreWasm<{ twin: { jsonUrl: string; jsUrl: string; handle: string } | null }>('commerce_resolve_shopify_twin', { productUrl: String(productUrl ?? '') }).twin ?? null;
 }

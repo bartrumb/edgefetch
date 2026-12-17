@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 var (
@@ -525,7 +526,8 @@ type CatalogPageEvalOutput struct {
 	NextURL          string              `json:"nextUrl,omitempty"`
 	Done             bool                `json:"done,omitempty"`
 	Items            []ClampedRecordItem `json:"items,omitempty"`
-	// Currency is the currency this page was priced in, when the node reported it (Shopify only).
+	// Currency is the currency this page was priced in: as the node reported it (Shopify) or as the products name it
+	// (WooCommerce `prices.currency_code`).
 	Currency string `json:"currency,omitempty"`
 }
 
@@ -598,16 +600,25 @@ func EvaluateCatalogPageResponse(in CatalogPageEvalInput, rawBody string) Catalo
 		return CatalogPageEvalOutput{Action: "halt", StopReason: "non_json_body", Challenged: true}
 	}
 
+	// The currency this page was priced in: Shopify's comes from the node (the body names none), WooCommerce's from
+	// each product's `prices.currency_code`. A currency switcher or another market mid-run would mix currencies in one
+	// catalog, so the run stops at the first page that differs from the earlier ones (or that mixes them itself).
 	pageCurrency := ""
-	if in.Platform == "shopify" {
+	switch in.Platform {
+	case "shopify":
 		pageCurrency = ShopifyResponseCurrency(in.Headers)
-		if pageCurrency != "" && in.ExpectedCurrency != "" && pageCurrency != strings.ToUpper(in.ExpectedCurrency) {
-			// The store changed market mid-run (another egress, say): mixing currencies would corrupt the catalog.
-			return CatalogPageEvalOutput{Action: "halt", StopReason: "currency_changed", Currency: pageCurrency}
+	case "woocommerce":
+		cur, mixed := recordsCurrency(records)
+		if mixed {
+			return CatalogPageEvalOutput{Action: "halt", StopReason: "currency_changed"}
 		}
-		if pageCurrency != "" {
-			records = ApplyShopifyCurrencyBackfill(records, pageCurrency)
-		}
+		pageCurrency = cur
+	}
+	if pageCurrency != "" && in.ExpectedCurrency != "" && pageCurrency != strings.ToUpper(in.ExpectedCurrency) {
+		return CatalogPageEvalOutput{Action: "halt", StopReason: "currency_changed", Currency: pageCurrency}
+	}
+	if in.Platform == "shopify" && pageCurrency != "" {
+		records = ApplyShopifyCurrencyBackfill(records, pageCurrency)
 	}
 
 	items := make([]ClampedRecordItem, 0, len(records))
@@ -645,19 +656,30 @@ func EvaluateCatalogPageResponse(in CatalogPageEvalInput, rawBody string) Catalo
 	}
 }
 
-// shopifyCartCurrencyHeader is crawl.CartCurrencyHeader: the node's report of Shopify's `cart_currency` cookie.
-const shopifyCartCurrencyHeader = "x-edgefetch-cart-currency"
-
-// ShopifyResponseCurrency returns the currency a Shopify response was priced in, as reported by the node, or "".
+// ShopifyResponseCurrency returns the currency a Shopify response was priced in, as reported by the node
+// (extract.CartCurrencyHeader, from Shopify's `cart_currency` cookie), or "".
 func ShopifyResponseCurrency(headers map[string]string) string {
-	for k, v := range headers {
-		if strings.EqualFold(k, shopifyCartCurrencyHeader) {
-			if cur := strings.ToUpper(strings.TrimSpace(v)); reISOCurrency3.MatchString(cur) {
-				return cur
+	return extract.ResponseCurrency(headers)
+}
+
+// recordsCurrency returns the one currency the records' variants are priced in ("" when none names one), and whether
+// they name more than one.
+func recordsCurrency(records []CatalogRecord) (string, bool) {
+	cur := ""
+	for _, rec := range records {
+		for _, v := range rec.Variants {
+			if v.Currency == nil || *v.Currency == "" {
+				continue
+			}
+			c := strings.ToUpper(*v.Currency)
+			if cur == "" {
+				cur = c
+			} else if c != cur {
+				return "", true
 			}
 		}
 	}
-	return ""
+	return cur, false
 }
 
 func isCountryCode(s string) bool {

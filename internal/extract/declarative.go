@@ -226,13 +226,17 @@ type DeclarativeTwinSpec struct {
 	OverridePathIf     *DeclarativePathOverrideSpec `json:"overridePathIf,omitempty"`
 	SetQueryParams     map[string]string            `json:"setQueryParams,omitempty"`
 	DefaultQueryParams map[string]string            `json:"defaultQueryParams,omitempty"`
-	Kind               string                       `json:"kind"`
-	Accept             string                       `json:"accept"`
-	Method             string                       `json:"method,omitempty"`
-	RequestBody        string                       `json:"requestBody,omitempty"`
-	ContentType        string                       `json:"contentType,omitempty"`
-	Headers            map[string]string            `json:"headers,omitempty"`
-	MaxBytes           int                          `json:"maxBytes,omitempty"`
+	// ForwardQueryParams copies these query parameters from the page URL onto a templated fetchUrl when the page
+	// URL carries exactly one valid value (Name, Charset, AllowValues, MinLen, MaxLen, Transform), e.g. Shopify's
+	// `country` market pin. An absent or invalid value is left out; the route still matches.
+	ForwardQueryParams []DeclarativeQueryParamSpec `json:"forwardQueryParams,omitempty"`
+	Kind               string                      `json:"kind"`
+	Accept             string                      `json:"accept"`
+	Method             string                      `json:"method,omitempty"`
+	RequestBody        string                      `json:"requestBody,omitempty"`
+	ContentType        string                      `json:"contentType,omitempty"`
+	Headers            map[string]string           `json:"headers,omitempty"`
+	MaxBytes           int                         `json:"maxBytes,omitempty"`
 	// FallbackFetchURL is fetched (same route params, same host as FetchURL) when the primary twin yields nothing,
 	// for example when its response exceeds MaxBytes.
 	FallbackFetchURL string `json:"fallbackFetchUrl,omitempty"`
@@ -785,6 +789,8 @@ type DeclarativeAdapterSummary struct {
 // DeclarativeResolveOptions controls twin resolution behavior (e.g. `page-key` twins default ON when nil).
 type DeclarativeResolveOptions struct {
 	AllowPageKeyTwins *bool
+	// ResponseHeaders are the twin response's headers, for the Format* helpers: see WithResponseHeaders.
+	ResponseHeaders map[string]string
 }
 
 // BoolPtr returns a pointer to v (helper for DeclarativeResolveOptions and PlatformTwinDiscoveryInput).
@@ -2766,6 +2772,7 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 		cRoute.Twin.OverridePathIf = nil
 		cRoute.Twin.SetQueryParams = nil
 		cRoute.Twin.DefaultQueryParams = nil
+		cRoute.Twin.ForwardQueryParams = nil
 		if cu, okC := buildResolvedTwinURLGo(cRoute, u, host, params); okC && isSafePublicTwinURL(cu) {
 			companionURL = cu
 			companionField = c.IntoField
@@ -3168,11 +3175,49 @@ func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string,
 			}
 			return encodeURIComponent(val)
 		})
+		candidate = forwardTwinQueryParamsGo(candidate, twin.ForwardQueryParams, u)
 	}
 	if !isSafePublicTwinURL(candidate) {
 		return "", false
 	}
 	return candidate, true
+}
+
+// forwardTwinQueryParamsGo sets each forwarded query parameter that the page URL carries exactly once with a valid
+// value on the fetch URL, replacing a value the template gave it.
+func forwardTwinQueryParamsGo(fetchURL string, specs []DeclarativeQueryParamSpec, page *url.URL) string {
+	if len(specs) == 0 || page == nil || page.RawQuery == "" {
+		return fetchURL
+	}
+	fu, err := url.Parse(fetchURL)
+	if err != nil {
+		return fetchURL
+	}
+	pageQuery := page.Query()
+	changed := false
+	q := fu.Query()
+	for _, spec := range specs {
+		name := strings.TrimSpace(spec.Name)
+		if name == "" {
+			continue
+		}
+		var vals []string
+		for k, vs := range pageQuery {
+			if strings.EqualFold(k, name) {
+				vals = append(vals, vs...)
+			}
+		}
+		if len(vals) != 1 || !validateDeclarativeParam(vals[0], spec.Charset, spec.AllowValues, nil, spec.MinLen, spec.MaxLen) {
+			continue
+		}
+		q.Set(name, applyParamTransformGo(vals[0], spec.Transform))
+		changed = true
+	}
+	if !changed {
+		return fetchURL
+	}
+	fu.RawQuery = q.Encode()
+	return fu.String()
 }
 
 func normalizeDeclarativeAccept(kind, rawAccept string) string {

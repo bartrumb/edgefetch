@@ -4,6 +4,16 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-17
+
+### Added
+- Add opt-in browser rendering hardening and identity-aware retry behind `EDGEFETCH_EVASION=1` (off by default).
+
+### Changed
+- Dependency and build hardening.
+- Bump the hub-dev-deps group in /hub with 3 updates (#535)
+- Bump jose from 6.3.0 to 6.3.1 in /hub (#536)
+
 ## [2.8.70] - 2026-12-16
 
 ### Added

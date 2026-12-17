@@ -20,7 +20,7 @@ export const getKeylessAdapterCount: () => number = memoizeOnManifestView(
 );
 
 export const DEFAULT_OPENAPI_ORIGIN = 'https://edgefetch.dev';
-export const DEFAULT_OPENAPI_VERSION = '2.8.70';
+export const DEFAULT_OPENAPI_VERSION = '2.9.0';
 
 export interface BuildOpenApiOptions {
   origin?: string;

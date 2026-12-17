@@ -199,16 +199,16 @@ htmlRoutes:
           kind: html
           html:
             selectAll:
-              parasMain: { css: "main p, article p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              parasAll: { css: "p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
+              parasMain: { css: "main p, article p", maxItems: 24, excludeCss: [ ".usa-banner", ".usa-banner-container", "#usa-banner", "#usa-banner-wrapper" ], fields: { text: { cssText: [ ":scope" ] } } }
+              parasAll: { css: "p", maxItems: 24, excludeCss: [ ".usa-banner", ".usa-banner-container", "#usa-banner", "#usa-banner-wrapper" ], fields: { text: { cssText: [ ":scope" ] } } }
               h2s: { css: "main h2, article h2, h2", maxItems: 6, fields: { text: { cssText: [ ":scope" ] } } }
             tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
         collections:
           h2Rows: { arrayPath: h2s, filter: { all: [ { field: text, op: matches, value: '(?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$', not: true } ] }, limit: 1 }
-          # Paragraphs of 20+ characters, without the U.S. government site banner ("An official website of the United
-          # States government", "The .gov means it's official", "The site is secure") that tops every bls.gov page.
-          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 }, { field: text, op: matches, value: '(?is)^\s*(?:an\s+official\s+website\s+of\s+the\s+united\s+states\s+government|the\s+\.gov\s+means\s+it|the\s+site\s+is\s+secure)', not: true } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 }, { field: text, op: matches, value: '(?is)^\s*(?:an\s+official\s+website\s+of\s+the\s+united\s+states\s+government|the\s+\.gov\s+means\s+it|the\s+site\s+is\s+secure)', not: true } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          # Paragraphs of 20+ characters that are not unrendered {{ }} template text. The selectAll above skips the U.S.
+          # government site banner ("An official website of the United States government") that tops .gov pages.
+          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 }, { field: text, op: matches, value: '\{\{.*\}\}', not: true } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 }, { field: text, op: matches, value: '\{\{.*\}\}', not: true } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
           # <main>/<article> paragraphs when any qualify, otherwise every <p> on the page; none when the page is a news
           # release whose text is the release body below.
           paraPick: { arrayPaths: [ paraMain, paraAll ] }

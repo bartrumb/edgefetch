@@ -271,14 +271,14 @@ htmlRoutes:
           html:
             jsonLdTypes: [ Dataset, DataCatalog, WebPage, WebSite, CreativeWork, Organization, Place, Thing ]
             selectAll:
-              parasMain: { css: "main p, article p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              parasAll: { css: "p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
+              parasMain: { css: "main p, article p", maxItems: 24, excludeCss: [ ".usa-banner", ".usa-banner-container", "#usa-banner", "#usa-banner-wrapper" ], fields: { text: { cssText: [ ":scope" ] } } }
+              parasAll: { css: "p", maxItems: 24, excludeCss: [ ".usa-banner", ".usa-banner-container", "#usa-banner", "#usa-banner-wrapper" ], fields: { text: { cssText: [ ":scope" ] } } }
               h2s: { css: "main h2, article h2, h2", maxItems: 6, fields: { text: { cssText: [ ":scope" ] } } }
             tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
         collections:
           h2Rows: { arrayPath: h2s, filter: { all: [ { field: text, op: matches, value: '(?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$', not: true } ] }, limit: 1 }
-          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 }, { field: text, op: matches, value: '\{\{.*\}\}', not: true } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 }, { field: text, op: matches, value: '\{\{.*\}\}', not: true } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
           # <main>/<article> paragraphs when any qualify, otherwise every <p> on the page.
           paraRows: { arrayPaths: [ paraMain, paraAll ] }
         vars:

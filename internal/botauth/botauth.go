@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -26,6 +27,9 @@ import (
 
 // DefaultSignatureTTL is the validity window (`expires - created`) stamped on outbound RFC 9421 signatures.
 const DefaultSignatureTTL = 5 * time.Minute
+
+// DirectoryPath is the well-known path a signature agent publishes its key directory at.
+const DirectoryPath = "/.well-known/http-message-signatures-directory"
 
 // DefaultKeyNotBefore (`2026-01-01T00:00:00Z`) is the deterministic default `nbf` (Unix seconds) on published JWKs.
 const DefaultKeyNotBefore int64 = 1_767_225_600
@@ -147,9 +151,47 @@ type Signer struct {
 	pub          ed25519.PublicKey
 	keyID        string
 	directoryURL string
-	ttl          time.Duration
-	nbf          int64
-	exp          int64
+	// agent is the `Signature-Agent` value: the directory's origin when it sits at DirectoryPath, as verifiers
+	// such as Cloudflare append the well-known path themselves, else the configured URL unchanged.
+	agent string
+	ttl   time.Duration
+	nbf   int64
+	exp   int64
+	nonce func() string
+}
+
+// SignatureAgentValue returns the `Signature-Agent` URI for a configured directory URL: its origin when the URL is
+// the standard DirectoryPath with no query, else the URL as given ("" stays "").
+func SignatureAgentValue(directoryURL string) string {
+	dir := strings.TrimSpace(directoryURL)
+	u, err := url.Parse(dir)
+	if err != nil || u.Scheme == "" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
+		return dir
+	}
+	if strings.TrimSuffix(u.EscapedPath(), "/") != DirectoryPath {
+		return dir
+	}
+	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+}
+
+// newNonce returns 32 random bytes as standard base64, the `nonce` signature parameter Cloudflare recommends.
+func newNonce() string {
+	var b [32]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return ""
+	}
+	return base64.StdEncoding.EncodeToString(b[:])
+}
+
+func (s *Signer) nonceParam() string {
+	gen := s.nonce
+	if gen == nil {
+		gen = newNonce
+	}
+	if n := gen(); n != "" {
+		return `;nonce="` + n + `"`
+	}
+	return ""
 }
 
 // NewSigner constructs an RFC 9421 Ed25519 request signer from an encoded seed/key and optional directory URL.
@@ -169,6 +211,7 @@ func NewSigner(encodedPrivKey, directoryURL string) (*Signer, error) {
 		pub:          pub,
 		keyID:        kid,
 		directoryURL: dir,
+		agent:        SignatureAgentValue(dir),
 		ttl:          DefaultSignatureTTL,
 		nbf:          DefaultKeyNotBefore,
 	}, nil
@@ -223,8 +266,9 @@ func authorityForRequest(req *http.Request) string {
 	return ""
 }
 
-// SignDirectoryResponse attaches RFC 9530 `Content-Digest` and RFC 9421 `directory` self-signature headers
-// (`tag="http-message-signatures-directory"`) to an HTTP response writer per Cloudflare Verified Bots requirements.
+// SignDirectoryResponse attaches RFC 9530 `Content-Digest` and an RFC 9421 self-signature over `("@authority";req)`
+// (`tag="http-message-signatures-directory"`, label `sig1`, with a `nonce`), the form Cloudflare's Web Bot Auth
+// documentation shows for the key directory.
 func (s *Signer) SignDirectoryResponse(hdr http.Header, req *http.Request, body []byte, now time.Time) error {
 	if s == nil || hdr == nil || req == nil {
 		return nil
@@ -242,25 +286,26 @@ func (s *Signer) SignDirectoryResponse(hdr http.Header, req *http.Request, body 
 	expires := now.Add(s.ttl).Unix()
 
 	sigParams := fmt.Sprintf(
-		`("@authority";req "content-digest");created=%d;expires=%d;keyid="%s";alg="ed25519";tag="http-message-signatures-directory"`,
+		`("@authority";req);created=%d;expires=%d;keyid="%s";alg="ed25519"%s;tag="http-message-signatures-directory"`,
 		created,
 		expires,
 		s.keyID,
+		s.nonceParam(),
 	)
 	sigBase := strings.Join([]string{
 		fmt.Sprintf(`"@authority";req: %s`, authority),
-		fmt.Sprintf(`"content-digest": %s`, contentDigest),
 		fmt.Sprintf(`"@signature-params": %s`, sigParams),
 	}, "\n")
 
 	sigBytes := ed25519.Sign(s.priv, []byte(sigBase))
 	hdr.Set("Content-Digest", contentDigest)
-	hdr.Set("Signature-Input", "directory="+sigParams)
-	hdr.Set("Signature", "directory=:"+base64.StdEncoding.EncodeToString(sigBytes)+":")
+	hdr.Set("Signature-Input", "sig1="+sigParams)
+	hdr.Set("Signature", "sig1=:"+base64.StdEncoding.EncodeToString(sigBytes)+":")
 	return nil
 }
 
 // SignRequest attaches RFC 9421 `Signature-Input`, `Signature`, and (when DirectoryURL is set) `Signature-Agent` headers.
+// `Signature-Agent` is the sf-string form Cloudflare verifies (draft directory-03), not the later dictionary form.
 func (s *Signer) SignRequest(req *http.Request, now time.Time) error {
 	if s == nil || req == nil || req.URL == nil {
 		return nil
@@ -289,19 +334,20 @@ func (s *Signer) SignRequest(req *http.Request, now time.Time) error {
 		fmt.Sprintf(`"@target-uri": %s`, targetURI),
 	)
 
-	if s.directoryURL != "" {
-		sigAgentVal := fmt.Sprintf(`"%s"`, s.directoryURL)
+	if s.agent != "" {
+		sigAgentVal := fmt.Sprintf(`"%s"`, s.agent)
 		req.Header.Set("Signature-Agent", sigAgentVal)
 		comps = append(comps, `"signature-agent"`)
 		baseLines = append(baseLines, fmt.Sprintf(`"signature-agent": %s`, sigAgentVal))
 	}
 
 	sigParams := fmt.Sprintf(
-		`(%s);created=%d;expires=%d;keyid="%s";alg="ed25519";tag="web-bot-auth"`,
+		`(%s);created=%d;expires=%d;keyid="%s";alg="ed25519"%s;tag="web-bot-auth"`,
 		strings.Join(comps, " "),
 		created,
 		expires,
 		s.keyID,
+		s.nonceParam(),
 	)
 	baseLines = append(baseLines, fmt.Sprintf(`"@signature-params": %s`, sigParams))
 	sigBase := strings.Join(baseLines, "\n")
@@ -315,13 +361,15 @@ func (s *Signer) SignRequest(req *http.Request, now time.Time) error {
 var (
 	reSigInput    = regexp.MustCompile(`^sig1=(\(([^)]*)\)(?:;.*)?)$`)
 	reSigValue    = regexp.MustCompile(`^sig1=:([A-Za-z0-9+/=]+):$`)
-	reDirSigInput = regexp.MustCompile(`^directory=(\(([^)]*)\)(?:;.*)?)$`)
-	reDirSigValue = regexp.MustCompile(`^directory=:([A-Za-z0-9+/=]+):$`)
+	reDirSigInput = regexp.MustCompile(`^(?:directory|sig1)=(\(([^)]*)\)(?:;.*)?)$`)
+	reDirSigValue = regexp.MustCompile(`^(?:directory|sig1)=:([A-Za-z0-9+/=]+):$`)
 	reCreated     = regexp.MustCompile(`;created=(\d+)`)
 	reExpires     = regexp.MustCompile(`;expires=(\d+)`)
 )
 
-// VerifyDirectoryResponse verifies a `draft-meunier-http-message-signatures-directory` response (`Content-Digest` + `directory` signature).
+// VerifyDirectoryResponse verifies a `draft-meunier-http-message-signatures-directory` response signature, labelled
+// `sig1` or (older EdgeFetch hubs) `directory`. It covers `"@authority";req` and, in the older form, `content-digest`,
+// which must then match the body.
 func VerifyDirectoryResponse(req *http.Request, respHdr http.Header, body []byte, pub ed25519.PublicKey, now time.Time) error {
 	if len(pub) != ed25519.PublicKeySize {
 		return errors.New("botauth: invalid public key")
@@ -331,10 +379,20 @@ func VerifyDirectoryResponse(req *http.Request, respHdr http.Header, body []byte
 	sigHdr := strings.TrimSpace(respHdr.Get("Signature"))
 	im := reDirSigInput.FindStringSubmatch(inHdr)
 	sm := reDirSigValue.FindStringSubmatch(sigHdr)
-	if digestHdr == "" || len(im) != 3 || len(sm) != 2 {
+	if len(im) != 3 || len(sm) != 2 {
 		return errors.New("botauth: missing or malformed directory signature headers")
 	}
 	sigParams := im[1]
+	coversDigest := false
+	for _, c := range strings.Fields(im[2]) {
+		switch c {
+		case `"@authority";req`:
+		case `"content-digest"`:
+			coversDigest = true
+		default:
+			return fmt.Errorf("botauth: unsupported directory signature component %s", c)
+		}
+	}
 	if !strings.Contains(sigParams, `tag="http-message-signatures-directory"`) {
 		return errors.New("botauth: missing http-message-signatures-directory tag")
 	}
@@ -353,17 +411,18 @@ func VerifyDirectoryResponse(req *http.Request, respHdr http.Header, body []byte
 			}
 		}
 	}
-	sum := sha256.Sum256(body)
-	expectedDigest := "sha-256=:" + base64.StdEncoding.EncodeToString(sum[:]) + ":"
-	if digestHdr != expectedDigest {
-		return errors.New("botauth: Content-Digest mismatch")
+	if coversDigest || digestHdr != "" {
+		sum := sha256.Sum256(body)
+		expectedDigest := "sha-256=:" + base64.StdEncoding.EncodeToString(sum[:]) + ":"
+		if digestHdr != expectedDigest {
+			return errors.New("botauth: Content-Digest mismatch")
+		}
 	}
-	authority := authorityForRequest(req)
-	sigBase := strings.Join([]string{
-		fmt.Sprintf(`"@authority";req: %s`, authority),
-		fmt.Sprintf(`"content-digest": %s`, digestHdr),
-		fmt.Sprintf(`"@signature-params": %s`, sigParams),
-	}, "\n")
+	lines := []string{fmt.Sprintf(`"@authority";req: %s`, authorityForRequest(req))}
+	if coversDigest {
+		lines = append(lines, fmt.Sprintf(`"content-digest": %s`, digestHdr))
+	}
+	sigBase := strings.Join(append(lines, fmt.Sprintf(`"@signature-params": %s`, sigParams)), "\n")
 	sigBytes, err := base64.StdEncoding.DecodeString(sm[1])
 	if err != nil || len(sigBytes) != ed25519.SignatureSize {
 		return errors.New("botauth: invalid Ed25519 directory signature bytes")

@@ -40,6 +40,10 @@ done
 mkdir -p "$LOGS"
 
 export CGO_ENABLED="${CGO_ENABLED:-0}"
+# When `go` on PATH is an older release that switches toolchains (GOTOOLCHAIN or go.mod's toolchain line), tools such
+# as govulncheck still call that older `go` and misread the standard library. Put the selected toolchain first.
+GOROOT_BIN="$(go env GOROOT 2>/dev/null)/bin"
+if [ -x "$GOROOT_BIN/go" ]; then export PATH="$GOROOT_BIN:$PATH"; fi
 NODE_OPTS="${NODE_OPTIONS:-}"
 if [ -n "${PREFLIGHT_NODE_REQUIRE:-}" ]; then NODE_OPTS="$NODE_OPTS --require $PREFLIGHT_NODE_REQUIRE"; fi
 

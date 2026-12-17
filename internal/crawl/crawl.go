@@ -560,6 +560,9 @@ func (c *Crawler) SetRenderer(r *browser.Renderer) {
 	if r != nil && c.otelExp != nil {
 		r.SetOtelExporter(c.otelExp)
 	}
+	if r != nil && c.botSigner != nil {
+		r.SetBotSigner(c.botSigner)
+	}
 }
 
 // SetTrackerList updates the in-memory EasyPrivacy tracker host set on the Crawler's headless browser renderer.
@@ -604,9 +607,13 @@ func (c *Crawler) SetOtelExporter(exp *otel.Exporter) {
 	}
 }
 
-// SetBotSigner attaches an optional IETF RFC 9421 Ed25519 Web Bot Auth request signer.
+// SetBotSigner attaches an optional IETF RFC 9421 Ed25519 Web Bot Auth request signer. The browser renderer signs its
+// page loads with it too.
 func (c *Crawler) SetBotSigner(s *botauth.Signer) {
 	c.botSigner = s
+	if c.renderer != nil {
+		c.renderer.SetBotSigner(s)
+	}
 }
 
 // Close shuts down any running headless Chromium subprocess, loopback SSRF proxy, and OTLP exporter.

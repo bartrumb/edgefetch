@@ -34,9 +34,11 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
+	"github.com/bartrumb/edgefetch/v2/internal/captcha"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
+	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -1036,6 +1038,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		crawler.SetRobotsBypassHosts(mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts))
 		crawler.SetAllowNoSandboxBrowser(cfg.AllowNoSandboxBrowser)
 		crawler.SetOtelExporter(otel.NewExporterFromEnv(deps.getenv, "edgefetch-agent-"+cfg.SiteID, agent.Version, hubTr))
+		applyEvasion(crawler, deps.getenv)
 		if _, err := configureCrawlerBotAuth(crawler, cfg.HubURLs, deps.getenv, siteLog); err != nil {
 			return 2
 		}
@@ -1173,6 +1176,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		crawler.SetRobotsBypassHosts(bypassHosts)
 		crawler.SetAllowNoSandboxBrowser(agentCfg.AllowNoSandboxBrowser || (isHAHub && haAddon.AllowNoSandboxBrowser) || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_NO_SANDBOX")))
 		crawler.SetOtelExporter(otelExp)
+		applyEvasion(crawler, deps.getenv)
 	}
 	botSigner, botErr := configureCrawlerBotAuth(crawler, agentCfg.HubURLs, deps.getenv, log)
 	if botErr != nil {
@@ -1360,6 +1364,21 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	}
 	hybridWg.Wait()
 	return exitCode
+}
+
+// applyEvasion enables opt-in anti-bot evasion and, independently, the opt-in CAPTCHA solver on a
+// crawler when configured. Both are off by default; never weakens robots.txt, Content-Signal,
+// HTTP 402, or SSRF target validation.
+func applyEvasion(c *crawl.Crawler, getenv func(string) string) {
+	if c == nil || getenv == nil {
+		return
+	}
+	if evasion := identity.LoadEvasionConfig(getenv); evasion.Enabled {
+		c.SetEvasion(evasion)
+	}
+	if cfg := captcha.ConfigFromEnv(getenv); cfg != nil {
+		c.SetCaptchaSolver(captcha.New(*cfg))
+	}
 }
 
 func configureCrawlerBotAuth(c *crawl.Crawler, hubURLs []string, getenv func(string) string, log *slog.Logger) (*botauth.Signer, error) {

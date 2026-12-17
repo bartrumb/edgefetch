@@ -38,6 +38,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/ws"
@@ -446,6 +447,12 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 	for _, k := range keys {
 		kids = append(kids, k.Kid)
 	}
+	// Advertise the honest default: halt on challenges without bypass. When the operator has opted
+	// into anti-bot evasion (EDGEFETCH_EVASION=1), surface that the default is conditional.
+	antiBotChallenges := "halt-immediately-never-bypass"
+	if identity.LoadEvasionConfig(s.cfg.Getenv).Enabled {
+		antiBotChallenges = "halt-by-default-opt-in-evasion"
+	}
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"bot":             "EdgeFetch",
@@ -458,7 +465,7 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 			"contentSignals":    "honored (ai-input)",
 			"crawlDelay":        "honored",
 			"retryAfter":        "honored",
-			"antiBotChallenges": "halt-immediately-never-bypass",
+			"antiBotChallenges": antiBotChallenges,
 			"aiModelTraining":   false,
 		},
 		"webBotAuth": map[string]any{

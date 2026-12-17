@@ -261,6 +261,8 @@ type CatalogStatusSummary struct {
 	Platform         string               `json:"platform"`
 	Origin           string               `json:"origin"`
 	Collection       string               `json:"collection,omitempty"`
+	Country          string               `json:"country,omitempty"`
+	Currency         string               `json:"currency,omitempty"`
 	Fields           string               `json:"fields,omitempty"`
 	Products         int                  `json:"products"`
 	Variants         int                  `json:"variants"`

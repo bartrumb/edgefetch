@@ -56,6 +56,10 @@ export interface CatalogStatusSummary {
   platform: string;
   origin: string;
   collection?: string;
+  /** Shopify market pinned with `?country=` (ISO 3166-1 alpha-2). */
+  country?: string;
+  /** Currency the store priced this run in (Shopify), as reported by the node or the store's cart. */
+  currency?: string;
   fields?: 'full' | 'lean';
   products: number;
   variants: number;
@@ -96,6 +100,7 @@ export interface CatalogCallPayload {
   url?: unknown;
   platform?: unknown;
   collection?: unknown;
+  country?: unknown;
   scope?: unknown;
   fields?: unknown;
   maxPages?: unknown;
@@ -957,14 +962,17 @@ async function resolveShopifyOriginCurrency(
   options?: {
     cacheNegative?: boolean;
     deadlineAt?: number;
+    country?: string;
     target?: unknown;
     site?: unknown;
     tracer?: RequestTracer | TraceContext;
   },
 ): Promise<string | null> {
   const cleanOrigin = origin.replace(/\/+$/, '');
+  const country = /^[A-Za-z]{2}$/.test(options?.country ?? '') ? options!.country!.toUpperCase() : '';
+  const cacheKey = country ? `${cleanOrigin}#${country}` : cleanOrigin;
   const now = Date.now();
-  const cached = SHOPIFY_ORIGIN_CURRENCY_CACHE.get(cleanOrigin);
+  const cached = SHOPIFY_ORIGIN_CURRENCY_CACHE.get(cacheKey);
   if (cached && now < cached.expiresAt) return cached.currency;
 
   const activeTracer = getActiveRequestTracer(options?.tracer);
@@ -976,7 +984,7 @@ async function resolveShopifyOriginCurrency(
     try {
       const callProbe = () =>
         executeHubFetch({
-          url: `${cleanOrigin}${probePath}`,
+          url: `${cleanOrigin}${probePath}${country ? `?country=${country}` : ''}`,
           kind: 'json',
           accept: 'application/json',
           maxBytes: 65_536,
@@ -994,7 +1002,7 @@ async function resolveShopifyOriginCurrency(
       if (normCurr && normCurr.status === 200 && normCurr.body) {
         const cand = callCoreWasmRaw<{ currency: string | null }>('catalog_parse_currency_probe', null, normCurr.body).currency ?? null;
         if (cand) {
-          rememberShopifyOriginCurrency(cleanOrigin, cand, SHOPIFY_ORIGIN_CURRENCY_TTL_MS);
+          rememberShopifyOriginCurrency(cacheKey, cand, SHOPIFY_ORIGIN_CURRENCY_TTL_MS);
           return cand;
         }
       }
@@ -1003,7 +1011,7 @@ async function resolveShopifyOriginCurrency(
     }
   }
   if (options?.cacheNegative !== false) {
-    rememberShopifyOriginCurrency(cleanOrigin, null, 5 * 60_000);
+    rememberShopifyOriginCurrency(cacheKey, null, 5 * 60_000);
   }
   return null;
 }
@@ -1206,7 +1214,9 @@ export async function getCatalogRecords(params: {
 
   let filteredOut = runCatalogFilterBounded(baseFilter);
   if (filteredOut.needsShopifyCurrency && summary.origin && params.executeHubFetch) {
-    const fallbackCurrency = await resolveShopifyOriginCurrency(summary.origin, params.executeHubFetch);
+    const fallbackCurrency =
+      summary.currency ||
+      (await resolveShopifyOriginCurrency(summary.origin, params.executeHubFetch, 3_500, summary.country ? { country: summary.country } : undefined));
     if (fallbackCurrency) {
       filteredOut = runCatalogFilterBounded({ ...baseFilter, fallbackCurrency });
     } else if (effectiveFields === 'lean' && filteredOut.fullRecords) {
@@ -1325,12 +1335,14 @@ export async function executeCatalogCall(params: {
       maxPages: number;
       callerExplicitMaxPages: boolean;
       firstPageUrl: string;
+      country?: string;
     };
   }>('catalog_init_pull', {
     url: typeof payload.url === 'string' ? payload.url : '',
     platform: typeof payload.platform === 'string' ? payload.platform : 'auto',
     collection: typeof payload.collection === 'string' ? payload.collection : '',
     scopeCollection: typeof scopeObj?.collection === 'string' ? scopeObj.collection : '',
+    country: typeof payload.country === 'string' ? payload.country : '',
     fields: payload.fields === 'lean' ? 'lean' : 'full',
     ...(reqMaxPages !== undefined ? { maxPages: reqMaxPages } : {}),
     ...(reqPause !== undefined ? { pauseMs: reqPause } : {}),
@@ -1403,6 +1415,7 @@ export async function executeCatalogCall(params: {
       platform: activeSpec.platform,
       origin: plan.origin,
       ...(collection ? { collection } : {}),
+      ...(plan.country ? { country: plan.country } : {}),
       ...(plan.fields === 'lean' ? { fields: 'lean' } : {}),
       products: 0,
       variants: 0,
@@ -1438,6 +1451,8 @@ export async function executeCatalogCall(params: {
       let triedAutoFallbackToWc = plan.rawPlatform !== 'auto' || activeSpec.platform === 'woocommerce';
       let autoFallbackFromShopify = false;
       let resolvedPlatformOut: string = activeSpec.platform;
+      // The currency the node saw on the first priced page; later pages must match it (checked in Go).
+      let runCurrency = '';
 
       while (currentUrl && pagesRead < maxPages) {
         if (Date.now() >= syncDeadlineAt) {
@@ -1476,6 +1491,7 @@ export async function executeCatalogCall(params: {
           nextUrl?: string;
           done?: boolean;
           items?: Array<{ key: string; record: CatalogRecord; footprintBytes: number }>;
+          currency?: string;
         };
         let strikes = 0;
         let evalOut: CatalogPageEvalResult | null = null;
@@ -1563,6 +1579,7 @@ export async function executeCatalogCall(params: {
                 finalUrl: pageResp.finalUrl ?? '',
                 ...(pageResp.retryAfterMs !== undefined ? { retryAfterMs: pageResp.retryAfterMs } : {}),
                 nowMs: Date.now(),
+                ...(runCurrency ? { expectedCurrency: runCurrency } : {}),
               },
               pageResp.body,
             );
@@ -1656,6 +1673,7 @@ export async function executeCatalogCall(params: {
         }
 
         pagesRead++;
+        if (!runCurrency && evalOut.currency) runCurrency = evalOut.currency;
         let hitByteBudget = false;
         for (const item of evalOut.items ?? []) {
           const prevRec = byProductId.get(item.key);
@@ -1725,6 +1743,7 @@ export async function executeCatalogCall(params: {
         wantCurrencyProbe
           ? resolveShopifyOriginCurrency(plan.origin, executeHubFetch, 3_500, {
               cacheNegative: false,
+              ...(plan.country ? { country: plan.country } : {}),
               deadlineAt: syncDeadlineAt,
               ...(payload.target !== undefined ? { target: payload.target } : {}),
               ...(payload.site !== undefined ? { site: payload.site } : {}),
@@ -1741,6 +1760,7 @@ export async function executeCatalogCall(params: {
           : Promise.resolve<CatalogUcpMetadata | undefined>(undefined),
       ]);
       const detectedCurrency = resolvedCurr ?? '';
+      const runCurrencyOut = runCurrency || detectedCurrency;
 
       const prevRun = await findPreviousCompleteCatalogRun(env, ownerKey, plan.origin, collection, catalogId, isPrivateCatalog);
       const r2 = getArtifactsR2(env);
@@ -1837,6 +1857,7 @@ export async function executeCatalogCall(params: {
         ...(stopReason ? { reason: stopReason } : {}),
         ...(finalized.warning ? { warning: finalized.warning, previousProducts: finalized.previousProducts } : {}),
         ...(artifactId ? { artifactId } : {}),
+        ...(runCurrencyOut ? { currency: runCurrencyOut } : {}),
         diff: finalized.diff ?? null,
         ...(ucpMeta ? { ucp: ucpMeta } : {}),
         ...(blockedInfo ? { blocked: blockedInfo } : {}),

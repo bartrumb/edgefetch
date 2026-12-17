@@ -369,6 +369,9 @@ jobs:
         # Same lockstep release.yml enforces at tag time, checked on every PR so a bump can't drift before tagging.
         # Fix drift with: node scripts/release-version.mjs bump <patch|minor|major|X.Y.Z>
         run: node scripts/release-version.mjs check
+      - name: Test the release version tooling (bump must not touch dependency pins; changelog layout)
+        working-directory: .
+        run: node --test scripts/release-version.test.mjs
 
   hub-e2e:
     name: Hub E2E Tiers & Audit Matrix

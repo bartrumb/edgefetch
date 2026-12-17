@@ -1,4 +1,4 @@
-.PHONY: build build-wasm test race fuzz bench bench-extract doctor hub-test up down fmt vet release-check release-bump
+.PHONY: build build-wasm test race fuzz bench bench-extract doctor hub-test up down fmt vet release-check release-bump release-preflight
 
 VERSION ?= 2.9.2
 LDFLAGS := -s -w -X github.com/bartrumb/edgefetch/v2/internal/agent.Version=$(VERSION)
@@ -52,3 +52,7 @@ release-check:
 
 release-bump:
 	node scripts/release-version.mjs bump $(BUMP)
+
+# Release-only checks plus the CI gates, on the commit you are about to tag (see scripts/release-preflight.sh).
+release-preflight:
+	bash scripts/release-preflight.sh

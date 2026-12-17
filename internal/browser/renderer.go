@@ -1841,11 +1841,13 @@ func findAnyBrowser() string {
 
 // Renderer manages a shared headless Chromium process + SSRF-safe loopback CONNECT proxy.
 type Renderer struct {
-	chromeBin      string
-	allow          func(*url.URL) error
-	CheckRobots    func(ctx context.Context, rawURL string) error
-	userAgent      string
-	log            *slog.Logger
+	chromeBin   string
+	allow       func(*url.URL) error
+	CheckRobots func(ctx context.Context, rawURL string) error
+	userAgent   string
+	log         *slog.Logger
+	// consentDismiss closes cookie consent banners with their reject control after load (EDGEFETCH_CONSENT_BANNERS).
+	consentDismiss bool
 	sem            chan struct{}
 	requireSandbox bool
 	allowNoSandbox bool
@@ -2168,6 +2170,7 @@ func NewRenderer(chromeBin string, allow func(*url.URL) error, userAgent string,
 		sem:            make(chan struct{}, maxConcurrent),
 		requireSandbox: isSandboxRequiredByEnv(),
 		allowNoSandbox: isNoSandboxAllowedByEnv(),
+		consentDismiss: consentModeFromEnv(),
 		sessions:       make(map[string]*retainedSession),
 		sandboxState:   initialSandbox,
 	}
@@ -2776,6 +2779,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 				return Output{Status: st, Headers: hClone, FinalURL: preURL, HTML: preHTML, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
 			}
 		}
+		r.dismissConsentBanner(ctx, cdp, sess.cdpSessionID)
 	}
 
 	var (

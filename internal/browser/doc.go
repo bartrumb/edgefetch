@@ -11,6 +11,14 @@
 // browser rendering fails closed (`Available() == false`). Active browser version and sandbox state (`"on"`,
 // `"off"`, or `"unknown"`) are reported via [Renderer.BrowserInfo].
 //
+// # Cookie Consent Banners
+//
+// After a page loads (and only when it is not a challenge page), the renderer closes a cookie consent banner the
+// privacy-preserving way: it presses the "reject" or "necessary only" control of a known consent tool (OneTrust,
+// Cookiebot, Didomi, Quantcast, Usercentrics, and others) or a generic one inside a cookie/consent container. It never
+// presses an "accept" control; a banner with no reject control has its container removed instead, which gives no
+// consent either. Set `EDGEFETCH_CONSENT_BANNERS=off` at startup to leave banners alone.
+//
 // # SSRF Isolation Model
 //
 // Untrusted JavaScript executing inside a headless browser can attempt `fetch("http://192.168.1.1/")`,

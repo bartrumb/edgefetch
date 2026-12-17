@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-17
+
 ### Added
 - **Enable anti-bot evasion from the Home Assistant add-on and the Hub Control Center.** The add-on gains
   `evasion`, `evasion_proxies`, and `evasion_max_attempts` options (mapping to `EDGEFETCH_EVASION=1` and its

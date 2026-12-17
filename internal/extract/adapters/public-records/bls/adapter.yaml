@@ -199,16 +199,20 @@ htmlRoutes:
           kind: html
           html:
             selectAll:
-              parasMain: { css: "main p, article p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              parasAll: { css: "p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
+              parasMain: { css: "main p, article p", maxItems: 24, excludeCss: [ ".usa-banner", ".usa-banner-container", "#usa-banner", "#usa-banner-wrapper" ], fields: { text: { cssText: [ ":scope" ] } } }
+              parasAll: { css: "p", maxItems: 24, excludeCss: [ ".usa-banner", ".usa-banner-container", "#usa-banner", "#usa-banner-wrapper" ], fields: { text: { cssText: [ ":scope" ] } } }
               h2s: { css: "main h2, article h2, h2", maxItems: 6, fields: { text: { cssText: [ ":scope" ] } } }
             tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
         collections:
           h2Rows: { arrayPath: h2s, filter: { all: [ { field: text, op: matches, value: '(?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$', not: true } ] }, limit: 1 }
-          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          # <main>/<article> paragraphs when any qualify, otherwise every <p> on the page.
-          paraRows: { arrayPaths: [ paraMain, paraAll ] }
+          # Paragraphs of 20+ characters that are not unrendered {{ }} template text. The selectAll above skips the U.S.
+          # government site banner ("An official website of the United States government") that tops .gov pages.
+          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 }, { field: text, op: matches, value: '\{\{.*\}\}', not: true } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 }, { field: text, op: matches, value: '\{\{.*\}\}', not: true } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          # <main>/<article> paragraphs when any qualify, otherwise every <p> on the page; none when the page is a news
+          # release whose text is the release body below.
+          paraPick: { arrayPaths: [ paraMain, paraAll ] }
+          paraRows: { arrayPath: paraPick, filter: { all: [ { var: releaseMd, op: equals, value: "" } ] } }
         vars:
           h1: { cssText: [ "h1" ], sliceMax: 256 }
           ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
@@ -242,9 +246,17 @@ htmlRoutes:
               - { op: when, when: { op: matches, value: '(?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$', not: true }, else: "" }
               - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
           desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
+          # A news release (/news.release/*.htm) keeps its text in one preformatted block under #bodytext; it is the
+          # page body, kept as a fenced block.
+          releaseMd:
+            cssHtmlToMd: [ "#bodytext .normalnews" ]
+            cssHtmlToMdNoImages: true
+            minLen: 200
+            sliceMax: 120000
+            markdownFormatted: true
           paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
           gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-          content: { coalesceVars: [ desc, paraCount, gridRows ] }
+          content: { coalesceVars: [ desc, releaseMd, paraCount, gridRows ] }
           one: { literal: "1" }
           # Legacy negative URL check: soft-404, maintenance, error and missing-key URLs never emit.
           urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)', not: true }, else: "" } ] }
@@ -254,6 +266,7 @@ htmlRoutes:
           introVar: desc
           sections:
             - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
+            - { textVar: releaseMd, whenVar: releaseMd }
             - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
           recordFields: { source: bls, title: "{title}", url: "{requestUrl}" }
           linkTemplates: [ "{requestUrl}" ]

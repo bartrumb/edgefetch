@@ -1,0 +1,12 @@
+{
+  "adapterId": "bls",
+  "mode": "html",
+  "inputUrl": "https://www.bls.gov/cpi/",
+  "mockPayload": "<!doctype html><html lang=\"en-us\"><head><title>CPI Home : U.S. Bureau of Labor Statistics</title></head><body>\n<header><div id=\"usa-banner-wrapper\"><div id=\"usa-banner\" class=\"bootstrap\"><div class=\"content\"><div class=\"USA-flag-link\"><p>An official website of the United States government <button type=\"button\">Here is how you know</button></p></div></div>\n<div class=\"collapse\" id=\"usaBanner\"><div class=\"row\"><div class=\"col-md-6\"><p><strong>The .gov means it's official.</strong><br> Federal government websites often end in .gov or .mil. Before sharing sensitive information, make sure you're on a federal government site.</p></div>\n<div class=\"col-md-6\"><p><strong>The site is secure.</strong><br> The <strong>https://</strong> ensures that you are connecting to the official website and that any information you provide is encrypted and transmitted securely.</p></div></div></div></div></div></header>\n<div id=\"wrapper-outer\"><div id=\"bodytext\"><h1>CPI Home</h1>\n<p>The Consumer Price Index (CPI) is a measure of the average change over time in the prices paid by urban consumers for a market basket of consumer goods and services.</p>\n<table><tr><th>Category</th><th>12-month percent change, Nov 2026</th></tr><tr><td>All items</td><td>3.7%</td></tr><tr><td>Food</td><td>3.4%</td></tr></table>\n</div></div></body></html>",
+  "expectTitleIncludes": "CPI Home",
+  "expectMarkdownIncludes": [
+    "market basket",
+    "All items",
+    "3.7%"
+  ]
+}

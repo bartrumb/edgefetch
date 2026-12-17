@@ -56,6 +56,50 @@
     "ok": false
   },
   {
+    "fixture": "html-gov-banner.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CPI Home",
+      "markdown": "# CPI Home\n\n| Category | 12-month percent change, Nov 2026 |\n| --- | --- |\n| All items | 3.7% |\n| Food | 3.4% |\n\nThe Consumer Price Index (CPI) is a measure of the average change over time in the prices paid by urban consumers for a market basket of consumer goods and services.",
+      "links": [
+        "https://www.bls.gov/cpi/"
+      ],
+      "records": [
+        {
+          "source": "bls",
+          "title": "CPI Home",
+          "url": "https://www.bls.gov/cpi/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-news-release.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Employment Situation Summary",
+      "markdown": "# Employment Situation Summary\n\n```\nTransmission of material in this news release is embargoed until                       USDL-26-1747\n8:30 a.m. (ET) Friday, December 4, 2026\n\n                           THE EMPLOYMENT SITUATION - NOVEMBER 2026\n\nTotal nonfarm payroll employment was essentially unchanged in November (-6,000), and the\nunemployment rate changed little at 4.0 percent, the U.S. Bureau of Labor Statistics reported\ntoday. Employment in all major industries showed little or no change over the month.\n\nHousehold Survey Data\n\nBoth the unemployment rate, at 4.0 percent, and the number of unemployed people, at 6.9\nmillion, changed little in November. (See table A-1.)\n```",
+      "links": [
+        "https://www.bls.gov/news.release/empsit.nr0.htm"
+      ],
+      "records": [
+        {
+          "source": "bls",
+          "title": "Employment Situation Summary",
+          "url": "https://www.bls.gov/news.release/empsit.nr0.htm"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "html-page.json",
     "case": "positive",
     "ok": true,

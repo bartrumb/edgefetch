@@ -43,6 +43,21 @@
     "ok": false
   },
   {
+    "fixture": "nasa-archive-cards.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "News Release",
+      "description": "News Release Archive - NASA",
+      "author": "NASA",
+      "markdown": "# News Release\n\n- **Agency**: NASA\n\n- [NASA Sets Coverage for Crew-13 Dragon Space Station Relocation](https://www.nasa.gov/news-release/nasa-sets-coverage-for-crew-13-dragon-space-station-relocation/) — Editor’s note: This advisory was updated on Dec. 15, 2026, to correct the number of Dragon port relocations at the…\n- [NASA Invites Media to Boeing’s Starliner Launch](https://www.nasa.gov/news-release/nasa-invites-media-to-boeings-starliner-launch/) — Media accreditation now is open for the launch of NASA’s Boeing Starliner-1 mission to the International Space Station. NASA and…",
+      "links": [
+        "https://www.nasa.gov/news-release/nasa-sets-coverage-for-crew-13-dragon-space-station-relocation/",
+        "https://www.nasa.gov/news-release/nasa-invites-media-to-boeings-starliner-launch/"
+      ]
+    }
+  },
+  {
     "fixture": "newsroom-post-html.json",
     "case": "positive",
     "ok": true,

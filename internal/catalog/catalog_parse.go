@@ -170,14 +170,17 @@ type CatalogInitRequest struct {
 	Platform        string `json:"platform,omitempty"`
 	Collection      string `json:"collection,omitempty"`
 	ScopeCollection string `json:"scopeCollection,omitempty"`
-	Fields          string `json:"fields,omitempty"`
-	MaxPages        *int   `json:"maxPages,omitempty"`
-	PauseMs         *int   `json:"pauseMs,omitempty"`
-	SelfHost        string `json:"selfHost,omitempty"`
-	ShopifyPauseMs  int    `json:"shopifyPauseMs,omitempty"`
-	ShopifyPageCap  int    `json:"shopifyPageCap,omitempty"`
-	WooPauseMs      int    `json:"wooPauseMs,omitempty"`
-	WooPageCap      int    `json:"wooPageCap,omitempty"`
+	// Country pins the Shopify market (ISO 3166-1 alpha-2) with `?country=XX`, so prices come in that market's
+	// currency wherever the node's egress is. Ignored for WooCommerce.
+	Country        string `json:"country,omitempty"`
+	Fields         string `json:"fields,omitempty"`
+	MaxPages       *int   `json:"maxPages,omitempty"`
+	PauseMs        *int   `json:"pauseMs,omitempty"`
+	SelfHost       string `json:"selfHost,omitempty"`
+	ShopifyPauseMs int    `json:"shopifyPauseMs,omitempty"`
+	ShopifyPageCap int    `json:"shopifyPageCap,omitempty"`
+	WooPauseMs     int    `json:"wooPauseMs,omitempty"`
+	WooPageCap     int    `json:"wooPageCap,omitempty"`
 }
 
 // CatalogPullPlan contains validated, normalized parameters for executing a storefront catalog run.
@@ -185,6 +188,7 @@ type CatalogPullPlan struct {
 	Origin                 string `json:"origin"`
 	OriginWithCollection   string `json:"originWithCollection"`
 	Collection             string `json:"collection,omitempty"`
+	Country                string `json:"country,omitempty"`
 	Fields                 string `json:"fields"`
 	RawPlatform            string `json:"rawPlatform"`
 	InitialPlatform        string `json:"initialPlatform"`
@@ -237,6 +241,14 @@ func InitCatalogPullPlan(req CatalogInitRequest) (*CatalogPullPlan, *CatalogVali
 		return nil, &CatalogValidationError{
 			ErrorCode: "invalid_platform",
 			Message:   "Supported `platform` values are `\"auto\"`, `\"shopify\"`, or `\"woocommerce\"`.",
+		}
+	}
+
+	country := strings.ToUpper(strings.TrimSpace(req.Country))
+	if country != "" && !isCountryCode(country) {
+		return nil, &CatalogValidationError{
+			ErrorCode: "invalid_country",
+			Message:   "`country` must be a two-letter ISO 3166-1 code such as \"US\" or \"CA\".",
 		}
 	}
 
@@ -303,11 +315,15 @@ func InitCatalogPullPlan(req CatalogInitRequest) (*CatalogPullPlan, *CatalogVali
 		maxPages = *req.MaxPages
 	}
 	firstURL, _ := CatalogSpecFirstPage(activeCfg, originWithCol, collection)
+	if country != "" && activeCfg.Platform == "shopify" && firstURL != "" {
+		firstURL = WithShopifyCountry(firstURL, country)
+	}
 
 	return &CatalogPullPlan{
 		Origin:                 origin,
 		OriginWithCollection:   originWithCol,
 		Collection:             collection,
+		Country:                country,
 		Fields:                 fields,
 		RawPlatform:            rawPlatform,
 		InitialPlatform:        initialPlatform,
@@ -486,6 +502,8 @@ type CatalogPageEvalInput struct {
 	FinalURL                string                   `json:"finalUrl,omitempty"`
 	RetryAfterMs            *float64                 `json:"retryAfterMs,omitempty"`
 	NowMs                   int64                    `json:"nowMs,omitempty"`
+	// ExpectedCurrency is the currency earlier pages of this run were priced in ("" before the first one).
+	ExpectedCurrency string `json:"expectedCurrency,omitempty"`
 }
 
 // ClampedRecordItem pairs a clamped CatalogRecord with its computed V8/Go memory footprint.
@@ -507,6 +525,8 @@ type CatalogPageEvalOutput struct {
 	NextURL          string              `json:"nextUrl,omitempty"`
 	Done             bool                `json:"done,omitempty"`
 	Items            []ClampedRecordItem `json:"items,omitempty"`
+	// Currency is the currency this page was priced in, when the node reported it (Shopify only).
+	Currency string `json:"currency,omitempty"`
 }
 
 // EvaluateCatalogPageResponse evaluates redirect safety, robots/signal blocks, WAF challenges, 429 cooldowns,
@@ -578,6 +598,18 @@ func EvaluateCatalogPageResponse(in CatalogPageEvalInput, rawBody string) Catalo
 		return CatalogPageEvalOutput{Action: "halt", StopReason: "non_json_body", Challenged: true}
 	}
 
+	pageCurrency := ""
+	if in.Platform == "shopify" {
+		pageCurrency = ShopifyResponseCurrency(in.Headers)
+		if pageCurrency != "" && in.ExpectedCurrency != "" && pageCurrency != strings.ToUpper(in.ExpectedCurrency) {
+			// The store changed market mid-run (another egress, say): mixing currencies would corrupt the catalog.
+			return CatalogPageEvalOutput{Action: "halt", StopReason: "currency_changed", Currency: pageCurrency}
+		}
+		if pageCurrency != "" {
+			records = ApplyShopifyCurrencyBackfill(records, pageCurrency)
+		}
+	}
+
 	items := make([]ClampedRecordItem, 0, len(records))
 	for _, rec := range records {
 		key := rec.ProductID
@@ -605,11 +637,46 @@ func EvaluateCatalogPageResponse(in CatalogPageEvalInput, rawBody string) Catalo
 	}
 
 	return CatalogPageEvalOutput{
-		Action:  "parsed",
-		Done:    done,
-		NextURL: nextURL,
-		Items:   items,
+		Action:   "parsed",
+		Done:     done,
+		NextURL:  nextURL,
+		Items:    items,
+		Currency: pageCurrency,
 	}
+}
+
+// shopifyCartCurrencyHeader is crawl.CartCurrencyHeader: the node's report of Shopify's `cart_currency` cookie.
+const shopifyCartCurrencyHeader = "x-edgefetch-cart-currency"
+
+// ShopifyResponseCurrency returns the currency a Shopify response was priced in, as reported by the node, or "".
+func ShopifyResponseCurrency(headers map[string]string) string {
+	for k, v := range headers {
+		if strings.EqualFold(k, shopifyCartCurrencyHeader) {
+			if cur := strings.ToUpper(strings.TrimSpace(v)); reISOCurrency3.MatchString(cur) {
+				return cur
+			}
+		}
+	}
+	return ""
+}
+
+func isCountryCode(s string) bool {
+	return len(s) == 2 && s[0] >= 'A' && s[0] <= 'Z' && s[1] >= 'A' && s[1] <= 'Z'
+}
+
+// WithShopifyCountry sets `country=<CC>` on a Shopify storefront URL (keeping its other parameters), which pins
+// Shopify Markets pricing to that country. An invalid code or URL is returned unchanged.
+func WithShopifyCountry(rawURL, country string) string {
+	cc := strings.ToUpper(strings.TrimSpace(country))
+	if !isCountryCode(cc) {
+		return rawURL
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return rawURL
+	}
+	u.RawQuery = setQueryParamPreservingOrder(u.RawQuery, "country", cc)
+	return u.String()
 }
 
 // ParseShopifyCurrencyProbe extracts a 3-letter ISO currency code from Shopify `/meta.json` or `/cart.js` JSON.

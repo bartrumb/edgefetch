@@ -30,6 +30,7 @@
       "availableOnly",
       "catalogId",
       "collection",
+      "country",
       "fields",
       "limit",
       "maxPages",

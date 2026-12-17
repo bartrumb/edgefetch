@@ -287,7 +287,7 @@ When Claude Code connects for the first time, it discovers `/.well-known/oauth-p
 | Endpoint | Description |
 |---|---|
 | `GET /.well-known/http-message-signatures-directory` | Public unauthenticated IETF RFC 9421 Web Bot Auth `Ed25519` JWKS directory (`application/http-message-signatures-directory+json`, `edgefetch keygen-bot-auth`). |
-| `GET /.well-known/edgefetch-bot.json` | Public bot transparency & policy manifest (`strict-rfc9309` `robots.txt`, `halt-immediately-never-bypass` on challenges by default — `halt-by-default-opt-in-evasion` when `EDGEFETCH_EVASION=1`, active signing `kid`s). |
+| `GET /.well-known/edgefetch-bot.json` | Public bot transparency & policy manifest (`strict-rfc9309` `robots.txt`, `halt-immediately-never-bypass` on challenges, active signing `kid`s). |
 | `GET /v1/capabilities` | Reports active bindings (`artifacts`, `tracking`, `ingestWorkflow`, `search`, `webSearch`, `crawl`, `interact`, `webBotAuth`, `spaFallback`, `spaFallbacks`). |
 | `GET /v1/hosts` | Returns adaptive per-host politeness & health ledger (`okCount`, `rateLimit429Count`, `challengeCount`, `error5xxCount`, `ewmaTtfbMs`, `recommendedPauseMs`, `lastWafVendor`). |
 | `POST /v1/scrape` | Clean Markdown, `/llms.txt` + `.md` upgrade, `{type:"json",schema}`, `jsonFilter`, `304` `ETag` revalidation, Next.js RSC / `__NEXT_DATA__` / Nuxt SSR hydration, `spaFallback` (`Crawl4AI` / `Firecrawl`), `contentState`, `waybackFallback`. |
@@ -452,4 +452,4 @@ curl -sS https://<your-hub>/v1/jobs \
 
 - **Standardized Compensation (`pay`):** Every parsed posting normalizes `{ min, max, currency, period, basis: "base" | "ote" | "total" }`, scaling shorthand annual thousands (e.g., Ashby `230`–`350` → `230000`–`350000`) and keeping `total` target cash / `ote` distinct from `base` salary.
 - **Per-Record JSON Array Chunking (`jsonFilter`):** Passing `jsonFilter` (e.g., `title~"Forward Deployed"`) to `scrape` or `extract` on JSON array endpoints emits **1 chunk = 1 record** and converts embedded HTML fields into clean Markdown so attributes never bleed across records.
-- **Ethical Block Handling (`blocked`):** EdgeFetch strictly honors `robots.txt` and anti-bot challenges **by default**, returning `blocked: { reason: "robots" | "challenge", host, suggestion }` to guide agents toward clean official ATS boards. Anti-bot evasion (stealth hardening, identity rotation with backoff, egress rotation) is strictly opt-in via `EDGEFETCH_EVASION=1` and never bypasses `robots.txt`, `Content-Signal`, SSRF, or `402` non-payment; CAPTCHA solvers remain out of scope.
+- **Ethical Block Handling (`blocked`):** EdgeFetch strictly honors `robots.txt` and anti-bot challenges, returning `blocked: { reason: "robots" | "challenge", host, suggestion }` to guide agents toward clean official ATS boards.

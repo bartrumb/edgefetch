@@ -429,6 +429,19 @@ htmlRoutes:
         rejectWafProbe: true
       source:
         kind: html
+        html:
+          selectAll:
+            # NASA's archive pages (/news-release/, /blogs/, ...) list posts as .hds-content-item cards: a heading link
+            # and an excerpt. The page has no <main>, so the body below would otherwise be the whole site header too.
+            cards:
+              css: "#hds-content-items .hds-content-item"
+              maxItems: 50
+              fields:
+                t: { cssText: [ ".hds-content-item-heading" ] }
+                h: { cssAttr: { selector: ".hds-content-item-heading", attr: href } }
+                x: { cssText: [ "p" ] }
+      collections:
+        cardRows: { arrayPath: cards, filter: { all: [ { field: t, op: truthy }, { field: h, op: truthy } ] }, limit: 50 }
       vars:
         h1:
           cssText:
@@ -467,8 +480,22 @@ htmlRoutes:
             - main
             - article
             - body
+        cardCount: { paths: [ cardRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+        cardUrls:
+          paths: [ cardRows ]
+          each: { template: "{_u}" }
+          eachVars:
+            _u: { paths: [ h ], steps: [ { op: resolveUrl }, { op: regex, pattern: "^https://" } ] }
+          dedupe: {}
+          limit: 50
+          join: "\n"
+        # A listing page uses its cards; any other page its main/article/body text, or its description.
+        pageBody:
+          coalesceVars: [ body, desc ]
+          steps: [ { op: when, when: { var: cardCount, op: equals, value: "" }, else: "" } ]
         content:
           coalesceVars:
+            - cardCount
             - body
             - desc
       emit:
@@ -482,4 +509,16 @@ htmlRoutes:
           - label: Published
             template: "{published}"
             whenVar: published
-        bodyVar: content
+        sections:
+          - arrayPath: cardRows
+            limit: 50
+            listStyle: bullet
+            itemVars:
+              _t: { paths: [ t ], sliceMax: 200 }
+              _u: { paths: [ h ], steps: [ { op: resolveUrl }, { op: regex, pattern: "^https://" } ] }
+              _x: { paths: [ x ], sliceMax: 400 }
+              _xs: { template: " — {_x}", whenVars: [ _x ] }
+            requireItemVar: _u
+            itemTemplate: "[{_t}]({_u}){_xs}"
+          - { textVar: pageBody, whenVar: pageBody }
+        linksVars: [ cardUrls ]

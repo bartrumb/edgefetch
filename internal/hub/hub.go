@@ -251,8 +251,6 @@ type Server struct {
 	startupBypassHosts []string
 	adminBypassRec     mcpfed.StoredRobotsBypassRecord
 	effectiveBypass    []string
-	startupEvasion     bool
-	adminEvasionRec    mcpfed.StoredEvasionRecord
 	agents             map[string]*agentSession
 	siteStats          map[string]fleet.Stats
 	lastJobStamp       int64
@@ -448,13 +446,6 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 	for _, k := range keys {
 		kids = append(kids, k.Kid)
 	}
-	// Advertise the honest default: halt on challenges without bypass. When the operator has opted
-	// into anti-bot evasion (EDGEFETCH_EVASION=1 or the Admin Console toggle), surface that the
-	// default is conditional.
-	antiBotChallenges := "halt-immediately-never-bypass"
-	if s.effectiveEvasion() {
-		antiBotChallenges = "halt-by-default-opt-in-evasion"
-	}
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"bot":             "EdgeFetch",
@@ -467,7 +458,7 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 			"contentSignals":    "honored (ai-input)",
 			"crawlDelay":        "honored",
 			"retryAfter":        "honored",
-			"antiBotChallenges": antiBotChallenges,
+			"antiBotChallenges": "halt-immediately-never-bypass",
 			"aiModelTraining":   false,
 		},
 		"webBotAuth": map[string]any{

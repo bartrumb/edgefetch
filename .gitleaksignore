@@ -27,8 +27,3 @@ fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hubauth/live_user_test.go:
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hubauth/live_user_test.go:generic-api-key:144
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hub_access_test.go:generic-api-key:41
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hub_access_test.go:generic-api-key:171
-# Public demo reCAPTCHA sitekeys (Google's and 2captcha's published test keys) in the live CAPTCHA
-# solver tests. They are not credentials; the lines now carry gitleaks:allow markers.
-1745cdd8ba98867546433f15ec65897ade2b9805:internal/captcha/live_test.go:generic-api-key:49
-f78423154dd753bac9a329183befb3216d4c51d5:internal/captcha/live_test.go:generic-api-key:25
-f78423154dd753bac9a329183befb3216d4c51d5:internal/captcha/live_test.go:generic-api-key:49

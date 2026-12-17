@@ -33,12 +33,8 @@ Examples of unacceptable behavior include:
 * Public or private harassment
 * Publishing others' private information, such as a physical or email address,
   without their explicit permission
-* Contributing code designed to defeat authentication, authorization, or
-  login/paywall access controls, or to violate RFC 9309 `robots.txt` directives.
-  Bot-protection handling is bounded: silent proof-of-work challenge resolution
-  and opt-in CAPTCHA solving through a paid third-party service are permitted
-  only behind an explicit operator opt-in, and never override `robots.txt`,
-  `Content-Signal`, or authentication/paywall gates.
+* Contributing code designed to bypass CAPTCHAs, defeat access controls, or
+  violate RFC 9309 `robots.txt` directives
 * Other conduct which could reasonably be considered inappropriate in a
   professional setting
 

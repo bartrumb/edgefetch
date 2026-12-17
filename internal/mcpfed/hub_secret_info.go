@@ -181,18 +181,6 @@ var hubSecretInfo = map[string]HubSecretInfo{
 		Obtain:  "Plain config: the alias you gave the provider key in AI Gateway.",
 		URL:     "https://developers.cloudflare.com/ai-gateway/",
 	},
-	"CAPTCHA_TWOCAPTCHA_API_KEY": {
-		What:    "2captcha API key for resolving interactive CAPTCHAs (reCAPTCHA, hCaptcha, Turnstile) on browser renders.",
-		Benefit: "Lets a browser node pass interactive CAPTCHAs through 2captcha, used with CapSolver for failover.",
-		Obtain:  "Create an account at 2captcha and copy the API key from the dashboard.",
-		URL:     "https://2captcha.com",
-	},
-	"CAPTCHA_CAPSOLVER_API_KEY": {
-		What:    "CapSolver API key for resolving interactive CAPTCHAs (reCAPTCHA, hCaptcha, Turnstile, AWS WAF) on browser renders.",
-		Benefit: "Adds a second solving provider for redundancy and failover when 2captcha is unavailable or out of credits.",
-		Obtain:  "Create an account at CapSolver and copy the API key from the dashboard.",
-		URL:     "https://www.capsolver.com",
-	},
 
 	"CALLER_TOKEN": {
 		What:    "Owner token for /admin, the REST API (/v1/*) and /mcp.",

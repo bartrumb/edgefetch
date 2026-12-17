@@ -305,7 +305,7 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 	}
 	plan, valErr := catalog.InitCatalogPullPlan(catalog.CatalogInitRequest{
 		URL: rawURL, Platform: strField(payload["platform"]), Collection: strField(payload["collection"]),
-		Fields: strField(payload["fields"]), MaxPages: maxPagesPtr, PauseMs: pauseMsPtr,
+		Country: strField(payload["country"]), Fields: strField(payload["fields"]), MaxPages: maxPagesPtr, PauseMs: pauseMsPtr,
 	})
 	if valErr != nil {
 		statusOut = http.StatusBadRequest
@@ -334,6 +334,7 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 	seenKeys := map[string]bool{}
 	runStatus := catalog.StatusComplete
 	stopReason := ""
+	runCurrency := ""
 	shopCfg := catalog.DeclarativeCatalogConfig{Platform: "shopify", PauseMs: 2000, PageCap: plan.MaxPages}
 	wooCfg := catalog.DeclarativeCatalogConfig{Platform: "woocommerce", PauseMs: 1000, PageCap: plan.MaxPages}
 
@@ -362,7 +363,11 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 			CatalogCfg: activeCfg, WooCatalogCfg: wooCfg,
 			Status: r0.Status, Outcome: string(r0.Outcome), Problem: r0.Problem,
 			Headers: lowerHeadersMap(r0.ResponseHeaders), FinalURL: r0.FinalURL, NowMs: time.Now().UnixMilli(),
+			ExpectedCurrency: runCurrency,
 		}, decodeReplyBodyString(r0))
+		if runCurrency == "" && ev.Action == "parsed" {
+			runCurrency = ev.Currency
+		}
 		if ev.Action == "fallback_wc" {
 			platform, triedWC, autoFromShop, curURL = "woocommerce", true, true, ev.NextURL
 			continue
@@ -405,7 +410,8 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 	nowISO := time.Now().UTC().Format(time.RFC3339)
 	summary := catalog.CatalogStatusSummary{
 		OK: runStatus == catalog.StatusComplete || len(records) > 0, CatalogID: catID, Status: runStatus, Platform: platform,
-		Origin: plan.Origin, Collection: plan.Collection, Fields: plan.Fields, Products: len(records), Variants: variantsTotal,
+		Origin: plan.Origin, Collection: plan.Collection, Country: plan.Country, Currency: runCurrency,
+		Fields: plan.Fields, Products: len(records), Variants: variantsTotal,
 		Pages: pagesRead, PagesRead: pagesRead, PauseMs: plan.EffectivePauseMs, DurationMs: time.Since(started).Milliseconds(),
 		Reason: stopReason, Warning: warnStr, PreviousProducts: prevProdsPtr, Diff: diffPtr, CreatedAt: nowISO, UpdatedAt: nowISO,
 	}

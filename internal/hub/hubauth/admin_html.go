@@ -178,7 +178,7 @@ func (m *Manager) HandleAdminTrackerListRefresh(w http.ResponseWriter, r *http.R
 func (m *Manager) CheckHubUpdateStatus(ctx context.Context, agents []FleetAgentVersion) UpdateStatus {
 	curVer := strings.TrimPrefix(strings.TrimSpace(m.cfg.HubVersion), "v")
 	if curVer == "" {
-		curVer = "2.9.0"
+		curVer = "2.9.1"
 	}
 	disRaw := strings.ToLower(strings.TrimSpace(m.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")))
 	if m.cfg.DisableUpdateCheck || disRaw == "1" || disRaw == "true" || disRaw == "yes" || disRaw == "on" {
@@ -376,17 +376,7 @@ func renderAdminDashboardHTML(serviceName, mcpSlug, origin, csrf, viewer, role s
 			`<textarea id="robots-bypass-input" rows="4" placeholder="staging.example.com&#10;internal-docs.example.com"></textarea>` +
 			`<div style="display:flex;gap:10px;align-items:center;margin-top:8px">` +
 			`<button type="submit" id="robots-bypass-save-btn">Save Bypass Hosts</button>` +
-			`<span id="robots-bypass-status" class="muted" aria-live="polite"></span></div></form></section>` +
-			`<section class="card" id="evasion-card">` +
-			`<h2><span>Anti-Bot Evasion (Opt-In)</span> <span class="badge" id="evasion-badge">off</span></h2>` +
-			`<div class="muted">Stealth browser hardening and identity-aware retry on challenge responses. Strictly opt-in and <strong>off by default</strong>; never bypasses <code>robots.txt</code>, <code>Content-Signal</code>, HTTP 402, or SSRF target validation. Applies to this hub's in-process rendering — remote nodes enable evasion with <code>EDGEFETCH_EVASION=1</code> (or the add-on <code>evasion</code> option).</div>` +
-			`<div style="margin-top:10px;display:flex;gap:10px;align-items:center">` +
-			`<button type="button" id="evasion-toggle-btn">Enable</button>` +
-			`<span id="evasion-status" class="muted" aria-live="polite"></span></div></section>` +
-			`<section class="card" id="secrets-card">` +
-			`<h2><span>API Keys (Managed Secrets)</span> <span class="badge" id="secrets-count">loading</span></h2>` +
-			`<div class="muted">Provider keys (CAPTCHA solvers, search, LLM) stored AES-256-GCM encrypted with the vault master key. Set them here via the API or environment variables; CAPTCHA solver keys are <code>CAPTCHA_TWOCAPTCHA_API_KEY</code> and <code>CAPTCHA_CAPSOLVER_API_KEY</code> (tried in that order for failover).</div>` +
-			`<div id="secrets-list" style="margin-top:10px"></div></section>`
+			`<span id="robots-bypass-status" class="muted" aria-live="polite"></span></div></form></section>`
 		settingsScript = `const esc=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));` +
 			`function loadRobotsBypass(){fetch('/admin/settings/robots-bypass',{credentials:'same-origin',headers:{'accept':'application/json'}})` +
 			`.then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{if(!ok||!d.ok)return;` +
@@ -401,13 +391,7 @@ func renderAdminDashboardHTML(serviceName, mcpSlug, origin, csrf, viewer, role s
 			`fetch('/admin/settings/robots-bypass',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json','x-csrf-token':CSRF},body:JSON.stringify({hosts})})` +
 			`.then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{` +
 			`document.getElementById('robots-bypass-status').textContent=ok&&d.ok?('Saved ('+((d.effectiveHosts||[]).length)+' effective host(s)).'):('Error: '+(d.message||d.error||'validation failed'));` +
-			`if(ok&&d.ok)loadRobotsBypass();}).catch(()=>{});});` +
-			`function loadSecrets(){fetch('/admin/api/secrets',{credentials:'same-origin',headers:{'accept':'application/json'}}).then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{if(!ok||!d.ok||!Array.isArray(d.secrets))return;const rows=d.secrets.filter((s)=>s.managed);const cfg=rows.filter((s)=>s.fingerprint).length;document.getElementById('secrets-count').textContent=cfg+' configured';document.getElementById('secrets-list').innerHTML=rows.map((s)=>{const st=s.fingerprint?('set · fp '+esc(s.fingerprint)):(s.envSet?'env set':'unset');return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #334155"><code>'+esc(s.name)+'</code><span class="muted">'+st+'</span></div>';}).join('');}).catch(()=>{});}loadSecrets();` +
-			`function loadEvasion(){fetch('/admin/settings/evasion',{credentials:'same-origin',headers:{'accept':'application/json'}})` +
-			`.then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{if(!ok)return;const on=!!d.enabled;document.getElementById('evasion-badge').textContent=on?(d.envEnabled?'on · env':'on · admin'):'off';document.getElementById('evasion-toggle-btn').textContent=on?'Disable':'Enable';document.getElementById('evasion-status').textContent=d.envEnabled?' (env EDGEFETCH_EVASION=1 also set)':(d.proxiesSet?' (egress proxies configured via env)':'');}).catch(()=>{});}` +
-			`loadEvasion();` +
-			`document.getElementById('evasion-toggle-btn').addEventListener('click',(ev)=>{ev.preventDefault();const target=document.getElementById('evasion-toggle-btn').textContent==='Enable';fetch('/admin/settings/evasion',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json','x-csrf-token':CSRF},body:JSON.stringify({enabled:target})})` +
-			`.then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{document.getElementById('evasion-status').textContent=ok?('Saved ('+(d.enabled?'on':'off')+')'):('Error: '+(d.message||d.error||'save failed'));if(ok)loadEvasion();}).catch(()=>{});});`
+			`if(ok&&d.ok)loadRobotsBypass();}).catch(()=>{});});`
 	}
 	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<meta name="csrf-token" content="` + escCSRF + `"><title>` + escService + ` — Control Center</title>` +
 		`<style>:root{color-scheme:dark}body{font:14px/1.5 system-ui,-apple-system,sans-serif;margin:0;background:#0b1120;color:#e2e8f0}` +

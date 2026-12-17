@@ -4,6 +4,14 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Removed
+- **Removed the opt-in anti-bot evasion feature.** The `EDGEFETCH_EVASION` settings, stealth scripts, identity and
+  TLS-fingerprint rotation, egress proxy rotation, CAPTCHA solving, the add-on's `evasion` options and the Control
+  Center toggle are gone. In testing it made fetches fail more often, not less. EdgeFetch again stops at the first
+  CAPTCHA or bot challenge (`outcome: "challenge"`) and depends only on `github.com/coder/websocket`.
+
+## [2.9.1] - 2026-12-17
+
 ### Added
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
 - **Enable anti-bot evasion from the Home Assistant add-on and the Hub Control Center.** The add-on gains

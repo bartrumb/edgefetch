@@ -49,7 +49,7 @@ func TestGenerateSignAndVerifyRFC9421(t *testing.T) {
 		t.Fatalf("SignRequest: %v", err)
 	}
 
-	if gotAgent := req.Header.Get("Signature-Agent"); gotAgent != `"`+dirURL+`"` {
+	if gotAgent := req.Header.Get("Signature-Agent"); gotAgent != `"https://hub.example.com"` {
 		t.Fatalf("unexpected Signature-Agent: %q", gotAgent)
 	}
 	if !strings.Contains(req.Header.Get("Signature-Input"), `tag="web-bot-auth"`) {
@@ -342,10 +342,17 @@ func TestVerifyDirectoryResponseEdgeCases(t *testing.T) {
 		t.Fatal("expected nil respHdr error")
 	}
 
+	// The signature covers only "@authority";req, so a response without Content-Digest still verifies, but a
+	// Content-Digest that does not match the body is rejected.
 	missingDigest := hdr.Clone()
 	missingDigest.Del("Content-Digest")
-	if err := VerifyDirectoryResponse(req, missingDigest, body, pub, now); err == nil {
-		t.Fatal("expected missing Content-Digest error")
+	if err := VerifyDirectoryResponse(req, missingDigest, body, pub, now); err != nil {
+		t.Fatalf("uncovered Content-Digest absent: %v", err)
+	}
+	wrongDigest := hdr.Clone()
+	wrongDigest.Set("Content-Digest", "sha-256=:AAAA:")
+	if err := VerifyDirectoryResponse(req, wrongDigest, body, pub, now); err == nil {
+		t.Fatal("expected Content-Digest mismatch error")
 	}
 
 	wrongTag := hdr.Clone()
@@ -485,4 +492,86 @@ func TestVerifyRequestEdgeCasesAndConcurrentRace(t *testing.T) {
 		}(g)
 	}
 	wg.Wait()
+}
+
+func TestSignatureAgentValueUsesOriginForWellKnownDirectory(t *testing.T) {
+	cases := map[string]string{
+		"https://hub.example.com/.well-known/http-message-signatures-directory":      "https://hub.example.com",
+		"https://Hub.Example.com/.well-known/http-message-signatures-directory/":     "https://hub.example.com",
+		"https://hub.example.com:8443/.well-known/http-message-signatures-directory": "https://hub.example.com:8443",
+		"https://hub.example.com/keys/directory.json":                                "https://hub.example.com/keys/directory.json",
+		"https://hub.example.com/.well-known/http-message-signatures-directory?v=2":  "https://hub.example.com/.well-known/http-message-signatures-directory?v=2",
+		"": "",
+	}
+	for in, want := range cases {
+		if got := SignatureAgentValue(in); got != want {
+			t.Errorf("SignatureAgentValue(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSignaturesCarryNonceAndCloudflareDirectoryForm(t *testing.T) {
+	kp, err := GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := NewSigner(kp.PrivateKeySeedB64URL, "https://hub.example.com/.well-known/http-message-signatures-directory")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, _ := ParsePublicKey(kp.PublicKeyB64URL)
+	now := time.Unix(1_760_000_000, 0).UTC()
+
+	req, _ := http.NewRequest(http.MethodGet, "https://docs.example.com/a", nil)
+	if err := signer.SignRequest(req, now); err != nil {
+		t.Fatal(err)
+	}
+	in1 := req.Header.Get("Signature-Input")
+	if !strings.Contains(in1, `;nonce="`) {
+		t.Fatalf("request signature has no nonce: %q", in1)
+	}
+	if err := VerifyRequest(req, pub, now); err != nil {
+		t.Fatalf("VerifyRequest: %v", err)
+	}
+	req2, _ := http.NewRequest(http.MethodGet, "https://docs.example.com/a", nil)
+	_ = signer.SignRequest(req2, now)
+	if req2.Header.Get("Signature-Input") == in1 {
+		t.Fatal("two signatures at the same instant share a nonce")
+	}
+
+	dirReq, _ := http.NewRequest(http.MethodGet, "https://hub.example.com"+DirectoryPath, nil)
+	body, _ := signer.DirectoryJSON()
+	hdr := http.Header{}
+	if err := signer.SignDirectoryResponse(hdr, dirReq, body, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := hdr.Get("Signature-Input"); !strings.HasPrefix(got, `sig1=("@authority";req);`) || !strings.Contains(got, `;nonce="`) || !strings.HasSuffix(got, `;tag="http-message-signatures-directory"`) {
+		t.Fatalf("directory Signature-Input = %q", got)
+	}
+	if err := VerifyDirectoryResponse(dirReq, hdr, body, pub, now); err != nil {
+		t.Fatalf("VerifyDirectoryResponse: %v", err)
+	}
+}
+
+func TestVerifyDirectoryResponseAcceptsOlderDigestForm(t *testing.T) {
+	kp, _ := GenerateKeyPair()
+	priv, _ := ParsePrivateKey(kp.PrivateKeySeedB64URL)
+	pub, _ := ParsePublicKey(kp.PublicKeyB64URL)
+	now := time.Unix(1_760_000_000, 0).UTC()
+	body := []byte(`{"keys":[]}`)
+	sum := sha256.Sum256(body)
+	digest := "sha-256=:" + base64.StdEncoding.EncodeToString(sum[:]) + ":"
+	params := `("@authority";req "content-digest");created=1760000000;expires=1760000300;keyid="` + kp.KeyID + `";alg="ed25519";tag="http-message-signatures-directory"`
+	base := "\"@authority\";req: hub.example.com\n\"content-digest\": " + digest + "\n\"@signature-params\": " + params
+	hdr := http.Header{}
+	hdr.Set("Content-Digest", digest)
+	hdr.Set("Signature-Input", "directory="+params)
+	hdr.Set("Signature", "directory=:"+base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte(base)))+":")
+	dirReq, _ := http.NewRequest(http.MethodGet, "https://hub.example.com"+DirectoryPath, nil)
+	if err := VerifyDirectoryResponse(dirReq, hdr, body, pub, now); err != nil {
+		t.Fatalf("older directory form: %v", err)
+	}
+	if err := VerifyDirectoryResponse(dirReq, hdr, []byte(`{"keys":[1]}`), pub, now); err == nil {
+		t.Fatal("older directory form accepted a changed body")
+	}
 }

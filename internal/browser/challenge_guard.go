@@ -31,24 +31,21 @@ type blockedChallenge struct {
 
 // fetchPatterns returns the Fetch.enable patterns. Top-level and child Document responses are always paused, so a page
 // that passes its own browser check (a proof of work, for example) is refused before its script can run; requests are
-// paused only when origin-scoped headers or tracker blocking need them. Fetch.enable replaces the earlier patterns, so
-// every call must list both.
-func fetchPatterns(withRequests bool) []map[string]any {
+// paused only when origin-scoped headers or tracker blocking need them, and Document requests alone when they are
+// signed (signDocs). Fetch.enable replaces the earlier patterns, so every call must list all of them.
+func fetchPatterns(withRequests, signDocs bool) []map[string]any {
 	doc := map[string]any{"urlPattern": "*", "resourceType": "Document", "requestStage": "Response"}
-	if !withRequests {
-		return []map[string]any{doc}
+	if withRequests {
+		return []map[string]any{{"urlPattern": "*"}, doc}
 	}
-	return []map[string]any{{"urlPattern": "*"}, doc}
+	if signDocs {
+		return []map[string]any{{"urlPattern": "*", "resourceType": "Document", "requestStage": "Request"}, doc}
+	}
+	return []map[string]any{doc}
 }
 
 // ensureChallengeGuard pauses Document responses on sessions that do not already intercept requests.
-// When the renderer has opt-in evasion enabled it is a no-op: a challenge must be allowed to render so
-// the silent-challenge wait (renderer.waitForChallengeResolve) and the CAPTCHA solver
-// (renderer.solveCaptchaIfConfigured) can run, rather than being aborted at the network layer.
 func (s *retainedSession) ensureChallengeGuard(ctx context.Context, cdp *cdpConn) error {
-	if s.renderer != nil && s.renderer.EvasionEnabled() {
-		return nil
-	}
 	s.startEventObserver(cdp)
 	s.mu.Lock()
 	on := s.fetchEnabled || s.challengeGuardOn
@@ -58,7 +55,7 @@ func (s *retainedSession) ensureChallengeGuard(ctx context.Context, cdp *cdpConn
 	if on {
 		return nil
 	}
-	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(false)}, nil); err != nil {
+	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(false, s.renderer.signsDocuments())}, nil); err != nil {
 		s.mu.Lock()
 		s.challengeGuardOn = false
 		s.mu.Unlock()
@@ -84,7 +81,6 @@ func (s *retainedSession) handleResponsePaused(cdp *cdpConn, rawParams json.RawM
 		(paused.ResponseStatusCode == 0 && paused.ResponseErrorReason == "") {
 		return false
 	}
-	evasionOn := s.renderer != nil && s.renderer.EvasionEnabled()
 	s.mu.Lock()
 	cdpSID := s.cdpSessionID
 	mainDoc := strings.EqualFold(paused.ResourceType, "Document") &&
@@ -92,7 +88,7 @@ func (s *retainedSession) handleResponsePaused(cdp *cdpConn, rawParams json.RawM
 	s.mu.Unlock()
 
 	go func() {
-		if mainDoc && !evasionOn && paused.ResponseErrorReason == "" && (paused.ResponseStatusCode < 300 || paused.ResponseStatusCode > 399) {
+		if mainDoc && paused.ResponseErrorReason == "" && (paused.ResponseStatusCode < 300 || paused.ResponseStatusCode > 399) {
 			hdrs := make(http.Header, len(paused.ResponseHeaders))
 			for _, h := range paused.ResponseHeaders {
 				hdrs.Add(h.Name, h.Value)

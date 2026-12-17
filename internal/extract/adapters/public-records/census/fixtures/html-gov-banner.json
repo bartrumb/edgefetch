@@ -1,0 +1,11 @@
+{
+  "adapterId": "census",
+  "mode": "html",
+  "inputUrl": "https://www.census.gov/newsroom/press-releases.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>News Releases</title><meta name=\"description\" content=\"View the most recent news releases published by the Census Bureau.\"><meta property=\"og:site_name\" content=\"Census.gov\"></head><body>\n<nav class=\"usa-banner-container\"><div class=\"usa-banner-print\" style=\"display:none\">United States Census Bureau | An official website of the United States Government</div>\n<section class=\"usa-banner\" aria-label=\"Official government website\"><div class=\"usa-accordion\"><header class=\"usa-banner__header\"><div class=\"usa-banner__inner\"><p class=\"usa-banner__header-text\">An official website of the United States government</p></div></header>\n<div class=\"usa-banner__content usa-accordion__content\" id=\"gov-banner-default\" hidden><div class=\"grid-row grid-gap-lg\">\n<div class=\"usa-banner__guidance\"><div class=\"usa-media-block__body\"><p><strong>Official websites use .gov</strong><br>A <strong>.gov</strong> website belongs to an official government organization in the United States.</p></div></div>\n<div class=\"usa-banner__guidance\"><div class=\"usa-media-block__body\"><p><strong>Secure .gov websites use HTTPS</strong><br>A <strong>lock</strong> or <strong>https://</strong> means you've safely connected to the .gov website. Share sensitive information only on official, secure websites.</p></div></div>\n</div></div></div></section></nav>\n<main><h1>News Releases</h1><p>This page displays the most recent news releases published by the Census Bureau.</p>\n<p>Embargoed Releases - Access to the Census Bureau's news embargo site is limited to qualified individuals representing media outlets.</p>\n<div class=\"facets\"><p>Show {{selectedFacets.length - 5}} More facets for this list</p></div></main></body></html>",
+  "expectTitleIncludes": "News Releases",
+  "expectMarkdownIncludes": [
+    "most recent news releases published by the Census Bureau",
+    "Embargoed Releases"
+  ]
+}

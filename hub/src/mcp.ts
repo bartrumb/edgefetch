@@ -1531,6 +1531,11 @@ export function buildCanonicalMcpToolSchemas(options?: {
             description: 'Storefront platform ("auto" detects Shopify vs WooCommerce).',
           },
           collection: { type: 'string', description: 'Optional collection or category slug.' },
+          country: {
+            type: 'string',
+            description:
+              'Optional two-letter ISO country code (for example "US") that pins a Shopify store\'s market, so prices come in that country\'s currency. Shopify otherwise prices by the visitor\'s location. The run reports the currency it saw as `currency`.',
+          },
           fields: {
             type: 'string',
             enum: ['full', 'lean'],

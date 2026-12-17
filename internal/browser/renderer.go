@@ -28,6 +28,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -514,7 +515,7 @@ func (s *retainedSession) ensureFetchInterceptionEnabled(ctx context.Context, cd
 		return nil
 	}
 	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{
-		"patterns": fetchPatterns(true),
+		"patterns": fetchPatterns(true, false),
 	}, nil); err != nil {
 		s.mu.Lock()
 		s.fetchEnabled = false
@@ -608,8 +609,12 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 				case "Network.loadingFailed":
 					s.noteNetworkLoadingFailed(ev.Params)
 				case "Fetch.requestPaused":
-					if !s.handleResponsePaused(cdp, ev.Params) && s.isFetchEnabled() {
-						s.handleRequestPaused(cdp, ev.Params)
+					if !s.handleResponsePaused(cdp, ev.Params) {
+						if s.isFetchEnabled() {
+							s.handleRequestPaused(cdp, ev.Params)
+						} else {
+							s.continueSignedDocumentRequest(cdp, ev.Params)
+						}
 					}
 				}
 			}
@@ -696,7 +701,7 @@ func (s *retainedSession) enableOriginScopedHeaders(ctx context.Context, cdp *cd
 	}
 
 	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{
-		"patterns": fetchPatterns(true),
+		"patterns": fetchPatterns(true, false),
 	}, nil); err != nil {
 		s.mu.Lock()
 		s.fetchEnabled = false
@@ -1706,8 +1711,19 @@ func (s *retainedSession) handleRequestPaused(cdp *cdpConn, rawParams json.RawMe
 			}
 		}
 		params := map[string]any{"requestId": paused.RequestID}
-		if allowInject && len(extra) > 0 {
-			params["headers"] = mergeCDPRequestHeaders(paused.Request.Headers, extra)
+		hdrs := make(map[string]string, len(extra)+3)
+		if allowInject {
+			for k, v := range extra {
+				hdrs[k] = v
+			}
+		}
+		if isDocReq {
+			for k, v := range s.renderer.botSignatureHeaders(paused.Request.Method, paused.Request.URL) {
+				hdrs[k] = v
+			}
+		}
+		if len(hdrs) > 0 {
+			params["headers"] = mergeCDPRequestHeaders(paused.Request.Headers, hdrs)
 		}
 		cctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -1841,11 +1857,13 @@ func findAnyBrowser() string {
 
 // Renderer manages a shared headless Chromium process + SSRF-safe loopback CONNECT proxy.
 type Renderer struct {
-	chromeBin      string
-	allow          func(*url.URL) error
-	CheckRobots    func(ctx context.Context, rawURL string) error
-	userAgent      string
-	log            *slog.Logger
+	chromeBin   string
+	allow       func(*url.URL) error
+	CheckRobots func(ctx context.Context, rawURL string) error
+	userAgent   string
+	log         *slog.Logger
+	// botSigner signs Document requests (Web Bot Auth); see botsign.go.
+	botSigner      atomic.Pointer[botauth.Signer]
 	sem            chan struct{}
 	requireSandbox bool
 	allowNoSandbox bool

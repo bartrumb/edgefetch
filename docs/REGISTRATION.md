@@ -50,13 +50,16 @@ EdgeFetch (`v2.5.2+`) natively implements **100% of Cloudflare's Web Bot Auth sp
    - `HTTP/2 200`
    - `content-type: application/http-message-signatures-directory+json; charset=utf-8`
    - `content-digest: sha-256=:...:`
-   - `signature-input: directory=("@authority";req "content-digest");...;tag="http-message-signatures-directory"`
-   - `signature: directory=:...:`
+   - `signature-input: sig1=("@authority";req);...;nonce="...";tag="http-message-signatures-directory"`
+   - `signature: sig1=:...:`
    - JSON body with `"keys": [{ "kty": "OKP", "crv": "Ed25519", "kid": "...", "x": "...", "nbf": ... }]`
-5. **Submit to Cloudflare Verified Bots:**
-   - Open **Cloudflare Dashboard -> Configurations -> Lists / Bot Management -> Verified Bots Submission** (or <https://radar.cloudflare.com/traffic/verified-bots>).
-   - Select **Category:** *AI Assistant / User-Triggered Fetcher* (not training crawler).
-   - Select **Verification Method:** *Web Bot Auth (HTTP Message Signatures)* and enter `https://<your-hub-domain>/.well-known/http-message-signatures-directory`.
+5. **Check a signed request from a node.** Requests carry `Signature-Agent: "https://<your-hub-domain>"` (the origin; verifiers append `/.well-known/http-message-signatures-directory` themselves) and `Signature-Input: sig1=("@authority" "@method" "@target-uri" "signature-agent");created=...;expires=...;keyid="...";alg="ed25519";nonce="...";tag="web-bot-auth"`. `Signature-Agent` uses the plain string form Cloudflare verifies, not the dictionary form of later drafts.
+6. **Submit to Cloudflare as a verified bot:**
+   - In the Cloudflare dashboard open **Manage Account -> Configurations -> Bot Submission Form**.
+   - Set **Verification Method** to **Request Signature**, and **Validation Instructions** to `https://<your-hub-domain>/.well-known/http-message-signatures-directory`.
+   - Describe the purpose honestly: user-directed retrieval (Cloudflare's *Agent* behavior, "visiting a page on behalf of a human"), not training or bulk crawling. Link this repository and [SECURITY.md](../SECURITY.md) (strict `robots.txt`, `Content-Signal`, crawl-delay, and a stop at challenges).
+   - Optionally add the `EdgeFetch` User-Agent. Track the request under **BotBase -> Submission history**.
+   - Cloudflare's former "signed agents" are now verified bots; once approved, sites that allow verified bots let signed EdgeFetch requests through instead of challenging them. Sites that block all automated traffic still will, and EdgeFetch still stops there.
 
 ---
 

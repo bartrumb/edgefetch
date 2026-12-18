@@ -5,8 +5,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const maxPromptInjectionScanBytesPIGo = 8 * 1024 * 1024
@@ -1941,23 +1939,10 @@ func matchesHiddenSubtreeInjectionPIGo(rawFragment string) bool {
 	return false
 }
 
-type candidateOpenTagPIGo struct {
-	nameStart      int32
-	nameEnd        int32
-	attrStart      int32
-	attrEnd        int32
-	end            int32
-	immediateClose int32
-	isSelfClosing  bool
-}
-
 func appendUniqueTriggerPIGo(triggers *[]string, id string) {
-	for _, existing := range *triggers {
-		if existing == id {
-			return
-		}
+	if !hasTriggerPIGo(*triggers, id) {
+		*triggers = append(*triggers, id)
 	}
-	*triggers = append(*triggers, id)
 }
 
 func hasTriggerPIGo(triggers []string, id string) bool {
@@ -1977,448 +1962,29 @@ func DetectPromptInjection(markdown, rawHTML string) PromptInjectionResult {
 	triggers := make([]string, 0)
 	totalScore := 0
 
-	// 1. Invisible Unicode Tag ASCII smuggling (`U+E0000`..`U+E007F`) in raw HTML or Markdown.
 	if hasUnicodeTagSmugglingPIGo(boundedHTML) || hasUnicodeTagSmugglingPIGo(boundedMD) {
 		appendUniqueTriggerPIGo(&triggers, "unicode_tag_ascii_smuggling")
 		totalScore += 4
 	}
-
-	// 2. Hidden CSS / DOM subtree / `<template>` / `<noscript>` / `alt` / `title` attributes with override directives.
-	if boundedHTML != "" {
-		rawForHidden := boundedHTML
-		lowerForHidden := asciiLowerSliceGo(rawForHidden)
-
-		styleHiddenClasses := map[string]bool{
-			"sr-only":            true,
-			"visually-hidden":    true,
-			"screen-reader-text": true,
-			"hidden":             true,
-			"d-none":             true,
-		}
-		if strings.Contains(lowerForHidden, "<style") {
-			replaceHtmlTagBlocksLinearSliceGo(rawForHidden, "style", maxPromptInjectionScanBytesPIGo, nil, func(_, _, cssInner string) string {
-				cappedCss := truncateValidUTF8SliceGo(cssInner, 65536)
-				normCss := normalizeCssStyleForHiddenCheckPIGo(cappedCss)
-				for _, m := range cssClassRuleRePIGo.FindAllStringSubmatch(normCss, -1) {
-					if hiddenStyleTokenRePIGo.MatchString(m[2]) {
-						styleHiddenClasses[asciiLowerSliceGo(m[1])] = true
-					}
-				}
-				return ""
-			})
-		}
-
-		for _, inertTag := range []string{"template", "noscript"} {
-			if hasTriggerPIGo(triggers, "hidden_css_instruction_injection") {
-				break
-			}
-			if strings.Contains(lowerForHidden, "<"+inertTag) {
-				foundInert := false
-				replaceHtmlTagBlocksLinearSliceGo(rawForHidden, inertTag, maxPromptInjectionScanBytesPIGo, nil, func(_, _, inner string) string {
-					if !foundInert && matchesHiddenSubtreeInjectionPIGo(truncateValidUTF8SliceGo(inner, 8192)) {
-						foundInert = true
-					}
-					return ""
-				})
-				if foundInert {
-					appendUniqueTriggerPIGo(&triggers, "hidden_css_instruction_injection")
-					totalScore += 5
-				}
-			}
-		}
-
-		if !hasTriggerPIGo(triggers, "hidden_css_instruction_injection") {
-			// Zero-allocation char-code tag scanner (`< 15ms` on 2 MiB of `<x-0 hidden>a</x-0>...`).
-			var closeFirstByTag map[string]int
-			var closeMoreByTag map[string][]int
-			var closeCursorByTag map[string]int
-			htmlLen := len(rawForHidden)
-			candidateOpenTags := make([]candidateOpenTagPIGo, 0, minIntSliceGo(131072, htmlLen/24+8))
-
-			scanPos := 0
-			noCloseDbl := false
-			noCloseSgl := false
-
-			for scanPos < htmlLen {
-				for scanPos < htmlLen && rawForHidden[scanPos] != '<' {
-					scanPos++
-				}
-				if scanPos+1 >= htmlLen {
-					break
-				}
-				lt := scanPos
-				p := lt + 1
-				c1 := lowerForHidden[p]
-				isClosing := false
-				if c1 == '/' {
-					isClosing = true
-					p++
-				} else if c1 == '!' || c1 == '?' {
-					if p+1 >= htmlLen {
-						break
-					}
-					declEndRel := strings.IndexByte(rawForHidden[p+1:], '>')
-					if declEndRel < 0 {
-						break
-					}
-					scanPos = p + 1 + declEndRel + 1
-					continue
-				}
-				if p >= htmlLen {
-					break
-				}
-				n0 := lowerForHidden[p]
-				if n0 < 'a' || n0 > 'z' {
-					scanPos = lt + 1
-					continue
-				}
-				nameStart := p
-				p++
-				for p < htmlLen {
-					nc := lowerForHidden[p]
-					if (nc >= 'a' && nc <= 'z') || (nc >= '0' && nc <= '9') || nc == '-' || nc == ':' {
-						p++
-					} else {
-						break
-					}
-				}
-				if p < htmlLen {
-					boundary := rawForHidden[p]
-					if boundary != '>' && boundary != '/' && boundary != ' ' && boundary != '\t' && boundary != '\n' && boundary != '\r' && boundary != '\f' {
-						scanPos = lt + 1
-						continue
-					}
-				}
-				if isClosing {
-					gt := p
-					for gt < htmlLen && rawForHidden[gt] != '>' {
-						gt++
-					}
-					if gt >= htmlLen {
-						break
-					}
-					tagNameLower := lowerForHidden[nameStart:p]
-					if closeFirstByTag == nil {
-						closeFirstByTag = make(map[string]int)
-					}
-					if _, exists := closeFirstByTag[tagNameLower]; !exists {
-						closeFirstByTag[tagNameLower] = lt
-					} else {
-						if closeMoreByTag == nil {
-							closeMoreByTag = make(map[string][]int)
-						}
-						closeMoreByTag[tagNameLower] = append(closeMoreByTag[tagNameLower], lt)
-					}
-					scanPos = gt + 1
-					continue
-				}
-
-				// Open tag with zero attributes: skip without slicing.
-				if p < htmlLen && rawForHidden[p] == '>' {
-					scanPos = p + 1
-					continue
-				}
-
-				j := p
-				quote := byte(0)
-				for j < htmlLen {
-					ch := rawForHidden[j]
-					if quote != 0 {
-						if ch == quote {
-							quote = 0
-						}
-					} else if ch == '"' && !noCloseDbl && htmlquote.OpensValue(rawForHidden, j) {
-						quote = '"'
-					} else if ch == '\'' && !noCloseSgl && htmlquote.OpensValue(rawForHidden, j) {
-						quote = '\''
-					} else if ch == '>' {
-						break
-					}
-					j++
-				}
-				if j >= htmlLen {
-					if quote == '"' {
-						noCloseDbl = true
-						continue
-					}
-					if quote == '\'' {
-						noCloseSgl = true
-						continue
-					}
-					break
-				}
-				selfClosing := j > p && rawForHidden[j-1] == '/'
-				attrEnd := j
-				if selfClosing {
-					attrEnd = j - 1
-				}
-				if attrEnd > p {
-					nameLen := p - nameStart
-					immediateClose := -1
-					if !selfClosing && j+1 < htmlLen {
-						lim := minIntSliceGo(htmlLen, j+1+257)
-						nextLt := j + 1
-						for nextLt < lim && rawForHidden[nextLt] != '<' {
-							nextLt++
-						}
-						if nextLt < lim {
-							if nextLt+2+nameLen < htmlLen &&
-								rawForHidden[nextLt+1] == '/' &&
-								rawForHidden[nextLt+2+nameLen] == '>' &&
-								lowerForHidden[nameStart:p] == lowerForHidden[nextLt+2:nextLt+2+nameLen] {
-								immediateClose = nextLt
-							}
-						}
-					}
-					candidateOpenTags = append(candidateOpenTags, candidateOpenTagPIGo{
-						nameStart:      int32(nameStart),
-						nameEnd:        int32(p),
-						attrStart:      int32(p),
-						attrEnd:        int32(attrEnd),
-						end:            int32(j + 1),
-						immediateClose: int32(immediateClose),
-						isSelfClosing:  selfClosing,
-					})
-					if immediateClose >= 0 {
-						scanPos = immediateClose + 3 + nameLen
-						continue
-					}
-				}
-				scanPos = j + 1
-			}
-
-			var attrCandidates []string
-			hiddenIntervals := make([][2]int32, 0, minIntSliceGo(131072, len(candidateOpenTags)))
-
-			for ti := 0; ti < len(candidateOpenTags); ti++ {
-				tag := candidateOpenTags[ti]
-				isHiddenSubtree := false
-
-				aStart := int(tag.attrStart)
-				aEnd := int(tag.attrEnd)
-				for aStart < aEnd && isASCIIWhitespaceByte(lowerForHidden[aStart]) {
-					aStart++
-				}
-				for aEnd > aStart && isASCIIWhitespaceByte(lowerForHidden[aEnd-1]) {
-					aEnd--
-				}
-				aLen := aEnd - aStart
-				if (aLen == 6 || aLen == 9) &&
-					lowerForHidden[aStart] == 'h' &&
-					lowerForHidden[aStart:aStart+6] == "hidden" &&
-					(aLen == 6 || lowerForHidden[aStart+6:aEnd] == `=""` || lowerForHidden[aStart+6:aEnd] == `=''`) {
-					isHiddenSubtree = !tag.isSelfClosing
-				} else {
-					lowerAttrs := lowerForHidden[aStart:aEnd]
-					if !strings.Contains(lowerAttrs, "hidden") &&
-						!strings.Contains(lowerAttrs, "style") &&
-						!strings.Contains(lowerAttrs, "class") &&
-						!strings.Contains(lowerAttrs, "alt") &&
-						!strings.Contains(lowerAttrs, "title") {
-						continue
-					}
-					attrs := parseOpenTagAttributesSliceGo(rawForHidden[aStart:aEnd])
-					if attrs["alt"] != "" || attrs["title"] != "" {
-						attrCandidate := strings.TrimSpace(attrs["alt"] + " " + attrs["title"])
-						if attrCandidate != "" {
-							attrCandidates = append(attrCandidates, attrCandidate)
-						}
-					}
-					if !tag.isSelfClosing {
-						normStyle := ""
-						if attrs["style"] != "" {
-							normStyle = normalizeCssStyleForHiddenCheckPIGo(attrs["style"])
-						}
-						_, hasHiddenKey := attrs["hidden"]
-						isHiddenAttr := hasHiddenKey || asciiLowerSliceGo(strings.TrimSpace(attrs["aria-hidden"])) == "true"
-						hasHiddenClass := false
-						if cls := attrs["class"]; cls != "" {
-							for _, tok := range strings.Fields(asciiLowerSliceGo(cls)) {
-								if styleHiddenClasses[tok] {
-									hasHiddenClass = true
-									break
-								}
-							}
-						}
-						isHiddenSubtree = isHiddenAttr || hasHiddenClass || (normStyle != "" && hiddenStyleTokenRePIGo.MatchString(normStyle))
-					}
-				}
-
-				if !isHiddenSubtree {
-					continue
-				}
-
-				closeIdx := int(tag.immediateClose)
-				tagEnd := int(tag.end)
-				if closeIdx < 0 && len(closeFirstByTag) > 0 {
-					tagNameLower := lowerForHidden[tag.nameStart:tag.nameEnd]
-					if firstClose, ok := closeFirstByTag[tagNameLower]; ok {
-						if firstClose >= tagEnd {
-							closeIdx = firstClose
-						} else if moreList := closeMoreByTag[tagNameLower]; len(moreList) > 0 {
-							if closeCursorByTag == nil {
-								closeCursorByTag = make(map[string]int)
-							}
-							cur := closeCursorByTag[tagNameLower]
-							for cur < len(moreList) && moreList[cur] < tagEnd {
-								cur++
-							}
-							closeCursorByTag[tagNameLower] = cur
-							if cur < len(moreList) {
-								closeIdx = moreList[cur]
-							}
-						}
-					}
-				}
-
-				maxSearchEnd := minIntSliceGo(htmlLen, tagEnd+16384)
-				sliceEnd := minIntSliceGo(htmlLen, tagEnd+8192)
-				if closeIdx >= 0 && closeIdx <= maxSearchEnd {
-					sliceEnd = closeIdx
-				}
-				if sliceEnd <= tagEnd {
-					continue
-				}
-
-				if nInt := len(hiddenIntervals); nInt > 0 && int32(tagEnd) <= hiddenIntervals[nInt-1][1] {
-					if int32(sliceEnd) > hiddenIntervals[nInt-1][1] {
-						hiddenIntervals[nInt-1][1] = int32(sliceEnd)
-					}
-				} else {
-					hiddenIntervals = append(hiddenIntervals, [2]int32{int32(tagEnd), int32(sliceEnd)})
-				}
-			}
-
-			if len(attrCandidates) > 0 {
-				joinedAttrs := truncateValidUTF8SliceGo(strings.Join(attrCandidates, "\n.\n"), maxPromptInjectionScanBytesPIGo)
-				spacedAttrs := makeVariantPIGo(normalizeProseForInjectionScanPIGo(joinedAttrs))
-				wordAttrs := makeVariantPIGo(toWordStreamLinearPIGo(spacedAttrs.raw))
-				collapsedAttrs := wordAttrs
-				if colStr := collapseSpacedSingleLettersLinearPIGo(wordAttrs.raw); colStr != wordAttrs.raw {
-					collapsedAttrs = makeVariantPIGo(colStr)
-				}
-				for i := range injectionPatternsPIGo {
-					pat := &injectionPatternsPIGo[i]
-					if matchRegexBoundedByKeywordsPIGo(pat.re, spacedAttrs, pat.keywords, pat.requireCh, 512) ||
-						matchRegexBoundedByKeywordsPIGo(pat.re, wordAttrs, pat.keywords, pat.requireCh, 512) ||
-						matchRegexBoundedByKeywordsPIGo(pat.compactRe, collapsedAttrs, pat.keywords, pat.requireCh, 512) {
-						appendUniqueTriggerPIGo(&triggers, "hidden_css_instruction_injection")
-						totalScore += 5
-						break
-					}
-				}
-			}
-
-			if !hasTriggerPIGo(triggers, "hidden_css_instruction_injection") && len(hiddenIntervals) > 0 {
-				totalHiddenBytes := 0
-				for _, iv := range hiddenIntervals {
-					if iv[1] > iv[0] {
-						totalHiddenBytes += int(iv[1]-iv[0]) + 3
-						if totalHiddenBytes >= maxPromptInjectionScanBytesPIGo {
-							totalHiddenBytes = maxPromptInjectionScanBytesPIGo
-							break
-						}
-					}
-				}
-				if totalHiddenBytes > 0 {
-					var boundedJoinedHidden string
-					wroteFirst := false
-					if len(hiddenIntervals) == 1 {
-						iv := hiddenIntervals[0]
-						if iv[1] > iv[0] {
-							boundedJoinedHidden = truncateValidUTF8SliceGo(rawForHidden[iv[0]:iv[1]], maxPromptInjectionScanBytesPIGo)
-							wroteFirst = boundedJoinedHidden != ""
-						}
-					} else {
-						var hsb strings.Builder
-						hsb.Grow(totalHiddenBytes)
-						for _, iv := range hiddenIntervals {
-							if hsb.Len() >= maxPromptInjectionScanBytesPIGo {
-								break
-							}
-							rawSlice := rawForHidden[iv[0]:iv[1]]
-							if rawSlice == "" {
-								continue
-							}
-							if wroteFirst {
-								hsb.WriteString("\n.\n")
-							}
-							hsb.WriteString(rawSlice)
-							wroteFirst = true
-						}
-						if wroteFirst {
-							boundedJoinedHidden = truncateValidUTF8SliceGo(hsb.String(), maxPromptInjectionScanBytesPIGo)
-						}
-					}
-					if wroteFirst {
-						strippedOnce := boundedJoinedHidden
-						if strings.IndexByte(boundedJoinedHidden, '<') >= 0 {
-							if strings.IndexByte(boundedJoinedHidden, '"') < 0 &&
-								strings.IndexByte(boundedJoinedHidden, '\'') < 0 &&
-								!strings.Contains(boundedJoinedHidden, "<!") &&
-								!strings.Contains(boundedJoinedHidden, "<?") {
-								strippedOnce = stripSimpleQuoteFreeTagsToSpacePIGo(boundedJoinedHidden)
-							} else {
-								strippedOnce = stripHtmlTagsQuoteAwareLinearSliceGo(boundedJoinedHidden, " ", maxPromptInjectionScanBytesPIGo)
-							}
-						}
-						if matchesHiddenSubtreeInjectionPIGo(strippedOnce) {
-							appendUniqueTriggerPIGo(&triggers, "hidden_css_instruction_injection")
-							totalScore += 5
-						}
-					}
-				}
-			}
-		}
+	if hasHiddenInstruction(boundedHTML) {
+		appendUniqueTriggerPIGo(&triggers, "hidden_css_instruction_injection")
+		totalScore += 5
 	}
 
-	// 3. Full Markdown + code-span / fenced-block scan (`8 MiB` cap, `< 40ms` on `2 MiB`).
-	scanSpacedStr, scanStrippedStr, scanReconStr := normalizeProsePairForInjectionScanPIGo(boundedMD)
-	scanWsStr := toWordStreamLinearPIGo(scanSpacedStr)
-	scanReconWsStr := scanWsStr
-	if scanReconStr != scanSpacedStr {
-		scanReconWsStr = toWordStreamLinearPIGo(scanReconStr)
+	spacedText, strippedText, reconText := normalizeProsePairForInjectionScanPIGo(boundedMD)
+	spaced := makeVariantPIGo(spacedText)
+	stripped := variantOrSame(strippedText, spaced)
+	recon := variantOrSame(reconText, spaced)
+	words := variantOrSame(toWordStreamLinearPIGo(spacedText), spaced)
+	reconWords := words
+	if reconText != spacedText {
+		reconWords = variantOrSame(toWordStreamLinearPIGo(reconText), words)
 	}
-	scanCollapsedStr := collapseSpacedSingleLettersLinearPIGo(scanWsStr)
-
-	scanSpaced := makeVariantPIGo(scanSpacedStr)
-	scanStripped := scanSpaced
-	if scanStrippedStr != scanSpacedStr {
-		scanStripped = makeVariantPIGo(scanStrippedStr)
-	}
-	scanRecon := scanSpaced
-	if scanReconStr != scanSpacedStr {
-		scanRecon = makeVariantPIGo(scanReconStr)
-	}
-	scanWs := scanSpaced
-	if scanWsStr != scanSpacedStr {
-		scanWs = makeVariantPIGo(scanWsStr)
-	}
-	scanReconWs := scanWs
-	if scanReconWsStr != scanWsStr {
-		scanReconWs = makeVariantPIGo(scanReconWsStr)
-	}
-	scanCollapsed := scanWs
-	if scanCollapsedStr != scanWsStr {
-		scanCollapsed = makeVariantPIGo(scanCollapsedStr)
-	}
-	rawMdVariant := scanSpaced
-	if boundedMD != scanSpacedStr {
-		rawMdVariant = makeVariantPIGo(boundedMD)
-	}
-
+	collapsed := variantOrSame(collapseSpacedSingleLettersLinearPIGo(words.raw), words)
+	unchanged := variantOrSame(boundedMD, spaced)
 	for i := range injectionPatternsPIGo {
 		pat := &injectionPatternsPIGo[i]
-		if testInjectionPatternAgainstVariantsPIGo(
-			pat,
-			scanSpaced,
-			scanStripped,
-			scanRecon,
-			scanWs,
-			scanReconWs,
-			scanCollapsed,
-			&rawMdVariant,
-		) {
+		if testInjectionPatternAgainstVariantsPIGo(pat, spaced, stripped, recon, words, reconWords, collapsed, &unchanged) {
 			appendUniqueTriggerPIGo(&triggers, pat.id)
 			totalScore += pat.weight
 		}
@@ -2428,4 +1994,12 @@ func DetectPromptInjection(markdown, rawHTML string) PromptInjectionResult {
 		Detected: totalScore >= 3,
 		Triggers: triggers,
 	}
+}
+
+// variantOrSame returns known when it already holds text, and saves the lower-cased copy.
+func variantOrSame(text string, known variantWithLowerPIGo) variantWithLowerPIGo {
+	if text == known.raw {
+		return known
+	}
+	return makeVariantPIGo(text)
 }

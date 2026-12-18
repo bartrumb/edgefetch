@@ -7,7 +7,7 @@ import {
   startCrawl,
   waitForSmallCrawl,
 } from '../../crawl-job';
-import type { McpServerDeps } from '../../mcp';
+import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
 import { resolveUserCollectionId } from '../../search-index';
 import { isPrivateRequestPayload, sanitizeStorageUserId } from '../../storage';

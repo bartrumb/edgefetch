@@ -9,7 +9,7 @@ import meta0001 from '../migrations/meta/0001_tracking.sql';
 import type { TestBrowser } from './helpers/test-browser';
 import worker from './helpers/worker-with-node';
 import { buildOpenApiSpec } from '../src/openapi';
-import { MCP_TOOL_SCHEMAS } from '../src/mcp';
+import { MCP_TOOL_SCHEMAS } from '../src/mcp-tools';
 import { NodeFsR2Bucket, NodeSqliteD1Database, LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
 import {
   EASYPRIVACY_SOURCE_URL,

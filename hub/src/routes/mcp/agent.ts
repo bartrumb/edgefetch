@@ -1,6 +1,6 @@
 /** The MCP `agent` tool: start, poll, trace or cancel. */
 import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../../agent-runner';
-import type { McpServerDeps } from '../../mcp';
+import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
 import { isPrivateRequestPayload, sanitizeStorageUserId } from '../../storage';
 import type { RouteContext } from '../context';

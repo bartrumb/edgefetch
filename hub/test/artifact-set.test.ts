@@ -15,7 +15,7 @@ import { loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import { type AgentHubEngine, type ArtifactDispatchPolicy, type HubSocketLike } from '../src/agent-hub.ts';
 import type { RelayOptions, RelayRequestBody } from '../src/node-relay.ts';
 import hubWorker from './helpers/worker-with-node';
-import { truncateResultBodies } from '../src/mcp.ts';
+import { truncateResultBodies } from '../src/mcp-fetch.ts';
 
 import { handleAgentArtifactUpload, readArtifactPage, searchArtifact, writeArtifactToR2, type ArtifactRetention } from '../src/storage.ts';
 import { createMemoryHostWindowStore, createTestHubEngine } from './support/stores.ts';

@@ -12,7 +12,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { buildCanonicalMcpToolSchemas, handleMcpRequest, MCP_TOOL_SCHEMAS } from '../src/mcp.ts';
+import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools.ts';
+import { handleMcpRequest } from '../src/mcp.ts';
 
 
 const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
@@ -76,7 +77,7 @@ function currentContract(): ParityContract {
   }
   return {
     about:
-      'MCP tool input-schema contract recorded from hub/src/mcp.ts MCP_TOOL_SCHEMAS by hub/test/mcp-schema-parity.test.ts ' +
+      'MCP tool input-schema contract recorded from hub/src/mcp-tools.ts MCP_TOOL_SCHEMAS by hub/test/mcp-schema-parity.test.ts ' +
       '(EDGEFETCH_PARITY_UPDATE=1 regenerates it). internal/hub/mcp_tools_parity_test.go holds the Go hub tools/list to it.',
     tools,
     requiredMentions: REQUIRED_MENTIONS,

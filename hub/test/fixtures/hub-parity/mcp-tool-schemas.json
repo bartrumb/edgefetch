@@ -1,5 +1,5 @@
 {
-  "about": "MCP tool input-schema contract recorded from hub/src/mcp.ts MCP_TOOL_SCHEMAS by hub/test/mcp-schema-parity.test.ts (EDGEFETCH_PARITY_UPDATE=1 regenerates it). internal/hub/mcp_tools_parity_test.go holds the Go hub tools/list to it.",
+  "about": "MCP tool input-schema contract recorded from hub/src/mcp-tools.ts MCP_TOOL_SCHEMAS by hub/test/mcp-schema-parity.test.ts (EDGEFETCH_PARITY_UPDATE=1 regenerates it). internal/hub/mcp_tools_parity_test.go holds the Go hub tools/list to it.",
   "tools": {
     "agent": [
       "agentId",

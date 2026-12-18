@@ -71,7 +71,9 @@ import {
   unsealVaultCredentials,
   type SqlStorageLike as VaultSqlStorageLike,
 } from '../src/mcp-vault.ts';
-import { handleMcpRequest, isMcpRootRequest, type McpServerDeps, truncateResultBodies } from '../src/mcp.ts';
+import { handleMcpRequest, isMcpRootRequest } from '../src/mcp.ts';
+import { type McpServerDeps } from '../src/mcp-call.ts';
+import { truncateResultBodies } from '../src/mcp-fetch.ts';
 import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, MAX_OAUTH_GRANTS_PER_OPEN_USER, MAX_OAUTH_GRANTS_PER_USER, MAX_OAUTH_TOKENS_GLOBAL, MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_PER_USER, MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, REFRESH_RATE_LIMIT_WINDOW_MS, RESERVED_VETTED_OAUTH_TOKEN_POOL, runWithCallerAuthContext, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type HubUserRecord, type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';

@@ -1,6 +1,6 @@
 /** MCP tools that look something up: search, jobs, company, salaries and catalog. */
 import { type CatalogCallPayload, executeCatalogCall } from '../../catalog';
-import type { McpServerDeps } from '../../mcp';
+import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
 import { getActiveCallerAuthContext } from '../../oauth';
 import type { OptionalStorageBindings } from '../../storage';

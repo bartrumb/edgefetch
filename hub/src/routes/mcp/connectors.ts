@@ -1,5 +1,5 @@
 /** MCP tools that reach other MCP servers. */
-import type { McpServerDeps } from '../../mcp';
+import type { McpServerDeps } from '../../mcp-call';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../../mcp-federation';
 import { discoverMcps } from '../../mcp-registry';
 import { resolveCallerUserId } from '../../mcp-vault';

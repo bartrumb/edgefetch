@@ -12,7 +12,8 @@ import { fetchWithOfficialApiKey } from '../src/api-keys';
 import { executeCatalogCall } from '../src/catalog';
 import { classifyDetectOnly } from '../src/detect-only';
 
-import { handleMcpRequest, MCP_TOOL_SCHEMAS } from '../src/mcp';
+import { handleMcpRequest } from '../src/mcp';
+import { MCP_TOOL_SCHEMAS } from '../src/mcp-tools';
 import { validateCallRobotsPolicy } from '../src/robots-bypass';
 
 

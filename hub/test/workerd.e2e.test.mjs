@@ -116,9 +116,9 @@ test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB
         replyStatus = rr.status;
       });
       const a2 = await connectAgent('site-2', S2);
-      const t0 = Date.now();
+      const t0 = performance.now();
       const res = await f('/fetch?target=agent', { method: 'POST', headers: authz, body: callBody('over.example.com', { maxSeconds: 30 }) });
-      const elapsed = Date.now() - t0;
+      const elapsed = performance.now() - t0;
       assert.equal(replyStatus, 413);
       assert.equal(res.status, 413);
       assert.ok(elapsed < 2_000, `expected fast 413 failure, took ${elapsed}ms`);
@@ -161,9 +161,9 @@ test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB
     // 4. Mid-job WebSocket close aborts pending job immediately (<1s instead of 30s)!
     {
       await connectAgent('site-1', S1, (_m, st) => setTimeout(() => st.ws.close(1011, 'bye'), 60));
-      const t0 = Date.now();
+      const t0 = performance.now();
       const res = await f('/fetch?target=agent', { method: 'POST', headers: authz, body: callBody('close.example.com', { maxSeconds: 30 }) });
-      const elapsed = Date.now() - t0;
+      const elapsed = performance.now() - t0;
       assert.equal(res.status, 502);
       assert.ok(elapsed < 2_000, `mid-job socket close should fail fast, took ${elapsed}ms`);
       await sleep(50);

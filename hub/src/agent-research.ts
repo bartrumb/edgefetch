@@ -9,7 +9,8 @@ import { completeLlmTurn, type LlmChatCompletionResult, type LlmMessage, type Ll
 import type { AskNode, NodeCall } from './node-processing';
 import { type ActiveSpanHandle, getActiveRequestTracer, type RequestTracer, sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './otel';
 import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
-import { type OptionalStorageBindings, readArtifactPage, searchArtifact, storeMarkdown } from './storage';
+import { readArtifactPage, searchArtifact } from './artifact-read';
+import { type OptionalStorageBindings, storeMarkdown } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import { executeSearchCall, type SearchBindings, type SearchRequestPayload } from './web-search';
 

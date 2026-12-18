@@ -1,17 +1,10 @@
 /** What happens to a node's reply: filling in or storing bodies, trace notes, spans, and recording the fetch. */
-import { base64ToBytes } from '../bytes';
 import { buildCrawlActivityEvents } from '../activity-log';
+import { hydrateReplyBodiesFromR2, storeReplyBodies } from '../artifact-hydrate';
 import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
 import { buildCrawlChildSpans } from '../otel';
 import { extractRobotsBypassHostsFromTrace, isHostInAllowlist } from '../robots-bypass';
-import {
-  type ArtifactRetention,
-  hydrateReplyBodiesFromR2,
-  MAX_ARTIFACT_CONTENT_BYTES,
-  storeMissingReplyArtifacts,
-  writePrivateArtifactToR2,
-} from '../storage';
 import { callCoreWasm } from '../wasm-bridge';
 import type { DispatchSpans, HubFetchCall, HubFetchDeps } from './hub-fetch';
 
@@ -24,18 +17,19 @@ export async function shapeReplyBody(
 ): Promise<{ bodyText: string; hydrateR2Ms: number }> {
   const {
     storeMissingArtifacts, isPrivateTenant, artifactPolicy, resolvedRetention, wantsIncludeBody, hydrateInline,
-    maxInlineBodyBytesOpt, rawBase64RequestIds,
+    maxInlineBodyBytesOpt, rawBase64RequestIds, tenantUserId,
   } = call;
   // A node without artifact upload stores no artifact itself; keep each body pageable for the
   // caller only. Ingest still sees the untouched reply so no etag-less cache record shadows a real one.
   const callerReplyBody =
     storeMissingArtifacts && status === 200 && !isPrivateTenant && env.ARTIFACTS && artifactPolicy
-      ? await storeMissingReplyArtifacts(rawCompletedBody, env.ARTIFACTS, artifactPolicy.retention)
+      ? await storeReplyBodies(rawCompletedBody, env.ARTIFACTS, { retention: artifactPolicy.retention })
       : rawCompletedBody;
   let bodyText = callerReplyBody;
   let hydrateR2Ms = 0;
   if (status === 200 && isPrivateTenant && env.ARTIFACTS && resolvedRetention) {
-    bodyText = await storePrivateBodies(env.ARTIFACTS, call, resolvedRetention, rawCompletedBody);
+    const tenant = { userId: tenantUserId, keepBodies: hydrateInline };
+    bodyText = await storeReplyBodies(rawCompletedBody, env.ARTIFACTS, { retention: resolvedRetention, tenant });
   } else if (status === 200 && env.ARTIFACTS && wantsIncludeBody && hydrateInline) {
     const hydStart = Date.now();
     bodyText = await hydrateReplyBodiesFromR2(
@@ -48,65 +42,6 @@ export async function shapeReplyBody(
     hydrateR2Ms = Date.now() - hydStart;
   }
   return { bodyText, hydrateR2Ms };
-}
-
-/** Writes each body of a tenant's reply to that tenant's own R2 prefix. */
-async function storePrivateBodies(
-  bucket: NonNullable<Env['ARTIFACTS']>,
-  call: HubFetchCall,
-  resolvedRetention: ArtifactRetention,
-  rawCompletedBody: string,
-): Promise<string> {
-  const { tenantUserId, hydrateInline } = call;
-  let bodyText = rawCompletedBody;
-  try {
-    const parsedReply = JSON.parse(rawCompletedBody) as {
-      results?: Array<Record<string, unknown>>;
-      [k: string]: unknown;
-    };
-    if (Array.isArray(parsedReply.results)) {
-      let mutated = false;
-      for (const item of parsedReply.results) {
-        if (!item || typeof item !== 'object' || item.outcome !== 'ok' || typeof item.body !== 'string' || item.artifactSet) {
-          continue;
-        }
-        let rawBytes: Uint8Array;
-        if (item.bodyEncoding === 'base64') {
-          rawBytes = base64ToBytes(item.body);
-        } else {
-          rawBytes = new TextEncoder().encode(item.body);
-        }
-        if (rawBytes.byteLength > MAX_ARTIFACT_CONTENT_BYTES) continue;
-        const privArt = await writePrivateArtifactToR2({
-          bucket,
-          userId: tenantUserId,
-          rawBytes,
-          retention: resolvedRetention,
-        });
-        item.artifact = {
-          blobSha256: privArt.blobSha256,
-          contentSha256: privArt.contentSha256,
-          contentBytes: rawBytes.byteLength,
-          storedBytes: 0,
-          encoding: 'gzip',
-          retention: resolvedRetention,
-          visibility: 'private',
-        };
-        if (!hydrateInline) {
-          delete item.body;
-          delete item.bodyEncoding;
-          item.bodyOmitted = true;
-        }
-        mutated = true;
-      }
-      if (mutated) {
-        bodyText = JSON.stringify(parsedReply);
-      }
-    }
-  } catch {
-    // Preserve raw bodyText if reply is non-JSON
-  }
-  return bodyText;
 }
 
 /** Puts any robots.txt bypass into the reply's trace. */

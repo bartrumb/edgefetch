@@ -99,3 +99,8 @@ export function gunzip(source: ReadableStream<Uint8Array> | Uint8Array): Readabl
   const stream = source instanceof Uint8Array ? new Blob([source as BlobPart]).stream() : source;
   return stream.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
 }
+
+export async function gzip(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  const packer = new CompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>;
+  return new Uint8Array(await new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(packer)).arrayBuffer());
+}

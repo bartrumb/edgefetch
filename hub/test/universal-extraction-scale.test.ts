@@ -8,7 +8,8 @@ import { executeCatalogCall, resetCatalogStateForTests } from '../src/catalog';
 
 import { authorizeMcpRequest } from '../src/oauth';
 
-import { handleAgentArtifactUpload, hydrateReplyBodiesFromR2, resetRecentArtifactUploadsForTests } from '../src/storage';
+import { hydrateReplyBodiesFromR2 } from '../src/artifact-hydrate';
+import { handleAgentArtifactUpload, resetRecentArtifactUploadsForTests } from '../src/artifact-upload';
 import {
   analyzeHtmlForManifestProposal,
   isAllowedBySimpleRobots,

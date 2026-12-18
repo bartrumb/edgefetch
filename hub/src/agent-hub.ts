@@ -31,7 +31,8 @@ import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOption
 import { compareSemver, normalizeSemverVersion } from './update-check';
 import { isChallengeItem } from './waf';
 import type { ArtifactSetSummary } from './artifact-set';
-import { type ArtifactSetPartAuthorization, MAX_ARTIFACT_CONTENT_BYTES } from './storage';
+import { type ArtifactSetPartAuthorization } from './artifact-upload';
+import { MAX_ARTIFACT_CONTENT_BYTES } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 
 export interface FleetPlanResult {

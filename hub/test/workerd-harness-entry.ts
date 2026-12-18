@@ -3,7 +3,8 @@ import { envWithNode } from './helpers/workerd-node.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, pruneExpiredFetchHistory, writeJobManifestToR2 } from '../src/ingest.ts';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
-import { r2ArtifactKey, sanitizeFtsQuery, type OptionalStorageBindings } from '../src/storage.ts';
+import { sanitizeFtsQuery } from '../src/search-index.ts';
+import { r2ArtifactKey, type OptionalStorageBindings } from '../src/storage.ts';
 import { deriveMarkdownDocument } from '../src/stored-pages.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 

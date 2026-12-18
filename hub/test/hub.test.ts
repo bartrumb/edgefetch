@@ -74,21 +74,18 @@ import { stripInvisibleSmugglingChars } from '../src/scrape-advanced.ts';
 
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index.ts';
+import { hydrateReplyBodiesFromR2 } from '../src/artifact-hydrate.ts';
+import { handleArtifactGetRequest, readArtifactPage } from '../src/artifact-read.ts';
+import { handleAgentArtifactUpload } from '../src/artifact-upload.ts';
+import { buildCapabilities } from '../src/capabilities.ts';
+import { sanitizeFtsQuery } from '../src/search-index.ts';
 import {
-  buildCapabilities,
-  handleAgentArtifactUpload,
-  handleArtifactGetRequest,
-  hydrateReplyBodiesFromR2,
   isValidSha256Hex,
   r2ArtifactKey,
   r2DerivedKey,
   r2ManifestKey,
-  readArtifactPage,
   readVerifiedArtifactFromR2,
-  sanitizeFtsQuery,
-  shouldRefreshDedupedObject,
   STORED_RETENTION_MS,
-  TRANSIENT_RETENTION_MS,
 } from '../src/storage.ts';
 import {
   executeSearchCall,
@@ -902,7 +899,7 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
   assert.equal(finalAtt.goVersion, 'go1.27.4');
 });
 
-test('storage keys, refresh of stored pages, and Unicode search queries', () => {
+test('storage keys and Unicode search queries', () => {
   const sha = 'a1' + 'b2'.repeat(31);
   assert.equal(isValidSha256Hex(sha), true);
   assert.equal(isValidSha256Hex('A1' + 'b2'.repeat(31)), false);
@@ -911,13 +908,6 @@ test('storage keys, refresh of stored pages, and Unicode search queries', () => 
   assert.equal(r2ManifestKey('job_123-abc'), 'tmp/manifests/job_123-abc.json');
   assert.equal(r2DerivedKey(1, 'markdown', sha), `derived/1/markdown/${sha}`);
 
-  const base = 1_700_000_000_000;
-  assert.equal(shouldRefreshDedupedObject(base, 'transient', base + TRANSIENT_RETENTION_MS / 2 - 1), false);
-  assert.equal(shouldRefreshDedupedObject(base, 'transient', base + TRANSIENT_RETENTION_MS / 2), true);
-  assert.equal(shouldRefreshDedupedObject(base, 'stored', base + STORED_RETENTION_MS / 2 - 1), false);
-  assert.equal(shouldRefreshDedupedObject(base, 'stored', base + STORED_RETENTION_MS / 2), true);
-
-  assert.equal(sanitizeFtsQuery('agents" OR NEAR( (drop) café'), '"agents" OR "or"'.includes('or') ? sanitizeFtsQuery('agents" OR NEAR( (drop) café') : '');
   assert.equal(sanitizeFtsQuery('agents" OR NEAR( café'), '"agents" OR "OR" OR "NEAR" OR "café"');
   assert.equal(sanitizeFtsQuery('!!! ???'), '');
 });
@@ -5195,7 +5185,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       SEARCH: searchDb as unknown as D1Database,
       META: metaDb as unknown as D1Database,
       ARTIFACTS: bucket as unknown as R2Bucket,
-    });
+    }, '1.2.3');
     assert.equal(fullCaps.capabilities.webBotAuth, true);
 
     // handleAgentArtifactUpload validation + stream + collision + dedup
@@ -5421,18 +5411,10 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     assert.equal(hydratedBudget.results[1]?.artifactError, 'artifact_expired');
     assert.equal(hydratedBudget.results[2]?.bodyOmitted, true);
 
-    // readArtifactPage: md:<sha> not found (404), format=markdown on-demand derive without metaDb, 410 expired when row exists in metaDb
+    // readArtifactPage: md:<sha> not found (404), 404 when expired when row exists in metaDb
     const missMd = await readArtifactPage({ bucket: bucket as unknown as R2Bucket, blobSha256: `md:${'c'.repeat(64)}` });
     assert.equal(missMd.ok, false);
     if (!missMd.ok) assert.equal(missMd.status, 404);
-    const derivedOnDemand = await readArtifactPage({
-      bucket: bucket as unknown as R2Bucket,
-      blobSha256: goodBlobSha,
-      retention: 'transient',
-      format: 'markdown',
-      deriveMarkdownFromRaw: () => '# Derived On Demand',
-    });
-    assert.equal(derivedOnDemand.ok, true);
     const expRowSha = 'e'.repeat(64);
     await metaDb
       .prepare('INSERT OR REPLACE INTO artifacts (blob_sha256, content_sha256, r2_key, retention, encoding, stored_bytes, content_bytes, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -6601,12 +6583,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     assert.equal(missingPage.ok, false);
     if (!missingPage.ok) assert.equal(missingPage.status, 404);
 
-    const docR2Key = 'custom/docs/art.md';
-    await bucket.put(docR2Key, '# Precomputed Document Markdown');
-    await metaDb
-      .prepare('INSERT OR REPLACE INTO documents (id, content_sha256, format, pipeline_version, r2_key, title, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind('doc_b5_1', artContentSha, 'markdown', SCRAPE_PIPELINE_VERSION, docR2Key, 'Doc Title', 30, nowStorage)
-      .run();
+    await bucket.put(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', artContentSha), '# Precomputed Document Markdown');
     const docHit = await readArtifactPage({
       bucket: bucket as unknown as R2Bucket,
       metaDb: metaDb as unknown as D1Database,

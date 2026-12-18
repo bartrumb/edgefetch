@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-import { r2DerivedKey, readArtifactPage, SCRAPE_PIPELINE_VERSION } from '../src/storage';
+import { readArtifactPage } from '../src/artifact-read';
+import { r2DerivedKey, SCRAPE_PIPELINE_VERSION } from '../src/storage';
 import {
   cancelAgentRun,
   findRelevantAdapters,

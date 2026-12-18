@@ -13,7 +13,7 @@
  *  - Hardcoded never-block allow-list for bot-challenge/WAF hosts, feature-flag/A-B SDKs, `selfHost`, and `EDGEFETCH_PUBLIC_ORIGIN`.
  */
 
-import { bytesToBase64, gunzip, readCapped, sha256Hex } from './bytes';
+import { bytesToBase64, gunzip, gzip, readCapped, sha256Hex } from './bytes';
 import { callCoreWasmRaw } from './wasm-bridge';
 
 export const EASYPRIVACY_SOURCE_URL = 'https://easylist.to/easylist/easyprivacy.txt';
@@ -228,17 +228,6 @@ function countNonEmptyNewlineLines(bytes: Uint8Array): number {
   }
   if (lineLen > 0) count++;
   return count;
-}
-
-async function gzipBytes(raw: Uint8Array): Promise<Uint8Array> {
-  const cs = new CompressionStream('gzip');
-  const writer = cs.writable.getWriter();
-  void writer
-    .write(raw as unknown as BufferSource)
-    .then(() => writer.close())
-    .catch(() => undefined);
-  const ab = await new Response(cs.readable).arrayBuffer();
-  return new Uint8Array(ab);
 }
 
 export function buildTrackerListWsFrames(
@@ -521,7 +510,7 @@ export async function refreshHubTrackerList(params: RefreshTrackerListParams): P
   const joined = validated.hosts.join('\n');
   const joinedBytes = new TextEncoder().encode(joined);
   const sha256 = await sha256Hex(joinedBytes);
-  const gzBytes = await gzipBytes(joinedBytes);
+  const gzBytes = await gzip(joinedBytes);
   const hostsGzipB64 = bytesToBase64(gzBytes);
 
   const respLastMod = res.headers.get('last-modified')?.trim() || validated.headerLastModified || null;

@@ -10,7 +10,8 @@ import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import { handleMcpRequest } from '../src/mcp';
 import { type McpServerDeps } from '../src/mcp-call';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage';
-import { handleArtifactGetRequest, r2DerivedKey, readArtifactPage, searchArtifact, writeArtifactToR2 } from '../src/storage';
+import { handleArtifactGetRequest, readArtifactPage, searchArtifact } from '../src/artifact-read';
+import { r2DerivedKey, writeArtifactToR2 } from '../src/storage';
 import { countWasmCallsForTests } from '../src/wasm-bridge';
 import { createMemoryOAuthStore } from './support/stores.ts';
 

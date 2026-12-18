@@ -6,11 +6,8 @@ import test from 'node:test';
 
 import { cutMarkdownToSanitizerBudget } from '../src/scrape-advanced';
 
-import {
-  hydrateReplyBodiesFromR2,
-  INLINE_HYDRATION_BUDGET_BYTES,
-  writeArtifactToR2,
-} from '../src/storage';
+import { hydrateReplyBodiesFromR2, INLINE_HYDRATION_BUDGET_BYTES } from '../src/artifact-hydrate';
+import { writeArtifactToR2 } from '../src/storage';
 import { MAX_WASM_INPUT_BYTES } from '../src/wasm-bridge';
 import { NodeFsR2Bucket } from './stubs/cf-storage-mocks';
 

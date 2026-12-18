@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// PRIMITIVES-RFC P25-P30 runtime behaviour. Compile-time rules are covered by the shared
+// Runtime behaviour. Compile-time rules are covered by the shared
 // testdata/page_state_primitives_validation_cases.json table (Go and hub).
 
 func TestReadJSObjectLocators(t *testing.T) {

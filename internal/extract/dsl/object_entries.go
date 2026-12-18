@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P24: `objectEntries.valueField` turns the scalar entries of an object map into rows.
+// `objectEntries.valueField` turns the scalar entries of an object map into rows.
 //
 // A plain `objectEntries` source walks the sorted keys of a map of objects and clones each child object with its
 // key in `keyField`. String maps (the `dlKv` reader's `<dt>`/`<dd>` pairs, a JSON `{"label": "value"}` block)

@@ -80,18 +80,18 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// cbo / gao RSS, healthcare marketplace, carrier tracking) and bundle_packagephobia_html to dslV2 (546 -> 538).
 	// DSL v2 batch 6 moved 9 wave2c money / elections / contracts jsonModes (FEC, Senate LDA, SAM.gov, Grants.gov,
 	// SAM contract awards, ProPublica, IRS TEOS, OpenCorporates, state SOS) to dslV2 routes (538 -> 529).
-	// PRIMITIVES-RFC P14-P17 moved the CISA / Exploit-DB RSS textModes, paylocity_feed and the Shopify filter /
+	// A later batch moved the CISA / Exploit-DB RSS textModes, paylocity_feed and the Shopify filter /
 	// Rebuy-Searchanise jsonModes to dslV2 routes (529 -> 524).
 	// DSL v2 batch 7 moved the wave3 local-government HTML pages (BoardDocs, CivicClerk, PrimeGov, agenda portals,
 	// Accela, EnerGov, ArcGIS Hub) and the CivicClerk / EnerGov / ArcGIS Hub / Junar JSON twins to dslV2 (524 -> 513).
-	// DSL v2 batch 8 (PRIMITIVES-RFC P19-P22) moved the wave2d / wave3 jobs jsonModes (Paycom, ADP, Eightfold job and
+	// DSL v2 batch 8 moved the wave2d / wave3 jobs jsonModes (Paycom, ADP, Eightfold job and
 	// board, NeoGov, Bullhorn, staffing ATS, Manatal, SMB ATS) to dslV2 routes (513 -> 504).
-	// DSL v2 batch 9 (PRIMITIVES-RFC P23-P24) moved the 23 generic gov / portal HTML fallbacks (wave2c science,
+	// DSL v2 batch 9 moved the 23 generic gov / portal HTML fallbacks (wave2c science,
 	// health / transport and money modes) to dslV2 htmlRoutes (504 -> 481).
 	// DSL v2 batch 10 moved the 7 wave2c econ generic gov HTML fallbacks (bls, bea, eia, census, usda-fdc,
 	// college-scorecard, nces-ipeds) to dslV2 htmlRoutes (481 -> 474).
-	// DSL v2 batch 11 (PRIMITIVES-RFC P25-P30) moved usajobs_html to a dslV2 htmlRoute (474 -> 473).
-	// DSL v2 batch 12 (PRIMITIVES-RFC P31-P34) moved enterprise_ats_full_html to a dslV2 htmlRoute (473 -> 472).
+	// DSL v2 batch 11 moved usajobs_html to a dslV2 htmlRoute (474 -> 473).
+	// DSL v2 batch 12 moved enterprise_ats_full_html to a dslV2 htmlRoute (473 -> 472).
 	// DSL v2 batch 15 (P3 fieldTypes, P5 section link fan-out) moved mcp_registry_json and
 	// smithery_registry_json to dslV2 twin routes (472 -> 470).
 	// DSL v2 batch 16 (formatDate layout table and range bounds) moved aur_json to dslV2 routes (470 -> 469).

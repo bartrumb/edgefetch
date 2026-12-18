@@ -44,8 +44,8 @@ tracker blocklist once a day, which nodes use in the pages a browser opens; `EDG
 
 Some do. An adapter that finds nothing it recognizes returns nothing, and the page goes through the general converter
 instead. Each adapter has a recorded response and a recorded result that the tests compare, which catches changes in our
-code, and a [daily check](https://edgefetch.dev/adapters/status/) against the live sites catches changes in theirs.
-Adapters are YAML and cannot run code.
+code. Nothing watches the live sites yet, so a change in theirs is found when someone reports it. Adapters are YAML and
+cannot run code.
 
 ## What protects an agent from a malicious page?
 

@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2SmallPrimitivesValidation runs the shared PRIMITIVES-RFC P14-P17 case table through the Go spec
+// TestDSLV2SmallPrimitivesValidation runs the shared case table through the Go spec
 // validator. hub/test/adapter-dsl-small-primitives.test.ts runs the same table through the manifest compiler, so
 // both validators accept and reject the same specs, and both rejection messages contain `error`.
 func TestDSLV2SmallPrimitivesValidation(t *testing.T) {

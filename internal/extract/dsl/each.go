@@ -124,7 +124,7 @@ func evalEachValue(raw any, spec VarSpec, outer func(string) string, origURL str
 	}
 	opts.eachDepth++
 
-	// PRIMITIVES-RFC P9 list aggregation: a first `max` / `min` step reduces the kept results to one, so the
+	// List aggregation: a first `max` / `min` step reduces the kept results to one, so the
 	// list is bounded by MaxAggregateItems rather than the join cap MaxEachItems.
 	agg := eachAggregateStep(spec)
 	maxItems := MaxEachItems

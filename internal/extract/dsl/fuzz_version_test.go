@@ -15,7 +15,7 @@ func versionSign(n int) int {
 	return 0
 }
 
-// FuzzDSLVersionOrder checks the PRIMITIVES-RFC P9 invariants on arbitrary strings: parsing stays within its
+// FuzzDSLVersionOrder checks the invariants on arbitrary strings: parsing stays within its
 // bounds, the comparison is a total order on parseable values (antisymmetric, transitive, ties only on equal
 // trimmed strings), the prerelease predicate implies a parse, and `sort.type: version` gives the same order of
 // parseable values for every input permutation, with values that do not parse after them in input order.

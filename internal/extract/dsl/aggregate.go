@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// ── PRIMITIVES-RFC P9 extension: `max` / `min` list aggregation (DSL v2 batch 23) ──
+// ── `max` / `min` list aggregation (DSL v2 batch 23) ──
 //
 // `{op: max, type: T}` and `{op: min, type: T}` reduce a list to its greatest or least element. They are list
 // aggregations like `count` and `sum`, and read their list the same way:

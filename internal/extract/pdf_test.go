@@ -159,7 +159,7 @@ func TestPDFPureGoFallbacksAndEdgeCases(t *testing.T) {
 	if err := os.WriteFile(multiFile, multiPDF, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got, used, err := ExtractPDFFileText(context.Background(), multiFile, 2); err != nil || used || got != "Page two" {
+	if got, used, err := ExtractPDFFileText(context.Background(), multiFile, 2); err != nil || used || got != "Page two"+pdfPagesOmittedNote(2) {
 		t.Fatalf("two pages: used=%v err=%v text=%q", used, err, got)
 	}
 

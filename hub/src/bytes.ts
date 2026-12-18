@@ -51,7 +51,7 @@ export function encodeBodyForWire(bytes: Uint8Array): { body: string; bodyEncodi
 /** A body was longer than its reader allows. */
 export class TooLarge extends Error {
   constructor(maxBytes: number) {
-    super(`The body is over ${maxBytes} bytes`);
+    super(`The body exceeds ${maxBytes} bytes`);
   }
 }
 

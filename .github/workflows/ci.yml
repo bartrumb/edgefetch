@@ -320,9 +320,8 @@ jobs:
       - run: npm run psl:check
       - name: Check WASM startup linear memory budget (warn > 14.00 MiB, fail > 16.00 MiB)
         run: npm run wasm:check-budget
-      - run: npm run adapter:test
       - name: Prebuild the Go packages the Hub suite shells out to
-        # Go/TS parity tests run `go test ./internal/extract` mid-suite. On a build-cache miss (any change under
+        # A few hub tests run `go test ./internal/extract` mid-suite. On a build-cache miss (any change under
         # internal/) that compile took ~37 s on every runner core, starving the wall-clock perf budgets running alongside
         # (a security-audit test went 357 ms -> 4.5 s). Compile once here so the in-suite run only links and executes.
         working-directory: .
@@ -419,9 +418,6 @@ jobs:
         run: |
           node scripts/run-tests.mjs --e2e-only
           echo "workerd processes still running after the end-to-end tests:"; pgrep -af workerd || echo "(none)"
-      - name: Run Extraction & Token-Efficiency Fidelity Benchmark
-        working-directory: .
-        run: node bench/run-bench.mjs
       - name: Run Python SDK unit tests
         working-directory: sdk/py
         run: python3 test_edgefetch_client.py

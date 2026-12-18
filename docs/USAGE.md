@@ -325,7 +325,8 @@ content with JavaScript. `edgefetch doctor` shows whether a browser was found.
 **`robots` or `challenge`.** The site does not want automated access to that page, and EdgeFetch stops there. Look for an
 API, a feed, or permission from the site.
 
-**`503 no_agents`, or no node connects.** Look at `agent_startup` in the node's log. The address must use `https://` or
+**`503 no_agents`, or no node connects.** The Cloudflare hub gives pages only to nodes on version 2.9.4 or later, and
+pages that need a browser only to nodes that have one. If no node connects at all, look at `agent_startup` in the node's log. The address must use `https://` or
 `wss://`. A node on a Docker network or on the same machine needs one of the settings for unencrypted hubs
 [below](#nodes).
 
@@ -378,7 +379,6 @@ both.
 | `EDGEFETCH_PEERS`, `EDGEFETCH_PEER_TOKEN` | none | Other hubs to try when no node can do a job, and their token. | Go |
 | `EDGEFETCH_MAX_TOTAL_SOCKETS` | `512` | Open connections in total. | Go |
 | `EDGEFETCH_MAX_ESTABLISHED_SOCKETS_PER_IP` | `64` | Open connections per client address. | Go |
-| `NODE_PROCESSING` | off | `on` lets nodes answer every request that reads a page: scrape, extract, map, interact, jobs, company and catalog. The hub then needs less CPU time. | CF |
 | `HUB_SHARDS` | `global` | Names of several Durable Objects, for nodes that connect with `?shard=<name>`. | CF |
 | `SEC_CONTACT` | none | Your email address, for the public APIs that `company` calls. | CF |
 | `GOOGLE_MAPS_API_KEY` | none | Business locations in `company`. | CF |
@@ -417,7 +417,8 @@ and `HTTP_PROXY` are not supported. The connection to the hub, traces and update
 
 ### Rendering
 
-These apply wherever pages are rendered: nodes, the Go hub and the command line.
+These apply wherever pages are read: nodes, the Go hub and the command line. A node that answers for a Cloudflare hub uses
+its own settings, so set them there.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -426,8 +427,10 @@ These apply wherever pages are rendered: nodes, the Go hub and the command line.
 | `EDGEFETCH_ALLOW_NO_SANDBOX` | off | Renders even when Chromium cannot use its sandbox. Use it only where the container itself is isolated. |
 | `EDGEFETCH_REQUIRE_BROWSER_SANDBOX` | off | Never renders without the sandbox, whatever else is set. |
 | `EDGEFETCH_CONSENT_BANNERS` | `reject` | Rejects cookie banners, or removes them. `off` leaves them. |
-| `CRAWL4AI_API_URL`, `CRAWL4AI_API_TOKEN` | none | On the hub: a Crawl4AI server for pages that came back without content. |
-| `FIRECRAWL_API_URL`, `FIRECRAWL_API_KEY` | none | On the hub: the same with Firecrawl. |
+| `CRAWL4AI_API_URL`, `CRAWL4AI_API_TOKEN` | none | A Crawl4AI server for pages that came back without content. |
+| `FIRECRAWL_API_URL`, `FIRECRAWL_API_KEY` | none | The same with Firecrawl. |
+| `PDF_OCR_URL`, `PDF_OCR_TOKEN` | none | An OCR service for scanned PDFs. |
+| `EDGEFETCH_ALLOW_PAGE_KEY_TWINS` | on | `0` does not use the API key that some sites put in their public pages. A request decides for itself with `allowPageKeyTwins`. |
 
 The external renderers receive the address of the page. They are not used for pages that `robots.txt` or a challenge
 blocks. A request can turn them off with `spaFallback: "off"`.
@@ -466,8 +469,8 @@ Apart from the sites you ask for and the services you configure, EdgeFetch makes
 | `api.github.com`, for the latest version | `edgefetch mcp`, at most daily, only with `EDGEFETCH_CHECK_UPDATES=1` | Off by default |
 | `telemetry.edgefetch.dev`, for error reports | Only with `EDGEFETCH_DEV_TELEMETRY=1`, or if turned on in `init` or `/admin` | Off by default |
 
-The plain commands and `edgefetch mcp` do not fetch the tracker list. A node does so only if its hub has
-`NODE_PROCESSING=on`.
+The plain commands and `edgefetch mcp` do not fetch the tracker list. A node does so once a Cloudflare hub sends it a
+request.
 
 Error reports contain the version, platform, mode, adapter name, HTTP status and kind of error. They contain no URLs,
 host names or page content. `EDGEFETCH_DEV_TELEMETRY_URL` sends them to a server of yours instead.

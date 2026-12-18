@@ -18,9 +18,13 @@ same Go packages (`cmd/edgefetch-wasm`).
 
 - Parsing, sanitizing, classification and policy are written once, in Go. The Worker calls them through WASM. A
   TypeScript copy would drift, and for the sanitizer or the access policy, drift is a security bug.
-- Site pages are fetched by nodes. A few service calls do leave the Worker itself: official APIs, search providers,
-  connected MCP servers and catalog sources. [HUB-NODE-PROCESSING-PLAN.md](HUB-NODE-PROCESSING-PLAN.md) describes
-  where that is heading.
+- The Worker never reads a page. It checks who is asking and what they may do, then hands the request to a node, which
+  answers with the Go hub it has inside (the relay in [PROTOCOL.md](PROTOCOL.md)). The Worker keeps what needs its storage
+  or its secrets: pages, collections, crawls, keys and the language model. So it makes only calls that need a secret:
+  official APIs with a key, search providers, connected MCP servers and the language model.
+- Without a node there is no fallback. A request that reads a page gets `503 no_agents`.
+- On Cloudflare's free plan a request may use 10 ms of CPU time. Starting the WebAssembly build takes 30 to 50 ms, so the
+  routes that only manage the hub must not call it. `hub/test/hub-policy-integration.test.ts` counts the calls.
 - The only external Go module is `github.com/coder/websocket`, and cgo is off. That is what makes the static binaries
   and the WASM build possible.
 - In stdio MCP mode, stdout carries JSON-RPC frames and nothing else. One stray log line breaks the client. Log to

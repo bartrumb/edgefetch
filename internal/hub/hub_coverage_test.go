@@ -1255,15 +1255,15 @@ func TestHubCallerFetchScrapeAndMapCoverage(t *testing.T) {
 	}
 
 	// executeScrape direct call without TraceContext in ctx + missing/bad URL
-	if _, _, st := s.executeScrape(context.Background(), scrapePayload{}, nil); st != http.StatusBadRequest {
+	if _, _, st := s.executeScrape(context.Background(), ScrapeRequest{}, nil); st != http.StatusBadRequest {
 		t.Fatalf("expected 400 missing_url, got %d", st)
 	}
-	if _, _, st := s.executeScrape(context.Background(), scrapePayload{URL: "http://127.0.0.1/"}, nil); st != http.StatusBadRequest {
+	if _, _, st := s.executeScrape(context.Background(), ScrapeRequest{URL: "http://127.0.0.1/"}, nil); st != http.StatusBadRequest {
 		t.Fatalf("expected 400 bad_url, got %d", st)
 	}
 
 	// Scrape formats (string + object screenshot), actions, waitFor, onlyMainContent=false
-	_, _, _ = s.executeScrape(context.Background(), scrapePayload{
+	_, _, _ = s.executeScrape(context.Background(), ScrapeRequest{
 		URL:             "https://docs.example.com/utf8",
 		Formats:         []any{"screenshot", map[string]any{"type": "screenshot"}},
 		OnlyMainContent: crawl.Bool(false),
@@ -1271,7 +1271,7 @@ func TestHubCallerFetchScrapeAndMapCoverage(t *testing.T) {
 		Actions:         []browser.InteractAction{{Type: "wait", WaitMs: 1}},
 	}, nil)
 	// Standard KindScrape with multi-byte UTF-8 maxChars=2 (cuts mid-'é')
-	outScrape, _, stScrape := s.executeScrape(context.Background(), scrapePayload{
+	outScrape, _, stScrape := s.executeScrape(context.Background(), ScrapeRequest{
 		URL:      "https://docs.example.com/utf8",
 		MaxChars: 2,
 	}, nil)
@@ -1279,7 +1279,7 @@ func TestHubCallerFetchScrapeAndMapCoverage(t *testing.T) {
 		t.Fatalf("unexpected executeScrape with maxChars: status=%d out=%+v", stScrape, outScrape)
 	}
 	// RenderMode="always" without Actions
-	_, _, _ = s.executeScrape(context.Background(), scrapePayload{
+	_, _, _ = s.executeScrape(context.Background(), ScrapeRequest{
 		URL:        "https://docs.example.com/utf8",
 		RenderMode: "always",
 	}, nil)
@@ -1312,10 +1312,10 @@ func TestHubCallerFetchScrapeAndMapCoverage(t *testing.T) {
 	sPeerOnly := NewServer(Config{Allow: allowHTTPSOnly, PeerURLs: []string{emptyPeer.URL}})
 	defer sPeerOnly.Close()
 
-	if _, _, st := sPeerOnly.executeScrape(context.Background(), scrapePayload{URL: "https://docs.example.com/"}, nil); st != http.StatusBadGateway {
+	if _, _, st := sPeerOnly.executeScrape(context.Background(), ScrapeRequest{URL: "https://docs.example.com/"}, nil); st != http.StatusBadGateway {
 		t.Fatalf("expected 502 empty_reply, got %d", st)
 	}
-	outCS, _, stCS := sPeerOnly.executeScrape(context.Background(), scrapePayload{URL: "https://docs.example.com/cs"}, nil)
+	outCS, _, stCS := sPeerOnly.executeScrape(context.Background(), ScrapeRequest{URL: "https://docs.example.com/cs"}, nil)
 	if stCS != http.StatusOK || outCS["contentSource"] != "llms.txt" {
 		t.Fatalf("expected contentSource=llms.txt, got st=%d out=%+v", stCS, outCS)
 	}

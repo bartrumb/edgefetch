@@ -35,8 +35,8 @@ import {
 import { bootstrapSecretNames, managedSecretNames } from './support/hub-secrets.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { type McpVaultStore, type StoredMcpServerRow } from '../src/mcp-vault.ts';
-import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import type { SqlStorageLike } from '../src/oauth/types.ts';
+import { createMemoryMcpVaultStore } from './support/stores.ts';
 
 const KEY = 'ef_test_vault_master_key_for_hub_secrets_0123456789';
 

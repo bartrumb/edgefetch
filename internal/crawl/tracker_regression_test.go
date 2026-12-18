@@ -250,6 +250,7 @@ func TestAcceptance8_TwentyHeldOutRenderPagesMarkdownUnchangedAndBlockedCountRep
 							})
 						}
 					}
+					send(map[string]any{"sessionId": navSID, "method": "Network.responseReceived", "params": map[string]any{"type": "Document", "frameId": "f-1", "response": map[string]any{"status": 200}}})
 					send(map[string]any{"sessionId": navSID, "method": "Page.loadEventFired", "params": map[string]any{}})
 				}()
 			case "Runtime.evaluate":
@@ -294,12 +295,12 @@ func TestAcceptance8_TwentyHeldOutRenderPagesMarkdownUnchangedAndBlockedCountRep
 	}
 
 	// 1. Baseline renders with NO tracker list loaded
-	rBaseline := browser.NewMockRenderer(wsURL, allowAll, "EdgeFetch/2.7")
+	rBaseline := browser.NewRemoteRenderer(wsURL, allowAll, "EdgeFetch/2.7")
 	defer rBaseline.Close()
 	cBaseline := newTestCrawler(rBaseline)
 
 	// 2. Active tracker blocking renders with EasyPrivacy tracker hosts loaded
-	rBlocked := browser.NewMockRenderer(wsURL, allowAll, "EdgeFetch/2.7")
+	rBlocked := browser.NewRemoteRenderer(wsURL, allowAll, "EdgeFetch/2.7")
 	defer rBlocked.Close()
 	rBlocked.SetTrackerList("2026112401", []string{
 		"google-analytics.com",

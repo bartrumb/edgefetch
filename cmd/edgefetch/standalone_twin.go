@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -44,7 +43,7 @@ func standaloneTwinResult(ctx context.Context, id, targetURL, query string, craw
 		FinalURL:      doc.FinalURL,
 		Kind:          classify.KindScrape,
 		Outcome:       classify.OutcomeOK,
-		Status:        http.StatusOK,
+		Status:        doc.Result.Status,
 		ContentSource: "twin:" + doc.AdapterID,
 		ExtractorID:   doc.AdapterID,
 		Title:         doc.Title,

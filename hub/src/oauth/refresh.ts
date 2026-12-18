@@ -65,10 +65,7 @@ export async function rotateTokens(c: OAuthEndpointContext, params: Record<strin
     } else {
       // Legacy opaque refresh token (`efr_<opaque>`): upgrade to full HMAC-authenticated
       // `efr_<grantId>.<gen>.<rand>.<sig22>` lineage on its VERY FIRST rotation!
-      const hint =
-        typeof deps.store.getRefreshTokenLineageHint === 'function'
-          ? await deps.store.getRefreshTokenLineageHint(refreshHash, now)
-          : null;
+      const hint = await deps.store.getRefreshTokenLineageHint(refreshHash, now);
       let targetGrantId: string;
       let nextGen: number;
       if (hint && /^grant_[A-Za-z0-9_-]{8,40}$/.test(hint.grantId)) {
@@ -150,7 +147,7 @@ export async function rotateTokens(c: OAuthEndpointContext, params: Record<strin
 
     if (rotated.userId !== 'owner') {
       await reconcileUpgradedFounderOwners({ store: deps.store, env: deps.githubAuthEnv });
-      const liveUser = (await deps.store.getUser?.(rotated.userId)) ?? null;
+      const liveUser = await deps.store.getUser(rotated.userId);
       if (!liveUser || liveUser.disabled || isGitHubUserDeAllowlisted(liveUser, deps.githubAuthEnv)) {
         await deps.store.revokeGrant(rotated.grantId);
         span.setAttributes({
@@ -185,7 +182,7 @@ export async function rotateTokens(c: OAuthEndpointContext, params: Record<strin
           span.setStatus(false, 'org_membership_revoked');
           return oauthJson({ error: 'invalid_grant', error_description: 'GitHub organization membership is no longer active' }, 400, cors);
         }
-        const afterUser = (await deps.store.getUser?.(rotated.userId)) ?? null;
+        const afterUser = await deps.store.getUser(rotated.userId);
         if (!afterUser || afterUser.disabled || (afterUser.sessionEpoch ?? 1) !== initialEpoch) {
           await deps.store.revokeGrant(rotated.grantId);
           span.setAttributes({

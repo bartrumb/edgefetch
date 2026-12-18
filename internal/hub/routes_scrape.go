@@ -693,6 +693,8 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 	if len(rawBody) > extract.MaxHTMLBytes && in.Markdown != "" && (isHTML || dataDoc == nil && strings.Contains(strings.ToLower(res.ContentType), "xml")) {
 		addSourceCut(out, len(rawBody))
+	} else if rawBody == "" && res.SourceTruncated { // the node sent the text of the page, not the page
+		addSourceCut(out, res.Bytes)
 	}
 	if len(records) > 0 {
 		out["records"] = extract.EncodeRecordURLs(records)

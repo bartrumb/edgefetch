@@ -60,9 +60,6 @@ var (
 	reSHA256 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// scrapePayload aliases ScrapeRequest for backward test compatibility.
-type scrapePayload = ScrapeRequest
-
 // Config configures a self-hosted Go Hub controller instance.
 type Config struct {
 	CallerToken         string

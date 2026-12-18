@@ -25,10 +25,10 @@ import {
   startDownstreamMcpOAuth,
   unsealVaultCredentials,
 } from '../src/mcp-vault.ts';
-import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA, sha256Base64Url } from '../src/oauth.ts';
 import { detectPromptInjection } from '../src/scrape-advanced.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { createMemoryMcpVaultStore } from './support/stores.ts';
 
 const TEST_OWNER_TOKEN = 'owner-caller-secret-0123456789abcdef';
 const TEST_VAULT_KEY = 'vault-master-secret-key-9876543210fedcba';

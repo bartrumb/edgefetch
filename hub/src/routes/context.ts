@@ -50,11 +50,7 @@ export function createHubContext(params: RequestParams): HubContext {
   const telemetry = createRequestTelemetry({ env, ctx, rootTracer, hub });
   const resolveEffectiveBypassAllowlist = async (): Promise<string[]> =>
     getEffectiveRobotsBypassHosts({
-      getHubSetting: async (k) => {
-        if (!env.AGENT_HUB) return null;
-        const stub = hub() as unknown as { getHubSetting?: (key: string) => Promise<string | null> };
-        return typeof stub.getHubSetting === 'function' ? await stub.getHubSetting(k) : null;
-      },
+      ...(env.AGENT_HUB ? { getHubSetting: (k: string) => hub().getHubSetting(k) } : {}),
       ...(env.META ? { metaDb: env.META } : {}),
       envRaw: env.ROBOTS_BYPASS_HOSTS,
       ...(env.AGENT_HUB ? { cacheScope: env.AGENT_HUB as unknown as object } : {}),
@@ -87,6 +83,7 @@ export function withStores(base: HubContext): RouteContext {
         listServers: () => [],
         getServer: () => null,
         upsertServer: () => undefined,
+        resealServerSecret: () => false,
         deleteServer: () => false,
         putOAuthState: () => undefined,
         consumeOAuthState: () => null,

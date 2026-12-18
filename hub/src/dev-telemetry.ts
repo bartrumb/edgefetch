@@ -12,6 +12,7 @@
  */
 import { adapterIds } from './adapters';
 import hubPkg from '../package.json';
+import { hubShardNames } from './hub-shards';
 import type { SqlStorageLike } from './oauth';
 import type { OtlpSpanInput } from './otel';
 
@@ -746,33 +747,24 @@ const hubTelemetrySettingCache = new WeakMap<object, { value: string | null; exp
 let inflightDevTelemetryExports = 0;
 
 async function resolveDbTelemetrySettingFromEnv(env: DevTelemetryEnvConfig): Promise<string | null | undefined> {
-  const agentHub = (
-    env as {
-      AGENT_HUB?: {
-        idFromName?: (name: string) => unknown;
-        get?: (id: unknown) => { getHubSetting?: (key: string) => Promise<string | null> };
-      };
-    }
-  ).AGENT_HUB;
-  if (!agentHub || typeof agentHub !== 'object' || typeof agentHub.idFromName !== 'function' || typeof agentHub.get !== 'function') {
-    return undefined;
-  }
+  const { AGENT_HUB: agentHub, HUB_SHARDS } = env as {
+    AGENT_HUB?: { idFromName(name: string): unknown; get(id: unknown): { getHubSetting(key: string): Promise<string | null> } };
+    HUB_SHARDS?: string;
+  };
+  if (!agentHub) return undefined;
   const now = Date.now();
   const cached = hubTelemetrySettingCache.get(agentHub);
   if (cached && cached.expiresAt > now) {
     return cached.value;
   }
   try {
-    const stub = agentHub.get(agentHub.idFromName('global'));
-    if (stub && typeof stub.getHubSetting === 'function') {
-      const val = await stub.getHubSetting(DEV_TELEMETRY_SETTING_KEY);
-      hubTelemetrySettingCache.set(agentHub, { value: val, expiresAt: now + 5_000 });
-      return val;
-    }
+    const [primary] = hubShardNames(HUB_SHARDS);
+    const val = await agentHub.get(agentHub.idFromName(primary)).getHubSetting(DEV_TELEMETRY_SETTING_KEY);
+    hubTelemetrySettingCache.set(agentHub, { value: val, expiresAt: now + 5_000 });
+    return val;
   } catch {
-    // ignore Coordinator lookup failure
+    return undefined; // The hub did not answer: the deployment's own setting decides.
   }
-  return undefined;
 }
 
 /**

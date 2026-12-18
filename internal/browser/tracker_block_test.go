@@ -226,7 +226,7 @@ func runMockCDPTrackerRender(
 		r.cdp.close()
 		r.cdp = nil
 	}
-	r.dialOverrideWS = "ws://" + strings.TrimPrefix(cdpSrv.URL, "http://")
+	r.remoteWS = "ws://" + strings.TrimPrefix(cdpSrv.URL, "http://")
 	r.mu.Unlock()
 
 	out, err := r.Execute(context.Background(), task)
@@ -243,7 +243,7 @@ func TestAcceptance3_4_5_7_TrackerBlockingInRenderer(t *testing.T) {
 	allowAll := func(*url.URL) error { return nil }
 
 	// --- Acceptance 7 (part B): Agent with NO tracker list blocks nothing ---
-	rNoList := NewMockRenderer("ws://127.0.0.1:1", allowAll, "EdgeFetch/2.7")
+	rNoList := NewRemoteRenderer("ws://127.0.0.1:1", allowAll, "EdgeFetch/2.7")
 	defer rNoList.Close()
 	outNoList, recNoList := runMockCDPTrackerRender(t, rNoList, Task{
 		URL:       "https://example.test/article",
@@ -256,7 +256,7 @@ func TestAcceptance3_4_5_7_TrackerBlockingInRenderer(t *testing.T) {
 	}
 
 	// --- Acceptance 3: Page on example.test loading listed third-party tracker vs first-party, target-is-tracker, iframe Document, shared hosting & unknown suffix ---
-	r := NewMockRenderer("ws://127.0.0.1:1", allowAll, "EdgeFetch/2.7")
+	r := NewRemoteRenderer("ws://127.0.0.1:1", allowAll, "EdgeFetch/2.7")
 	defer r.Close()
 	r.SetTrackerList("2026112401", []string{
 		"google-analytics.com",
@@ -581,7 +581,7 @@ func TestRetainedSessionCrossOriginBounceTaintsStep2HeadersWhenTrackerBlockingAc
 	}))
 	defer cdpSrv.Close()
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), allowAll, "EdgeFetch/2.7")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), allowAll, "EdgeFetch/2.7")
 	defer r.Close()
 	r.SetTrackerList("2026112401", []string{"google-analytics.com"})
 
@@ -621,7 +621,7 @@ func TestRetainedSessionCrossOriginBounceTaintsStep2HeadersWhenTrackerBlockingAc
 
 func TestPostCommitRedirectUsesCommittedDocForTrackerScoping(t *testing.T) {
 	t.Parallel()
-	r := NewMockRenderer("ws://127.0.0.1:1", func(*url.URL) error { return nil }, "EdgeFetch/2.7")
+	r := NewRemoteRenderer("ws://127.0.0.1:1", func(*url.URL) error { return nil }, "EdgeFetch/2.7")
 	defer r.Close()
 	r.SetTrackerList("2026112401", []string{"short-tracker.test", "google-analytics.com"})
 
@@ -649,7 +649,7 @@ func TestZeroAllocTrackerHotPath(t *testing.T) {
 		t.Fatalf("expected 0 allocs/op for LookupKnownRegistrableDomain on lowercase ASCII host, got %v", pslAllocs)
 	}
 
-	r := NewMockRenderer("ws://127.0.0.1:1", nil, "EdgeFetch/2.7")
+	r := NewRemoteRenderer("ws://127.0.0.1:1", nil, "EdgeFetch/2.7")
 	defer r.Close()
 	r.SetTrackerList("2026112401", []string{"google-analytics.com", "hotjar.com", "segment.io"})
 
@@ -677,7 +677,7 @@ func BenchmarkLookupKnownRegistrableDomain(b *testing.B) {
 }
 
 func BenchmarkShouldBlockTrackerSubresource(b *testing.B) {
-	r := NewMockRenderer("ws://127.0.0.1:1", nil, "EdgeFetch/2.7")
+	r := NewRemoteRenderer("ws://127.0.0.1:1", nil, "EdgeFetch/2.7")
 	defer r.Close()
 	r.SetTrackerList("2026112401", []string{"google-analytics.com", "hotjar.com", "segment.io"})
 	b.ReportAllocs()

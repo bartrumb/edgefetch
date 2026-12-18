@@ -283,6 +283,7 @@ type Result struct {
 	RetryAfterMs       int64              `json:"retryAfterMs,omitempty"`
 	Bytes              int                `json:"bytes"`
 	Truncated          bool               `json:"truncated,omitempty"`
+	SourceTruncated    bool               `json:"sourceTruncated,omitempty"` // only the first extract.MaxHTMLBytes of the page were read
 	BodyOmitted        bool               `json:"bodyOmitted,omitempty"`
 	ExtractedOnNode    bool               `json:"extractedOnNode,omitempty"`
 	MarkdownOverBudget bool               `json:"markdownOverBudget,omitempty"`

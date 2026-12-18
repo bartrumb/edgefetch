@@ -202,7 +202,7 @@ func TestOriginScopedExtraHeadersViaCDPFetchAndWarmBrowserRecycle(t *testing.T) 
 	defer cdpSrv.Close()
 
 	wsURL := "ws://" + strings.TrimPrefix(cdpSrv.URL, "http://")
-	r := NewMockRenderer(wsURL, func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
+	r := NewRemoteRenderer(wsURL, func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
 	defer r.Close()
 
 	// Job 1: Custom Headers -> uses Fetch.enable + Fetch.requestPaused, then recycles browser on exit.
@@ -410,7 +410,7 @@ func TestOriginScopedHeadersStrictSchemeHostPortAndSandboxClassifier(t *testing.
 	}))
 	defer cdpSrv.Close()
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
 	defer r.Close()
 
 	if _, err := r.Execute(context.Background(), Task{
@@ -689,7 +689,7 @@ func TestResumedNavigateOriginScopingAndCrossOrigin302HeaderStripping(t *testing
 	}))
 	defer cdpSrv.Close()
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
 	defer r.Close()
 
 	// 1. Resumed session with URL=="" + Headers + navigate action updates initialOrigin to second.test (and fails closed on invalid port :0).
@@ -982,7 +982,7 @@ func TestMockRendererEmitsBrowserRenderChildSpan(t *testing.T) {
 		return ""
 	}, "edgefetch-browser-test", "2.7.0", collector.Client().Transport)
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
 	r.SetOtelExporter(exp)
 	defer r.Close()
 
@@ -1300,7 +1300,7 @@ func TestInitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) {
 	}))
 	defer cdpSrv.Close()
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/1.0")
 	defer r.Close()
 
 	if _, err := r.Execute(context.Background(), Task{
@@ -1640,7 +1640,7 @@ func TestNestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 	}))
 	defer cdpSrv.Close()
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/2.7.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetchTest/2.7.0")
 	defer r.Close()
 
 	if _, err := r.Execute(context.Background(), Task{

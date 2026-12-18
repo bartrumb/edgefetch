@@ -96,7 +96,7 @@ func (h *RouteHandler) readPDFWithOCR(ctx context.Context, u, mode string, r scr
 	if r.req.RedactPII {
 		text.Markdown = extract.RedactPIIMarkdownSafe(text.Markdown)
 	}
-	text.FinalURL, text.Via, text.Status = firstNonEmpty(res.FinalURL, u), via+ocrViaSuffix, firstPositiveStatus(res.Status, http.StatusOK)
+	text.FinalURL, text.Via, text.Status = firstNonEmpty(res.FinalURL, u), via+ocrViaSuffix, res.Status
 	return text, nil
 }
 

@@ -223,13 +223,13 @@ const legacyPending = new Map<LegacyCallerTokenKind, LegacyPending>();
  */
 export async function noteLegacyCallerTokenUse(params: {
   /** May be absent (some callers authenticate owner tokens without a hub store); tracking is then skipped. */
-  store: Partial<Pick<CallerKeyStoreMethods, 'recordLegacyCallerTokenUse'>> | null | undefined;
+  store: Pick<CallerKeyStoreMethods, 'recordLegacyCallerTokenUse'> | null | undefined;
   request: Request;
   kind: LegacyCallerTokenKind;
   now: number;
 }): Promise<void> {
   const store = params.store;
-  if (!store || typeof store.recordLegacyCallerTokenUse !== 'function') return;
+  if (!store) return;
   if (!claimRequestUseCount(params.request)) return;
   const route = callerRouteLabel(params.request);
   const p = legacyPending.get(params.kind) ?? { count: 0, route, lastFlushAt: null };

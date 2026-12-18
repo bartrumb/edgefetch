@@ -693,6 +693,9 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		out = res.Body
 	}
 	_, _ = fmt.Fprintln(stdout, strings.TrimSpace(out))
+	if res.SourceTruncated {
+		_, _ = fmt.Fprintf(stderr, "note: the page has %.1f MiB, and only its first %d MiB were read\n", float64(res.Bytes)/(1<<20), extract.MaxHTMLBytes>>20)
+	}
 	return 0
 }
 

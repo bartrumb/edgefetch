@@ -1893,7 +1893,7 @@ async function handleToolCallInner(
       : [];
 
     // M10-3: `executeFederatedMcpQuery` already sanitizes all connector output fields once and sets `res.body.sanitized`.
-    // Only run `sanitizeConnectorStructuredValue` when a custom/mock `executeQueryMcp` returned an unsanitized body.
+    // A body that does not say so is sanitized here.
     let payloadOut: Record<string, unknown>;
     if (typeof res.body.sanitized === 'boolean') {
       const isSanitized = res.body.sanitized === true;
@@ -2025,31 +2025,16 @@ async function dispatchRpcMessage(
 
   const finishMcpTurn = async (event?: HubEventInput): Promise<void> => {
     if (!deps.activity) return;
-    if (deps.activity.recordMcpTurn) {
-      await runActivity(
-        deps.activity.recordMcpTurn({
-          principal,
-          authType,
-          userAgent,
-          method: methodLabel,
-          now: startedAt,
-          ...(event ? { event } : {}),
-        }),
-      );
-      return;
-    }
     await runActivity(
-      deps.activity.recordMcpCall({
+      deps.activity.recordMcpTurn({
         principal,
         authType,
         userAgent,
         method: methodLabel,
         now: startedAt,
+        ...(event ? { event } : {}),
       }),
     );
-    if (event) {
-      await runActivity(deps.activity.recordEvent(event));
-    }
   };
 
   const modernMeta = isModern

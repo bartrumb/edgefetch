@@ -201,7 +201,7 @@ export interface McpVaultStore {
   listServers(userId: string): Promise<StoredMcpServerRow[]> | StoredMcpServerRow[];
   getServer(userId: string, slugOrId: string): Promise<StoredMcpServerRow | null> | StoredMcpServerRow | null;
   upsertServer(row: StoredMcpServerRow): Promise<void> | void;
-  resealServerSecret?(params: {
+  resealServerSecret(params: {
     id: string;
     userId: string;
     expectedEncryptedCredentials?: string;

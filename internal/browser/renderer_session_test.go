@@ -492,7 +492,7 @@ func TestRetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testin
 		}
 	})
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R10/1.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R10/1.0")
 	defer r.Close()
 
 	// Execute Step 1
@@ -1198,7 +1198,7 @@ func TestResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
 		}
 	})
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
 	defer r.Close()
 
 	// Step 1: Headerless render leaves tab on /secret-api-loader.
@@ -1504,7 +1504,7 @@ func TestFullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
 		}
 	})
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
 	defer r.Close()
 
 	out, err := r.Execute(context.Background(), Task{
@@ -1995,7 +1995,7 @@ func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 			}
 		})
 
-		r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
+		r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
 		defer r.Close()
 
 		out, err := r.Execute(context.Background(), Task{
@@ -2111,7 +2111,7 @@ func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 			}
 		})
 
-		r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
+		r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
 		defer r.Close()
 
 		out1, err := r.Execute(context.Background(), Task{
@@ -2285,7 +2285,7 @@ func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 			}
 		})
 
-		r := NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
+		r := NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, "EdgeFetch-R11/1.0")
 		defer r.Close()
 
 		// Step 1: Vanity URL 302-redirecting cross-origin to hosted ATS board (headerless)

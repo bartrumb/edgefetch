@@ -38,13 +38,13 @@ import {
   startDownstreamMcpOAuth,
   type PendingMcpOAuthStateRow,
 } from '../src/mcp-vault.ts';
-import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import {
   RequestTracer,
   isNonSuppressibleAuditSpanName,
 } from '../src/otel.ts';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import { createMemoryMcpVaultStore } from './support/stores.ts';
 
 const OWNER_TOKEN = 'owner-caller-secret-0123456789abcdef';
 const VAULT_MASTER_KEY = 'vault-master-key-wave2e-test-0123456789abcdef';

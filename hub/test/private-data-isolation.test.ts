@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 
-import { AgentHubEngine, type HubSocketLike } from '../src/agent-hub';
+import { type HubSocketLike } from '../src/agent-hub';
 import { startOrExecuteAgentCall } from '../src/agent-runner';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../src/ingest';
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job';
@@ -24,7 +24,7 @@ import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-import { createMemoryCooldownStore } from './support/agent-hub';
+import { createMemoryCooldownStore, createTestHubEngine } from './support/stores.ts';
 
 function okExtractReply(url: string, contentType: string, body: string, finalUrl = url) {
   return {
@@ -489,7 +489,7 @@ test('private crawls and searches, final URLs of rendered pages, and sitemap ent
       attInteractState = v;
     },
   } as unknown as HubSocketLike & { sent: string[] };
-  const interactEngine = new AgentHubEngine({
+  const interactEngine = createTestHubEngine({
     getSockets: () => [fakeInteractWs],
     cooldowns: createMemoryCooldownStore(),
     selfHost: 'hub.example.com',

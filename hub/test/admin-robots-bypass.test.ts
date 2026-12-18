@@ -484,7 +484,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
 
   // 8. Connect a WebSocket worker node and verify `dispatch` frame includes `robotsBypassHosts` when `respectRobots: false`!
   const dispatchedFrames: Array<Record<string, unknown>> = [];
-  const connectedAgent = freshCoordinator.connectMockAgent({
+  const connectedAgent = freshCoordinator.connectNode({
     siteId: 'cf-robots-node',
     version: '2.8.43',
     publicIp: '198.51.100.42',

@@ -211,37 +211,13 @@ export function isPinnedGitHubFounder(
 const migratedMetaDbSet = new WeakSet<object>();
 
 export async function reconcileUpgradedFounderOwners(params: {
-  store?: Pick<OAuthStore, 'enforcePinnedFounderOwners' | 'listUsers' | 'upsertUser'>;
+  store?: Pick<OAuthStore, 'enforcePinnedFounderOwners'>;
   env?: Pick<GitHubAuthEnv, 'GITHUB_OWNER_ID'>;
   metaDb?: D1Database;
 }): Promise<void> {
   const pinnedOwnerId = resolvePinnedGitHubOwnerId(params.env);
   if (!pinnedOwnerId) return;
-  if (params.store) {
-    if (typeof params.store.enforcePinnedFounderOwners === 'function') {
-      await params.store.enforcePinnedFounderOwners(pinnedOwnerId);
-    } else if (typeof params.store.listUsers === 'function' && typeof params.store.upsertUser === 'function') {
-      const users = await params.store.listUsers();
-      for (const u of users) {
-        if (
-          u.userId !== 'owner' &&
-          u.role === 'owner' &&
-          String(u.githubId ?? '') !== pinnedOwnerId &&
-          u.promotedByOwnerId !== pinnedOwnerId &&
-          u.promotedByOwnerId !== 'owner'
-        ) {
-          await params.store.upsertUser({
-            ...u,
-            role: 'member',
-            promotedByOwnerId: undefined,
-            sessionEpoch: (u.sessionEpoch ?? 1) + 1,
-            mutationKind: 'demote_unapproved_owner',
-            reconcilePinnedOwnerId: pinnedOwnerId,
-          });
-        }
-      }
-    }
-  }
+  await params.store?.enforcePinnedFounderOwners(pinnedOwnerId);
   if (params.metaDb) {
     const dbObj = params.metaDb as unknown as object;
     if (!migratedMetaDbSet.has(dbObj)) {
@@ -604,13 +580,13 @@ export async function reverifyGitHubOrgAdmission(params: {
   const initialRole = user.role;
 
   const revokeOrgAdmission = async (reason: string): Promise<{ ok: false; reason: string }> => {
-    if (store?.getUser) {
+    if (store) {
       const live = await store.getUser(user.userId);
       if (!live || live.disabled || (live.sessionEpoch ?? 1) !== initialEpoch) {
         return { ok: false, reason };
       }
     }
-    await store?.upsertUser?.({
+    await store?.upsertUser({
       ...user,
       sessionEpoch: initialEpoch + 1,
       admittedVia: undefined,
@@ -687,7 +663,7 @@ export async function reverifyGitHubOrgAdmission(params: {
       return await revokeOrgAdmission('org_membership_revoked');
     }
 
-    if (store?.getUser) {
+    if (store) {
       const live = await store.getUser(user.userId);
       if (!live || live.disabled || live.role !== initialRole || (live.sessionEpoch ?? 1) !== initialEpoch) {
         return { ok: false, reason: 'user_state_changed' };
@@ -1118,8 +1094,8 @@ export async function handleGitHubOAuthCallback(params: {
   // AND demote any legacy non-founder `role = 'owner'` row missing `github_id` or no longer admitted by `GITHUB_ALLOWED_USERS`.
   await reconcileUpgradedFounderOwners({ store: oauthStore, env, metaDb });
 
-  const existingUser = (await oauthStore.getUser?.(userId)) ?? null;
-  const activeUsers = (await oauthStore.listUsers?.()) ?? [];
+  const existingUser = await oauthStore.getUser(userId);
+  const activeUsers = await oauthStore.listUsers();
 
   for (const u of activeUsers) {
     if (
@@ -1128,7 +1104,7 @@ export async function handleGitHubOAuthCallback(params: {
       !isPinnedGitHubFounder(u, env) &&
       (!u.githubId || isGitHubUserDeAllowlisted({ ...u, role: 'member' }, env))
     ) {
-      await oauthStore.upsertUser?.({
+      await oauthStore.upsertUser({
         ...u,
         role: 'member',
         promotedByOwnerId: undefined,
@@ -1152,7 +1128,7 @@ export async function handleGitHubOAuthCallback(params: {
     for (const sq of activeUsers) {
       if (sq.userId !== userId && (sq.githubLogin ?? '').toLowerCase() === loginLower) {
         const sqEpoch = (sq.sessionEpoch ?? 1) + 1;
-        await oauthStore.upsertUser?.({
+        await oauthStore.upsertUser({
           ...sq,
           disabled: true,
           role: 'member',
@@ -1326,7 +1302,7 @@ export async function handleGitHubOAuthCallback(params: {
 
   // Re-read current live row AFTER all awaits right before writing so a concurrent DELETE, `disabled = 1`,
   // `role` demotion, or `session_epoch` bump can NEVER be overwritten!
-  const latestUser = (await oauthStore.getUser?.(userId)) ?? null;
+  const latestUser = await oauthStore.getUser(userId);
   if (!isPinnedFounder) {
     if ((existingUser !== null && !latestUser) || latestUser?.disabled) {
       return makeErrorResponse(
@@ -1376,7 +1352,7 @@ export async function handleGitHubOAuthCallback(params: {
         : 'oauth_login_new',
     ...(rawConfiguredOwnerId ? { reconcilePinnedOwnerId: rawConfiguredOwnerId } : {}),
   };
-  const savedUser = (await oauthStore.upsertUser?.(userRecord)) ?? userRecord;
+  const savedUser = await oauthStore.upsertUser(userRecord);
   if (!isPinnedFounder && (savedUser.mutationAborted || savedUser.disabled)) {
     return makeErrorResponse(
       403,

@@ -464,7 +464,7 @@ test('policy integration: members share their own MCP server; shared calls unsea
     // A node that builds the profile gets the Maps answer, never the key or the server.
     Object.assign(h.env, { AGENT_TOKEN: 'agent-token-for-node-processing-0123456789', SEC_CONTACT: 'ops@example.com' });
     const relayed: string[] = [];
-    const node = h.coordinator.connectMockAgent({
+    const node = h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
       onServerMessage: (raw) => {
@@ -754,7 +754,7 @@ test('node processing: scrapes, extracts and maps are answered by a 2.9.4+ node 
       });
     const replies: Promise<Response>[] = [];
     const wrongReplies: Promise<Response>[] = [];
-    h.coordinator.connectMockAgent({
+    h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
       onServerMessage: (raw) => {
@@ -826,7 +826,7 @@ test('node processing: a node acts for a member, and the page it sends back is s
     const page = `# Guide\n\n${'Useful text about the product. '.repeat(40)}`;
     const id = `md:${createHash('sha256').update(page).digest('hex')}`;
     const callers: unknown[] = [];
-    h.coordinator.connectMockAgent({
+    h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
       onServerMessage: (raw) => {
@@ -888,7 +888,7 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
     Object.assign(h.env, { AGENT_TOKEN });
     const relayed: Array<{ path: string; userId?: string; keepNothing?: boolean; robotsBypassHosts?: string[] }> = [];
     let busy = false;
-    h.coordinator.connectMockAgent({
+    h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
       onServerMessage: (raw) => {
@@ -963,7 +963,7 @@ test('node processing: a node answers jobs, and this hub runs its web searches w
     const raw: string[] = [];
     const replies: Array<{ status: number; body: Record<string, unknown> }> = [];
     let done: Promise<unknown> = Promise.resolve();
-    h.coordinator.connectMockAgent({
+    h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
       onServerMessage: (text) => {
@@ -1027,7 +1027,7 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
     Object.assign(h.env, { AGENT_TOKEN });
     const relayed: Array<Record<string, unknown>> = [];
     const replies: object[] = [];
-    h.coordinator.connectMockAgent({
+    h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
       onServerMessage: (raw) => {

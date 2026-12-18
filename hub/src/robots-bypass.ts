@@ -62,22 +62,17 @@ async function ensureMetaSettingsTable(db: D1Database): Promise<void> {
   const key = db as unknown as object;
   if (d1SettingsVerified.has(key)) return;
   try {
-    const stmt = db.prepare(
-      'CREATE TABLE IF NOT EXISTS hub_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)',
-    );
-    if (typeof stmt.run === 'function') {
-      await stmt.run();
-    } else if (typeof stmt.bind === 'function') {
-      await stmt.bind().run();
-    }
+    await db
+      .prepare('CREATE TABLE IF NOT EXISTS hub_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)')
+      .run();
     d1SettingsVerified.add(key);
   } catch {
-    // Ignore if binding is read-only or mock without DDL support.
+    // A read-only database: the read or write that follows reports it.
   }
 }
 
 async function readStoredSettingJson(deps: RobotsBypassStorageDeps): Promise<string | null> {
-  if (typeof deps.getHubSetting === 'function') {
+  if (deps.getHubSetting) {
     try {
       const val = await deps.getHubSetting(ROBOTS_BYPASS_SETTING_KEY);
       if (typeof val === 'string' && val.trim() !== '') return val;
@@ -102,7 +97,7 @@ async function readStoredSettingJson(deps: RobotsBypassStorageDeps): Promise<str
 
 async function writeStoredSettingJson(deps: RobotsBypassStorageDeps, jsonVal: string, now: number): Promise<boolean> {
   let wrote = false;
-  if (typeof deps.setHubSetting === 'function') {
+  if (deps.setHubSetting) {
     await deps.setHubSetting(ROBOTS_BYPASS_SETTING_KEY, jsonVal);
     wrote = true;
   }
@@ -134,7 +129,7 @@ export function invalidateRobotsBypassCache(): void {
 }
 
 export function hasRobotsBypassBackingStore(deps: RobotsBypassStorageDeps): boolean {
-  return typeof deps.setHubSetting === 'function' || Boolean(deps.metaDb);
+  return Boolean(deps.setHubSetting || deps.metaDb);
 }
 
 /**

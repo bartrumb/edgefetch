@@ -40,7 +40,7 @@ export async function handleState(c: AdminSessionContext): Promise<Response | nu
       );
     }
     const [rawUsers, updateStatus, devTelemetry, gapRadar, trackerList] = await Promise.all([
-      state.users ? Promise.resolve(state.users) : Promise.resolve(deps.oauthStore.listUsers?.() ?? []),
+      state.users ? Promise.resolve(state.users) : deps.oauthStore.listUsers(),
       deps.getUpdateStatus ? deps.getUpdateStatus(state.agents).catch(() => undefined) : Promise.resolve(undefined),
       deps.getTelemetrySettings ? deps.getTelemetrySettings().catch(() => undefined) : Promise.resolve(undefined),
       deps.metaDb ? queryHostGapRadar({ metaDb: deps.metaDb, days: 7, limit: 10 }).catch(() => undefined) : Promise.resolve(undefined),
@@ -86,7 +86,7 @@ export async function handleUserList(c: AdminSessionContext): Promise<Response |
     if (session.role !== 'owner') {
       return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
     }
-    const rawUsers = await Promise.resolve(deps.oauthStore.listUsers?.() ?? []);
+    const rawUsers = await deps.oauthStore.listUsers();
     const users = rawUsers.map(({ encryptedGhToken: _omitGhSecret, ...u }) => {
       const storedTokenCount = Number(u.storedTokenCount ?? u.tokenCount ?? 0);
       return {

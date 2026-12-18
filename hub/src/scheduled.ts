@@ -16,19 +16,8 @@ export async function runScheduled(env: Env): Promise<void> {
   const trackerBucket = env.ARTIFACTS ?? env.TRACKER_BUCKET;
   if (trackerBucket && !isTrackerListDisabled(env)) {
     const shardNames = hubShardNames(env.HUB_SHARDS);
-    let settingVal: string | null = null;
-    if (env.AGENT_HUB) {
-      try {
-        const primaryStub = env.AGENT_HUB.get(env.AGENT_HUB.idFromName(shardNames[0])) as unknown as {
-          getHubSetting?: (k: string) => Promise<string | null>;
-        };
-        if (typeof primaryStub.getHubSetting === 'function') {
-          settingVal = await primaryStub.getHubSetting('tracker_list');
-        }
-      } catch {
-        settingVal = null;
-      }
-    }
+    const hubShard = (name: string) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
+    const settingVal = env.AGENT_HUB ? await hubShard(shardNames[0]).getHubSetting('tracker_list').catch(() => null) : null;
     if (!isTrackerListDisabled(env, settingVal)) {
       const refreshed = await refreshHubTrackerList({
         bucket: trackerBucket,
@@ -40,16 +29,8 @@ export async function runScheduled(env: Env): Promise<void> {
       if (refreshed?.updated && refreshed.current && env.AGENT_HUB) {
         const extraAllow = resolveExtraNeverBlockHosts({ publicOrigin: env.EDGEFETCH_PUBLIC_ORIGIN });
         const frames = buildTrackerListWsFrames(refreshed.current, extraAllow);
-        await Promise.allSettled(
-          shardNames.map((sName) => {
-            const stub = env.AGENT_HUB.get(env.AGENT_HUB.idFromName(sName)) as unknown as {
-              syncTrackerList?: (v: string | null, f: string[]) => Promise<void>;
-            };
-            return typeof stub.syncTrackerList === 'function'
-              ? stub.syncTrackerList(refreshed.current!.meta.version, frames)
-              : Promise.resolve();
-          }),
-        );
+        const { version } = refreshed.current.meta;
+        await Promise.allSettled(shardNames.map((name) => hubShard(name).syncTrackerList(version, frames)));
       }
     }
   }

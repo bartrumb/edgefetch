@@ -596,6 +596,7 @@ func TestRenderModeAutoPreChecksRobotsAndPDFExtraction(t *testing.T) {
 			case "Page.navigate":
 				cdpNavigations.Add(1)
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f-1"}})
+				send(map[string]any{"sessionId": req.SessionID, "method": "Network.responseReceived", "params": map[string]any{"type": "Document", "frameId": "f-1", "response": map[string]any{"status": 200}}})
 				send(map[string]any{"sessionId": req.SessionID, "method": "Page.loadEventFired", "params": map[string]any{}})
 			case "Runtime.evaluate":
 				docJSON, _ := json.Marshal(map[string]string{
@@ -637,7 +638,7 @@ func TestRenderModeAutoPreChecksRobotsAndPDFExtraction(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-	mockR := browser.NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), nil, DefaultUserAgent)
+	mockR := browser.NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), nil, DefaultUserAgent)
 	c.SetRenderer(mockR)
 	defer c.Close()
 
@@ -1283,7 +1284,7 @@ func TestCuratedSafeResponseHeadersAndWarmUp(t *testing.T) {
 		w.Header().Set("X-Internal-Secret", "do-not-expose")
 		_, _ = w.Write([]byte("<html><body>ok</body></html>"))
 	}))
-	c.SetRenderer(browser.NewMockRenderer("ws://127.0.0.1:1", nil, DefaultUserAgent))
+	c.SetRenderer(browser.NewRemoteRenderer("ws://127.0.0.1:1", nil, DefaultUserAgent))
 	defer c.Close()
 
 	if err := c.WarmUp(context.Background()); err != nil {
@@ -1410,6 +1411,7 @@ func TestExecuteCallWithTraceBrowserRenderAndBotAuthSpans(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-crawl"}})
 			case "Page.navigate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f-crawl"}})
+				send(map[string]any{"sessionId": req.SessionID, "method": "Network.responseReceived", "params": map[string]any{"type": "Document", "frameId": "f-crawl", "response": map[string]any{"status": 200}}})
 				send(map[string]any{"sessionId": req.SessionID, "method": "Page.loadEventFired", "params": map[string]any{}})
 			case "Runtime.evaluate":
 				docJSON, _ := json.Marshal(map[string]string{
@@ -1464,7 +1466,7 @@ func TestExecuteCallWithTraceBrowserRenderAndBotAuthSpans(t *testing.T) {
 	}))
 
 	// Verify order-independent wiring: SetRenderer BEFORE SetOtelExporter, and vice-versa.
-	c.SetRenderer(browser.NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, DefaultUserAgent))
+	c.SetRenderer(browser.NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, DefaultUserAgent))
 	exp := newCollectorExp("edgefetch-crawl-test")
 	c.SetOtelExporter(exp)
 
@@ -1662,7 +1664,7 @@ func TestExecuteCallWithTraceBrowserRenderAndBotAuthSpans(t *testing.T) {
 		}))
 		exp2 := newCollectorExp("edgefetch-crawl-test-order")
 		c2.SetOtelExporter(exp2)
-		c2.SetRenderer(browser.NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, DefaultUserAgent))
+		c2.SetRenderer(browser.NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), func(*url.URL) error { return nil }, DefaultUserAgent))
 
 		rep := ExecuteCallWithTrace(context.Background(), c2, FetchCall{
 			MaxSeconds: 20,

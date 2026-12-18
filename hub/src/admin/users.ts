@@ -150,7 +150,7 @@ export async function handleUserRole(c: AdminSessionContext): Promise<Response |
           403,
         );
       }
-      const existingTarget = (await deps.oauthStore.getUser?.(targetUserId)) ?? null;
+      const existingTarget = await deps.oauthStore.getUser(targetUserId);
       if (!existingTarget || existingTarget.disabled) {
         span.setAttributes({ 'admin.target_user_id': targetUserId, 'admin.outcome': 'not_found', 'http.response.status_code': 404 });
         return adminJson({ ok: false, error: 'user_not_found' }, 404);
@@ -290,7 +290,7 @@ export async function handleUserDelete(c: AdminSessionContext): Promise<Response
         span.setStatus(false, 'founder_protected');
         return adminJson({ ok: false, error: 'founder_protected', message: 'Immutable founder/owner cannot be deleted' }, 403);
       }
-      const existingUser = (await deps.oauthStore.getUser?.(targetUserId)) ?? null;
+      const existingUser = await deps.oauthStore.getUser(targetUserId);
       if (!existingUser) {
         span.setAttributes({ 'admin.target_user_id': targetUserId, 'admin.outcome': 'not_found', 'http.response.status_code': 404 });
         return adminJson({ ok: false, error: 'user_not_found' }, 404);

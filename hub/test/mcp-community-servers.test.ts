@@ -8,8 +8,8 @@ import { handleAdminRoute } from '../src/admin';
 import { discoverMcps, resetMcpRegistryCacheForTests } from '../src/mcp-registry';
 import { buildMaskedAuthSummary, sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
+import { createMemoryMcpVaultStore } from './support/stores.ts';
 
-import { createMemoryMcpVaultStore } from './support/mcp-vault';
 
 test('directory servers are marked untrusted, and no credential can be stored for them', async () => {
   resetMcpRegistryCacheForTests();

@@ -59,7 +59,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   the environment setting accepted. It means the same as `example.com`: the site and all its subdomains.
 - **A bot check sent with status 200 is reported as blocked**, not as the page's text.
 - **A page larger than the 2 MiB that are read of it says so**, with a warning and `sourceTruncated`. `rawBase64` returns the
-  whole file, up to about 9.7 MiB through the Cloudflare hub.
+  whole file, up to about 9.7 MiB through the Cloudflare hub. `extract`, crawls, batches, the command line and the local
+  MCP server say it too.
+- **A page in the browser has the status the browser saw.** When Chrome's report was missed, the answer said 200, also for
+  an error page. Now the status comes from the page itself, and a page without one is an error.
+- **Switching off developer telemetry works on a hub with several shards.** The setting was read from a shard that did not
+  hold it.
 - **Safer addresses.** Private addresses that a page's script or redirect reports are dropped from answers. `extract` and an
   `interact` step refuse them. A site's API, and the Markdown copy of a page, may not redirect to another host;
   that is checked before the second request.

@@ -179,7 +179,7 @@ func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	robChecker := cCaps.renderer.CheckRobots
-	cCaps.SetRenderer(browser.NewMockRenderer("ws://127.0.0.1:1", nil, DefaultUserAgent))
+	cCaps.SetRenderer(browser.NewRemoteRenderer("ws://127.0.0.1:1", nil, DefaultUserAgent))
 	cCaps.SetBotSigner(signer)
 	if v, sb := cCaps.BrowserInfo(); v != "" || sb != "" {
 		t.Logf("BrowserInfo=%q %q", v, sb)
@@ -431,6 +431,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-1"}})
 			case "Page.navigate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f1"}})
+				send(map[string]any{"sessionId": req.SessionID, "method": "Network.responseReceived", "params": map[string]any{"type": "Document", "frameId": "f1", "response": map[string]any{"status": 200}}})
 				send(map[string]any{"sessionId": req.SessionID, "method": "Page.loadEventFired", "params": map[string]any{}})
 			case "Runtime.evaluate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"result": map[string]any{"type": "string", "value": `{"url":"https://cd.test/p","html":"<html><body>ok</body></html>"}`}}})
@@ -440,7 +441,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 		}
 	}))
 	defer cdpRenderSrv.Close()
-	c2.SetRenderer(browser.NewMockRenderer("ws://"+strings.TrimPrefix(cdpRenderSrv.URL, "http://"), nil, DefaultUserAgent))
+	c2.SetRenderer(browser.NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpRenderSrv.URL, "http://"), nil, DefaultUserAgent))
 
 	// origReq.Kind == ""
 	rEmptyKind, _ := c2.runRequestWithRedirects(context.Background(), Request{ID: "ek", URL: "http://ok.test/1"}, Options{}.Normalize(), false, time.Millisecond, 0, 0, silentLog)
@@ -576,7 +577,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 		}
 		return nil
 	}
-	cAuto.SetRenderer(browser.NewMockRenderer("ws://"+strings.TrimPrefix(cdpRenderSrv.URL, "http://"), nil, DefaultUserAgent))
+	cAuto.SetRenderer(browser.NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpRenderSrv.URL, "http://"), nil, DefaultUserAgent))
 
 	// url.Parse failure.
 	rParse, _ := cAuto.runRequestWithRedirects(context.Background(), Request{ID: "p", URL: "http://[::1]:bad", Kind: classify.KindPage}, Options{RespectRobots: Bool(false)}.Normalize(), false, time.Millisecond, 0, 0, silentLog)
@@ -1157,6 +1158,7 @@ func TestCrawlLLMsScrapeAndServerHandlers(t *testing.T) {
 					continue
 				}
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f1"}})
+				send(map[string]any{"sessionId": req.SessionID, "method": "Network.responseReceived", "params": map[string]any{"type": "Document", "frameId": "f1", "response": map[string]any{"status": 200}}})
 				send(map[string]any{"sessionId": req.SessionID, "method": "Page.loadEventFired", "params": map[string]any{}})
 			case "Runtime.evaluate":
 				u, h := "https://b.test/ok", "<html><body><main>ok</main></body></html>"
@@ -1190,7 +1192,7 @@ func TestCrawlLLMsScrapeAndServerHandlers(t *testing.T) {
 		t.Fatalf("expected ErrBrowserUnavailable, got %+v", rUnavail)
 	}
 
-	cBr.SetRenderer(browser.NewMockRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), nil, DefaultUserAgent))
+	cBr.SetRenderer(browser.NewRemoteRenderer("ws://"+strings.TrimPrefix(cdpSrv.URL, "http://"), nil, DefaultUserAgent))
 	rInteract := cBr.runBrowserStep(context.Background(), Request{
 		ID:       "int",
 		URL:      "https://b.test/",
@@ -1211,7 +1213,7 @@ func TestCrawlLLMsScrapeAndServerHandlers(t *testing.T) {
 		{"err", "https://b.test/", classify.OutcomeError, 4096},
 		{"blocked_final", "", classify.OutcomeBlockedSSRF, 4096},
 		{"huge", "", classify.OutcomeError, 32},
-		{"empty", "", classify.OutcomeOK, 4096},
+		{"empty", "https://b.test/", classify.OutcomeOK, 4096},
 	} {
 		cdpModeMu.Lock()
 		cdpMode = tc.mode

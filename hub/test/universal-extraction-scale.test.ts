@@ -1,13 +1,11 @@
 import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
-import { PERF_SCALE } from './perf-budget';
 import test from 'node:test';
 import { queryHostGapRadar } from '../src/gap-radar';
 import hubWorker from './helpers/worker-with-node';
 import { executeCatalogCall, resetCatalogStateForTests } from '../src/catalog';
 
 import { authorizeMcpRequest, sha256Base64Url } from '../src/oauth';
-import { createMemoryOAuthStore } from './support/oauth.ts';
 
 import { handleAgentArtifactUpload, hydrateReplyBodiesFromR2, resetRecentArtifactUploadsForTests } from '../src/storage';
 import {
@@ -17,6 +15,7 @@ import {
   validateProposeTargetUrl,
 } from '../scripts/propose-manifest.mjs';
 import { validateManifest } from '../scripts/compile-manifests.mjs';
+import { createMemoryOAuthStore } from './support/stores.ts';
 
 /** The internet for a node, as a function that answers one address at a time. */
 // biome-ignore lint/suspicious/noExplicitAny: each stub reads and returns only the fields it needs

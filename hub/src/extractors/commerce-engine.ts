@@ -200,34 +200,6 @@ export function formatSquarespaceCommerceJson(rawBody: string, origUrl: string):
   return callCoreWasmRaw<{ doc: TwinFormattedDoc | null }>('commerce_format_squarespace_json', { origUrl: String(origUrl ?? '') }, String(rawBody ?? '')).doc ?? null;
 }
 
-export function extractSquarespaceCommerceHtml(ctx: HtmlExtractContext, extractorId = 'squarespace-commerce'): PostFetchSiteResult | null {
-  const loose = ctx as unknown as { html?: string; currentMarkdown?: string };
-  const meta = {
-    url: String(ctx.url),
-    currentMarkdown: String(ctx.currentMd ?? loose.currentMarkdown ?? '').slice(0, 32_768),
-    extractorId,
-  };
-  return callCoreWasmRaw<{ result: PostFetchSiteResult | null }>('commerce_extract_squarespace_html', meta, String(ctx.rawHtml ?? loose.html ?? '')).result ?? null;
-}
-
-export function isBigCommerceHtmlOrHeaders(rawHtml: string, headers?: HeaderInput): boolean {
-  return callCoreWasmRaw<{ ok: boolean }>('commerce_is_bigcommerce_html', { headers: headersToRecord(headers) }, String(rawHtml ?? '')).ok;
-}
-
-export function extractBigCommerceHtml(ctx: HtmlExtractContext, extractorId = 'bigcommerce-store'): PostFetchSiteResult | null {
-  const loose = ctx as unknown as { html?: string; currentMarkdown?: string };
-  const meta = {
-    url: String(ctx.url),
-    currentMarkdown: String(ctx.currentMd ?? loose.currentMarkdown ?? '').slice(0, 32_768),
-    extractorId,
-  };
-  return callCoreWasmRaw<{ result: PostFetchSiteResult | null }>('commerce_extract_bigcommerce_html', meta, String(ctx.rawHtml ?? loose.html ?? '')).result ?? null;
-}
-
-export function formatBigCommerceXmlSitemap(rawBody: string, origUrl: string): TwinFormattedDoc | null {
-  return callCoreWasmRaw<{ doc: TwinFormattedDoc | null }>('commerce_format_bigcommerce_sitemap', { origUrl: String(origUrl ?? '') }, String(rawBody ?? '')).doc ?? null;
-}
-
 export function isSfccDemandwareHtmlOrHeaders(rawHtml: string, headers?: HeaderInput): boolean {
   return callCoreWasmRaw<{ ok: boolean }>('commerce_is_sfcc_html', { headers: headersToRecord(headers) }, String(rawHtml ?? '')).ok;
 }
@@ -250,22 +222,8 @@ export function formatSfccProductVariationJson(
   return callCoreWasmRaw<{ doc: TwinFormattedDoc | null }>('commerce_format_sfcc_variation', meta, String(rawBody ?? '')).doc ?? null;
 }
 
-export function extractSfccProductHtml(ctx: HtmlExtractContext, extractorId = 'sfcc-demandware'): PostFetchSiteResult | null {
-  const loose = ctx as unknown as { html?: string; currentMarkdown?: string };
-  const meta = {
-    url: String(ctx.url),
-    currentMarkdown: String(ctx.currentMd ?? loose.currentMarkdown ?? '').slice(0, 32_768),
-    extractorId,
-  };
-  return callCoreWasmRaw<{ result: PostFetchSiteResult | null }>('commerce_extract_sfcc_html', meta, String(ctx.rawHtml ?? loose.html ?? '')).result ?? null;
-}
-
 export function isMagento2HtmlOrHeaders(rawHtml: string, headers?: HeaderInput): boolean {
   return callCoreWasmRaw<{ ok: boolean }>('commerce_is_magento2_html', { headers: headersToRecord(headers) }, String(rawHtml ?? '')).ok;
-}
-
-export function isShopware6HtmlOrHeaders(rawHtml: string, headers?: HeaderInput): boolean {
-  return callCoreWasmRaw<{ ok: boolean }>('commerce_is_shopware6_html', { headers: headersToRecord(headers) }, String(rawHtml ?? '')).ok;
 }
 
 export function resolveMagento2RenderInfoTwinUrl(pageUrl: string, rawHtml: string): string | null {
@@ -278,26 +236,6 @@ export function formatMagento2RenderInfoJson(rawBody: string, origUrl: string, f
     ...(fallbackHtml ? { fallbackHtml: String(fallbackHtml).slice(0, 512_000) } : {}),
   };
   return callCoreWasmRaw<{ doc: TwinFormattedDoc | null }>('commerce_format_magento2_render_info', meta, String(rawBody ?? '')).doc ?? null;
-}
-
-export function extractMagento2ProductHtml(ctx: HtmlExtractContext, extractorId = 'shopware-magento'): PostFetchSiteResult | null {
-  const loose = ctx as unknown as { html?: string; currentMarkdown?: string };
-  const meta = {
-    url: String(ctx.url),
-    currentMarkdown: String(ctx.currentMd ?? loose.currentMarkdown ?? '').slice(0, 32_768),
-    extractorId,
-  };
-  return callCoreWasmRaw<{ result: PostFetchSiteResult | null }>('commerce_extract_magento2_html', meta, String(ctx.rawHtml ?? loose.html ?? '')).result ?? null;
-}
-
-export function extractShopware6ProductHtml(ctx: HtmlExtractContext, extractorId = 'shopware-magento'): PostFetchSiteResult | null {
-  const loose = ctx as unknown as { html?: string; currentMarkdown?: string };
-  const meta = {
-    url: String(ctx.url),
-    currentMarkdown: String(ctx.currentMd ?? loose.currentMarkdown ?? '').slice(0, 32_768),
-    extractorId,
-  };
-  return callCoreWasmRaw<{ result: PostFetchSiteResult | null }>('commerce_extract_shopware6_html', meta, String(ctx.rawHtml ?? loose.html ?? '')).result ?? null;
 }
 
 export function formatWave2aCommerceMode(mode: string, rawBody: string, origUrl: string): TwinFormattedDoc | null {

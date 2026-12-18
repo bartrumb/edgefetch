@@ -26,27 +26,6 @@ export interface UniversalSchemaOrgResult {
   rawJsonLdForPiCheck?: string;
 }
 
-export function stripInvisibleSchemaChars(s: string): string {
-  return callCoreWasm<{ out: string }>('strip_invisible', { text: String(s ?? '') }).out;
-}
-
-export function sanitizeSchemaPlainField(raw: unknown, maxLen = 512): string {
-  return callCoreWasm<{ out: string }>('sanitize_schema_plain', { raw, maxLen }).out;
-}
-
-export function sanitizeSchemaRichMarkdown(
-  raw: unknown,
-  baseUrl?: string,
-  _htmlToMd?: HtmlFragmentConverter,
-  maxChars = 65_536,
-): string {
-  return callCoreWasm<{ out: string }>('sanitize_schema_rich_md', {
-    raw,
-    baseUrl: baseUrl ?? '',
-    maxChars,
-  }).out;
-}
-
 export function percentEncodeUnsafeRecordUrlChars(urlStr: string): string {
   return String(urlStr ?? '')
     .replace(/\(/g, '%28')

@@ -52,8 +52,6 @@ export interface ContentStateResult {
   reason?: string;
 }
 
-export type HtmlFragmentConverter = (html: string, baseUrl?: string) => { markdown: string; links: string[] };
-
 function headersToRecord(headers: Headers | Record<string, string | undefined> | undefined): Record<string, string> {
   if (!headers) return {};
   const out: Record<string, string> = {};

@@ -5,11 +5,8 @@
 
 import {
   compileLinearRegex,
-  escapeResidualHtmlTagsOutsideCode,
   findTagOpenEndQuoteAware,
   scanHtmlTagsLinear,
-  stripHtmlTagsLinear,
-  stripHtmlTagsQuoteAwareLinear,
 } from '../safe-input';
 import {
   callCoreWasm,
@@ -236,20 +233,8 @@ export function decodeBasicEntities(s: string): string {
   return callCoreWasm<{ out: string }>('decode_basic_entities', { input: str }).out;
 }
 
-export function stripTagsInline(html: string): string {
-  return escapeResidualHtmlTagsOutsideCode(
-    decodeBasicEntities(stripHtmlTagsQuoteAwareLinear(html, ' '))
-      .replace(/\s+/g, ' ')
-      .trim(),
-  );
-}
-
 export function unescapeHrefUrl(rawHref: string): string {
   return rawHref.replace(/&(?:amp|#0*38|#x0*26);/gi, '&').trim();
-}
-
-export function stripScriptsAndStyles(rawHtml: string): string {
-  return stripHtmlTagsLinear(rawHtml, ['script', 'style', 'svg', 'iframe', 'object', 'embed'], '');
 }
 
 export function detectFenceLang(filePath: string): { lang: string; isMarkdown: boolean } {
@@ -259,23 +244,6 @@ export function detectFenceLang(filePath: string): { lang: string; isMarkdown: b
   const ext = /\.([a-z0-9]+)$/i.exec(base)?.[1] ?? '';
   if (ext === 'md' || ext === 'mdx' || ext === 'markdown') return { lang: 'markdown', isMarkdown: true };
   return { lang: CODE_EXT_FENCE_MAP[ext] ?? ext, isMarkdown: false };
-}
-
-export function parseJsonObject(raw: string): Record<string, unknown> | null {
-  try {
-    const v = JSON.parse(raw.replace(/^\ufeff/, ''));
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function parseJsonValue(raw: string): unknown {
-  try {
-    return JSON.parse(raw.replace(/^\ufeff/, ''));
-  } catch {
-    return null;
-  }
 }
 
 export function escapeGfmCell(val: unknown, maxLen = 180): string {
@@ -306,31 +274,6 @@ function parseMetaTagAttrsLinear(attrChunk: string): Record<string, string> {
   return attrs;
 }
 
-export function extractMetaContent(rawHtml: string, key: string): string {
-  if (!/<meta[\s/>]/i.test(rawHtml)) return '';
-  const targetKey = key.toLowerCase();
-  let found = '';
-  scanHtmlTagsLinear(
-    rawHtml,
-    (tag) => {
-      if (tag.isClosing || tag.tagNameLower !== 'meta') return;
-      const attrs = parseMetaTagAttrsLinear(tag.attrs);
-      const nameVal = (attrs.name ?? attrs.property ?? attrs.itemprop ?? '').toLowerCase();
-      if (nameVal === targetKey && attrs.content) {
-        const clean = decodeBasicEntities(attrs.content).trim();
-        if (clean) {
-          found = clean;
-          return false;
-        }
-      }
-      return undefined;
-    },
-    80_000,
-    false,
-  );
-  return found;
-}
-
 export function extractAllMetaContents(rawHtml: string, key: string): string[] {
   if (!/<meta[\s/>]/i.test(rawHtml)) return [];
   const targetKey = key.toLowerCase();
@@ -355,11 +298,6 @@ export function extractAllMetaContents(rawHtml: string, key: string): string[] {
 export function hasRawOrEncodedUnicodeTagLinear(raw: string): boolean {
   if (!raw) return false;
   return callCoreWasmRaw<{ hit: boolean }>('has_unicode_tag', null, String(raw)).hit;
-}
-
-export function isJsonLdScriptAttrLinear(attrStr: string): boolean {
-  if (!attrStr) return false;
-  return callCoreWasm<{ ok: boolean }>('is_jsonld_script_attr', { attrStr }).ok;
 }
 
 export function extractJsonLdObjects(rawHtml: string, maxEntities = 100): Array<Record<string, unknown>> {

@@ -760,14 +760,6 @@ function buildCompactSlugFallbackBoards(grp: {
   );
 }
 
-function canonicalJobKey(company: string, title: string): string {
-  return callCoreWasm<{ key: string }>('jobs_url_helpers', {
-    kind: 'canonical_key',
-    jobCompany: company,
-    title,
-  }).key;
-}
-
 function extractWorkdayReqId(uStr: string): string {
   return callCoreWasm<{ reqId: string }>('jobs_url_helpers', { kind: 'workday_req_id', url: uStr }).reqId;
 }

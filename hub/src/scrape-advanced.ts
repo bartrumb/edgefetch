@@ -283,27 +283,10 @@ export function neutralizeAllUnsafeMarkdownLinksLinear(prose: string): string {
   return callCoreWasmRawString('neutralize_unsafe_links', null, bounded);
 }
 
-export function escapeGfmTaskListCheckboxesLinear(prose: string): string {
-  if (!prose || !prose.includes('[')) return prose;
-  const { text: bounded } = cutMarkdownToSanitizerBudget(prose);
-  return callCoreWasmRawString('escape_task_checkboxes', null, bounded);
-}
-
-export function escapeAllResidualLtInProseLinear(prose: string, allowPdfPageMarkers = false): string {
-  if (!prose || !prose.includes('<')) return prose;
-  const { text: bounded } = cutMarkdownToSanitizerBudget(prose);
-  return callCoreWasmRawString('escape_residual_lt', { allowPdfPageMarkers }, bounded);
-}
-
 export function stripInvisibleSmugglingChars(s: string): string {
   if (!s) return '';
   const { text: bounded } = cutMarkdownToSanitizerBudget(s);
   return callCoreWasmRawString('strip_invisible', null, bounded);
-}
-
-export function cleanFenceInfoStringLinear(rawInfo: string): string {
-  if (!rawInfo) return '';
-  return callCoreWasm<{ out: string }>('clean_fence_info', { info: rawInfo }).out;
 }
 
 export interface MarkdownFenceRecognizerState {
@@ -317,21 +300,6 @@ export interface MarkdownFenceRecognizerState {
   inParagraph: boolean;
   lastListMarkerIndent: number;
   lastListItemContentCol: number;
-}
-
-export function createMarkdownFenceRecognizerState(): MarkdownFenceRecognizerState {
-  return {
-    inFence: false,
-    fenceChar: '',
-    fenceLen: 0,
-    fenceIndent: 0,
-    fenceInfo: '',
-    fenceRiskyContainer: false,
-    prevLineWasBlank: true,
-    inParagraph: false,
-    lastListMarkerIndent: -1,
-    lastListItemContentCol: -1,
-  };
 }
 
 export interface ReopenedMarkdownFence {
@@ -614,12 +582,6 @@ export function extractHtmlAttributesBySelectors(
       values: it.values ?? [],
     })),
   };
-}
-
-export function sanitizePlainMetadataText(raw: string | undefined, maxLen = 2_000): string | undefined {
-  if (!raw || typeof raw !== 'string') return undefined;
-  const out = callCoreWasm<{ out: string }>('sanitize_meta', { text: raw, maxLen }).out;
-  return out || undefined;
 }
 
 export function extractStructuredProduct(params: {

@@ -19,57 +19,18 @@ export const EASYPRIVACY_SOURCE_URL = 'https://easylist.to/easylist/easyprivacy.
 export const EASYPRIVACY_LICENCE_URL = 'https://easylist.to/pages/licence.html';
 export const TRACKER_LIST_USER_AGENT = 'EdgeFetch/2.7';
 
-export const MIN_TRACKER_POLL_INTERVAL_MS = 6 * 60 * 60_000; // 6 hours minimum between any two poll attempts
-export const DAILY_TRACKER_POLL_INTERVAL_MS = 24 * 60 * 60_000; // 24 hours scheduled refresh cadence
-export const INITIAL_PORTABLE_TRACKER_DELAY_MS = 3 * 60_000; // 3 minutes after portable/Deno start (never during startup)
+export const MIN_TRACKER_POLL_INTERVAL_MS = 6 * 60 * 60_000; // 3 minutes after portable/Deno start (never during startup)
 
 export const MIN_TRACKER_LIST_BYTES = 200 * 1024; // 200 KiB minimum raw list size
 export const MAX_TRACKER_LIST_BYTES = 10 * 1024 * 1024; // 10 MiB maximum raw list size
 export const MIN_TRACKER_HOST_COUNT = 5_000;
-export const MAX_TRACKER_HOST_COUNT = 200_000;
-export const MAX_TRACKER_HOST_DELTA_RATIO = 0.2; // Reject > 20% jump or drop vs last good list
+export const MAX_TRACKER_HOST_COUNT = 200_000; // Reject > 20% jump or drop vs last good list
 
 const R2_TRACKER_META_KEY = 'system/tracker-list/meta.json';
 const R2_TRACKER_ATTEMPT_KEY = 'system/tracker-list/attempt.json';
 const R2_TRACKER_HOSTS_GZ_KEY = 'system/tracker-list/hosts.txt.gz';
 const MAX_SINGLE_WS_GZIP_B64_CHARS = 700_000; // Comfortably below 1 MiB WebSocket frame cap
 const WS_CHUNK_B64_CHARS = 450_000;
-
-/**
- * Code-pinned never-block suffix allow-list:
- *  - Bot-challenge & WAF providers (Cloudflare Turnstile, DataDome, PerimeterX/HUMAN, Akamai Bot Manager, Arkose Labs, reCAPTCHA, hCaptcha)
- *  - Feature-flag / A-B experimentation SDKs (LaunchDarkly, Optimizely, Statsig, Split, GrowthBook)
- */
-export const NEVER_BLOCK_HOST_SUFFIXES: ReadonlySet<string> = new Set([
-  // Bot-challenge & WAF hosts
-  'challenges.cloudflare.com',
-  'datadome.co',
-  'captcha-delivery.com',
-  'perimeterx.net',
-  'px-cdn.net',
-  'px-cloud.net',
-  'pxchk.net',
-  'humansecurity.com',
-  'hsprotect.net',
-  'akamaihd.net',
-  'akamaized.net',
-  'akstat.io',
-  'go-mpulse.net',
-  'arkoselabs.com',
-  'funcaptcha.com',
-  'recaptcha.net',
-  'google.com',
-  'gstatic.com',
-  'hcaptcha.com',
-  // Feature-flag / A-B SDKs
-  'launchdarkly.com',
-  'optimizely.com',
-  'statsig.com',
-  'statsigapi.net',
-  'featureassets.org',
-  'split.io',
-  'growthbook.io',
-]);
 
 export interface TrackerListMetadata {
   version: string;
@@ -189,17 +150,6 @@ export function resolveExtraNeverBlockHosts(params?: {
     }
   }
   return [...out];
-}
-
-export function hostMatchesSuffixSet(host: string, set: ReadonlySet<string>): boolean {
-  if (set.size === 0 || !host) return false;
-  let cur = host;
-  while (true) {
-    if (set.has(cur)) return true;
-    const dot = cur.indexOf('.');
-    if (dot < 0) return false;
-    cur = cur.slice(dot + 1);
-  }
 }
 
 export type ParsedTrackerListResult =

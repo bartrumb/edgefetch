@@ -41,7 +41,6 @@ export {
 export {
   type ActiveCallerAuthContext,
   annotateCallerAuthFailure,
-  callerAuthAls,
   type CallerAuthFailureReason,
   getActiveCallerAuthContext,
   runWithCallerAuthContext,
@@ -50,8 +49,6 @@ export {
 export type { OAuthHandlerDeps } from './oauth/context';
 export { base64UrlEncode, escapeHtml, randomUrlToken, readCookie, sha256Base64Url } from './oauth/encoding';
 export {
-  AUTH_CODE_TTL_MS,
-  MAX_AUTH_FAILURE_BUCKETS,
   MAX_OAUTH_CODES_GLOBAL,
   MAX_OAUTH_CODES_OPEN_GLOBAL,
   MAX_OAUTH_CODES_PER_OPEN_USER,
@@ -64,14 +61,13 @@ export {
   MAX_OAUTH_TOKENS_PER_OPEN_USER,
   MAX_OAUTH_TOKENS_PER_USER,
   MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW,
-  RATE_LIMIT_MAX_FAILURES,
   REFRESH_RATE_LIMIT_WINDOW_MS,
   RESERVED_VETTED_OAUTH_TOKEN_POOL,
 } from './oauth/limits';
 export { isValidRedirectUri, matchesRegisteredRedirectUri } from './oauth/redirects';
 export { parseRequestedScopes } from './oauth/request-params';
 export { createSqliteOAuthStore } from './oauth/store';
-export { normalizeRoleForUser, OAUTH_SQLITE_SCHEMA } from './oauth/store/schema';
+export { OAUTH_SQLITE_SCHEMA } from './oauth/store/schema';
 export { DEFAULT_TRUSTED_MCP_HOSTS, isTrustedMcpBrowserOrigin, oauthCorsHeaders } from './oauth/trusted-origins';
 export {
   type AdminPrincipal,

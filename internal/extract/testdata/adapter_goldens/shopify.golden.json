@@ -1,0 +1,1820 @@
+[
+  {
+    "fixture": "collection.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "demo-store.myshopify.com (e-bikes) — Shopify Catalog Inventory (Page 1, 1 products)",
+      "markdown": "# demo-store.myshopify.com (e-bikes) — Shopify Catalog Inventory (Page 1, 1 products)\n\n- **Store Origin**: https://demo-store.myshopify.com\n- **Page**: 1 (1 products, 2 variants)\n- **Has More Pages**: No\n\n| Product | Vendor | Type | SKU | Variants | Price | Stock | Updated |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| [Trailhead Commuter E-Bike](https://demo-store.myshopify.com/products/trailhead-commuter-e-bike) | Synthetic Cycles | E-Bikes | `SYN-CMT-M`, `SYN-CMT-L` | 2 | $1899.00 | 1/2 in stock | 2026-05-02 |",
+      "links": [
+        "https://demo-store.myshopify.com/products/trailhead-commuter-e-bike"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic commuter e-bike for fixture tests.",
+          "handle": "trailhead-commuter-e-bike",
+          "images": [
+            "https://cdn.example.com/s/files/1/commuter.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "M",
+                "L"
+              ]
+            }
+          ],
+          "origin": "https://demo-store.myshopify.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "E-Bikes",
+          "publishedAt": "2026-04-01T09:00:00-04:00",
+          "tags": [
+            "commuter",
+            "class-2"
+          ],
+          "title": "Trailhead Commuter E-Bike",
+          "updatedAt": "2026-05-02T10:30:00-04:00",
+          "url": "https://demo-store.myshopify.com/products/trailhead-commuter-e-bike",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 2099,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "M"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-M",
+              "title": "M",
+              "variantId": "90011"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "L"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-L",
+              "title": "L",
+              "variantId": "90012"
+            }
+          ],
+          "vendor": "Synthetic Cycles"
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "returned": 1,
+        "limit": 50,
+        "hasMore": false
+      }
+    },
+    "damaged": "4fddbf2c6abdc5d7"
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:empty-collection-falls-back-to-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "demo-store.myshopify.com — Shopify Catalog Inventory (Page 1, 2 products)",
+      "markdown": "# demo-store.myshopify.com — Shopify Catalog Inventory (Page 1, 2 products)\n\n- **Store Origin**: https://demo-store.myshopify.com\n- **Page**: 1 (2 products, 3 variants)\n- **Has More Pages**: Yes ([Page 2](https://demo-store.myshopify.com/products.json?limit=2\u0026page=2))\n\n| Product | Vendor | Type | SKU | Variants | Price | Stock | Updated |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| [Trailhead Commuter E-Bike](https://demo-store.myshopify.com/products/trailhead-commuter-e-bike) | Synthetic Cycles | E-Bikes | `SYN-CMT-M`, `SYN-CMT-L` | 2 | $1899.00 | 1/2 in stock | 2026-05-02 |\n| [Gravel Helmet](https://demo-store.myshopify.com/products/gravel-helmet) | Synthetic Cycles | Helmets | `SYN-HLM-1` | 1 | $129.50 | 1/1 in stock | 2026-05-03 |",
+      "links": [
+        "https://demo-store.myshopify.com/products/trailhead-commuter-e-bike",
+        "https://demo-store.myshopify.com/products/gravel-helmet"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic commuter e-bike for fixture tests.",
+          "handle": "trailhead-commuter-e-bike",
+          "images": [
+            "https://cdn.example.com/s/files/1/commuter.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "M",
+                "L"
+              ]
+            }
+          ],
+          "origin": "https://demo-store.myshopify.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "E-Bikes",
+          "publishedAt": "2026-04-01T09:00:00-04:00",
+          "tags": [
+            "commuter",
+            "class-2"
+          ],
+          "title": "Trailhead Commuter E-Bike",
+          "updatedAt": "2026-05-02T10:30:00-04:00",
+          "url": "https://demo-store.myshopify.com/products/trailhead-commuter-e-bike",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 2099,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "M"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-M",
+              "title": "M",
+              "variantId": "90011"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "L"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-L",
+              "title": "L",
+              "variantId": "90012"
+            }
+          ],
+          "vendor": "Synthetic Cycles"
+        },
+        {
+          "descriptionText": "",
+          "handle": "gravel-helmet",
+          "images": [],
+          "options": [],
+          "origin": "https://demo-store.myshopify.com",
+          "platform": "shopify",
+          "productId": "9002",
+          "productType": "Helmets",
+          "publishedAt": null,
+          "tags": [
+            "safety",
+            "gravel"
+          ],
+          "title": "Gravel Helmet",
+          "updatedAt": "2026-05-03T08:00:00-04:00",
+          "url": "https://demo-store.myshopify.com/products/gravel-helmet",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 129.5,
+              "sku": "SYN-HLM-1",
+              "title": null,
+              "variantId": "90021"
+            }
+          ],
+          "vendor": "Synthetic Cycles"
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "returned": 2,
+        "limit": 2,
+        "hasMore": true,
+        "nextUrl": "https://demo-store.myshopify.com/products.json?limit=2\u0026page=2"
+      }
+    },
+    "damaged": "9fe305d548591fce"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Carbon Road Frame",
+      "description": "Synthetic carbon frame.",
+      "author": "Synthetic Frames",
+      "markdown": "# Carbon Road Frame\n\n- **Brand / Vendor**: Synthetic Frames\n- **Product Type**: Frames\n- **Tags**: carbon, road\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| 56cm | `SYN-FRM-56` | $2499.00 | $2799.00 | Available |\n| 58cm | `SYN-FRM-58` | $2499.00 | - | Out of Stock |\n\n## Product Details\n\nSynthetic carbon frame.",
+      "links": [
+        "https://shop.example.com/products/carbon-road-frame"
+      ],
+      "records": [
+        {
+          "descriptionText": "Synthetic carbon frame.",
+          "handle": "carbon-road-frame",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "9003",
+          "productType": "Frames",
+          "publishedAt": null,
+          "tags": [
+            "carbon",
+            "road"
+          ],
+          "title": "Carbon Road Frame",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/carbon-road-frame",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 2799,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 2499,
+              "sku": "SYN-FRM-56",
+              "title": "56cm",
+              "variantId": "90031"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 2499,
+              "sku": "SYN-FRM-58",
+              "title": "58cm",
+              "variantId": "90032"
+            }
+          ],
+          "vendor": "Synthetic Frames"
+        }
+      ]
+    },
+    "damaged": "19c67c0bac4c9bc0"
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "product-js.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trailhead Commuter E-Bike",
+      "description": "A synthetic commuter e-bike for fixture tests.",
+      "author": "Synthetic Cycles",
+      "publishedTime": "2026-04-01T09:00:00-04:00",
+      "markdown": "# Trailhead Commuter E-Bike\n\n- **Brand / Vendor**: Synthetic Cycles\n- **Product Type**: E-Bikes\n- **Tags**: commuter, class-2\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| M | `SYN-CMT-M` | $1899.00 | $2099.00 | Available |\n| L | `SYN-CMT-L` | $1899.00 | - | Out of Stock |\n\n## Product Details\n\nA synthetic commuter e-bike for fixture tests.",
+      "links": [
+        "https://shop.example.com/products/trailhead-commuter-e-bike"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic commuter e-bike for fixture tests.",
+          "handle": "trailhead-commuter-e-bike",
+          "images": [
+            "https://cdn.example.com/s/files/1/commuter.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "M",
+                "L"
+              ]
+            }
+          ],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "E-Bikes",
+          "publishedAt": "2026-04-01T09:00:00-04:00",
+          "tags": [
+            "commuter",
+            "class-2"
+          ],
+          "title": "Trailhead Commuter E-Bike",
+          "updatedAt": "2026-05-02T10:30:00-04:00",
+          "url": "https://shop.example.com/products/trailhead-commuter-e-bike",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 2099,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "M"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-M",
+              "title": "M",
+              "variantId": "90011"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "L"
+              ],
+              "price": 1899,
+              "sku": "SYN-CMT-L",
+              "title": "L",
+              "variantId": "90012"
+            }
+          ],
+          "vendor": "Synthetic Cycles"
+        }
+      ]
+    },
+    "damaged": "9902a128dd7836bd"
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-json.json",
+    "case": "negative:missing-title",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-aggregate-offer.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Aggregate",
+      "description": "Plain \\# text",
+      "markdown": "# Lumo Aggregate\n\n- **SKU**: `AG 1`\n\n## Pricing \u0026 Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Lumo Aggregate | `a` | EUR 5.00 | - |\n| Lumo Aggregate | `b` | EUR 6.00 | - |\n| Lumo Aggregate | - | - | Limited Availability |\n\n## Description\n\nPlain \\# text",
+      "records": [
+        {
+          "descriptionText": "Plain \\# text",
+          "handle": "lumo-aggregate",
+          "images": [
+            "https://cdn.shopify.com/s/files/1/0001/ag.jpg",
+            "https://cdn.shopify.com/s/files/1/0001/ag2.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "AG 1",
+          "productType": "Lamps \u0026 \u0026lt;i\u0026gt;more\u0026lt;/i\u0026gt;, Desk",
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo Aggregate",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo-aggregate",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 5,
+              "sku": "a",
+              "title": null,
+              "variantId": "a"
+            },
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 6,
+              "sku": "b",
+              "title": null,
+              "variantId": "b"
+            },
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": null,
+              "title": null,
+              "variantId": ""
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "14eb77eb93e73105"
+  },
+  {
+    "fixture": "product-page-aggregate-offer.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-aggregate-offer.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-aggregate-offer.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Lamp - Mini",
+      "description": "A small lamp.",
+      "author": "Lumo",
+      "markdown": "# Lumo Lamp - Mini\n\n- **Brand / Vendor**: Lumo\n- **Product Type**: Lamps\n- **Currency**: EUR\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Black | `v1` | EUR 12.00 | - | Available |\n| White | `v2` | EUR 13.00 | - | Out of Stock |\n\n## Product Details\n\nA **small** lamp.",
+      "links": [
+        "https://shop.example.com/products/lumo%20lamp-mini"
+      ],
+      "records": [
+        {
+          "descriptionText": "A small lamp.",
+          "handle": "lumo lamp-mini",
+          "images": [
+            "https://cdn.shopify.com/s/files/1/0001/mini.jpg",
+            "https://cdn.shopify.com/s/files/1/0001/two.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "9",
+          "productType": "Lamps",
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo Lamp - Mini",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo%20lamp-mini",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12,
+              "sku": "v1",
+              "title": "Black",
+              "variantId": "1"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 13,
+              "sku": "v2",
+              "title": "White",
+              "variantId": "2"
+            }
+          ],
+          "vendor": "Lumo"
+        }
+      ]
+    },
+    "damaged": "82e89d711892fad5"
+  },
+  {
+    "fixture": "product-page-analytics-data.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-data.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-data.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Bulb - E27",
+      "author": "Lumo",
+      "markdown": "# Lumo Bulb - E27\n\n- **Brand / Vendor**: Lumo\n- **Currency**: CAD\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Lumo Bulb - E27 | `b1` | CAD 9.00 | - | - |",
+      "links": [
+        "https://shop.example.com/products/lumo-bulb"
+      ],
+      "records": [
+        {
+          "descriptionText": "",
+          "handle": "lumo-bulb",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "10",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo Bulb - E27",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo-bulb",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "CAD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 9,
+              "sku": "b1",
+              "title": null,
+              "variantId": "3"
+            }
+          ],
+          "vendor": "Lumo"
+        }
+      ]
+    },
+    "damaged": "2af8df106568b755"
+  },
+  {
+    "fixture": "product-page-analytics-single.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-single.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-single.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City Bike",
+      "description": "A bike for town.",
+      "author": "City Cycles",
+      "markdown": "# City Bike\n\n- **Brand / Vendor**: City Cycles\n- **Product Type**: ebike\n- **Currency**: EUR\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Low / M | `CB-1` | EUR 2424.00 | - | Available |\n| Low / L | `CB-2` | EUR 2424.00 | - | Available |\n\n## Product Details\n\nA bike for town.",
+      "links": [
+        "https://shop.example.com/fr-be/products/city-bike"
+      ],
+      "records": [
+        {
+          "descriptionText": "A bike for town.",
+          "handle": "city-bike",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "ebike",
+          "publishedAt": null,
+          "tags": [],
+          "title": "City Bike",
+          "updatedAt": null,
+          "url": "https://shop.example.com/fr-be/products/city-bike",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://shop.example.com/cdn/shop/files/low-M.png?v=1",
+              "options": [],
+              "price": 2424,
+              "sku": "CB-1",
+              "title": "Low / M",
+              "variantId": "111"
+            },
+            {
+              "available": true,
+              "barcode": "5901234123457",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://shop.example.com/cdn/shop/files/low-L.png?v=1",
+              "options": [],
+              "price": 2424,
+              "sku": "CB-2",
+              "title": "Low / L",
+              "variantId": "112"
+            }
+          ],
+          "vendor": "City Cycles"
+        }
+      ]
+    },
+    "damaged": "931044e2c759d552"
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-decimal-prices.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Clip Lamp",
+      "markdown": "# Lumo Clip Lamp\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Lumo Clip Lamp | `CL-1` | 12.50 | 15.25 | Available |",
+      "links": [
+        "https://shop.example.com/products/lumo-clip-lamp"
+      ],
+      "records": [
+        {
+          "descriptionText": "",
+          "handle": "lumo-clip-lamp",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "779",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo Clip Lamp",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo-clip-lamp",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 15.25,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12.5,
+              "sku": "CL-1",
+              "title": null,
+              "variantId": "21"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "91b1167b2306da8f"
+  },
+  {
+    "fixture": "product-page-decimal-prices.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-decimal-prices.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-decimal-prices.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-feed-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Floor Lamp",
+      "description": "Tall.",
+      "author": "Lumo",
+      "markdown": "# Lumo Floor Lamp\n\n- **Brand / Vendor**: Lumo\n- **Product Type**: Lamps\n- **Tags**: floor, tall\n- **Currency**: USD\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| S | `FL-S` | $1249.50 | - | - |\n| M | `FL-M` | $99.50 | $120.00 | - |\n\n## Product Details\n\nTall.",
+      "links": [
+        "https://shop.example.com/en/products/lumo%20floor-lamp"
+      ],
+      "records": [
+        {
+          "descriptionText": "Tall.",
+          "handle": "lumo floor-lamp",
+          "images": [
+            "https://cdn.shopify.com/s/files/1/0001/m.jpg",
+            "https://cdn.shopify.com/s/files/1/0001/s.jpg",
+            "https://cdn.shopify.com/s/files/1/0001/third.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "S",
+                "M"
+              ]
+            }
+          ],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "778",
+          "productType": "Lamps",
+          "publishedAt": null,
+          "tags": [
+            "floor",
+            "tall"
+          ],
+          "title": "Lumo Floor Lamp",
+          "updatedAt": "2025-02-03T00:00:00Z",
+          "url": "https://shop.example.com/en/products/lumo%20floor-lamp",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://cdn.shopify.com/s/files/1/0001/s.jpg",
+              "options": [
+                "S"
+              ],
+              "price": 1249.5,
+              "sku": "FL-S",
+              "title": "S",
+              "variantId": "11"
+            },
+            {
+              "available": null,
+              "compareAt": 120,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://cdn.shopify.com/s/files/1/0001/m.jpg",
+              "options": [
+                "M"
+              ],
+              "price": 99.5,
+              "sku": "FL-M",
+              "title": "M",
+              "variantId": "12"
+            }
+          ],
+          "vendor": "Lumo"
+        }
+      ]
+    },
+    "damaged": "6ee00ae0291fe305"
+  },
+  {
+    "fixture": "product-page-feed-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-feed-json.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-feed-json.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-microdata.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Night Lamp",
+      "markdown": "# Lumo Night Lamp\n\n## Pricing \u0026 Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Lumo Night Lamp | - | GBP 19.95 | In Stock |",
+      "records": [
+        {
+          "descriptionText": "",
+          "handle": "lumo-night-lamp",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "lumo-night-lamp",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo Night Lamp",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo-night-lamp",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "GBP",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 19.95,
+              "sku": null,
+              "title": null,
+              "variantId": ""
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "795158726a3e12a8"
+  },
+  {
+    "fixture": "product-page-microdata.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-microdata.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-microdata.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-spellings.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo \u0026lt;i\u003eSpellings\u0026lt;/i\u003e",
+      "markdown": "# Lumo \u0026lt;i\u003eSpellings\u0026lt;/i\u003e\n\n## Pricing \u0026 Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Option 0 | `S0_x` | EUR 1299.50 | Out of Stock |\n| Option 1 | `S1_x` | GBP 12.00 | Out of Stock |\n| Option 2 | `S2_x` | CAD 0.50 | Out of Stock |\n| Option 3 | `S3_x` | - | In Stock |\n| Option 4 | `S4_x` | GBP 12.50 | Backorder / Preorder |\n| Option 5 | `S5_x` | CAD 7.00 | Backorder / Preorder |\n| Option 6 | `S6_x` | EUR 1234.50 | Backorder / Preorder |\n| Option 7 | `S7_x` | GBP 9.00 | In Stock |\n| Option 8 | `S8_x` | CAD 8.00 | In Store Only |\n| Option 9 | `S9_x` | EUR 7.00 | Limited Availability |\n| Option 10 | `S10_x` | GBP 1299.50 | Out of Stock |\n| \u0026lt;b\u003eLumo \u0026 Co\u0026lt;/b\u003e | `S11_x` | CAD 12.00 | Reserved |",
+      "records": [
+        {
+          "descriptionText": "",
+          "handle": "lumo-spellings",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "lumo-spellings",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo \u0026lt;i\u0026gt;Spellings\u0026lt;/i\u0026gt;",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo-spellings",
+          "variants": [
+            {
+              "available": false,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [
+                "Option 0"
+              ],
+              "price": 1299.5,
+              "sku": "S0_x",
+              "title": "Option 0",
+              "variantId": "1000"
+            },
+            {
+              "available": false,
+              "barcode": "04006381333931",
+              "compareAt": null,
+              "currency": "GBP",
+              "grams": null,
+              "image": null,
+              "options": [
+                "Option 1"
+              ],
+              "price": 12,
+              "sku": "S1_x",
+              "title": "Option 1",
+              "variantId": "S1_x"
+            },
+            {
+              "available": false,
+              "barcode": "601479130405",
+              "compareAt": null,
+              "currency": "CAD",
+              "grams": null,
+              "image": null,
+              "options": [
+                "Option 2"
+              ],
+              "price": 0.5,
+              "sku": "S2_x",
+              "title": "Option 2",
+              "variantId": "S2_x"
+            },
+            {
+              "available": true,
+              "barcode": "96385074",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [
+                "Option 3"
+              ],
+              "price": null,
+              "sku": "S3_x",
+              "title": "Option 3",
+              "variantId": "S3_x"
+            },
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "GBP",
+              "grams": null,
+              "image": "https://cdn.example.com/4.jpg",
+              "inventoryPolicy": "continue",
+              "options": [
+                "Option 4"
+              ],
+              "price": 12.5,
+              "sku": "S4_x",
+              "title": "Option 4",
+              "variantId": "1004"
+            },
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "CAD",
+              "grams": null,
+              "image": "https://cdn.example.com/5.jpg",
+              "inventoryPolicy": "continue",
+              "options": [
+                "Option 5"
+              ],
+              "price": 7,
+              "sku": "S5_x",
+              "title": "Option 5",
+              "variantId": "S5_x"
+            },
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://cdn.example.com/6.jpg",
+              "inventoryPolicy": "continue",
+              "options": [
+                "Option 6"
+              ],
+              "price": 1234.5,
+              "sku": "S6_x",
+              "title": "Option 6",
+              "variantId": "S6_x"
+            },
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "GBP",
+              "grams": null,
+              "image": "https://cdn.example.com/7.jpg",
+              "options": [
+                "Option 7"
+              ],
+              "price": 9,
+              "sku": "S7_x",
+              "title": "Option 7",
+              "variantId": "S7_x"
+            },
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "CAD",
+              "grams": null,
+              "image": "https://cdn.example.com/8.jpg",
+              "options": [
+                "Option 8"
+              ],
+              "price": 8,
+              "sku": "S8_x",
+              "title": "Option 8",
+              "variantId": "1008"
+            },
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://cdn.example.com/9.jpg",
+              "options": [
+                "Option 9"
+              ],
+              "price": 7,
+              "sku": "S9_x",
+              "title": "Option 9",
+              "variantId": "S9_x"
+            },
+            {
+              "available": false,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "GBP",
+              "grams": null,
+              "image": "https://cdn.example.com/10.jpg",
+              "options": [
+                "Option 10"
+              ],
+              "price": 1299.5,
+              "sku": "S10_x",
+              "title": "Option 10",
+              "variantId": "S10_x"
+            },
+            {
+              "available": null,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "CAD",
+              "grams": null,
+              "image": null,
+              "options": [
+                "\u0026lt;b\u0026gt;Lumo \u0026 Co\u0026lt;/b\u0026gt;"
+              ],
+              "price": 12,
+              "sku": "S11_x",
+              "title": "\u0026lt;b\u0026gt;Lumo \u0026 Co\u0026lt;/b\u0026gt;",
+              "variantId": "S11_x"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "0e1f9b8f8e06e76c"
+  },
+  {
+    "fixture": "product-page-offer-spellings.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-spellings.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-spellings.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-schema-offers.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Wall Lamp",
+      "description": "A wall lamp.",
+      "author": "Lumo",
+      "markdown": "# Lumo Wall Lamp\n\n- **Brand**: Lumo\n- **SKU**: `WL_1`\n\n## Pricing \u0026 Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Black | `w1` | EUR 12.00 | In Stock |\n| Lumo Wall Lamp | `w2` | EUR 1300.00 | Backorder / Preorder |\n| White | `w3` | EUR 14.00 | Out of Stock |\n| Red | `w4` | EUR 15.00 | MadeToOrder |\n\n## Description\n\nA *wall* lamp.",
+      "records": [
+        {
+          "descriptionText": "A wall lamp.",
+          "handle": "lumo-wall-lamp",
+          "images": [
+            "https://cdn.shopify.com/s/files/1/0001/wall.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "88",
+          "productType": "Lamps",
+          "publishedAt": "2025-01-02",
+          "tags": [],
+          "title": "Lumo Wall Lamp",
+          "updatedAt": "2025-03-04",
+          "url": "https://shop.example.com/products/lumo-wall-lamp",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://cdn.shopify.com/s/files/1/0001/black.jpg",
+              "options": [
+                "Black"
+              ],
+              "price": 12,
+              "sku": "w1",
+              "title": "Black",
+              "variantId": "w1"
+            },
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "inventoryPolicy": "continue",
+              "options": [],
+              "price": 1300,
+              "sku": "w2",
+              "title": null,
+              "variantId": "w2"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [
+                "White"
+              ],
+              "price": 14,
+              "sku": "w3",
+              "title": "White",
+              "variantId": "w3"
+            },
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [
+                "Red"
+              ],
+              "price": 15,
+              "sku": "w4",
+              "title": "Red",
+              "variantId": "w4"
+            }
+          ],
+          "vendor": "Lumo"
+        }
+      ]
+    },
+    "damaged": "8d210cc97d0dbae7"
+  },
+  {
+    "fixture": "product-page-schema-offers.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-schema-offers.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-schema-offers.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-stock-from-aggregate-offer.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo States",
+      "markdown": "# Lumo States\n\n- **Currency**: NOK\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| T0 | `S0_x` | NOK 12.50 | NOK 1300.00 | Out of Stock |\n| T1 | `S1_x` | NOK 1200.00 | - | Out of Stock |\n| T2 | `S2_x` | - | NOK 99.00 | Available |\n| T3 | `S3_x` | NOK 900.00 | NOK 950.00 | Backorder / Preorder |\n| T4 | `S4_x` | NOK 7.00 | - | Out of Stock |\n| T5 | `S5_x` | NOK 12.50 | NOK 1300.00 | Available |\n| T6 | `S6_x` | NOK 1200.00 | - | - |\n| T7 | `S7_x` | - | NOK 99.00 | - |\n| T8 | `S8_x` | NOK 900.00 | NOK 950.00 | - |\n| T9 | `S9_x` | NOK 7.00 | - | - |\n| T10 | `S10_x` | NOK 12.50 | NOK 1300.00 | - |\n| T11 | `S11_x` | NOK 1200.00 | - | - |",
+      "links": [
+        "https://shop.example.com/products/lumo-states"
+      ],
+      "records": [
+        {
+          "descriptionText": "",
+          "handle": "lumo-states",
+          "images": [
+            "https://cdn.shopify.com/i1.jpg",
+            "https://cdn.shopify.com/i2.jpg",
+            "https://cdn.shopify.com/i3.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "1",
+                "true",
+                "S"
+              ]
+            }
+          ],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo States",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo-states",
+          "variants": [
+            {
+              "available": false,
+              "barcode": "12 3",
+              "compareAt": 1300,
+              "currency": "NOK",
+              "grams": null,
+              "image": "https://cdn.shopify.com/u.jpg",
+              "options": [
+                "7",
+                "true",
+                "X"
+              ],
+              "price": 12.5,
+              "sku": "S0_x",
+              "title": "T0",
+              "variantId": "v0"
+            },
+            {
+              "available": false,
+              "barcode": "04006381333931",
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": "https://cdn.shopify.com/i1.jpg",
+              "options": [
+                "Two"
+              ],
+              "price": 1200,
+              "sku": "S1_x",
+              "title": "T1",
+              "variantId": "v1"
+            },
+            {
+              "available": true,
+              "barcode": "601479130405",
+              "compareAt": 99,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "inventoryPolicy": "continue",
+              "inventoryQuantity": 5,
+              "options": [],
+              "price": null,
+              "sku": "S2_x",
+              "title": "T2",
+              "variantId": "v2"
+            },
+            {
+              "available": true,
+              "barcode": "96385074",
+              "compareAt": 950,
+              "currency": "NOK",
+              "grams": null,
+              "image": "https://cdn.shopify.com/i2.jpg",
+              "inventoryPolicy": "continue",
+              "inventoryQuantity": 0,
+              "options": [],
+              "price": 900,
+              "sku": "S3_x",
+              "title": "T3",
+              "variantId": "v3"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": "https://cdn.shopify.com/i3.jpg",
+              "inventoryPolicy": "continue",
+              "inventoryQuantity": 0,
+              "options": [],
+              "price": 7,
+              "sku": "S4_x",
+              "title": "T4",
+              "variantId": "v4"
+            },
+            {
+              "available": true,
+              "compareAt": 1300,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "inventoryPolicy": "continue",
+              "options": [],
+              "price": 12.5,
+              "sku": "S5_x",
+              "title": "T5",
+              "variantId": "v5"
+            },
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1200,
+              "sku": "S6_x",
+              "title": "T6",
+              "variantId": "v6"
+            },
+            {
+              "available": null,
+              "compareAt": 99,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": "S7_x",
+              "title": "T7",
+              "variantId": "v7"
+            },
+            {
+              "available": null,
+              "compareAt": 950,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 900,
+              "sku": "S8_x",
+              "title": "T8",
+              "variantId": "v8"
+            },
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 7,
+              "sku": "S9_x",
+              "title": "T9",
+              "variantId": "v9"
+            },
+            {
+              "available": null,
+              "compareAt": 1300,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12.5,
+              "sku": "S10_x",
+              "title": "T10",
+              "variantId": "v10"
+            },
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1200,
+              "sku": "S11_x",
+              "title": "T11",
+              "variantId": "v11"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "53b7f10f5478aaf5"
+  },
+  {
+    "fixture": "product-page-stock-from-aggregate-offer.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-stock-from-aggregate-offer.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-stock-from-aggregate-offer.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-stock-from-schema-variants.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo States",
+      "markdown": "# Lumo States\n\n- **Currency**: NOK\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| T0 | `S0_x` | NOK 12.50 | NOK 1300.00 | Out of Stock |\n| T1 | `S1_x` | NOK 1200.00 | - | Out of Stock |\n| T2 | `S2_x` | - | NOK 99.00 | Available |\n| T3 | `S3_x` | NOK 900.00 | NOK 950.00 | Backorder / Preorder |\n| T4 | `S4_x` | NOK 7.00 | - | Out of Stock |\n| T5 | `S5_x` | NOK 12.50 | NOK 1300.00 | Available |\n| T6 | `S6_x` | NOK 1200.00 | - | Available |\n| T7 | `S7_x` | - | NOK 99.00 | Available |\n| T8 | `S8_x` | NOK 900.00 | NOK 950.00 | Available |\n| T9 | `S9_x` | NOK 7.00 | - | Available |\n| T10 | `S10_x` | NOK 12.50 | NOK 1300.00 | Out of Stock |\n| T11 | `S11_x` | NOK 1200.00 | - | - |",
+      "links": [
+        "https://shop.example.com/products/lumo-states"
+      ],
+      "records": [
+        {
+          "descriptionText": "",
+          "handle": "lumo-states",
+          "images": [
+            "https://cdn.shopify.com/i1.jpg",
+            "https://cdn.shopify.com/i2.jpg",
+            "https://cdn.shopify.com/i3.jpg"
+          ],
+          "options": [
+            {
+              "name": "Size",
+              "values": [
+                "1",
+                "true",
+                "S"
+              ]
+            }
+          ],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Lumo States",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo-states",
+          "variants": [
+            {
+              "available": false,
+              "barcode": "12 3",
+              "compareAt": 1300,
+              "currency": "NOK",
+              "grams": null,
+              "image": "https://cdn.shopify.com/u.jpg",
+              "options": [
+                "7",
+                "true",
+                "X"
+              ],
+              "price": 12.5,
+              "sku": "S0_x",
+              "title": "T0",
+              "variantId": "v0"
+            },
+            {
+              "available": false,
+              "barcode": "04006381333931",
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": "https://cdn.shopify.com/i1.jpg",
+              "options": [
+                "Two"
+              ],
+              "price": 1200,
+              "sku": "S1_x",
+              "title": "T1",
+              "variantId": "v1"
+            },
+            {
+              "available": true,
+              "barcode": "601479130405",
+              "compareAt": 99,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "inventoryPolicy": "continue",
+              "inventoryQuantity": 5,
+              "options": [],
+              "price": null,
+              "sku": "S2_x",
+              "title": "T2",
+              "variantId": "v2"
+            },
+            {
+              "available": true,
+              "barcode": "96385074",
+              "compareAt": 950,
+              "currency": "NOK",
+              "grams": null,
+              "image": "https://cdn.shopify.com/i2.jpg",
+              "inventoryPolicy": "continue",
+              "inventoryQuantity": 0,
+              "options": [],
+              "price": 900,
+              "sku": "S3_x",
+              "title": "T3",
+              "variantId": "v3"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": "https://cdn.shopify.com/i3.jpg",
+              "inventoryPolicy": "continue",
+              "inventoryQuantity": 0,
+              "options": [],
+              "price": 7,
+              "sku": "S4_x",
+              "title": "T4",
+              "variantId": "v4"
+            },
+            {
+              "available": true,
+              "compareAt": 1300,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "inventoryPolicy": "continue",
+              "options": [],
+              "price": 12.5,
+              "sku": "S5_x",
+              "title": "T5",
+              "variantId": "v5"
+            },
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1200,
+              "sku": "S6_x",
+              "title": "T6",
+              "variantId": "v6"
+            },
+            {
+              "available": true,
+              "compareAt": 99,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": "S7_x",
+              "title": "T7",
+              "variantId": "v7"
+            },
+            {
+              "available": true,
+              "compareAt": 950,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 900,
+              "sku": "S8_x",
+              "title": "T8",
+              "variantId": "v8"
+            },
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 7,
+              "sku": "S9_x",
+              "title": "T9",
+              "variantId": "v9"
+            },
+            {
+              "available": false,
+              "compareAt": 1300,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12.5,
+              "sku": "S10_x",
+              "title": "T10",
+              "variantId": "v10"
+            },
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "NOK",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1200,
+              "sku": "S11_x",
+              "title": "T11",
+              "variantId": "v11"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "a9f5437fc3d1eec4"
+  },
+  {
+    "fixture": "product-page-stock-from-schema-variants.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-stock-from-schema-variants.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-stock-from-schema-variants.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-theme-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Desk Lamp \u0026 Dimmer",
+      "description": "A warm lamp. Dimmable x()",
+      "author": "Lumo",
+      "publishedTime": "2025-01-02T03:04:05-05:00",
+      "markdown": "# Lumo Desk Lamp \u0026 Dimmer\n\n- **Brand / Vendor**: Lumo\n- **Product Type**: Lamps\n- **Tags**: desk\\_lamps, new\n- **Currency**: CAD\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Black | `LU_12\\|BLK` | CAD 49.50 | CAD 60.00 | Backorder / Preorder |\n| White | `LU_12\\|WHT` | CAD 52.00 | - | Out of Stock |\n| Lumo Desk Lamp \u0026 Dimmer | - | CAD 53.00 | - | Available |\n\n## Product Details\n\nA **warm** lamp.\n\n- Dimmable",
+      "links": [
+        "https://shop.example.com/products/lumo-desk-lamp"
+      ],
+      "records": [
+        {
+          "descriptionText": "A warm lamp. Dimmable x()",
+          "handle": "lumo-desk-lamp",
+          "images": [
+            "https://cdn.shopify.com/s/files/1/0001/lamp.jpg?v=1"
+          ],
+          "options": [
+            {
+              "name": "Finish",
+              "values": []
+            }
+          ],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "777",
+          "productType": "Lamps",
+          "publishedAt": "2025-01-02T03:04:05-05:00",
+          "tags": [
+            "desk\\_lamps",
+            "new"
+          ],
+          "title": "Lumo Desk Lamp \u0026 Dimmer",
+          "updatedAt": null,
+          "url": "https://shop.example.com/products/lumo-desk-lamp",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "00012345",
+              "compareAt": 60,
+              "currency": "CAD",
+              "grams": 1200,
+              "image": null,
+              "inventoryPolicy": "continue",
+              "inventoryQuantity": -2,
+              "options": [
+                "Black"
+              ],
+              "price": 49.5,
+              "sku": "LU_12|BLK",
+              "title": "Black",
+              "variantId": "1"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "CAD",
+              "grams": null,
+              "image": "https://cdn.shopify.com/s/files/1/0001/white.jpg",
+              "inventoryPolicy": "deny",
+              "inventoryQuantity": 3,
+              "options": [
+                "White"
+              ],
+              "price": 52,
+              "sku": "LU_12|WHT",
+              "title": "White",
+              "variantId": "2"
+            },
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "CAD",
+              "grams": null,
+              "image": "https://cdn.shopify.com/s/files/1/0001/brass.jpg",
+              "options": [
+                "Brass"
+              ],
+              "price": 53,
+              "sku": null,
+              "title": null,
+              "variantId": "3"
+            }
+          ],
+          "vendor": "Lumo"
+        }
+      ]
+    },
+    "damaged": "97f1eb816bf9d90f"
+  },
+  {
+    "fixture": "product-page-theme-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-theme-json.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-theme-json.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

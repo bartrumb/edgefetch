@@ -1,0 +1,67 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pepper white, Muntok pearl",
+      "description": "Muntok white peppercorn spice blend.",
+      "markdown": "# Pepper white, Muntok pearl\n\n- **SKU**: `SW10095`\n- **Price**: EUR 6.50\n\n## Product Details\n\nMuntok white peppercorn spice blend.",
+      "links": [
+        "https://frontends-demo.vercel.app/Pepper-white-Muntok-pearl/SW10095"
+      ],
+      "records": [
+        {
+          "descriptionText": "Muntok white peppercorn spice blend.",
+          "handle": "Pepper-white-Muntok-pearl/SW10095",
+          "options": [],
+          "origin": "https://frontends-demo.vercel.app",
+          "platform": "shopware6",
+          "productId": "SW10095",
+          "productType": null,
+          "publishedAt": null,
+          "tags": [],
+          "title": "Pepper white, Muntok pearl",
+          "updatedAt": null,
+          "url": "https://frontends-demo.vercel.app/Pepper-white-Muntok-pearl/SW10095",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 6.5,
+              "sku": "SW10095",
+              "title": null,
+              "variantId": "SW10095"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "6d6891a57ac82b5f"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

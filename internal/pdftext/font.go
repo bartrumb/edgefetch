@@ -1,0 +1,269 @@
+package pdftext
+
+import (
+	"bytes"
+	"strconv"
+	"strings"
+	"unicode/utf16"
+)
+
+// font turns the codes of a string into text and widths.
+type font struct {
+	wide     bool            // two bytes per code
+	unicode  map[int]string  // from the ToUnicode map
+	encoding [256]string     // for fonts with one byte per code
+	widths   map[int]float64 // in thousandths of the font size
+	missing  float64         // width of codes that are not in widths
+	scale    float64         // of widths
+}
+
+// glyph is one code of a string.
+type glyph struct {
+	text  string
+	width float64 // for font size 1
+	space bool    // the single-byte code 32, which word spacing applies to
+}
+
+func (f *file) font(v any) *font {
+	d := f.dict(v)
+	ft := &font{widths: map[int]float64{}, scale: 0.001, missing: 500}
+	if s, ok := f.get(d["ToUnicode"]).(stream); ok {
+		ft.unicode = parseCMap(f.data(s))
+	}
+	if d["Subtype"] == name("Type0") {
+		ft.wide = true
+		ft.missing = 1000
+		if kids := f.arr(d["DescendantFonts"]); len(kids) > 0 {
+			kid := f.dict(kids[0])
+			if w, ok := f.get(kid["DW"]).(float64); ok {
+				ft.missing = w
+			}
+			f.wideWidths(ft, f.arr(kid["W"]))
+		}
+		return ft
+	}
+	desc := f.dict(d["FontDescriptor"])
+	if w := f.num(desc["MissingWidth"]); w > 0 {
+		ft.missing = w
+	}
+	if d["Subtype"] == name("Type3") {
+		if m := f.arr(d["FontMatrix"]); len(m) == 6 && f.num(m[0]) > 0 {
+			ft.scale = f.num(m[0])
+		}
+	}
+	first := int(f.num(d["FirstChar"]))
+	for i, w := range f.arr(d["Widths"]) {
+		if i > 255 {
+			break
+		}
+		ft.widths[first+i] = f.num(w)
+	}
+	ft.encoding = f.encoding(d, desc)
+	return ft
+}
+
+// wideWidths reads the two forms of a width list: "first [w w w]" and "first last w".
+func (f *file) wideWidths(ft *font, w []any) {
+	for i := 0; i+1 < len(w) && len(ft.widths) < 1<<16; {
+		first := int(f.num(w[i]))
+		if list, ok := f.get(w[i+1]).([]any); ok {
+			for j, v := range list {
+				ft.widths[first+j] = f.num(v)
+			}
+			i += 2
+			continue
+		}
+		if i+2 >= len(w) {
+			return
+		}
+		last := min(int(f.num(w[i+1])), first+1<<16)
+		for c := first; c <= last; c++ {
+			ft.widths[c] = f.num(w[i+2])
+		}
+		i += 3
+	}
+}
+
+func (f *file) encoding(d, desc dict) [256]string {
+	var enc [256]string
+	base := f.get(d["Encoding"])
+	e, _ := base.(dict)
+	if e != nil {
+		base = f.get(e["BaseEncoding"])
+	}
+	switch base {
+	case name("WinAnsiEncoding"):
+		enc = winAnsi
+	case name("MacRomanEncoding"):
+		enc = macRoman
+	default:
+		enc = standard
+		if s, ok := f.get(desc["FontFile"]).(stream); ok {
+			fontProgramEncoding(f.data(s), &enc)
+		}
+	}
+	code := 0
+	for _, v := range f.arr(e["Differences"]) {
+		switch v := f.get(v).(type) {
+		case float64:
+			code = int(v)
+		case name:
+			if code >= 0 && code < 256 {
+				enc[code] = glyphText(string(v))
+			}
+			code++
+		}
+	}
+	return enc
+}
+
+// fontProgramEncoding reads lines like "dup 65 /A put" from the readable start of a Type 1 font.
+func fontProgramEncoding(b []byte, enc *[256]string) {
+	if end := bytes.Index(b, []byte("eexec")); end >= 0 {
+		b = b[:end]
+	}
+	start := bytes.Index(b, []byte("/Encoding"))
+	if start < 0 || bytes.HasPrefix(bytes.TrimSpace(b[start+9:]), []byte("StandardEncoding")) {
+		return
+	}
+	*enc = [256]string{}
+	fields := bytes.Fields(bytes.ReplaceAll(b[start:], []byte("/"), []byte(" /")))
+	for i := 0; i+2 < len(fields); i++ {
+		if string(fields[i]) == "dup" && fields[i+2][0] == '/' {
+			if code, err := strconv.Atoi(string(fields[i+1])); err == nil && code >= 0 && code < 256 {
+				enc[code] = glyphText(string(fields[i+2][1:]))
+			}
+		}
+	}
+}
+
+func (ft *font) glyphs(s []byte) []glyph {
+	var out []glyph
+	if ft.wide {
+		for ; len(s) >= 2; s = s[2:] {
+			c := int(s[0])<<8 | int(s[1])
+			out = append(out, glyph{text: ft.unicode[c], width: ft.width(c)})
+		}
+		return out
+	}
+	for _, c := range s {
+		text, ok := ft.unicode[int(c)]
+		if !ok {
+			text = ft.encoding[c]
+		}
+		out = append(out, glyph{text: text, width: ft.width(int(c)), space: c == ' '})
+	}
+	return out
+}
+
+func (ft *font) width(c int) float64 {
+	if w, ok := ft.widths[c]; ok {
+		return w * ft.scale
+	}
+	return ft.missing * ft.scale
+}
+
+// parseCMap reads the code-to-text pairs of a ToUnicode map.
+func parseCMap(b []byte) map[int]string {
+	m := map[int]string{}
+	code := func(b []byte) int {
+		n := 0
+		for _, c := range b[:min(len(b), 4)] {
+			n = n<<8 | int(c)
+		}
+		return n
+	}
+	l := &lexer{b: b}
+	var args []any
+	for {
+		v, err := l.next(0)
+		if err != nil {
+			return m
+		}
+		o, ok := v.(op)
+		if !ok {
+			if len(args) < 1<<16 {
+				args = append(args, v)
+			}
+			continue
+		}
+		switch o {
+		case "endbfchar":
+			for i := 0; i+1 < len(args); i += 2 {
+				from, ok1 := args[i].([]byte)
+				to, ok2 := args[i+1].([]byte)
+				if ok1 && ok2 {
+					m[code(from)] = utf16Text(to, 0)
+				}
+			}
+		case "endbfrange":
+			for i := 0; i+2 < len(args); i += 3 {
+				lo, ok1 := args[i].([]byte)
+				hi, ok2 := args[i+1].([]byte)
+				if !ok1 || !ok2 {
+					continue
+				}
+				first, last := code(lo), min(code(hi), code(lo)+1<<16)
+				switch to := args[i+2].(type) {
+				case []byte:
+					for c := first; c <= last && len(m) < 1<<17; c++ {
+						m[c] = utf16Text(to, c-first)
+					}
+				case []any:
+					for j, v := range to {
+						if t, ok := v.([]byte); ok && first+j <= last {
+							m[first+j] = utf16Text(t, 0)
+						}
+					}
+				}
+			}
+		}
+		args = args[:0]
+	}
+}
+
+// utf16Text decodes big-endian UTF-16 and adds n to the last unit.
+func utf16Text(b []byte, n int) string {
+	if len(b) == 1 {
+		return string(rune(int(b[0]) + n))
+	}
+	u := make([]uint16, 0, len(b)/2)
+	for ; len(b) >= 2; b = b[2:] {
+		u = append(u, uint16(b[0])<<8|uint16(b[1]))
+	}
+	if len(u) == 0 {
+		return ""
+	}
+	u[len(u)-1] += uint16(n)
+	return string(utf16.Decode(u))
+}
+
+// glyphText gives the text of a glyph name such as "A", "eacute", "f_i", "uni00E9" or "u1F600".
+func glyphText(s string) string {
+	if t, ok := glyphNames[s]; ok {
+		return t
+	}
+	if len(s) == 1 {
+		return s
+	}
+	if base, _, ok := strings.Cut(s, "."); ok && base != "" {
+		return glyphText(base) // a variant, such as "a.sc"
+	}
+	if strings.Contains(s, "_") {
+		var sb strings.Builder
+		for _, part := range strings.Split(s, "_") {
+			if part != "" {
+				sb.WriteString(glyphText(part))
+			}
+		}
+		return sb.String()
+	}
+	for _, prefix := range []string{"uni", "u"} {
+		if hex, ok := strings.CutPrefix(s, prefix); ok && len(hex) >= 4 && len(hex) <= 6 {
+			if n, err := strconv.ParseUint(hex, 16, 32); err == nil && n < 0x110000 {
+				return string(rune(n))
+			}
+		}
+	}
+	return ""
+}

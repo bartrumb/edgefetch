@@ -1,0 +1,14 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "1.1.1.1 + WARP: Safer Internet",
+      "description": "A More Private Internet",
+      "author": "Cloudflare, Inc.",
+      "markdown": "# 1.1.1.1 + WARP: Safer Internet\n\n- **Package ID**: `com.cloudflare.onedotonedotonedotone`\n- **Developer**: Cloudflare, Inc.\n- **Category**: TOOLS\n- **Rating**: 4.102819919586182 / 5 (1388068 reviews)\n- **Price**: Free\n- **Content Rating**: Everyone\n\n## About This App\n\nA More Private Internet"
+    },
+    "damaged": "311e7f4d31b6c527"
+  }
+]

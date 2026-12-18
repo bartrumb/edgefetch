@@ -1,0 +1,49 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Apple iPhone 14 (Unlocked)",
+      "description": "Refurbished unlocked Apple iPhone 14 tested and verified.",
+      "author": "Apple",
+      "markdown": "# Apple iPhone 14 (Unlocked)\n\n- **Brand**: Apple\n- **Price Range**: 349.00 - 499.00 USD\n- **Offer Count**: 42\n- **Rating**: 4.8 (312 reviews)\n- **SKU**: SWP-IP14-128\n\n## Specifications\n\n| Spec | Value |\n| --- | --- |\n| Storage | 128 GB |\n| Display | 6.1-inch Super Retina XDR |\n\n## Description\n\nRefurbished unlocked Apple iPhone 14 tested and verified.",
+      "records": [
+        {
+          "brand": "Apple",
+          "currency": "USD",
+          "highPrice": "499.00",
+          "lowPrice": "349.00",
+          "offerCount": "42",
+          "title": "Apple iPhone 14 (Unlocked)"
+        }
+      ]
+    },
+    "damaged": "07490995fe1fb0a0"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:backmarket-bot-need-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-just-a-moment",
+    "ok": false
+  }
+]

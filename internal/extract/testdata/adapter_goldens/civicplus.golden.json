@@ -1,0 +1,240 @@
+[
+  {
+    "fixture": "agendas-two-boards.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Agenda Center — Lumo Town, CO",
+      "markdown": "# Agenda Center — Lumo Town, CO\n\n- **Platform**: CivicPlus CivicEngage AgendaCenter (`www.gulfshoresal.gov`)\n- **Meetings**: 3\n\n## Agendas\n\n### Town Board\n\n| Meeting Date | Agenda | Minutes | Packet | Posted |\n| --- | --- | --- | --- | --- |\n| May 5, 2026 | [Regular Meeting](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-5) | [Minutes](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_0501-5) | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-5?packet=true) | May 1, 2026 9:00 AM |\n| May 12, 2026 | [Work Session](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-12) | - | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-12?packet=true) | May 1, 2026 9:00 AM |\n\n### Planning and Zoning\n\n| Meeting Date | Agenda | Minutes | Packet | Posted |\n| --- | --- | --- | --- | --- |\n| May 7, 2026 | [Hearing](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-7) | - | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-7?packet=true) | May 1, 2026 9:00 AM |",
+      "links": [
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_0501-5",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-5",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-5?packet=true",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-12",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-12?packet=true",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-7",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-7?packet=true"
+      ],
+      "records": [
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-5?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-5",
+          "category": "Town Board",
+          "meetingDate": "May 5, 2026",
+          "minutesUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_0501-5",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-5?packet=true",
+          "posted": "May 1, 2026 9:00 AM",
+          "title": "Regular Meeting"
+        },
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-12?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-12",
+          "category": "Town Board",
+          "meetingDate": "May 12, 2026",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-12?packet=true",
+          "posted": "May 1, 2026 9:00 AM",
+          "title": "Work Session"
+        },
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-7?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-7",
+          "category": "Planning and Zoning",
+          "meetingDate": "May 7, 2026",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-7?packet=true",
+          "posted": "May 1, 2026 9:00 AM",
+          "title": "Hearing"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    },
+    "damaged": "dcec5c230ed5d643"
+  },
+  {
+    "fixture": "agendas-two-boards.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "agendas-two-boards.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "agendas-two-boards.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "civic-alerts.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "News Flash",
+      "markdown": "# News Flash\n\n- **Platform**: CivicPlus CivicEngage CivicAlerts (`www.gulfshoresal.gov`)\n- **Items**: 2\n\n| Alert | Link |\n| --- | --- |\n| Road closed | [View](https://www.gulfshoresal.gov/CivicAlerts.aspx?AID=41) |\n| Pool opens | [View](https://www.gulfshoresal.gov/CivicAlerts.aspx?AID=42) |",
+      "links": [
+        "https://www.gulfshoresal.gov/CivicAlerts.aspx?AID=41",
+        "https://www.gulfshoresal.gov/CivicAlerts.aspx?AID=42"
+      ],
+      "records": [
+        {
+          "category": "Alert",
+          "title": "Road closed",
+          "url": "https://www.gulfshoresal.gov/CivicAlerts.aspx?AID=41"
+        },
+        {
+          "category": "Alert",
+          "title": "Pool opens",
+          "url": "https://www.gulfshoresal.gov/CivicAlerts.aspx?AID=42"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "51a7d80a4a529309"
+  },
+  {
+    "fixture": "civic-alerts.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "civic-alerts.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "civic-alerts.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Agenda Center — Gulf Shores, AL",
+      "markdown": "# Agenda Center — Gulf Shores, AL\n\n- **Platform**: CivicPlus CivicEngage AgendaCenter (`www.gulfshoresal.gov`)\n- **Meetings**: 4\n\n## Agendas\n\n### City Council\n\n| Meeting Date | Agenda | Minutes | Packet | Posted |\n| --- | --- | --- | --- | --- |\n| November 23, 2026 | [Regular Council Meeting Agenda - November 23, 2026](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183) | - | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183?packet=true) | Nov 20, 2026 11:05 AM |\n| November 16, 2026 | [Council Work Session Meeting Agenda - November 16, 2026](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181) | - | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181?packet=true) | Nov 13, 2026 12:24 PM |\n| November 9, 2026 | [Regular Council Meeting Agenda - November 9, 2026](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180) | - | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180?packet=true) | Nov 6, 2026 9:16 AM |\n| November 2, 2026 | [Council Work Session Meeting - November 2, 2026](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178) | [Minutes](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_11022026-1178) | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178?packet=true) | Oct 30, 2026 10:44 AM |",
+      "links": [
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183?packet=true",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181?packet=true",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180?packet=true",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_11022026-1178",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178?packet=true"
+      ],
+      "records": [
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183",
+          "category": "City Council",
+          "meetingDate": "November 23, 2026",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183?packet=true",
+          "posted": "Nov 20, 2026 11:05 AM",
+          "title": "Regular Council Meeting Agenda - November 23, 2026"
+        },
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181",
+          "category": "City Council",
+          "meetingDate": "November 16, 2026",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181?packet=true",
+          "posted": "Nov 13, 2026 12:24 PM",
+          "title": "Council Work Session Meeting Agenda - November 16, 2026"
+        },
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180",
+          "category": "City Council",
+          "meetingDate": "November 9, 2026",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180?packet=true",
+          "posted": "Nov 6, 2026 9:16 AM",
+          "title": "Regular Council Meeting Agenda - November 9, 2026"
+        },
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178",
+          "category": "City Council",
+          "meetingDate": "November 2, 2026",
+          "minutesUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_11022026-1178",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178?packet=true",
+          "posted": "Oct 30, 2026 10:44 AM",
+          "title": "Council Work Session Meeting - November 2, 2026"
+        }
+      ],
+      "total": 4,
+      "returned": 4,
+      "truncated": false
+    },
+    "damaged": "d774d78dd59b4218"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "document-center.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Document Center — Lumo Town, CO",
+      "markdown": "# Document Center — Lumo Town, CO\n\n- **Platform**: CivicPlus CivicEngage DocumentCenter (`www.gulfshoresal.gov`)\n- **Items**: 2\n\n| Document | Link |\n| --- | --- |\n| Budget 2026 | [View](https://www.gulfshoresal.gov/DocumentCenter/View/31/Budget-2026) |\n| Trail Map | [View](https://www.gulfshoresal.gov/DocumentCenter/View/32/Map) |",
+      "links": [
+        "https://www.gulfshoresal.gov/DocumentCenter/View/31/Budget-2026",
+        "https://www.gulfshoresal.gov/DocumentCenter/View/32/Map"
+      ],
+      "records": [
+        {
+          "category": "Document",
+          "title": "Budget 2026",
+          "url": "https://www.gulfshoresal.gov/DocumentCenter/View/31/Budget-2026"
+        },
+        {
+          "category": "Document",
+          "title": "Trail Map",
+          "url": "https://www.gulfshoresal.gov/DocumentCenter/View/32/Map"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "0f20154e8552f090"
+  },
+  {
+    "fixture": "document-center.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "document-center.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "document-center.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

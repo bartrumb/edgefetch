@@ -1,0 +1,51 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Wahoo KICKR Core Direct Drive Smart Trainer",
+      "description": "Lightly used Wahoo KICKR Core smart trainer with 11-speed cassette included.",
+      "markdown": "# Wahoo KICKR Core Direct Drive Smart Trainer\n\n- **Price**: 520.00 USD\n- **Location**: San Francisco, CA\n- **Attributes**: condition: like new; make / manufacturer: Wahoo\n\n## Description\n\nLightly used Wahoo KICKR Core smart trainer with 11-speed cassette included.",
+      "records": [
+        {
+          "currency": "USD",
+          "location": "San Francisco, CA",
+          "price": "520.00",
+          "title": "Wahoo KICKR Core Direct Drive Smart Trainer"
+        }
+      ]
+    },
+    "damaged": "c5c904d47609a1cc"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:craigslist-blocked",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:facebook-login-wall",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:facebook-empty-csr-shell",
+    "ok": false
+  }
+]

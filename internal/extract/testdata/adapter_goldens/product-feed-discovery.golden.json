@@ -1,0 +1,49 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "www.gymshark.com Product Sitemap",
+      "markdown": "# www.gymshark.com Product Sitemap\n\n- **Returned**: 1 of 1 sitemap product URLs\n\n| Product | URL | Last Modified |\n| --- | --- | --- |\n| Gymshark Crest Hoodie - Black | https://www.gymshark.com/products/gymshark-crest-hoodie-black | 2026-11-27T12:00:00Z |",
+      "links": [
+        "https://www.gymshark.com/sitemap_products_1.xml",
+        "https://www.gymshark.com/products/gymshark-crest-hoodie-black"
+      ],
+      "records": [
+        {
+          "format": "sitemap",
+          "image": "https://cdn.shopify.com/s/files/1/0156/6146/files/crest-hoodie.jpg",
+          "lastmod": "2026-11-27T12:00:00Z",
+          "source": "product-feed-discovery",
+          "title": "Gymshark Crest Hoodie - Black",
+          "url": "https://www.gymshark.com/products/gymshark-crest-hoodie-black"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "207a6145cb4c7a2e"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-sitemap-urlset",
+    "ok": false
+  }
+]

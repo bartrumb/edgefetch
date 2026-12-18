@@ -1,0 +1,525 @@
+// Package pdftext reads the text of PDF files without any other program. It handles the fonts, character maps and
+// compression that ordinary documents use. It does not read scanned pages, encrypted files or forms.
+package pdftext
+
+import (
+	"bytes"
+	"compress/zlib"
+	"encoding/ascii85"
+	"errors"
+	"io"
+	"strconv"
+)
+
+const (
+	maxObjects    = 400_000
+	maxStreamSize = 16 << 20
+	maxInflated   = 256 << 20 // for all streams of one file
+	maxDepth      = 32
+)
+
+type (
+	name   string
+	dict   map[string]any
+	ref    int
+	op     string
+	stream struct {
+		dict dict
+		raw  []byte
+	}
+)
+
+// lexer reads PDF objects. Strings become []byte, numbers float64, names name and operators op.
+type lexer struct {
+	b []byte
+	i int
+}
+
+func isSpace(c byte) bool {
+	return c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\f' || c == 0
+}
+
+func isDelim(c byte) bool {
+	switch c {
+	case '(', ')', '<', '>', '[', ']', '{', '}', '/', '%':
+		return true
+	}
+	return false
+}
+
+func (l *lexer) skip() {
+	for l.i < len(l.b) {
+		switch c := l.b[l.i]; {
+		case isSpace(c):
+			l.i++
+		case c == '%':
+			for l.i < len(l.b) && l.b[l.i] != '\n' && l.b[l.i] != '\r' {
+				l.i++
+			}
+		default:
+			return
+		}
+	}
+}
+
+func (l *lexer) word() []byte {
+	start := l.i
+	for l.i < len(l.b) && !isSpace(l.b[l.i]) && !isDelim(l.b[l.i]) {
+		l.i++
+	}
+	return l.b[start:l.i]
+}
+
+var errEnd = errors.New("end of data")
+
+// next reads one object. A closing bracket comes back as an op.
+func (l *lexer) next(depth int) (any, error) {
+	l.skip()
+	if l.i >= len(l.b) || depth > maxDepth {
+		return nil, errEnd
+	}
+	switch c := l.b[l.i]; c {
+	case '/':
+		l.i++
+		return name(unescapeName(l.word())), nil
+	case '(':
+		return l.literal(), nil
+	case '[':
+		l.i++
+		arr := []any{}
+		for {
+			v, err := l.next(depth + 1)
+			if err != nil || v == op("]") {
+				return arr, err
+			}
+			arr = reduceRef(append(arr, v))
+		}
+	case '<':
+		if l.i+1 < len(l.b) && l.b[l.i+1] == '<' {
+			l.i += 2
+			return l.dict(depth)
+		}
+		return l.hex(), nil
+	case '>':
+		l.i++
+		if l.i < len(l.b) && l.b[l.i] == '>' {
+			l.i++
+			return op(">>"), nil
+		}
+		return op(">"), nil
+	case ']', '{', '}', ')':
+		l.i++
+		return op(string(c)), nil
+	}
+	w := l.word()
+	if c := w[0]; c == '+' || c == '-' || c == '.' || c >= '0' && c <= '9' {
+		if f, err := strconv.ParseFloat(string(w), 64); err == nil {
+			return f, nil
+		}
+		return 0.0, nil
+	}
+	switch string(w) {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	case "null":
+		return nil, nil
+	}
+	return op(w), nil
+}
+
+// reduceRef turns the last three values "12 0 R" into a reference.
+func reduceRef(vals []any) []any {
+	if n := len(vals); n >= 3 && vals[n-1] == op("R") {
+		if num, ok := vals[n-3].(float64); ok {
+			return append(vals[:n-3], ref(num))
+		}
+	}
+	return vals
+}
+
+func (l *lexer) dict(depth int) (any, error) {
+	var vals []any
+	var err error
+	for {
+		var v any
+		if v, err = l.next(depth + 1); err != nil || v == op(">>") {
+			break
+		}
+		vals = reduceRef(append(vals, v))
+	}
+	d := dict{}
+	for i := 0; i+1 < len(vals); i += 2 {
+		k, ok := vals[i].(name)
+		if !ok {
+			i--
+			continue
+		}
+		d[string(k)] = vals[i+1]
+	}
+	return d, err
+}
+
+func (l *lexer) literal() []byte {
+	var out []byte
+	depth := 0
+	for ; l.i < len(l.b); l.i++ {
+		c := l.b[l.i]
+		switch c {
+		case '(':
+			if depth++; depth == 1 {
+				continue
+			}
+		case ')':
+			if depth--; depth == 0 {
+				l.i++
+				return out
+			}
+		case '\\':
+			if l.i++; l.i >= len(l.b) {
+				return out
+			}
+			switch c = l.b[l.i]; c {
+			case 'n':
+				c = '\n'
+			case 'r':
+				c = '\r'
+			case 't':
+				c = '\t'
+			case 'b':
+				c = '\b'
+			case 'f':
+				c = '\f'
+			case '\r':
+				if l.i+1 < len(l.b) && l.b[l.i+1] == '\n' {
+					l.i++
+				}
+				continue
+			case '\n':
+				continue
+			default:
+				if c >= '0' && c <= '7' {
+					v := 0
+					for n := 0; n < 3 && l.i < len(l.b) && l.b[l.i] >= '0' && l.b[l.i] <= '7'; n++ {
+						v = v*8 + int(l.b[l.i]-'0')
+						l.i++
+					}
+					l.i--
+					c = byte(v)
+				}
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func unhex(c byte) int {
+	switch {
+	case c >= '0' && c <= '9':
+		return int(c - '0')
+	case c >= 'a' && c <= 'f':
+		return int(c-'a') + 10
+	case c >= 'A' && c <= 'F':
+		return int(c-'A') + 10
+	}
+	return -1
+}
+
+func (l *lexer) hex() []byte {
+	end := bytes.IndexByte(l.b[l.i:], '>')
+	if end < 0 {
+		end = len(l.b) - l.i - 1
+	}
+	out := decodeHex(l.b[l.i+1 : max(l.i+end, l.i+1)])
+	l.i += end + 1
+	return out
+}
+
+func decodeHex(b []byte) []byte {
+	out, high := make([]byte, 0, len(b)/2+1), -1
+	for _, c := range b {
+		v := unhex(c)
+		switch {
+		case v < 0:
+		case high < 0:
+			high = v
+		default:
+			out, high = append(out, byte(high<<4|v)), -1
+		}
+	}
+	if high >= 0 {
+		out = append(out, byte(high<<4))
+	}
+	return out
+}
+
+func unescapeName(b []byte) string {
+	if bytes.IndexByte(b, '#') < 0 {
+		return string(b)
+	}
+	out := make([]byte, 0, len(b))
+	for i := 0; i < len(b); i++ {
+		if b[i] == '#' && i+2 < len(b) && unhex(b[i+1]) >= 0 && unhex(b[i+2]) >= 0 {
+			out = append(out, byte(unhex(b[i+1])<<4|unhex(b[i+2])))
+			i += 2
+			continue
+		}
+		out = append(out, b[i])
+	}
+	return string(out)
+}
+
+// file holds the objects of a PDF by number.
+type file struct {
+	objs     map[int]any
+	root     any
+	locked   bool
+	inflated int
+}
+
+// parse finds the objects by their "12 0 obj" marks. It does not use the cross-reference table, which is often wrong in
+// files that were cut or edited. When an object occurs twice, the later one counts, as in an updated file.
+func parse(b []byte) *file {
+	f := &file{objs: map[int]any{}}
+	var packed []stream
+	for i := 0; i < len(b) && len(f.objs) < maxObjects; {
+		j := bytes.Index(b[i:], []byte("obj"))
+		if j < 0 {
+			break
+		}
+		at := i + j
+		i = at + 3
+		num, ok := objectNumber(b[:at])
+		if !ok {
+			continue
+		}
+		l := &lexer{b: b, i: i}
+		v, _ := l.next(0)
+		i = max(i, l.i)
+		d, ok := v.(dict)
+		if ok {
+			l.skip()
+			if bytes.HasPrefix(b[l.i:], []byte("stream")) {
+				start := l.i + 6
+				if start < len(b) && b[start] == '\r' {
+					start++
+				}
+				if start < len(b) && b[start] == '\n' {
+					start++
+				}
+				end := streamEnd(b, start, d)
+				s := stream{d, b[start:end]}
+				v, i = s, end
+				switch d["Type"] {
+				case name("ObjStm"):
+					packed = append(packed, s)
+				case name("XRef"):
+					f.trailer(d)
+				}
+			}
+		}
+		f.objs[num] = v
+	}
+	for i := 0; ; {
+		j := bytes.Index(b[i:], []byte("trailer"))
+		if j < 0 {
+			break
+		}
+		i += j + 7
+		if d, _ := (&lexer{b: b, i: i}).next(0); d != nil {
+			if d, ok := d.(dict); ok {
+				f.trailer(d)
+			}
+		}
+	}
+	for _, s := range packed {
+		f.unpack(s)
+	}
+	return f
+}
+
+func (f *file) trailer(d dict) {
+	if d["Root"] != nil {
+		f.root = d["Root"]
+	}
+	f.locked = f.locked || d["Encrypt"] != nil
+}
+
+// objectNumber reads the number before " 0 obj" at the end of b.
+func objectNumber(b []byte) (int, bool) {
+	i := len(b)
+	back := func(ok func(byte) bool) int {
+		end := i
+		for i > 0 && end-i < 12 && ok(b[i-1]) {
+			i--
+		}
+		return end - i
+	}
+	digit := func(c byte) bool { return c >= '0' && c <= '9' }
+	back(isSpace)
+	if back(digit) == 0 || back(isSpace) == 0 {
+		return 0, false
+	}
+	end := i
+	if back(digit) == 0 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(string(b[i:end]))
+	return n, err == nil
+}
+
+// streamEnd uses the stated length if the stream really ends there, and looks for "endstream" if not.
+func streamEnd(b []byte, start int, d dict) int {
+	if n, ok := d["Length"].(float64); ok && n >= 0 && start+int(n) <= len(b) {
+		end := start + int(n)
+		if bytes.HasPrefix(bytes.TrimLeft(b[end:min(end+20, len(b))], "\r\n \t"), []byte("endstream")) {
+			return end
+		}
+	}
+	if j := bytes.Index(b[start:], []byte("endstream")); j >= 0 {
+		return start + j
+	}
+	return len(b)
+}
+
+// unpack adds the objects that are stored together in one compressed stream.
+func (f *file) unpack(s stream) {
+	data := f.data(s)
+	first, n := int(f.num(s.dict["First"])), int(f.num(s.dict["N"]))
+	if first <= 0 || first > len(data) {
+		return
+	}
+	head := &lexer{b: data[:first]}
+	for ; n > 0 && len(f.objs) < maxObjects; n-- {
+		num, err1 := head.next(0)
+		at, err2 := head.next(0)
+		id, ok1 := num.(float64)
+		off, ok2 := at.(float64)
+		if err1 != nil || err2 != nil || !ok1 || !ok2 || off < 0 || first+int(off) >= len(data) {
+			return
+		}
+		if v, _ := (&lexer{b: data, i: first + int(off)}).next(0); v != nil {
+			f.objs[int(id)] = v
+		}
+	}
+}
+
+// get follows references.
+func (f *file) get(v any) any {
+	for range maxDepth {
+		r, ok := v.(ref)
+		if !ok {
+			return v
+		}
+		v = f.objs[int(r)]
+	}
+	return nil
+}
+
+func (f *file) dict(v any) dict {
+	switch v := f.get(v).(type) {
+	case dict:
+		return v
+	case stream:
+		return v.dict
+	}
+	return nil
+}
+
+func (f *file) arr(v any) []any { a, _ := f.get(v).([]any); return a }
+
+func (f *file) num(v any) float64 { n, _ := f.get(v).(float64); return n }
+
+// data undoes the compression of a stream. It returns nil for pictures and for kinds it does not know.
+func (f *file) data(s stream) []byte {
+	filters, params := f.arr(s.dict["Filter"]), f.arr(s.dict["DecodeParms"])
+	if n, ok := f.get(s.dict["Filter"]).(name); ok {
+		filters, params = []any{n}, []any{s.dict["DecodeParms"]}
+	}
+	b := s.raw
+	for i, flt := range filters {
+		var r io.Reader
+		switch f.get(flt) {
+		case name("FlateDecode"), name("Fl"):
+			zr, err := zlib.NewReader(bytes.NewReader(b))
+			if err != nil {
+				return nil
+			}
+			r = zr
+		case name("ASCII85Decode"), name("A85"):
+			b = bytes.TrimPrefix(bytes.TrimSpace(b), []byte("<~"))
+			if end := bytes.IndexByte(b, '~'); end >= 0 {
+				b = b[:end]
+			}
+			r = ascii85.NewDecoder(bytes.NewReader(b))
+		case name("ASCIIHexDecode"), name("AHx"):
+			b = decodeHex(b)
+			continue
+		default:
+			return nil
+		}
+		limit := min(maxStreamSize, maxInflated-f.inflated)
+		b, _ = io.ReadAll(io.LimitReader(r, int64(limit))) // a stream that was cut still has a readable start
+		f.inflated += len(b)
+		if i < len(params) {
+			b = f.unpredict(b, f.dict(params[i]))
+		}
+	}
+	return b
+}
+
+// unpredict undoes the PNG row filters that object streams often use.
+func (f *file) unpredict(b []byte, p dict) []byte {
+	if f.num(p["Predictor"]) < 10 {
+		return b
+	}
+	or := func(v any, d int) int {
+		if n := int(f.num(v)); n > 0 && n < 1<<16 {
+			return n
+		}
+		return d
+	}
+	bpp := max(1, or(p["Colors"], 1)*or(p["BitsPerComponent"], 8)/8)
+	width := (or(p["Columns"], 1)*or(p["Colors"], 1)*or(p["BitsPerComponent"], 8) + 7) / 8
+	out, prev := make([]byte, 0, len(b)), make([]byte, width)
+	for ; len(b) > width; b = b[width+1:] {
+		row := bytes.Clone(b[1 : width+1])
+		for i := range row {
+			var left, upLeft int
+			if i >= bpp {
+				left, upLeft = int(row[i-bpp]), int(prev[i-bpp])
+			}
+			up := int(prev[i])
+			switch b[0] {
+			case 1:
+				row[i] += byte(left)
+			case 2:
+				row[i] += byte(up)
+			case 3:
+				row[i] += byte((left + up) / 2)
+			case 4:
+				p := left + up - upLeft
+				pa, pb, pc := abs(p-left), abs(p-up), abs(p-upLeft)
+				switch {
+				case pa <= pb && pa <= pc:
+					row[i] += byte(left)
+				case pb <= pc:
+					row[i] += byte(up)
+				default:
+					row[i] += byte(upLeft)
+				}
+			}
+		}
+		out, prev = append(out, row...), row
+	}
+	return out
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}

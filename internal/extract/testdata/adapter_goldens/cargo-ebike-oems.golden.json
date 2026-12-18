@@ -1,0 +1,45 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Tern GSD S10",
+      "description": "Tern GSD electric cargo bike with 200 kg GVWR and Bosch Cargo Line motor.",
+      "markdown": "# Tern GSD S10\n\n- **Brand**: Tern\n- **Price**: USD 5499.00\n- **Payload / GVWR**: 200 kg\n- **Battery**: 1000 Wh\n- **Motor**: Bosch Cargo Line motor (85 Nm)\n\n## Cargo \u0026 Bike Specifications\n\n| Specification | Value |\n| --- | --- |\n| Max Gross Vehicle Weight | 200 kg (440 lb) |\n| Battery | 500 Wh / 1000 Wh |\n| Motor | Bosch Cargo Line 85 Nm |\n\n## Overview\n\nTern GSD electric cargo bike with 200 kg GVWR and Bosch Cargo Line motor.\n\nBosch Cargo Line 85 Nm motor, DualBattery 1000 Wh capacity, GVWR: 200 kg (440 lbs).",
+      "records": [
+        {
+          "batteryWh": "1000 Wh",
+          "brand": "Tern",
+          "currency": "USD",
+          "model": "Tern GSD S10",
+          "motor": "Bosch Cargo Line motor",
+          "payload": "200 kg",
+          "price": "5499.00",
+          "torque": "85 Nm"
+        }
+      ]
+    },
+    "damaged": "1777226641e78931"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

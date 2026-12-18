@@ -36,12 +36,6 @@ func registerBuiltinHTMLModesWave3Trade() {
 	registerDSLV2DispatchHTMLModes(wave3TradeDSLV2HTMLModes)
 }
 
-// IsWave3TradeHTMLMode reports whether mode is one of the 8 Category J Trade, Tariffs & Sanctions HTML extractors (#271-#278).
-func IsWave3TradeHTMLMode(mode string) bool {
-	_, ok := wave3TradeDSLV2HTMLModes[mode]
-	return ok
-}
-
 // IsWave3TradeJSONMode reports whether mode is handled by Category J JSON formatters (#271, #272, #275).
 func IsWave3TradeJSONMode(mode string) bool {
 	switch mode {

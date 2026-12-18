@@ -6,25 +6,6 @@ import (
 	"testing"
 )
 
-func TestIsNuGetPrerelease(t *testing.T) {
-	cases := map[string]bool{
-		"13.0.3":               false,
-		"1.0.0+sha.abc":        false,
-		"10.0.0-preview.1":     true,
-		"2.0.0-rc.1+build.5":   true,
-		" 3.1.0-beta ":         true,
-		"":                     false,
-		"-":                    false,
-		"1.0.0-":               false,
-		"4.0.0+meta-with-dash": false,
-	}
-	for in, want := range cases {
-		if got := frozenBatch37NuGetIsPrerelease(in); got != want {
-			t.Errorf("isNuGetPrerelease(%q) = %v, want %v", in, got, want)
-		}
-	}
-}
-
 func TestNuGetLatestPrefersStableAndSurfacesNewerPrerelease(t *testing.T) {
 	raw := `{"count":1,"items":[{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/demo/index.json#page/1.0.0/2.0.0-preview.2","count":4,"lower":"1.0.0","upper":"2.0.0-preview.2","items":[
 		{"catalogEntry":{"id":"Demo.Pkg","version":"1.0.0","listed":true,"published":"2024-01-01T00:00:00Z"}},
@@ -240,17 +221,6 @@ func TestFederalRegisterURLDateMismatchWarning(t *testing.T) {
 }
 
 func TestIcimsGenericHeadingAndCompanyFallback(t *testing.T) {
-	for _, generic := range []string{"Job Details", "Careers", "Search Jobs", " careers home ", "Job Search Results", "Jobs:"} {
-		if !frozenB40IsIcimsGenericHeading(generic) {
-			t.Errorf("expected %q to be treated as a generic iCIMS heading", generic)
-		}
-	}
-	for _, specific := range []string{"Senior FPGA Engineer", "Acme Corp", "Careers at Acme", "Job Details Analyst"} {
-		if frozenB40IsIcimsGenericHeading(specific) {
-			t.Errorf("expected %q NOT to be treated as a generic iCIMS heading", specific)
-		}
-	}
-
 	// Single job without JSON-LD: generic h1.iCIMS_Header skipped, real h1 used; company from og:site_name.
 	single := `<!doctype html><html><head><meta property="og:site_name" content="Acme Robotics"><title>Job Details | Careers</title></head><body>
 		<h1 class="iCIMS_Header">Job Details</h1><h1>Senior Robotics Engineer</h1>

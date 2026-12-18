@@ -1,0 +1,127 @@
+[
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Green Mountain Stage Race",
+      "description": "Four-stage road race through the Mad River Valley in Vermont including time trial, circuit race, Appalachian Gap road race, and Burlington criterium.",
+      "markdown": "# Green Mountain Stage Race\n\n- **Platform**: BikeReg / USA Cycling\n- **Start Date**: 2026-09-04\n- **End Date**: 2026-09-07\n- **Location**: Mad River Valley (Waitsfield, VT, 05673)\n- **Source**: https://www.bikereg.com/green-mountain-stage-race\n\nFour-stage road race through the Mad River Valley in Vermont including time trial, circuit race, Appalachian Gap road race, and Burlington criterium.",
+      "links": [
+        "https://www.bikereg.com/green-mountain-stage-race"
+      ],
+      "records": [
+        {
+          "location": "Mad River Valley (Waitsfield, VT, 05673)",
+          "name": "Green Mountain Stage Race",
+          "startDate": "2026-09-04",
+          "url": "https://www.bikereg.com/green-mountain-stage-race"
+        }
+      ]
+    },
+    "damaged": "e430417c355aacd0"
+  },
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hush Money Gravel Classic",
+      "markdown": "# Hush Money Gravel Classic\n\n- **Platform**: BikeReg\n- **Source**: https://www.bikereg.com/api/search?name=Hush%20Money\n\n### Hush Money Gravel Classic\n\n- **Event ID**: `77778`\n- **Event Date**: 2026-11-27\n- **Location**: 414 N Mary St, Lancaster, PA\n- **URL**: https://www.bikereg.com/hush-money\n\n| Category | Date | Start | Distance | Entry Fee |\n|---|---|---|---|---|\n| Both Distances - Open | 2026-11-27 | 10:00:00 | 55 miles | $25.00 |",
+      "links": [
+        "https://www.bikereg.com/hush-money"
+      ],
+      "records": [
+        {
+          "eventDate": "2026-11-27",
+          "eventId": "77778",
+          "eventName": "Hush Money Gravel Classic",
+          "location": "414 N Mary St, Lancaster, PA",
+          "url": "https://www.bikereg.com/hush-money"
+        }
+      ]
+    },
+    "damaged": "9686c48a32988064"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-events-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USA Cycling Events",
+      "markdown": "# USA Cycling Events\n\n- **Organization**: USA Cycling\n- **Platform**: Sport80 Inertia\n- **View**: `Public/EventLocator/FindEventsPage`\n- **Result Count**: 56\n- **Source**: https://usacycling.sport80.com/pub/e_locator/events/find\n\n## Events\n\n| Event | Date | Location |\n|---|---|---|\n| Sunshine State Criterium Series | Feb 22 2026 | Hypoluxo, Florida, 33462 |",
+      "links": [
+        "https://usacycling.sport80.com/pub/e_locator/events/view/15104"
+      ],
+      "records": [
+        {
+          "date": "Feb 22 2026",
+          "location": "Hypoluxo, Florida, 33462",
+          "name": "Sunshine State Criterium Series",
+          "url": "https://usacycling.sport80.com/pub/e_locator/events/view/15104"
+        }
+      ]
+    },
+    "damaged": "8879d34b2c713689"
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

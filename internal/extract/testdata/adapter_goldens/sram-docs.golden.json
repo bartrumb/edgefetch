@@ -1,0 +1,97 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RED AXS Crankset",
+      "markdown": "# RED AXS Crankset\n\n- **Breadcrumbs**: SRAM\n- **Models**: fc-red-d1\n\nTorque to 54 Nm.\n\n[Manual PDF](https://docs.sram.com/manuals/red-axs.pdf)\n\n## PDF Manuals\n\n- [https://docs.sram.com/manuals/red-axs.pdf](https://docs.sram.com/manuals/red-axs.pdf)",
+      "links": [
+        "https://docs.sram.com/manuals/red-axs.pdf"
+      ]
+    },
+    "damaged": "d845c9e85e7e5204"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "manual-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Transmission Manual",
+      "description": "Installation and torque values.",
+      "markdown": "# Lumo Transmission Manual\n\n- **Manual Type**: User Manual\n- **Models**: RD-LU-1, fc-lu-1\n\nInstallation and torque values.\n\n## Tools and Supplies\n\n- 5 mm hex wrench: Not included\n\n- Torque wrench\n\n## Installation\n\n### Rear Derailleur\n\nTighten the bolt to **35 N·m**.\n\n- Check the [chain length](https://docs.sram.com/en-US/publications/lumo2).\n\n### Crankset\n\nGrease the threads.",
+      "links": [
+        "https://docs.sram.com/en-US/publications/lumo2"
+      ]
+    },
+    "damaged": "7cf652e265d1602e"
+  },
+  {
+    "fixture": "manual-data.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "manual-data.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "manual-data.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "manual-data.json",
+    "case": "negative:empty-manual",
+    "ok": false
+  },
+  {
+    "fixture": "topic-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Chain",
+      "markdown": "# Lumo Chain\n\n- **Breadcrumbs**: SRAM › Chains\n- **Models**: rd-lu-1, CN-LU-1\n\n## Cut to length\n\nWrap the chain around the largest cog.\n\n[PDF](https://docs.sram.com/manuals/lumo-chain.pdf)\n\n## PDF Manuals\n\n- [https://docs.sram.com/manuals/lumo-chain.pdf](https://docs.sram.com/manuals/lumo-chain.pdf)",
+      "links": [
+        "https://docs.sram.com/manuals/lumo-chain.pdf"
+      ]
+    },
+    "damaged": "d7fc4df87115f991"
+  },
+  {
+    "fixture": "topic-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "topic-page.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "topic-page.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

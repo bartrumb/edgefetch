@@ -304,7 +304,7 @@ func (h *RouteHandler) crawlSeeds(ctx context.Context, job *liveJob, o crawlOpti
 	if o.sitemap == "only" {
 		payload["sitemap"] = "only"
 	}
-	out, _, _ := h.ExecuteMap(ctx, payload, hdr)
+	out, _, _ := h.executeMap(ctx, payload, hdr)
 	job.update(func(rec *AsyncJobRecord) { appendTrace(rec, out) })
 	var seeds []string
 	for _, raw := range stringSliceField(out["links"]) {

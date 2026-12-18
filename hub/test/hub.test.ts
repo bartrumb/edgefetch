@@ -11,6 +11,7 @@ import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { nodeProcessingEnabled, scrapeNeedsHub } from '../src/node-processing.ts';
 import { gzipSync } from 'node:zlib';
+import { readRouteSources } from './helpers/route-sources';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
@@ -12993,7 +12994,7 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
   assert.ok('crawl:fetch' in (authCodeFlow?.scopes as Record<string, unknown>));
 
   // 3. Anti-drift `/v1/*` route scanner across `hub/src/index.ts` -> 100% must exist in `spec.paths`!
-  const indexSrc = readFileSync(resolve(hubDir, 'src', 'index.ts'), 'utf8');
+  const indexSrc = readRouteSources(resolve(hubDir, 'src'));
   const specPaths = liveSpec.paths as Record<string, Record<string, unknown>>;
   const discoveredV1Routes = new Set<string>();
 

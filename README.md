@@ -54,7 +54,7 @@ with signed checksums.
 
 ```bash
 edgefetch scrape https://example.com                  # Markdown
-edgefetch scrape --json --query "channels" <url>      # JSON, with the passages that match
+edgefetch scrape --json --query="channels" <url>      # JSON, with the passages that match
 edgefetch doctor                                      # what works on this machine
 ```
 

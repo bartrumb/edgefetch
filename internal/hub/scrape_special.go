@@ -40,8 +40,8 @@ func (h *RouteHandler) workdayPostingAnswer(ctx context.Context, r scrapeRun, ta
 	asked := r.u
 	r.u = target
 	ans := h.atsAnswer(ctx, r)
-	if ans == nil || ans.status != http.StatusOK {
-		return nil
+	if ans == nil || (ans.status != http.StatusOK && ans.status != http.StatusForbidden) {
+		return nil // a refusal is final; anything else leaves the browser a chance
 	}
 	ans.body["url"], ans.body["finalUrl"] = asked, target
 	addRedirect(ans.body, asked, target)

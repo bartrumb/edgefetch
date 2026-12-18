@@ -388,6 +388,11 @@ func redactScrape(out map[string]any) {
 			out[k] = redactValue(v)
 		}
 	}
+	for _, k := range []string{"records", "structured", "product", "json", "jobPosting", "jobs"} {
+		if v, ok := out[k]; ok {
+			out[k] = extract.EncodeRecordURLs(v) // the mark that redaction leaves has brackets
+		}
+	}
 }
 
 // recountWords counts the words again once redaction has changed the text.

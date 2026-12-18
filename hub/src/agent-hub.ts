@@ -26,7 +26,7 @@
  */
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
-import { relayReplyError, RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
 import { isChallengeWireItem } from './twin-transport';
 import type { ArtifactSetSummary } from './artifact-set';
@@ -1396,9 +1396,13 @@ export class AgentHubEngine {
    * to `/agent/relay-reply`. Returns null when no node can take it, so the caller can process on the hub instead.
    * Delegates candidate ordering to Go `internal/fleet` (`fleet_plan` WASM op) and records Fleet job counters.
    */
-  async relayToNode(envelope: RelayRequestBody, opts: { timeoutMs?: number; needsBrowser?: boolean } = {}): Promise<NodeRelayResult | null> {
+  async relayToNode(envelope: RelayRequestBody, opts: RelayOptions & { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
     const eligible = this.activeSocketsBySite().filter(
-      ({ att }) => !att.replaced && nodeSupportsRelay(att.version) && (!opts.needsBrowser || att.capabilities?.includes('browser-v1')),
+      ({ att }) =>
+        !att.replaced &&
+        nodeSupportsRelay(att.version) &&
+        (!opts.needsBrowser || att.capabilities?.includes('browser-v1')) &&
+        (!opts.site || att.siteId === opts.site),
     );
     if (eligible.length === 0) return null;
     const bySite = new Map(eligible.map((e) => [e.att.siteId, e]));

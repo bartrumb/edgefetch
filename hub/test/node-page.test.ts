@@ -88,6 +88,19 @@ test('node page: a scrape into a collection is indexed from the whole page, unde
   });
 });
 
+test('node page: a request that names a node goes to that node only', async () => {
+  const seen: unknown[] = [];
+  const node: NodeRelayStub = {
+    relayToNode: async (envelope, opts) => {
+      seen.push(opts, JSON.parse(atob(envelope.bodyB64!)));
+      return null;
+    },
+  };
+  const ask = createAskNode({ NODE_PROCESSING: 'on' }, () => [node]);
+  assert.equal(await ask({ path: '/v1/map', payload: { url: URL_, site: ' Home ' }, userId: 'owner', selfHost: undefined, env: {} }), null);
+  assert.deepEqual(seen, [{ needsBrowser: false, site: 'home' }, { url: URL_ }]);
+});
+
 test('node page: changes compares with the version this caller saw last', async () => {
   await withHub(async (h) => {
     const formats = ['markdown', { type: 'changeTracking', tag: 'nightly' }];

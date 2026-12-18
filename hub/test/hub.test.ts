@@ -14057,6 +14057,7 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   sockets.push(plain);
   engine.registerAgent(plain, 'site-plain', 'amd64', { version: '2.9.4' });
   assert.equal(await engine.relayToNode(envelope, { needsBrowser: true }), null);
+  assert.equal(await engine.relayToNode(envelope, { site: 'site-other' }), null, 'a named node is the only one that may answer');
   assert.equal(lastRelay(plain), undefined);
   sockets.pop();
 
@@ -14109,7 +14110,7 @@ test('node processing: off unless NODE_PROCESSING=on; only owner-level requests 
   assert.equal(requestNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }), 'hub_only_field:collectionId');
   assert.equal(requestNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }), 'hub_only_field:allowedMcpTools');
   assert.equal(requestNeedsHub({ url: 'https://example.com/', visibility: 'private' }), null);
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', site: 'home' }), 'hub_only_field:site');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', site: 'home' }), null, 'the hub picks that node');
   assert.equal(requestNeedsHub({ url: 'https://example.com/', cookies: 'a=b' }), 'caller_cookies');
   // A node would ignore an option its Go hub does not have, so such a request stays here.
   assert.equal(requestNeedsHub({ url: 'https://example.com/', ocr: 'always' }), 'option:ocr');

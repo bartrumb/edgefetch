@@ -12,7 +12,7 @@
  */
 import { hasExplicitCallerApiKeys } from './api-keys';
 import { addHubPart, splitScrapePayload } from './node-page';
-import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { getActiveRequestTracer, type RequestTracer, setActiveSpanAttribute } from './otel';
 import {
   findCallerCookieRejection,
@@ -23,7 +23,7 @@ import {
 } from './storage';
 
 export interface NodeRelayStub {
-  relayToNode(envelope: RelayRequestBody, opts?: { needsBrowser?: boolean }): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
+  relayToNode(envelope: RelayRequestBody, opts?: RelayOptions): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
 }
 
 /** `NODE_PROCESSING=on` (also 1/true/yes) turns node processing on; anything else, or unset, keeps it off. */
@@ -32,8 +32,8 @@ export function nodeProcessingEnabled(env: { NODE_PROCESSING?: string }): boolea
   return raw === 'on' || raw === '1' || raw === 'true' || raw === 'yes';
 }
 
-/** Payload fields that need the Cloudflare hub itself (its MCP vault, D1 collections or choice of node). */
-const HUB_ONLY_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId', 'site'] as const;
+/** Payload fields that need the Cloudflare hub itself (its MCP vault or D1 collections). */
+const HUB_ONLY_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId'] as const;
 
 /** Scrape options and formats the Go hub does not have yet. Remove each one here when Go gains it. */
 const NOT_IN_GO_YET = ['ocr', 'parsers', 'waybackFallback', 'apiKeys', 'atsLiteBoard', 'allowPageKeyTwins', 'auth', 'llm'] as const;
@@ -145,7 +145,9 @@ export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url
     if (!split.ok) {
       return { status: split.status, via: 'hub', body: { ok: false, error: split.error, message: 'Invalid or unauthorized collectionId' } };
     }
-    const { forNode, part } = split;
+    const { site, ...forNode } = split.forNode; // the hub picks the node, so the node need not know its name
+    const { part } = split;
+    const onlySite = typeof site === 'string' ? site.trim().toLowerCase() : '';
     if ((isInteract ? interactNeedsHub(forNode) : requestNeedsHub(forNode)) !== null) return null;
     const tracer: RequestTracer | null = getActiveRequestTracer();
     const envelope = await buildRelayRequest(
@@ -159,7 +161,7 @@ export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url
     Object.assign(envelope, { userId, ...(callEnv.ARTIFACTS ? {} : { keepNothing: true }), ...(part ? { wantPage: true } : {}) });
     for (const shard of shardsFor(payload.url)) {
       const result = await shard
-        .relayToNode(envelope, { needsBrowser: isInteract || asksForBrowser(payload) })
+        .relayToNode(envelope, { needsBrowser: isInteract || asksForBrowser(payload), ...(onlySite ? { site: onlySite } : {}) })
         .catch(() => null);
       if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
       const res = relayReplyToResponse(result.reply);

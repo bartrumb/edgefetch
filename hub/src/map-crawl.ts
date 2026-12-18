@@ -7,7 +7,7 @@ import { configureAdapterDiagnostics } from './adapter-diagnostics';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { parseExactRetryAfterMs, routeFetchToNodes, type AgentDispatchResult } from './agent-hub';
-import type { AskNode } from './node-processing';
+import { type AskNode, createAskNode, type NodeRelayStub } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import {
   isSafePublicHostname,
@@ -3052,7 +3052,7 @@ export async function cancelCrawlJob(
 }
 
 /** The AgentHub Durable Object RPC surface a crawl Workflow needs (structural, so this module avoids importing `index.ts`). */
-interface CrawlHubStub {
+interface CrawlHubStub extends NodeRelayStub {
   dispatchFetch(rawCallBody: string, trace: Record<string, string>, preferredSite?: string): Promise<AgentDispatchResult>;
   waitForHostWindow(
     hosts: string[],
@@ -3073,6 +3073,7 @@ interface CrawlHubNamespace {
 export function buildCrawlWorkflowFetchExecutor(params: {
   agentHub?: CrawlHubNamespace;
   hubShards?: string;
+  nodeProcessing?: string;
 }): HubFetchExecutor {
   const agentHub = params.agentHub;
   if (!agentHub) {
@@ -3088,7 +3089,8 @@ export function buildCrawlWorkflowFetchExecutor(params: {
     .filter((x) => /^[a-z0-9_-]{1,32}$/i.test(x));
   if (shardNames.length === 0) shardNames.push('global');
   const shard = (name: string) => agentHub.get(agentHub.idFromName(name));
-  return async (target, body, site) => {
+  const askNode = createAskNode({ NODE_PROCESSING: params.nodeProcessing }, () => shardNames.map(shard));
+  const fetchOnNodes: HubFetchExecutor = async (target, body, site) => {
     const res = await routeFetchToNodes({
       ...(site ? { site } : {}),
       body,
@@ -3111,6 +3113,7 @@ export function buildCrawlWorkflowFetchExecutor(params: {
     });
     return { status: res.status, via: res.headers.get('x-crawler-via') ?? target, bodyText: await res.text() };
   };
+  return Object.assign(fetchOnNodes, { askNode });
 }
 
 export class CrawlWorkflow extends WorkflowEntrypoint<OptionalStorageBindings, CrawlWorkflowParams> {
@@ -3138,6 +3141,7 @@ export class CrawlWorkflow extends WorkflowEntrypoint<OptionalStorageBindings, C
           executeHubFetch: buildCrawlWorkflowFetchExecutor({
             agentHub: (this.env as { AGENT_HUB?: CrawlHubNamespace }).AGENT_HUB,
             hubShards: (this.env as { HUB_SHARDS?: string }).HUB_SHARDS,
+            nodeProcessing: (this.env as { NODE_PROCESSING?: string }).NODE_PROCESSING,
           }),
         });
         return out.status;

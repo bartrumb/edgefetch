@@ -24,6 +24,13 @@ export interface RelayRequestBody {
   wantPage?: boolean;
 }
 
+/** Which nodes may answer a relayed request. */
+export interface RelayOptions {
+  needsBrowser?: boolean;
+  /** Only this node. */
+  site?: string;
+}
+
 export interface RelayReplyBody {
   status: number;
   headers?: Record<string, string>;

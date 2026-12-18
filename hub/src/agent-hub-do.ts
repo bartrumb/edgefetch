@@ -72,7 +72,7 @@ import {
   type PendingMcpOAuthStateRow,
   type StoredMcpServerRow,
 } from './mcp-vault';
-import type { RelayReplyBody, RelayRequestBody } from './node-relay';
+import type { RelayOptions, RelayReplyBody, RelayRequestBody } from './node-relay';
 import {
   createSqliteNodeTokenStore,
   type NodeTokenLookup,
@@ -315,7 +315,7 @@ export class AgentHubDO extends DurableObject<Env> {
   }
 
   /** Node processing: forwards one hub API request to a connected node and returns its reply (null: no node). */
-  async relayToNode(envelope: RelayRequestBody, opts?: { needsBrowser?: boolean }): Promise<NodeRelayResult | null> {
+  async relayToNode(envelope: RelayRequestBody, opts?: RelayOptions): Promise<NodeRelayResult | null> {
     return await this.engine.relayToNode(envelope, opts);
   }
 

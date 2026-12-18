@@ -234,7 +234,8 @@ export async function deriveMarkdownDocument(params: {
       }
       markdown = cleaned.trim();
       if (!title && markdown) {
-        title = isPdfDoc
+        title =
+          isPdfDoc
           ? extractPdfTitle(markdown, baseUrl)
           : extractMarkdownLinksAndImages(markdown, baseUrl ?? 'https://example.com/', false).title;
       }

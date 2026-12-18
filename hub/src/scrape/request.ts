@@ -529,20 +529,22 @@ async function resolveOfficialKeyScope(
       visibility = 'private';
       isPrivateScrape = true;
     } else if (!officialApiKeyResult.ok && officialApiKeyResult.outcome === 'vault_error') {
-      return { reply: {
-        status: officialApiKeyResult.status,
-        via: 'hub',
-        body: {
-          ok: false,
-          success: false,
-          outcome: officialApiKeyResult.outcome,
-          error: officialApiKeyResult.error,
-          adapter: officialApiKeyResult.adapter,
-          provider: officialApiKeyResult.provider,
-          message: officialApiKeyResult.message,
-          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+      return {
+        reply: {
+          status: officialApiKeyResult.status,
+          via: 'hub',
+          body: {
+            ok: false,
+            success: false,
+            outcome: officialApiKeyResult.outcome,
+            error: officialApiKeyResult.error,
+            adapter: officialApiKeyResult.adapter,
+            provider: officialApiKeyResult.provider,
+            message: officialApiKeyResult.message,
+            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+          },
         },
-      } };
+      };
     } else if (
       !officialApiKeyResult.ok &&
       (isSameApiEndpointOriginAndPath(earlyRegistryTwin.fetchUrl, normalizedUrl) || earlyRegistryTwin.id === 'walmart')

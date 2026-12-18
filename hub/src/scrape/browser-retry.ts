@@ -54,7 +54,7 @@ export async function renderThinPage(
     !/JobPosting/i.test(page.rawBodyStr);
   const hasThinExternalIframe =
     !docs.isAuthoritativeAdapter && page.isHtmlBody && !docs.customShopifyDoc && countTextWords(page.extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(page.rawBodyStr).found;
-  // A challenge page never reaches this point (the WAF gate above answers it), but content-state knows more transient pages
+  // A challenge page never reaches this point (`classifyOkPageChallenge` catches it), but content-state knows more transient pages
   // (maintenance, "try again later"); a browser cannot help with those or with a closed posting.
   if (
     !docs.isAuthoritativeAdapter &&
@@ -185,7 +185,8 @@ export async function renderThinPage(
 export function distillCapturedJson(request: ScrapeRequest, page: FetchedPage, docs: PageDocuments): void {
   const { hasCustomContentScoping } = request;
   // Distill same-origin `200 OK` `application/json` XHR/Fetch payloads captured during browser rendering.
-  docs.cdpJsonDistilled = !hasCustomContentScoping && Array.isArray(page.item.capturedJson) && page.item.capturedJson.length > 0
+  docs.cdpJsonDistilled =
+    !hasCustomContentScoping && Array.isArray(page.item.capturedJson) && page.item.capturedJson.length > 0
       ? distillCapturedJsonResponses(page.item.capturedJson, page.finalUrl)
       : null;
 }

@@ -155,7 +155,8 @@ export {
   tryParseJsonPayloadForScrape,
 } from './scrape/text-formats';
 export { cleanPdfMarkdown, hasPdfMagicHeader } from './scrape/pdf';
-export { executeInteractCall, type InteractRequestPayload } from './scrape/interact';
+export { executeInteractCall } from './scrape/interact';
+export { type InteractRequestPayload } from './scrape/interact-request';
 
 /** Runs one scrape: every request goes through `scrapePage`, and every reply through `finishReply`. */
 export async function executeScrapeCall(params: ScrapeCallParams): Promise<ScrapeReply> {

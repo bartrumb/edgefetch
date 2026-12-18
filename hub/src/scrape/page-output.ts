@@ -112,11 +112,13 @@ export function assembleMarkdown(
     sourceCodeFormatted,
   } = textFormats;
   // Surface the key facts (pay, workplace, location) of a schema.org `JobPosting` at the top.
-  output.htmlJobPosting = !docs.isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody
+  output.htmlJobPosting =
+    !docs.isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody
       ? extractJobPostingJsonLd(page.rawBodyStr, page.finalUrl, page.extracted?.markdown ?? '')
       : null;
 
-  output.markdown = page.isOriginMarkdown
+  output.markdown =
+    page.isOriginMarkdown
     ? page.originMarkdownBody
     : docs.alternateMarkdownBody ||
       docs.customShopifyDoc?.markdown ||
@@ -164,7 +166,8 @@ export function assembleMarkdown(
   ) {
     const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(output.markdown.trim());
     const schemaHeader = missingSchemaHeaderMarkdown(docs.universalSchemaDoc.headerMarkdown, output.markdown);
-    output.markdown = topHeadingMatch
+    output.markdown =
+      topHeadingMatch
       ? [topHeadingMatch[1], schemaHeader, topHeadingMatch[2]].filter(Boolean).join('\n\n')
       : [docs.universalSchemaDoc.title ? `# ${docs.universalSchemaDoc.title}` : '', schemaHeader, output.markdown.trim()]
           .filter(Boolean)
@@ -174,12 +177,14 @@ export function assembleMarkdown(
     const jpHeader = formatJobPostingHeaderMarkdown(output.htmlJobPosting, output.markdown);
     if (jpHeader && !/\*\*Compensation\*\*:/.test(output.markdown.slice(0, 400))) {
       const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(output.markdown.trim());
-      output.markdown = topHeadingMatch
+      output.markdown =
+        topHeadingMatch
         ? `${topHeadingMatch[1]}\n\n${jpHeader}\n\n${topHeadingMatch[2]}`
         : `# ${output.htmlJobPosting.title}\n\n${jpHeader}\n\n${output.markdown}`;
     }
   }
-  output.text = page.isOriginMarkdown
+  output.text =
+    page.isOriginMarkdown
     ? page.originMarkdownBody
     : docs.alternateMarkdownBody ||
       docs.customShopifyDoc?.markdown ||
@@ -199,7 +204,8 @@ export function assembleMarkdown(
       '';
   output.via = page.fetchResUsed.via;
   output.pdfEngine = typeof page.item.pdfEngine === 'string' ? page.item.pdfEngine : undefined;
-  output.contentSource = page.isOriginMarkdown
+  output.contentSource =
+    page.isOriginMarkdown
     ? 'origin-markdown'
     : docs.ssrHydrated
       ? 'ssr-hydration'
@@ -442,7 +448,8 @@ export function shapeForReply(
   const { jsonRecordsFormatted } = textFormats;
   const { focusQuery, maxChars, stringFormats, includeImages } = request;
   // When `query` is combined with a JSON record array, rank the per-record chunks directly so fields never bleed across records.
-  output.focused = jsonRecordsFormatted && focusQuery
+  output.focused =
+    jsonRecordsFormatted && focusQuery
       ? (() => {
           const ranked = rankChunksInMemory(jsonRecordsFormatted.chunks, focusQuery, 5);
           if (ranked.length === 0) return { markdown: output.rawCleanMarkdown, chunks: [], queryFiltered: false };
@@ -471,7 +478,8 @@ export function shapeForReply(
     output.focused.queryFiltered ? output.focused.markdown.length : output.rawCleanMarkdown.length,
     earlyRecordsForBudget,
   );
-  output.shaped = output.focused.queryFiltered
+  output.shaped =
+    output.focused.queryFiltered
     ? finalizeScrapedMarkdown(output.focused.markdown, {
         isPdf: false,
         includeImages,
@@ -503,7 +511,8 @@ export function shapeForReply(
     output.text = boundedText.text;
     output.textBudgetCut = output.textBudgetCut || boundedText.cut;
   }
-  output.text = !stringFormats.has('text')
+  output.text =
+    !stringFormats.has('text')
     ? output.markdown
     : sanitizeScrapedTextOut(page.isOriginMarkdown || docs.hydratedFromJobPostingJsonLd ? output.markdown : output.text);
 }

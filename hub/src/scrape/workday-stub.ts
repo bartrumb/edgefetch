@@ -172,7 +172,7 @@ async function replyFromStubApi(
       }
     }
   } catch {
-    // Fall back to browser follow below if CXS stub resolution fails.
+    // Fall back to following the stub in a browser if CXS stub resolution fails.
   }
   return null;
 }

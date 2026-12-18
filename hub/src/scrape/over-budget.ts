@@ -248,7 +248,7 @@ export async function offloadOverBudgetPage(
         const nodeItem = nodeParsed.results?.[0];
         // Accept the node result only when it actually produced in-budget markdown. An empty or over-budget node
         // result (e.g. an unformattable >4 MiB sitemap, or origin markdown the node also could not fit) would
-        // otherwise discard the raw body and return an empty 200; keeping the raw body lets the edge fallback below
+        // otherwise discard the raw body and return an empty 200; keeping the raw body lets the edge fallback
         // cut+sanitize origin markdown or flag `edgeBudgetExceeded` with a warning.
         if (nodeItem && nodeResultSatisfiesRequest(offload, nodeItem)) {
           page.rawBodyStr = '';
@@ -266,7 +266,7 @@ export async function offloadOverBudgetPage(
         }
       }
     } catch {
-      // Fall through to clean over-budget warning + stored R2 artifact below when no Go node is reachable.
+      // Fall through to clean over-budget warning + stored R2 artifact when no Go node is reachable.
     }
   }
 }
@@ -281,9 +281,9 @@ export async function replyIfStillOverBudget(
   const { nodeOffloadMissingFormats } = offload;
   const { rawBase64Explicit } = plan;
   // Primary agent path: the first fetch itself went to a Go node, which extracted the over-budget page natively and
-  // omitted the raw body. Apply the same acceptance rules as the offload path above: an empty node result (e.g. an
+  // omitted the raw body. Apply the same acceptance rules as `offloadOverBudgetPage`: an empty node result (e.g. an
   // unformattable sitemap) or tag-scoped markdown the node did not confirm scoping for must not be returned as a
-  // normal success; return the flagged over-budget response instead. (`markdownOverBudget` is handled just below.)
+  // normal success; return the flagged over-budget response instead. (`markdownOverBudget` is handled after it.)
   if (page.item.extractedOnNode === true && page.item.markdownOverBudget !== true && !nodeResultSatisfiesRequest(offload, page.item)) {
     const rawToStore = page.rawBodyStr;
     page.rawBodyStr = '';

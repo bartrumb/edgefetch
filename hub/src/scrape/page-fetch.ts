@@ -172,7 +172,8 @@ export async function fetchPage(request: ScrapeRequest, plan: FetchPlan, fetchRe
   page.postFetchNow = params.now ?? Date.now();
   recordItemBypassOnSpan(request, page.item);
 
-  page.isPdfResponse = typeof page.item.pdfEngine === 'string' ||
+  page.isPdfResponse =
+    typeof page.item.pdfEngine === 'string' ||
     (typeof page.item.contentType === 'string' && page.item.contentType.toLowerCase().includes('application/pdf')) ||
     isLikelyPdfUrl(resolveValidatedFinalUrl(page.item.finalUrl, normalizedUrl, selfHost));
   return page;
@@ -185,7 +186,8 @@ export function readPageBody(request: ScrapeRequest, plan: FetchPlan, page: Fetc
     !page.isPdfResponse && !rawBase64Explicit && page.item.bodyEncoding === 'base64'
       ? decodeBase64TextWireBody(page.item.body, page.item.contentType)
       : null;
-  page.rawBodyStr = decodedBase64Text !== null
+  page.rawBodyStr =
+    decodedBase64Text !== null
       ? decodedBase64Text
       : typeof page.item.body === 'string' && page.item.bodyEncoding !== 'base64'
         ? page.item.body
@@ -220,14 +222,15 @@ export function detectOriginMarkdown(page: FetchedPage): void {
   // `MAX_HTML_SCAN_CHARS` (2 MiB) and `MAX_WASM_INPUT_BYTES` (4 MiB), sanitize the ENTIRE document first
   // and apply `MAX_HTML_SCAN_CHARS` afterwards via fence-safe `finalizeScrapedMarkdown` slicing.
   // When the over-budget body was extracted on a Go node, `rawBodyStr` is cleared and the node's (unsanitized,
-  // in-budget) Markdown is the origin-markdown body; it must still flow through the edge sanitizer below.
+  // in-budget) Markdown is the origin-markdown body; it must still flow through `sanitizeMarkdown`.
   page.originMarkdownBody = page.rawBodyStr || (page.isOriginMarkdown && page.item.extractedOnNode === true && typeof page.item.markdown === 'string' ? page.item.markdown : '');
   page.originMdCapTruncated = page.isOriginMarkdown && page.originMarkdownBody.length > MAX_HTML_SCAN_CHARS;
 }
 
 export function noteRenderer(plan: FetchPlan, page: FetchedPage): void {
   const { renderMode } = plan;
-  page.renderedViaOut = renderMode === 'always'
+  page.renderedViaOut =
+    renderMode === 'always'
       ? 'browser'
       : page.item.rendered === true && (!page.rawBodyStr || hasExecutableScriptTag(page.rawBodyStr) || hasExternalOrWidgetIframeLinear(page.rawBodyStr).found)
         ? 'browser-auto'

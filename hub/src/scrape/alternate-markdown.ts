@@ -94,7 +94,8 @@ async function fetchGitHubRawFile(
       ) {
         docs.alternateMarkdownUrl = ghBlobTarget.rawUrl;
         const cleanGhBody = redactPii ? redactPiiText(ghBody) : ghBody;
-        docs.alternateMarkdownBody = ghBlobTarget.isMarkdown
+        docs.alternateMarkdownBody =
+          ghBlobTarget.isMarkdown
           ? cleanGhBody
           : `# ${ghBlobTarget.repoSlug}/${ghBlobTarget.filePath}\n\n${makeSafeCodeFence(cleanGhBody, ghBlobTarget.fenceLang)}`;
       }
@@ -116,7 +117,8 @@ export async function findAlternateMarkdown(
     page.item.llms && typeof page.item.llms === 'object'
       ? (page.item.llms as { usedCompanionMd?: unknown; companionMdUrl?: unknown })
       : undefined;
-  docs.goCompanionMd = discoverLlmsTxt &&
+  docs.goCompanionMd =
+    discoverLlmsTxt &&
     !needsLiveHtml &&
     !hasCustomContentScoping &&
     renderMode !== 'always' &&

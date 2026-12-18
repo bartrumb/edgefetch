@@ -33,7 +33,8 @@ export function extractPage(request: ScrapeRequest, page: FetchedPage): void {
       ((typeof page.item.contentType === 'string' && page.item.contentType.toLowerCase().includes('html')) ||
         /^\s*<!doctype\s+html|^\s*<html|<(head|body|main|article)\b/i.test(page.rawBodyStr)),
   );
-  page.extracted = page.isHtmlBody
+  page.extracted =
+    page.isHtmlBody
     ? extractHtmlDocument(page.rawBodyStr, {
         baseUrl: page.finalUrl,
         onlyMainContent,
@@ -70,7 +71,8 @@ export function readYouTubeWatchPage(page: FetchedPage, docs: PageDocuments): vo
     docs.prelimUrlObj = null;
     docs.prelimHostLower = '';
   }
-  docs.ytWatchStaticMeta = page.isHtmlBody &&
+  docs.ytWatchStaticMeta =
+    page.isHtmlBody &&
     !page.isPdfResponse &&
     (docs.prelimHostLower === 'youtube.com' || docs.prelimHostLower === 'www.youtube.com' || docs.prelimHostLower === 'm.youtube.com') &&
     docs.prelimUrlObj?.pathname === '/watch' &&

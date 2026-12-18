@@ -67,16 +67,18 @@ export function extractStructuredFields(
   const { stringFormats, attributesSpec, jsonSchemaSpec } = request;
   const { resolvedTitle, resolvedDescription, resolvedLinks, resolvedImages } = about;
   const { jsonFormatted } = textFormats;
-  structured.sourceRecords = (docs.cmsTwinDoc?.records && docs.cmsTwinDoc.records.length > 0 ? docs.cmsTwinDoc.records : undefined) ??
+  structured.sourceRecords =
+    (docs.cmsTwinDoc?.records && docs.cmsTwinDoc.records.length > 0 ? docs.cmsTwinDoc.records : undefined) ??
     (docs.ssrHydrated?.records && docs.ssrHydrated.records.length > 0 ? docs.ssrHydrated.records : undefined) ??
     (docs.cdpJsonDistilled?.records && docs.cdpJsonDistilled.records.length > 0 ? docs.cdpJsonDistilled.records : undefined) ??
     (docs.universalSchemaDoc?.records && docs.universalSchemaDoc.records.length > 0 ? docs.universalSchemaDoc.records : undefined);
-  structured.sourceData = docs.cmsTwinDoc?.structured ??
+  structured.sourceData =
+    docs.cmsTwinDoc?.structured ??
     docs.ssrHydrated?.structured ??
     docs.cdpJsonDistilled?.structured ??
     docs.universalSchemaDoc?.structured;
 
-  // Same precedence as the response's `records` output below: custom-domain Shopify / adapter records first, so
+  // Same precedence as the response's `records` (`cleanStructuredFields`): custom-domain Shopify / adapter records first, so
   // `product` and `json` schema fields such as `sku` can be filled from them.
   const recordsForJson = [docs.customShopifyDoc?.records, page.extracted?.records, structured.sourceRecords].find(
     (r): r is NonNullable<typeof r> => Array.isArray(r) && r.length > 0,
@@ -104,7 +106,8 @@ export function extractStructuredFields(
   }
 
   structured.attributes = attributesSpec && page.isHtmlBody ? extractHtmlAttributesBySelectors(page.rawBodyStr, attributesSpec) : undefined;
-  structured.docForJson = jsonSchemaSpec
+  structured.docForJson =
+    jsonSchemaSpec
     ? {
         markdown: output.rawCleanMarkdown,
         text: output.text || output.rawCleanMarkdown,

@@ -36,7 +36,8 @@ export async function readSchemaOrg(
   } = request;
   const { htmlFragToMd } = plan;
   // Schema.org JSON-LD (`FAQPage`, `QAPage`, `DiscussionForumPosting`, `ItemList`, `Article`, `Event`, `SoftwareApplication`, `Dataset`)
-  docs.universalSchemaDoc = !docs.isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody && !page.isPdfResponse && !docs.customShopifyDoc
+  docs.universalSchemaDoc =
+    !docs.isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody && !page.isPdfResponse && !docs.customShopifyDoc
       ? extractUniversalSchemaOrg(page.rawBodyStr, page.finalUrl, htmlFragToMd)
       : null;
   if (detectOnlyJsonLdOnly && !docs.universalSchemaDoc?.markdown && page.isHtmlBody && !page.isPdfResponse) {
@@ -47,7 +48,8 @@ export async function readSchemaOrg(
     await deleteOptionsScrapeCacheIfNoCache(request);
     return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
   }
-  docs.rawSchemaOrgPiStrings = checkPromptInjection && page.isHtmlBody && /ld(?:\+|&#x2b;|&#43;)json/i.test(page.rawBodyStr)
+  docs.rawSchemaOrgPiStrings =
+    checkPromptInjection && page.isHtmlBody && /ld(?:\+|&#x2b;|&#43;)json/i.test(page.rawBodyStr)
       ? inspectRawSchemaOrgJsonLdLinear(page.rawBodyStr)
       : '';
   docs.initialExtractedWords = countTextWords(page.extracted?.markdown ?? '');

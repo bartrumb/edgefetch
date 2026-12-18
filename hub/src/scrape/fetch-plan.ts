@@ -103,11 +103,13 @@ async function resolveFetchMode(request: ScrapeRequest): Promise<StepOutcome<Fet
   if (typeof payload.collectionId === 'string' && payload.collectionId.trim()) {
     const resolvedColl = resolveUserCollectionId(payload.collectionId, userId, visibility);
     if (!resolvedColl.ok) {
-      return { reply: {
-        status: resolvedColl.status,
-        via: 'hub',
-        body: { ok: false, error: resolvedColl.error, message: 'Invalid or unauthorized collectionId' },
-      } };
+      return {
+        reply: {
+          status: resolvedColl.status,
+          via: 'hub',
+          body: { ok: false, error: resolvedColl.error, message: 'Invalid or unauthorized collectionId' },
+        },
+      };
     }
     scopedUserCollectionId = resolvedColl.scopedId;
   }
@@ -129,11 +131,13 @@ async function resolveFetchMode(request: ScrapeRequest): Promise<StepOutcome<Fet
       now,
     });
     if (!wikiQuota.allowed) {
-      return { reply: {
-        status: 429,
-        via: 'policy',
-        body: { ...wikiQuota.block },
-      } };
+      return {
+        reply: {
+          status: 429,
+          via: 'policy',
+          body: { ...wikiQuota.block },
+        },
+      };
     }
   }
 

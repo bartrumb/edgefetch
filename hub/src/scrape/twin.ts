@@ -95,20 +95,22 @@ async function resolveTwinApiKey(
   }
   if (isKeyAuthTwin && activeKeyRes && !activeKeyRes.ok) {
     if (activeKeyRes.outcome === 'vault_error') {
-      return { reply: {
-        status: activeKeyRes.status,
-        via: 'hub',
-        body: {
-          ok: false,
-          success: false,
-          outcome: activeKeyRes.outcome,
-          error: activeKeyRes.error,
-          adapter: activeKeyRes.adapter,
-          provider: activeKeyRes.provider,
-          message: activeKeyRes.message,
-          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+      return {
+        reply: {
+          status: activeKeyRes.status,
+          via: 'hub',
+          body: {
+            ok: false,
+            success: false,
+            outcome: activeKeyRes.outcome,
+            error: activeKeyRes.error,
+            adapter: activeKeyRes.adapter,
+            provider: activeKeyRes.provider,
+            message: activeKeyRes.message,
+            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+          },
         },
-      } };
+      };
     }
     if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart') {
       setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
@@ -370,7 +372,7 @@ async function fetchTwinThroughNode(
       answer.formatted = twinNodeDoc;
     } else if (answer.item && answer.item.outcome === 'ok' && answer.body.trim().length > 0 && redirectCheck.trusted) {
       // A document just under the twin's maxBytes can still overflow the WASM input ceiling once wrapped in the
-      // request (npm: zod's 4.18 MB packument). Treat that as no result, so fallbackFetchUrl below gets its turn
+      // request (npm: zod's 4.18 MB packument). Treat that as no result, so fallbackFetchUrl gets its turn
       // instead of the whole adapter failing as twin_exception.
       try {
         answer.formatted = registryTwin.formatTwin(answer.body, normalizedUrl, htmlFragToMd, wireItemHeaders(answer.item));
@@ -525,14 +527,15 @@ export async function replyFromRegistryTwin(
   const { atsSpec, renderMode, fetchBoundedTwin, htmlFragToMd } = plan;
   // Modular Site Extractor Registry 1-hop JSON / raw / patch twin upgrade (`npm`, `crates.io`, `huggingface.co`,
   // `gitlab.com`, `codeberg.org`, Discourse `/t/<slug>/<id>.json`, `lobste.rs`, Bluesky ATProto, Mastodon, `dev.to`, etc.).
-  // Skip when `atsSpec` already queried the ATS API above (or on Greenhouse `?error=true` closed-job redirects)
+  // Skip when `atsSpec` already queried the ATS API (or on Greenhouse `?error=true` closed-job redirects)
   // so non-existent boards and closed redirects never double-fetch the JSON endpoint.
   const isGreenhouseErrorRedirect = /\.greenhouse\.io\//i.test(normalizedUrl) && /[?&]error=true(?:&|#|$)/i.test(normalizedUrl);
   const registryTwinCandidate =
     callerRespectRobots && !detectOnlyJsonLdOnly && !atsSpec && !isGreenhouseErrorRedirect
       ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
       : null;
-  adapters.registryTwin = registryTwinCandidate && ((!needsDomForTwin && renderMode !== 'always') || registryTwinCandidate.id === 'walmart')
+  adapters.registryTwin =
+    registryTwinCandidate && ((!needsDomForTwin && renderMode !== 'always') || registryTwinCandidate.id === 'walmart')
       ? registryTwinCandidate
       : null;
   if (adapters.registryTwin) {
@@ -544,93 +547,93 @@ export async function replyFromRegistryTwin(
     const { keyMissing, activeKeyRes } = twinKey;
     const pageRefused = await isPageRefusedForKeyTwin(request, plan, adapters, registryTwin, isPageKeyTwin);
     if (!keyMissing && !pageRefused) {
-    // Why the registry twin did not produce the result, recorded on the span when the scrape falls back to generic.
-    let twinFallbackReason = '';
-    try {
-      const answer: TwinAnswer = {
-        via: 'hub:official-api',
-        item: undefined,
-        body: '',
-        formatted: null,
-        fetchUrl: registryTwin.fetchUrl,
-        accept: registryTwin.accept,
-        warnings: [],
-        isFinal: false,
-        untrustedSoft404: false,
-        dispatchStatus: 0,
-      };
-
-      if (isKeyAuthTwin && activeKeyRes?.ok) {
-        const keyedReply = await fetchKeyedTwin(request, plan, registryTwin, activeKeyRes.apiKey, answer);
-        if (keyedReply) return keyedReply;
-      } else if (
-        registryTwin.id === 'nostr-relays' &&
-        callCoreWasm<{ enabled?: boolean }>('nostr_prepare_nip01', { url: normalizedUrl, ...(selfHost ? { selfHost } : {}) }).enabled
-      ) {
-        await fetchNostrTwin(request, plan, adapters, registryTwin, answer);
-      } else {
-        const dispatchReply = await fetchTwinThroughNode(request, plan, adapters, registryTwin, answer);
-        if (dispatchReply) return dispatchReply;
-      }
-
-      await completeTwinAnswer(request, plan, registryTwin, answer);
-
-      if (
-        !answer.formatted &&
-        !adapters.reusedTwinFetchRes &&
-        isKeyAuthTwin &&
-        activeKeyRes?.ok &&
-        answer.item &&
-        answer.item.outcome === 'ok' &&
-        (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart')
-      ) {
-        adapters.reusedTwinFetchRes = {
-          status: 200,
-          via: answer.via,
-          bodyText: JSON.stringify({ results: [{ id: `twin-${registryTwin.id}`, ...answer.item }] }),
+      // Why the registry twin did not produce the result, recorded on the span when the scrape falls back to generic.
+      let twinFallbackReason = '';
+      try {
+        const answer: TwinAnswer = {
+          via: 'hub:official-api',
+          item: undefined,
+          body: '',
+          formatted: null,
+          fetchUrl: registryTwin.fetchUrl,
+          accept: registryTwin.accept,
+          warnings: [],
+          isFinal: false,
+          untrustedSoft404: false,
+          dispatchStatus: 0,
         };
-      }
 
-      if (answer.formatted && answer.item && answer.formatted.markdown.trim().length > 0) {
-        if (registryTwin.id === 'zendesk-hc') {
-          answer.formatted = await enrichZendeskArticleAttachments({
-            normalizedUrl,
-            twinFetchUrl: answer.fetchUrl,
-            formatted: answer.formatted,
-            fetchBoundedTwin,
-          });
-        } else if (registryTwin.id === 'docker-hub' && !answer.fetchUrl.includes('/tags')) {
-          answer.formatted = await enrichDockerHubTags({
-            normalizedUrl,
-            twinFetchUrl: answer.fetchUrl,
-            formatted: answer.formatted,
-            fetchBoundedTwin,
-            htmlToMd: htmlFragToMd,
-          });
+        if (isKeyAuthTwin && activeKeyRes?.ok) {
+          const keyedReply = await fetchKeyedTwin(request, plan, registryTwin, activeKeyRes.apiKey, answer);
+          if (keyedReply) return keyedReply;
+        } else if (
+          registryTwin.id === 'nostr-relays' &&
+          callCoreWasm<{ enabled?: boolean }>('nostr_prepare_nip01', { url: normalizedUrl, ...(selfHost ? { selfHost } : {}) }).enabled
+        ) {
+          await fetchNostrTwin(request, plan, adapters, registryTwin, answer);
+        } else {
+          const dispatchReply = await fetchTwinThroughNode(request, plan, adapters, registryTwin, answer);
+          if (dispatchReply) return dispatchReply;
         }
-        return await buildTwinReply(request, plan, registryTwin, answer, answer.formatted, answer.item);
+
+        await completeTwinAnswer(request, plan, registryTwin, answer);
+
+        if (
+          !answer.formatted &&
+          !adapters.reusedTwinFetchRes &&
+          isKeyAuthTwin &&
+          activeKeyRes?.ok &&
+          answer.item &&
+          answer.item.outcome === 'ok' &&
+          (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart')
+        ) {
+          adapters.reusedTwinFetchRes = {
+            status: 200,
+            via: answer.via,
+            bodyText: JSON.stringify({ results: [{ id: `twin-${registryTwin.id}`, ...answer.item }] }),
+          };
+        }
+
+        if (answer.formatted && answer.item && answer.formatted.markdown.trim().length > 0) {
+          if (registryTwin.id === 'zendesk-hc') {
+            answer.formatted = await enrichZendeskArticleAttachments({
+              normalizedUrl,
+              twinFetchUrl: answer.fetchUrl,
+              formatted: answer.formatted,
+              fetchBoundedTwin,
+            });
+          } else if (registryTwin.id === 'docker-hub' && !answer.fetchUrl.includes('/tags')) {
+            answer.formatted = await enrichDockerHubTags({
+              normalizedUrl,
+              twinFetchUrl: answer.fetchUrl,
+              formatted: answer.formatted,
+              fetchBoundedTwin,
+              htmlToMd: htmlFragToMd,
+            });
+          }
+          return await buildTwinReply(request, plan, registryTwin, answer, answer.formatted, answer.item);
+        }
+        if (!answer.formatted && answer.item && answer.untrustedSoft404) {
+          return await buildTwinSoft404Reply(request, registryTwin, answer, answer.item);
+        }
+        twinFallbackReason =
+          answer.dispatchStatus !== 0 && answer.dispatchStatus !== 200
+            ? `dispatch_http_${answer.dispatchStatus}`
+            : !answer.item
+              ? 'twin_no_result'
+              : answer.item.outcome !== 'ok'
+                ? `twin_${String(answer.item.outcome ?? 'error').replace(/[^a-z0-9_]/gi, '_').slice(0, 40)}`
+                : 'twin_unformatted';
+      } catch {
+        // Fall through cleanly to standard HTML fetch when twin endpoint is absent or fails.
+        twinFallbackReason = 'twin_exception';
       }
-      if (!answer.formatted && answer.item && answer.untrustedSoft404) {
-        return await buildTwinSoft404Reply(request, registryTwin, answer, answer.item);
+      if (twinFallbackReason) {
+        setActiveSpanAttribute('edgefetch.adapter_fallback', `${registryTwin.id}:${twinFallbackReason}`, activeTracer ?? undefined);
+        if (twinFallbackReason !== 'twin_unformatted' && twinFallbackReason !== 'twin_not_found') {
+          adapters.registryTwinFailure = twinFallbackReason;
+        }
       }
-      twinFallbackReason =
-        answer.dispatchStatus !== 0 && answer.dispatchStatus !== 200
-          ? `dispatch_http_${answer.dispatchStatus}`
-          : !answer.item
-            ? 'twin_no_result'
-            : answer.item.outcome !== 'ok'
-              ? `twin_${String(answer.item.outcome ?? 'error').replace(/[^a-z0-9_]/gi, '_').slice(0, 40)}`
-              : 'twin_unformatted';
-    } catch {
-      // Fall through cleanly to standard HTML fetch when twin endpoint is absent or fails.
-      twinFallbackReason = 'twin_exception';
-    }
-    if (twinFallbackReason) {
-      setActiveSpanAttribute('edgefetch.adapter_fallback', `${registryTwin.id}:${twinFallbackReason}`, activeTracer ?? undefined);
-      if (twinFallbackReason !== 'twin_unformatted' && twinFallbackReason !== 'twin_not_found') {
-        adapters.registryTwinFailure = twinFallbackReason;
-      }
-    }
     }
   }
   return null;

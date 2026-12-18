@@ -404,7 +404,8 @@ export async function storeScreenshot(
   stored: StoredArtifacts,
 ): Promise<void> {
   const { env, payload, userId, isPrivateScrape } = request;
-  stored.screenshotArtifactMeta = typeof page.item.screenshotBase64 === 'string' && page.item.screenshotBase64 && env.ARTIFACTS && payload.ephemeral !== true
+  stored.screenshotArtifactMeta =
+    typeof page.item.screenshotBase64 === 'string' && page.item.screenshotBase64 && env.ARTIFACTS && payload.ephemeral !== true
       ? await storeScreenshotArtifactIfEnabled({
           screenshotBase64: page.item.screenshotBase64,
           bucket: env.ARTIFACTS,

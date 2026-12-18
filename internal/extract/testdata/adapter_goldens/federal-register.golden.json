@@ -1,0 +1,86 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Non-Compete Clause Rule",
+      "description": "Final rule prohibiting non-compete clauses.",
+      "author": "Federal Trade Commission",
+      "publishedTime": "2024-05-07",
+      "markdown": "# Non-Compete Clause Rule\n\n- **Document Number**: `2024-09171`\n- **Type**: Rule\n- **Citation**: 89 FR 38342\n- **Agencies**: Federal Trade Commission\n- **Published**: 2024-05-07\n- **Effective On**: 2024-09-04\n- **CFR References**: 16 CFR Part 910\n- **PDF**: https://www.govinfo.gov/content/pkg/FR-2024-05-07/pdf/2024-09171.pdf\n\n## Abstract\n\nFinal rule prohibiting non-compete clauses.\n\n## CFR References\n\n| Title | Part | Chapter |\n| --- | --- | --- |\n| 16 | 910 | I |",
+      "links": [
+        "https://www.govinfo.gov/content/pkg/FR-2024-05-07/pdf/2024-09171.pdf",
+        "https://www.federalregister.gov/documents/2024/05/07/2024-09171/non-compete-clause-rule"
+      ]
+    },
+    "damaged": "cdd1463cfb3915de"
+  },
+  {
+    "fixture": "search-results.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Register: Documents matching 'electric bicycle'",
+      "markdown": "# Federal Register: Documents matching 'electric bicycle'\n\n- **Matching documents**: 588\n- **Next page**: https://www.federalregister.gov/api/v1/documents?conditions%5Bterm%5D=electric+bicycle\u0026format=json\u0026page=2\u0026per_page=3\n\n## Documents\n\n| Published | Type | Title | Agencies | Document |\n| --- | --- | --- | --- | --- |\n| 2026-09-01 | Proposed Rule | Bicycle Use in Park Areas | Interior Department, National Park Service | `2026-17902` |\n| 2026-08-12 | Rule | Powered Micromobility Devices | Interior Department, National Park Service | `2026-16388` |\n| 2026-11-25 | Notice | Written Determination: Bicycle Use at Kennesaw Mountain National Battlefield Park | Interior Department, National Park Service | `2026-23998` |",
+      "links": [
+        "https://www.federalregister.gov/documents/2026/09/01/2026-17902/bicycle-use-in-park-areas",
+        "https://www.federalregister.gov/documents/2026/08/12/2026-16388/powered-micromobility-devices",
+        "https://www.federalregister.gov/documents/2026/11/25/2026-23998/written-determination-bicycle-use-at-kennesaw-mountain-national-battlefield-park"
+      ],
+      "records": [
+        {
+          "agencies": "Interior Department, National Park Service",
+          "documentNumber": "2026-17902",
+          "publicationDate": "2026-09-01",
+          "source": "federal-register",
+          "title": "Bicycle Use in Park Areas",
+          "type": "Proposed Rule",
+          "url": "https://www.federalregister.gov/documents/2026/09/01/2026-17902/bicycle-use-in-park-areas"
+        },
+        {
+          "agencies": "Interior Department, National Park Service",
+          "documentNumber": "2026-16388",
+          "publicationDate": "2026-08-12",
+          "source": "federal-register",
+          "title": "Powered Micromobility Devices",
+          "type": "Rule",
+          "url": "https://www.federalregister.gov/documents/2026/08/12/2026-16388/powered-micromobility-devices"
+        },
+        {
+          "agencies": "Interior Department, National Park Service",
+          "documentNumber": "2026-23998",
+          "publicationDate": "2026-11-25",
+          "source": "federal-register",
+          "title": "Written Determination: Bicycle Use at Kennesaw Mountain National Battlefield Park",
+          "type": "Notice",
+          "url": "https://www.federalregister.gov/documents/2026/11/25/2026-23998/written-determination-bicycle-use-at-kennesaw-mountain-national-battlefield-park"
+        }
+      ],
+      "total": 588,
+      "returned": 3,
+      "truncated": true
+    },
+    "damaged": "6aac9617e5804308"
+  },
+  {
+    "fixture": "search-results.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "search-results.json",
+    "case": "negative:bad-request",
+    "ok": false
+  },
+  {
+    "fixture": "search-results.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "search-results.json",
+    "case": "negative:no-results",
+    "ok": false
+  }
+]

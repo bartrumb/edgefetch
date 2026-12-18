@@ -1,0 +1,22 @@
+[
+  {
+    "fixture": "decodevin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2003 HONDA Accord — VIN 1HGCM82633A004352",
+      "markdown": "# 2003 HONDA Accord — VIN 1HGCM82633A004352\n\n- **VIN**: `1HGCM82633A004352`\n- **Make**: HONDA\n- **Model**: Accord\n- **Model Year**: 2003\n- **Vehicle Type**: PASSENGER CAR\n- **Body Class**: Coupe\n- **Plant Country**: UNITED STATES (USA)\n- **Engine Cylinders**: 6\n- **Displacement (L)**: 2.998832712\n- **Fuel Type**: Gasoline\n- **Error Code**: `0`\n- **Error Text**: 0 - VIN decoded clean. Check Digit (9th position) is correct\n- **Message**: Results returned successfully. NOTE: Any missing decoded values should be interpreted as NHTSA does not have data on the specific variable. Missing value should NOT be interpreted as an indication that a feature or technology is unavailable for a vehicle."
+    },
+    "damaged": "ff3e6b72fb055080"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NHTSA Vehicle Recalls (5 found)",
+      "markdown": "# NHTSA Vehicle Recalls (5 found)\n\nResults returned successfully\n\n## Recalls\n\n| Campaign | Date | Component | Summary | Consequence | Remedy |\n| --- | --- | --- | --- | --- | --- |\n| `20V771000` | 10/12/2020 | ELECTRICAL SYSTEM:BODY CONTROL MODULE:SOFTWARE | Honda (American Honda Motor Co.) is recalling certain 2018-2020 Accord Sedan, Accord Hybrid, and 2019-2020 Insight vehicles. A software error may cause intermittent or continuous … | Various system malfunctions such as inoperative windshield wipers, defroster, rearview camera, or exterior lighting can increase the risk of a crash. | Honda will notify owners, and dealers will update the BCM software, free of charge. The recall is expected to begin February 22, 2021. Owners may contact Honda customer service at… |\n| `21V215000` | 25/03/2021 | FUEL SYSTEM, GASOLINE:DELIVERY:FUEL PUMP | Honda (American Honda Motor Co.) is recalling certain 2019-2020 Acura MDX, MDX Sport Hybrid, RDX, TLX, Honda Accord, Civic Hatchback, Insight, 2019 Acura ILX, Honda Accord Hybrid,… | Fuel pump failure can cause an engine stall while driving, increasing the risk of a crash. | Honda will notify owners, and dealers will replace the fuel pump assembly, free of charge. Owner letters were mailed May 18, 2021. Owners may contact Honda customer service at 1-8… |\n| `23V858000` | 19/12/2023 | FUEL SYSTEM, GASOLINE:DELIVERY:FUEL PUMP | Honda (American Honda Motor Co.) is recalling certain 2013-2023 Honda Accord, Civic Coupe, Civic Sedan, Civic Hatchback, Civic Type R, CR-V, HR-V, Ridgeline, Odyssey, Acura ILX, M… | Fuel pump failure can cause an engine stall while driving, increasing the risk of a crash. | Dealers will replace the fuel pump module, free of charge. Owner letters were mailed September 6, 2024. Owners may contact Honda customer service at 1-888-234-2138. Honda's number… |\n| `24V064000` | 01/02/2024 | AIR BAGS:SENSOR:OCCUPANT CLASSIFICATION:FRONT PASSENGER | Honda (American Honda Motor Co.) is recalling certain 2020-2022 Pilot, Accord, Civic sedan, HR-V, Odyssey, 2020 Civic coupe, Fit, 2021-2022 Civic hatchback, 2021 Civic Type R, Ins… | An air bag that deploys unintentionally during a crash can increase the risk of injury. | Dealers will replace the seat weight sensors, free of charge. Owner notification letters were mailed March 28, 2024. This is a phased recall. Owners may contact Honda customer ser… |\n| `26V332000` | 22/05/2026 | AIR BAGS:SENSOR:OCCUPANT CLASSIFICATION:FRONT PASSENGER | Honda (American Honda Motor Co.) is recalling certain 2018-2021, 2023 Acura TLX, 2019-2024 RDX, 2017-2020, 2022-2026 MDX, 2017-2021, 2023, 2025 Honda Ridgeline, 2017-2022 Pilot, 2… | Air bags that deploy unintentionally during a crash increase the risk of injury. | Dealers will replace the seat weight sensors, free of charge. Owner notification letters were mailed July 7, 2026. Owners may contact Honda's customer service at 1-888-234-2138. H… |"
+    },
+    "damaged": "bcf2dcd4f93d23a9"
+  }
+]

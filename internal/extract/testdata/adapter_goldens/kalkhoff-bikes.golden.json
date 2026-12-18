@@ -1,0 +1,16 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Kalkhoff E-Bikes: city",
+      "markdown": "# Kalkhoff E-Bikes: city\n\n- **Store**: `de_de`\n- **Bikes**: 14\n\n## Bikes\n\n| Model | Model no. | Drive system | Fork | Max. total weight | Rear carrier |\n| --- | --- | --- | --- | --- | --- |\n| [IMAGE 5+ ADVANCE BLX](https://www.kalkhoff-bikes.com/de_de/image-5-advance-blx) | K295v2025 | Bosch Performance Line PX Smart System, 36 V / 250 W / 90 Nm | SR Suntour Mobie34, 110x15 mm Steckachse (100 mm) | 180 kg | MIK HD Systemgepäckträger, Traglast 27kg |\n| [IMAGE 5+ ADVANCE](https://www.kalkhoff-bikes.com/de_de/image-5-advance) | K508v2025 | Bosch Performance Line PX Smart System, 36 V / 250 W / 90 Nm | SR Suntour Mobie34, 110x15 mm Steckachse (100 mm) | 180 kg | MIK HD Systemgepäckträger, Traglast 27kg |\n\n## Highlights\n- **IMAGE 5+ ADVANCE BLX**: Integriertes IoT-Modul mit Ortungsfunktion und digitalem Diebstahlschutz per Kalkhoff App; Aufrechte Sitzposition und breite Bereifung für maximalen Fahrkomfort; Hohe Zuladung mit bis zu 180 kg zulässigem Gesamtgewicht für Gepäck, Einkäufe oder Kindersitz; Vielseitiger MIK HD Systemgepäckträger, Frontgepäckträger-Anschraubpunkte und aufgeräumtes Cockpit mit integrierter Kabelführung\n- **IMAGE 5+ ADVANCE**: Aufrechte, bequeme Sitzposition und breite Bereifung für entspanntes und stabiles Fahrverhalten; Extra belastbar mit bis zu 180 kg zulässigem Gesamtgewicht für Gepäck, Einkäufe oder Kindersitz; Vielseitiger MIK HD Systemgepäckträger und Anschraubpunkte für Frontgepäckträger; Aufgeräumtes Cockpit dank eleganter, vollintegrierter Kabelführung",
+      "links": [
+        "https://www.kalkhoff-bikes.com/de_de/image-5-advance-blx",
+        "https://www.kalkhoff-bikes.com/de_de/image-5-advance"
+      ]
+    },
+    "damaged": "e7a59aa4c0b6d771"
+  }
+]

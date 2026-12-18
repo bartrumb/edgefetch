@@ -1,0 +1,19 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GHSA-jfh8-c2jp-5v3q — Apache Log4j2 JNDI RCE",
+      "description": "Apache Log4j2 JNDI RCE",
+      "publishedTime": "2021-12-10",
+      "markdown": "# GHSA-jfh8-c2jp-5v3q — Apache Log4j2 JNDI RCE\n\nApache Log4j2 JNDI RCE\n\n- **Advisory ID**: `GHSA-jfh8-c2jp-5v3q`\n- **Aliases**: `CVE-2021-44228`\n- **Severity**: `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H` (CVSS_V3)\n- **Published**: 2021-12-10\n- **OSV URL**: https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q\n\nImproper neutralization of input in Log4j2.\n\n## Affected Packages\n\n| Ecosystem | Package | Affected Count | Sample Versions | Fixed |\n| --- | --- | --- | --- | --- |\n| Maven | `org.apache.logging.log4j:log4j-core` | 1 | `2.14.1` | - |\n\n## References\n\n| Type | URL |\n| --- | --- |\n| ADVISORY | https://nvd.nist.gov/vuln/detail/CVE-2021-44228 |",
+      "links": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2021-44228",
+        "https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q",
+        "https://github.com/advisories/GHSA-jfh8-c2jp-5v3q"
+      ]
+    },
+    "damaged": "fc646d08f4db336c"
+  }
+]

@@ -1,0 +1,55 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "December Climate Potluck + Dance Party",
+      "description": "Bring a dish or drink to share for the community potluck.",
+      "author": "Berkeley Community Calendar",
+      "publishedTime": "2026-12-11T18:30:00.000-08:00",
+      "markdown": "# December Climate Potluck + Dance Party\n\n- **Type**: Event\n- **Start**: 2026-12-11T18:30:00.000-08:00\n- **End**: 2026-12-11T22:30:00.000-08:00\n- **Venue**: Berkeley, CA\n- **Address**: Berkeley, California, US\n- **Organizer**: Berkeley Community Calendar\n- **Status**: EventScheduled\n\nBring a dish or drink to share for the community potluck.",
+      "links": [
+        "https://luma.com/8jye50v0"
+      ],
+      "records": [
+        {
+          "address": "Berkeley, California, US",
+          "endDate": "2026-12-11T22:30:00.000-08:00",
+          "eventType": "Event",
+          "name": "December Climate Potluck + Dance Party",
+          "organizer": "Berkeley Community Calendar",
+          "source": "meetup-luma",
+          "startDate": "2026-12-11T18:30:00.000-08:00",
+          "status": "EventScheduled",
+          "url": "https://luma.com/8jye50v0",
+          "venue": "Berkeley, CA"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "cf9d4a5ed02c3526"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

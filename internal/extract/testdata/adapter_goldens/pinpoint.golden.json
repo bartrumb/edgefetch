@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "workwithus — Pinpoint Job Board (1 open roles)",
+      "markdown": "# workwithus — Pinpoint Job Board (1 open roles)\n\n| Role | Location | Workplace | Compensation |\n| --- | --- | --- | --- |\n| [Senior Product Designer](https://workwithus.pinpointhq.com/postings/591998) | London, UK | Remote | GBP 90000–110000 |",
+      "links": [
+        "https://workwithus.pinpointhq.com/postings/591998"
+      ]
+    },
+    "damaged": "0ae530cd5d760710"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-object-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  }
+]

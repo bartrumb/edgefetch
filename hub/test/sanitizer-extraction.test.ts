@@ -19,60 +19,59 @@ import metaSchemaSql from '../migrations/meta/0001_tracking.sql';
 import {
   enrichShopifyProductFromJson,
   enrichWooCommerceProductFromStoreApi,
-  extractShopifyProductHtml,
-  extractWooCommerceProductHtml,
   formatShopifyProductsFeedTwin,
   formatWcStoreApiListTwin,
+} from '../src/extractors/commerce-engine.ts';
+import {
+  extractShopifyProductHtml,
+  extractWooCommerceProductHtml,
   formatWcStoreApiProductTwin,
   normalizePublicCommerceImageUrl,
   normalizeShopifyProductRecord,
   normalizeWooCommerceProductRecord,
   sanitizeCommerceField,
   sanitizeCommerceTimestamp,
-} from '../src/extractors/commerce-engine.ts';
-import {
-  compileDeclarativeAdapter,
-  compileValidatedManifestSet,
-  getDeclarativeSiteAdapters,
-  type DeclarativeAdapterManifest,
-  parseDeclarativeManifest,
-} from '../src/extractors/declarative.ts';
+} from './support/extractors/commerce-engine.ts';
+import { getDeclarativeSiteAdapters, type DeclarativeAdapterManifest } from '../src/extractors/declarative.ts';
+import { compileDeclarativeAdapter, compileValidatedManifestSet, parseDeclarativeManifest } from './support/extractors/declarative.ts';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
 import { postExtractHtml } from './post-fetch-wasm';
 import { extractUniversalSchemaOrg, sanitizeSchemaHttpsUrl } from '../src/extractors/schema-org.ts';
-import { formatYamlFrontmatterCard, parseHtmlDoc } from '../src/extractors/utils.ts';
+import { formatYamlFrontmatterCard, parseHtmlDoc } from './support/extractors/utils.ts';
 import { resetWasmReactor } from '../src/wasm-bridge.ts';
 import { writeVerifiedArtifactToR2 } from '../src/ingest.ts';
 import {
   buildBlockedInfo,
   executeJobsCall,
   extractJobPostingJsonLd,
-  matchesAllowedCompanyOrDomain,
   MAX_JOBS_TOTAL_SCRAPES,
-  parseX402PaymentTerms,
   type StructuredJobRecord,
 } from '../src/jobs.ts';
+import { matchesAllowedCompanyOrDomain, parseX402PaymentTerms } from './support/jobs.ts';
 import { executeMapCall, matchesSafeCrawlPattern } from '../src/map-crawl.ts';
 import {
   fetchOverflowRobots,
   isRobotsAllowed,
   parseOverflowRobotsTxt,
 } from '../src/overflow.ts';
-import { compileLinearRegex, compileSafeUserRegex, compileSafeUserRegexUnion } from '../src/safe-input.ts';
+import { compileSafeUserRegex, compileSafeUserRegexUnion } from '../src/safe-input.ts';
+import { compileLinearRegex } from './support/safe-input.ts';
 import * as scrapeAdvancedExports from '../src/scrape-advanced.ts';
 import * as scrapeAdvancedModule from '../src/scrape-advanced.ts';
 import {
   detectPromptInjection,
   escapeResidualLtPreservingSafeCodeSpansLinear,
   extractStructuredProduct,
-  isAsciiSpaceOrTabOnly,
-  isDisallowedMarkdownLinkDestination,
   neutralizeAllUnsafeMarkdownLinksLinear,
   sanitizeFullMarkdownDocumentForArtifact,
-  stripMarkdownTableDividerLinesLinear,
-  trimAsciiWhitespaceLinear,
   trimTrailingAsciiWhitespaceLinear,
 } from '../src/scrape-advanced.ts';
+import {
+  isAsciiSpaceOrTabOnly,
+  isDisallowedMarkdownLinkDestination,
+  stripMarkdownTableDividerLinesLinear,
+  trimAsciiWhitespaceLinear,
+} from './support/scrape-advanced.ts';
 import * as scrapeModule from '../src/scrape.ts';
 import {
   decodeMarkdownEntities,
@@ -82,15 +81,15 @@ import {
   finalizeScrapedMarkdown,
   formatFeedXmlToMarkdown,
   formatInertiaPagePropsToMarkdown,
-  recognizeAndHardenMarkdownFences,
   redactPiiText,
   sanitizeInlineHtmlInMarkdown,
   sanitizeMarkdownPageSlice,
   sanitizeScrapedMetadataField,
   SCRAPE_PIPELINE_VERSION,
   sliceMarkdownWithOffsetAndMaxChars,
-  splitMarkdownByCodeFences,
 } from '../src/scrape.ts';
+import { recognizeAndHardenMarkdownFences } from './support/scrape-advanced.ts';
+import { splitMarkdownByCodeFences } from './support/scrape.ts';
 import { executeExtractCall } from '../src/search-index.ts';
 import {
   primeSanitizedMarkdownCache,

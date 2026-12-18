@@ -43,8 +43,6 @@ import { type ApiKeyVaultStore } from './api-keys';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export const MAX_REMOTE_MCP_RESPONSE_BYTES = 4 * 1024 * 1024;
-export const MAX_MCP_CONTENT_BLOCKS = 64;
-export const MAX_MCP_BLOCK_TEXT_CHARS = 64 * 1024;
 export const MAX_MCP_TOOL_SCHEMA_BYTES = 16 * 1024;
 /** Absolute raw tools/list pre-check ceiling; Go applies the per-origin limit (16 KiB except first-party presets). */
 const MAX_FIRST_PARTY_MCP_TOOL_SCHEMA_BYTES = 128 * 1024;
@@ -54,7 +52,6 @@ export const MAX_STRUCTURED_SANITIZE_DEPTH = 12;
 export const MAX_STRUCTURED_CONTAINER_ENTRIES = 256;
 export const MAX_STRUCTURED_NODE_BUDGET = 2_048;
 export const MAX_STRUCTURED_STRING_CHARS = 16 * 1024;
-export const MAX_MCP_RPC_ERROR_DATA_BYTES = 4 * 1024;
 
 const MAX_OAUTH_REFRESH_BYTES = 256 * 1024;
 const OAUTH_REFRESH_TIMEOUT_MS = 15_000;
@@ -258,11 +255,6 @@ function setFederatedCachedResult(
   });
 }
 
-export function neutralizeUntrustedMcpBoundaryTags(input: string): string {
-  if (!input || !/untrusted_/i.test(input)) return input;
-  return callCoreWasm<{ out: string }>('mcp_fed_neutralize_boundary_tags', { input }).out;
-}
-
 export function formatFenceSafeUntrustedMcpEnvelope(params: {
   tag?: 'untrusted_mcp_output' | 'untrusted_mcp_tool_output';
   attributes?: Record<string, string | undefined>;
@@ -300,98 +292,6 @@ export interface SanitizedTextResult {
 export function sanitizeRemoteMcpText(raw: string, maxChars = MAX_REMOTE_MCP_RESPONSE_BYTES): SanitizedTextResult {
   if (!raw) return { text: '', detected: false, scrubbed: false, triggers: [] };
   return callCoreWasmRaw<SanitizedTextResult>('mcp_fed_sanitize_remote_text', { maxChars }, raw);
-}
-
-/**
- * Early-aborting O(maxBytes) JSON serializer + Go WASM size estimator with cycle detection.
- */
-export function measureJsonSizeCapped(rawValue: unknown, maxBytes: number): number {
-  let acc = 0;
-  const seen = new WeakSet<object>();
-  const chunks: string[] = [];
-
-  const emit = (node: unknown): void => {
-    if (acc > maxBytes) return;
-    if (node === null || node === undefined) {
-      acc += 4;
-      chunks.push('null');
-      return;
-    }
-    const t = typeof node;
-    if (t === 'boolean') {
-      const s = (node as boolean) ? 'true' : 'false';
-      acc += s.length;
-      chunks.push(s);
-      return;
-    }
-    if (t === 'number') {
-      const s = Number.isFinite(node as number) ? String(node) : 'null';
-      acc += String(node).length;
-      chunks.push(s);
-      return;
-    }
-    if (t === 'bigint') {
-      const s = String(node);
-      acc += s.length;
-      chunks.push(JSON.stringify({ '\u0000ef_bigint': s }));
-      return;
-    }
-    if (t === 'string') {
-      acc += (node as string).length + 2;
-      if (acc > maxBytes) return;
-      chunks.push(JSON.stringify(node));
-      return;
-    }
-    if (t !== 'object') {
-      acc += 4;
-      chunks.push('null');
-      return;
-    }
-    const obj = node as object;
-    if (seen.has(obj)) {
-      acc = maxBytes + 1;
-      return;
-    }
-    seen.add(obj);
-    try {
-      if (Array.isArray(obj)) {
-        acc += 2;
-        chunks.push('[');
-        for (let i = 0; i < obj.length; i++) {
-          if (i > 0) {
-            acc += 1;
-            chunks.push(',');
-          }
-          emit(obj[i]);
-          if (acc > maxBytes) return;
-        }
-        chunks.push(']');
-        return;
-      }
-      acc += 2;
-      chunks.push('{');
-      let first = true;
-      for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
-        if (!first) {
-          acc += 1;
-          chunks.push(',');
-        }
-        first = false;
-        acc += k.length + 3;
-        if (acc > maxBytes) return;
-        chunks.push(JSON.stringify(k), ':');
-        emit(v);
-        if (acc > maxBytes) return;
-      }
-      chunks.push('}');
-    } finally {
-      seen.delete(obj);
-    }
-  };
-
-  emit(rawValue);
-  if (acc > maxBytes) return acc;
-  return callCoreWasmRaw<{ size: number }>('mcp_fed_measure_json_size', { maxBytes }, chunks.join('')).size;
 }
 
 export interface SanitizedConnectorTextResult {

@@ -9,15 +9,26 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   one you probably meant, and `edgefetch` with no arguments or settings shows the help. These used to end in a JSON error
   about server security. When a site refuses a page, the message now says why and what to try.
   Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
+- **`edgefetch init --dry-run` shows only the entry it would add.** It used to print the whole settings file of each
+  client, including the keys of other servers.
+- **Plain output starts with the page title** when the page has no main heading of its own.
 
 ### Fixed
 - **Pages start with their own content.** The logo link, breadcrumb and version menu that many sites print above the
   heading are dropped, Hacker News lists no longer include the menu bar, and a blog post keeps its own title where the
   site's name is also a top-level heading. The command line and the self-hosted hub keep the title of pages that a site
   serves as Markdown, as the Cloudflare hub already did.
+- **`edgefetch crawl` reads more than ten pages of a level.** It dropped the others without a word, so `--limit=50` rarely
+  reached 50. `crawl` and `map` now exit with 1 when they could read nothing, `init` names the clients it knows when
+  `--agent` is wrong, and `serve` and `desktop` use `EDGEFETCH_USER_AGENT`.
+- **`DO_NOT_TRACK=1` also stops the release check on the admin page**, on both hubs.
+- **The Render blueprint works under any service name.** It had a fixed public address, which broke sign-in.
 - **PDFs are readable without poppler.** A built-in reader now decodes the fonts, character maps and glyph positions of a
   PDF. Before, most papers came back as a few words run together or as an error. `pdftotext` is still used where it is
   installed.
+- **A long PDF says when it was cut.** Reading stops after 60 pages by default, and the text used to end there without a
+  word. It now ends with a note, and `edgefetch scrape --max-pages` reads up to 500 pages. Joined letters such as "ﬁ" are
+  written out, so that searches find the words.
 - **`fetch_url` and `fetch_batch` show the market currency and language again.** Nodes have reported the currency a
   Shopify store priced a response in (`x-edgefetch-cart-currency`) and `content-language` since 2.9.2, but the hub
   dropped both from the headers it returned. A test now keeps the hub's header list equal to the nodes'.

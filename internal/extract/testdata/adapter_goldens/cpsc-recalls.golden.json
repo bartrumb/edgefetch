@@ -1,0 +1,47 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acme Helmet Recall (Recall #24123)",
+      "description": "Chin strap can fail during impact.",
+      "publishedTime": "2024-03-14",
+      "markdown": "# Acme Helmet Recall (Recall #24123)\n\n- **Recall Number**: `24123`\n- **Recall Date**: 2024-03-14\n- **Hazards**: Impact injury hazard\n- **Remedies**: Full refund\n- **CPSC URL**: https://www.cpsc.gov/Recalls/2024/Acme-Helmet\n\n## Description\n\nChin strap can fail during impact.\n\n## Products\n\n| Name | Model | Units | Type |\n| --- | --- | --- | --- |\n| Bike Helmet | `H-1` | 5,000 | Sports |",
+      "links": [
+        "https://www.cpsc.gov/Recalls/2024/Acme-Helmet"
+      ],
+      "records": [
+        {
+          "hazards": "Impact injury hazard",
+          "recallDate": "2024-03-14",
+          "recallNumber": "24123",
+          "remedies": "Full refund",
+          "title": "Acme Helmet Recall",
+          "url": "https://www.cpsc.gov/Recalls/2024/Acme-Helmet"
+        }
+      ]
+    },
+    "damaged": "5d9d26b90e139fab"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-recall-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -113,8 +113,6 @@ export function isSsrfBlockedError(outcome: unknown, problem: unknown, blockedRe
   );
 }
 
-
-
 function isUnreservedAsciiByte(b: number): boolean {
   return (
     (b >= 0x41 && b <= 0x5a) || // A-Z
@@ -185,7 +183,7 @@ export function canonicalProductToken(raw: string): string {
 
 const MAX_ROBOTS_MATCH_SCAN_BYTES = 4 * 1024 * 1024; // 4 MiB complexity ceiling matching `politeness.go`
 
-function matchRobotsPatternWithWork(rawPattern: string, target: string): { matched: boolean; work: number } {
+export function matchRobotsPatternWithWork(rawPattern: string, target: string): { matched: boolean; work: number } {
   const anchoredEnd = rawPattern.endsWith('$');
   let pattern = anchoredEnd ? rawPattern.slice(0, -1) : rawPattern;
   if (pattern.includes('**')) {
@@ -236,11 +234,6 @@ function matchRobotsPatternWithWork(rawPattern: string, target: string): { match
     remLit -= part.length;
   }
   return { matched: true, work };
-}
-
-/** Iterative O(P*T) wildcard matcher (`*` and trailing `$`) with zero ReDoS surface. */
-export function matchRobotsPattern(rawPattern: string, target: string): boolean {
-  return matchRobotsPatternWithWork(rawPattern, target).matched;
 }
 
 function trimAsciiSpaceTab(s: string): string {
@@ -813,62 +806,6 @@ export function resolveValidatedFinalUrl(rawFinal: unknown, fallbackUrl: string,
   return check.ok ? check.normalized : fallbackUrl;
 }
 
-/** Validates all target URLs inside a serialized Hub fetch call payload before dispatching to any node. */
-export function validateCallTargetUrls(
-  rawBody: string,
-  selfHost?: string,
-): { ok: true } | { ok: false; error: 'invalid_url'; message: string } {
-  let parsed: {
-    requests?: Array<{
-      url?: unknown;
-      sessionId?: unknown;
-      actions?: Array<{ type?: unknown; url?: unknown }>;
-      interact?: {
-        sessionId?: unknown;
-        actions?: Array<{ type?: unknown; url?: unknown }>;
-      };
-    }>;
-  };
-  try {
-    parsed = JSON.parse(rawBody) as typeof parsed;
-  } catch {
-    return { ok: true }; // downstream handles malformed JSON
-  }
-  const reqs = Array.isArray(parsed.requests) ? parsed.requests : [];
-  for (let i = 0; i < reqs.length; i++) {
-    const req = reqs[i];
-    if (!req || typeof req !== 'object') continue;
-    const rawUrl = req.url;
-    const resumeSessionId =
-      (typeof req.sessionId === 'string' && req.sessionId.trim()) ||
-      (req.interact && typeof req.interact === 'object' && typeof req.interact.sessionId === 'string' && req.interact.sessionId.trim()) ||
-      '';
-    const hasSessionResume = resumeSessionId.length > 0;
-    if ((rawUrl === undefined || (typeof rawUrl === 'string' && rawUrl.trim() === '')) && hasSessionResume) {
-      // Allowed for `interact` session resume / close turns where `url` is omitted.
-    } else if (rawUrl !== undefined) {
-      const check = validatePublicHttpsTargetUrl(rawUrl, selfHost);
-      if (!check.ok) {
-        return { ok: false, error: 'invalid_url', message: `request ${i}: ${check.message}` };
-      }
-    }
-    const allActions = [
-      ...(Array.isArray(req.actions) ? req.actions : []),
-      ...(req.interact && typeof req.interact === 'object' && Array.isArray(req.interact.actions) ? req.interact.actions : []),
-    ];
-    for (let j = 0; j < allActions.length; j++) {
-      const act = allActions[j];
-      if (act && typeof act === 'object' && String(act.type ?? '').toLowerCase() === 'navigate') {
-        const navCheck = validatePublicHttpsTargetUrl(act.url, selfHost);
-        if (!navCheck.ok) {
-          return { ok: false, error: 'invalid_url', message: `request ${i} action ${j}: ${navCheck.message}` };
-        }
-      }
-    }
-  }
-  return { ok: true };
-}
-
 export function isDisallowedOverflowUrl(u: URL, canonicalSelf: string): boolean {
   return (
     u.protocol !== 'https:' ||
@@ -877,7 +814,6 @@ export function isDisallowedOverflowUrl(u: URL, canonicalSelf: string): boolean 
     !isSafePublicHostname(u.hostname, canonicalSelf)
   );
 }
-
 
 function bytesToBase64(bytes: Uint8Array): string {
   const chunkSize = 0x8000;
@@ -994,7 +930,6 @@ export function decodeBase64TextWireBody(base64Body: unknown, contentType?: unkn
   }
 }
 
-
 export function encodeBodyForWire(
   bytes: Uint8Array,
   contentType?: string,
@@ -1095,22 +1030,6 @@ export function recordProcessHostFetch(host: string, atMs: number): void {
   }
   processHostLastFetchAt.set(host, atMs);
 }
-
-
-
-
-
-
-export function isPrintableAsciiHeaderValue(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  if (!value.trim()) return false;
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code < 0x20 || code > 0x7e) return false;
-  }
-  return true;
-}
-
 
 export async function fetchOverflowRobots(
   origin: string,

@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "rippling — Rippling Job Board (1 open roles)",
+      "markdown": "# rippling — Rippling Job Board (1 open roles)\n\n| Role | Department | Locations |\n| --- | --- | --- |\n| [Account Executive, Accountant Channel (East Coast)](https://ats.rippling.com/rippling/jobs/96601a74-e7b6-469d-8c69-6fdfd1c83bc0) | Sales | MD; NY |",
+      "links": [
+        "https://ats.rippling.com/rippling/jobs/96601a74-e7b6-469d-8c69-6fdfd1c83bc0"
+      ]
+    },
+    "damaged": "db14a60b4a40dcc3"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-html-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  }
+]

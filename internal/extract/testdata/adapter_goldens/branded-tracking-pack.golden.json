@@ -1,0 +1,60 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ASICS Order Tracking",
+      "markdown": "# ASICS Order Tracking\n\n- **Tracking Platform**: Narvar\n- **Retailer**: ASICS\n- **Tracking Number**: `9400111899223344556677`\n- **Carrier**: USPS\n- **Status**: In Transit\n\n## Checkpoints\n\n- 2026-11-27 Newark, NJ Departed USPS Regional Facility",
+      "records": [
+        {
+          "location": "Newark, NJ",
+          "message": "Departed USPS Regional Facility",
+          "time": "2026-11-27",
+          "type": "checkpoint"
+        }
+      ]
+    },
+    "damaged": "97c0bcd0b0478379"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:route-empty-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "parcelpanel-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Track your order",
+      "markdown": "# Track your order\n\n- **Tracking Platform**: ParcelPanel\n- **Tracking Number**: `LL204419`\n- **Carrier**: PostNL\n- **Status**: In transit\n\n## Checkpoints\n\n- 27 Nov 19:45 Left the sorting center\n- 26 Nov 12:00 Parcel received",
+      "records": [
+        {
+          "message": "27 Nov 19:45 Left the sorting center",
+          "type": "checkpoint"
+        },
+        {
+          "message": "26 Nov 12:00 Parcel received",
+          "type": "checkpoint"
+        }
+      ]
+    },
+    "damaged": "cff250d3e44ce47f"
+  }
+]

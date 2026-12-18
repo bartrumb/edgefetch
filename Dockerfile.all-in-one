@@ -1,5 +1,5 @@
 # All-in-One Self-Hosted EdgeFetch Container (Fly.io, Railway, Render, Coolify, or standalone Docker).
-# Packages the full Go-First Self-Hosted Hub (`edgefetch --mode=hub`: `/admin`, OAuth 2.1, 17-tool `/mcp`, pure-Go BM25,
+# Packages the full Go-First Self-Hosted Hub (`edgefetch --mode=hub`: `/admin`, OAuth 2.1, `/mcp`, pure-Go BM25,
 # `/data/hub` artifacts, OTLP) together with a local Go `edgefetch --mode=agent` worker + Headless Chromium + Poppler PDF
 # — zero Node.js, zero Postgres, zero Redis!
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go-build

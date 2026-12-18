@@ -1,0 +1,14 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "library/alpine (Docker Hub)",
+      "description": "A minimal Docker image based on Alpine Linux",
+      "publishedTime": "2026-02-01",
+      "markdown": "# library/alpine (Docker Hub)\n\nA minimal Docker image based on Alpine Linux\n\n- **Pull Command**: `docker pull alpine`\n- **Pulls**: 10,000,000\n- **Stars**: 11,000\n- **Status**: Active\n- **Last Updated**: 2026-02-01\n\n## Alpine Linux\n\nOnly 5 MB."
+    },
+    "damaged": "c4813268262bad70"
+  }
+]

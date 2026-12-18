@@ -1,0 +1,18 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The state of OA: a large-scale analysis of the prevalence and impact of Open Access articles",
+      "description": "Despite growing interest in Open Access (OA) to scholarly literature, there is an unmet need for large-scale, up-to-date, and reproducible studies assessing the prevalence and characteristics of OA. We address this need using oaDOI, an open online service that",
+      "author": "Author One, Author Two, Author Three, Author Four",
+      "publishedTime": "2018-02-13",
+      "markdown": "# The state of OA: a large-scale analysis of the prevalence and impact of Open Access articles\n\n- **OpenAlex ID**: `W2741809807`\n- **Authors**: Author One, Author Two, Author Three, Author Four, Author Five, Author Six, Author Seven, Author Eight, Author Nine\n- **Published**: 2018-02-13\n- **Citations**: 1,788\n- **DOI**: https://doi.org/10.7717/peerj.4375\n- **Open Access PDF**: https://doi.org/10.7717/peerj.4375\n\n## Abstract\n\nDespite growing interest in Open Access (OA) to scholarly literature, there is an unmet need for large-scale, up-to-date, and reproducible studies assessing the prevalence and characteristics of OA. We address this need using oaDOI, an open online service that determines OA status for 67 million articles. We use three samples, each of 100,000 articles, to investigate OA in three populations: (1) all journal articles assigned a Crossref DOI, (2) recent journal articles indexed in Web of Science, and (3) articles viewed by users of Unpaywall, an open-source browser extension that lets users find OA articles using oaDOI. We estimate that at least 28% of the scholarly literature is OA (19M in total) and that this proportion is growing, driven particularly by growth in Gold and Hybrid. The most recent year analyzed (2015) also has the highest percentage of OA (45%). Because of this growth, and the fact that readers disproportionately access newer articles, we find that Unpaywall users encounter OA quite frequently: 47% of articles they view are OA. Notably, the most common mechanism for OA is not Gold, Green, or Hybrid OA, but rather an under-discussed category we dub Bronze: articles made free-to-read on the publisher website, without an explicit Open license. We also examine the citation impact of OA articles, corroborating the so-called open-access citation advantage: accounting for age and discipline, OA articles receive 18% more citations than average, an effect driven primarily by Green and Hybrid OA. We encourage further research using the free oaDOI service, as a way to inform OA policy and practice.",
+      "links": [
+        "https://doi.org/10.7717/peerj.4375"
+      ]
+    },
+    "damaged": "f924b639141d1624"
+  }
+]

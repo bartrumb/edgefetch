@@ -2,20 +2,20 @@ import assert from 'node:assert/strict';
 import { PERF_SCALE } from './perf-budget';
 import test from 'node:test';
 import { discoverWordPressRestTwinUrlLinear, resolveGatsbyPageDataTwinUrl } from '../src/extractors/cms-twins';
+import { distillCapturedJsonResponses, recoverSsrHydrationContent } from '../src/extractors/framework-hydration';
 import {
   dereferenceNuxtDevaluePayload,
-  distillCapturedJsonResponses,
   distillStructuredRecordsFromJsonTree,
   extractNextRscFlightLinear,
-  recoverSsrHydrationContent,
-} from '../src/extractors/framework-hydration';
+} from './support/extractors/framework-hydration.ts';
 import { extractUniversalSchemaOrg, inspectRawSchemaOrgJsonLdLinear } from '../src/extractors/schema-org';
-import { hasRawOrEncodedUnicodeTagLinear } from '../src/extractors/utils';
+import { hasRawOrEncodedUnicodeTagLinear } from './support/extractors/utils.ts';
 import { queryHostGapRadar } from '../src/gap-radar';
 import hubWorker from './helpers/worker-with-node';
 import { executeCatalogCall, resetCatalogStateForTests } from '../src/catalog';
 import { executeJobsCall, resetJobsCacheForTests, resolveAtsPreFetchSpec } from '../src/jobs';
-import { authorizeMcpRequest, createMemoryOAuthStore, sha256Base64Url } from '../src/oauth';
+import { authorizeMcpRequest, sha256Base64Url } from '../src/oauth';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import { executeScrapeCall, extractHtmlDocument, SCRAPE_PIPELINE_VERSION } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { handleAgentArtifactUpload, hydrateReplyBodiesFromR2, resetRecentArtifactUploadsForTests } from '../src/storage';
@@ -1962,7 +1962,7 @@ test('R1 & bun.sh Regression Suite: Vercel Greenhouse board promotion, Hippocrat
   // or poison `companionMdUrlCache`, PSL suffixes (`vercel.app`, `s3.amazonaws.com`) cannot widen `map` host scope, and
   // `bun.sh/docs` -> `bun.com/docs` preserves subpath filtering!
   const { lookupCompanionMdUrl, resetCompanionMdCacheForTests } = await import('../src/scrape');
-  const { matchesAllowedCompanyOrDomain } = await import('../src/jobs');
+  const { matchesAllowedCompanyOrDomain } = await import('./support/jobs.ts');
   resetCompanionMdCacheForTests();
   const poisonMap = await executeMapCall({
     payload: { url: 'https://evil.example.com/', limit: 20 },

@@ -53,7 +53,7 @@ Each migration batch raises both limits, so a migrated route can't quietly regre
 
 Every migration is **byte-identical** to the Go code it replaces, unless a documented residual class applies.
 
-1. **Commit the legacy goldens first.** Capture the current Go output for every fixture into `internal/extract/testdata/dslv2_migrations/<adapter>.golden.json` before you change anything.
+1. **Commit the legacy goldens first.** Capture the current Go output for every fixture into `internal/extract/testdata/adapter_goldens/<adapter>.golden.json` before you change anything.
 2. **Write the `dsl: 2` route** and make `TestDSLV2MigrationGolden` pass byte for byte.
 3. **Run a throwaway differential.** Generate at least 20,000 payloads per entry point and compare the legacy and DSL outputs. Every difference must fall in an accepted residual class:
    - escaped `&gt;` kept;

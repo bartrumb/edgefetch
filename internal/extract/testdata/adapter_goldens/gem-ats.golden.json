@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "gem — Gem Job Board (1 open roles)",
+      "markdown": "# gem — Gem Job Board (1 open roles)\n\n| Role | Location | Workplace | Published |\n| --- | --- | --- | --- |\n| [Engineering Manager (AI Products)](https://jobs.gem.com/gem/am9icG9zdDoxt66p) | San Francisco, United States | - | 2026-11-20 |",
+      "links": [
+        "https://jobs.gem.com/gem/am9icG9zdDoxt66p"
+      ]
+    },
+    "damaged": "a7f454b4edf30442"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-html-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:non-json-404-html",
+    "ok": false
+  }
+]

@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Eastman Chemical — SAP RMK Job Feed (1 open roles)",
+      "markdown": "# Eastman Chemical — SAP RMK Job Feed (1 open roles)\n\n| Role | Req ID | Location |\n| --- | --- | --- |\n| [Cybersecurity Analyst](https://jobs.eastman.com/job/Hyderabad-Cybersecurity-Analyst/1344792600/) | 1344792600 | Hyderabad, IN |",
+      "links": [
+        "https://jobs.eastman.com/job/Hyderabad-Cybersecurity-Analyst/1344792600/"
+      ]
+    },
+    "damaged": "3b950cbfcb878a22"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rmk-rss",
+    "ok": false
+  }
+]

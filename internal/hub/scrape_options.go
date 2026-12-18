@@ -13,9 +13,11 @@ import (
 )
 
 const (
+	maxViewportPixels    = 1 << 14 // the node has its own, lower limit
 	htmlPageAccept       = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
 	maxScrapeTags        = 25
 	defaultScrapeSeconds = 45
+	maxRawBodyBytes      = 16 << 20
 )
 
 var (
@@ -37,6 +39,24 @@ type scrapeOptions struct {
 	attributes               []extract.AttrSelectorSpec
 	formats                  []string
 	wantScreenshot           bool
+	screenshot               screenshotOptions
+	json                     *jsonFormat
+	pdf                      pdfOptions
+	waybackFallback          bool
+	atsLiteBoard             bool
+	pageKeyTwins             *bool // nil is the hub's own setting
+}
+
+// screenshotOptions are the fields of the format {type: "screenshot"}. Zero is the browser's default.
+type screenshotOptions struct {
+	FullPage               bool
+	Quality, Width, Height int
+}
+
+// jsonFormat is the format {type: "json"}: fields to find on the page, named by a JSON schema.
+type jsonFormat struct {
+	Prompt string
+	Schema map[string]any
 }
 
 func (req ScrapeRequest) options() scrapeOptions {
@@ -60,20 +80,77 @@ func (req ScrapeRequest) options() scrapeOptions {
 	if req.MaxPages > 0 {
 		o.maxPages = min(500, req.MaxPages)
 	}
-	o.formats, o.wantScreenshot = normalizeScrapeFormats(req.Formats)
-	for _, f := range req.Formats {
-		spec, ok := f.(map[string]any)
-		if !ok || spec["type"] != "attributes" {
+	o.pdf = readPDFOptions(req.Parsers, req.OCR)
+	if o.pdf.maxPages > 0 {
+		o.maxPages = o.pdf.maxPages
+	}
+	o.waybackFallback = truthyJSON(req.WaybackFallback)
+	o.atsLiteBoard = req.AtsLiteBoard == true
+	if allow, ok := req.AllowPageKeyTwins.(bool); ok {
+		o.pageKeyTwins = &allow
+	}
+	o.readFormats(req.Formats)
+	return o
+}
+
+// readFormats reads the formats a caller asked for: names, and objects with options. Objects of an unknown type are
+// ignored. Without any format the answer is Markdown.
+func (o *scrapeOptions) readFormats(raw []any) {
+	add := func(name string) {
+		if !o.wants(name) {
+			o.formats = append(o.formats, name)
+		}
+	}
+	for _, f := range raw {
+		if name, ok := f.(string); ok {
+			add(name)
 			continue
 		}
-		selectors, _ := spec["selectors"].([]any)
-		for _, s := range selectors {
-			if m, ok := s.(map[string]any); ok && len(o.attributes) < maxScrapeTags {
-				o.attributes = append(o.attributes, extract.AttrSelectorSpec{Selector: strField(m["selector"]), Attribute: strField(m["attribute"])})
+		spec, _ := f.(map[string]any)
+		switch spec["type"] {
+		case "json":
+			schema, _ := spec["schema"].(map[string]any)
+			o.json = &jsonFormat{Prompt: strings.TrimSpace(strField(spec["prompt"])), Schema: schema}
+		case "attributes":
+			selectors, _ := spec["selectors"].([]any)
+			for _, s := range selectors {
+				if m, ok := s.(map[string]any); ok && len(o.attributes) < maxScrapeTags {
+					o.attributes = append(o.attributes, extract.AttrSelectorSpec{Selector: strField(m["selector"]), Attribute: strField(m["attribute"])})
+				}
+			}
+		case "screenshot":
+			add("screenshot")
+			viewport, _ := spec["viewport"].(map[string]any)
+			o.screenshot = screenshotOptions{
+				FullPage: boolField(spec["fullPage"]), Quality: jsonNumber(spec["quality"], 1, 100),
+				Width: jsonNumber(viewport["width"], 0, maxViewportPixels), Height: jsonNumber(viewport["height"], 0, maxViewportPixels),
 			}
 		}
 	}
-	return o
+	o.wantScreenshot = o.wants("screenshot")
+	if len(o.formats) == 0 && o.json == nil && o.attributes == nil {
+		o.formats = []string{"markdown"}
+	}
+}
+
+// jsonNumber returns a JSON number rounded down and kept within low and high, or 0 for anything else.
+func jsonNumber(v any, low, high int) int {
+	n, ok := v.(float64)
+	if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
+		return 0
+	}
+	return int(math.Min(float64(high), math.Max(float64(low), math.Floor(n))))
+}
+
+// truthyJSON reports whether JavaScript would take a JSON value as true.
+func truthyJSON(v any) bool {
+	return v != nil && v != false && v != "" && v != float64(0)
+}
+
+// pageKeyTwinsAllowed is the hub's own setting for adapters that use the key a site puts in its public pages.
+func (h *RouteHandler) pageKeyTwinsAllowed() bool {
+	v := strings.ToLower(strings.TrimSpace(h.getenv("EDGEFETCH_ALLOW_PAGE_KEY_TWINS")))
+	return v != "false" && v != "0"
 }
 
 // extractPageRequest is the scrape that `extract` runs for each of its pages, with the page options of its own payload.
@@ -81,6 +158,7 @@ func extractPageRequest(payload map[string]any) ScrapeRequest {
 	opts := map[string]any{}
 	for _, k := range []string{
 		"jsonFilter", "renderMode", "blockTrackers", "maxAgeMs", "maxAge", "redactPii", "spaFallback", "noCache", "visibility", "headers", "ephemeral",
+		"waybackFallback", "allowPageKeyTwins",
 	} {
 		if v, ok := payload[k]; ok {
 			opts[k] = v
@@ -180,7 +258,7 @@ func (o scrapeOptions) scoped() bool {
 
 // needsPage reports that only the page itself can answer: an adapter's API has no HTML, tags or screenshots.
 func (o scrapeOptions) needsPage() bool {
-	return o.scoped() || len(o.attributes) > 0 || o.wants("html", "rawHtml", "images", "branding", "screenshot")
+	return o.scoped() || o.attributes != nil || o.pdf.skip || o.wants("html", "rawHtml", "images", "branding", "screenshot", "llmsTxt")
 }
 
 // wantsHTMLBody reports that Markdown in place of the HTML page, sent by the site or found beside it, will not do.
@@ -191,7 +269,10 @@ func (req ScrapeRequest) wantsHTMLBody(o scrapeOptions) bool {
 // applyTo sets the options on the fetch a node runs.
 func (o scrapeOptions) applyTo(call *crawl.FetchCall, req ScrapeRequest) {
 	r := &call.Requests[0]
-	r.Formats, r.OnlyMainContent, r.IncludeImages = o.formats, crawl.Bool(o.onlyMain), req.IncludeImages
+	r.Formats, r.OnlyMainContent, r.IncludeImages = o.nodeFormats(), crawl.Bool(o.onlyMain), req.IncludeImages
+	r.PDFPageBreaks = o.pdf.pages || o.pdf.markers
+	r.ScreenshotFullPage, r.ScreenshotQuality = o.screenshot.FullPage, o.screenshot.Quality
+	r.ViewportWidth, r.ViewportHeight = o.screenshot.Width, o.screenshot.Height
 	r.IncludeTags, r.ExcludeTags, r.JSONFilter = o.includeTags, o.excludeTags, o.jsonFilter
 	r.RedactPII, r.BlockTrackers, r.MaxPages = req.RedactPII, req.BlockTrackers, o.maxPages
 	r.WaitForMs, r.WaitSelector, r.AcceptLanguage = o.waitMs, o.waitSelector, o.acceptLanguage
@@ -200,26 +281,52 @@ func (o scrapeOptions) applyTo(call *crawl.FetchCall, req ScrapeRequest) {
 	}
 	if req.wantsHTMLBody(o) {
 		r.PreferLlmsMarkdown = crawl.Bool(false)
-		if o.needsPage() || req.PreferOriginMarkdown != nil {
+		if !o.pdf.skip && (o.needsPage() || req.PreferOriginMarkdown != nil) {
 			r.Accept = htmlPageAccept
 		}
 	}
 	if req.DiscoverLlmsTxt != nil {
 		r.DiscoverLlms, call.Options.DiscoverLlms = req.DiscoverLlmsTxt, req.DiscoverLlmsTxt
 	}
+	if o.wants("llmsTxt") {
+		r.DiscoverLlms, call.Options.DiscoverLlms = crawl.Bool(true), crawl.Bool(true)
+	}
 	if o.timeoutMs > 0 {
 		call.Options.TimeoutMs = o.timeoutMs
 		call.MaxSeconds = max(30, (o.timeoutMs+999)/1000+15)
 	}
 	// A large body is stored as it is, so it can be neither redacted nor checked.
-	if req.RedactPII || req.CheckPromptInjection || req.Ephemeral {
+	if req.RedactPII || req.CheckPromptInjection || req.Ephemeral || o.wantsRawBytes() {
 		r.StoreLarge = false
 	}
+	if o.wantsRawBytes() {
+		call.Options.MaxBytes, call.Options.MaxTotalBytes = maxRawBodyBytes, crawl.MaxMaxTotalBytes
+	}
+}
+
+// wantsRawBytes reports whether the answer carries the body itself, in base64.
+func (o scrapeOptions) wantsRawBytes() bool { return o.pdf.skip || o.wants("rawBase64") }
+
+// nodeFormats are the formats the fetching node prepares. It returns the bytes for "base64", and then reads a PDF from
+// memory. A PDF that is not to be read needs nothing else.
+func (o scrapeOptions) nodeFormats() []string {
+	if o.pdf.skip {
+		return []string{"base64", "rawBase64"}
+	}
+	out := append([]string(nil), o.formats...)
+	if o.wantsRawBytes() {
+		out = append(out, "base64")
+	}
+	if len(out) == 0 {
+		out = []string{"markdown"}
+	}
+	return out
 }
 
 // mayCache reports whether the answer can be kept for, or read from, the scrape cache.
 func (req ScrapeRequest) mayCache(o scrapeOptions) bool {
-	return len(o.headers) == 0 && !req.CheckPromptInjection && !req.Ephemeral && req.interactSpec == nil && len(req.Actions) == 0
+	return len(o.headers) == 0 && !req.CheckPromptInjection && !req.Ephemeral && req.interactSpec == nil && len(req.Actions) == 0 &&
+		!o.pdf.skip && o.pdf.ocr != ocrAlways
 }
 
 // cacheURL is the cache key for u: the URL, the pipeline version, and a hash of every option that changes the content.
@@ -235,6 +342,13 @@ func (req ScrapeRequest) cacheURL(u string, o scrapeOptions) string {
 	sort.Strings(formats)
 	mode := strings.ToLower(strings.TrimSpace(req.RenderMode))
 	add("formats", strings.Join(formats, ",") != "markdown", formats)
+	add("json", o.json != nil, o.json)
+	add("screenshot", o.screenshot != screenshotOptions{}, o.screenshot)
+	add("pdfPages", o.pdf.pages, true)
+	add("pdfPageMarkers", o.pdf.markers, true)
+	add("ocr", o.pdf.ocr != ocrAuto, o.pdf.ocr)
+	add("noPageKeyTwins", o.pageKeyTwins != nil && !*o.pageKeyTwins, true)
+	add("atsLiteBoard", o.atsLiteBoard, true)
 	add("attributes", len(o.attributes) > 0, o.attributes)
 	add("wholePage", !o.onlyMain, true)
 	add("noImages", !o.includeImages, true)
@@ -263,6 +377,8 @@ func (req ScrapeRequest) cacheURL(u string, o scrapeOptions) string {
 var notRedacted = map[string]bool{
 	"url": true, "finalUrl": true, "via": true, "artifactId": true, "artifactSet": true, "contentSha256": true,
 	"markdownArtifactId": true, "extractorId": true, "contentSource": true, "contentType": true, "timing": true, "trace": true,
+	"rawBase64": true, "screenshot": true, "screenshotBase64": true, "warnings": true, "pdfEngine": true, "ocr": true,
+	"jsonExtractionMode": true, "detected": true, "nextCursor": true, "waybackSnapshotUrl": true, "waybackTimestamp": true,
 }
 
 // redactScrape removes email addresses, phone, card and social security numbers from every content field.
@@ -314,7 +430,7 @@ func redactValue(v any) any {
 // promptInjectionRefusal returns the 403 body when the page tries to give instructions to an AI reader.
 func promptInjectionRefusal(out map[string]any, rawHTML string) map[string]any {
 	parts := []string{strField(out["title"]), strField(out["description"]), strField(out["markdown"])}
-	for _, k := range []string{"metadata", "records", "hydration", "schemaOrg", "attributes"} {
+	for _, k := range []string{"metadata", "records", "hydration", "schemaOrg", "attributes", "product", "json", "jobPosting", "jobs"} {
 		if v := out[k]; v != nil {
 			raw, _ := json.Marshal(v)
 			parts = append(parts, string(raw))

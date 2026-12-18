@@ -224,7 +224,7 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			URL: u, Query: strField(args["query"]), RenderMode: strField(args["renderMode"]),
 			MaxChars: 200000,
 		}, hdr, ownerID)
-		md, title := strField(sc["markdown"]), strField(sc["title"])
+		md, title := strField(sc["markdown"]), scrapeTitle(sc)
 		var adapters []string
 		if ex := strField(sc["extractorId"]); ex != "" {
 			adapters = []string{ex}
@@ -384,7 +384,7 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			return agentloop.AgentToolExecutionOutput{OK: false, ConsumedPage: true, SummaryForLLM: string(b)}
 		}
 		md := strField(iOut["markdown"])
-		title := strField(iOut["title"])
+		title := scrapeTitle(iOut)
 		var actMaps []map[string]any
 		if rawAR := iOut["actionResults"]; rawAR != nil {
 			b, _ := json.Marshal(rawAR)

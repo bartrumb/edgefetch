@@ -20,10 +20,12 @@ interface ParityCase {
   path: string;
   body?: unknown;
   view?: 'mcp-tool-names' | 'mcp-call' | 'openapi-operations';
+  /** What the PDF OCR service answers. Without it, the hub has no such service. */
+  ocrReply?: unknown;
 }
 interface ParityCorpus {
   volatileKeys: string[];
-  sites: Record<string, { status?: number; contentType: string; body: string }>;
+  sites: Record<string, { status?: number; contentType: string; body: string; noDNS?: boolean; readByNode?: string }>;
   cases: ParityCase[];
 }
 interface ParityRecord {
@@ -32,6 +34,7 @@ interface ParityRecord {
   body: unknown;
 }
 
+const OCR_SERVICE = 'https://ocr.example.com';
 const OWNER = 'parity-owner-secret-0123456789abcdef';
 const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
 const corpusDir = resolve(hubDir, 'test', 'fixtures', 'hub-parity');
@@ -102,6 +105,11 @@ async function runCase(c: ParityCase): Promise<ParityRecord> {
     const req = input instanceof Request ? input : new Request(String(input), init);
     const site = corpus.sites[req.url];
     if (!site) return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    if (site.noDNS) throw new Error(`getaddrinfo ENOTFOUND ${new URL(req.url).hostname}`);
+    // The stand-in node cannot read a PDF, so the corpus says which text a real node finds in it.
+    if (site.readByNode && !req.headers.get('accept')?.startsWith('application/pdf')) {
+      return new Response(site.readByNode, { headers: { 'content-type': 'text/markdown; charset=utf-8' } });
+    }
     return new Response(site.body, { status: site.status ?? 200, headers: { 'content-type': site.contentType } });
   };
   const env = {
@@ -110,7 +118,11 @@ async function runCase(c: ParityCase): Promise<ParityRecord> {
     EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
     SAFE_FETCH: safeFetch,
     SAFE_PUBLIC_FETCH: safeFetch,
+    ...(c.ocrReply !== undefined ? { PDF_OCR_URL: OCR_SERVICE, PDF_OCR_TOKEN: 'parity-ocr-token' } : {}),
   };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) =>
+    String(input instanceof Request ? input.url : input).startsWith(OCR_SERVICE) ? Response.json(c.ocrReply) : realFetch(input, init);
   const pending: Promise<unknown>[] = [];
   const ctx = { waitUntil: (p: Promise<unknown>) => pending.push(Promise.resolve(p).catch(() => undefined)), passThroughOnException() {} };
   try {
@@ -131,6 +143,7 @@ async function runCase(c: ParityCase): Promise<ParityRecord> {
     const body = mask(applyView(c.view, parseBody(text, contentType)), new Set(corpus.volatileKeys));
     return { status: res.status, contentType, body };
   } finally {
+    globalThis.fetch = realFetch;
     coordinator.close();
   }
 }

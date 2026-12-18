@@ -131,7 +131,7 @@ func (h *RouteHandler) companyPage(ctx context.Context, pageURL string, hdr http
 	body := firstNonEmpty(strField(out["rawHtml"]), strField(out["html"]))
 	meta, _ := out["metadata"].(map[string]any)
 	return &company.HomepageInput{
-		URL: pageURL, FinalURL: strField(out["finalUrl"]), Title: strField(out["title"]),
+		URL: pageURL, FinalURL: strField(out["finalUrl"]), Title: scrapeTitle(out),
 		Description: strField(meta["description"]), SiteName: strField(meta["siteName"]),
 		HTML: body[:min(len(body), maxCompanyPageBytes)],
 	}

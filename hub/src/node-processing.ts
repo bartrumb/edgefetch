@@ -37,8 +37,11 @@ export function nodeProcessingEnabled(env: { NODE_PROCESSING?: string }): boolea
 const HUB_ONLY_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId'] as const;
 
 /** Scrape options and formats the Go hub does not have yet. Remove each one here when Go gains it. */
-const NOT_IN_GO_YET = ['ocr', 'parsers', 'waybackFallback', 'apiKeys', 'atsLiteBoard', 'allowPageKeyTwins', 'auth', 'llm'] as const;
-const GO_FORMATS = new Set(['markdown', 'text', 'html', 'rawHtml', 'links', 'images', 'branding', 'records', 'attributes']);
+const NOT_IN_GO_YET = ['apiKeys', 'auth', 'llm'] as const;
+const GO_FORMATS = new Set([
+  'markdown', 'text', 'html', 'rawHtml', 'rawBase64', 'links', 'images', 'branding', 'records', 'attributes', 'product', 'json', 'summary',
+  'screenshot', 'llmsTxt',
+]);
 
 /** The first option or format only the hub handles. A node would ignore it, and the caller would not know. */
 function optionNotInGo(payload: Record<string, unknown>): string | null {
@@ -66,7 +69,13 @@ export function requestNeedsHub(payload: Record<string, unknown>): string | null
 /** Whether only a node with a browser can answer. */
 function asksForBrowser(payload: Record<string, unknown>): boolean {
   const mode = typeof payload.renderMode === 'string' ? payload.renderMode.trim().toLowerCase() : '';
-  return mode === 'always' || mode === 'browser' || (Array.isArray(payload.actions) && payload.actions.length > 0);
+  return (
+    mode === 'always' ||
+    mode === 'browser' ||
+    payload.mobile === true ||
+    (Array.isArray(payload.actions) && payload.actions.length > 0) ||
+    (Array.isArray(payload.formats) && payload.formats.some((f) => (typeof f === 'string' ? f : (f as { type?: unknown } | null)?.type) === 'screenshot'))
+  );
 }
 
 /**

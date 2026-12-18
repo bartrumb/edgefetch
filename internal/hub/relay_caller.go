@@ -65,7 +65,7 @@ func keepPage(ctx context.Context, out map[string]any, redact bool) {
 	if c.KeepPage == nil || out["ok"] != true || !utf8.ValidString(md) {
 		return
 	}
-	title := strField(out["title"])
+	title := scrapeTitle(out)
 	if redact {
 		title, md = extract.RedactPIIMarkdownSafe(title), extract.RedactPIIMarkdownSafe(md)
 	}

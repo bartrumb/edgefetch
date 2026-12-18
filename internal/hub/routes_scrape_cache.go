@@ -16,6 +16,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -172,31 +173,30 @@ func (h *RouteHandler) callExternalSpaFallback(ctx context.Context, targetURL, p
 	return md, extract.SanitizeScrapedMeta(title), provider, true
 }
 
+// answerSource is what finishScrape needs to know of where an answer came from.
+type answerSource struct {
+	rawBody      string
+	recordChunks []jobs.JSONRecordChunk // one per record of a JSON array
+	noCache      bool
+}
+
 // finishScrape applies the options that work on the whole answer: the query, the prompt injection check, redaction,
 // the cache and maxChars, in that order. The cache gets the whole page. It returns the refusal of a page that fails the
 // check.
-func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, rawBody string, req ScrapeRequest, opts scrapeOptions, u, ownerID, originETag string) map[string]any {
+func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, src answerSource, req ScrapeRequest, opts scrapeOptions, u, ownerID, originETag string) map[string]any {
 	if req.CheckPromptInjection {
-		if refusal := promptInjectionRefusal(out, rawBody); refusal != nil {
+		if refusal := promptInjectionRefusal(out, src.rawBody); refusal != nil {
 			return refusal
 		}
 	}
 	keepPage(ctx, out, req.RedactPII)
-	if md := strField(out["markdown"]); req.Query != "" && md != "" {
-		out["markdown"] = extract.RerankPassages(md, req.Query, req.MaxChars)
-	}
+	focusOnQuery(out, req.Query, src.recordChunks)
 	if req.RedactPII {
 		redactScrape(out)
 	}
 	if okVal, _ := out["ok"].(bool); okVal {
 		etag := `"` + sha256HexStr(strField(out["markdown"]))[:24] + `"`
-		respectRobots := true
-		if req.RespectRobots != nil {
-			respectRobots = *req.RespectRobots
-		} else if req.Robots != nil {
-			respectRobots = *req.Robots
-		}
-		if respectRobots && req.mayCache(opts) && strings.TrimSpace(u) != "" {
+		if !src.noCache && req.respectsRobots() && req.mayCache(opts) && strings.TrimSpace(u) != "" {
 			h.storeScrape(ctx, out, req, req.cacheURL(u, opts), ownerID, etag, originETag)
 		}
 		out["_etag"] = etag
@@ -221,35 +221,6 @@ func (h *RouteHandler) storeScrape(ctx context.Context, out map[string]any, req 
 	h.mem.mu.Lock()
 	h.mem.scrapeCache[ownerID+"|"+key] = entry
 	h.mem.mu.Unlock()
-}
-
-// cutToMaxChars cuts the Markdown to the page the caller asked for and stores the whole text for read_artifact, except
-// for an ephemeral scrape.
-func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, req ScrapeRequest, ownerID string) {
-	md := strField(out["markdown"])
-	if req.offset <= 0 && (req.MaxChars <= 0 || len(md) <= req.MaxChars) {
-		return
-	}
-	// The hub that forwarded a relayed request serves the stored text, and counts in UTF-16 units.
-	_, relayed := relayCallerOf(ctx)
-	count, offset := func(i int) int { return i }, min(req.offset, len(md))
-	if relayed {
-		count, offset = func(i int) int { return utf16Len(md[:i]) }, byteOffsetOfUTF16(md, req.offset)
-	}
-	page, next := extract.SliceMarkdown(md, offset, req.MaxChars)
-	out["markdown"], out["truncated"], out["totalChars"] = page, next != nil, count(len(md))
-	if req.offset > 0 {
-		out["offset"] = count(offset)
-	}
-	if next == nil {
-		return
-	}
-	out["nextOffset"] = count(*next)
-	if !req.Ephemeral {
-		if id := h.persistArtifact(ctx, md, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
-			out["markdownArtifactId"] = id
-		}
-	}
 }
 
 func utf16Len(s string) int {

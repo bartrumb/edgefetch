@@ -131,7 +131,7 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		via = firstNonEmpty(via, scVia)
 		md := strings.TrimSpace(strField(scOut["markdown"]))
 		finalURL := firstNonEmpty(strField(scOut["finalUrl"]), rawU)
-		title := strField(scOut["title"])
+		title := scrapeTitle(scOut)
 		if colID != "" && md != "" {
 			scMeta, _ := scOut["metadata"].(map[string]any)
 			h.ingestCollectionDoc(ctx, CollectionDocInput{
@@ -738,31 +738,6 @@ func readV1JSON(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
 		return nil, false
 	}
 	return m, true
-}
-
-func normalizeScrapeFormats(raw []any) ([]string, bool) {
-	var out []string
-	wantShot := false
-	for _, f := range raw {
-		switch v := f.(type) {
-		case string:
-			if v == "screenshot" {
-				wantShot = true
-			}
-			out = append(out, v)
-		case map[string]any:
-			if t, ok := v["type"].(string); ok && t != "" {
-				if t == "screenshot" {
-					wantShot = true
-				}
-				out = append(out, t)
-			}
-		}
-	}
-	if len(out) == 0 {
-		out = []string{"markdown"} // like the Cloudflare hub
-	}
-	return out, wantShot
 }
 
 func firstPositiveStatus(vals ...int) int {

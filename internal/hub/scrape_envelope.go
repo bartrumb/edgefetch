@@ -16,9 +16,11 @@ import (
 
 // scrapePipelineVersion must equal SCRAPE_PIPELINE_VERSION in hub/src/storage.ts. The parity test compares the two
 // on every run.
-const scrapePipelineVersion = 50
+const scrapePipelineVersion = 51
 
 var reWord = regexp.MustCompile(`[\p{L}\p{N}_'-]+`)
+
+func countWords(s string) int { return len(reWord.FindAllStringIndex(s, -1)) }
 
 type scrapeEnvelopeInput struct {
 	URL, FinalURL, Via         string
@@ -72,7 +74,7 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 		out["renderedVia"] = in.RenderedVia
 	}
 	if strings.TrimSpace(in.Markdown) != "" {
-		wc := len(reWord.FindAllStringIndex(in.Markdown, -1))
+		wc := countWords(in.Markdown)
 		out["wordCount"] = wc
 		meta["wordCount"] = wc
 	}

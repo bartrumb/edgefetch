@@ -24,7 +24,7 @@ import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 // `scrapeOptionsHash` of a default `{ url, maxAgeMs }` markdown scrape. A request without `jsonFilter` must keep this
 // exact value, or a release throws away every cached page. It includes SCRAPE_PIPELINE_VERSION, so update it only
 // together with that.
-const DEFAULT_OPTIONS_HASH = 'db212c978fdaa85fa56d1cdeeab16052dd70352d0c45caa78c7c86e141c49c2d';
+const DEFAULT_OPTIONS_HASH = 'adf27440c7ff8d0008519d6c1c02d3ecdc442acee18fd56f8bc742a71208307b';
 
 const JSON_URL = 'https://api.example.com/roles.json';
 const RECORDS = [

@@ -132,6 +132,13 @@ let unauthOtlpLastRefillMs = Date.now();
 let securityAuditOtlpTokens = SECURITY_AUDIT_OTLP_CAPACITY;
 let securityAuditOtlpLastRefillMs = Date.now();
 
+export function resetOtlpExportLimitersForTests(): void {
+  unauthOtlpTokens = UNAUTH_OTLP_EXPORT_CAPACITY;
+  unauthOtlpLastRefillMs = Date.now();
+  securityAuditOtlpTokens = SECURITY_AUDIT_OTLP_CAPACITY;
+  securityAuditOtlpLastRefillMs = Date.now();
+}
+
 function consumeUnauthOtlpBudget(nowMs = Date.now()): boolean {
   const elapsed = Math.max(0, nowMs - unauthOtlpLastRefillMs);
   const refillPerMs = UNAUTH_OTLP_EXPORT_CAPACITY / UNAUTH_OTLP_WINDOW_MS;

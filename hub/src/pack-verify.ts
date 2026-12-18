@@ -149,6 +149,16 @@ function ensureWasmInitHookRegistered(): void {
   });
 }
 
+export function setPackExpiredAlertHookForTests(
+  fn: ((status: { packSeq: number; packVersion: string; expiresAt: string; alertEvent: string }) => void) | null,
+): () => void {
+  const prev = packExpiredAlertHook;
+  packExpiredAlertHook = fn;
+  return () => {
+    packExpiredAlertHook = prev;
+  };
+}
+
 export function isRemotePacksKillSwitchActive(env?: PackEnvFlags): boolean {
   const dis = String(env?.EDGEFETCH_DISABLE_REMOTE_PACKS ?? '')
     .trim()
@@ -272,6 +282,23 @@ export function getActiveAdapterPackHealthStatus(
     packExpired: true,
     alertEvent: ADAPTER_PACK_EXPIRED_ALERT_EVENT,
   };
+}
+
+/**
+ * Resets both JS and WASM adapter pack state for deterministic unit tests.
+ */
+export function resetAdapterPackStateForTests(opts?: { resetHighestSeq?: boolean; setHighestSeq?: number }): void {
+  activeJsPack = null;
+  if (opts?.resetHighestSeq !== false) {
+    highestSeenJsPackSeq = 0;
+  }
+  if (typeof opts?.setHighestSeq === 'number') {
+    highestSeenJsPackSeq = opts.setHighestSeq;
+  }
+  callCoreWasm('reset_adapter_pack', {
+    resetHighestSeq: opts?.resetHighestSeq !== false,
+    ...(typeof opts?.setHighestSeq === 'number' ? { setHighestSeq: opts.setHighestSeq } : {}),
+  });
 }
 
 function isSingleLinePrintableAscii(s: string, minLen: number, maxLen: number): boolean {

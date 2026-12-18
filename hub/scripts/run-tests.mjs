@@ -9,6 +9,7 @@ import { createNodeWasmPlugin, createWorkerdWasmExternalPlugin } from './esbuild
 import { buildWorkerdBundle } from '../test/e2e/harness.mjs';
 import { collectAndPrintCoverage } from './v8-coverage.mjs';
 import { printSlowest, runTestFiles } from './run-test-files.mjs';
+import { startTestNode } from './test-node.mjs';
 
 const args = process.argv.slice(2);
 const coverageEnabled = args.includes('--coverage') || process.env.EDGEFETCH_COVERAGE === '1';
@@ -54,7 +55,10 @@ function buildNodeTestBundle(entryPoint, outfile) {
     platform: 'node',
     format: 'esm',
     banner: nodeBanner,
-    alias: { 'cloudflare:workers': './test/cloudflare-workers-stub.ts' },
+    alias: {
+      'cloudflare:workers': './test/cloudflare-workers-stub.ts',
+      'cloudflare:workflows': './test/cloudflare-workflows-stub.ts',
+    },
     loader: textAssetLoaders,
     plugins: [nodeWasmPlugin],
     sourcemap: coverageEnabled ? 'inline' : false,
@@ -180,7 +184,9 @@ if (unlisted.length > 0) {
   throw new Error(`test files missing from suiteSpecs in scripts/run-tests.mjs: ${unlisted.join(', ')}`);
 }
 
+let testNode;
 try {
+  testNode = await startTestNode(dir);
   // The adapter suites are CPU-heavy, so they run as their own pass after the core suites: run together, the extra load
   // pushed the core files' wall-clock budgets over on 4-vCPU CI runners, and theirs (a 100ms budget measured 122ms).
   const adapterSuiteOutNames = new Set([
@@ -238,7 +244,7 @@ try {
               format: 'esm',
               loader: textAssetLoaders,
               plugins: [workerdWasmPlugin],
-              external: ['cloudflare:workers', 'node:*'],
+              external: ['cloudflare:workers', 'cloudflare:workflows', 'node:*'],
               outfile: workerOutfile,
             }),
           ]),
@@ -270,6 +276,7 @@ try {
     EDGEFETCH_WORKERD_BUNDLE: workerOutfile,
     EDGEFETCH_WASM_PATH: coreWasmPath,
     EDGEFETCH_HUB_ROOT: resolve('.'),
+    EDGEFETCH_TEST_NODE_URL: testNode.url,
   };
   if (coverageEnabled && !e2eOnly) {
     childEnv.NODE_V8_COVERAGE = covDir;
@@ -328,5 +335,6 @@ try {
     throw testErr;
   }
 } finally {
+  testNode?.stop();
   rmSync(dir, { recursive: true, force: true });
 }

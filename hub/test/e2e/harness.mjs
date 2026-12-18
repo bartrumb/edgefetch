@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { build as esbuildBuild } from 'esbuild';
 import { Miniflare, Response as MfResponse, convertV4MiniflareOptions } from 'miniflare';
 import { createWorkerdWasmExternalPlugin } from '../../scripts/esbuild-wasm-plugin.mjs';
+import { withTestNode } from '../helpers/miniflare-node.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const HUB_ROOT = resolve(HERE, '../..');
@@ -41,7 +42,7 @@ export async function buildWorkerdBundle(outfile) {
     format: 'esm',
     loader: { '.sql': 'text', '.yaml': 'text', '.yml': 'text' },
     plugins: [createWorkerdWasmExternalPlugin()],
-    external: ['cloudflare:workers', 'node:*'],
+    external: ['cloudflare:workers', 'cloudflare:workflows', 'node:*'],
     outfile,
   });
   return outfile;
@@ -1226,7 +1227,7 @@ export async function createHubInstance(options = {}) {
           r2Buckets: ['ARTIFACTS'],
           d1Databases: ['META', 'SEARCH'],
           bindings,
-          outboundService: (req) => router.handle(req),
+          outboundService: withTestNode((req) => router.handle(req), bindings.USER_AGENT),
         },
       ],
     }),

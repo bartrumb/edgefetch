@@ -313,6 +313,12 @@ export function validateVaultMasterKey(vaultMasterKey: string | undefined): Vaul
   return result;
 }
 
+/** Test hook: forget memoized vault-key checks and caller ids so the next call asks the engine again. */
+export function resetVaultMemosForTests(): void {
+  vaultMasterKeyMemo = null;
+  resolvedUserIdMemo.clear();
+}
+
 const vaultTextEncoder = new TextEncoder();
 const vaultTextDecoder = new TextDecoder();
 

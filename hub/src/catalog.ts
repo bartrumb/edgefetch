@@ -247,6 +247,16 @@ export function computeCatalogSnapshotDiff(prev: SnapshotHashBundle, curr: Snaps
   return callCoreWasm<{ diff: CatalogSnapshotDiff }>('catalog_snapshot_diff', { prev, curr }).diff;
 }
 
+export function resetCatalogStateForTests(): void {
+  MEMORY_CATALOG_RUNS.clear();
+  R2_RELOAD_LRU_CACHE.clear();
+  INFLIGHT_R2_RELOADS.clear();
+  ACTIVE_CATALOG_BY_PRINCIPAL.clear();
+  activeCatalogGlobal = 0;
+  activeCatalogNonOwnerGlobal = 0;
+  peakR2ReloadsSeen = 0;
+}
+
 function resolveCatalogTenantKey(params?: { userId?: string; principal?: string }) {
   const activeAuth = getActiveCallerAuthContext();
   const cleanUserId = typeof params?.userId === 'string' && params.userId.trim() ? sanitizeStorageUserId(params.userId.trim()) : '';

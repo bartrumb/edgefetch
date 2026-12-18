@@ -1,10 +1,10 @@
 import prodWorker, { AgentHubDO as ProdAgentHubDO, CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
-import { envWithNode } from './helpers/worker-with-node.ts';
+import { envWithNode } from './helpers/workerd-node.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, pruneExpiredFetchHistory, writeJobManifestToR2 } from '../src/ingest.ts';
-import { deliverSignedWebhook, signWebhookPayload } from '../src/map-crawl.ts';
-import { deriveMarkdownDocument } from '../src/scrape.ts';
+import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import { r2ArtifactKey, sanitizeFtsQuery, type OptionalStorageBindings } from '../src/storage.ts';
+import { deriveMarkdownDocument } from '../src/stored-pages.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 
 export { CrawlWorkflow, IngestWorkflow };

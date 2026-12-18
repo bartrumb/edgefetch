@@ -19,7 +19,7 @@
 import type { EventDetailMap, HubEventInput } from './activity-log';
 import { sanitizeDetails } from './activity-log';
 import { hubShardNames } from './hub-shards';
-import { openWithVaultKeyAead, sealWithVaultKeyAead, validateVaultMasterKey } from './mcp-vault';
+import { openWithVaultKeyAead, resetVaultMemosForTests, sealWithVaultKeyAead, validateVaultMasterKey } from './mcp-vault';
 import type { SqlStorageLike } from './oauth';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -160,6 +160,11 @@ function validateKey(vaultMasterKey: string | undefined): { ok: true; key: strin
     error: 'vault_master_key_unconfigured',
     message: 'VAULT_MASTER_KEY must be configured (>= 24 random characters) before Hub secret overrides can be stored.',
   };
+}
+
+/** Test hook: forget the memoized key validation so the next call asks the engine again. */
+export function resetValidatedKeyMemoForTests(): void {
+  resetVaultMemosForTests();
 }
 
 interface OverlayCacheEntry {

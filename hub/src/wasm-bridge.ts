@@ -516,24 +516,18 @@ export function callCoreWasmPackLoad<T = Record<string, unknown>>(meta: unknown,
   let outLen = 0;
   let jsonText = '{}';
   try {
-    try {
-      outLen = run(reactor);
-    } catch (err) {
-      if (isWasmInputBudgetExceededError(err)) throw err;
-      resetWasmReactor();
-      reactor = getReactor();
-      outLen = run(reactor);
-      void err;
-    }
-    const outPtr = reactor.ef_out_ptr() >>> 0;
-    if (outLen > 0) {
-      jsonText = utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, outPtr, outLen));
-    }
-  } finally {
-    // Do not evict `cachedReactor` via `WASM_EVICT_IN_BYTES` right after loading the pack into it;
-    // Go's `releaseOversizedWasmInBuf()` already shrinks `wasmInBuf` back to 64 KiB after `ef_call_raw`.
-    maybeEvictOversizedReactor(reactor, 0, outLen, true);
+    outLen = run(reactor);
+  } catch (err) {
+    if (isWasmInputBudgetExceededError(err)) throw err;
+    resetWasmReactor();
+    reactor = getReactor();
+    outLen = run(reactor);
   }
+  const outPtr = reactor.ef_out_ptr() >>> 0;
+  if (outLen > 0) {
+    jsonText = utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, outPtr, outLen));
+  }
+  // The engine is not checked for its size here: replacing it now would drop the pack it just loaded.
   const parsed = JSON.parse(jsonText) as T & { error?: string };
   if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {
     throw new Error(parsed.error);

@@ -24,7 +24,10 @@ try {
     banner: {
       js: "import { createRequire as __efCreateRequire } from 'node:module'; const require = __efCreateRequire(import.meta.url);",
     },
-    alias: { 'cloudflare:workers': resolve(hubRoot, 'test', 'cloudflare-workers-stub.ts') },
+    alias: {
+      'cloudflare:workers': resolve(hubRoot, 'test', 'cloudflare-workers-stub.ts'),
+      'cloudflare:workflows': resolve(hubRoot, 'test', 'cloudflare-workflows-stub.ts'),
+    },
     loader: { '.sql': 'text', '.yaml': 'text', '.yml': 'text' },
     // The keyless adapter count in the spec comes from the Go engine (src/manifest-view.ts), so load the real module.
     plugins: [createNodeWasmPlugin({ wasmAbsPath: ensureCoreWasmBuilt() })],

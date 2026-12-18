@@ -619,6 +619,11 @@ interface RecentDecodedBucketCache {
 
 let recentDecodedByBucket = new WeakMap<object, RecentDecodedBucketCache>();
 
+export function resetRecentArtifactUploadsForTests(): void {
+  recentArtifactUploads.clear();
+  recentDecodedByBucket = new WeakMap<object, RecentDecodedBucketCache>();
+}
+
 function rememberDecodedArtifactForHydration(
   bucket: R2Bucket,
   retention: ArtifactRetention,

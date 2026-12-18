@@ -41,6 +41,11 @@ interface WikipediaQuotaBucketEntry {
 const wikipediaCallerBuckets = new Map<string, WikipediaQuotaBucketEntry>();
 let customHourlyLimitForTests: number | null = null;
 
+export function resetWikipediaStateForTests(customHourlyLimit?: number | null): void {
+  wikipediaCallerBuckets.clear();
+  customHourlyLimitForTests = typeof customHourlyLimit === 'number' && customHourlyLimit > 0 ? customHourlyLimit : null;
+}
+
 export interface WikipediaBulkChannelBlock {
   ok: false;
   outcome: 'use_bulk_channel';

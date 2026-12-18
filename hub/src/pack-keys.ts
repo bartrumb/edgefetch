@@ -53,6 +53,17 @@ export function getEffectiveAdapterPackKeys(): PackSigningKey[] {
 }
 
 /**
+ * Overrides the active adapter pack key ring for deterministic unit/vector tests and returns a restore callback.
+ */
+export function setAdapterPackKeysForTests(keys: readonly PackSigningKey[]): () => void {
+  const prev = testPackKeys ? testPackKeys.map((k) => ({ ...k })) : null;
+  testPackKeys = keys.map((k) => ({ ...k }));
+  return () => {
+    testPackKeys = prev;
+  };
+}
+
+/**
  * Resolves a non-revoked Ed25519 `PackSigningKey` eligible to sign `packSeq`.
  * Returns `status: "rejected_unknown_kid"` when missing, revoked, wrong-alg, or outside its sequence window.
  */

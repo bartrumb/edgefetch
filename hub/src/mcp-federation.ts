@@ -73,6 +73,10 @@ const activeFederatedCallsByUser = new Map<string, number>();
 const federatedMcpCallCachesByStore = new WeakMap<object, Map<string, FederatedCallCacheEntry>>();
 let federatedMcpCallCacheEpoch = 1;
 
+export function resetFederatedMcpCallCacheForTests(): void {
+  federatedMcpCallCacheEpoch++;
+}
+
 function getStoreCallCache(vaultStore: McpVaultStore): Map<string, FederatedCallCacheEntry> {
   const scopeKey = vaultStore.cacheScope ?? vaultStore;
   let map = federatedMcpCallCachesByStore.get(scopeKey);

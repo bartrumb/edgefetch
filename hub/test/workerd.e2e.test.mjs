@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { Miniflare, Response as MfResponse, convertV4MiniflareOptions } from 'miniflare';
+import { withTestNode } from './helpers/miniflare-node.mjs';
 
 const workerBundlePath = process.env.EDGEFETCH_WORKERD_BUNDLE;
 if (!workerBundlePath) {
@@ -1256,7 +1257,7 @@ test('scrape of HTML, an API and a 304, and a browser session of several steps',
             OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com/v1/traces',
             OTEL_SERVICE_NAME: 'edgefetch-workerd-f15-1',
           },
-          outboundService: async (req) => {
+          outboundService: withTestNode(async (req) => {
             const u = new URL(req.url);
             if (u.origin === 'https://otel.example.com' && u.pathname === '/v1/traces') {
               const txt = await req.text();
@@ -1303,7 +1304,7 @@ test('scrape of HTML, an API and a 304, and a browser session of several steps',
               );
             }
             return new MfResponse('not found', { status: 404 });
-          },
+          }),
         },
       ],
     }),
@@ -1665,7 +1666,7 @@ test('extractors, jobs, catalog and batch scrape', async () => {
             ROBOTS_BYPASS_HOSTS:
               'acme.example.com,boards.greenhouse.io,boards-api.greenhouse.io,jobs.lever.co,api.lever.co,store.example.com,batch.example.com',
           },
-          outboundService: async (req) => {
+          outboundService: withTestNode(async (req) => {
             const u = new URL(req.url);
             if (u.pathname === '/robots.txt') {
               return new MfResponse('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
@@ -1764,7 +1765,7 @@ test('extractors, jobs, catalog and batch scrape', async () => {
               );
             }
             return new MfResponse('not found', { status: 404 });
-          },
+          }),
         },
       ],
     }),
@@ -1932,7 +1933,7 @@ test('the agent: steps, streaming, trace and cancelling', async () => {
             EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
             ROBOTS_BYPASS_HOSTS: 'research.example.com',
           },
-          outboundService: async (req) => {
+          outboundService: withTestNode(async (req) => {
             const u = new URL(req.url);
             if (u.pathname === '/robots.txt') {
               return new MfResponse('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
@@ -2010,7 +2011,7 @@ test('the agent: steps, streaming, trace and cancelling', async () => {
               );
             }
             return new MfResponse('not found', { status: 404 });
-          },
+          }),
         },
       ],
     }),
@@ -2392,7 +2393,7 @@ test('spans are exported with their parents and without secrets', async () => {
             OTEL_SERVICE_NAME: 'edgefetch-workerd-e2e',
             ROBOTS_BYPASS_HOSTS: 'rubygems.org,boards.greenhouse.io,boards-api.greenhouse.io,store.example.com',
           },
-          outboundService: async (req) => {
+          outboundService: withTestNode(async (req) => {
             const u = new URL(req.url);
             if (u.origin === 'https://otel.example.com' && u.pathname === '/v1/traces') {
               const rawText = await req.text();
@@ -2452,7 +2453,7 @@ test('spans are exported with their parents and without secrets', async () => {
               );
             }
             return new MfResponse('not found', { status: 404 });
-          },
+          }),
         },
       ],
     }),

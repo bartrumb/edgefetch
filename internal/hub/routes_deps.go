@@ -23,6 +23,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -156,6 +157,8 @@ type WebSearchResponse struct {
 	Provider string         `json:"provider"`
 	Query    string         `json:"query"`
 	Results  []WebSearchHit `json:"results"`
+	// FailedProviders counts the search providers that were asked and failed.
+	FailedProviders int `json:"-"`
 }
 
 type ConnectedMcpConfig struct {
@@ -260,6 +263,9 @@ type RouteHandler struct {
 
 	salaries *hubstore.SalaryLog
 	jobs     *backgroundJobs
+
+	jobPages  *jobs.PageCache
+	jobBoards *jobs.MemoryBoardStore
 }
 
 func newPublicEgressClient() *http.Client {
@@ -296,7 +302,10 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	if salaries == nil {
 		salaries = hubstore.NewSalaryLog("")
 	}
-	return &RouteHandler{deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs()}
+	return &RouteHandler{
+		deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs(),
+		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(),
+	}
 }
 
 func (h *RouteHandler) safeOutboundClientFor(u *url.URL) *http.Client {

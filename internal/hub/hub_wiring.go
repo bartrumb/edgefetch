@@ -375,7 +375,8 @@ func (s *Server) initSubsystems() {
 		if pu, ok := rawRes["providersUsed"].([]string); ok && len(pu) > 0 {
 			prov = strings.Join(pu, ",")
 		}
-		return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits}, nil
+		failed, _ := rawRes["providerErrors"].([]map[string]string)
+		return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits, FailedProviders: len(failed)}, nil
 	}
 
 	if s.authMgr != nil {

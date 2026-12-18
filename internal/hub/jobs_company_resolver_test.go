@@ -18,8 +18,11 @@ func TestExecuteJobsCompanyResolvesThroughCareersPage(t *testing.T) {
 		"https://examplecorp.com/careers": {
 			Body: `<html><body><a href="https://boards.greenhouse.io/examplecorpinc">Open roles</a></body></html>`,
 		},
-		"https://boards-api.greenhouse.io/v1/boards/examplecorpinc/jobs?content=true": {
-			Body: `{"jobs":[{"id":7,"title":"Staff Software Engineer, Build Systems","absolute_url":"https://boards.greenhouse.io/examplecorpinc/jobs/7","location":{"name":"Remote"},"updated_at":"2026-01-10T00:00:00Z","content":""}]}`,
+		"https://boards-api.greenhouse.io/v1/boards/examplecorpinc/jobs": {
+			Body: `{"jobs":[{"id":7,"title":"Staff Software Engineer, Build Systems","absolute_url":"https://boards.greenhouse.io/examplecorpinc/jobs/7","location":{"name":"Remote"},"updated_at":"2026-01-10T00:00:00Z"}]}`,
+		},
+		"https://boards-api.greenhouse.io/v1/boards/examplecorpinc/jobs/7?content=true": {
+			Body: `{"id":7,"title":"Staff Software Engineer, Build Systems","absolute_url":"https://boards.greenhouse.io/examplecorpinc/jobs/7","location":{"name":"Remote"},"content":"Build things."}`,
 		},
 		"https://api.ashbyhq.com/posting-api/job-board/examplecorp?includeCompensation=true": {
 			Body: `{"jobs":[{"id":"a1","title":"Staff Software Engineer, Other Tenant","jobUrl":"https://jobs.ashbyhq.com/examplecorp/a1","location":"Remote","isListed":true}]}`,
@@ -62,6 +65,7 @@ func TestExecuteJobsReadsTheLightListOfAHugeBoard(t *testing.T) {
 		"https://examplecorp.com/careers": {Body: `<html><body><a href="https://boards.greenhouse.io/examplecorp">Open roles</a></body></html>`},
 		board + "?content=true":           {Status: 200, Outcome: classify.OutcomeTooLarge, Body: `{"jobs":[{"id":7,"ti`, Truncated: true},
 		board:                             {Body: `{"jobs":[{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"}}]}`},
+		board + "/7?content=true":         {Body: `{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"},"content":"Build things."}`},
 	}.handler(t, &calls)
 	for _, args := range []map[string]any{{"company": "Examplecorp"}, {"domains": []any{"examplecorp.com"}}} {
 		out, _ := h.ExecuteJobs(context.Background(), args, http.Header{}, "owner")

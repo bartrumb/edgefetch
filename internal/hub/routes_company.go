@@ -228,7 +228,7 @@ func summarizeHiring(jobsOut map[string]any) *company.ATSSummary {
 	sum.Locations = sum.Locations[:min(len(sum.Locations), 10)]
 
 	// The search returns at most one page; the boards say how many roles are open.
-	discovered, _ := jobsOut["boards"].([]jobs.DiscoveredATSBoard)
+	discovered, _ := jobsOut["discoveredBoards"].([]jobs.DiscoveredATSBoard)
 	for _, b := range discovered {
 		if b.Total != nil && *b.Total > 0 {
 			sum.OpenRoles += *b.Total

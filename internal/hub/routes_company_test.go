@@ -41,8 +41,11 @@ func TestExecuteCompanyMergesItsSources(t *testing.T) {
 			`{"@context":"https://schema.org","@type":"Organization","name":"Examplecorp","url":"https://examplecorp.com","foundingDate":"2009-07-01"}` +
 			`</script></head><body><main><h1>Examplecorp</h1><p>We build example infrastructure for everyone.</p></main></body></html>`},
 		"https://examplecorp.com/careers": {Body: `<html><body><a href="https://boards.greenhouse.io/examplecorp">Open roles</a></body></html>`},
-		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs?content=true": {
-			Body: `{"jobs":[{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"},"content":""}]}`,
+		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs": {
+			Body: `{"jobs":[{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"}}]}`,
+		},
+		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs/7?content=true": {
+			Body: `{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"},"content":"Build things."}`,
 		},
 	}.handler(t, &calls)
 	apis := &fakeAPIs{replies: map[string]string{
@@ -153,7 +156,7 @@ func TestSummarizeHiring(t *testing.T) {
 			{Title: "A", URL: "https://jobs.example.com/acme/1", Source: "ashby", Locations: []string{"Remote", "London"}},
 			{Title: "B", URL: "https://jobs.example.com/acme/2", Source: "ashby", Locations: []string{"London"}},
 		},
-		"boards": []jobs.DiscoveredATSBoard{{Total: &total}}, "postingsEvaluated": 2,
+		"discoveredBoards": []jobs.DiscoveredATSBoard{{Total: &total}}, "postingsEvaluated": 2,
 	})
 	if got.OpenRoles != 40 || got.Platform != "ashby" || strings.Join(got.BoardURLs, " ") != "https://jobs.example.com/acme" ||
 		strings.Join(got.Locations, ",") != "London,Remote" || strings.Join(got.SampleRoles, ",") != "A,B" {

@@ -1,0 +1,180 @@
+package hub
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
+	"github.com/bartrumb/edgefetch/v2/internal/otel"
+)
+
+// HandleJobs serves `POST /v1/jobs`.
+func (h *RouteHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
+	p, ok := h.requireScope(w, r, "crawl:fetch")
+	if !ok {
+		return
+	}
+	payload, okBody := readV1JSON(w, r)
+	if !okBody {
+		return
+	}
+	ownerID := p.EffectiveOwnerID()
+	private := isPrivateJobsCall(payload, ownerID)
+	var out map[string]any
+	status := http.StatusBadRequest
+	if strings.TrimSpace(r.Header.Get("Cookie")) != "" {
+		out = jobsCookiesRefused(private)
+	} else {
+		out, status = h.ExecuteJobs(r.Context(), payload, r.Header, ownerID)
+	}
+	if private {
+		out["visibility"] = "private"
+	}
+	writeJSON(w, status, out)
+}
+
+func isPrivateJobsCall(payload map[string]any, ownerID string) bool {
+	return isPrivateResult(ownerID, strField(payload["visibility"]), payload["headers"])
+}
+
+func jobsCookiesRefused(private bool) map[string]any {
+	out := sessionCookiesRefused()
+	out["success"] = false
+	if !private {
+		delete(out, "visibility")
+	}
+	return out
+}
+
+// ExecuteJobs searches job boards for postings, or checks whether saved postings are still open (jobs.ExecuteCall). The
+// pay ranges it reads are kept for the salaries tool.
+func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, int) {
+	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.jobs", 1, nil)
+	status := http.StatusOK
+	defer func() { span.End(status < 400, "") }()
+
+	private := isPrivateJobsCall(payload, ownerID)
+	if payloadHasCallerCookies(payload) {
+		status = http.StatusBadRequest
+		return jobsCookiesRefused(private), status
+	}
+	visibility := ""
+	if private {
+		visibility = "private"
+	}
+	payload, named := jobsPayload(payload)
+	pages := h.allowedPages(named)
+	if len(named) == 1 && len(pages) == 0 {
+		status = http.StatusBadRequest
+		return map[string]any{"ok": false, "error": "bad_url"}, status
+	}
+	if len(pages) > 0 {
+		span.SetAttribute("url.full", otel.SanitizeURL(pages[0]))
+	}
+	opts := jobs.CallOptions{
+		Payload: payload, Pages: pages, UserID: ownerID, Cache: h.jobPages, Boards: h.jobBoards,
+		SearchConfigured: slices.ContainsFunc([]string{
+			"SERPER_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY", "SEARXNG_URL", "CERAMIC_API_KEY", "CLOUDFLARE_WEBSEARCH_API_TOKEN",
+		}, func(key string) bool { return h.getenv(key) != "" }),
+		Scrape: func(ctx context.Context, page jobs.PageRequest) (int, map[string]any, error) {
+			return h.scrapeJobsPage(ctx, page, visibility, hdr, ownerID)
+		},
+		Search: func(ctx context.Context, req jobs.WebSearchRequest) (jobs.WebSearchReply, error) {
+			return h.searchForJobs(ctx, req, ownerID)
+		},
+	}
+	if h.getenv("SERPER_API_KEY") != "" {
+		opts.SearchMode = "serper"
+	}
+	res := jobs.ExecuteCall(ctx, opts)
+	status = res.Status
+	span.SetAttribute("edgefetch.jobs.mode", res.Mode)
+	span.SetAttribute("edgefetch.jobs.boards_discovered", res.BoardsDiscovered)
+	span.SetAttribute("edgefetch.jobs.jobs_returned", res.JobsReturned)
+	if len(res.AdapterIDs) > 0 {
+		span.SetAttribute("edgefetch.adapter_id", strings.Join(res.AdapterIDs, ","))
+	}
+	h.recordSalaries(res.Postings)
+	return res.Body, status
+}
+
+// jobsPayload translates the option names only this hub knows: `domain`, `remoteOnly`, `minSalary`, `verify: true`, and
+// `url` and `urls`, which name pages to read.
+func jobsPayload(payload map[string]any) (map[string]any, []string) {
+	out := maps.Clone(payload)
+	if out == nil {
+		out = map[string]any{}
+	}
+	fill := func(name string, v any) {
+		if v != nil && out[name] == nil {
+			out[name] = v
+		}
+	}
+	if d := strings.TrimSpace(strField(payload["domain"])); d != "" {
+		fill("domains", []any{d})
+	}
+	fill("remote", payload["remoteOnly"])
+	if f, ok := floatField(payload["minSalary"]); ok {
+		fill("minBase", f)
+	}
+	var pages []string
+	for _, u := range append([]string{strField(payload["url"])}, stringSliceField(payload["urls"])...) {
+		if u = strings.TrimSpace(u); u == "" {
+			continue
+		}
+		if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+			u = "https://" + u
+		}
+		pages = append(pages, u)
+	}
+	if payload["verify"] == true || payload["mode"] == "verify" {
+		out["mode"] = "verify"
+		if payload["urls"] == nil && len(pages) > 0 {
+			out["urls"] = pages
+		}
+		return out, nil
+	}
+	if _, isList := payload["verify"].([]any); isList {
+		return out, nil
+	}
+	return out, pages
+}
+
+const maxJobsPages = 10
+
+func (h *RouteHandler) allowedPages(pages []string) []string {
+	var out []string
+	for _, p := range pages[:min(len(pages), maxJobsPages)] {
+		if u, err := url.Parse(p); err == nil && u.Host != "" && h.allowURL(u) == nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (h *RouteHandler) searchForJobs(ctx context.Context, req jobs.WebSearchRequest, ownerID string) (jobs.WebSearchReply, error) {
+	if h.deps.ExecuteWebSearch == nil {
+		return jobs.WebSearchReply{}, errors.New("no web search on this hub")
+	}
+	search := WebSearchRequest{Query: req.Query, Limit: req.MaxResults, OwnerID: ownerID}
+	if req.Mode != "" {
+		search.Payload = map[string]any{"mode": req.Mode}
+	}
+	res, err := h.deps.ExecuteWebSearch(ctx, search)
+	if err != nil {
+		return jobs.WebSearchReply{}, err
+	}
+	if res == nil || res.Provider == "" {
+		return jobs.WebSearchReply{}, errors.New("no web search provider answered")
+	}
+	reply := jobs.WebSearchReply{Status: http.StatusOK, ProviderErrors: res.FailedProviders}
+	for _, r := range res.Results {
+		reply.Hits = append(reply.Hits, jobs.FallbackSearchHit{Title: r.Title, URL: r.URL, Description: r.Description, Snippet: r.Snippet})
+	}
+	return reply, nil
+}

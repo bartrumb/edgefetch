@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -354,7 +355,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 		return crawl.Result{URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, Body: `<html><body><main><h1>About Example Corp</h1></main></body></html>`}
 	}
 	recJobs, bJobs := doJSONReq(t, rte.handler, "POST", "/v1/jobs", map[string]any{"url": "https://boards.greenhouse.io/acme", "query": "Go Engineer"}, nil, nil)
-	if recJobs.Code != 200 || bJobs["adapterId"] != "greenhouse" || len(bJobs["jobs"].([]any)) != 1 {
+	if recJobs.Code != 200 || !slices.Contains(bJobs["sourcesUsed"].([]any), any("ats:greenhouse")) || len(bJobs["jobs"].([]any)) != 1 {
 		t.Fatalf("jobs Greenhouse failed: %d %+v", recJobs.Code, bJobs)
 	}
 
@@ -433,7 +434,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 	}
 	sawJobsAdapter, sawLLMTurn := false, false
 	for _, sp := range spans {
-		if sp.Name == "edgefetch.jobs" && sp.Attributes["edgefetch.adapter_id"] == "greenhouse" {
+		if sp.Name == "edgefetch.jobs" && sp.Attributes["edgefetch.adapter_id"] == "greenhouse-board,greenhouse" {
 			sawJobsAdapter = true
 		}
 		if sp.Name == "edgefetch.llm.turn" && sp.Attributes["gen_ai.system"] == "openai" && sp.Attributes["gen_ai.request.model"] == "gpt-4o-mini" {

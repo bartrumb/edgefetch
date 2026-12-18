@@ -23,7 +23,7 @@ const real = wdEntity('Q900002', 'Acme Widgets', 'American widget manufacturing 
   P5531: [wdStr('0000123456')],
 });
 
-test('VERT-1: company profile merges homepage JSON-LD, domain-corroborated Wikidata, SEC, hiring, and Google Maps', async () => {
+test('a company profile merges its homepage, Wikidata, SEC, hiring and Google Maps', async () => {
   const fetched: string[] = [];
   const fetchFn = (async (input: RequestInfo | URL) => {
     const u = String(input);
@@ -124,7 +124,7 @@ test('VERT-1: company profile merges homepage JSON-LD, domain-corroborated Wikid
   assert.equal(bad.status, 400);
 });
 
-test('VERT-2: jobs searches record employer-posted pay; salaries aggregates them and tops up when data is thin', async () => {
+test('jobs store the pay employers post, and salaries sums it up', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-salaries-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   try {
@@ -164,7 +164,7 @@ test('VERT-2: jobs searches record employer-posted pay; salaries aggregates them
   }
 });
 
-test('VERT-3: executeJobsCall records pay observations for salaries', async () => {
+test('a jobs call records pay for salaries', async () => {
   resetJobsCacheForTests();
   const workDir = mkdtempSync(join(tmpdir(), 'ef-salaries-jobs-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
@@ -205,7 +205,7 @@ test('VERT-3: executeJobsCall records pay observations for salaries', async () =
   }
 });
 
-test('VERT-4: GOOGLE_MAPS_API_KEY calls Places API (New) Text Search and the place lands in the company profile', async () => {
+test('a Google Maps key looks the company up in Places', async () => {
   const seen: Array<{ url: string; headers: Headers; body: Record<string, unknown> }> = [];
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = String(input);
@@ -263,7 +263,7 @@ function acmeCompanyFetch(seen: Array<{ url: string; headers: Headers }>): typeo
   }) as unknown as typeof fetch;
 }
 
-test('VERT-5: a slow homepage scrape cannot starve Phase 2 (Wikidata, SEC) and the call stays inside the wall budget', async (t) => {
+test('a slow homepage does not stop Wikidata and SEC', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
   const seen: Array<{ url: string; headers: Headers }> = [];
   const startedAt = Date.now();
@@ -292,7 +292,7 @@ test('VERT-5: a slow homepage scrape cannot starve Phase 2 (Wikidata, SEC) and t
   assert.equal((res.body as Record<string, unknown>).wikidataId, 'Q900002');
 });
 
-test('VERT-6: SEC_CONTACT is carried in the User-Agent of SEC EDGAR requests', async () => {
+test('SEC requests carry the contact address', async () => {
   const seen: Array<{ url: string; headers: Headers }> = [];
   const res = await executeCompanyCall({
     payload: { name: 'Acme Widgets', domain: 'acmewidgets.com', includeHiring: false, includePlaces: false },
@@ -313,7 +313,7 @@ test('VERT-6: SEC_CONTACT is carried in the User-Agent of SEC EDGAR requests', a
   assert.ok(secDefault && !String(secDefault.headers.get('user-agent')).includes('@'));
 });
 
-test('VERT-7: hiring.openRoles counts every posting on the board, not the capped jobs page', async () => {
+test('openRoles counts every posting on the board', async () => {
   const jobs = Array.from({ length: 50 }, (_, i) => ({
     title: `Role ${i}`,
     url: `https://boards.greenhouse.io/acmewidgets/jobs/${i}`,

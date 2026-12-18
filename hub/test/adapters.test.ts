@@ -26,27 +26,11 @@ import { getRegisteredAdapterById, listCatalogAdapters } from './support/extract
 import { normalizeShopifyProductRecord, normalizeWooCommerceProductRecord } from './support/extractors/commerce-engine.ts';
 import { compileDeclarativeAdapter, parseDeclarativeManifest } from './support/extractors/declarative.ts';
 import {
-  attrHasTokenLinear,
-  extractXmlTagTextLinear,
-  findAllElementInnersLinear,
-  findAllOpenTagsLinear,
-  findElementInnerLinear,
-  findOpenTagLinear,
-  getAttrValueLinear,
-} from './support/extractors/types.ts';
-import {
   decodeBasicEntities,
-  detectFenceLang,
-  escapeGfmCell,
-  extractAllMetaContents,
-  extractBalancedDivAt,
   extractJsonLdObjects,
-  formatGfmTable,
-  formatUsdCompact,
   formatYamlFrontmatterCard,
   parseHtmlDoc,
   safeFence,
-  unescapeHrefUrl,
 } from './support/extractors/utils.ts';
 import { isTrustedTwinRedirectUrl } from '../src/scrape.ts';
 
@@ -161,7 +145,6 @@ import {
   redactPiiText,
   resetCompanionMdCacheForTests,
   resetOriginLlmsCacheForTests,
-  sanitizeInlineHtmlInMarkdown,
   SCRAPE_PIPELINE_VERSION,
   stripInvisibleSmugglingChars,
   touchRevalidatedPage,
@@ -181,7 +164,7 @@ const simpleHtmlToMd = (frag: string, base?: string) => {
   return { markdown: doc.markdown, links: doc.links };
 };
 
-test('ADAPTER-1: Registry catalog integrity, unique IDs, categories & SSRF https:// guard', () => {
+test('the adapter registry has unique ids, known categories and https URLs only', () => {
   const catalog = listRegisteredAdapters();
   assert.ok(catalog.length >= 45, `expected >= 45 registered adapters, got ${catalog.length}`);
 
@@ -242,7 +225,7 @@ test('ADAPTER-1: Registry catalog integrity, unique IDs, categories & SSRF https
   assert.equal(jsrDoc.markdown.includes('Cross-platform file path manipulation utilities'), true);
 });
 
-test('ADAPTER-2: Auto-discovered contributor JSON fixtures across adapters/<cat>/<id>/fixtures/*.json and test/fixtures/adapters/*.json', () => {
+test('every recorded adapter fixture gives the expected result', () => {
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
   const repoRoot = resolve(hubRoot, '..');
   const adaptersDir = join(repoRoot, 'internal', 'extract', 'adapters');
@@ -389,7 +372,7 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures across adapters/<cat>
   }
 });
 
-test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, Health, Developer, GenAI & Commerce', () => {
+test('public data providers format their API replies', () => {
   // 1. YC & Work at a Startup -> YC public Inertia data-page mirror
   const waasTwin = resolveSiteExtractorTwin('https://www.workatastartup.com/companies/supabase');
   assert.equal(waasTwin?.fetchUrl, 'https://www.ycombinator.com/companies/supabase/jobs');
@@ -593,7 +576,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
   assert.equal(hnTwin?.fetchUrl, 'https://hn.algolia.com/api/v1/items/41000000');
 });
 
-test('ADAPTER-4: job-hunt-kit ATS Fleet — Gem, Pinpoint, Rippling uuid dedup, Greenhouse/Lever EU, BambooHR junk guard, Oracle HCM & RemoteOK', () => {
+test('job boards: twins, duplicates, EU hosts, junk boards and Oracle HCM', () => {
   // Greenhouse EU board
   const ghEu = resolveAtsPreFetchSpec('https://eu-boards.greenhouse.io/celonis');
   assert.equal(ghEu?.fetchUrl, 'https://boards-api.eu.greenhouse.io/v1/boards/celonis/jobs?content=true');
@@ -647,7 +630,7 @@ test('ADAPTER-4: job-hunt-kit ATS Fleet — Gem, Pinpoint, Rippling uuid dedup, 
   assert.ok(rokDoc?.markdown.includes('Staff Go Engineer'));
 });
 
-test('ADAPTER-5: job-hunt-kit Reliability — Domain->ATS Auto-Discovery, Script-Stripped closed_posting, Greenhouse ?error=true, 4-State boardStatus & Safe Href Unescaping', async () => {
+test('job boards: found from a domain, closed postings, board states and unescaped links', async () => {
   // 1. Safe `&amp;`-only href unescaping (`&currentTime=` & `&section=` & `&region=` must NEVER turn into `¤tTime=`, `§ion=`, `®ion=`)
   const videoHtml = `<!doctype html><html><body><main><a href="https://example.com/watch?v=abc&amp;currentTime=90&section=2&region=us">Jump</a></main></body></html>`;
   const extracted = extractHtmlDocument(videoHtml, { baseUrl: 'https://example.com', onlyMainContent: true });
@@ -765,7 +748,7 @@ test('ADAPTER-5: job-hunt-kit Reliability — Domain->ATS Auto-Discovery, Script
   assert.equal(discovered[0]?.boardStatus, 'ok');
 });
 
-test('ADAPTER-6: GET /v1/extractors authenticated catalog endpoint', async () => {
+test('GET /v1/extractors needs authentication and lists the adapters', async () => {
   const token = 'test-caller-secret-token-1234567890';
   const env = { CALLER_TOKEN: token } as unknown as Parameters<typeof worker.fetch>[1];
 
@@ -786,7 +769,7 @@ test('ADAPTER-6: GET /v1/extractors authenticated catalog endpoint', async () =>
   assert.ok(body.extractors.some((e) => e.id === 'federal-register'));
 });
 
-test('ADAPTER-7: Podcast & HN Hardening — Fault-isolated adapter bulkhead + Indirect Prompt Injection (CSS hidden & Unicode Tag smuggling) stripping', () => {
+test('a failing podcast or Hacker News adapter is contained, and hidden text is removed', () => {
   // 1. Corrupt/malformed upstream JSON never throws out of `formatTwin` — returns `null` so scrape falls back to HTML/CDP!
   const npmTwin = resolveSiteExtractorTwin('https://www.npmjs.com/package/esbuild');
   assert.ok(npmTwin);
@@ -811,9 +794,8 @@ test('ADAPTER-7: Podcast & HN Hardening — Fault-isolated adapter bulkhead + In
   assert.ok(!/[\u{E0000}-\u{E007F}\u202A-\u202E]/u.test(doc.markdown));
 });
 
-test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileLinearRegex (re2js) & Shared Go+TS Declarative Manifests', async () => {
+test('HTML parsing and shared manifests', async () => {
   const { parseHtmlDoc } = await import('./support/extractors/utils.ts');
-  const { compileLinearRegex } = await import('./support/safe-input.ts');
   const { getDeclarativeSiteAdapters } = await import('../src/extractors/declarative.ts');
 
   // 1. All 56+ shared Go+TS declarative YAML manifests compiled cleanly and contain zero detect-only manifests
@@ -850,15 +832,9 @@ test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileLinea
     ['Lite', '8 MB'],
   ]);
 
-  // 3. `compileLinearRegex` executes classic exponential backtracking pattern `(a+)+$` in guaranteed O(N) time via re2js
-  const linRe = compileLinearRegex('(a+)+$');
-  assert.ok(linRe, 're2js must compile (a+)+$ into a linear automaton');
-  const t0 = performance.now();
-  assert.equal(linRe.test(`${'a'.repeat(5_000)}!`), false);
-  assert.ok(performance.now() - t0 < 50, 're2js Thompson NFA must evaluate 5,000-char non-matching subject in <50ms');
 });
 
-test('ADAPTER-9: M1-B edgefetch.adapter_id across all 6 adapter/twin paths & executeJobsCall scrapeWaitQueue tracer propagation', async () => {
+test('every adapter path records the adapter id, and jobs pass the tracer on', async () => {
   const mockAdapterHubFetch = async (_target: 'auto' | 'agent' | 'container', body: string) => {
     const parsed = JSON.parse(body) as { requests: Array<{ id?: string; url: string }> };
     const req0 = parsed.requests[0]!;
@@ -1164,7 +1140,7 @@ test('ADAPTER-9: M1-B edgefetch.adapter_id across all 6 adapter/twin paths & exe
   assert.match(String(jobsSpan.attributes?.['edgefetch.adapter_id'] ?? ''), /ashby/);
 });
 
-test('ADAPTER-10: M1-C Extractor Core (types, utils, html-doc, registry, declarative) full branch coverage', () => {
+test('extractor types, utilities, HTML documents, registry and declarative adapters', () => {
   // 1. registry.ts
   assert.ok(listCatalogAdapters().length >= 2);
   assert.ok(getCatalogAdapter('shopify'));
@@ -1175,37 +1151,8 @@ test('ADAPTER-10: M1-C Extractor Core (types, utils, html-doc, registry, declara
   assert.equal(postExtractHtml('<p>hi</p>', 'not a url', ''), null);
   assert.equal(postExtractHtml('<p>hi</p>', 'https://unknown.example.com/', ''), null);
 
-  // 2. types.ts linear HTML/XML helpers
-  assert.equal(getAttrValueLinear('  id="foo" data-x=\'bar\' bare=baz empty noval="unclosed', 'bare'), 'baz');
-  assert.equal(getAttrValueLinear('noval="unclosed', 'noval'), 'unclosed');
-  assert.equal(getAttrValueLinear('  ===  id=1', 'id'), '1');
-  assert.equal(getAttrValueLinear('a=1', 'missing'), null);
-  assert.equal(attrHasTokenLinear('class="foo bar"', 'class', 'BAR'), true);
-  assert.equal(attrHasTokenLinear('id="x"', 'class', 'x'), false);
-  assert.equal(findAllOpenTagsLinear('<div><div id="a"/><DIV id="b">x</DIV>', 'div', undefined, 5).length, 3);
-  assert.equal(findElementInnerLinear('<br/>', 'br'), '');
-  assert.equal(findElementInnerLinear('<div>unclosed', 'div'), null);
-  assert.equal(extractXmlTagTextLinear('<x><![CDATA[ hello ]]></x>', 'x'), 'hello');
-  assert.equal(extractXmlTagTextLinear('<y>plain</y>', 'missing'), '');
-
-  // 3. utils.ts
+  // 2. utils.ts
   assert.match(safeFence('```\ncode\n```\r\n', 'ts'), /^````ts\n/);
-  assert.equal(detectFenceLang('Dockerfile.prod').lang, 'dockerfile');
-  assert.equal(detectFenceLang('GNUmakefile').lang, 'makefile');
-  assert.equal(detectFenceLang('docs/README.mdx').isMarkdown, true);
-  assert.equal(detectFenceLang('script.unknownext').lang, 'unknownext');
-  assert.equal(escapeGfmCell('  '), '-');
-  assert.equal(escapeGfmCell('a|b\nc', 4), 'a\\|…');
-  assert.equal(formatGfmTable([], []), '');
-  assert.deepEqual(extractAllMetaContents('<meta name="author" content="A"><meta property="author" content="B"><meta name="author" content="A">', 'author'), ['A', 'B']);
-  assert.equal(extractBalancedDivAt('<div id="x"/>', 0), '');
-  assert.equal(extractBalancedDivAt('<div id="x" unclosed', 0), null);
-  assert.equal(extractBalancedDivAt('<div id="x"><div>nested</div></div>', 0), '<div>nested</div>');
-  assert.equal(formatUsdCompact(NaN), '');
-  assert.equal(formatUsdCompact(-2_500_000_000), '-$2.50B');
-  assert.equal(formatUsdCompact(3_500_000), '$3.50M');
-  assert.equal(formatUsdCompact(12_345), '$12,345');
-  assert.equal(formatUsdCompact(99.5), '$99.50');
   assert.equal(formatYamlFrontmatterCard('Just body', 'Fallback').title, 'Fallback');
   const cardWithFm = formatYamlFrontmatterCard(
     '---\npretty_name: Model X\ndescription: Short desc\ntags:\n  - nlp\n  - code\n---\nBody text',
@@ -1393,7 +1340,7 @@ routes:
   assert.match(textDoc.markdown, /export const x = 1;/);
 });
 
-test('ADAPTER-11: M1-C All 47 Provider Adapters (commerce-social, developer, finance, public-records, research-health, jobs) full branch coverage', () => {
+test('provider adapters: replies, empty replies and errors', () => {
   const mkTwinCtx = (u: string) => {
     const url = new URL(u);
     return { url, urlStr: u, host: url.hostname, path: url.pathname, parts: url.pathname.split('/').filter(Boolean) };
@@ -1664,7 +1611,7 @@ test('ADAPTER-11: M1-C All 47 Provider Adapters (commerce-social, developer, fin
   assert.equal(ycombinatorAdapter.extractHtml!(mkHtmlCtx('https://www.ycombinator.com/companies/stripe', '<p>nope</p>')), null);
 });
 
-test('ADAPTER-12: M1-C jobs.ts (ATS specs, feeds, Workday CXS, x402, verify & search) + WooCommerce/Shopify/StackExchange/Legistar/Declarative', async () => {
+test('jobs: board specs, feeds, Workday, payment terms, verification and search', async () => {
   const mkCtx = (urlStr: string) => {
     const u = new URL(urlStr);
     return { url: u, urlStr, host: u.hostname.toLowerCase(), path: u.pathname, parts: u.pathname.split('/').filter(Boolean), query: u.searchParams };
@@ -1949,7 +1896,7 @@ extract:
   assert.ok(declDoc?.markdown.includes('Alpha') && declDoc.markdown.includes('k1') && declDoc.markdown.includes('hello'));
 });
 
-test('ADAPTER-13: M1-C Extractor Core (registry, types, utils, html-doc, declarative) + Shopify & WooCommerce full branch coverage', () => {
+test('registry, types, utilities and HTML documents: edge cases', () => {
   const mkTwinCtx = (u: string) => {
     const url = new URL(u);
     return { url, urlStr: u, host: url.hostname.toLowerCase(), path: url.pathname, parts: url.pathname.split('/').filter(Boolean) };
@@ -1981,40 +1928,10 @@ test('ADAPTER-13: M1-C Extractor Core (registry, types, utils, html-doc, declara
   });
   assert.equal(textCharsetAd.resolveTwin!(mkTwinCtx('https://txt.example.com/hello'))?.accept, 'text/plain; charset=utf-8');
 
-  // 2. types.ts: getAttrValueLinear, findOpenTagLinear, findCloseTagLinear, findAllElementInnersLinear, extractXmlTagTextLinear
-  assert.equal(getAttrValueLinear('  =ignored  disabled  unquoted=abc  single=\'q\'  unclosed="tail', 'unclosed'), 'tail');
-  assert.equal(getAttrValueLinear('unquoted=val1', 'unquoted'), 'val1');
-  assert.equal(getAttrValueLinear('disabled', 'disabled'), '');
-  assert.equal(getAttrValueLinear('foo="bar"', 'missing'), null);
-  assert.equal(findOpenTagLinear('no closing bracket <div', 'div'), null);
-  assert.equal(findOpenTagLinear('<div <span id="x">ok</span>', 'div'), null);
-  assert.ok(findOpenTagLinear('<div <div id="a">ok</div>', 'div', (a) => a.includes('id="a"')));
-  assert.equal(findOpenTagLinear('<div id="x"></div>', 'div', () => false), null);
-  assert.equal(findElementInnerLinear('<div/>', 'div'), '');
-  assert.equal(findElementInnerLinear('<div>unclosed', 'div'), null);
-  assert.equal(findElementInnerLinear('<div><span>x</span></div   >', 'div'), '<span>x</span>');
-  assert.deepEqual(findAllElementInnersLinear('<br/><br/>', 'br'), ['', '']);
-  assert.deepEqual(findAllElementInnersLinear('<p>one', 'p'), []);
-  assert.equal(extractXmlTagTextLinear('<title></title>', 'title'), '');
-  assert.equal(extractXmlTagTextLinear('<title><![CDATA[Hello & Co]]></title>', 'title'), 'Hello & Co');
-
-  // 3. utils.ts: decodeBasicEntities bounds, unescapeHrefUrl, extractJsonLdObjects @graph & arrays, extractBalancedDivAt, formatYamlFrontmatterCard
+  // 2. utils.ts: decodeBasicEntities bounds, extractJsonLdObjects @graph & arrays, formatYamlFrontmatterCard
   assert.equal(decodeBasicEntities('&#x0;&#x110000;&#0;&#9999999;&#x41;&#66;'), '&#x0;&#x110000;&#0;&#9999999;AB');
-  assert.equal(unescapeHrefUrl('https://example.com/?a=1&amp;section=2&#38;b=3&#x26;c=4'), 'https://example.com/?a=1&section=2&b=3&c=4');
-  assert.equal(detectFenceLang('Dockerfile.prod').lang, 'dockerfile');
-  assert.equal(detectFenceLang('Makefile').lang, 'makefile');
-  assert.equal(detectFenceLang('guide.mdx').isMarkdown, true);
-  assert.equal(escapeGfmCell('x'.repeat(220), 20).length, 20);
-  assert.equal(formatGfmTable([], []), '');
   assert.equal(extractJsonLdObjects('<script type="application/ld+json">[{"@graph":[{"@type":"Thing","name":"A"}]}]</script>').length, 2);
   assert.equal(extractJsonLdObjects('<script type="text/javascript">1</script><script type="application/ld+json">   </script>').length, 0);
-  assert.equal(extractBalancedDivAt('<div id="unclosed"', 0), null);
-  assert.equal(extractBalancedDivAt('<div/>', 0), '');
-  assert.equal(extractBalancedDivAt('<div><span></span><div>nested</div></div>', 0), '<span></span><div>nested</div>');
-  assert.equal(extractBalancedDivAt('<div>unclosed', 0), null);
-  assert.equal(formatUsdCompact(1_500_000_000), '$1.50B');
-  assert.equal(formatUsdCompact(-2_500_000), '-$2.50M');
-  assert.equal(formatUsdCompact(1250), '$1,250');
   assert.equal(formatYamlFrontmatterCard('Plain text without frontmatter', 'Fallback').title, 'Fallback');
   assert.match(formatYamlFrontmatterCard('---\npretty_name: ModelX\ndescription: Great model\ntags:\n  - nlp\n  - vision\n---\nBody text', 'Fallback').markdown, /ModelX/);
 
@@ -2390,7 +2307,7 @@ test('ADAPTER-13: M1-C Extractor Core (registry, types, utils, html-doc, declara
   assert.match(wcHtmlDoc.markdown, /DR-9/);
 });
 
-test('ADAPTER-14: M1-C All Remaining Provider Branches (Bluesky, Discourse, Crates, GitLab, JSR, PyPI, SE, SEC, YC, Jobs, Research, Public Records)', () => {
+test('provider adapters: edge cases', () => {
   const mkTwinCtx = (u: string) => {
     const url = new URL(u);
     return { url, urlStr: u, host: url.hostname.toLowerCase(), path: url.pathname, parts: url.pathname.split('/').filter(Boolean) };
@@ -2661,7 +2578,7 @@ test('ADAPTER-14: M1-C All Remaining Provider Branches (Bluesky, Discourse, Crat
   assert.equal(workableAdapter.resolveTwin!(mkTwinCtx('https://apply.workable.com/acme/unknown/path')), null);
 });
 
-test('ADAPTER-15: M1-C Extractor Fallback/Empty Branches + Shopify /products.json + HtmlDoc & Declarative Edge Arms', () => {
+test('fallbacks for empty pages, and Shopify products.json', () => {
   const mkTwinCtx = (u: string) => {
     const url = new URL(u);
     return { url, urlStr: u, host: url.hostname.toLowerCase(), path: url.pathname, parts: url.pathname.split('/').filter(Boolean) };
@@ -2800,7 +2717,7 @@ test('ADAPTER-15: M1-C Extractor Fallback/Empty Branches + Shopify /products.jso
   assert.ok(postExtractHtml('<h1>T</h1><div id="eng-abstract"><p>Abs</p></div>', 'https://pubmed.ncbi.nlm.nih.gov/123/', ''));
 });
 
-test('ADAPTER-16: M1-C jobs.ts ATS formatters (Ashby/Lever/Workable/Gem/Rippling), JSON-LD, x402, verify, Workday pagination & search filters', async () => {
+test('jobs: board formatters, JSON-LD, paging and filters', async () => {
   // 1) extractJobPostingJsonLd edge arms (graph, array @type, TELECOMMUTE, applicantLocationRequirements, salary variants, embedded workplaceType, Total Target Cash basis)
   const jsonLdHtml = `
     <html><head><script type="application/ld+json">
@@ -3335,7 +3252,7 @@ test('ADAPTER-16: M1-C jobs.ts ATS formatters (Ashby/Lever/Workable/Gem/Rippling
   assert.equal(strictPayRes.body.strictPay, true);
 });
 
-test('ADAPTER-17: M1-C Extractors Uncovered Lines & High-Impact Branch Closure', () => {
+test('extractors: rare inputs', () => {
   const mkTwinCtx = (u: string) => {
     const url = new URL(u);
     return { url, urlStr: u, host: url.hostname.toLowerCase(), path: url.pathname, parts: url.pathname.split('/').filter(Boolean) };
@@ -3345,21 +3262,7 @@ test('ADAPTER-17: M1-C Extractors Uncovered Lines & High-Impact Branch Closure',
     return { url, baseUrl: u, host: url.hostname.toLowerCase(), path: url.pathname, parts: url.pathname.split('/').filter(Boolean), rawHtml, currentMd, htmlToMd: simpleHtmlToMd };
   };
 
-  // 1. types.ts: findOpenTagLinear predicate reject returning null (340) + findCloseTagLinear malformed close tag `</div x>` (392-394)
-  assert.equal(findOpenTagLinear('<div class="a">', 'div', (a) => attrHasTokenLinear(a, 'class', 'missing')), null);
-  assert.equal(findOpenTagLinear('<div class="a">hi</div>', 'div', (a) => attrHasTokenLinear(a, 'class', 'missing')), null);
-  assert.equal(findElementInnerLinear('<div class="hit">text</div extra>', 'div', (a) => attrHasTokenLinear(a, 'class', 'hit')), null);
-  assert.equal(findElementInnerLinear('<div class="hit">text</div extra></div>', 'div', (a) => attrHasTokenLinear(a, 'class', 'hit')), 'text</div extra>');
-  assert.equal(findElementInnerLinear('<img src="x" />', 'img'), '');
-  assert.deepEqual(findAllElementInnersLinear('<br/><p>a</p>', 'br'), ['']);
-  assert.equal(getAttrValueLinear('  disabled="yes" data-x=raw \'unclosed="abc', 'unclosed'), 'abc');
-  assert.equal(getAttrValueLinear('data-x="unclosed missing=1', 'missing'), null);
-  assert.equal(getAttrValueLinear('data-x="unclosed', 'data-x'), 'unclosed');
-  assert.equal(getAttrValueLinear('flag', 'flag'), '');
-  assert.equal(extractXmlTagTextLinear('<item><title><![CDATA[Hello &amp; World]]></title></item>', 'title'), 'Hello &amp; World');
-  assert.equal(extractXmlTagTextLinear('<item><title>Plain &amp; Simple</title></item>', 'title'), 'Plain &amp; Simple');
-
-  // 2. registry.ts: isSafePublicTwinUrl blocking IPv4 / localhost / .internal / IPv6 via universal engines (189-190, 193-194)
+  // 1. registry.ts: isSafePublicTwinUrl blocking IPv4 / localhost / .internal / IPv6 via universal engines (189-190, 193-194)
   assert.equal(resolveSiteExtractorTwin('https://127.0.0.1/wiki/Test_Page'), null);
   assert.equal(resolveSiteExtractorTwin('https://localhost/t/slug/123'), null);
   assert.equal(resolveSiteExtractorTwin('https://intranet.internal/wiki/Main_Page'), null);
@@ -3872,7 +3775,7 @@ test('ADAPTER-17: M1-C Extractors Uncovered Lines & High-Impact Branch Closure',
   );
 });
 
-test('ADAPTER-18: M1-C src/scrape.ts Pure Helpers, HTML->MD, Sanitizer, Feeds, Tables, OpenAPI, Notebooks, Binary & Cache Closure', async () => {
+test('scrape helpers: HTML to Markdown, feeds, tables, OpenAPI, notebooks, binary files and cache', async () => {
   // 1. Entities, code fences, PDF cleaner, PII redaction, srcset
   assert.equal(decodeHtmlEntities('a &amp; b &lt;c&gt; &quot;d&quot; &#39;e&#39; &#x2f; &#65;'), 'a & b <c> "d" \'e\' / A');
   assert.equal(decodeMarkdownEntities('```js\nkeep &amp; raw\n```\ndecode &amp; here'), '```js\nkeep &amp; raw\n```\ndecode & here');
@@ -4281,7 +4184,7 @@ test('ADAPTER-18: M1-C src/scrape.ts Pure Helpers, HTML->MD, Sanitizer, Feeds, T
   }
 });
 
-test('ADAPTER-19: M1-C executeScrapeCall & executeInteractCall Pipeline Closure', async () => {
+test('scrape and interact from start to end', async () => {
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-scrape-exec-'));
   const origFetch = globalThis.fetch;
   const r2 = new NodeFsR2Bucket(join(tmpDir, 'r2'));
@@ -4728,7 +4631,7 @@ test('ADAPTER-19: M1-C executeScrapeCall & executeInteractCall Pipeline Closure'
 
 
 
-test('ADAPTER-20: Round 6 Hardening — 100% YAML Zero-TS Providers, M1 Selector Depth/Colon Bounds, M2 Host-Claim Guards & R6-H5 YAML Safety', async () => {
+test('declarative adapters limit selectors, guard host claims and reject unsafe YAML', async () => {
   const { existsSync } = await import('node:fs');
   const { parseHtmlDoc } = await import('./support/extractors/utils.ts');
   const { compileValidatedManifestSet, parseDeclarativeManifest } = await import('./support/extractors/declarative.ts');
@@ -4818,7 +4721,7 @@ test('ADAPTER-20: Round 6 Hardening — 100% YAML Zero-TS Providers, M1 Selector
   );
 });
 
-test('ADAPTER-21: JSR <pre><code><button><code></code> preservation & Product offers / fenced-JSON heuristic schema extraction', async () => {
+test('code blocks with copy buttons are kept, and products are read from offers and fenced JSON', async () => {
   const { extractHtmlDocument, extractStructuredJsonFromPageWithDiagnostics } = await import('../src/scrape');
 
   const jsrExtracted = extractHtmlDocument(
@@ -4892,7 +4795,7 @@ test('ADAPTER-21: JSR <pre><code><button><code></code> preservation & Product of
   assert.equal(jsonOut.manufacturer, 'https://shop.example.com/brand%5Balpha%29%3Cy%3E');
 });
 
-test('R19: live-test adapter repairs (HTML for DOM adapters, moved paths, custom Zendesk domain, CFR XML twin, error redirects, label templates)', () => {
+test('repairs found by live tests: moved paths, custom domains, XML twins and error redirects', () => {
   // 1. Hosts with a DOM (extractHtml) adapter get HTML, not origin Markdown, so the adapter can run.
   for (const u of ['https://fccid.io/BCG-E3542A', 'https://www.sram.com/en/service/models/rd-gx-1-b1', 'https://www.tq-ebike.com/en/e-bike-system/hpr50/']) {
     assert.equal(hasHtmlSiteAdapterForHost(u), true, `${u} should request HTML for its DOM adapter`);

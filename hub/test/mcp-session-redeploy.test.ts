@@ -52,7 +52,7 @@ function deployment() {
   };
 }
 
-test('R9: a session created before a redeploy still runs every listed tool afterwards', async () => {
+test('a session from before a redeploy still runs every listed tool', async () => {
   const before = deployment();
   let toolNames: string[];
   let sessionHeaders: Record<string, string>;
@@ -98,7 +98,7 @@ test('R9: a session created before a redeploy still runs every listed tool after
   }
 });
 
-test('R9: a tool name the redeployed hub does not have gets a re-initialize JSON-RPC error', async () => {
+test('a tool the new version lacks gets an error that asks to initialize again', async () => {
   const after = deployment();
   try {
     // e.g. a tool the client cached from an older build that this build renamed or removed.

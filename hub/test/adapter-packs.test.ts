@@ -216,7 +216,7 @@ async function generateWebCryptoEd25519TestSigner(kid: string) {
   };
 }
 
-test('PACKS-1: Dark launch defaults — production key ring is empty and remote pack sync performs 0 R2/HTTP reads unless explicitly opted in', async () => {
+test('packs are off by default: no keys, and no storage or HTTP reads', async () => {
   resetAdapterPackStateForTests();
   assert.equal(PRODUCTION_PACK_KEYS.length, 0, 'Production signing key ring MUST be empty during Phase 3 dark launch');
   assert.equal(getEffectiveAdapterPackKeys().length, 0);
@@ -250,7 +250,7 @@ test('PACKS-1: Dark launch defaults — production key ring is empty and remote 
   }
 });
 
-test('PACKS-2: Shared cross-language pack_vectors.json executes identically in Cloudflare WebCrypto + WASM across all 11 cases', async () => {
+test('the shared pack vectors give the same answer in WebCrypto and WASM', async () => {
   resetAdapterPackStateForTests();
   const restoreKeys = setAdapterPackKeysForTests(vectorsFixture.testKeys);
   try {
@@ -328,7 +328,7 @@ test('PACKS-2: Shared cross-language pack_vectors.json executes identically in C
   }
 });
 
-test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline loosenings, and unapproved host hijacks are rejected', async () => {
+test('packs with injected templates, loosened limits or hijacked hosts are refused', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
   const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
@@ -600,7 +600,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
   }
 });
 
-test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class packSeq across /health, /fetch, /v1/scrape, /v1/extract, /v1/crawl, /v1/map', async () => {
+test('an expired pack is dropped, /health makes no engine calls, and every route reports packSeq', async () => {
   resetAdapterPackStateForTests();
   const restoreKeys = setAdapterPackKeysForTests(vectorsFixture.testKeys);
 
@@ -807,7 +807,7 @@ test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class p
   }
 });
 
-test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-rollback across kill-switch + WASM eviction, pointer SHA-256 & URL password guards, and SemVer prerelease precedence', async () => {
+test('pack envelopes, rollback, pointer hashes, URLs with passwords and version order are checked', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-pack-hardening-k1');
   const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
@@ -898,7 +898,7 @@ test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-
   }
 });
 
-test('PACKS-6: Shared route spec packs count template literals once, as authored, under the unchanged 2,048-byte cap', async () => {
+test('a shared route spec counts each template once under the size cap', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
   const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);

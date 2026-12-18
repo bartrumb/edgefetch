@@ -91,7 +91,7 @@ import {
   type OAuthStore,
   type SqlStorageLike,
 } from '../src/oauth.ts';
-import { createMemoryOAuthStore, normalizeScopes } from './support/oauth.ts';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import {
   RequestTracer,
   buildCrawlChildSpans,
@@ -161,7 +161,6 @@ import {
   replacePairedHtmlElementsLinear,
   stripHtmlCommentsLinear,
 } from '../src/safe-input.ts';
-import { escapeRegexLiteral, replaceHtmlOpenTagsLinear } from './support/safe-input.ts';
 import { executeJobsCall } from '../src/jobs.ts';
 import { executeCatalogCall } from '../src/catalog.ts';
 import { createCrawlJob, executeCrawlJob, executeMapCall, getCrawlJobStatus } from '../src/map-crawl.ts';
@@ -182,7 +181,6 @@ import {
   STORED_RETENTION_MS,
   TRANSIENT_RETENTION_MS,
 } from '../src/storage.ts';
-import { shouldIngestFetchReply } from './support/storage.ts';
 import {
   executeSearchCall,
   resetSearchProviderPacingForTests,
@@ -574,7 +572,7 @@ test('MCP cross-language contract emits respectRobots matching Go FetchCall wire
   assert.equal('robots' in sent.options, false);
 });
 
-test('H-S4 & A4/A5: fakeNodeFetch enforces manual redirects + per-hop robots + URL policy + BOM/percent-encoding + robots_required', async () => {
+test('the test node follows no redirects, checks robots.txt on every hop and decodes text', async () => {
   // 1. BOM + percent-encoding + exact product token in overflow robots parser.
   const bomEntry = parseOverflowRobotsTxt('\uFEFFUser-agent: *\nDisallow: /\n', 'EdgeFetch/1.0');
   assert.equal(isRobotsAllowed(bomEntry, '/x'), false);
@@ -638,7 +636,7 @@ test('H-S4 & A4/A5: fakeNodeFetch enforces manual redirects + per-hop robots + U
   assert.equal(body.results[1]?.outcome, 'error');
 });
 
-test('H1, H2, H3: serial 1-job-per-socket queue + synced deadlines, fast failJob on 413 without re-crawl, and UTF-8 byte frame check', async () => {
+test('one job at a time per socket, deadlines, 413 and frames counted in bytes', async () => {
   // 1. H1: Two concurrent different-host calls to ONE serial agent (150ms per job, timeoutMs=220ms) both succeed!
   const serialSockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
   let serialEngine!: AgentHubEngine;
@@ -726,7 +724,7 @@ test('H1, H2, H3: serial 1-job-per-socket queue + synced deadlines, fast failJob
   }
 });
 
-test('H-S1, H-S2, H-S3, H-S5: OAuth registration/redirect/scope/replay/lockout security + AGENT_TOKEN site isolation + query redaction', async () => {
+test('OAuth registration, redirects, scopes, replay and lockout, and tokens bound to a site', async () => {
   const OWNER = 'test-owner-secret-0123456789abcdef';
   const db = new DatabaseSync(':memory:');
   db.exec(OAUTH_SQLITE_SCHEMA + ACTIVITY_SQLITE_SCHEMA);
@@ -815,7 +813,7 @@ test('H-S1, H-S2, H-S3, H-S5: OAuth registration/redirect/scope/replay/lockout s
   });
   assert.equal(unallowlistedExt.status, 400, 'H-S2: non-loopback redirect_uri must be rejected when not in allowlist');
 
-  assert.deepEqual(normalizeScopes('bogus'), [], 'H-S2: unknown scope must not silently grant all scopes');
+  assert.equal(parseRequestedScopes('bogus').ok, false, 'H-S2: unknown scope must not silently grant all scopes');
 
   const extRegRes = await callOAuth(
     '/oauth/register',
@@ -994,7 +992,7 @@ test('H-S1, H-S2, H-S3, H-S5: OAuth registration/redirect/scope/replay/lockout s
   assert.equal(String(crawlEvs[0]?.details?.url ?? '').includes('TOP_SECRET_123'), false, 'H-S5: activity details.url must strip query string');
 });
 
-test('H4, H5, H6, A11: DO reset handling, bounded per-host lock queue deadline, attachment re-read on mid-job hello, and MCP json/text kinds', async () => {
+test('resets of the hub object, waiting per host, reconnects and MCP content kinds', async () => {
   // 1. H4: routeFetchToNodes turns a DO reset during dispatch into a clean 503.
   const agentResetRes = await routeFetchToNodes({
     body: JSON.stringify({ maxSeconds: 60, requests: [{ id: '1', url: 'https://t.example.com/', kind: 'page' }] }),
@@ -1058,7 +1056,7 @@ test('H4, H5, H6, A11: DO reset handling, bounded per-host lock queue deadline, 
   assert.equal(finalAtt.goVersion, 'go1.27.4');
 });
 
-test('S1: R2 object layout keys, half-retention dedupe refresh, and FTS5 Unicode query sanitizer', () => {
+test('storage keys, refresh of stored pages, and Unicode search queries', () => {
   const sha = 'a1' + 'b2'.repeat(31);
   assert.equal(isValidSha256Hex(sha), true);
   assert.equal(isValidSha256Hex('A1' + 'b2'.repeat(31)), false);
@@ -1078,7 +1076,7 @@ test('S1: R2 object layout keys, half-retention dedupe refresh, and FTS5 Unicode
   assert.equal(sanitizeFtsQuery('!!! ???'), '');
 });
 
-test('V2-3: EdgeFetchClient TypeScript SDK formats requests and surfaces typed EdgeFetchError', async () => {
+test('the TypeScript client formats requests and raises typed errors', async () => {
   const seen: Array<{ method: string; url: string; auth: string }> = [];
   const client = new EdgeFetchClient({
     baseUrl: 'https://hub.example.com/',
@@ -1107,7 +1105,7 @@ test('V2-3: EdgeFetchClient TypeScript SDK formats requests and surfaces typed E
   );
 });
 
-test('V2-4: executeInteractCall extracts YouTube transcript-segment-view-model without timestamp pollution', async () => {
+test('YouTube transcripts are read without their timestamps', async () => {
   const ytHtml = `<!doctype html><html><head><title>Amflow UE Carbon Review - YouTube</title></head><body><main><h1>Amflow UE Carbon Review</h1>
     <transcript-segment-view-model class="ytwTranscriptSegmentViewModelHost">
       <div aria-hidden="true" class="ytwTranscriptSegmentViewModelTimestamp">0:00</div>
@@ -1158,7 +1156,7 @@ test('V2-4: executeInteractCall extracts YouTube transcript-segment-view-model w
   });
 });
 
-test('V2-5: status=0 local browser/transport error clears sticky host affinity and fails over to peer node on same WAN IP', async () => {
+test('a browser error on one node moves the site to another node', async () => {
   const sockets: HubSocketLike[] = [];
   const makeNode = (siteId: string, onJob: (jobId: string, jobNonce: string, engine: AgentHubEngine) => void) => {
     let att: unknown = {
@@ -1233,7 +1231,7 @@ test('V2-5: status=0 local browser/transport error clears sticky host affinity a
   }
 });
 
-test('V2-6: executeSearchCall prioritizes edge-map on site: domains, fuses Serper (num:10) + Brave via RRF with URL dedupe, and falls back to Tavily basic only when needed', async () => {
+test('search uses the site map for site: queries, fuses two providers, and falls back when needed', async () => {
   resetSearchProviderPacingForTests();
 
   // URL canonicalization and site: parsing are unit-tested in Go (internal/websearch).
@@ -1357,7 +1355,7 @@ test('V2-6: executeSearchCall prioritizes edge-map on site: domains, fuses Serpe
   assert.equal((fallbackOut.body.results as Array<{ url: string }>)[0]?.url, 'https://www.bafang-e.com/manuals/m620.pdf');
 });
 
-test('V2-7: HTML code-stash preserves <T> generics, Jupyter .ipynb & OpenAPI 3.1 converters, and foreign locale dedup', async () => {
+test('generics in code, notebooks, OpenAPI and foreign locales', async () => {
   // 1. HTML code-stash preserves angle-bracket generics, C headers, and nested backticks!
   const extracted = extractHtmlDocument(
     `<html><head><title>Generics</title></head><body><main>
@@ -1432,7 +1430,7 @@ int main(void) { return 0; }</code></pre>
   ]);
 });
 
-test('V2-8: Vendor-agnostic OTLP/HTTP exporter, W3C traceparent stitch, and EdgeFetchClient multi-hub HA failover', async () => {
+test('OTLP export, traceparent, and a client with several hubs', async () => {
   // 1. W3C traceparent parsing & header propagation
   const upstreamTp = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
   const parsedTp = parseTraceparent(upstreamTp);
@@ -1518,7 +1516,7 @@ test('V2-8: Vendor-agnostic OTLP/HTTP exporter, W3C traceparent stitch, and Edge
   assert.equal(hitUrls.length, 2);
 });
 
-test('V2-9: Worker Hub serves /health, /admin, /v1/capabilities, and /mcp over node:sqlite + fs artifacts', async () => {
+test('the hub serves health, admin, capabilities and MCP over SQLite and files', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'ef-worker-v29-'));
   const tok = 'portable-owner-secret-0123456789ab';
   const agentTok = 'portable-agent-secret-0123456789ab';
@@ -1575,7 +1573,7 @@ test('V2-9: Worker Hub serves /health, /admin, /v1/capabilities, and /mcp over n
   }
 });
 
-test('V2-10: Modular Site Extractor Registry (18+ platforms: npm, crates.io, HF, GitLab, Codeberg, Discourse, Lobsters, Bluesky, Mastodon, DEV.to, StackOverflow, Gist, pkg.go.dev, PyPI, Reddit, Wikipedia, RFC & PubMed)', async () => {
+test('site extractors for code hosts, forums, social sites and papers', async () => {
   const htmlToMd = (frag: string, baseUrl?: string) => {
     const out = extractHtmlDocument(frag, { baseUrl, onlyMainContent: false });
     return { markdown: out.markdown, links: out.links };
@@ -1765,7 +1763,7 @@ Fielding, et al.             Standards Track                   [Page 42]</pre>
   assert.match(redditOut.markdown, /\*\*u\/builder\*\* \(45\): Works great on Raspberry Pi 5\./);
 });
 
-test('V2-11: MV3 POST /v1/ingest-tab FTS5 clip indexing', async () => {
+test('the browser extension can index a tab', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'ef-clip-test-'));
   const tok = 'clipper-owner-secret-0123456789ab';
   const coord = new LocalAgentHubCoordinator(join(dataDir, 'hub.sqlite'));
@@ -1820,7 +1818,7 @@ test('V2-11: MV3 POST /v1/ingest-tab FTS5 clip indexing', async () => {
   }
 });
 
-test('V2-12: v2.3.0 Handoff Regression Suite (P1-P12 + structured jobs tool)', async () => {
+test('scraping, search and jobs: fixes of version 2.3', async () => {
   // --- P1 & P11: Ashby single job (even with renderMode="browser") + shorthand annual pay scaling ($230 -> $230,000) ---
   const ashbyBoardPayload = JSON.stringify({
     organizationName: 'ElevenLabs',
@@ -2619,7 +2617,7 @@ test('V2-12: v2.3.0 Handoff Regression Suite (P1-P12 + structured jobs tool)', a
   assert.equal(finalJobs[0]?.pay.basis, 'base');
 });
 
-test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardrails, contentState, 304 ETag Revalidation, SSR Hydration, Adaptive Host Health & Wayback Fallback', async () => {
+test('signed bots, firewalls, content state, 304, hydration, host health and the archive fallback', async () => {
   // --- R1: Verified Bot Registration & RFC 9421 Web Bot Auth ---
   const kp = await generateBotAuthKeyPair();
   assert.equal(kp.jwk.kty, 'OKP');
@@ -3321,7 +3319,7 @@ test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardr
   assert.equal(archiveCalls, 0, 'Wayback fallback must NEVER run on robots.txt, 403, or anti-bot challenges');
 });
 
-test('V2-14: v2.4.1 Next.js App Router RSC Hydration + Ethical Crawl4AI & Firecrawl Heavy-SPA Fallback (Cloud & Self-Hosted)', async () => {
+test('Next.js app router pages, and the external renderer for heavy apps', async () => {
   // 1. Next.js 13–15 App Router RSC Flight (`self.__next_f.push([1, "..."])`) 1-hop hydration recovery without launching a browser!
   const rscFlightPayload =
     '12:["$","main",null,{"children":"HyperEdge is seeking a Principal Systems Architect to lead distributed consensus, multi-region WebSocket routing, and zero-trust kernel sandboxing across 80 edge locations globally. Candidates need deep Go and Rust production experience and familiarity with HTTP/2 and QUIC internals."}]\n';
@@ -3538,7 +3536,7 @@ test('getActiveRequestTracer: an explicit root tracer does not shadow the active
   );
 });
 
-test('M1-A RequestTracer: ALS concurrency, explicit traceCtx fallback, nested spans, error recording, sanitization, sampling, and injectTraceHeaders', async () => {
+test('tracing: concurrency, explicit context, nesting, errors, cleaning and sampling', async () => {
   // 1. Concurrent ALS isolation via Promise.all
   const t1 = RequestTracer.fromRequest(
     new Request('https://hub.example.com/v1/scrape', {
@@ -3690,7 +3688,7 @@ test('M1-A RequestTracer: ALS concurrency, explicit traceCtx fallback, nested sp
   assert.equal(injectTraceHeaders(fakeWsResponse, t1), fakeWsResponse);
 });
 
-test('M1-A Hub HTTP root trace headers, route spans, 15 MCP tool spans, OAuth/Admin zero-leak audit spans via SAFE_FETCH', async () => {
+test('trace headers, route and MCP spans, and no secrets in audit spans', async () => {
   const callerToken = 'm1a-caller-canary-secret-0123456789abcdef';
   const botKeys = await generateBotAuthKeyPair();
   const oauth = createMemoryOAuthStore();
@@ -4501,7 +4499,7 @@ test('M1-A Hub HTTP root trace headers, route spans, 15 MCP tool spans, OAuth/Ad
   }
 });
 
-test('M1-B Sub-module bridges: cache:r2-d1 (scrape/extract/304, no false hit on changes), edgefetch.spa_fallback, interact session_hash/action_count, FTS5 search & index', async () => {
+test('spans of the cache, the external renderer, interact and the index', async () => {
   const callerToken = 'm1b-bridge-caller-token-0123456789abcdef';
   const oauth = createMemoryOAuthStore();
   const activity = createMemoryActivityStore();
@@ -4933,7 +4931,7 @@ test('M1-B Sub-module bridges: cache:r2-d1 (scrape/extract/304, no false hit on 
   }
 });
 
-test('M1-B Search providers, Agent SSE/async/no-ctx waitUntil, Jobs, Catalog, Map/Crawl/Webhook, & /v2/* compat zero-duplicate spans', async () => {
+test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled', async () => {
   resetSearchProviderPacingForTests();
   const callerToken = 'm1b-orch-caller-token-0123456789abcdef';
   const webhookSecret = 'CANARY_M1B_WEBHOOK_SECRET_XYZ';
@@ -5471,7 +5469,7 @@ test('M1-B Search providers, Agent SSE/async/no-ctx waitUntil, Jobs, Catalog, Ma
   }
 });
 
-test('M1-B-R2: /v2/agent & /compat/firecrawl/v2/agent async no-ctx flush + catalog sync:false WooCommerce auto-fallback attributes', async () => {
+test('an agent without a context flushes its spans, and a catalog falls back to WooCommerce', async () => {
   const callerToken = 'm1b-r2-caller-token-0123456789abcdef';
   const oauth = createMemoryOAuthStore();
   const artifactDir = mkdtempSync(join(tmpdir(), 'ef-m1b-r2-r2-'));
@@ -5789,7 +5787,7 @@ test('M1-B-R2: /v2/agent & /compat/firecrawl/v2/agent async no-ctx flush + catal
   }
 });
 
-test('M1-C Storage Mocks: NodeDigestStream, NodeSqliteD1Database, NodeFsR2Bucket & LocalAgentHubCoordinator', async () => {
+test('the storage doubles: digest stream, database, bucket and coordinator', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ef-storage-mocks-'));
   try {
     // 1. NodeDigestStream polyfill
@@ -5893,7 +5891,7 @@ test('M1-C Storage Mocks: NodeDigestStream, NodeSqliteD1Database, NodeFsR2Bucket
   }
 });
 
-test('M1-C Core Infra 1: storage, ingest, activity-log, agent-hub cooldowns, AgentHubDO, Workflows, compat & mcp routes', async () => {
+test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-m1c-infra-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
@@ -6646,7 +6644,7 @@ test('M1-C Core Infra 1: storage, ingest, activity-log, agent-hub cooldowns, Age
   }
 });
 
-test('M1-C Scrape & Safe-Input: formatters, HTML pipeline, companion/llms cache, PDF/YouTube, R2/D1 revalidation & linear HTML scanners', async () => {
+test('scrape and safe input: formats, companions, cache, documents and scanners', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-m1c-scr-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
@@ -6656,9 +6654,7 @@ test('M1-C Scrape & Safe-Input: formatters, HTML pipeline, companion/llms cache,
     assert.equal(asciiLower('HeLLo_123'), 'hello_123');
     assert.equal(stripHtmlCommentsLinear('a<!-- c -->b<!-- unclosed'), 'ab<!-- unclosed');
     assert.equal(replaceHtmlTagBlocksLinear('x<script>bad()</script>y', ['script'], () => ' '), 'x y');
-    assert.equal(replaceHtmlOpenTagsLinear('<div a="1"><p>hi</p>', ['div'], () => '<span>'), '<span><p>hi</p>');
     assert.equal(replacePairedHtmlElementsLinear('<a href="/x">link</a>', ['a'], (_m, _t, _a, inner) => `[${inner}]`), '[link]');
-    assert.equal(escapeRegexLiteral('a.b+c?'), 'a\\.b\\+c\\?');
     assert.equal(compileSafeUserRegex('^docs/.*', 'i')?.test('DOCS/a'), true);
     assert.equal(compileSafeUserRegex('(a+)+$', ''), null);
 
@@ -6806,7 +6802,7 @@ test('M1-C Scrape & Safe-Input: formatters, HTML pipeline, companion/llms cache,
   }
 });
 
-test('M1-C Closure 2: AgentHubDO full dispatch/reply/artifact/OAuth lifecycle, Worker v1 routes, CrawlWorkflow & deep scrape/safe-input/oauth coverage', async () => {
+test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-m1c-clos-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
@@ -7103,7 +7099,7 @@ test('M1-C Closure 2: AgentHubDO full dispatch/reply/artifact/OAuth lifecycle, W
 });
 
 
-test('M1-C-R2 Batch 1: activity-log, admin, compat, storage, ingest & LocalAgentHubCoordinator', async () => {
+test('activity log, admin, compatibility routes, storage and ingest', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-r2-b1-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
@@ -7694,7 +7690,6 @@ test('M1-C-R2 Batch 1: activity-log, admin, compat, storage, ingest & LocalAgent
     });
     assert.equal(fullCaps.capabilities.pdfOcr, true);
     assert.equal(fullCaps.capabilities.webBotAuth, true);
-    assert.equal(shouldIngestFetchReply({ status: 200, retention: 'off', hasArtifacts: true, hasMeta: true }), false);
 
     // handleAgentArtifactUpload validation + stream + collision + dedup
     const goodRaw = new TextEncoder().encode('<html><body><p>Storage test doc</p></body></html>');
@@ -8075,7 +8070,7 @@ test('M1-C-R2 Batch 1: activity-log, admin, compat, storage, ingest & LocalAgent
 });
 
 
-test('M1-C-R2 Batch 2: mcp.ts, oauth.ts, index.ts & Group A edge closure', async () => {
+test('MCP, OAuth and routing: edge cases', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-r2-b2-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
@@ -8671,7 +8666,7 @@ test('M1-C-R2 Batch 2: mcp.ts, oauth.ts, index.ts & Group A edge closure', async
     assert.equal(matchesRegisteredRedirectUri('https://app.example/cb', ['http://127.0.0.1/cb']), false);
     assert.equal(matchesRegisteredRedirectUri('http://127.0.0.1:9999/cb', ['http://127.0.0.1/cb']), true);
     assert.deepEqual(parseRequestedScopes('offline_access'), { ok: true, scopes: ['crawl:read', 'crawl:fetch'] });
-    assert.deepEqual(normalizeScopes('bad:scope'), []);
+    assert.equal(parseRequestedScopes('bad:scope').ok, false);
     assert.equal(isTrustedMcpBrowserOrigin('vscode-webview://abc123', 'https://hub.example.com'), true);
     assert.equal(isTrustedMcpBrowserOrigin('http://localhost:5173', 'https://hub.example.com'), true);
     assert.equal(isTrustedMcpBrowserOrigin('not-a-url', 'https://hub.example.com'), false);
@@ -9085,7 +9080,7 @@ test('M1-C-R2 Batch 2: mcp.ts, oauth.ts, index.ts & Group A edge closure', async
 });
 
 
-test('M1-C-R2 Batch 3: src/scrape.ts pure HTML, JSON-LD, Substack, HN, standardization, formatters & sanitization', () => {
+test('scrape: JSON-LD, Substack, Hacker News, formats and cleaning', () => {
   // 1. splitMarkdownByCodeFences + makeSafeCodeFence + cleanPdfMarkdown + extractPdfTitle + redactPiiText + srcset
   const fenceParts = splitMarkdownByCodeFences('intro\n\n~~~ts\nconst x = 1;\n~~~\noutro\n\n```js\nunclosed');
   assert.ok(fenceParts.length >= 4);
@@ -9427,7 +9422,7 @@ test('M1-C-R2 Batch 3: src/scrape.ts pure HTML, JSON-LD, Substack, HN, standardi
   assert.ok(ytMeta?.markdown.includes('45s') && ytMeta?.markdown.includes('12,345'));
 });
 
-test('M1-C-R2 Batch 4: src/scrape.ts runPdfOcrFallback, executeScrapeCall & executeInteractCall full branches', async () => {
+test('scrape and interact: OCR fallback and other branches', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-r2-b4-'));
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
@@ -10312,7 +10307,7 @@ test('M1-C-R2 Batch 4: src/scrape.ts runPdfOcrFallback, executeScrapeCall & exec
   }
 });
 
-test('M1-C-R2 Batch 5: index.ts, oauth.ts, mcp.ts, storage.ts, ingest.ts & scrape.ts edge closure', async () => {
+test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-r2-b5-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
@@ -11026,7 +11021,7 @@ test('M1-C-R2 Batch 5: index.ts, oauth.ts, mcp.ts, storage.ts, ingest.ts & scrap
   }
 });
 
-test('M1-C-R2 Combine: final Node-reachable closure for LocalAgentHubCoordinator, index.ts, scrape.ts & ingest.ts', async () => {
+test('coordinator, routing, scrape and ingest: last edge cases', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-r2-comb-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
@@ -11576,7 +11571,7 @@ test('M1-C-R2 Combine: final Node-reachable closure for LocalAgentHubCoordinator
   }
 });
 
-test('M1-C-R3 Group 1: src/mcp.ts batch scope enforcement & helpers, src/storage.ts LRU & markdown fallback, src/ingest.ts verification', async () => {
+test('MCP batch scopes, the storage cache and ingest checks', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'edgefetch-m1c-r3-g1-'));
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
@@ -12133,7 +12128,7 @@ test('M1-C-R3 Group 1: src/mcp.ts batch scope enforcement & helpers, src/storage
   }
 });
 
-test('M1-C-R3 Group 2: src/index.ts AgentHubDO SQLite/RPCs, Worker routes, batch/scrape, crawl sync/no-ctx, catalog productType & SSE flush', async () => {
+test('hub object calls, worker routes, batch scrape, crawl and catalog', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'edgefetch-m1c-r3-g2-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
@@ -12558,7 +12553,7 @@ test('M1-C-R3 Group 2: src/index.ts AgentHubDO SQLite/RPCs, Worker routes, batch
   }
 });
 
-test('M1-C-R3 Group 3: LocalAgentHubCoordinator SQLite cooldowns/affinities & NodeFsR2Bucket', async () => {
+test('coordinator cooldowns, host affinity and the file bucket', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'edgefetch-m1c-r3-g3-'));
 
   try {
@@ -12636,7 +12631,7 @@ test('M1-C-R3 Group 3: LocalAgentHubCoordinator SQLite cooldowns/affinities & No
   }
 });
 
-test('M1-C-R3 Group 4: src/oauth.ts, src/otel.ts, src/admin.ts, src/auth.ts, src/compat.ts, activity-log.ts, spa-fallback.ts', async () => {
+test('OAuth, tracing, admin, auth, compatibility, activity log and external renderer', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'edgefetch-m1c-r3-g4-'));
   const origFetch = globalThis.fetch;
 
@@ -13167,7 +13162,7 @@ test('POST /v1/catalog caps inline bodies at the WASM input budget and surfaces 
   assert.equal(body.products, 1);
 });
 
-test('Bug A1 & Bug A3: key-auth twin upstream 5xx maps to 502 while preserving 4xx, and registryTwin fast path indexes private/public collectionId', async () => {
+test('a provider\'s 5xx becomes 502 and its 4xx stays, and API results are indexed', async () => {
   // Bug A1: developer.nps.gov upstream 500 -> 502; upstream 404 -> 404
   const npsUrl = 'https://developer.nps.gov/api/v1/parks?parkCode=romo';
   const res500 = await executeScrapeCall({
@@ -13383,7 +13378,7 @@ test('Bug A1 & Bug A3: key-auth twin upstream 5xx maps to 502 while preserving 4
   assert.equal(seenRedirectHosts.includes('evil-redirect-sink.example.org'), false);
 });
 
-test('M6 P1 R2: /v1/extract 5xx->502, private non-twin soft_404/login_wall FTS5 guard, and registryTwin cross-origin redirect blocking', async () => {
+test('extract maps 5xx to 502, keeps error pages out of the index and blocks foreign redirects', async () => {
   // (a) /v1/extract key-auth twin upstream 500 & 503 -> failedResults[0].status === 502 (and 404 -> 404)
   const npsUrl = 'https://developer.nps.gov/api/v1/parks?parkCode=romo';
   const secretExtractKey = 'TEST_DATAGOV_KEY_EXTRACT_R2';
@@ -13554,7 +13549,7 @@ test('M6 P1 R2: /v1/extract 5xx->502, private non-twin soft_404/login_wall FTS5 
   assert.equal(seenMediumHosts.includes('evil-medium-sink.example.org'), false, 'Extract registryTwin 302 must make 0 outbound requests to foreign host');
 });
 
-test('M6 P1 R3: private /v1/extract & /v1/crawl FTS5 guard skips soft_404, login_wall, and temporarily_unavailable while keeping active isolated', async () => {
+test('private extract and crawl results that are not content are not indexed', async () => {
   const searchSql = readFileSync(resolve('migrations/search/0001_fts.sql'), 'utf8');
   const metaSql = readFileSync(resolve('migrations/meta/0001_tracking.sql'), 'utf8');
   const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: searchSql }]);
@@ -13754,7 +13749,7 @@ test('M6 P1 R3: private /v1/extract & /v1/crawl FTS5 guard skips soft_404, login
   }
 });
 
-test('M6 P1 R5: BOM-prefixed JSON, JSON-array, XML, and anti-XSSI error shells are classified soft_404 and excluded from FTS5', async () => {
+test('error pages behind a byte order mark are soft_404 and not indexed', async () => {
   const searchSql = readFileSync(resolve('migrations/search/0001_fts.sql'), 'utf8');
   const metaSql = readFileSync(resolve('migrations/meta/0001_tracking.sql'), 'utf8');
   const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: searchSql }]);

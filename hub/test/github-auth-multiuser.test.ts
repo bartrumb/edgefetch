@@ -680,7 +680,7 @@ test('Pillar 1B: jose HS256 JWT tamper/alg=none/expiry rejection, jti logout rev
   legacyDb.close();
 });
 
-test('Pillar 1C: Strict User A vs User B isolation across OAuth grants, /admin, /v1/agent, /v1/interact, private cache, R2 artifacts & FTS5 collections', async () => {
+test('two users are separate in OAuth, admin, agent, interact, cache, artifacts and collections', async () => {
   let originScrapeCount = 0;
   const safeFetch = createMockGitHubSafeFetch({
     expectedClientId: 'Iv23liMockGitHubClientId01',

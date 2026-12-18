@@ -19,7 +19,6 @@ import {
   RATE_LIMIT_MAX_FAILURES,
   REFRESH_RATE_LIMIT_WINDOW_MS,
 } from '../../src/oauth/limits';
-import { parseRequestedScopes } from '../../src/oauth/request-params';
 import { normalizeRoleForUser } from '../../src/oauth/store/schema';
 import {
   type HubUserRecord,
@@ -1010,9 +1009,4 @@ export function createMemoryOAuthStore(): OAuthStore {
       failures.delete(bucket);
     },
   };
-}
-
-export function normalizeScopes(rawScope: string | null | undefined): string[] {
-  const parsed = parseRequestedScopes(rawScope);
-  return parsed.ok ? parsed.scopes : [];
 }

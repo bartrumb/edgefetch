@@ -127,3 +127,38 @@ export function resolveAdapterFixturePath(
 export function readAdapterFixture<T = unknown>(slug: string): T {
   return JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as T;
 }
+
+export interface RecordedFixture {
+  adapterId: string;
+  mode: 'twin' | 'html';
+  allowPageKeyTwins?: boolean;
+  inputUrl: string;
+  expectedFetchUrl?: string;
+  mockPayload: string;
+  negativeCases?: Array<{ name: string; status?: number; inputUrl?: string; finalUrl?: string; payload: string }>;
+}
+
+const recordedAdaptersDir = join(defaultRepoRoot, 'internal', 'extract', 'adapters');
+
+export function adapterCategories(): string[] {
+  return readdirSync(recordedAdaptersDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && d.name !== 'all')
+    .map((d) => d.name)
+    .sort();
+}
+
+/** Every recorded fixture of the adapters in one category, or in all of them. */
+export function recordedFixtures(category?: string): Array<{ file: string; fx: RecordedFixture }> {
+  const out: Array<{ file: string; fx: RecordedFixture }> = [];
+  for (const cat of category ? [category] : adapterCategories()) {
+    for (const id of readdirSync(join(recordedAdaptersDir, cat)).sort()) {
+      const dir = join(recordedAdaptersDir, cat, id, 'fixtures');
+      // mediawiki and jsr-io only tidy Markdown, so they have no recorded pages.
+      if (!existsSync(dir)) continue;
+      for (const name of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+        out.push({ file: `${id}/${name}`, fx: JSON.parse(readFileSync(join(dir, name), 'utf8')) as RecordedFixture });
+      }
+    }
+  }
+  return out;
+}

@@ -108,8 +108,7 @@ if [ "$hub" = 1 ]; then
   step hub-suite env NODE_OPTIONS="$NODE_OPTS" bash -c 'cd hub && node scripts/run-tests.mjs --include-sdk'
 fi
 if [ "$e2e" = 1 ]; then
-  step hub-e2e-expansion env NODE_OPTIONS="$NODE_OPTS" bash -c 'cd hub && node --test test/e2e-expansion/*.test.mjs'
-  step hub-wave2-tiers env NODE_OPTIONS="$NODE_OPTS" bash -c 'cd hub && node scripts/run-tests.mjs --wave2-only'
+  step hub-e2e env NODE_OPTIONS="$NODE_OPTS" bash -c 'cd hub && node scripts/run-tests.mjs --e2e-only'
   step fullstack-otel-e2e env NODE_OPTIONS="$NODE_OPTS" node --test --test-force-exit test/fullstack-otel.e2e.mjs
   step audit-matrix env NODE_OPTIONS="$NODE_OPTS" node --test --test-force-exit test/e2e-audit-matrix.test.mjs
 fi

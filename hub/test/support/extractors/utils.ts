@@ -1,5 +1,4 @@
 // Test support: not part of the Worker.
-import { scanHtmlTagsLinear, findTagOpenEndQuoteAware } from '../../../src/safe-input';
 import { callCoreWasm, getWasmReactorStats, callCoreWasmRaw, callCoreWasmRawString } from '../../../src/wasm-bridge';
 import { isWasmReactorGenerationCurrent } from '../wasm-bridge.ts';
 
@@ -163,51 +162,6 @@ export function parseHtmlDoc(rawHtml: string, maxChars = 2 * 1024 * 1024): HtmlD
   throw new HtmlDocUnavailableError(reason);
 }
 
-export const CODE_EXT_FENCE_MAP: Record<string, string> = {
-  ts: 'ts',
-  tsx: 'tsx',
-  js: 'js',
-  jsx: 'jsx',
-  mjs: 'js',
-  cjs: 'js',
-  py: 'python',
-  go: 'go',
-  rs: 'rust',
-  rb: 'ruby',
-  java: 'java',
-  kt: 'kotlin',
-  swift: 'swift',
-  c: 'c',
-  h: 'c',
-  cpp: 'cpp',
-  hpp: 'cpp',
-  cs: 'csharp',
-  php: 'php',
-  sh: 'bash',
-  bash: 'bash',
-  zsh: 'zsh',
-  ps1: 'powershell',
-  yaml: 'yaml',
-  yml: 'yaml',
-  toml: 'toml',
-  json: 'json',
-  sql: 'sql',
-  graphql: 'graphql',
-  proto: 'protobuf',
-  tf: 'hcl',
-  hcl: 'hcl',
-  nix: 'nix',
-  zig: 'zig',
-  lua: 'lua',
-  ex: 'elixir',
-  exs: 'elixir',
-  erl: 'erlang',
-  css: 'css',
-  scss: 'scss',
-  html: 'html',
-  xml: 'xml',
-};
-
 export function safeFence(code: string, lang = ''): string {
   return callCoreWasm<{ out: string }>('make_safe_fence', { code: String(code ?? ''), lang, preferTilde: false }).out;
 }
@@ -216,68 +170,6 @@ export function decodeBasicEntities(s: string): string {
   const str = String(s ?? '');
   if (!str || !str.includes('&')) return str;
   return callCoreWasm<{ out: string }>('decode_basic_entities', { input: str }).out;
-}
-
-export function unescapeHrefUrl(rawHref: string): string {
-  return rawHref.replace(/&(?:amp|#0*38|#x0*26);/gi, '&').trim();
-}
-
-export function detectFenceLang(filePath: string): { lang: string; isMarkdown: boolean } {
-  const base = (filePath.split('/').pop() ?? filePath).toLowerCase();
-  if (base === 'dockerfile' || base.startsWith('dockerfile.')) return { lang: 'dockerfile', isMarkdown: false };
-  if (base === 'makefile' || base === 'gnumakefile') return { lang: 'makefile', isMarkdown: false };
-  const ext = /\.([a-z0-9]+)$/i.exec(base)?.[1] ?? '';
-  if (ext === 'md' || ext === 'mdx' || ext === 'markdown') return { lang: 'markdown', isMarkdown: true };
-  return { lang: CODE_EXT_FENCE_MAP[ext] ?? ext, isMarkdown: false };
-}
-
-export function escapeGfmCell(val: unknown, maxLen = 180): string {
-  const str = String(val ?? '')
-    .replace(/\r?\n+/g, ' ')
-    .replace(/\|/g, '\\|')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!str) return '-';
-  return str.length > maxLen ? `${str.slice(0, maxLen - 1)}…` : str;
-}
-
-export function formatGfmTable(headers: string[], rows: Array<Array<unknown>>): string {
-  if (headers.length === 0 || rows.length === 0) return '';
-  const headLine = `| ${headers.map((h) => escapeGfmCell(h, 80)).join(' | ')} |`;
-  const sepLine = `| ${headers.map(() => '---').join(' | ')} |`;
-  const bodyLines = rows.map((r) => `| ${headers.map((_h, idx) => escapeGfmCell(r[idx])).join(' | ')} |`);
-  return [headLine, sepLine, ...bodyLines].join('\n');
-}
-
-export function parseMetaTagAttrsLinear(attrChunk: string): Record<string, string> {
-  const attrs: Record<string, string> = {};
-  const re = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)[ \t\r\n]*(?:=[ \t\r\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(attrChunk)) !== null) {
-    attrs[m[1]!.toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? '';
-  }
-  return attrs;
-}
-
-export function extractAllMetaContents(rawHtml: string, key: string): string[] {
-  if (!/<meta[\s/>]/i.test(rawHtml)) return [];
-  const targetKey = key.toLowerCase();
-  const out: string[] = [];
-  scanHtmlTagsLinear(
-    rawHtml,
-    (tag) => {
-      if (tag.isClosing || tag.tagNameLower !== 'meta') return;
-      const attrs = parseMetaTagAttrsLinear(tag.attrs);
-      const nameVal = (attrs.name ?? attrs.property ?? '').toLowerCase();
-      if (nameVal === targetKey && attrs.content) {
-        const clean = decodeBasicEntities(attrs.content).trim();
-        if (clean && !out.includes(clean)) out.push(clean);
-      }
-    },
-    120_000,
-    false,
-  );
-  return out;
 }
 
 export function hasRawOrEncodedUnicodeTagLinear(raw: string): boolean {
@@ -292,45 +184,6 @@ export function extractJsonLdObjects(rawHtml: string, maxEntities = 100): Array<
     { maxEntities },
     rawHtml,
   ).objects ?? [];
-}
-
-export function extractBalancedDivAt(html: string, openTagIndex: number): string | null {
-  const deadRef: { mask?: Uint8Array } = {};
-  const openTagEnd = findTagOpenEndQuoteAware(html, openTagIndex + 4, deadRef);
-  if (openTagEnd < 0) return null;
-  if (html[openTagEnd - 1] === '/') return '';
-  let depth = 1;
-  let result: string | null = null;
-  scanHtmlTagsLinear(
-    html.slice(openTagEnd + 1),
-    (tag) => {
-      if (tag.tagNameLower !== 'div') return;
-      if (tag.isClosing) {
-        depth--;
-        if (depth === 0) {
-          result = html.slice(openTagEnd + 1, openTagEnd + 1 + tag.index);
-          return false;
-        }
-      } else if (!tag.isSelfClosing) {
-        depth++;
-      }
-      return undefined;
-    },
-    undefined,
-    false,
-  );
-  return result;
-}
-
-export function formatUsdCompact(n: unknown): string {
-  const num = typeof n === 'number' ? n : typeof n === 'string' ? Number(n) : NaN;
-  if (!Number.isFinite(num)) return '';
-  const abs = Math.abs(num);
-  const sign = num < 0 ? '-' : '';
-  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
-  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
-  if (abs >= 1e3) return `${sign}$${abs.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-  return `${sign}$${abs.toFixed(2)}`;
 }
 
 export function formatYamlFrontmatterCard(rawMd: string, fallbackTitle: string): {

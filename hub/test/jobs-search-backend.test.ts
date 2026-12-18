@@ -7,7 +7,7 @@ const assertNoEnvNames = (body: unknown): void => {
   assert.ok(!/SERPER|SEARXNG|_API_KEY/i.test(text), `client-facing body must not name env vars: ${text}`);
 };
 
-test('jobs J6: no search provider configured gives ok:false search_backend_unavailable, retryable', async () => {
+test('without a search provider jobs reports search_backend_unavailable, retryable', async () => {
   resetJobsCacheForTests();
   const out = await executeJobsCall({
     payload: { query: 'Platform Engineer', includeBuiltIn: false },
@@ -29,7 +29,7 @@ test('jobs J6: no search provider configured gives ok:false search_backend_unava
   assertNoEnvNames(out.body);
 });
 
-test('jobs J6: every search provider failing is also search_backend_unavailable', async () => {
+test('so it does when every provider fails', async () => {
   resetJobsCacheForTests();
   const out = await executeJobsCall({
     payload: { query: 'Platform Engineer', includeBuiltIn: false },
@@ -46,7 +46,7 @@ test('jobs J6: every search provider failing is also search_backend_unavailable'
   assertNoEnvNames(out.body);
 });
 
-test('jobs J6: a working search that matches nothing stays ok:true with coverage none', async () => {
+test('a search that finds nothing stays ok with coverage none', async () => {
   resetJobsCacheForTests();
   const out = await executeJobsCall({
     payload: { query: 'Platform Engineer', includeBuiltIn: false },

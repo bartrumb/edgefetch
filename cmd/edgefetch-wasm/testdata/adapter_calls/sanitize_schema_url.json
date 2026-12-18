@@ -1,0 +1,38 @@
+[
+ {
+  "name": "gear.example.com/products/gravel-tire",
+  "args": {
+   "baseUrl": "https://gear.example.com/products/gravel-tire"
+  },
+  "want": {
+   "out": ""
+  }
+ },
+ {
+  "name": "ibd-shop.example.com/product/domane-sl6-1.htm",
+  "args": {
+   "baseUrl": "https://ibd-shop.example.com/product/domane-sl6-1.htm"
+  },
+  "want": {
+   "out": ""
+  }
+ },
+ {
+  "name": "vtexshop.example.com/bike/p",
+  "args": {
+   "baseUrl": "https://vtexshop.example.com/bike/p"
+  },
+  "want": {
+   "out": ""
+  }
+ },
+ {
+  "name": "wooshop.example.com/product/trail-helmet",
+  "args": {
+   "baseUrl": "https://wooshop.example.com/product/trail-helmet/"
+  },
+  "want": {
+   "out": ""
+  }
+ }
+]

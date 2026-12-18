@@ -43,7 +43,6 @@ import {
   analyzeUrlRedirect,
   buildBlockedInfo,
   chunkJsonRecords,
-  classifyAtsBoardStatus,
   detectWorkdayRedirectStub,
   discoverAtsBoardsFromHtml,
   executeJobsCall,
@@ -113,7 +112,6 @@ import {
   rankChunksInMemory,
   stripYamlFrontmatter,
 } from '../src/search-index';
-import { bm25RankToScore } from './support/search-index.ts';
 import { classifyWafAndChallenge } from '../src/waf';
 import {
   executeSearchCall,
@@ -136,7 +134,7 @@ function createMockOAuthStore() {
   };
 }
 
-test('AGENT-1: Claude-style dynamic adapter search router ranks across all 49+ keyless adapters in <5ms with zero 3-source cap', () => {
+test('the adapter search ranks all keyless adapters without a cap of three', () => {
   const secMatches = findRelevantAdapters({ query: 'Retrieve 10-K SEC EDGAR filings for CIK 0000320193', limit: 10 });
   assert.equal(secMatches[0]?.id, 'sec-edgar');
 
@@ -156,7 +154,7 @@ test('AGENT-1: Claude-style dynamic adapter search router ranks across all 49+ k
   assert.ok(ids.has('sec-edgar'));
 });
 
-test('AGENT-2: BYO-LLM engine supports offline Ollama + online providers, blocks per-request SSRF baseUrl, and redacts apiKey', async () => {
+test('language models: local and online providers work, a request cannot set the base URL, and keys are redacted', async () => {
   // 1. Operator-configured offline Ollama (`http://127.0.0.1:11434/v1`)
   const ollamaCfg = resolveLlmConfig({
     env: {
@@ -228,7 +226,7 @@ test('AGENT-2: BYO-LLM engine supports offline Ollama + online providers, blocks
   }
 });
 
-test('AGENT-3: Autonomous /v1/agent executes multi-step BYO-LLM loop, SSE streaming, partial budget recovery, strictConstrainToURLs, location languages, and $0 ZDR', async () => {
+test('the agent runs several steps, streams, stops at its budget and obeys strictConstrainToURLs', async () => {
   let llmStep = 0;
   const mockLlmFetch: typeof fetch = async () => {
     llmStep++;
@@ -472,7 +470,7 @@ test('AGENT-3: Autonomous /v1/agent executes multi-step BYO-LLM loop, SSE stream
   assert.equal(schemaCheck.partialValid, true);
 });
 
-test('ADVANCED-SCRAPE-1: checkPromptInjection (403), product, summary, attributes, rawBase64, PDF parsers, params-preview, batch/scrape & root /v2/* compat', async () => {
+test('scrape formats, prompt injection, batch scrape and the /v2 routes', async () => {
   const mockHubFetch = async (_target: string, body: string) => {
     const parsed = JSON.parse(body) as { requests: Array<{ url: string; kind: string }> };
     const u = parsed.requests[0]?.url ?? '';
@@ -675,7 +673,7 @@ test('ADVANCED-SCRAPE-1: checkPromptInjection (403), product, summary, attribute
   assert.equal(v2Json.data.product.sku, 'EW-99');
 });
 
-test('QA-LIVE-HARDENING-1: Rendered subresource image/png guard, empty SPA <!doctype> prevention, twin summary/json enrichment, JS PoW WAF guard & live API twins', async () => {
+test('images instead of pages, empty app shells, bot challenges and live API twins', async () => {
   // 1. Rendered DOM HTML with bogus subresource `contentType: "image/png"` succeeds (`200 OK` Markdown) instead of 422 binary skip!
   const mockHubFetch = async (_target: string, body: string) => {
     const parsed = JSON.parse(body) as { requests: Array<{ url: string; kind: string }> };
@@ -808,7 +806,7 @@ test('QA-LIVE-HARDENING-1: Rendered subresource image/png guard, empty SPA <!doc
   assert.equal(docDiscussingGate, null);
 });
 
-test('AGENT-4: M1-B completeLlmTurn across 4 providers, agent-runner span nesting, compat routes & batch/scrape tracer propagation', async () => {
+test('language model calls of four providers, agent spans and compatibility routes', async () => {
   // 1. completeLlmTurn across workers-ai, anthropic, gemini, and OpenAI-compatible (with query-string URL & error sanitization)
   const llmTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/agent'));
   await llmTracer.withSpan('edgefetch.agent', async () => {
@@ -967,7 +965,7 @@ test('AGENT-4: M1-B completeLlmTurn across 4 providers, agent-runner span nestin
   assert.equal(batchSeenTraces.length, 2);
 });
 
-test('AGENT-5: M1-C agent-runner, llm, map-crawl, search-index, web-search, catalog & framework-detect full branch coverage', async () => {
+test('agent, crawl, search, catalog and framework detection: main paths', async () => {
   // 1. framework-detect.ts
   const fwHtml = `<!doctype html><html><head><meta name="generator" content="WordPress 6.6"><meta name="description" content="Shopify"><script src="/wp-content/themes/x/app.js"></script><script id="__NEXT_DATA__">{"props":{}}</script></head><body data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{&quot;title&quot;:&quot;Hi&quot;}}" data-wix-device="desktop"><div id="__nuxt"></div><div id="gatsby-focus-wrapper"></div></body></html>`;
   const gens = scanGeneratorMetaTagsLinear(fwHtml);
@@ -1101,7 +1099,6 @@ test('AGENT-5: M1-C agent-runner, llm, map-crawl, search-index, web-search, cata
   assert.equal(stripYamlFrontmatter('---\ntitle: Hello\n---\nBody').title, 'Hello');
   const chunks = chunkMarkdownForSearch('# Title\n\n' + 'paragraph words '.repeat(140), 250, 30);
   assert.ok(chunks.length >= 2);
-  assert.ok(bm25RankToScore(-2.5) > 0);
   const ranked = rankChunksInMemory(chunks, 'paragraph', 3);
   assert.ok(ranked.length >= 1);
   const extCall = await executeExtractCall({
@@ -1333,7 +1330,7 @@ function createMockCatalogD1AndR2() {
   return { db, r2, catalogRows, searchCacheRows, r2Objects };
 }
 
-test('AGENT-6: M1-C catalog.ts full coverage (clamping, LRU eviction, D1+R2 persistence, filtering, auto->WC fallback, 429 cooldown, shrink guard)', async () => {
+test('catalog: limits, eviction, storage, filters, fallback, cooldown and the shrink guard', async () => {
   const { db, r2, catalogRows, r2Objects } = createMockCatalogD1AndR2();
   const env = { META: db, ARTIFACTS: r2 } as never;
   const wrapResults = (results: unknown[]) => ({ status: 200, body: { results } });
@@ -1557,7 +1554,7 @@ test('AGENT-6: M1-C catalog.ts full coverage (clamping, LRU eviction, D1+R2 pers
   assert.equal((r2FallbackRecs.body as { totalProducts: number }).totalProducts, 2);
 });
 
-test('AGENT-7: M1-C llm.ts full coverage (baseUrl validation, key isolation, Workers AI/Anthropic/Gemini/OpenAI errors & redirects, capped JSON, tool calls, schema validator)', async () => {
+test('language models: base URLs, key isolation, provider errors, redirects, tool calls and schemas', async () => {
   // 1. resolveLlmConfig validation, baseUrl traversal/encoding/SSRF, provider inference, key isolation
   assert.equal(resolveLlmConfig({ env: {}, requestLlm: 'bad' }).ok, false);
   assert.equal(resolveLlmConfig({ env: {}, requestLlm: { provider: 'unknown' } }).ok, false);
@@ -1693,7 +1690,7 @@ test('AGENT-7: M1-C llm.ts full coverage (baseUrl validation, key isolation, Wor
   assert.equal(validateDataAgainstJsonSchema('x', { type: 'string', enum: ['y'] }).valid, false);
 });
 
-test('AGENT-8: M1-C web-search.ts full coverage (Serper/Brave/Tavily/SearXNG, D1 search_cache, 429 cooldown, timeRange, locale dedup, D1 FTS collection)', async () => {
+test('web search: providers, cache, cooldown, time range, locales and the local index', async () => {
   const { db, searchCacheRows } = createMockCatalogD1AndR2();
   resetSearchProviderPacingForTests();
 
@@ -1816,7 +1813,7 @@ test('AGENT-8: M1-C web-search.ts full coverage (Serper/Brave/Tavily/SearXNG, D1
   assert.equal(d1OnlyRes.status, 200);
 });
 
-test('AGENT-9: M1-C search-index.ts full coverage (chunking fences/tables/prose, D1FtsSearchIndex capacity, executeExtractCall auto-browser/wayback/SPA/workday)', async () => {
+test('search index: chunking, capacity, and extract with rendering, archive and Workday pages', async () => {
   // 1. stripYamlFrontmatter + chunkMarkdownForSearch (fenced code blocks, markdown tables, lists, blockquotes, abbreviations, mega-sentence, unclosed fence)
   assert.equal(stripYamlFrontmatter('---\ntitle: "Quoted Title"\n---\nBody').title, 'Quoted Title');
   assert.equal(stripYamlFrontmatter('No frontmatter').body, 'No frontmatter');
@@ -1846,7 +1843,6 @@ test('AGENT-9: M1-C search-index.ts full coverage (chunking fences/tables/prose,
   assert.ok(chunks.some((c) => c.text.includes('| ColA | ColB |')));
   assert.ok(chunks.some((c) => c.text.includes('```ts')));
   assert.equal(chunkMarkdownForSearch('   ').length, 0);
-  assert.ok(bm25RankToScore(0) > 0);
   assert.ok(rankChunksInMemory(chunks, 'row_15', 3).length >= 1);
 
   // 2. D1FtsSearchIndex: multi-batch (>40 chunks), capacity warning callback, capacity_reached initial & mid-loop
@@ -2033,7 +2029,7 @@ test('AGENT-9: M1-C search-index.ts full coverage (chunking fences/tables/prose,
   }
 });
 
-test('AGENT-10: M1-C map-crawl.ts full coverage (gzip sitemaps, CDATA, companion .md, crawl waves+webhooks+R2 status, CrawlWorkflow, batchScrape)', async () => {
+test('map and crawl: compressed sitemaps, companions, webhooks, storage and batch scrape', async () => {
   // 1. Sitemap XML CDATA, unclosed <loc>, self-closing <loc/>, extractRobotsSitemaps limit/dedup
   const parsedXml = parseSitemapXml(`<urlset><loc/><loc>${'x'.repeat(2100)}<loc><![CDATA[https://example.com/a?x=1&amp;y=2]]></loc><loc>http://skip.example.com</loc></urlset>`);
   assert.deepEqual(parsedXml.locs, ['https://example.com/a?x=1&y=2']);
@@ -2337,7 +2333,7 @@ test('AGENT-10: M1-C map-crawl.ts full coverage (gzip sitemaps, CDATA, companion
   }
 });
 
-test('AGENT-11: agent-runner.ts D1 persistence, router, all tools, tracer, webhooks, zero-key & async cancellation', async () => {
+test('agent jobs: storage, routing, every tool, webhooks, missing keys and cancelling', async () => {
   // 1) findRelevantAdapters edge cases (invalid URL in list, inline domain match, category filter, limit clamp)
   const rel1 = findRelevantAdapters({
     query: 'sec.gov 10-k greenhouse jobs',
@@ -2834,7 +2830,7 @@ test('AGENT-11: agent-runner.ts D1 persistence, router, all tools, tracer, webho
   }
 });
 
-test('AGENT-12: M1-C search-index.ts & agent-runner.ts remaining branches (fallbackHtmlItems, jsonRecordsDoc, JobPosting header, meta-description rescue, catch span)', async () => {
+test('search index and agent: fallback items, JSON records, job headers and errors', async () => {
   // 1) Twin failure -> fallbackHtmlItems HTML retry -> meta-description rescue
   let hubCallNum = 0;
   const exMetaRescue = await executeExtractCall({
@@ -2951,7 +2947,7 @@ test('AGENT-12: M1-C search-index.ts & agent-runner.ts remaining branches (fallb
   }
 });
 
-test('AGENT-13: M1-C Combine map-crawl.ts & search-index.ts remaining Node-reachable blocks', async () => {
+test('crawl and search index: other paths', async () => {
   // 1) map-crawl.ts validateCrawlPathPatterns & matchesSafeCrawlPattern validation/edge cases
   assert.equal(validateCrawlPathPatterns('not-array', 'includePaths').ok, false);
   assert.equal(validateCrawlPathPatterns(Array.from({ length: 21 }, (_, i) => `/p${i}`), 'includePaths').ok, false);
@@ -3139,7 +3135,7 @@ test('AGENT-13: M1-C Combine map-crawl.ts & search-index.ts remaining Node-reach
   }
 });
 
-test('AGENT-14: M1-C Iter3 agent-runner.ts remaining lines and branches', async () => {
+test('agent: rare paths', async () => {
   // 1) findRelevantAdapters: short tokens 'yc'/'hn', wildcard/empty domains, category-only match
   const shortTok = findRelevantAdapters({ query: 'yc hn', limit: 10 });
   assert.ok(shortTok.some((m) => m.id === 'ycombinator'));
@@ -3409,7 +3405,7 @@ test('AGENT-14: M1-C Iter3 agent-runner.ts remaining lines and branches', async 
   }
 });
 
-test('AGENT-15: M1-C Iter3 llm.ts remaining lines and branches', async () => {
+test('language models: rare paths', async () => {
   // 1) resolveLlmConfig: query-preserving baseUrl, custom gateway default -> openai, >2048 chars, malformed %E0%A4%A, disallowed %20, bad URL host, local hosts
   const qPreserve = resolveLlmConfig({
     env: { EDGEFETCH_LLM_BASE_URL: 'https://custom-gw.example.com/v1/?api-version=2024', EDGEFETCH_LLM_API_KEY: 'k1' },
@@ -3719,7 +3715,7 @@ test('AGENT-15: M1-C Iter3 llm.ts remaining lines and branches', async () => {
   assert.equal(validateDataAgainstJsonSchema({ a: undefined }, { type: 'object', required: ['a'], properties: { a: null as unknown as Record<string, unknown> } }).valid, false);
 });
 
-test('AGENT-16: M1-C Iter3 catalog.ts remaining lines and branches', async () => {
+test('catalog: rare paths', async () => {
   // 1) isSafeHttpsStoreUrl catch & discoverUcpEndpointFromRobots empty/bad
   assert.equal(isSafeHttpsStoreUrl('not a valid url'), null);
   assert.equal(isSafeHttpsStoreUrl('https://store.localhost/'), null);
@@ -3988,7 +3984,7 @@ test('AGENT-16: M1-C Iter3 catalog.ts remaining lines and branches', async () =>
   }
 });
 
-test('AGENT-17: M1-C Iter3 web-search.ts remaining lines and branches', async () => {
+test('web search: rare paths', async () => {
   resetSearchProviderPacingForTests();
   const origFetch = globalThis.fetch;
   try {
@@ -4105,7 +4101,7 @@ test('AGENT-17: M1-C Iter3 web-search.ts remaining lines and branches', async ()
   }
 });
 
-test('AGENT-18: M1-C Iter3 search-index.ts and map-crawl.ts remaining lines and branches', async () => {
+test('search index and crawl: rare paths', async () => {
   // ── 1. search-index.ts ──
   // splitOversizedBlockIntoSafeUnits with closing quote/paren `."` + chunkMarkdownForSearch multi-sentence overlapCarry
   const overlapText =
@@ -4522,7 +4518,7 @@ test('AGENT-18: M1-C Iter3 search-index.ts and map-crawl.ts remaining lines and 
   }
 });
 
-test('AGENT-19: M1-C Iter3 jobs.ts remaining lines and branches', async () => {
+test('jobs: rare paths', async () => {
   // 1) Hex & decimal HTML entities, JSON-LD TELECOMMUTE + applicantLocationRequirements, workplaceType prose label, salvaged Ashby w/ escapes & orgName
   const jpTelecommute = extractJobPostingJsonLd(
     `<html><head><script type="application/ld+json">${JSON.stringify({
@@ -4895,7 +4891,7 @@ test('AGENT-19: M1-C Iter3 jobs.ts remaining lines and branches', async () => {
   ), true);
 });
 
-test('AGENT-20: M1-C Iter3 remaining lines and branches across agent-runner, search-index, web-search, map-crawl, catalog, llm', async () => {
+test('agent, search, crawl, catalog and language models: rare paths', async () => {
   // ── 1. agent-runner.ts: web_search 503 (L851-852), map_site 502 (L974-975), maxCredits without maxPages, webhook metadata, non-tracer branches, zero-key mid-loop cancel & search fail ──
   const tracer = RequestTracer.fromRequest(new Request('https://hub.example/v1/agent'));
   let stepA = 0;
@@ -5149,7 +5145,7 @@ test('AGENT-20: M1-C Iter3 remaining lines and branches across agent-runner, sea
   }
 });
 
-test('AGENT-21: M1-C Iter3 jobs.ts remaining lines and branches', async () => {
+test('jobs: more rare paths', async () => {
   // 1) resolveExplicitWorkplaceType unknown -> null (L301), detectWorkdayRedirectStub without url (L1714-1715)
   const jpOtherWp = extractJobPostingJsonLd(
     `<html><head><script type="application/ld+json">${JSON.stringify({
@@ -5323,7 +5319,7 @@ test('AGENT-21: M1-C Iter3 jobs.ts remaining lines and branches', async () => {
   assert.equal(queueBudgetRes.status, 200);
 });
 
-test('AGENT-22: M1-C Iter3 final line & branch closure across jobs.ts and map-crawl.ts', async () => {
+test('jobs and crawl: last rare paths', async () => {
   // ── 1. map-crawl.ts: safeDecodeURIComponent catch (L112-113), tracking params, sitemap only/skip, stale failed crawl ──
   const mapBadSearch = await executeMapCall({
     payload: { url: 'https://example.com/bad-%E0%A4%A-path', search: 'bad', includeOutsidePath: true },
@@ -5574,7 +5570,7 @@ test('AGENT-22: M1-C Iter3 final line & branch closure across jobs.ts and map-cr
   assert.equal(budgetDrainRes.status, 200);
 });
 
-test('R11: search enrichment runs under a wall-clock budget (capped node dispatches, no late browser-auto renders)', async () => {
+test('reading search results stops at a time budget and does not start late renders', async () => {
   const thinSpa = `<html><body>${'<script>1</script>'.repeat(5)}<div id="root"></div></body></html>`;
   type Dispatch = { src: string; maxSeconds?: number; timeoutMs?: number };
   const makeHub = (dispatches: Dispatch[], primaryDelayMs = 0) =>
@@ -5655,7 +5651,7 @@ test('R11: search enrichment runs under a wall-clock budget (capped node dispatc
   }
 });
 
-test('R12: search enrichment caps live fetches per host so one docs site cannot consume the budget', async () => {
+test('reading search results is limited per host', async () => {
   const fetchedUrls: string[] = [];
   const hub = async (_t: string, bodyText: string) => {
     const parsed = JSON.parse(bodyText) as { requests?: Array<{ id?: string; url?: string }> };
@@ -5723,7 +5719,7 @@ test('R12: search enrichment caps live fetches per host so one docs site cannot 
   assert.ok(results.filter((r) => typeof r.rawContent === 'string').length >= 3, 'two docs pages + the blog page are enriched');
 });
 
-test('R13: search keeps the provider trailing slash for fetching while deduping on the slashless canonical key', async () => {
+test('search fetches the URL with its trailing slash and removes duplicates without it', async () => {
   // Unit cases for the fetch URL live in Go (internal/websearch).
   const fetched: string[] = [];
   const hub = async (_t: string, bodyText: string) => {
@@ -5764,7 +5760,7 @@ test('R13: search keeps the provider trailing slash for fetching while deduping 
   assert.equal(typeof results[0]!.rawContent, 'string');
 });
 
-test('R17: jobs returns partial results inside its wall-clock budget instead of timing out, and only blames keys when no provider exists', async () => {
+test('jobs returns what it has at its time budget, and blames keys only when no provider exists', async () => {
   resetJobsCacheForTests();
   assert.equal(JOBS_WALL_BUDGET_MS, 40_000, 'stays under the 60 s MCP client timeout with margin');
   const boards = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'].map((co) => `https://boards.greenhouse.io/${co}/jobs/${co.length}000`);
@@ -5823,7 +5819,7 @@ test('R17: jobs returns partial results inside its wall-clock budget instead of 
   assert.ok(!/SERPER|SEARXNG|_API_KEY/.test(JSON.stringify(noProvider.body)), 'client-facing text names no env vars');
 });
 
-test('R18: broad jobs searches return results in chunks with a continueCursor that resumes without a new web search', async () => {
+test('a broad jobs search returns parts and continues without a new web search', async () => {
   resetJobsCacheForTests();
   const cos = Array.from({ length: 10 }, (_, i) => `company${i}`);
   const postings = cos.map((co, i) => `https://boards.greenhouse.io/${co}/jobs/${1000 + i}`);
@@ -5870,7 +5866,7 @@ test('R18: broad jobs searches return results in chunks with a continueCursor th
   assert.ok(!scraped.slice(before).some((u) => u.includes('evil.example.com')), 'non-ATS cursor URLs are dropped');
 });
 
-test('R20: company jobs searches probe the company ATS boards directly before any web search', async () => {
+test('a company jobs search asks the company\'s boards before any web search', async () => {
   resetJobsCacheForTests();
   let searchCalls = 0;
   const executeSearch = async () => {
@@ -5921,7 +5917,7 @@ test('R20: company jobs searches probe the company ATS boards directly before an
   assert.ok(!scraped.slice(before).some((u) => /greenhouse\.io\/solutions|ashbyhq\.com\/solutions/i.test(u)));
 });
 
-test('R21: the known-boards index learns a company board from a successful search and skips the web search next time', async () => {
+test('a board found once is remembered, and the next search skips the web', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-known-boards-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   try {
@@ -5981,7 +5977,7 @@ test('R21: the known-boards index learns a company board from a successful searc
   }
 });
 
-test('R22: ATS JSON-API fetches are never sent to the hub itself, and a pinned target is honoured', async () => {
+test('job board APIs are fetched on nodes, and a pinned node is used', async () => {
   const board = 'https://boards.greenhouse.io/nodeco';
   const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/nodeco/jobs/1', company: 'nodeco', locations: ['Remote'] };
   const seen: Array<{ url: string; target: unknown }> = [];
@@ -6121,7 +6117,7 @@ test('R22d: an explicit Workday tenant domain probes known-good boards from jobs
   }
 });
 
-test('R23: every host, ATS APIs included, is fetched one request at a time', async () => {
+test('every host, job board APIs included, gets one request at a time', async () => {
   resetJobsCacheForTests();
   const activeByHost = new Map<string, number>();
   const maxByHost = new Map<string, number>();
@@ -6149,7 +6145,7 @@ test('R23: every host, ATS APIs included, is fetched one request at a time', asy
   for (const [host, max] of maxByHost) assert.equal(max, 1, `${host} must stay serial`);
 });
 
-test('R24: ATS board responses are cached across calls (R2 + META index) and served without refetching', async () => {
+test('job board replies are cached between calls', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-board-cache-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   try {
@@ -6181,7 +6177,7 @@ test('R24: ATS board responses are cached across calls (R2 + META index) and ser
   }
 });
 
-test('R25: company searches cap individual posting fetches once the company board was read', async () => {
+test('a company search limits single posting fetches once the board was read', async () => {
   resetJobsCacheForTests();
   const board = 'https://acmecap.wd5.myworkdayjobs.com/External';
   const postings = Array.from({ length: 12 }, (_, i) => `${board}/job/Remote/Platform-Engineer_R${100 + i}`);
@@ -6211,7 +6207,7 @@ test('R25: company searches cap individual posting fetches once the company boar
   assert.ok(postingFetches <= 4, `posting fetches capped at 2x remaining slots, got ${postingFetches}`);
 });
 
-test('R26: Cloudflare Web Search API provider (REST + Workers AI binding), skipped for site:-scoped queries', async () => {
+test('Cloudflare Web Search works over REST and the binding, and is skipped for site: queries', async () => {
   resetSearchProviderPacingForTests();
   const accountId = 'a'.repeat(32);
   const calls: Array<{ url: string; auth: string | null; body: Record<string, unknown> }> = [];
@@ -6282,7 +6278,7 @@ test('R26: Cloudflare Web Search API provider (REST + Workers AI binding), skipp
   assert.equal(calls.filter((c) => c.url.includes('/ai/websearch/')).length, 0, 'binding path issues no REST call');
 });
 
-test('R27: direct Ceramic.ai search provider is opt-in (word-clamped query, result.results), skips site: queries and avoids a duplicate Cloudflare/Ceramic call', async () => {
+test('Ceramic search is opt-in, shortens the query, and is skipped for site: queries', async () => {
   resetSearchProviderPacingForTests();
   const calls: Array<{ url: string; auth: string | null; body: Record<string, unknown> }> = [];
   const providerFetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -6330,7 +6326,7 @@ test('R27: direct Ceramic.ai search provider is opt-in (word-clamped query, resu
   assert.equal(calls.filter((c) => c.url === 'https://api.ceramic.ai/search').length, 0, 'site: queries never go to Ceramic');
 });
 
-test('R28: default waterfall is Serper -> Brave (only when Serper is thin); Ceramic never runs without providers', async () => {
+test('the default order is Serper, then Brave when Serper finds little', async () => {
   resetSearchProviderPacingForTests();
   let serperHits = 4;
   const calls: string[] = [];
@@ -6371,7 +6367,7 @@ test('R28: default waterfall is Serper -> Brave (only when Serper is thin); Cera
   assert.equal(hit('https://api.ceramic.ai/'), 0, 'still no Ceramic without providers');
 });
 
-test('R29: direct-search defaultMode rrf fuses Serper + Brave; explicit mode, providers, env override and missing Brave keep the waterfall', async () => {
+test('fusion mode asks Serper and Brave together, and explicit settings keep the order', async () => {
   const calls: string[] = [];
   const providerFetchFn = (async (input: RequestInfo | URL) => {
     const u = String(input);
@@ -6417,7 +6413,7 @@ test('R29: direct-search defaultMode rrf fuses Serper + Brave; explicit mode, pr
   assert.equal(hit('https://api.search.brave.com/'), 0, 'internal callers (no defaultMode) keep the Serper-first waterfall');
 });
 
-test('N1: flushed tracer spans are re-emitted into native tracing with real timing attributes; unauth rejections and the kill switch emit nothing', async () => {
+test('spans are copied to native tracing with their times, but not for refused requests', async () => {
   const emitted: OtlpSpanInput[] = [];
   const sink = (s: OtlpSpanInput) => {
     emitted.push(s);
@@ -6455,7 +6451,7 @@ test('N1: flushed tracer spans are re-emitted into native tracing with real timi
   assert.equal(typeof cloudflareNativeSpanSink({}), 'function');
 });
 
-test('N2: edgefetch.dispatch is opened natively, so the native span sink skips it instead of emitting a second copy', async () => {
+test('dispatch spans are not copied to native tracing twice', async () => {
   assert.ok(NATIVELY_EMITTED_SPAN_NAMES.has('edgefetch.dispatch'));
   const names: string[] = [];
   const tracer = RequestTracer.fromContext({ traceId: 'e'.repeat(32), spanId: 'f'.repeat(16), sampled: true });
@@ -6465,7 +6461,7 @@ test('N2: edgefetch.dispatch is opened natively, so the native span sink skips i
   assert.deepEqual(names, ['edgefetch.fetch.page']);
 });
 
-test('Q1: dispatch reports per-host politeness queueing and node queueing separately (queueWaitMs + header)', async () => {
+test('dispatch reports waiting for the host and waiting for a node separately', async () => {
   let clock = 1_700_000_000_000;
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
   let engine!: AgentHubEngine;
@@ -6522,7 +6518,7 @@ test('Q1: dispatch reports per-host politeness queueing and node queueing separa
   assert.equal(parseQueueWaitHeader(null), undefined);
 });
 
-test('M1: tools/call warns about arguments a closed tool schema does not declare, with a closest-name suggestion', async () => {
+test('tools/call warns about unknown arguments and suggests the closest name', async () => {
   const schemas = new Map(buildCanonicalMcpToolSchemas().map((t) => [t.name, t.inputSchema]));
   assert.deepEqual(findUnknownToolArguments(schemas.get('jobs'), { companies: ['stripe'], query: 'x' }), [
     { name: 'companies', suggestion: 'company' },
@@ -6566,7 +6562,7 @@ test('M1: tools/call warns about arguments a closed tool schema does not declare
   assert.equal(clean.result.content.length, 1);
 });
 
-test('Q2: at most 5 calls per origin run at once, spread over idle nodes, with dispatch starts paced 1 s apart', async () => {
+test('five calls to one site run at once at most, spread over idle nodes, one start per second', async () => {
   let clock = 1_700_000_000_000;
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
   let engine!: AgentHubEngine;
@@ -6731,7 +6727,7 @@ const makeFakeHub = (siteCount: number, meta: { maxJobs?: string | number; capab
   };
 };
 
-test('N3: a call queued behind a busy node does not hold the per-host pacing lock', async () => {
+test('a call waiting for a busy node does not hold up its site', async () => {
   const hub = makeFakeHub(2);
   // site-1 is busy with an unrelated long job.
   const busy = hub.call('https://other.example.com/long', 'site-1');
@@ -6764,7 +6760,7 @@ test('N3: a call queued behind a busy node does not hold the per-host pacing loc
   assert.ok(queuedOut.ok && queuedOut.queueWaitMs!.nodeMs >= 0);
 });
 
-test('N4: when every node is busy, a call queues on the least-loaded node instead of its busy pinned node', async () => {
+test('when every node is busy, a call waits on the one with the least work', async () => {
   const hub = makeFakeHub(3);
   // Pin docs.example.com to a node with one sequential call.
   const first = hub.call('https://docs.example.com/pin');
@@ -6804,7 +6800,7 @@ test('N4: when every node is busy, a call queues on the least-loaded node instea
 
 const hostsOf = (hub: ReturnType<typeof makeFakeHub>) => hub.sends.map((s) => s.host);
 
-test('S1: a node with several job slots starts a quick job while a slow one runs; a node that announces none does not', async () => {
+test('a node with several slots starts a quick job beside a slow one', async () => {
   const parallel = makeFakeHub(1, { maxJobs: '3' });
   const slow = parallel.call('https://slow.example.com/');
   await parallel.settle();
@@ -6828,7 +6824,7 @@ test('S1: a node with several job slots starts a quick job while a slow one runs
   assert.ok((await Promise.all(calls)).every((o) => o.ok));
 });
 
-test('S2: jobs for one site never overlap on a node and keep their order, while other sites pass', async () => {
+test('jobs for one site keep their order on a node, and others pass', async () => {
   const hub = makeFakeHub(1, { maxJobs: 3 });
   const calls = [hub.call('https://docs.example.com/1')];
   await hub.settle();
@@ -6851,7 +6847,7 @@ test('S2: jobs for one site never overlap on a node and keep their order, while 
   assert.ok((await Promise.all(calls)).every((o) => o.ok));
 });
 
-test('S3: renders leave one slot free for plain fetches', async () => {
+test('renders leave a slot free for plain fetches', async () => {
   const hub = makeFakeHub(1, { maxJobs: 3, capabilities: 'http2-v1,browser-v1' });
   const render = { renderMode: 'always' };
   const calls = ['a', 'b', 'c'].map((h) => hub.call(`https://${h}.example.com/`, undefined, render));
@@ -6867,7 +6863,7 @@ test('S3: renders leave one slot free for plain fetches', async () => {
   assert.ok((await Promise.all(calls)).every((o) => o.ok));
 });
 
-test('S4: the announced job capacity is untrusted, clamped, and kept in the socket attachment', () => {
+test('the number of slots a node claims is limited and kept with its socket', () => {
   const hub = makeFakeHub(1);
   const ws = hub.sockets[0]!;
   const capacity = () => (ws.deserializeAttachment() as { maxJobs?: number }).maxJobs;
@@ -6897,7 +6893,7 @@ test('S4: the announced job capacity is untrusted, clamped, and kept in the sock
   assert.equal(hub.engine.listAgents().agents[0]!.maxJobs, 4);
 });
 
-test('S5: new hosts go to the node with the most free capacity, and a pinned host overflows only when it must wait', async () => {
+test('new hosts go to the node with most free slots, and a pinned host moves only when it must wait', async () => {
   const hub = makeFakeHub(2, { maxJobs: 2 });
   hub.engine.updateAgentHello(hub.sockets[1]!, { maxJobs: 4 });
   const calls = ['a', 'b', 'c'].map((h) => hub.call(`https://${h}.example.com/`));
@@ -6920,7 +6916,7 @@ test('S5: new hosts go to the node with the most free capacity, and a pinned hos
   assert.ok((await Promise.all(calls)).every((o) => o.ok));
 });
 
-test('S6: a job whose deadline passed while it waited for a node slot gets 504 and frees its place in the queue', async () => {
+test('a job whose deadline passes in the queue gets 504 and leaves the queue', async () => {
   const hub = makeFakeHub(1, { maxJobs: 2 });
   const running = hub.call('https://docs.example.com/1');
   await hub.settle();
@@ -6939,7 +6935,7 @@ test('S6: a job whose deadline passed while it waited for a node slot gets 504 a
   assert.ok((await next).ok);
 });
 
-test('P1: map remembers probe 404s per origin and skips them on the next run, reporting them as cached', async () => {
+test('map remembers 404s of a site and skips them next time', async () => {
   resetMapProbeMissCacheForTests();
   const requested: string[][] = [];
   const mapOnce = () =>
@@ -7000,7 +6996,7 @@ test('P1: map remembers probe 404s per origin and skips them on the next run, re
   assert.equal(requested[2]!.length, 6, 'an expired/cleared cache probes everything again');
 });
 
-test('P2: the agent sees the opening of a long page plus the passages relevant to the request', () => {
+test('the agent sees the start of a long page and the passages that matter', () => {
   const short = '# Short\n\nAll of it fits.';
   assert.deepEqual(focusPageForAgent(short, 'anything', 6_500), { text: short, focused: false });
 
@@ -7023,7 +7019,7 @@ test('P2: the agent sees the opening of a long page plus the passages relevant t
   assert.equal(focusPageForAgent(long, 'zzzz qqqq', 6_500).focused, false);
 });
 
-test('C1: crawl Workflow fetches go through the worker nodes and fail without one', async () => {
+test('crawl workflows fetch through nodes and fail without one', async () => {
   const crawlBody = JSON.stringify({ maxSeconds: 20, options: { pauseMs: 800 }, requests: [{ id: 'c-0-0', url: 'https://docs.example.com/' }] });
   const dispatched: Array<{ shard: string; site?: string }> = [];
   const makeHub = (answer: (shard: string) => AgentDispatchResultLike) => ({
@@ -7074,7 +7070,7 @@ test('C1: crawl Workflow fetches go through the worker nodes and fail without on
   assert.equal(hubFetches, 0);
 });
 
-test('C2: Cloudflare egress answers an explicit /robots.txt request from the robots check it already did', async () => {
+test('a request for /robots.txt is answered from the robots check', async () => {
   let robotsHits = 0;
   const fetchFn: typeof fetch = async (input) => {
     const u = new URL(String(input));
@@ -7110,7 +7106,7 @@ test('C2: Cloudflare egress answers an explicit /robots.txt request from the rob
   assert.equal(robotsHits, 2, 'one fetch for the robots check plus the conditional request; the plain one was cached');
 });
 
-test('P3: agent page focus uses meaningful terms and surfaces every new-package section of long release notes', () => {
+test('the agent sees every new-package section of long release notes', () => {
   const request = 'What new packages does Go 1.27 add? Answer in two sentences with a source.';
   assert.equal(buildAgentFocusQuery(undefined, request), 'new packages package go 27');
   // The model's own query comes first; duplicates and filler are dropped; -ies plurals map to -y.
@@ -7150,7 +7146,7 @@ test('P3: agent page focus uses meaningful terms and surfaces every new-package 
   }
 });
 
-test('P4: a short, link-dense "New … package" section still reaches the agent view via its heading', () => {
+test('a short section of links still reaches the agent through its heading', () => {
   const request = 'What new packages does Go 1.27 add? Answer in two sentences with a source.';
   const focus = buildAgentFocusQuery('new packages standard library', request);
   const link = (pkg: string, sym: string) => `[\`${sym}\`](https://go.dev/pkg/${pkg}#${sym})`;
@@ -7385,7 +7381,7 @@ test('search health: stable error codes, a trace in every response, an open circ
   assert.equal(typeof cheap.body.costUsd, 'number');
 });
 
-test('B4: executeInteractCall forwards actionScreenshots only when includeScreenshots is true', async () => {
+test('interact passes actionScreenshots on only when screenshots are wanted', async () => {
   const seenCalls: Array<Record<string, unknown>> = [];
   const mockExec = async (_target: 'auto' | 'agent' | 'container', body: string) => {
     const parsed = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
@@ -7483,7 +7479,7 @@ test('B4: executeInteractCall forwards actionScreenshots only when includeScreen
   assert.equal(keptShots?.[1]?.[0], 'B');
 });
 
-test('B1: /v1/agent truncation marker points to stored artifactId and read_artifact(offset=15000) returns the next slice', async () => {
+test('a cut page in an agent answer names the artifact and the offset to read on', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-agent-b1-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const r2Bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
@@ -7646,7 +7642,7 @@ test('B1: /v1/agent truncation marker points to stored artifactId and read_artif
   }
 });
 
-test('B2: /v1/agent interact_browser keeps one browser session across steps, shows observe refs, clicks by ref, and closes session', async () => {
+test('the agent keeps one browser session over its steps and closes it', async () => {
   const hubDispatches: Array<{ site?: string; req: Record<string, unknown> }> = [];
   const llmRequests: Array<{ tools?: Array<Record<string, unknown>>; messages?: Array<Record<string, unknown>> }> = [];
   let llmStep = 0;
@@ -7825,7 +7821,7 @@ test('B2: /v1/agent interact_browser keeps one browser session across steps, sho
   assert.equal(d3.closeSession, true);
 });
 
-test('AGENT-B2-LEAK: /v1/agent closes minted interact_browser session even when step 1 returns non-200 action error', async () => {
+test('the agent closes its browser session when the first step fails', async () => {
   const hubDispatches: Array<{ site?: string; req: Record<string, unknown> }> = [];
   let llmStep = 0;
 
@@ -8041,7 +8037,7 @@ test('AGENT-SECURITY-REVIEW: surrogate-safe readArtifactPage, NaN offset safety,
   }
 });
 
-test('AGENT-BUDGET-1: reading exactly maxPages then answering is completed; a refused page request is budget_reached', async () => {
+test('an agent that reads exactly maxPages is completed, and one refused a page is not', async () => {
   const pricingHubFetch = async (_target: string, body: string) => {
     const parsed = JSON.parse(body) as { requests: Array<{ url: string }> };
     const reqUrl = parsed.requests[0]?.url ?? 'https://example.com/pricing';
@@ -8123,7 +8119,7 @@ test('AGENT-BUDGET-1: reading exactly maxPages then answering is completed; a re
   }
 });
 
-test('AGENT-ROUTE-1: routedAdapters ignores filler words and routes by seed URL host first', async () => {
+test('adapter routing ignores filler words and takes the seed URL\'s host first', async () => {
   const out = await startOrExecuteAgentCall({
     payload: {
       prompt: 'What is the latest version of EdgeFetch listed on the site, and what is the total number of adapters listed?',

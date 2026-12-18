@@ -1,0 +1,70 @@
+[
+ {
+  "name": "vtex_product vtex-merchant.example.com/gravel-bike/p",
+  "args": {
+   "mode": "vtex_product",
+   "origUrl": "https://vtex-merchant.example.com/gravel-bike/p"
+  },
+  "raw": "[{\"productId\":\"1001\",\"productName\":\"VTEX Gravel Pro\",\"brand\":\"AlpineWorks\",\"items\":[{\"itemId\":\"VT-1\",\"sellers\":[{\"commertialOffer\":{\"Price\":1999,\"AvailableQuantity\":3}}]}]}]",
+  "want": {
+   "doc": {
+    "title": "VTEX Gravel Pro",
+    "author": "AlpineWorks",
+    "markdown": "# VTEX Gravel Pro\n\n- **Brand**: AlpineWorks\n- **Product ID**: `1001`\n- **SKU**: `VT-1`\n- **Price**: 1999.00\n\n## Variants & SKUs\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| VTEX Gravel Pro | `VT-1` | 1999.00 | In Stock |",
+    "records": [
+     {
+      "platform": "vtex",
+      "origin": "https://vtex-merchant.example.com",
+      "productId": "1001",
+      "handle": "1001",
+      "url": "https://vtex-merchant.example.com/gravel-bike/p",
+      "title": "VTEX Gravel Pro",
+      "vendor": "AlpineWorks",
+      "productType": null,
+      "tags": [],
+      "publishedAt": null,
+      "updatedAt": null,
+      "options": [],
+      "variants": [
+       {
+        "variantId": "VT-1",
+        "sku": "VT-1",
+        "title": "VTEX Gravel Pro",
+        "options": [],
+        "price": 1999,
+        "compareAt": null,
+        "currency": null,
+        "available": true,
+        "inventoryQuantity": 3,
+        "grams": null,
+        "image": null
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "vtex_product vtexshop.example.com/bike/p",
+  "args": {
+   "mode": "vtex_product",
+   "origUrl": "https://vtexshop.example.com/bike/p"
+  },
+  "raw": "<!doctype html><html><head><title>Alpine Bike</title>\n      <script>window.__RUNTIME__ = {\"vtex\":true};</script>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Alpine Bike\",\"sku\":\"VT-9\",\"offers\":{\"@type\":\"Offer\",\"price\":\"1999.00\",\"priceCurrency\":\"USD\"}}</script>\n      <script src=\"https://display.ugc.bazaarvoice.com/static/gear/main_site/en_US/bvapi.js\"></script>\n    </head><body><main><h1>Alpine Bike</h1></main></body></html>",
+  "want": {
+   "doc": null
+  }
+ },
+ {
+  "name": "vtex_product vtexshop.example.com/bike/p (2)",
+  "args": {
+   "mode": "vtex_product",
+   "origUrl": "https://vtexshop.example.com/bike/p"
+  },
+  "raw": "<!doctype html><html><head><title>Alpine Bike</title>\n      <script>window.__RUNTIME__ = {\"vtex\":true};</script>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Alpine Bike\",\"sku\":\"VT-9\",\"offers\":{\"@type\":\"Offer\",\"price\":\"1999.00\",\"priceCurrency\":\"USD\"}}</script>\n      <script src=\"https://display.ugc.bazaarvoice.com/static/gear/main_site/en_US/bvapi.js\"></script>\n    </head><body><div id=\"root\"></div></body></html>",
+  "want": {
+   "doc": null
+  }
+ }
+]

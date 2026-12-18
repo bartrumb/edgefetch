@@ -1,0 +1,2292 @@
+[
+ {
+  "name": "api-docs-portals petstore3.swagger.io/api/v3/openapi.json",
+  "args": {
+   "adapterId": "api-docs-portals",
+   "url": "https://petstore3.swagger.io/api/v3/openapi.json",
+   "origUrl": "https://petstore3.swagger.io/api/v3/openapi.json",
+   "allowPageKeyTwins": false
+  },
+  "raw": "{}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "apis-guru api.apis.guru/v2/list.json",
+  "args": {
+   "adapterId": "apis-guru",
+   "url": "https://api.apis.guru/v2/list.json",
+   "origUrl": "https://api.apis.guru/v2/list.json",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"github.com\":{\"preferred\":\"1.1.4\",\"versions\":{\"1.1.4\":{\"info\":{\"title\":\"GitHub v3 REST API\"},\"swaggerUrl\":\"https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json\"}}},\"truncated.example.org\":{\"preferred\":\"1.0.0\",\"versions\":{\"1.0.0\":{\"info\":{\"title\":\"TRUNCATED_AT_RANGE",
+  "want": {
+   "doc": {
+    "title": "APIs.guru Directory Index (Bounded Sample)",
+    "markdown": "# APIs.guru Directory Index (Bounded Sample)\n\n| API Key | Title | Preferred |\n| --- | --- | --- |\n| github.com | GitHub v3 REST API | 1.1.4 |",
+    "links": [
+     "https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json"
+    ],
+    "records": [
+     {
+      "apiKey": "github.com",
+      "preferred": "1.1.4",
+      "swaggerUrl": "https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json",
+      "title": "GitHub v3 REST API"
+     }
+    ],
+    "returned": 1,
+    "truncated": true,
+    "nextCursor": "1"
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "big-cartel customshop.example.com/product/status.js",
+  "args": {
+   "adapterId": "big-cartel",
+   "url": "https://customshop.example.com/product/status.js",
+   "origUrl": "https://customshop.example.com/product/status.js",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"name\":\"api-gateway\",\"status\":\"ok\",\"uptime\":12345}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "bikereg-usacycling www.bikereg.com/api/search",
+  "args": {
+   "adapterId": "bikereg-usacycling",
+   "url": "https://www.bikereg.com/api/search?name=Gravel",
+   "origUrl": "https://www.bikereg.com/api/search?name=Gravel",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"MatchingEvents\":[{\"EventId\":1,\"EventName\":\"Gravel Race\",\"EventDate\":\"/Date(1751328000000+9999)/\"}]}",
+  "want": {
+   "doc": {
+    "title": "Gravel Race",
+    "markdown": "# Gravel Race\n\n- **Platform**: BikeReg\n- **Source**: https://www.bikereg.com/api/search?name=Gravel\n\n### Gravel Race\n\n- **Event ID**: `1`",
+    "records": [
+     {
+      "eventId": "1",
+      "eventName": "Gravel Race"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "bikereg-usacycling www.bikereg.com/api/search (2)",
+  "args": {
+   "adapterId": "bikereg-usacycling",
+   "url": "https://www.bikereg.com/api/search?name=Gravel",
+   "origUrl": "https://www.bikereg.com/api/search?name=Gravel",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"MatchingEvents\":[{\"EventId\":1,\"EventName\":\"Gravel Race\",\"EventDate\":\"/Date(1751328000000-0499)/\"}]}",
+  "want": {
+   "doc": {
+    "title": "Gravel Race",
+    "markdown": "# Gravel Race\n\n- **Platform**: BikeReg\n- **Source**: https://www.bikereg.com/api/search?name=Gravel\n\n### Gravel Race\n\n- **Event ID**: `1`",
+    "records": [
+     {
+      "eventId": "1",
+      "eventName": "Gravel Race"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "bikereg-usacycling www.bikereg.com/api/search (3)",
+  "args": {
+   "adapterId": "bikereg-usacycling",
+   "url": "https://www.bikereg.com/api/search?name=Gravel",
+   "origUrl": "https://www.bikereg.com/api/search?name=Gravel",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"MatchingEvents\":[{\"EventId\":1,\"EventName\":\"Gravel Race\",\"EventDate\":\"/Date(999999999999999)/\"}]}",
+  "want": {
+   "doc": {
+    "title": "Gravel Race",
+    "markdown": "# Gravel Race\n\n- **Platform**: BikeReg\n- **Source**: https://www.bikereg.com/api/search?name=Gravel\n\n### Gravel Race\n\n- **Event ID**: `1`",
+    "records": [
+     {
+      "eventId": "1",
+      "eventName": "Gravel Race"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "bikereg-usacycling www.bikereg.com/api/search (4)",
+  "args": {
+   "adapterId": "bikereg-usacycling",
+   "url": "https://www.bikereg.com/api/search?name=Gravel",
+   "origUrl": "https://www.bikereg.com/api/search?name=Gravel",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"MatchingEvents\":[{\"EventId\":1,\"EventName\":\"Gravel Race\",\"EventDate\":\"/Date(-62135596800000)/\"}]}",
+  "want": {
+   "doc": {
+    "title": "Gravel Race",
+    "markdown": "# Gravel Race\n\n- **Platform**: BikeReg\n- **Source**: https://www.bikereg.com/api/search?name=Gravel\n\n### Gravel Race\n\n- **Event ID**: `1`",
+    "records": [
+     {
+      "eventId": "1",
+      "eventName": "Gravel Race"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "bikereg-usacycling www.bikereg.com/api/search (5)",
+  "args": {
+   "adapterId": "bikereg-usacycling",
+   "url": "https://www.bikereg.com/api/search?name=Gravel",
+   "origUrl": "https://www.bikereg.com/api/search?name=Gravel",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"MatchingEvents\":[{\"EventId\":1,\"EventName\":\"Gravel Race\",\"EventDate\":\"/Date(-86400000)/\"}]}",
+  "want": {
+   "doc": {
+    "title": "Gravel Race",
+    "markdown": "# Gravel Race\n\n- **Platform**: BikeReg\n- **Source**: https://www.bikereg.com/api/search?name=Gravel\n\n### Gravel Race\n\n- **Event ID**: `1`",
+    "records": [
+     {
+      "eventId": "1",
+      "eventName": "Gravel Race"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "bikereg-usacycling www.bikereg.com/api/search (6)",
+  "args": {
+   "adapterId": "bikereg-usacycling",
+   "url": "https://www.bikereg.com/api/search?name=Gravel",
+   "origUrl": "https://www.bikereg.com/api/search?name=Gravel",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"MatchingEvents\":[{\"EventId\":1,\"EventName\":\"Gravel Race\",\"EventDate\":\"/Date(2524608000000)/\"}]}",
+  "want": {
+   "doc": {
+    "title": "Gravel Race",
+    "markdown": "# Gravel Race\n\n- **Platform**: BikeReg\n- **Source**: https://www.bikereg.com/api/search?name=Gravel\n\n### Gravel Race\n\n- **Event ID**: `1`",
+    "records": [
+     {
+      "eventId": "1",
+      "eventName": "Gravel Race"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "census api.census.gov/data/timeseries/intltrade/imports/hs",
+  "args": {
+   "adapterId": "census",
+   "url": "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=CTY_NAME,I_COMMODITY,GEN_VAL_MO&time=2026-01",
+   "origUrl": "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=CTY_NAME,I_COMMODITY,GEN_VAL_MO&time=2026-01",
+   "allowPageKeyTwins": true
+  },
+  "raw": "[[\"CTY_NAME\",\"I_COMMODITY\",\"GEN_VAL_MO\",\"time\"],[\"TAIWAN\",\"871200\",\"42500000\",\"2026-01\"]]",
+  "want": {
+   "doc": {
+    "title": "U.S. Census International Trade: data/timeseries/intltrade/imports/hs",
+    "markdown": "# U.S. Census International Trade: data/timeseries/intltrade/imports/hs\n\n- **Returned**: 1 of 1 rows\n\n## Results\n\n| CTY_NAME | I_COMMODITY | GEN_VAL_MO | time |\n| --- | --- | --- | --- |\n| TAIWAN | 871200 | 42500000 | 2026-01 |",
+    "records": [
+     {
+      "CTY_NAME": "TAIWAN",
+      "GEN_VAL_MO": "42500000",
+      "I_COMMODITY": "871200",
+      "dataset": "intltrade",
+      "source": "census",
+      "time": "2026-01"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "college-scorecard api.data.gov/ed/collegescorecard/v1/schools",
+  "args": {
+   "adapterId": "college-scorecard",
+   "url": "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027",
+   "origUrl": "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"metadata\":{\"page\":0,\"total\":1,\"per_page\":10},\"results\":[{\"id\":166027,\"school.name\":\"Harvard University\",\"school.city\":\"Cambridge\",\"school.state\":\"MA\",\"latest.student.size\":7601}]}",
+  "want": {
+   "doc": {
+    "title": "Harvard University — College Scorecard",
+    "markdown": "# Harvard University — College Scorecard\n\n- **Returned**: 1 of 1 institutions\n\n## Institutions\n\n| Institution | Location | Size | Admission | In-State | Out-of-State | 10yr Earnings |\n| --- | --- | --- | --- | --- | --- | --- |\n| Harvard University | Cambridge, MA | 7,601 | - | - | - | - |",
+    "records": [
+     {
+      "city": "Cambridge",
+      "id": "166027",
+      "name": "Harvard University",
+      "source": "college-scorecard",
+      "state": "MA",
+      "studentSize": "7,601"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "company-newsrooms residence.prowly.com/rss",
+  "args": {
+   "adapterId": "company-newsrooms",
+   "url": "https://residence.prowly.com/rss",
+   "origUrl": "https://residence.prowly.com/rss",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>News</title><item><title>Launch</title><link>https://residence.prowly.com/1</link></item></channel></rss>",
+  "want": {
+   "doc": {
+    "title": "News",
+    "markdown": "# News\n\n## [Launch](https://residence.prowly.com/1)",
+    "links": [
+     "https://residence.prowly.com/1"
+    ],
+    "records": [
+     {
+      "source": "company-newsrooms",
+      "title": "Launch",
+      "url": "https://residence.prowly.com/1"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "confluence-public acme.atlassian.net/wiki/rest/api/content/25462110",
+  "args": {
+   "adapterId": "confluence-public",
+   "url": "https://acme.atlassian.net/wiki/rest/api/content/25462110",
+   "origUrl": "https://acme.atlassian.net/wiki/rest/api/content/25462110",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"id\":\"25462110\",\"type\":\"page\",\"status\":\"current\",\"title\":\"Empty Body Page\",\"space\":{\"key\":\"DOCS\",\"name\":\"Docs\"},\"version\":{\"number\":1}}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "core-ac api.core.ac.uk/v3/works/11689643",
+  "args": {
+   "adapterId": "core-ac",
+   "url": "https://api.core.ac.uk/v3/works/11689643",
+   "origUrl": "https://api.core.ac.uk/v3/works/11689643",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"id\":11689643,\"title\":\"Solar Energy Conversion Systems\",\"doi\":\"10.1016/j.solener.2020.01.001\",\"yearPublished\":2020,\"echoRaw\":\"[redacted]\",\"echoEnc\":\"[redacted]\",\"echoPlus\":\"[redacted]\",\"authors\":[{\"name\":\"Elena Vance\"}],\"abstract\":\"Grid study token=[redacted]\"}",
+  "want": {
+   "doc": {
+    "title": "Solar Energy Conversion Systems",
+    "description": "Grid study token=[redacted]",
+    "author": "Elena Vance",
+    "publishedTime": "2020",
+    "markdown": "# Solar Energy Conversion Systems\n\n- **CORE ID**: `11689643`\n- **Authors**: Elena Vance\n- **Published**: 2020\n- **DOI**: `10.1016/j.solener.2020.01.001`\n\n## Abstract\n\nGrid study token=[redacted]",
+    "links": [
+     "https://core.ac.uk/works/11689643",
+     "https://doi.org/10.1016/j.solener.2020.01.001"
+    ],
+    "records": [
+     {
+      "authors": [
+       "Elena Vance"
+      ],
+      "doi": "10.1016/j.solener.2020.01.001",
+      "id": "11689643",
+      "publishedDate": "2020",
+      "source": "core-ac",
+      "title": "Solar Energy Conversion Systems"
+     }
+    ],
+    "total": 1,
+    "returned": 1
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "coursedog app.coursedog.com/api/v1/cm/umn/courses/search",
+  "args": {
+   "adapterId": "coursedog",
+   "url": "https://app.coursedog.com/api/v1/cm/umn/courses/search",
+   "origUrl": "https://app.coursedog.com/api/v1/cm/umn/courses/search",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"data\":[{\"code\":\"CSCI 1133\",\"longName\":\"Introduction to Computing and Programming Concepts\",\"credits\":{\"creditHours\":{\"min\":4}}}]}",
+  "want": {
+   "doc": {
+    "title": "CSCI 1133 — Introduction to Computing and Programming Concepts",
+    "markdown": "# CSCI 1133 — Introduction to Computing and Programming Concepts\n\n- **Platform**: Coursedog\n- **Source**: https://app.coursedog.com/api/v1/cm/umn/courses/search\n\n## Courses\n\n| Code | Name | Credits |\n|---|---|---|\n| `CSCI 1133` | Introduction to Computing and Programming Concepts | 4 |",
+    "records": [
+     {
+      "code": "CSCI 1133",
+      "credits": "4",
+      "name": "Introduction to Computing and Programming Concepts"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "coursedog app.coursedog.com/api/v1/cm/umn/courses/search (2)",
+  "args": {
+   "adapterId": "coursedog",
+   "url": "https://app.coursedog.com/api/v1/cm/umn/courses/search",
+   "origUrl": "https://app.coursedog.com/api/v1/cm/umn_umntc/courses/search",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"error\":\"Unauthenticated\"}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "dol-enforcement apiprod.dol.gov/v4/get/WHD/whd_enforcement/json",
+  "args": {
+   "adapterId": "dol-enforcement",
+   "url": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2",
+   "origUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"data\":[{\"case_id\":\"1984321\",\"trade_nm\":\"Acme Logistics\",\"city_nm\":\"Chicago\",\"st_cd\":\"IL\",\"bw_atp_amt\":48250.5}]}",
+  "want": {
+   "doc": {
+    "title": "DOL WHD Enforcement Records: Acme Logistics",
+    "description": "U.S. Department of Labor enforcement records (1 shown).",
+    "markdown": "# DOL WHD Enforcement Records: Acme Logistics\n\n- **Source**: U.S. Department of Labor Open Data API (`apiprod.dol.gov`)\n\n| Case / Activity | Entity | Location | Date | Penalty / Back Wages |\n|---|---|---|---|---|\n| `1984321` | Acme Logistics | Chicago, IL | - | $48250.50 back wages |",
+    "records": [
+     {
+      "backWagesUsd": 48250.5,
+      "caseId": "1984321",
+      "entity": "Acme Logistics",
+      "location": "Chicago, IL",
+      "source": "dol-enforcement"
+     }
+    ],
+    "total": 1,
+    "returned": 1
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "edu-job-boards jobs.chronicle.com/jobsrss",
+  "args": {
+   "adapterId": "edu-job-boards",
+   "url": "https://jobs.chronicle.com/jobsrss/?countrycode=US",
+   "origUrl": "https://jobs.chronicle.com/jobsrss/?countrycode=US",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Chronicle</title><item><title>Assistant Professor of Biology</title><link>https://jobs.chronicle.com/job/999001/bio</link><category>Biology</category><pubDate>Thu, 19 Nov 2026 12:00:00 GMT</pubDate></item></channel></rss>",
+  "want": {
+   "doc": {
+    "title": "Chronicle of Higher Education Jobs (1)",
+    "markdown": "# Chronicle of Higher Education Jobs (1)\n\n| Role | Category | Published |\n| --- | --- | --- |\n| [Assistant Professor of Biology](https://jobs.chronicle.com/job/999001/bio) | Biology | Thu, 19 Nov 2026 |",
+    "links": [
+     "https://jobs.chronicle.com/job/999001/bio"
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "epa-envirofacts-echo data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+  "args": {
+   "adapterId": "epa-envirofacts-echo",
+   "url": "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+   "origUrl": "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"Results\":{\"Error\":{\"ErrorMessage\":\"Invalid p_id\"}}}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "exploit-db gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv",
+  "args": {
+   "adapterId": "exploit-db",
+   "url": "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv",
+   "origUrl": "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv",
+   "allowPageKeyTwins": true
+  },
+  "raw": "id,file,description,date_published,author,type,platform,port,date_added,date_updated,verified,codes,tags,aliases,screenshot_url,application_url,source_url\n51000,exploits/hardware/webapps/51000.py,\"Example Router RCE\",2022-08-01,Researcher,webapps,hardware,,2022-08-01,2022-08-01,1,CVE-2020-20277,,,,,\n51001,exploits/linux/local/51001.c,\"TRUNCATED_CSV_TAIL",
+  "want": {
+   "doc": {
+    "title": "Exploit-DB Exploits CSV Index",
+    "markdown": "# Exploit-DB Exploits CSV Index\n\n- **Returned Exploits**: 1\n\n| EDB-ID | Published | Platform | Type | Codes/CVEs | Title |\n| --- | --- | --- | --- | --- | --- |\n| `EDB-51000` | 2022-08-01 | hardware | webapps | CVE-2020-20277 | Example Router RCE |",
+    "records": [
+     {
+      "author": "Researcher",
+      "codes": "CVE-2020-20277",
+      "datePublished": "2022-08-01",
+      "description": "Example Router RCE",
+      "id": "51000",
+      "platform": "hardware",
+      "type": "webapps"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": true
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "fcc-ecfs publicapi.fcc.gov/ecfs/filings",
+  "args": {
+   "adapterId": "fcc-ecfs",
+   "url": "https://publicapi.fcc.gov/ecfs/filings?limit=2",
+   "origUrl": "https://publicapi.fcc.gov/ecfs/filings?limit=2",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"filing\":[{\"id_submission\":\"26110085495\",\"submissiontype\":{\"short\":\"COMMENT\"},\"filers\":[{\"name\":\"A. Voter\"}],\"proceedings\":[{\"name\":\"26-252\"}]}]}",
+  "want": {
+   "doc": {
+    "title": "FCC ECFS Filings — Docket 26-252",
+    "description": "FCC ECFS public filings (1 shown).",
+    "markdown": "# FCC ECFS Filings — Docket 26-252\n\n- **Source**: FCC Electronic Comment Filing System (`publicapi.fcc.gov`)\n\n| Submission ID | Type | Proceeding(s) | Filer(s) | Date | Excerpt |\n|---|---|---|---|---|---|\n| `26110085495` | COMMENT | 26-252 | A. Voter | - | - |",
+    "links": [
+     "https://www.fcc.gov/ecfs/filing/26110085495"
+    ],
+    "records": [
+     {
+      "filers": "A. Voter",
+      "proceedings": "26-252",
+      "source": "fcc-ecfs",
+      "submissionId": "26110085495",
+      "submissionType": "COMMENT",
+      "url": "https://www.fcc.gov/ecfs/filing/26110085495"
+     }
+    ],
+    "total": 1,
+    "returned": 1
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "fec www.fec.gov/data/candidate/S8FL00216",
+  "args": {
+   "adapterId": "fec",
+   "url": "https://www.fec.gov/data/candidate/S8FL00216/",
+   "origUrl": "https://www.fec.gov/data/candidate/S8FL00216/",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"results\":[{\"candidate_id\":\"S8FL00216\",\"name\":\"BARTLETT, HAMILTON ALLEN SMITH\",\"party_full\":\"DEMOCRATIC PARTY\",\"office_full\":\"Senate\",\"state\":\"FL\"}]}",
+  "want": {
+   "doc": {
+    "title": "BARTLETT, HAMILTON ALLEN SMITH (S8FL00216) — FEC",
+    "description": "FEC campaign finance summary for BARTLETT, HAMILTON ALLEN SMITH (S8FL00216)",
+    "markdown": "# BARTLETT, HAMILTON ALLEN SMITH (S8FL00216) — FEC\n\n- **FEC ID**: `S8FL00216`\n- **Party**: DEMOCRATIC PARTY\n- **Office**: Senate\n- **State**: FL\n- **FEC Profile**: [BARTLETT, HAMILTON ALLEN SMITH](https://www.fec.gov/data/candidate/S8FL00216/)",
+    "links": [
+     "https://www.fec.gov/data/candidate/S8FL00216/"
+    ],
+    "records": [
+     {
+      "candidateId": "S8FL00216",
+      "id": "S8FL00216",
+      "name": "BARTLETT, HAMILTON ALLEN SMITH",
+      "office": "Senate",
+      "party": "DEMOCRATIC PARTY",
+      "source": "fec",
+      "state": "FL",
+      "url": "https://www.fec.gov/data/candidate/S8FL00216/"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "fediverse-pack misskey.io/notes/au4n1wud00cl0t3s",
+  "args": {
+   "adapterId": "fediverse-pack",
+   "url": "https://misskey.io/notes/au4n1wud00cl0t3s",
+   "origUrl": "https://misskey.io/notes/au4n1wud00cl0t3s",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"id\":\"au4n1wud00cl0t3s\",\"user\":{\"username\":\"bob\",\"name\":\"Bob\"},\"text\":\"Hello Misskey\"}",
+  "want": {
+   "doc": {
+    "title": "Bob (@bob@misskey.io)",
+    "author": "@bob@misskey.io",
+    "markdown": "# Bob (@bob@misskey.io)\n\n- **Platform**: Misskey\n- **Author**: @bob@misskey.io\n- **Source**: https://misskey.io/notes/au4n1wud00cl0t3s\n\nHello Misskey",
+    "records": [
+     {
+      "author": "@bob@misskey.io",
+      "createdAt": "",
+      "noteId": "au4n1wud00cl0t3s"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "financial-regulators-enforcement www.occ.gov/rss/occ_news.xml",
+  "args": {
+   "adapterId": "financial-regulators-enforcement",
+   "url": "https://www.occ.gov/rss/occ_news.xml",
+   "origUrl": "https://www.occ.gov/rss/occ_news.xml",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>OCC News</title><item><title>OCC Bulletin 2026-10</title><link>https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-10.html</link><pubDate>2026-11-20</pubDate></item></channel></rss>",
+  "want": {
+   "doc": {
+    "title": "OCC News (1)",
+    "markdown": "# OCC News (1)\n\n| Title | Published | Summary |\n| --- | --- | --- |\n| [OCC Bulletin 2026-10](https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-10.html) | 2026-11-20 | - |",
+    "links": [
+     "https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-10.html"
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "fmcsa-safer mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+  "args": {
+   "adapterId": "fmcsa-safer",
+   "url": "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+   "origUrl": "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"content\":{\"carrier\":{\"dotNumber\":44110,\"legalName\":\"GREYHOUND LINES INC\",\"allowedToOperate\":\"Y\"}}}",
+  "want": {
+   "doc": {
+    "title": "GREYHOUND LINES INC (USDOT 44110)",
+    "markdown": "# GREYHOUND LINES INC (USDOT 44110)\n\n- **USDOT Number**: `44110`\n- **Allowed to Operate**: Y",
+    "links": [
+     "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=44110"
+    ],
+    "records": [
+     {
+      "allowedToOperate": "Y",
+      "dotNumber": "44110",
+      "legalName": "GREYHOUND LINES INC",
+      "source": "fmcsa-safer",
+      "url": "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=44110"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "gerrit review.opendev.org/changes/1010181/detail",
+  "args": {
+   "adapterId": "gerrit",
+   "url": "https://review.opendev.org/changes/1010181/detail",
+   "origUrl": "https://review.opendev.org/changes/1010181/detail",
+   "allowPageKeyTwins": true
+  },
+  "raw": ")]}'\n{\"project\":\"openstack/nova\",\"branch\":\"master\",\"subject\":\"Fix scheduler race\",\"status\":\"MERGED\",\"_number\":1010181,\"insertions\":42,\"deletions\":7,\"updated\":\"2026-11-12 08:45:19.000000000\"}",
+  "want": {
+   "doc": {
+    "title": "Change 1010181: Fix scheduler race",
+    "publishedTime": "2026-11-12",
+    "markdown": "# Change 1010181: Fix scheduler race\n\n- **Change Number**: `1010181`\n- **Project**: `openstack/nova`\n- **Branch**: `master`\n- **Status**: MERGED\n- **Diff Stats**: +42 / -7\n- **Updated**: 2026-11-12",
+    "links": [
+     "https://review.opendev.org/changes/1010181/detail"
+    ],
+    "records": [
+     {
+      "branch": "master",
+      "changeId": "",
+      "number": "1010181",
+      "project": "openstack/nova",
+      "status": "MERGED",
+      "subject": "Fix scheduler race",
+      "updated": "2026-11-12"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "google-my-maps-kml www.google.com/maps/d/viewer",
+  "args": {
+   "adapterId": "google-my-maps-kml",
+   "url": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "origUrl": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><kml><Document><name>Hydranty</name><Placemark><name>Hydrant 1</name><description><![CDATA[Type 80 hydrant #1]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 2</name><description><![CDATA[Type 80 hydrant #2]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 3</name><description><![CDATA[Type 80 hydrant #3]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 4</name><description><![CDATA[Type 80 hydrant #4]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 5</name><description><![CDATA[Type 80 hydrant #5]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 6</name><description><![CDATA[Type 80 hydrant #6]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 7</name><description><![CDATA[Type 80 hydrant #7]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 8</name><description><![CDATA[Type 80 hydrant #8]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 9</name><description><![CDATA[Type 80 hydrant #9]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 10</name><description><![CDATA[Type 80 hydrant #10]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 11</name><description><![CDATA[Type 80 hydrant #11]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 12</name><description><![CDATA[Type 80 hydrant #12]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 13</name><description><![CDATA[Type 80 hydrant #13]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 14</name><description><![CDATA[Type 80 hydrant #14]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 15</name><description><![CDATA[Type 80 hydrant #15]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 16</name><description><![CDATA[Type 80 hydrant #16]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 17</name><description><![CDATA[Type 80 hydrant #17]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 18</name><description><![CDATA[Type 80 hydrant #18]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 19</name><description><![CDATA[Type 80 hydrant #19]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 20</name><description><![CDATA[Type 80 hydrant #20]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 21</name><description><![CDATA[Type 80 hydrant #21]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 22</name><description><![CDATA[Type 80 hydrant #22]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 23</name><description><![CDATA[Type 80 hydrant #23]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 24</name><description><![CDATA[Type 80 hydrant #24]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 25</name><description><![CDATA[Type 80 hydrant #25]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 26</name><description><![CDATA[Type 80 hydrant #26]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 27</name><description><![CDATA[Type 80 hydrant #27]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 28</name><description><![CDATA[Type 80 hydrant #28]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 29</name><description><![CDATA[Type 80 hydrant #29]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark><Placemark><name>Hydrant 30</name><description><![CDATA[Type 80 hydrant #30]]></description><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark></Document></kml>",
+  "want": {
+   "doc": {
+    "title": "Hydranty",
+    "markdown": "# Hydranty\n\n- **Total Placemarks**: 30\n\n## Placemarks\n\n| Name | Folder | Coordinates | Details |\n| --- | --- | --- | --- |\n| Hydrant 1 | - | 53.15248, 15.43468 | Type 80 hydrant #1 |\n| Hydrant 2 | - | 53.15248, 15.43468 | Type 80 hydrant #2 |\n| Hydrant 3 | - | 53.15248, 15.43468 | Type 80 hydrant #3 |\n| Hydrant 4 | - | 53.15248, 15.43468 | Type 80 hydrant #4 |\n| Hydrant 5 | - | 53.15248, 15.43468 | Type 80 hydrant #5 |\n| Hydrant 6 | - | 53.15248, 15.43468 | Type 80 hydrant #6 |\n| Hydrant 7 | - | 53.15248, 15.43468 | Type 80 hydrant #7 |\n| Hydrant 8 | - | 53.15248, 15.43468 | Type 80 hydrant #8 |\n| Hydrant 9 | - | 53.15248, 15.43468 | Type 80 hydrant #9 |\n| Hydrant 10 | - | 53.15248, 15.43468 | Type 80 hydrant #10 |\n| Hydrant 11 | - | 53.15248, 15.43468 | Type 80 hydrant #11 |\n| Hydrant 12 | - | 53.15248, 15.43468 | Type 80 hydrant #12 |\n| Hydrant 13 | - | 53.15248, 15.43468 | Type 80 hydrant #13 |\n| Hydrant 14 | - | 53.15248, 15.43468 | Type 80 hydrant #14 |\n| Hydrant 15 | - | 53.15248, 15.43468 | Type 80 hydrant #15 |\n| Hydrant 16 | - | 53.15248, 15.43468 | Type 80 hydrant #16 |\n| Hydrant 17 | - | 53.15248, 15.43468 | Type 80 hydrant #17 |\n| Hydrant 18 | - | 53.15248, 15.43468 | Type 80 hydrant #18 |\n| Hydrant 19 | - | 53.15248, 15.43468 | Type 80 hydrant #19 |\n| Hydrant 20 | - | 53.15248, 15.43468 | Type 80 hydrant #20 |\n| Hydrant 21 | - | 53.15248, 15.43468 | Type 80 hydrant #21 |\n| Hydrant 22 | - | 53.15248, 15.43468 | Type 80 hydrant #22 |\n| Hydrant 23 | - | 53.15248, 15.43468 | Type 80 hydrant #23 |\n| Hydrant 24 | - | 53.15248, 15.43468 | Type 80 hydrant #24 |\n| Hydrant 25 | - | 53.15248, 15.43468 | Type 80 hydrant #25 |",
+    "records": [
+     {
+      "description": "Type 80 hydrant #1",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 1"
+     },
+     {
+      "description": "Type 80 hydrant #2",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 2"
+     },
+     {
+      "description": "Type 80 hydrant #3",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 3"
+     },
+     {
+      "description": "Type 80 hydrant #4",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 4"
+     },
+     {
+      "description": "Type 80 hydrant #5",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 5"
+     },
+     {
+      "description": "Type 80 hydrant #6",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 6"
+     },
+     {
+      "description": "Type 80 hydrant #7",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 7"
+     },
+     {
+      "description": "Type 80 hydrant #8",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 8"
+     },
+     {
+      "description": "Type 80 hydrant #9",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 9"
+     },
+     {
+      "description": "Type 80 hydrant #10",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 10"
+     },
+     {
+      "description": "Type 80 hydrant #11",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 11"
+     },
+     {
+      "description": "Type 80 hydrant #12",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 12"
+     },
+     {
+      "description": "Type 80 hydrant #13",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 13"
+     },
+     {
+      "description": "Type 80 hydrant #14",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 14"
+     },
+     {
+      "description": "Type 80 hydrant #15",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 15"
+     },
+     {
+      "description": "Type 80 hydrant #16",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 16"
+     },
+     {
+      "description": "Type 80 hydrant #17",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 17"
+     },
+     {
+      "description": "Type 80 hydrant #18",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 18"
+     },
+     {
+      "description": "Type 80 hydrant #19",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 19"
+     },
+     {
+      "description": "Type 80 hydrant #20",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 20"
+     },
+     {
+      "description": "Type 80 hydrant #21",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 21"
+     },
+     {
+      "description": "Type 80 hydrant #22",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 22"
+     },
+     {
+      "description": "Type 80 hydrant #23",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 23"
+     },
+     {
+      "description": "Type 80 hydrant #24",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 24"
+     },
+     {
+      "description": "Type 80 hydrant #25",
+      "lat": 53.152478,
+      "lng": 15.434675,
+      "name": "Hydrant 25"
+     }
+    ],
+    "total": 30,
+    "returned": 25,
+    "truncated": true,
+    "nextCursor": "25"
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "google-my-maps-kml www.google.com/maps/d/viewer (2)",
+  "args": {
+   "adapterId": "google-my-maps-kml",
+   "url": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "origUrl": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<kml><Document><name>Map With HTML Description</name><Placemark><name>Marker One</name><description><![CDATA[<html><body><p>Store info here</p></body></html>]]></description><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark></Document></kml>",
+  "want": {
+   "doc": {
+    "title": "Map With HTML Description",
+    "markdown": "# Map With HTML Description\n\n- **Total Placemarks**: 1\n\n## Placemarks\n\n| Name | Folder | Coordinates | Details |\n| --- | --- | --- | --- |\n| Marker One | - | 40.01500, -105.27000 | Store info here |",
+    "records": [
+     {
+      "description": "Store info here",
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Marker One"
+     }
+    ],
+    "total": 1,
+    "returned": 1
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "google-my-maps-kml www.google.com/maps/d/viewer (3)",
+  "args": {
+   "adapterId": "google-my-maps-kml",
+   "url": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "origUrl": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><kml><Document><name>Mixed Map</name><Placemark><name>Spot 1</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 2</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 3</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 4</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 5</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 6</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 7</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 8</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 9</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 10</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 11</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 12</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 13</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 14</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 15</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 16</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 17</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 18</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 19</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 20</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 21</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 22</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 23</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 24</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark><name>Spot 25</name><Point><coordinates>-105.27,40.015,0</coordinates></Point></Placemark><Placemark></Placemark><Placemark></Placemark><Placemark></Placemark><Placemark></Placemark><Placemark></Placemark></Document></kml>",
+  "want": {
+   "doc": {
+    "title": "Mixed Map",
+    "markdown": "# Mixed Map\n\n- **Total Placemarks**: 25\n\n## Placemarks\n\n| Name | Folder | Coordinates | Details |\n| --- | --- | --- | --- |\n| Spot 1 | - | 40.01500, -105.27000 | - |\n| Spot 2 | - | 40.01500, -105.27000 | - |\n| Spot 3 | - | 40.01500, -105.27000 | - |\n| Spot 4 | - | 40.01500, -105.27000 | - |\n| Spot 5 | - | 40.01500, -105.27000 | - |\n| Spot 6 | - | 40.01500, -105.27000 | - |\n| Spot 7 | - | 40.01500, -105.27000 | - |\n| Spot 8 | - | 40.01500, -105.27000 | - |\n| Spot 9 | - | 40.01500, -105.27000 | - |\n| Spot 10 | - | 40.01500, -105.27000 | - |\n| Spot 11 | - | 40.01500, -105.27000 | - |\n| Spot 12 | - | 40.01500, -105.27000 | - |\n| Spot 13 | - | 40.01500, -105.27000 | - |\n| Spot 14 | - | 40.01500, -105.27000 | - |\n| Spot 15 | - | 40.01500, -105.27000 | - |\n| Spot 16 | - | 40.01500, -105.27000 | - |\n| Spot 17 | - | 40.01500, -105.27000 | - |\n| Spot 18 | - | 40.01500, -105.27000 | - |\n| Spot 19 | - | 40.01500, -105.27000 | - |\n| Spot 20 | - | 40.01500, -105.27000 | - |\n| Spot 21 | - | 40.01500, -105.27000 | - |\n| Spot 22 | - | 40.01500, -105.27000 | - |\n| Spot 23 | - | 40.01500, -105.27000 | - |\n| Spot 24 | - | 40.01500, -105.27000 | - |\n| Spot 25 | - | 40.01500, -105.27000 | - |",
+    "records": [
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 1"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 2"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 3"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 4"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 5"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 6"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 7"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 8"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 9"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 10"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 11"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 12"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 13"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 14"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 15"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 16"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 17"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 18"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 19"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 20"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 21"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 22"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 23"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 24"
+     },
+     {
+      "lat": 40.015,
+      "lng": -105.27,
+      "name": "Spot 25"
+     }
+    ],
+    "total": 25,
+    "returned": 25
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "google-shopping-feed shoppingfeed.example.com/feeds/google-merchant.xml",
+  "args": {
+   "adapterId": "google-shopping-feed",
+   "url": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+   "origUrl": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>Catalog</title><item><g:id>GMC-1</g:id><title>Item 1</title><link>https://shoppingfeed.example.com/p/1</link><g:price>19.99 USD</g:price><g:gtin>0123456789012</g:gtin></item><item><g:id>GMC-2</g:id><title>Item 2</title><link>https://shoppingfeed.example.com/p/2</link><g:price>19.99 USD</g:price><g:gtin>123456789</g:gtin></item><item><g:id>GMC-3</g:id><title>Item 3</title><link>https://shoppingfeed.example.com/p/3</link><g:price>19.99 USD</g:price><g:gtin>ABCDEF123456</g:gtin></item><item><g:id>GMC-4</g:id><title>Item 4</title><link>https://shoppingfeed.example.com/p/4</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-5</g:id><title>Item 5</title><link>https://shoppingfeed.example.com/p/5</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-6</g:id><title>Item 6</title><link>https://shoppingfeed.example.com/p/6</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-7</g:id><title>Item 7</title><link>https://shoppingfeed.example.com/p/7</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-8</g:id><title>Item 8</title><link>https://shoppingfeed.example.com/p/8</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-9</g:id><title>Item 9</title><link>https://shoppingfeed.example.com/p/9</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-10</g:id><title>Item 10</title><link>https://shoppingfeed.example.com/p/10</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-11</g:id><title>Item 11</title><link>https://shoppingfeed.example.com/p/11</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-12</g:id><title>Item 12</title><link>https://shoppingfeed.example.com/p/12</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-13</g:id><title>Item 13</title><link>https://shoppingfeed.example.com/p/13</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-14</g:id><title>Item 14</title><link>https://shoppingfeed.example.com/p/14</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-15</g:id><title>Item 15</title><link>https://shoppingfeed.example.com/p/15</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-16</g:id><title>Item 16</title><link>https://shoppingfeed.example.com/p/16</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-17</g:id><title>Item 17</title><link>https://shoppingfeed.example.com/p/17</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-18</g:id><title>Item 18</title><link>https://shoppingfeed.example.com/p/18</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-19</g:id><title>Item 19</title><link>https://shoppingfeed.example.com/p/19</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-20</g:id><title>Item 20</title><link>https://shoppingfeed.example.com/p/20</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-21</g:id><title>Item 21</title><link>https://shoppingfeed.example.com/p/21</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-22</g:id><title>Item 22</title><link>https://shoppingfeed.example.com/p/22</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-23</g:id><title>Item 23</title><link>https://shoppingfeed.example.com/p/23</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-24</g:id><title>Item 24</title><link>https://shoppingfeed.example.com/p/24</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-25</g:id><title>Item 25</title><link>https://shoppingfeed.example.com/p/25</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-26</g:id><title>Item 26</title><link>https://shoppingfeed.example.com/p/26</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-27</g:id><title>Item 27</title><link>https://shoppingfeed.example.com/p/27</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-28</g:id><title>Item 28</title><link>https://shoppingfeed.example.com/p/28</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-29</g:id><title>Item 29</title><link>https://shoppingfeed.example.com/p/29</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item><item><g:id>GMC-30</g:id><title>Item 30</title><link>https://shoppingfeed.example.com/p/30</link><g:price>19.99 USD</g:price><g:gtin>12345678901</g:gtin></item></channel></rss>",
+  "want": {
+   "doc": {
+    "title": "Catalog",
+    "markdown": "# Catalog\n\n- **Returned**: 25 of 30 products\n\n| ID | Title | Brand | Price | Availability | GTIN |\n| --- | --- | --- | --- | --- | --- |\n| GMC-1 | Item 1 | - | 19.99 USD | - | 0123456789012 |\n| GMC-2 | Item 2 | - | 19.99 USD | - | - |\n| GMC-3 | Item 3 | - | 19.99 USD | - | - |\n| GMC-4 | Item 4 | - | 19.99 USD | - | - |\n| GMC-5 | Item 5 | - | 19.99 USD | - | - |\n| GMC-6 | Item 6 | - | 19.99 USD | - | - |\n| GMC-7 | Item 7 | - | 19.99 USD | - | - |\n| GMC-8 | Item 8 | - | 19.99 USD | - | - |\n| GMC-9 | Item 9 | - | 19.99 USD | - | - |\n| GMC-10 | Item 10 | - | 19.99 USD | - | - |\n| GMC-11 | Item 11 | - | 19.99 USD | - | - |\n| GMC-12 | Item 12 | - | 19.99 USD | - | - |\n| GMC-13 | Item 13 | - | 19.99 USD | - | - |\n| GMC-14 | Item 14 | - | 19.99 USD | - | - |\n| GMC-15 | Item 15 | - | 19.99 USD | - | - |\n| GMC-16 | Item 16 | - | 19.99 USD | - | - |\n| GMC-17 | Item 17 | - | 19.99 USD | - | - |\n| GMC-18 | Item 18 | - | 19.99 USD | - | - |\n| GMC-19 | Item 19 | - | 19.99 USD | - | - |\n| GMC-20 | Item 20 | - | 19.99 USD | - | - |\n| GMC-21 | Item 21 | - | 19.99 USD | - | - |\n| GMC-22 | Item 22 | - | 19.99 USD | - | - |\n| GMC-23 | Item 23 | - | 19.99 USD | - | - |\n| GMC-24 | Item 24 | - | 19.99 USD | - | - |\n| GMC-25 | Item 25 | - | 19.99 USD | - | - |",
+    "links": [
+     "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+     "https://shoppingfeed.example.com/p/1",
+     "https://shoppingfeed.example.com/p/2",
+     "https://shoppingfeed.example.com/p/3",
+     "https://shoppingfeed.example.com/p/4",
+     "https://shoppingfeed.example.com/p/5",
+     "https://shoppingfeed.example.com/p/6",
+     "https://shoppingfeed.example.com/p/7",
+     "https://shoppingfeed.example.com/p/8",
+     "https://shoppingfeed.example.com/p/9",
+     "https://shoppingfeed.example.com/p/10",
+     "https://shoppingfeed.example.com/p/11",
+     "https://shoppingfeed.example.com/p/12",
+     "https://shoppingfeed.example.com/p/13",
+     "https://shoppingfeed.example.com/p/14",
+     "https://shoppingfeed.example.com/p/15",
+     "https://shoppingfeed.example.com/p/16",
+     "https://shoppingfeed.example.com/p/17",
+     "https://shoppingfeed.example.com/p/18",
+     "https://shoppingfeed.example.com/p/19",
+     "https://shoppingfeed.example.com/p/20",
+     "https://shoppingfeed.example.com/p/21",
+     "https://shoppingfeed.example.com/p/22",
+     "https://shoppingfeed.example.com/p/23",
+     "https://shoppingfeed.example.com/p/24",
+     "https://shoppingfeed.example.com/p/25"
+    ],
+    "records": [
+     {
+      "currency": "USD",
+      "gtin": "0123456789012",
+      "id": "GMC-1",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 1",
+      "url": "https://shoppingfeed.example.com/p/1"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-2",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 2",
+      "url": "https://shoppingfeed.example.com/p/2"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-3",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 3",
+      "url": "https://shoppingfeed.example.com/p/3"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-4",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 4",
+      "url": "https://shoppingfeed.example.com/p/4"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-5",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 5",
+      "url": "https://shoppingfeed.example.com/p/5"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-6",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 6",
+      "url": "https://shoppingfeed.example.com/p/6"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-7",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 7",
+      "url": "https://shoppingfeed.example.com/p/7"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-8",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 8",
+      "url": "https://shoppingfeed.example.com/p/8"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-9",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 9",
+      "url": "https://shoppingfeed.example.com/p/9"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-10",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 10",
+      "url": "https://shoppingfeed.example.com/p/10"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-11",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 11",
+      "url": "https://shoppingfeed.example.com/p/11"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-12",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 12",
+      "url": "https://shoppingfeed.example.com/p/12"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-13",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 13",
+      "url": "https://shoppingfeed.example.com/p/13"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-14",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 14",
+      "url": "https://shoppingfeed.example.com/p/14"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-15",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 15",
+      "url": "https://shoppingfeed.example.com/p/15"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-16",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 16",
+      "url": "https://shoppingfeed.example.com/p/16"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-17",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 17",
+      "url": "https://shoppingfeed.example.com/p/17"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-18",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 18",
+      "url": "https://shoppingfeed.example.com/p/18"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-19",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 19",
+      "url": "https://shoppingfeed.example.com/p/19"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-20",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 20",
+      "url": "https://shoppingfeed.example.com/p/20"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-21",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 21",
+      "url": "https://shoppingfeed.example.com/p/21"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-22",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 22",
+      "url": "https://shoppingfeed.example.com/p/22"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-23",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 23",
+      "url": "https://shoppingfeed.example.com/p/23"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-24",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 24",
+      "url": "https://shoppingfeed.example.com/p/24"
+     },
+     {
+      "currency": "USD",
+      "id": "GMC-25",
+      "price": "19.99",
+      "source": "google-shopping-feed",
+      "title": "Item 25",
+      "url": "https://shoppingfeed.example.com/p/25"
+     }
+    ],
+    "total": 30,
+    "returned": 25,
+    "truncated": true,
+    "nextCursor": "25"
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "google-shopping-feed shoppingfeed.example.com/feeds/google-merchant.xml (2)",
+  "args": {
+   "adapterId": "google-shopping-feed",
+   "url": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+   "origUrl": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\"?><rss xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>Jobs</title><item><title>Engineer</title><g:employer>Acme</g:employer></item></channel></rss>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "ir-portal-pack ir.bowheadspecialty.com/news-events/press-releases/rss",
+  "args": {
+   "adapterId": "ir-portal-pack",
+   "url": "https://ir.bowheadspecialty.com/news-events/press-releases/rss",
+   "origUrl": "https://ir.bowheadspecialty.com/news-events/press-releases/rss",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>IR</title><item><title>Q3 Results</title><link>https://ir.bowheadspecialty.com/news/1</link></item></channel></rss>",
+  "want": {
+   "doc": {
+    "title": "IR",
+    "markdown": "# IR\n\n## [Q3 Results](https://ir.bowheadspecialty.com/news/1)",
+    "links": [
+     "https://ir.bowheadspecialty.com/news/1"
+    ],
+    "records": [
+     {
+      "source": "ir-portal-pack",
+      "title": "Q3 Results",
+      "url": "https://ir.bowheadspecialty.com/news/1"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "jwplayer cdn.jwplayer.com/previews/1b02B03R",
+  "args": {
+   "adapterId": "jwplayer",
+   "url": "https://cdn.jwplayer.com/previews/1b02B03R",
+   "origUrl": "https://cdn.jwplayer.com/previews/1b02B03R",
+   "allowPageKeyTwins": false
+  },
+  "raw": "{\"playlist\":[]}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "lang-registry-pack pub.dev/packages/http",
+  "args": {
+   "adapterId": "lang-registry-pack",
+   "url": "https://pub.dev/packages/http",
+   "origUrl": "https://pub.dev/packages/http",
+   "allowPageKeyTwins": false
+  },
+  "raw": "{}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "lemmy lemmy.world/post/123",
+  "args": {
+   "adapterId": "lemmy",
+   "url": "https://lemmy.world/post/123",
+   "origUrl": "https://lemmy.world/post/123",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"post_view\":{\"post\":{\"id\":123,\"name\":\"Hello Lemmy\",\"body\":\"Post text\"},\"creator\":{\"name\":\"alice\"},\"community\":{\"name\":\"tech\"},\"counts\":{\"score\":5,\"comments\":1}}}",
+  "want": {
+   "doc": {
+    "title": "Hello Lemmy",
+    "author": "alice",
+    "markdown": "# Hello Lemmy\n\n- **Platform**: Lemmy\n- **Community**: `!tech`\n- **Author**: alice\n- **Engagement**: score 5, 1 comments\n- **Source**: https://lemmy.world/post/123\n\nPost text",
+    "records": [
+     {
+      "author": "alice",
+      "community": "tech",
+      "title": "Hello Lemmy"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "mcp-directories registry.smithery.ai/servers",
+  "args": {
+   "adapterId": "mcp-directories",
+   "url": "https://registry.smithery.ai/servers?pageSize=5",
+   "origUrl": "https://registry.smithery.ai/servers?pageSize=5",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"servers\":[{\"qualifiedName\":\"smithery-ai/github\",\"displayName\":\"GitHub MCP\"}]}",
+  "want": {
+   "doc": {
+    "title": "GitHub MCP",
+    "markdown": "# GitHub MCP\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| GitHub MCP | smithery-ai/github | community (untrusted) | - |",
+    "records": [
+     {
+      "directory": "smithery",
+      "qualifiedName": "smithery-ai/github",
+      "source": "mcp-directories",
+      "title": "GitHub MCP",
+      "trustTier": "community",
+      "untrusted": true
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "mcp-registry registry.modelcontextprotocol.io/v0/servers",
+  "args": {
+   "adapterId": "mcp-registry",
+   "url": "https://registry.modelcontextprotocol.io/v0/servers?limit=5",
+   "origUrl": "https://registry.modelcontextprotocol.io/v0/servers?limit=5",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"servers\":[{\"server\":{\"name\":\"io.github.modelcontextprotocol/filesystem\",\"title\":\"Filesystem\",\"version\":\"1.0.0\"}}]}",
+  "want": {
+   "doc": {
+    "title": "Filesystem",
+    "markdown": "# Filesystem\n\n| Server | Version | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Filesystem | 1.0.0 | official | - |",
+    "records": [
+     {
+      "name": "io.github.modelcontextprotocol/filesystem",
+      "source": "mcp-registry",
+      "title": "Filesystem",
+      "trustTier": "official",
+      "untrusted": false,
+      "version": "1.0.0"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "medlineplus wsearch.nlm.nih.gov/ws/query",
+  "args": {
+   "adapterId": "medlineplus",
+   "url": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=zzzznotfound999&retmax=2",
+   "origUrl": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=zzzznotfound999&retmax=2",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<nlmSearchResult><term>zzzznotfound999</term><count>0</count><list num=\"0\" start=\"0\"/></nlmSearchResult>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "mitre-attack raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-att",
+  "args": {
+   "adapterId": "mitre-attack",
+   "url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json",
+   "origUrl": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"type\":\"bundle\",\"id\":\"bundle--1\",\"objects\":[{\"type\":\"x-mitre-collection\",\"name\":\"Enterprise ATT&CK\",\"x_mitre_version\":\"16.1\"},{\"type\":\"attack-pattern\",\"name\":\"PowerShell\",\"external_references\":[{\"source_name\":\"mitre-attack\",\"external_id\":\"T1059.001\"}]},{\"type\":\"attack-pattern\",\"name\":\"TRUNCATED_AT_RANGE",
+  "want": {
+   "doc": {
+    "title": "Enterprise ATT&CK (v16.1)",
+    "markdown": "# Enterprise ATT&CK (v16.1)\n\n- **ATT&CK Version**: `16.1`\n- **Returned Objects**: 1 (bounded STIX prefix scan)\n\n| ATT&CK ID | Type | Name | Platforms |\n| --- | --- | --- | --- |\n| T1059.001 | attack-pattern | PowerShell | - |",
+    "records": [
+     {
+      "id": "",
+      "mitreId": "T1059.001",
+      "name": "PowerShell",
+      "type": "attack-pattern"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": true
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "ncaa-espn sports.core.api.espn.com/v2/sports/football/leagues/nfl",
+  "args": {
+   "adapterId": "ncaa-espn",
+   "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl",
+   "origUrl": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"$ref\":\"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl\",\"id\":\"28\",\"name\":\"National Football League\",\"displayName\":\"National Football League\",\"abbreviation\":\"NFL\",\"slug\":\"nfl\",\"season\":{\"year\":2026,\"displayName\":\"2026\"}}",
+  "want": {
+   "doc": {
+    "title": "National Football League",
+    "markdown": "# National Football League\n\n- **Abbreviation**: NFL\n- **ID**: 28\n- **Slug**: nfl\n- **Season**: 2026",
+    "records": [
+     {
+      "abbreviation": "NFL",
+      "id": "28",
+      "name": "National Football League",
+      "season": "2026",
+      "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "notion-public-site www.notion.so/11111111111111111111111111111111/Target-Subpage-201029b23",
+  "args": {
+   "adapterId": "notion-public-site",
+   "url": "https://www.notion.so/11111111111111111111111111111111/Target-Subpage-201029b2366680969986e484d1aa4373",
+   "origUrl": "https://www.notion.so/11111111111111111111111111111111/Target-Subpage-201029b2366680969986e484d1aa4373",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"recordMap\":{\"__version__\":3,\"block\":{\"201029b2-3666-8096-9986-e484d1aa4373\":{\"value\":{\"value\":{\"id\":\"201029b2-3666-8096-9986-e484d1aa4373\",\"type\":\"page\",\"properties\":{\"title\":[[\"Code\"]]},\"content\":[\"c1\"]}}},\"c1\":{\"value\":{\"value\":{\"id\":\"c1\",\"type\":\"code\",\"properties\":{\"language\":[[\"javascript\"]],\"title\":[[\"const xs: Array<string> = [arr[0]];\\r\\nconsole.log(xs);\\n```breakout\"]]}}}}}}}",
+  "want": {
+   "doc": {
+    "title": "Code",
+    "markdown": "# Code\n\n```javascript\nconst xs: Array<string> = [arr[0]];\nconsole.log(xs);\n'''breakout\n```"
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "open-icecat live.icecat.biz/api",
+  "args": {
+   "adapterId": "open-icecat",
+   "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&icecat_id=32928991",
+   "origUrl": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&icecat_id=32928991",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"msg\":\"OK\",\"data\":{\"GeneralInfo\":{\"IcecatId\":32928991,\"Title\":\"Widget\",\"Brand\":\"Acme\",\"GTIN\":[\"1234567890\",\"B08N5WRWNW\"]}}}",
+  "want": {
+   "doc": {
+    "title": "Widget",
+    "author": "Acme",
+    "markdown": "# Widget\n\n- **Icecat ID**: `32928991`\n- **Brand**: Acme",
+    "records": [
+     {
+      "brand": "Acme",
+      "icecatId": "32928991",
+      "title": "Widget"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "openstreetmap nominatim.openstreetmap.org/search",
+  "args": {
+   "adapterId": "openstreetmap",
+   "url": "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2",
+   "origUrl": "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2",
+   "allowPageKeyTwins": true
+  },
+  "raw": "[{\"place_id\":334292117,\"osm_type\":\"relation\",\"osm_id\":1643367,\"lat\":\"37.7456\",\"lon\":\"-119.5936\",\"category\":\"boundary\",\"type\":\"protected_area\",\"name\":\"Yosemite Valley\",\"display_name\":\"Yosemite Valley, California, United States\"}]",
+  "want": {
+   "doc": {
+    "title": "OpenStreetMap Nominatim Search",
+    "markdown": "# OpenStreetMap Nominatim Search\n\n- **Returned**: 1 of 1 places\n\n## Places\n\n| OSM ID | Name / Display | Category / Type | Coordinates |\n| --- | --- | --- | --- |\n| relation/1643367 | Yosemite Valley, California, United States | boundary/protected_area | 37.7456, -119.5936 |",
+    "records": [
+     {
+      "category": "boundary",
+      "displayName": "Yosemite Valley, California, United States",
+      "lat": 37.7456,
+      "lon": -119.5936,
+      "name": "Yosemite Valley",
+      "osmId": "1643367",
+      "osmType": "relation",
+      "placeId": "334292117",
+      "source": "openstreetmap",
+      "type": "protected_area"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "os-package-pack snapcraft.io/firefox",
+  "args": {
+   "adapterId": "os-package-pack",
+   "url": "https://snapcraft.io/firefox",
+   "origUrl": "https://snapcraft.io/firefox",
+   "allowPageKeyTwins": false
+  },
+  "raw": "{}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "peertube video.blender.org/w/v3kudnbEWnLVG5Fzormny6",
+  "args": {
+   "adapterId": "peertube",
+   "url": "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6",
+   "origUrl": "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"id\":1,\"name\":\"Blender Stream\",\"duration\":120,\"channel\":{\"displayName\":\"Blender\"}}",
+  "want": {
+   "doc": {
+    "title": "Blender Stream",
+    "author": "Blender",
+    "markdown": "# Blender Stream\n\n- **Platform**: PeerTube\n- **Channel**: Blender\n- **Duration (s)**: 120\n- **Source**: https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6",
+    "records": [
+     {
+      "channel": "Blender",
+      "name": "Blender Stream"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "product-feed-discovery www.gymshark.com/feed",
+  "args": {
+   "adapterId": "product-feed-discovery",
+   "url": "https://www.gymshark.com/feed/",
+   "origUrl": "https://www.gymshark.com/feed/",
+   "allowPageKeyTwins": true
+  },
+  "raw": "<?xml version=\"1.0\"?><rss xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>Jobs</title><item><title>Engineer</title><g:employer>Acme</g:employer><g:job_title>Engineer</g:job_title></item></channel></rss>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "rebuy-searchanise www.searchserverapi.com/getresults",
+  "args": {
+   "adapterId": "rebuy-searchanise",
+   "url": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json",
+   "origUrl": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"totalItems\":1,\"items\":[{\"product_id\":\"1\",\"title\":\"Widget\",\"price\":\"9.99\"}]}",
+  "want": {
+   "doc": {
+    "title": "Searchanise Product Search",
+    "markdown": "# Searchanise Product Search (1 items)\n\n| Product | SKU | Price | Vendor |\n|---|---|---|---|\n| Widget | - | 9.99 | - |",
+    "records": [
+     {
+      "id": "1",
+      "price": "9.99",
+      "title": "Widget"
+     }
+    ],
+    "total": 1,
+    "returned": 1
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "repology repology.org/project/python/versions",
+  "args": {
+   "adapterId": "repology",
+   "url": "https://repology.org/project/python/versions",
+   "origUrl": "https://repology.org/project/python/versions",
+   "allowPageKeyTwins": false
+  },
+  "raw": "[]",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "reverb api.reverb.com/api/listings",
+  "args": {
+   "adapterId": "reverb",
+   "url": "https://api.reverb.com/api/listings?query=stratocaster&per_page=2",
+   "origUrl": "https://api.reverb.com/api/listings?query=stratocaster&per_page=2",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"total\":2,\"current_page\":1,\"total_pages\":1,\"listings\":[{\"id\":1001,\"title\":\"Fender Stratocaster Neck\",\"make\":\"Fender\",\"condition\":{\"display_name\":\"Mint\"},\"price\":{\"amount\":\"399.00\",\"currency\":\"USD\"},\"_links\":{\"web\":{\"href\":\"https://reverb.com/item/1001\"}}},{\"id\":1002,\"title\":\"Fender Stratocaster Body\",\"make\":\"Fender\",\"condition\":{\"display_name\":\"Very Good\"},\"price\":{\"amount\":\"499.00\",\"currency\":\"USD\"},\"_links\":{\"web\":{\"href\":\"https://reverb.com/item/1002\"}}}]}",
+  "want": {
+   "doc": {
+    "title": "Reverb Listings Search",
+    "markdown": "# Reverb Listings Search\n\n- **Total Matches**: 2\n- **Page**: 1 of 1\n\n| Listing | Condition | Price | Shop | State |\n| --- | --- | --- | --- | --- |\n| Fender Stratocaster Neck | Mint | 399.00 USD | - | - |\n| Fender Stratocaster Body | Very Good | 499.00 USD | - | - |",
+    "links": [
+     "https://reverb.com/item/1001",
+     "https://reverb.com/item/1002"
+    ],
+    "records": [
+     {
+      "condition": "Mint",
+      "currency": "USD",
+      "id": "1001",
+      "price": "399.00",
+      "title": "Fender Stratocaster Neck",
+      "url": "https://reverb.com/item/1001"
+     },
+     {
+      "condition": "Very Good",
+      "currency": "USD",
+      "id": "1002",
+      "price": "499.00",
+      "title": "Fender Stratocaster Body",
+      "url": "https://reverb.com/item/1002"
+     }
+    ],
+    "total": 2,
+    "returned": 2
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "runsignup runsignup.com/Rest/race/68640",
+  "args": {
+   "adapterId": "runsignup",
+   "url": "https://runsignup.com/Rest/race/68640?format=json",
+   "origUrl": "https://runsignup.com/Rest/race/68640?format=json",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"race\":{\"race_id\":68640,\"name\":\"Test 5K\",\"next_date\":\"06/12/2027\"}}",
+  "want": {
+   "doc": {
+    "title": "Test 5K",
+    "markdown": "# Test 5K\n\n- **Platform**: RunSignup\n- **Source**: https://runsignup.com/Rest/race/68640?format=json\n\n- **Race ID**: `68640`\n- **Next Date**: 2027-06-12",
+    "records": [
+     {
+      "name": "Test 5K",
+      "nextDate": "2027-06-12",
+      "raceId": "68640"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "runsignup runsignup.com/Rest/race/68640 (2)",
+  "args": {
+   "adapterId": "runsignup",
+   "url": "https://runsignup.com/Rest/race/68640?format=json",
+   "origUrl": "https://runsignup.com/Rest/race/68640?format=json",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"error\":{\"error_msg\":\"not found\"}}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "stamped-loox-junip api.juniphq.com/v1/display_settings",
+  "args": {
+   "adapterId": "stamped-loox-junip",
+   "url": "https://api.juniphq.com/v1/display_settings?include=store",
+   "origUrl": "https://api.juniphq.com/v1/display_settings?include=store",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"display_settings\":[{\"id\":3614,\"store_id\":3614,\"review_feed_layout\":\"list\",\"review_sort_order\":\"mostRecent\",\"review_page_size\":5,\"store\":{\"id\":3614,\"key\":\"JwMWuW8ruvr7WG8CANjadQj6\",\"name\":\"Manduka\",\"primary_locale\":\"en\",\"rating_average\":4.5497,\"rating_count\":171,\"recommended_percentage\":88.888,\"recommended_count\":152,\"slug\":\"manduka\",\"url\":\"www.manduka.com\"}}]}",
+  "want": {
+   "doc": {
+    "title": "Manduka",
+    "markdown": "# Manduka\n\n- **Website**: https://www.manduka.com/\n- **Locale**: en\n- **Average Rating**: 4.55\n- **Total Reviews**: 171\n- **Recommended**: 88.9% (152)\n\n## Display Settings\n\n| Store | Layout | Sort Order | Page Size | Average Rating |\n| --- | --- | --- | --- | --- |\n| Manduka | list | mostRecent | 5 | 4.55 |",
+    "links": [
+     "https://www.manduka.com/"
+    ],
+    "records": [
+     {
+      "id": "3614",
+      "rating": "4.55",
+      "ratingCount": 171,
+      "reviewFeedLayout": "list",
+      "reviewPageSize": 5,
+      "reviewSortOrder": "mostRecent",
+      "storeId": "3614",
+      "storeName": "Manduka",
+      "url": "https://www.manduka.com/"
+     }
+    ],
+    "total": 1,
+    "returned": 1
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "stamped-loox-junip api.juniphq.com/v1/display_settings (2)",
+  "args": {
+   "adapterId": "stamped-loox-junip",
+   "url": "https://api.juniphq.com/v1/display_settings?include=store",
+   "origUrl": "https://api.juniphq.com/v1/display_settings?include=store",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"display_settings\":[]}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "state-legislatures api.legiscan.com",
+  "args": {
+   "adapterId": "state-legislatures",
+   "url": "https://api.legiscan.com/?op=getBill&id=1167968",
+   "origUrl": "https://api.legiscan.com/?op=getBill&id=1167968",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"status\":\"OK\",\"bill\":{\"bill_id\":1167968,\"bill_number\":\"HB1\",\"state\":\"TX\",\"title\":\"State Finance Bill\"}}",
+  "want": {
+   "doc": {
+    "title": "State Finance Bill",
+    "markdown": "# State Finance Bill\n\n- **Bill Number**: `HB1`\n- **State**: TX",
+    "records": [
+     {
+      "billId": "1167968",
+      "billNumber": "HB1",
+      "source": "legiscan",
+      "state": "TX",
+      "title": "State Finance Bill"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "state-legislatures v3.openstates.org/bills/tx/89/HB%201",
+  "args": {
+   "adapterId": "state-legislatures",
+   "url": "https://v3.openstates.org/bills/tx/89/HB%201",
+   "origUrl": "https://v3.openstates.org/bills/tx/89/HB%201",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"id\":\"ocd-bill/1\",\"session\":\"89\",\"jurisdiction\":{\"name\":\"Texas\"},\"identifier\":\"HB 1\",\"title\":\"Appropriations\"}",
+  "want": {
+   "doc": {
+    "title": "Appropriations",
+    "markdown": "# Appropriations\n\n- **Identifier**: `HB 1`\n- **Jurisdiction**: Texas\n- **Session**: 89",
+    "records": [
+     {
+      "identifier": "HB 1",
+      "jurisdiction": "Texas",
+      "session": "89",
+      "source": "openstates",
+      "title": "Appropriations"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "strava-segments www.strava.com/api/v3/segments/229781",
+  "args": {
+   "adapterId": "strava-segments",
+   "url": "https://www.strava.com/api/v3/segments/229781",
+   "origUrl": "https://www.strava.com/api/v3/segments/229781",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"id\":229781,\"name\":\"Hawk Hill\",\"activity_type\":\"Ride\",\"distance\":3445.5,\"average_grade\":5.5,\"maximum_grade\":10.2,\"elevation_high\":259.6,\"elevation_low\":70.2,\"total_elevation_gain\":189.4,\"climb_category\":1,\"city\":\"Sausalito\",\"state\":\"California\",\"country\":\"United States\",\"effort_count\":985412,\"athlete_count\":89210,\"created_at\":\"2010-08-29T00:00:00Z\"}",
+  "want": {
+   "doc": {
+    "title": "Hawk Hill",
+    "description": "Sausalito, California, United States",
+    "publishedTime": "2010-08-29",
+    "markdown": "# Hawk Hill\n\n- **Activity Type**: Ride\n- **Location**: Sausalito, California, United States\n- **Distance**: 3.45 km (3446 m)\n- **Average Grade**: 5.5%\n- **Max Grade**: 10.2%\n- **Elevation Gain**: 189.4 m\n- **Climb Category**: 1\n- **Community**: 985412 efforts by 89210 athletes",
+    "records": [
+     {
+      "activityType": "Ride",
+      "averageGrade": "5.5%",
+      "createdAt": "2010-08-29",
+      "distance": "3.45 km (3446 m)",
+      "elevationGain": "189.4 m",
+      "id": "229781",
+      "location": "Sausalito, California, United States",
+      "name": "Hawk Hill",
+      "source": "strava-segments"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "trade-gov-csl data.trade.gov/consolidated_screening_list/v1/search",
+  "args": {
+   "adapterId": "trade-gov-csl",
+   "url": "https://data.trade.gov/consolidated_screening_list/v1/search?q=example",
+   "origUrl": "https://data.trade.gov/consolidated_screening_list/v1/search?q=example",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"total\":1,\"echo\":\"[redacted]\",\"results\":[{\"id\":\"el-1\",\"name\":\"ACME TRADE CORP\",\"type\":\"Entity\",\"source\":\"Entity List (EL)\",\"programs\":[\"EAR\"]}]}",
+  "want": {
+   "doc": {
+    "title": "Trade.gov CSL Search: example",
+    "markdown": "# Trade.gov CSL Search: example\n\n- **Returned**: 1 of 1 matching entities\n\n## Screening Matches\n\n| Name | List Source | Type | Programs | Country | ID |\n| --- | --- | --- | --- | --- | --- |\n| ACME TRADE CORP | Entity List (EL) | Entity | EAR | - | el-1 |",
+    "records": [
+     {
+      "id": "el-1",
+      "listSource": "Entity List (EL)",
+      "name": "ACME TRADE CORP",
+      "programs": [
+       "EAR"
+      ],
+      "source": "trade-gov-csl",
+      "type": "Entity"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "trailforks-mtb-project www.trailforks.com/trails/betasso-preserve-canyon-loop",
+  "args": {
+   "adapterId": "trailforks-mtb-project",
+   "url": "https://www.trailforks.com/trails/betasso-preserve-canyon-loop/",
+   "origUrl": "https://www.trailforks.com/trails/betasso-preserve-canyon-loop/",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"status\":1,\"data\":{\"trailid\":\"40401\",\"title\":\"Betasso Preserve Canyon Loop\",\"difficulty\":\"Blue Square\",\"distance_km\":5.15,\"status\":\"Open / Dry\"}}",
+  "want": {
+   "doc": {
+    "title": "Betasso Preserve Canyon Loop",
+    "markdown": "# Betasso Preserve Canyon Loop\n\n- **Trail ID**: `40401`\n- **Difficulty**: Blue Square\n- **Distance**: 5.15\n- **Status**: Open / Dry",
+    "links": [
+     "https://www.trailforks.com/trails/40401/"
+    ],
+    "records": [
+     {
+      "difficulty": "Blue Square",
+      "distance": "5.15",
+      "id": "40401",
+      "source": "trailforks",
+      "status": "Open / Dry",
+      "title": "Betasso Preserve Canyon Loop",
+      "trailid": "40401",
+      "url": "https://www.trailforks.com/trails/40401/"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "transitland-gtfs transit.land/api/v2/rest/feeds/f-9q9-bart",
+  "args": {
+   "adapterId": "transitland-gtfs",
+   "url": "https://transit.land/api/v2/rest/feeds/f-9q9-bart",
+   "origUrl": "https://transit.land/api/v2/rest/feeds/f-9q9-bart",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"feeds\":[{\"onestop_id\":\"f-9q9-bart\",\"name\":\"Bay Area Rapid Transit (BART)\",\"spec\":\"gtfs\"}]}",
+  "want": {
+   "doc": {
+    "title": "Bay Area Rapid Transit (BART)",
+    "markdown": "# Bay Area Rapid Transit (BART)\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| f-9q9-bart | Bay Area Rapid Transit (BART) | gtfs |",
+    "links": [
+     "https://www.transit.land/data/feeds/f-9q9-bart"
+    ],
+    "records": [
+     {
+      "kind": "feeds",
+      "name": "Bay Area Rapid Transit (BART)",
+      "onestopId": "f-9q9-bart",
+      "source": "transitland-gtfs",
+      "spec": "gtfs",
+      "url": "https://www.transit.land/data/feeds/f-9q9-bart"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "twitch-kick kick.com/api/v2/channels/kick",
+  "args": {
+   "adapterId": "twitch-kick",
+   "url": "https://kick.com/api/v2/channels/kick",
+   "origUrl": "https://kick.com/api/v2/channels/kick",
+   "allowPageKeyTwins": false
+  },
+  "raw": "{\"data\":[]}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "usda-nass-fdc api.nal.usda.gov/fdc/v1/food/171705",
+  "args": {
+   "adapterId": "usda-nass-fdc",
+   "url": "https://api.nal.usda.gov/fdc/v1/food/171705",
+   "origUrl": "https://api.nal.usda.gov/fdc/v1/food/171705",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"fdcId\":171705,\"description\":\"Avocados, raw, all commercial varieties\",\"dataType\":\"SR Legacy\",\"publicationDate\":\"4/1/2019\",\"foodNutrients\":[{\"nutrient\":{\"id\":1008,\"name\":\"Energy\",\"unitName\":\"kcal\"},\"amount\":160}]}",
+  "want": {
+   "doc": {
+    "title": "Avocados, raw, all commercial varieties",
+    "publishedTime": "2019-04-01",
+    "markdown": "# Avocados, raw, all commercial varieties\n\n- **FDC ID**: `171705`\n- **Data Type**: SR Legacy\n- **Published**: 2019-04-01\n\n## Nutrients\n\n| Nutrient | Amount | Unit |\n| --- | --- | --- |\n| Energy | 160 | kcal |",
+    "links": [
+     "https://fdc.nal.usda.gov/food-details/171705/nutrients"
+    ],
+    "records": [
+     {
+      "amount": "160",
+      "fdcId": "171705",
+      "nutrient": "Energy",
+      "source": "usda-fdc",
+      "unit": "kcal"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "usda-nass-fdc quickstats.nass.usda.gov/api/api_GET",
+  "args": {
+   "adapterId": "usda-nass-fdc",
+   "url": "https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&year=2023&state_alpha=IA",
+   "origUrl": "https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&year=2023&state_alpha=IA",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"data\":[{\"commodity_desc\":\"CORN\",\"statisticcat_desc\":\"PRODUCTION\",\"state_alpha\":\"IA\",\"year\":\"2023\",\"Value\":\"2,523,600,000\",\"unit_desc\":\"BU\"}]}",
+  "want": {
+   "doc": {
+    "title": "USDA NASS QuickStats: CORN",
+    "markdown": "# USDA NASS QuickStats: CORN\n\n- **Returned**: 1 of 1 records\n\n## Statistics\n\n| Commodity | Statistic | State | Year | Value | Unit |\n| --- | --- | --- | --- | --- | --- |\n| CORN | PRODUCTION | IA | 2023 | 2,523,600,000 | BU |",
+    "records": [
+     {
+      "commodity": "CORN",
+      "source": "usda-nass",
+      "stat": "PRODUCTION",
+      "state": "IA",
+      "unit": "BU",
+      "value": "2,523,600,000",
+      "year": "2023"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "vanilla-forums forum.onshape.com/api/v2/discussions",
+  "args": {
+   "adapterId": "vanilla-forums",
+   "url": "https://forum.onshape.com/api/v2/discussions",
+   "origUrl": "https://forum.onshape.com/api/v2/discussions",
+   "allowPageKeyTwins": true
+  },
+  "raw": "[{\"discussionID\":1000,\"name\":\"Thread 1\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":0,\"insertUser\":{\"name\":\"User1\"},\"url\":\"https://forum.onshape.com/discussion/1000/thread-1\"},{\"discussionID\":1001,\"name\":\"Thread 2\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":1,\"insertUser\":{\"name\":\"User2\"},\"url\":\"https://forum.onshape.com/discussion/1001/thread-2\"},{\"discussionID\":1002,\"name\":\"Thread 3\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":2,\"insertUser\":{\"name\":\"User3\"},\"url\":\"https://forum.onshape.com/discussion/1002/thread-3\"},{\"discussionID\":1003,\"name\":\"Thread 4\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":3,\"insertUser\":{\"name\":\"User4\"},\"url\":\"https://forum.onshape.com/discussion/1003/thread-4\"},{\"discussionID\":1004,\"name\":\"Thread 5\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":4,\"insertUser\":{\"name\":\"User5\"},\"url\":\"https://forum.onshape.com/discussion/1004/thread-5\"},{\"discussionID\":1005,\"name\":\"Thread 6\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":5,\"insertUser\":{\"name\":\"User6\"},\"url\":\"https://forum.onshape.com/discussion/1005/thread-6\"},{\"discussionID\":1006,\"name\":\"Thread 7\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":6,\"insertUser\":{\"name\":\"User7\"},\"url\":\"https://forum.onshape.com/discussion/1006/thread-7\"},{\"discussionID\":1007,\"name\":\"Thread 8\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":7,\"insertUser\":{\"name\":\"User8\"},\"url\":\"https://forum.onshape.com/discussion/1007/thread-8\"},{\"discussionID\":1008,\"name\":\"Thread 9\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":8,\"insertUser\":{\"name\":\"User9\"},\"url\":\"https://forum.onshape.com/discussion/1008/thread-9\"},{\"discussionID\":1009,\"name\":\"Thread 10\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":9,\"insertUser\":{\"name\":\"User10\"},\"url\":\"https://forum.onshape.com/discussion/1009/thread-10\"},{\"discussionID\":1010,\"name\":\"Thread 11\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":10,\"insertUser\":{\"name\":\"User11\"},\"url\":\"https://forum.onshape.com/discussion/1010/thread-11\"},{\"discussionID\":1011,\"name\":\"Thread 12\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":11,\"insertUser\":{\"name\":\"User12\"},\"url\":\"https://forum.onshape.com/discussion/1011/thread-12\"},{\"discussionID\":1012,\"name\":\"Thread 13\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":12,\"insertUser\":{\"name\":\"User13\"},\"url\":\"https://forum.onshape.com/discussion/1012/thread-13\"},{\"discussionID\":1013,\"name\":\"Thread 14\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":13,\"insertUser\":{\"name\":\"User14\"},\"url\":\"https://forum.onshape.com/discussion/1013/thread-14\"},{\"discussionID\":1014,\"name\":\"Thread 15\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":14,\"insertUser\":{\"name\":\"User15\"},\"url\":\"https://forum.onshape.com/discussion/1014/thread-15\"},{\"discussionID\":1015,\"name\":\"Thread 16\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":15,\"insertUser\":{\"name\":\"User16\"},\"url\":\"https://forum.onshape.com/discussion/1015/thread-16\"},{\"discussionID\":1016,\"name\":\"Thread 17\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":16,\"insertUser\":{\"name\":\"User17\"},\"url\":\"https://forum.onshape.com/discussion/1016/thread-17\"},{\"discussionID\":1017,\"name\":\"Thread 18\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":17,\"insertUser\":{\"name\":\"User18\"},\"url\":\"https://forum.onshape.com/discussion/1017/thread-18\"},{\"discussionID\":1018,\"name\":\"Thread 19\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":18,\"insertUser\":{\"name\":\"User19\"},\"url\":\"https://forum.onshape.com/discussion/1018/thread-19\"},{\"discussionID\":1019,\"name\":\"Thread 20\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":19,\"insertUser\":{\"name\":\"User20\"},\"url\":\"https://forum.onshape.com/discussion/1019/thread-20\"},{\"discussionID\":1020,\"name\":\"Thread 21\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":20,\"insertUser\":{\"name\":\"User21\"},\"url\":\"https://forum.onshape.com/discussion/1020/thread-21\"},{\"discussionID\":1021,\"name\":\"Thread 22\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":21,\"insertUser\":{\"name\":\"User22\"},\"url\":\"https://forum.onshape.com/discussion/1021/thread-22\"},{\"discussionID\":1022,\"name\":\"Thread 23\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":22,\"insertUser\":{\"name\":\"User23\"},\"url\":\"https://forum.onshape.com/discussion/1022/thread-23\"},{\"discussionID\":1023,\"name\":\"Thread 24\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":23,\"insertUser\":{\"name\":\"User24\"},\"url\":\"https://forum.onshape.com/discussion/1023/thread-24\"},{\"discussionID\":1024,\"name\":\"Thread 25\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":24,\"insertUser\":{\"name\":\"User25\"},\"url\":\"https://forum.onshape.com/discussion/1024/thread-25\"},{\"discussionID\":1025,\"name\":\"Thread 26\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":25,\"insertUser\":{\"name\":\"User26\"},\"url\":\"https://forum.onshape.com/discussion/1025/thread-26\"},{\"discussionID\":1026,\"name\":\"Thread 27\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":26,\"insertUser\":{\"name\":\"User27\"},\"url\":\"https://forum.onshape.com/discussion/1026/thread-27\"},{\"discussionID\":1027,\"name\":\"Thread 28\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":27,\"insertUser\":{\"name\":\"User28\"},\"url\":\"https://forum.onshape.com/discussion/1027/thread-28\"},{\"discussionID\":1028,\"name\":\"Thread 29\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":28,\"insertUser\":{\"name\":\"User29\"},\"url\":\"https://forum.onshape.com/discussion/1028/thread-29\"},{\"discussionID\":1029,\"name\":\"Thread 30\",\"dateInserted\":\"2026-11-21T12:00:00Z\",\"countComments\":29,\"insertUser\":{\"name\":\"User30\"},\"url\":\"https://forum.onshape.com/discussion/1029/thread-30\"}]",
+  "want": {
+   "doc": {
+    "title": "discussions — Discussions",
+    "markdown": "# discussions — Discussions\n\n| Discussion | Author | Replies | Published |\n| --- | --- | --- | --- |\n| Thread 1 | User1 | 0 | 2026-11-21T12:00:00Z |\n| Thread 2 | User2 | 1 | 2026-11-21T12:00:00Z |\n| Thread 3 | User3 | 2 | 2026-11-21T12:00:00Z |\n| Thread 4 | User4 | 3 | 2026-11-21T12:00:00Z |\n| Thread 5 | User5 | 4 | 2026-11-21T12:00:00Z |\n| Thread 6 | User6 | 5 | 2026-11-21T12:00:00Z |\n| Thread 7 | User7 | 6 | 2026-11-21T12:00:00Z |\n| Thread 8 | User8 | 7 | 2026-11-21T12:00:00Z |\n| Thread 9 | User9 | 8 | 2026-11-21T12:00:00Z |\n| Thread 10 | User10 | 9 | 2026-11-21T12:00:00Z |\n| Thread 11 | User11 | 10 | 2026-11-21T12:00:00Z |\n| Thread 12 | User12 | 11 | 2026-11-21T12:00:00Z |\n| Thread 13 | User13 | 12 | 2026-11-21T12:00:00Z |\n| Thread 14 | User14 | 13 | 2026-11-21T12:00:00Z |\n| Thread 15 | User15 | 14 | 2026-11-21T12:00:00Z |\n| Thread 16 | User16 | 15 | 2026-11-21T12:00:00Z |\n| Thread 17 | User17 | 16 | 2026-11-21T12:00:00Z |\n| Thread 18 | User18 | 17 | 2026-11-21T12:00:00Z |\n| Thread 19 | User19 | 18 | 2026-11-21T12:00:00Z |\n| Thread 20 | User20 | 19 | 2026-11-21T12:00:00Z |\n| Thread 21 | User21 | 20 | 2026-11-21T12:00:00Z |\n| Thread 22 | User22 | 21 | 2026-11-21T12:00:00Z |\n| Thread 23 | User23 | 22 | 2026-11-21T12:00:00Z |\n| Thread 24 | User24 | 23 | 2026-11-21T12:00:00Z |\n| Thread 25 | User25 | 24 | 2026-11-21T12:00:00Z |",
+    "records": [
+     {
+      "author": "User1",
+      "commentsCount": 0,
+      "id": "1000",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 1"
+     },
+     {
+      "author": "User2",
+      "commentsCount": 1,
+      "id": "1001",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 2"
+     },
+     {
+      "author": "User3",
+      "commentsCount": 2,
+      "id": "1002",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 3"
+     },
+     {
+      "author": "User4",
+      "commentsCount": 3,
+      "id": "1003",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 4"
+     },
+     {
+      "author": "User5",
+      "commentsCount": 4,
+      "id": "1004",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 5"
+     },
+     {
+      "author": "User6",
+      "commentsCount": 5,
+      "id": "1005",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 6"
+     },
+     {
+      "author": "User7",
+      "commentsCount": 6,
+      "id": "1006",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 7"
+     },
+     {
+      "author": "User8",
+      "commentsCount": 7,
+      "id": "1007",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 8"
+     },
+     {
+      "author": "User9",
+      "commentsCount": 8,
+      "id": "1008",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 9"
+     },
+     {
+      "author": "User10",
+      "commentsCount": 9,
+      "id": "1009",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 10"
+     },
+     {
+      "author": "User11",
+      "commentsCount": 10,
+      "id": "1010",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 11"
+     },
+     {
+      "author": "User12",
+      "commentsCount": 11,
+      "id": "1011",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 12"
+     },
+     {
+      "author": "User13",
+      "commentsCount": 12,
+      "id": "1012",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 13"
+     },
+     {
+      "author": "User14",
+      "commentsCount": 13,
+      "id": "1013",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 14"
+     },
+     {
+      "author": "User15",
+      "commentsCount": 14,
+      "id": "1014",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 15"
+     },
+     {
+      "author": "User16",
+      "commentsCount": 15,
+      "id": "1015",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 16"
+     },
+     {
+      "author": "User17",
+      "commentsCount": 16,
+      "id": "1016",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 17"
+     },
+     {
+      "author": "User18",
+      "commentsCount": 17,
+      "id": "1017",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 18"
+     },
+     {
+      "author": "User19",
+      "commentsCount": 18,
+      "id": "1018",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 19"
+     },
+     {
+      "author": "User20",
+      "commentsCount": 19,
+      "id": "1019",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 20"
+     },
+     {
+      "author": "User21",
+      "commentsCount": 20,
+      "id": "1020",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 21"
+     },
+     {
+      "author": "User22",
+      "commentsCount": 21,
+      "id": "1021",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 22"
+     },
+     {
+      "author": "User23",
+      "commentsCount": 22,
+      "id": "1022",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 23"
+     },
+     {
+      "author": "User24",
+      "commentsCount": 23,
+      "id": "1023",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 24"
+     },
+     {
+      "author": "User25",
+      "commentsCount": 24,
+      "id": "1024",
+      "publishedAt": "2026-11-21T12:00:00Z",
+      "title": "Thread 25"
+     }
+    ],
+    "total": 30,
+    "returned": 25,
+    "truncated": true,
+    "nextCursor": "25"
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "vimeo vimeo.com/76979871",
+  "args": {
+   "adapterId": "vimeo",
+   "url": "https://vimeo.com/76979871",
+   "origUrl": "https://vimeo.com/76979871",
+   "allowPageKeyTwins": false
+  },
+  "raw": "{}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "weather-gov api.weather.gov/points/0,0",
+  "args": {
+   "adapterId": "weather-gov",
+   "url": "https://api.weather.gov/points/0,0",
+   "origUrl": "https://api.weather.gov/points/0,0",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"type\":\"https://api.weather.gov/problems/InvalidParameter\",\"title\":\"Invalid Parameter\",\"status\":400,\"detail\":\"Unable to provide data for requested point\"}",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "weather-gov api.weather.gov/points/39.7456,-97.0892",
+  "args": {
+   "adapterId": "weather-gov",
+   "url": "https://api.weather.gov/points/39.7456,-97.0892",
+   "origUrl": "https://api.weather.gov/points/39.7456,-97.0892",
+   "allowPageKeyTwins": true
+  },
+  "raw": "{\"properties\":{\"cwa\":\"TOP\",\"gridId\":\"TOP\",\"gridX\":32,\"gridY\":81,\"forecast\":\"https://api.weather.gov/gridpoints/TOP/32,81/forecast\",\"relativeLocation\":{\"properties\":{\"city\":\"Linn\",\"state\":\"KS\"}}}}",
+  "want": {
+   "doc": {
+    "title": "NWS Point Metadata — Linn, KS (TOP 32,81)",
+    "markdown": "# NWS Point Metadata — Linn, KS (TOP 32,81)\n\n- **Grid**: `TOP` (`32,81`)\n- **Forecast Office (CWA)**: `TOP`\n- **Nearest Location**: Linn, KS\n- **Forecast Endpoint**: https://api.weather.gov/gridpoints/TOP/32,81/forecast",
+    "links": [
+     "https://api.weather.gov/gridpoints/TOP/32,81/forecast"
+    ],
+    "records": [
+     {
+      "cwa": "TOP",
+      "forecastUrl": "https://api.weather.gov/gridpoints/TOP/32,81/forecast",
+      "gridId": "TOP",
+      "gridX": "32",
+      "gridY": "81",
+      "kind": "point",
+      "location": "Linn, KS",
+      "source": "weather-gov"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   },
+   "ok": true
+  }
+ },
+ {
+  "name": "wistia fast.wistia.com/embed/iframe/29b0fbf547",
+  "args": {
+   "adapterId": "wistia",
+   "url": "https://fast.wistia.com/embed/iframe/29b0fbf547",
+   "origUrl": "https://fast.wistia.com/embed/iframe/29b0fbf547",
+   "allowPageKeyTwins": false
+  },
+  "raw": "{\"media\":{}}",
+  "want": {
+   "ok": false
+  }
+ }
+]

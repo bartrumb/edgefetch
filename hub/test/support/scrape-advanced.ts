@@ -1,22 +1,6 @@
 // Test support: not part of the Worker.
-import { isAsciiWhitespaceCode, type ReopenedMarkdownFence, type MarkdownFenceRecognizerState } from '../../src/scrape-advanced.ts';
+import { type ReopenedMarkdownFence, type MarkdownFenceRecognizerState } from '../../src/scrape-advanced.ts';
 import { callCoreWasm, callCoreWasmRawString } from '../../src/wasm-bridge';
-
-export function isAsciiSpaceOrTabOnly(s: string, start = 0, end = s.length): boolean {
-  for (let i = start; i < end; i++) {
-    const c = s.charCodeAt(i);
-    if (c !== 32 && c !== 9) return false;
-  }
-  return true;
-}
-
-export function trimAsciiWhitespaceLinear(s: string): string {
-  let start = 0;
-  let end = s.length;
-  while (start < end && isAsciiWhitespaceCode(s.charCodeAt(start))) start++;
-  while (end > start && isAsciiWhitespaceCode(s.charCodeAt(end - 1))) end--;
-  return start === 0 && end === s.length ? s : s.slice(start, end);
-}
 
 export function isDisallowedMarkdownLinkDestination(rawHref: string): boolean {
   if (!rawHref) return false;

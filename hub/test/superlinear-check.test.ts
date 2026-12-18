@@ -30,14 +30,14 @@ test('superlinear check: a linear payload slowed by a busy machine passes on the
   assert.ok('ratio' in res && res.ratio !== undefined && res.ratio <= 1 / SUPERLINEAR_BASE_SCALE, JSON.stringify(res));
 });
 
-test('superlinear check: an O(n^2) regression fails even when the machine is idle', () => {
+test('quadratic code fails the check even when the machine is idle', () => {
   const timeBody = quadratic(120);
   const res = checkSuperlinear({ dt: timeBody(make(1)), softBudgetMs, hardCeilingMs, make, timeBody });
   assert.equal(res.ok, false);
   assert.match((res as { reason: string }).reason, new RegExp(`ratio 16\\.0 > ${SUPERLINEAR_MAX_RATIO}`));
 });
 
-test('superlinear check: an O(n^2) regression mixed with linear work still fails', () => {
+test('quadratic code mixed with linear work still fails the check', () => {
   const timeBody = (body: string) => linear(1, 20)(body) + quadratic(200)(body);
   const res = checkSuperlinear({ dt: timeBody(make(1)), softBudgetMs, hardCeilingMs, make, timeBody });
   assert.equal(res.ok, false, JSON.stringify(res));

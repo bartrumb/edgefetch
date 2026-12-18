@@ -27,5 +27,23 @@ fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hubauth/live_user_test.go:
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hubauth/live_user_test.go:generic-api-key:144
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hub_access_test.go:generic-api-key:41
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hub_access_test.go:generic-api-key:171
+# Made-up keys in hub tests that moved between files (commit fc724ffa); those lines now carry gitleaks:allow markers.
+026748f9984b4083d4679de130eed75c519ddb22:hub/test/e2e/official-api-keys.test.mjs:generic-api-key:569
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/adapter-request-forwarding.test.ts:generic-api-key:86
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/official-api-keys.test.ts:generic-api-key:1007
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/official-api-keys.test.ts:generic-api-key:676
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/official-api-keys.test.ts:generic-api-key:869
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/official-api-requests.test.ts:generic-api-key:1544
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/official-api-requests.test.ts:generic-api-key:1562
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/official-api-requests.test.ts:generic-api-key:638
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/page-key-twins.test.ts:generic-api-key:1005
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/page-key-twins.test.ts:generic-api-key:1143
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/page-key-twins.test.ts:generic-api-key:426
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/page-key-twins.test.ts:generic-api-key:660
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/page-key-twins.test.ts:generic-api-key:661
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/page-key-twins.test.ts:generic-api-key:663
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/private-data-isolation.test.ts:generic-api-key:1026
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/request-guards.test.ts:generic-api-key:713
+fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/request-guards.test.ts:generic-api-key:919
 # Made-up values in the vault redaction test (commit c5b74179); that line now carries a gitleaks:allow marker.
 c5b741794f5d98042738a89c89dc504da6080548:internal/mcpfed/federation_test.go:generic-api-key:295

@@ -1,0 +1,4318 @@
+[
+ {
+  "name": "99spokes.com/bikes/specialized/2024/stumpjumper-comp",
+  "args": {
+   "url": "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "aca-prod.accela.com/SANDIEGO/Default.aspx",
+  "args": {
+   "url": "https://aca-prod.accela.com/SANDIEGO/Default.aspx",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/api/v2/pages/25461128",
+  "args": {
+   "url": "https://acme.atlassian.net/wiki/api/v2/pages/25461128",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "confluence-public",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://acme.atlassian.net/wiki/api/v2/pages/25461128?body-format=view",
+   "id": "confluence-public",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/rest/api/content/25462110",
+  "args": {
+   "url": "https://acme.atlassian.net/wiki/rest/api/content/25462110",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "confluence-public",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://acme.atlassian.net/wiki/rest/api/content/25462110?expand=body.view%2Cspace%2Cversion%2Cancestors",
+   "id": "confluence-public",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "allbirds.myshopify.com/products.json",
+  "args": {
+   "url": "https://allbirds.myshopify.com/products.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "shopify",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://allbirds.myshopify.com/products.json",
+   "id": "shopify-catalog-page",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "anaconda.org/conda-forge/numpy",
+  "args": {
+   "url": "https://anaconda.org/conda-forge/numpy",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "lang-registry-pack",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.anaconda.org/package/conda-forge/numpy",
+   "id": "lang-registry-pack",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api-cdn.yotpo.com/v1/widget/MdtpPOdzecvdDWwA3pFvhLyB6ab4osWf5p8TQHpj/products/815816291132",
+  "args": {
+   "url": "https://api-cdn.yotpo.com/v1/widget/MdtpPOdzecvdDWwA3pFvhLyB6ab4osWf5p8TQHpj/products/8158162911322/reviews.json",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "yotpo",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api-cdn.yotpo.com/v1/widget/MdtpPOdzecvdDWwA3pFvhLyB6ab4osWf5p8TQHpj/products/8158162911322/reviews.json",
+   "id": "yotpo",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.adsabs.harvard.edu/v1/search/query",
+  "args": {
+   "url": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "nasa-ads",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V",
+   "id": "nasa-ads",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.barcodelookup.com/v3/products",
+  "args": {
+   "url": "https://api.barcodelookup.com/v3/products?barcode=0012000161155",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "upcitemdb-barcodelookup",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://api.barcodelookup.com/v3/products?barcode=0012000161155",
+   "id": "upcitemdb-barcodelookup",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.barcodelookup.com/v3/products (2)",
+  "args": {
+   "url": "https://api.barcodelookup.com/v3/products?barcode=deadbeef1234",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "api.bigcartel.com/products.json",
+  "args": {
+   "url": "https://api.bigcartel.com/products.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0",
+  "args": {
+   "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "bls",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0",
+   "id": "bls",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": true,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.census.gov/data/missing_key.html",
+  "args": {
+   "url": "https://api.census.gov/data/missing_key.html",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "api.census.gov/data/timeseries/intltrade/imports/hs",
+  "args": {
+   "url": "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=CTY_NAME,I_COMMODITY,GEN_VAL_MO&time=2026-01",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "census",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=CTY_NAME,I_COMMODITY,GEN_VAL_MO&time=2026-01",
+   "id": "census",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.data.gov/nasa/planetary/apod",
+  "args": {
+   "url": "https://api.data.gov/nasa/planetary/apod",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "api.deps.dev/v3/systems/npm/packages/express",
+  "args": {
+   "url": "https://api.deps.dev/v3/systems/npm/packages/express",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "deps-dev",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.deps.dev/v3/systems/npm/packages/express",
+   "id": "deps-dev",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.judge.me/reviews/reviews_for_widget",
+  "args": {
+   "url": "https://api.judge.me/reviews/reviews_for_widget?shop_domain=thebraindriver.myshopify.com&platform=shopify&product_id=3946432580&page=1&per_page=10",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "judge-me",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.judge.me/reviews/reviews_for_widget?shop_domain=thebraindriver.myshopify.com&platform=shopify&product_id=3946432580&page=1&per_page=10",
+   "id": "judge-me",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.juniphq.com/v1/display_settings",
+  "args": {
+   "url": "https://api.juniphq.com/v1/display_settings?include=store",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "stamped-loox-junip",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.juniphq.com/v1/display_settings?include=store",
+   "id": "stamped-loox-junip",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.nasa.gov/feeds/neo.xml",
+  "args": {
+   "url": "https://api.nasa.gov/feeds/neo.xml",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "api.nytimes.com/svc/topstories/v2/home.json",
+  "args": {
+   "url": "https://api.nytimes.com/svc/topstories/v2/home.json",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "nyt-api",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://api.nytimes.com/svc/topstories/v2/home.json",
+   "id": "nyt-api",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.okendo.io/v1/stores/892ce72b-10d2-4dd3-a7ab-e2dfdee9d001/products/shopify-686194301344",
+  "args": {
+   "url": "https://api.okendo.io/v1/stores/892ce72b-10d2-4dd3-a7ab-e2dfdee9d001/products/shopify-6861943013449/reviews?limit=10",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "okendo",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.okendo.io/v1/stores/892ce72b-10d2-4dd3-a7ab-e2dfdee9d001/products/shopify-6861943013449/reviews?limit=10",
+   "id": "okendo",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.reverb.com/api/listings",
+  "args": {
+   "url": "https://api.reverb.com/api/listings?query=stratocaster&per_page=2",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/hal+json",
+   "adapterId": "reverb",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.reverb.com/api/listings?query=stratocaster&per_page=2",
+   "headers": {
+    "Accept-Version": "3.0"
+   },
+   "id": "reverb",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/hal+json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.searchspring.net/api/search/search.json",
+  "args": {
+   "url": "https://api.searchspring.net/api/search/search.json?siteId=rn129l&q=router&resultsFormat=native",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "searchspring",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.searchspring.net/api/search/search.json?siteId=rn129l&q=router&resultsFormat=native",
+   "id": "searchspring",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.stlouisfed.org/fred/series",
+  "args": {
+   "url": "https://api.stlouisfed.org/fred/series?series_id=GDP",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "fred",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://api.stlouisfed.org/fred/series?file_type=json&series_id=GDP",
+   "id": "fred",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.unpaywall.org/v2/10.1038/s41586-021-03819-2",
+  "args": {
+   "url": "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=caller@example.com",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "unpaywall",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot%40edgefetch.dev",
+   "id": "unpaywall",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "api.upcitemdb.com/prod/trial/lookup",
+  "args": {
+   "url": "https://api.upcitemdb.com/prod/trial/lookup?upc=SKU-12345",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "api.upcitemdb.com/prod/trial/lookup (2)",
+  "args": {
+   "url": "https://api.upcitemdb.com/prod/trial/lookup?upc=123456789",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "api.weather.gov/points/0,0",
+  "args": {
+   "url": "https://api.weather.gov/points/0,0",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/geo+json",
+   "adapterId": "weather-gov",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.weather.gov/points/0,0",
+   "id": "weather-gov",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/geo+json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": true,
+   "userAgentProfile": "weather-gov"
+  }
+ },
+ {
+  "name": "apnews.com/hub/us-news",
+  "args": {
+   "url": "https://apnews.com/hub/us-news",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm",
+  "args": {
+   "url": "https://apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm?mode=Exhibits&RequestTimeout=500&calledFromFrame=N&application_id=123456&fcc_id=BCG-E3542A",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query",
+  "args": {
+   "url": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query?where=1%3D1&f=json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "usfs-blm-trails",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query?f=json&outFields=%2A&resultRecordCount=25&returnGeometry=false&where=1%3D1",
+   "id": "usfs-blm-trails",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "assets.bigcartel.com/product/pricing.js",
+  "args": {
+   "url": "https://assets.bigcartel.com/product/pricing.js",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "assets.bigcartel.com/products.json",
+  "args": {
+   "url": "https://assets.bigcartel.com/products.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "bicycleretailer.com/rss.xml",
+  "args": {
+   "url": "https://bicycleretailer.com/rss.xml",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "bikeblog.example.com/platforms",
+  "args": {
+   "url": "https://bikeblog.example.com/platforms",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354",
+  "args": {
+   "url": "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "bugzilla.mozilla.org/show_bug.cgi",
+  "args": {
+   "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1900000",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "builtin.com/job/staff-backend-engineer/99887766",
+  "args": {
+   "url": "https://builtin.com/job/staff-backend-engineer/99887766",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "buttondown.com/feeds/demo.xml",
+  "args": {
+   "url": "https://buttondown.com/feeds/demo.xml",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "calmatters.org/wp-json/wp/v2/posts/516249",
+  "args": {
+   "url": "https://calmatters.org/wp-json/wp/v2/posts/516249",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "wordpress-vip-newspack",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://calmatters.org/wp-json/wp/v2/posts/516249",
+   "id": "wordpress-vip-newspack",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "canvas.harvard.edu/courses/101",
+  "args": {
+   "url": "https://canvas.harvard.edu/courses/101",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "canvas.instructure.com/courses/101",
+  "args": {
+   "url": "https://canvas.instructure.com/courses/101",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "canvas.univ.edu/courses/101",
+  "args": {
+   "url": "https://canvas.univ.edu/courses/101",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "careers.symplr.com/api/jobs",
+  "args": {
+   "url": "https://careers.symplr.com/api/jobs?page=1&limit=5",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "sap-rmk-jibe",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://careers.symplr.com/api/jobs?page=1&limit=5",
+   "id": "jibe-careers",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "catalog.hathitrust.org/api/volumes/brief/oclc/999999999.json",
+  "args": {
+   "url": "https://catalog.hathitrust.org/api/volumes/brief/oclc/999999999.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "hathitrust",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://catalog.hathitrust.org/api/volumes/brief/oclc/999999999.json",
+   "id": "hathitrust",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "catalog.hathitrust.org/api/volumes/brief/oclc/999999999999.json",
+  "args": {
+   "url": "https://catalog.hathitrust.org/api/volumes/brief/oclc/999999999999.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "hathitrust",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://catalog.hathitrust.org/api/volumes/brief/oclc/999999999999.json",
+   "id": "hathitrust",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "cdn.jwplayer.com/previews/1b02B03R",
+  "args": {
+   "url": "https://cdn.jwplayer.com/previews/1b02B03R",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "jwplayer",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://cdn.jwplayer.com/v2/media/1b02B03R",
+   "id": "jwplayer",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "chicago.taleo.net/careersection/rest/jobboard/searchjobs",
+  "args": {
+   "url": "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "taleo-full",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "contentType": "application/json",
+   "fetchUrl": "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233",
+   "headers": {
+    "tz": "GMT-06:00",
+    "tzname": "America/Chicago"
+   },
+   "id": "taleo-full",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "method": "POST",
+   "minIntervalMs": 3000,
+   "rawAccept": "application/json",
+   "requestBody": "{\"multilineEnabled\":false,\"sortingSelection\":{\"sortBySelectionParam\":\"3\",\"ascendingSortingOrder\":\"false\"},\"fieldData\":{\"fields\":{\"KEYWORD\":\"\",\"LOCATION\":\"\"},\"valid\":true},\"filterSelectionParam\":{\"searchFilterSelections\":[]},\"advancedSearchFiltersSelectionParam\":{\"searchFilterSelections\":[]},\"pageNo\":1}",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": true,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "community.flutterflow.io/discussions",
+  "args": {
+   "url": "https://community.flutterflow.io/discussions",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Ou",
+  "args": {
+   "url": "https://community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Our-October-Qlik/ba-p/2560737",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "khoros-lithium",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://community.qlik.com/api/2.0/messages/2560737",
+   "id": "khoros-lithium",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 5000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "cran.r-project.org/web/packages/ggplot2/index.html",
+  "args": {
+   "url": "https://cran.r-project.org/web/packages/ggplot2/index.html",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "csulb.catalog.acalog.com/preview_course_nopop.php",
+  "args": {
+   "url": "https://csulb.catalog.acalog.com/preview_course_nopop.php?catoid=12&coid=1397",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "customart.example.com/product/print-01.js",
+  "args": {
+   "url": "https://customart.example.com/product/print-01.js",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "big-cartel",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://customart.example.com/product/print-01.js",
+   "id": "big-cartel",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "customshop.example.com/product/status.js",
+  "args": {
+   "url": "https://customshop.example.com/product/status.js",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "big-cartel",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://customshop.example.com/product/status.js",
+   "id": "big-cartel",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "customshop.example.com/products.json",
+  "args": {
+   "url": "https://customshop.example.com/products.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "shopify",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://customshop.example.com/products.json",
+   "id": "shopify-catalog-page",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "customshop.example.com/products/tote.js",
+  "args": {
+   "url": "https://customshop.example.com/products/tote.js",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "shopify",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://customshop.example.com/products/tote.js",
+   "id": "shopify",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.json",
+  "args": {
+   "url": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "data.cdc.gov/d/9bhg-hcku",
+  "args": {
+   "url": "https://data.cdc.gov/d/9bhg-hcku",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "socrata",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://data.cdc.gov/api/views/9bhg-hcku.json",
+   "id": "socrata",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "data.cms.gov/api/1/metastore/schemas/dataset/items/mj5m-pzi6",
+  "args": {
+   "url": "https://data.cms.gov/api/1/metastore/schemas/dataset/items/mj5m-pzi6",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "socrata",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://data.cms.gov/api/views/mj5m-pzi6.json",
+   "id": "socrata",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "data.cms.gov/dataset/mj5m-pzi6",
+  "args": {
+   "url": "https://data.cms.gov/dataset/mj5m-pzi6",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "socrata",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://data.cms.gov/api/views/mj5m-pzi6.json",
+   "id": "socrata",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "data.medicaid.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8",
+  "args": {
+   "url": "https://data.medicaid.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "medicaid-nadac",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/ae4d5347-5137-5f6c-b66c-3420fa0316d8",
+   "id": "medicaid-nadac",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "data.paloalto.gov/dataviews/251890/business-registry-2018",
+  "args": {
+   "url": "https://data.paloalto.gov/dataviews/251890/business-registry-2018/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "demo.example.com/ghost/api/content/posts",
+  "args": {
+   "url": "https://demo.example.com/ghost/api/content/posts/?key=abc",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "newsletter-archives",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://demo.example.com/ghost/api/content/posts/?key=abc",
+   "id": "newsletter-archives",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "demo.solidus.io/products/solidus-hoodie",
+  "args": {
+   "url": "https://demo.solidus.io/products/solidus-hoodie",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "deps.dev/npm/%40babel/core",
+  "args": {
+   "url": "https://deps.dev/npm/%40babel/core",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "deps-dev",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore",
+   "id": "deps-dev",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "devdocs.example.com/win32/wc",
+  "args": {
+   "url": "https://devdocs.example.com/win32/wc",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "developers.cloudflare.com/changelog/rss/d1.xml",
+  "args": {
+   "url": "https://developers.cloudflare.com/changelog/rss/d1.xml",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/xml",
+   "adapterId": "edge-cloud-changelogs",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": true,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://developers.cloudflare.com/changelog/rss/d1.xml",
+   "id": "edge-cloud-changelogs",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "discord.statuspage.io",
+  "args": {
+   "url": "https://discord.statuspage.io/",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "docs.document360.com/docs/formatting",
+  "args": {
+   "url": "https://docs.document360.com/docs/formatting",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "docs.rs/crate/serde/latest/json",
+  "args": {
+   "url": "https://docs.rs/crate/serde/latest/json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "earthquake.usgs.gov/feeds/v1.0/summary/all_day.atom",
+  "args": {
+   "url": "https://earthquake.usgs.gov/feeds/v1.0/summary/all_day.atom",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "edgefetch.dev/concepts/search",
+  "args": {
+   "url": "https://edgefetch.dev/concepts/search/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "endless-sphere.com/sphere/threads/bafang-m620.88123",
+  "args": {
+   "url": "https://endless-sphere.com/sphere/threads/bafang-m620.88123/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "engblog.example.com/postmortem",
+  "args": {
+   "url": "https://engblog.example.com/postmortem",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "example.com/feed",
+  "args": {
+   "url": "https://example.com/feed",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/atom+xml",
+   "adapterId": "product-feed-discovery",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://example.com/feed",
+   "id": "product-feed-discovery",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/atom+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "example.com/feed.xml",
+  "args": {
+   "url": "https://example.com/feed.xml",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "example.com/news.rss",
+  "args": {
+   "url": "https://example.com/news.rss",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "example.com/rss",
+  "args": {
+   "url": "https://example.com/rss",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "example.com/rss/press-releases",
+  "args": {
+   "url": "https://example.com/rss/press-releases",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "fast.wistia.com/embed/iframe/29b0fbf547",
+  "args": {
+   "url": "https://fast.wistia.com/embed/iframe/29b0fbf547",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "wistia",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://fast.wistia.com/embed/medias/29b0fbf547.json",
+   "id": "wistia",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "fast.wistia.com/oembed",
+  "args": {
+   "url": "https://fast.wistia.com/oembed?url=https%3A%2F%2Ffast.wistia.com%2Fmedias%2F29b0fbf547",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "feeds.npr.org/1001/rss.xml",
+  "args": {
+   "url": "https://feeds.npr.org/1001/rss.xml",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "npr-pbs",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://feeds.npr.org/1001/rss.xml",
+   "id": "npr-pbs",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "gear.example.com/products/gravel-tire",
+  "args": {
+   "url": "https://gear.example.com/products/gravel-tire",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "genius.com/Example-artist-paper-boat-lyrics",
+  "args": {
+   "url": "https://genius.com/Example-artist-paper-boat-lyrics",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "ghost.org/changelog/rss",
+  "args": {
+   "url": "https://ghost.org/changelog/rss/",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "newsletter-archives",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://ghost.org/changelog/rss/",
+   "id": "newsletter-archives",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "ghost.org/feed",
+  "args": {
+   "url": "https://ghost.org/feed/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0",
+  "args": {
+   "url": "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "usfs-blm-trails",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0?f=json",
+   "id": "usfs-blm-trails",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "glama.ai/api/mcp/v1/servers",
+  "args": {
+   "url": "https://glama.ai/api/mcp/v1/servers",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "healthdata.gov/api/1/metastore/schemas/dataset/items/my-dataset",
+  "args": {
+   "url": "https://healthdata.gov/api/1/metastore/schemas/dataset/items/my-dataset",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "healthdata.gov/dataset/my-dataset",
+  "args": {
+   "url": "https://healthdata.gov/dataset/my-dataset",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "heatherbenjamin.bigcartel.com/products.json",
+  "args": {
+   "url": "https://heatherbenjamin.bigcartel.com/products.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "big-cartel",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://heatherbenjamin.bigcartel.com/products.json",
+   "id": "big-cartel",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "help.bigcartel.com/product/pricing.js",
+  "args": {
+   "url": "https://help.bigcartel.com/product/pricing.js",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "help.bigcartel.com/products.json",
+  "args": {
+   "url": "https://help.bigcartel.com/products.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "help.salesforce.com/s/articleView",
+  "args": {
+   "url": "https://help.salesforce.com/s/articleView?id=000391748&type=1",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "history.example.com/p/spartacus",
+  "args": {
+   "url": "https://history.example.com/p/spartacus",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "hts.usitc.gov/reststop/search",
+  "args": {
+   "url": "https://hts.usitc.gov/reststop/search?keyword=bike",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "usitc-hts",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://hts.usitc.gov/reststop/search?keyword=bike",
+   "id": "usitc-hts",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "ibd-shop.example.com/about",
+  "args": {
+   "url": "https://ibd-shop.example.com/about",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "ibd-shop.example.com/product/domane-sl6-1.htm",
+  "args": {
+   "url": "https://ibd-shop.example.com/product/domane-sl6-1.htm",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "images-api.nasa.gov/search",
+  "args": {
+   "url": "https://images-api.nasa.gov/search?q=apollo+11",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "nasa-apis",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://images-api.nasa.gov/search?q=apollo+11",
+   "id": "nasa-apis",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "investor.iridium.com/rss",
+  "args": {
+   "url": "https://investor.iridium.com/rss",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "ir-portal-pack",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": true,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://investor.iridium.com/rss",
+   "id": "ir-portal-pack",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": true,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "issues.apache.org/jira/browse/KAFKA-17000",
+  "args": {
+   "url": "https://issues.apache.org/jira/browse/KAFKA-17000",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "itunes.apple.com/lookup",
+  "args": {
+   "url": "https://itunes.apple.com/lookup?id=1200361736&entity=podcast",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "podcasts-apple-lookup",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://itunes.apple.com/lookup?id=1200361736&entity=podcast",
+   "id": "podcasts-apple-lookup",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "jobs.crelate.com/portal/promotive",
+  "args": {
+   "url": "https://jobs.crelate.com/portal/promotive",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "jobs.manatal.com/manatal",
+  "args": {
+   "url": "https://jobs.manatal.com/manatal",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "smb-ats-full",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.manatal.com/open/v3/career-page/manatal/jobs/",
+   "id": "smb-ats-full-manatal",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "kbin.earth/m/news@lemmy.world/t/3423982/sample",
+  "args": {
+   "url": "https://kbin.earth/m/news@lemmy.world/t/3423982/sample",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/activity+json",
+   "adapterId": "fediverse-pack",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://kbin.earth/m/news@lemmy.world/t/3423982/sample",
+   "id": "fediverse-pack",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 1048576,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/activity+json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "kick.com/api/v2/channels/kick",
+  "args": {
+   "url": "https://kick.com/api/v2/channels/kick",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "twitch-kick",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://kick.com/api/v2/channels/kick",
+   "id": "twitch-kick",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for",
+  "args": {
+   "url": "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "townnews-blox",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html?f=json",
+   "id": "townnews-blox",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "lemmy.world/c/api",
+  "args": {
+   "url": "https://lemmy.world/c/api",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "lemmy.world/c/login",
+  "args": {
+   "url": "https://lemmy.world/c/login",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "lemmy.world/post/123",
+  "args": {
+   "url": "https://lemmy.world/post/123",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "lemmy",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://lemmy.world/api/v3/post?id=123",
+   "id": "lemmy",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "libraries.io/api/npm/express",
+  "args": {
+   "url": "https://libraries.io/api/npm/express",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "libraries-io",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://libraries.io/api/npm/express",
+   "id": "libraries-io",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "libraries.io/npm/%40babel/core",
+  "args": {
+   "url": "https://libraries.io/npm/%40babel/core",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "libraries-io",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://libraries.io/api/npm/%40babel%2Fcore",
+   "id": "libraries-io",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "live.icecat.biz/api",
+  "args": {
+   "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=12345670",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "open-icecat",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=12345670",
+   "id": "open-icecat",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "live.icecat.biz/api (2)",
+  "args": {
+   "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=012000161155",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "open-icecat",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=012000161155",
+   "id": "open-icecat",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "live.icecat.biz/api (3)",
+  "args": {
+   "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=00871010379277",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "open-icecat",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=00871010379277",
+   "id": "open-icecat",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "live.icecat.biz/api (4)",
+  "args": {
+   "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=B08N5WRWNW",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "live.icecat.biz/api (5)",
+  "args": {
+   "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=1234567890",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "live.icecat.biz/api (6)",
+  "args": {
+   "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=12345678901",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "live.icecat.biz/api (7)",
+  "args": {
+   "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&icecat_id=32928991",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "open-icecat",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&icecat_id=32928991",
+   "id": "open-icecat",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "loc.gov/item/2014645520",
+  "args": {
+   "url": "https://loc.gov/item/2014645520/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "loc-gov",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.loc.gov/item/2014645520/?fo=json",
+   "id": "loc-gov",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 5000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": true,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "medium.com/feed/@edgefetch",
+  "args": {
+   "url": "https://medium.com/feed/@edgefetch",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "medium",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://medium.com/feed/@edgefetch",
+   "id": "medium",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "medium.com/p/000000000000",
+  "args": {
+   "url": "https://medium.com/p/000000000000?format=json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "medium",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://medium.com/p/000000000000?format=json",
+   "id": "medium",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "medium.com/p/62edea66ffa4",
+  "args": {
+   "url": "https://medium.com/p/62edea66ffa4?format=json",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "medium",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://medium.com/p/62edea66ffa4?format=json",
+   "id": "medium",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "milkroad.beehiiv.com/feed",
+  "args": {
+   "url": "https://milkroad.beehiiv.com/feed",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "newsletter-archives",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://milkroad.beehiiv.com/feed",
+   "id": "newsletter-archives",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "milkroad.beehiiv.com/rss",
+  "args": {
+   "url": "https://milkroad.beehiiv.com/rss",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "newsletter-archives",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://milkroad.beehiiv.com/rss",
+   "id": "newsletter-archives",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "my.bigcartel.com/products.json",
+  "args": {
+   "url": "https://my.bigcartel.com/products.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "nominatim.openstreetmap.org/search",
+  "args": {
+   "url": "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "openstreetmap",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2",
+   "id": "openstreetmap",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": true,
+   "userAgentProfile": "openstreetmap"
+  }
+ },
+ {
+  "name": "nvidia.eightfold.ai/careers",
+  "args": {
+   "url": "https://nvidia.eightfold.ai/careers",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "enterprise-ats-full",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://nvidia.eightfold.ai/api/pcsx/search?domain=nvidia.com&query=&start=0",
+   "id": "enterprise-ats-full",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "odysee.com/@Odysee:8",
+  "args": {
+   "url": "https://odysee.com/@Odysee:8",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "odysee.com/@Odysee:8/channel-roundup-may-2026:e",
+  "args": {
+   "url": "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "rumble-odysee",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json",
+   "id": "rumble-odysee",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "online.univ.edu/courses/ml-101",
+  "args": {
+   "url": "https://online.univ.edu/courses/ml-101",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "online.univ.edu/instances/sp26",
+  "args": {
+   "url": "https://online.univ.edu/instances/sp26",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "online.univ.edu/programs/mscs",
+  "args": {
+   "url": "https://online.univ.edu/programs/mscs",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "opengtindb.org",
+  "args": {
+   "url": "https://opengtindb.org/?ean=1234567890&cmd=query&queryid=400000000",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "pacer.login.uscourts.gov/csologin/login.jsf",
+  "args": {
+   "url": "https://pacer.login.uscourts.gov/csologin/login.jsf",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "pacer.uscourts.gov/error",
+  "args": {
+   "url": "https://pacer.uscourts.gov/error",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "payhip.com/b/sample",
+  "args": {
+   "url": "https://payhip.com/b/sample",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "petstore3.swagger.io/api/v3/openapi.json",
+  "args": {
+   "url": "https://petstore3.swagger.io/api/v3/openapi.json",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "api-docs-portals",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://petstore3.swagger.io/api/v3/openapi.json",
+   "id": "api-docs-portals",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "pm.healthcaresource.com/CS/midwesthealth",
+  "args": {
+   "url": "https://pm.healthcaresource.com/CS/midwesthealth#/job/98123",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "programming.dev/c/rust",
+  "args": {
+   "url": "https://programming.dev/c/rust",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "lemmy",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://programming.dev/api/v3/community?name=rust",
+   "id": "lemmy",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "pub.dev/packages/http",
+  "args": {
+   "url": "https://pub.dev/packages/http",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "lang-registry-pack",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://pub.dev/api/packages/http",
+   "id": "lang-registry-pack",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "public.opendatasoft.com/explore/assets/geonames-all-cities-with-a-population-1000",
+  "args": {
+   "url": "https://public.opendatasoft.com/explore/assets/geonames-all-cities-with-a-population-1000/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "records.hawaiicounty.gov/WebLink/Browse.aspx",
+  "args": {
+   "url": "https://records.hawaiicounty.gov/WebLink/Browse.aspx?dbid=1&cr=1",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "records.hawaiicounty.gov/WebLink/Browse.aspx (2)",
+  "args": {
+   "url": "https://records.hawaiicounty.gov/WebLink/Browse.aspx?dbid=1",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "recruiting.paylocity.com/Recruiting/Jobs/All/aaaa-bbbb-cccc",
+  "args": {
+   "url": "https://recruiting.paylocity.com/Recruiting/Jobs/All/aaaa-bbbb-cccc",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "recruiting.paylocity.com/recruiting/api/feed/jobs/aaaa-bbbb-cccc",
+  "args": {
+   "url": "https://recruiting.paylocity.com/recruiting/api/feed/jobs/aaaa-bbbb-cccc",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "ukg-paylocity-dover",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://recruiting.paylocity.com/recruiting/api/feed/jobs/aaaa-bbbb-cccc",
+   "id": "ukg-paylocity-dover",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "recruiting.paylocity.com/recruiting/api/feed/jobs/abc",
+  "args": {
+   "url": "https://recruiting.paylocity.com/recruiting/api/feed/jobs/abc",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1",
+  "args": {
+   "url": "https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "registry.modelcontextprotocol.io/v0/servers",
+  "args": {
+   "url": "https://registry.modelcontextprotocol.io/v0/servers?limit=5",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "mcp-registry",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://registry.modelcontextprotocol.io/v0/servers?limit=5",
+   "id": "mcp-registry",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "registry.smithery.ai/servers",
+  "args": {
+   "url": "https://registry.smithery.ai/servers?pageSize=5",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "mcp-directories",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://registry.smithery.ai/servers?pageSize=5",
+   "id": "mcp-directories",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "repology.org/project/python/versions",
+  "args": {
+   "url": "https://repology.org/project/python/versions",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "repology",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://repology.org/api/v1/project/python",
+   "id": "repology",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "rss.beehiiv.com/feeds/demo.xml",
+  "args": {
+   "url": "https://rss.beehiiv.com/feeds/demo.xml",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "newsletter-archives",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://rss.beehiiv.com/feeds/demo.xml",
+   "id": "newsletter-archives",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "rumble.com/api/Media/oembed.json",
+  "args": {
+   "url": "https://rumble.com/api/Media/oembed.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "saferproducts.gov/RestWebServices/Recall",
+  "args": {
+   "url": "https://saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=ebike",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "cpsc-ebike-incidents",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=ebike",
+   "id": "cpsc-ebike-incidents",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "samplebistro.popmenu.com/menu",
+  "args": {
+   "url": "https://samplebistro.popmenu.com/menu",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_PRIM.XML",
+  "args": {
+   "url": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_PRIM.XML",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/xml",
+   "adapterId": "ofac-sdn",
+   "allowCrossOriginRedirects": true,
+   "allowTruncatedStream": true,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_PRIM.XML",
+   "headers": {
+    "Range": "bytes=0-2097151"
+   },
+   "id": "ofac-sdn",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/sdn.xml",
+  "args": {
+   "url": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/sdn.xml",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/xml",
+   "adapterId": "ofac-sdn",
+   "allowCrossOriginRedirects": true,
+   "allowTruncatedStream": true,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/sdn.xml",
+   "headers": {
+    "Range": "bytes=0-2097151"
+   },
+   "id": "ofac-sdn",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_States_Generalized/FeatureSe",
+  "args": {
+   "url": "https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_States_Generalized/FeatureServer/0",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "arcgis",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_States_Generalized/FeatureServer/0?f=json",
+   "id": "arcgis",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "shop.bigcartel.com/product/buy-from-artists-tote-bag.js",
+  "args": {
+   "url": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "big-cartel",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js",
+   "id": "big-cartel",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "shop.example.com/feed",
+  "args": {
+   "url": "https://shop.example.com/feed/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/atom+xml",
+   "adapterId": "product-feed-discovery",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://shop.example.com/feed/",
+   "id": "product-feed-discovery",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/atom+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "shop.example.com/wp-json/wc/store/v1/products/42",
+  "args": {
+   "url": "https://shop.example.com/wp-json/wc/store/v1/products/42",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "woocommerce",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "",
+   "commerceMode": "",
+   "fetchUrl": "https://shop.example.com/wp-json/wc/store/v1/products/42",
+   "id": "woocommerce-product",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "shoppingfeed.example.com/feeds/google-merchant.xml",
+  "args": {
+   "url": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/xml",
+   "adapterId": "google-shopping-feed",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+   "id": "google-shopping-feed",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "snapcraft.io/firefox",
+  "args": {
+   "url": "https://snapcraft.io/firefox",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "os-package-pack",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://api.snapcraft.io/v2/snaps/info/firefox",
+   "headers": {
+    "Snap-Device-Series": "16"
+   },
+   "id": "os-package-pack",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 2000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "stamped.io/api/widget/reviews",
+  "args": {
+   "url": "https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957&page=1&take=10",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "stamped-loox-junip",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957&page=1&take=10",
+   "id": "stamped-loox-junip",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "stockist.co/api/v1/map_93wm75n3/locations/all",
+  "args": {
+   "url": "https://stockist.co/api/v1/map_93wm75n3/locations/all",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "stockist",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://stockist.co/api/v1/map_93wm75n3/locations/all",
+   "id": "stockist",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "storefront1.saleor.cloud/graphql",
+  "args": {
+   "url": "https://storefront1.saleor.cloud/graphql/",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "saleor",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "contentType": "application/json",
+   "fetchUrl": "https://storefront1.saleor.cloud/graphql/",
+   "id": "saleor",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "method": "POST",
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requestBody": "{\"query\":\"query EdgeFetchProducts { products(first: 25, channel: \\\"default\\\") { pageInfo { hasNextPage endCursor } edges { node { id slug name description category { name slug } thumbnail { url alt } pricing { priceRange { start { gross { amount currency } } stop { gross { amount currency } } } } variants { id name sku quantityAvailable pricing { price { gross { amount currency } } } } } } } }\"}",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "storerocket.io/api/user/OdJERNO8WE/locations",
+  "args": {
+   "url": "https://storerocket.io/api/user/OdJERNO8WE/locations",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "storerocket",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://storerocket.io/api/user/OdJERNO8WE/locations",
+   "id": "storerocket",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "support.specialized.com/kb/sp_en-us/turbo-battery-diagnostics",
+  "args": {
+   "url": "https://support.specialized.com/kb/sp_en-us/turbo-battery-diagnostics",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "techblog.example.com/review",
+  "args": {
+   "url": "https://techblog.example.com/review",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "tilvids.com/videos/watch/6PsLUGoGiV9isoaHmht6Eu",
+  "args": {
+   "url": "https://tilvids.com/videos/watch/6PsLUGoGiV9isoaHmht6Eu",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "peertube",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://tilvids.com/api/v1/videos/6PsLUGoGiV9isoaHmht6Eu",
+   "id": "peertube",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "trail.example.com/products/trail-pack",
+  "args": {
+   "url": "https://trail.example.com/products/trail-pack",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "transit.land/api/v2/rest/feeds/f-9q9-bart",
+  "args": {
+   "url": "https://transit.land/api/v2/rest/feeds/f-9q9-bart",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "transitland-gtfs",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://transit.land/api/v2/rest/feeds/f-9q9-bart",
+   "id": "transitland-gtfs",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "vimeo.com/76979871",
+  "args": {
+   "url": "https://vimeo.com/76979871",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "vimeo",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F76979871",
+   "id": "vimeo",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "vtex-merchant.example.com/gravel-bike/p",
+  "args": {
+   "url": "https://vtex-merchant.example.com/gravel-bike/p",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "vtexshop.example.com/bike/p",
+  "args": {
+   "url": "https://vtexshop.example.com/bike/p",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "waterservices.usgs.gov/nwis/iv",
+  "args": {
+   "url": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01646500",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "usgs-water",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01646500",
+   "id": "usgs-water",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "wellfound.com/jobs",
+  "args": {
+   "url": "https://wellfound.com/jobs",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "wknd.site/content/wknd/us/en.html",
+  "args": {
+   "url": "https://wknd.site/content/wknd/us/en.html",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "aem",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fallbackFetchUrl": "https://wknd.site/content/wknd/us/en.infinity.json",
+   "fetchUrl": "https://wknd.site/content/wknd/us/en.model.json",
+   "id": "aem",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "wooshop.example.com/product/trail-helmet",
+  "args": {
+   "url": "https://wooshop.example.com/product/trail-helmet/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "wordpress.org/feed",
+  "args": {
+   "url": "https://wordpress.org/feed/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "wordpress.org/news/feed",
+  "args": {
+   "url": "https://wordpress.org/news/feed/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "wordpress.org/plugins/woocommerce",
+  "args": {
+   "url": "https://wordpress.org/plugins/woocommerce/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "wpblog.example.com/wc-cart",
+  "args": {
+   "url": "https://wpblog.example.com/wc-cart",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "wsearch.nlm.nih.gov/ws/query",
+  "args": {
+   "url": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=zzzznotfound999&retmax=2",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "text/xml",
+   "adapterId": "medlineplus",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": true,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=zzzznotfound999&retmax=2",
+   "id": "medlineplus",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "text/xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.accessdata.fda.gov/cms_ia/importalert_190.html",
+  "args": {
+   "url": "https://www.accessdata.fda.gov/cms_ia/importalert_190.html",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.athlinks.com/event/382820",
+  "args": {
+   "url": "https://www.athlinks.com/event/382820",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.bhusd.org/calendar",
+  "args": {
+   "url": "https://www.bhusd.org/calendar",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.bidnetdirect.com/colorado/solicitations/open-bids/rfp/0000443656",
+  "args": {
+   "url": "https://www.bidnetdirect.com/colorado/solicitations/open-bids/rfp/0000443656",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.bidnetdirect.com/colorado/solicitations/open-bids/rfp/0000443657",
+  "args": {
+   "url": "https://www.bidnetdirect.com/colorado/solicitations/open-bids/rfp/0000443657",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.bigcartel.com/products.json",
+  "args": {
+   "url": "https://www.bigcartel.com/products.json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.bikereg.com/api/search",
+  "args": {
+   "url": "https://www.bikereg.com/api/search?name=Gravel",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "bikereg-usacycling",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.bikereg.com/api/search?name=Gravel",
+   "id": "bikereg-usacycling",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.bis.gov/regulations/ear/744",
+  "args": {
+   "url": "https://www.bis.gov/regulations/ear/744",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.businesswire.com/portal/site/home/news/rss",
+  "args": {
+   "url": "https://www.businesswire.com/portal/site/home/news/rss/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.canvasatmidlothian.com",
+  "args": {
+   "url": "https://www.canvasatmidlothian.com/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4",
+  "args": {
+   "url": "https://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.clickondetroit.com/news/local/2026/11/27/1-killed-in-shooting-in-downtown-birmingham",
+  "args": {
+   "url": "https://www.clickondetroit.com/news/local/2026/11/27/1-killed-in-shooting-in-downtown-birmingham/",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk",
+  "args": {
+   "url": "https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.depop.com/category/mens",
+  "args": {
+   "url": "https://www.depop.com/category/mens/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.dollartree.com/ccstore/v1/products/805937",
+  "args": {
+   "url": "https://www.dollartree.com/ccstore/v1/products/805937",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "oracle-commerce",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.dollartree.com/ccstore/v1/products/805937",
+   "id": "oracle-commerce",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.ecfr.gov/api/versioner/v1/full/2025-01-01/title-16.xml",
+  "args": {
+   "url": "https://www.ecfr.gov/api/versioner/v1/full/2025-01-01/title-16.xml",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-007792412",
+  "args": {
+   "url": "https://www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-0077924129551.html",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue",
+  "args": {
+   "url": "https://www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.facebook.com/marketplace/item/998877665544",
+  "args": {
+   "url": "https://www.facebook.com/marketplace/item/998877665544/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.getcasely.com",
+  "args": {
+   "url": "https://www.getcasely.com/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire",
+  "args": {
+   "url": "https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "newswire-pack",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire",
+   "id": "newswire-pack",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.google.com/maps/d/u/0/edit",
+  "args": {
+   "url": "https://www.google.com/maps/d/u/0/edit?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/xml",
+   "adapterId": "google-my-maps-kml",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.google.com/maps/d/kml?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E&forcekml=1",
+   "id": "google-my-maps-kml",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.google.com/maps/d/u/0/viewer",
+  "args": {
+   "url": "https://www.google.com/maps/d/u/0/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/xml",
+   "adapterId": "google-my-maps-kml",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.google.com/maps/d/kml?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E&forcekml=1",
+   "id": "google-my-maps-kml",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.google.com/maps/d/viewer",
+  "args": {
+   "url": "https://www.google.com/maps/d/viewer?mid=short",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.google.com/maps/d/viewer (2)",
+  "args": {
+   "url": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/xml",
+   "adapterId": "google-my-maps-kml",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.google.com/maps/d/kml?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E&forcekml=1",
+   "id": "google-my-maps-kml",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.google.com/maps/place/Boulder,+CO",
+  "args": {
+   "url": "https://www.google.com/maps/place/Boulder,+CO",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.google.com/search",
+  "args": {
+   "url": "https://www.google.com/search?q=coffee",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.governmentjobs.com/careers/lacounty/jobs/4567890/senior-civil-engineer",
+  "args": {
+   "url": "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/senior-civil-engineer",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.guestsupply.com/product/0078423-Keystone-Liquid-Laundry-Built-Detergent-5-Gallon-16025",
+  "args": {
+   "url": "https://www.guestsupply.com/product/0078423-Keystone-Liquid-Laundry-Built-Detergent-5-Gallon-1602538",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.gymshark.com/feed",
+  "args": {
+   "url": "https://www.gymshark.com/feed/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/atom+xml",
+   "adapterId": "product-feed-discovery",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.gymshark.com/feed/",
+   "id": "product-feed-discovery",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/atom+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.healthdata.gov/dataset/my-dataset",
+  "args": {
+   "url": "https://www.healthdata.gov/dataset/my-dataset",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.kaggle.com/api/v1/datasets/view/heptapod/titanic",
+  "args": {
+   "url": "https://www.kaggle.com/api/v1/datasets/view/heptapod/titanic",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "kaggle",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://www.kaggle.com/api/v1/datasets/view/heptapod/titanic",
+   "id": "kaggle",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V",
+  "args": {
+   "url": "https://www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html",
+  "args": {
+   "url": "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "lightspeed-ecom",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html?format=json",
+   "id": "lightspeed-ecom",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 2000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.last.fm/music/Nirvana",
+  "args": {
+   "url": "https://www.last.fm/music/Nirvana",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides",
+  "args": {
+   "url": "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.loc.gov/search",
+  "args": {
+   "url": "https://www.loc.gov/search/?q=lincoln",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.motorola.com.br/api/catalog_system/pub/products/search",
+  "args": {
+   "url": "https://www.motorola.com.br/api/catalog_system/pub/products/search?fq=productId:488",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "vtex",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.motorola.com.br/api/catalog_system/pub/products/search?fq=productId:488",
+   "id": "vtex",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.mtbproject.com/trail/7002153/betasso-preserve",
+  "args": {
+   "url": "https://www.mtbproject.com/trail/7002153/betasso-preserve",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.musixmatch.com/lyrics/Rick-Astley/Missing",
+  "args": {
+   "url": "https://www.musixmatch.com/lyrics/Rick-Astley/Missing",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.notion.so/11111111111111111111111111111111/Target-Subpage-201029b2366680969986e484d1aa",
+  "args": {
+   "url": "https://www.notion.so/11111111111111111111111111111111/Target-Subpage-201029b2366680969986e484d1aa4373",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "notion-public-site",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "contentType": "application/json",
+   "fetchUrl": "https://www.notion.so/api/v3/loadCachedPageChunk",
+   "id": "notion-public-site",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "method": "POST",
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requestBody": "{\"page\":{\"id\":\"201029b2-3666-8096-9986-e484d1aa4373\"},\"limit\":50,\"cursor\":{\"stack\":[]},\"chunkNumber\":0,\"verticalColumns\":false}",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.patreon.com/cw/ExampleBirds",
+  "args": {
+   "url": "https://www.patreon.com/cw/ExampleBirds",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.pessosices.com/product/ice-cream-gelato/92",
+  "args": {
+   "url": "https://www.pessosices.com/product/ice-cream-gelato/92",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.pinkbike.com/buysell/3890123",
+  "args": {
+   "url": "https://www.pinkbike.com/buysell/3890123/",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.prnewswire.com/rss/news-releases-list.rss",
+  "args": {
+   "url": "https://www.prnewswire.com/rss/news-releases-list.rss",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/rss+xml",
+   "adapterId": "newswire-pack",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.prnewswire.com/rss/news-releases-list.rss",
+   "id": "newswire-pack",
+   "kind": "text",
+   "matched": true,
+   "maxBytes": 4194304,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/rss+xml",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.saferproducts.gov/RestWebServices/Recall",
+  "args": {
+   "url": "https://www.saferproducts.gov/RestWebServices/Recall?format=json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.searchserverapi.com/getresults",
+  "args": {
+   "url": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "rebuy-searchanise",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "page-key",
+   "commerceMode": "",
+   "fetchUrl": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json",
+   "id": "rebuy-searchanise",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": true,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.storemapper.co/api/users/12873/stores.json",
+  "args": {
+   "url": "https://www.storemapper.co/api/users/12873/stores.json",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "storemapper",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "pub",
+   "commerceMode": "",
+   "fetchUrl": "https://www.storemapper.co/api/users/12873/stores.json",
+   "id": "storemapper",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 0,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": false,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.target.com/p/campus-lab/-/A-1000000076",
+  "args": {
+   "url": "https://www.target.com/p/campus-lab/-/A-1000000076",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.target.com/p/no-jsonld/-/A-99999999",
+  "args": {
+   "url": "https://www.target.com/p/no-jsonld/-/A-99999999",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.target.com/p/sony-wh-1000xm5/-/A-86220591",
+  "args": {
+   "url": "https://www.target.com/p/sony-wh-1000xm5/-/A-86220591",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.trailforks.com/api/1/trail",
+  "args": {
+   "url": "https://www.trailforks.com/api/1/trail?id=99999",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "accept": "application/json",
+   "adapterId": "trailforks-mtb-project",
+   "allowCrossOriginRedirects": false,
+   "allowTruncatedStream": false,
+   "authMode": "key",
+   "commerceMode": "",
+   "fetchUrl": "https://www.trailforks.com/api/1/trail?id=99999",
+   "id": "trailforks-mtb-project",
+   "kind": "json",
+   "matched": true,
+   "maxBytes": 2097152,
+   "maxCacheTtlMs": 0,
+   "maxConcurrent": 0,
+   "minIntervalMs": 1000,
+   "rawAccept": "application/json",
+   "requiresPageKeyOptIn": false,
+   "strictRobots": true,
+   "userAgentProfile": ""
+  }
+ },
+ {
+  "name": "www.trekchicago.com/product/trek-precaliber-16-556127-1.htm",
+  "args": {
+   "url": "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.trustpilot.com/review/ghost.example.com",
+  "args": {
+   "url": "https://www.trustpilot.com/review/ghost.example.com",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.trustpilot.com/review/shopify.com",
+  "args": {
+   "url": "https://www.trustpilot.com/review/shopify.com",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.txcourts.gov/error",
+  "args": {
+   "url": "https://www.txcourts.gov/error",
+   "allowPageKeyTwins": true
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.usatoday.com",
+  "args": {
+   "url": "https://www.usatoday.com/",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ },
+ {
+  "name": "www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu",
+  "args": {
+   "url": "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu",
+   "allowPageKeyTwins": false
+  },
+  "want": {
+   "matched": false
+  }
+ }
+]

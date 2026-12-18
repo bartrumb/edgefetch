@@ -57,7 +57,7 @@ edgefetch crawl --limit=50 --out=./site https://example.com
 | `--max-chars=<n>` | `scrape` | Cut the output at this many characters. |
 | `--timeout-ms=<n>` | `scrape` | Time limit for the page. Default 30000. |
 | `--limit=<n>` | `map`, `crawl` | Number of URLs (default 100, at most 1000) or pages (default 20, at most 100). |
-| `--max-depth=<n>` | `crawl` | Link depth. Default 2, at most 5. A crawl follows at most 10 pages per level. |
+| `--max-depth=<n>` | `crawl` | Link depth. Default 2, at most 5. |
 | `--proxy=<url>` | all that fetch | Send site traffic through a [SOCKS5 proxy](#nodes). |
 | `--browser=<name>` | all that fetch | `auto`, `chrome`, `chromium`, `edge`, `brave`, `opera` or `vivaldi`. |
 
@@ -69,7 +69,7 @@ Exit codes:
 | 1 | The work failed: the page could not be read, a `doctor` check failed, or a server could not start. |
 | 2 | Wrong arguments or settings. |
 
-`map` and `crawl` exit with 0 even when they found nothing. In a script, check the output.
+`map` and `crawl` exit with 1 when they could read nothing.
 
 When a page cannot be read, `scrape` prints the reason on stderr. EdgeFetch respects `robots.txt` and stops at bot
 challenges and payment walls; no flag changes that.

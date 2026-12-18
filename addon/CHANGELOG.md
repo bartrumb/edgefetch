@@ -12,6 +12,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **`edgefetch init --dry-run` shows only the entry it would add.** It used to print the whole settings file of each
   client, including the keys of other servers.
 - **Plain output starts with the page title** when the page has no main heading of its own.
+- **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and
+  `POST /v1/batch/scrape` answer at once with a status address, as on the Cloudflare hub; `"sync": true` waits for the
+  result. A crawl now starts from the sitemap, follows `excludePaths`, `allowExternalLinks`, `sitemap` and `delay`, and
+  sends signed webhooks. Cancelling a job stops its requests. Job results are kept for a day.
 
 ### Added
 - **`company` and `salaries` on the self-hosted hub and in `edgefetch serve`.** They were only on the Cloudflare hub.

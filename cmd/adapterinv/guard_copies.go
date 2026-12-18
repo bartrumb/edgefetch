@@ -173,8 +173,8 @@ func filepathBase(slashPath string) string {
 	return slashPath
 }
 
-// AnalyzeGuardAndRegexDiffs extracts every wave* guard regex & helper function, computes exact token deltas,
-// and synthesizes the strictest safe Phase 1.4 union specification.
+// AnalyzeGuardAndRegexDiffs compares the guard regexes and helper functions of the mode files token by token, and
+// proposes the strictest rule set that covers every copy.
 func AnalyzeGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []GuardRoleDiff, totalCopies int, totalLOC int) {
 	type rawItem struct {
 		occurrence string
@@ -184,7 +184,7 @@ func AnalyzeGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []GuardRoleDiff, total
 	}
 	byRole := make(map[string][]rawItem)
 
-	// 1. Collect all wave* regex vars.
+	// 1. Guard regexes of the mode files.
 	for _, v := range idx.SortedVars {
 		base := filepathBase(v.File)
 		if !isModeFile(base) {
@@ -207,7 +207,7 @@ func AnalyzeGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []GuardRoleDiff, total
 		})
 	}
 
-	// 2. Collect all wave* guard/clean helper functions.
+	// 2. Guard and text-cleaning functions of the mode files.
 	for _, fn := range idx.SortedFuncs {
 		role := classifyGuardFuncRole(fn)
 		if role == "" {
@@ -256,7 +256,7 @@ func AnalyzeGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []GuardRoleDiff, total
 		allTokensSorted := sortedBoolMapKeys(allTokSet)
 		minCommonCount := len(items)
 		if len(items) >= 5 {
-			// Core tokens shared by >= 80% of copies (surviving single-file structural rewrites like wave2b_help_centers).
+			// Core tokens shared by >= 80% of copies; one file may differ in structure.
 			minCommonCount = (len(items)*4 + 4) / 5
 		}
 		for _, t := range allTokensSorted {
@@ -375,7 +375,7 @@ func maxInt(a, b int) int {
 	return b
 }
 
-// splitTopRegexAlternations extracts the main alternation branches from a wave* regex pattern for readable diffing.
+// splitTopRegexAlternations extracts the main alternation branches from a guard regex pattern for readable diffing.
 func splitTopRegexAlternations(pat string) []string {
 	s := strings.TrimPrefix(pat, "(?i)")
 	s = strings.TrimPrefix(s, "(?is)")

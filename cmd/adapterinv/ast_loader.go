@@ -39,7 +39,7 @@ type FuncInfo struct {
 	VarRefs       []string
 }
 
-// PkgVarInfo records package-level var/const declarations (e.g. wave3* lazy regex vars).
+// PkgVarInfo records package-level var/const declarations (e.g. lazy regex vars).
 type PkgVarInfo struct {
 	Key       string
 	PkgName   string

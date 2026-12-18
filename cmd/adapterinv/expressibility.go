@@ -567,7 +567,7 @@ func subtreeLooksUpMapByIdent(body *ast.BlockStmt) bool {
 }
 
 func hasCamelWord(ident string, targets ...string) bool {
-	// Split camelCase / snake_case into lowercase words (`wave2dSportsValidHTTPS` -> ["wave2d", "sports", "valid", "https"]).
+	// Split camelCase / snake_case into lowercase words (`mediaSportsValidHTTPS` -> ["media", "sports", "valid", "https"]).
 	var words []string
 	start := 0
 	for i := 1; i < len(ident); i++ {

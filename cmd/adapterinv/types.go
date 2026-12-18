@@ -71,7 +71,7 @@ type PackageCodeStats struct {
 	Bytes     int `json:"bytes"`
 }
 
-// ModeCodeStats measures wave*.go (plus round2_*.go) adapter code in internal/extract and internal/catalog.
+// ModeCodeStats measures the mode files (see extractModeFiles) of internal/extract and internal/catalog.
 type ModeCodeStats struct {
 	ExtractModeFiles     int            `json:"extractWaveFiles"`
 	ExtractModeFunctions int            `json:"extractWaveFunctions"`
@@ -88,7 +88,7 @@ type ModeCodeStats struct {
 	PerFile              []ModeFileStat `json:"perFile"`
 }
 
-// ModeFileStat holds per-file metrics for wave*.go and round2_*.go files.
+// ModeFileStat holds the metrics of one mode file.
 type ModeFileStat struct {
 	File      string `json:"file"`
 	Functions int    `json:"functions"`
@@ -129,7 +129,7 @@ type PrimitiveUnlockRank struct {
 	ExampleEntryPoints             []string `json:"exampleEntryPoints"`
 }
 
-// GuardRoleDiff captures every copy of a wave* regex or guard helper, exact token diffs, and Phase 1.4 union proposal.
+// GuardRoleDiff captures every copy of a guard regex or helper, the exact token differences, and the proposed shared rule.
 type GuardRoleDiff struct {
 	Role                  string             `json:"role"`
 	Kind                  string             `json:"kind"` // "regex" | "guard-func"

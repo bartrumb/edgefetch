@@ -279,7 +279,7 @@ func normalizeFuncASTHash(idx *CodebaseIndex, root ast.Node) string {
 }
 
 // ComputeDuplicateClusters detects shared multi-adapter entrypoints, exact AST clones,
-// near AST clones (similarity >= 0.78), wave* duplicate helper islands, and behavioral families.
+// near AST clones (similarity >= 0.78), guards and regexes copied between mode files, and behavioral families.
 func ComputeDuplicateClusters(
 	idx *CodebaseIndex,
 	res *ManifestResolutionResult,
@@ -599,8 +599,8 @@ func ComputeDuplicateClusters(
 		})
 	}
 
-	// 4. Duplicate Helper Islands across wave*.go / round2_*.go!
-	helperClusters, hRemFuncs, hRemLOC := buildHelperIslandClusters(idx, res, guardDiffs)
+	// 4. Guards and regexes copied between mode files.
+	helperClusters, hRemFuncs, hRemLOC := buildHelperIslandClusters(guardDiffs)
 	helperRemovableFuncs = hRemFuncs
 	helperRemovableLOC = hRemLOC
 	clusters = append(clusters, helperClusters...)
@@ -657,24 +657,13 @@ func ComputeDuplicateClusters(
 	return clusters, fmtRemovableFuncs, fmtRemovableLOC, helperRemovableFuncs, helperRemovableLOC
 }
 
-func buildHelperIslandClusters(
-	idx *CodebaseIndex,
-	res *ManifestResolutionResult,
-	guardDiffs []GuardRoleDiff,
-) ([]DuplicateCluster, int, int) {
+func buildHelperIslandClusters(guardDiffs []GuardRoleDiff) ([]DuplicateCluster, int, int) {
 	var out []DuplicateCluster
 	remFuncs := 0
 	remLOC := 0
 	islandIdx := 0
 
-	countedFuncs := make(map[string]bool)
-	for _, ep := range res.EntryPoints {
-		if t := res.Targets[ep.ID]; t != nil && t.Func != nil {
-			countedFuncs[t.Func.Key] = true
-		}
-	}
-
-	// 4a. Guard function roles from AnalyzeGuardAndRegexDiffs.
+	// 4a. Copied guard functions, one cluster per role.
 	for _, gd := range guardDiffs {
 		if gd.Kind != "guard-func" || gd.CopyCount < 2 {
 			continue
@@ -702,100 +691,7 @@ func buildHelperIslandClusters(
 		})
 	}
 
-	// Mark guard functions as counted.
-	for _, fn := range idx.SortedFuncs {
-		if classifyGuardFuncRole(fn) != "" {
-			countedFuncs[fn.Key] = true
-		}
-	}
-
-	// 4b. Other wave* utility helper islands (JSON getters, URL resolvers, GFM table builders, doc finalizers, JSON-LD extractors).
-	type utilRole struct {
-		id     string
-		desc   string
-		params []string
-	}
-	classifyUtilFunc := func(fn *FuncInfo) *utilRole {
-		base := filepathBase(fn.File)
-		if !isModeFile(base) {
-			return nil
-		}
-		if countedFuncs[fn.Key] || strings.HasPrefix(fn.Name, "common") || strings.HasPrefix(fn.Name, "Is") || strings.HasPrefix(fn.Name, "is") && strings.Contains(fn.Name, "Mode") {
-			return nil
-		}
-		if strings.Contains(fn.Name, "RunHTML") || strings.HasPrefix(fn.Name, "Format") || strings.HasPrefix(fn.Name, "format") || strings.HasPrefix(fn.Name, "register") || strings.HasPrefix(fn.Name, "Register") || strings.Contains(fn.Name, "DefaultExtractorID") {
-			return nil
-		}
-		low := strings.ToLower(fn.Name)
-		switch {
-		case low == "str" || low == "jsonstr" || low == "firststr" || low == "pickstr" || low == "strslice" || low == "dot" || low == "dotstr" || low == "getpath":
-			return &utilRole{id: "wave_json_string_and_path_getters", desc: "Duplicated JSON map string/dot-path/first-non-empty lookup helpers across wave*.go", params: []string{"obj", "paths..."}}
-		case low == "arr" || low == "jsonarr" || low == "map" || low == "jsonmap" || low == "asmap" || low == "asslice" || low == "obj":
-			return &utilRole{id: "wave_json_container_casts", desc: "Duplicated JSON map[string]any and []any type-assertion/dot-path helpers across wave*.go", params: []string{"val", "keys..."}}
-		case low == "num" || low == "jsonnum" || low == "float" || low == "int" || low == "bool" || low == "fmtnum" || low == "formatint":
-			return &utilRole{id: "wave_json_numeric_coercions", desc: "Duplicated json.Number / float64 / string numeric coercion helpers across wave*.go", params: []string{"val"}}
-		case strings.Contains(low, "resolveurl") || strings.Contains(low, "safeurl") || strings.Contains(low, "absurl") || low == "hostof":
-			return &utilRole{id: "wave_safe_url_resolvers", desc: "Duplicated relative-to-HTTPS URL resolution and hostname extraction helpers across wave*.go", params: []string{"href", "baseURL"}}
-		case strings.Contains(low, "finalizedoc") || strings.Contains(low, "buildtable") || strings.Contains(low, "mdtable") || strings.Contains(low, "escapecell"):
-			return &utilRole{id: "wave_markdown_table_and_finalize", desc: "Duplicated GFM table cell escaping and DeclarativeFormattedDoc sanitization wrappers across wave*.go", params: []string{"headers", "rows"}}
-		case strings.Contains(low, "jsonld") || strings.Contains(low, "extractmeta") || strings.Contains(low, "extracttitle") || strings.Contains(low, "extracth1") || strings.Contains(low, "nextdata"):
-			return &utilRole{id: "wave_html_meta_jsonld_nextdata_scanners", desc: "Duplicated <title>, <meta>, JSON-LD, and __NEXT_DATA__ extraction helpers across wave*.go", params: []string{"rawHTML", "keyOrType"}}
-		}
-		return nil
-	}
-
-	utilOrder := []string{
-		"wave_json_string_and_path_getters",
-		"wave_json_container_casts",
-		"wave_json_numeric_coercions",
-		"wave_safe_url_resolvers",
-		"wave_markdown_table_and_finalize",
-		"wave_html_meta_jsonld_nextdata_scanners",
-	}
-	utilGroups := make(map[string][]*FuncInfo)
-	utilMeta := make(map[string]utilRole)
-	for _, fn := range idx.SortedFuncs {
-		if ur := classifyUtilFunc(fn); ur != nil {
-			utilGroups[ur.id] = append(utilGroups[ur.id], fn)
-			utilMeta[ur.id] = *ur
-		}
-	}
-
-	for _, uid := range utilOrder {
-		fns := utilGroups[uid]
-		if len(fns) < 3 {
-			continue
-		}
-		islandIdx++
-		ur := utilMeta[uid]
-		var members []string
-		totLOC := 0
-		for _, fn := range fns {
-			members = append(members, fmt.Sprintf("%s:%d-%d (%s, %d LOC)", fn.File, fn.StartLine, fn.EndLine, fn.DisplayName, fn.LOC))
-			totLOC += fn.LOC
-		}
-		rf := len(fns) - 1
-		rl := totLOC - 25
-		if rl < 0 {
-			rl = 0
-		}
-		remFuncs += rf
-		remLOC += rl
-		out = append(out, DuplicateCluster{
-			ClusterID:          fmt.Sprintf("duplicate-helper-island-%02d", islandIdx),
-			ClusterKind:        "duplicate-helper-island",
-			Members:            members,
-			RemovableFunctions: rf,
-			RemovableLOC:       rl,
-			DifferencesSummary: fmt.Sprintf("%d helper functions (%d LOC): %s", len(fns), totLOC, ur.desc),
-			ProposedSharedFormatter: ProposedSharedFormatter{
-				Name:   ur.id,
-				Params: ur.params,
-			},
-		})
-	}
-
-	// 4c. Duplicated wave* regex var island summary.
+	// 4b. Copied regexes, as one cluster.
 	rxCopies := 0
 	rxLOC := 0
 	var rxMembers []string

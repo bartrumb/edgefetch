@@ -58,11 +58,11 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 			s.ExtractPackageStats.LOC, s.ExtractPackageStats.Files, s.ExtractPackageStats.Functions, formatCommaInt(s.ExtractPackageStats.Bytes))
 		fmt.Fprintf(&b, "| `internal/catalog` Non-Test Go Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
 			s.CatalogPackageStats.LOC, s.CatalogPackageStats.Files, s.CatalogPackageStats.Functions, formatCommaInt(s.CatalogPackageStats.Bytes))
-		fmt.Fprintf(&b, "| `internal/extract/wave*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
+		fmt.Fprintf(&b, "| `internal/extract` Mode File Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
 			s.ModeFilesStats.ExtractModeLOC, s.ModeFilesStats.ExtractModeFiles, s.ModeFilesStats.ExtractModeFunctions, formatCommaInt(s.ModeFilesStats.ExtractModeBytes))
-		fmt.Fprintf(&b, "| `internal/extract/round2_*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
+		fmt.Fprintf(&b, "| `internal/extract/civic_platforms.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
 			s.ModeFilesStats.ExtractCivicLOC, s.ModeFilesStats.ExtractCivicFiles, s.ModeFilesStats.ExtractCivicFuncs, formatCommaInt(s.ModeFilesStats.ExtractCivicBytes))
-		fmt.Fprintf(&b, "| `internal/catalog/wave*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
+		fmt.Fprintf(&b, "| `internal/catalog/commerce_modes.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
 			s.ModeFilesStats.CatalogModeLOC, s.ModeFilesStats.CatalogModeFiles, s.ModeFilesStats.CatalogModeFunctions, formatCommaInt(s.ModeFilesStats.CatalogModeBytes))
 		fmt.Fprintf(&b, "| `wave*` Guard/Regex Copies Audited | %d | %d total LOC across 15 guard & regex roles |\n",
 			s.GuardHelperTotalCopies, s.GuardHelperTotalLOC)
@@ -134,7 +134,7 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 	}
 	b.WriteString("\n")
 
-	// 4. Phase 1.4 Wave* Guard & Regex Helper Audit
+	// 4. Guards and regexes copied between mode files
 	b.WriteString("## 4. Phase 1.4 `wave*` Guard & Regex Helper Diff Audit\n\n")
 	b.WriteString("### Summary by Guard / Regex Role\n\n")
 	if full {
@@ -295,8 +295,8 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 	}
 	b.WriteString("\n")
 
-	// 7. Wave*.go & Round2_*.go File Inventory
-	b.WriteString("## 7. `wave*.go` & `round2_*.go` File Footprint\n\n")
+	// 7. Mode files
+	b.WriteString("## 7. Mode File Footprint\n\n")
 	if full {
 		b.WriteString("| File | Functions | LOC | Bytes |\n")
 		b.WriteString("| --- | ---: | ---: | ---: |\n")

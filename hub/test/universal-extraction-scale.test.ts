@@ -33,7 +33,7 @@ const htmlFragToMd = (frag: string, baseUrl?: string) => {
 };
 
 test('Schema.org: questions, discussions, lists, articles, events, software and data sets', async () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 49);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 50);
 
   // 1. FAQPage hydrates thin shell directly without triggering browser auto-render
   const faqHtml = `<!doctype html><html><head><title>Pricing FAQ</title>

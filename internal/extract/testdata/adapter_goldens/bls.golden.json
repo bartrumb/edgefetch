@@ -1,0 +1,181 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BLS Series CUUR0000SA0",
+      "markdown": "# BLS Series CUUR0000SA0\n\n- **Status**: `REQUEST_SUCCEEDED`\n- **Series**: `CUUR0000SA0`\n- **Observations**: 2 returned of 2\n\n## Observations\n\n| Series ID | Year | Period | Value | Latest |\n| --- | --- | --- | --- | --- |\n| CUUR0000SA0 | 2026 | October | 337.511 | true |\n| CUUR0000SA0 | 2026 | September | 336.912 | - |",
+      "records": [
+        {
+          "latest": true,
+          "period": "M10",
+          "periodName": "October",
+          "seriesId": "CUUR0000SA0",
+          "source": "bls",
+          "value": "337.511",
+          "year": "2026"
+        },
+        {
+          "period": "M09",
+          "periodName": "September",
+          "seriesId": "CUUR0000SA0",
+          "source": "bls",
+          "value": "336.912",
+          "year": "2026"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "19e7ff642e798867"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-waf",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-gov-banner.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CPI Home",
+      "markdown": "# CPI Home\n\n| Category | 12-month percent change, Nov 2026 |\n| --- | --- |\n| All items | 3.7% |\n| Food | 3.4% |\n\nThe Consumer Price Index (CPI) is a measure of the average change over time in the prices paid by urban consumers for a market basket of consumer goods and services.",
+      "links": [
+        "https://www.bls.gov/cpi/"
+      ],
+      "records": [
+        {
+          "source": "bls",
+          "title": "CPI Home",
+          "url": "https://www.bls.gov/cpi/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "e53e2e6bf720ba18"
+  },
+  {
+    "fixture": "html-news-release.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Employment Situation Summary",
+      "markdown": "# Employment Situation Summary\n\n```\nTransmission of material in this news release is embargoed until                       USDL-26-1747\n8:30 a.m. (ET) Friday, December 4, 2026\n\n                           THE EMPLOYMENT SITUATION - NOVEMBER 2026\n\nTotal nonfarm payroll employment was essentially unchanged in November (-6,000), and the\nunemployment rate changed little at 4.0 percent, the U.S. Bureau of Labor Statistics reported\ntoday. Employment in all major industries showed little or no change over the month.\n\nHousehold Survey Data\n\nBoth the unemployment rate, at 4.0 percent, and the number of unemployed people, at 6.9\nmillion, changed little in November. (See table A-1.)\n```",
+      "links": [
+        "https://www.bls.gov/news.release/empsit.nr0.htm"
+      ],
+      "records": [
+        {
+          "source": "bls",
+          "title": "Employment Situation Summary",
+          "url": "https://www.bls.gov/news.release/empsit.nr0.htm"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "05e23671570613ed"
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Consumer Price Index — U.S. Bureau of Labor Statistics",
+      "description": "The Consumer Price Index measures the average change over time in prices paid by urban consumers.",
+      "markdown": "# Consumer Price Index — U.S. Bureau of Labor Statistics\n\nThe Consumer Price Index measures the average change over time in prices paid by urban consumers.\n\n| Series | Oct 2026 | Nov 2026 |\n| --- | --- | --- |\n| All items | 337.511 | 338.102 |\n| Food | 341.207 | 341.915 |\n\nThe Consumer Price Index (CPI) is a measure of the average change over time in the prices paid by urban consumers for a market basket of consumer goods and services.\n\nIndexes are available for the U.S. and various geographic areas, and average price data are available for select items.",
+      "links": [
+        "https://www.bls.gov/cpi/"
+      ],
+      "records": [
+        {
+          "source": "bls",
+          "title": "Consumer Price Index — U.S. Bureau of Labor Statistics",
+          "url": "https://www.bls.gov/cpi/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "fd1545b5029c5980"
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:title-only",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:invalid-api-key",
+    "ok": false
+  },
+  {
+    "fixture": "v2-catalog-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BLS Series (2 series)",
+      "markdown": "# BLS Series (2 series)\n\n- **Status**: `REQUEST_SUCCEEDED`\n- **Series**: `CUUR0000SA0`, `LNS14000000`\n- **Observations**: 2 returned of 2\n- **CUUR0000SA0**: All items in U.S. city average, all urban consumers, not seasonally adjusted (U.S. city average)\n- **LNS14000000**: Unemployment Rate (Labor Force Statistics from the Current Population Survey)\n\n## Observations\n\n| Series ID | Year | Period | Value | Latest |\n| --- | --- | --- | --- | --- |\n| CUUR0000SA0 | 2026 | October | 337.511 | true |\n| LNS14000000 | 2026 | October | 4.1 | - |",
+      "records": [
+        {
+          "latest": true,
+          "period": "M10",
+          "periodName": "October",
+          "seriesId": "CUUR0000SA0",
+          "source": "bls",
+          "value": "337.511",
+          "year": "2026"
+        },
+        {
+          "period": "M10",
+          "periodName": "October",
+          "seriesId": "LNS14000000",
+          "source": "bls",
+          "value": "4.1",
+          "year": "2026"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "3d6ff0004d3ae6f3"
+  }
+]

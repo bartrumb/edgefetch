@@ -1,0 +1,332 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Career Opportunities",
+      "markdown": "# Career Opportunities\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Head of Cloud Infrastructure](https://recruiting.paylocity.com/Recruiting/Jobs/Details/4130578) | Brentwood, TN | 2026-11-25 |",
+      "links": [
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4130578"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4130578",
+          "id": "4130578",
+          "location": "Brentwood, TN",
+          "locations": [
+            "Brentwood, TN"
+          ],
+          "postedAt": "2026-11-25",
+          "source": "paylocity",
+          "title": "Head of Cloud Infrastructure",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4130578"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "aa489e9b5c9e7286"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:soft-404-invalid-board",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-jobs-pagedata",
+    "ok": false
+  },
+  {
+    "fixture": "dover-next-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Inc — Dover Job Board (2 open roles)",
+      "markdown": "# Example Inc — Dover Job Board (2 open roles)\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Founding Engineer](https://app.dover.com/apply/example/founding-engineer) | Remote; Boston, MA | 2026-11-20 |\n| [Designer](https://app.dover.com/apply/example/j2) | Austin, TX | - |",
+      "links": [
+        "https://app.dover.com/apply/example/founding-engineer",
+        "https://app.dover.com/apply/example/j2"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://app.dover.com/apply/example/founding-engineer",
+          "company": "Example Inc",
+          "compensation": "USD 150000 - 190000",
+          "description": "Build the product.",
+          "id": "j1",
+          "location": "Remote; Boston, MA",
+          "locations": [
+            "Remote",
+            "Boston, MA"
+          ],
+          "postedAt": "2026-11-20T10:00:00Z",
+          "source": "dover",
+          "title": "Founding Engineer",
+          "url": "https://app.dover.com/apply/example/founding-engineer"
+        },
+        {
+          "applyUrl": "https://app.dover.com/apply/example/j2",
+          "company": "Example Inc",
+          "compensation": "$120k",
+          "id": "j2",
+          "location": "Austin, TX",
+          "locations": [
+            "Austin, TX"
+          ],
+          "source": "dover",
+          "title": "Designer",
+          "url": "https://app.dover.com/apply/example/j2"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "526caa472e2a9803"
+  },
+  {
+    "fixture": "dover-next-data.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "dover-next-data.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "dover-next-data.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "feed-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Paylocity Job Board (a1b2c3d4-0000-4000-8000-00000000feed)",
+      "markdown": "# Paylocity Job Board (a1b2c3d4-0000-4000-8000-00000000feed)\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Data Analyst](https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001) | Chicago, IL | 2026-11-21 |\n| [Office Coordinator](https://recruiting.paylocity.com/Recruiting/Jobs/Details/3002) | Boston, MA | - |",
+      "links": [
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3002"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001",
+          "department": "Analytics",
+          "id": "3001",
+          "location": "Chicago, IL",
+          "locations": [
+            "Chicago, IL"
+          ],
+          "postedAt": "2026-11-21",
+          "source": "paylocity",
+          "title": "Data Analyst",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001"
+        },
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3002",
+          "description": "Coordinate \u0026 support the office.",
+          "id": "3002",
+          "location": "Boston, MA",
+          "locations": [
+            "Boston, MA"
+          ],
+          "source": "paylocity",
+          "title": "Office Coordinator",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3002"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "54c3818bd188fe61"
+  },
+  {
+    "fixture": "feed-array.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Paylocity Job Board (a1b2c3d4-0000-4000-8000-00000000feed)",
+      "markdown": "# Paylocity Job Board (a1b2c3d4-0000-4000-8000-00000000feed)\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Senior Platform Engineer](https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001) | Nashville, TN | 2026-11-20 |\n| [Payroll Specialist](https://recruiting.paylocity.com/Recruiting/Jobs/Details/2002) | Remote | 2026-11-18 |\n| [Warehouse Lead \\\\| Night \\[Shift\\]](https://recruiting.paylocity.com/Recruiting/Jobs/Details/abc-2003) | Columbus, OH | 2026-11-17 |\n| [Dot Segment Id](https://recruiting.paylocity.com/Recruiting/Jobs/Details/..%2F2004) | Austin, TX | - |\n| Unsafe Link Role | - | 2026-11-10 |\n| Customer Success Manager | Denver, CO | - |",
+      "links": [
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2002",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/abc-2003",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/..%2F2004"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001",
+          "compensation": "$150,000 - $180,000",
+          "department": "Engineering",
+          "description": "Build reliable systems.",
+          "id": "2001",
+          "location": "Nashville, TN",
+          "locations": [
+            "Nashville, TN"
+          ],
+          "postedAt": "2026-11-20",
+          "source": "paylocity",
+          "title": "Senior Platform Engineer",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001"
+        },
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2002",
+          "department": "Finance",
+          "id": "2002",
+          "location": "Remote",
+          "locations": [
+            "Remote"
+          ],
+          "postedAt": "2026-11-18",
+          "source": "paylocity",
+          "title": "Payroll Specialist",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2002"
+        },
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/abc-2003",
+          "compensation": "$24/hr",
+          "description": "Lead the night team.",
+          "id": "abc-2003",
+          "location": "Columbus, OH",
+          "locations": [
+            "Columbus, OH"
+          ],
+          "postedAt": "2026-11-17",
+          "source": "paylocity",
+          "title": "Warehouse Lead | Night [Shift]",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/abc-2003"
+        },
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/..%2F2004",
+          "id": "../2004",
+          "location": "Austin, TX",
+          "locations": [
+            "Austin, TX"
+          ],
+          "source": "paylocity",
+          "title": "Dot Segment Id",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/..%2F2004"
+        },
+        {
+          "id": "2006",
+          "postedAt": "2026-11-10",
+          "source": "paylocity",
+          "title": "Unsafe Link Role"
+        },
+        {
+          "id": "2007",
+          "location": "Denver, CO",
+          "locations": [
+            "Denver, CO"
+          ],
+          "source": "paylocity",
+          "title": "Customer Success Manager"
+        }
+      ],
+      "total": 8,
+      "returned": 6,
+      "truncated": true
+    },
+    "damaged": "e6d0114d6ff72d24"
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "negative:empty-jobs",
+    "ok": false
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "negative:untitled-jobs",
+    "ok": false
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "negative:not-json",
+    "ok": false
+  },
+  {
+    "fixture": "ukg-state-long-links.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Health Careers",
+      "markdown": "# Example Health Careers\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Registered Nurse, Intensive Care \\| Night Shift](https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001) | Austin, TX | 2026-11-20 |\n| [Clerk](https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/) | Dallas, TX | 2026-11-21 |",
+      "links": [
+        "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001",
+        "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001",
+          "compensation": "$45.00 - $60.00 per hour",
+          "id": "7f1a2b3c-0000-4a4a-9b9b-000000000001",
+          "location": "Austin, TX",
+          "locations": [
+            "Austin, TX"
+          ],
+          "postedAt": "2026-11-20",
+          "source": "ukg",
+          "title": "Registered Nurse, Intensive Care | Night Shift",
+          "url": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001"
+        },
+        {
+          "applyUrl": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/",
+          "id": "2",
+          "location": "Dallas, TX",
+          "locations": [
+            "Dallas, TX"
+          ],
+          "postedAt": "2026-11-21",
+          "source": "ukg",
+          "title": "Clerk",
+          "url": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "71a355079a775b50"
+  },
+  {
+    "fixture": "ukg-state-long-links.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "ukg-state-long-links.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "ukg-state-long-links.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

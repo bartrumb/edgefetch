@@ -3,43 +3,12 @@ package extract
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
 )
 
 const (
 	wave3MediaMaxJSONBytes = maxSiteJSONBytes
 	wave3MediaMaxTextBytes = 4 * 1024 * 1024
 )
-
-var wave3MediaJSONErrOpts = waveJSONErrorOpts{
-	AllowNumericSuccessZero: true,
-	CheckStatusCodeSmallSet: true,
-	CustomCheck: func(obj map[string]any) bool {
-		for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
-			if v, ok := obj[k]; ok && v != nil {
-				if f, okF := jsonValueToFloat(v); okF && f != 0 {
-					return true
-				}
-			}
-		}
-		if len(obj) <= 5 {
-			for _, mk := range []string{"message", "status_message", "detail", "description"} {
-				if msg := SanitizeSchemaPlainField(waveCommonCleanText(jsonScalarToString(obj[mk])), 240); msg != "" {
-					lm := strings.ToLower(msg)
-					for _, sub := range []string{
-						"not found", "unauthorized", "invalid api key",
-						"authorization header", "must authenticate", "forbidden", "does not exist",
-					} {
-						if strings.Contains(lm, sub) {
-							return true
-						}
-					}
-				}
-			}
-		}
-		return false
-	},
-}
 
 // registerBuiltinHTMLModesWave3MediaLyrics registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3MediaLyrics() {

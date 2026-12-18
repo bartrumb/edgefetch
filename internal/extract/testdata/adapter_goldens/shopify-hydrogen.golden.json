@@ -1,0 +1,210 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hydrogen Demo Store",
+      "description": "Official Shopify Hydrogen storefront.",
+      "markdown": "# Hydrogen Demo Store\n\n- **Store**: Hydrogen Demo Store\n- **Framework**: Shopify Hydrogen (Remix SSR)\n- **Domain**: https://hydrogen.shop\n\nOfficial Shopify Hydrogen storefront.\n\n## Products\n\n| Product | Vendor | Price |\n| --- | --- | --- |\n| [The Hydrogen Snowboard](https://hydrogen.shop/products/hydrogen-snowboard) | Snowdevil | USD 699.95 |\n\n## Collections\n- [Snowboards](https://hydrogen.shop/collections/snowboards)",
+      "links": [
+        "https://hydrogen.shop/products/hydrogen-snowboard",
+        "https://hydrogen.shop/collections/snowboards",
+        "https://hydrogen.shop"
+      ],
+      "records": [
+        {
+          "handle": "hydrogen-snowboard",
+          "price": "USD 699.95",
+          "title": "The Hydrogen Snowboard",
+          "type": "product",
+          "url": "https://hydrogen.shop/products/hydrogen-snowboard",
+          "vendor": "Snowdevil"
+        },
+        {
+          "handle": "snowboards",
+          "title": "Snowboards",
+          "type": "collection",
+          "url": "https://hydrogen.shop/collections/snowboards"
+        }
+      ]
+    },
+    "damaged": "6319fb85c124fb26"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-and-lists.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lamp A page",
+      "description": "Lamps \\# more",
+      "markdown": "# Lamp A page\n\n- **Store**: Lumo \u0026 Co\n- **Framework**: Shopify Hydrogen (Remix SSR)\n- **Domain**: https://lumo.example.com\n\nLamps \\# more\n\n## Products\n\n| Product | Vendor | Price |\n| --- | --- | --- |\n| [Lamp \\[A\\]](https://lumo.example.com/products/lamp-a) | Lumo \\| Co | EUR 1250.50 |\n| Lamp C | - | EUR 7.00 |\n| [Lamp B](https://lumo.example.com/products/lamp-b) | - | EUR 5.00 |\n| [Lamp F](https://lumo.example.com/products/lamp-f) | - | USD 9.00 |\n| [Lamp D](https://lumo.example.com/products/lamp-d) | - | EUR 8.00 |\n| [Lamp E](https://lumo.example.com/products/lamp-e) | - | - |\n\n## Collections\n- [All](https://lumo.example.com/collections/all)\n- [Sale](https://lumo.example.com/collections/sale)\n- [New](https://lumo.example.com/collections/new)\n- [Desk lamps](https://lumo.example.com/collections/desk-lamps)\n- Loose",
+      "links": [
+        "https://lumo.example.com/products/lamp-a",
+        "https://lumo.example.com/products/lamp-b",
+        "https://lumo.example.com/products/lamp-f",
+        "https://lumo.example.com/products/lamp-d",
+        "https://lumo.example.com/products/lamp-e",
+        "https://lumo.example.com/collections/all",
+        "https://lumo.example.com/collections/sale",
+        "https://lumo.example.com/collections/new",
+        "https://lumo.example.com/collections/desk-lamps",
+        "https://lumo.example.com"
+      ],
+      "records": [
+        {
+          "handle": "lamp-a",
+          "price": "EUR 1250.50",
+          "title": "Lamp \\[A\\]",
+          "type": "product",
+          "url": "https://lumo.example.com/products/lamp-a",
+          "vendor": "Lumo | Co"
+        },
+        {
+          "price": "EUR 7.00",
+          "title": "Lamp C",
+          "type": "product"
+        },
+        {
+          "handle": "lamp-b",
+          "price": "EUR 5.00",
+          "title": "Lamp B",
+          "type": "product",
+          "url": "https://lumo.example.com/products/lamp-b"
+        },
+        {
+          "handle": "lamp-f",
+          "price": "USD 9.00",
+          "title": "Lamp F",
+          "type": "product",
+          "url": "https://lumo.example.com/products/lamp-f"
+        },
+        {
+          "handle": "lamp-d",
+          "price": "EUR 8.00",
+          "title": "Lamp D",
+          "type": "product",
+          "url": "https://lumo.example.com/products/lamp-d"
+        },
+        {
+          "handle": "lamp-e",
+          "title": "Lamp E",
+          "type": "product",
+          "url": "https://lumo.example.com/products/lamp-e"
+        },
+        {
+          "handle": "all",
+          "title": "All",
+          "type": "collection",
+          "url": "https://lumo.example.com/collections/all"
+        },
+        {
+          "handle": "sale",
+          "title": "Sale",
+          "type": "collection",
+          "url": "https://lumo.example.com/collections/sale"
+        },
+        {
+          "handle": "new",
+          "title": "New",
+          "type": "collection",
+          "url": "https://lumo.example.com/collections/new"
+        },
+        {
+          "handle": "desk-lamps",
+          "title": "Desk lamps",
+          "type": "collection",
+          "url": "https://lumo.example.com/collections/desk-lamps"
+        },
+        {
+          "title": "Loose",
+          "type": "collection"
+        }
+      ]
+    },
+    "damaged": "39c698fc6c6dcc79"
+  },
+  {
+    "fixture": "product-and-lists.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-and-lists.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-and-lists.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-and-lists.json",
+    "case": "negative:other-remix-app",
+    "ok": false
+  },
+  {
+    "fixture": "product-and-lists.json",
+    "case": "negative:no-store-data",
+    "ok": false
+  },
+  {
+    "fixture": "product-and-lists.json",
+    "case": "negative:no-loader-data",
+    "ok": false
+  },
+  {
+    "fixture": "shop-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo \u0026 Co",
+      "description": "Lamps \\# more",
+      "markdown": "# Lumo \u0026 Co\n\n- **Store**: Lumo \u0026 Co\n- **Framework**: Shopify Hydrogen (Remix SSR)\n\nLamps \\# more",
+      "records": [
+        {
+          "framework": "shopify-hydrogen",
+          "name": "Lumo \u0026 Co",
+          "type": "shop"
+        }
+      ]
+    },
+    "damaged": "c3c80d33eaaab20e"
+  },
+  {
+    "fixture": "shop-only.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "shop-only.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "shop-only.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

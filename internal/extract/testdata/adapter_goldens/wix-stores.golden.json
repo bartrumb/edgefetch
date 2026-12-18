@@ -1,0 +1,435 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bon Appetit Linen Napkin - Lin Bleu",
+      "description": "Stonewashed French linen napkin embroidered in Lin Bleu.",
+      "markdown": "# Bon Appetit Linen Napkin - Lin Bleu\n\n- **SKU**: `VM-LN-01`\n- **Price**: USD 12.00\n- **Compare At**: USD 24.00\n- **Availability**: Out of Stock\n\n## Description\n\nStonewashed French linen napkin embroidered in Lin Bleu.",
+      "links": [
+        "https://static.wixstatic.com/media/vm_napkin.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Stonewashed French linen napkin embroidered in Lin Bleu.",
+          "handle": "VM-LN-01",
+          "images": [
+            "https://static.wixstatic.com/media/vm_napkin.jpg"
+          ],
+          "options": [],
+          "origin": "https://www.vivietmargot.com",
+          "platform": "wix-stores",
+          "productId": "w101",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Bon Appetit Linen Napkin - Lin Bleu",
+          "updatedAt": null,
+          "url": "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": 24,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://static.wixstatic.com/media/vm_napkin.jpg",
+              "options": [],
+              "price": 12,
+              "sku": "VM-LN-01",
+              "title": "Bon Appetit Linen Napkin - Lin Bleu",
+              "variantId": "w101"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "8fafb1c6ec50c75d"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-dearer-sale-price.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2026",
+      "author": "Vivi",
+      "markdown": "# 2026\n\n- **Brand**: Vivi\n- **SKU**: `77`\n- **Price**: EUR 6.00\n- **Availability**: In Stock",
+      "records": [
+        {
+          "handle": "77",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "wix-stores",
+          "productId": "7",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "2026",
+          "updatedAt": null,
+          "url": "https://shop.example.com/p/cup",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 6,
+              "sku": "77",
+              "title": "2026",
+              "variantId": "7"
+            }
+          ],
+          "vendor": "Vivi"
+        }
+      ]
+    },
+    "damaged": "6a9128261f34ae2d"
+  },
+  {
+    "fixture": "product-dearer-sale-price.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-dearer-sale-price.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-dearer-sale-price.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-options-page-state.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Linen | Napkin",
+      "description": "Stonewashed \\*\\*linen\\*\\*.",
+      "author": "Vivi",
+      "markdown": "# Linen | Napkin\n\n- **Brand**: Vivi\n- **SKU**: `VM_LN_01`\n- **GTIN**: `4006381333931`\n- **Price**: USD 12.00\n- **Compare At**: USD 24.00\n- **Availability**: Out of Stock\n\n## Description\n\nStonewashed **linen**.\n\n## Variants\n\n| Variant | SKU | Price | Availability | Compare At |\n| --- | --- | --- | --- | --- |\n| Blue \\# / L / 3 / true | `VM_1` | USD 11.50 | In Stock | USD 23.00 |\n| Linen \\| Napkin | `VM_LN_01` | USD 12.00 | Out of Stock | USD 24.00 |\n| Linen \\| Napkin | `3` | USD 12.00 | Out of Stock | USD 24.00 |\n| Linen \\| Napkin | `VM_LN_01` | USD 12.00 | Out of Stock | USD 24.00 |",
+      "links": [
+        "https://static.wixstatic.com/media/a%20b.jpg",
+        "https://static.wixstatic.com/media/b.jpg",
+        "https://cdn.example.com/ld.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Stonewashed \\*\\*linen\\*\\*.",
+          "handle": "VM_LN_01",
+          "images": [
+            "https://static.wixstatic.com/media/a%20b.jpg",
+            "https://static.wixstatic.com/media/b.jpg"
+          ],
+          "options": [
+            {
+              "name": "Colour \\#",
+              "values": [
+                "blue \\#",
+                "Red \u0026 co"
+              ]
+            }
+          ],
+          "origin": "https://shop.example.com",
+          "platform": "wix-stores",
+          "productId": "w101",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Linen | Napkin",
+          "updatedAt": null,
+          "url": "https://shop.example.com/product-page/linen-napkin",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": 23,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://static.wixstatic.com/media/a%20b.jpg",
+              "inventoryQuantity": 4,
+              "options": [],
+              "price": 11.5,
+              "sku": "VM_1",
+              "title": "Blue \\# / L / 3 / true",
+              "variantId": "i1"
+            },
+            {
+              "available": false,
+              "compareAt": 24,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12,
+              "sku": "VM_LN_01",
+              "title": "Linen | Napkin",
+              "variantId": "2"
+            },
+            {
+              "available": false,
+              "compareAt": 24,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12,
+              "sku": "3",
+              "title": "Linen | Napkin",
+              "variantId": "3"
+            },
+            {
+              "available": false,
+              "compareAt": 24,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12,
+              "sku": "VM_LN_01",
+              "title": "Linen | Napkin",
+              "variantId": "VM_LN_01"
+            }
+          ],
+          "vendor": "Vivi"
+        }
+      ]
+    },
+    "damaged": "64b0339e35fe07c6"
+  },
+  {
+    "fixture": "product-options-page-state.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-options-page-state.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-options-page-state.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-options-page-state.json",
+    "case": "negative:app-without-product",
+    "ok": false
+  },
+  {
+    "fixture": "product-options-page-state.json",
+    "case": "negative:wix-blog",
+    "ok": false
+  },
+  {
+    "fixture": "product-options-page-state.json",
+    "case": "negative:other-site",
+    "ok": false
+  },
+  {
+    "fixture": "product-plain-page-state.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Canvas \\# Pack",
+      "description": "Plain \\# text",
+      "markdown": "# Canvas \\# Pack\n\n- **Price**: 49.99\n\n## Description\n\nPlain \\# text",
+      "records": [
+        {
+          "descriptionText": "Plain \\# text",
+          "handle": "w2",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "wix-stores",
+          "productId": "w2",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Canvas \\# Pack",
+          "updatedAt": null,
+          "url": "https://shop.example.com/p/pack",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 49.99,
+              "sku": null,
+              "title": "Canvas \\# Pack",
+              "variantId": "w2"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "7ad66b8c00917230"
+  },
+  {
+    "fixture": "product-plain-page-state.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-plain-page-state.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-plain-page-state.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-stores-app-schema.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Napkin",
+      "markdown": "# Napkin\n\n- **SKU**: `N_1`\n- **Price**: EUR 5.00",
+      "records": [
+        {
+          "handle": "N_1",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "wix-stores",
+          "productId": "N_1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Napkin",
+          "updatedAt": null,
+          "url": "https://shop.example.com/napkin",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 5,
+              "sku": "N_1",
+              "title": "Napkin",
+              "variantId": "N_1"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "c1559a1a4504b383"
+  },
+  {
+    "fixture": "product-stores-app-schema.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-stores-app-schema.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-stores-app-schema.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-stores-app-schema.json",
+    "case": "negative:wix-blog-schema",
+    "ok": false
+  },
+  {
+    "fixture": "product-stores-app-schema.json",
+    "case": "negative:warmup-without-app",
+    "ok": false
+  },
+  {
+    "fixture": "product-viewer-model-schema.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Napkin",
+      "markdown": "# Napkin\n\n- **SKU**: `N_1`\n- **Price**: EUR 5.00",
+      "records": [
+        {
+          "handle": "N_1",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "wix-stores",
+          "productId": "N_1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Napkin",
+          "updatedAt": null,
+          "url": "https://shop.example.com/product-page/linen-napkin",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 5,
+              "sku": "N_1",
+              "title": "Napkin",
+              "variantId": "N_1"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "f84ebe27d025095c"
+  },
+  {
+    "fixture": "product-viewer-model-schema.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-viewer-model-schema.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-viewer-model-schema.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

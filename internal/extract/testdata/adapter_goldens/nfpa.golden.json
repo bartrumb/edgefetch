@@ -1,0 +1,32 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NFPA 70 (NEC) Code Development and Revision Cycle Page",
+      "markdown": "# NFPA 70 (NEC) Code Development and Revision Cycle Page\n\nDuring its revision cycle, the National Electrical Code (NEC) is updated to reflect advancements in electrical design, installation, and safety practices."
+    },
+    "damaged": "ba4785bca6e441de"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-nextjs-shell",
+    "ok": false
+  }
+]

@@ -40,12 +40,6 @@ func RegisterWave3ScholarlyHTMLModes() {
 	registerDSLV2DispatchHTMLModes(wave3ScholarlyDSLV2HTMLModes)
 }
 
-// IsWave3ScholarlyHTMLMode reports whether mode is one of the Category L HTML extractors.
-func IsWave3ScholarlyHTMLMode(mode string) bool {
-	_, ok := wave3ScholarlyDSLV2HTMLModes[mode]
-	return ok
-}
-
 // IsWave3ScholarlyJSONMode reports whether mode is one of the Category L JSON formatters (#301-#313).
 func IsWave3ScholarlyJSONMode(mode string) bool {
 	switch mode {

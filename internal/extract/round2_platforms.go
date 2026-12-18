@@ -82,19 +82,3 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 }
 
 // ── Shared helpers ──────────────────────────────────────────────────────────────────────────────
-
-func round2IsGenericError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if _, ok := obj["errors"]; ok {
-		return true
-	}
-	if code, ok := obj["error_code"]; ok && code != nil {
-		return true
-	}
-	if msg, ok := obj["message"].(string); ok && len(obj) <= 3 && msg != "" {
-		return true
-	}
-	return false
-}

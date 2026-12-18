@@ -1,0 +1,71 @@
+[
+  {
+    "fixture": "benno-model-tables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BOOST",
+      "description": "Benno Boost utility e-bike.",
+      "markdown": "# BOOST\n\n- **E-Bike Class**: Class 1\n- **Battery**: 400 Wh\n- **Motor**: Bosch Performance Speed 250W (85 Nm)\n\n## Full Specifications\n\n### BOOST EVO5 – FULL SPECIFICATIONS\n\n| Spec | Detail |\n| --- | --- |\n| Motor Line | PERFORMANCE SPEED (USA/NZ/CH Only) / PERFORMANCE CX / PERFORMANCE SPORT (USA/NZ Only) / PERFORMANCE |\n| Motor | Bosch Performance Speed 250W, 85Nm, GEN 4 / Bosch Performance CX 250W, 85Nm, GEN 4 / Bosch Performance Sport 250W, 65Nm, GEN 3 / Bosch Performance 250W, 65Nm, GEN 3 |\n| Assisted Speed | USA 28mph, NZ/CH 45km/h / USA/CAN 20mph, EU 25km/h / USA 28mph, NZ 45km/h / USA/CAN 20mph, EU 25km/h |\n| Range Single Battery | Single Battery: 25-75mi (40-120km) / Single Battery: 30-80mi (50-130km) / 400Wh Battery: 25-70mi (40-110km) / 400Wh Battery: 25-75mi (40-120km) |\n| Range Dual Battery | Dual Battery: 50-150mi (80-240km) / Dual Battery: 60-160mi (100-260km) / 500Wh Battery: 30-80mi (50-130km) / 500Wh Battery: 30-85mi (50-135km) |\n| Battery | Bosch Powerpack 500Wh Lithium-Ion, DualBattery Compatible (Not Included) / Bosch Powerpack 500Wh Lithium-Ion, DualBattery Compatible (Not Included) / Bosch Powerpack 400Wh/500Wh L… |\n| Charger | Bosch Compact 4A / Bosch Compact 4A / Bosch Compact 2A (400Wh Battery), 4A (500Wh Battery) / Bosch Compact 2A (400Wh Battery), 4A (500Wh Battery) |\n| Charging Time | 4.5h / 4.5h / 2A (400Wh) 6.5h, 4A (500Wh) 4.5h / 2A (400Wh) 6.5h, 4A (500Wh) 4.5h |\n| Controller | Bosch Purion Display |\n| Headlight | Herrmans MR 8 E |\n| Tail Light | Herrmans H-TRACE E |\n| Frame | 6061 Aluminum Alloy with Front Tray Mounts |\n| Fork | Oversized 6061 Aluminum Alloy, 15mm Thru Axle |\n| Seat Collar | Aluminum, Q/R, 34.9mm |\n\n### BOOST EVO5.1 – FULL SPECIFICATIONS\n\n| Spec | Detail |\n| --- | --- |\n| Motor Line | PERFORMANCE |\n| Motor | Bosch Performance 250W, 65Nm, GEN 3 |\n| Assisted Speed | EU 25km/h |\n| Range Single Battery | 500Wh Battery: 25-75mi (40-120km) |\n| Battery | Bosch Powerpack 500Wh Lithium-Ion |\n| Charger | Bosch Compact 4A |\n| Charging Time | 4A (500Wh) 4.5h |\n| Controller | Bosch Purion Display |\n| Headlight | Herrmans MR 8 E |\n| Tail Light | Herrmans H-TRACE E |\n| Frame | 6061 Aluminum Alloy with Front Tray Mounts |\n| Fork | Oversized 6061 Aluminum Alloy, 15mm Thru Axle |\n| Seat Collar | Aluminum, Q/R, 34.9mm |\n\n### BOOST EVO6 – FULL SPECIFICATIONS\n\n| Spec | Detail |\n| --- | --- |\n| Motor Line | PERFORMANCE CX / PERFORMANCE |\n| Motor | Bosch Performance CX Smart System 250W, 85Nm / Bosch Performance Smart System 250W, 75Nm |\n| Assisted Speed | EU 25km/h / EU 25km/h |\n| Range Single Battery | 545Wh Battery: 30-83mi (50-135km) / 545Wh Battery: 25-94mi (40-150km) |\n| Range Dual Battery | 2x 545Wh Battery (1090Wh): 60-168mi (100-270km) / 2x 545Wh Battery (1090Wh): 50-170mi (80-300km) |\n| Battery | Bosch Powerpack 545Wh Lithium-Ion, DualBattery Compatible (Not Included) / Bosch Powerpack 545Wh Lithium-Ion, DualBattery Compatible (Not Included) |\n| Charger | Bosch Compact 4A / Bosch Compact 4A |\n| Charging Time | 4.5h / 4.5h |\n| Controller | Bosch LED Remote |\n| Headlight | Herrmans MR 8 E |\n| Tail Light | Herrmans H-TRACE E |\n| Frame | 6061 Aluminum Alloy with Front Tray Mounts |\n| Fork | Oversized 6061 Aluminum Alloy, 15mm Thru Axle |\n| Seat Collar | Aluminum, Q/R, 34.9mm |\n\n### BOOST EVO6.1 – FULL SPECIFICATIONS\n\n| Spec | Detail |\n| --- | --- |\n| Motor Line | PERFORMANCE CX |\n| Motor | Bosch Performance CX Smart System 250W, 85Nm |\n| Assisted Speed | EU 25km/h |\n| Range Single Battery | 545Wh Battery: 30-83mi (50-135km) |\n| Range Dual Battery | 2x 545Wh Battery (1090Wh): 60-168mi (100-270km) |\n| Battery | Bosch Powerpack 545Wh Lithium-Ion, DualBattery Compatible (Not Included) |\n| Charger | Bosch Compact 4A |\n| Charging Time | 4.5h |\n| Controller | Bosch LED Remote |\n| Headlight | Herrmans MR 8 E |\n| Tail Light | Herrmans H-TRACE E |\n| Frame | 6061 Aluminum Alloy with Front Tray Mounts |\n| Fork | Oversized 6061 Aluminum Alloy, 15mm Thru Axle |\n| Seat Collar | Aluminum, Q/R, 34.9mm |\n\n### BOOST BELT EVO7 – FULL SPECIFICATIONS\n\n| Spec | Detail |\n| --- | --- |\n| Motor Line | PERFORMANCE CX / PERFORMANCE PX |\n| Motor | Bosch Performance CX Smart System Gen5 / BDU38 600W, 85Nm (Upgradable to 750W / 120Nm) / Bosch Performance PX Smart System Gen5 / BDU34 600W, 85Nm (Upgradable to 700W / 90Nm) |\n| Assisted Speed | EU 25km/h / CAN 32km/h, EU 25km/h |\n| Range Single Battery | 545Wh Battery: 30-95mi (50-153km) / 545Wh Battery: 30-100mi (50-161km) |\n| Range Dual Battery | 2x 545Wh Battery (1090Wh): 60-194mi (100-312km) / 2x 545Wh Battery (1090Wh): 60-200mi (100-321km) |\n| Battery | Bosch Powerpack 545Wh Lithium-Ion (DualBattery Compatible) / Bosch Powerpack 545Wh Lithium-Ion (DualBattery Compatible) |\n| Charger | Bosch Standard 4A / Bosch Standard 4A |\n| Charging Time | 4.9h / 4.9h |\n| Controller | Bosch LED Remote |\n| Headlight | Herrmans MR8 |\n| Tail Light | Herrmans H-Trace |\n| Frame | 6061 Aluminum Alloy Belt Drive with Front Tray Mounts |\n| Fork | Oversized 6061 Aluminum Alloy, 15mm Thru-Axle |\n| Seat Collar | Aluminum, Q/R, 34.9mm |\n\n## Overview\n\nBenno Boost utility e-bike.\n\nThe Boost is a compact Class 1 cargo e-bike from Benno.\n\n## Page Text\n\n# BOOST\n\n- MIK HD Rear Rack (click-system ready)\n\n| Frame | Choose an option Regular |\n| --- | --- |\n| Motor | Choose an option Performance CX |\n\n### BOOST EVO5 – FULL SPECIFICATIONS\n\n| | **PERFORMANCE SPEED / (USA/NZ/CH Only)** | **PERFORMANCE CX** | **PERFORMANCE SPORT / (USA/NZ Only)** | **PERFORMANCE** |\n| --- | --- | --- | --- | --- |\n| **Motor** | Bosch Performance Speed 250W, 85Nm, GEN 4 | Bosch Performance CX 250W, 85Nm, GEN 4 | Bosch Performance Sport 250W, 65Nm, GEN 3 | Bosch Performance 250W, 65Nm, GEN 3 |\n| **Assisted Speed** | USA 28mph, NZ/CH 45km/h | USA/CAN 20mph, EU 25km/h | USA 28mph, NZ 45km/h | USA/CAN 20mph, EU 25km/h |\n| **Range Single Battery** | Single Battery: 25-75mi (40-120km) | Single Battery: 30-80mi (50-130km) | 400Wh Battery: 25-70mi (40-110km) | 400Wh Battery: 25-75mi (40-120km) |\n| **Range Dual Battery** | Dual Battery: 50-150mi (80-240km) | Dual Battery: 60-160mi (100-260km) | 500Wh Battery: 30-80mi (50-130km) | 500Wh Battery: 30-85mi (50-135km) |\n| **Battery** | Bosch Powerpack 500Wh Lithium-Ion, DualBattery Compatible (Not Included) | Bosch Powerpack 500Wh Lithium-Ion, DualBattery Compatible (Not Included) | Bosch Powerpack 400Wh/500Wh Lithium-Ion | Bosch Powerpack 400Wh/500Wh Lithium-Ion |\n| **Charger** | Bosch Compact 4A | Bosch Compact 4A | Bosch Compact 2A (400Wh Battery), 4A (500Wh Battery) | Bosch Compact 2A (400Wh Battery), 4A (500Wh Battery) |\n| **Charging Time** | 4.5h | 4.5h | 2A (400Wh) 6.5h, 4A (500Wh) 4.5h | 2A (400Wh) 6.5h, 4A (500Wh) 4.5h |\n| **Controller** | Bosch Purion Display | | | |\n| **Headlight** | Herrmans MR 8 E | | | |\n| **Tail Light** | Herrmans H-TRACE E | | | |\n| | **FRAMESET** | | | |\n| **Frame** | 6061 Aluminum Alloy with Front Tray Mounts | | | |\n| **Fork** | Oversized 6061 Aluminum Alloy, 15mm Thru Axle | | | |\n| **Seat Collar** | Aluminum, Q/R, 34.9mm | | | |\n\n### BOOST EVO5.1 – FULL SPECIFICATIONS\n\n| | **PERFORMANCE** |\n| --- | --- |\n| **Motor** | Bosch Performance 250W, 65Nm, GEN 3 |\n| **Assisted Speed** | EU 25km/h |\n| **Range Single Battery** | 500Wh Battery: 25-75mi (40-120km) |\n| **Range Dual Battery** | |\n| **Battery** | Bosch Powerpack 500Wh Lithium-Ion |\n| **Charger** | Bosch Compact 4A |\n| **Charging Time** | 4A (500Wh) 4.5h |\n| **Controller** | Bosch Purion Display |\n| **Headlight** | Herrmans MR 8 E |\n| **Tail Light** | Herrmans H-TRACE E |\n| | **FRAMESET** |\n| **Frame** | 6061 Aluminum Alloy with Front Tray Mounts |\n| **Fork** | Oversized 6061 Aluminum Alloy, 15mm Thru Axle |\n| **Seat Collar** | Aluminum, Q/R, 34.9mm |\n\n### BOOST EVO6 – FULL SPECIFICATIONS\n\n| | **PERFORMANCE CX** | **PERFORMANCE** |\n| --- | --- | --- |\n| **Motor** | Bosch Performance CX Smart System 250W, 85Nm | Bosch Performance Smart System 250W, 75Nm |\n| **Assisted Speed** | EU 25km/h | EU 25km/h |\n| **Range Single Battery** | 545Wh Battery: 30-83mi (50-135km) | 545Wh Battery: 25-94mi (40-150km) |\n| **Range Dual Battery** | 2x 545Wh Battery (1090Wh): 60-168mi (100-270km) | 2x 545Wh Battery (1090Wh): 50-170mi (80-300km) |\n| **Battery** | Bosch Powerpack 545Wh Lithium-Ion, DualBattery Compatible (Not Included) | Bosch Powerpack 545Wh Lithium-Ion, DualBattery Compatible (Not Included) |\n| **Charger** | Bosch Compact 4A | Bosch Compact 4A |\n| **Charging Time** | 4.5h | 4.5h |\n| **Controller** | Bosch LED Remote | |\n| **Headlight** | Herrmans MR 8 E | |\n| **Tail Light** | Herrmans H-TRACE E | |\n| | **FRAMESET** | |\n| **Frame** | 6061 Aluminum Alloy with Front Tray Mounts | |\n| **Fork** | Oversized 6061 Aluminum Alloy, 15mm Thru Axle | |\n| **Seat Collar** | Aluminum, Q/R, 34.9mm | |\n\n### BOOST EVO6.1 – FULL SPECIFICATIONS\n\n| | **PERFORMANCE CX** |\n| --- | --- |\n| **Motor** | Bosch Performance CX Smart System 250W, 85Nm |\n| **Assisted Speed** | EU 25km/h |\n| **Range Single Battery** | 545Wh Battery: 30-83mi (50-135km) |\n| **Range Dual Battery** | 2x 545Wh Battery (1090Wh): 60-168mi (100-270km) |\n| **Battery** | Bosch Powerpack 545Wh Lithium-Ion, DualBattery Compatible (Not Included) |\n| **Charger** | Bosch Compact 4A |\n| **Charging Time** | 4.5h |\n| **Controller** | Bosch LED Remote |\n| **Headlight** | Herrmans MR 8 E |\n| **Tail Light** | Herrmans H-TRACE E |\n| | **FRAMESET** |\n| **Frame** | 6061 Aluminum Alloy with Front Tray Mounts |\n| **Fork** | Oversized 6061 Aluminum Alloy, 15mm Thru Axle |\n| **Seat Collar** | Aluminum, Q/R, 34.9mm |\n\n### BOOST BELT EVO7 – FULL SPECIFICATIONS\n\n| | PERFORMANCE CX | PERFORMANCE PX |\n| --- | --- | --- |\n| **Motor** | Bosch Performance CX Smart System Gen5 / BDU38 600W, 85Nm (Upgradable to 750W / 120Nm) | Bosch Performance PX Smart System Gen5 / BDU34 600W, 85Nm (Upgradable to 700W / 90Nm) |\n| **Assisted Speed** | EU 25km/h | CAN 32km/h, EU 25km/h |\n| **Range Single Battery** | 545Wh Battery: 30-95mi (50-153km) | 545Wh Battery: 30-100mi (50-161km) |\n| **Range Dual Battery** | 2x 545Wh Battery (1090Wh): 60-194mi (100-312km) | 2x 545Wh Battery (1090Wh): 60-200mi (100-321km) |\n| **Battery** | Bosch Powerpack 545Wh Lithium-Ion (DualBattery Compatible) | Bosch Powerpack 545Wh Lithium-Ion (DualBattery Compatible) |\n| **Charger** | Bosch Standard 4A | Bosch Standard 4A |\n| **Charging Time** | 4.9h | 4.9h |\n| **Controller** | Bosch LED Remote | |\n| **Headlight** | Herrmans MR8 | |\n| **Tail Light** | Herrmans H-Trace | |\n| | **FRAMESET** | |\n| **Frame** | 6061 Aluminum Alloy Belt Drive with Front Tray Mounts | |\n| **Fork** | Oversized 6061 Aluminum Alloy, 15mm Thru-Axle | |\n| **Seat Collar** | Aluminum, Q/R, 34.9mm | |\n\nThe Boost is a compact Class 1 cargo e-bike from Benno.",
+      "records": [
+        {
+          "batteryWh": "400 Wh",
+          "currency": "USD",
+          "ebikeClass": "Class 1",
+          "model": "BOOST",
+          "motor": "Bosch Performance Speed 250W",
+          "torque": "85 Nm"
+        }
+      ]
+    },
+    "damaged": "8a06544541885379"
+  },
+  {
+    "fixture": "benno-model-tables.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Gazelle Arroyo C8 HM Elite",
+      "description": "Class 1 step-through electric bike with Bosch Performance Line motor and 500 Wh battery.",
+      "markdown": "# Gazelle Arroyo C8 HM Elite\n\n- **Brand**: Gazelle\n- **E-Bike Class**: Class 1\n- **Battery**: 500 Wh\n- **Motor**: Bosch Performance Line motor and 500 Wh batter (65 Nm)\n- **Price**: USD 3999.00\n- **Availability**: InStock\n\n## E-Bike Specifications\n\n| Spec | Detail |\n| --- | --- |\n| Class | Class 1 (20 mph) |\n| Battery | 500 Wh Bosch PowerTube |\n| Motor | Bosch Performance Line 65 Nm |\n\n## Overview\n\nClass 1 step-through electric bike with Bosch Performance Line motor and 500 Wh battery.\n\nClass 1 e-bike (20 mph pedal assist), 500 Wh integrated battery, Bosch Performance Line 65 Nm motor.",
+      "records": [
+        {
+          "batteryWh": "500 Wh",
+          "brand": "Gazelle",
+          "currency": "USD",
+          "ebikeClass": "Class 1",
+          "model": "Gazelle Arroyo C8 HM Elite",
+          "motor": "Bosch Performance Line motor and 500 Wh batter",
+          "price": "3999.00",
+          "torque": "65 Nm"
+        }
+      ]
+    },
+    "damaged": "5f14284ab5da894b"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

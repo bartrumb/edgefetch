@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -721,13 +722,16 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 	}
 }
 
+// ukgPaylocityDoverModes are the boards that share the ukg-paylocity-dover adapter, in the order of its HTML routes.
+var ukgPaylocityDoverModes = []string{"ukg_pro_html", "paylocity_html", "dover_html"}
+
 // wave2cGenericHTMLModeRunner runs a DSL v2 batch 9 or 10 wave2c HTML mode through its family runner (the path a
 // `uses: legacy/<mode>` htmlRoute takes in declarative_html.go), or returns nil for other modes.
 func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
 	switch {
-	case mode == "ukg_pro_html", mode == "paylocity_html", mode == "dover_html":
+	case slices.Contains(ukgPaylocityDoverModes, mode):
 		return func(rawHTML, baseURL string, _ func() string, _ string) *DeclarativePostFetchResult {
-			return runExternalHTMLModeForTest(mode, rawHTML, baseURL)
+			return dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", slices.Index(ukgPaylocityDoverModes, mode), rawHTML, baseURL, nil, "")
 		}
 	case wave2cScienceDSLV2HTMLModes[mode] != "":
 		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {

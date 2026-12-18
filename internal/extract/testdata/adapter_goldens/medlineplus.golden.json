@@ -1,0 +1,219 @@
+[
+  {
+    "fixture": "connect-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Connect",
+      "description": "Type 2 diabetes is the most common form of diabetes.",
+      "markdown": "# MedlinePlus Connect\n\n## Topics\n\n| Title | Updated | Summary |\n| --- | --- | --- |\n| Diabetes Type 2 | 2024-03-15 | Type 2 diabetes is the most common form of diabetes. |\n| Diabetes Medicines | - | Diabetes medicines help keep your blood glucose in a healthy range. |",
+      "links": [
+        "https://medlineplus.gov/diabetestype2.html",
+        "https://medlineplus.gov/diabetesmedicines.html"
+      ],
+      "records": [
+        {
+          "source": "medlineplus",
+          "summary": "Type 2 diabetes is the most common form of diabetes.",
+          "title": "Diabetes Type 2",
+          "updated": "2024-03-15",
+          "url": "https://medlineplus.gov/diabetestype2.html"
+        },
+        {
+          "source": "medlineplus",
+          "summary": "Diabetes medicines help keep your blood glucose in a healthy range.",
+          "title": "Diabetes Medicines",
+          "url": "https://medlineplus.gov/diabetesmedicines.html"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "6a6bc1bba5dbd561"
+  },
+  {
+    "fixture": "connect-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "connect-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Connect: Drug Information",
+      "description": "Metformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class of drugs called biguanides. It helps to control the amount of glucose in your blood. It decreases the amount of glucose you absorb from your",
+      "markdown": "# MedlinePlus Connect: Drug Information\n\n## Topics\n\n| Title | Updated | Summary |\n| --- | --- | --- |\n| Metformin | 2023-11-02 | Metformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class |\n\n## Summary\n\nMetformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class of drugs called biguanides. It helps to control the amount of glucose in your blood. It decreases the amount of glucose you absorb from your food and the amount of glucose made by your liver.",
+      "links": [
+        "https://medlineplus.gov/druginfo/meds/a696005.html"
+      ],
+      "records": [
+        {
+          "source": "medlineplus",
+          "summary": "Metformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class of drugs called biguanides. It helps to control the amount of glucose in your blood. It decreases the amount of glucose you absorb from your",
+          "title": "Metformin",
+          "updated": "2023-11-02",
+          "url": "https://medlineplus.gov/druginfo/meds/a696005.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "a7b97e900f190cd1"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Search: diabetes",
+      "markdown": "# MedlinePlus Search: diabetes\n\n- **Results**: 1 returned of 295\n\n## Topics\n\n| Topic | Organization | Summary |\n| --- | --- | --- |\n| Diabetes | National Library of Medicine | Diabetes is a disease in which your blood glucose, or blood sugar, levels are too high. |",
+      "links": [
+        "https://medlineplus.gov/diabetes.html"
+      ],
+      "records": [
+        {
+          "organization": "National Library of Medicine",
+          "source": "medlineplus",
+          "summary": "Diabetes is a disease in which your blood glucose, or blood sugar, levels are too high.",
+          "title": "Diabetes",
+          "url": "https://medlineplus.gov/diabetes.html"
+        }
+      ],
+      "total": 295,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    },
+    "damaged": "e018eac35dc67a77"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-sorrypages",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-search-result",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Diabetes",
+      "description": "Diabetes is a disease in which your blood glucose, or blood sugar, levels are too high.",
+      "markdown": "# Diabetes\n\nDiabetes is a disease in which your blood glucose, or blood sugar, levels are too high.\n\nGlucose comes from the foods you eat. Insulin is a hormone that helps the glucose get into your cells to give them energy.\n\nOver time, having too much glucose in your blood can cause serious problems with your eyes, kidneys, and nerves.",
+      "links": [
+        "https://medlineplus.gov/diabetes.html"
+      ],
+      "records": [
+        {
+          "source": "medlineplus",
+          "title": "Diabetes",
+          "url": "https://medlineplus.gov/diabetes.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "c8e6b99144418862"
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-many-truncated.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Search: asthma [adult]",
+      "markdown": "# MedlinePlus Search: asthma \\[adult\\]\n\n- **Results**: 4 returned of 1200\n\n## Topics\n\n| Topic | Organization | Summary |\n| --- | --- | --- |\n| Asthma [Adults] | National Library of Medicine | Asthma is a chronic disease that affects your airways. Your airways are tubes that carry air in and out of your lungs. If you have asthma, t |\n| Asthma in Children | - | Asthma is the most common chronic childhood disease. |\n| Asthma \\| Duplicate URL | NIH | Short summary with spaces. |\n| Exercise-Induced Bronchoconstriction | - | - |",
+      "links": [
+        "https://medlineplus.gov/asthma.html",
+        "https://medlineplus.gov/asthmainchildren.html"
+      ],
+      "records": [
+        {
+          "organization": "National Library of Medicine",
+          "source": "medlineplus",
+          "summary": "Asthma is a chronic disease that affects your airways. Your airways are tubes that carry air in and out of your lungs. If you have asthma, the inside walls of your airways become sore and swollen \u0026 that makes them very sensitive.",
+          "title": "Asthma [Adults]",
+          "url": "https://medlineplus.gov/asthma.html"
+        },
+        {
+          "source": "medlineplus",
+          "summary": "Asthma is the most common chronic childhood disease.",
+          "title": "Asthma in Children",
+          "url": "https://medlineplus.gov/asthmainchildren.html"
+        },
+        {
+          "organization": "NIH",
+          "source": "medlineplus",
+          "summary": "Short summary with spaces.",
+          "title": "Asthma | Duplicate URL",
+          "url": "https://medlineplus.gov/asthma.html"
+        },
+        {
+          "source": "medlineplus",
+          "title": "Exercise-Induced Bronchoconstriction"
+        }
+      ],
+      "total": 1200,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    },
+    "damaged": "85cff439e2d6e152"
+  },
+  {
+    "fixture": "search-no-term.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Health Topics",
+      "markdown": "# MedlinePlus Health Topics\n\n- **Results**: 1 returned of 1\n\n## Topics\n\n| Topic | Organization | Summary |\n| --- | --- | --- |\n| Sleep Disorders | - | Sleep is a complex process. |",
+      "links": [
+        "https://medlineplus.gov/sleepdisorders.html"
+      ],
+      "records": [
+        {
+          "source": "medlineplus",
+          "summary": "Sleep is a complex process.",
+          "title": "Sleep Disorders",
+          "url": "https://medlineplus.gov/sleepdisorders.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "cb5c1a5c3a835611"
+  }
+]

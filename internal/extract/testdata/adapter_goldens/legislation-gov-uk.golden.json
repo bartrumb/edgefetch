@@ -1,0 +1,18 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Equality Act 2010",
+      "description": "Equality Act 2010, Section 4 is up to date with all changes known to be in force on or before 26 November 2026. There are changes that may be brought into force at a future date. Changes that have been made appear in the content and are referenced with annotations.",
+      "markdown": "# Equality Act 2010\n\n- **Location**: UK Public General Acts \u003e 2010 c. 15 \u003e Part 2 \u003e Chapter 1 \u003e Section 4\n- **Status**: Equality Act 2010, Section 4 is up to date with all changes known to be in force on or before 26 November 2026. There are changes that may be brought into force at a future date. Changes that have been made appear in the content and are referenced with annotations.\n- **Previous**: https://www.legislation.gov.uk/ukpga/2010/15/section/3\n- **Next**: https://www.legislation.gov.uk/ukpga/2010/15/section/5\n\n#### 4 The protected characteristics E+W+S\n\nThis section has no associated Explanatory Notes\n\nThe following characteristics are protected characteristics—\n\n- age;\n- disability;\n- gender reassignment;\n- marriage and civil partnership;\n- pregnancy and maternity;\n- race;\n- religion or belief;\n- sex;\n- sexual orientation.\n\n## Versions\n\n- Latest available (Revised)\n- [Original (As enacted)](https://www.legislation.gov.uk/ukpga/2010/15/section/4/enacted)\n\n## Changes not yet applied\n\n### Changes and effects yet to be applied to Section 4:\n\n- s. 78(3A) (3B) inserted by [2025 c. 36](https://www.legislation.gov.uk/id/ukpga/2025/36) [s. 34(2)](https://www.legislation.gov.uk/id/ukpga/2025/36/section/34/2)\n- s. 153(1A) (1B) inserted by [2025 c. 36](https://www.legislation.gov.uk/id/ukpga/2025/36) [s. 34(3)](https://www.legislation.gov.uk/id/ukpga/2025/36/section/34/3)\n- s. 154(3A) (3B) inserted by [2025 c. 36](https://www.legislation.gov.uk/id/ukpga/2025/36) [s. 34(4)](https://www.legislation.gov.uk/id/ukpga/2025/36/section/34/4)\n\n### Changes and effects yet to be applied to the whole Act associated Parts and Chapters:\n\nWhole provisions yet to be inserted into this Act (including any effects on those provisions):\n\n- s. 78(3A) (3B) inserted by [2025 c. 36](https://www.legislation.gov.uk/id/ukpga/2025/36) [s. 34(2)](https://www.legislation.gov.uk/id/ukpga/2025/36/section/34/2)\n- s. 153(1A) (1B) inserted by [2025 c. 36](https://www.legislation.gov.uk/id/ukpga/2025/36) [s. 34(3)](https://www.legislation.gov.uk/id/ukpga/2025/36/section/34/3)\n- s. 154(3A) (3B) inserted by [2025 c. 36](https://www.legislation.gov.uk/id/ukpga/2025/36) [s. 34(4)](https://www.legislation.gov.uk/id/ukpga/2025/36/section/34/4)\n\n## More resources\n\n- [Original: King's Printer Version](https://www.legislation.gov.uk/ukpga/2010/15/pdfs/ukpga_20100015_en.pdf)\n- [Correction Slip - 24/02/2011](https://www.legislation.gov.uk/ukpga/2010/15/pdfs/ukpgacs_20100015_en.pdf)\n\n[View more](https://www.legislation.gov.uk/ukpga/2010/15/resources)"
+    },
+    "damaged": "8b093d2777431781"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:not-found page (HTTP 400 \"Invalid Request\") fails open",
+    "ok": false
+  }
+]

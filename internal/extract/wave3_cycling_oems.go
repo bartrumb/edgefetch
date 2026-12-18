@@ -42,10 +42,6 @@ func IsWave3CyclingOEMsHTMLMode(mode string) bool {
 	return ok
 }
 
-func wave3CyclingDefaultExtractorID(mode string) string {
-	return wave3CyclingOEMsDSLV2HTMLModes[mode]
-}
-
 // Wave3CyclingOEMsRunHTML executes a Category O2 HTML extractor via its pure-data dslV2 htmlRoute.
 func Wave3CyclingOEMsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := wave3CyclingOEMsDSLV2HTMLModes[mode]

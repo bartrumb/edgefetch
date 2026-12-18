@@ -1,0 +1,45 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Himalayas Remote Jobs (1 of 119,942)",
+      "markdown": "# Himalayas Remote Jobs (1 of 119,942)\n\n| Role | Company | Region | Salary |\n| --- | --- | --- | --- |\n| [Resolution Specialist - Payroll (UK)](https://himalayas.app/companies/payfit/jobs/resolution-specialist) | PayFit | United Kingdom | GBP 40,000–50,000 |",
+      "links": [
+        "https://himalayas.app/companies/payfit/jobs/resolution-specialist"
+      ],
+      "records": [
+        {
+          "company": "PayFit",
+          "locations": "United Kingdom",
+          "salary": "GBP 40,000–50,000",
+          "source": "himalayas",
+          "title": "Resolution Specialist - Payroll (UK)",
+          "url": "https://himalayas.app/companies/payfit/jobs/resolution-specialist"
+        }
+      ]
+    },
+    "damaged": "660012114b53ba1c"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-object-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-html",
+    "ok": false
+  }
+]

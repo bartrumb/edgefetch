@@ -1,0 +1,32 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "States 2020 Apportionment - U.S. House of Representatives Seats",
+      "markdown": "# States 2020 Apportionment - U.S. House of Representatives Seats\n\n- **REST Endpoint**: `https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/2020_Census_State_Apportionment/FeatureServer/0`\n- **Geometry Type**: `esriGeometryPolygon`\n- **Spatial Reference (WKID)**: `EPSG:3857`\n- **Max Record Count / Query**: 2000\n- **Capabilities**: Query,Extract\n\n## Layer Fields (4)\n\n| Field | Alias | Type |\n| --- | --- | --- |\n| `OBJECTID` | OBJECTID | OID |\n| `NAME` | State Name | String |\n| `STUSPS` | State Abbreviation | String |\n| `Total_Pop_2020` | Total Population, 2020 | Integer |"
+    },
+    "damaged": "5cee6eff6edcd974"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:arcgis-token-required-499",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

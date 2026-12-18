@@ -1,0 +1,170 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "One Pot Cajun Chicken Pasta",
+      "description": "Cook a complete dinner in one pot with this Creamy Cajun Chicken Pasta, using mostly pantry-stable items. Perfect for busy weeknights!",
+      "author": "Beth Moncel",
+      "publishedTime": "2018-10-21T22:07:41+00:00",
+      "markdown": "# One Pot Cajun Chicken Pasta\n\n- **Author**: Beth Moncel\n- **Prep Time**: 10 min\n- **Cook Time**: 20 min\n- **Total Time**: 30 min\n- **Yield**: 4 / 4 servings\n- **Category**: Dinner, Main Course\n- **Cuisine**: American\n- **Rating**: 4.64 (509 ratings)\n- **Published**: 2018-10-21T22:07:41+00:00\n\nCook a complete dinner in one pot with this Creamy Cajun Chicken Pasta, using mostly pantry-stable items. Perfect for busy weeknights!\n\n## Ingredients\n\n- 2 tsp smoked paprika ($0.17)\n- 1 tsp dried oregano ($0.04)\n- 1 tsp dried thyme ($0.10)\n- ½ tsp garlic powder ($0.03)\n- ½ tsp onion powder ($0.03)\n- ¼ tsp cayenne pepper ($0.03)\n- ¼ tsp black pepper (coarse ground, $0.02)\n- ¼ tsp salt ($0.01)\n- 1 Tbsp olive oil ($0.18*)\n- 1 Tbsp butter ($0.09)\n- 1 lb. chicken breast (boneless \u0026 skinless, $2.57**)\n- 1 yellow onion (diced, $0.95)\n- ½ lb. penne pasta (uncooked, $0.68***)\n- 15 oz. can fire roasted diced tomatoes (with juices, $1.23)\n- 2 cups chicken broth ($0.75)\n- 2 oz. cream cheese ($0.39)\n- 3 green onions (sliced, $0.37****)\n\n## Instructions\n\n1. Gather and prep your ingredients. Dice the green onions and yellow onion. Cube the chicken breast into ½ to ¾ inch chunks.\n2. In a medium bowl, combine the chicken and the cajun seasoning mix.\n3. Mix it together until every piece of chicken is equally coated with all of the spices.\n4. Add the olive oil and butter to a large deep skillet. Heat the oil and butter over medium-high until the skillet is very hot and the butter is melted and foamy. Add the seasoned chicken to the skillet and cook for a couple minutes on each side, or just until the outside gets some color. The chicken does not need to be cooked through at this point.\n5. Add the diced yellow onion to the skillet and continue to sauté for about 3 minutes more, or just until the onion begins to soften.\n6. Allow the moisture from the onion to dissolve any browned bits from the bottom of the skillet.\n7. Next, add the pasta, fire roasted diced tomatoes (with the juices), and chicken broth to the skillet. Stir just until everything is evenly combined, then place a lid on top and allow the broth to come up to a rolling boil.\n8. Once boiling, remove the lid, turn the heat down to medium-low to medium and let the pasta actively simmer for about ten minutes, stirring every couple of minutes, until the pasta is tender and the liquid is thicker and saucy.\n9. Add the cream cheese to the skillet in chunks, then stir until it has melted into the sauce. Top the pasta with sliced green onions and serve.\n\n## Nutrition\n\n| Nutrient | Amount |\n| --- | --- |\n| servingSize | 1 serving |\n| calories | 498 kcal |\n| carbohydrate | 53 g |\n| protein | 35 g |\n| fat | 16 g |\n| sodium | 951 mg |\n| fiber | 4 g |",
+      "records": [
+        {
+          "author": "Beth Moncel",
+          "category": "Dinner, Main Course",
+          "cookTime": "20 min",
+          "cuisine": "American",
+          "datePublished": "2018-10-21T22:07:41+00:00",
+          "description": "Cook a complete dinner in one pot with this Creamy Cajun Chicken Pasta, using mostly pantry-stable items. Perfect for busy weeknights!",
+          "ingredients": [
+            "2 tsp smoked paprika ($0.17)",
+            "1 tsp dried oregano ($0.04)",
+            "1 tsp dried thyme ($0.10)",
+            "½ tsp garlic powder ($0.03)",
+            "½ tsp onion powder ($0.03)",
+            "¼ tsp cayenne pepper ($0.03)",
+            "¼ tsp black pepper (coarse ground, $0.02)",
+            "¼ tsp salt ($0.01)",
+            "1 Tbsp olive oil ($0.18*)",
+            "1 Tbsp butter ($0.09)",
+            "1 lb. chicken breast (boneless \u0026 skinless, $2.57**)",
+            "1 yellow onion (diced, $0.95)",
+            "½ lb. penne pasta (uncooked, $0.68***)",
+            "15 oz. can fire roasted diced tomatoes (with juices, $1.23)",
+            "2 cups chicken broth ($0.75)",
+            "2 oz. cream cheese ($0.39)",
+            "3 green onions (sliced, $0.37****)"
+          ],
+          "instructions": [
+            "Gather and prep your ingredients. Dice the green onions and yellow onion. Cube the chicken breast into ½ to ¾ inch chunks.",
+            "In a medium bowl, combine the chicken and the cajun seasoning mix.",
+            "Mix it together until every piece of chicken is equally coated with all of the spices.",
+            "Add the olive oil and butter to a large deep skillet. Heat the oil and butter over medium-high until the skillet is very hot and the butter is melted and foamy. Add the seasoned chicken to the skillet and cook for a couple minutes on each side, or just until the outside gets some color. The chicken does not need to be cooked through at this point.",
+            "Add the diced yellow onion to the skillet and continue to sauté for about 3 minutes more, or just until the onion begins to soften.",
+            "Allow the moisture from the onion to dissolve any browned bits from the bottom of the skillet.",
+            "Next, add the pasta, fire roasted diced tomatoes (with the juices), and chicken broth to the skillet. Stir just until everything is evenly combined, then place a lid on top and allow the broth to come up to a rolling boil.",
+            "Once boiling, remove the lid, turn the heat down to medium-low to medium and let the pasta actively simmer for about ten minutes, stirring every couple of minutes, until the pasta is tender and the liquid is thicker and saucy.",
+            "Add the cream cheese to the skillet in chunks, then stir until it has melted into the sauce. Top the pasta with sliced green onions and serve."
+          ],
+          "name": "One Pot Cajun Chicken Pasta",
+          "nutrition": {
+            "calories": "498 kcal",
+            "carbohydrateContent": "53 g",
+            "fatContent": "16 g",
+            "fiberContent": "4 g",
+            "proteinContent": "35 g",
+            "servingSize": "1 serving",
+            "sodiumContent": "951 mg"
+          },
+          "prepTime": "10 min",
+          "ratingCount": "509",
+          "ratingValue": "4.64",
+          "totalTime": "30 min",
+          "yield": "4 / 4 servings"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "c7e7bbb2f0de9fde"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "plain-text-steps.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Lemonade",
+      "description": "Sharp and cold.",
+      "author": "Ines Moor",
+      "markdown": "# Lumo Lemonade\n\n- **Author**: Ines Moor\n- **Total Time**: 5 min\n- **Yield**: 2 glasses\n\nSharp and cold.\n\n## Ingredients\n\n- 2 lemons\n- 40 g sugar\n\n## Instructions\n\n1. Press the lemons.\n2. Stir in the sugar.",
+      "records": [
+        {
+          "author": "Ines Moor",
+          "description": "Sharp and cold.",
+          "ingredients": [
+            "2 lemons",
+            "40 g sugar"
+          ],
+          "instructions": [
+            "Press the lemons.",
+            "Stir in the sugar."
+          ],
+          "name": "Lumo Lemonade",
+          "totalTime": "5 min",
+          "yield": "2 glasses"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "81c911c4307fbdae"
+  },
+  {
+    "fixture": "sections.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Flatbread",
+      "description": "Soft flatbread from one pan.",
+      "author": "Ines Moor, Tam Reed",
+      "publishedTime": "2026-03-04",
+      "markdown": "# Lumo Flatbread\n\n- **Author**: Ines Moor, Tam Reed\n- **Prep Time**: 1 hr 15 min\n- **Cook Time**: 10 min\n- **Yield**: 6 / 6 breads\n- **Category**: Bread\n- **Cuisine**: Levantine\n- **Rating**: 4.8 (57 ratings)\n- **Published**: 2026-03-04\n\nSoft flatbread from one pan.\n\n## Ingredients\n\n- 500 g flour\n- 300 ml water\n\n## Instructions\n\n### Dough\n\n1. Mix flour and water.\n2. Rest for one hour.\n\n### Baking\n\n1. Heat a dry pan.\n2. Bake for two minutes a side.\n\n## Nutrition\n\n| Nutrient | Amount |\n| --- | --- |\n| calories | 210 kcal |\n| protein | 6 g |",
+      "records": [
+        {
+          "author": "Ines Moor, Tam Reed",
+          "category": "Bread",
+          "cookTime": "10 min",
+          "cuisine": "Levantine",
+          "datePublished": "2026-03-04",
+          "description": "Soft flatbread from one pan.",
+          "ingredients": [
+            "500 g flour",
+            "300 ml water"
+          ],
+          "instructions": [
+            "Mix flour and water.",
+            "Rest for one hour.",
+            "Heat a dry pan.",
+            "Bake for two minutes a side."
+          ],
+          "name": "Lumo Flatbread",
+          "nutrition": {
+            "calories": "210 kcal",
+            "proteinContent": "6 g"
+          },
+          "prepTime": "1 hr 15 min",
+          "ratingCount": "57",
+          "ratingValue": "4.8",
+          "yield": "6 / 6 breads"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "c0e64f56d76b191b"
+  }
+]

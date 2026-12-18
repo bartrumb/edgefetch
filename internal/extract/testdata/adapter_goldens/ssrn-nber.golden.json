@@ -1,0 +1,89 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Macroeconomic Effects of Supply Chain Disruptions",
+      "description": "We develop a multi-sector general equilibrium model to quantify how input bottlenecks propagate across international supply chains and affect aggregate inflation.",
+      "author": "Alice Economist, Bob Researcher",
+      "publishedTime": "2022-04-25",
+      "markdown": "# Macroeconomic Effects of Supply Chain Disruptions\n\n- **Source**: NBER Working Paper\n- **Working Paper #**: `w30000`\n- **Authors**: Alice Economist, Bob Researcher\n- **Published**: 2022-04-25\n- **DOI**: `10.3386/w30000`\n- **PDF**: https://www.nber.org/system/files/working_papers/w30000/w30000.pdf\n\n## Abstract\n\nWe develop a multi-sector general equilibrium model to quantify how input bottlenecks propagate across international supply chains and affect aggregate inflation.",
+      "links": [
+        "https://www.nber.org/papers/w30000",
+        "https://www.nber.org/system/files/working_papers/w30000/w30000.pdf",
+        "https://doi.org/10.3386/w30000"
+      ],
+      "records": [
+        {
+          "authors": "Alice Economist, Bob Researcher",
+          "doi": "10.3386/w30000",
+          "pdfUrl": "https://www.nber.org/system/files/working_papers/w30000/w30000.pdf",
+          "publishedDate": "2022-04-25",
+          "source": "ssrn-nber",
+          "title": "Macroeconomic Effects of Supply Chain Disruptions",
+          "url": "https://www.nber.org/papers/w30000",
+          "venue": "NBER Working Paper",
+          "workingPaperNumber": "w30000"
+        }
+      ]
+    },
+    "damaged": "09306bf4c3a6f26e"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:ssrn-cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "nber-site-description-meta.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The US COVID-19 Baby Bust and Rebound",
+      "description": "We document the impact of the COVID-19 pandemic on births in the United States. First, using Vital Statistics birth data on the universe of US births, we show that the US pandemic initially was associated with a “baby bust” period, from August 2020 through Feb...",
+      "author": "Melissa Schettini Kearney, Phillip B. Levine",
+      "publishedTime": "2022-05-02",
+      "markdown": "# The US COVID-19 Baby Bust and Rebound\n\n- **Source**: NBER Working Paper\n- **Working Paper #**: `w30000`\n- **Authors**: Melissa Schettini Kearney, Phillip B. Levine\n- **Published**: 2022-05-02\n- **DOI**: `10.3386/w30000`\n- **PDF**: https://www.nber.org/system/files/working_papers/w30000/w30000.pdf\n\n## Abstract\n\nWe document the impact of the COVID-19 pandemic on births in the United States. First, using Vital Statistics birth data on the universe of US births, we show that the US pandemic initially was associated with a “baby bust” period, from August 2020 through February 2021.",
+      "links": [
+        "https://www.nber.org/papers/w30000",
+        "https://www.nber.org/system/files/working_papers/w30000/w30000.pdf",
+        "https://doi.org/10.3386/w30000"
+      ],
+      "records": [
+        {
+          "authors": "Melissa Schettini Kearney, Phillip B. Levine",
+          "doi": "10.3386/w30000",
+          "pdfUrl": "https://www.nber.org/system/files/working_papers/w30000/w30000.pdf",
+          "publishedDate": "2022-05-02",
+          "source": "ssrn-nber",
+          "title": "The US COVID-19 Baby Bust and Rebound",
+          "url": "https://www.nber.org/papers/w30000",
+          "venue": "NBER Working Paper",
+          "workingPaperNumber": "w30000"
+        }
+      ]
+    },
+    "damaged": "ef7a09b86bf46d37"
+  }
+]

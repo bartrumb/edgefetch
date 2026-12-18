@@ -11,19 +11,6 @@ var (
 	reWave2bCommOrdinalDate = newLazyRegexp(`(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+`)
 )
 
-func isCommunityErrorTitle(title string) bool {
-	low := strings.ToLower(strings.TrimSpace(title))
-	if low == "" {
-		return false
-	}
-	if low == "forum | information" || low == "information" || low == "vbulletin message" ||
-		strings.Contains(low, "sorry, we could not find that") ||
-		strings.Contains(low, "error - ") || strings.HasSuffix(low, " | information") {
-		return true
-	}
-	return false
-}
-
 func normalizeCommunityDate(raw string) string {
 	s := SanitizeSchemaPlainField(raw, 96)
 	if s == "" {

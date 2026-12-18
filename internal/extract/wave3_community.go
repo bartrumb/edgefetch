@@ -45,25 +45,6 @@ func IsWave3CommunityJSONMode(mode string) bool {
 	}
 }
 
-func wave3CommDefaultExtractorID(mode string) string {
-	switch mode {
-	case "wild_apricot_html":
-		return "wild-apricot"
-	case "association_ams_html":
-		return "association-ams-pack"
-	case "runsignup_json":
-		return "runsignup"
-	case "bikereg_usacycling_html", "bikereg_json":
-		return "bikereg-usacycling"
-	case "lemmy_html", "lemmy_json":
-		return "lemmy"
-	case "fediverse_pack_html", "fediverse_pack_json":
-		return "fediverse-pack"
-	default:
-		return ""
-	}
-}
-
 // Wave3CommunityRunHTML executes a Category E Community HTML extractor via its pure-data dslV2 htmlRoute.
 func Wave3CommunityRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := wave3CommunityDSLV2HTMLModes[mode]

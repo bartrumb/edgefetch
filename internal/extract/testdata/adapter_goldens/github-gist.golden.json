@@ -1,0 +1,13 @@
+[
+  {
+    "fixture": "code-and-notes.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "List the parts of an order",
+      "description": "List the parts of an order",
+      "markdown": "# List the parts of an order\n\n## parts.py\n\n```python\ndef parts(order):\n    # one line for each part\n    for p in order:\n        print(p[\"name\"])\n```\n\n## Notes.md\n\n## Use\n\nRun `python parts.py` in an [empty folder](https://docs.example.org/empty).\n\n- Needs Python 3"
+    },
+    "damaged": "5fbfc81424c499d7"
+  }
+]

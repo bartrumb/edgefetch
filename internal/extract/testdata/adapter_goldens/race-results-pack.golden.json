@@ -1,0 +1,44 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "9th Annual Homewood Holiday 5k - Baltimore, MD December 06, 2026",
+      "description": "Festive holiday 5k race through Baltimore.",
+      "markdown": "# 9th Annual Homewood Holiday 5k - Baltimore, MD December 06, 2026\n\n- **Platform**: Race Results Pack\n- **Start Date**: 2026-12-06\n- **Location**: Johns Hopkins Homewood Field (111 W. University Parkway, Baltimore, MD, 21210)\n- **Source**: https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026\n\nFestive holiday 5k race through Baltimore.",
+      "links": [
+        "https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026"
+      ],
+      "records": [
+        {
+          "location": "Johns Hopkins Homewood Field (111 W. University Parkway, Baltimore, MD, 21210)",
+          "name": "9th Annual Homewood Holiday 5k - Baltimore, MD December 06, 2026",
+          "startDate": "2026-12-06",
+          "url": "https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026"
+        }
+      ]
+    },
+    "damaged": "a46233abd3f1d5e2"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-csr-spa-shell",
+    "ok": false
+  }
+]

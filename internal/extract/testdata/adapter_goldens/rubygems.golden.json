@@ -1,0 +1,14 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "rails 8.1.4.1 (RubyGem)",
+      "description": "Ruby on Rails is a full-stack web framework optimized for programmer happiness and sustainable productivity. It encourages beautiful code by favoring convention over configuration.",
+      "author": "Author One",
+      "markdown": "# rails 8.1.4.1 (RubyGem)\n\nRuby on Rails is a full-stack web framework optimized for programmer happiness and sustainable productivity. It encourages beautiful code by favoring convention over configuration.\n\n- **Install**: `gem install rails`\n- **Version**: `8.1.4.1`\n- **License**: MIT\n- **Authors**: Author One\n- **Documentation**: https://api.rubyonrails.org/v8.1.4.1/\n- **Repository**: https://github.com/rails/rails/tree/v8.1.4.1"
+    },
+    "damaged": "59435bebce7c0c92"
+  }
+]

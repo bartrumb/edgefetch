@@ -1,0 +1,155 @@
+[
+  {
+    "fixture": "chemical-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Proposition 65 List",
+      "description": "This list is updated at least once a year. Read about the list.",
+      "markdown": "# The Proposition 65 List\n\nThis list is updated at least **once a year**. Read [about the list](https://oehha.ca.gov/proposition-65/about).\n\n| Chemical | Type of Toxicity | Listing Mechanism | CAS No. | Date Listed |\n| --- | --- | --- | --- | --- |\n| Acrylamide | cancer, developmental, male | AB | 79-06-1 | February 25, 2011 |\n| [Lead](https://oehha.ca.gov/chemicals/lead) | developmental, female, male | LC | 7439-92-1 | February 27, 1987 |\n| Example mixture | cancer | SQE | --- | May 1, 2020 |",
+      "links": [
+        "https://oehha.ca.gov/proposition-65/about",
+        "https://oehha.ca.gov/chemicals/lead"
+      ],
+      "records": [
+        {
+          "casNumber": "79-06-1",
+          "chemical": "Acrylamide",
+          "dateListed": "February 25, 2011",
+          "listingMechanism": "AB",
+          "toxicity": "cancer, developmental, male"
+        },
+        {
+          "casNumber": "7439-92-1",
+          "chemical": "Lead",
+          "dateListed": "February 27, 1987",
+          "listingMechanism": "LC",
+          "toxicity": "developmental, female, male"
+        },
+        {
+          "casNumber": "---",
+          "chemical": "Example mixture",
+          "dateListed": "May 1, 2020",
+          "listingMechanism": "SQE",
+          "toxicity": "cancer"
+        }
+      ]
+    },
+    "damaged": "e6dd6fcd09aa78e5"
+  },
+  {
+    "fixture": "chemical-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acrylamide",
+      "description": "Acrylamide is listed under California Proposition 65 as known to the State to cause cancer and reproductive harm. It can form in starchy foods cooked at high temperatures.",
+      "markdown": "# Acrylamide\n\n- **CAS Number**: 79-06-1\n- **Date Listed**: 1990-01-01\n- **Type of Toxicity**: Cancer, Male Reproductive, Developmental\n\nAcrylamide is listed under California Proposition 65 as known to the State to cause cancer and reproductive harm. It can form in starchy foods cooked at high temperatures.",
+      "records": [
+        {
+          "casNumber": "79-06-1",
+          "dateListed": "1990-01-01",
+          "title": "Acrylamide",
+          "toxicity": "Cancer, Male Reproductive, Developmental"
+        }
+      ]
+    },
+    "damaged": "37eb3b599ca61018"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:incapsula-waf-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "fact-sheet.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lead",
+      "description": "Lead (CAS 7439-92-1) is on the Proposition 65 list.",
+      "markdown": "# Lead\n\n- **CAS Number**: `7439-92-1`\n\nLead (CAS 7439-92-1) is on the Proposition 65 list.\n\n## How does exposure occur?\n\n- Old paint\n- Some pottery\n\n## How can I reduce exposure?\n\n- Wash hands.\n- See [the EPA page](https://www.epa.gov/lead).",
+      "links": [
+        "https://www.epa.gov/lead"
+      ],
+      "records": [
+        {
+          "casNumber": "7439-92-1",
+          "title": "Lead"
+        }
+      ]
+    },
+    "damaged": "c7a8ff3f16701246"
+  },
+  {
+    "fixture": "fact-sheet.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "page-with-odd-text.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Prop 65 [Phish](https://evil.example/p65)",
+      "description": "Proposition 65 warning details for test item.",
+      "markdown": "# Prop 65 \\[Phish\\]\\(https://evil.example/p65)\n\n- **Endpoint \\[Phish\\]\\(https://evil.example/p65dt)**: Toxicity \\[Phish\\]\\(https://evil.example/p65dd)\n\n| Chemical \\[Phish\\](https://evil.example/p65th) | CAS No. |\n| --- | --- |\n| Lead \\[Phish\\](https://evil.example/p65td) | 7439-92-1 |\n\nProposition 65 warning details for test item.\n\n\\# InjectedHeading \\[Phish\\](https://evil.example/p65p)",
+      "records": [
+        {
+          "casNumber": "7439-92-1"
+        }
+      ]
+    },
+    "damaged": "ba7a5a46694becbd"
+  },
+  {
+    "fixture": "page-with-odd-text.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "page-without-main.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Prop 65 [Phish](https://evil.example/p65)",
+      "markdown": "# Prop 65 \\[Phish\\]\\(https://evil.example/p65)\n\n- **Endpoint \\[Phish\\]\\(https://evil.example/p65dt)**: Toxicity \\[Phish\\]\\(https://evil.example/p65dd)\n\n| Chemical \\[Phish\\]\\(https://evil.example/p65th) | CAS No. |\n| --- | --- |\n| Lead \\[Phish\\]\\(https://evil.example/p65td) | 7439-92-1 |",
+      "records": [
+        {
+          "casNumber": "7439-92-1"
+        }
+      ]
+    },
+    "damaged": "040aba09f759d233"
+  },
+  {
+    "fixture": "page-without-main.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

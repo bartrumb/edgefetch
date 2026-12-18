@@ -1,0 +1,78 @@
+[
+  {
+    "fixture": "custom-domain.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Change the bulb",
+      "publishedTime": "2024-06-05",
+      "markdown": "# Change the bulb\n\n- **Portal**: Lumo Help\n- **Path**: Solutions \u003e Care\n- **Updated**: 2024-06-05\n\nSwitch the lamp off first.\n\nSee the [bulb list](https://help.lumo-lamps.example/support/solutions/articles/4401).",
+      "links": [
+        "https://help.lumo-lamps.example/support/solutions/articles/4401"
+      ],
+      "returned": 0
+    },
+    "damaged": "0bc94a8342117b2a"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Setting up your support email in Gmail - video guide",
+      "publishedTime": "2024-06-05",
+      "markdown": "# Setting up your support email in Gmail - video guide\n\n- **Portal**: Freshdesk\n- **Path**: Solutions \u003e Email\n- **Updated**: 2024-06-05\n\nConnect your Gmail support address to Freshdesk by configuring auto-forwarding in Gmail settings.\n\n- Open Gmail Forwarding and POP/IMAP settings.\n- Add your Freshdesk support forwarding address and verify the confirmation email.",
+      "returned": 0
+    },
+    "damaged": "bc65793a7461bdc2"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "folder.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Email setup",
+      "markdown": "# Email setup\n\n- **Portal**: Lumo Support\n- **Path**: Solutions\n\n| Article | URL |\n| --- | --- |\n| Forward your mail | https://support.freshdesk.com/support/solutions/articles/1001-forward-mail |\n| Add a mailbox | https://support.freshdesk.com/support/solutions/articles/1002-add-a-mailbox |",
+      "links": [
+        "https://support.freshdesk.com/support/solutions/articles/1001-forward-mail",
+        "https://support.freshdesk.com/support/solutions/articles/1002-add-a-mailbox"
+      ],
+      "records": [
+        {
+          "title": "Forward your mail",
+          "type": "article",
+          "url": "https://support.freshdesk.com/support/solutions/articles/1001-forward-mail"
+        },
+        {
+          "title": "Add a mailbox",
+          "type": "article",
+          "url": "https://support.freshdesk.com/support/solutions/articles/1002-add-a-mailbox"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "4c5cfc01fc8612b0"
+  }
+]

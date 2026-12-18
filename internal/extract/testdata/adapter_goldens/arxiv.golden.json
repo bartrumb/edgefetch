@@ -1,0 +1,19 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Attention Is All You Need",
+      "description": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.",
+      "author": "Example, Author, Sample, Author",
+      "publishedTime": "2017/06/12",
+      "markdown": "# Attention Is All You Need\n\n- **arXiv ID**: `1706.03762`\n- **Authors**: Example, Author, Sample, Author\n- **Submitted**: 2017/06/12\n- **Primary Subject**: Computation and Language (cs.CL)\n- **Full Text**: [PDF](https://arxiv.org/pdf/1706.03762) · [ar5iv / HTML](https://arxiv.org/html/1706.03762)\n\n## Abstract\n\nThe dominant sequence transduction models are based on complex recurrent or convolutional neural networks.",
+      "links": [
+        "https://arxiv.org/pdf/1706.03762",
+        "https://arxiv.org/html/1706.03762"
+      ]
+    },
+    "damaged": "98e65ae6f36a3a69"
+  }
+]

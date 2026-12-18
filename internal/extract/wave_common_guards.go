@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"fmt"
 	stdhtml "html"
 	"net/url"
 	"strconv"
@@ -212,18 +211,6 @@ func waveCommonParseUSSlashDate(s string, allowTime bool) (mm, dd, yyyy, hhmm st
 		hhmm = m[4]
 	}
 	return m[1], m[2], m[3], hhmm, true
-}
-
-func waveCommonParseCompactYMD(s string) (yyyy, mm, dd string, ok bool) {
-	if len(s) != 8 {
-		return "", "", "", false
-	}
-	for i := 0; i < 8; i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return "", "", "", false
-		}
-	}
-	return s[:4], s[4:6], s[6:8], true
 }
 
 func waveCommonFindISODateInText(s string, includeTime bool) string {
@@ -1205,33 +1192,6 @@ func waveCommonExtractMetaBounded(rawHTML, targetKey string) string {
 	return ""
 }
 
-func waveCommonExtractDocMetaTriple(doc *HTMLDoc) (title, desc, siteName string) {
-	if doc == nil {
-		return "", "", ""
-	}
-	for _, m := range doc.Select("meta", 64) {
-		name := strings.ToLower(strings.TrimSpace(m.AttrOrEmpty("name")))
-		prop := strings.ToLower(strings.TrimSpace(m.AttrOrEmpty("property")))
-		content := strings.TrimSpace(SanitizeSchemaPlainField(m.AttrOrEmpty("content"), 400))
-		if content == "" {
-			continue
-		}
-		switch {
-		case prop == "og:title" && title == "":
-			title = content
-		case name == "title" && title == "":
-			title = content
-		case prop == "og:description" && desc == "":
-			desc = content
-		case name == "description" && desc == "":
-			desc = content
-		case prop == "og:site_name" && siteName == "":
-			siteName = content
-		}
-	}
-	return title, desc, siteName
-}
-
 func waveCommonExtractH1(rawHTML string) string {
 	inner, ok := findElementInnerLinearDeclHTML(rawHTML, "h1", nil, 0)
 	if !ok {
@@ -1355,89 +1315,6 @@ func waveCommonExtractJSONLDObjects(rawHTML string, maxEntities int, rawFilter f
 	return results
 }
 
-// waveCommonExtractAnchors scans `<a href="...">inner</a>` linearly without regex backtracking.
-func waveCommonExtractAnchors(frag string, limit int) [][2]string {
-	if frag == "" || limit <= 0 || indexFoldASCIIExtract(frag, "<a") < 0 {
-		return nil
-	}
-	var out [][2]string
-	pos := 0
-	for pos < len(frag) && len(out) < limit {
-		open, ok := findOpenTagLinearDeclHTML(frag, "a", nil, pos)
-		if !ok {
-			break
-		}
-		if open.selfClosing {
-			pos = open.openEnd
-			continue
-		}
-		cStart, cEnd, okC := findCloseTagLinearDeclHTML(frag, "a", open.openEnd)
-		if !okC {
-			pos = open.openEnd
-			continue
-		}
-		pos = cEnd
-		href, okH := getAttrValueLinearDeclHTML(open.attrStr, "href")
-		if !okH {
-			continue
-		}
-		href = strings.TrimSpace(href)
-		if href == "" || href[0] == '#' {
-			continue
-		}
-		out = append(out, [2]string{href, frag[open.openEnd:cStart]})
-	}
-	return out
-}
-
-// waveCommonExtractTableRows scans `<tr>` and `<td|th>` cells linearly without regex backtracking.
-func waveCommonExtractTableRows(frag string, maxRows, maxCells int) [][]string {
-	if frag == "" || maxRows <= 0 || indexFoldASCIIExtract(frag, "<tr") < 0 {
-		return nil
-	}
-	var rows [][]string
-	pos := 0
-	for pos < len(frag) && len(rows) < maxRows {
-		openTR, ok := findOpenTagLinearDeclHTML(frag, "tr", nil, pos)
-		if !ok {
-			break
-		}
-		if openTR.selfClosing {
-			pos = openTR.openEnd
-			continue
-		}
-		cStart, cEnd, okC := findCloseTagLinearDeclHTML(frag, "tr", openTR.openEnd)
-		if !okC {
-			break
-		}
-		pos = cEnd
-		rowFrag := frag[openTR.openEnd:cStart]
-		var cells []string
-		cPos := 0
-		var noDbl, noSgl bool
-		for cPos < len(rowFrag) && len(cells) < maxCells {
-			tag, okT := scanNextHTMLTagQuoteAwareGo(rowFrag, cPos, &noDbl, &noSgl)
-			if !okT {
-				break
-			}
-			cPos = tag.end
-			if tag.isClosing || tag.selfClosing || (tag.tagLower != "td" && tag.tagLower != "th") {
-				continue
-			}
-			cellClose, cellEnd, okCell := findCloseTagLinearDeclHTML(rowFrag, tag.tagLower, tag.end)
-			if !okCell {
-				break
-			}
-			cells = append(cells, rowFrag[tag.end:cellClose])
-			cPos = cellEnd
-		}
-		if len(cells) > 0 {
-			rows = append(rows, cells)
-		}
-	}
-	return rows
-}
-
 // ── Shared JSON Casts, Safe URL Resolvers, GFM Table, and Doc Finalizer ──────────
 
 func waveCommonAsMap(v any) map[string]any {
@@ -1445,24 +1322,6 @@ func waveCommonAsMap(v any) map[string]any {
 		return m
 	}
 	return nil
-}
-
-func waveCommonAsSlice(v any) []any {
-	if v == nil {
-		return nil
-	}
-	if s, ok := v.([]any); ok {
-		return s
-	}
-	return []any{v}
-}
-
-func waveCommonHostOf(rawURL string) string {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 }
 
 func waveCommonSafeHTTPSURL(raw, baseURL string) string {
@@ -1669,93 +1528,6 @@ func waveCommonFinalizeDoc(doc *DeclarativeFormattedDoc, opts waveFinalizeOpts) 
 		return doc
 	}
 	return nil
-}
-
-func waveCommonExtractTableBlock(doc *HTMLDoc, selector string, maxRows int, emptyDash bool) (string, [][]string) {
-	if doc == nil {
-		return "", nil
-	}
-	if selector == "" {
-		selector = "table"
-	}
-	rows := doc.TableRows(selector)
-	if len(rows) < 2 || len(rows[0]) == 0 {
-		return "", nil
-	}
-	cols := len(rows[0])
-	if cols > 6 {
-		cols = 6
-	}
-	cleanHdr := make([]string, cols)
-	for i := 0; i < cols; i++ {
-		cleanHdr[i] = SanitizeSchemaPlainField(rows[0][i], 80)
-		if cleanHdr[i] == "" {
-			cleanHdr[i] = fmt.Sprintf("Col %d", i+1)
-		}
-	}
-	var dataRows [][]string
-	for rIdx := 1; rIdx < len(rows) && len(dataRows) < maxRows; rIdx++ {
-		r := rows[rIdx]
-		if len(r) == 0 {
-			continue
-		}
-		dr := make([]string, cols)
-		nonEmpty := false
-		for c := 0; c < cols; c++ {
-			if c < len(r) {
-				dr[c] = SanitizeSchemaPlainField(r[c], 140)
-			}
-			if dr[c] != "" {
-				nonEmpty = true
-			} else if emptyDash {
-				dr[c] = "-"
-			}
-		}
-		if nonEmpty {
-			dataRows = append(dataRows, dr)
-		}
-	}
-	if len(dataRows) == 0 {
-		return "", nil
-	}
-	return formatDeclarativeGFMTable(cleanHdr, dataRows), dataRows
-}
-
-func waveCommonFormatTextMode(
-	rawBody string,
-	maxBytes int,
-	params map[string]string,
-	origURL string,
-	fn func(string, map[string]string, string) (*DeclarativeFormattedDoc, bool),
-	finOpts waveFinalizeOpts,
-) (*DeclarativeFormattedDoc, bool) {
-	if len(rawBody) == 0 || len(rawBody) > maxBytes {
-		return nil, false
-	}
-	doc, handled := fn(rawBody, params, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, finOpts), true
-}
-
-func extractTitleLinearQuick(probe string) string {
-	src := probe
-	if strings.Contains(src, "<!--") {
-		src = stripHtmlCommentsLinearGo(src, false)
-	}
-	if indexFoldASCIIExtract(src, "<svg") >= 0 {
-		src = stripHTMLDropTagsDeclHTML(src, map[string]bool{"svg": true})
-	}
-	open, ok := findOpenTagLinearDeclHTML(src, "title", nil, 0)
-	if !ok {
-		return ""
-	}
-	cStart, _, cOk := findCloseTagLinearDeclHTML(src, "title", open.openEnd)
-	if !cOk || cStart < open.openEnd || cStart-open.openEnd > 512 {
-		return ""
-	}
-	return SanitizeSchemaPlainField(stdhtml.UnescapeString(src[open.openEnd:cStart]), 256)
 }
 
 func extractLinearScriptByPredDeclHTML(rawHTML string, pred func(attrStr string) bool, maxBytes int) []string {

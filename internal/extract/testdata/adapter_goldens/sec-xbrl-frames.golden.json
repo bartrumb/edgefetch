@@ -1,0 +1,64 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Accounts Payable, Current (AccountsPayableCurrent) — SEC XBRL Frame CY2023Q4I",
+      "description": "Carrying value as of the balance sheet date of liabilities incurred.",
+      "markdown": "# Accounts Payable, Current (AccountsPayableCurrent) — SEC XBRL Frame CY2023Q4I\n\n- **Taxonomy:** us-gaap\n- **Tag:** AccountsPayableCurrent\n- **Period:** CY2023Q4I\n- **Unit:** USD\n- **Data Points:** 3909\n- **Description:** Carrying value as of the balance sheet date of liabilities incurred.\n\n## Filers (Bounded Sample)\n\n| Entity | CIK | Location | Period End | Value | Accession |\n| --- | --- | --- | --- | --- | --- |\n| Apple Inc. | 320193 | US-CA | 2023-12-30 | 58146000000 | 0000320193-24-000006 |\n| MICROSOFT CORP | 789019 | US-WA | 2023-12-31 | 17697000000 | 0000789019-24-000008 |",
+      "records": [
+        {
+          "accn": "0000320193-24-000006",
+          "cik": "320193",
+          "end": "2023-12-30",
+          "entityName": "Apple Inc.",
+          "loc": "US-CA",
+          "tag": "AccountsPayableCurrent",
+          "uom": "USD",
+          "val": "58146000000"
+        },
+        {
+          "accn": "0000789019-24-000008",
+          "cik": "789019",
+          "end": "2023-12-31",
+          "entityName": "MICROSOFT CORP",
+          "loc": "US-WA",
+          "tag": "AccountsPayableCurrent",
+          "uom": "USD",
+          "val": "17697000000"
+        }
+      ],
+      "total": 3909,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    },
+    "damaged": "02572223c8c1c112"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-s3-nosuchkey",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

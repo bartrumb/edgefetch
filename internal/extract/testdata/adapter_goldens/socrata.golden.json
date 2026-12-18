@@ -1,0 +1,38 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DOB Job Application Filings (data.cityofnewyork.us)",
+      "description": "All job applications submitted through the Borough Offices.",
+      "publishedTime": "2026-11-18",
+      "markdown": "# DOB Job Application Filings (data.cityofnewyork.us)\n\n- **Dataset ID**: `ic3t-wcy2` (data.cityofnewyork.us)\n- **SODA JSON API**: `https://data.cityofnewyork.us/resource/ic3t-wcy2.json?$limit=50`\n- **CSV Download**: https://data.cityofnewyork.us/api/views/ic3t-wcy2/rows.csv?accessType=DOWNLOAD\n- **Agency / Attribution**: Department of Buildings (DOB)\n- **Rows Last Updated**: 2026-11-18\n\n## Description\n\nAll job applications submitted through the Borough Offices.\n\n## Schema (2 Columns)\n\n| Field Name | Label | Type | Description |\n| --- | --- | --- | --- |\n| `job__` | Job # | text | DOB job number |\n| `borough` | Borough | text | NYC Borough |",
+      "links": [
+        "https://data.cityofnewyork.us/resource/ic3t-wcy2.json?$limit=50",
+        "https://data.cityofnewyork.us/api/views/ic3t-wcy2/rows.csv?accessType=DOWNLOAD"
+      ]
+    },
+    "damaged": "c96535a3cc3ed1b3"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-view-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-waf",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

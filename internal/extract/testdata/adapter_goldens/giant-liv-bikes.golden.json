@@ -1,0 +1,93 @@
+[
+  {
+    "fixture": "article-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Lumo Story",
+      "markdown": "# The Lumo Story\n\n## First ride\n\nWe took the bike to the hills.\n\nSee [the bike](https://www.liv-cycling.com/global/lumo-advanced) or.",
+      "links": [
+        "https://www.liv-cycling.com/global/lumo-advanced"
+      ]
+    },
+    "damaged": "bafc764496361f44"
+  },
+  {
+    "fixture": "article-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "article-page.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "article-page.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "bike-specs-and-geometry.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Advanced 2",
+      "markdown": "# Lumo Advanced 2\n\n## Specifications\n\n- **Frame**: Advanced composite\n- **Brakes**: Hydraulic disc \\[140\\]\n\n## Geometry\n\n| Size | S | M |\n| --- | --- | --- |\n| Stack | 517 | 530 |",
+      "links": [
+        "https://www.giant-bicycles.com/us/bikes"
+      ]
+    },
+    "damaged": "b55c1edde8f05b53"
+  },
+  {
+    "fixture": "bike-specs-and-geometry.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "bike-specs-and-geometry.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "bike-specs-and-geometry.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "bike-specs-and-geometry.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "manuals-folder-tree.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Manuals",
+      "markdown": "# Manuals\n\n## Manuals\n\n- [English](https://static.example.com/Manuals/display_en.pdf) (Lumo E+ Display)\n- [Dutch](https://static.example.com/Manuals/display_nl.pdf) (Lumo E+ Display)\n- [English](https://static.example.com/Manuals/battery_en.pdf) (Lumo E+ Battery)",
+      "links": [
+        "https://static.example.com/Manuals/display_en.pdf",
+        "https://static.example.com/Manuals/display_nl.pdf",
+        "https://static.example.com/Manuals/battery_en.pdf"
+      ]
+    },
+    "damaged": "f85bd765a928671c"
+  },
+  {
+    "fixture": "manuals-folder-tree.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "manuals-folder-tree.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "manuals-folder-tree.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

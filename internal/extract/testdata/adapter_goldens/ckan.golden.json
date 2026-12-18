@@ -1,0 +1,38 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Corporations",
+      "description": "Active and inactive federal business corporations registered under the Canada Business Corporations Act.",
+      "author": "Innovation, Science and Economic Development Canada",
+      "publishedTime": "2026-11-28",
+      "markdown": "# Federal Corporations\n\n- **Portal**: `open.canada.ca`\n- **Publisher**: Innovation, Science and Economic Development Canada\n- **License**: Open Government Licence - Canada\n- **Last Updated**: 2026-11-28\n\n## Description\n\nActive and inactive federal business corporations registered under the Canada Business Corporations Act.\n\n## Data Resources (1)\n\n| Resource | Format |\n| --- | --- |\n| [Active business corporations](https://d4bf66bykfyaf.cloudfront.net/corporations-active-cbca-en.csv) | CSV |",
+      "links": [
+        "https://d4bf66bykfyaf.cloudfront.net/corporations-active-cbca-en.csv"
+      ]
+    },
+    "damaged": "711d9e9195f23eb2"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:ckan-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-waf",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -11,17 +11,15 @@ import (
 )
 
 var (
-	reShopifyPoweredBy     = newLazyRegexp(`(?i)\bshopify\b`)
-	reMyShopifyDomain      = newLazyRegexp(`(?i)[a-z0-9-]\.myshopify\.com\b`)
-	reShopifyShopAssign    = newLazyRegexp(`Shopify\.shop\s*=`)
-	reShopifyActiveCurr    = newLazyRegexp(`Shopify\.currency\s*=\s*\{[^}]{0,240}?"active"\s*:\s*"([A-Z]{3})"`)
-	reShopifyJSONLDCurr    = newLazyRegexp(`(?i)"priceCurrency"\s*:\s*"([A-Z]{3})"`)
-	reShopifyHandleSafe    = newLazyRegexp(`^[A-Za-z0-9_-]{1,160}$`)
-	reShopifyDefaultTitle  = newLazyRegexp(`(?i)^default(?:\s+title)?$`)
-	reShopifyCollectionURL = newLazyRegexp(`(?i)^/collections/([^/]+)/products\.json$`)
-	reShopifyColPath       = newLazyRegexp(`(?i)^/collections/([A-Za-z0-9_-]+)`)
-	reShopifyDatePrefix    = newLazyRegexp(`^\d{4}-\d{2}-\d{2}`)
-	reCatalogLocaleSeg     = newLazyRegexp(`(?i)^[a-z]{2}(?:-[a-z]{2})?$`)
+	reShopifyPoweredBy    = newLazyRegexp(`(?i)\bshopify\b`)
+	reMyShopifyDomain     = newLazyRegexp(`(?i)[a-z0-9-]\.myshopify\.com\b`)
+	reShopifyShopAssign   = newLazyRegexp(`Shopify\.shop\s*=`)
+	reShopifyActiveCurr   = newLazyRegexp(`Shopify\.currency\s*=\s*\{[^}]{0,240}?"active"\s*:\s*"([A-Z]{3})"`)
+	reShopifyJSONLDCurr   = newLazyRegexp(`(?i)"priceCurrency"\s*:\s*"([A-Z]{3})"`)
+	reShopifyHandleSafe   = newLazyRegexp(`^[A-Za-z0-9_-]{1,160}$`)
+	reShopifyDefaultTitle = newLazyRegexp(`(?i)^default(?:\s+title)?$`)
+	reShopifyColPath      = newLazyRegexp(`(?i)^/collections/([A-Za-z0-9_-]+)`)
+	reCatalogLocaleSeg    = newLazyRegexp(`(?i)^[a-z]{2}(?:-[a-z]{2})?$`)
 )
 
 // IsShopifyHTMLOrHeaders detects Shopify storefronts from HTTP response headers or HTML markers.

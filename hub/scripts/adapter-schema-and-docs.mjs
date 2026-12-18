@@ -225,7 +225,7 @@ export const DSL_V2_STEP_OPS = new Set([
 export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array', 'objects', 'object', 'map']);
 // PRIMITIVES-RFC P1 `type: objects`, `type: object` & `type: map` bounds; mirrored by dsl.ValidateRecordTypeSpec (MaxRecordObjectFields,
 // MaxRecordObjectDepth, MaxRecordArrayItems, MaxRecordObjectKeyBytes, MaxRecordObjectCells, MaxRecordMapKeys,
-// MaxRecordMapExcludeKeys), pinned by hub/test/adapter-dsl-record-objects.test.ts & adapter-dsl-batch37.test.ts.
+// MaxRecordMapExcludeKeys), pinned by hub/test/adapter-dsl-record-objects.test.ts & adapter-dsl-validation-cases.test.ts.
 export const DSL_V2_RECORD_OBJECT_LIMITS = {
   maxFields: 32,
   maxDepth: 2,

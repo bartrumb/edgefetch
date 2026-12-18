@@ -4638,7 +4638,6 @@ export function generateAdapterSchemaObject({
       max_cache_ttl_ms: { type: 'integer', minimum: 0, maximum: 604800000 },
       max_concurrent: { type: 'integer', minimum: 0, maximum: 100 },
       strict_robots: { type: 'boolean' },
-      detect_only: { $ref: '#/$defs/DetectOnlySpec' },
       dsl: {
         type: 'integer',
         enum: [1, 2],
@@ -4674,7 +4673,6 @@ export function generateAdapterSchemaObject({
           { required: ['routes'], properties: { routes: { minItems: 1 } } },
           { required: ['htmlRoutes'], properties: { htmlRoutes: { minItems: 1 } } },
           { required: ['catalog'] },
-          { required: ['detect_only'] },
         ],
       },
       {
@@ -4752,18 +4750,6 @@ export function generateAdapterSchemaObject({
       ParamTransform: {
         type: 'string',
         enum: [...VALID_PARAM_TRANSFORMS].sort((a, b) => a.localeCompare(b)),
-      },
-      DetectOnlySpec: {
-        type: 'object',
-        additionalProperties: false,
-        properties: propsFromSet(schemaKeys.detectOnly, {
-          official_api: { type: 'string' },
-          recommended_mcp: { type: 'string' },
-          handoff_adapter: { type: 'string' },
-          allow_json_ld_fallback: { type: 'boolean' },
-          reason: { type: 'string' },
-          guidance: { type: 'string' },
-        }),
       },
       CatalogSpec: {
         type: 'object',

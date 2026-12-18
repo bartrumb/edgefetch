@@ -643,16 +643,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
 
-	case "classify_detect_only":
-		var p struct {
-			URL       string `json:"url"`
-			AdapterID string `json:"adapterId"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return classify.ClassifyDetectOnly(p.URL, p.AdapterID), nil
-
 	case "resolve_user_agent_profile":
 		var p struct {
 			Profile  string `json:"profile"`

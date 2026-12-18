@@ -1821,32 +1821,6 @@ extract:
 		t.Fatalf("unexpected resolved twin policy metadata: %+v", tmOn)
 	}
 
-	// detect_only manifest without routes/htmlRoutes/catalog must also validate cleanly
-	detectOnlyYAML := `
-id: sample-detect-only
-name: Sample Detect Only
-category: public-records
-description: Detect-only manifest verifying schema parity without twin or htmlRoutes.
-domains:
-  - portal.example.gov
-exampleUrls:
-  - https://portal.example.gov/records
-auth_mode: detect-only
-detect_only:
-  official_api: Official Portal API
-  recommended_mcp: portal-mcp
-  handoff_adapter: courtlistener
-  allow_json_ld_fallback: false
-  reason: Disallows automated scraping.
-  guidance: Use the official API or user-authorized MCP.
-`
-	dm, dErr := ParseDeclarativeYAMLManifest([]byte(detectOnlyYAML))
-	if dErr != nil {
-		t.Fatalf("ParseDeclarativeYAMLManifest(sample-detect-only) failed: %v", dErr)
-	}
-	if dm.DetectOnly == nil || dm.DetectOnly.HandoffAdapter != "courtlistener" || dm.AuthMode != "detect-only" {
-		t.Fatalf("unexpected detect_only manifest parse: %+v", dm)
-	}
 }
 
 func TestPolicyDefaultsAurAndYelp(t *testing.T) {

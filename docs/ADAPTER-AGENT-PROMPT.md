@@ -37,7 +37,7 @@ step that fails, saying why.
      htmlRoutes on pages that are allowed.
    - Keyless public sources only: no cookies, API keys, paid plans, or undocumented private APIs.
    - If the only good source needs a key, an account or a paid plan, stop: no adapter. Name the official API or MCP
-     server callers should use instead. (detect_only manifests are retired; the compiler rejects them.)
+     server callers should use instead.
 
 2. Choose the source, in this order, and say which one and why:
    a) A same-site machine-readable twin: a JSON or XML API, a .json / .md / raw URL, RSS or Atom, a sitemap, llms.txt,

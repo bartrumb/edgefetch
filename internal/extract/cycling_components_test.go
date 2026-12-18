@@ -56,9 +56,6 @@ func TestCyclingComponentsManifestsAndRouting(t *testing.T) {
 		if m.ID != id {
 			t.Fatalf("%s.yaml has mismatched id=%q", id, m.ID)
 		}
-		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s.yaml uses retired detect-only", id)
-		}
 		if len(m.ExampleURLs) == 0 {
 			t.Fatalf("%s.yaml missing exampleUrls", id)
 		}

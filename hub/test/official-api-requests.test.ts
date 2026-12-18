@@ -17,7 +17,6 @@ import {
   scrubSecretFromText,
   sealUserApiKey,
 } from '../src/api-keys';
-import { classifyDetectOnly } from '../src/detect-only';
 import { RequestTracer } from '../src/otel';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { nodeReading } from './helpers/ask-node';
@@ -202,9 +201,8 @@ test('each API host has its own key name and place for the key', () => {
   assert.equal(resolveOfficialApiProviderSpec('discogs').defaultInjection?.prefix, 'Discogs token=');
 });
 
-test('Yelp limits how long its data is kept, and its public pages are read as usual', () => {
+test('Yelp limits how long its data is kept', () => {
   assert.equal(resolveAdapterPolicyForUrl('https://api.yelp.com/v3/businesses/search').maxCacheTtlMs, 86_400_000);
-  assert.equal(classifyDetectOnly('https://www.yelp.com/biz/example-bistro'), null);
 });
 
 test('Podcast Index requests are signed, and a client id counts as a secret', async () => {

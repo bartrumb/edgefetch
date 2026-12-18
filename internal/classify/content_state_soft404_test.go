@@ -897,3 +897,42 @@ func TestClassifyB4EmptyShellsAndSoft404s(t *testing.T) {
 		})
 	}
 }
+
+func TestClassifyContentStateRedirectToError(t *testing.T) {
+	// Even when the error page includes >=120 words of site chrome/navigation,
+	// redirecting to /error, /404, /not-found, or ?error=true must classify as soft_404.
+	longChrome := strings.Repeat("Navigation Footer Privacy Terms Support Help Contact Catalog Categories ", 20)
+	cases := []struct {
+		url      string
+		finalUrl string
+	}{
+		{"https://shop.example.com/products/widget", "https://shop.example.com/error"},
+		{"https://seattle.legistar.com/Legislation.aspx", "https://seattle.legistar.com/Error.aspx"},
+		{"https://shop.example.com/products/widget", "https://shop.example.com/404.html"},
+		{"https://shop.example.com/products/widget", "https://shop.example.com/not-found/"},
+		{"https://shop.example.com/products/widget", "https://shop.example.com/search?error=true"},
+	}
+	for _, tc := range cases {
+		res := ClassifyContentStateFull(ContentStateInput{
+			Status:   200,
+			URL:      tc.url,
+			FinalURL: tc.finalUrl,
+			Markdown: longChrome,
+			RawHTML:  "<html><body><p>" + longChrome + "</p></body></html>",
+		})
+		if res.State != "soft_404" {
+			t.Fatalf("%q -> %q: expected soft_404, got %+v", tc.url, tc.finalUrl, res)
+		}
+	}
+	// Non-redirect targeting /products/error-correction remains active if content is rich.
+	okRes := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://docs.example.com/error-handling",
+		FinalURL: "https://docs.example.com/error-handling",
+		Markdown: longChrome,
+		RawHTML:  "<html><body><main><p>" + longChrome + "</p></main></body></html>",
+	})
+	if okRes.State != "active" {
+		t.Fatalf("expected active on non-error target, got %+v", okRes)
+	}
+}

@@ -57,8 +57,8 @@ func TestCyclingOEMsManifestsAndDisjointness(t *testing.T) {
 		if m.Category != spec.category {
 			t.Fatalf("%s.yaml category=%q, want %q", spec.id, m.Category, spec.category)
 		}
-		if m.AuthMode != spec.authMode || m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s.yaml invalid authMode=%q detectOnly=%v", spec.id, m.AuthMode, m.DetectOnly)
+		if m.AuthMode != spec.authMode {
+			t.Fatalf("%s.yaml auth_mode=%q, want %q", spec.id, m.AuthMode, spec.authMode)
 		}
 		for _, d := range m.Domains {
 			ld := strings.ToLower(strings.TrimSpace(d))

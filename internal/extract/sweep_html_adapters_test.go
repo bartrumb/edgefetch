@@ -98,8 +98,7 @@ func TestLooksLikeStyleOrClassTokensHydrateGo(t *testing.T) {
 	}
 }
 
-// Regression (live sweep): ncaa-espn is detect-only with `allow_json_ld_fallback: true`, so the honest output is the
-// story's own NewsArticle JSON-LD. The universal schema.org pass ranked the embedded player's VideoObject above the
+// A story page's answer is its own NewsArticle JSON-LD. The universal schema.org pass ranked the embedded player's VideoObject above the
 // NewsArticle, so both story URLs came back as a ~30-word caption of an unrelated video.
 func TestUniversalSchemaOrgPrefersPageNewsArticleOverEmbeddedVideo(t *testing.T) {
 	cases := []struct {

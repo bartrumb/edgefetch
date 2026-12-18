@@ -10,7 +10,6 @@ import test from 'node:test';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { fetchWithOfficialApiKey } from '../src/api-keys';
 import { executeCatalogCall } from '../src/catalog';
-import { classifyDetectOnly } from '../src/detect-only';
 
 import { handleMcpRequest } from '../src/mcp';
 import { MCP_TOOL_SCHEMAS } from '../src/mcp-tools';
@@ -26,40 +25,6 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from '
 import { createMemoryOAuthStore } from './support/stores.ts';
 
 test('sites that were once refused up front are fetched', async () => {
-  const formerlyRefusedUrls: string[] = [
-    'https://www.amazon.com/dp/B09V3KXJPB',
-    'https://www.linkedin.com/in/alice',
-    'https://www.indeed.com/viewjob?jk=123',
-    'https://www.glassdoor.com/Overview/Working-at-Acme-EI_IE1.htm',
-    'https://www.zillow.com/homedetails/123-main/1_zpid/',
-    'https://www.facebook.com/openai',
-    'https://www.instagram.com/openai/',
-    'https://x.com/openai',
-    'https://www.tiktok.com/@openai',
-    'https://www.yelp.com/biz/acme-sf',
-    'https://pcl.uscourts.gov/pcl/index.jsf',
-    'https://research.txcourts.gov/CourtRecordsSearch/',
-    'https://brokercheck.finra.org/individual/summary/123456',
-    'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1',
-    'https://www.target.com/redsky_aggregations/v1/web/pdp_client_v1',
-    'https://www.target.com/p/gravel-bike/-/A-12345',
-    'https://www.costco.com/widget.product.123.html',
-    'https://www.samsclub.com/p/widget/prod123',
-    'https://www.opentable.com/r/acme-sf',
-    'https://resy.com/cities/sf/acme',
-    'https://www.toasttab.com/local/order/acme',
-    'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard',
-    'https://data.ncaa.com/cas/ncaa/stats',
-    'https://www.espn.com/nfl/story/_/id/12345',
-    'https://www.dice.com/jobs/detail/123',
-    'https://api.yelp.com/v3/businesses/search',
-  ];
-
-  for (const u of formerlyRefusedUrls) {
-    assert.equal(classifyDetectOnly(u), null, `Expected classifyDetectOnly(${u}) to return null after M0 retirement`);
-  }
-
-  // MCP fetch_url proceeds to executeFetch instead of returning detect_only
   let mcpFetchCalls = 0;
   const mcpSecret = 'sample-mcp-owner-secret-0123456789abcdef';
   const mcpRes = await handleMcpRequest(
@@ -116,7 +81,7 @@ test('sites that were once refused up front are fetched', async () => {
     result?: { isError?: boolean; content?: Array<{ text: string }> };
   };
   assert.notEqual(mcpRpc.result?.isError, true);
-  assert.equal((mcpRpc.result?.content?.[0]?.text ?? '').includes('"error": "detect_only"'), false);
+  assert.match(mcpRpc.result?.content?.[0]?.text ?? '', /Sample Product/);
 });
 
 test('User-Agent, pacing, and refused cookies', async (t) => {
@@ -161,7 +126,7 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
     CALLER_TOKEN: ownerTok,
     AGENT_TOKEN: 'sample-agent-token-0123456789abcdef',
     SAFE_PUBLIC_FETCH: async () => {
-      throw new Error('HTTP endpoint cookie/detect-only block must not fetch');
+      throw new Error('a request with refused cookies must not fetch');
     },
   };
   for (const [path, body] of [
@@ -188,8 +153,8 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
     assert.equal(json.error, 'session_cookies_not_supported');
   }
 
-  // /fetch no longer blocks pre-fetch with detect_only
-  const fetchNoDetectRes = await hubWorker.fetch(
+  // /fetch asks a node for any public page
+  const publicPageRes = await hubWorker.fetch(
     new Request('https://hub.example.com/fetch', {
       method: 'POST',
       headers: { authorization: `Bearer ${ownerTok}`, 'content-type': 'application/json' },
@@ -197,8 +162,7 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
     }),
     workerEnv as unknown as Parameters<typeof hubWorker.fetch>[1],
   );
-  assert.notEqual(fetchNoDetectRes.status, 422);
-  assert.notEqual(((await fetchNoDetectRes.json().catch(() => ({}))) as { error?: string }).error, 'detect_only');
+  assert.notEqual(publicPageRes.status, 422);
 
   // Verify MCP_TOOL_SCHEMAS include allowPageKeyTwins (default: true) and apiKeys
   assert.ok(MCP_TOOL_SCHEMAS.scrape?.properties && 'allowPageKeyTwins' in MCP_TOOL_SCHEMAS.scrape.properties);

@@ -675,9 +675,9 @@ describe('servers that are never offered', () => {
       );
       assert.ok(qRes.status === 403 || qRes.status === 400 || qRes.body.ok === false);
       assert.ok(
-        ['closed_api_refusal', 'detect_only'].includes(qRes.body.error) ||
-          ['closed_api_refusal', 'detect_only'].includes(qRes.body.status),
-        `${refusal.id} /v1/mcp/query must return closed_api_refusal or detect_only, got ${JSON.stringify(qRes.body)}`,
+        qRes.body.error === 'closed_api_refusal' ||
+          qRes.body.status === 'closed_api_refusal',
+        `${refusal.id} /v1/mcp/query must return closed_api_refusal, got ${JSON.stringify(qRes.body)}`,
       );
 
       // 2. /mcp tools/call query_mcp
@@ -695,9 +695,9 @@ describe('servers that are never offered', () => {
       assert.equal(mcpRes.body?.result?.isError, true, `${refusal.id} query_mcp must return isError=true`);
       const sc = mcpRes.body?.result?.structuredContent ?? {};
       assert.ok(
-        ['closed_api_refusal', 'detect_only'].includes(sc.error) ||
-          ['closed_api_refusal', 'detect_only'].includes(sc.status),
-        `${refusal.id} query_mcp structuredContent must return closed_api_refusal or detect_only, got ${JSON.stringify(sc)}`,
+        sc.error === 'closed_api_refusal' ||
+          sc.status === 'closed_api_refusal',
+        `${refusal.id} query_mcp structuredContent must return closed_api_refusal, got ${JSON.stringify(sc)}`,
       );
 
       // 3. /admin/api/mcp/connect & /admin/mcp/oauth/start refusal
@@ -711,9 +711,9 @@ describe('servers that are never offered', () => {
       );
       assert.ok(connRes.status === 403 || connRes.status === 400);
       assert.ok(
-        ['closed_api_refusal', 'detect_only'].includes(connRes.body.error) ||
-          ['closed_api_refusal', 'detect_only'].includes(connRes.body.status),
-        `${refusal.id} adminConnectMcp must return closed_api_refusal or detect_only, got ${JSON.stringify(connRes.body)}`,
+        connRes.body.error === 'closed_api_refusal' ||
+          connRes.body.status === 'closed_api_refusal',
+        `${refusal.id} adminConnectMcp must return closed_api_refusal, got ${JSON.stringify(connRes.body)}`,
       );
 
       assert.equal(

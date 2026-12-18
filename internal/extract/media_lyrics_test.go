@@ -57,9 +57,6 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 		if m.Category != "commerce-social" {
 			t.Fatalf("%s.yaml must use category commerce-social, got %q", id, m.Category)
 		}
-		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s.yaml uses retired detect-only", id)
-		}
 		for _, d := range m.Domains {
 			ld := strings.ToLower(strings.TrimSpace(d))
 			if prev, exists := claimedDomains[ld]; exists {
@@ -172,7 +169,7 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("igdb route failed: ok=%v tm=%+v", okIGDB, tmIGDB)
 	}
 
-	// genius-lyrics: real html adapter (never detect-only)
+	// genius-lyrics reads the page
 	if byID["genius-lyrics"].AuthMode != "html" {
 		t.Fatalf("genius-lyrics must be auth_mode: html, got %q", byID["genius-lyrics"].AuthMode)
 	}

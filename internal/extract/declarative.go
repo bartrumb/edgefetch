@@ -264,16 +264,6 @@ type DeclarativeTwinCompanionSpec struct {
 // defaultTwinCompanionMaxBytes caps a companion document when the manifest sets no maxBytes.
 const defaultTwinCompanionMaxBytes = 512 << 10
 
-// DeclarativeDetectOnlySpec describes structured guidance for detect-only / official-API-only targets.
-type DeclarativeDetectOnlySpec struct {
-	OfficialAPI         string `json:"official_api,omitempty"`
-	RecommendedMCP      string `json:"recommended_mcp,omitempty"`
-	HandoffAdapter      string `json:"handoff_adapter,omitempty"`
-	AllowJSONLDFallback bool   `json:"allow_json_ld_fallback,omitempty"`
-	Reason              string `json:"reason,omitempty"`
-	Guidance            string `json:"guidance,omitempty"`
-}
-
 // DeclarativeDynamicKeyPath looks up root[Base][vars[KeyVar]][SubPath].
 type DeclarativeDynamicKeyPath struct {
 	Base    string `json:"base"`
@@ -740,7 +730,6 @@ type DeclarativeAdapterManifest struct {
 	MaxCacheTtlMs        int                        `json:"max_cache_ttl_ms,omitempty"`
 	MaxConcurrent        int                        `json:"max_concurrent,omitempty"`
 	StrictRobots         bool                       `json:"strict_robots,omitempty"`
-	DetectOnly           *DeclarativeDetectOnlySpec `json:"detect_only,omitempty"`
 	DSL                  int                        `json:"dsl,omitempty"`
 	DSLV2                *dsl.LazySpec              `json:"dslV2,omitempty"`
 	Uses                 string                     `json:"uses,omitempty"`
@@ -1364,7 +1353,7 @@ func validateStrictASCIIJSONKeys(raw []byte) error {
 
 func isValidAuthModeGo(mode string) bool {
 	switch mode {
-	case "", "pub", "page-key", "key", "html", "detect-only":
+	case "", "pub", "page-key", "key", "html":
 		return true
 	default:
 		return false
@@ -1457,9 +1446,6 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	}
 	if m.MaxConcurrent < 0 || m.MaxConcurrent > 100 {
 		return fmt.Errorf("manifest %q max_concurrent (%d) out of range", m.ID, m.MaxConcurrent)
-	}
-	if m.DetectOnly != nil && m.DetectOnly.HandoffAdapter != "" && !isValidAdapterIDGo(m.DetectOnly.HandoffAdapter) {
-		return fmt.Errorf("manifest %q detect_only.handoff_adapter %q is invalid", m.ID, m.DetectOnly.HandoffAdapter)
 	}
 	switch m.Category {
 	case "developer", "genai", "jobs", "finance", "public-records", "research-health", "commerce-social":
@@ -1578,8 +1564,8 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			}}
 		}
 	}
-	if len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 && m.Catalog == nil && m.DetectOnly == nil {
-		return fmt.Errorf("manifest %q must define routes, match/twin/extract, htmlRoutes, catalog, or detect_only", m.ID)
+	if len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 && m.Catalog == nil {
+		return fmt.Errorf("manifest %q must define routes, match/twin/extract, htmlRoutes, or catalog", m.ID)
 	}
 
 	for i, r := range m.Routes {
@@ -1975,9 +1961,6 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 	}
 	if m.Catalog != nil {
 		modes = append(modes, "catalog")
-	}
-	if m.DetectOnly != nil {
-		modes = append(modes, "detect-only")
 	}
 
 	reg.manifests = append(reg.manifests, m)

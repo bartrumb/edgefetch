@@ -954,8 +954,8 @@ describe('servers that are never offered', () => {
         );
         assert.match(
           oauthAttempt.rawText,
-          /closed_api_refusal|detect_only|closed.*api|refused/i,
-          `${refusal.id} must return explicit closed_api_refusal / detect_only error`,
+          /closed_api_refusal|closed.*api|refused/i,
+          `${refusal.id} must return explicit closed_api_refusal error`,
         );
 
         const connAttempt = await hub.adminConnectMcp({
@@ -965,7 +965,7 @@ describe('servers that are never offered', () => {
           bearerToken: 'should_never_be_stored',
         });
         assert.ok(connAttempt.status >= 400 && connAttempt.status < 500);
-        assert.match(connAttempt.rawText, /closed_api_refusal|detect_only|closed.*api|refused/i);
+        assert.match(connAttempt.rawText, /closed_api_refusal|closed.*api|refused/i);
 
         assert.equal(router.countRequests(refusal.domain), 0);
         assert.equal(router.countRequests(`www.${refusal.domain}`), 0);
@@ -990,8 +990,8 @@ describe('servers that are never offered', () => {
           );
           assert.match(
             restRes.rawText,
-            /closed_api_refusal|detect_only/i,
-            `/v1/mcp/query (${refusal.id}) must explicitly indicate closed_api_refusal / detect_only`,
+            /closed_api_refusal/i,
+            `/v1/mcp/query (${refusal.id}) must explicitly indicate closed_api_refusal`,
           );
         }
 
@@ -1002,7 +1002,7 @@ describe('servers that are never offered', () => {
           arguments: {},
         });
         assert.equal(mcpRes.body.result?.isError, true);
-        assert.match(mcpRes.rawText, /closed_api_refusal|detect_only/i);
+        assert.match(mcpRes.rawText, /closed_api_refusal/i);
 
         assert.equal(router.countRequests(refusal.domain), 0);
         assert.equal(router.countRequests(`www.${refusal.domain}`), 0);

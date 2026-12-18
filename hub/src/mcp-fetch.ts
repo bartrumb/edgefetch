@@ -2,7 +2,6 @@
 import type { FetchTarget } from './agent-hub';
 import { SITE_ID_PATTERN } from './auth';
 import { analyzeUrlRedirect, buildBlockedInfo } from './blocked';
-import { buildDetectOnlyResponseBody, classifyDetectOnly } from './detect-only';
 import {
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
@@ -166,8 +165,6 @@ function planPage(call: ToolCall, rawUrl: unknown, kindArg: unknown, acceptArg: 
     };
   }
   const url = check.normalized;
-  const detectOnly = classifyDetectOnly(url);
-  if (detectOnly && !detectOnly.allowJsonLdFallback) return { status: 422, url, refused: buildDetectOnlyResponseBody(detectOnly) };
   const given = KINDS.includes(kindArg) ? (kindArg as string) : undefined;
   const kind = given ?? inferKindForUrl(url);
   const accept = textAcceptFor(kind, url, acceptArg);

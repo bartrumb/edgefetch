@@ -62,9 +62,6 @@ func TestSecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		if m.ID != id {
 			t.Fatalf("%s.yaml has mismatched id=%q", id, m.ID)
 		}
-		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s.yaml uses retired detect-only", id)
-		}
 		for _, d := range m.Domains {
 			ld := strings.ToLower(strings.TrimSpace(d))
 			if prev, exists := claimedDomains[ld]; exists {

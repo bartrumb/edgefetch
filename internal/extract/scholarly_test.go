@@ -66,9 +66,6 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		if m.Category != "research-health" {
 			t.Fatalf("%s.yaml must use category research-health, got %q", id, m.Category)
 		}
-		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s.yaml uses retired detect-only", id)
-		}
 		for _, d := range m.Domains {
 			ld := strings.ToLower(strings.TrimSpace(d))
 			if prev, exists := claimedDomains[ld]; exists {

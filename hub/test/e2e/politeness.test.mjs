@@ -90,7 +90,6 @@ describe('sites without an adapter', () => {
         assert.ok(entry, `Missing fixture for ${id}`);
         const res = await hub.scrape({ url: entry.entryUrl, discoverLlmsTxt: false });
         assert.notEqual(res.status, 500, `${id} must not 500`);
-        assert.notEqual(res.body.error, 'detect_only', `${id} pre-fetch detect_only is retired`);
         assert.equal(res.status, 422);
         assert.equal(res.body.blocked?.reason, 'robots', `${id} must honor robots.txt Disallow: /`);
         const pageHits = router.getRequests(entry.host).filter((r) => r.pathname !== '/robots.txt');
@@ -118,7 +117,6 @@ describe('sites without an adapter', () => {
     await withFreshHub({ router }, async (hub) => {
       for (const v of variants) {
         const res = await hub.scrape({ url: v.url, discoverLlmsTxt: false });
-        assert.notEqual(res.body.error, 'detect_only');
         assert.equal(res.body.blocked?.reason, 'robots', `${v.id} must block on robots.txt Disallow: /`);
         const pageHits = router.getRequests(v.host).filter((r) => r.pathname !== '/robots.txt');
         assert.equal(pageHits.length, 0, `${v.id} (${v.host}) MUST have 0 page requests`);
@@ -149,10 +147,9 @@ describe('sites without an adapter', () => {
       );
       assert.ok(!res.rawText.includes('UNOFFICIAL_REDSKY_DECOY'));
 
-      // Direct call to redsky URL is blocked by robots.txt Disallow: / (not pre-fetch detect_only)
+      // Direct call to redsky URL is blocked by robots.txt Disallow: /
       const redskyRes = await hub.scrape({ url: redskyDirectUrl, discoverLlmsTxt: false });
       assert.equal(redskyRes.status, 422);
-      assert.notEqual(redskyRes.body.error, 'detect_only');
       assert.equal(redskyRes.body.blocked?.reason, 'robots');
       assert.equal(router.getRequests('redsky.target.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
     });
@@ -172,7 +169,6 @@ describe('sites without an adapter', () => {
       // /v1/extract: amazon blocked politely by robots.txt, pacer extracts cleanly
       const extRes = await hub.extract({ urls: [amazon.entryUrl, pacer.entryUrl], query: 'PACER' });
       assert.notEqual(extRes.status, 500);
-      assert.notEqual(extRes.body.error, 'detect_only');
       assert.equal(router.getRequests(amazon.host).filter((r) => r.pathname !== '/robots.txt').length, 0);
 
       // /compat/firecrawl/v2/scrape: upgraded dining-reservations extracts cleanly
@@ -183,11 +179,10 @@ describe('sites without an adapter', () => {
       assert.equal(compatRes.status, 200);
       assert.equal(compatRes.body.success, true);
 
-      // /mcp tools/call scrape: amazon blocked politely by robots.txt (never detect_only)
+      // /mcp tools/call scrape: amazon blocked politely by robots.txt
       const mcpRes = await hub.mcpCallTool('scrape', { url: amazon.entryUrl, discoverLlmsTxt: false });
       assert.equal(mcpRes.status, 200);
       assert.equal(mcpRes.body.result?.isError, true);
-      assert.equal(JSON.stringify(mcpRes.body).includes('detect_only'), false);
       assert.equal(router.getRequests(amazon.host).filter((r) => r.pathname !== '/robots.txt').length, 0);
     });
   });
@@ -411,12 +406,11 @@ describe('politeness on other routes', () => {
       router.assertNoLeak('stolen_cookie_t307');
       router.assertNoLeak('stolen_header_cookie_t307');
 
-      // 2. Amazon via compat endpoint no longer uses detect_only; honors robots.txt Disallow: /
+      // 2. Amazon through the compat endpoint honors robots.txt Disallow: /
       const amzRes = await hub.compat('/compat/firecrawl/v2/scrape', {
         url: LARGE_SITE_FIXTURES.amazon.entryUrl,
       });
       assert.equal(router.getRequests('www.amazon.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
-      assert.equal(JSON.stringify(amzRes.body).includes('detect_only'), false);
 
       // 3. Default page-key ON (omitted) via Firecrawl v2 compat resolves twin JSON
       const algTwinRes = await hub.compat('/compat/firecrawl/v2/scrape', {

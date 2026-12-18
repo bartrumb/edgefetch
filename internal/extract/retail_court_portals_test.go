@@ -31,7 +31,7 @@ func upgradedResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, DeclarativeResolveOptions{})
 }
 
-func TestUpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
+func TestAllManifestsParseAndClaimDistinctPages(t *testing.T) {
 	entries := readAllManifestYAMLsForTest(t)
 	var all []DeclarativeAdapterManifest
 	byID := make(map[string]*DeclarativeAdapterManifest)
@@ -39,9 +39,6 @@ func TestUpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 		m, pErr := ParseDeclarativeYAMLManifest(ent.Raw)
 		if pErr != nil {
 			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Label, pErr)
-		}
-		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s still contains retired detect-only configuration (auth_mode=%q)", ent.Label, m.AuthMode)
 		}
 		all = append(all, *m)
 		mCopy := *m
@@ -289,9 +286,6 @@ func TestUpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 		}
 		if fx.AdapterID != slug {
 			t.Fatalf("%s adapterId=%q", slug, fx.AdapterID)
-		}
-		if fx.Mode == "detect-only" {
-			t.Fatalf("%s fixture still has mode=detect-only", slug)
 		}
 		if len(fx.NegativeCases) < 4 {
 			t.Fatalf("%s fixture needs >= 4 negativeCases, got %d", slug, len(fx.NegativeCases))

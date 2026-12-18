@@ -28,8 +28,11 @@ export function nodeProcessingEnabled(env: { NODE_PROCESSING?: string }): boolea
 const HUB_ONLY_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId', 'site'] as const;
 
 /** Scrape options and formats the Go hub does not have yet. Remove each one here when Go gains it. */
-const NOT_IN_GO_YET = ['ocr', 'parsers', 'waybackFallback', 'apiKeys', 'atsLiteBoard', 'allowPageKeyTwins', 'auth', 'llm'] as const;
-const GO_FORMATS = new Set(['markdown', 'text', 'html', 'rawHtml', 'links', 'images', 'branding', 'records', 'attributes']);
+const NOT_IN_GO_YET = ['apiKeys', 'auth', 'llm'] as const;
+const GO_FORMATS = new Set([
+  'markdown', 'text', 'html', 'rawHtml', 'rawBase64', 'links', 'images', 'branding', 'records', 'attributes', 'product', 'json', 'summary',
+  'screenshot', 'llmsTxt',
+]);
 
 /** The first option or format only the hub handles. A node would ignore it, and the caller would not know. */
 function optionNotInGo(payload: Record<string, unknown>): string | null {

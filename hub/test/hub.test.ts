@@ -14112,9 +14112,17 @@ test('node processing: off unless NODE_PROCESSING=on; only owner-level requests 
   assert.equal(requestNeedsHub({ url: 'https://example.com/', site: 'home' }), 'hub_only_field:site');
   assert.equal(requestNeedsHub({ url: 'https://example.com/', cookies: 'a=b' }), 'caller_cookies');
   // A node would ignore an option its Go hub does not have, so such a request stays here.
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', ocr: 'always' }), 'option:ocr');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: ['markdown', 'summary'] }), 'format:summary');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: [{ type: 'json', schema: {} }] }), 'format:json');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', llm: { provider: 'x' } }), 'option:llm');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', auth: { type: 'bearer' } }), 'option:auth');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: ['markdown', 'changes'] }), 'format:changes');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: [{ type: 'changeTracking' }] }), 'format:changeTracking');
+  for (const options of [
+    { ocr: 'always' }, { parsers: [{ type: 'pdf', pages: true }] }, { waybackFallback: true }, { atsLiteBoard: true }, { allowPageKeyTwins: false },
+    { formats: ['summary', 'product', 'json', 'llmsTxt', 'rawBase64', 'screenshot'] },
+    { formats: [{ type: 'json', schema: {} }, { type: 'screenshot', fullPage: true }] },
+  ]) {
+    assert.equal(requestNeedsHub({ url: 'https://example.com/', ...options }), null, JSON.stringify(options));
+  }
   assert.equal(
     requestNeedsHub({ url: 'https://example.com/', redactPii: true, includeTags: ['main'], formats: ['markdown', 'links'] }),
     null,

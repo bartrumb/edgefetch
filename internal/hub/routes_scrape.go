@@ -21,7 +21,7 @@ import (
 
 const (
 	maxScrapeBodyBytes    = 1 << 20   // 1 MiB
-	maxIngestTabBodyBytes = 4_000_000 // 4 MB (`T2-A6`: 4_200_000 -> 413)
+	maxIngestTabBodyBytes = 4_000_000 // 4 MB (4_200_000 bytes -> 413)
 )
 
 // ScrapeRequest models `POST /v1/scrape` parameters.

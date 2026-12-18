@@ -681,7 +681,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("WWW-Authenticate", "Bearer")
 			}
 			if dec.Status == http.StatusUnauthorized {
-				// H9: suppress OTLP export on unauthenticated 401 traffic while preserving response trace headers.
+				// suppress OTLP export on unauthenticated 401 traffic while preserving response trace headers.
 				httpSpan.Suppress()
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "valid Bearer or x-api-key token required"})
 				return
@@ -1905,21 +1905,6 @@ func hostOfURL(raw string) string {
 		return ""
 	}
 	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-}
-
-func clientIPOf(r *http.Request) string {
-	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
-		return cf
-	}
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		return strings.TrimSpace(first)
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil {
-		return host
-	}
-	return strconv.Itoa(len(r.RemoteAddr))
 }
 
 func splitCSV(raw string) []string {

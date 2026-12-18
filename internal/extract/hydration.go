@@ -638,7 +638,7 @@ func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base stri
 		}
 	}
 
-	// Single-pass O(N) escape-aware character state machine over `combinedRSC` (`HIGH-1` & `HIGH-3`).
+	// Single-pass O(N) escape-aware character state machine over `combinedRSC`.
 	stringLiteralsDecoded := 0
 	inRSCStr := false
 	rscStrStart := -1
@@ -1751,7 +1751,7 @@ func DistillCapturedJSONResponses(inputs []CapturedJSONPayloadInput, baseURL str
 			continue
 		}
 
-		// Per-entry node budget skipping primitives/empty containers (`NEW-HIGH-1`).
+		// Per-entry node budget skipping primitives/empty containers.
 		entryVisited := 0
 		var collectPILeaves func(val any, depth int)
 		collectPILeaves = func(val any, depth int) {

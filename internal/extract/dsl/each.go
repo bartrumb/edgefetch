@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// P4 per-element mapping (`VarSpec.Each`) bounds.
+// Per-element mapping (`VarSpec.Each`) bounds.
 const (
 	// MaxEachDepth is the deepest `each` nesting allowed (an `each` inside an `each`).
 	MaxEachDepth = 2
@@ -17,7 +17,7 @@ const (
 	EachScalarKey = "_value"
 	// EachEntryKey is the element-scope name an `eachEntries: true` object key is exposed under.
 	EachEntryKey = "_key"
-	// MaxEachVars caps the P28 element-local vars of one `each`.
+	// MaxEachVars caps the element-local vars of one `each`.
 	MaxEachVars = 16
 )
 
@@ -83,7 +83,7 @@ func eachElementLookup(scope map[string]any, outer func(string) string) func(str
 	}
 }
 
-// eachVarsLookup resolves P28 element-local vars: a name declared in vars is evaluated against the element scope
+// eachVarsLookup resolves element-local vars: a name declared in vars is evaluated against the element scope
 // (once per element, memoized), any other name falls through to base. A name met again while it is still being
 // evaluated (a reference cycle) resolves to "".
 func eachVarsLookup(scope map[string]any, vars map[string]VarSpec, base func(string) string, origURL string, opts ExecuteOptions) func(string) string {
@@ -246,9 +246,6 @@ var eachConflictKeyNames = []string{
 	"subField", "subFieldsJoin", "domObjectScalar", "preferWhere", "firstNonMatchingKey", "nestedSubValues",
 }
 
-// EachConflictKeys exposes eachConflictKeyNames for the compiler-agreement test.
-func EachConflictKeys() []string { return append([]string(nil), eachConflictKeyNames...) }
-
 // eachRawStepOps are first steps that consume the raw selected value instead of the var string.
 var eachRawStepOps = []string{"parseJson", "count", "sum", "path"}
 
@@ -257,12 +254,6 @@ var eachPageScopedKeyNames = []string{
 	"embeddedPaths", "jsonLdPaths", "allMetaKey", "metaKeys", "cssText", "cssAttr", "cssAllText",
 	"cssHtmlToMd", "mainContentMd", "regexExtract", "queryParams", "urlPathSegment", "tocHeading",
 }
-
-// EachValueFormats, EachRawStepOps and EachPageScopedKeys expose the rule lists so the
-// compiler-agreement test can compare them with the hub schema generator.
-func EachValueFormats() []string   { return append([]string(nil), eachValueFormats...) }
-func EachRawStepOps() []string     { return append([]string(nil), eachRawStepOps...) }
-func EachPageScopedKeys() []string { return append([]string(nil), eachPageScopedKeyNames...) }
 
 func eachFormatSelectsValue(format string) bool { return containsString(eachValueFormats, format) }
 

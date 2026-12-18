@@ -7,11 +7,11 @@ import (
 	"time"
 )
 
-// FuzzDSLDateLayouts drives the DSL v2 batch 16 `formatDate` layout table and bounds over arbitrary values, layout
-// lists and bounds. Invariants: no panic; deterministic; the validator never accepts more than MaxDateLayouts
-// layouts, an unknown or repeated name, or min > max; with a validated spec and `output: isoDateTime`, a non-empty
-// result parses as RFC 3339 and lies inside [min, max] (whole seconds); a value over MaxDateInputBytes never parses
-// through a layout row; one call finishes inside a hard time bound.
+// FuzzDSLDateLayouts drives the `formatDate` layout table and bounds over arbitrary values, layout lists and bounds.
+// Invariants: no panic; deterministic; the validator never accepts more than MaxDateLayouts layouts, an unknown or
+// repeated name, or min > max; with a validated spec and `output: isoDateTime`, a non-empty result parses as RFC 3339
+// and lies inside [min, max] (whole seconds); a value over MaxDateInputBytes never parses through a layout row; one
+// call finishes inside a hard time bound.
 func FuzzDSLDateLayouts(f *testing.F) {
 	seeds := []struct {
 		raw, layouts, lo, hi string

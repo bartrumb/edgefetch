@@ -6,7 +6,7 @@ type InventoryReport struct {
 	Summary               SummaryMetrics        `json:"summary"`
 	TopMissingDSLPrims    []PrimitiveUnlockRank `json:"topMissingPrimitives"`
 	DSLV2Migration        DSLV2MigrationReport  `json:"dslV2Migration"`
-	WaveGuardRegexDiffs   []WaveGuardRoleDiff   `json:"waveGuardRegexDiffs"`
+	GuardRegexDiffs       []GuardRoleDiff       `json:"waveGuardRegexDiffs"`
 	DuplicateClusters     []DuplicateCluster    `json:"duplicateClusters"`
 	ClassifierManualAudit ClassifierManualAudit `json:"classifierManualAudit"`
 	EntryPoints           []EntryPoint          `json:"entryPoints"`
@@ -28,9 +28,9 @@ type SummaryMetrics struct {
 	UniqueGoExtractorFunctions int                   `json:"uniqueGoExtractorFunctions"`
 	ExtractPackageStats        PackageCodeStats      `json:"extractPackageStats,omitzero"`
 	CatalogPackageStats        PackageCodeStats      `json:"catalogPackageStats,omitzero"`
-	WaveFilesStats             WaveCodeStats         `json:"waveFilesStats,omitzero"`
-	WaveGuardHelperTotalCopies int                   `json:"waveGuardHelperTotalCopies"`
-	WaveGuardHelperTotalLOC    int                   `json:"waveGuardHelperTotalLoc,omitempty"`
+	ModeFilesStats             ModeCodeStats         `json:"waveFilesStats,omitzero"`
+	GuardHelperTotalCopies     int                   `json:"waveGuardHelperTotalCopies"`
+	GuardHelperTotalLOC        int                   `json:"waveGuardHelperTotalLoc,omitempty"`
 	DuplicateClusterCounts     map[string]int        `json:"duplicateClusterCounts"`
 	TotalDuplicateClusters     int                   `json:"totalDuplicateClusters"`
 	TotalRemovableFunctions    int                   `json:"totalRemovableFunctions"`
@@ -71,25 +71,25 @@ type PackageCodeStats struct {
 	Bytes     int `json:"bytes"`
 }
 
-// WaveCodeStats measures wave*.go (plus round2_*.go) adapter code in internal/extract and internal/catalog.
-type WaveCodeStats struct {
-	ExtractWaveFiles     int            `json:"extractWaveFiles"`
-	ExtractWaveFunctions int            `json:"extractWaveFunctions"`
-	ExtractWaveLOC       int            `json:"extractWaveLoc"`
-	ExtractWaveBytes     int            `json:"extractWaveBytes"`
-	ExtractRound2Files   int            `json:"extractRound2Files"`
-	ExtractRound2Funcs   int            `json:"extractRound2Functions"`
-	ExtractRound2LOC     int            `json:"extractRound2Loc"`
-	ExtractRound2Bytes   int            `json:"extractRound2Bytes"`
-	CatalogWaveFiles     int            `json:"catalogWaveFiles"`
-	CatalogWaveFunctions int            `json:"catalogWaveFunctions"`
-	CatalogWaveLOC       int            `json:"catalogWaveLoc"`
-	CatalogWaveBytes     int            `json:"catalogWaveBytes"`
-	PerFile              []WaveFileStat `json:"perFile"`
+// ModeCodeStats measures the mode files (see extractModeFiles) of internal/extract and internal/catalog.
+type ModeCodeStats struct {
+	ExtractModeFiles     int            `json:"extractWaveFiles"`
+	ExtractModeFunctions int            `json:"extractWaveFunctions"`
+	ExtractModeLOC       int            `json:"extractWaveLoc"`
+	ExtractModeBytes     int            `json:"extractWaveBytes"`
+	ExtractCivicFiles    int            `json:"extractRound2Files"`
+	ExtractCivicFuncs    int            `json:"extractRound2Functions"`
+	ExtractCivicLOC      int            `json:"extractRound2Loc"`
+	ExtractCivicBytes    int            `json:"extractRound2Bytes"`
+	CatalogModeFiles     int            `json:"catalogWaveFiles"`
+	CatalogModeFunctions int            `json:"catalogWaveFunctions"`
+	CatalogModeLOC       int            `json:"catalogWaveLoc"`
+	CatalogModeBytes     int            `json:"catalogWaveBytes"`
+	PerFile              []ModeFileStat `json:"perFile"`
 }
 
-// WaveFileStat holds per-file metrics for wave*.go and round2_*.go files.
-type WaveFileStat struct {
+// ModeFileStat holds the metrics of one mode file.
+type ModeFileStat struct {
 	File      string `json:"file"`
 	Functions int    `json:"functions"`
 	LOC       int    `json:"loc"`
@@ -129,23 +129,23 @@ type PrimitiveUnlockRank struct {
 	ExampleEntryPoints             []string `json:"exampleEntryPoints"`
 }
 
-// WaveGuardRoleDiff captures every copy of a wave* regex or guard helper, exact token diffs, and Phase 1.4 union proposal.
-type WaveGuardRoleDiff struct {
-	Role                  string                 `json:"role"`
-	Kind                  string                 `json:"kind"` // "regex" | "guard-func"
-	CopyCount             int                    `json:"copyCount"`
-	DistinctVariants      int                    `json:"distinctVariants"`
-	TotalLOC              int                    `json:"totalLoc,omitempty"`
-	RemovableLOC          int                    `json:"removableLoc,omitempty"`
-	CommonTokens          []string               `json:"commonTokens"`
-	DeltaTokensByVariant  []WaveGuardVariantDiff `json:"variants"`
-	AdapterSpecificTokens []string               `json:"adapterSpecificTokens,omitempty"`
-	ProposedUnionSpec     string                 `json:"proposedUnionSpec"`
-	ConsolidationNotes    string                 `json:"consolidationNotes"`
+// GuardRoleDiff captures every copy of a guard regex or helper, the exact token differences, and the proposed shared rule.
+type GuardRoleDiff struct {
+	Role                  string             `json:"role"`
+	Kind                  string             `json:"kind"` // "regex" | "guard-func"
+	CopyCount             int                `json:"copyCount"`
+	DistinctVariants      int                `json:"distinctVariants"`
+	TotalLOC              int                `json:"totalLoc,omitempty"`
+	RemovableLOC          int                `json:"removableLoc,omitempty"`
+	CommonTokens          []string           `json:"commonTokens"`
+	DeltaTokensByVariant  []GuardVariantDiff `json:"variants"`
+	AdapterSpecificTokens []string           `json:"adapterSpecificTokens,omitempty"`
+	ProposedUnionSpec     string             `json:"proposedUnionSpec"`
+	ConsolidationNotes    string             `json:"consolidationNotes"`
 }
 
-// WaveGuardVariantDiff groups identical copies of a regex pattern or guard helper function and lists their token delta vs common core.
-type WaveGuardVariantDiff struct {
+// GuardVariantDiff groups identical copies of a regex pattern or guard helper function and lists their token delta vs common core.
+type GuardVariantDiff struct {
 	VariantID    string   `json:"variantId"`
 	Count        int      `json:"count"`
 	PatternOrSig string   `json:"patternOrSignature"`

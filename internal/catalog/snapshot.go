@@ -270,44 +270,6 @@ func ComputeCatalogSnapshotDiff(prev, curr SnapshotHashBundle) CatalogSnapshotDi
 	}
 }
 
-func recordPriceSignature(r CatalogRecord) string {
-	parts := make([]string, len(r.Variants))
-	for i, v := range r.Variants {
-		p := "nil"
-		if v.Price != nil {
-			p = fmt.Sprintf("%.4f", *v.Price)
-		}
-		c := "nil"
-		if v.CompareAt != nil {
-			c = fmt.Sprintf("%.4f", *v.CompareAt)
-		}
-		cur := ""
-		if v.Currency != nil {
-			cur = *v.Currency
-		}
-		parts[i] = fmt.Sprintf("%s:%s:%s:%s", v.VariantID, p, c, cur)
-	}
-	sort.Strings(parts)
-	return strings.Join(parts, "|")
-}
-
-func recordAvailabilitySignature(r CatalogRecord) string {
-	parts := make([]string, len(r.Variants))
-	for i, v := range r.Variants {
-		a := "nil"
-		if v.Available != nil {
-			if *v.Available {
-				a = "true"
-			} else {
-				a = "false"
-			}
-		}
-		parts[i] = v.VariantID + ":" + a
-	}
-	sort.Strings(parts)
-	return strings.Join(parts, "|")
-}
-
 // EvaluateShrinkGuard checks whether the current snapshot dropped strictly below 50% (`>50%` drop)
 // of the previous trusted complete snapshot (`currCount < prevCount * 0.5`).
 func EvaluateShrinkGuard(prevProductsCount, currProductsCount int) (warning string, previousProducts int, shrunk bool) {
@@ -315,68 +277,6 @@ func EvaluateShrinkGuard(prevProductsCount, currProductsCount int) (warning stri
 		return "shrink", prevProductsCount, true
 	}
 	return "", 0, false
-}
-
-// ComputeDetailedCatalogSnapshotDiff computes full product/variant diff breakdowns including
-// priceChanged, availabilityChanged, unchanged, and `>50%` shrink guard detection.
-func ComputeDetailedCatalogSnapshotDiff(prevRecords, currRecords []CatalogRecord) DetailedCatalogSnapshotDiff {
-	prevBundle := BuildSnapshotHashBundle(prevRecords)
-	currBundle := BuildSnapshotHashBundle(currRecords)
-	base := ComputeCatalogSnapshotDiff(prevBundle, currBundle)
-
-	prevByKey := make(map[string]CatalogRecord, len(prevRecords))
-	for _, r := range prevRecords {
-		k := r.ProductID
-		if k == "" {
-			k = r.Handle
-		}
-		if k != "" {
-			prevByKey[k] = r
-		}
-	}
-
-	priceChanged, availChanged, unchanged := 0, 0, 0
-	for _, curr := range currRecords {
-		k := curr.ProductID
-		if k == "" {
-			k = curr.Handle
-		}
-		if k == "" {
-			continue
-		}
-		prevRec, existed := prevByKey[k]
-		if !existed {
-			continue
-		}
-		if prevBundle.Products[k] == currBundle.Products[k] {
-			unchanged++
-			continue
-		}
-		if recordPriceSignature(prevRec) != recordPriceSignature(curr) {
-			priceChanged++
-		}
-		if recordAvailabilitySignature(prevRec) != recordAvailabilitySignature(curr) {
-			availChanged++
-		}
-	}
-
-	_, prevCount, shrunk := EvaluateShrinkGuard(len(prevRecords), len(currRecords))
-	out := DetailedCatalogSnapshotDiff{
-		Added:               base.Added,
-		Removed:             base.Removed,
-		Changed:             base.Changed,
-		PriceChanged:        priceChanged,
-		AvailabilityChanged: availChanged,
-		Unchanged:           unchanged,
-		ShrunkOver50Pct:     shrunk,
-	}
-	if base.VariantDiff != nil {
-		out.VariantDiff = *base.VariantDiff
-	}
-	if shrunk {
-		out.PreviousProducts = prevCount
-	}
-	return out
 }
 
 // ApproxHashBundleBytes estimates the in-memory footprint in bytes of a SnapshotHashBundle.

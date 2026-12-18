@@ -80,8 +80,8 @@ func TestLazySpecErrorsMatchSpecUnmarshal(t *testing.T) {
 	}
 }
 
-// TestLazySpecAsAuthored pins the validate_manifest hand-back form: the copy marshals the recorded JSON (P10
-// `defaults` kept, not merged into each variant), decodes to the same spec as the original, and leaves the original
+// TestLazySpecAsAuthored pins the validate_manifest hand-back form: the copy marshals the recorded JSON
+// (`defaults` kept, not merged into each variant), decodes to the same spec as the original, and leaves the original
 // marshalling the decoded form. Nil and pinned specs are returned unchanged.
 func TestLazySpecAsAuthored(t *testing.T) {
 	raw := []byte(`{"dsl":2,"defaults":{"source":{"kind":"json"},"vars":{"t":{"paths":["t"]}},"emit":{"titleTemplate":"{t} shared default title"}},` +

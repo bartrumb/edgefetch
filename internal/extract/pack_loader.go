@@ -110,14 +110,13 @@ var (
 	highestSeenPackSeq uint64 // protected by packLoadMu (read via snapshot helper)
 
 	// packNarrowingBaselineOverride, when set, replaces the embedded compiled.json as the baseline for the
-	// narrow-only (§2.2) and match-capture (§2.4) gates. Test-only: it lets the frozen cross-language vectors in
+	// narrow-only and match-capture gates. Test-only: it lets the frozen cross-language vectors in
 	// internal/packverify/testdata activate without depending on the live adapter manifest.
 	packNarrowingBaselineOverride atomic.Pointer[declarativeRegistry]
 
-	packEnvMu            sync.RWMutex
-	packEngineVersion    = DefaultEngineVersion
-	packGetenvOverride   func(string) string
-	packExpiredAlertHook func(status AdapterPackStatus)
+	packEnvMu          sync.RWMutex
+	packEngineVersion  = DefaultEngineVersion
+	packGetenvOverride func(string) string
 )
 
 func getPackEnv(key string) string {
@@ -159,19 +158,6 @@ func SetPackEnvLookupForTests(fn func(string) string) (restore func()) {
 	return func() {
 		packEnvMu.Lock()
 		packGetenvOverride = prev
-		packEnvMu.Unlock()
-	}
-}
-
-// SetPackExpiredAlertHook registers an optional observer invoked when an active pack transitions past expiresAt.
-func SetPackExpiredAlertHook(fn func(status AdapterPackStatus)) (restore func()) {
-	packEnvMu.Lock()
-	prev := packExpiredAlertHook
-	packExpiredAlertHook = fn
-	packEnvMu.Unlock()
-	return func() {
-		packEnvMu.Lock()
-		packExpiredAlertHook = prev
 		packEnvMu.Unlock()
 	}
 }
@@ -330,12 +316,6 @@ func ActiveAdapterPackStatusWithHooks(now time.Time, log *slog.Logger, onExpired
 					slog.String("expires_at", rec.env.ExpiresAt),
 					slog.String("action", "continuing_to_serve_active_pack_until_refreshed"),
 				)
-			}
-			packEnvMu.RLock()
-			hook := packExpiredAlertHook
-			packEnvMu.RUnlock()
-			if hook != nil {
-				hook(st)
 			}
 		}
 		if onExpiredAlert != nil {
@@ -553,7 +533,7 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_prompt_injection", err.Error())
 	}
 
-	// 8. Full ValidateDeclarativeManifests (`M2`, `H7` same-registrable-domain, frozen cross-domain/wildcard tables, RE2 checks).
+	// 8. Full ValidateDeclarativeManifests (same-registrable-domain, frozen cross-domain/wildcard tables, RE2 checks).
 	if err := ValidateDeclarativeManifests(bundle.Manifests); err != nil {
 		return reject("rejected_invalid_manifest", err.Error())
 	}

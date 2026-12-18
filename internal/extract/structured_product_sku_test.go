@@ -487,7 +487,7 @@ func TestNormalizeAvailabilityNotInStockOrdering(t *testing.T) {
 	}
 }
 
-func TestStructuredProductJSONLDUrlObjectAndCurrencySpecGO6(t *testing.T) {
+func TestStructuredProductJSONLDUrlObjectAndCurrencySpec(t *testing.T) {
 	t.Parallel()
 
 	// JSON-LD `"url": {"@id": "/products/hub"}` must resolve into product["url"]

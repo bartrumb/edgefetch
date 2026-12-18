@@ -22,7 +22,7 @@ func ValidateCSSHTMLToMdExclude(v VarSpec) string {
 	return validateHTMLToMdExclude(v.CSSHTMLToMd, v.CSSHTMLToMdExclude)
 }
 
-// validateHTMLToMdExclude holds the rule for vars and, since batch 53, for `selectAll` fields.
+// validateHTMLToMdExclude holds the rule for vars and for `selectAll` fields.
 func validateHTMLToMdExclude(containers, exclude []string) string {
 	if exclude == nil {
 		return ""

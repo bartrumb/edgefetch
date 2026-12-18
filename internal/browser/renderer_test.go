@@ -1040,7 +1040,7 @@ func TestMockRendererEmitsBrowserRenderChildSpan(t *testing.T) {
 	}
 }
 
-func TestR6InitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) {
+func TestInitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) {
 	t.Parallel()
 	var (
 		mu          sync.Mutex
@@ -1189,7 +1189,7 @@ func TestR6InitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) 
 					<-chFor("noref-from-foreign-iframe")
 
 					// 3. Commit main-f on https://victim.test via Page.frameNavigated:
-					//    - Round 9 H8: no-Origin/no-Referer subresource on main-f MUST still be rejected (frameCommitted fallback deleted!),
+					//    - no-Origin/no-Referer subresource on main-f MUST still be rejected (frameCommitted fallback deleted!),
 					//    - Proven Referer subresource on untainted main-f DOES receive bound headers!
 					send(map[string]any{
 						"sessionId": navSID,
@@ -1326,7 +1326,7 @@ func TestR6InitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) 
 	}
 }
 
-func TestR6DirectPipeCDPTransportFramingAndCaps(t *testing.T) {
+func TestDirectPipeCDPTransportFramingAndCaps(t *testing.T) {
 	t.Parallel()
 	// 1. Multi-frame + byte-by-byte + escaped \u0000 + empty \0\0\0 handling.
 	{
@@ -1413,7 +1413,7 @@ func TestR6DirectPipeCDPTransportFramingAndCaps(t *testing.T) {
 	}
 }
 
-func TestR7NestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
+func TestNestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 	t.Parallel()
 	var (
 		mu          sync.Mutex
@@ -1541,7 +1541,7 @@ func TestR7NestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 						"params":    map[string]any{"frame": map[string]any{"id": "child-f", "parentId": "sub-f", "url": "https://example.com/benign", "securityOrigin": "https://example.com"}},
 					})
 
-					// 3. Medium #1 Attack: sub.example.com re-navigates `child-f` (whose frameOrigins["child-f"] == "https://example.com"!)
+					// 3. Medium Attack: sub.example.com re-navigates `child-f` (whose frameOrigins["child-f"] == "https://example.com"!)
 					//    to https://example.com/secret with `no-referrer` (omitting Referer & Origin, Sec-Fetch-Site: same-site)!
 					//    MUST NOT inject Authorization/Cookie/X-API-Key!
 					send(map[string]any{
@@ -1675,7 +1675,7 @@ func TestR7NestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 	}
 }
 
-func TestR7LiveHeadlessChromeNestedSubframeNoReferrerAndPositiveControls(t *testing.T) {
+func TestLiveHeadlessChromeNestedSubframeNoReferrerAndPositiveControls(t *testing.T) {
 	t.Parallel()
 	bin := FindChromeBinary()
 	if bin == "" {
@@ -1865,7 +1865,8 @@ document.body.appendChild(gc2);
 		sawbyPath[h.Path] = append(sawbyPath[h.Path], h)
 	}
 
-	// 1. Assert nested-iframe re-navigations, no-referrer subresources, and non-harness Document clicks NEVER received ANY bound caller header (Round 9 H8)!
+	// 1. Assert nested-iframe re-navigations, no-referrer subresources, and non-harness Document clicks NEVER
+	// received ANY bound caller header!
 	for _, forbiddenPath := range []string{
 		"/embed",
 		"/embed-port",
@@ -1906,7 +1907,7 @@ document.body.appendChild(gc2);
 	}
 }
 
-func TestV271ResolveCDPKeySpecUnit(t *testing.T) {
+func TestResolveCDPKeySpecUnit(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		raw      string
@@ -1940,7 +1941,7 @@ func TestV271ResolveCDPKeySpecUnit(t *testing.T) {
 	}
 }
 
-func TestV271LiveHeadlessChromeFormEnterSubmitClickNavSSRFAndNoEffect(t *testing.T) {
+func TestLiveHeadlessChromeFormEnterSubmitClickNavSSRFAndNoEffect(t *testing.T) {
 	t.Parallel()
 	bin := FindChromeBinary()
 	if bin == "" {

@@ -235,7 +235,8 @@ func TestJSONResponseHarvesterSameOriginIsolationAndBounds(t *testing.T) {
 	})
 	emit("Network.loadingFinished", map[string]any{"requestId": "req-invalid-json", "encodedDataLength": 10})
 
-	// 7. [HIGH-2] Cross-origin 302 redirect (`evil.example/bounce -> 302 -> app.example.com/api/jobs`) MUST be tombstoned and NEVER resurrected by responseReceived!
+	// 7. Cross-origin 302 redirect (`evil.example/bounce -> 302 -> app.example.com/api/jobs`) MUST be tombstoned and
+	// NEVER resurrected by responseReceived!
 	bodies["req-xorigin-redir"] = struct {
 		body string
 		b64  bool
@@ -267,7 +268,7 @@ func TestJSONResponseHarvesterSameOriginIsolationAndBounds(t *testing.T) {
 	})
 	emit("Network.loadingFinished", map[string]any{"requestId": "req-xorigin-redir", "encodedDataLength": 55})
 
-	// 8. [HIGH-2] Orphan `responseReceived` without prior `requestWillBeSent` MUST be rejected!
+	// 8. Orphan `responseReceived` without prior `requestWillBeSent` MUST be rejected!
 	bodies["req-orphan-resp"] = struct {
 		body string
 		b64  bool
@@ -284,7 +285,7 @@ func TestJSONResponseHarvesterSameOriginIsolationAndBounds(t *testing.T) {
 	})
 	emit("Network.loadingFinished", map[string]any{"requestId": "req-orphan-resp", "encodedDataLength": 44})
 
-	// 9. [MEDIUM-1] Same-origin XHR disallowed by `CheckRobots` (`Disallow: /api/internal/`) MUST NOT be harvested!
+	// 9. Same-origin XHR disallowed by `CheckRobots` (`Disallow: /api/internal/`) MUST NOT be harvested!
 	bodies["req-robots-blocked"] = struct {
 		body string
 		b64  bool
@@ -453,7 +454,8 @@ func TestLiveChromiumHiddenDOMPruningAndDetailsPreservationIfInstalled(t *testin
 		}
 	}
 
-	// [MEDIUM-2 & NEW-MEDIUM-1] Verify hidden wrappers containing `.cf-turnstile` OR DataDome `captcha-delivery.com` `<iframe>` are NOT pruned and trigger ErrChallengeDetected!
+	// Verify hidden wrappers containing `.cf-turnstile` OR DataDome `captcha-delivery.com` `<iframe>` are NOT pruned
+	// and trigger ErrChallengeDetected!
 	_, chalErr := r.Execute(ctx, Task{
 		URL:       "https://example.com/challenge-in-hidden-div",
 		WaitForMs: 50,

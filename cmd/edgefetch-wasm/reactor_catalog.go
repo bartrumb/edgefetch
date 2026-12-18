@@ -9,11 +9,11 @@ import (
 )
 
 func init() {
-	phase2CatalogRPC = handlePhase2CatalogRPC
-	phase2CatalogRawRPC = handlePhase2CatalogRawRPC
+	catalogRPC = handleCatalogRPC
+	catalogRawRPC = handleCatalogRawRPC
 }
 
-func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
+func handleCatalogRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
 	case "commerce_is_shopify_html":
 		var m struct {
@@ -257,7 +257,7 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 		if len(meta) > 0 {
 			_ = json.Unmarshal(meta, &m)
 		}
-		return map[string]any{"doc": catalog.FormatWave2aCommerceMode(m.Mode, rawStr, m.OrigURL)}, true, nil
+		return map[string]any{"doc": catalog.FormatCommerceMode(m.Mode, rawStr, m.OrigURL)}, true, nil
 
 	case "commerce_spec_parse_page":
 		var m struct {
@@ -323,7 +323,7 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 	}
 }
 
-func handlePhase2CatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
+func handleCatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "commerce_sanitize_field":
 		var p struct {

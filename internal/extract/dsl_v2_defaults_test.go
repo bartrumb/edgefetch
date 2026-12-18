@@ -103,7 +103,7 @@ func TestValidateDSLV2DefaultsValidatesMergedBranches(t *testing.T) {
 }
 
 // TestLocatorCompanionModesUseAdapterDSL: the platform-companion modes run the same `dslV2` spec as the
-// adapter twin routes (the legacy Go locator formatters were deleted in the P10 migration).
+// adapter twin routes (the legacy Go locator formatters were deleted in the migration).
 func TestLocatorCompanionModesUseAdapterDSL(t *testing.T) {
 	for _, tc := range []struct{ mode, adapter, fixture string }{
 		{"stockist_locations", "stockist", "envelope.json"},
@@ -128,13 +128,13 @@ func TestLocatorCompanionModesUseAdapterDSL(t *testing.T) {
 			t.Fatalf("%s/%s: twin not resolved", tc.adapter, tc.fixture)
 		}
 		want, okWant := tm.Format(fx.MockPayload)
-		got, okGot := FormatWave2aJSONPublic(tc.mode, []byte(fx.MockPayload), fx.InputURL, nil)
+		got, okGot := FormatSiteToolJSON(tc.mode, []byte(fx.MockPayload), fx.InputURL, nil)
 		if !okWant || !okGot || !reflect.DeepEqual(want, got) {
 			t.Errorf("%s on %s/%s: companion output differs from the twin route (okWant=%v okGot=%v)", tc.mode, tc.adapter, tc.fixture, okWant, okGot)
 		}
 	}
 	for _, mode := range []string{"stockist_locations", "storemapper_locations", "storerocket_locations"} {
-		if _, ok := FormatWave2aJSONPublic(mode, []byte(`{"error":"not found"}`), "https://loc.example.com", nil); ok {
+		if _, ok := FormatSiteToolJSON(mode, []byte(`{"error":"not found"}`), "https://loc.example.com", nil); ok {
 			t.Errorf("%s accepted an error envelope", mode)
 		}
 	}

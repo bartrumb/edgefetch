@@ -194,7 +194,7 @@ func TestOAuthPKCEFlowRefreshReplayAndScopes(t *testing.T) {
 		t.Fatalf("oauth_state.json missing: %v", err)
 	}
 
-	// Step-up scopes (T2-C4)
+	// Step-up scopes
 	reqRead, _ := http.NewRequest(http.MethodPost, srv.URL+"/mcp?op=read", nil)
 	reqRead.Header.Set("Authorization", "Bearer "+access1)
 	resRead, _ := http.DefaultClient.Do(reqRead)
@@ -230,7 +230,7 @@ func TestOAuthPKCEFlowRefreshReplayAndScopes(t *testing.T) {
 	}
 	_ = reuseRes.Body.Close()
 
-	// Wrong client_id refresh -> 400 without burning grant (T2-C1 step 3)
+	// Wrong client_id refresh -> 400 without burning grant
 	wrongRes, _ := http.PostForm(srv.URL+"/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh1}, "client_id": {"mcp_wrong"}})
 	if wrongRes.StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected 400 on wrong client_id, got %d", wrongRes.StatusCode)
@@ -247,7 +247,7 @@ func TestOAuthPKCEFlowRefreshReplayAndScopes(t *testing.T) {
 	_ = rotRes.Body.Close()
 	access2, _ := rotTok["access_token"].(string)
 
-	// Replay old refresh1 -> revokes ENTIRE grant & invalidates access2 (T2-C1 step 5)!
+	// Replay old refresh1 -> revokes ENTIRE grant & invalidates access2!
 	replayRes, _ := http.PostForm(srv.URL+"/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh1}, "client_id": {clientID}})
 	if replayRes.StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected 400 on refresh replay, got %d", replayRes.StatusCode)
@@ -333,7 +333,7 @@ func TestAdminLockoutLogoutCSRFBodyCapVaultAndPersistence(t *testing.T) {
 		t.Fatalf("expected update_available from release mock, got %+v", updMap)
 	}
 
-	// CSRF rejection (403) & 64 KiB body cap on /admin/api/affinity/clear -> 413 (T2-C3)
+	// CSRF rejection (403) & 64 KiB body cap on /admin/api/affinity/clear -> 413
 	badReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/admin/api/events/clear", strings.NewReader(`{}`))
 	badReq.Header.Set("Cookie", cookieHdr)
 	badReq.Header.Set("X-CSRF-Token", "wrong_csrf")
@@ -391,7 +391,7 @@ func TestAdminLockoutLogoutCSRFBodyCapVaultAndPersistence(t *testing.T) {
 		t.Fatalf("DO_NOT_TRACK=1 must force telemetry off: %+v", telJSON)
 	}
 
-	// 5 failed logins rotating spoofed X-Forwarded-For with trustProxy=false -> 6th returns 429 Retry-After: 600 (T2-C2)
+	// 5 failed logins rotating spoofed X-Forwarded-For with trustProxy=false -> 6th returns 429 Retry-After: 600
 	for i := range 5 {
 		fReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/admin/login", strings.NewReader("token=wrong_"+strconv.Itoa(i)))
 		fReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")

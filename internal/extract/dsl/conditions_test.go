@@ -8,7 +8,7 @@ import (
 
 func f64(v float64) *float64 { return &v }
 
-func TestEvalConditionP3Table(t *testing.T) {
+func TestEvalConditionOperators(t *testing.T) {
 	obj := map[string]any{
 		"desc":    "Alpha",
 		"purpose": "Beta",

@@ -661,7 +661,6 @@ func NormalizeLocationBucket(loc string) (bucket, country string) {
 			break
 		}
 	}
-	// "Washington, DC" / "Washington, D.C."
 	if metroIdx < 0 && len(cleaned) >= 2 && cleaned[0] == "washington" && (cleaned[1] == "dc" || cleaned[1] == "d c" || cleaned[1] == "district of columbia") {
 		metro, metroIdx = salaryMetroAliases["washington dc"], 0
 	}

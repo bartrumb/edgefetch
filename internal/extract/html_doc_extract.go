@@ -7312,7 +7312,6 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 				}, maxHTMLScanCharsFullDocGo, 8192)
 			}
 
-			// `<summary>`
 			if indexFoldASCIIExtract(md, "<summary") >= 0 {
 				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"summary"}, func(_, _, _, inner string) string {
 					cleaned := reSummarySeeAllFullDocGo.ReplaceAllString(cleanInlineHTMLMarkdownProseFullDocGo(inner), "")

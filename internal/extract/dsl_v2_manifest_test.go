@@ -47,15 +47,15 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		htmlRoutes += len(m.HTMLRoutes)
 	}
 
-	// 698 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin (v2.8.45 live-bench #8)
+	// 698 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin
 	// + ecfr's /current/ section and part routes. 699 = + federal-register's /api/v1/documents.json search route
-	// (v2.8.68 production check: searches came back as raw JSON).
+	// (searches came back as raw JSON).
 	// 698 = - ukg-paylocity-dover's board-to-feed upgrade (the feed is not keyed by the board's guid).
 	if twinRoutes != 698 {
 		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
 	}
 	// 427 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
-	// + college-scorecard's /school/ profile route (the page is a script shell; v2.8.68 production check).
+	// + college-scorecard's /school/ profile route (the page is a script shell).
 	if htmlRoutes != 427 {
 		t.Fatalf("expected 427 htmlRoutes in compiled.json, got %d", htmlRoutes)
 	}
@@ -121,26 +121,26 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	// Reviewed, intentional match changes since v2.8.42: example URL -> the winning twin adapter it must now resolve to.
 	// Every other example URL must still match exactly as it did in v2.8.42.
 	intendedTwinChanges := map[string]string{
-		"https://reverb.com/marketplace?query=fender+stratocaster":            "reverb", // v2.8.45 #8: new marketplace search twin
+		"https://reverb.com/marketplace?query=fender+stratocaster":            "reverb", // new marketplace search twin
 		"https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle": "neogov", // /careers/{agency}/rss was retired upstream
 		"https://www.governmentjobs.com/careers/lacounty":                     "neogov", // the careers page loads its jobs by script
 		"https://www.schooljobs.com/careers/lausd":                            "neogov",
-		// v2.8.68 production check: a Federal Register search came back as raw JSON; the new search route lists it.
+		// a Federal Register search came back as raw JSON; the new search route lists it.
 		"https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3": "federal-register",
 	}
 	// Reviewed twin removals since v2.8.42: these example URLs must now resolve to no twin; the rest of the match is
 	// unchanged.
 	intendedNoTwin := map[string]bool{
-		// v2.8.69 production check: the board's guid is not the feed's key (HTTP 500), and the page lists every job.
+		// The board's guid is not the feed's key (HTTP 500), and the page lists every job.
 		"https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f": true,
 	}
 	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
 	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.
 	intendedHTMLChainPrefix := map[string][]string{
-		// v2.8.50 live validation: misskey.io disallows /api in robots.txt, so the note twin never runs and the new
+		// misskey.io disallows /api in robots.txt, so the note twin never runs and the new
 		// fediverse-pack-misskey-note meta route matches ahead of the generic fediverse-pack HTML route.
 		"https://misskey.io/notes/au4n1wud00cl0t3s": {"fediverse-pack", "fediverse-pack"},
-		// v2.8.68 production check: a College Scorecard school profile is a script shell, so the new /school/ route
+		// A College Scorecard school profile is a script shell, so the new /school/ route
 		// (school name and keyed API pointer) matches ahead of the generic college-scorecard HTML route.
 		"https://collegescorecard.ed.gov/school/?166027-Harvard-University": {"college-scorecard", "college-scorecard"},
 	}

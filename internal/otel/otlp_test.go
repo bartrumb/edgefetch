@@ -575,7 +575,7 @@ func (f writerFunc) Write(p []byte) (int, error) {
 	return f(p)
 }
 
-func TestR7OtelAndPolitenessRedactionParity(t *testing.T) {
+func TestOtelAndPolitenessRedactionParity(t *testing.T) {
 	urlInputs := []string{
 		"",
 		"   ",

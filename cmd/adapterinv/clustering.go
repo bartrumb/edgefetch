@@ -6,23 +6,13 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
-	"regexp"
 	"sort"
 	"strings"
 )
 
-var reWaveIdentPrefix = regexp.MustCompile(`^(?:wave[23][a-dA-Z0-9]*|Wave[23][a-dA-Z0-9]*|reWave[23][a-dA-Z0-9]*|round2|Round2)([A-Z].*)$`)
-
-func stripWavePrefixIdent(name string) (string, bool) {
-	if m := reWaveIdentPrefix.FindStringSubmatch(name); len(m) == 2 && len(m[1]) >= 3 {
-		return m[1], true
-	}
-	return name, false
-}
-
 // normalizeASTTokens converts an AST subtree into a deterministic structural token slice,
 // canonicalizing local identifiers and replacing string/number literals with typed placeholders.
-func normalizeASTTokens(idx *CodebaseIndex, root ast.Node, stripWavePrefixes bool) []string {
+func normalizeASTTokens(idx *CodebaseIndex, root ast.Node) []string {
 	if root == nil {
 		return nil
 	}
@@ -222,12 +212,6 @@ func normalizeASTTokens(idx *CodebaseIndex, root ast.Node, stripWavePrefixes boo
 				tokens = append(tokens, mapped)
 			} else if isGoBuiltinOrParamCandidate(x.Name) {
 				tokens = append(tokens, "ID:"+x.Name)
-			} else if stripWavePrefixes {
-				if stripped, changed := stripWavePrefixIdent(x.Name); changed {
-					tokens = append(tokens, "WAVEFN:"+stripped)
-				} else {
-					tokens = append(tokens, "ID:"+x.Name)
-				}
 			} else {
 				tokens = append(tokens, "ID:"+x.Name)
 			}
@@ -247,7 +231,7 @@ func normalizeASTTokens(idx *CodebaseIndex, root ast.Node, stripWavePrefixes boo
 	return tokens
 }
 
-func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo, inlineNode ast.Node, stripWavePrefixes bool) []string {
+func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo, inlineNode ast.Node) []string {
 	target := ast.Node(nil)
 	paramMap := make(map[string]string)
 	if fn != nil && fn.Decl != nil {
@@ -267,7 +251,7 @@ func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo, inlineNode ast.No
 	if inlineNode != nil {
 		target = inlineNode
 	}
-	rawToks := normalizeASTTokens(idx, target, stripWavePrefixes)
+	rawToks := normalizeASTTokens(idx, target)
 	for i, tok := range rawToks {
 		if strings.HasPrefix(tok, "ID:") {
 			nm := tok[3:]
@@ -288,18 +272,18 @@ func isGoBuiltinOrParamCandidate(name string) bool {
 	return false
 }
 
-func normalizeFuncASTHash(idx *CodebaseIndex, root ast.Node, stripWavePrefixes bool) string {
-	toks := normalizeASTTokens(idx, root, stripWavePrefixes)
+func normalizeFuncASTHash(idx *CodebaseIndex, root ast.Node) string {
+	toks := normalizeASTTokens(idx, root)
 	sum := sha256.Sum256([]byte(strings.Join(toks, " ")))
 	return hex.EncodeToString(sum[:])
 }
 
 // ComputeDuplicateClusters detects shared multi-adapter entrypoints, exact AST clones,
-// near AST clones (similarity >= 0.78), wave* duplicate helper islands, and behavioral families.
+// near AST clones (similarity >= 0.78), guards and regexes copied between mode files, and behavioral families.
 func ComputeDuplicateClusters(
 	idx *CodebaseIndex,
 	res *ManifestResolutionResult,
-	guardDiffs []WaveGuardRoleDiff,
+	guardDiffs []GuardRoleDiff,
 ) (
 	clusters []DuplicateCluster,
 	fmtRemovableFuncs int,
@@ -370,16 +354,13 @@ func ComputeDuplicateClusters(
 		}
 		seenFuncSpan[spanKey] = true
 
-		toks := normalizeFuncDeclTokens(idx, t.Func, t.InlineNode, true)
+		toks := normalizeFuncDeclTokens(idx, t.Func, t.InlineNode)
 		if len(toks) < 20 {
 			continue
 		}
 		sum := sha256.Sum256([]byte(strings.Join(toks, " ")))
 		h := hex.EncodeToString(sum[:])
-		// Re-update ep.ASTNormalizedHash with parameter-canonicalized strict hash too.
-		strictToks := normalizeFuncDeclTokens(idx, t.Func, t.InlineNode, false)
-		strictSum := sha256.Sum256([]byte(strings.Join(strictToks, " ")))
-		ep.ASTNormalizedHash = hex.EncodeToString(strictSum[:])
+		ep.ASTNormalizedHash = h
 
 		tokItems = append(tokItems, epTokInfo{
 			ep:     ep,
@@ -435,7 +416,7 @@ func ComputeDuplicateClusters(
 			RouteCount:         routes,
 			RemovableFunctions: 0,
 			RemovableLOC:       remLOC,
-			DifferencesSummary: "Identical nil-returning HTML companion stub cases in runWave2bHTMLMode; replaceable by omitting htmlRoutes on companion-only manifests",
+			DifferencesSummary: "Identical nil-returning HTML companion stub cases in runNotionHTMLMode; replaceable by omitting htmlRoutes on companion-only manifests",
 			ProposedSharedFormatter: ProposedSharedFormatter{
 				Name:   "companion_twin_only_manifest",
 				Params: []string{"adapterId"},
@@ -618,8 +599,8 @@ func ComputeDuplicateClusters(
 		})
 	}
 
-	// 4. Duplicate Helper Islands across wave*.go / round2_*.go!
-	helperClusters, hRemFuncs, hRemLOC := buildWaveHelperIslandClusters(idx, res, guardDiffs)
+	// 4. Guards and regexes copied between mode files.
+	helperClusters, hRemFuncs, hRemLOC := buildHelperIslandClusters(guardDiffs)
 	helperRemovableFuncs = hRemFuncs
 	helperRemovableLOC = hRemLOC
 	clusters = append(clusters, helperClusters...)
@@ -676,24 +657,13 @@ func ComputeDuplicateClusters(
 	return clusters, fmtRemovableFuncs, fmtRemovableLOC, helperRemovableFuncs, helperRemovableLOC
 }
 
-func buildWaveHelperIslandClusters(
-	idx *CodebaseIndex,
-	res *ManifestResolutionResult,
-	guardDiffs []WaveGuardRoleDiff,
-) ([]DuplicateCluster, int, int) {
+func buildHelperIslandClusters(guardDiffs []GuardRoleDiff) ([]DuplicateCluster, int, int) {
 	var out []DuplicateCluster
 	remFuncs := 0
 	remLOC := 0
 	islandIdx := 0
 
-	countedFuncs := make(map[string]bool)
-	for _, ep := range res.EntryPoints {
-		if t := res.Targets[ep.ID]; t != nil && t.Func != nil {
-			countedFuncs[t.Func.Key] = true
-		}
-	}
-
-	// 4a. Guard function roles from AnalyzeWaveGuardAndRegexDiffs.
+	// 4a. Copied guard functions, one cluster per role.
 	for _, gd := range guardDiffs {
 		if gd.Kind != "guard-func" || gd.CopyCount < 2 {
 			continue
@@ -721,104 +691,7 @@ func buildWaveHelperIslandClusters(
 		})
 	}
 
-	// Mark guard functions as counted.
-	for _, fn := range idx.SortedFuncs {
-		if classifyWaveGuardFuncRole(fn) != "" {
-			countedFuncs[fn.Key] = true
-		}
-	}
-
-	// 4b. Other wave* utility helper islands (JSON getters, URL resolvers, GFM table builders, doc finalizers, JSON-LD extractors).
-	type utilRole struct {
-		id     string
-		desc   string
-		params []string
-	}
-	classifyWaveUtil := func(fn *FuncInfo) *utilRole {
-		base := filepathBase(fn.File)
-		if !strings.HasPrefix(base, "wave") && !strings.HasPrefix(base, "round2_") {
-			return nil
-		}
-		if countedFuncs[fn.Key] || strings.HasPrefix(fn.Name, "Is") || strings.HasPrefix(fn.Name, "isWave") && strings.Contains(fn.Name, "Mode") {
-			return nil
-		}
-		if strings.Contains(fn.Name, "RunHTML") || strings.Contains(fn.Name, "FormatWave") || strings.Contains(fn.Name, "FormatRound2") || strings.HasPrefix(fn.Name, "register") || strings.HasPrefix(fn.Name, "Register") || strings.Contains(fn.Name, "DefaultExtractorID") {
-			return nil
-		}
-		stripped, ok := stripWavePrefixIdent(fn.Name)
-		if !ok {
-			return nil
-		}
-		low := strings.ToLower(stripped)
-		switch {
-		case low == "str" || low == "jsonstr" || low == "firststr" || low == "pickstr" || low == "strslice" || low == "dot" || low == "dotstr" || low == "getpath":
-			return &utilRole{id: "wave_json_string_and_path_getters", desc: "Duplicated JSON map string/dot-path/first-non-empty lookup helpers across wave*.go", params: []string{"obj", "paths..."}}
-		case low == "arr" || low == "jsonarr" || low == "map" || low == "jsonmap" || low == "asmap" || low == "asslice" || low == "obj":
-			return &utilRole{id: "wave_json_container_casts", desc: "Duplicated JSON map[string]any and []any type-assertion/dot-path helpers across wave*.go", params: []string{"val", "keys..."}}
-		case low == "num" || low == "jsonnum" || low == "float" || low == "int" || low == "bool" || low == "fmtnum" || low == "formatint":
-			return &utilRole{id: "wave_json_numeric_coercions", desc: "Duplicated json.Number / float64 / string numeric coercion helpers across wave*.go", params: []string{"val"}}
-		case strings.Contains(low, "resolveurl") || strings.Contains(low, "safeurl") || strings.Contains(low, "absurl") || low == "hostof":
-			return &utilRole{id: "wave_safe_url_resolvers", desc: "Duplicated relative-to-HTTPS URL resolution and hostname extraction helpers across wave*.go", params: []string{"href", "baseURL"}}
-		case strings.Contains(low, "finalizedoc") || strings.Contains(low, "buildtable") || strings.Contains(low, "mdtable") || strings.Contains(low, "escapecell"):
-			return &utilRole{id: "wave_markdown_table_and_finalize", desc: "Duplicated GFM table cell escaping and DeclarativeFormattedDoc sanitization wrappers across wave*.go", params: []string{"headers", "rows"}}
-		case strings.Contains(low, "jsonld") || strings.Contains(low, "extractmeta") || strings.Contains(low, "extracttitle") || strings.Contains(low, "extracth1") || strings.Contains(low, "nextdata"):
-			return &utilRole{id: "wave_html_meta_jsonld_nextdata_scanners", desc: "Duplicated <title>, <meta>, JSON-LD, and __NEXT_DATA__ extraction helpers across wave*.go", params: []string{"rawHTML", "keyOrType"}}
-		}
-		return nil
-	}
-
-	utilOrder := []string{
-		"wave_json_string_and_path_getters",
-		"wave_json_container_casts",
-		"wave_json_numeric_coercions",
-		"wave_safe_url_resolvers",
-		"wave_markdown_table_and_finalize",
-		"wave_html_meta_jsonld_nextdata_scanners",
-	}
-	utilGroups := make(map[string][]*FuncInfo)
-	utilMeta := make(map[string]utilRole)
-	for _, fn := range idx.SortedFuncs {
-		if ur := classifyWaveUtil(fn); ur != nil {
-			utilGroups[ur.id] = append(utilGroups[ur.id], fn)
-			utilMeta[ur.id] = *ur
-		}
-	}
-
-	for _, uid := range utilOrder {
-		fns := utilGroups[uid]
-		if len(fns) < 3 {
-			continue
-		}
-		islandIdx++
-		ur := utilMeta[uid]
-		var members []string
-		totLOC := 0
-		for _, fn := range fns {
-			members = append(members, fmt.Sprintf("%s:%d-%d (%s, %d LOC)", fn.File, fn.StartLine, fn.EndLine, fn.DisplayName, fn.LOC))
-			totLOC += fn.LOC
-		}
-		rf := len(fns) - 1
-		rl := totLOC - 25
-		if rl < 0 {
-			rl = 0
-		}
-		remFuncs += rf
-		remLOC += rl
-		out = append(out, DuplicateCluster{
-			ClusterID:          fmt.Sprintf("duplicate-helper-island-%02d", islandIdx),
-			ClusterKind:        "duplicate-helper-island",
-			Members:            members,
-			RemovableFunctions: rf,
-			RemovableLOC:       rl,
-			DifferencesSummary: fmt.Sprintf("%d helper functions (%d LOC): %s", len(fns), totLOC, ur.desc),
-			ProposedSharedFormatter: ProposedSharedFormatter{
-				Name:   ur.id,
-				Params: ur.params,
-			},
-		})
-	}
-
-	// 4c. Duplicated wave* regex var island summary.
+	// 4b. Copied regexes, as one cluster.
 	rxCopies := 0
 	rxLOC := 0
 	var rxMembers []string

@@ -718,12 +718,6 @@ func (c *expiringCache[T]) set(key string, val T, now time.Time) {
 	c.m[key] = expiringEntry[T]{val: val, expiresAt: now.Add(c.ttl), seq: c.seq}
 }
 
-func (c *expiringCache[T]) reset() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.m = map[string]expiringEntry[T]{}
-}
-
 var (
 	mapProbeMisses = newExpiringCache[int](mapProbeMissTTL, mapProbeMissMaxEntries, false)
 	// wikipediaSitemapCache remembers a Wikipedia host's sitemap URLs for a day (hub/src/wikipedia.ts).

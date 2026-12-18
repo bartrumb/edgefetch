@@ -475,11 +475,6 @@ func isMCPModeFlag(args []string) bool {
 	return strings.EqualFold(strings.TrimSpace(rawMode), "mcp")
 }
 
-func parseRuntimeModes(args []string, envMode, haOptionsPath string) (runtimeModes, error) {
-	modes, _, err := parseRuntimeModesWithAddon(args, envMode, haOptionsPath)
-	return modes, err
-}
-
 func parseRuntimeModesWithAddon(args []string, envMode, haOptionsPath string) (runtimeModes, *agent.AddonOptions, error) {
 	rawMode, hasModeFlag, err := extractRawMode(args)
 	if err != nil {
@@ -537,19 +532,6 @@ func parseRuntimeModesWithAddon(args []string, envMode, haOptionsPath string) (r
 		}
 	}
 	return runtimeModes{server: true}, nil, nil
-}
-
-func resolveRuntimeModes(args []string, envMode, haOptionsPath string) runtimeModes {
-	m, err := parseRuntimeModes(args, envMode, haOptionsPath)
-	if err != nil {
-		return runtimeModes{}
-	}
-	return m
-}
-
-func shouldRunAgent(args []string, envMode, haOptionsPath string) bool {
-	m := resolveRuntimeModes(args, envMode, haOptionsPath)
-	return m.agent && !m.hub && !m.server && !m.mcp
 }
 
 func firstNonEmpty(vals ...string) string {

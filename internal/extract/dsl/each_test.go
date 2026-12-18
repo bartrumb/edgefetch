@@ -264,13 +264,13 @@ func TestEachKeyListsMatchDetection(t *testing.T) {
 		"preferWhere": `{"path":"a","equals":"b"}`, "firstNonMatchingKey": `"x"`,
 		"nestedSubValues": `{"arrayPath":"a","subArrayField":"b","valueField":"c"}`,
 	}
-	for _, k := range EachPageScopedKeys() {
+	for _, k := range eachPageScopedKeyNames {
 		v := eachTestSpec(t, `{"`+k+`":`+probe[k]+`}`)
 		if got := eachPageScopedKeys(v); len(got) != 1 || got[0] != k {
 			t.Errorf("page-scoped key %s detected as %v", k, got)
 		}
 	}
-	for _, k := range EachConflictKeys() {
+	for _, k := range eachConflictKeyNames {
 		v := eachTestSpec(t, `{"paths":["p"],"each":{"paths":["x"]},"`+k+`":`+probe[k]+`}`)
 		if got := eachConflictingKeys(v); len(got) != 1 || got[0] != k {
 			t.Errorf("conflict key %s detected as %v", k, got)

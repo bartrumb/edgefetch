@@ -7,7 +7,7 @@ import (
 
 // The xml2rfc table of contents is a <nav> under its own heading inside <div id="toc">. The nav is
 // skipped, so the heading used to print as an empty "## Table of Contents" section.
-func TestXML2RFCSkipsTableOfContentsBlock(t *testing.T) {
+func TestXMRFCSkipsTableOfContentsBlock(t *testing.T) {
 	html := `<!doctype html><html><head><title>RFC 9110: HTTP Semantics</title></head><body>` +
 		`<div class="xml2rfc">` +
 		`<h1 id="rfcnum">RFC 9110</h1><h1 id="title">HTTP Semantics</h1>` +

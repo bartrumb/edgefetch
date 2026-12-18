@@ -48,7 +48,7 @@ func IsURLAllowedByConstraint(candidateURL string, allowedSeeds []string, strict
 	return false
 }
 
-// FilterSafeAgentBrowserActions enforces M8: allowlists only non-navigating, non-JS-executing browser actions.
+// FilterSafeAgentBrowserActions allowlists only non-navigating, non-JS-executing browser actions.
 func FilterSafeAgentBrowserActions(rawActions []any) []map[string]any {
 	out := make([]map[string]any, 0, len(rawActions))
 	for _, item := range rawActions {
@@ -368,7 +368,7 @@ type AgentInitialMessagesInput struct {
 }
 
 // BuildAgentInitialMessages builds the initial system and user messages for the autonomous BYO-LLM agent loop.
-// H4 Security Invariant: NEVER interpolates remote MCP tool names or property names into the system prompt.
+// NEVER interpolates remote MCP tool names or property names into the system prompt.
 // BudgetFinalAnswerPrompt is appended as a final user turn when an agent run exhausts its step or page budget
 // before the model produced a final answer, so the answer is written from the full conversation (question plus
 // everything read) instead of a generic page summary.

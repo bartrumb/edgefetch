@@ -13,7 +13,7 @@ import (
 
 // commerceTwinGoldenAdapters are the adapters whose twin routes use a Shopify / WooCommerce commerceMode. Their
 // fixtures format through extract's commerce registry (internal/catalog), the path the Go node, the self-hosted Go
-// hub and the Worker share since batch 14, and the output is pinned in testdata/commerce_twin_goldens.
+// hub and the Worker share, and the output is pinned in testdata/commerce_twin_goldens.
 //
 // These goldens are the canonical output a future `dsl: 2` migration of the routes must reproduce byte for byte.
 //

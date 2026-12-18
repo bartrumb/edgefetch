@@ -370,7 +370,7 @@ func BuildBlockedInfo(urlStr, outcome, problem string, status int, headers map[s
 		}
 	}
 
-	// G3: HTTP 402 Payment Required / x402
+	// HTTP 402 Payment Required / x402
 	if status == 402 || outStr == "payment_required" {
 		parsedPayment := ParseX402PaymentTerms(402, headers, rawBody, host)
 		price := ""
@@ -399,7 +399,7 @@ func BuildBlockedInfo(urlStr, outcome, problem string, status int, headers map[s
 		}
 	}
 
-	// G2: Cloudflare Content Signals (`Content-Signal: ai-input=no`)
+	// Cloudflare Content Signals (`Content-Signal: ai-input=no`)
 	if outStr == "content_signal_disallowed" || reContentSignalProb.MatchString(probStr) {
 		hostLabel := host
 		if hostLabel == "" {

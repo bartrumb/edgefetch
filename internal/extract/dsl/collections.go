@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// ── P6 Collection Sources: `arrayPaths`, `asArray`, `unnest`, `concat` ──────────────────────────
+// ── Collection Sources: `arrayPaths`, `asArray`, `unnest`, `concat` ──────────────────────────
 //
 // A named collection is built in a fixed order:
 //
@@ -53,7 +53,7 @@ func scalarRowValue(el any) bool {
 	return false
 }
 
-// rowsFromArrayWithScalars is objectRowsFromArray plus P9 `scalarRows`: scalar elements become
+// rowsFromArrayWithScalars is objectRowsFromArray plus `scalarRows`: scalar elements become
 // {"_value": el}; null and nested arrays are skipped.
 func rowsFromArrayWithScalars(arr []any) []map[string]any {
 	capLen := minInt(len(arr), MaxCollectionItems)
@@ -68,19 +68,11 @@ func rowsFromArrayWithScalars(arr []any) []map[string]any {
 	return rows
 }
 
-// collectionSourceRows resolves the `arrayPath` / `arrayPaths` (+ `asArray`, `scalarRows`, `tupleRows`) source: the first
-// candidate that yields at least one row wins. With a single legacy `arrayPath` and neither option this is
-// exactly the pre-P6 behaviour.
-func collectionSourceRows(rootObj map[string]any, cp CollectionPipelineSpec) []map[string]any {
-	rows, _ := collectionSourceRowsWithTuple(rootObj, cp, nil)
-	return rows
-}
-
 func collectionSourceRowsWithTuple(rootObj map[string]any, cp CollectionPipelineSpec, hooks *SanitizerHooks) ([]map[string]any, []string) {
 	if rows, cols := collectionSourceRowsWith(rootObj, cp, GetByDotPath, hooks); rows != nil || !cp.CaseInsensitive {
 		return rows, cols
 	}
-	// P15: every candidate missed with exact keys; retry them with case-insensitive keys.
+	// Every candidate missed with exact keys; retry them with case-insensitive keys.
 	return collectionSourceRowsWith(rootObj, cp, GetByDotPathFold, hooks)
 }
 
@@ -448,7 +440,7 @@ func appendConcatRows(rows []map[string]any, rootObj map[string]any, names []str
 	return rows
 }
 
-// expandEmptyRecordFields builds a section's P6 fallback record from top-level vars (nil when every field is
+// expandEmptyRecordFields builds a section's fallback record from top-level vars (nil when every field is
 // empty and keepEmpty is false). Keys are expanded in sorted order; values pass the same Stage 3 record
 // sanitizer as every other record.
 func expandEmptyRecordFields(fields map[string]string, keepEmpty bool, lookup func(string) string) map[string]any {
@@ -549,7 +541,7 @@ func collectionEvalOrder(cols map[string]CollectionPipelineSpec) []string {
 	return order
 }
 
-// ValidateCollections checks the P6 bounds shared with the hub compiler (`validateCollectionsV2`) and
+// ValidateCollections checks the bounds shared with the hub compiler (`validateCollectionsV2`) and
 // returns "" when valid, else a message for the first problem found (collections in sorted order).
 func ValidateCollections(cols map[string]CollectionPipelineSpec) string {
 	for _, name := range sortedMapKeys(cols) {
@@ -742,7 +734,7 @@ func validateTupleRows(name string, cp CollectionPipelineSpec) string {
 	return ""
 }
 
-// ValidateSectionEmptyRecord checks a section's P6 `emptyRecordFields` ("" when valid or unused).
+// ValidateSectionEmptyRecord checks a section's `emptyRecordFields` ("" when valid or unused).
 func ValidateSectionEmptyRecord(sec SectionSpec) string {
 	if len(sec.EmptyRecordFields) == 0 {
 		return ""

@@ -39,7 +39,7 @@ type FuncInfo struct {
 	VarRefs       []string
 }
 
-// PkgVarInfo records package-level var/const declarations (e.g. wave3* lazy regex vars).
+// PkgVarInfo records package-level var/const declarations (e.g. lazy regex vars).
 type PkgVarInfo struct {
 	Key       string
 	PkgName   string
@@ -86,7 +86,7 @@ type CodebaseIndex struct {
 	SortedVars   []*PkgVarInfo
 	ExtractStats PackageCodeStats
 	CatalogStats PackageCodeStats
-	WaveStats    WaveCodeStats
+	ModeStats    ModeCodeStats
 }
 
 type repoImporter struct {
@@ -186,7 +186,6 @@ func LoadCodebaseIndex(repoRoot string) (*CodebaseIndex, error) {
 		"internal/politeness",
 		"internal/pdftext",
 		"internal/extract/dsl",
-		"internal/extract/adapters/all",
 		"internal/extract",
 		"internal/catalog",
 	}
@@ -365,34 +364,34 @@ func LoadCodebaseIndex(repoRoot string) (*CodebaseIndex, error) {
 
 			isExtract := relDir == "internal/extract"
 			isCatalog := relDir == "internal/catalog"
-			if isExtract && strings.HasPrefix(pf.BaseName, "wave") {
-				idx.WaveStats.ExtractWaveFiles++
-				idx.WaveStats.ExtractWaveFunctions += pf.FuncCount
-				idx.WaveStats.ExtractWaveLOC += pf.LineCount
-				idx.WaveStats.ExtractWaveBytes += len(pf.RawBytes)
-				idx.WaveStats.PerFile = append(idx.WaveStats.PerFile, WaveFileStat{
+			if isExtract && extractModeFiles[pf.BaseName] {
+				idx.ModeStats.ExtractModeFiles++
+				idx.ModeStats.ExtractModeFunctions += pf.FuncCount
+				idx.ModeStats.ExtractModeLOC += pf.LineCount
+				idx.ModeStats.ExtractModeBytes += len(pf.RawBytes)
+				idx.ModeStats.PerFile = append(idx.ModeStats.PerFile, ModeFileStat{
 					File:      pf.RelPath,
 					Functions: pf.FuncCount,
 					LOC:       pf.LineCount,
 					Bytes:     len(pf.RawBytes),
 				})
-			} else if isExtract && strings.HasPrefix(pf.BaseName, "round2_") {
-				idx.WaveStats.ExtractRound2Files++
-				idx.WaveStats.ExtractRound2Funcs += pf.FuncCount
-				idx.WaveStats.ExtractRound2LOC += pf.LineCount
-				idx.WaveStats.ExtractRound2Bytes += len(pf.RawBytes)
-				idx.WaveStats.PerFile = append(idx.WaveStats.PerFile, WaveFileStat{
+			} else if isExtract && pf.BaseName == civicModeFile {
+				idx.ModeStats.ExtractCivicFiles++
+				idx.ModeStats.ExtractCivicFuncs += pf.FuncCount
+				idx.ModeStats.ExtractCivicLOC += pf.LineCount
+				idx.ModeStats.ExtractCivicBytes += len(pf.RawBytes)
+				idx.ModeStats.PerFile = append(idx.ModeStats.PerFile, ModeFileStat{
 					File:      pf.RelPath,
 					Functions: pf.FuncCount,
 					LOC:       pf.LineCount,
 					Bytes:     len(pf.RawBytes),
 				})
-			} else if isCatalog && strings.HasPrefix(pf.BaseName, "wave") {
-				idx.WaveStats.CatalogWaveFiles++
-				idx.WaveStats.CatalogWaveFunctions += pf.FuncCount
-				idx.WaveStats.CatalogWaveLOC += pf.LineCount
-				idx.WaveStats.CatalogWaveBytes += len(pf.RawBytes)
-				idx.WaveStats.PerFile = append(idx.WaveStats.PerFile, WaveFileStat{
+			} else if isCatalog && pf.BaseName == catalogModeFile {
+				idx.ModeStats.CatalogModeFiles++
+				idx.ModeStats.CatalogModeFunctions += pf.FuncCount
+				idx.ModeStats.CatalogModeLOC += pf.LineCount
+				idx.ModeStats.CatalogModeBytes += len(pf.RawBytes)
+				idx.ModeStats.PerFile = append(idx.ModeStats.PerFile, ModeFileStat{
 					File:      pf.RelPath,
 					Functions: pf.FuncCount,
 					LOC:       pf.LineCount,
@@ -408,8 +407,8 @@ func LoadCodebaseIndex(repoRoot string) (*CodebaseIndex, error) {
 		}
 	}
 
-	sort.Slice(idx.WaveStats.PerFile, func(i, j int) bool {
-		return idx.WaveStats.PerFile[i].File < idx.WaveStats.PerFile[j].File
+	sort.Slice(idx.ModeStats.PerFile, func(i, j int) bool {
+		return idx.ModeStats.PerFile[i].File < idx.ModeStats.PerFile[j].File
 	})
 
 	// Build call graph edges and package-var reference edges for every function.

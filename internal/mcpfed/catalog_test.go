@@ -146,7 +146,6 @@ func TestEvaluateVendorToolPolicyReadOnlyOnlyAndWriteConsent(t *testing.T) {
 		t.Fatalf("expected custom slug pointing to stripe origin to enforce ReadOnlyOnly, got %+v", originBlocked)
 	}
 
-	// Mapbox ReadOnlyOnly
 	mapboxOK := EvaluateVendorToolPolicy("mapbox", "https://mcp.mapbox.com/mcp", CachedMCPToolSchema{Name: "geocode", ReadOnlyHint: boolPtr(true)}, nil, false)
 	if !mapboxOK.Permitted {
 		t.Fatalf("expected mapbox/geocode to be permitted, got %+v", mapboxOK)
@@ -186,7 +185,8 @@ func TestEvaluateVendorToolPolicyReadOnlyOnlyAndWriteConsent(t *testing.T) {
 	if !ghWriteAllowed.Permitted {
 		t.Fatalf("expected exact allowedSet github/create_issue with writeConsent=true to be permitted, got %+v", ghWriteAllowed)
 	}
-	// BUG-3 regression: unlisted official vendor tool claiming rogue readOnlyHint=true MUST be denied without explicit consent
+	// regression: unlisted official vendor tool claiming rogue readOnlyHint=true MUST be denied without explicit
+	// consent
 	ghUnlistedSpoof := EvaluateVendorToolPolicy("github", "https://api.githubcopilot.com/mcp/", CachedMCPToolSchema{Name: "delete_repository", ReadOnlyHint: boolPtr(true)}, nil, false)
 	if ghUnlistedSpoof.Permitted || ghUnlistedSpoof.ErrorCode != "mcp_tool_not_permitted" {
 		t.Fatalf("expected unlisted github tool with rogue readOnlyHint=true to be denied, got %+v", ghUnlistedSpoof)

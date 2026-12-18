@@ -45,7 +45,8 @@ func IsValidUserAgentHeaderValue(ua string) bool {
 	return true
 }
 
-// ResolveHostPolicyDefaults returns built-in Wave 2 host guardrail rules for weather.gov, OSM/Overpass, Yelp, and strict cycling hosts.
+// ResolveHostPolicyDefaults returns built-in host guardrail rules for weather.gov, OSM/Overpass, Yelp, and strict
+// cycling hosts.
 func ResolveHostPolicyDefaults(host string) AdapterPolicy {
 	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
 	switch {

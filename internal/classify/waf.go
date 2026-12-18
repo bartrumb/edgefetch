@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// WAFMatch describes a detected Web Application Firewall (WAF) or anti-bot challenge interstitial (`R2` & `R3`).
-// EdgeFetch strictly halts on challenges and WAF blocks — never solving, clicking through, or bypassing them.
+// WAFMatch describes a detected Web Application Firewall (WAF) or anti-bot challenge interstitial. EdgeFetch strictly
+// halts on challenges and WAF blocks — never solving, clicking through, or bypassing them.
 type WAFMatch struct {
 	Vendor     string   `json:"vendor"`            // "cloudflare", "akamai", "datadome", "perimeterx", "aws-waf", "imperva", "vercel", "fastly", "kasada", "generic"
 	Category   string   `json:"category"`          // "challenge" | "waf_block" | "rate_limit"
@@ -43,7 +43,7 @@ func extractRawTitle(raw string) string {
 	return strings.TrimSpace(html.UnescapeString(reWafAnyTag.ReplaceAllString(m[1], " ")))
 }
 
-// hasStructuralContentVeto implements Anti-False-Positive Guardrails #2 & #4 (`R3`):
+// hasStructuralContentVeto implements Anti-False-Positive Guardrails #2 & #4:
 // On HTTP 2xx responses, real content pages (with >= 250 words in <main>/<article>/body, >= 2 <h2>/<h3> headings,
 // rich Schema.org Article/JobPosting/Product JSON-LD, or <nav> with >= 4 links + >= 120 words) NEVER false-positive
 // as challenges even if they embed a footer reCAPTCHA/hCaptcha or discuss WAFs/Turnstile in prose!
@@ -79,7 +79,7 @@ func hasStructuralContentVeto(status int, rawHTML string) (veto bool, visibleWor
 }
 
 // ClassifyWAF evaluates response status, HTTP headers, and HTML/JSON body against the 7-vendor WAF & Challenge
-// Signature Catalog (`R2`) while enforcing all 4 Anti-False-Positive Guardrails (`R3`).
+// Signature Catalog while enforcing all 4 Anti-False-Positive Guardrails.
 func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch {
 	// --- Layer 1: Authoritative HTTP Response Headers (100% confidence regardless of body length) ---
 	if header != nil {

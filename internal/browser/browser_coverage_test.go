@@ -333,8 +333,7 @@ func TestCDPErrorPathsTimeoutsAndSubscribers(t *testing.T) {
 }
 
 func TestProcUnixGuardsAndProxyEdgeCases(t *testing.T) {
-	// proc_unix.go nil/empty guards.
-	configureBrowserProcGroup(nil)
+	// Nil and empty guards.
 	killBrowserProcessGroup(nil)
 	killBrowserProcessGroup(&exec.Cmd{})
 
@@ -487,7 +486,7 @@ func TestRendererHelpersHeadersEnvSnapAndHostPolicy(t *testing.T) {
 		t.Fatalf("unexpected mergeCDPRequestHeaders output: %+v", merged)
 	}
 
-	// hasPositiveSameOriginProof table (Round 9 H8: missing Origin+Referer MUST fail; Sec-Fetch-Site is ignored).
+	// hasPositiveSameOriginProof table (missing Origin+Referer MUST fail; Sec-Fetch-Site is ignored).
 	const initOrigin = "https://victim.test:443"
 	if hasPositiveSameOriginProof(nil, initOrigin) || hasPositiveSameOriginProof(map[string]any{"Accept": "*/*"}, initOrigin) {
 		t.Fatal("missing Origin and Referer must fail closed")
@@ -557,7 +556,7 @@ func TestRendererHelpersHeadersEnvSnapAndHostPolicy(t *testing.T) {
 		t.Fatal("expected :FATAL: oom.cc not to match sandbox failure")
 	}
 
-	// R7: canFallbackToNoSandboxLocked policy matrix (default fail-closed; opt-in EDGEFETCH_ALLOW_NO_SANDBOX=1; hard override EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1).
+	// canFallbackToNoSandboxLocked policy matrix (default fail-closed; opt-in EDGEFETCH_ALLOW_NO_SANDBOX=1; hard override EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1).
 	t.Run("r7_sandbox_fallback_policy", func(t *testing.T) {
 		t.Setenv("EDGEFETCH_ALLOW_NO_SANDBOX", "")
 		t.Setenv("EDGEFETCH_REQUIRE_BROWSER_SANDBOX", "")
@@ -579,7 +578,7 @@ func TestRendererHelpersHeadersEnvSnapAndHostPolicy(t *testing.T) {
 		}
 	})
 
-	// R7: buildChromiumLaunchArgs LAN Cast / MediaRouter / mDNS (:8009) suppression flags & seccomp profile integrity.
+	// buildChromiumLaunchArgs LAN Cast / MediaRouter / mDNS (:8009) suppression flags & seccomp profile integrity.
 	t.Run("r7_cast_suppression_flags_and_seccomp_profile", func(t *testing.T) {
 		args := buildChromiumLaunchArgs("/tmp/ud", "http://127.0.0.1:9999")
 		joined := strings.Join(args, "\n")

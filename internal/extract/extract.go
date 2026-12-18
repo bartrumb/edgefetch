@@ -109,8 +109,8 @@ var (
 	reSPAShell = newLazyRegexp(`(?i)<div[^>]+id=["']?(root|app|__next|__nuxt)["']?[^>]*>\s*</div>`)
 )
 
-// DetectRenderedChallenge checks whether an HTML payload (HTTP or headless browser) is gated by a bot/CAPTCHA challenge.
-// Delegates to `classify.ClassifyWAF` (`R2` & `R3`) so all 4 anti-false-positive guardrails (visible word-count veto,
+// DetectRenderedChallenge checks whether an HTML payload (HTTP or headless browser) is gated by a bot/CAPTCHA
+// challenge. Delegates to `classify.ClassifyWAF` so all 4 anti-false-positive guardrails (visible word-count veto,
 // Schema.org JSON-LD veto, `<pre>`/`<code>` immunity, and `<nav>` landmark veto) protect rendered pages too.
 func DetectRenderedChallenge(rawHTML string) string {
 	if waf := classify.ClassifyWAF(200, nil, []byte(rawHTML)); waf != nil {

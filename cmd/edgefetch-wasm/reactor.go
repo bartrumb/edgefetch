@@ -87,16 +87,16 @@ var (
 	domTable  [domRingCapacity]domDocSlot
 	domNextID int32 = 1
 
-	phase2JobsRPC       func(op string, payload json.RawMessage) (any, bool, error)
-	phase2JobsRawRPC    func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
-	phase2CatalogRPC    func(op string, payload json.RawMessage) (any, bool, error)
-	phase2CatalogRawRPC func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
-	phase2AgentRPC      func(op string, payload json.RawMessage) (any, bool, error)
-	phase2AgentRawRPC   func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
-	phase2McpRPC        func(op string, payload json.RawMessage) (any, bool, error)
-	phase2McpRawRPC     func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
-	phase2CompanyRPC    func(op string, payload json.RawMessage) (any, bool, error)
-	phase2SalaryRPC     func(op string, payload json.RawMessage) (any, bool, error)
+	jobsRPC       func(op string, payload json.RawMessage) (any, bool, error)
+	jobsRawRPC    func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
+	catalogRPC    func(op string, payload json.RawMessage) (any, bool, error)
+	catalogRawRPC func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
+	agentRPC      func(op string, payload json.RawMessage) (any, bool, error)
+	agentRawRPC   func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
+	mcpRPC        func(op string, payload json.RawMessage) (any, bool, error)
+	mcpRawRPC     func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
+	companyRPC    func(op string, payload json.RawMessage) (any, bool, error)
+	salaryRPC     func(op string, payload json.RawMessage) (any, bool, error)
 )
 
 func lookupDomNode(docID int32, nodeID int) *extract.HTMLNode {
@@ -869,7 +869,7 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 				return nil, err
 			}
 		}
-		doc, ok := extract.FormatWave2aJSONPublic(p.Mode, []byte(rawStr), p.OrigURL, defaultHTMLToMD)
+		doc, ok := extract.FormatSiteToolJSON(p.Mode, []byte(rawStr), p.OrigURL, defaultHTMLToMD)
 		return map[string]any{"ok": ok, "doc": doc}, nil
 
 	case "validate_easyprivacy":
@@ -995,10 +995,10 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 
 	default:
 		for _, fn := range []func(string, json.RawMessage, string) (any, bool, error){
-			phase2JobsRawRPC,
-			phase2CatalogRawRPC,
-			phase2AgentRawRPC,
-			phase2McpRawRPC,
+			jobsRawRPC,
+			catalogRawRPC,
+			agentRawRPC,
+			mcpRawRPC,
 		} {
 			if fn != nil {
 				if out, handled, err := fn(env.Op, env.Meta, rawStr); handled {
@@ -1558,7 +1558,7 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if err := extract.CheckApprovedWildcardDomains(m); err != nil {
 			return map[string]any{"ok": false, "error": err.Error()}, nil
 		}
-		// P35: hand back inheriting routes without their resolved copy of the shared spec.
+		// hand back inheriting routes without their resolved copy of the shared spec.
 		return map[string]any{"ok": true, "manifest": extract.SharedRouteDSLV2AsAuthored(m)}, nil
 
 	case "validate_manifest_set":
@@ -2727,12 +2727,12 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 
 	default:
 		for _, fn := range []func(string, json.RawMessage) (any, bool, error){
-			phase2JobsRPC,
-			phase2CatalogRPC,
-			phase2AgentRPC,
-			phase2McpRPC,
-			phase2CompanyRPC,
-			phase2SalaryRPC,
+			jobsRPC,
+			catalogRPC,
+			agentRPC,
+			mcpRPC,
+			companyRPC,
+			salaryRPC,
 		} {
 			if fn != nil {
 				if out, handled, err := fn(env.Op, env.Payload); handled {

@@ -1,0 +1,87 @@
+package extract
+
+import (
+	"bytes"
+	"strings"
+)
+
+const ipArchivesMaxJSONBytes = maxSiteJSONBytes
+
+var ipArchivesDSLV2HTMLModes = map[string]string{
+	"uspto_patentsview_html":       "uspto-patentsview",
+	"uspto_tsdr_html":              "uspto-tsdr",
+	"uspto_ppubs_html":             "uspto-ppubs",
+	"copyright_office_html":        "copyright-office",
+	"loc_gov_html":                 "loc-gov",
+	"chronicling_america_html":     "chronicling-america",
+	"national_archives_html":       "national-archives",
+	"dpla_html":                    "dpla",
+	"smithsonian_open_access_html": "smithsonian-open-access",
+}
+
+// IsIpArchivesJSONMode reports whether mode is handled by Group C IP, Archives & Culture JSON formatters.
+func IsIpArchivesJSONMode(mode string) bool {
+	switch mode {
+	case "uspto_patentsview_json",
+		"uspto_tsdr_json",
+		"loc_gov_json",
+		"chronicling_america_json",
+		"national_archives_json",
+		"dpla_json",
+		"smithsonian_open_access_json",
+		"hathitrust_json":
+		return true
+	default:
+		return false
+	}
+}
+
+// FormatIpArchivesJSONDoc formats a Group C JSON twin payload into a DeclarativeFormattedDoc.
+func FormatIpArchivesJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsIpArchivesJSONMode(mode) {
+		return nil, false
+	}
+	if len(raw) == 0 || len(raw) > ipArchivesMaxJSONBytes {
+		return nil, false
+	}
+	trimmedBytes := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf")))
+	if len(trimmedBytes) == 0 || (trimmedBytes[0] != '{' && trimmedBytes[0] != '[') {
+		return nil, false
+	}
+	switch mode {
+	case "uspto_patentsview_json":
+		return formatAdapterDSLV2HostRouteJSON("uspto-patentsview", "api.patentsview.org", trimmedBytes, origURL)
+	case "uspto_tsdr_json":
+		return formatAdapterDSLV2CompanionJSON("uspto-tsdr", trimmedBytes, origURL)
+	case "national_archives_json":
+		return formatAdapterDSLV2CompanionJSON("national-archives", trimmedBytes, origURL)
+	case "dpla_json":
+		return formatAdapterDSLV2CompanionJSON("dpla", trimmedBytes, origURL)
+	case "smithsonian_open_access_json":
+		return formatAdapterDSLV2CompanionJSON("smithsonian-open-access", trimmedBytes, origURL)
+	case "hathitrust_json":
+		return formatAdapterDSLV2CompanionJSONParams("hathitrust", trimmedBytes, origURL, params)
+	case "loc_gov_json":
+		return formatAdapterDSLV2CompanionJSONParams("loc-gov", trimmedBytes, origURL, params)
+	case "chronicling_america_json":
+		return formatAdapterDSLV2CompanionJSONParams("chronicling-america", trimmedBytes, origURL, params)
+	}
+	return nil, false
+}
+
+// IsIpArchivesHTMLMode reports whether mode is handled by Group C IP, Archives & Culture HTML extractors.
+func IsIpArchivesHTMLMode(mode string) bool {
+	_, ok := ipArchivesDSLV2HTMLModes[mode]
+	return ok
+}
+
+func ipArchivesRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := ipArchivesDSLV2HTMLModes[mode]
+	if !ok || ctx == nil || strings.TrimSpace(ctx.rawHTML) == "" {
+		return nil
+	}
+	if extractorID == "" {
+		extractorID = adapterID
+	}
+	return dispatchLegacyHTMLModeToDSLV2(adapterID, ctx.rawHTML, ctx.baseURL, ctx.getCurrentMD, extractorID)
+}

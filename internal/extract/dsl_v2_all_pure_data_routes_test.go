@@ -99,7 +99,7 @@ func twinRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeRouteSp
 		}
 		routes = append(routes, r)
 	}
-	// P35: a route that sets none of extract / dslV2 / uses runs the manifest's shared dslV2, as adapterinv counts it.
+	// a route that sets none of extract / dslV2 / uses runs the manifest's shared dslV2, as adapterinv counts it.
 	// resolveSharedRouteDSLV2 copies the routes slice before writing, so m (decoded from compiled.json) is unchanged.
 	resolved := *m
 	resolveSharedRouteDSLV2(&resolved)
@@ -144,6 +144,19 @@ func roundTripDSLSpec(t *testing.T, label string, spec *dsl.Spec) dsl.Spec {
 		t.Fatalf("%s: dslV2 JSON serialization is not stable:\n first: %s\nsecond: %s", label, raw, again)
 	}
 	return out
+}
+
+func lazySpecOf(t *testing.T, spec dsl.Spec) *dsl.LazySpec {
+	t.Helper()
+	raw, err := json.Marshal(&spec)
+	if err != nil {
+		t.Fatalf("json.Marshal(dslV2): %v", err)
+	}
+	lazy := new(dsl.LazySpec)
+	if err := json.Unmarshal(raw, lazy); err != nil {
+		t.Fatalf("json.Unmarshal(dslV2): %v", err)
+	}
+	return lazy
 }
 
 type dslV2TwinCase struct {
@@ -248,9 +261,8 @@ func assertDSLV2HTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, hr Declar
 		if extractorID == "" {
 			extractorID = m.ID
 		}
-		rt := roundTripDSLSpec(t, tc.label, hr.DSLV2.Spec())
 		hrRT := hr
-		hrRT.DSLV2 = dsl.NewLazySpec(rt)
+		hrRT.DSLV2 = lazySpecOf(t, roundTripDSLSpec(t, tc.label, hr.DSLV2.Spec()))
 		direct = executeDSLV2HTMLRouteGo(hrRT, ctx, params, extractorID, true)
 	}
 	if !reflect.DeepEqual(prod, direct) {
@@ -273,7 +285,7 @@ var dslV2RoutesWithoutRecordedPayload = map[string]string{
 	"twin:fred":               "excluded from the Phase 1 fixture pass (owned by another workstream)",
 	"twin:ncua-credit-unions": "robots.txt disallows /CreditUnionDetails and /api",
 	"twin:market-quotes-pack": "remaining routes (polygon, tiingo) require API keys",
-	// Companion no-op HTML routes (DSL v2 batch 3): they never emit by design, so no payload can be positive.
+	// Companion no-op HTML routes: they never emit by design, so no payload can be positive.
 	// TestDSLV2CompanionNoOpHTMLRoutes covers them instead.
 	"html:aem":                  companionNoOpReason,
 	"html:algolia":              companionNoOpReason,

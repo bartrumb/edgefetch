@@ -116,8 +116,6 @@ func hardenUserDataDir(userDir string) error {
 	return nil
 }
 
-func configureBrowserProcGroup(_ *exec.Cmd) {}
-
 func putUintptrLE(b []byte, v uintptr) {
 	if unsafe.Sizeof(v) == 8 {
 		binary.LittleEndian.PutUint64(b, uint64(v))

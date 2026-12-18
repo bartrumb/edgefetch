@@ -7,7 +7,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-// Regression tests for adapter bugs found by the v2.8.29 production adapter sweep. Each test drives the same two
+// Regression tests for adapter bugs found by a sweep of production adapters. Each test drives the same two
 // steps the crawler runs on a twin: the fetch-time classify.Classify gate on the resolved twin Kind, then Format.
 
 // mediumFormatJSONBody is a trimmed capture of https://medium.com/p/62edea66ffa4?format=json (HTTP 200,

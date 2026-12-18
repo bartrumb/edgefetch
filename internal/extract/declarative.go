@@ -251,9 +251,9 @@ type DeclarativeTwinSpec struct {
 	AuthMode             string                        `json:"auth_mode,omitempty"`
 }
 
-// DeclarativeTwinCompanionSpec is a bounded text fetch whose body is spliced into the twin's JSON object as
-// IntoField before formatting. Its host must be one of the manifest's domains or an approved cross-domain twin
-// host (H7), like any twin host.
+// DeclarativeTwinCompanionSpec is a bounded text fetch whose body is spliced into the twin's JSON object as IntoField
+// before formatting. Its host must be one of the manifest's domains or an approved cross-domain twin host, like any
+// twin host.
 type DeclarativeTwinCompanionSpec struct {
 	FetchURL  string `json:"fetchUrl"`
 	IntoField string `json:"intoField"`
@@ -1058,7 +1058,7 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.zendesk.com":        true,
 	"*.giant-bicycles.com": true,
 	"*.liv-cycling.com":    true,
-	// Wave 3 B1 Category A
+	// Local government
 	"*.civicclerk.com":      true,
 	"*.primegov.com":        true,
 	"*.escribemeetings.com": true,
@@ -1070,14 +1070,14 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.opendata.arcgis.com": true,
 	"*.opendatasoft.com":    true,
 	"*.junar.com":           true,
-	// Wave 3 B1 Category B
+	// Education
 	"*.edlio.com":             true,
 	"*.apptegy.us":            true,
 	"*.sites.thrillshare.com": true,
 	"*.acalog.com":            true,
 	"*.coursedog.com":         true,
 	"*.instructure.com":       true,
-	// Wave 3 B1 Category C
+	// Public-sector and staffing jobs
 	"*.governmentjobs.com":   true,
 	"*.schooljobs.com":       true,
 	"*.bullhornstaffing.com": true,
@@ -1089,13 +1089,13 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.freshteam.com":        true,
 	"*.homerun.co":           true,
 	"*.healthcaresource.com": true,
-	// Wave 3 B2 Category E
+	// Associations and communities
 	"*.chambermaster.com": true,
 	"*.growthzoneapp.com": true,
 	"*.wildapricot.org":   true,
 	"*.memberclicks.net":  true,
 	"*.site-ym.com":       true,
-	// Wave 3 B2 Categories F/G/H
+	// Property, restaurants and investor relations
 	"*.appfolio.com":       true,
 	"*.managebuilding.com": true,
 	"*.propertyware.com":   true,
@@ -1109,16 +1109,16 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.q4web.com":          true,
 	"*.prowly.com":         true,
 	"*.prezly.com":         true,
-	// Wave 3 B2 Category I
+	// Store add-ons
 	"*.aftership.com": true,
 	"*.narvar.com":    true,
 	"*.gorgias.help":  true,
 	"*.reamaze.com":   true,
-	// Wave 3 B5 Category P
+	// Marketplaces
 	"*.craigslist.org":   true,
 	"*.gumroad.com":      true,
 	"*.lemonsqueezy.com": true,
-	// Wave 3 B6 Category R
+	// Music
 	"*.bandcamp.com": true,
 }
 
@@ -1584,7 +1584,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		return fmt.Errorf("manifest %q has unsupported dsl version %d (expected 1 or 2)", m.ID, m.DSL)
 	}
 
-	// A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec (P35), not the shorthand.
+	// A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec, not the shorthand.
 	sharedRouteSpec := manifestSharesRouteDSLV2(m)
 	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil || (m.DSLV2 != nil && !sharedRouteSpec) || m.Uses != "" || len(m.Params) > 0 || m.Justification != ""
 	if sharedRouteSpec {
@@ -1789,7 +1789,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			if hasDSLV2 && hasExtract {
 				return fmt.Errorf("manifest %q route %d cannot combine dslV2 with extract (mutual exclusion)", m.ID, i)
 			}
-			// An inherited shared spec (P35) is one definition: validate it once, not once per route.
+			// An inherited shared spec is one definition: validate it once, not once per route.
 			inherited := sharedRouteSpec && r.DSLV2 == m.DSLV2
 			if hasDSLV2 && !(inherited && sharedSpecChecked) {
 				sharedSpecChecked = sharedSpecChecked || inherited
@@ -1807,7 +1807,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	return nil
 }
 
-// CheckApprovedWildcardDomains verifies that every wildcard domain pattern in m is on the pinned M2 allowlist.
+// CheckApprovedWildcardDomains verifies that every wildcard domain pattern in m is on the pinned allowlist.
 func CheckApprovedWildcardDomains(m *DeclarativeAdapterManifest) error {
 	if m == nil {
 		return nil
@@ -1852,7 +1852,8 @@ func ParseDeclarativeYAMLManifest(raw []byte) (*DeclarativeAdapterManifest, erro
 
 // ValidateDeclarativeManifests enforces full compiler-equivalent security invariants across a manifest slice:
 // per-manifest schema/host/twin/catalog validation, approved wildcard allowlist, reserved core ATS domains,
-// exactOwners uniqueness + MatchesApprovedWildcard collision rejection, and same-registrable-domain twin.fetchUrl checks (H7).
+// exactOwners uniqueness + MatchesApprovedWildcard collision rejection, and same-registrable-domain twin.fetchUrl
+// checks.
 func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error {
 	for i := range manifests {
 		m := manifests[i]
@@ -1865,8 +1866,8 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 
 // ValidateDeclarativeManifestSetClaims enforces cross-manifest and host-claim invariants across a manifest slice
 // whose per-manifest schema/DSL rules were already validated via ParseDeclarativeManifest / validateManifestRulesGo:
-// unique manifest and twin IDs (M2), catalog.platform uniqueness (H7), reserved core ATS domains (M2), approved
-// wildcard allowlist + exact/wildcard overlap rejection (H7), and same-registrable-domain twin/companion fetchUrl checks (H7).
+// unique manifest and twin IDs, catalog.platform uniqueness, reserved core ATS domains, approved wildcard allowlist +
+// exact/wildcard overlap rejection, and same-registrable-domain twin/companion fetchUrl checks.
 func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest) error {
 	seenIDs := make(map[string]bool, len(manifests))
 	twinOwners := make(map[string]string, len(manifests))
@@ -2340,102 +2341,6 @@ func loadRegistry() *declarativeRegistry {
 		return active
 	}
 	return base
-}
-
-func loadRegistryFromFS(fsys fs.ReadDirFS) (*declarativeRegistry, error) {
-	reg := &declarativeRegistry{
-		byHost: make(map[string][]*DeclarativeAdapterManifest),
-	}
-	entries, err := fsys.ReadDir("manifests")
-	if err != nil {
-		return reg, err
-	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-	var initErr error
-	var parsedManifests []DeclarativeAdapterManifest
-	seenIDs := make(map[string]bool)
-	twinOwners := make(map[string]string)
-	for _, ent := range entries {
-		if ent.IsDir() {
-			continue
-		}
-		nameLower := strings.ToLower(ent.Name())
-		if nameLower == "compiled.json" {
-			continue
-		}
-		isYAML := strings.HasSuffix(nameLower, ".yaml") || strings.HasSuffix(nameLower, ".yml")
-		isJSON := strings.HasSuffix(nameLower, ".json")
-		if !isYAML && !isJSON {
-			continue
-		}
-		raw, rErr := fs.ReadFile(fsys, "manifests/"+ent.Name())
-		if rErr != nil {
-			initErr = rErr
-			continue
-		}
-		var m *DeclarativeAdapterManifest
-		var pErr error
-		if isYAML {
-			m, pErr = ParseDeclarativeYAMLManifest(raw)
-		} else {
-			m, pErr = ParseDeclarativeManifest(raw)
-		}
-		if pErr != nil {
-			initErr = fmt.Errorf("%s: %w", ent.Name(), pErr)
-			continue
-		}
-		parsedManifests = append(parsedManifests, *m)
-	}
-	if catEntries, errA := fsys.ReadDir("adapters"); errA == nil {
-		sort.Slice(catEntries, func(i, j int) bool { return catEntries[i].Name() < catEntries[j].Name() })
-		hasAdapted := false
-		for _, ce := range catEntries {
-			if !ce.IsDir() || ce.Name() == "all" {
-				continue
-			}
-			idEntries, rErr := fsys.ReadDir("adapters/" + ce.Name())
-			if rErr != nil {
-				initErr = rErr
-				continue
-			}
-			sort.Slice(idEntries, func(i, j int) bool { return idEntries[i].Name() < idEntries[j].Name() })
-			for _, ie := range idEntries {
-				if !ie.IsDir() {
-					continue
-				}
-				rel := "adapters/" + ce.Name() + "/" + ie.Name() + "/adapter.yaml"
-				raw, fErr := fs.ReadFile(fsys, rel)
-				if fErr != nil {
-					continue
-				}
-				m, pErr := ParseDeclarativeYAMLManifest(raw)
-				if pErr != nil {
-					initErr = fmt.Errorf("%s: %w", rel, pErr)
-					continue
-				}
-				parsedManifests = append(parsedManifests, *m)
-				hasAdapted = true
-			}
-		}
-		if hasAdapted {
-			sort.Slice(parsedManifests, func(i, j int) bool {
-				return parsedManifests[i].ID+".yaml" < parsedManifests[j].ID+".yaml"
-			})
-		}
-	}
-	if initErr == nil {
-		if vErr := ValidateDeclarativeManifests(parsedManifests); vErr != nil {
-			return reg, vErr
-		}
-	}
-	for i := range parsedManifests {
-		mCopy := parsedManifests[i]
-		if regErr := registerManifestInRegistry(reg, &mCopy, seenIDs, twinOwners); regErr != nil {
-			initErr = regErr
-			continue
-		}
-	}
-	return reg, initErr
 }
 
 // ListDeclarativeAdapters returns metadata summaries for all embedded declarative site adapters.
@@ -5472,7 +5377,7 @@ func sanitizeDeclarativeFormattedDocGo(doc *DeclarativeFormattedDoc) (*Declarati
 	doc.Description = SanitizeScrapedMeta(doc.Description)
 	doc.Author = SanitizeScrapedMeta(doc.Author)
 	doc.PublishedTime = SanitizeScrapedMeta(doc.PublishedTime)
-	doc.Markdown = escapeDangerousRawHTMLOutsideFencesDeclGo(doc.Markdown)
+	doc.Markdown = SanitizeDeclarativeTwinMarkdown(doc.Markdown)
 	if len(doc.Links) > 0 {
 		filtered := make([]string, 0, len(doc.Links))
 		seen := make(map[string]bool, len(doc.Links))
@@ -5911,68 +5816,64 @@ func extractInertiaDataPageBytesGo(rawHTML string) ([]byte, bool) {
 	return []byte(unesc), true
 }
 
-func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeFormattedDoc, bool) {
-	return m.formatTextTwinWithExt(rawBody, m.route.Extract)
-}
-
 func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
 	if ext.IcimsPortal {
-		// DSL v2 batch 39: jobs/icims twin routes share one pure-data dslV2 spec.
+		// jobs/icims twin routes share one pure-data dslV2 spec.
 		return FormatAdapterDSLV2Twin("icims", rawBody, m.origURL)
 	}
 	if ext.XML != nil {
 		return formatXMLTwinGo(rawBody, ext.XML, m.params)
 	}
-	if IsWave2cMoneyTextMode(ext.TextMode) {
-		return FormatWave2cMoneyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsMoneyTextMode(ext.TextMode) {
+		return FormatMoneyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2cHealthTransportTextMode(ext.TextMode) {
-		return FormatWave2cHealthTransportTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsHealthTransportTextMode(ext.TextMode) {
+		return FormatHealthTransportTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2cScienceTextMode(ext.TextMode) {
-		return FormatWave2cScienceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsScienceTextMode(ext.TextMode) {
+		return FormatScienceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dRetailTextMode(ext.TextMode) {
-		return FormatWave2dRetailTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsRetailTextMode(ext.TextMode) {
+		return FormatRetailTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dMediaVideoTextMode(ext.TextMode) {
-		return FormatWave2dMediaVideoTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsMediaVideoTextMode(ext.TextMode) {
+		return FormatMediaVideoTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dDevTextMode(ext.TextMode) {
-		return FormatWave2dDevTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsDevTextMode(ext.TextMode) {
+		return FormatDevTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dLocalTextMode(ext.TextMode) {
-		return FormatWave2dLocalTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsLocalTextMode(ext.TextMode) {
+		return FormatLocalTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dSportsMiscTextMode(ext.TextMode) {
-		return FormatWave2dSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsSportsMiscTextMode(ext.TextMode) {
+		return FormatSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3GovTextMode(ext.TextMode) {
-		return FormatWave3GovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsGovTextMode(ext.TextMode) {
+		return FormatGovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3TradeTextMode(ext.TextMode) {
-		return FormatWave3TradeTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsTradeTextMode(ext.TextMode) {
+		return FormatTradeTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3RegulatorsHealthTextMode(ext.TextMode) {
-		return FormatWave3RegulatorsHealthTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsRegulatorsHealthTextMode(ext.TextMode) {
+		return FormatRegulatorsHealthTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3ScholarlyTextMode(ext.TextMode) {
-		return FormatWave3ScholarlyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsScholarlyTextMode(ext.TextMode) {
+		return FormatScholarlyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if isWave3SecurityIntelTextMode(ext.TextMode) {
-		return formatWave3SecurityIntelText(ext.TextMode, rawBody, m.params, m.origURL)
+	if isSecurityIntelTextMode(ext.TextMode) {
+		return formatSecurityIntelText(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3DevInfraTextMode(ext.TextMode) {
-		return FormatWave3DevInfraTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsDevInfraTextMode(ext.TextMode) {
+		return FormatDevInfraTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3GTINIdentityTextMode(ext.TextMode) {
-		return FormatWave3GTINIdentityTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsGTINIdentityTextMode(ext.TextMode) {
+		return FormatGTINIdentityTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3MediaLyricsTextMode(ext.TextMode) {
-		return FormatWave3MediaLyricsTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsMediaLyricsTextMode(ext.TextMode) {
+		return FormatMediaLyricsTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3FinanceTextMode(ext.TextMode) {
-		return FormatWave3FinanceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsFinanceTextMode(ext.TextMode) {
+		return FormatFinanceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
@@ -5982,7 +5883,7 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 		return m.formatJSONBytesTwin(jsonBytes, ext)
 	}
 	if ext.TextMode == "html_document" {
-		// DSL v2 batch 37: migrated to pure-data `source.html.cleanPreset: "html_document"`; legacy mode name kept for packs.
+		// Migrated to pure-data `source.html.cleanPreset: "html_document"`; legacy mode name kept for packs.
 		return formatDSLV2TwinRouteGo(dsl.Spec{
 			Source: dsl.SourceSpec{
 				Kind: "html",
@@ -6000,7 +5901,7 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 
 	switch ext.TextMode {
 	case "kml_placemarks":
-		// DSL v2 batch 37: migrated to pure-data `source.xml.mode: tree` (`ancestorFields`) on `google-my-maps-kml`.
+		// Migrated to pure-data `source.xml.mode: tree` (`ancestorFields`) on `google-my-maps-kml`.
 		return formatAdapterDSLV2XMLRouteParams("google-my-maps-kml", []byte(rawBody), m.origURL, m.params)
 	case "yaml_frontmatter_card":
 		card := formatDeclarativeYAMLFrontmatterCard(cleanRaw, fallbackTitle)
@@ -6092,115 +5993,115 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		return formatCommerceTwinGo(rawBytes, ext.CommerceMode, m.origURL, m.FetchURL)
 	}
 	if ext.JSONMode == "nuget_registration" {
-		// DSL v2 batch 37: migrated to pure-data dslV2 (`collections.stopWhere`) on `nuget-gallery`.
+		// Migrated to pure-data dslV2 (`collections.stopWhere`) on `nuget-gallery`.
 		return formatAdapterDSLV2CompanionJSONParams("nuget-gallery", rawBytes, m.origURL, m.params)
 	}
 	if ext.JSONMode == "paylocity_feed" {
 		// Migrated to the ukg-paylocity-dover adapter's dslV2 feed route.
 		return formatAdapterDSLV2CompanionJSONParams("ukg-paylocity-dover", rawBytes, m.origURL, m.params)
 	}
-	if ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode) {
-		return formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if ext.JSONMode != "" && isSiteToolJSONMode(ext.JSONMode) {
+		return formatSiteToolJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2cLawJSONMode(ext.JSONMode) {
-		if len(rawBytes) == 0 || len(rawBytes) > wave2cLawMaxJSONBytes {
+	if IsLawJSONMode(ext.JSONMode) {
+		if len(rawBytes) == 0 || len(rawBytes) > lawMaxJSONBytes {
 			return nil, false
 		}
-		return wave2cLawFormatSharedSpecDSL(ext.JSONMode, rawBytes, m.origURL)
+		return lawFormatSharedSpecDSL(ext.JSONMode, rawBytes, m.origURL)
 	}
-	if IsWave2cMoneyJSONMode(ext.JSONMode) {
-		doc, okMoney := FormatWave2cMoneyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsMoneyJSONMode(ext.JSONMode) {
+		doc, okMoney := FormatMoneyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 		if !okMoney || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 			return nil, false
 		}
 		return doc, true
 	}
-	if IsWave2cEconJSONMode(ext.JSONMode) {
-		return wave2cEconFormatJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsEconJSONMode(ext.JSONMode) {
+		return econFormatJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2cHealthTransportJSONMode(ext.JSONMode) {
-		return FormatWave2cHealthTransportJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsHealthTransportJSONMode(ext.JSONMode) {
+		return FormatHealthTransportJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2cScienceJSONMode(ext.JSONMode) {
-		return FormatWave2cScienceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsScienceJSONMode(ext.JSONMode) {
+		return FormatScienceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2cIpArchivesJSONMode(ext.JSONMode) {
-		return FormatWave2cIpArchivesJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsIpArchivesJSONMode(ext.JSONMode) {
+		return FormatIpArchivesJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dRetailJSONMode(ext.JSONMode) {
-		return FormatWave2dRetailJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsRetailJSONMode(ext.JSONMode) {
+		return FormatRetailJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dMediaVideoJSONMode(ext.JSONMode) {
-		return FormatWave2dMediaVideoJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsMediaVideoJSONMode(ext.JSONMode) {
+		return FormatMediaVideoJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dJobsJSONMode(ext.JSONMode) {
-		return FormatWave2dJobsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsJobsJSONMode(ext.JSONMode) {
+		return FormatJobsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dDevJSONMode(ext.JSONMode) {
-		return FormatWave2dDevJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsDevJSONMode(ext.JSONMode) {
+		return FormatDevJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dLocalJSONMode(ext.JSONMode) {
-		return FormatWave2dLocalJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsLocalJSONMode(ext.JSONMode) {
+		return FormatLocalJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dSportsMiscJSONMode(ext.JSONMode) {
-		return FormatWave2dSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsSportsMiscJSONMode(ext.JSONMode) {
+		return FormatSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsRound2JSONMode(ext.JSONMode) {
-		return FormatRound2JSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsCivicPlatformJSONMode(ext.JSONMode) {
+		return FormatCivicPlatformJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	if IsBoschEbikeErrorCodeJSONMode(ext.JSONMode) {
 		return FormatBoschEbikeErrorCodeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2UpgradedJSONMode(ext.JSONMode) {
-		return FormatWave2UpgradedJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsFinraESPNJSONMode(ext.JSONMode) {
+		return FormatFinraESPNJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3GovJSONMode(ext.JSONMode) {
-		return FormatWave3GovJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsGovJSONMode(ext.JSONMode) {
+		return FormatGovJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3EduJSONMode(ext.JSONMode) {
-		return FormatWave3EduJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsEduJSONMode(ext.JSONMode) {
+		return FormatEduJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3JobsPublicJSONMode(ext.JSONMode) {
-		return FormatWave3JobsPublicJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsJobsPublicJSONMode(ext.JSONMode) {
+		return FormatJobsPublicJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3CommunityJSONMode(ext.JSONMode) {
-		return FormatWave3CommunityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsCommunityJSONMode(ext.JSONMode) {
+		return FormatCommunityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3StoreAddonsJSONMode(ext.JSONMode) {
-		return FormatWave3StoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsStoreAddonsJSONMode(ext.JSONMode) {
+		return FormatStoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3TradeJSONMode(ext.JSONMode) {
-		return FormatWave3TradeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsTradeJSONMode(ext.JSONMode) {
+		return FormatTradeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3RegulatorsJSONMode(ext.JSONMode) {
-		return FormatWave3RegulatorsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsRegulatorsJSONMode(ext.JSONMode) {
+		return FormatRegulatorsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3RegulatorsHealthJSONMode(ext.JSONMode) {
-		return FormatWave3RegulatorsHealthJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsRegulatorsHealthJSONMode(ext.JSONMode) {
+		return FormatRegulatorsHealthJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3ScholarlyJSONMode(ext.JSONMode) {
-		return FormatWave3ScholarlyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsScholarlyJSONMode(ext.JSONMode) {
+		return FormatScholarlyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if isWave3SecurityIntelJSONMode(ext.JSONMode) {
-		return formatWave3SecurityIntelJSON(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if isSecurityIntelJSONMode(ext.JSONMode) {
+		return formatSecurityIntelJSON(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3DevInfraJSONMode(ext.JSONMode) {
-		return FormatWave3DevInfraJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsDevInfraJSONMode(ext.JSONMode) {
+		return FormatDevInfraJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3CyclingComponentsJSONMode(ext.JSONMode) {
-		return FormatWave3CyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsCyclingComponentsJSONMode(ext.JSONMode) {
+		return FormatCyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3GTINIdentityJSONMode(ext.JSONMode) {
-		return FormatWave3GTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsGTINIdentityJSONMode(ext.JSONMode) {
+		return FormatGTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3MediaLyricsJSONMode(ext.JSONMode) {
-		return FormatWave3MediaLyricsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsMediaLyricsJSONMode(ext.JSONMode) {
+		return FormatMediaLyricsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3FinanceJSONMode(ext.JSONMode) {
-		return FormatWave3FinanceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsFinanceJSONMode(ext.JSONMode) {
+		return FormatFinanceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3SocialCreatorJSONMode(ext.JSONMode) {
-		return FormatWave3SocialCreatorJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsSocialCreatorJSONMode(ext.JSONMode) {
+		return FormatSocialCreatorJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache
@@ -6994,7 +6895,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 			continue
 		}
 
-		// Filter
 		if sec.Filter != nil {
 			flt := sec.Filter
 			filtered := rawArr[:0]
@@ -7054,7 +6954,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 			}
 		}
 
-		// DedupeBy
 		if sec.DedupeBy != nil {
 			dd := sec.DedupeBy
 			type mergedEntry struct {
@@ -7155,7 +7054,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 			rawArr = deduped
 		}
 
-		// SortBy
 		if sec.SortBy != nil {
 			sb := sec.SortBy
 			sort.SliceStable(rawArr, func(i, j int) bool {

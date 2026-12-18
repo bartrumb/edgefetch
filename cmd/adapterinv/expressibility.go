@@ -65,7 +65,7 @@ func classifyEntryExpressibility(
 			for _, fn := range idx.Funcs {
 				if fn.DisplayName == dc {
 					for _, ck := range fn.DirectCalls {
-						if cfn := idx.Funcs[ck]; cfn != nil && classifyWaveGuardFuncRole(cfn) == "negative_shell_guard_func" {
+						if cfn := idx.Funcs[ck]; cfn != nil && classifyGuardFuncRole(cfn) == "negative_shell_guard_func" {
 							prims["negative-shell-guard"] = true
 						}
 					}
@@ -80,7 +80,7 @@ func classifyEntryExpressibility(
 		if vi == nil {
 			continue
 		}
-		role := classifyWaveRegexRole(vi.Name, vi.RegexPat)
+		role := classifyGuardRegexRole(vi.Name, vi.RegexPat)
 		switch role {
 		case "not_found_title_regex", "maintenance_title_regex", "error_title_regex", "generic_title_regex", "login_title_regex":
 			if ep.Kind == "htmlMode" || ep.Kind == "textMode" {
@@ -213,7 +213,7 @@ func classifyEntryExpressibility(
 				}
 
 				if callee != nil {
-					gRole := classifyWaveGuardFuncRole(callee)
+					gRole := classifyGuardFuncRole(callee)
 					if gRole == "negative_shell_guard_func" || gRole == "negative_url_guard_func" || gRole == "negative_title_guard_func" {
 						if ep.Kind == "htmlMode" || ep.Kind == "textMode" {
 							prims["negative-shell-guard"] = true
@@ -567,7 +567,7 @@ func subtreeLooksUpMapByIdent(body *ast.BlockStmt) bool {
 }
 
 func hasCamelWord(ident string, targets ...string) bool {
-	// Split camelCase / snake_case into lowercase words (`wave2dSportsValidHTTPS` -> ["wave2d", "sports", "valid", "https"]).
+	// Split camelCase / snake_case into lowercase words (`mediaSportsValidHTTPS` -> ["media", "sports", "valid", "https"]).
 	var words []string
 	start := 0
 	for i := 1; i < len(ident); i++ {

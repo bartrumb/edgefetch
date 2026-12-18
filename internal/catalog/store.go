@@ -28,7 +28,7 @@ type FetchResponse struct {
 	RetryAfterMs *float64
 }
 
-// FetchFunc executes a polite, robots/SSRF-checked fetch for Phase 3's Go `--mode=hub`.
+// FetchFunc executes a polite, robots/SSRF-checked fetch for the Go `--mode=hub`.
 type FetchFunc func(ctx context.Context, req FetchRequest) (*FetchResponse, error)
 
 // StoredCatalogRun represents an in-memory catalog run entry managed by CatalogStore.
@@ -64,7 +64,7 @@ type reloadCacheItem struct {
 }
 
 // CatalogStore manages bounded 32 MiB multi-tenant LRU state, per-principal/owner concurrency slots,
-// and singleflight `<= 2` artifact reload admission for Phase 3's native Go `--mode=hub`.
+// and singleflight `<= 2` artifact reload admission for the native Go `--mode=hub`.
 type CatalogStore struct {
 	mu              sync.Mutex
 	order           []string

@@ -55,7 +55,7 @@ func TestFindRelevantAdaptersAndSpeed(t *testing.T) {
 }
 
 func TestMCPSecurityInvariantsAndToolSchemaSanitizer(t *testing.T) {
-	// S7: Exact ID or slug only — never domain, subdomain, URL, or suffix!
+	// Exact ID or slug only — never domain, subdomain, URL, or suffix!
 	if !DoesMCPServerSelectorMatchRow("MCP_TRUSTED_01", "mcp_trusted_01", "corp-kb") {
 		t.Fatal("expected exact case-normalized ID match")
 	}
@@ -68,8 +68,8 @@ func TestMCPSecurityInvariantsAndToolSchemaSanitizer(t *testing.T) {
 		}
 	}
 
-	// P7: SanitizeRemoteToolSchemaJSON strips title/default/examples/$comment/raw enum, prefixes [UNTRUSTED_REMOTE_PARAM],
-	// strips javascript:/<script>, and filters instruction-shaped enum values.
+	// SanitizeRemoteToolSchemaJSON strips title/default/examples/$comment/raw enum, prefixes
+	// [UNTRUSTED_REMOTE_PARAM], strips javascript:/<script>, and filters instruction-shaped enum values.
 	rawSchema := json.RawMessage(`{
 		"type": "object",
 		"title": "Hostile Title",
@@ -138,7 +138,7 @@ func TestMCPSecurityInvariantsAndToolSchemaSanitizer(t *testing.T) {
 		t.Fatalf("prompt-injected description should be dropped: %+v", injProp)
 	}
 
-	// H4: BuildAgentInitialMessages must NEVER interpolate remote MCP tool or property names into system prompt
+	// BuildAgentInitialMessages must NEVER interpolate remote MCP tool or property names into system prompt
 	initMsgs := BuildAgentInitialMessages(AgentInitialMessagesInput{
 		Prompt:                "Inspect note 42",
 		SeedURLs:              []string{"https://corp.example.com/docs"},
@@ -151,7 +151,7 @@ func TestMCPSecurityInvariantsAndToolSchemaSanitizer(t *testing.T) {
 		t.Fatalf("system prompt leaked remote tool names: %s", initMsgs[0].Content)
 	}
 
-	// M8: Browser action allowlist
+	// Browser action allowlist
 	filtered := FilterSafeAgentBrowserActions([]any{
 		map[string]any{"type": "click", "selector": "#btn"},
 		map[string]any{"type": "navigate", "url": "https://evil.example/"},

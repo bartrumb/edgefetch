@@ -99,13 +99,6 @@ func (in ToolResultInput) kind() ToolResultKind {
 	return ToolResultKindFor(in.ToolName, in.OK)
 }
 
-// CapToolResult applies the per-result caps. Results within both caps are returned byte-for-byte unchanged.
-// Structured JSON results stay valid JSON (inner strings and arrays are shortened instead of slicing the text).
-func CapToolResult(in ToolResultInput, b ToolResultBudget) string {
-	b = b.normalized()
-	return capToolResultTo(in, b.MaxChars, b.MaxLines)
-}
-
 // CapStepToolResults caps each result and then enforces the per-step total: when the capped results still exceed
 // MaxStepChars, the largest results are shrunk first (water-filling) until the total fits. Order is preserved.
 func CapStepToolResults(ins []ToolResultInput, b ToolResultBudget) []string {

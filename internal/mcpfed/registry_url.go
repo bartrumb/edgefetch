@@ -547,7 +547,7 @@ func ValidateConnectorDomains(rawDomains json.RawMessage, remoteOrigin string, a
 	return out, true, ""
 }
 
-// InferAssociatedDomains enforces Security Invariant H1: never infer foreign domains from untrusted manifests.
+// InferAssociatedDomains never infers foreign domains from untrusted manifests.
 func InferAssociatedDomains() []string {
 	return []string{}
 }

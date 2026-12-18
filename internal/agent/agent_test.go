@@ -67,7 +67,7 @@ func TestConfigSecurityGuards(t *testing.T) {
 		t.Fatalf("expected EDGEFETCH_ALLOW_NO_SANDBOX=true to set AllowNoSandboxBrowser=true")
 	}
 
-	// SECURITY S2: Even with EDGEFETCH_ALLOW_INSECURE_HUB=1, cleartext http:// to a remote host MUST be rejected!
+	// Even with EDGEFETCH_ALLOW_INSECURE_HUB=1, cleartext http:// to a remote host MUST be rejected!
 	if _, err := LoadConfigFrom("", func(k string) string {
 		switch k {
 		case "EDGEFETCH_ALLOW_INSECURE_HUB":
@@ -930,7 +930,7 @@ func TestSessionReconnectDoesNotBlockOnInFlightDispatch(t *testing.T) {
 	}
 }
 
-func TestR6QueueFullNonBlockingReconnectAndSupersededNonceDrop(t *testing.T) {
+func TestQueueFullNonBlockingReconnectAndSupersededNonceDrop(t *testing.T) {
 	originSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/robots.txt" {
 			w.WriteHeader(http.StatusNotFound)

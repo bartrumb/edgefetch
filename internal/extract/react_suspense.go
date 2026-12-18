@@ -11,519 +11,399 @@ import (
 	"strings"
 )
 
+const (
+	maxSuspensePairs     = 64
+	maxSuspenseSpans     = 256
+	maxSuspenseNesting   = 8
+	maxSuspenseCloseDivs = 256
+)
+
+func rescueReactSuspenseSlotsGo(rawHTML string) string {
+	if !strings.Contains(rawHTML, "$RC(") {
+		return rawHTML
+	}
+	src := truncateUTF8SafeFullDocGo(rawHTML, HardMaxHTMLDocChars)
+	slotOf, isMoved := parseReactSuspenseRCPairsGo(src)
+	f := &suspenseFinder{src: src, isMoved: isMoved, slots: make(map[string]int)}
+	scanHTMLTagsLinearFullDocGo(src, f.onTag, HardMaxHTMLDocChars, true)
+	f.cutSlotAt(len(src))
+	if len(f.spans) == 0 {
+		return src
+	}
+	f.assignSlots(slotOf)
+	w := &suspenseWriter{src: src, spans: f.spans}
+	w.out.Grow(len(src))
+	w.writeRange(0, len(src), 0)
+	return w.out.String()
+}
+
 func isValidReactSuspenseIDGo(id, prefix string) bool {
 	if !strings.HasPrefix(id, prefix) || len(id) <= len(prefix) || len(id) > 64 {
 		return false
 	}
 	for i := len(prefix); i < len(id); i++ {
 		c := id[i]
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ':' || c == '_' || c == '-') {
+		if !isASCIILetter(c) && !isASCIIDigit(c) && c != ':' && c != '_' && c != '-' {
 			return false
 		}
 	}
 	return true
 }
 
-func parseReactSuspenseRCPairsGo(src string) (map[string]string, map[string]bool) {
-	bToS := make(map[string]string)
-	refS := make(map[string]bool)
-	pos := 0
-	n := len(src)
-	for pos < n && len(bToS) < 64 {
-		rel := strings.Index(src[pos:], "$RC(")
+// parseReactSuspenseRCPairsGo returns which slot each `$RC("B:n","S:n")` call moves to which placeholder, and the set
+// of all moved slots.
+func parseReactSuspenseRCPairsGo(src string) (slotOf map[string]string, isMoved map[string]bool) {
+	slotOf = make(map[string]string)
+	isMoved = make(map[string]bool)
+	p := callArgsParser{src: src}
+	for len(slotOf) < maxSuspensePairs {
+		rel := strings.Index(src[p.pos:], "$RC(")
 		if rel < 0 {
 			break
 		}
-		p := pos + rel + 4
-		for p < n && (src[p] == ' ' || src[p] == '\t' || src[p] == '\r' || src[p] == '\n') {
-			p++
-		}
-		if p >= n || (src[p] != '"' && src[p] != '\'') {
-			pos = p
+		p.pos += rel + len("$RC(")
+		placeholder, ok := p.quoted()
+		if !ok || !p.accept(',') {
 			continue
 		}
-		q1 := src[p]
-		p++
-		bStart := p
-		for p < n && p-bStart <= 64 && src[p] != q1 && src[p] != '<' && src[p] != '>' && src[p] != '\n' && src[p] != '\r' {
-			p++
-		}
-		if p >= n || src[p] != q1 {
-			pos = p
+		slot, ok := p.quoted()
+		if !ok || !p.accept(')') {
 			continue
 		}
-		bID := src[bStart:p]
-		p++
-		for p < n && (src[p] == ' ' || src[p] == '\t' || src[p] == '\r' || src[p] == '\n') {
-			p++
-		}
-		if p >= n || src[p] != ',' {
-			pos = p
-			continue
-		}
-		p++
-		for p < n && (src[p] == ' ' || src[p] == '\t' || src[p] == '\r' || src[p] == '\n') {
-			p++
-		}
-		if p >= n || (src[p] != '"' && src[p] != '\'') {
-			pos = p
-			continue
-		}
-		q2 := src[p]
-		p++
-		sStart := p
-		for p < n && p-sStart <= 64 && src[p] != q2 && src[p] != '<' && src[p] != '>' && src[p] != '\n' && src[p] != '\r' {
-			p++
-		}
-		if p >= n || src[p] != q2 {
-			pos = p
-			continue
-		}
-		sID := src[sStart:p]
-		p++
-		for p < n && (src[p] == ' ' || src[p] == '\t' || src[p] == '\r' || src[p] == '\n') {
-			p++
-		}
-		if p >= n || src[p] != ')' {
-			pos = p
-			continue
-		}
-		pos = p + 1
-		if isValidReactSuspenseIDGo(bID, "B:") && isValidReactSuspenseIDGo(sID, "S:") {
-			if _, exists := bToS[bID]; !exists {
-				bToS[bID] = sID
+		if isValidReactSuspenseIDGo(placeholder, "B:") && isValidReactSuspenseIDGo(slot, "S:") {
+			if _, exists := slotOf[placeholder]; !exists {
+				slotOf[placeholder] = slot
 			}
-			refS[sID] = true
+			isMoved[slot] = true
 		}
 	}
-	return bToS, refS
+	return slotOf, isMoved
 }
 
-type reactSuspenseSpanKindGo uint8
+// callArgsParser reads the arguments of a call in minified JavaScript. On a mismatch, pos stays where it was found.
+type callArgsParser struct {
+	src string
+	pos int
+}
+
+func (p *callArgsParser) skipSpace() {
+	for p.pos < len(p.src) && strings.IndexByte(" \t\r\n", p.src[p.pos]) >= 0 {
+		p.pos++
+	}
+}
+
+func (p *callArgsParser) accept(b byte) bool {
+	p.skipSpace()
+	if p.pos >= len(p.src) || p.src[p.pos] != b {
+		return false
+	}
+	p.pos++
+	return true
+}
+
+// quoted reads a string of at most 64 bytes without escapes.
+func (p *callArgsParser) quoted() (string, bool) {
+	p.skipSpace()
+	if p.pos >= len(p.src) || (p.src[p.pos] != '"' && p.src[p.pos] != '\'') {
+		return "", false
+	}
+	quote := p.src[p.pos]
+	p.pos++
+	start := p.pos
+	for p.pos < len(p.src) && p.pos-start <= 64 && p.src[p.pos] != quote && strings.IndexByte("<>\n\r", p.src[p.pos]) < 0 {
+		p.pos++
+	}
+	if p.pos >= len(p.src) || p.src[p.pos] != quote {
+		return "", false
+	}
+	p.pos++
+	return p.src[start : p.pos-1], true
+}
+
+type suspenseSpanKind uint8
 
 const (
-	suspenseSpanTplGo reactSuspenseSpanKindGo = iota
-	suspenseSpanSDivGo
-	suspenseSpanUnclosedSGo
+	placeholderSpan suspenseSpanKind = iota // <template id="B:n">
+	slotSpan                                // <div id="S:n"> with content
+	emptySlotSpan                           // <div id="S:n"/>, which browsers read as an opening tag only
 )
 
-type reactSuspenseSpanEventGo struct {
-	kind       reactSuspenseSpanKindGo
-	id         string
-	openStart  int
-	openEnd    int
-	outerEnd   int
-	innerStart int
-	innerEnd   int
-	sIdx       int
-	closeDivs  int
+type suspenseSpan struct {
+	kind     suspenseSpanKind
+	id       string
+	start    int
+	end      int // -1 while a <template> has no closing tag
+	contentA int // the content of a slot is src[contentA:contentB]
+	contentB int
+	openDivs int // <div>s of a slot that are open at contentB, itself included
+
+	slot      *suspenseSpan // the slot that belongs in a placeholder
+	hasPlace  bool          // some placeholder takes this slot
+	isWriting bool
 }
 
-func rescueReactSuspenseSlotsGo(rawHTML string) string {
-	if rawHTML == "" || !strings.Contains(rawHTML, "$RC(") {
-		return rawHTML
+// suspenseFinder finds the placeholders and slots of a page. A slot never holds another one: React writes them one after
+// the other, so a new slot ends the one before it.
+type suspenseFinder struct {
+	src     string
+	isMoved map[string]bool
+	spans   []suspenseSpan
+	slots   map[string]int // the first complete slot with each ID
+
+	skipTag   string // the tags inside this element do not count
+	skipDepth int
+
+	template      int // index of the open placeholder, when templateDepth > 0
+	templateDepth int
+
+	open *openSlot
+}
+
+// openSlot is the slot whose closing tag is not found yet. Streaming scripts and page footers often stand inside a slot
+// that the page never closed; the first of them marks a better end than the closing tag.
+type openSlot struct {
+	span       int
+	depth      int            // open <div>s, the slot included
+	containers map[string]int // open elements of other kinds in the slot
+	likelyEnd  int            // -1 when there is no such mark
+	endDepth   int            // depth at likelyEnd
+}
+
+func (s *openSlot) markLikelyEnd(pos int) {
+	if s.likelyEnd < 0 {
+		s.likelyEnd = pos
+		s.endDepth = s.depth
 	}
-	src := truncateUTF8SafeFullDocGo(rawHTML, HardMaxHTMLDocChars)
-	bToS, refS := parseReactSuspenseRCPairsGo(src)
+}
 
-	type openTpl struct {
-		evIdx int
-		depth int
+func (f *suspenseFinder) onTag(tag scannedTagFullDocGo) bool {
+	if tag.isDeclaration {
+		return true
 	}
-	type openSDiv struct {
-		evIdx             int
-		depth             int
-		fallbackInnerEnd  int
-		fallbackCloseDivs int
-		innerContDepth    map[string]int
-	}
-
-	var events []reactSuspenseSpanEventGo
-	var tplStack []openTpl
-	var sStack []openSDiv
-	sByID := make(map[string]int) // sID -> index in events
-	skipTag := ""
-	skipDepth := 0
-
-	forceCloseSStack := func(limitIdx int) {
-		for len(sStack) > 0 {
-			top := sStack[len(sStack)-1]
-			sStack = sStack[:len(sStack)-1]
-			ev := &events[top.evIdx]
-			endIdx := limitIdx
-			cd := top.depth
-			if top.fallbackInnerEnd >= ev.innerStart && top.fallbackInnerEnd < endIdx {
-				endIdx = top.fallbackInnerEnd
-				cd = top.fallbackCloseDivs
-			}
-			if endIdx >= ev.innerStart {
-				ev.kind = suspenseSpanSDivGo
-				ev.innerEnd = endIdx
-				ev.outerEnd = endIdx
-				if cd < 1 {
-					cd = 1
-				}
-				if cd > 256 {
-					cd = 256
-				}
-				ev.closeDivs = cd
-				if _, exists := sByID[ev.id]; !exists {
-					sByID[ev.id] = top.evIdx
-				}
-			}
-		}
-	}
-
-	scanHTMLTagsLinearFullDocGo(src, func(tag scannedTagFullDocGo) bool {
-		if tag.isDeclaration {
-			return true
-		}
-		tLower := tag.tagNameLower
-		isSelf := !tag.isClosing && (voidHTMLTagsFullDocGo[tLower] || tag.isSelfClosing)
-		if skipDepth > 0 {
-			if tLower == skipTag {
-				if tag.isClosing {
-					skipDepth--
-					if skipDepth == 0 {
-						skipTag = ""
-					}
-				} else if !isSelf && skipTag != "script" && skipTag != "style" {
-					skipDepth++
-				}
-			}
-			return true
-		}
-		if tLower == "script" || tLower == "style" || tLower == "noscript" || tLower == "svg" {
-			if tLower == "script" && len(sStack) > 0 && !tag.isClosing && !isSelf {
-				// Record fallback boundary before React $RC/$RV streaming scripts.
-				lookEnd := tag.end + 4096
-				if lookEnd > len(src) {
-					lookEnd = len(src)
-				}
-				scriptSlice := src[tag.end:lookEnd]
-				if closeRel := indexFoldASCIIExtract(scriptSlice, "</script"); closeRel >= 0 {
-					scriptSlice = scriptSlice[:closeRel]
-				}
-				if strings.Contains(scriptSlice, "$RC(") || strings.Contains(scriptSlice, "$RV(") {
-					for i := range sStack {
-						if sStack[i].fallbackInnerEnd < 0 {
-							sStack[i].fallbackInnerEnd = tag.index
-							sStack[i].fallbackCloseDivs = sStack[i].depth
-						}
-					}
-				}
-			}
-			if !tag.isClosing && !isSelf {
-				skipTag = tLower
-				skipDepth = 1
-			}
-			return true
-		}
-
-		// If an unclosed S:x div hits a structural outer boundary (</body>, </html>, or
-		// an unmatched </main>), bound and rescue it before that boundary.
-		if len(sStack) > 0 {
-			if tag.isClosing && (tLower == "body" || tLower == "html") {
-				forceCloseSStack(tag.index)
-				return true
-			}
-			if tag.isClosing && tLower == "main" {
-				allZero := true
-				for i := range sStack {
-					if sStack[i].innerContDepth["main"] > 0 {
-						sStack[i].innerContDepth["main"]--
-						allZero = false
-					}
-				}
-				if allZero {
-					forceCloseSStack(tag.index)
-					return true
-				}
-			} else if !tag.isClosing && !isSelf && tLower == "main" {
-				for i := range sStack {
-					if sStack[i].innerContDepth == nil {
-						sStack[i].innerContDepth = make(map[string]int, 4)
-					}
-					sStack[i].innerContDepth["main"]++
-				}
-			}
-			if tag.isClosing && (tLower == "article" || tLower == "section" || tLower == "blockquote") {
-				for i := range sStack {
-					if sStack[i].innerContDepth[tLower] > 0 {
-						sStack[i].innerContDepth[tLower]--
-					}
-				}
-			} else if !tag.isClosing && !isSelf {
-				switch tLower {
-				case "article", "section", "blockquote":
-					for i := range sStack {
-						if sStack[i].innerContDepth == nil {
-							sStack[i].innerContDepth = make(map[string]int, 4)
-						}
-						sStack[i].innerContDepth[tLower]++
-					}
-				case "footer", "aside":
-					for i := range sStack {
-						if sStack[i].fallbackInnerEnd < 0 &&
-							sStack[i].innerContDepth["article"] == 0 &&
-							sStack[i].innerContDepth["section"] == 0 &&
-							sStack[i].innerContDepth["blockquote"] == 0 {
-							sStack[i].fallbackInnerEnd = tag.index
-							sStack[i].fallbackCloseDivs = sStack[i].depth
-						}
-					}
-				}
-			}
-		}
-
-		switch tLower {
-		case "template":
-			if tag.isClosing {
-				if len(tplStack) > 0 {
-					top := &tplStack[len(tplStack)-1]
-					top.depth--
-					if top.depth == 0 {
-						events[top.evIdx].outerEnd = tag.end
-						tplStack = tplStack[:len(tplStack)-1]
-					}
-				}
-				return true
-			}
-			if len(tplStack) > 0 && !tag.isSelfClosing {
-				tplStack[len(tplStack)-1].depth++
-				return true
-			}
-			if tag.attrs != "" && indexFoldASCIIExtract(tag.attrs, "id") >= 0 {
-				attrs := parseTagAttrsFullDocGo(tag.attrs)
-				if id := attrs["id"]; isValidReactSuspenseIDGo(id, "B:") && len(events) < 256 {
-					evIdx := len(events)
-					events = append(events, reactSuspenseSpanEventGo{
-						kind:      suspenseSpanTplGo,
-						id:        id,
-						openStart: tag.index,
-						openEnd:   tag.end,
-						outerEnd:  -1,
-					})
-					if tag.isSelfClosing {
-						events[evIdx].outerEnd = tag.end
-					} else {
-						tplStack = append(tplStack, openTpl{evIdx: evIdx, depth: 1})
-					}
-				}
-			}
-		case "div":
-			if len(tplStack) > 0 {
-				return true
-			}
-			if tag.isClosing {
-				if len(sStack) > 0 {
-					top := &sStack[len(sStack)-1]
-					top.depth--
-					if top.depth == 0 {
-						ev := &events[top.evIdx]
-						ev.kind = suspenseSpanSDivGo
-						if top.fallbackInnerEnd >= ev.innerStart {
-							ev.innerEnd = top.fallbackInnerEnd
-							ev.outerEnd = top.fallbackInnerEnd
-							cd := top.fallbackCloseDivs
-							if cd < 1 {
-								cd = 1
-							}
-							if cd > 256 {
-								cd = 256
-							}
-							ev.closeDivs = cd
-						} else {
-							ev.innerEnd = tag.index
-							ev.outerEnd = tag.end
-							ev.closeDivs = 1
-						}
-						if _, exists := sByID[ev.id]; !exists {
-							sByID[ev.id] = top.evIdx
-						}
-						sStack = sStack[:len(sStack)-1]
-					}
-				}
-				return true
-			}
-			matchedS := false
-			if tag.attrs != "" && indexFoldASCIIExtract(tag.attrs, "id") >= 0 {
-				attrs := parseTagAttrsFullDocGo(tag.attrs)
-				id := attrs["id"]
-				_, hasHidden := attrs["hidden"]
-				if isValidReactSuspenseIDGo(id, "S:") && (hasHidden || refS[id]) && len(events) < 256 {
-					matchedS = true
-					// A new S: slot starts at top level; bound any prior unclosed S: slot before it.
-					if len(sStack) > 0 {
-						forceCloseSStack(tag.index)
-					}
-					evIdx := len(events)
-					events = append(events, reactSuspenseSpanEventGo{
-						kind:       suspenseSpanUnclosedSGo,
-						id:         id,
-						openStart:  tag.index,
-						openEnd:    tag.end,
-						innerStart: tag.end,
-						outerEnd:   tag.end,
-						sIdx:       evIdx,
-						closeDivs:  1,
-					})
-					if !tag.isSelfClosing {
-						sStack = append(sStack, openSDiv{evIdx: evIdx, depth: 1, fallbackInnerEnd: -1, fallbackCloseDivs: 1})
-					}
-				}
-			}
-			if !matchedS && len(sStack) > 0 && !tag.isSelfClosing {
-				sStack[len(sStack)-1].depth++
-			}
+	name := tag.tagNameLower
+	opens := !tag.isClosing && !tag.isSelfClosing && !voidHTMLTagsFullDocGo[name]
+	if f.skipDepth > 0 {
+		if name == f.skipTag && tag.isClosing {
+			f.skipDepth--
+		} else if name == f.skipTag && opens && name != "script" && name != "style" {
+			f.skipDepth++
 		}
 		return true
-	}, HardMaxHTMLDocChars, true)
-
-	if len(sStack) > 0 {
-		forceCloseSStack(len(src))
 	}
-
-	if len(events) == 0 {
-		return src
-	}
-
-	// Filter out unclosed <template id="B:..."> (outerEnd < 0); keep complete templates and S: divs.
-	filtered := events[:0]
-	idxMap := make(map[int]int, len(events))
-	for i, ev := range events {
-		if ev.kind == suspenseSpanTplGo && ev.outerEnd < 0 {
-			continue
+	switch name {
+	case "script", "style", "noscript", "svg":
+		if opens {
+			if name == "script" && f.open != nil && f.isStreamingScript(tag.end) {
+				f.open.markLikelyEnd(tag.index)
+			}
+			f.skipTag, f.skipDepth = name, 1
 		}
-		idxMap[i] = len(filtered)
-		filtered = append(filtered, ev)
-	}
-	events = filtered
-	if len(events) == 0 {
-		return src
-	}
-	for id, oldIdx := range sByID {
-		if newIdx, ok := idxMap[oldIdx]; ok {
-			sByID[id] = newIdx
-		} else {
-			delete(sByID, id)
+	case "template":
+		f.onTemplate(tag)
+	case "div":
+		if f.templateDepth == 0 {
+			f.onDiv(tag)
+		}
+	default:
+		if f.open != nil {
+			f.onContainer(tag, opens)
 		}
 	}
+	return true
+}
 
-	// Precompute which S: divs are consumed by a B: template substitution.
-	tplTargetS := make(map[int]int) // tpl event index -> S event index
-	consumedS := make(map[int]bool) // S event index -> consumed
-	usedS := make(map[int]bool)     // guard against multiple B: slots duplicating a single S: div
-	for i, ev := range events {
-		if ev.kind != suspenseSpanTplGo {
-			continue
+// isStreamingScript reports whether the script whose content starts at pos moves slots.
+func (f *suspenseFinder) isStreamingScript(pos int) bool {
+	script := f.src[pos:min(pos+4096, len(f.src))]
+	if end := indexFoldASCIIExtract(script, "</script"); end >= 0 {
+		script = script[:end]
+	}
+	return strings.Contains(script, "$RC(") || strings.Contains(script, "$RV(")
+}
+
+// onContainer follows the elements around and inside an open slot that show where it must end.
+func (f *suspenseFinder) onContainer(tag scannedTagFullDocGo, opens bool) {
+	inside := f.open.containers
+	name := tag.tagNameLower
+	switch name {
+	case "body", "html":
+		if tag.isClosing {
+			f.cutSlotAt(tag.index)
 		}
-		sID := bToS[ev.id]
-		if sID == "" {
-			cand := "S:" + strings.TrimPrefix(ev.id, "B:")
-			if _, ok := sByID[cand]; ok {
-				sID = cand
+	case "main", "article", "section", "blockquote":
+		if opens {
+			inside[name]++
+		} else if tag.isClosing && inside[name] > 0 {
+			inside[name]--
+		} else if tag.isClosing && name == "main" {
+			f.cutSlotAt(tag.index)
+		}
+	case "footer", "aside":
+		if opens && inside["article"] == 0 && inside["section"] == 0 && inside["blockquote"] == 0 {
+			f.open.markLikelyEnd(tag.index)
+		}
+	}
+}
+
+func (f *suspenseFinder) onTemplate(tag scannedTagFullDocGo) {
+	if tag.isClosing {
+		if f.templateDepth > 0 {
+			f.templateDepth--
+			if f.templateDepth == 0 {
+				f.spans[f.template].end = tag.end
 			}
 		}
-		if sID == "" {
-			continue
-		}
-		sIdx, ok := sByID[sID]
-		if !ok || usedS[sIdx] {
-			continue
-		}
-		sEv := events[sIdx]
-		// Prevent cycle if template is physically inside its own target S: div.
-		if ev.openStart >= sEv.innerStart && ev.outerEnd <= sEv.innerEnd {
-			continue
-		}
-		usedS[sIdx] = true
-		consumedS[sIdx] = true
-		tplTargetS[i] = sIdx
+		return
 	}
+	if f.templateDepth > 0 && !tag.isSelfClosing {
+		f.templateDepth++
+		return
+	}
+	id := suspenseTagAttrs(tag)["id"]
+	if !isValidReactSuspenseIDGo(id, "B:") || len(f.spans) >= maxSuspenseSpans {
+		return
+	}
+	span := suspenseSpan{kind: placeholderSpan, id: id, start: tag.index, end: -1}
+	if tag.isSelfClosing {
+		span.end = tag.end
+	} else {
+		f.template, f.templateDepth = len(f.spans), 1
+	}
+	f.spans = append(f.spans, span)
+}
 
-	var sb strings.Builder
-	sb.Grow(len(src))
-	visitingS := make(map[int]bool)
-	writeBounded := func(s string) {
-		if sb.Len() >= HardMaxHTMLDocChars {
+// suspenseTagAttrs parses the attributes only when there can be an id.
+func suspenseTagAttrs(tag scannedTagFullDocGo) map[string]string {
+	if indexFoldASCIIExtract(tag.attrs, "id") < 0 {
+		return nil
+	}
+	return parseTagAttrsFullDocGo(tag.attrs)
+}
+
+func (f *suspenseFinder) onDiv(tag scannedTagFullDocGo) {
+	if tag.isClosing {
+		if f.open != nil {
+			f.open.depth--
+			if f.open.depth == 0 {
+				f.closeSlot(tag.index, tag.end, 1)
+			}
+		}
+		return
+	}
+	attrs := suspenseTagAttrs(tag)
+	id := attrs["id"]
+	_, isHidden := attrs["hidden"]
+	if isValidReactSuspenseIDGo(id, "S:") && (isHidden || f.isMoved[id]) && len(f.spans) < maxSuspenseSpans {
+		f.cutSlotAt(tag.index)
+		f.spans = append(f.spans, suspenseSpan{kind: emptySlotSpan, id: id, start: tag.index, end: tag.end, contentA: tag.end})
+		if !tag.isSelfClosing {
+			f.open = &openSlot{span: len(f.spans) - 1, depth: 1, containers: make(map[string]int), likelyEnd: -1}
+		}
+	} else if f.open != nil && !tag.isSelfClosing {
+		f.open.depth++
+	}
+}
+
+// cutSlotAt ends the open slot, if any, at a place where its closing tag must have been.
+func (f *suspenseFinder) cutSlotAt(pos int) {
+	if f.open != nil {
+		f.closeSlot(pos, pos, f.open.depth)
+	}
+}
+
+func (f *suspenseFinder) closeSlot(contentEnd, end, openDivs int) {
+	open := f.open
+	f.open = nil
+	if open.likelyEnd >= 0 {
+		contentEnd, end, openDivs = open.likelyEnd, open.likelyEnd, open.endDepth
+	}
+	span := &f.spans[open.span]
+	span.kind = slotSpan
+	span.contentB = contentEnd
+	span.end = end
+	span.openDivs = min(openDivs, maxSuspenseCloseDivs)
+	if _, exists := f.slots[span.id]; !exists {
+		f.slots[span.id] = open.span
+	}
+}
+
+// assignSlots gives each placeholder its slot: the one a script names, or the one with the same number. Each slot is
+// used once, and never for a placeholder inside itself.
+func (f *suspenseFinder) assignSlots(slotOf map[string]string) {
+	for i := range f.spans {
+		p := &f.spans[i]
+		if p.kind != placeholderSpan || p.end < 0 {
+			continue
+		}
+		id := slotOf[p.id]
+		if id == "" {
+			id = "S:" + strings.TrimPrefix(p.id, "B:")
+		}
+		slotIndex, ok := f.slots[id]
+		if !ok {
+			continue
+		}
+		slot := &f.spans[slotIndex]
+		isInsideSlot := p.start >= slot.contentA && p.end <= slot.contentB
+		if !slot.hasPlace && !isInsideSlot {
+			slot.hasPlace = true
+			p.slot = slot
+		}
+	}
+}
+
+// suspenseWriter writes the page with each slot in its place. The output is never longer than HardMaxHTMLDocChars.
+type suspenseWriter struct {
+	src   string
+	spans []suspenseSpan
+	out   strings.Builder
+}
+
+func (w *suspenseWriter) write(s string) {
+	if room := HardMaxHTMLDocChars - w.out.Len(); room > 0 {
+		w.out.WriteString(truncateUTF8SafeFullDocGo(s, room))
+	}
+}
+
+func (w *suspenseWriter) writeRange(start, end, depth int) {
+	first := sort.Search(len(w.spans), func(i int) bool { return w.spans[i].start >= start })
+	pos := start
+	for i := first; i < len(w.spans) && w.spans[i].start < end; i++ {
+		span := &w.spans[i]
+		if span.start < pos || span.end < 0 || span.end > end {
+			continue
+		}
+		w.write(w.src[pos:span.start])
+		pos = span.end
+		switch span.kind {
+		case placeholderSpan:
+			if span.slot != nil && depth < maxSuspenseNesting && !span.slot.isWriting {
+				w.writeSlot(span.slot, depth)
+			}
+		case slotSpan:
+			if !span.hasPlace {
+				w.writeSlot(span, depth)
+			}
+		case emptySlotSpan:
+			w.writeSlotTag(span)
+		}
+		if w.out.Len() >= HardMaxHTMLDocChars {
 			return
 		}
-		rem := HardMaxHTMLDocChars - sb.Len()
-		if len(s) > rem {
-			sb.WriteString(truncateUTF8SafeFullDocGo(s, rem))
-			return
-		}
-		sb.WriteString(s)
 	}
-
-	var emitRange func(start, end, depth int)
-	emitRange = func(start, end, depth int) {
-		if sb.Len() >= HardMaxHTMLDocChars || start >= end {
-			return
-		}
-		cur := start
-		startEv := sort.Search(len(events), func(i int) bool {
-			return events[i].openStart >= start
-		})
-		for i := startEv; i < len(events); i++ {
-			ev := events[i]
-			if ev.openStart >= end {
-				break
-			}
-			if ev.openStart < cur || ev.outerEnd > end {
-				continue
-			}
-			if ev.openStart > cur {
-				writeBounded(src[cur:ev.openStart])
-			}
-			switch ev.kind {
-			case suspenseSpanTplGo:
-				if sIdx, ok := tplTargetS[i]; ok && depth < 8 && !visitingS[sIdx] {
-					sEv := events[sIdx]
-					visitingS[sIdx] = true
-					writeBounded(`<div id="`)
-					writeBounded(sEv.id)
-					writeBounded(`" data-ef-suspense="1">`)
-					emitRange(sEv.innerStart, sEv.innerEnd, depth+1)
-					cd := sEv.closeDivs
-					if cd < 1 {
-						cd = 1
-					}
-					writeBounded(strings.Repeat("</div>", cd))
-					delete(visitingS, sIdx)
-				}
-				cur = ev.outerEnd
-			case suspenseSpanSDivGo:
-				if consumedS[i] {
-					cur = ev.outerEnd
-				} else {
-					writeBounded(`<div id="`)
-					writeBounded(ev.id)
-					writeBounded(`" data-ef-suspense="1">`)
-					emitRange(ev.innerStart, ev.innerEnd, depth+1)
-					cd := ev.closeDivs
-					if cd < 1 {
-						cd = 1
-					}
-					writeBounded(strings.Repeat("</div>", cd))
-					cur = ev.outerEnd
-				}
-			case suspenseSpanUnclosedSGo:
-				writeBounded(`<div id="`)
-				writeBounded(ev.id)
-				writeBounded(`" data-ef-suspense="1">`)
-				cur = ev.openEnd
-			}
-			if sb.Len() >= HardMaxHTMLDocChars {
-				return
-			}
-		}
-		if cur < end {
-			writeBounded(src[cur:end])
-		}
+	if pos < end {
+		w.write(w.src[pos:end])
 	}
+}
 
-	emitRange(0, len(src), 0)
-	return sb.String()
+func (w *suspenseWriter) writeSlotTag(slot *suspenseSpan) {
+	w.write(`<div id="` + slot.id + `" data-ef-suspense="1">`)
+}
+
+func (w *suspenseWriter) writeSlot(slot *suspenseSpan, depth int) {
+	slot.isWriting = true
+	w.writeSlotTag(slot)
+	w.writeRange(slot.contentA, slot.contentB, depth+1)
+	w.write(strings.Repeat("</div>", slot.openDivs))
+	slot.isWriting = false
 }

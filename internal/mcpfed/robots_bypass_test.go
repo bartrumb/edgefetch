@@ -28,13 +28,31 @@ func TestValidateAdminRobotsBypassHostsAndMerge(t *testing.T) {
 		t.Fatalf("expected empty slice ok, got %v err=%+v", empty, hErr)
 	}
 
-	// Reject wildcards, schemes, ports, paths, whitespace, IPs, .local/.home.arpa, bare TLDs, PSL/shared hosting, and strictRobots.
+	// A leading wildcard is the same entry as the bare domain, which covers its subdomains.
+	wild, hErr := ValidateAdminRobotsBypassHosts([]string{"*.Example.com", "example.com", "*.docs.example.org"}, false)
+	if hErr != nil || strings.Join(wild, ",") != "example.com,docs.example.org" {
+		t.Fatalf("wildcards: got %v err=%+v", wild, hErr)
+	}
+	for host, want := range map[string]bool{"example.com": true, "a.b.example.com": true, "docs.example.org": true, "example.org": false, "notexample.com": false} {
+		if IsRobotsBypassHostAllowed(host, wild) != want {
+			t.Errorf("%s: allowed = %v", host, !want)
+		}
+	}
+
+	// Reject other wildcards, schemes, ports, paths, whitespace, IPs, .local/.home.arpa, bare TLDs, PSL/shared hosting, and strictRobots.
 	badInputs := []struct {
 		host    string
 		wantErr string
 	}{
 		{"*", "wildcard_not_allowed"},
-		{"*.example.com", "wildcard_not_allowed"},
+		{"*.*.example.com", "wildcard_not_allowed"},
+		{"example.*", "wildcard_not_allowed"},
+		{"*example.com", "wildcard_not_allowed"},
+		{"*.", "invalid_robots_bypass_host"},
+		{"*.com", "public_suffix_not_allowed"},
+		{"*.github.io", "public_suffix_not_allowed"},
+		{"*.www.rei.com", "strict_robots_host"},
+		{"*.10.0.0.1", "ip_literal_not_allowed"},
 		{"sub.*.example.com", "wildcard_not_allowed"},
 		{"https://docs.example.com", "url_syntax_not_allowed"},
 		{"http://docs.example.com", "url_syntax_not_allowed"},

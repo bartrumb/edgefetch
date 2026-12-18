@@ -54,7 +54,7 @@ test('a refusal says why', async () => {
   });
 });
 
-test('a missing robots.txt allows the page, one that cannot be read refuses it', async () => {
+test('a missing robots.txt allows the page, and so does one that cannot be reached; a busy server refuses it', async () => {
   for (const code of [400, 401, 403, 404, 410]) assert.equal((await check(status(code))).verdict.allowed, true, String(code));
   assert.equal((await check(() => new Response('made', { status: 201 }))).verdict.allowed, true);
   for (const code of [304, 429, 500, 503]) {
@@ -64,8 +64,7 @@ test('a missing robots.txt allows the page, one that cannot be read refuses it',
     assert.match(verdict.reason, new RegExp(`HTTP ${code} `));
   }
   for (const problem of [new Error('connection reset'), 'not an Error']) {
-    const { verdict } = await check(() => Promise.reject(problem));
-    assert.ok(!verdict.allowed && UNREACHABLE.test(verdict.reason) && !verdict.dnsNotFound);
+    assert.deepEqual((await check(() => Promise.reject(problem))).verdict, { allowed: true });
   }
 });
 
@@ -87,7 +86,8 @@ test('redirects are followed to public https addresses, five at most', async () 
   assert.equal(endless.asked.length, 6);
   assert.equal(endless.verdict.allowed, true, 'RFC 9309, 2.3.1.2');
 
-  for (const target of [undefined, 'http://[bad', 'http://shop.example.com/', 'https://127.0.0.1/', 'https://shop.example.com:8443/', 'https://u:p@shop.example.com/', 'https://hub.example.net/']) {
+  for (const nowhere of [undefined, 'http://[bad']) assert.deepEqual((await check(redirect(nowhere))).verdict, { allowed: true });
+  for (const target of ['http://shop.example.com/', 'https://127.0.0.1/', 'https://shop.example.com:8443/', 'https://u:p@shop.example.com/', 'https://hub.example.net/']) {
     const { verdict, asked } = await check(redirect(target), { selfHost: 'hub.example.net' });
     assert.ok(!verdict.allowed && UNREACHABLE.test(verdict.reason), String(target));
     assert.equal(asked.length, 1, String(target));
@@ -98,33 +98,33 @@ test('only the missing DNS name of the site itself means that the site is gone',
   const gone: Answer = () => Promise.reject(new Error('getaddrinfo ENOTFOUND shop.example.com'));
   const own = (await check(gone)).verdict;
   assert.ok(!own.allowed && own.dnsNotFound === true);
-  const elsewhere = (await check([redirect('https://cdn.example.net/robots.txt'), gone])).verdict;
-  assert.ok(!elsewhere.allowed && !elsewhere.dnsNotFound && UNREACHABLE.test(elsewhere.reason));
+  assert.deepEqual((await check([redirect('https://cdn.example.net/robots.txt'), gone])).verdict, { allowed: true });
 });
 
-test('a robots.txt that does not arrive in time refuses the page', async () => {
+test('a robots.txt that does not arrive in time blocks nothing, but whole lines that arrived count', async () => {
   const never = () => new Promise<never>(() => {});
   const started = performance.now();
-  const half = () => {
+  const half = (text: string) => () => {
     let sent = false;
     return new Response(
       new ReadableStream({
         pull(c) {
           if (sent) return never();
           sent = true;
-          c.enqueue(new TextEncoder().encode('User-agent: *\nAllow: /\n'));
+          c.enqueue(new TextEncoder().encode(text));
         },
       }),
     );
   };
-  for (const answer of [never, () => new Response(new ReadableStream({ pull: never })), half]) {
-    const { verdict } = await check(answer, { ms: 100 });
-    assert.ok(!verdict.allowed && UNREACHABLE.test(verdict.reason));
+  const silent = () => new Response(new ReadableStream({ pull: never }));
+  for (const answer of [never, silent, half('User-agent: *\nAllow: /\n'), half('User-agent: *\nDisallow: /')]) {
+    assert.deepEqual((await check(answer, { ms: 100 })).verdict, { allowed: true });
   }
+  assert.equal((await check(half('User-agent: *\nDisallow: /page\nDisal'), { ms: 100 })).verdict.allowed, false);
   assert.ok(performance.now() - started < 2_000);
 
   const late = await check(file(''), { ms: -10 });
-  assert.equal(late.verdict.allowed, false);
+  assert.equal(late.verdict.allowed, true);
   assert.equal(late.asked.length, 0);
 });
 

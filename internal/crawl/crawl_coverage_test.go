@@ -919,8 +919,8 @@ func TestCrawlFetchSingleHopPDFStreamDNSAndRobotsEdges(t *testing.T) {
 	if ent, _ := cRob.fetchRobots(context.Background(), &url.URL{Scheme: "https", Host: "bad\x7f"}); !ent.Distressed {
 		t.Fatal("expected distressed on NewRequest fail")
 	}
-	if ent, _ := cRob.fetchRobots(context.Background(), &url.URL{Scheme: "https", Host: "timeout.test"}); !ent.Distressed || !strings.Contains(ent.Reason, "timed out") {
-		t.Fatalf("expected timeout distressed reason, got %+v", ent)
+	if ent, _ := cRob.fetchRobots(context.Background(), &url.URL{Scheme: "https", Host: "timeout.test"}); ent.Distressed || !ent.Allowed("/a") {
+		t.Fatalf("a timeout must not refuse the page, got %+v", ent)
 	}
 
 	// fetchRobots HTTP status branches via httptest: 302 missing Location, 302 bad Location, 300 status, >1 MiB zero-newline body.
@@ -937,9 +937,9 @@ func TestCrawlFetchSingleHopPDFStreamDNSAndRobotsEdges(t *testing.T) {
 			_, _ = w.Write(bytes.Repeat([]byte("a"), politeness.RobotsMaxBytes+16))
 		}
 	}))
-	for _, h := range []string{"noloc.test", "badloc.test", "s300.test"} {
-		if ent, _ := cRobHTTP.fetchRobots(context.Background(), &url.URL{Scheme: "http", Host: h}); !ent.Distressed {
-			t.Fatalf("%s: expected distressed robots entry, got %+v", h, ent)
+	for h, refused := range map[string]bool{"noloc.test": false, "badloc.test": false, "s300.test": true} {
+		if ent, _ := cRobHTTP.fetchRobots(context.Background(), &url.URL{Scheme: "http", Host: h}); ent.Distressed != refused {
+			t.Fatalf("%s: got %+v", h, ent)
 		}
 	}
 	if ent, _ := cRobHTTP.fetchRobots(context.Background(), &url.URL{Scheme: "http", Host: "hugeline.test"}); ent.Distressed {

@@ -223,11 +223,9 @@ func TestAdminRobotsBypassSettingsAuthValidationPersistenceAndLiveEffect(t *test
 	for _, needle := range []string{
 		`id="robots-bypass-card"`,
 		`robots_bypass_hosts`,
-		`Strictly for domains you own and operate`,
-		`does <strong>not</strong> perform cryptographic or automated domain-ownership verification`,
-		`Hub owner attestation`,
-		`External public domains only — never bypasses SSRF or private/LAN network restrictions.`,
-		`robots_bypass_used`,
+		`Only for sites you own or have permission to crawl.`,
+		`EdgeFetch does not check this.`,
+		`internal hosts and shared-hosting domains`,
 		`id="robots-bypass-input"`,
 		`id="robots-bypass-save-btn"`,
 	} {
@@ -290,7 +288,7 @@ func TestAdminRobotsBypassSettingsAuthValidationPersistenceAndLiveEffect(t *test
 	// 5. Verify strict host validation rejections (`400 Bad Request`).
 	badPayloads := []string{
 		`{"hosts":["*"]}`,
-		`{"hosts":["*.example.com"]}`,
+		`{"hosts":["docs.*.example.com"]}`,
 		`{"hosts":["com"]}`,
 		`{"hosts":["co.uk"]}`,
 		`{"hosts":["github.io"]}`,

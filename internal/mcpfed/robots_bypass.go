@@ -18,7 +18,8 @@ import (
 // Invariants:
 //   - Strictly external public domain names ONLY — never bypasses SSRF or private/LAN network restrictions.
 //   - Maximum 64 Admin Console hosts (MaxRobotsBypassHosts).
-//   - Strictly rejects wildcards (*) in Admin Console, URL schemes/paths/queries/fragments/credentials, ports (:8080),
+//   - Accepts *.example.com, which means the same as example.com: the site and all its subdomains. Rejects any other use
+//     of *, URL schemes/paths/queries/fragments/credentials, ports (:8080),
 //     whitespace, control/smuggling characters, ALL IP literals (private, loopback, link-local, ULA, Supervisor, CGNAT,
 //     or public), single-label internal hostnames (localhost, supervisor, homeassistant, hassio, intranet), internal/LAN
 //     suffixes (.local, .home.arpa, .lan, .internal, .localdomain, .corp, .home, .arpa, .onion), bare TLDs / public
@@ -532,11 +533,12 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 			Message: "Hostname must be a non-empty string with no whitespace or control characters.",
 		}
 	}
+	raw = strings.TrimPrefix(raw, "*.")
 	if strings.ContainsRune(raw, '*') {
 		return "", &RobotsBypassError{
 			Status:  400,
 			Error:   "wildcard_not_allowed",
-			Message: fmt.Sprintf("Wildcard host %q is not permitted in robots_bypass_hosts; list exact owned domains.", raw),
+			Message: fmt.Sprintf("%q: a wildcard can only stand in front of a domain, as in *.example.com.", raw),
 		}
 	}
 	if strings.Contains(raw, "://") || strings.ContainsAny(raw, `/\?#@`) {

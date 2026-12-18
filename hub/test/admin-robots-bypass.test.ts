@@ -169,11 +169,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
   const adminHtml = await adminHtmlRes.text();
   assert.match(adminHtml, /id="pane-settings"/);
   assert.match(adminHtml, /id="robots-bypass-card"/);
-  assert.match(adminHtml, /Strictly for domains you own and operate/);
-  assert.match(adminHtml, /does <strong>not<\/strong> perform cryptographic or automated domain-ownership verification/);
-  assert.match(adminHtml, /Hub owner attestation/);
-  assert.match(adminHtml, /External public domains only — never bypasses SSRF or private\/LAN network restrictions\./);
-  assert.match(adminHtml, /robots_bypass_used/);
+  assert.match(adminHtml, /Only for sites you own or have permission to crawl\./);
   assert.match(adminHtml, /id="robots-bypass-env-chips"/);
   assert.match(adminHtml, /id="robots-bypass-input"/);
   assert.match(adminHtml, /id="robots-bypass-save-btn"/);
@@ -249,7 +245,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
   assert.deepEqual(initJson.effectiveHosts, ['env-docs.acme-corp.com']);
   assert.equal(initJson.maxHosts, 64);
 
-  // 4. Reject invalid entries via Go WASM (`*`, `*.example.com`, `com`, `github.io`, `https://...`, `:8080`, whitespace, IPs, `.local`, `>64` hosts).
+  // 4. Reject invalid entries via Go WASM (`*`, `a.*.example.com`, `com`, `github.io`, `https://...`, `:8080`, whitespace, IPs, `.local`, `>64` hosts).
   let adminIpCounter = 10;
   const putAdmin = (hosts: unknown) => {
     adminIpCounter++;
@@ -268,7 +264,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
 
   for (const invalidHost of [
     '*',
-    '*.example.com',
+    'a.*.example.com',
     'com',
     'co.uk',
     'github.io',
@@ -328,8 +324,8 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
   const envAllowedJson = (await envAllowed.json()) as { markdown?: string };
   assert.match(String(envAllowedJson.markdown ?? ''), /Owned Worker Docs/);
 
-  // 6. Save `Staging.Owned-Acme.COM` + IDNA `bücher.owned-acme.com` -> canonicalized, merged, persisted to DO + D1 `META`, and immediately active!
-  const putOk = await putAdmin(['Staging.Owned-Acme.COM', 'bücher.owned-acme.com']);
+  // 6. Save `*.Staging.Owned-Acme.COM` + IDNA `bücher.owned-acme.com` -> canonicalized, merged, persisted to DO + D1 `META`, and immediately active!
+  const putOk = await putAdmin(['*.Staging.Owned-Acme.COM', 'bücher.owned-acme.com']);
   assert.equal(putOk.status, 200);
   const putOkJson = (await putOk.json()) as {
     ok: boolean;

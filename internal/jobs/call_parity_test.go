@@ -16,6 +16,7 @@ import (
 
 // Jobs parity, Go side: every case of hub/test/fixtures/jobs-parity/corpus.json must give the answer, the page requests
 // and the searches in golden.json, which the Cloudflare hub's former jobs code recorded.
+// One answer is corrected by hand: "same title in two cities" names both cities.
 
 type parityAnswer struct {
 	Query   *string        `json:"query"`

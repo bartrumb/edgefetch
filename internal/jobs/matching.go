@@ -3,6 +3,7 @@ package jobs
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -522,6 +523,23 @@ func parseJSCompatibleTimestampMs(raw string) (int64, bool) {
 	return 0, false
 }
 
+// maxMergedLocations bounds the locations a result takes over from other postings of the same job.
+const maxMergedLocations = 32
+
+// mergeLocations returns own followed by the places in more that it does not have yet.
+func mergeLocations(own, more []string) []string {
+	out := append([]string{}, own...)
+	for _, place := range more {
+		if len(out) >= maxMergedLocations {
+			break
+		}
+		if place != "" && !slices.ContainsFunc(out, func(have string) bool { return strings.EqualFold(have, place) }) {
+			out = append(out, place)
+		}
+	}
+	return out
+}
+
 // FilterAndRankJobs deduplicates, scopes, filters, and ranks collected job postings.
 func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	nowMs := params.NowMs
@@ -538,7 +556,10 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		limit = 20
 	}
 
-	seenKeys := make(map[string]bool)
+	// keptByKey gives, for a company and title, the posting that stands for it: its index in Collected, or -1 when
+	// StrictPay dropped it.
+	keptByKey := make(map[string]int)
+	moreLocations := make(map[int][]string)
 	seenURLs := make(map[string]bool)
 	var matchedIndices []RankedJobIndex
 	payUnverified := make(map[string]bool, len(params.PayUnverifiedURLs))
@@ -551,7 +572,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	for idx, rawJob := range params.Collected {
 		cleanURLKey := strings.ToLower(strings.TrimRight(rawJob.URL, "/"))
 		dedupKey := CanonicalJobKey(rawJob.Company, rawJob.Title)
-		if seenURLs[cleanURLKey] || seenKeys[dedupKey] {
+		if seenURLs[cleanURLKey] {
 			continue
 		}
 
@@ -668,8 +689,16 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		}
 
 		seenURLs[cleanURLKey] = true
-		seenKeys[dedupKey] = true
+		if kept, ok := keptByKey[dedupKey]; ok {
+			// The same job in another city, or found twice: one result that names every location.
+			if kept >= 0 {
+				moreLocations[kept] = append(moreLocations[kept], rawJob.Locations...)
+			}
+			continue
+		}
+		keptByKey[dedupKey] = idx
 		if strictPayDrop {
+			keptByKey[dedupKey] = -1
 			payUnknownExcludedCount++
 			if strictPayDropUnverified {
 				payUnverifiedCount++
@@ -717,9 +746,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	unknownCount := 0
 	for _, ri := range finalIndices {
 		copied := params.Collected[ri.Index]
-		if copied.Locations == nil {
-			copied.Locations = []string{}
-		}
+		copied.Locations = mergeLocations(copied.Locations, moreLocations[ri.Index])
 		copied.MatchedOn = ri.MatchedOn
 		copied.PayUnknown = ri.PayUnknown
 		copied.PayCurrencyMismatch = ri.PayCurrencyMismatch

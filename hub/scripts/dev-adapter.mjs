@@ -5,7 +5,9 @@
  * Zero Go Rebuild Architecture:
  *   1. Ensures `edgefetch-core.wasm` exists once on startup (`ensureCoreWasmBuilt()`) and keeps the WASI
  *      reactor warm in memory across saves.
- *   2. Parses & validates the single YAML manifest with `LineCounter` + Levenshtein `file:line:col` diagnostics (< 15 ms).
+ *   2. Parses the YAML manifest and lets the Go WASM check it as a running hub would (< 15 ms). When that refuses it,
+ *      the adapter compiler (`cmd/adaptercompile`) names the file, line and column. The compiler's remaining rules are
+ *      checked after the result is printed, because starting it takes longer than the rest.
  *   3. Hot-evaluates every positive & negative case in the adapter's fixture(s) against Go WASM's
  *      `eval_adapter_fixture` (`dsl: 1`, `dsl: 2`, twin, HTML, and negative-shell/redirect guards) with zero network I/O.
  *   4. Prints per-case latency (`ms`) and colored unified line diffs (`- expected` / `+ actual`) for
@@ -22,7 +24,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
-import { discoverManifestFiles, parseAndValidateManifestYaml } from './compile-manifests.mjs';
+import { checkAdapters, findAdapterFiles, parseYaml } from './compile-adapters.mjs';
 
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
@@ -311,53 +313,17 @@ export function resolveAdapterFiles(
     resolvedManifest = {
       fullPath: full,
       label: rel.startsWith('..') ? basename(full) : rel,
-      layout: newMatch ? 'new' : 'legacy',
-      expectedCategory: newMatch ? newMatch[1] : null,
-      expectedId: newMatch ? newMatch[2] : null,
+      category: newMatch?.[1],
+      id: newMatch?.[2],
     };
   } else {
     if (!adapterId || !SAFE_ID_RE.test(adapterId)) {
       throw new Error(`Invalid adapter id "${String(adapterId ?? '')}". Must match ${SAFE_ID_RE}.`);
     }
-    const discovered = discoverManifestFiles(repoRoot);
-    for (const item of discovered) {
-      if (item.expectedId === adapterId || item.label === `${adapterId}.yaml`) {
-        resolvedManifest = {
-          fullPath: item.fullPath,
-          label:
-            item.layout === 'new'
-              ? `internal/extract/${item.label}`
-              : `internal/extract/manifests/${item.label}`,
-          layout: item.layout,
-          expectedCategory: item.expectedCategory,
-          expectedId: item.expectedId,
-        };
-        break;
-      }
-    }
-    if (!resolvedManifest) {
-      // Fallback scan for legacy manifests whose filename differs from `id:`
-      for (const item of discovered) {
-        try {
-          const raw = readFileSync(item.fullPath, 'utf8');
-          if (new RegExp(`^id:\\s*${adapterId}\\s*$`, 'm').test(raw)) {
-            resolvedManifest = {
-              fullPath: item.fullPath,
-              label:
-                item.layout === 'new'
-                  ? `internal/extract/${item.label}`
-                  : `internal/extract/manifests/${item.label}`,
-              layout: item.layout,
-              expectedCategory: item.expectedCategory,
-              expectedId: item.expectedId,
-            };
-            break;
-          }
-        } catch {
-          // Ignore unreadable file
-        }
-      }
-    }
+    const found = findAdapterFiles(repoRoot);
+    const named = (item) => new RegExp(`^id:\\s*${adapterId}\\s*$`, 'm').test(readFileSync(join(repoRoot, item.path), 'utf8'));
+    const item = found.find((f) => f.id === adapterId || f.label === `${adapterId}.yaml`) ?? found.find((f) => !f.id && named(f));
+    if (item) resolvedManifest = { ...item, label: item.path, fullPath: join(repoRoot, item.path) };
     if (!resolvedManifest) {
       throw new Error(
         `No adapter manifest found for "${adapterId}" in internal/extract/adapters/<cat>/<id>/adapter.yaml or internal/extract/manifests/${adapterId}.yaml`,
@@ -379,7 +345,7 @@ export function resolveAdapterFiles(
       });
     }
   } else {
-    const effectiveId = adapterId || resolvedManifest.expectedId;
+    const effectiveId = adapterId || resolvedManifest.id;
     const adaptersRoot = join(repoRoot, 'internal', 'extract', 'adapters');
     if (existsSync(adaptersRoot)) {
       for (const catDirent of readdirSync(adaptersRoot, { withFileTypes: true })) {
@@ -536,13 +502,12 @@ export function runAdapterDevPass({
   const tCompile0 = performance.now();
   let validatedManifest;
   try {
-    const parsed = parseAndValidateManifestYaml(rawYaml, resolved.manifest.label, {
-      layout: resolved.manifest.layout,
-      expectedCategory: resolved.manifest.expectedCategory,
-      expectedId: resolved.manifest.expectedId,
-      repoRoot,
-    });
-    validatedManifest = parsed.obj;
+    validatedManifest = parseYaml(rawYaml, resolved.manifest.label).manifest;
+    const check = evalAdapterFixtureWasm({ manifestJson: JSON.stringify(validatedManifest) }, { wasmPath });
+    if (!check.ok) {
+      checkAdapters([{ ...resolved.manifest, text: rawYaml }]);
+      throw new Error(check.validationError);
+    }
   } catch (err) {
     const compileMs = performance.now() - tCompile0;
     const msg = err instanceof Error ? err.message : String(err);
@@ -774,6 +739,7 @@ export function runAdapterDevPass({
     ok: allPassed,
     exitCode: allPassed ? 0 : 1,
     output: `${lines.join('\n')}\n`,
+    manifest: resolved.manifest,
     compileMs,
     totalEvalMs,
     caseResults,
@@ -852,11 +818,24 @@ if (isMainModule) {
     process.exit(opts.help ? 0 : 1);
   }
 
+  // Prints the problems that only the compiler looks for. A pass that failed has already shown its own.
+  const checkRest = (pass) => {
+    if (!pass.manifest) return true;
+    try {
+      checkAdapters([{ ...pass.manifest, text: readFileSync(pass.manifest.fullPath, 'utf8') }]);
+      return true;
+    } catch (err) {
+      process.stdout.write(`${err.message}\n`);
+      return false;
+    }
+  };
+
   const initial = runAdapterDevPass(opts);
   process.stdout.write(initial.output);
+  const initialOk = checkRest(initial);
 
   if (opts.once) {
-    process.exit(initial.exitCode);
+    process.exit(initialOk ? initial.exitCode : 1);
   }
 
   let resolved;
@@ -885,6 +864,7 @@ if (isMainModule) {
       process.stdout.write(`\n${pal.dim(`── [${ts}] Change detected (${changedName}) ──────────────────────────`)}\n`);
       const res = runAdapterDevPass(opts);
       process.stdout.write(res.output);
+      checkRest(res);
     }, 60);
   };
 

@@ -33,7 +33,7 @@ function resolveRealPath(p) {
 }
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-execFileSync(process.execPath, [join(scriptsDir, 'compile-manifests.mjs')], { stdio: 'inherit' });
+execFileSync(process.execPath, [join(scriptsDir, 'compile-adapters.mjs')], { stdio: 'inherit' });
 const coreWasmPath = ensureCoreWasmBuilt();
 const nodeWasmPlugin = createNodeWasmPlugin({ wasmAbsPath: coreWasmPath });
 const workerdWasmPlugin = createWorkerdWasmExternalPlugin();

@@ -3,8 +3,6 @@
  * each step lives in `./scrape/`. Everything other modules use from the pipeline is re-exported here.
  */
 
-import { resolveAdapterPolicyForUrl } from './adapter-policy';
-import type { ArtifactSetSummary } from './artifact-set';
 import { buildDetectOnlyErrorResponse, extractDetectOnlyJsonLdDoc } from './detect-only';
 import { tryFetchCmsAutoTwin, type CmsAutoTwinResult } from './extractors/cms-twins';
 import { distillCapturedJsonResponses, type HydratedFrameworkStateResult } from './extractors/framework-hydration';
@@ -67,20 +65,9 @@ import {
   type LlmEnvBindings,
 } from './llm';
 import { computeMarkdownChanges } from './map-crawl';
-import { getActiveRequestTracer, sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer } from './otel';
-import {
-  decodeBase64TextWireBody,
-  DNS_NOT_FOUND_MESSAGE,
-  isDnsNotFoundError,
-  isSchemeDowngradeError,
-  isSsrfBlockedError,
-  resolveValidatedFinalUrl,
-  scrubResolverIpFromError,
-  SSRF_BLOCKED_INFO,
-  validatePublicHttpsTargetUrl,
-} from './overflow';
+import { getActiveRequestTracer, setActiveSpanAttribute, type RequestTracer } from './otel';
+import { resolveValidatedFinalUrl, validatePublicHttpsTargetUrl } from './overflow';
 import { appendAdapterPackTrace, getActiveAdapterPackSeq, type PackEnvFlags } from './pack-verify';
-import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import { MAX_HTML_SCAN_CHARS } from './safe-input';
 import {
   detectPromptInjection,
@@ -88,73 +75,42 @@ import {
   extractHtmlAttributesBySelectors,
   extractListRecords,
   extractStructuredProduct,
-  sanitizeMarkdownPageSlice,
   splitPdfPagesAndMarkers,
 } from './scrape-advanced';
 import { D1FtsSearchIndex, rankChunksInMemory } from './search-index';
-import {
-  isEligibleForExternalSpaFallback,
-  robotsFetchViaNode,
-  tryExternalSpaFallback,
-  type SpaFallbackProvider,
-  type SpaFallbackSuccess,
-} from './spa-fallback';
+import { isEligibleForExternalSpaFallback, tryExternalSpaFallback } from './spa-fallback';
 import {
   isPrivateRequestPayload,
   isValidSha256Hex,
-  MAX_ARTIFACT_CONTENT_BYTES,
-  MAX_ARTIFACT_PAGE_LIMIT,
   primeSanitizedMarkdownCache,
   r2DerivedKey,
   r2PrivateDerivedKey,
   sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
   writeArtifactToR2,
-  writePrivateArtifactToR2,
-  type ArtifactRetention,
   type OptionalStorageBindings,
 } from './storage';
-import {
-  classifyWireErrorItemWaf,
-  isTrustedTwinRedirectUrl,
-  selectRawBodyForContentState,
-  sliceToPolicyMaxFetchBytes,
-  wireItemHeaders,
-} from './twin-transport';
+import { isTrustedTwinRedirectUrl, selectRawBodyForContentState, wireItemHeaders } from './twin-transport';
 import {
   classifyContentState,
   classifyWafAndChallenge,
   hasExternalOrWidgetIframeLinear,
-  isEligibleForWaybackFallback,
   recoverSsrHydrationContent,
   refineBlockedInfo,
-  tryFetchWaybackSnapshot,
   type ContentState,
   type WafClassification,
 } from './waf';
-import { acquireIsolateByteBudget, isWasmInputBudgetExceededError, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
-import {
-  cleanMediaWikiMarkdownLinear,
-  isWikipediaHost,
-  parseWikipediaArticleUrl,
-  resolveWikipediaCanonicalFinalUrl,
-} from './wikipedia';
+import { isWasmInputBudgetExceededError, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
+import { isWikipediaHost, parseWikipediaArticleUrl } from './wikipedia';
 import { replyFromJobBoard } from './scrape/ats';
 import {
   deleteOptionsScrapeCacheIfNoCache,
   loadPreviousMarkdown,
-  putDerivedMarkdownForScrape,
-  touchRevalidatedPage,
   writeOptionsScrapeCache,
   writePrivateCachedScrape,
 } from './scrape/cache';
-import { replyFromCache } from './scrape/cached-reply';
+import { replyFromCache, replyFromNotModified } from './scrape/cached-reply';
 import { replyFromKnownCompanionMd } from './scrape/companion-md';
-import {
-  buildRobotsAlternativeHint,
-  isTransientSocketOrTimeoutProblem,
-  parsePolite5xxRetryDelayMs,
-} from './scrape/fetch-errors';
 import { buildFetchPlan } from './scrape/fetch-plan';
 import { replyFromGitHubBlob, replyFromGitHubCommit } from './scrape/github';
 import {
@@ -178,7 +134,18 @@ import {
   finalizeScrapedMarkdown,
   sliceMarkdownWithOffsetAndMaxChars,
 } from './scrape/markdown';
-import { isLikelyPdfUrl, replyFromForcedOcr, runPdfOcrFallback, type PdfOcrContainerReply } from './scrape/pdf';
+import {
+  buildOverBudgetEdgeResponse,
+  leaseIsolateMemory,
+  offloadOverBudgetPage,
+  readNodeOffloadRules,
+  replyIfStillOverBudget,
+  replyWhileIsolateBusy,
+} from './scrape/over-budget';
+import { buildDispatchFailureReply, buildPageFailureReply } from './scrape/page-failure';
+import { fetchPage, getItemTrace, readPageBody, recordItemBypassOnSpan } from './scrape/page-fetch';
+import { replyWithLargeText } from './scrape/page-reply-early';
+import { replyFromForcedOcr, runPdfOcrFallback, type PdfOcrContainerReply } from './scrape/pdf';
 import {
   applyRecordsMaxCharsBudget,
   backfillProductFromRecord,
@@ -203,7 +170,6 @@ import {
   sanitizeScrapedMetadataField,
   sanitizeScrapedTextOut,
   sanitizeScrapedTimestampField,
-  SCRAPE_UTF8_ENCODER,
 } from './scrape/text';
 import {
   detectUnsupportedBinaryPayload,
@@ -321,13 +287,11 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     selfHost,
     parsedUrl,
     now,
-    parsedWikiArticle,
     detectOnlyJsonLdOnly,
     userId,
     isPrivateScrape,
     source,
     executeHubFetch,
-    sleepFn,
     detectOnlyHit,
     stringFormats,
     inlineActions,
@@ -357,7 +321,6 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     hasPdfOcr,
     target,
     site,
-    timeoutMsOpt,
     baseOptionsCacheEligible,
     scrapeOptionsHash,
     hasNonDefaultCacheOptionsWithoutRedact,
@@ -382,13 +345,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     renderMode,
     agentFormats,
     jsonFilterStr,
-    revalCandidate,
     retentionMode,
     collectionId,
     scopedUserCollectionId,
-    waybackFallback,
-    optRevalCandidate,
-    d1RevalCandidate,
     rawBase64Explicit,
     effectiveRenderMode,
     fetchCall,
@@ -414,1187 +373,55 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   if (companionReply) return companionReply;
   const { registryTwin, registryTwinFailure } = adapters;
 
-  const formatExternalSpaResponse = async (
-    spa: SpaFallbackSuccess,
-  ): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
-    const safeSpaFinalUrl = resolveValidatedFinalUrl(spa.finalUrl, normalizedUrl, selfHost);
-    const cleanRaw = redactPii ? redactPiiText(spa.markdown) : spa.markdown;
-    const spaFull = finalizeScrapedMarkdown(cleanRaw, {
-      isPdf: false,
-      includeImages,
-      baseUrl: safeSpaFinalUrl,
-    });
-    if (checkPromptInjection) {
-      const piSpa = detectPromptInjection({
-        markdown: [spa.title ?? '', spa.description ?? '', spaFull.markdown, spa.markdown].filter(Boolean).join('\n\n'),
-      });
-      if (piSpa.detected) {
-        await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
-        return {
-          status: 403,
-          via: spa.via,
-          body: {
-            ok: false,
-            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-            url: normalizedUrl,
-            finalUrl: safeSpaFinalUrl,
-            error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
-            message: `Prompt injection guard blocked page content (${piSpa.triggers.join(', ')})`,
-            triggers: piSpa.triggers,
-          },
-        };
-      }
-    }
-    const spaFocused = applyQueryFocus(focusQuery, spaFull.markdown);
-    const spaShaped =
-      spaFocused.queryFiltered || maxChars !== undefined
-        ? finalizeScrapedMarkdown(spaFocused.markdown, { isPdf: false, includeImages, maxChars, baseUrl: safeSpaFinalUrl })
-        : spaFull;
-    const redir = analyzeUrlRedirect(normalizedUrl, safeSpaFinalUrl);
-    return {
-      status: 200,
-      via: spa.via,
-      body: {
-        ok: true,
-        cached: false,
-        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-        pipelineVersion: SCRAPE_PIPELINE_VERSION,
-        url: normalizedUrl,
-        finalUrl: safeSpaFinalUrl,
-        ...(redir.redirected
-          ? {
-              redirected: true,
-              ...(redir.redirectNote ? { redirectNote: redir.redirectNote } : {}),
-              ...(redir.filtersMayBeLost ? { filtersMayBeLost: true } : {}),
-            }
-          : {}),
-        status: spa.status,
-        via: spa.via,
-        renderedVia: spa.provider,
-        contentState: 'active' as const,
-        ...(stringFormats.has('markdown') ? { markdown: spaShaped.markdown } : {}),
-        ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(spaShaped.markdown) } : {}),
-        ...(stringFormats.has('links') && spa.links ? { links: spa.links } : {}),
-        ...(spaFocused.queryFiltered ? { queryFiltered: true, chunks: spaFocused.chunks } : {}),
-        ...(spaShaped.truncated
-          ? {
-              truncated: true,
-              totalChars: spaShaped.totalChars,
-              nextOffset: spaShaped.nextOffset ?? spaShaped.markdown.length,
-              remainingChars: spaShaped.remainingChars ?? Math.max(0, (spaShaped.totalChars ?? 0) - (spaShaped.nextOffset ?? spaShaped.markdown.length)),
-            }
-          : {}),
-        metadata: {
-          ...(sanitizeScrapedMetadataField(spa.title, 512) ? { title: sanitizeScrapedMetadataField(spa.title, 512) } : {}),
-          ...(sanitizeScrapedMetadataField(spa.description, 2_000)
-            ? { description: sanitizeScrapedMetadataField(spa.description, 2_000) }
-            : {}),
-          wordCount: countTextWords(spaFull.markdown),
-          contentType: 'text/html; charset=utf-8',
-        },
-      },
-    };
-  };
-
   const fetchRes =
     adapters.reusedTwinFetchRes ?? (await executeHubFetch(target, JSON.stringify(fetchCall), site, source, retentionMode, true, collectionId));
   if (fetchRes.status !== 200) {
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    let errJson: Record<string, unknown> = { ok: false, error: 'scrape_failed' };
-    try {
-      errJson = { ok: false, ...(JSON.parse(fetchRes.bodyText) as Record<string, unknown>) };
-    } catch {
-      // ignore
-    }
-    const strictRobotsBlocksSpa1 =
-      hostAdapterPolicy.strictRobots === true &&
-      (spaFallbackMode === 'auto' || fetchRes.status === 403 || Boolean(errJson.waf));
-    if (
-      !strictRobotsBlocksSpa1 &&
-      isEligibleForExternalSpaFallback({
-        mode: spaFallbackMode,
-        status: fetchRes.status,
-        errorCode: errJson.error,
-        problem: typeof errJson.message === 'string' ? errJson.message : '',
-      })
-    ) {
-      const spaOut = await tryExternalSpaFallback({
-        url: normalizedUrl,
-        env,
-        mode: spaFallbackMode,
-        robotsAlreadyVerified: false,
-        robotsFetchFn: robotsFetchViaNode(executeHubFetch, site),
-        onlyMainContent,
-        waitForMs: waitForMsOpt,
-        waitSelector: waitSelectorOpt,
-        noCache: Boolean(payload.noCache),
-        ...(selfHost ? { selfHost } : {}),
-        ...(activeTracer ? { tracer: activeTracer } : {}),
-      });
-      if (spaOut) {
-        return await formatExternalSpaResponse(spaOut);
-      }
-    }
-    return {
-      status: fetchRes.status,
-      via: fetchRes.via,
-      body: errJson,
-      ...(fetchRes.retryAfter ? { retryAfter: fetchRes.retryAfter } : {}),
-    };
+    return await buildDispatchFailureReply(request, fetchRes);
   }
 
-  let fetchResUsed = fetchRes;
-  let parsedReply = JSON.parse(fetchResUsed.bodyText) as {
-    results?: Array<Record<string, unknown>>;
-  };
-  let item: Record<string, unknown> = parsedReply.results?.[0] ?? {};
+  const page = await fetchPage(request, plan, fetchRes);
 
-  // One polite retry on a transient origin HTTP `502`/`503`/`504` or a transient read-only GET/HEAD socket error / timeout
-  // (`outcome === 'error' && status === 0`); never on WAF challenges, robots/SSRF/DNS blocks, 4xx, or Retry-After > 2s.
-  const itemStatusNum = Number(item.status ?? 0);
-  const reqMethodUpper = String((fetchCall.requests[0] as { method?: string } | undefined)?.method ?? 'GET')
-    .trim()
-    .toUpperCase();
-  const isReadOnlyGetOrHead = reqMethodUpper === 'GET' || reqMethodUpper === 'HEAD';
-  const isTransient5xxCandidate =
-    item.outcome !== 'ok' &&
-    (itemStatusNum === 502 || itemStatusNum === 503 || itemStatusNum === 504) &&
-    timeoutMsOpt > 1_000;
-  const isTransientSocketCandidate =
-    isReadOnlyGetOrHead &&
-    item.outcome === 'error' &&
-    itemStatusNum === 0 &&
-    item.transientRetried !== true &&
-    item.truncated !== true &&
-    timeoutMsOpt >= 1_500;
-
-  if (isTransient5xxCandidate || isTransientSocketCandidate) {
-    const firstProb = String(item.problem ?? '');
-    const firstRawBody = typeof item.body === 'string' && item.bodyEncoding !== 'base64' ? item.body : '';
-    const firstWaf =
-      (item.waf && typeof item.waf === 'object' ? (item.waf as WafClassification) : null) ??
-      classifyWafAndChallenge({ status: itemStatusNum, rawBody: firstRawBody });
-    const isRobotsOrPolicyBlock =
-      item.outcome === 'challenge' ||
-      item.outcome === 'robots_disallowed' ||
-      item.outcome === 'content_signal_disallowed' ||
-      item.outcome === 'skip' ||
-      item.outcome === 'blocked' ||
-      item.outcome === 'dns_not_found' ||
-      item.outcome === 'not_tried' ||
-      Boolean(firstWaf) ||
-      /robots\.txt|content-signal/i.test(firstProb) ||
-      isDnsNotFoundError(item.outcome, firstProb) ||
-      isSsrfBlockedError(item.outcome, firstProb, item.blockedReason) ||
-      isSchemeDowngradeError(item.outcome, firstProb, item.blockedReason);
-    let retryDelayMs: number | null = null;
-    if (!isRobotsOrPolicyBlock) {
-      if (isTransient5xxCandidate) {
-        const itemHdrs =
-          item.headers && typeof item.headers === 'object' && !Array.isArray(item.headers)
-            ? (item.headers as Record<string, string | undefined>)
-            : undefined;
-        const rawRetryAfterHdr =
-          typeof item.retryAfter === 'string' && item.retryAfter.trim()
-            ? item.retryAfter
-            : (itemHdrs?.['retry-after'] ?? itemHdrs?.['Retry-After'] ?? fetchResUsed.retryAfter);
-        retryDelayMs = parsePolite5xxRetryDelayMs(rawRetryAfterHdr, now);
-      } else if (isTransientSocketCandidate && isTransientSocketOrTimeoutProblem(firstProb)) {
-        const politeMs = Math.max(1_000, hostAdapterPolicy.minIntervalMs ?? 0);
-        const checkNow = params.now ?? Date.now();
-        const remainingBudgetMs = now + timeoutMsOpt - checkNow;
-        if (politeMs + 500 <= remainingBudgetMs) {
-          retryDelayMs = politeMs;
-        }
-      }
-    }
-    if (retryDelayMs !== null) {
-      if (retryDelayMs > 0) {
-        await sleepFn(retryDelayMs);
-      }
-      const retryRes = await executeHubFetch(
-        target,
-        JSON.stringify(fetchCall),
-        site,
-        isTransient5xxCandidate ? `${source}:retry-5xx` : `${source}:retry-transient`,
-        retentionMode,
-        true,
-        collectionId,
-      );
-      if (retryRes.status === 200) {
-        fetchResUsed = retryRes;
-        parsedReply = JSON.parse(fetchResUsed.bodyText) as { results?: Array<Record<string, unknown>> };
-        item = parsedReply.results?.[0] ?? {};
-      }
-    }
-  }
-  let postFetchNow = params.now ?? Date.now();
-  const getItemTrace = (it: Record<string, unknown> | undefined): Array<Record<string, unknown>> | undefined =>
-    Array.isArray(it?.trace) && it.trace.length > 0 ? (it.trace as Array<Record<string, unknown>>) : undefined;
-  const recordItemBypassOnSpan = (it: Record<string, unknown> | undefined): void => {
-    const bypassHosts = extractRobotsBypassHostsFromTrace(it?.trace);
-    if (bypassHosts.length > 0) {
-      setActiveSpanAttribute('edgefetch.robots.bypassed', true, activeTracer ?? undefined);
-      setActiveSpanAttribute('edgefetch.robots.bypass_host', bypassHosts.join(','), activeTracer ?? undefined);
-    }
-  };
-  recordItemBypassOnSpan(item);
-
-  const isPdfResponse =
-    typeof item.pdfEngine === 'string' ||
-    (typeof item.contentType === 'string' && item.contentType.toLowerCase().includes('application/pdf')) ||
-    isLikelyPdfUrl(resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost));
-
-  if (item.outcome !== 'ok') {
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    if (ocrMode !== 'off' && hasPdfOcr && item.outcome === 'error' && isPdfResponse) {
-      const rescued = await runPdfOcrFallback({
-        url: normalizedUrl,
-        ocrParam: 'auto',
-        maxOcrPages: maxPagesCap,
-        redactPii,
-        headers: payload.headers,
-        target,
-        site,
-        source,
-        selfHost,
-        isPrivate: isPrivateScrape,
-        userId,
-        ephemeral: Boolean(payload.ephemeral),
-        env,
-        executeHubFetch,
-      });
-      if (rescued.ok && rescued.markdown.trim().length > 0) {
-        const fullRescuedMd = finalizeScrapedMarkdown(rescued.markdown, { isPdf: true, includeImages }).markdown;
-        if (checkPromptInjection) {
-          const piRescuedOcr = detectPromptInjection({ markdown: fullRescuedMd });
-          if (piRescuedOcr.detected) {
-            await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
-            return {
-              status: 403,
-              via: rescued.via,
-              body: {
-                ok: false,
-                ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-                url: normalizedUrl,
-                finalUrl: rescued.finalUrl,
-                error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
-                message: `Prompt injection guard blocked page content (${piRescuedOcr.triggers.join(', ')})`,
-                triggers: piRescuedOcr.triggers,
-              },
-            };
-          }
-        }
-        const shaped = finalizeScrapedMarkdown(fullRescuedMd, { isPdf: false, includeImages, maxChars });
-        let rescuedMdArtifactId: string | undefined;
-        if (env.ARTIFACTS && fullRescuedMd && payload.ephemeral !== true && (shaped.truncated || isPrivateScrape)) {
-          const mdSha = await sha256HexString(fullRescuedMd);
-          await putDerivedMarkdownForScrape(request, mdSha, fullRescuedMd);
-          if (shaped.truncated) rescuedMdArtifactId = `md:${mdSha}`;
-        }
-        return {
-          status: 200,
-          via: rescued.via,
-          body: {
-            ok: true,
-            cached: false,
-            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-            pipelineVersion: SCRAPE_PIPELINE_VERSION,
-            url: normalizedUrl,
-            finalUrl: rescued.finalUrl,
-            status: rescued.status,
-            via: rescued.via,
-            ...(rescued.contentSha256 ? { contentSha256: rescued.contentSha256 } : {}),
-            ...(rescued.artifactId ? { artifactId: rescued.artifactId } : {}),
-            ...(rescuedMdArtifactId ? { markdownArtifactId: rescuedMdArtifactId } : {}),
-            ...(stringFormats.has('markdown') ? { markdown: shaped.markdown } : {}),
-            ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(shaped.markdown) } : {}),
-            ...(shaped.truncated
-              ? { truncated: true, totalChars: shaped.totalChars, nextOffset: shaped.nextOffset ?? shaped.markdown.length }
-              : {}),
-            pdfEngine: rescued.pdfEngine,
-            ...(rescued.ocr ? { ocr: rescued.ocr } : {}),
-            metadata: { contentType: 'application/pdf' },
-          },
-        };
-      }
-    }
-    const problemText = String(item.problem ?? 'Origin scrape did not return HTTP 2xx');
-    const isPaymentRequiredErr = item.status === 402 || item.outcome === 'payment_required';
-    const { rawErrBody, errWaf } = classifyWireErrorItemWaf(item, { skipPaymentRequired: isPaymentRequiredErr });
-
-    // External SPA renderer (Crawl4AI / Firecrawl) after a local browser or transport failure; never after robots.txt, 403, 429
-    // or a challenge.
-    const strictRobotsBlocksSpa2 =
-      hostAdapterPolicy.strictRobots === true &&
-      (spaFallbackMode === 'auto' || item.status === 403 || item.outcome === 'challenge' || Boolean(errWaf));
-    if (
-      !strictRobotsBlocksSpa2 &&
-      !detectOnlyJsonLdOnly &&
-      isEligibleForExternalSpaFallback({
-        mode: spaFallbackMode,
-        outcome: item.outcome,
-        status: item.status,
-        problem: problemText,
-        waf: errWaf,
-      })
-    ) {
-      const spaOut = await tryExternalSpaFallback({
-        url: normalizedUrl,
-        env,
-        mode: spaFallbackMode,
-        robotsAlreadyVerified: false,
-        robotsFetchFn: robotsFetchViaNode(executeHubFetch, site),
-        onlyMainContent,
-        waitForMs: waitForMsOpt,
-        waitSelector: waitSelectorOpt,
-        noCache: Boolean(payload.noCache),
-        ...(selfHost ? { selfHost } : {}),
-        ...(activeTracer ? { tracer: activeTracer } : {}),
-      });
-      if (spaOut) {
-        return await formatExternalSpaResponse(spaOut);
-      }
-    }
-
-    // Opt-in Internet Archive fallback for link rot: only on 5xx / DNS-dead failures, never on robots/403/429/challenges.
-    if (
-      waybackFallback &&
-      isEligibleForWaybackFallback({
-        outcome: item.outcome,
-        status: item.status,
-        problem: problemText,
-        waf: errWaf,
-      })
-    ) {
-      const wb = await tryFetchWaybackSnapshot({
-        url: normalizedUrl,
-        target,
-        site,
-        source,
-        artifactRetention: retentionMode === 'off' ? 'off' : 'transient',
-        executeHubFetch,
-      });
-      if (wb) {
-        const wbDoc = extractHtmlDocument(wb.rawBody, {
-          baseUrl: normalizedUrl,
-          onlyMainContent,
-          redactPii,
-          includeImages,
-          ...(includeTags.length > 0 ? { includeTags } : {}),
-          ...(excludeTags.length > 0 ? { excludeTags } : {}),
-        });
-        const cleanWbMd = wbDoc.markdown.trim() || wb.rawBody.trim();
-        const wbFull = finalizeScrapedMarkdown(redactPii ? redactPiiText(cleanWbMd) : cleanWbMd, {
-          isPdf: false,
-          includeImages,
-          baseUrl: normalizedUrl,
-        });
-        if (checkPromptInjection) {
-          const piWb = detectPromptInjection({
-            markdown: [wbDoc.title ?? '', wbDoc.description ?? '', cleanWbMd].filter(Boolean).join('\n\n'),
-            rawHtml: wb.rawBody,
-          });
-          if (piWb.detected) {
-            await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
-            return {
-              status: 403,
-              via: wb.via,
-              body: {
-                ok: false,
-                url: normalizedUrl,
-                finalUrl: normalizedUrl,
-                error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
-                message: `Prompt injection guard blocked page content (${piWb.triggers.join(', ')})`,
-                triggers: piWb.triggers,
-              },
-            };
-          }
-        }
-        const wbFocused = applyQueryFocus(focusQuery, wbFull.markdown);
-        const wbShaped =
-          wbFocused.queryFiltered || maxChars !== undefined
-            ? finalizeScrapedMarkdown(wbFocused.markdown, { isPdf: false, includeImages, maxChars, baseUrl: normalizedUrl })
-            : wbFull;
-        return {
-          status: 200,
-          via: wb.via,
-          body: {
-            ok: true,
-            cached: false,
-            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-            pipelineVersion: SCRAPE_PIPELINE_VERSION,
-            url: normalizedUrl,
-            finalUrl: normalizedUrl,
-            status: 200,
-            via: wb.via,
-            contentSource: 'wayback',
-            waybackSnapshotUrl: wb.snapshotUrl,
-            waybackTimestamp: wb.timestamp,
-            ...(stringFormats.has('markdown') ? { markdown: wbShaped.markdown } : {}),
-            ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(wbDoc.text || wbShaped.markdown) } : {}),
-            ...(stringFormats.has('links') ? { links: wbDoc.links } : {}),
-            ...(wbFocused.queryFiltered ? { queryFiltered: true, chunks: wbFocused.chunks } : {}),
-            metadata: {
-              ...(wbDoc.title ? { title: wbDoc.title } : {}),
-              ...(wbDoc.description ? { description: wbDoc.description } : {}),
-              wordCount: countTextWords(wbFull.markdown),
-              contentType: wb.contentType,
-            },
-          },
-        };
-      }
-    }
-
-    const scrubbedProblem = scrubResolverIpFromError(problemText);
-    const errItemTrace = getItemTrace(item);
-    if (!isPaymentRequiredErr && !errWaf && isDnsNotFoundError(item.outcome, scrubbedProblem)) {
-      setActiveSpanAttribute('edgefetch.outcome', 'dns_not_found', activeTracer ?? undefined);
-      return {
-        status: 422,
-        via: fetchResUsed.via,
-        body: {
-          ok: false,
-          url: normalizedUrl,
-          outcome: 'dns_not_found',
-          error: 'dns_not_found',
-          retryable: false,
-          status: 422,
-          message: DNS_NOT_FOUND_MESSAGE,
-          problem: scrubbedProblem || DNS_NOT_FOUND_MESSAGE,
-          ...(errItemTrace ? { trace: errItemTrace } : {}),
-        },
-      };
-    }
-    if (!isPaymentRequiredErr && !errWaf && isSsrfBlockedError(item.outcome, scrubbedProblem)) {
-      setActiveSpanAttribute('edgefetch.outcome', 'blocked', activeTracer ?? undefined);
-      return {
-        status: 403,
-        via: fetchResUsed.via,
-        body: {
-          ok: false,
-          url: normalizedUrl,
-          outcome: 'blocked',
-          error: 'blocked',
-          retryable: false,
-          status: item.status ?? 403,
-          message: SSRF_BLOCKED_INFO.message,
-          blocked: { ...SSRF_BLOCKED_INFO },
-          ...(errItemTrace ? { trace: errItemTrace } : {}),
-        },
-      };
-    }
-
-    const effectiveOutcome = isPaymentRequiredErr
-      ? 'payment_required'
-      : errWaf
-        ? 'challenge'
-        : item.status === 404 && (item.outcome === 'gone' || item.outcome === 'error')
-          ? 'not_found'
-          : (item.outcome ?? 'error');
-    if (errWaf?.vendor) {
-      setActiveSpanAttribute('edgefetch.waf.vendor', errWaf.vendor, activeTracer ?? undefined);
-    }
-    // Trace label only: a path the site's robots.txt excludes is a correct refusal, not a failure. The reply is unchanged.
-    const isRobotsRefusal = effectiveOutcome === 'error' && /^robots\.txt disallowed/i.test(scrubbedProblem ?? '');
-    setActiveSpanAttribute(
-      'edgefetch.outcome',
-      isRobotsRefusal ? 'robots_disallowed' : String(effectiveOutcome),
-      activeTracer ?? undefined,
-    );
-    const effectiveProb = errWaf ? errWaf.summary : scrubbedProblem;
-    const robotsHint =
-      /robots\.txt disallowed/i.test(effectiveProb) && !/^robots_unreachable\b/i.test(effectiveProb)
-        ? buildRobotsAlternativeHint(normalizedUrl)
-        : undefined;
-    const itemPaymentHeaders =
-      item.paymentHeaders && typeof item.paymentHeaders === 'object' && !Array.isArray(item.paymentHeaders)
-        ? (item.paymentHeaders as Record<string, string | undefined>)
-        : undefined;
-    const rawBlockedInfo = buildBlockedInfo(normalizedUrl, effectiveOutcome, effectiveProb, item.status, {
-      headers: itemPaymentHeaders,
-      rawBody: rawErrBody,
-    });
-    const itemHeadersObj =
-      item.headers && typeof item.headers === 'object' && !Array.isArray(item.headers)
-        ? (item.headers as Record<string, unknown>)
-        : undefined;
-    const itemHeaderRetryAfter =
-      typeof itemHeadersObj?.['retry-after'] === 'string' && itemHeadersObj['retry-after'].trim()
-        ? itemHeadersObj['retry-after'].trim()
-        : typeof itemHeadersObj?.['Retry-After'] === 'string' && itemHeadersObj['Retry-After'].trim()
-          ? itemHeadersObj['Retry-After'].trim()
-          : undefined;
-    const rawRetryAfter =
-      typeof item.retryAfter === 'string' && item.retryAfter.trim()
-        ? item.retryAfter.trim()
-        : (itemHeaderRetryAfter ??
-          (typeof fetchResUsed.retryAfter === 'string' && fetchResUsed.retryAfter.trim()
-            ? fetchResUsed.retryAfter.trim()
-            : undefined));
-    const blockedInfo = refineBlockedInfo({
-      url: normalizedUrl,
-      outcome: effectiveOutcome,
-      problem: effectiveProb,
-      status: item.status,
-      retryAfter: rawRetryAfter,
-      baseBlocked: rawBlockedInfo,
-    });
-    const retryAfterOut =
-      item.status === 429
-        ? rawRetryAfter ??
-          (typeof (blockedInfo as { retryAfterSeconds?: unknown } | undefined)?.retryAfterSeconds === 'number' &&
-          Number.isFinite((blockedInfo as { retryAfterSeconds: number }).retryAfterSeconds)
-            ? String(Math.max(0, Math.floor((blockedInfo as { retryAfterSeconds: number }).retryAfterSeconds)))
-            : typeof (blockedInfo as { retryAfter?: unknown } | undefined)?.retryAfter === 'string' &&
-                (blockedInfo as { retryAfter: string }).retryAfter.trim()
-              ? (blockedInfo as { retryAfter: string }).retryAfter.trim()
-              : undefined)
-        : undefined;
-    return {
-      status: isPaymentRequiredErr
-        ? 402
-        : item.status === 429
-          ? 429
-          : effectiveOutcome === 'challenge'
-            ? 403
-            : effectiveOutcome === 'too_large'
-              ? 413
-              : 422,
-      via: fetchResUsed.via,
-      ...(retryAfterOut ? { retryAfter: retryAfterOut } : {}),
-      body: {
-        ok: false,
-        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-        url: normalizedUrl,
-        outcome: effectiveOutcome,
-        status: item.status ?? (isPaymentRequiredErr ? 402 : 0),
-        problem: effectiveProb,
-        ...(effectiveOutcome === 'too_large' ? { retryable: false } : {}),
-        ...(errWaf ? { waf: errWaf } : {}),
-        ...(robotsHint ? { hint: robotsHint } : {}),
-        ...(blockedInfo ? { blocked: blockedInfo } : {}),
-        ...(errItemTrace ? { trace: errItemTrace } : {}),
-      },
-    };
+  if (page.item.outcome !== 'ok') {
+    return await buildPageFailureReply(request, plan, page);
   }
 
-  // A text or data file over the byte cap: the node stored all of it, so the reply is its start plus the ID to read on.
-  const largeText = item.artifactSet as ArtifactSetSummary | undefined;
-  if (largeText && item.truncated === true && typeof item.body === 'string') {
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    let nextOffset = Math.min(item.body.length, maxChars ?? MAX_ARTIFACT_PAGE_LIMIT);
-    if (nextOffset > 1 && nextOffset < item.body.length && /[\ud800-\udbff]/.test(item.body[nextOffset - 1]!)) nextOffset--;
-    const prefix = sanitizeMarkdownPageSlice('', 0, item.body.slice(0, nextOffset));
-    const largeTextTrace = getItemTrace(item);
-    return {
-      status: 200,
-      via: fetchResUsed.via,
-      body: {
-        ok: true,
-        cached: false,
-        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-        pipelineVersion: SCRAPE_PIPELINE_VERSION,
-        url: normalizedUrl,
-        finalUrl: resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost),
-        status: item.status ?? 200,
-        via: fetchResUsed.via,
-        rendered: false,
-        contentState: 'active' as const,
-        contentSha256: largeText.contentSha256,
-        artifactId: largeText.id,
-        artifactSet: largeText,
-        ...(stringFormats.has('markdown') ? { markdown: prefix } : {}),
-        ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(prefix) } : {}),
-        truncated: true,
-        totalChars: largeText.chars,
-        nextOffset,
-        remainingChars: Math.max(0, largeText.chars - nextOffset),
-        warnings: [
-          'This file is too large to return or convert whole; only its start is shown. Page the rest with read_artifact or find text and records with search_artifact, using artifactId. Other formats and filters were not applied.',
-        ],
-        metadata: { contentType: item.contentType },
-        ...(largeTextTrace ? { trace: largeTextTrace } : {}),
-      },
-    };
-  }
+  const largeTextReply = await replyWithLargeText(request, page);
+  if (largeTextReply) return largeTextReply;
 
-  // `304 Not Modified`: refresh `pages.last_fetched_at` in META D1 (or the options R2 cache) and serve the verified R2 Markdown.
-  if (item.status === 304 && revalCandidate && (env.META || optRevalCandidate)) {
-    const touchReval = async (): Promise<void> => {
-      const revalNow = params.now ?? Date.now();
-      if (d1RevalCandidate && env.META) {
-        await touchRevalidatedPage(env.META, normalizedUrl, revalNow);
-      }
-      if (optRevalCandidate && env.ARTIFACTS && payload.ephemeral !== true) {
-        await writeOptionsScrapeCache({
-          bucket: env.ARTIFACTS,
-          isPrivate: isPrivateScrape,
-          userId,
-          optionsHash: scrapeOptionsHash,
-          ...(env.META ? { metaDb: env.META } : {}),
-          record: { ...optRevalCandidate, lastFetchedAt: revalNow },
-        }).catch(() => undefined);
-      } else if (d1RevalCandidate && parsedWikiArticle && env.ARTIFACTS && payload.ephemeral !== true) {
-        await writeOptionsScrapeCache({
-          bucket: env.ARTIFACTS,
-          isPrivate: isPrivateScrape,
-          userId,
-          optionsHash: scrapeOptionsHash,
-          ...(env.META ? { metaDb: env.META } : {}),
-          record: {
-            url: normalizedUrl,
-            finalUrl: normalizedUrl,
-            markdown: cleanMediaWikiMarkdownLinear(d1RevalCandidate.markdown),
-            contentSha256: d1RevalCandidate.contentSha256,
-            rawContentSha256: d1RevalCandidate.contentSha256,
-            documentId: d1RevalCandidate.documentId,
-            pipelineVersion: d1RevalCandidate.pipelineVersion,
-            ...(d1RevalCandidate.title ? { title: d1RevalCandidate.title } : {}),
-            ...(d1RevalCandidate.language ? { language: d1RevalCandidate.language } : {}),
-            ...(d1RevalCandidate.etag ? { etag: d1RevalCandidate.etag } : {}),
-            ...(d1RevalCandidate.lastModified ? { lastModified: d1RevalCandidate.lastModified } : {}),
-            extractorId: 'mediawiki',
-            detected: { generators: ['MediaWiki'], adapter: 'mediawiki' },
-            status: 200,
-            lastFetchedAt: revalNow,
-          },
-        }).catch(() => undefined);
-      }
-    };
-    if (activeTracer) {
-      await activeTracer.withSpan(
-        'cache:r2-d1',
-        {
-          kind: 1,
-          attributes: {
-            'cache.hit': true,
-            'cache.tier': isPrivateScrape ? 'private-r2' : 'r2-d1',
-            'cache.revalidated': true,
-            'http.response.status_code': 304,
-            'url.full': sanitizeUrlForSpan(normalizedUrl),
-            'edgefetch.pipeline_version': revalCandidate.pipelineVersion,
-          },
-        },
-        touchReval,
-      );
-      activeTracer.setAttribute('edgefetch.cached', true);
-      activeTracer.setAttribute('edgefetch.revalidated', true);
-    } else {
-      await touchReval();
-    }
-    const rawRevalMd = parsedWikiArticle ? cleanMediaWikiMarkdownLinear(revalCandidate.markdown) : revalCandidate.markdown;
-    const fullReval = finalizeScrapedMarkdown(
-      redactPii ? redactPiiText(rawRevalMd) : rawRevalMd,
-      { isPdf: isLikelyPdfUrl(normalizedUrl), includeImages },
-    ).markdown;
-    const revalFocused = applyQueryFocus(focusQuery, fullReval);
-    const revalShaped = finalizeScrapedMarkdown(revalFocused.markdown, { isPdf: false, includeImages, maxChars });
-    const rawRevalTitle = revalCandidate.title || (isLikelyPdfUrl(normalizedUrl) ? extractPdfTitle(fullReval, normalizedUrl) : undefined);
-    const revalTitle = sanitizeScrapedMetadataField(
-      rawRevalTitle ? (redactPii ? redactPiiText(rawRevalTitle) : rawRevalTitle) : undefined,
-      512,
-    );
-    const revalWordCount = fullReval ? countTextWords(fullReval) : 0;
-    const revalFinalUrl = parsedWikiArticle
-      ? resolveWikipediaCanonicalFinalUrl({
-          requestedUrl: normalizedUrl,
-          title: rawRevalTitle,
-          markdown: fullReval,
-        })
-      : normalizedUrl;
-    const revalFavicon = defaultFaviconForUrl(revalFinalUrl);
-    const revalContentType = isLikelyPdfUrl(normalizedUrl) ? 'application/pdf' : 'text/html; charset=utf-8';
-    return {
-      status: 200,
-      via: `${fetchResUsed.via}+cache:304`,
-      body: {
-        ok: true,
-        cached: true,
-        revalidated: true,
-        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-        originStatus: 304,
-        pipelineVersion: revalCandidate.pipelineVersion,
-        documentId: revalCandidate.documentId,
-        contentSha256: revalCandidate.contentSha256,
-        url: normalizedUrl,
-        finalUrl: revalFinalUrl,
-        ...(revalTitle ? { title: revalTitle } : {}),
-        status: 200,
-        via: `${fetchResUsed.via}+cache:304`,
-        ...(parsedWikiArticle
-          ? {
-              extractorId: 'mediawiki',
-              detected: { generators: ['MediaWiki'], adapter: 'mediawiki' },
-            }
-          : {}),
-        contentState: 'active',
-        rendered: false,
-        ...(revalWordCount > 0 ? { wordCount: revalWordCount } : {}),
-        ...(revalFavicon ? { favicon: revalFavicon } : {}),
-        contentType: revalContentType,
-        ...(stringFormats.has('markdown') ? { markdown: revalShaped.markdown } : {}),
-        ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(revalShaped.markdown) } : {}),
-        ...(revalFocused.queryFiltered ? { queryFiltered: true, chunks: revalFocused.chunks } : {}),
-        ...(revalShaped.truncated
-          ? {
-              truncated: true,
-              totalChars: revalShaped.totalChars,
-              nextOffset: revalShaped.nextOffset ?? revalShaped.markdown.length,
-              remainingChars: revalShaped.remainingChars ?? Math.max(0, (revalShaped.totalChars ?? 0) - (revalShaped.nextOffset ?? revalShaped.markdown.length)),
-              markdownArtifactId: `md:${revalCandidate.contentSha256}`,
-            }
-          : {}),
-        metadata: {
-          ...(revalTitle ? { title: revalTitle } : {}),
-          ...(revalWordCount > 0 ? { wordCount: revalWordCount } : {}),
-          ...(revalCandidate.language ? { language: revalCandidate.language } : {}),
-          ...(revalFavicon ? { favicon: revalFavicon } : {}),
-          canonicalUrl: normalizedUrl,
-          contentType: revalContentType,
-          lastFetchedAt: now,
-        },
-      },
-    };
-  }
+  const notModifiedReply = await replyFromNotModified(request, plan, page);
+  if (notModifiedReply) return notModifiedReply;
 
-  const decodedBase64Text =
-    !isPdfResponse && !rawBase64Explicit && item.bodyEncoding === 'base64'
-      ? decodeBase64TextWireBody(item.body, item.contentType)
-      : null;
-  let rawBodyStr =
-    decodedBase64Text !== null
-      ? decodedBase64Text
-      : typeof item.body === 'string' && item.bodyEncoding !== 'base64'
-        ? item.body
-        : '';
-  const effectiveBodyEncoding = decodedBase64Text !== null ? 'utf-8' : item.bodyEncoding;
-  let finalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
+  readPageBody(request, plan, page);
 
-  const buildOverBudgetEdgeResponse = async (
-    rawForArtifact: string,
-    curItem: Record<string, unknown>,
-    viaUsed: string,
-  ): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    let overArt = !isPrivateScrape
-      ? (curItem.artifact as { blobSha256?: string; contentSha256?: string } | undefined)
-      : undefined;
-    if (!overArt?.blobSha256 && env.ARTIFACTS && payload.ephemeral !== true && rawForArtifact.length > 0) {
-      try {
-        const rawBytes = SCRAPE_UTF8_ENCODER.encode(rawForArtifact);
-        if (rawBytes.byteLength <= MAX_ARTIFACT_CONTENT_BYTES) {
-          const effRet: ArtifactRetention = retentionMode === 'stored' ? 'stored' : 'transient';
-          const stored = isPrivateScrape
-            ? await writePrivateArtifactToR2({
-                bucket: env.ARTIFACTS,
-                userId,
-                rawBytes,
-                retention: effRet,
-              })
-            : await writeArtifactToR2({
-                bucket: env.ARTIFACTS,
-                rawBytes,
-                retention: effRet,
-              });
-          overArt = {
-            blobSha256: stored.blobSha256,
-            contentSha256: stored.contentSha256,
-          };
-        }
-      } catch {
-        // Non-fatal if R2 artifact storage fails.
-      }
-    }
-    const overFinalUrl = resolveValidatedFinalUrl(curItem.finalUrl, normalizedUrl, selfHost);
-    const overItemTrace = getItemTrace(curItem);
-    const overTitle =
-      typeof curItem.title === 'string' && curItem.title.trim()
-        ? sanitizeScrapedMetadataField(redactPii ? redactPiiText(curItem.title) : curItem.title, 512)
-        : undefined;
-    const overCt = typeof curItem.contentType === 'string' ? curItem.contentType : undefined;
-    const isOverOriginMarkdown = Boolean(
-      curItem.contentSource === 'origin-markdown' ||
-        (rawForArtifact &&
-          !/^(?:<!doctype\b|<html\b)/i.test(rawForArtifact.trimStart().slice(0, 64)) &&
-          typeof overCt === 'string' &&
-          /^text\/(?:x-)?markdown\s*(?:;|$)/i.test(overCt.trim())),
-    );
-    if (isOverOriginMarkdown && rawForArtifact.length > 0) {
-      const cleanOverRaw = redactPii ? redactPiiText(rawForArtifact) : rawForArtifact;
-      const cutSanitized = finalizeScrapedMarkdown(cleanOverRaw, {
-        isPdf: false,
-        includeImages,
-        maxChars,
-        baseUrl: overFinalUrl,
-        preserveOriginMarkdown: true,
-      });
-      return {
-        status: 200,
-        via: viaUsed,
-        body: {
-          ok: true,
-          cached: false,
-          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-          pipelineVersion: SCRAPE_PIPELINE_VERSION,
-          url: normalizedUrl,
-          finalUrl: overFinalUrl,
-          status: typeof curItem.status === 'number' ? curItem.status : 200,
-          via: viaUsed,
-          contentSource: 'origin-markdown' as const,
-          contentState: 'active' as const,
-          rendered: false,
-          truncated: true,
-          // Sanitized-output coordinates (never raw-body chars, which no page read can serve); the raw body that
-          // never reached the sanitizer is reported as `sourceChars`.
-          totalChars: cutSanitized.totalChars ?? cutSanitized.markdown.length,
-          nextOffset: cutSanitized.nextOffset ?? cutSanitized.markdown.length,
-          remainingChars:
-            cutSanitized.remainingChars ??
-            Math.max(0, (cutSanitized.totalChars ?? cutSanitized.markdown.length) - (cutSanitized.nextOffset ?? cutSanitized.markdown.length)),
-          sourceTruncated: true,
-          sourceChars: rawForArtifact.length,
-          ...(overArt?.contentSha256 ? { contentSha256: overArt.contentSha256 } : {}),
-          ...(overArt?.blobSha256 ? { artifactId: overArt.blobSha256 } : {}),
-          ...(stringFormats.has('markdown') ? { markdown: cutSanitized.markdown } : {}),
-          ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(cutSanitized.markdown) } : {}),
-          ...(overItemTrace ? { trace: overItemTrace } : {}),
-          metadata: {
-            ...(overTitle ? { title: overTitle } : {}),
-            ...(overCt ? { contentType: overCt } : {}),
-          },
-        },
-      };
-    }
-    return {
-      status: 200,
-      via: viaUsed,
-      body: {
-        ok: true,
-        cached: false,
-        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-        pipelineVersion: SCRAPE_PIPELINE_VERSION,
-        url: normalizedUrl,
-        finalUrl: overFinalUrl,
-        status: typeof curItem.status === 'number' ? curItem.status : 200,
-        via: viaUsed,
-        edgeBudgetExceeded: true,
-        contentState: 'active' as const,
-        rendered: false,
-        ...(overArt?.contentSha256 ? { contentSha256: overArt.contentSha256 } : {}),
-        ...(overArt?.blobSha256 ? { artifactId: overArt.blobSha256 } : {}),
-        ...(stringFormats.has('markdown') ? { markdown: '' } : {}),
-        ...(stringFormats.has('text') ? { text: '' } : {}),
-        ...(overItemTrace ? { trace: overItemTrace } : {}),
-        warnings: [
-          overArt?.blobSha256
-            ? 'Document too large for edge processing (> 4 MiB WASM input budget); raw artifact stored without truncated sanitization.'
-            : 'Document too large for edge processing (> 4 MiB WASM input budget) and no copy was stored. fetch_url returns its raw text.',
-        ],
-        metadata: {
-          ...(overTitle ? { title: overTitle } : {}),
-          ...(overCt ? { contentType: overCt } : {}),
-        },
-      },
-    };
-  };
+  const offload = readNodeOffloadRules(request);
+  await offloadOverBudgetPage(request, plan, page, offload);
 
-  if (!isPdfResponse && !rawBase64Explicit && rawBodyStr.length > 1_048_576) {
-    const finalPolicy = finalUrl === normalizedUrl ? hostAdapterPolicy : resolveAdapterPolicyForUrl(finalUrl);
-    rawBodyStr = sliceToPolicyMaxFetchBytes(rawBodyStr, finalPolicy.maxFetchBytes);
-  }
+  const nodeMdStr = typeof page.item.markdown === 'string' ? page.item.markdown : '';
 
-  // Over-budget (> 4 MiB) raw bodies never enter Worker WASM and are never truncated before sanitization.
-  // Offload to a connected Go node (`target: 'agent'`) when available, or store the raw artifact and return a clear warning.
-  const rawBodyOverBudget =
-    !isPdfResponse &&
-    !rawBase64Explicit &&
-    rawBodyStr.length > 0 &&
-    exactUtf8ByteLen(rawBodyStr) > MAX_WASM_INPUT_BYTES;
-  // The Go node's over-budget extractor produces sanitized markdown only: it does not receive or apply
-  // `includeTags` / `excludeTags`, and it returns no raw body for html/rawHtml/product/attributes/json.
-  // `jsonFilter` is sent with the offload request and applied on the node to JSON record arrays.
-  // Tag-scoped requests: node markdown is only acceptable when the node confirms it applied the include/exclude tags
-  // (`contentScopingApplied`); an older node ignores the fields, which would leak excluded content. For other
-  // edge-only formats, accept the node markdown but say which formats are unavailable.
-  const nodeOffloadBlockedByScoping = includeTags.length > 0 || excludeTags.length > 0;
-  /**
-   * Whether a node-extracted item (primary agent path or offload) can be returned for this request: it must carry
-   * non-empty in-budget markdown and, for tag-scoped requests, confirm the node applied the tags.
-   */
-  const nodeResultSatisfiesRequest = (nodeItem: Record<string, unknown> | undefined): boolean => {
-    if (!nodeItem || nodeItem.outcome !== 'ok' || nodeItem.markdownOverBudget === true) return false;
-    const md = typeof nodeItem.markdown === 'string' ? nodeItem.markdown : '';
-    if (md.trim().length === 0 || exactUtf8ByteLen(md) > MAX_WASM_INPUT_BYTES) return false;
-    return !nodeOffloadBlockedByScoping || nodeItem.contentScopingApplied === true;
-  };
-  const nodeOffloadMissingFormats = [
-    ...(['html', 'rawHtml', 'product'] as const).filter((f) => stringFormats.has(f)),
-    ...(attributesSpec ? ['attributes'] : []),
-    ...(jsonSchemaSpec ? ['json'] : []),
-  ];
-  const nodeOffloadWarnings: string[] = [];
-  if (
-    rawBodyOverBudget &&
-    item.extractedOnNode !== true &&
-    !fetchResUsed.via.startsWith('agent')
-  ) {
-    try {
-      const offloadCall = {
-        ...fetchCall,
-        options: {
-          ...fetchCall.options,
-          maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
-        },
-        // The node applies `jsonFilter` itself (same Go record chunker as the edge's `chunkJsonRecords`).
-        requests: jsonFilterStr ? fetchCall.requests.map((r) => ({ ...r, jsonFilter: jsonFilterStr })) : fetchCall.requests,
-      };
-      const nodeRes = await executeHubFetch(
-        'agent',
-        JSON.stringify(offloadCall),
-        site,
-        `${source}:offload-node`,
-        retentionMode,
-        false,
-        collectionId,
-      );
-      if (nodeRes.status === 200) {
-        const nodeParsed = JSON.parse(nodeRes.bodyText) as { results?: Array<Record<string, unknown>> };
-        const nodeItem = nodeParsed.results?.[0];
-        // Accept the node result only when it actually produced in-budget markdown. An empty or over-budget node
-        // result (e.g. an unformattable >4 MiB sitemap, or origin markdown the node also could not fit) would
-        // otherwise discard the raw body and return an empty 200; keeping the raw body lets the edge fallback below
-        // cut+sanitize origin markdown or flag `edgeBudgetExceeded` with a warning.
-        if (nodeItem && nodeResultSatisfiesRequest(nodeItem)) {
-          rawBodyStr = '';
-          fetchResUsed = nodeRes;
-          item = nodeItem;
-          recordItemBypassOnSpan(item);
-          postFetchNow = params.now ?? Date.now();
-          finalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
-          if (nodeOffloadMissingFormats.length > 0) {
-            nodeOffloadWarnings.push(
-              `Document over the 4 MiB edge budget was extracted on a Go node; ${nodeOffloadMissingFormats.join(', ')} ` +
-                'require edge processing of the raw page and are unavailable for this response.',
-            );
-          }
-        }
-      }
-    } catch {
-      // Fall through to clean over-budget warning + stored R2 artifact below when no Go node is reachable.
-    }
-  }
+  const overBudgetReply = await replyIfStillOverBudget(request, plan, page, offload, nodeMdStr);
+  if (overBudgetReply) return overBudgetReply;
 
-  // Primary agent path: the first fetch itself went to a Go node, which extracted the over-budget page natively and
-  // omitted the raw body. Apply the same acceptance rules as the offload path above: an empty node result (e.g. an
-  // unformattable sitemap) or tag-scoped markdown the node did not confirm scoping for must not be returned as a
-  // normal success; return the flagged over-budget response instead. (`markdownOverBudget` is handled just below.)
-  if (item.extractedOnNode === true && item.markdownOverBudget !== true && !nodeResultSatisfiesRequest(item)) {
-    const rawToStore = rawBodyStr;
-    rawBodyStr = '';
-    return buildOverBudgetEdgeResponse(rawToStore, { ...item, markdown: '', text: '' }, fetchResUsed.via);
-  }
-  if (item.extractedOnNode === true && nodeOffloadMissingFormats.length > 0 && nodeOffloadWarnings.length === 0) {
-    nodeOffloadWarnings.push(
-      `Document over the 4 MiB edge budget was extracted on a Go node; ${nodeOffloadMissingFormats.join(', ')} ` +
-        'require edge processing of the raw page and are unavailable for this response.',
-    );
-  }
-
-  const nodeMdStr = typeof item.markdown === 'string' ? item.markdown : '';
-  if (
-    item.markdownOverBudget === true ||
-    (!isPdfResponse &&
-      !rawBase64Explicit &&
-      ((item.bodyOmitted === true && item.extractedOnNode !== true) ||
-        (rawBodyStr.length > 0 && exactUtf8ByteLen(rawBodyStr) > MAX_WASM_INPUT_BYTES) ||
-        (nodeMdStr.length > 0 && exactUtf8ByteLen(nodeMdStr) > MAX_WASM_INPUT_BYTES)))
-  ) {
-    const rawToStore = rawBodyStr;
-    rawBodyStr = '';
-    return buildOverBudgetEdgeResponse(rawToStore, item, fetchResUsed.via);
-  }
-
-  // A per-isolate in-flight byte semaphore (`MAX_ISOLATE_IN_FLIGHT_BYTES` = 12 MiB) prevents concurrent
-  // multi-MiB requests in the same 128 MiB Worker isolate from stacking in V8 + WASM linear memory.
-  const estWorkBytes = Math.min(
-    MAX_WASM_INPUT_BYTES,
-    Math.max(65_536, rawBodyStr.length > 0 ? rawBodyStr.length : nodeMdStr.length),
-  );
-  const isolateLease = await acquireIsolateByteBudget(estWorkBytes, 200);
+  const isolateLease = await leaseIsolateMemory(page, nodeMdStr);
   if (!isolateLease) {
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    // Same constraint as the over-budget offload: the node markdown ignores include/exclude tags and carries no raw
-    // body, so requests that need those get the retryable 429 below instead of a silently different response.
-    if (
-      !nodeOffloadBlockedByScoping &&
-      nodeOffloadMissingFormats.length === 0 &&
-      // An in-budget body is not re-extracted by the node's over-budget path, so `jsonFilter` would not apply.
-      !jsonFilterStr &&
-      item.extractedOnNode !== true &&
-      !fetchResUsed.via.startsWith('agent') &&
-      rawBodyStr.length >= 1_048_576
-    ) {
-      try {
-        const busyOffloadRes = await executeHubFetch(
-          'agent',
-          JSON.stringify({
-            ...fetchCall,
-            options: { ...fetchCall.options, maxInlineBodyBytes: MAX_WASM_INPUT_BYTES },
-          }),
-          site,
-          `${source}:busy-offload`,
-          retentionMode,
-          false,
-          collectionId,
-        );
-        if (busyOffloadRes.status === 200) {
-          const busyParsed = JSON.parse(busyOffloadRes.bodyText) as { results?: Array<Record<string, unknown>> };
-          const busyItem = busyParsed.results?.[0];
-          if (busyItem?.outcome === 'ok' && typeof busyItem.markdown === 'string' && busyItem.markdown.length < 524_288) {
-            const smallLease = await acquireIsolateByteBudget(Math.max(65_536, busyItem.markdown.length), 100);
-            if (smallLease) {
-              rawBodyStr = '';
-              fetchResUsed = busyOffloadRes;
-              item = busyItem;
-              recordItemBypassOnSpan(item);
-              const busyTrace = getItemTrace(busyItem);
-              finalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
-              try {
-                // The busy shortcut must apply the same guards as the main pipeline before returning node
-                // content: WAF/challenge interstitials, the prompt-injection gate, and content-state classification.
-                const busyStatus = typeof busyItem.status === 'number' ? busyItem.status : 200;
-                const busyRawTitle = typeof busyItem.title === 'string' ? busyItem.title : '';
-                const busyWaf =
-                  (busyItem.waf && typeof busyItem.waf === 'object' ? (busyItem.waf as WafClassification) : null) ??
-                  classifyWafAndChallenge({ status: busyStatus, rawBody: busyItem.markdown });
-                if (busyWaf) {
-                  return {
-                    status: 403,
-                    via: busyOffloadRes.via,
-                    body: {
-                      ok: false,
-                      url: normalizedUrl,
-                      finalUrl,
-                      outcome: 'challenge',
-                      status: busyStatus,
-                      problem: busyWaf.summary,
-                      waf: busyWaf,
-                      ...(busyTrace ? { trace: busyTrace } : {}),
-                    },
-                  };
-                }
-                if (checkPromptInjection) {
-                  const piBusy = detectPromptInjection({ markdown: `${busyRawTitle}\n${busyItem.markdown}` });
-                  if (piBusy.detected) {
-                    await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
-                    return {
-                      status: 403,
-                      via: busyOffloadRes.via,
-                      body: {
-                        ok: false,
-                        url: normalizedUrl,
-                        finalUrl,
-                        error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
-                        message: `Prompt injection guard blocked page content (${piBusy.triggers.join(', ')})`,
-                        triggers: piBusy.triggers,
-                        ...(busyTrace ? { trace: busyTrace } : {}),
-                      },
-                    };
-                  }
-                }
-                const busyContentState = classifyContentState({
-                  status: busyStatus,
-                  url: normalizedUrl,
-                  finalUrl,
-                  title: busyRawTitle,
-                  markdown: busyItem.markdown,
-                  rendered: false,
-                  nowMs: Date.now(),
-                });
-                const safeNodeMd = finalizeScrapedMarkdown(
-                  redactPii ? redactPiiText(busyItem.markdown) : busyItem.markdown,
-                  { isPdf: false, includeImages, maxChars, baseUrl: finalUrl },
-                );
-                const nodeTitle = sanitizeScrapedMetadataField(
-                  typeof busyItem.title === 'string' ? (redactPii ? redactPiiText(busyItem.title) : busyItem.title) : undefined,
-                  512,
-                );
-                const nodeArt = !isPrivateScrape
-                  ? (busyItem.artifact as { blobSha256?: string; contentSha256?: string } | undefined)
-                  : undefined;
-                return {
-                  status: 200,
-                  via: busyOffloadRes.via,
-                  body: {
-                    ok: true,
-                    cached: false,
-                    ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-                    pipelineVersion: SCRAPE_PIPELINE_VERSION,
-                    url: normalizedUrl,
-                    finalUrl,
-                    ...(nodeTitle ? { title: nodeTitle } : {}),
-                    status: busyItem.status ?? 200,
-                    via: busyOffloadRes.via,
-                    extractedOnNode: true,
-                    contentState: busyContentState.state,
-                    ...(busyContentState.reason ? { contentStateReason: busyContentState.reason } : {}),
-                    rendered: false,
-                    ...(nodeArt?.contentSha256 ? { contentSha256: nodeArt.contentSha256 } : {}),
-                    ...(nodeArt?.blobSha256 ? { artifactId: nodeArt.blobSha256 } : {}),
-                    ...(stringFormats.has('markdown') ? { markdown: safeNodeMd.markdown } : {}),
-                    ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(safeNodeMd.markdown) } : {}),
-                    ...(busyTrace ? { trace: busyTrace } : {}),
-                    metadata: {
-                      ...(nodeTitle ? { title: nodeTitle } : {}),
-                      ...(typeof busyItem.contentType === 'string' ? { contentType: busyItem.contentType } : {}),
-                    },
-                  },
-                };
-              } finally {
-                smallLease.release();
-              }
-            }
-          }
-        }
-      } catch {
-        // Fall through to HTTP 429 rejection below.
-      }
-    }
-    rawBodyStr = '';
-    return {
-      status: 429,
-      via: 'hub',
-      retryAfter: '1',
-      body: {
-        ok: false,
-        url: normalizedUrl,
-        outcome: 'rate_limited',
-        error: 'isolate_memory_busy',
-        retryable: true,
-        status: 429,
-        message: 'Worker isolate memory budget busy with concurrent multi-MiB documents; retry shortly.',
-      },
-    };
+    return await replyWhileIsolateBusy(request, plan, page, offload);
   }
 
   try {
-  let renderedViaOut: 'browser' | 'browser-auto' | SpaFallbackProvider | undefined =
-    renderMode === 'always'
+  page.renderedViaOut = renderMode === 'always'
       ? 'browser'
-      : item.rendered === true && (!rawBodyStr || hasExecutableScriptTag(rawBodyStr) || hasExternalOrWidgetIframeLinear(rawBodyStr).found)
+      : page.item.rendered === true && (!page.rawBodyStr || hasExecutableScriptTag(page.rawBodyStr) || hasExternalOrWidgetIframeLinear(page.rawBodyStr).found)
         ? 'browser-auto'
         : undefined;
 
-  const rawTrimmedHead = rawBodyStr ? rawBodyStr.trimStart().slice(0, 64) : '';
+  const rawTrimmedHead = page.rawBodyStr ? page.rawBodyStr.trimStart().slice(0, 64) : '';
   const looksLikeHtmlDocument = /^(?:<!doctype\b|<html\b)/i.test(rawTrimmedHead);
   const isOriginMarkdown = Boolean(
-    item.contentSource === 'origin-markdown' ||
-      (rawBodyStr &&
-        !isPdfResponse &&
+    page.item.contentSource === 'origin-markdown' ||
+      (page.rawBodyStr &&
+        !page.isPdfResponse &&
         !looksLikeHtmlDocument &&
-        typeof item.contentType === 'string' &&
-        /^text\/(?:x-)?markdown\s*(?:;|$)/i.test(item.contentType.trim())),
+        typeof page.item.contentType === 'string' &&
+        /^text\/(?:x-)?markdown\s*(?:;|$)/i.test(page.item.contentType.trim())),
   );
   // Never slice `rawBodyStr` before sanitization. If an origin-markdown document is between
   // `MAX_HTML_SCAN_CHARS` (2 MiB) and `MAX_WASM_INPUT_BYTES` (4 MiB), sanitize the ENTIRE document first
@@ -1602,36 +429,36 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   // When the over-budget body was extracted on a Go node, `rawBodyStr` is cleared and the node's (unsanitized,
   // in-budget) Markdown is the origin-markdown body; it must still flow through the edge sanitizer below.
   const originMarkdownBody =
-    rawBodyStr || (isOriginMarkdown && item.extractedOnNode === true && typeof item.markdown === 'string' ? item.markdown : '');
+    page.rawBodyStr || (isOriginMarkdown && page.item.extractedOnNode === true && typeof page.item.markdown === 'string' ? page.item.markdown : '');
   const originMdCapTruncated = isOriginMarkdown && originMarkdownBody.length > MAX_HTML_SCAN_CHARS;
 
   // HTTP 200 WAF/CAPTCHA interstitials can arrive as HTML or as origin-markdown, so both are checked.
-  const wafSourceStr = rawBodyStr || (typeof item.markdown === 'string' ? item.markdown : '');
+  const wafSourceStr = page.rawBodyStr || (typeof page.item.markdown === 'string' ? page.item.markdown : '');
   const okWafMatch =
-    (item.waf && typeof item.waf === 'object' ? (item.waf as WafClassification) : null) ??
-    (!isPdfResponse && wafSourceStr
-      ? classifyWafAndChallenge({ status: typeof item.status === 'number' ? item.status : 200, rawBody: wafSourceStr })
+    (page.item.waf && typeof page.item.waf === 'object' ? (page.item.waf as WafClassification) : null) ??
+    (!page.isPdfResponse && wafSourceStr
+      ? classifyWafAndChallenge({ status: typeof page.item.status === 'number' ? page.item.status : 200, rawBody: wafSourceStr })
       : null);
   if (okWafMatch) {
     await deleteOptionsScrapeCacheIfNoCache(request);
     setActiveSpanAttribute('edgefetch.waf.vendor', okWafMatch.vendor, activeTracer ?? undefined);
     setActiveSpanAttribute('edgefetch.outcome', 'challenge', activeTracer ?? undefined);
     const blockedInfo = refineBlockedInfo({
-      url: finalUrl,
+      url: page.finalUrl,
       outcome: 'challenge',
       problem: okWafMatch.summary,
-      status: item.status,
-      baseBlocked: buildBlockedInfo(finalUrl, 'challenge', okWafMatch.summary, item.status),
+      status: page.item.status,
+      baseBlocked: buildBlockedInfo(page.finalUrl, 'challenge', okWafMatch.summary, page.item.status),
     });
     return {
       status: 403,
-      via: fetchResUsed.via,
+      via: page.fetchResUsed.via,
       body: {
         ok: false,
         url: normalizedUrl,
-        finalUrl,
+        finalUrl: page.finalUrl,
         outcome: 'challenge',
-        status: item.status ?? 200,
+        status: page.item.status ?? 200,
         problem: okWafMatch.summary,
         waf: okWafMatch,
         ...(blockedInfo ? { blocked: blockedInfo } : {}),
@@ -1641,7 +468,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   // Workday can answer with a `{"widget":"redirect","url":"/Workday","externalSpa":true}` stub: use the CXS API, or follow it in
   // a browser.
-  const wdStub = !isPdfResponse && rawBodyStr ? detectWorkdayRedirectStub(rawBodyStr, finalUrl) : null;
+  const wdStub = !page.isPdfResponse && page.rawBodyStr ? detectWorkdayRedirectStub(page.rawBodyStr, page.finalUrl) : null;
   if (wdStub) {
     const stubAts = canUseAtsAdapter ? resolveAtsPreFetchSpec(wdStub.redirectUrl) : null;
     if (stubAts) {
@@ -1822,12 +649,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
           const wdBrowserBody =
             typeof wdBrowserItem?.body === 'string' && wdBrowserItem.bodyEncoding !== 'base64' ? wdBrowserItem.body : '';
           if (wdBrowserItem?.outcome === 'ok' && wdBrowserBody) {
-            fetchResUsed = wdBrowserRes;
-            item = wdBrowserItem;
-            postFetchNow = params.now ?? Date.now();
-            rawBodyStr = wdBrowserBody;
-            finalUrl = resolveValidatedFinalUrl(wdBrowserItem.finalUrl, wdStub.redirectUrl, selfHost);
-            renderedViaOut = 'browser-auto';
+            page.fetchResUsed = wdBrowserRes;
+            page.item = wdBrowserItem;
+            page.postFetchNow = params.now ?? Date.now();
+            page.rawBodyStr = wdBrowserBody;
+            page.finalUrl = resolveValidatedFinalUrl(wdBrowserItem.finalUrl, wdStub.redirectUrl, selfHost);
+            page.renderedViaOut = 'browser-auto';
           }
         }
       } catch {
@@ -1837,23 +664,23 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   }
 
   const rawBodyOverWasmBudgetForRawBase64 =
-    rawBase64Explicit && !isPdfResponse && rawBodyStr.length > 0 && exactUtf8ByteLen(rawBodyStr) > MAX_WASM_INPUT_BYTES;
+    rawBase64Explicit && !page.isPdfResponse && page.rawBodyStr.length > 0 && exactUtf8ByteLen(page.rawBodyStr) > MAX_WASM_INPUT_BYTES;
   const rawBase64OnlyRequest =
     stringFormats.size === 1 && stringFormats.has('rawBase64') && !jsonSchemaSpec && !attributesSpec;
-  const shouldSkipPdfEarlyReturn = isPdfResponse && pdfParserOpts.skipPdfParsing;
+  const shouldSkipPdfEarlyReturn = page.isPdfResponse && pdfParserOpts.skipPdfParsing;
   if (shouldSkipPdfEarlyReturn || (rawBase64Explicit && rawBase64OnlyRequest && rawBodyOverWasmBudgetForRawBase64)) {
-    if (!isPdfResponse && checkPromptInjection && rawBodyStr.length > 0) {
-      const piRawCheck = detectPromptInjection({ markdown: '', rawHtml: rawBodyStr });
+    if (!page.isPdfResponse && checkPromptInjection && page.rawBodyStr.length > 0) {
+      const piRawCheck = detectPromptInjection({ markdown: '', rawHtml: page.rawBodyStr });
       if (piRawCheck.detected) {
         await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
         return {
           status: 403,
-          via: fetchResUsed.via,
+          via: page.fetchResUsed.via,
           body: {
             ok: false,
             ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
             url: normalizedUrl,
-            finalUrl,
+            finalUrl: page.finalUrl,
             error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
             message: `Prompt injection guard blocked page content (${piRawCheck.triggers.join(', ')})`,
             triggers: piRawCheck.triggers,
@@ -1862,26 +689,26 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       }
     }
     await deleteOptionsScrapeCacheIfNoCache(request);
-    const rawB64 = encodeBodyToRawBase64(item);
+    const rawB64 = encodeBodyToRawBase64(page.item);
     // `parsers: []` (and rawBase64-only >4 MiB responses) return early, so they need their own artifact reference and
     // omission warning: without them a body too large to return inline produced `ok: true` with neither `rawBase64`
     // nor any way to fetch the bytes.
     const skipArt = !isPrivateScrape
-      ? (item.artifact as { blobSha256?: string; contentSha256?: string } | undefined)
+      ? (page.item.artifact as { blobSha256?: string; contentSha256?: string } | undefined)
       : undefined;
-    const skipOmitted = rawB64 === undefined && (item.bodyBase64Omitted === true || item.bodyOmitted === true);
+    const skipOmitted = rawB64 === undefined && (page.item.bodyBase64Omitted === true || page.item.bodyOmitted === true);
     return {
       status: 200,
-      via: fetchResUsed.via,
+      via: page.fetchResUsed.via,
       body: {
         ok: true,
         cached: false,
         ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
         pipelineVersion: SCRAPE_PIPELINE_VERSION,
         url: normalizedUrl,
-        finalUrl,
-        status: item.status ?? 200,
-        via: fetchResUsed.via,
+        finalUrl: page.finalUrl,
+        status: page.item.status ?? 200,
+        via: page.fetchResUsed.via,
         ...(rawB64 ? { rawBase64: rawB64 } : {}),
         ...(skipArt?.contentSha256 ? { contentSha256: skipArt.contentSha256 } : {}),
         ...(skipArt?.blobSha256 ? { artifactId: skipArt.blobSha256 } : {}),
@@ -1894,25 +721,25 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
             }
           : {}),
         metadata: {
-          contentType: isPdfResponse ? 'application/pdf' : item.contentType,
+          contentType: page.isPdfResponse ? 'application/pdf' : page.item.contentType,
         },
       },
     };
   }
   let precomputedRawBase64: string | undefined;
   if (rawBodyOverWasmBudgetForRawBase64) {
-    if (checkPromptInjection && rawBodyStr.length > 0) {
-      const piRawCheck = detectPromptInjection({ markdown: '', rawHtml: rawBodyStr });
+    if (checkPromptInjection && page.rawBodyStr.length > 0) {
+      const piRawCheck = detectPromptInjection({ markdown: '', rawHtml: page.rawBodyStr });
       if (piRawCheck.detected) {
         await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
         return {
           status: 403,
-          via: fetchResUsed.via,
+          via: page.fetchResUsed.via,
           body: {
             ok: false,
             ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
             url: normalizedUrl,
-            finalUrl,
+            finalUrl: page.finalUrl,
             error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
             message: `Prompt injection guard blocked page content (${piRawCheck.triggers.join(', ')})`,
             triggers: piRawCheck.triggers,
@@ -1920,83 +747,83 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         };
       }
     }
-    precomputedRawBase64 = encodeBodyToRawBase64(item);
-    rawBodyStr = '';
-    nodeOffloadWarnings.push(
+    precomputedRawBase64 = encodeBodyToRawBase64(page.item);
+    page.rawBodyStr = '';
+    page.nodeOffloadWarnings.push(
       'Document over the 4 MiB edge budget; edge WASM formats could not be processed and rawBase64 was returned directly.',
     );
   }
 
-  if (!isOriginMarkdown && rawBodyStr && /^\s*(?:<!doctype\s+html|<html\b)/i.test(rawBodyStr)) {
-    item.contentType = 'text/html; charset=utf-8';
+  if (!isOriginMarkdown && page.rawBodyStr && /^\s*(?:<!doctype\s+html|<html\b)/i.test(page.rawBodyStr)) {
+    page.item.contentType = 'text/html; charset=utf-8';
   }
   const binaryScrapeProblem = rawBase64Explicit
     ? null
     : detectUnsupportedBinaryPayload({
-        rawBody: rawBodyStr,
-        contentType: item.contentType,
-        url: finalUrl,
-        bodyEncoding: effectiveBodyEncoding,
-        isPdf: isPdfResponse,
+        rawBody: page.rawBodyStr,
+        contentType: page.item.contentType,
+        url: page.finalUrl,
+        bodyEncoding: page.effectiveBodyEncoding,
+        isPdf: page.isPdfResponse,
       });
   if (binaryScrapeProblem) {
     await deleteOptionsScrapeCacheIfNoCache(request);
     return {
       status: 422,
-      via: fetchResUsed.via,
+      via: page.fetchResUsed.via,
       body: {
         ok: false,
         ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
         url: normalizedUrl,
-        finalUrl,
+        finalUrl: page.finalUrl,
         outcome: 'skip',
-        status: item.status ?? 200,
+        status: page.item.status ?? 200,
         problem: binaryScrapeProblem,
       },
     };
   }
   // Links / favicon produced on a Go node are untrusted input to the Hub: run them through the same https-only,
   // public-host URL sanitizer the edge applies to extracted URLs before they reach `links` / `favicon` / `json`.
-  if (item.extractedOnNode === true || fetchResUsed.via.startsWith('agent')) {
-    item = sanitizeNodeSuppliedUrls(item, finalUrl);
+  if (page.item.extractedOnNode === true || page.fetchResUsed.via.startsWith('agent')) {
+    page.item = sanitizeNodeSuppliedUrls(page.item, page.finalUrl);
   }
-  let isHtmlBody = Boolean(
+  page.isHtmlBody = Boolean(
     !isOriginMarkdown &&
-      rawBodyStr &&
-      !isPdfResponse &&
-      ((typeof item.contentType === 'string' && item.contentType.toLowerCase().includes('html')) ||
-        /^\s*<!doctype\s+html|^\s*<html|<(head|body|main|article)\b/i.test(rawBodyStr)),
+      page.rawBodyStr &&
+      !page.isPdfResponse &&
+      ((typeof page.item.contentType === 'string' && page.item.contentType.toLowerCase().includes('html')) ||
+        /^\s*<!doctype\s+html|^\s*<html|<(head|body|main|article)\b/i.test(page.rawBodyStr)),
   );
-  let extracted: ExtractedDocument | undefined = isHtmlBody
-    ? extractHtmlDocument(rawBodyStr, {
-        baseUrl: finalUrl,
+  page.extracted = page.isHtmlBody
+    ? extractHtmlDocument(page.rawBodyStr, {
+        baseUrl: page.finalUrl,
         onlyMainContent,
         redactPii,
         includeImages,
         ...(includeTags && includeTags.length > 0 ? { includeTags } : {}),
         ...(excludeTags && excludeTags.length > 0 ? { excludeTags } : {}),
       })
-    : item.extractedOnNode === true
+    : page.item.extractedOnNode === true
       ? {
-          markdown: typeof item.markdown === 'string' ? item.markdown : '',
-          text: typeof item.text === 'string' ? item.text : typeof item.markdown === 'string' ? item.markdown : '',
-          ...(typeof item.title === 'string' && item.title ? { title: item.title } : {}),
-          ...(typeof item.description === 'string' && item.description ? { description: item.description } : {}),
-          ...(typeof item.favicon === 'string' && item.favicon ? { favicon: item.favicon } : {}),
-          ...(typeof item.extractorId === 'string' && item.extractorId ? { extractorId: item.extractorId } : {}),
-          ...(Array.isArray(item.records) ? { records: item.records as Array<Record<string, unknown>> } : {}),
-          links: Array.isArray(item.links) ? (item.links as string[]) : [],
-          images: Array.isArray(item.images) ? (item.images as ScrapedImage[]) : [],
+          markdown: typeof page.item.markdown === 'string' ? page.item.markdown : '',
+          text: typeof page.item.text === 'string' ? page.item.text : typeof page.item.markdown === 'string' ? page.item.markdown : '',
+          ...(typeof page.item.title === 'string' && page.item.title ? { title: page.item.title } : {}),
+          ...(typeof page.item.description === 'string' && page.item.description ? { description: page.item.description } : {}),
+          ...(typeof page.item.favicon === 'string' && page.item.favicon ? { favicon: page.item.favicon } : {}),
+          ...(typeof page.item.extractorId === 'string' && page.item.extractorId ? { extractorId: page.item.extractorId } : {}),
+          ...(Array.isArray(page.item.records) ? { records: page.item.records as Array<Record<string, unknown>> } : {}),
+          links: Array.isArray(page.item.links) ? (page.item.links as string[]) : [],
+          images: Array.isArray(page.item.images) ? (page.item.images as ScrapedImage[]) : [],
           branding:
-            item.branding && typeof item.branding === 'object'
-              ? (item.branding as ExtractedDocument['branding'])
-              : { canonicalUrl: finalUrl },
+            page.item.branding && typeof page.item.branding === 'object'
+              ? (page.item.branding as ExtractedDocument['branding'])
+              : { canonicalUrl: page.finalUrl },
         }
       : undefined;
 
   const readItemHeaders = (): Record<string, string | undefined> | undefined =>
-    item.headers && typeof item.headers === 'object' && !Array.isArray(item.headers)
-      ? (item.headers as Record<string, string | undefined>)
+    page.item.headers && typeof page.item.headers === 'object' && !Array.isArray(page.item.headers)
+      ? (page.item.headers as Record<string, string | undefined>)
       : undefined;
 
   // Custom-Domain Commerce Enrichment (Shopify, WooCommerce, Squarespace, SFCC/Demandware, Magento 2):
@@ -2009,28 +836,28 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   let prelimHostLower = '';
   let prelimUrlObj: URL | null = null;
   try {
-    prelimUrlObj = new URL(finalUrl);
+    prelimUrlObj = new URL(page.finalUrl);
     prelimHostLower = prelimUrlObj.hostname.toLowerCase();
   } catch {
     prelimUrlObj = null;
     prelimHostLower = '';
   }
   const ytWatchStaticMeta =
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     (prelimHostLower === 'youtube.com' || prelimHostLower === 'www.youtube.com' || prelimHostLower === 'm.youtube.com') &&
     prelimUrlObj?.pathname === '/watch' &&
-    rawBodyStr.includes('"videoDetails"')
-      ? extractYouTubeWatchMetadataFromHtml(rawBodyStr)
+    page.rawBodyStr.includes('"videoDetails"')
+      ? extractYouTubeWatchMetadataFromHtml(page.rawBodyStr)
       : null;
   if (
     ytWatchStaticMeta &&
     ytWatchStaticMeta.markdown.trim() &&
-    (!extracted || !extracted.extractorId) &&
-    countTextWords(extracted?.markdown ?? '') < countTextWords(ytWatchStaticMeta.markdown)
+    (!page.extracted || !page.extracted.extractorId) &&
+    countTextWords(page.extracted?.markdown ?? '') < countTextWords(ytWatchStaticMeta.markdown)
   ) {
-    extracted = {
-      ...(extracted ?? { markdown: '', text: '', links: [], images: [], branding: { canonicalUrl: finalUrl } }),
+    page.extracted = {
+      ...(page.extracted ?? { markdown: '', text: '', links: [], images: [], branding: { canonicalUrl: page.finalUrl } }),
       title: ytWatchStaticMeta.title,
       ...(ytWatchStaticMeta.author ? { author: ytWatchStaticMeta.author } : {}),
       ...(ytWatchStaticMeta.description ? { description: ytWatchStaticMeta.description } : {}),
@@ -2072,28 +899,28 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       : '';
   };
 
-  const isAuthoritativeAdapter = Boolean(extracted?.authoritative);
-  const skipOverlayEnrichment = Boolean(extracted?.skipOverlayEnrichment);
+  const isAuthoritativeAdapter = Boolean(page.extracted?.authoritative);
+  const skipOverlayEnrichment = Boolean(page.extracted?.skipOverlayEnrichment);
 
   if (
     !isAuthoritativeAdapter &&
     !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     prelimHostLower &&
     !prelimHostLower.endsWith('.myshopify.com') &&
-    isShopifyHtmlOrHeaders(rawBodyStr, readItemHeaders())
+    isShopifyHtmlOrHeaders(page.rawBodyStr, readItemHeaders())
   ) {
-    const htmlCurrency = extractShopifyCurrencyFromHtml(rawBodyStr);
+    const htmlCurrency = extractShopifyCurrencyFromHtml(page.rawBodyStr);
     // Price the twin in the currency its own response was served in (Shopify's cart_currency, reported by the node);
     // the page's currency is the fallback for a node that does not report it.
     let twinCurrency: string | null = null;
     const noteTwinCurrency = (reply: Record<string, unknown>) => {
       twinCurrency ??= responseCurrency(wireItemHeaders(reply));
     };
-    const shopTwin = resolveCustomDomainShopifyProductTwinUrl(finalUrl);
+    const shopTwin = resolveCustomDomainShopifyProductTwinUrl(page.finalUrl);
     if (shopTwin) {
       try {
         const jsonBody = await fetchCommerceTwinBody(shopTwin.jsonUrl, 'shopify-product-json', undefined, noteTwinCurrency);
@@ -2116,7 +943,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
             : '';
           customShopifyDoc = enrichShopifyProductFromJson({
             rawJson: jsonBody,
-            productUrl: finalUrl,
+            productUrl: page.finalUrl,
             htmlToMd: htmlFragToMd,
             currency: twinCurrency ?? htmlCurrency,
             ...(jsBody.trim() ? { ajaxJsBody: jsBody } : {}),
@@ -2130,7 +957,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
           if (jsBody.trim()) {
             customShopifyDoc = enrichShopifyProductFromJson({
               rawJson: jsBody,
-              productUrl: finalUrl,
+              productUrl: page.finalUrl,
               htmlToMd: htmlFragToMd,
               currency: twinCurrency ?? htmlCurrency,
               isAjaxJs: true,
@@ -2145,12 +972,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         // Gracefully keep standard HTML / JSON-LD extraction if .json / .js endpoints fail.
       }
     } else {
-      const shopColTwin = resolveCustomDomainShopifyCollectionTwinUrl(finalUrl);
+      const shopColTwin = resolveCustomDomainShopifyCollectionTwinUrl(page.finalUrl);
       if (shopColTwin) {
         try {
           const jsonBody = await fetchCommerceTwinBody(shopColTwin.jsonUrl, 'shopify-collection-json', undefined, noteTwinCurrency);
           if (jsonBody.trim()) {
-            const formattedCol = formatShopifyProductsFeedTwin(jsonBody, finalUrl, {
+            const formattedCol = formatShopifyProductsFeedTwin(jsonBody, page.finalUrl, {
               twinUrl: shopColTwin.jsonUrl,
               currency: twinCurrency ?? htmlCurrency,
             });
@@ -2170,22 +997,22 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     prelimHostLower &&
-    isWooCommerceHtmlOrHeaders(rawBodyStr, readItemHeaders())
+    isWooCommerceHtmlOrHeaders(page.rawBodyStr, readItemHeaders())
   ) {
-    const wooTwin = resolveCustomDomainWooCommerceProductTwinUrl(finalUrl);
+    const wooTwin = resolveCustomDomainWooCommerceProductTwinUrl(page.finalUrl);
     if (wooTwin) {
       try {
         const wcJsonBody = await fetchCommerceTwinBody(wooTwin.storeApiUrl, 'woocommerce-product-json', undefined);
         if (wcJsonBody.trim()) {
           customShopifyDoc = enrichWooCommerceProductFromStoreApi({
             rawJson: wcJsonBody,
-            productUrl: finalUrl,
+            productUrl: page.finalUrl,
             slug: wooTwin.slug,
             htmlToMd: htmlFragToMd,
-            ...(extracted?.markdown ? { fallbackBodyMd: extracted.markdown } : {}),
+            ...(page.extracted?.markdown ? { fallbackBodyMd: page.extracted.markdown } : {}),
           });
           if (customShopifyDoc) {
             customCommerceId = 'woocommerce';
@@ -2196,12 +1023,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         // Gracefully keep standard HTML extraction if WooCommerce Store API is disabled or unreachable.
       }
     } else {
-      const wooCatTwin = resolveCustomDomainWooCommerceCatalogTwinUrl(finalUrl);
+      const wooCatTwin = resolveCustomDomainWooCommerceCatalogTwinUrl(page.finalUrl);
       if (wooCatTwin) {
         try {
           const wcListBody = await fetchCommerceTwinBody(wooCatTwin.storeApiUrl, 'woocommerce-catalog-json', undefined);
           if (wcListBody.trim()) {
-            const formattedList = formatWcStoreApiListTwin(wcListBody, finalUrl, wooCatTwin.storeApiUrl);
+            const formattedList = formatWcStoreApiListTwin(wcListBody, page.finalUrl, wooCatTwin.storeApiUrl);
             if (formattedList && Array.isArray(formattedList.records) && formattedList.records.length > 0) {
               customShopifyDoc = formattedList;
               customCommerceId = 'woocommerce';
@@ -2215,12 +1042,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
           const catHtmlRes = extractWooCommerceCatalogHtml(
             {
               url: prelimUrlObj,
-              baseUrl: finalUrl,
+              baseUrl: page.finalUrl,
               host: prelimHostLower,
               path: prelimUrlObj.pathname,
               parts: prelimUrlObj.pathname.split('/').filter(Boolean),
-              rawHtml: rawBodyStr,
-              currentMd: extracted?.markdown ?? '',
+              rawHtml: page.rawBodyStr,
+              currentMd: page.extracted?.markdown ?? '',
               htmlToMd: htmlFragToMd,
             },
             'woocommerce',
@@ -2243,17 +1070,17 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     prelimHostLower &&
-    isSquarespaceCommerceHtmlOrHeaders(rawBodyStr, readItemHeaders())
+    isSquarespaceCommerceHtmlOrHeaders(page.rawBodyStr, readItemHeaders())
   ) {
-    const sqTwinUrl = resolveSquarespaceCommerceTwinUrl(finalUrl);
+    const sqTwinUrl = resolveSquarespaceCommerceTwinUrl(page.finalUrl);
     if (sqTwinUrl) {
       try {
         const sqJsonBody = await fetchCommerceTwinBody(sqTwinUrl, 'squarespace-json', undefined);
         if (sqJsonBody.trim()) {
-          const sqDoc = formatSquarespaceCommerceJson(sqJsonBody, finalUrl);
+          const sqDoc = formatSquarespaceCommerceJson(sqJsonBody, page.finalUrl);
           if (sqDoc && sqDoc.markdown.trim()) {
             customShopifyDoc = sqDoc;
             customCommerceId = 'squarespace-commerce';
@@ -2269,17 +1096,17 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     prelimHostLower &&
-    isSfccDemandwareHtmlOrHeaders(rawBodyStr, readItemHeaders())
+    isSfccDemandwareHtmlOrHeaders(page.rawBodyStr, readItemHeaders())
   ) {
-    const sfccTwin = resolveSfccProductVariationTwinUrl(finalUrl, rawBodyStr);
+    const sfccTwin = resolveSfccProductVariationTwinUrl(page.finalUrl, page.rawBodyStr);
     if (sfccTwin) {
       try {
         const sfccJsonBody = await fetchCommerceTwinBody(sfccTwin.variationUrl, 'sfcc-variation-json', undefined);
         if (sfccJsonBody.trim()) {
-          const sfccDoc = formatSfccProductVariationJson(sfccJsonBody, finalUrl, rawBodyStr, extracted?.markdown ?? '');
+          const sfccDoc = formatSfccProductVariationJson(sfccJsonBody, page.finalUrl, page.rawBodyStr, page.extracted?.markdown ?? '');
           if (sfccDoc && sfccDoc.markdown.trim()) {
             customShopifyDoc = sfccDoc;
             customCommerceId = 'sfcc-demandware';
@@ -2295,23 +1122,23 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     prelimHostLower &&
-    isMagento2HtmlOrHeaders(rawBodyStr, readItemHeaders())
+    isMagento2HtmlOrHeaders(page.rawBodyStr, readItemHeaders())
   ) {
-    const firstRec = extracted?.records?.[0] as Record<string, unknown> | undefined;
+    const firstRec = page.extracted?.records?.[0] as Record<string, unknown> | undefined;
     const firstVars = Array.isArray(firstRec?.variants) ? (firstRec.variants as Array<Record<string, unknown>>) : [];
     const hasRichInlineSwatches =
-      extracted?.extractorId === 'shopware-magento' &&
+      page.extracted?.extractorId === 'shopware-magento' &&
       (firstVars.length > 1 || (firstVars.length === 1 && typeof firstVars[0]?.price === 'number'));
     if (!hasRichInlineSwatches) {
-      const magTwinUrl = resolveMagento2RenderInfoTwinUrl(finalUrl, rawBodyStr);
+      const magTwinUrl = resolveMagento2RenderInfoTwinUrl(page.finalUrl, page.rawBodyStr);
       if (magTwinUrl) {
         try {
           const magJsonBody = await fetchCommerceTwinBody(magTwinUrl, 'magento2-render-info', undefined);
           if (magJsonBody.trim()) {
-            const magDoc = formatMagento2RenderInfoJson(magJsonBody, finalUrl, rawBodyStr);
+            const magDoc = formatMagento2RenderInfoJson(magJsonBody, page.finalUrl, page.rawBodyStr);
             if (magDoc && magDoc.markdown.trim()) {
               customShopifyDoc = magDoc;
               customCommerceId = 'shopware-magento';
@@ -2327,19 +1154,19 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     prelimHostLower &&
     effectiveRenderMode !== 'always' &&
     !needsDomForTwin
   ) {
     const platformComp = await resolveAndFetchPlatformCompanionTwin({
-      finalUrl,
-      rawHtml: rawBodyStr,
+      finalUrl: page.finalUrl,
+      rawHtml: page.rawBodyStr,
       allowPageKeyTwins,
       headers: readItemHeaders(),
       selfHost,
-      existingExtractorId: extracted?.extractorId,
+      existingExtractorId: page.extracted?.extractorId,
       fetchBoundedTwin,
     });
     if (platformComp) {
@@ -2352,11 +1179,11 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   // Schema.org JSON-LD (`FAQPage`, `QAPage`, `DiscussionForumPosting`, `ItemList`, `Article`, `Event`, `SoftwareApplication`, `Dataset`)
   let universalSchemaDoc: UniversalSchemaOrgResult | null =
-    !isAuthoritativeAdapter && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc
-      ? extractUniversalSchemaOrg(rawBodyStr, finalUrl, htmlFragToMd)
+    !isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody && !page.isPdfResponse && !customShopifyDoc
+      ? extractUniversalSchemaOrg(page.rawBodyStr, page.finalUrl, htmlFragToMd)
       : null;
-  if (detectOnlyJsonLdOnly && !universalSchemaDoc?.markdown && isHtmlBody && !isPdfResponse) {
-    universalSchemaDoc = extractDetectOnlyJsonLdDoc(rawBodyStr, finalUrl);
+  if (detectOnlyJsonLdOnly && !universalSchemaDoc?.markdown && page.isHtmlBody && !page.isPdfResponse) {
+    universalSchemaDoc = extractDetectOnlyJsonLdDoc(page.rawBodyStr, page.finalUrl);
   }
   if (detectOnlyJsonLdOnly && detectOnlyHit && !universalSchemaDoc?.markdown) {
     setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
@@ -2364,14 +1191,14 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
   }
   let rawSchemaOrgPiStrings =
-    checkPromptInjection && isHtmlBody && /ld(?:\+|&#x2b;|&#43;)json/i.test(rawBodyStr)
-      ? inspectRawSchemaOrgJsonLdLinear(rawBodyStr)
+    checkPromptInjection && page.isHtmlBody && /ld(?:\+|&#x2b;|&#43;)json/i.test(page.rawBodyStr)
+      ? inspectRawSchemaOrgJsonLdLinear(page.rawBodyStr)
       : '';
-  const initialExtractedWords = countTextWords(extracted?.markdown ?? '');
+  const initialExtractedWords = countTextWords(page.extracted?.markdown ?? '');
   const hydratedFromUniversalSchema = Boolean(
     universalSchemaDoc?.markdown &&
       (detectOnlyJsonLdOnly ||
-        (!extracted?.extractorId &&
+        (!page.extracted?.extractorId &&
           ((initialExtractedWords < 80 && countTextWords(universalSchemaDoc.markdown) >= Math.max(25, initialExtractedWords * 2)) ||
             (initialExtractedWords < 120 &&
               (universalSchemaDoc.schemaType === 'FAQPage' ||
@@ -2386,18 +1213,18 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   if (
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     !customShopifyDoc &&
-    !extracted?.extractorId &&
+    !page.extracted?.extractorId &&
     !hydratedFromUniversalSchema &&
     effectiveRenderMode !== 'always' &&
     !needsDomForTwin &&
     initialExtractedWords < 120
   ) {
     cmsTwinDoc = await tryFetchCmsAutoTwin({
-      rawHtml: rawBodyStr,
-      finalUrl,
+      rawHtml: page.rawBodyStr,
+      finalUrl: page.finalUrl,
       currentWordCount: initialExtractedWords,
       selfHost,
       htmlToMd: htmlFragToMd,
@@ -2429,19 +1256,19 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   let cpscRecallDoc: Awaited<ReturnType<typeof enrichCpscRecallFromSaferProducts>> = null;
   if (
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     !customShopifyDoc &&
     !cmsTwinDoc &&
     effectiveRenderMode !== 'always' &&
     !needsDomForTwin &&
-    (extracted?.extractorId === 'cpsc-recalls' ||
+    (page.extracted?.extractorId === 'cpsc-recalls' ||
       ((prelimHostLower === 'www.cpsc.gov' || prelimHostLower === 'cpsc.gov') && /^\/recalls\/\d{4}\//i.test(parsedUrl.pathname)))
   ) {
     cpscRecallDoc = await enrichCpscRecallFromSaferProducts({
-      finalUrl,
-      rawHtml: rawBodyStr,
-      extractedMarkdown: extracted?.markdown,
+      finalUrl: page.finalUrl,
+      rawHtml: page.rawBodyStr,
+      extractedMarkdown: page.extracted?.markdown,
       fetchBoundedTwin,
       htmlToMd: htmlFragToMd,
     });
@@ -2452,17 +1279,17 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   let ssrHydrated: HydratedFrameworkStateResult | null = null;
   // A site adapter that already emitted structured records (e.g. a commerce product from JSON-LD) is the
   // authoritative content: keyless SSR-hydration prose (site chrome, CSS, class strings) must not replace it.
-  const adapterEmittedRecords = Boolean(extracted?.extractorId && extracted.records && extracted.records.length > 0);
-  if (!isAuthoritativeAdapter && !detectOnlyJsonLdOnly && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
-    if (extracted?.inertiaHydrated && extracted.markdown.trim()) {
+  const adapterEmittedRecords = Boolean(page.extracted?.extractorId && page.extracted.records && page.extracted.records.length > 0);
+  if (!isAuthoritativeAdapter && !detectOnlyJsonLdOnly && !hasCustomContentScoping && page.isHtmlBody && !page.isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
+    if (page.extracted?.inertiaHydrated && page.extracted.markdown.trim()) {
       ssrHydrated = {
-        ...(extracted.title ? { title: extracted.title } : {}),
-        ...(extracted.description ? { description: extracted.description } : {}),
-        markdown: extracted.markdown,
+        ...(page.extracted.title ? { title: page.extracted.title } : {}),
+        ...(page.extracted.description ? { description: page.extracted.description } : {}),
+        markdown: page.extracted.markdown,
         framework: 'inertia',
       };
-    } else if (!adapterEmittedRecords && (initialExtractedWords < 80 || (!extracted?.records && initialExtractedWords < 120))) {
-      const candidateHydration = recoverSsrHydrationContent(rawBodyStr, finalUrl, htmlFragToMd);
+    } else if (!adapterEmittedRecords && (initialExtractedWords < 80 || (!page.extracted?.records && initialExtractedWords < 120))) {
+      const candidateHydration = recoverSsrHydrationContent(page.rawBodyStr, page.finalUrl, htmlFragToMd);
       if (
         candidateHydration &&
         ((initialExtractedWords < 80 && countTextWords(candidateHydration.markdown) > initialExtractedWords * 2) ||
@@ -2471,10 +1298,10 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         ssrHydrated = candidateHydration;
       } else if (
         initialExtractedWords < 50 &&
-        (rawBodyStr.includes('data-page="{&quot;component&quot;') || rawBodyStr.includes("data-page='{\"component\""))
+        (page.rawBodyStr.includes('data-page="{&quot;component&quot;') || page.rawBodyStr.includes("data-page='{\"component\""))
       ) {
-        const inertiaPage = extractInertiaPagePropsLinear(rawBodyStr);
-        const inertiaDoc = inertiaPage ? formatInertiaPagePropsToMarkdown(inertiaPage, finalUrl, htmlFragToMd) : null;
+        const inertiaPage = extractInertiaPagePropsLinear(page.rawBodyStr);
+        const inertiaDoc = inertiaPage ? formatInertiaPagePropsToMarkdown(inertiaPage, page.finalUrl, htmlFragToMd) : null;
         if (inertiaDoc && inertiaDoc.markdown.trim()) {
           ssrHydrated = {
             ...(inertiaDoc.title ? { title: inertiaDoc.title } : {}),
@@ -2489,12 +1316,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   let safeCanonicalUrl: string | undefined;
   let crossOriginCanonical = false;
-  if (extracted?.canonicalUrl) {
-    const canonVal = validatePublicHttpsTargetUrl(extracted.canonicalUrl);
+  if (page.extracted?.canonicalUrl) {
+    const canonVal = validatePublicHttpsTargetUrl(page.extracted.canonicalUrl);
     if (canonVal.ok) {
       safeCanonicalUrl = canonVal.url.toString();
       try {
-        const finalHostLower = new URL(finalUrl).hostname.toLowerCase();
+        const finalHostLower = new URL(page.finalUrl).hostname.toLowerCase();
         const finalHostNorm = finalHostLower.replace(/^www\./, '');
         const canonHostNorm = canonVal.url.hostname.toLowerCase().replace(/^www\./, '');
         if (canonHostNorm && finalHostNorm && canonHostNorm !== finalHostNorm) {
@@ -2504,7 +1331,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
           // via HTTP 200 + `<link rel="canonical" href="https://<lang>.wikipedia.org/wiki/HTTP/2">`.
           const canonWiki = parseWikipediaArticleUrl(safeCanonicalUrl);
           if (canonWiki && canonWiki.host === finalHostLower) {
-            finalUrl = canonWiki.canonicalUrl;
+            page.finalUrl = canonWiki.canonicalUrl;
           }
         }
       } catch {
@@ -2517,33 +1344,33 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   // when present (e.g. when Workday CXS `/wday/cxs/.../job/...` returned 403 on a locale/slug variant), avoiding a headless browser.
   let hydratedFromJobPostingJsonLd = false;
   const shouldInspectJobPostingJsonLd =
-    isHtmlBody &&
+    page.isHtmlBody &&
     (checkPromptInjection ||
-      (!isAuthoritativeAdapter && !hasCustomContentScoping && !customShopifyDoc && !ssrHydrated && countTextWords(extracted?.markdown ?? '') < 50)) &&
-    /JobPosting/i.test(rawBodyStr);
+      (!isAuthoritativeAdapter && !hasCustomContentScoping && !customShopifyDoc && !ssrHydrated && countTextWords(page.extracted?.markdown ?? '') < 50)) &&
+    /JobPosting/i.test(page.rawBodyStr);
   const rawJobLdInspection = shouldInspectJobPostingJsonLd
-    ? inspectRawJobPostingJsonLdLinear(rawBodyStr)
+    ? inspectRawJobPostingJsonLdLinear(page.rawBodyStr)
     : { descriptionHtml: '', rawDecodedStringsForPiCheck: '' };
   let rawJsonLdStringsForPiCheck = checkPromptInjection ? rawJobLdInspection.rawDecodedStringsForPiCheck : '';
   if (
     !isAuthoritativeAdapter &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
+    page.isHtmlBody &&
     !customShopifyDoc &&
     !ssrHydrated &&
-    countTextWords(extracted?.markdown ?? '') < 50 &&
-    /JobPosting/i.test(rawBodyStr)
+    countTextWords(page.extracted?.markdown ?? '') < 50 &&
+    /JobPosting/i.test(page.rawBodyStr)
   ) {
-    const preJp = extractJobPostingJsonLd(rawBodyStr, finalUrl, extracted?.markdown ?? '');
+    const preJp = extractJobPostingJsonLd(page.rawBodyStr, page.finalUrl, page.extracted?.markdown ?? '');
     if (preJp?.title) {
       const ldDescHtml = rawJobLdInspection.descriptionHtml;
-      const ldBodyMd = ldDescHtml ? htmlFragToMd(ldDescHtml, finalUrl).markdown.trim() : '';
-      if (extracted && countTextWords(ldBodyMd) >= 20) {
+      const ldBodyMd = ldDescHtml ? htmlFragToMd(ldDescHtml, page.finalUrl).markdown.trim() : '';
+      if (page.extracted && countTextWords(ldBodyMd) >= 20) {
         const headerMd = formatJobPostingHeaderMarkdown(preJp);
         const fullLdMd = [`# ${preJp.title}`, ...(headerMd ? [headerMd] : []), ldBodyMd].filter(Boolean).join('\n\n');
-        extracted = {
-          ...extracted,
-          title: extracted.title || preJp.title,
+        page.extracted = {
+          ...page.extracted,
+          title: page.extracted.title || preJp.title,
           markdown: fullLdMd,
           text: fullLdMd,
         };
@@ -2558,17 +1385,17 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   const isDeadWorkdayJobShell =
     atsSpec?.id === 'workday-job' &&
     !hydratedFromJobPostingJsonLd &&
-    countTextWords(extracted?.markdown ?? '') < 20 &&
-    !/JobPosting/i.test(rawBodyStr);
+    countTextWords(page.extracted?.markdown ?? '') < 20 &&
+    !/JobPosting/i.test(page.rawBodyStr);
   const hasThinExternalIframe =
-    !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
+    !isAuthoritativeAdapter && page.isHtmlBody && !customShopifyDoc && countTextWords(page.extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(page.rawBodyStr).found;
   // A challenge page never reaches this point (the WAF gate above answers it), but content-state knows more transient pages
   // (maintenance, "try again later"); a browser cannot help with those or with a closed posting.
   if (
     !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     registryTwin?.id !== 'walmart' &&
-    isHtmlBody &&
+    page.isHtmlBody &&
     !customShopifyDoc &&
     !cmsTwinDoc &&
     !cpscRecallDoc &&
@@ -2576,19 +1403,19 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !ssrHydrated &&
     !hydratedFromJobPostingJsonLd &&
     !ytWatchStaticMeta &&
-    !extracted?.extractorId &&
+    !page.extracted?.extractorId &&
     !isDeadWorkdayJobShell &&
     effectiveRenderMode === 'auto' &&
-    item.rendered !== true &&
-    (isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') || hasThinExternalIframe) &&
+    page.item.rendered !== true &&
+    (isThinScriptedPage(page.rawBodyStr, page.extracted?.markdown ?? '') || hasThinExternalIframe) &&
     !['closed_posting', 'temporarily_unavailable'].includes(
       classifyContentState({
-        status: typeof item.status === 'number' ? item.status : 200,
+        status: typeof page.item.status === 'number' ? page.item.status : 200,
         url: normalizedUrl,
-        finalUrl,
-        title: extracted?.title,
-        markdown: extracted?.markdown ?? '',
-        rawHtml: rawBodyStr,
+        finalUrl: page.finalUrl,
+        title: page.extracted?.title,
+        markdown: page.extracted?.markdown ?? '',
+        rawHtml: page.rawBodyStr,
         rendered: false,
         nowMs: now,
       }).state,
@@ -2609,7 +1436,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
           requests: [
             {
               id: 'auto-render-1',
-              url: finalUrl,
+              url: page.finalUrl,
               kind: 'render',
               renderMode: 'always',
               ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
@@ -2640,7 +1467,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         const autoItem = autoParsed.results?.[0];
         const autoHtml = typeof autoItem?.body === 'string' && autoItem.bodyEncoding !== 'base64' ? autoItem.body : '';
         if (autoItem?.outcome === 'ok' && autoHtml) {
-          const autoFinalUrl = resolveValidatedFinalUrl(autoItem.finalUrl, finalUrl, selfHost);
+          const autoFinalUrl = resolveValidatedFinalUrl(autoItem.finalUrl, page.finalUrl, selfHost);
           const autoExtracted = extractHtmlDocument(autoHtml, {
             baseUrl: autoFinalUrl,
             onlyMainContent,
@@ -2650,16 +1477,16 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
             ...(excludeTags.length > 0 ? { excludeTags } : {}),
           });
           const hasAutoCapturedJson = Array.isArray(autoItem.capturedJson) && autoItem.capturedJson.length > 0;
-          if (countTextWords(autoExtracted.markdown) > countTextWords(extracted?.markdown ?? '') || hasAutoCapturedJson) {
-            fetchResUsed = autoBrowserRes;
-            item = sanitizeNodeSuppliedUrls({ ...autoItem, contentType: 'text/html; charset=utf-8' }, autoFinalUrl);
-            recordItemBypassOnSpan(item);
-            postFetchNow = autoBrowserFetchNow;
-            rawBodyStr = autoHtml;
-            finalUrl = autoFinalUrl;
-            isHtmlBody = true;
-            extracted = autoExtracted;
-            renderedViaOut = 'browser-auto';
+          if (countTextWords(autoExtracted.markdown) > countTextWords(page.extracted?.markdown ?? '') || hasAutoCapturedJson) {
+            page.fetchResUsed = autoBrowserRes;
+            page.item = sanitizeNodeSuppliedUrls({ ...autoItem, contentType: 'text/html; charset=utf-8' }, autoFinalUrl);
+            recordItemBypassOnSpan(request, page.item);
+            page.postFetchNow = autoBrowserFetchNow;
+            page.rawBodyStr = autoHtml;
+            page.finalUrl = autoFinalUrl;
+            page.isHtmlBody = true;
+            page.extracted = autoExtracted;
+            page.renderedViaOut = 'browser-auto';
             if (!hasCustomContentScoping && !universalSchemaDoc && /ld(?:\+|&#x2b;|&#43;)json/i.test(autoHtml)) {
               universalSchemaDoc = extractUniversalSchemaOrg(autoHtml, autoFinalUrl, htmlFragToMd);
             }
@@ -2691,15 +1518,15 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   // Distill same-origin `200 OK` `application/json` XHR/Fetch payloads captured during browser rendering.
   const cdpJsonDistilled =
-    !hasCustomContentScoping && Array.isArray(item.capturedJson) && item.capturedJson.length > 0
-      ? distillCapturedJsonResponses(item.capturedJson, finalUrl)
+    !hasCustomContentScoping && Array.isArray(page.item.capturedJson) && page.item.capturedJson.length > 0
+      ? distillCapturedJsonResponses(page.item.capturedJson, page.finalUrl)
       : null;
 
   let alternateMarkdownUrl: string | undefined;
   let alternateMarkdownBody: string | undefined;
   const itemLlmsMeta =
-    item.llms && typeof item.llms === 'object'
-      ? (item.llms as { usedCompanionMd?: unknown; companionMdUrl?: unknown })
+    page.item.llms && typeof page.item.llms === 'object'
+      ? (page.item.llms as { usedCompanionMd?: unknown; companionMdUrl?: unknown })
       : undefined;
   const goCompanionMd =
     discoverLlmsTxt &&
@@ -2707,20 +1534,20 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !hasCustomContentScoping &&
     renderMode !== 'always' &&
     itemLlmsMeta?.usedCompanionMd === true &&
-    typeof item.markdown === 'string' &&
-    item.markdown.trim().length >= 32 &&
-    !/^\s*<!doctype\s+html|^\s*<html/i.test(item.markdown)
-      ? item.markdown.trim()
+    typeof page.item.markdown === 'string' &&
+    page.item.markdown.trim().length >= 32 &&
+    !/^\s*<!doctype\s+html|^\s*<html/i.test(page.item.markdown)
+      ? page.item.markdown.trim()
       : undefined;
 
   const ghBlobTarget =
-    isHtmlBody && !goCompanionMd && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always' ? parseGitHubBlobRawTarget(finalUrl) : null;
+    page.isHtmlBody && !goCompanionMd && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always' ? parseGitHubBlobRawTarget(page.finalUrl) : null;
   if (goCompanionMd) {
     alternateMarkdownBody = redactPii ? redactPiiText(goCompanionMd) : goCompanionMd;
     if (typeof itemLlmsMeta?.companionMdUrl === 'string' && itemLlmsMeta.companionMdUrl) {
       alternateMarkdownUrl = itemLlmsMeta.companionMdUrl;
-    } else if (extracted?.markdownAlternateUrl) {
-      alternateMarkdownUrl = extracted.markdownAlternateUrl;
+    } else if (page.extracted?.markdownAlternateUrl) {
+      alternateMarkdownUrl = page.extracted.markdownAlternateUrl;
     }
   } else if (ghBlobTarget) {
     try {
@@ -2762,10 +1589,10 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     } catch {
       // Fall back to HTML extraction if raw.githubusercontent.com fetch fails.
     }
-  } else if (isHtmlBody && discoverLlmsTxt && extracted?.markdownAlternateUrl && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always') {
+  } else if (page.isHtmlBody && discoverLlmsTxt && page.extracted?.markdownAlternateUrl && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always') {
     try {
-      const altUrl = new URL(extracted.markdownAlternateUrl);
-      const baseHost = new URL(finalUrl).hostname.toLowerCase();
+      const altUrl = new URL(page.extracted.markdownAlternateUrl);
+      const baseHost = new URL(page.finalUrl).hostname.toLowerCase();
       if (altUrl.protocol === 'https:' && altUrl.hostname.toLowerCase() === baseHost) {
         const altRes = await executeHubFetch(
           target,
@@ -2802,24 +1629,24 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   const vcardFormatted =
     !isOriginMarkdown &&
-    !isHtmlBody &&
-    !isPdfResponse &&
+    !page.isHtmlBody &&
+    !page.isPdfResponse &&
     !alternateMarkdownBody &&
-    ((typeof item.contentType === 'string' && item.contentType.toLowerCase().includes('vcard')) ||
-      /^BEGIN:VCARD\b/im.test(rawBodyStr.trim()))
-      ? formatVcardToMarkdown(rawBodyStr)
+    ((typeof page.item.contentType === 'string' && page.item.contentType.toLowerCase().includes('vcard')) ||
+      /^BEGIN:VCARD\b/im.test(page.rawBodyStr.trim()))
+      ? formatVcardToMarkdown(page.rawBodyStr)
       : null;
   const icsFormatted =
-    !isOriginMarkdown && !isHtmlBody && !isPdfResponse && !alternateMarkdownBody && !vcardFormatted
-      ? formatIcalendarToMarkdown(rawBodyStr)
+    !isOriginMarkdown && !page.isHtmlBody && !page.isPdfResponse && !alternateMarkdownBody && !vcardFormatted
+      ? formatIcalendarToMarkdown(page.rawBodyStr)
       : null;
   const feedFormatted =
-    !isOriginMarkdown && !isHtmlBody && !isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted
-      ? formatFeedXmlToMarkdown(rawBodyStr, finalUrl)
+    !isOriginMarkdown && !page.isHtmlBody && !page.isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted
+      ? formatFeedXmlToMarkdown(page.rawBodyStr, page.finalUrl)
       : null;
   const jsonFormatted =
-    !isOriginMarkdown && !isHtmlBody && !isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted && !feedFormatted
-      ? tryParseJsonPayloadForScrape(rawBodyStr, item.contentType, finalUrl)
+    !isOriginMarkdown && !page.isHtmlBody && !page.isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted && !feedFormatted
+      ? tryParseJsonPayloadForScrape(page.rawBodyStr, page.item.contentType, page.finalUrl)
       : null;
   const isNotebookOrOpenApiJson = Boolean(
     jsonFormatted?.structuredKind ||
@@ -2832,41 +1659,41 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   );
   const jsonRecordsFormatted =
     !isOriginMarkdown &&
-    !isHtmlBody &&
-    !isPdfResponse &&
+    !page.isHtmlBody &&
+    !page.isPdfResponse &&
     !alternateMarkdownBody &&
     !vcardFormatted &&
     !icsFormatted &&
     !feedFormatted &&
     !isNotebookOrOpenApiJson
       ? chunkJsonRecords({
-          rawBody: rawBodyStr,
-          contentType: item.contentType,
-          url: finalUrl,
+          rawBody: page.rawBodyStr,
+          contentType: page.item.contentType,
+          url: page.finalUrl,
           ...(jsonFilterStr ? { jsonFilter: jsonFilterStr } : {}),
           htmlToMd: htmlFragToMd,
         })
       : null;
   const csvFormatted =
-    !isOriginMarkdown && !isHtmlBody && !isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted && !feedFormatted && !jsonFormatted
-      ? formatDelimitedTableToMarkdown(rawBodyStr, item.contentType, finalUrl)
+    !isOriginMarkdown && !page.isHtmlBody && !page.isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted && !feedFormatted && !jsonFormatted
+      ? formatDelimitedTableToMarkdown(page.rawBodyStr, page.item.contentType, page.finalUrl)
       : null;
   const patchFormatted =
     !isOriginMarkdown &&
-    !isHtmlBody &&
-    !isPdfResponse &&
+    !page.isHtmlBody &&
+    !page.isPdfResponse &&
     !alternateMarkdownBody &&
     !vcardFormatted &&
     !icsFormatted &&
     !feedFormatted &&
     !jsonFormatted &&
     !csvFormatted
-      ? formatGitPatchToMarkdown(rawBodyStr, item.contentType, finalUrl)
+      ? formatGitPatchToMarkdown(page.rawBodyStr, page.item.contentType, page.finalUrl)
       : null;
   const sourceCodeFormatted =
     !isOriginMarkdown &&
-    !isHtmlBody &&
-    !isPdfResponse &&
+    !page.isHtmlBody &&
+    !page.isPdfResponse &&
     !alternateMarkdownBody &&
     !vcardFormatted &&
     !icsFormatted &&
@@ -2874,7 +1701,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !jsonFormatted &&
     !csvFormatted &&
     !patchFormatted
-      ? formatSourceCodeUrlToMarkdown(rawBodyStr, item.contentType, finalUrl)
+      ? formatSourceCodeUrlToMarkdown(page.rawBodyStr, page.item.contentType, page.finalUrl)
       : null;
 
   const structuredTextFormatted =
@@ -2897,8 +1724,8 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   // Surface the key facts (pay, workplace, location) of a schema.org `JobPosting` at the top.
   const htmlJobPosting: StructuredJobPosting | null =
-    !isAuthoritativeAdapter && !hasCustomContentScoping && isHtmlBody
-      ? extractJobPostingJsonLd(rawBodyStr, finalUrl, extracted?.markdown ?? '')
+    !isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody
+      ? extractJobPostingJsonLd(page.rawBodyStr, page.finalUrl, page.extracted?.markdown ?? '')
       : null;
 
   let markdown = isOriginMarkdown
@@ -2910,25 +1737,25 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       ssrHydrated?.markdown ||
       (hydratedFromUniversalSchema ? universalSchemaDoc?.markdown : undefined) ||
       structuredTextFormatted?.markdown ||
-      (isHtmlBody ? extracted?.markdown : undefined) ||
+      (page.isHtmlBody ? page.extracted?.markdown : undefined) ||
       // Node-supplied Markdown for an HTML body comes from a legacy extractor that can leak script text and hidden
       // (display:none) content; when the hub's own HTML extraction is empty, never fall back to it for HTML bodies.
-      (!isHtmlBody && typeof item.markdown === 'string' && item.markdown) ||
-      extracted?.markdown ||
-      (isHtmlBody ? '' : rawBodyStr);
+      (!page.isHtmlBody && typeof page.item.markdown === 'string' && page.item.markdown) ||
+      page.extracted?.markdown ||
+      (page.isHtmlBody ? '' : page.rawBodyStr);
   // A browser-rendered DOM whose content lives entirely in header/aside/footer (small app shells) yields no main
   // content. Rather than return nothing, re-extract that rendered DOM with the hub's own extractor without main-content
   // stripping (scripts and hidden subtrees are still removed). Static HTML keeps the meta-description fallback, since
   // its non-main content is usually just navigation.
   if (
-    isHtmlBody &&
+    page.isHtmlBody &&
     !markdown.trim() &&
-    (item.rendered === true || renderedViaOut !== undefined) &&
+    (page.item.rendered === true || page.renderedViaOut !== undefined) &&
     onlyMainContent &&
     includeTags.length === 0 &&
     excludeTags.length === 0
   ) {
-    const fullPage = extractHtmlDocument(rawBodyStr, { baseUrl: finalUrl, onlyMainContent: false, stripHiddenSubtrees: true, redactPii, includeImages });
+    const fullPage = extractHtmlDocument(page.rawBodyStr, { baseUrl: page.finalUrl, onlyMainContent: false, stripHiddenSubtrees: true, redactPii, includeImages });
     if (fullPage.markdown.trim()) markdown = fullPage.markdown;
   }
   if (cdpJsonDistilled?.markdown && countTextWords(markdown) < 80 && !alternateMarkdownBody && !customShopifyDoc) {
@@ -2937,13 +1764,13 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     universalSchemaDoc?.headerMarkdown &&
     !hydratedFromUniversalSchema &&
     !htmlJobPosting &&
-    isHtmlBody &&
+    page.isHtmlBody &&
     !alternateMarkdownBody &&
     !customShopifyDoc &&
     !cmsTwinDoc &&
     // A Go `schema-*` adapter already rendered these JSON-LD fields as its own card; prepending the universal header
     // again would duplicate Category / Operating System bullets.
-    !extracted?.extractorId?.startsWith('schema-') &&
+    !page.extracted?.extractorId?.startsWith('schema-') &&
     // Page text that the core added below a short adapter card does not make the card itself any longer.
     countTextWords(markdown.split('\n\n## Page Text\n', 1)[0]!) < 60
   ) {
@@ -2955,7 +1782,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
           .filter(Boolean)
           .join('\n\n');
   }
-  if (htmlJobPosting && isHtmlBody && !alternateMarkdownBody && !customShopifyDoc) {
+  if (htmlJobPosting && page.isHtmlBody && !alternateMarkdownBody && !customShopifyDoc) {
     const jpHeader = formatJobPostingHeaderMarkdown(htmlJobPosting, markdown);
     if (jpHeader && !/\*\*Compensation\*\*:/.test(markdown.slice(0, 400))) {
       const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
@@ -2972,18 +1799,18 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       cpscRecallDoc?.doc.markdown ||
       ssrHydrated?.markdown ||
       (hydratedFromUniversalSchema ? universalSchemaDoc?.markdown : undefined) ||
-      (cdpJsonDistilled?.markdown && countTextWords(extracted?.text ?? '') < 80 ? markdown : undefined) ||
+      (cdpJsonDistilled?.markdown && countTextWords(page.extracted?.text ?? '') < 80 ? markdown : undefined) ||
       feedFormatted?.markdown ||
       vcardFormatted?.markdown ||
       icsFormatted?.markdown ||
       jsonRecordsFormatted?.markdown ||
-      (jsonFormatted || csvFormatted || patchFormatted || sourceCodeFormatted ? rawBodyStr : undefined) ||
-      (isHtmlBody ? extracted?.text : undefined) ||
-      (typeof item.text === 'string' && item.text) ||
-      extracted?.text ||
+      (jsonFormatted || csvFormatted || patchFormatted || sourceCodeFormatted ? page.rawBodyStr : undefined) ||
+      (page.isHtmlBody ? page.extracted?.text : undefined) ||
+      (typeof page.item.text === 'string' && page.item.text) ||
+      page.extracted?.text ||
       '';
-  let viaOut = fetchResUsed.via;
-  let pdfEngineOut = typeof item.pdfEngine === 'string' ? item.pdfEngine : undefined;
+  let viaOut = page.fetchResUsed.via;
+  let pdfEngineOut = typeof page.item.pdfEngine === 'string' ? page.item.pdfEngine : undefined;
   let ocrReportOut: PdfOcrContainerReply['ocr'] | undefined;
   let contentSourceOut: 'origin-markdown' | 'meta-description' | 'ssr-hydration' | undefined = isOriginMarkdown
     ? 'origin-markdown'
@@ -2992,9 +1819,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       : undefined;
 
   // Automatic PDF OCR fallback when Poppler `pdftotext` returns empty / scanned-image output (<100 non-whitespace chars).
-  if (ocrMode === 'auto' && hasPdfOcr && isPdfResponse && markdown.replace(/\s+/g, '').length < 100) {
+  if (ocrMode === 'auto' && hasPdfOcr && page.isPdfResponse && markdown.replace(/\s+/g, '').length < 100) {
     const autoOcr = await runPdfOcrFallback({
-      url: finalUrl,
+      url: page.finalUrl,
       ocrParam: 'auto',
       maxOcrPages: maxPagesCap,
       redactPii,
@@ -3031,10 +1858,10 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     textOutBudgetCut = textRedacted.cut;
   }
   let fullShaped = finalizeScrapedMarkdown(markdown, {
-    isPdf: isPdfResponse,
+    isPdf: page.isPdfResponse,
     includeImages,
     maxChars: undefined,
-    baseUrl: finalUrl,
+    baseUrl: page.finalUrl,
     preserveOriginMarkdown: isOriginMarkdown,
   });
   if (isOriginMarkdown && fullShaped.frontmatterTitle && fullShaped.markdown && !/^#[ \t]+\S/m.test(fullShaped.markdown)) {
@@ -3059,22 +1886,22 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       sourceChars: fullShaped.sourceChars ?? preSanitizeMarkdownChars,
     };
   }
-  const mdAssets = !isHtmlBody && !isPdfResponse ? extractMarkdownLinksAndImages(rawCleanMarkdown, finalUrl, includeImages) : undefined;
+  const mdAssets = !page.isHtmlBody && !page.isPdfResponse ? extractMarkdownLinksAndImages(rawCleanMarkdown, page.finalUrl, includeImages) : undefined;
 
   // When extracted HTML Markdown has < 50 words and `<meta name="description">` / `og:description`
   // holds substantive text (>= 40 words and > 2x the extracted body), rescue `metadata.description` with `contentSource: "meta-description"`.
-  const prelimDescription = extracted?.description || (typeof item.description === 'string' && item.description ? decodeHtmlEntities(item.description) : undefined);
-  const prelimTitle = extracted?.title || (typeof item.title === 'string' && item.title ? decodeHtmlEntities(item.title) : undefined);
+  const prelimDescription = page.extracted?.description || (typeof page.item.description === 'string' && page.item.description ? decodeHtmlEntities(page.item.description) : undefined);
+  const prelimTitle = page.extracted?.title || (typeof page.item.title === 'string' && page.item.title ? decodeHtmlEntities(page.item.title) : undefined);
   const bodyWordsBeforeRescue = countTextWords(rawCleanMarkdown);
   const metaDescWords = prelimDescription ? countTextWords(prelimDescription) : 0;
   if (
     !isAuthoritativeAdapter &&
     !hasCustomContentScoping &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     !customShopifyDoc &&
     !ssrHydrated &&
-    !extracted?.unhydratedCsrShell &&
+    !page.extracted?.unhydratedCsrShell &&
     bodyWordsBeforeRescue < 50 &&
     prelimDescription &&
     metaDescWords >= 18 &&
@@ -3087,7 +1914,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       isPdf: false,
       includeImages,
       maxChars: undefined,
-      baseUrl: finalUrl,
+      baseUrl: page.finalUrl,
     });
     rawCleanMarkdown = fullShaped.markdown;
     textOut = cleanDesc;
@@ -3097,44 +1924,44 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   // External SPA renderer (Crawl4AI / Firecrawl) when a `200 OK` `<script>` or external-iframe SPA shell remained thin (`< 50` words)
   // even after SSR hydration + local browser attempt, provided there is no WAF challenge, login wall, soft-404, or closed posting.
   const isThinIframeShellAfterLocal =
-    !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
+    !isAuthoritativeAdapter && page.isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(page.rawBodyStr).found;
   if (
     !isAuthoritativeAdapter &&
     registryTwin?.id !== 'walmart' &&
-    isHtmlBody &&
-    !isPdfResponse &&
+    page.isHtmlBody &&
+    !page.isPdfResponse &&
     !customShopifyDoc &&
     !ssrHydrated &&
     !ytWatchStaticMeta &&
-    extracted?.extractorId !== 'nfpa' &&
+    page.extracted?.extractorId !== 'nfpa' &&
     effectiveRenderMode !== 'off' &&
     countTextWords(rawCleanMarkdown) < 50 &&
-    (isThinScriptedPage(rawBodyStr, rawCleanMarkdown) || isThinIframeShellAfterLocal)
+    (isThinScriptedPage(page.rawBodyStr, rawCleanMarkdown) || isThinIframeShellAfterLocal)
   ) {
     const preState = classifyContentState({
-      status: typeof item.status === 'number' ? item.status : 200,
+      status: typeof page.item.status === 'number' ? page.item.status : 200,
       title: prelimTitle,
       markdown: rawCleanMarkdown,
-      rawHtml: rawBodyStr,
-      rendered: Boolean(item.rendered === true || renderedViaOut !== undefined),
+      rawHtml: page.rawBodyStr,
+      rendered: Boolean(page.item.rendered === true || page.renderedViaOut !== undefined),
       nowMs: now,
     });
     const strictRobotsBlocksSpa3 =
       hostAdapterPolicy.strictRobots === true &&
-      (spaFallbackMode === 'auto' || item.status === 403 || Boolean(okWafMatch));
+      (spaFallbackMode === 'auto' || page.item.status === 403 || Boolean(okWafMatch));
     if (
       !strictRobotsBlocksSpa3 &&
       isEligibleForExternalSpaFallback({
         mode: spaFallbackMode,
         outcome: 'ok',
-        status: item.status ?? 200,
+        status: page.item.status ?? 200,
         waf: okWafMatch,
         contentState: preState.state === 'empty_shell' ? 'active' : preState.state,
         isThinSpa200: true,
       })
     ) {
       const spaOut = await tryExternalSpaFallback({
-        url: finalUrl,
+        url: page.finalUrl,
         env,
         mode: spaFallbackMode,
         robotsAlreadyVerified: true,
@@ -3146,7 +1973,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       if (spaOut && countTextWords(spaOut.markdown) > countTextWords(rawCleanMarkdown)) {
-        const safeSpaFinalUrl = resolveValidatedFinalUrl(spaOut.finalUrl, finalUrl, selfHost);
+        const safeSpaFinalUrl = resolveValidatedFinalUrl(spaOut.finalUrl, page.finalUrl, selfHost);
         const cleanSpaMd = redactPii ? redactPiiText(spaOut.markdown) : spaOut.markdown;
         fullShaped = finalizeScrapedMarkdown(cleanSpaMd, {
           isPdf: false,
@@ -3156,9 +1983,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         });
         rawCleanMarkdown = fullShaped.markdown;
         textOut = rawCleanMarkdown;
-        finalUrl = safeSpaFinalUrl;
+        page.finalUrl = safeSpaFinalUrl;
         viaOut = spaOut.via;
-        renderedViaOut = spaOut.provider;
+        page.renderedViaOut = spaOut.provider;
         contentSourceOut = undefined;
       }
     }
@@ -3182,7 +2009,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       : applyQueryFocus(focusQuery, rawCleanMarkdown);
   const earlyRecordsForBudget =
     customShopifyDoc?.records ??
-    extracted?.records ??
+    page.extracted?.records ??
     (cmsTwinDoc?.records && cmsTwinDoc.records.length > 0 ? cmsTwinDoc.records : undefined) ??
     (ssrHydrated?.records && ssrHydrated.records.length > 0 ? ssrHydrated.records : undefined) ??
     (cdpJsonDistilled?.records && cdpJsonDistilled.records.length > 0 ? cdpJsonDistilled.records : undefined) ??
@@ -3200,7 +2027,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         isPdf: false,
         includeImages,
         maxChars: effectiveOutMaxChars,
-        baseUrl: finalUrl,
+        baseUrl: page.finalUrl,
         preserveOriginMarkdown: isOriginMarkdown,
       })
     : effectiveOutMaxChars !== undefined
@@ -3231,7 +2058,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     ? markdown
     : sanitizeScrapedTextOut(isOriginMarkdown || hydratedFromJobPostingJsonLd ? markdown : textOut);
 
-  let llmsPayload: unknown = item.llms;
+  let llmsPayload: unknown = page.item.llms;
   if (llmsPayload && typeof llmsPayload === 'object') {
     const rawLlmsObj = llmsPayload as Record<string, unknown>;
     if (rawLlmsObj.found === false) {
@@ -3239,7 +2066,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     } else {
       const allowedLlmsOrigins = new Set<string>([parsedUrl.origin.toLowerCase()]);
       try {
-        const fu = new URL(finalUrl);
+        const fu = new URL(page.finalUrl);
         if (fu.protocol === 'https:' && (!fu.port || fu.port === '443')) {
           allowedLlmsOrigins.add(fu.origin.toLowerCase());
         }
@@ -3304,54 +2131,54 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     }
   }
 
-  const baseHtmlLinks = extracted?.links ?? (Array.isArray(item.links) ? item.links : []);
+  const baseHtmlLinks = page.extracted?.links ?? (Array.isArray(page.item.links) ? page.item.links : []);
   const cmsOrHydratedLinks =
-    isHtmlBody && (cmsTwinDoc || cpscRecallDoc || ssrHydrated || hydratedFromUniversalSchema) && stringFormats.has('links')
-      ? [...extractMarkdownLinksAndImages(rawCleanMarkdown, finalUrl, false).links, ...(cpscRecallDoc?.doc.links ?? [])]
+    page.isHtmlBody && (cmsTwinDoc || cpscRecallDoc || ssrHydrated || hydratedFromUniversalSchema) && stringFormats.has('links')
+      ? [...extractMarkdownLinksAndImages(rawCleanMarkdown, page.finalUrl, false).links, ...(cpscRecallDoc?.doc.links ?? [])]
       : [];
-  const resolvedLinks = isHtmlBody
+  const resolvedLinks = page.isHtmlBody
     ? cmsOrHydratedLinks.length > 0
       ? [...new Set([...(baseHtmlLinks as string[]), ...cmsOrHydratedLinks])]
       : baseHtmlLinks
     : feedFormatted && feedFormatted.links.length > 0
       ? feedFormatted.links
-      : Array.isArray(item.links) && item.links.length > 0
-        ? item.links
-        : (mdAssets?.links ?? extracted?.links ?? []);
+      : Array.isArray(page.item.links) && page.item.links.length > 0
+        ? page.item.links
+        : (mdAssets?.links ?? page.extracted?.links ?? []);
   const resolvedImages = !includeImages
     ? []
-    : isHtmlBody
-      ? (extracted?.images ?? [])
-      : Array.isArray(item.images) && item.images.length > 0
-        ? (item.images as ScrapedImage[]).filter((img) => !isTinyOrAvatarImageUrl(img.url ?? '', img.alt ?? ''))
-        : (mdAssets?.images ?? extracted?.images ?? []);
+    : page.isHtmlBody
+      ? (page.extracted?.images ?? [])
+      : Array.isArray(page.item.images) && page.item.images.length > 0
+        ? (page.item.images as ScrapedImage[]).filter((img) => !isTinyOrAvatarImageUrl(img.url ?? '', img.alt ?? ''))
+        : (mdAssets?.images ?? page.extracted?.images ?? []);
 
   const rawResolvedTitle =
     customShopifyDoc?.title ||
     cmsTwinDoc?.title ||
     cpscRecallDoc?.doc.title ||
     ssrHydrated?.title ||
-    extracted?.title ||
+    page.extracted?.title ||
     universalSchemaDoc?.title ||
     structuredTextFormatted?.title ||
     fullShaped.frontmatterTitle ||
     mdAssets?.title ||
-    (typeof item.title === 'string' && item.title ? decodeHtmlEntities(item.title) : undefined) ||
+    (typeof page.item.title === 'string' && page.item.title ? decodeHtmlEntities(page.item.title) : undefined) ||
     (typeof (llmsPayload as { matchedEntry?: { title?: string } } | undefined)?.matchedEntry?.title === 'string'
       ? decodeHtmlEntities((llmsPayload as { matchedEntry: { title: string } }).matchedEntry.title)
       : undefined) ||
-    (isPdfResponse ? extractPdfTitle(rawCleanMarkdown, finalUrl) : undefined);
+    (page.isPdfResponse ? extractPdfTitle(rawCleanMarkdown, page.finalUrl) : undefined);
   const rawResolvedDescription =
     customShopifyDoc?.description ||
     cmsTwinDoc?.description ||
     cpscRecallDoc?.doc.description ||
     ssrHydrated?.description ||
-    extracted?.description ||
+    page.extracted?.description ||
     universalSchemaDoc?.description ||
     (structuredTextFormatted as { description?: string } | null)?.description ||
     fullShaped.frontmatterDescription ||
     mdAssets?.description ||
-    (typeof item.description === 'string' && item.description ? decodeHtmlEntities(item.description) : undefined);
+    (typeof page.item.description === 'string' && page.item.description ? decodeHtmlEntities(page.item.description) : undefined);
   const resolvedTitle = sanitizeScrapedMetadataField(
     rawResolvedTitle ? (redactPii ? redactPiiText(rawResolvedTitle) : rawResolvedTitle) : undefined,
     512,
@@ -3365,24 +2192,24 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     2_000,
   );
 
-  const itemStatusForState = typeof item.status === 'number' ? item.status : 200;
+  const itemStatusForState = typeof page.item.status === 'number' ? page.item.status : 200;
   const rawBodyForContentState = selectRawBodyForContentState({
-    rawBodyStr,
-    contentType: item.contentType,
+    rawBodyStr: page.rawBodyStr,
+    contentType: page.item.contentType,
     status: itemStatusForState,
-    isHtml: isHtmlBody,
-    isPdf: isPdfResponse,
+    isHtml: page.isHtmlBody,
+    isPdf: page.isPdfResponse,
     isOriginMarkdown,
     isAuthoritativeAdapter,
   });
   const contentStateCheck: { state: ContentState; reason?: string } = classifyContentState({
     status: itemStatusForState,
     url: normalizedUrl,
-    finalUrl,
+    finalUrl: page.finalUrl,
     title: resolvedTitle,
     markdown: rawCleanMarkdown,
     ...(rawBodyForContentState !== undefined ? { rawHtml: rawBodyForContentState } : {}),
-    rendered: Boolean(item.rendered === true || renderedViaOut !== undefined),
+    rendered: Boolean(page.item.rendered === true || page.renderedViaOut !== undefined),
     ...(htmlJobPosting?.validThrough ? { validThrough: htmlJobPosting.validThrough } : {}),
     nowMs: now,
   });
@@ -3400,7 +2227,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   // Same precedence as the response's `records` output below: custom-domain Shopify / adapter records first, so
   // `product` and `json` schema fields such as `sku` can be filled from them.
-  const recordsForJson = [customShopifyDoc?.records, extracted?.records, nonEmptyUniversalRecords].find(
+  const recordsForJson = [customShopifyDoc?.records, page.extracted?.records, nonEmptyUniversalRecords].find(
     (r): r is NonNullable<typeof r> => Array.isArray(r) && r.length > 0,
   );
   const recordsFromLiveTwin =
@@ -3411,14 +2238,14 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   let productOut: Record<string, unknown> | null = null;
   if (stringFormats.has('product')) {
     productOut = extractStructuredProduct({
-      rawBody: rawBodyStr,
-      finalUrl,
+      rawBody: page.rawBodyStr,
+      finalUrl: page.finalUrl,
       fallbackTitle: resolvedTitle,
       fallbackDescription: resolvedDescription,
     });
     if (recordsForJson?.[0]) {
       productOut = backfillProductFromRecord(productOut, recordsForJson[0], {
-        finalUrl,
+        finalUrl: page.finalUrl,
         fallbackTitle: resolvedTitle,
         fallbackDescription: resolvedDescription,
         preferRecordAvailability: recordsFromLiveTwin,
@@ -3427,24 +2254,24 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   }
 
   const attributesOut =
-    attributesSpec && isHtmlBody ? extractHtmlAttributesBySelectors(rawBodyStr, attributesSpec) : undefined;
+    attributesSpec && page.isHtmlBody ? extractHtmlAttributesBySelectors(page.rawBodyStr, attributesSpec) : undefined;
   const docForJson: ExtractedDocument | undefined = jsonSchemaSpec
     ? {
         markdown: rawCleanMarkdown,
         text: textOut || rawCleanMarkdown,
         title: resolvedTitle,
         description: resolvedDescription,
-        language: extracted?.language,
-        canonicalUrl: extracted?.canonicalUrl ?? finalUrl,
-        favicon: (typeof item.favicon === 'string' && item.favicon) || extracted?.favicon,
+        language: page.extracted?.language,
+        canonicalUrl: page.extracted?.canonicalUrl ?? page.finalUrl,
+        favicon: (typeof page.item.favicon === 'string' && page.item.favicon) || page.extracted?.favicon,
         ...(recordsForJson ? { records: recordsForJson } : {}),
         ...(recordsFromLiveTwin ? { preferRecordAvailability: true } : {}),
         links: resolvedLinks as string[],
         images: resolvedImages as ScrapedImage[],
-        branding: extracted?.branding ?? {
+        branding: page.extracted?.branding ?? {
           title: resolvedTitle,
           description: resolvedDescription,
-          canonicalUrl: extracted?.canonicalUrl ?? finalUrl,
+          canonicalUrl: page.extracted?.canonicalUrl ?? page.finalUrl,
         },
       }
     : undefined;
@@ -3452,7 +2279,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   let structuredJsonOut: Record<string, unknown> | undefined;
   let remainingUnmatchedJsonFields: string[] = [];
   if (jsonSchemaSpec && docForJson) {
-    const heuristicDiag = extractStructuredJsonFromPageWithDiagnostics(rawBodyStr, docForJson, jsonSchemaSpec.schema);
+    const heuristicDiag = extractStructuredJsonFromPageWithDiagnostics(page.rawBodyStr, docForJson, jsonSchemaSpec.schema);
     structuredJsonOut = heuristicDiag.data;
     const pickedKeys = new Set<string>();
     if (jsonFormatted?.parsed && typeof jsonFormatted.parsed === 'object' && !Array.isArray(jsonFormatted.parsed)) {
@@ -3476,7 +2303,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   if (checkPromptInjection) {
     const serializedJobPosting = htmlJobPosting ? JSON.stringify(htmlJobPosting) : '';
     const serializedCommerceRecords = customShopifyDoc?.records ? JSON.stringify(customShopifyDoc.records) : '';
-    const serializedExtractedRecords = extracted?.records ? JSON.stringify(extracted.records) : '';
+    const serializedExtractedRecords = page.extracted?.records ? JSON.stringify(page.extracted.records) : '';
     const serializedUniversalRecords = nonEmptyUniversalRecords ? JSON.stringify(nonEmptyUniversalRecords) : '';
     const serializedUniversalStructured = universalStructuredOut ? JSON.stringify(universalStructuredOut) : '';
     const serializedProduct = productOut ? JSON.stringify(productOut) : '';
@@ -3504,7 +2331,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       .join('\n\n');
     const piCheck = detectPromptInjection({
       markdown: mdForInjectionCheck,
-      ...(isHtmlBody || isOriginMarkdown ? { rawHtml: rawBodyStr } : {}),
+      ...(page.isHtmlBody || isOriginMarkdown ? { rawHtml: page.rawBodyStr } : {}),
     });
     if (piCheck.detected) {
       await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
@@ -3514,7 +2341,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         body: {
           ok: false,
           url: normalizedUrl,
-          finalUrl,
+          finalUrl: page.finalUrl,
           error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
           message: `Prompt injection guard blocked page content (${piCheck.triggers.join(', ')})`,
           triggers: piCheck.triggers,
@@ -3525,8 +2352,8 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   let pdfPagesArray: string[] | undefined;
   let fullMarkedPdfMarkdown: string | undefined;
-  if (isPdfResponse && (pdfParserOpts.includePagesArray || pdfParserOpts.includePageMarkers)) {
-    const rawPdfSource = typeof item.markdown === 'string' && item.markdown ? item.markdown : rawCleanMarkdown;
+  if (page.isPdfResponse && (pdfParserOpts.includePagesArray || pdfParserOpts.includePageMarkers)) {
+    const rawPdfSource = typeof page.item.markdown === 'string' && page.item.markdown ? page.item.markdown : rawCleanMarkdown;
     const splitPdf = splitPdfPagesAndMarkers(rawPdfSource, pdfParserOpts.includePageMarkers);
     if (pdfParserOpts.includePagesArray) {
       pdfPagesArray = splitPdf.pages;
@@ -3535,7 +2362,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       const markedFull = finalizeScrapedMarkdown(splitPdf.markedMarkdown, {
         isPdf: true,
         includeImages,
-        baseUrl: finalUrl,
+        baseUrl: page.finalUrl,
         allowPdfPageMarkers: true,
       });
       fullMarkedPdfMarkdown = markedFull.markdown;
@@ -3543,7 +2370,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         isPdf: true,
         includeImages,
         maxChars,
-        baseUrl: finalUrl,
+        baseUrl: page.finalUrl,
         allowPdfPageMarkers: true,
       }).markdown;
     }
@@ -3570,17 +2397,17 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     summaryOut = sumRes.summary;
   }
 
-  const wantRawBase64Out = rawBase64Explicit || (isPdfResponse && pdfParserOpts.skipPdfParsing);
-  const rawBase64Out = precomputedRawBase64 ?? (wantRawBase64Out ? encodeBodyToRawBase64(item) : undefined);
+  const wantRawBase64Out = rawBase64Explicit || (page.isPdfResponse && pdfParserOpts.skipPdfParsing);
+  const rawBase64Out = precomputedRawBase64 ?? (wantRawBase64Out ? encodeBodyToRawBase64(page.item) : undefined);
 
   let jsonExtractionModeOut: 'heuristic' | 'llm' | undefined;
-  const scrapeWarnings: string[] = [...(extracted?.warnings ?? []), ...nodeOffloadWarnings];
-  if (wantRawBase64Out && rawBase64Out === undefined && (item.bodyBase64Omitted === true || item.bodyOmitted === true)) {
+  const scrapeWarnings: string[] = [...(page.extracted?.warnings ?? []), ...page.nodeOffloadWarnings];
+  if (wantRawBase64Out && rawBase64Out === undefined && (page.item.bodyBase64Omitted === true || page.item.bodyOmitted === true)) {
     scrapeWarnings.push(
       'rawBase64 was requested but the body was too large to return inline (batch body budget); fetch the stored artifact instead.',
     );
   }
-  if (autoBrowserUnavailable && renderedViaOut === undefined && countTextWords(rawCleanMarkdown) < 50) {
+  if (autoBrowserUnavailable && page.renderedViaOut === undefined && countTextWords(rawCleanMarkdown) < 50) {
     scrapeWarnings.push(
       'Page appears to require JavaScript rendering, but no connected worker advertises browser-v1. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration or run a Docker worker with --security-opt seccomp=./deploy/seccomp/chromium-sandbox.json.',
     );
@@ -3590,7 +2417,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       const llmExt = await extractJsonWithOptionalLlm({
         markdown: rawCleanMarkdown,
         title: resolvedTitle,
-        url: finalUrl,
+        url: page.finalUrl,
         prompt: jsonSchemaSpec.prompt,
         schema: jsonSchemaSpec.schema,
         heuristicFallback: structuredJsonOut ?? {},
@@ -3615,7 +2442,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   }
 
   const writeNow = params.now ?? Date.now();
-  let art = !isPrivateScrape ? (item.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
+  let art = !isPrivateScrape ? (page.item.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
   let markdownArtifactId: string | undefined;
   // A JSON response keeps its raw body as its own artifact, so callers get both ids (raw `artifactId` and
   // `markdownArtifactId`). A node's R2 sink already stores one; a reply without one is stored here.
@@ -3627,14 +2454,14 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !art?.blobSha256 &&
     env.ARTIFACTS &&
     payload.ephemeral !== true &&
-    item.truncated !== true &&
-    rawBodyStr &&
+    page.item.truncated !== true &&
+    page.rawBodyStr &&
     (jsonFormatted || jsonRecordsFormatted)
   ) {
     try {
       const storedRaw = await writeArtifactToR2({
         bucket: env.ARTIFACTS,
-        rawBytes: new TextEncoder().encode(rawBodyStr),
+        rawBytes: new TextEncoder().encode(page.rawBodyStr),
         retention: 'transient',
       });
       hubRawJsonArt = { blobSha256: storedRaw.blobSha256, contentSha256: storedRaw.contentSha256 };
@@ -3643,15 +2470,15 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     }
   }
   if (isPrivateScrape && payload.ephemeral !== true && rawCleanMarkdown) {
-    if (env.ARTIFACTS && !Boolean(payload.noCache) && item.truncated !== true) {
+    if (env.ARTIFACTS && !Boolean(payload.noCache) && page.item.truncated !== true) {
       try {
         const rawBytesForPrivate =
-          typeof item.bodyBase64 === 'string' && item.bodyBase64.length > 0
-            ? decodeBase64ToBytes(item.bodyBase64)
-            : typeof item.body === 'string' && item.bodyEncoding === 'base64' && item.body.length > 0
-              ? decodeBase64ToBytes(item.body)
-              : rawBodyStr
-                ? new TextEncoder().encode(rawBodyStr)
+          typeof page.item.bodyBase64 === 'string' && page.item.bodyBase64.length > 0
+            ? decodeBase64ToBytes(page.item.bodyBase64)
+            : typeof page.item.body === 'string' && page.item.bodyEncoding === 'base64' && page.item.body.length > 0
+              ? decodeBase64ToBytes(page.item.body)
+              : page.rawBodyStr
+                ? new TextEncoder().encode(page.rawBodyStr)
                 : new TextEncoder().encode(rawCleanMarkdown);
         const privStored = await writePrivateCachedScrape({
           bucket: env.ARTIFACTS,
@@ -3660,12 +2487,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
           markdown: rawCleanMarkdown,
           rawBytes: rawBytesForPrivate,
           ...(resolvedTitle ? { title: resolvedTitle } : {}),
-          ...(extracted?.language ? { language: extracted.language } : {}),
-          status: typeof item.status === 'number' ? item.status : 200,
+          ...(page.extracted?.language ? { language: page.extracted.language } : {}),
+          status: typeof page.item.status === 'number' ? page.item.status : 200,
           pipelineVersion: SCRAPE_PIPELINE_VERSION,
           optionsHash: scrapeOptionsHash,
           writeUrlCache: canUseOptionsR2Cache && !needsLiveHtml && !hasNonDefaultCacheOptionsWithoutRedact,
-          now: postFetchNow,
+          now: page.postFetchNow,
         });
         art = {
           ...(privStored.blobSha256 ? { blobSha256: privStored.blobSha256 } : {}),
@@ -3762,17 +2589,17 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     }
   }
 
-  const redirectAnalysis = analyzeUrlRedirect(normalizedUrl, finalUrl);
+  const redirectAnalysis = analyzeUrlRedirect(normalizedUrl, page.finalUrl);
   const computedChanges = stringFormats.has('changes')
     ? computeMarkdownChanges(prevMarkdownForChanges, rawCleanMarkdown)
     : undefined;
 
-  const boundedInlineScreenshots = capActionScreenshots(item.actionScreenshots);
+  const boundedInlineScreenshots = capActionScreenshots(page.item.actionScreenshots);
   const boundedActionScrapes = (() => {
-    if (!Array.isArray(item.actionScrapes)) return undefined;
+    if (!Array.isArray(page.item.actionScrapes)) return undefined;
     const out: unknown[] = [];
     let totalBytes = 0;
-    for (const entry of item.actionScrapes) {
+    for (const entry of page.item.actionScrapes) {
       if (out.length >= 8) break;
       const serializedLen = typeof entry === 'string' ? entry.length : JSON.stringify(entry ?? '').length;
       if (serializedLen > 8 * 1024 * 1024 || totalBytes + serializedLen > 8 * 1024 * 1024) continue;
@@ -3785,28 +2612,28 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     inlineActions.length > 0 ||
     boundedInlineScreenshots.length > 0 ||
     boundedActionScrapes !== undefined ||
-    Array.isArray(item.javascriptReturns) ||
-    typeof item.pdfBase64 === 'string'
+    Array.isArray(page.item.javascriptReturns) ||
+    typeof page.item.pdfBase64 === 'string'
       ? {
           ...(boundedInlineScreenshots.length > 0 ? { screenshots: boundedInlineScreenshots } : {}),
           ...(boundedActionScrapes !== undefined ? { scrapes: boundedActionScrapes } : {}),
-          ...(Array.isArray(item.javascriptReturns) ? { javascriptReturns: item.javascriptReturns } : {}),
-          ...(typeof item.pdfBase64 === 'string' && item.pdfBase64 ? { pdfs: [item.pdfBase64] } : {}),
+          ...(Array.isArray(page.item.javascriptReturns) ? { javascriptReturns: page.item.javascriptReturns } : {}),
+          ...(typeof page.item.pdfBase64 === 'string' && page.item.pdfBase64 ? { pdfs: [page.item.pdfBase64] } : {}),
         }
       : undefined;
 
   const itemGlobals =
-    (item.frameworkGlobals ?? item.globals) &&
-    typeof (item.frameworkGlobals ?? item.globals) === 'object' &&
-    !Array.isArray(item.frameworkGlobals ?? item.globals)
-      ? ((item.frameworkGlobals ?? item.globals) as BrowserFrameworkGlobals)
+    (page.item.frameworkGlobals ?? page.item.globals) &&
+    typeof (page.item.frameworkGlobals ?? page.item.globals) === 'object' &&
+    !Array.isArray(page.item.frameworkGlobals ?? page.item.globals)
+      ? ((page.item.frameworkGlobals ?? page.item.globals) as BrowserFrameworkGlobals)
       : undefined;
   const finalHeadersForDetect = readItemHeaders();
-  const detectedStack = !isPdfResponse
+  const detectedStack = !page.isPdfResponse
     ? detectSiteFrameworkLinear({
-        url: finalUrl,
-        body: isOriginMarkdown || isHtmlBody ? rawBodyStr : '',
-        ...(isOriginMarkdown ? { contentSource: 'origin-markdown' as const } : isHtmlBody ? { contentSource: 'html' as const } : {}),
+        url: page.finalUrl,
+        body: isOriginMarkdown || page.isHtmlBody ? page.rawBodyStr : '',
+        ...(isOriginMarkdown ? { contentSource: 'origin-markdown' as const } : page.isHtmlBody ? { contentSource: 'html' as const } : {}),
         ...(finalHeadersForDetect ? { headers: finalHeadersForDetect } : {}),
         ...(itemGlobals ? { globals: itemGlobals } : {}),
       })
@@ -3819,12 +2646,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         (detectedStack.contentFlags && detectedStack.contentFlags.length > 0)),
   );
 
-  const parsedFinalWiki = parseWikipediaArticleUrl(finalUrl);
+  const parsedFinalWiki = parseWikipediaArticleUrl(page.finalUrl);
   const extractorIdOut =
     customCommerceId ??
     cmsTwinDoc?.extractorId ??
     cpscRecallDoc?.extractorId ??
-    extracted?.extractorId ??
+    page.extracted?.extractorId ??
     (detectOnlyJsonLdOnly && detectOnlyHit ? detectOnlyHit.adapter : undefined) ??
     (parsedFinalWiki ? 'mediawiki' : undefined);
   const detectedWithAdapter: Record<string, unknown> | null = detectedStack
@@ -3843,9 +2670,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   }
   const rawAdapterRecords =
     customShopifyDoc?.records ??
-    extracted?.records ??
+    page.extracted?.records ??
     nonEmptyUniversalRecords ??
-    (stringFormats.has('records') && isHtmlBody && rawBodyStr ? extractListRecords(rawBodyStr, finalUrl) : undefined);
+    (stringFormats.has('records') && page.isHtmlBody && page.rawBodyStr ? extractListRecords(page.rawBodyStr, page.finalUrl) : undefined);
   const urlSafeAdapterRecords = rawAdapterRecords !== undefined ? sanitizeRecordUrlsDeep(rawAdapterRecords) : undefined;
   const adapterRecordsOut =
     urlSafeAdapterRecords !== undefined
@@ -3853,7 +2680,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         ? redactPiiDeep(urlSafeAdapterRecords)
         : urlSafeAdapterRecords
       : undefined;
-  const rawAdapterPagination = customShopifyDoc?.pagination ?? extracted?.pagination;
+  const rawAdapterPagination = customShopifyDoc?.pagination ?? page.extracted?.pagination;
   const adapterPaginationOut =
     rawAdapterPagination !== undefined ? (redactPii ? redactPiiDeep(rawAdapterPagination) : rawAdapterPagination) : undefined;
   const safeUniversalStructuredOut =
@@ -3879,27 +2706,27 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   const safeSummaryOut = summaryOut !== undefined ? (redactPii ? redactPiiText(summaryOut) : summaryOut) : undefined;
   const adapterTotalOut =
     customShopifyDoc?.total ??
-    extracted?.total ??
+    page.extracted?.total ??
     cmsTwinDoc?.total ??
     ssrHydrated?.total ??
     cdpJsonDistilled?.total ??
     universalSchemaDoc?.total;
   const adapterReturnedOut =
     customShopifyDoc?.returned ??
-    extracted?.returned ??
+    page.extracted?.returned ??
     cmsTwinDoc?.returned ??
     ssrHydrated?.returned ??
     cdpJsonDistilled?.returned ??
     universalSchemaDoc?.returned;
   const adapterTruncatedOut =
     customShopifyDoc?.truncated ??
-    extracted?.truncated ??
+    page.extracted?.truncated ??
     cmsTwinDoc?.truncated ??
     ssrHydrated?.truncated ??
     cdpJsonDistilled?.truncated;
   const adapterNextCursorOut =
     customShopifyDoc?.nextCursor ??
-    extracted?.nextCursor ??
+    page.extracted?.nextCursor ??
     cmsTwinDoc?.nextCursor ??
     ssrHydrated?.nextCursor ??
     cdpJsonDistilled?.nextCursor;
@@ -3912,7 +2739,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     adapterTruncatedOut,
     stringFormats.has('records'),
   );
-  const rawResolvedAuthor = customShopifyDoc?.author ?? extracted?.author ?? universalSchemaDoc?.author;
+  const rawResolvedAuthor = customShopifyDoc?.author ?? page.extracted?.author ?? universalSchemaDoc?.author;
   const resolvedAuthor = sanitizeScrapedMetadataField(
     rawResolvedAuthor ? (redactPii ? redactPiiText(rawResolvedAuthor) : rawResolvedAuthor) : undefined,
     256,
@@ -3921,25 +2748,25 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     customShopifyDoc?.publishedTime ??
       cmsTwinDoc?.publishedTime ??
       cpscRecallDoc?.doc.publishedTime ??
-      extracted?.publishedTime ??
+      page.extracted?.publishedTime ??
       htmlJobPosting?.datePosted ??
       universalSchemaDoc?.publishedTime,
     128,
   );
   const resolvedModifiedTime = sanitizeScrapedTimestampField(
-    cmsTwinDoc?.modifiedTime ?? extracted?.modifiedTime ?? universalSchemaDoc?.modifiedTime,
+    cmsTwinDoc?.modifiedTime ?? page.extracted?.modifiedTime ?? universalSchemaDoc?.modifiedTime,
     128,
   );
-  const rawResolvedSiteName = extracted?.siteName ?? htmlJobPosting?.hiringOrganization ?? universalSchemaDoc?.siteName;
+  const rawResolvedSiteName = page.extracted?.siteName ?? htmlJobPosting?.hiringOrganization ?? universalSchemaDoc?.siteName;
   const resolvedSiteName = sanitizeScrapedMetadataField(
     rawResolvedSiteName ? (redactPii ? redactPiiText(rawResolvedSiteName) : rawResolvedSiteName) : undefined,
     256,
   );
 
-  const resolvedFavicon = (typeof item.favicon === 'string' && item.favicon) || extracted?.favicon || defaultFaviconForUrl(finalUrl);
-  const resolvedContentType = isPdfResponse ? 'application/pdf' : (typeof item.contentType === 'string' ? item.contentType : undefined);
+  const resolvedFavicon = (typeof page.item.favicon === 'string' && page.item.favicon) || page.extracted?.favicon || defaultFaviconForUrl(page.finalUrl);
+  const resolvedContentType = page.isPdfResponse ? 'application/pdf' : (typeof page.item.contentType === 'string' ? page.item.contentType : undefined);
   const resolvedWordCount = rawCleanMarkdown ? countTextWords(rawCleanMarkdown) : undefined;
-  const resolvedRendered = Boolean(renderMode === 'always' || renderedViaOut !== undefined);
+  const resolvedRendered = Boolean(renderMode === 'always' || page.renderedViaOut !== undefined);
 
   if (baseOptionsCacheEligible && payload.ephemeral !== true && Boolean(payload.noCache) && env.ARTIFACTS) {
     await deleteOptionsScrapeCacheIfNoCache(request);
@@ -3947,7 +2774,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     canUseOptionsR2Cache &&
     payload.ephemeral !== true &&
     !Boolean(payload.noCache) &&
-    item.truncated !== true &&
+    page.item.truncated !== true &&
     // Transient "temporarily unavailable" pages (maintenance / "try again later") are never cached as content.
     contentStateCheck.state !== 'temporarily_unavailable' &&
     env.ARTIFACTS &&
@@ -3956,17 +2783,17 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     let rawBodyShaForCache: string | undefined =
       art?.contentSha256 && isValidSha256Hex(art.contentSha256)
         ? art.contentSha256
-        : typeof item.contentSha256 === 'string' && isValidSha256Hex(item.contentSha256)
-          ? item.contentSha256
-          : typeof rawBodyStr === 'string' && rawBodyStr.length > 0
-            ? await sha256HexString(rawBodyStr)
+        : typeof page.item.contentSha256 === 'string' && isValidSha256Hex(page.item.contentSha256)
+          ? page.item.contentSha256
+          : typeof page.rawBodyStr === 'string' && page.rawBodyStr.length > 0
+            ? await sha256HexString(page.rawBodyStr)
             : undefined;
     if (!rawBodyShaForCache) {
       const b64 =
-        typeof item.bodyBase64 === 'string' && item.bodyBase64.length > 0
-          ? item.bodyBase64
-          : typeof item.body === 'string' && item.bodyEncoding === 'base64' && item.body.length > 0
-            ? item.body
+        typeof page.item.bodyBase64 === 'string' && page.item.bodyBase64.length > 0
+          ? page.item.bodyBase64
+          : typeof page.item.body === 'string' && page.item.bodyEncoding === 'base64' && page.item.body.length > 0
+            ? page.item.body
             : '';
       if (b64) {
         try {
@@ -3986,7 +2813,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       ...(env.META ? { metaDb: env.META } : {}),
       record: {
         url: normalizedUrl,
-        finalUrl,
+        finalUrl: page.finalUrl,
         markdown: fullMarkedPdfMarkdown ?? rawCleanMarkdown,
         ...(pdfPagesArray ? { pages: pdfPagesArray } : {}),
         contentSha256: contentShaForCache,
@@ -3996,15 +2823,15 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         pipelineVersion: SCRAPE_PIPELINE_VERSION,
         ...(resolvedTitle ? { title: resolvedTitle } : {}),
         ...(resolvedDescription ? { description: resolvedDescription } : {}),
-        ...(extracted?.language ? { language: extracted.language } : {}),
+        ...(page.extracted?.language ? { language: page.extracted.language } : {}),
         ...(resolvedFavicon ? { favicon: resolvedFavicon } : {}),
-        canonicalUrl: safeCanonicalUrl ?? extracted?.canonicalUrl ?? finalUrl,
+        canonicalUrl: safeCanonicalUrl ?? page.extracted?.canonicalUrl ?? page.finalUrl,
         ...(resolvedContentType ? { contentType: resolvedContentType } : {}),
         ...(resolvedWordCount !== undefined ? { wordCount: resolvedWordCount } : {}),
         rendered: resolvedRendered,
-        ...(renderedViaOut ? { renderedVia: renderedViaOut } : {}),
-        ...(resolvedRendered && typeof item.blockedTrackers === 'number'
-          ? { blockedTrackers: item.blockedTrackers }
+        ...(page.renderedViaOut ? { renderedVia: page.renderedViaOut } : {}),
+        ...(resolvedRendered && typeof page.item.blockedTrackers === 'number'
+          ? { blockedTrackers: page.item.blockedTrackers }
           : {}),
         contentState: contentStateCheck.state,
         ...(extractorIdOut ? { extractorId: extractorIdOut } : {}),
@@ -4013,8 +2840,8 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         ...(finalHeadersForDetect?.['last-modified'] ? { lastModified: finalHeadersForDetect['last-modified'] } : {}),
         ...(stringFormats.has('links') ? { links: resolvedLinks } : {}),
         ...(stringFormats.has('images') ? { images: resolvedImages } : {}),
-        status: typeof item.status === 'number' ? item.status : 200,
-        lastFetchedAt: postFetchNow,
+        status: typeof page.item.status === 'number' ? page.item.status : 200,
+        lastFetchedAt: page.postFetchNow,
       },
     }).catch(() => undefined);
   }
@@ -4050,9 +2877,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   }
 
   const screenshotArtifactMeta =
-    typeof item.screenshotBase64 === 'string' && item.screenshotBase64 && env.ARTIFACTS && payload.ephemeral !== true
+    typeof page.item.screenshotBase64 === 'string' && page.item.screenshotBase64 && env.ARTIFACTS && payload.ephemeral !== true
       ? await storeScreenshotArtifactIfEnabled({
-          screenshotBase64: item.screenshotBase64,
+          screenshotBase64: page.item.screenshotBase64,
           bucket: env.ARTIFACTS,
           userId,
           privateOnly: isPrivateScrape,
@@ -4064,9 +2891,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   // raw `read_artifact` pages join back to the exact text.
   let jsonTextOut: Record<string, unknown> | undefined;
   if (stringFormats.has('json')) {
-    const ctIsJson = typeof item.contentType === 'string' && item.contentType.toLowerCase().includes('json');
+    const ctIsJson = typeof page.item.contentType === 'string' && page.item.contentType.toLowerCase().includes('json');
     const rawJson =
-      (ctIsJson || jsonFormatted || jsonRecordsFormatted) && rawBodyStr ? filterJsonRecordsRaw(rawBodyStr, jsonFilterStr) : null;
+      (ctIsJson || jsonFormatted || jsonRecordsFormatted) && page.rawBodyStr ? filterJsonRecordsRaw(page.rawBodyStr, jsonFilterStr) : null;
     if (rawJson && redactPii) rawJson.json = redactPiiText(rawJson.json);
     if (!rawJson) {
       scrapeWarnings.push(
@@ -4128,8 +2955,8 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
           adapter: registryTwin.id,
           extractorId: registryTwin.id,
           retryable: true,
-          upstreamStatus: item.status ?? 200,
-          message: `The ${registryTwin.id} adapter could not read its source (${registryTwinFailure}) and the page itself had no content (HTTP ${item.status ?? 200}); retry shortly.`,
+          upstreamStatus: page.item.status ?? 200,
+          message: `The ${registryTwin.id} adapter could not read its source (${registryTwinFailure}) and the page itself had no content (HTTP ${page.item.status ?? 200}); retry shortly.`,
           ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
         },
       };
@@ -4139,29 +2966,29 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     );
   }
 
-  const finalItemTrace = getItemTrace(item);
+  const finalItemTrace = getItemTrace(page.item);
   const out: Record<string, unknown> = {
     ok: true,
     cached: false,
     ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
     pipelineVersion: SCRAPE_PIPELINE_VERSION,
     url: normalizedUrl,
-    finalUrl,
+    finalUrl: page.finalUrl,
     ...(resolvedTitle ? { title: resolvedTitle } : {}),
-    ...(safeCanonicalUrl && safeCanonicalUrl !== finalUrl ? { canonicalUrl: safeCanonicalUrl } : {}),
+    ...(safeCanonicalUrl && safeCanonicalUrl !== page.finalUrl ? { canonicalUrl: safeCanonicalUrl } : {}),
     ...(crossOriginCanonical ? { crossOriginCanonical: true } : {}),
     ...(redirectAnalysis.redirected ? redirectAnalysis : {}),
-    status: item.status ?? 200,
+    status: page.item.status ?? 200,
     via: viaOut,
     ...(finalItemTrace ? { trace: finalItemTrace } : {}),
-    ...(item.extractedOnNode === true ? { extractedOnNode: true } : {}),
+    ...(page.item.extractedOnNode === true ? { extractedOnNode: true } : {}),
     ...(extractorIdOut ? { extractorId: extractorIdOut } : {}),
     ...(hasDetectedOut && detectedWithAdapter ? { detected: detectedWithAdapter } : {}),
     contentState: contentStateCheck.state,
     ...(contentStateCheck.reason ? { contentStateReason: contentStateCheck.reason } : {}),
     ...(contentSourceOut ? { contentSource: contentSourceOut } : {}),
     rendered: resolvedRendered,
-    ...(renderedViaOut ? { renderedVia: renderedViaOut } : {}),
+    ...(page.renderedViaOut ? { renderedVia: page.renderedViaOut } : {}),
     ...(resolvedWordCount !== undefined ? { wordCount: resolvedWordCount } : {}),
     ...(resolvedFavicon ? { favicon: resolvedFavicon } : {}),
     ...(resolvedContentType ? { contentType: resolvedContentType } : {}),
@@ -4212,15 +3039,15 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       : adapterRecordsBudgeted.truncated === true
         ? { truncated: true }
         : {}),
-    ...(stringFormats.has('rawHtml') || stringFormats.has('html') ? { rawHtml: rawBodyStr, html: rawBodyStr } : {}),
+    ...(stringFormats.has('rawHtml') || stringFormats.has('html') ? { rawHtml: page.rawBodyStr, html: page.rawBodyStr } : {}),
     ...(stringFormats.has('links') ? { links: resolvedLinks } : {}),
     ...(stringFormats.has('images') ? { images: resolvedImages } : {}),
     ...(stringFormats.has('branding')
       ? {
           branding: (() => {
             const base = {
-              ...(extracted?.branding ?? {}),
-              ...(item.branding && typeof item.branding === 'object' ? (item.branding as Record<string, unknown>) : {}),
+              ...(page.extracted?.branding ?? {}),
+              ...(page.item.branding && typeof page.item.branding === 'object' ? (page.item.branding as Record<string, unknown>) : {}),
             };
             if (Array.isArray(base.fonts)) {
               const cleanFonts = base.fonts
@@ -4243,10 +3070,10 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       : {}),
     ...(safeStructuredJsonOut ? { json: safeStructuredJsonOut } : {}),
     ...(jsonExtractionModeOut ? { jsonExtractionMode: jsonExtractionModeOut } : {}),
-    ...(typeof item.screenshotBase64 === 'string' && item.screenshotBase64
+    ...(typeof page.item.screenshotBase64 === 'string' && page.item.screenshotBase64
       ? {
-          screenshotBase64: item.screenshotBase64,
-          screenshot: `data:image/png;base64,${item.screenshotBase64}`,
+          screenshotBase64: page.item.screenshotBase64,
+          screenshot: `data:image/png;base64,${page.item.screenshotBase64}`,
           ...(screenshotArtifactMeta ?? {}),
         }
       : {}),
@@ -4275,24 +3102,24 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       ...(resolvedModifiedTime ? { modifiedTime: resolvedModifiedTime } : {}),
       ...(resolvedSiteName ? { siteName: resolvedSiteName } : {}),
       ...(resolvedWordCount !== undefined ? { wordCount: resolvedWordCount } : {}),
-      ...(extracted?.language ? { language: extracted.language } : {}),
+      ...(page.extracted?.language ? { language: page.extracted.language } : {}),
       ...(resolvedFavicon ? { favicon: resolvedFavicon } : {}),
-      ...((safeCanonicalUrl ?? extracted?.canonicalUrl) ? { canonicalUrl: safeCanonicalUrl ?? extracted?.canonicalUrl } : {}),
+      ...((safeCanonicalUrl ?? page.extracted?.canonicalUrl) ? { canonicalUrl: safeCanonicalUrl ?? page.extracted?.canonicalUrl } : {}),
       ...(crossOriginCanonical ? { crossOriginCanonical: true } : {}),
       ...(alternateMarkdownUrl ? { alternateMarkdownUrl } : {}),
       ...(contentSourceOut ? { contentSource: contentSourceOut } : {}),
       ...(resolvedContentType ? { contentType: resolvedContentType } : {}),
-      ...(resolvedRendered || typeof item.blockedTrackers === 'number'
-        ? { blockedTrackers: typeof item.blockedTrackers === 'number' ? item.blockedTrackers : 0 }
+      ...(resolvedRendered || typeof page.item.blockedTrackers === 'number'
+        ? { blockedTrackers: typeof page.item.blockedTrackers === 'number' ? page.item.blockedTrackers : 0 }
         : {}),
     },
   };
 
-  if ((resolvedRendered || typeof item.blockedTrackers === 'number') && activeTracer) {
+  if ((resolvedRendered || typeof page.item.blockedTrackers === 'number') && activeTracer) {
     setActiveSpanAttribute(
       'browser.blocked_trackers',
-      typeof item.blockedTrackers === 'number' && Number.isFinite(item.blockedTrackers)
-        ? Math.max(0, Math.floor(item.blockedTrackers))
+      typeof page.item.blockedTrackers === 'number' && Number.isFinite(page.item.blockedTrackers)
+        ? Math.max(0, Math.floor(page.item.blockedTrackers))
         : 0,
       activeTracer,
     );
@@ -4301,9 +3128,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   return { status: 200, via: viaOut, body: out };
   } catch (wasmErr) {
     if (isWasmInputBudgetExceededError(wasmErr)) {
-      const fallbackRaw = rawBodyStr;
-      rawBodyStr = '';
-      return buildOverBudgetEdgeResponse(fallbackRaw, item, fetchResUsed.via);
+      const fallbackRaw = page.rawBodyStr;
+      page.rawBodyStr = '';
+      return buildOverBudgetEdgeResponse(request, plan, fallbackRaw, page.item, page.fetchResUsed.via);
     }
     throw wasmErr;
   } finally {

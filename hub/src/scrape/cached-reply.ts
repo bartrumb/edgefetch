@@ -13,10 +13,14 @@ import {
   lookupOptionsScrapeCache,
   lookupPrivateCachedScrape,
   putDerivedMarkdownForScrape,
+  touchRevalidatedPage,
+  writeOptionsScrapeCache,
   type PrivateCachedScrapeRecord,
 } from './cache';
+import type { FetchPlan } from './fetch-plan';
 import { defaultFaviconForUrl } from './html-document';
 import { applyQueryFocus, finalizeScrapedMarkdown } from './markdown';
+import type { FetchedPage } from './page-fetch';
 import { isLikelyPdfUrl } from './pdf';
 import type { ScrapeRequest } from './request';
 import { countTextWords, redactPiiText, sanitizeScrapedMetadataField, sanitizeScrapedTextOut } from './text';
@@ -221,6 +225,170 @@ export async function replyFromCache(request: ScrapeRequest): Promise<ScrapeRepl
         },
       };
     }
+  }
+  return null;
+}
+
+export async function replyFromNotModified(
+  request: ScrapeRequest,
+  plan: FetchPlan,
+  page: FetchedPage,
+): Promise<ScrapeReply | null> {
+  const { revalCandidate, optRevalCandidate, d1RevalCandidate } = plan;
+  const {
+    env,
+    params,
+    normalizedUrl,
+    payload,
+    isPrivateScrape,
+    userId,
+    scrapeOptionsHash,
+    parsedWikiArticle,
+    activeTracer,
+    redactPii,
+    includeImages,
+    focusQuery,
+    maxChars,
+    stringFormats,
+    now,
+  } = request;
+  // `304 Not Modified`: refresh `pages.last_fetched_at` in META D1 (or the options R2 cache) and serve the verified R2 Markdown.
+  if (page.item.status === 304 && revalCandidate && (env.META || optRevalCandidate)) {
+    const touchReval = async (): Promise<void> => {
+      const revalNow = params.now ?? Date.now();
+      if (d1RevalCandidate && env.META) {
+        await touchRevalidatedPage(env.META, normalizedUrl, revalNow);
+      }
+      if (optRevalCandidate && env.ARTIFACTS && payload.ephemeral !== true) {
+        await writeOptionsScrapeCache({
+          bucket: env.ARTIFACTS,
+          isPrivate: isPrivateScrape,
+          userId,
+          optionsHash: scrapeOptionsHash,
+          ...(env.META ? { metaDb: env.META } : {}),
+          record: { ...optRevalCandidate, lastFetchedAt: revalNow },
+        }).catch(() => undefined);
+      } else if (d1RevalCandidate && parsedWikiArticle && env.ARTIFACTS && payload.ephemeral !== true) {
+        await writeOptionsScrapeCache({
+          bucket: env.ARTIFACTS,
+          isPrivate: isPrivateScrape,
+          userId,
+          optionsHash: scrapeOptionsHash,
+          ...(env.META ? { metaDb: env.META } : {}),
+          record: {
+            url: normalizedUrl,
+            finalUrl: normalizedUrl,
+            markdown: cleanMediaWikiMarkdownLinear(d1RevalCandidate.markdown),
+            contentSha256: d1RevalCandidate.contentSha256,
+            rawContentSha256: d1RevalCandidate.contentSha256,
+            documentId: d1RevalCandidate.documentId,
+            pipelineVersion: d1RevalCandidate.pipelineVersion,
+            ...(d1RevalCandidate.title ? { title: d1RevalCandidate.title } : {}),
+            ...(d1RevalCandidate.language ? { language: d1RevalCandidate.language } : {}),
+            ...(d1RevalCandidate.etag ? { etag: d1RevalCandidate.etag } : {}),
+            ...(d1RevalCandidate.lastModified ? { lastModified: d1RevalCandidate.lastModified } : {}),
+            extractorId: 'mediawiki',
+            detected: { generators: ['MediaWiki'], adapter: 'mediawiki' },
+            status: 200,
+            lastFetchedAt: revalNow,
+          },
+        }).catch(() => undefined);
+      }
+    };
+    if (activeTracer) {
+      await activeTracer.withSpan(
+        'cache:r2-d1',
+        {
+          kind: 1,
+          attributes: {
+            'cache.hit': true,
+            'cache.tier': isPrivateScrape ? 'private-r2' : 'r2-d1',
+            'cache.revalidated': true,
+            'http.response.status_code': 304,
+            'url.full': sanitizeUrlForSpan(normalizedUrl),
+            'edgefetch.pipeline_version': revalCandidate.pipelineVersion,
+          },
+        },
+        touchReval,
+      );
+      activeTracer.setAttribute('edgefetch.cached', true);
+      activeTracer.setAttribute('edgefetch.revalidated', true);
+    } else {
+      await touchReval();
+    }
+    const rawRevalMd = parsedWikiArticle ? cleanMediaWikiMarkdownLinear(revalCandidate.markdown) : revalCandidate.markdown;
+    const fullReval = finalizeScrapedMarkdown(
+      redactPii ? redactPiiText(rawRevalMd) : rawRevalMd,
+      { isPdf: isLikelyPdfUrl(normalizedUrl), includeImages },
+    ).markdown;
+    const revalFocused = applyQueryFocus(focusQuery, fullReval);
+    const revalShaped = finalizeScrapedMarkdown(revalFocused.markdown, { isPdf: false, includeImages, maxChars });
+    const rawRevalTitle = revalCandidate.title || (isLikelyPdfUrl(normalizedUrl) ? extractPdfTitle(fullReval, normalizedUrl) : undefined);
+    const revalTitle = sanitizeScrapedMetadataField(
+      rawRevalTitle ? (redactPii ? redactPiiText(rawRevalTitle) : rawRevalTitle) : undefined,
+      512,
+    );
+    const revalWordCount = fullReval ? countTextWords(fullReval) : 0;
+    const revalFinalUrl = parsedWikiArticle
+      ? resolveWikipediaCanonicalFinalUrl({
+          requestedUrl: normalizedUrl,
+          title: rawRevalTitle,
+          markdown: fullReval,
+        })
+      : normalizedUrl;
+    const revalFavicon = defaultFaviconForUrl(revalFinalUrl);
+    const revalContentType = isLikelyPdfUrl(normalizedUrl) ? 'application/pdf' : 'text/html; charset=utf-8';
+    return {
+      status: 200,
+      via: `${page.fetchResUsed.via}+cache:304`,
+      body: {
+        ok: true,
+        cached: true,
+        revalidated: true,
+        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+        originStatus: 304,
+        pipelineVersion: revalCandidate.pipelineVersion,
+        documentId: revalCandidate.documentId,
+        contentSha256: revalCandidate.contentSha256,
+        url: normalizedUrl,
+        finalUrl: revalFinalUrl,
+        ...(revalTitle ? { title: revalTitle } : {}),
+        status: 200,
+        via: `${page.fetchResUsed.via}+cache:304`,
+        ...(parsedWikiArticle
+          ? {
+              extractorId: 'mediawiki',
+              detected: { generators: ['MediaWiki'], adapter: 'mediawiki' },
+            }
+          : {}),
+        contentState: 'active',
+        rendered: false,
+        ...(revalWordCount > 0 ? { wordCount: revalWordCount } : {}),
+        ...(revalFavicon ? { favicon: revalFavicon } : {}),
+        contentType: revalContentType,
+        ...(stringFormats.has('markdown') ? { markdown: revalShaped.markdown } : {}),
+        ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(revalShaped.markdown) } : {}),
+        ...(revalFocused.queryFiltered ? { queryFiltered: true, chunks: revalFocused.chunks } : {}),
+        ...(revalShaped.truncated
+          ? {
+              truncated: true,
+              totalChars: revalShaped.totalChars,
+              nextOffset: revalShaped.nextOffset ?? revalShaped.markdown.length,
+              remainingChars: revalShaped.remainingChars ?? Math.max(0, (revalShaped.totalChars ?? 0) - (revalShaped.nextOffset ?? revalShaped.markdown.length)),
+              markdownArtifactId: `md:${revalCandidate.contentSha256}`,
+            }
+          : {}),
+        metadata: {
+          ...(revalTitle ? { title: revalTitle } : {}),
+          ...(revalWordCount > 0 ? { wordCount: revalWordCount } : {}),
+          ...(revalCandidate.language ? { language: revalCandidate.language } : {}),
+          ...(revalFavicon ? { favicon: revalFavicon } : {}),
+          canonicalUrl: normalizedUrl,
+          contentType: revalContentType,
+          lastFetchedAt: now,
+        },
+      },
+    };
   }
   return null;
 }

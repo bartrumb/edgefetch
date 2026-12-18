@@ -2,7 +2,7 @@ package dsl
 
 import "strings"
 
-// Batch 25 `preferWhere` extension (`when` condition + `fallbackFirst`) shared validation messages.
+// `preferWhere` extension (`when` condition + `fallbackFirst`) shared validation messages.
 const (
 	PreferWhereErrMatcher      = "requires either when or both path and equals"
 	PreferWhereErrWhenConflict = "when cannot be combined with path, equals or fallbackEquals"

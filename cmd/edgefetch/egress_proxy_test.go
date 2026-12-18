@@ -55,10 +55,10 @@ func TestResolveEgressProxy(t *testing.T) {
 		t.Fatalf("unset: got %v %v", p, err)
 	}
 	p, err := resolveEgressProxy("", env("socks5h://u:"+egressTestPass+"@proxy.lan:1080"))
-	if err != nil || !p.RemoteDNS() || p.Addr() != "proxy.lan:1080" {
+	if err != nil || p.String() != "socks5h://***:***@proxy.lan:1080" {
 		t.Fatalf("env proxy: got %v %v", p, err)
 	}
-	if p, err = resolveEgressProxy("socks5://flag.lan:1081", env("socks5h://env.lan:1080")); err != nil || p.Addr() != "flag.lan:1081" {
+	if p, err = resolveEgressProxy("socks5://flag.lan:1081", env("socks5h://env.lan:1080")); err != nil || p.String() != "socks5://flag.lan:1081" {
 		t.Fatalf("flag must win over env: got %v %v", p, err)
 	}
 	_, err = resolveEgressProxy("", env("http://u:"+egressTestPass+"@proxy.lan:8080"))

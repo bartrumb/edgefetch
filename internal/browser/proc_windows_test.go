@@ -18,7 +18,7 @@ var (
 
 const handleFlagInherit = 0x00000001
 
-func TestR7WindowsHandleInheritanceScopedAndSuspendedJobObject(t *testing.T) {
+func TestWindowsHandleInheritanceScopedAndSuspendedJobObject(t *testing.T) {
 	bin := FindChromeBinary()
 	if bin == "" {
 		t.Skip("no headless Chromium/Chrome binary installed on Windows")

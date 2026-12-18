@@ -2344,16 +2344,6 @@ func robotsCacheHit(r Request, cur *url.URL, entry *politeness.RobotsEntry, opts
 	return res, true
 }
 
-// fetchRobots implements RFC 9309 §2.3.1 & §2.4 (following up to MaxRedirects = 5 validated redirects):
-//   - 3xx (up to 5 consecutive public redirects): validate Location via `c.allow` and follow; > 5 valid redirects -> unavailable (allow all).
-//   - 2xx: parse rules and cache for Cache-Control max-age clamped to [60s, RobotsCacheTTL (24h)].
-//   - 4xx except 429 (e.g. 404, 403, 410): "unavailable" -> allow all for clamped Cache-Control max-age / RobotsCacheTTL (24h).
-//   - NXDOMAIN (`IsNotFound` / `"no such host"` without timeout): `DNSNotFound: true` -> `"dns_not_found"` (never `robots_unreachable`).
-//   - Network/timeout error, SSRF redirect failure, body read error, 429, or 5xx: "unreachable" -> disallow all for RobotsDistressTTL (60s).
-func (c *Crawler) fetchRobots(ctx context.Context, target *url.URL) (*politeness.RobotsEntry, time.Duration) {
-	return c.fetchRobotsWithUA(ctx, target, c.userAgent)
-}
-
 func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAgent string) (*politeness.RobotsEntry, time.Duration) {
 	if strings.TrimSpace(userAgent) == "" {
 		userAgent = c.userAgent

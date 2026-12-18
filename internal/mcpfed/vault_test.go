@@ -6,6 +6,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -131,7 +132,7 @@ func TestVaultV2CrossVectorSealUnsealAndDowngradePrevention(t *testing.T) {
 		t.Fatalf("unexpected seal results: s1=%+v s2=%+v", s1, s2)
 	}
 
-	// 4. Column-swap, separator-swap, version-swap, future secretVersion, and path-swap attacks MUST all fail closed (P6 & M8)
+	// 4. Column-swap, separator-swap, version-swap, future secretVersion, and path-swap attacks MUST all fail closed
 	for _, tc := range []struct {
 		name   string
 		params UnsealVaultParams
@@ -233,15 +234,15 @@ func TestVaultV2CrossVectorSealUnsealAndDowngradePrevention(t *testing.T) {
 	}
 
 	// Legacy v2.7.0 fallback works for clean userId, refused when userId contains ':' or '|'
-	v270Ct := buildWebCryptoEquivalentCiphertext(t, testMasterKey, "v270", "", "gh_1001", "https://mcp.linear.app", "gh_1001|https://mcp.linear.app", fixedSalt, fixedIV, v1Inner)
-	v270Ok := UnsealVaultCredentials(UnsealVaultParams{
+	legacyCt := buildWebCryptoEquivalentCiphertext(t, testMasterKey, "v270", "", "gh_1001", "https://mcp.linear.app", "gh_1001|https://mcp.linear.app", fixedSalt, fixedIV, v1Inner)
+	legacyOk := UnsealVaultCredentials(UnsealVaultParams{
 		VaultMasterKey: testMasterKey,
 		UserID:         "gh_1001",
 		RemoteOrigin:   "https://mcp.linear.app",
-		Ciphertext:     v270Ct,
+		Ciphertext:     legacyCt,
 	})
-	if !v270Ok.OK || !strings.HasPrefix(v270Ok.ResealedCiphertext, "v2.") {
-		t.Fatalf("expected v2.7.0 fallback to decrypt and reseal, got %+v", v270Ok)
+	if !legacyOk.OK || !strings.HasPrefix(legacyOk.ResealedCiphertext, "v2.") {
+		t.Fatalf("expected v2.7.0 fallback to decrypt and reseal, got %+v", legacyOk)
 	}
 }
 
@@ -263,14 +264,6 @@ func TestPKCEBlobHMACAndValidationHelpers(t *testing.T) {
 	}
 	if _, crossOk := UnsealPKCEStateBlob(testMasterKey, "gh_2002", "https://mcp.acme.example", pkceCt); crossOk {
 		t.Fatal("cross-user PKCE unseal must fail")
-	}
-
-	sig := ComputeMCPOAuthBindHMAC(testMasterKey, "gh_1001", "st_1", "csrf_1")
-	if !VerifyMCPOAuthBindHMAC(sig, testMasterKey, "gh_1001", "st_1", "csrf_1") {
-		t.Fatal("expected valid OAuth bind HMAC to verify")
-	}
-	if VerifyMCPOAuthBindHMAC(sig, testMasterKey, "gh_2002", "st_1", "csrf_1") {
-		t.Fatal("expected cross-user OAuth bind HMAC to fail")
 	}
 
 	// Identifier, slug, allowedMcpTools, and header hygiene
@@ -373,7 +366,7 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 		katV2FiveField  = "v2.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.ThW41skD9EZIY8WR3mTcg46ojnbEPhpj8oty1o3nH-_Wh3oeNwSzpG0TibQHDiLvZlfAjJ3aYrNsS7UB7ctAsw2Xi_kBSyUD06Sx7SYl4JONM0PIFWSL6Th84zYm5CoS0wzn9Q2QdOHKKVXDWAj0kL0t9pzPYJzWmxMd7PIQS2a3SBkyIQQnikvfVVAQlnkNRoEyWCBt7rVClAA836bcBZ_XYeLb5GjtV5bY7Rs_rc-orq-LIB5XglX94A9Xxk50oIRij-YgN1O_zSZScgULalXaoSj4GtU6tr7wRglsRcl83ZlSR41qkvOv0TKg7H3t9Qevj7yLKcT_YlrdnUh_EREFBgKYxn23U0K5biWK-MHe9JkXtGe6WH0C"
 		katV2TwoField   = "v2.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.ThW41skD9EZIY8WR3mTcg46ojnbEPhpj8oty1o3nH-_Wh3oeNwSzpG0TibQHDiLvZlfAjJ3aYrNsS7UZ4cRKsxux269YU0Ye07iu7HVwroqHLAOGRiis7Ssg5zR2py4f_Fj5iFeTfODDP3mVDRj0rOR77obPeYnEilhIoKVZDFaNRAgnDFcukVPlURF1hm4LUIEocz1j6aMOyzkikw68edDbz1BfN8GPHWk"
 		katV1LengthPref = "v1.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.5GO5JdzXAJINsO2v72Vpm5RHB3VmYjKaYz__olQEXSutfgJqLIHNJBtH--1vA001U-pypOEBscqX1UBzKYDRlG4BJh87Dyfl7IQZ-7fa5th3T3sjdaLRybYckqGn5zUjifA84B_qiiT0eQvDq5wb65dBreGsK9G3KptPSys"
-		katV270Legacy   = "v1.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.3xPoth6GY96_i-hybHp46TVh82W5J1XAtNR9M3tGIeeR20k62QZ2z8Jtp576fkjqtJCeCZmYTB0d6OSRsSq8T_UtGLE0DH1KuoE9iTcqhlpJvKl8l_ZF8Yis7mZ5eBAtV8ZhibQnmFZCufTJ51929BpA_qzdqFJvfZvUMg0"
+		katLegacy       = "v1.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.3xPoth6GY96_i-hybHp46TVh82W5J1XAtNR9M3tGIeeR20k62QZ2z8Jtp576fkjqtJCeCZmYTB0d6OSRsSq8T_UtGLE0DH1KuoE9iTcqhlpJvKl8l_ZF8Yis7mZ5eBAtV8ZhibQnmFZCufTJ51929BpA_qzdqFJvfZvUMg0"
 		katPKCE2        = "pkce2.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.rIWg0dVMH4e26w-GR4-YcTbPInQjS7GJ9_DidnaKtcflpWRI5VQD1NsOhP4ut8ICUYIsKwFBkn60l4pAoyFNNUFIMwH-aWwUEH9wXhvUUpphInkveed1oaAsaXfVWN6rF83KkdcX6GwFYuM3sDPYO75cHLjs98wEVbTfXIDIF6J30KVc5-_kse72aX5WvNyIXwkceBBe4JOGdpudCPF1cru443o2NatN9-d9Qe6KzGsppm-T029CyFfPaC71UymyLbVY-01b5N6DqSM8Cd4ue2Ep9ZChBXbQGbrG_iEZ7U5mrFD_9C87Nl2zludfFyW4Haac9o-5VBtr9NO0Hjc7AShu0lPjwdZ5SFFyANtMY91d3TQPCRLOl7BlqOgIQvh3eoIgMjHIHdOFEABUONi9-OSXglnDkoai2bA4wn84QLl67lanpa85QkKTx3qNspkJJTAcqew"
 		katBindHMAC     = "y-yn6kpxWI0KrlHLiKia91MfSooumt-wbb79IbRSQ5g"
 	)
@@ -413,7 +406,7 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 	}
 
 	// 2. Native Go UnsealVaultCredentials opens WebCrypto KAT vectors (v2 5-field, v2 2-field, v1, v2.7.0)
-	//    and enforces P6/M8 version-downgrade rejection when SecretVersion=2!
+	//    and enforces version-downgrade rejection when SecretVersion=2!
 	u5 := UnsealVaultCredentials(UnsealVaultParams{
 		VaultMasterKey: testMasterKey, UserID: "gh_1001", RemoteOrigin: "https://mcp.linear.app", RemoteURL: "https://mcp.linear.app/mcp",
 		ID: strPtr("mcp_row_alpha"), Slug: strPtr("linear-prod"), AuthType: strPtr("headers"), SecretVersion: intPtr(2), Ciphertext: katV2FiveField,
@@ -428,9 +421,9 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 	}{
 		{"v2_2field", katV2TwoField},
 		{"v1_len_prefixed", katV1LengthPref},
-		{"v270_legacy", katV270Legacy},
+		{"v270_legacy", katLegacy},
 	} {
-		// Downgrade to legacy ciphertext on a row already at SecretVersion=2 MUST fail closed (P6/M8)!
+		// Downgrade to legacy ciphertext on a row already at SecretVersion=2 MUST fail closed!
 		down := UnsealVaultCredentials(UnsealVaultParams{
 			VaultMasterKey: testMasterKey, UserID: "gh_1001", RemoteOrigin: "https://mcp.linear.app",
 			ID: strPtr("mcp_row_alpha"), Slug: strPtr("linear-prod"), AuthType: strPtr("headers"), SecretVersion: intPtr(2), Ciphertext: legacyTC.ct,
@@ -456,10 +449,16 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 	if cv, _ := pkceObj.GetString("codeVerifier"); cv != "verifier_1234567890_abcdefghijklmnopqrstuvwxyz" {
 		t.Fatalf("unexpected katPKCE2 codeVerifier: %q", cv)
 	}
-	if gotHMAC := ComputeMCPOAuthBindHMAC(testMasterKey, "gh_1001", "st_1", "csrf_1"); gotHMAC != katBindHMAC {
-		t.Fatalf("ComputeMCPOAuthBindHMAC mismatch: got %q want %q", gotHMAC, katBindHMAC)
+	bindHMAC := func(userID string) string {
+		macKey, macMsg := BuildOAuthBindMACInputs(testMasterKey, userID, "st_1", "csrf_1")
+		mac := hmac.New(sha256.New, []byte(macKey))
+		mac.Write([]byte(macMsg))
+		return encodeBase64URL(mac.Sum(nil))
 	}
-	if !VerifyMCPOAuthBindHMAC(katBindHMAC, testMasterKey, "gh_1001", "st_1", "csrf_1") {
-		t.Fatal("expected VerifyMCPOAuthBindHMAC on katBindHMAC to succeed")
+	if got := bindHMAC("gh_1001"); got != katBindHMAC {
+		t.Fatalf("OAuth bind HMAC mismatch: got %q want %q", got, katBindHMAC)
+	}
+	if bindHMAC("gh_2002") == katBindHMAC {
+		t.Fatal("another user's OAuth bind HMAC must differ")
 	}
 }

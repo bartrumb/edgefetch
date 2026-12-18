@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
-	// 1. #212 public-bid-portals: concise (<65w) public BidNet solicitation with header .loginWindow password input stays "active"
+func TestClassifyContentStateGovernmentAndJobPages(t *testing.T) {
+	// 1. public-bid-portals: concise (<65w) public BidNet solicitation with header .loginWindow password input stays "active"
 	conciseBidNetHTML := `<!doctype html><html><head><title>RFP-2026-101 - Snow Plowing</title></head><body><header><div class="loginWindow"><input type="password" name="pwd"/><a href="/login">Login</a></div></header><main><h1>RFP-2026-101 - Snow Plowing</h1><div class="mets-field"><div class="mets-field-label">Reference Number</div><div class="mets-field-body">0000443657</div></div><div class="mets-field"><div class="mets-field-label">Closing Date</div><div class="mets-field-body">2026-12-20</div></div><div class="mets-field"><div class="mets-field-label">Location</div><div class="mets-field-body">Denver, CO</div></div></main></body></html>`
 	conciseBidNetMD := "# RFP-2026-101 - Snow Plowing\n\n- **Platform**: bidnet\n- **Reference Number**: 0000443657\n- **Closing Date**: 2026-12-20\n- **Location**: Denver, CO\n"
 	resBidPublic := ClassifyContentStateFull(ContentStateInput{
@@ -53,7 +53,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		t.Fatalf("generic header password site got %q, want login_wall", got.State)
 	}
 
-	// 2. #208 laserfiche-weblink: STR_ERROR_PAGE_TITLE alone, INDEX_COOKIE_WARNING alone, and ?cr=1 / CookieCheck.aspx >=60w
+	// 2. laserfiche-weblink: STR_ERROR_PAGE_TITLE alone, INDEX_COOKIE_WARNING alone, and ?cr=1 / CookieCheck.aspx >=60w
 	lfCases := []struct {
 		name string
 		url  string
@@ -109,7 +109,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		t.Fatalf("#208 valid Laserfiche DocView got %q (%s), want active", got.State, got.Reason)
 	}
 
-	// 3. #209 accela-citizen-access: Default.aspx "Message Bar" / aspnetForm shells (short & welcome-copy) -> empty_shell
+	// 3. accela-citizen-access: Default.aspx "Message Bar" / aspnetForm shells (short & welcome-copy) -> empty_shell
 	accelaShort := `<!doctype html><html><head><title>Accela Citizen Access</title></head><body><h1>Message Bar</h1><form id="aspnetForm"><input name="txtSearch"/></form></body></html>`
 	if got := ClassifyContentStateFull(ContentStateInput{
 		Status:   200,
@@ -146,7 +146,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		t.Fatalf("#209 valid Accela CapDetail got %q (%s), want active", got.State, got.Reason)
 	}
 
-	// 4. #223 canvas-public-courses: SAML/IdP SSO redirect with >110 words of instructions -> login_wall
+	// 4. canvas-public-courses: SAML/IdP SSO redirect with >110 words of instructions -> login_wall
 	longSSOInstructions := strings.Repeat("Use your university single sign-on credentials and multi-factor authentication token to access campus courses and library resources. ", 12)
 	samlLongHTML := `<!doctype html><html><head><title>University Web Login</title></head><body><h1>University Web Login</h1><form action="/idp/profile/SAML2/Redirect/SSO" method="post"><input type="hidden" name="SAMLRequest" value="PHNhbWw"/><input type="password" name="j_password"/></form><p>` + longSSOInstructions + `</p></body></html>`
 	if got := ClassifyContentStateFull(ContentStateInput{
@@ -172,8 +172,8 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		t.Fatalf("SAML tech doc got %q (%s), want active", got.State, got.Reason)
 	}
 
-	// 5. Iteration 3 Challenger bypass regressions:
-	// 5a. #212 public-bid-portals: header .loginWindow + "sign in to download" (and log in to download / sign in to bid / login required) -> login_wall
+	// 5. Bypass regressions:
+	// 5a. public-bid-portals: header .loginWindow + "sign in to download" (and log in to download / sign in to bid / login required) -> login_wall
 	for _, phrase := range []string{
 		"Please sign in to download the RFP package.",
 		"Please log in to download solicitation files.",
@@ -194,7 +194,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		}
 	}
 
-	// 5b. #212 public-bid-portals: <div class="loginWindow"> inside <main> with .mets-field -> login_wall
+	// 5b. public-bid-portals: <div class="loginWindow"> inside <main> with .mets-field -> login_wall
 	bidMainLoginWindow := `<!doctype html><html><head><title>RFP-2026-101 - Snow Plowing</title></head><body><main><h1>RFP-2026-101 - Snow Plowing</h1><div class="loginWindow"><form action="/login"><input type="text" name="user"/><input type="password" name="pwd"/></form></div><div class="mets-field"><div class="mets-field-label">Reference Number</div><div class="mets-field-body">0000443657</div></div></main></body></html>`
 	if got := ClassifyContentStateFull(ContentStateInput{
 		Status:   200,
@@ -207,7 +207,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		t.Fatalf("#212 BidNet .loginWindow inside <main> got %q (%s), want login_wall", got.State, got.Reason)
 	}
 
-	// 5c. #208 laserfiche-weblink: ?cr=1 with empty <div id="MetadataPanel"></div> or whitespace <div id="ocrText"> -> empty_shell
+	// 5c. laserfiche-weblink: ?cr=1 with empty <div id="MetadataPanel"></div> or whitespace <div id="ocrText"> -> empty_shell
 	for _, emptyContainer := range []string{
 		`<div id="MetadataPanel"></div>`,
 		`<div id="ocrText">   <span>&nbsp;</span>  </div>`,
@@ -225,7 +225,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		}
 	}
 
-	// 5d. #209 accela-citizen-access: Default.aspx with <label for="lblPermitNumber"> / <input id="lblPermitNumber"> -> empty_shell
+	// 5d. accela-citizen-access: Default.aspx with <label for="lblPermitNumber"> / <input id="lblPermitNumber"> -> empty_shell
 	accelaLabelHTML := `<!doctype html><html><head><title>Accela Citizen Access</title></head><body><h1>Message Bar</h1><form id="aspnetForm"><label for="lblPermitNumber">Permit Number</label><input id="lblPermitNumber" name="txtSearch"/><span id="ctl00_PlaceHolderMain_lblPermitNumber">&nbsp;</span></form></body></html>`
 	if got := ClassifyContentStateFull(ContentStateInput{
 		Status:   200,
@@ -262,7 +262,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		t.Fatalf("non-Accela /Default.aspx got %q (%s), want active", got.State, got.Reason)
 	}
 
-	// 6. Iteration 4 Challenger regressions: 65-109w (75w) BidNet login walls & post-</main> .loginWindow vs 82w positive BidNet
+	// 6. 65-109w (75w) BidNet login walls & post-</main> .loginWindow vs 82w positive BidNet
 	summary75w := strings.Repeat("Qualified civil engineering consulting firms provide roadway design, drainage analysis, signal timing, utility coordination, and public outreach support. ", 4)
 	for _, tc := range []struct {
 		name   string
@@ -368,7 +368,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave3B2NegativeShells(t *testing.T) {
+func TestClassifyContentStateNegativeShells(t *testing.T) {
 	// 1. Anubis PoW: encoded apostrophe &#39; / &#x27; + id="anubis_version" / id="anubis_challenge" / /.within.website/x/xess/
 	anubisRaw := `<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title><link rel="stylesheet" href="/.within.website/x/xess/xess.min.css"><script id="anubis_version" type="application/json">"v1.27.0"</script><script id="anubis_challenge" type="application/json">{"challenge":"abc"}</script></head><body><p>Making sure you&#39;re not a bot!</p></body></html>`
 	if wm := ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: 445, RawHTML: anubisRaw}); wm == nil || wm.Category != "challenge" {
@@ -443,7 +443,8 @@ func TestClassifyContentStateWave3B2NegativeShells(t *testing.T) {
 		t.Fatalf("Wild Apricot public WaGadgetEvents got %q (%s), want active", cs.State, cs.Reason)
 	}
 
-	// 6. Finding 10: HTTP 200 Cloudflare "Just a moment..." + challenge copy (<40w) and Anubis PoW (45w, <120w) -> temporarily_unavailable
+	// 6. HTTP 200 Cloudflare "Just a moment..." + challenge copy (<40w) and Anubis PoW (45w, <120w) ->
+	// temporarily_unavailable
 	cf200 := `<!doctype html><html><head><title>Just a moment...</title></head><body><p>Enable JavaScript and cookies to continue</p></body></html>`
 	if cs := ClassifyContentStateFull(ContentStateInput{
 		Status:   200,
@@ -470,7 +471,7 @@ func TestClassifyContentStateWave3B2NegativeShells(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave3B5HardenedShells(t *testing.T) {
+func TestClassifyContentStateHardenedShells(t *testing.T) {
 	cases := []struct {
 		name      string
 		status    int
@@ -591,7 +592,7 @@ func TestClassifyContentStateWave3B5HardenedShells(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave3B6Remediations(t *testing.T) {
+func TestClassifyContentStateProofOfWorkAndSocialShells(t *testing.T) {
 	// 1. HASHCASH_CONFIG PoW interstitials (HTTP 200 / 403 / 429) must classify as challenge / temporarily_unavailable
 	powCases := []struct {
 		name     string
@@ -737,7 +738,7 @@ func TestClassifyContentStateWave3B6Remediations(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave3M7Remediations(t *testing.T) {
+func TestClassifyContentStateLoginPortalsAndShells(t *testing.T) {
 	// 1. PCL login portal (> 150 words) -> login_wall
 	pclLongHelp := strings.Repeat("Public access to federal court electronic records via PACER Case Locator requires registration and account credentials. ", 14)
 	pclHTML := `<!doctype html><html><head><title>PACER Case Locator</title></head><body><h1>Log in to PACER Systems</h1><p>Log in to PCL to search national federal court records.</p><form><input type="text" name="login"/><input type="password" name="pw"/></form><p>` + pclLongHelp + `</p></body></html>`

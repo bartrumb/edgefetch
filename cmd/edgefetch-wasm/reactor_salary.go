@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	phase2SalaryRPC = handleSalaryRPC
+	salaryRPC = handleSalaryRPC
 }
 
 // handleSalaryRPC serves the salary aggregation ops. All normalization and statistics live in

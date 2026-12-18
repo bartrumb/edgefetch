@@ -24,7 +24,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-func newR10MockCDPServer(t *testing.T, onMsg func(send func(any), raw []byte)) *httptest.Server {
+func newMockCDPServer(t *testing.T, onMsg func(send func(any), raw []byte)) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, nil)
@@ -52,7 +52,7 @@ func newR10MockCDPServer(t *testing.T, onMsg func(send func(any), raw []byte)) *
 	return srv
 }
 
-func TestR10P2RetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testing.T) {
+func TestRetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	gotAuth := make(map[string]string)
@@ -73,7 +73,7 @@ func TestR10P2RetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *t
 	curDocURL.Store("https://app.example.test/page-a")
 	var stepNum atomic.Int32
 
-	cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+	cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 		var req struct {
 			ID        int64           `json:"id"`
 			SessionID string          `json:"sessionId"`
@@ -237,7 +237,7 @@ func TestR10P2RetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *t
 					send(map[string]any{"sessionId": navSID, "method": "Page.loadEventFired", "params": map[string]any{}})
 
 				case 2:
-					// Step 2 (Core P2 Bug): Navigate to slow `/page-b` with `Bearer STEP2_SECRET`.
+					// Step 2 (Core Bug): Navigate to slow `/page-b` with `Bearer STEP2_SECRET`.
 					// BEFORE `Page.frameNavigated` commits `/page-b`, tainted Page A fires timer & beforeunload same-origin fetches!
 					send(map[string]any{
 						"sessionId": navSID,
@@ -538,7 +538,8 @@ func TestR10P2RetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *t
 		t.Fatalf("expected Step 2 target Document and post-commit API fetch to receive STEP2_SECRET, got doc=%q api=%q", gotAuth["step2-doc"], gotAuth["step2-postcommit-api"])
 	}
 
-	// Security checks (P2): EVERY pre-commit request from Page A, stale-loader request, JS subdoc, and post-cross-origin-bounce request MUST get ZERO headers!
+	// Security checks: EVERY pre-commit request from Page A, stale-loader request, JS subdoc, and
+	// post-cross-origin-bounce request MUST get ZERO headers!
 	for _, mustBlockID := range []string{
 		"step1-tainting-subdoc",
 		"step2-pre-doc-timer-from-page-a",
@@ -554,7 +555,7 @@ func TestR10P2RetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *t
 	}
 }
 
-func TestR10P2FrameMapsBoundedAndEvictedOnDetachAndCommit(t *testing.T) {
+func TestFrameMapsBoundedAndEvictedOnDetachAndCommit(t *testing.T) {
 	t.Parallel()
 	initOrig := canonicalURLOrigin("https://app.example.test")
 	sess := &retainedSession{
@@ -646,7 +647,7 @@ func TestR10P2FrameMapsBoundedAndEvictedOnDetachAndCommit(t *testing.T) {
 	}
 }
 
-func TestR10P2LiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *testing.T) {
+func TestLiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 		return
@@ -824,7 +825,7 @@ func TestR10P2LiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *t
 	}
 }
 
-func TestR11S4ResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
+func TestResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
 	t.Parallel()
 	var (
 		mu          sync.Mutex
@@ -849,7 +850,7 @@ func TestR11S4ResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T
 	curLoaderID.Store("loader-blank")
 	var fetchEnabled atomic.Bool
 
-	cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+	cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 		var req struct {
 			ID        int64           `json:"id"`
 			SessionID string          `json:"sessionId"`
@@ -1301,7 +1302,7 @@ func TestR11S4ResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T
 	}
 }
 
-func TestR11S4LiveChromiumResumedSessionHeaderIsolationIfInstalled(t *testing.T) {
+func TestLiveChromiumResumedSessionHeaderIsolationIfInstalled(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 		return
@@ -1429,7 +1430,7 @@ func TestR11S4LiveChromiumResumedSessionHeaderIsolationIfInstalled(t *testing.T)
 	}
 }
 
-func TestR11M4FullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
+func TestFullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
 	t.Parallel()
 	// 1. Unit check on clampScreenshotClip for 100,000px height, wide pages, retina DPR=2, and zero/NaN fallback.
 	clipTall := clampScreenshotClip(1366, 100_000, 1366, 900, 1.0)
@@ -1455,7 +1456,7 @@ func TestR11M4FullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
 		failShot       bool
 		capturedParams []map[string]any
 	)
-	cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+	cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 		var req struct {
 			ID        int64           `json:"id"`
 			SessionID string          `json:"sessionId"`
@@ -1559,7 +1560,7 @@ func TestR11M4FullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
 	}
 }
 
-func TestR11M4CDPOversizedReplyIsolationOnPipeAndWebSocket(t *testing.T) {
+func TestDPOversizedReplyIsolationOnPipeAndWebSocket(t *testing.T) {
 	t.Parallel()
 	// Direct chunk-boundary & escape edge cases for cdpStreamingIDScanner fast-forward path.
 	{
@@ -1770,7 +1771,7 @@ func TestR11M4CDPOversizedReplyIsolationOnPipeAndWebSocket(t *testing.T) {
 	})
 }
 
-func TestR11M4LiveChromium100kTallFullPageScreenshotClampedIfInstalled(t *testing.T) {
+func TestLiveChromium100kTallFullPageScreenshotClampedIfInstalled(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 		return
@@ -1828,9 +1829,9 @@ func TestR11M4LiveChromium100kTallFullPageScreenshotClampedIfInstalled(t *testin
 	}
 }
 
-func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
+func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 	t.Parallel()
-	// 1. Finding 1: Queueing > maxSessionNetEntries (512) benign OR tainted requests MUST NEVER wipe taintedNetReqs
+	// 1. Queueing > maxSessionNetEntries (512) benign OR tainted requests MUST NEVER wipe taintedNetReqs
 	//    or allow an earlier 3rd-party-script-initiated request ("net-evil-1") to receive caller Headers or be harvested.
 	t.Run("net_request_flood_never_wipes_taint_and_saturates_closed", func(t *testing.T) {
 		t.Parallel()
@@ -1838,7 +1839,7 @@ func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T
 			mu          sync.Mutex
 			evilHeaders []any
 		)
-		cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+		cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 			var req struct {
 				ID        int64           `json:"id"`
 				SessionID string          `json:"sessionId"`
@@ -2016,7 +2017,7 @@ func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T
 		}
 	})
 
-	// 2. Finding 2: In-document pushState (`Page.navigatedWithinDocument`) OR `Page.getFrameTree` failure on resume
+	// 2. In-document pushState (`Page.navigatedWithinDocument`) OR `Page.getFrameTree` failure on resume
 	//    MUST block resuming a session with custom Headers and no explicit navigation target.
 	t.Run("pushstate_and_getframetree_error_fail_closed_on_resume", func(t *testing.T) {
 		t.Parallel()
@@ -2025,7 +2026,7 @@ func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T
 			currentTreeURL   = "about:blank"
 			failGetFrameTree bool
 		)
-		cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+		cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 			var req struct {
 				ID        int64           `json:"id"`
 				SessionID string          `json:"sessionId"`
@@ -2146,7 +2147,7 @@ func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T
 		}
 	})
 
-	// 3. Finding 3: Headerless cross-origin 302 redirect (e.g. careers vanity URL -> hosted ATS board) AND resumed
+	// 3. Headerless cross-origin 302 redirect (e.g. careers vanity URL -> hosted ATS board) AND resumed
 	//    headerless cross-origin navigation MUST still harvest legitimate same-origin XHR/Fetch CapturedJSON, while
 	//    still rejecting 3rd-party-script-initiated XHRs!
 	t.Run("headerless_cross_origin_redirect_and_resume_harvest_legitimate_json", func(t *testing.T) {
@@ -2155,7 +2156,7 @@ func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T
 			mu      sync.Mutex
 			treeURL = "about:blank"
 		)
-		cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+		cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 			var req struct {
 				ID        int64           `json:"id"`
 				SessionID string          `json:"sessionId"`

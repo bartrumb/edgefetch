@@ -1,0 +1,70 @@
+package extract
+
+import (
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+)
+
+var (
+	reCommOrdinalDate = newLazyRegexp(`(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+`)
+)
+
+func normalizeCommunityDate(raw string) string {
+	s := SanitizeSchemaPlainField(raw, 96)
+	if s == "" {
+		return ""
+	}
+	if iso := normalizeISODate(s); iso != "" {
+		return iso
+	}
+	if hc := normalizeHelpCenterDate(s); hc != "" {
+		return hc
+	}
+	// Strip vBulletin ordinal suffixes ("21st November 2026, 22:02" -> "21 November 2026, 22:02")
+	noOrd := reCommOrdinalDate.ReplaceAllString(s, "$1 ")
+	noOrd = reHCTZAbbrev.ReplaceAllString(noOrd, "")
+	noOrd = strings.TrimSpace(noOrd)
+	for _, layout := range []string{
+		"2 January 2006, 15:04",
+		"2 January 2006, 3:04 PM",
+		"2 Jan 2006, 15:04",
+		"01-02-2006, 03:04 PM",
+		"1-2-2006, 3:04 PM",
+		"Mon Jan 2, 2006 3:04 pm",
+		"Mon Jan 02, 2006 3:04 pm",
+		"Mon Jan 2, 2006 3:04 PM",
+		"Jan 2, 2006 3:04 pm",
+		"Jan 2, 2006 3:04 PM",
+		"2006-01-02 15:04:05",
+		"2006-01-02 15:04",
+	} {
+		if t, err := time.Parse(layout, noOrd); err == nil {
+			return t.UTC().Format(time.RFC3339)
+		}
+	}
+	return ""
+}
+
+func appendCommunityLink(links *[]string, seen map[string]bool, raw string, baseURL string) {
+	if len(*links) >= 100 {
+		return
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return
+	}
+	var baseU *url.URL
+	if baseURL != "" {
+		baseU, _ = url.Parse(baseURL)
+	}
+	resolved := resolveRelativeHTTPSURLDeclHTML(trimmed, baseU)
+	if resolved != "" && !seen[resolved] {
+		seen[resolved] = true
+		*links = append(*links, resolved)
+	}
+}
+
+// Keep unused-warning clean if sort is needed in helpers.
+var _ = sort.Slice

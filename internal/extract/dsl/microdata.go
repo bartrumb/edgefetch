@@ -4,7 +4,7 @@ import (
 	"strings"
 )
 
-// `microdata` (batch 48): Schema.org Microdata read into the same node shape as JSON-LD.
+// `microdata`: Schema.org Microdata read into the same node shape as JSON-LD.
 const (
 	// MaxMicrodataItems caps the matching items one entry returns.
 	MaxMicrodataItems = 20
@@ -27,7 +27,7 @@ type microdataReader struct {
 	values int
 }
 
-// readMicrodataNamed evaluates `microdata: true` for one P25 entry: the page's Microdata items with a wanted type, in
+// readMicrodataNamed evaluates `microdata: true` for one entry: the page's Microdata items with a wanted type, in
 // document order. Items inside a returned item are part of it and not returned again.
 func readMicrodataNamed(c *htmlReadContext, spec HTMLJSONLdSpec) []any {
 	out := make([]any, 0, 1)

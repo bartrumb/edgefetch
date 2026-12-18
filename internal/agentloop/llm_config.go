@@ -123,7 +123,7 @@ func NormalizeProvider(raw string) (LLMProvider, bool) {
 	}
 }
 
-// ResolveLLMConfig resolves operator environment defaults and per-request overrides, enforcing C1/M1 API key
+// ResolveLLMConfig resolves operator environment defaults and per-request overrides, enforcing API key
 // origin + path-prefix isolation and SSRF validation on caller-supplied baseUrl overrides.
 func ResolveLLMConfig(input ResolveLLMConfigInput) ResolveLLMConfigOutput {
 	env := input.Env

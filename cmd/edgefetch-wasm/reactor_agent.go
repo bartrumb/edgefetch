@@ -9,11 +9,11 @@ import (
 )
 
 func init() {
-	phase2AgentRPC = handlePhase2AgentRPC
-	phase2AgentRawRPC = handlePhase2AgentRawRPC
+	agentRPC = handleAgentRPC
+	agentRawRPC = handleAgentRawRPC
 }
 
-func handlePhase2AgentRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
+func handleAgentRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
 	case "llm_parse_loose_json":
 		return map[string]any{
@@ -50,7 +50,7 @@ func handlePhase2AgentRawRPC(op string, meta json.RawMessage, rawStr string) (an
 	}
 }
 
-func handlePhase2AgentRPC(op string, payload json.RawMessage) (any, bool, error) {
+func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "llm_resolve_config":
 		var p agentloop.ResolveLLMConfigInput

@@ -29,7 +29,7 @@ func TestRedactSecretsInBodyEncodings(t *testing.T) {
 }
 
 func TestOfficialAPIProviderSpecsAndHelpers(t *testing.T) {
-	if !IsDataGovAdapterID("congress-gov") || IsDataGovAdapterID("unknown-adapter") {
+	if !dataGovAdapterIDSet["congress-gov"] || dataGovAdapterIDSet["unknown-adapter"] {
 		t.Fatalf("unexpected DataGovAdapterIDs membership: %v", DataGovAdapterIDs())
 	}
 

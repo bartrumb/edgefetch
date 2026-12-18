@@ -80,7 +80,6 @@ func makeMinimalValidPDF(text string) []byte {
 }
 
 func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
-	// DecodeBody empty.
 	if b, err := (Result{}).DecodeBody(); err != nil || b != nil {
 		t.Fatalf("expected nil,nil from empty DecodeBody, got %v %v", b, err)
 	}

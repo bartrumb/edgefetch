@@ -3,7 +3,6 @@ package packverify
 import (
 	"bytes"
 	"compress/gzip"
-	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -12,10 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
-	"net/http"
-	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,9 +18,6 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
-
-// DefaultRemotePackFetchTimeout bounds outbound HTTP requests when remote packs are explicitly opted in.
-const DefaultRemotePackFetchTimeout = 15 * time.Second
 
 func isSingleLinePrintableASCII(s string, minLen, maxLen int) bool {
 	if len(s) < minLen || len(s) > maxLen {
@@ -783,185 +775,4 @@ func BuildUnsignedPack(rawCompiledJSON []byte, opts BuildOptions) ([]byte, extra
 	}
 	stem := fmt.Sprintf("pack-%d-%s", opts.PackSeq, shaHex[:12])
 	return gzBytes, env, stem, nil
-}
-
-// RemotePackPointer represents `packs/v1/latest.json` or `packs/v1/canary.json` when remote packs are enabled in the future.
-type RemotePackPointer struct {
-	PackSeq       uint64 `json:"packSeq"`
-	PayloadSHA256 string `json:"payloadSha256"`
-	PayloadURL    string `json:"payloadUrl"`
-	SignatureURL  string `json:"signatureUrl"`
-}
-
-func isBlockedPackFetchHost(host string) bool {
-	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
-	if h == "" || h == "localhost" || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".home.arpa") || !strings.Contains(h, ".") {
-		return true
-	}
-	if ip := net.ParseIP(h); ip != nil {
-		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
-	}
-	return false
-}
-
-func fetchBoundedHTTPSBytes(ctx context.Context, client *http.Client, rawURL string, maxBytes int64) ([]byte, error) {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
-		return nil, fmt.Errorf("remote pack URL must be credential-free https://")
-	}
-	if client == nil && isBlockedPackFetchHost(u.Hostname()) {
-		return nil, fmt.Errorf("remote pack URL host %q is blocked", u.Hostname())
-	}
-	reqCtx, cancel := context.WithTimeout(ctx, DefaultRemotePackFetchTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept-Encoding", "identity")
-	hc := client
-	if hc == nil {
-		hc = &http.Client{
-			Timeout: DefaultRemotePackFetchTimeout,
-			CheckRedirect: func(r *http.Request, via []*http.Request) error {
-				if len(via) >= 5 {
-					return fmt.Errorf("too many remote pack redirects")
-				}
-				if r.URL == nil || r.URL.Scheme != "https" || r.URL.Host == "" || r.URL.User != nil || isBlockedPackFetchHost(r.URL.Hostname()) {
-					return fmt.Errorf("disallowed remote pack redirect target")
-				}
-				return nil
-			},
-		}
-	}
-	resp, err := hc.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-		_ = resp.Body.Close()
-	}()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("remote pack HTTP %d", resp.StatusCode)
-	}
-	data, rErr := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
-	if int64(len(data)) > maxBytes {
-		return nil, fmt.Errorf("remote pack response exceeded %d byte cap", maxBytes)
-	}
-	if rErr != nil {
-		return nil, rErr
-	}
-	return data, nil
-}
-
-// SyncRemoteAdapterPack is DARK by default: unless `EDGEFETCH_ENABLE_REMOTE_PACKS=true`
-// (and `EDGEFETCH_DISABLE_REMOTE_PACKS != "1"`), it performs ZERO network/disk reads and returns `skipped_dark_default`.
-func SyncRemoteAdapterPack(ctx context.Context, pointerURL string, client *http.Client, getenv func(string) string, now time.Time) extract.PackLoadResult {
-	if getenv == nil {
-		getenv = os.Getenv
-	}
-	if extract.IsRemotePacksKillSwitchActive(getenv) {
-		extract.ResetActiveAdapterPackToBaseline()
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "rejected_disabled",
-			ActivePackSeq: 0,
-			Reason:        "remote adapter packs disabled by kill-switch",
-		}
-	}
-	if !extract.IsRemoteAdapterPacksEnabled(getenv) {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "skipped_dark_default",
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        "remote adapter packs are disabled by default (EDGEFETCH_ENABLE_REMOTE_PACKS != true)",
-		}
-	}
-	ptrBytes, err := fetchBoundedHTTPSBytes(ctx, client, pointerURL, extract.MaxAdapterPackEnvelopeBytes)
-	if err != nil {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "fetch_failed",
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        err.Error(),
-		}
-	}
-	var ptr RemotePackPointer
-	dec := json.NewDecoder(bytes.NewReader(bytes.TrimSpace(ptrBytes)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&ptr); err != nil {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "rejected_invalid_envelope",
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        err.Error(),
-		}
-	}
-	var trailing any
-	if err := dec.Decode(&trailing); err != io.EOF {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "rejected_invalid_envelope",
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        "trailing tokens in remote pack pointer JSON",
-		}
-	}
-	if !isLowerHex64(ptr.PayloadSHA256) {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "rejected_invalid_envelope",
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        "invalid payloadSha256 in remote pack pointer JSON",
-		}
-	}
-	if ptr.PackSeq <= extract.ActiveAdapterPackSeq() {
-		return extract.PackLoadResult{
-			OK:            true,
-			Status:        "noop_up_to_date",
-			PackSeq:       ptr.PackSeq,
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-		}
-	}
-	sigBytes, err := fetchBoundedHTTPSBytes(ctx, client, ptr.SignatureURL, extract.MaxAdapterPackEnvelopeBytes)
-	if err != nil {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "fetch_failed",
-			PackSeq:       ptr.PackSeq,
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        err.Error(),
-		}
-	}
-	envCheck, envSt, envErr := DecodePackEnvelope(sigBytes)
-	if envErr != nil {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        envSt,
-			PackSeq:       ptr.PackSeq,
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        envErr.Error(),
-		}
-	}
-	if subtle.ConstantTimeCompare([]byte(ptr.PayloadSHA256), []byte(envCheck.PayloadSHA256)) != 1 || envCheck.PackSeq != ptr.PackSeq {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "rejected_tampered",
-			PackSeq:       ptr.PackSeq,
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        "remote pack pointer payloadSha256/packSeq does not match signed envelope",
-		}
-	}
-	gzBytes, err := fetchBoundedHTTPSBytes(ctx, client, ptr.PayloadURL, extract.MaxAdapterPackPayloadBytes)
-	if err != nil {
-		return extract.PackLoadResult{
-			OK:            false,
-			Status:        "fetch_failed",
-			PackSeq:       ptr.PackSeq,
-			ActivePackSeq: extract.ActiveAdapterPackSeq(),
-			Reason:        err.Error(),
-		}
-	}
-	return VerifyAndLoadAdapterPack(gzBytes, sigBytes, now)
 }

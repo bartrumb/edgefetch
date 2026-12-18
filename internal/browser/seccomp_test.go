@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-func TestR10S6SeccompProfileForbids32BitArchitecturesAndSocketcallBypass(t *testing.T) {
+func TestSeccompProfileForbids32BitArchitecturesAndSocketcallBypass(t *testing.T) {
 	t.Parallel()
 	seccompPath := filepath.Join("..", "..", "deploy", "seccomp", "chromium-sandbox.json")
 	raw, err := os.ReadFile(seccompPath)

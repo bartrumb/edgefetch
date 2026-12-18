@@ -108,9 +108,6 @@ var hubSecretIdentNames = map[string]bool{
 	"CLOUDFLARE_AI_GATEWAY_ID":        true,
 }
 
-// IsHubPlainConfigName reports whether a managed name is non-secret plain config.
-func IsHubPlainConfigName(name string) bool { return hubPlainConfigNames[name] }
-
 // HubPlainConfigNames returns the sorted plain-config managed names.
 func HubPlainConfigNames() []string {
 	out := make([]string, 0, len(hubPlainConfigNames))

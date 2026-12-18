@@ -1,0 +1,549 @@
+package extract
+
+import (
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
+)
+
+const (
+	searchReviewMaxJSONBytes = maxSiteJSONBytes
+	maxExtractRecords        = 25
+	compactRecordChars       = 400
+)
+
+// ExtractSlugTitleFromURL derives an honest human-readable fallback title from the URL path slug or hostname.
+func ExtractSlugTitleFromURL(rawURL string) string {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	for i := len(parts) - 1; i >= 0; i-- {
+		seg := strings.TrimSpace(parts[i])
+		if seg == "" {
+			continue
+		}
+		if decoded, dErr := url.PathUnescape(seg); dErr == nil {
+			seg = decoded
+		}
+		low := strings.ToLower(seg)
+		for _, ext := range []string{".html", ".htm", ".json", ".xml"} {
+			if strings.HasSuffix(low, ext) {
+				seg = seg[:len(seg)-len(ext)]
+				low = strings.ToLower(seg)
+				break
+			}
+		}
+		if seg == "" || low == "all" || low == "query" || low == "search" || low == "summary" || low == "reviews" || low == "locations" || low == "stores" || low == "entities" || low == "api" || low == "v1" || low == "v2" || low == "v3" || low == "pub" || low == "products" || low == "catalog" || low == "indexes" || low == "ccstore" || low == "occ" || low == "wcs" || low == "resources" {
+			continue
+		}
+		if len(seg) >= 3 && strings.ContainsAny(seg, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+			clean := strings.ReplaceAll(strings.ReplaceAll(seg, "-", " "), "_", " ")
+			if s := SanitizeSchemaPlainField(clean, 160); s != "" {
+				return s
+			}
+		}
+	}
+	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if h != "" {
+		return h
+	}
+	return ""
+}
+
+func normalizeISODate(raw string) string {
+	s := SanitizeSchemaPlainField(raw, 64)
+	if s == "" {
+		return ""
+	}
+	if _, ok := commonMatchISODatePrefix(s, false); ok {
+		if _, err := time.Parse("2006-01-02", s[:10]); err != nil {
+			return ""
+		}
+		if len(s) == 10 {
+			return s
+		}
+		for _, layout := range []string{
+			time.RFC3339,
+			time.RFC3339Nano,
+			"2006-01-02T15:04:05-0700",
+			"2006-01-02T15:04:05.999999999-0700",
+			"2006-01-02T15:04:05",
+			"2006-01-02T15:04",
+			"2006-01-02 15:04:05",
+			"2006-01-02 15:04",
+		} {
+			if _, err := time.Parse(layout, s); err == nil {
+				return s
+			}
+		}
+		return ""
+	}
+	for _, layout := range []string{time.RFC3339, time.RFC3339Nano, time.RFC1123, time.RFC1123Z, time.RFC822, time.RFC822Z} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC().Format(time.RFC3339)
+		}
+	}
+	return ""
+}
+
+func newBool(b bool) *bool {
+	v := b
+	return &v
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func convertHTMLFragment(frag, baseURL string, htmlToMD func(frag, base string) (string, []string)) (string, []string) {
+	trimmed := strings.TrimSpace(frag)
+	if trimmed == "" {
+		return "", nil
+	}
+	if !strings.Contains(trimmed, "<") {
+		return SanitizeSchemaPlainField(trimmed, 8000), nil
+	}
+	if htmlToMD != nil {
+		return htmlToMD(trimmed, baseURL)
+	}
+	ext := ExtractHTMLDocumentFull("<!doctype html><html><body>"+trimmed+"</body></html>", FullExtractOptions{
+		BaseURL:         baseURL,
+		OnlyMainContent: false,
+		IncludeImages:   true,
+		IsFragment:      true,
+	})
+	return ext.Markdown, ext.Links
+}
+
+func newInt(n int) *int {
+	v := n
+	return &v
+}
+
+// siteSearchWidgetDSLV2AdapterIDs maps the legacy site-search widget jsonMode names to the adapter whose
+// dslV2 twin route now formats them.
+var siteSearchWidgetDSLV2AdapterIDs = map[string]string{
+	"algolia_search":       "algolia",
+	"searchspring_search":  "searchspring",
+	"constructor_io":       "constructor-io",
+	"bloomreach_discovery": "bloomreach-discovery",
+	"klevu":                "klevu",
+	"coveo":                "coveo",
+}
+
+// formatSiteToolJSONMode dispatches jsonMode twin formatters.
+func formatSiteToolJSONMode(mode string, rawBytes []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if mode == "" || !isSiteToolJSONMode(mode) || len(rawBytes) == 0 || len(rawBytes) > searchReviewMaxJSONBytes {
+		return nil, false
+	}
+	parsed, ok := decodeJSONWithNumbers(rawBytes)
+	if !ok || parsed == nil {
+		return nil, false
+	}
+	switch mode {
+	case "algolia_search", "searchspring_search", "constructor_io", "bloomreach_discovery", "klevu", "coveo":
+		// Migrated to the site-search widget adapters' dslV2 specs. The mode names
+		// stay so the platform companion twins and packs that still say `uses: legacy/<mode>` keep working.
+		return formatAdapterDSLV2CompanionJSON(siteSearchWidgetDSLV2AdapterIDs[mode], rawBytes, origURL)
+	case "bazaarvoice_reviews":
+		// Migrated to the bazaarvoice adapter's dslV2 spec. The mode name stays so the platform companion twin and
+		// packs that still say `uses: legacy/bazaarvoice_reviews` keep working.
+		return formatAdapterDSLV2CompanionJSON("bazaarvoice", rawBytes, origURL)
+	case "powerreviews_reviews":
+		// Migrated to the powerreviews adapter's dslV2 spec; the mode name stays for the platform companion twin and
+		// packs that still say `uses: legacy/powerreviews_reviews`.
+		return formatAdapterDSLV2CompanionJSON("powerreviews", rawBytes, origURL)
+	case "yotpo_reviews":
+		// Migrated to the yotpo adapter's dslV2 spec; the mode name stays for the platform companion twin and packs
+		// that still say `uses: legacy/yotpo_reviews`.
+		return formatAdapterDSLV2CompanionJSON("yotpo", rawBytes, origURL)
+	case "stockist_locations":
+		return formatAdapterDSLV2CompanionJSON("stockist", rawBytes, origURL)
+	case "storemapper_locations":
+		return formatAdapterDSLV2CompanionJSON("storemapper", rawBytes, origURL)
+	case "storerocket_locations":
+		return formatAdapterDSLV2CompanionJSON("storerocket", rawBytes, origURL)
+	case "yext_locator":
+		// Migrated to the yext-locator adapter's dslV2 spec. The mode name stays so the
+		// platform companion twin and packs that still say `uses: legacy/yext_locator` keep working.
+		return formatAdapterDSLV2CompanionJSON("yext-locator", rawBytes, origURL)
+	case "khoros_message":
+		// The four khoros-lithium twin routes inherit one shared pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("khoros-lithium", rawBytes, origURL)
+	case "statuspage_v2":
+		// Atlassian Statuspage uses pure-data dslV2 (`SectionSpec.limitVar`).
+		return formatAdapterDSLV2CompanionJSON("atlassian-statuspage", rawBytes, origURL)
+	case "status_page_pack":
+		// Both status-page-pack twin routes and the platform twin (`json:status_page_pack`) share one pure-data dslV2
+		// spec.
+		return formatAdapterDSLV2CompanionJSON("status-page-pack", rawBytes, origURL)
+	case "stamped_loox_junip_reviews":
+		// The three stamped-loox-junip twin routes share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("stamped-loox-junip", rawBytes, origURL)
+	case "vanilla_forums":
+		// The three vanilla-forums twin routes share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("vanilla-forums", rawBytes, origURL)
+	case "aem_model":
+		// developer/aem twin routes and platform twin (`json:aem_model`) share one pure-data dslV2 spec
+		// (`collections.treeWalk`).
+		return formatAdapterDSLV2CompanionJSON("aem", rawBytes, origURL)
+	case "arc_xp_ans":
+		// The arc-xp twin route, platform twin (`json:arc_xp_ans`), and `arc_xp_html` inline bridge share one
+		// pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("arc-xp", rawBytes, origURL)
+	case "changelog_roadmap_json":
+		// changelog-roadmap-pack uses pure-data dslV2.
+		return formatAdapterDSLV2CompanionJSON("changelog-roadmap-pack", rawBytes, origURL)
+	case "dealer_locator_pack":
+		// dealer-locator-pack and the platform twin (`json:dealer_locator_pack`) share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("dealer-locator-pack", rawBytes, origURL)
+	case "trailforks_api_json":
+		// Both trailforks-mtb-project twin routes share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("trailforks-mtb-project", rawBytes, origURL)
+	case "hubspot_hubdb_json":
+		// Both hubspot-cms HubDB twin routes and the platform twin (`json:hubspot_hubdb_json`) share one pure-data
+		// dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("hubspot-cms", rawBytes, origURL)
+	case "townnews_blox_json":
+		// The BLOX twin route uses pure-data dslV2 (`urlSlugTitle`).
+		return formatAdapterDSLV2CompanionJSON("townnews-blox", rawBytes, origURL)
+	case "confluence_public":
+		// Migrated to the confluence-public adapter's dslV2 spec. The mode name stays so packs
+		// and manifests that still say `uses: legacy/confluence_public` (the frozen pack baseline) validate.
+		return formatAdapterDSLV2CompanionJSON("confluence-public", rawBytes, origURL)
+	case "okendo_reviews":
+		// Migrated to the okendo adapter's dslV2 spec. The mode name stays in isWidgetJSONMode so packs that still
+		// say `uses: legacy/okendo_reviews` keep validating and formatting.
+		return formatAdapterDSLV2CompanionJSON("okendo", rawBytes, origURL)
+	case "judgeme_reviews":
+		// Migrated to the judge-me adapter's dslV2 spec (HTML selection over a JSON string field,
+		// `source.json.htmlFragments`). The mode name stays so packs that still say `uses: legacy/judgeme_reviews`
+		// keep working.
+		return formatAdapterDSLV2CompanionJSON("judge-me", rawBytes, origURL)
+	case "headless_cms_doc":
+		// The six headless-cms-delivery twin routes share one pure-data dslV2 spec. The mode name stays for the
+		// platform twin (`json:headless_cms_doc`) and packs that still say `uses: legacy/headless_cms_doc`.
+		return formatAdapterDSLV2CompanionJSON("headless-cms-delivery", rawBytes, origURL)
+	case "small_search":
+		// The four small-search twin routes inherit one shared pure-data dslV2 spec. The mode
+		// name stays for the platform twin (`json:small_search`) and packs that still say `uses:
+		// legacy/small_search`.
+		return formatAdapterDSLV2CompanionJSON("small-search", rawBytes, origURL)
+	case "bike_index_json":
+		// The three bike-index twin routes inherit one shared pure-data dslV2 spec. The mode name stays for packs
+		// that still say `uses: legacy/bike_index_json`.
+		return formatAdapterDSLV2CompanionJSON("bike-index", rawBytes, origURL)
+	default:
+		return formatNotionJSONMode(mode, parsed, params, origURL)
+	}
+}
+
+// FormatSiteToolJSON exposes jsonMode formatting for companion twin pipelines.
+func FormatSiteToolJSON(mode string, rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
+	if mode == "" || len(rawBytes) == 0 || len(rawBytes) > searchReviewMaxJSONBytes {
+		return nil, false
+	}
+	if mode == "changelog_beamer_html" {
+		return formatChangelogBeamerHTML(rawBytes, origURL, htmlToMD)
+	}
+	if IsCivicPlatformJSONMode(mode) {
+		return FormatCivicPlatformJSONDoc(mode, rawBytes, nil, origURL)
+	}
+	if IsStoreAddonsJSONMode(mode) {
+		return FormatStoreAddonsJSONDoc(mode, rawBytes, nil, origURL)
+	}
+	if !isSiteToolJSONMode(mode) {
+		return nil, false
+	}
+	parsed, ok := decodeJSONWithNumbers(rawBytes)
+	if !ok || parsed == nil {
+		return nil, false
+	}
+	switch mode {
+	case "aem_model":
+		return formatAdapterDSLV2CompanionJSON("aem", rawBytes, origURL)
+	default:
+		return formatSiteToolJSONMode(mode, rawBytes, nil, origURL)
+	}
+}
+
+func effectiveRouteDSLV2Spec(m *DeclarativeAdapterManifest, i int) *dsl.Spec {
+	if spec := m.Routes[i].DSLV2.Spec(); spec != nil {
+		return spec
+	}
+	if m.Routes[i].Uses == "" {
+		return m.DSLV2.Spec()
+	}
+	return nil
+}
+
+// formatAdapterDSLV2XMLRoute runs the first `dslV2` twin route of a registered adapter whose spec reads an XML
+// source. Legacy XML mode names kept for migrated routes use it when the adapter's first dslV2 route reads another
+// format (dblp: the JSON search API route comes before the record XML route).
+func formatAdapterDSLV2XMLRoute(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return formatAdapterDSLV2XMLRouteParams(adapterID, rawBytes, origURL, nil)
+}
+
+func formatAdapterDSLV2XMLRouteParams(adapterID string, rawBytes []byte, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	if len(params) == 0 && origURL != "" {
+		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == adapterID {
+			params = tm.params
+		}
+	}
+	for i := range m.Routes {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil && spec.Source.Kind == "xml" {
+			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
+		}
+	}
+	return nil, false
+}
+
+// formatAdapterDSLV2DelimitedRouteParams runs the first `dslV2` twin route of a registered adapter whose spec reads a
+// delimited (CSV/TSV/RDB) source, forwarding route params (or resolving them from origURL when params is nil).
+func formatAdapterDSLV2DelimitedRouteParams(adapterID string, rawBody, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	if len(params) == 0 && origURL != "" {
+		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == adapterID {
+			params = tm.params
+		}
+	}
+	for i := range m.Routes {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil && spec.Source.Kind == "delimited" {
+			return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, params)
+		}
+	}
+	return nil, false
+}
+
+// formatAdapterDSLV2HostRouteJSON runs the first `dslV2` twin route of a registered adapter whose match lists
+// host. Legacy mode names kept for migrated routes use it when the adapter's first dslV2 route serves another host.
+func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		spec := effectiveRouteDSLV2Spec(m, i)
+		if spec == nil || (spec.Source.Kind != "" && spec.Source.Kind != "json") {
+			continue
+		}
+		for _, h := range m.Routes[i].Match.Hosts {
+			if strings.EqualFold(h, host) {
+				return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
+			}
+		}
+	}
+	return nil, false
+}
+
+// FormatAdapterDSLV2Twin runs a registered adapter's pure-data `dslV2` twin spec against rawBody and origURL.
+// Legacy commerceMode wrappers in internal/catalog delegate migrated modes here so callers that invoke
+// FormatCommerceMode and FormatBigCommerceXMLSitemap share the single
+// manifest dslV2 source of truth.
+func FormatAdapterDSLV2Twin(adapterID, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return FormatAdapterDSLV2TwinWithFetchURL(adapterID, rawBody, origURL, "")
+}
+
+// FormatAdapterDSLV2TwinWithFetchURL runs a registered adapter's pure-data `dslV2` twin spec against rawBody,
+// origURL, and an explicit twin fetchURL (bound to `{twinFetchUrl}` when non-empty, defaulting to the resolved twin's FetchURL).
+func FormatAdapterDSLV2TwinWithFetchURL(adapterID, rawBody, origURL, fetchURL string) (*DeclarativeFormattedDoc, bool) {
+	return FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fetchURL, nil)
+}
+
+// FormatAdapterDSLV2TwinWithFetchURLAndParams is FormatAdapterDSLV2TwinWithFetchURL with optional caller-supplied template parameters
+// (such as an explicit storefront `{currency}` override on Shopify catalog feeds).
+func FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fetchURL string, extraParams map[string]string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	mergeParams := func(base map[string]string) map[string]string {
+		if len(extraParams) == 0 {
+			return base
+		}
+		out := make(map[string]string, len(base)+len(extraParams))
+		for k, v := range base {
+			out[k] = v
+		}
+		for k, v := range extraParams {
+			if v != "" {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	var params map[string]string
+	effFetch := fetchURL
+	if origURL != "" {
+		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == adapterID {
+			if effFetch == "" {
+				effFetch = tm.FetchURL
+			}
+			merged := mergeParams(tm.params)
+			if spec := tm.route.DSLV2.Spec(); spec != nil {
+				return formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, merged)
+			}
+			if tm.route.Uses == "" {
+				if spec := m.DSLV2.Spec(); spec != nil {
+					return formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, merged)
+				}
+			}
+			params = merged
+		}
+	}
+	if params == nil && len(extraParams) > 0 {
+		params = mergeParams(nil)
+	}
+	if spec := m.DSLV2.Spec(); spec != nil {
+		if doc, ok := formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, params); ok && doc != nil {
+			return doc, true
+		}
+	}
+	for i := range m.Routes {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
+			if doc, ok := formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, params); ok && doc != nil {
+				return doc, true
+			}
+		}
+	}
+	return nil, false
+}
+
+// formatAdapterDSLV2CompanionJSON runs the first `dslV2` twin route of a registered adapter. Platform
+// companion modes (and the WASM format_wave2a_json entry) use it so they share one DSL spec with the
+// adapter's own routes instead of a duplicate Go formatter.
+func formatAdapterDSLV2CompanionJSON(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return formatAdapterDSLV2CompanionJSONParams(adapterID, rawBytes, origURL, nil)
+}
+
+// formatAdapterDSLV2CompanionJSONParams is formatAdapterDSLV2CompanionJSON with the route params the spec's
+// templates may read (paylocity_feed: the board `guid`).
+func formatAdapterDSLV2CompanionJSONParams(adapterID string, rawBytes []byte, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil && (spec.Source.Kind == "" || spec.Source.Kind == "json") {
+			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
+		}
+	}
+	return nil, false
+}
+
+// formatAdapterDSLV2PickRouteJSON runs the first `dslV2` twin route of a registered adapter that pick accepts, with
+// the route params the spec's templates may read. Legacy mode names kept for migrated routes use it when the adapter
+// has several dslV2 routes with different specs (smb-ats-full: the Manatal routes come before the Freshteam / Zoho
+// route).
+func formatAdapterDSLV2PickRouteJSON(adapterID string, pick func(*DeclarativeRouteSpec) bool, rawBytes []byte, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		spec := effectiveRouteDSLV2Spec(m, i)
+		if spec == nil || !pick(&m.Routes[i]) {
+			continue
+		}
+		return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
+	}
+	return nil, false
+}
+
+// dslV2RouteHasTwinID picks the route whose twin `id` is id.
+func dslV2RouteHasTwinID(id string) func(*DeclarativeRouteSpec) bool {
+	return func(r *DeclarativeRouteSpec) bool { return r.Twin.ID == id }
+}
+
+// dslV2RouteHasPathEquals picks the route whose `match.pathEquals` lists path.
+func dslV2RouteHasPathEquals(path string) func(*DeclarativeRouteSpec) bool {
+	return func(r *DeclarativeRouteSpec) bool { return slices.Contains(r.Match.PathEquals, path) }
+}
+
+// formatAdapterDSLV2AnyRouteJSON runs a registered adapter's `dslV2` twin routes in order and returns the first one
+// that formats the payload. Legacy mode names that accepted several payload shapes use it when the adapter split
+// those shapes across routes (endoflife-date: the v1 API object route and the `/api/*.json` root-array route).
+func formatAdapterDSLV2AnyRouteJSON(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
+			if doc, ok := formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil); ok {
+				return doc, true
+			}
+		}
+	}
+	return nil, false
+}
+
+// formatAdapterDSLV2CompanionText runs a migrated text/CSV legacy mode through the adapter's dslV2 twin route. With
+// pathEquals set it picks the dslV2 route whose `match.pathEquals` lists that path (adapters with several dslV2
+// routes); otherwise the first dslV2 route.
+func formatAdapterDSLV2CompanionText(adapterID, pathEquals, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		spec := effectiveRouteDSLV2Spec(m, i)
+		if spec == nil {
+			continue
+		}
+		if pathEquals != "" && !slices.Contains(m.Routes[i].Match.PathEquals, pathEquals) {
+			continue
+		}
+		return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, nil)
+	}
+	return nil, false
+}

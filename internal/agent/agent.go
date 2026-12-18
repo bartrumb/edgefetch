@@ -655,34 +655,6 @@ func newR2ArtifactSink(
 	}
 }
 
-func handleDispatch(
-	parentCtx context.Context,
-	cfg Config,
-	crawler *crawl.Crawler,
-	allow func(*url.URL) error,
-	replyClient *http.Client,
-	baseLog *slog.Logger,
-	shutdownDrain time.Duration,
-	msg controlMessage,
-) {
-	handleDispatchWithOpts(parentCtx, cfg, crawler, allow, replyClient, baseLog, RuntimeOpts{
-		ShutdownDrain: shutdownDrain,
-	}.withDefaults(), msg)
-}
-
-func handleDispatchWithOpts(
-	parentCtx context.Context,
-	cfg Config,
-	crawler *crawl.Crawler,
-	allow func(*url.URL) error,
-	replyClient *http.Client,
-	baseLog *slog.Logger,
-	rtOpts RuntimeOpts,
-	msg controlMessage,
-) {
-	handleQueuedDispatch(parentCtx, cfg, crawler, allow, replyClient, baseLog, rtOpts, msg, nil)
-}
-
 func handleQueuedDispatch(
 	parentCtx context.Context,
 	cfg Config,

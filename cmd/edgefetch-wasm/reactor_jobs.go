@@ -10,11 +10,11 @@ import (
 )
 
 func init() {
-	phase2JobsRPC = handlePhase2JobsRPC
-	phase2JobsRawRPC = handlePhase2JobsRawRPC
+	jobsRPC = handleJobsRPC
+	jobsRawRPC = handleJobsRawRPC
 }
 
-func handlePhase2JobsRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
+func handleJobsRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
 	case "jobs_inspect_jsonld":
 		return jobs.InspectRawJobPostingJSONLDLinear(rawStr), true, nil
@@ -86,7 +86,7 @@ func handlePhase2JobsRawRPC(op string, meta json.RawMessage, rawStr string) (any
 		}, true, nil
 
 	case "jobs_filter_json_records_raw":
-		// K2 (R8): scrape format "json" keeps JSON as JSON (jsonFilter returns matching records as a JSON array).
+		// scrape format "json" keeps JSON as JSON (jsonFilter returns matching records as a JSON array).
 		var m struct {
 			JSONFilter string `json:"jsonFilter"`
 		}
@@ -141,7 +141,7 @@ func handlePhase2JobsRawRPC(op string, meta json.RawMessage, rawStr string) (any
 	}
 }
 
-func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) {
+func handleJobsRPC(op string, payload json.RawMessage) (any, bool, error) {
 	if !strings.HasPrefix(op, "jobs_") {
 		return nil, false, nil
 	}

@@ -222,11 +222,6 @@ func normalizeHostRule(raw string) string {
 	return canonicalBypassHost(h)
 }
 
-// ValidateCall checks batch bounds, `Accept` kinds, URL rules, and default `robots.txt` enforcement before network IO.
-func ValidateCall(call FetchCall, allow func(*url.URL) error) (code, msg string, ok bool) {
-	return ValidateCallWithBypassHosts(nil, call, allow, nil)
-}
-
 // ValidateCallWithCrawler validates `call`, rejecting `respectRobots: false` unless every target host is explicitly
 // allowlisted on `c` via `SetRobotsBypassHosts` (off by default).
 func ValidateCallWithCrawler(c *Crawler, call FetchCall, allow func(*url.URL) error) (code, msg string, ok bool) {
@@ -286,11 +281,6 @@ func ValidateCallWithBypassHosts(c *Crawler, call FetchCall, allow func(*url.URL
 // ExecuteCall enforces `MaxSeconds`, runs `c.RunLogged`, and logs batch summary metrics.
 func ExecuteCall(ctx context.Context, c *Crawler, call FetchCall, log *slog.Logger) FetchReply {
 	return ExecuteCallWithTrace(ctx, c, call, nil, log, nil)
-}
-
-// ExecuteCallWithSink enforces `MaxSeconds`, runs `c.RunWithSink`, and logs batch summary metrics.
-func ExecuteCallWithSink(ctx context.Context, c *Crawler, call FetchCall, log *slog.Logger, sink ResultSink) FetchReply {
-	return ExecuteCallWithTrace(ctx, c, call, nil, log, sink)
 }
 
 // ExecuteCallWithTrace enforces `MaxSeconds`, executes `call`, logs batch summary metrics, and emits stitched W3C OTLP
@@ -428,11 +418,6 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 		}
 	}
 	return reply
-}
-
-// NewHandler constructs an unauthenticated HTTP router (/healthz, /fetch) for loopback or isolated container bridges.
-func NewHandler(c *Crawler, allow func(*url.URL) error) http.Handler {
-	return NewAuthenticatedHandler(c, allow, "")
 }
 
 // NewAuthenticatedHandler constructs the HTTP router (/healthz, /fetch) for server mode.

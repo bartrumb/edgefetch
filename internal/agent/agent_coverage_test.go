@@ -783,7 +783,6 @@ func TestHandleDispatchTraceR2EdgesAndUploads(t *testing.T) {
 		t.Fatalf("expected DeadlineExceeded during uploadArtifact retry sleep, got %v", err)
 	}
 
-	// Invalid URL -> http.NewRequestWithContext error.
 	if _, _, err := uploadArtifact(context.Background(), http.DefaultClient, Config{HubURL: "http://127.0.0.1\x7f"}, "j", "n", "r", "transient", []byte("hi")); err == nil {
 		t.Fatal("expected NewRequestWithContext error for invalid URL in uploadArtifact")
 	}
@@ -848,7 +847,6 @@ func TestHandleDispatchTraceR2EdgesAndUploads(t *testing.T) {
 		t.Fatalf("expected 3 transport attempts in uploadReply, got calls=%d err=%v", ert2.calls.Load(), err)
 	}
 
-	// errString(nil)
 	if errString(nil) != "" || errString(io.EOF) != "eof" || errString(errors.New("boom")) != "boom" {
 		t.Fatal("errString mismatch")
 	}

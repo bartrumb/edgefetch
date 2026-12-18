@@ -236,7 +236,7 @@ func TestRobotsRFC9309Unreachable4295xxAnd404(t *testing.T) {
 		t.Fatalf("404 /robots.txt should allow crawl, got %+v", res404[0])
 	}
 
-	// 4. Redirect to a robots-disallowed path (/public -> /private) MUST be blocked on the redirect hop (A3)!
+	// 4. Redirect to a robots-disallowed path (/public -> /private) MUST be blocked on the redirect hop!
 	hitPrivate := false
 	cRedir, redirSleeps := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -261,7 +261,7 @@ func TestRobotsRFC9309Unreachable4295xxAnd404(t *testing.T) {
 		t.Fatalf("A3 BUG: redirect hop skipped per-host Crawl-delay pacing (sleeps=%v)", redirSleeps.all)
 	}
 
-	// 5. Caller-supplied RespectRobots=false MUST be rejected unless host is in owner RobotsBypassHosts allowlist (A5)!
+	// 5. Caller-supplied RespectRobots=false MUST be rejected unless host is in owner RobotsBypassHosts allowlist!
 	cNoBypass, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("content-type", "text/html")
 		_, _ = w.Write([]byte("<html>ok</html>"))
@@ -280,7 +280,7 @@ func TestRobotsRFC9309Unreachable4295xxAnd404(t *testing.T) {
 		t.Fatal("expected owner-allowlisted host to pass ValidateCallWithCrawler")
 	}
 
-	// 6. 78 KiB /robots.txt with Disallow rule at the end MUST still be parsed and enforced per RFC 9309 §2.5 (A4)!
+	// 6. 78 KiB /robots.txt with Disallow rule at the end MUST still be parsed and enforced per RFC 9309 §2.5!
 	hitSecret78K := false
 	c78k, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/robots.txt" {
@@ -379,7 +379,7 @@ func TestNonUTF8BodyPreservesExactBytesAcrossJSONWire(t *testing.T) {
 }
 
 func TestBatchTotalBodyBudgetAndServerConcurrencyLimit(t *testing.T) {
-	// Three 7 MiB pages = 21 MiB total > 20 MiB Hub reply cap unless bounded by total batch body budget (A9 / H2)!
+	// Three 7 MiB pages = 21 MiB total > 20 MiB Hub reply cap unless bounded by total batch body budget!
 	sevenMiB := "<html>" + strings.Repeat("A", (7<<20)-13) + "</html>"
 	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/robots.txt" {
@@ -777,8 +777,8 @@ func TestStreamingLargePDFExceedingMaxBytesExtractsMarkdownWithoutTruncation(t *
 		t.Fatalf("expected compact text/markdown Body for R2 upload (len=%d, ct=%q)", len(out[0].Body), out[0].ContentType)
 	}
 
-	// M2: When EDGEFETCH_MAX_PDF_BYTES is unset, an explicit caller Options.MaxBytes != DefaultMaxBytes caps PDF streaming,
-	// whereas default Options{} uses the 64 MiB streaming ceiling!
+	// When EDGEFETCH_MAX_PDF_BYTES is unset, an explicit caller Options.MaxBytes != DefaultMaxBytes caps PDF
+	// streaming, whereas default Options{} uses the 64 MiB streaming ceiling!
 	t.Setenv("EDGEFETCH_MAX_PDF_BYTES", "")
 	cappedOut := c.Run(context.Background(), []Request{
 		{ID: "manual-capped", URL: "http://manuals.test/GOTRAX_Porter_User_Manual.pdf", Kind: classify.KindScrape},
@@ -805,7 +805,7 @@ func TestPostJsonAndTransientRobotsRetry(t *testing.T) {
 		case "/robots.txt":
 			attempt := robotsCalls.Add(1)
 			if attempt == 1 {
-				// Simulate a transient TCP reset / EOF on the first /robots.txt probe (P12).
+				// Simulate a transient TCP reset / EOF on the first /robots.txt probe.
 				if hj, ok := w.(http.Hijacker); ok {
 					conn, _, err := hj.Hijack()
 					if err == nil {
@@ -949,7 +949,8 @@ func TestAgenticWebMarkdownForAgentsContentSignalsHTTP402AndLogRedaction(t *test
 		t.Fatalf("G3: expected HTTP 402 to stop remaining host batch requests, got: %+v", res[5])
 	}
 
-	// M11: Verify RedactEmbeddedURLs and structured crawl logs strip query strings, fragments, and user:pass@ (including malformed URLs with < > brackets).
+	// Verify RedactEmbeddedURLs and structured crawl logs strip query strings, fragments, and user:pass@ (including
+	// malformed URLs with < > brackets).
 	scrubbed := RedactEmbeddedURLs(`Get "https://alice:s3cr3t@host.example.com/p?api_key=TOP_SECRET_999#frag": timeout`)
 	if scrubbed != `Get "https://host.example.com/p": timeout` {
 		t.Fatalf("M11: RedactEmbeddedURLs = %q", scrubbed)
@@ -1712,14 +1713,14 @@ func TestExecuteCallWithTraceBrowserRenderAndBotAuthSpans(t *testing.T) {
 	})
 }
 
-func TestR6RedactAll30VectorsLinearSpeed429HoldCapAndRobotsPathNorm(t *testing.T) {
+func TestRedactAll30VectorsLinearSpeed429HoldCapAndRobotsPathNorm(t *testing.T) {
 	uerr := func(raw string) string { return (&url.Error{Op: "Get", URL: raw, Err: io.EOF}).Error() }
 	jsonWrap := func(s string) string {
 		b, _ := json.Marshal(map[string]string{"problem": s})
 		return string(b)
 	}
 
-	// 1. All 30 R6 redaction vectors (ws/wss, unquoted spaces/quotes/backslashes/tabs, slash-in-userinfo,
+	// 1. All 30 redaction vectors (ws/wss, unquoted spaces/quotes/backslashes/tabs, slash-in-userinfo,
 	//    matrix params, JSON-escaped \/, percent-encoded %3A%2F%2F, nested %q, unterminated quotes, inline token).
 	cases := []string{
 		uerr("wss://host.example/agent/ws?token=SECRET-01"),
@@ -1822,7 +1823,7 @@ func TestR6RedactAll30VectorsLinearSpeed429HoldCapAndRobotsPathNorm(t *testing.T
 	}
 }
 
-func TestR7HTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
+func TestHTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
 	var payHits, rateHits atomic.Int32
 	oversized := strings.Repeat("P", 16384)
 	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1872,7 +1873,7 @@ func TestR7HTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
 	}
 }
 
-func TestV271NXDOMAINNotFound404AndSSRFBlockedMetadata(t *testing.T) {
+func TestNXDOMAINNotFound404AndSSRFBlockedMetadata(t *testing.T) {
 	// 1. NXDOMAIN on /robots.txt AND direct page fetch -> OutcomeDNSNotFound ("dns_not_found"),
 	//    Status 0, Problem "domain does not exist (DNS NXDOMAIN)", zero 127.0.0.11:53 leak, zero retries!
 	var nxDials, timeoutDials atomic.Int32

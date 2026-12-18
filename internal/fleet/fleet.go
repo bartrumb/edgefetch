@@ -58,21 +58,6 @@ func isLoopbackOrUnspecifiedIP(rawIP string) bool {
 	return addr.IsLoopback() || addr.IsUnspecified()
 }
 
-// IsRoutablePublicIP reports whether rawIP is a valid non-loopback, non-private,
-// non-link-local IP address suitable for WAN egress grouping.
-func IsRoutablePublicIP(rawIP string) bool {
-	trimmed := strings.TrimSpace(rawIP)
-	if trimmed == "" {
-		return false
-	}
-	addr, err := netip.ParseAddr(trimmed)
-	if err != nil {
-		return false
-	}
-	addr = addr.Unmap()
-	return !addr.IsLoopback() && !addr.IsPrivate() && !addr.IsUnspecified() && !addr.IsLinkLocalUnicast() && !addr.IsLinkLocalMulticast() && !addr.IsMulticast()
-}
-
 // MergeStats returns the component-wise maximum of two Stats records (clamped >= 0).
 func MergeStats(a, b Stats) Stats {
 	site := strings.ToLower(strings.TrimSpace(a.SiteID))
@@ -108,12 +93,6 @@ func fnv1a32(s string) uint32 {
 		h *= 0x01000193
 	}
 	return h
-}
-
-// ShardOrder deterministically rotates shards using FNV-1a(lower(trim(hint))).
-// When hint is empty or len(shards) <= 1, a copy of shards in original order is returned.
-func ShardOrder(hint string, shards []string) []string {
-	return shardOrderWithSeq(hint, 0, false, shards)
 }
 
 func shardOrderWithSeq(hint string, seq uint64, useSeq bool, shards []string) []string {

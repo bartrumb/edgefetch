@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	maxMCPBodyBytes        = 256 << 10 // 256 KiB (`T2-A4`)
+	maxMCPBodyBytes        = 256 << 10 // 256 KiB
 	defaultMCPProtocolVer  = "2025-03-26"
 	modernMCPProtocolVer   = "2026-07-28"
 	maxMCPBatchRequests    = 20

@@ -93,7 +93,7 @@ func TestParseResponseRejectsMalformedReplies(t *testing.T) {
 }
 
 func TestBlendPromotesRerankerChoiceButKeepsFusedPriorAsTiebreak(t *testing.T) {
-	// Reranker strongly prefers the fused #3 hit.
+	// Reranker strongly prefers the fused hit.
 	order, blended := Blend(4, []Score{{Index: 2, Relevance: 0.95}, {Index: 0, Relevance: 0.30}, {Index: 1, Relevance: 0.20}, {Index: 3, Relevance: 0.10}}, 0.7)
 	if order[0] != 2 || order[1] != 0 {
 		t.Fatalf("order = %v blended = %v", order, blended)

@@ -1,6 +1,6 @@
 package main
 
-// Hub parity, node side (docs/HUB-NODE-PROCESSING-PLAN.md, phase 2).
+// Hub parity, node side (docs/HUB-NODE-PROCESSING-PLAN.md).
 //
 // With NODE_PROCESSING=on the Cloudflare hub forwards a request to a node, and the node answers it with
 // newLocalHubRelay: the full Go hub, in-process. This test sends every case of the shared corpus
@@ -8,7 +8,7 @@ package main
 // each answer with golden.json, which hub/test/hub-parity.test.ts records from the Cloudflare hub.
 //
 // Every difference is pinned in gaps.json. The test fails when a new difference appears, and also when a pinned one
-// disappears, so the list only ever shrinks on purpose. Phase 2 is done when gaps.json is empty.
+// disappears, so the list only ever shrinks on purpose. Parity is complete when gaps.json is empty.
 // Refresh gaps.json with EDGEFETCH_PARITY_UPDATE=1 after reviewing the differences.
 
 import (

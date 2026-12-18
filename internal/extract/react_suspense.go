@@ -3,7 +3,7 @@ package extract
 // React 18 streaming SSR sends a Suspense boundary's content late, in a hidden `<div id="S:n">` at the end of the
 // body, and a `$RC("B:n","S:n")` script call moves it into the `<template id="B:n">` placeholder. A page read without
 // running scripts keeps the placeholder empty and the content at the bottom. rescueReactSuspenseSlotsGo does the move
-// in a linear, bounded pass; DSL v2 `source.html.reactSuspense` (batch 55) runs it through
+// in a linear, bounded pass; DSL v2 `source.html.reactSuspense` runs it through
 // dsl.ExecuteOptions.RescueReactSuspense. Each moved or left-over slot is marked `data-ef-suspense="1"`.
 
 import (

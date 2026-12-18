@@ -36,7 +36,7 @@ type htmlReadContext struct {
 	ldObj        map[string]any
 	embeddedObj  map[string]any
 	htmlToMD     HTMLToMarkdownFunc
-	// htmlToMDNoImages and sanitizer back the P31 cssRichText field reader.
+	// htmlToMDNoImages and sanitizer back the cssRichText field reader.
 	htmlToMDNoImages HTMLToMarkdownFunc
 	jsLiteralToJSON  func(string) (string, bool)
 	sanitizer        *SanitizerHooks
@@ -75,7 +75,7 @@ func (c *htmlReadContext) regexCorpus(source string) string {
 		}
 		return doc.text() + " " + strings.Join(alts, " ")
 	case "probe":
-		// P29: the raw body's first 64 KiB (scripts and attributes included), as the guards see it.
+		// The raw body's first 64 KiB (scripts and attributes included), as the guards see it.
 		return c.rawHTML[:min(len(c.rawHTML), 65536)]
 	}
 	ch := c.getCleanHTML()
@@ -421,10 +421,6 @@ func evalCachedLinearRegexSubmatch(pattern, corpus string, grpIdx int) (string, 
 	return "", false
 }
 
-func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
-	return readHTMLSourceWithEmit(input, spec, EmitSpec{}, opts, vc)
-}
-
 func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
 	var hs HTMLSourceSpec
 	if spec != nil {
@@ -659,7 +655,7 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 				}
 			}
 		}
-		// P32 keepEmpty: keep every matched element (in document order), even when all its fields read "", so a
+		// keepEmpty: keep every matched element (in document order), even when all its fields read "", so a
 		// later step can tell "the element exists" from "nothing matched".
 		if hasAny || len(fieldNames) == 0 || spec.KeepEmpty {
 			out = append(out, item)
@@ -711,8 +707,8 @@ func precedingHeadings(scope *htmlNode, nodes []*htmlNode, headingCSS string) ma
 
 func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) string {
 	if fs.CSSRichText != nil {
-		// P31: validation keeps cssRichText the only reader of its field; the result is returned uncut by a
-		// further TrimSpace so it stays byte-identical to the legacy rich-text helpers.
+		// validation keeps cssRichText the only reader of its field; the result is returned uncut by a further
+		// TrimSpace so it stays byte-identical to the legacy rich-text helpers.
 		return readRichTextField(nd, *fs.CSSRichText, hctx)
 	}
 	val := ""
@@ -1930,7 +1926,7 @@ func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 	return extractJSONLDObjectsOpts(rawHTML, maxEntities, false, "")
 }
 
-// extractJSONLDObjectsOpts is extractJSONLDObjects with the P25 options: expandItemLists also visits each
+// extractJSONLDObjectsOpts is extractJSONLDObjects with options: expandItemLists also visits each
 // `itemListElement` entry (its `item` when present), and scriptContains (lowercase ASCII, may be "") skips scripts
 // whose text lacks it before they are decoded.
 func extractJSONLDObjectsOpts(rawHTML string, maxEntities int, expandItemLists bool, scriptContains string) []map[string]any {

@@ -1,0 +1,104 @@
+package extract
+
+import (
+	"bytes"
+)
+
+const (
+	govMaxHTMLBytes = 2 * 1024 * 1024
+	govMaxJSONBytes = maxSiteJSONBytes
+	govMaxTextBytes = 4 * 1024 * 1024
+)
+
+// govDSLV2HTMLModes maps every Local Government HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute.
+var govDSLV2HTMLModes = map[string]string{
+	"boarddocs_html":     "boarddocs",
+	"civicclerk_html":    "civicclerk",
+	"primegov_html":      "primegov",
+	"agenda_portal_html": "agenda-portal-pack",
+	"accela_html":        "accela-citizen-access",
+	"tyler_energov_html": "tyler-energov",
+	"arcgis_hub_html":    "arcgis-hub",
+	"govdelivery_html":   "granicus-govdelivery",
+	"municipal_cms_html": "municipal-cms-pack",
+	"opengov_html":       "opengov-portals",
+	"public_bid_html":    "public-bid-portals",
+	"junar_tyler_html":   "junar-tyler-data",
+}
+
+// govDSLV2JSONModes maps the JSON modes migrated to their adapter's `dslV2` twin route.
+var govDSLV2JSONModes = map[string]string{
+	"civicclerk_json":    "civicclerk",
+	"tyler_energov_json": "tyler-energov",
+	"arcgis_hub_json":    "arcgis-hub",
+	"junar_tyler_json":   "junar-tyler-data",
+}
+
+// registerBuiltinHTMLModesGov registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesGov() {
+	registerDSLV2DispatchHTMLModes(govDSLV2HTMLModes)
+}
+
+// IsGovJSONMode reports whether mode is one of the Local Government JSON formatters.
+func IsGovJSONMode(mode string) bool {
+	switch mode {
+	case "civicclerk_json",
+		"tyler_energov_json",
+		"opengov_json",
+		"arcgis_hub_json",
+		"junar_tyler_json":
+		return true
+	default:
+		return false
+	}
+}
+
+// FormatGovJSONDoc formats a local government JSON twin payload into DeclarativeFormattedDoc.
+func FormatGovJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsGovJSONMode(mode) || len(raw) == 0 || len(raw) > govMaxJSONBytes {
+		return nil, false
+	}
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
+	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
+		return nil, false
+	}
+	if mode == "opengov_json" {
+		// Migrated to the opengov-portals adapter's dslV2 spec. The mode name stays so packs and
+		// manifests that still say `uses: legacy/opengov_json` (the frozen pack baseline) validate.
+		return formatAdapterDSLV2CompanionJSON("opengov-portals", trimmed, origURL)
+	}
+	// Every other mode was migrated to its adapter's dslV2 twin route.
+	return formatAdapterDSLV2CompanionJSON(govDSLV2JSONModes[mode], trimmed, origURL)
+}
+
+// IsGovTextMode reports whether mode is handled by local government text/XML/mixed formatters (`boarddocs_text`).
+func IsGovTextMode(mode string) bool {
+	return mode == "boarddocs_text"
+}
+
+// FormatGovTextDoc formats a local government text/XML/JSON payload (BoardDocs Domino responses).
+func FormatGovTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if mode != "boarddocs_text" || len(rawBody) == 0 {
+		return nil, false
+	}
+	if len(rawBody) > govMaxTextBytes {
+		rawBody = truncateUTF8SafeFullDocGo(rawBody, govMaxTextBytes)
+	}
+	// public-records/boarddocs is 100% pure-data dslV2 (JSON/XML/HTML multi-format twin spec).
+	if len(params) == 0 && origURL != "" {
+		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == "boarddocs" {
+			params = tm.params
+		}
+	}
+	reg := loadRegistry()
+	if reg != nil && reg.byID != nil {
+		if m := reg.byID["boarddocs"]; m != nil {
+			for i := range m.Routes {
+				if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
+					return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, params)
+				}
+			}
+		}
+	}
+	return nil, false
+}

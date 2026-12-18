@@ -1737,7 +1737,7 @@ func sampleTokenForCharset(charset string, minLen int) string {
 }
 
 // TestCuratedRealWorldPayloadsV1ToV2ByteIdentical verifies additional real captured HTML & JSON payloads
-// (`testdata/*.html`, M2 adapters, and live-sweep regressions) produce 100% byte-identical output.
+// (`testdata/*.html`, other adapters, and live-page regressions) produce 100% byte-identical output.
 func TestCuratedRealWorldPayloadsV1ToV2ByteIdentical(t *testing.T) {
 	rawCompiled, err := EmbeddedCompiledManifestJSON()
 	if err != nil {

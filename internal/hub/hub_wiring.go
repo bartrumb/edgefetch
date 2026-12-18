@@ -729,18 +729,6 @@ func extractAgentSubprotocolToken(r *http.Request) (token string, wantsAgentSubp
 	return token, wantsAgentSubproto
 }
 
-// executeScrape preserves direct internal test compatibility (`hub_coverage_test.go`) by delegating to `RouteHandler.ExecuteScrape`.
-func (s *Server) executeScrape(ctx context.Context, p ScrapeRequest, hdr http.Header) (map[string]any, string, int) {
-	if _, ok := s.routes.deps.OtelExporter, true; ok && s.routes != nil {
-		out, via, st := s.routes.ExecuteScrape(ctx, p, hdr, "owner")
-		if errStr := fmt.Sprint(out["error"]); errStr == "empty_reply" && st != http.StatusBadGateway {
-			st = http.StatusBadGateway
-		}
-		return out, via, st
-	}
-	return map[string]any{"ok": false, "error": "hub_unavailable"}, "hub", http.StatusServiceUnavailable
-}
-
 // searchMonthCaps reads SEARCH_BUDGET_<PROVIDER>_USD_MONTH for every known search provider.
 func searchMonthCaps(getenv func(string) string) map[string]float64 {
 	out := map[string]float64{}

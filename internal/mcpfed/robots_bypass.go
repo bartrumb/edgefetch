@@ -523,15 +523,6 @@ func canonicalizeHostnameLabels(raw string) (string, bool) {
 	return joined, true
 }
 
-// CanonicalizeRobotsBypassHost validates and canonicalizes a single external public domain name for robots_bypass_hosts.
-func CanonicalizeRobotsBypassHost(raw string) (string, error) {
-	canon, hErr := ValidateAdminRobotsBypassHost(raw, false)
-	if hErr != nil {
-		return "", fmt.Errorf("%s: %s", hErr.Error, hErr.Message)
-	}
-	return canon, nil
-}
-
 // ValidateAdminRobotsBypassHost validates and canonicalizes a single Admin Console robots_bypass_hosts entry.
 func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *RobotsBypassError) {
 	if raw == "" || !utf8.ValidString(raw) || hasWhitespaceOrControl(raw) {

@@ -34,8 +34,8 @@ func legacyCommerceModeForTwin(tm *extract.DeclarativeTwinMatch) string {
 }
 
 // TestCommerceTwinParityAllAdapterFixtures runs every recorded commerce twin fixture (Shopify, WooCommerce, Spree,
-// BigCommerce sitemap, the Wave 2A/2B commerce platforms, ...) through the Go node and the Worker op, so no commerce
-// twin can drift between the two again.
+// BigCommerce sitemap, the commerce platforms, ...) through the Go node and the Worker op, so no commerce twin can
+// drift between the two again.
 func TestCommerceTwinParityAllAdapterFixtures(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join("..", "..", "internal", "extract", "adapters", "*", "*", "fixtures", "*.json"))
 	checked := 0
@@ -189,8 +189,8 @@ func assertCommerceTwinParity(t *testing.T, c commerceTwinParityCase) (ok bool) 
 	return true
 }
 
-// TestCommerceTwinParityGoNodeAndWorker pins the batch 14 parity fix: every Shopify / WooCommerce commerceMode twin
-// formats through internal/catalog on the Go node, the self-hosted Go hub and the Worker, so one URL yields the same
+// TestCommerceTwinParityGoNodeAndWorker pins the parity fix: every Shopify / WooCommerce commerceMode twin formats
+// through internal/catalog on the Go node, the self-hosted Go hub and the Worker, so one URL yields the same
 // Markdown, records, links and pagination everywhere.
 func TestCommerceTwinParityGoNodeAndWorker(t *testing.T) {
 	wantOK := map[string]bool{
@@ -212,11 +212,11 @@ func TestCommerceTwinParityGoNodeAndWorker(t *testing.T) {
 }
 
 // TestCommerceTwinGoNodeMatchesCatalogFormatters checks the Go node output against the internal/catalog formatters
-// the Worker called directly before batch 14 (the per-format commerce_* ops plus its metadata caps and link
-// filter). Records, links and pagination are the catalog formatter's byte for byte. Markdown and metadata are the
-// catalog formatter's after the shared declarative twin sanitizer that DeclarativeTwinMatch.Format runs on every
-// twin (SanitizeDeclarativeTwinMarkdown, SanitizeScrapedMeta); on the realistic fixtures that pass is a no-op for
-// the Markdown, so the Worker's production Markdown is unchanged and the Go node now matches it.
+// the Worker called directly (the per-format commerce_* ops plus its metadata caps and link filter). Records, links
+// and pagination are the catalog formatter's byte for byte. Markdown and metadata are the catalog formatter's after
+// the shared declarative twin sanitizer that DeclarativeTwinMatch.Format runs on every twin
+// (SanitizeDeclarativeTwinMarkdown, SanitizeScrapedMeta); on the realistic fixtures that pass is a no-op for the
+// Markdown, so the Worker's production Markdown is unchanged and the Go node now matches it.
 func TestCommerceTwinGoNodeMatchesCatalogFormatters(t *testing.T) {
 	for _, c := range commerceTwinParityCases() {
 		goDoc, legacy := assertCommerceTwinMatchesCatalog(t, c)
@@ -295,7 +295,7 @@ func fieldOf(t *testing.T, doc *extract.DeclarativeFormattedDoc, field string) a
 	return m[field]
 }
 
-// legacyWorkerCommerceTwin replays the Worker's pre-batch-14 TypeScript composition (formatCommerceTwinDoc): the
+// legacyWorkerCommerceTwin replays the TypeScript composition that the Worker used before (formatCommerceTwinDoc): the
 // per-mode commerce_* op, then the text length caps and the is_safe_twin_url link filter.
 func legacyWorkerCommerceTwin(t *testing.T, c commerceTwinParityCase, fetchURL string) (map[string]any, bool) {
 	t.Helper()

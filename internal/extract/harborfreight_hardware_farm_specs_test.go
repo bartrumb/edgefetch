@@ -20,10 +20,10 @@ func readHFFixture(t *testing.T, name string) string {
 	return string(raw)
 }
 
-// Regression (production, v2.8.30): the current Harbor Freight product page carries Product JSON-LD plus a
-// `#productSpecificationsWrap` <dl>, and also a "tale of the tape" HERCULES-vs-MILWAUKEE comparison <table>.
-// The adapter's generic `table` fallback picked the competitor comparison as "Technical Specifications"
-// (value/label columns swapped, competitor data mixed in) instead of the product's own spec list.
+// Regression: the current Harbor Freight product page carries Product JSON-LD plus a `#productSpecificationsWrap`
+// <dl>, and also a "tale of the tape" HERCULES-vs-MILWAUKEE comparison <table>. The adapter's generic `table`
+// fallback picked the competitor comparison as "Technical Specifications" (value/label columns swapped, competitor
+// data mixed in) instead of the product's own spec list.
 func TestHardwareFarmSpecsHarborFreightCurrentProductPage(t *testing.T) {
 	raw := readHFFixture(t, "harborfreight_59420_tool_only.html")
 	res, ok := ApplyDeclarativeHTMLExtractor(raw, hfToolOnlyURL, "", nil)
@@ -84,10 +84,9 @@ func TestHardwareFarmSpecsHarborFreightAdditionalPropertyFallback(t *testing.T) 
 	}
 }
 
-// Regression (production, v2.8.30): the manifest example URL now answers HTTP 200 with a site shell whose real
-// redirect (301 to the "tool only" URL) is only in `__APOLLO_STATE__`. Neither the host adapter nor the universal
-// schema.org pass may present that shell's header navigation ItemList (Store Locator, New Deals, Generator Finder,
-// Coupons) as the page.
+// Regression: the manifest example URL now answers HTTP 200 with a site shell whose real redirect (301 to the "tool
+// only" URL) is only in `__APOLLO_STATE__`. Neither the host adapter nor the universal schema.org pass may present
+// that shell's header navigation ItemList (Store Locator, New Deals, Generator Finder, Coupons) as the page.
 func TestHardwareFarmSpecsHarborFreightRedirectShellIsNotAProduct(t *testing.T) {
 	raw := readHFFixture(t, "harborfreight_59420_kit_redirect_shell.html")
 	if res, ok := ApplyDeclarativeHTMLExtractor(raw, hfKitRedirectURL, "", nil); ok && res != nil && res.ExtractorID == "hardware-farm-specs" {

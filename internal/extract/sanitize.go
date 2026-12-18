@@ -231,7 +231,7 @@ func SanitizeScrapedMarkdown(md string) string {
 	return SanitizeMarkdownWithOptions(md, "", false)
 }
 
-// SanitizeMarkdown enforces the fail-closed Markdown sanitization contract (`R11-S1` / `R11-S3`):
+// SanitizeMarkdown enforces the fail-closed Markdown sanitization contract:
 //   - ONLY top-level CommonMark fenced code blocks (`0..3` spaces, zero tabs, zero open containers) preceded by a
 //     blank line or start of document keep raw content.
 //   - Outside those top-level fences (including inside any container/list/blockquote fence or inline backtick code span),
@@ -1160,8 +1160,8 @@ type fenceStepResultGo struct {
 	lengthenedEffectiveLen int
 }
 
-// stepCanonicalMarkdownFenceLineGo mirrors `stepCanonicalMarkdownFenceLine` in `hub/src/scrape-advanced.ts`
-// 100% byte-for-byte (`R11-S1`, `R11-S2`, `R11-S3`):
+// stepCanonicalMarkdownFenceLineGo mirrors `stepCanonicalMarkdownFenceLine` in `hub/src/scrape-advanced.ts` 100%
+// byte-for-byte:
 //   - ONLY top-level fences (`0..3` spaces, zero tabs, zero open blockquote or list containers) preceded by a strict
 //     ASCII blank line (`^[ \t]*$`) or start of document open a trusted raw fenced code block.
 //   - Every fence opened while ANY container (list item or blockquote) is open, tab-indented, `>= 4`-col indented,
@@ -2864,7 +2864,7 @@ func decodeURIEntitiesSinglePassGo(s string) string {
 	return sb.String()
 }
 
-// isDisallowedMarkdownLinkDestinationGo enforces the strict URI scheme allowlist (H1):
+// isDisallowedMarkdownLinkDestinationGo enforces the strict URI scheme allowlist:
 // ONLY `https://...`, `http://...`, `mailto:...`, single-slash `/...` (never `//` or `/\`), `./...`, `../...`,
 // `#...`, `?...`, or clean relative paths with zero `:` and zero unparsed `&entity` before `/`, `?`, `#`.
 func isDisallowedMarkdownLinkDestinationGo(rawHref string) bool {

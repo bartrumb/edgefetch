@@ -470,9 +470,9 @@ func resolveSingleMode(
 		return traceDispatcherToLeaf(idx, root, mode, nil, 0)
 
 	case "textMode":
-		root := idx.Funcs["extract.(DeclarativeTwinMatch).formatTextTwin"]
+		root := idx.Funcs["extract.(DeclarativeTwinMatch).formatTextTwinWithExt"]
 		if root == nil {
-			return nil, fmt.Errorf("missing formatTextTwin")
+			return nil, fmt.Errorf("missing formatTextTwinWithExt")
 		}
 		return traceDispatcherToLeaf(idx, root, mode, nil, 0)
 
@@ -514,7 +514,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 	nextChain := append(append([]string(nil), chain...), fn.DisplayName)
 
 	if matchedCase != nil {
-		// Only treat matchedCase as a dispatch/impl branch if it returns or assigns a doc/result (not a boolean marker check like ExtractWave2bCommerceHTML).
+		// Only treat matchedCase as a dispatch/impl branch if it returns or assigns a doc/result (not a boolean marker check like ExtractCommerceHTML).
 		if caseReturnsOrAssignsResult(idx, pp, matchedCase.Body) {
 			if isNoOpNilReturn(matchedCase.Body) {
 				sp := idx.Fset.Position(matchedCase.Pos())
@@ -594,7 +594,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 	}
 
 	// If fn forwards its first string parameter (mode) to a single inner extractor/dispatcher function
-	// (e.g. formatWave3SecurityIntelText -> FormatWave3SecurityIntelTextDoc or RunWave3* -> Wave3*RunHTML), trace through it!
+	// (e.g. formatSecurityIntelText -> FormatSecurityIntelTextDoc or RunGov* -> Gov*RunHTML), trace through it!
 	var modeForwardCallees []*FuncInfo
 	seenFwd := make(map[string]bool)
 	for _, stmt := range fn.Decl.Body.List {
@@ -624,7 +624,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 }
 
 // narrowCandidatesToMode picks the callee that handles modeVal when a matched mode branch calls several extractors.
-// A family branch such as `if IsWave2cLawJSONMode(ext.JSONMode) { ... }` can hold a nested special case for one
+// A family branch such as `if IsLawJSONMode(ext.JSONMode) { ... }` can hold a nested special case for one
 // sibling mode (a migrated mode dispatched to its dslV2 spec) next to the family dispatcher. Only the callees whose
 // body names the mode literal, directly or through a string-keyed helper they call, handle it. When exactly one
 // does, it is the candidate; otherwise the list is returned unchanged (the caller then keeps the branch inline).
@@ -782,7 +782,7 @@ func exprMatchesMode(idx *CodebaseIndex, pp *ParsedPackage, expr ast.Expr, modeV
 				return true
 			}
 		case token.LAND:
-			// e.g. `ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode)`
+			// e.g. `ext.JSONMode != "" && isSiteToolJSONMode(ext.JSONMode)`
 			return exprMatchesMode(idx, pp, e.X, modeVal) || exprMatchesMode(idx, pp, e.Y, modeVal)
 		case token.LOR:
 			return exprMatchesMode(idx, pp, e.X, modeVal) || exprMatchesMode(idx, pp, e.Y, modeVal)
@@ -931,9 +931,9 @@ func exprTypeIdentName(expr ast.Expr) string {
 var wrapperAdapterFuncs = map[string]bool{
 	"extract.sanitizePostFetchResultDeclHTML":         true,
 	"extract.sanitizePostFetchResultDeclHTMLWithOpts": true,
-	"extract.waveCommonFinalizeDoc":                   true,
-	"extract.waveCommonFormatJSONBytesMode":           true,
-	"extract.waveCommonFormatTextMode":                true,
+	"extract.commonFinalizeDoc":                       true,
+	"extract.commonFormatJSONBytesMode":               true,
+	"extract.commonFormatTextMode":                    true,
 	"extract.FormatYAMLFrontmatterCard":               true,
 	"catalog.postFetchResultToExtract":                true,
 	"catalog.twinDocToExtract":                        true,
@@ -1022,7 +1022,7 @@ func isExtractorOrFormatterSig(fn *FuncInfo) bool {
 		strings.Contains(r0, "FormattedPayloadDoc") {
 		return true
 	}
-	// Some Wave2c Run*HTMLMode / Format*JSONMode return (string, bool)
+	// Some Run*HTMLMode / Format*JSONMode return (string, bool)
 	if sig.Results().Len() == 2 && r0 == "string" && sig.Results().At(1).Type().String() == "bool" {
 		if strings.Contains(fn.Name, "Format") || strings.Contains(fn.Name, "Run") || strings.Contains(fn.Name, "Extract") {
 			return true
@@ -1187,7 +1187,7 @@ func findRegisteredClosureTarget(idx *CodebaseIndex, pp *ParsedPackage, fl *ast.
 		}
 		if isExtractorOrFormatterSig(callee) {
 			found = callee
-			// Check if last argument is a non-empty string literal (e.g. ExtractWave2bCommerceHTML(..., "vtex")).
+			// Check if last argument is a non-empty string literal (e.g. ExtractCommerceHTML(..., "vtex")).
 			if len(ce.Args) > 0 {
 				if lit, okL := stringLiteralValue(ce.Args[len(ce.Args)-1]); okL && lit != "" {
 					passLit = lit

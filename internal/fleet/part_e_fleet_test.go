@@ -173,33 +173,6 @@ func TestPartEFleet3NodeReconnectHibernationBusySimulation300Dispatches(t *testi
 
 func TestPartEFleetGoldenVectorsAndEdgeBranches(t *testing.T) {
 	// Exercise remaining IP & ShardOrder edge cases for full branch coverage.
-	ipCases := []struct {
-		raw      string
-		routable bool
-	}{
-		{"", false},
-		{"   ", false},
-		{"not-an-ip", false},
-		{"127.0.0.1", false},
-		{"::1", false},
-		{"::ffff:127.0.0.1", false},
-		{"0.0.0.0", false},
-		{"::", false},
-		{"10.0.0.5", false},
-		{"192.168.1.20", false},
-		{"169.254.10.20", false},
-		{"fe80::1", false},
-		{"ff02::1", false},
-		{"224.0.0.1", false},
-		{"198.51.100.42", true},
-		{"2606:4700:4700::1111", true},
-		{"::ffff:198.51.100.42", true},
-	}
-	for _, tc := range ipCases {
-		if got := IsRoutablePublicIP(tc.raw); got != tc.routable {
-			t.Fatalf("IsRoutablePublicIP(%q) = %v, want %v", tc.raw, got, tc.routable)
-		}
-	}
 	if isLoopbackOrUnspecifiedIP("not-an-ip") {
 		t.Fatal("invalid IP must not report loopback/unspecified")
 	}

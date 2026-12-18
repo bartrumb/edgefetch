@@ -14,10 +14,10 @@ func hasUnescapedClickableEvilLinkCommerce(s string) bool {
 	return regexp.MustCompile(`(?:^|[^\\])\[[^\]\\\n]*\](?:\\)*\(\s*https?://evil\.example`).MatchString(s)
 }
 
-// TestR10P3CommerceTwinEscapes... runs the R10 P3 hostile payloads through the declarative commerce twin path
-// (extract's commerce registry, which internal/catalog fills). Before batch 14 this test pinned the Go-only
+// TestR10P3CommerceTwinEscapes... runs hostile payloads through the declarative commerce twin path
+// (extract's commerce registry, which internal/catalog fills). It once pinned the Go-only
 // formatCommerceTwinGo; the Go node now formats commerce twins with the internal/catalog formatters production serves.
-func TestR10P3CommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeadingsLinksImages(t *testing.T) {
+func TestCommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeadingsLinksImages(t *testing.T) {
 	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+.*(?:Injected|Pwned|EvilHeading)`)
 
 	const trickySKU = "SKU-`PRO`|v2[A]<1>#9"

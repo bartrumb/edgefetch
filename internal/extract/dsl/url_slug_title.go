@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Batch 25 `urlSlugTitle` scalar step bounds and shared validation messages.
+// `urlSlugTitle` scalar step bounds and shared validation messages.
 const (
 	// MaxURLSlugInputBytes caps the trimmed URL string `urlSlugTitle` parses.
 	MaxURLSlugInputBytes = 4096

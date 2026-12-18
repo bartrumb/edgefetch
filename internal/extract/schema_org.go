@@ -134,9 +134,9 @@ var (
 	}
 )
 
-// HasRawOrEncodedUnicodeTag detects literal, JSON-escaped (`\udb40\udc69`, `\u{e0069}`), or
-// HTML-entity-encoded (`&#xE0069;`, `&#917609;`, `&amp;#xE0069;`) Unicode Tag smuggling (`U+E0000..U+E007F`)
-// in linear O(N) time with zero tree-node budget (`NEW-HIGH-1`).
+// HasRawOrEncodedUnicodeTag detects literal, JSON-escaped (`\udb40\udc69`, `\u{e0069}`), or HTML-entity-encoded
+// (`&#xE0069;`, `&#917609;`, `&amp;#xE0069;`) Unicode Tag smuggling (`U+E0000..U+E007F`) in linear O(N) time with
+// zero tree-node budget.
 func HasRawOrEncodedUnicodeTag(raw string) bool {
 	if raw == "" {
 		return false
@@ -219,8 +219,8 @@ func hasJSONLDScriptToken(s string) bool {
 	return indexFoldASCIIExtract(s, "ld&#") >= 0 && indexFoldASCIIExtract(s, ";json") >= 0
 }
 
-// IsJSONLDScriptAttr matches `<script type="application/ld+json">` attribute strings (quoted or unquoted,
-// with optional MIME parameters such as `;charset=utf-8` or entity-encoded `+`) in linear O(N) time (`HIGH-3`).
+// IsJSONLDScriptAttr matches `<script type="application/ld+json">` attribute strings (quoted or unquoted, with
+// optional MIME parameters such as `;charset=utf-8` or entity-encoded `+`) in linear O(N) time.
 func IsJSONLDScriptAttr(attrStr string) bool {
 	if attrStr == "" || !hasJSONLDScriptToken(attrStr) {
 		return false
@@ -305,8 +305,8 @@ func IsJSONLDScriptAttr(attrStr string) bool {
 	return false
 }
 
-// ExtractJSONLDObjects extracts flattened JSON-LD objects (including `@graph` entries) from
-// `<script type="application/ld+json">` blocks in linear O(N) time (`H1`).
+// ExtractJSONLDObjects extracts flattened JSON-LD objects (including `@graph` entries) from `<script
+// type="application/ld+json">` blocks in linear O(N) time.
 func ExtractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 	if rawHTML == "" || !hasJSONLDScriptToken(rawHTML) {
 		return []map[string]any{}
@@ -774,7 +774,7 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 }
 
 // ExtractDetectOnlyProductJSONLD extracts bounded static Schema.org JSON-LD (`@type: Product`)
-// for `detect-only` HTML pages with `allowJsonLdFallback: true` (e.g., `#136 target` product pages).
+// for `detect-only` HTML pages with `allowJsonLdFallback: true` (e.g., `target` product pages).
 func ExtractDetectOnlyProductJSONLD(rawHTML, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
 	if rawHTML == "" || !hasJSONLDScriptToken(rawHTML) {
 		return nil
@@ -972,8 +972,8 @@ func ExtractDetectOnlyProductJSONLD(rawHTML, baseURL string, htmlToMD func(frag,
 	}
 }
 
-// InspectRawSchemaOrgJSONLD walks all `<script type="application/ld+json">` string leaves up to depth 20
-// and 1.5 MiB for prompt-injection screening (`checkPromptInjection: true`), preserving smuggled Unicode Tags (`HIGH-3`).
+// InspectRawSchemaOrgJSONLD walks all `<script type="application/ld+json">` string leaves up to depth 20 and 1.5 MiB
+// for prompt-injection screening (`checkPromptInjection: true`), preserving smuggled Unicode Tags.
 func InspectRawSchemaOrgJSONLD(rawHTML string) string {
 	if rawHTML == "" || !hasJSONLDScriptToken(rawHTML) {
 		return ""
@@ -1029,7 +1029,7 @@ func InspectRawSchemaOrgJSONLD(rawHTML string) string {
 				}
 			case []any:
 				if len(v) == 0 {
-					return // Never charge budget for empty arrays (`[[],[],...]`, `NEW-HIGH-1`)
+					return // Never charge budget for empty arrays (`[[],[],...]`)
 				}
 				scriptVisited++
 				totalVisited++

@@ -122,11 +122,6 @@ func DialWithOptions(ctx context.Context, rawURL, userAgent string, extraHeaders
 	return &Conn{conn: c}, nil
 }
 
-// SetReadLimit overrides the maximum incoming WebSocket message size in bytes.
-func (c *Conn) SetReadLimit(limit int64) {
-	c.conn.SetReadLimit(limit)
-}
-
 // WriteText sends a UTF-8 text message (preserving Cloudflare's Hibernating WebSocket `"ping"` -> `"pong"` auto-response).
 func (c *Conn) WriteText(s string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)

@@ -56,7 +56,7 @@ var versionPrereleaseWords = map[string]bool{
 	"experimental": true, "unstable": true,
 }
 
-// ParsedVersion is a parsed P9 version. The zero value (OK false) is a value that does not parse.
+// ParsedVersion is the result of ParseVersion. The zero value (OK false) is a value that does not parse.
 type ParsedVersion struct {
 	OK   bool
 	core []string // numeric segments with leading zeros stripped ("" is zero)
@@ -72,7 +72,7 @@ func isASCIIDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 func isASCIILetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
-// ParseVersion parses s by the P9 grammar in linear time.
+// ParseVersion parses s in linear time.
 func ParseVersion(s string) ParsedVersion {
 	s = strings.TrimSpace(s)
 	if s == "" || len(s) > MaxVersionBytes {
@@ -160,7 +160,7 @@ func ParseVersion(s string) ParsedVersion {
 	return out
 }
 
-// IsPrereleaseVersion reports whether s parses as a P9 version with a pre-release tag. Values that do not
+// IsPrereleaseVersion reports whether s parses as a version with a pre-release tag. Values that do not
 // parse are not pre-releases.
 func IsPrereleaseVersion(s string) bool { return ParseVersion(s).Prerelease() }
 
@@ -232,21 +232,6 @@ func CompareParsedVersions(a, b ParsedVersion) int {
 		return 1
 	}
 	return strings.Compare(a.raw, b.raw)
-}
-
-// CompareVersions orders two strings by P9 precedence. Values that parse sort above values that do not;
-// two values that do not parse compare equal.
-func CompareVersions(a, b string) int {
-	pa, pb := ParseVersion(a), ParseVersion(b)
-	switch {
-	case pa.OK && pb.OK:
-		return CompareParsedVersions(pa, pb)
-	case pa.OK:
-		return 1
-	case pb.OK:
-		return -1
-	}
-	return 0
 }
 
 // ValidSortType reports whether t is a supported `sort[].type` ("" means str).
@@ -332,7 +317,7 @@ func ValidateSortKeys(keys []SortKeySpec) string {
 	return ""
 }
 
-// ValidatePagination checks the P11 `truncatedVar` bound and the P9 `totalOnly` option ("" when valid or unused). It mirrors
+// ValidatePagination checks the `truncatedVar` bound and the `totalOnly` option ("" when valid or unused). It mirrors
 // validatePaginationV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidatePagination(pg *PaginationSpec) string {
 	if pg == nil {

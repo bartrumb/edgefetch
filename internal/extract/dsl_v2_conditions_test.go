@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2ConditionOpsSchemaAndCompilerAgree keeps DSL_V2_CONDITION_OPS and the P3 bounds in the JS schema
+// TestDSLV2ConditionOpsSchemaAndCompilerAgree keeps DSL_V2_CONDITION_OPS and the bounds in the JS schema
 // generator in lockstep with dsl.ValidConditionOp and the Go constants.
 func TestDSLV2ConditionOpsSchemaAndCompilerAgree(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))

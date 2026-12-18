@@ -316,7 +316,7 @@ func (h *RouteHandler) HandleInteract(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
-// ExecuteInteract validates browser availability (`T2-A4`), HMAC-binds `sessionId`, and runs interactive browser actions.
+// ExecuteInteract validates browser availability, HMAC-binds `sessionId`, and runs interactive browser actions.
 func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (outBody map[string]any, via string, status int) {
 	if rawSlice, isSlice := payload["actions"].([]any); isSlice && len(rawSlice) > browser.MaxInteractActions {
 		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
@@ -537,7 +537,7 @@ func (h *RouteHandler) verifyOrMintInteractSession(rawSess, ownerID string) (str
 	return rawSess, constantTimeEquals(gotMAC, sign(id))
 }
 
-// HandleIngestTab serves `OPTIONS / POST /v1/ingest-tab` (`T2-A6`).
+// HandleIngestTab serves `OPTIONS / POST /v1/ingest-tab`.
 func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")

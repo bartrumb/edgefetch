@@ -35,7 +35,7 @@ const (
 	MaxGroups            = 50        // Max distinct groups emitted by groupBy
 	MaxEmittedLinks      = 2000      // Max deduplicated public HTTPS links emitted
 
-	// P6 collection sources:
+	// Collection sources:
 	MaxCollectionArrayPaths = 8  // Max candidate paths in `arrayPaths`
 	MaxUnnestStages         = 2  // Max `unnest` stages per collection
 	MaxUnnestParentFields   = 16 // Max `parentFields` per `unnest` stage
@@ -62,10 +62,10 @@ type SanitizerHooks struct {
 	ConvertMarkdownHTML func(md string) string
 	// IsSafePublicHTTPSURL validates candidate URLs for `Links[]` and public feed URL checks.
 	IsSafePublicHTTPSURL func(rawURL string) bool
-	// SanitizeUntrustedMarkdown is the full scraped-Markdown sanitizer used by the P17 `sanitizeUntrusted` step,
+	// SanitizeUntrustedMarkdown is the full scraped-Markdown sanitizer used by the `sanitizeUntrusted` step,
 	// whatever the route's own Markdown sanitizer is. Nil falls back to escaping raw HTML outside code fences.
 	SanitizeUntrustedMarkdown func(md string) string
-	// SanitizePlainField is the single-line Schema.org plain-field sanitizer used by the P29 `plainField` step
+	// SanitizePlainField is the single-line Schema.org plain-field sanitizer used by the `plainField` step
 	// (tags stripped, entities decoded, invisible characters dropped, whitespace collapsed, unsafe Markdown links
 	// neutralized, capped at maxChars). Nil falls back to the DSL's own stripTags + collapse + cap.
 	SanitizePlainField func(s string, maxChars int) string
@@ -99,7 +99,7 @@ type ExecuteOptions struct {
 	PageScreened bool
 
 	HTMLToMarkdown HTMLToMarkdownFunc
-	// HTMLToMarkdownNoImages backs the P29 `htmlToMd` `noImages` step option. Nil falls back to HTMLToMarkdown.
+	// HTMLToMarkdownNoImages backs the `htmlToMd` `noImages` step option. Nil falls back to HTMLToMarkdown.
 	HTMLToMarkdownNoImages HTMLToMarkdownFunc
 	// JSLiteralToJSON backs `jsObjects` `jsLiteral`: it returns the JavaScript object literal at the start of src as
 	// strict JSON. Nil leaves such a locator on the strict JSON reader.
@@ -115,7 +115,7 @@ type ExecuteOptions struct {
 	ExtractMainMarkdownNoImages HTMLToMarkdownFunc
 	Sanitizer                   *SanitizerHooks
 
-	// eachLeft / eachDepth carry the P4 `each` budget into nested element scopes. They are
+	// eachLeft / eachDepth carry the `each` budget into nested element scopes. They are
 	// unexported, so callers cannot set them; nil means "start a fresh per-var budget".
 	eachLeft  *int
 	eachDepth int
@@ -313,11 +313,11 @@ type HTMLSourceSpec struct {
 	JSObjects map[string]HTMLJSObjectSpec `json:"jsObjects,omitempty"`
 	// NuxtData decodes Nuxt 3 / devalue flat-array `<script id="__NUXT_DATA__">` JSON payloads into dereferenced objects.
 	NuxtData map[string]HTMLNuxtDataSpec `json:"nuxtData,omitempty"`
-	// ReactSuspense (batch 55) reads the page as React 18 would show it after streaming: each `<div hidden id="S:n">`
-	// that a `$RC("B:n","S:n")` call names is put where its `<template id="B:n">` placeholder stands, as
-	// `<div id="S:n" data-ef-suspense="1">`. A slot without a placeholder stays where it is, under the same mark.
-	// Every reader of this source sees the rewritten page; the pre-parse guards and variant probes see the page as
-	// sent. It runs through ExecuteOptions.RescueReactSuspense. Not with cleanPreset.
+	// ReactSuspense reads the page as React 18 would show it after streaming: each `<div hidden id="S:n">` that a
+	// `$RC("B:n","S:n")` call names is put where its `<template id="B:n">` placeholder stands, as `<div id="S:n"
+	// data-ef-suspense="1">`. A slot without a placeholder stays where it is, under the same mark. Every reader of
+	// this source sees the rewritten page; the pre-parse guards and variant probes see the page as sent. It runs
+	// through ExecuteOptions.RescueReactSuspense. Not with cleanPreset.
 	ReactSuspense bool `json:"reactSuspense,omitempty"`
 }
 
@@ -329,18 +329,18 @@ type HTMLNuxtDataSpec struct {
 	MaxObjects int    `json:"maxObjects,omitempty"`
 }
 
-// HTMLJSONLdSpec (P25) collects JSON-LD nodes. Scripts are scanned in document order (body capped at MaxHTMLBytes),
+// HTMLJSONLdSpec collects JSON-LD nodes. Scripts are scanned in document order (body capped at MaxHTMLBytes),
 // `@graph` and nested arrays are flattened, and with ExpandItemLists each `itemListElement` entry (its `item` when
 // present) becomes a node too. MaxNodes caps the nodes visited (default 60, max MaxJSONLdNodes); nested expansion
 // stops at depth 16. A node matches when its `@type` (an array joins with commas) contains a Types entry, ASCII
 // case-insensitive. ScriptContains skips, before decoding, any script whose text lacks that ASCII case-insensitive
 // literal.
 //
-// ExactTypes (batch 46, jsonld_graph.go) compares whole type names instead, with or without the schema.org URL prefix,
-// visits up to DefaultJSONLdExactNodes nodes when MaxNodes is unset, and adds the matched name to each node as `_type`.
-// It enables two options: Nested also matches objects inside the nodes (MaxJSONLdNestedDepth levels,
-// MaxJSONLdGraphNodes objects), and ResolveRefs replaces each bare `{"@id": X}` reference met along the listed field
-// paths with the page's node X, through arrays too.
+// ExactTypes (jsonld_graph.go) compares whole type names instead, with or without the schema.org URL prefix, visits
+// up to DefaultJSONLdExactNodes nodes when MaxNodes is unset, and adds the matched name to each node as `_type`. It
+// enables two options: Nested also matches objects inside the nodes (MaxJSONLdNestedDepth levels, MaxJSONLdGraphNodes
+// objects), and ResolveRefs replaces each bare `{"@id": X}` reference met along the listed field paths with the
+// page's node X, through arrays too.
 type HTMLJSONLdSpec struct {
 	Types           []string `json:"types"`
 	ScriptContains  string   `json:"scriptContains,omitempty"`
@@ -349,22 +349,22 @@ type HTMLJSONLdSpec struct {
 	ExactTypes      bool     `json:"exactTypes,omitempty"`
 	Nested          bool     `json:"nested,omitempty"`
 	ResolveRefs     []string `json:"resolveRefs,omitempty"`
-	// Microdata (batch 48) reads the page's Microdata items of the same types, as nodes of the same shape, when no
-	// JSON-LD node matches.
+	// Microdata reads the page's Microdata items of the same types, as nodes of the same shape, when no JSON-LD node
+	// matches.
 	Microdata bool `json:"microdata,omitempty"`
 }
 
-// HTMLJSObjectSpec (P26) tries each locator in order; the first that yields a JSON object (or JSON array when
-// AllowArray is true) wins. MaxDepth caps the decoded nesting (default 32, max MaxJSObjectDepth).
+// HTMLJSObjectSpec tries each locator in order; the first that yields a JSON object (or JSON array when AllowArray is
+// true) wins. MaxDepth caps the decoded nesting (default 32, max MaxJSObjectDepth).
 type HTMLJSObjectSpec struct {
 	Locate     []JSObjectLocator `json:"locate"`
 	MaxDepth   int               `json:"maxDepth,omitempty"`
 	AllowArray bool              `json:"allowArray,omitempty"`
-	// RequirePaths (batch 50) skips an object where none of these dot-paths holds a non-blank scalar, a non-empty array or
-	// a non-empty object, and goes on to the next occurrence or locator. Not with AllowArray.
+	// RequirePaths skips an object where none of these dot-paths holds a non-blank scalar, a non-empty array or a
+	// non-empty object, and goes on to the next occurrence or locator. Not with AllowArray.
 	RequirePaths []string `json:"requirePaths,omitempty"`
-	// NextFlight (batch 54) looks for the anchors in the joined `self.__next_f.push([1,"..."])` strings of a Next.js App
-	// Router page instead of the page itself, and puts the stream's text rows back where the object refers to them
+	// NextFlight looks for the anchors in the joined `self.__next_f.push([1,"..."])` strings of a Next.js App Router
+	// page instead of the page itself, and puts the stream's text rows back where the object refers to them
 	// (next_flight.go). Not with a scriptTag or attribute locator.
 	NextFlight bool `json:"nextFlight,omitempty"`
 }
@@ -373,21 +373,21 @@ type HTMLJSObjectSpec struct {
 // With Assign, the anchor must be followed by optional ASCII whitespace, `=` or `:`, optional whitespace and `{`;
 // otherwise the first `{` after the anchor opens the object. The object ends at the matching `}` found by a linear
 // double-quote- and backslash-aware brace count within MaxBytes (default 250000, max MaxJSObjectBytes) and must
-// decode as strict JSON (no single quotes, unquoted keys, comments or trailing commas). After `=` or `:` the object may
-// also be the string argument of `JSON.parse('...')` (batch 54).
+// decode as strict JSON (no single quotes, unquoted keys, comments or trailing commas). After `=` or `:` the object
+// may also be the string argument of `JSON.parse('...')`.
 type JSObjectLocator struct {
 	Anchor         string `json:"anchor"`
 	Assign         bool   `json:"assign,omitempty"`
 	MaxBytes       int    `json:"maxBytes,omitempty"`
 	MaxOccurrences int    `json:"maxOccurrences,omitempty"`
-	// JSLiteral (batch 49) reads the object as a JavaScript literal: ExecuteOptions.JSLiteralToJSON rewrites single
-	// quotes, unquoted keys, comments and trailing commas to strict JSON first. Script is never run. It needs Assign.
+	// JSLiteral reads the object as a JavaScript literal: ExecuteOptions.JSLiteralToJSON rewrites single quotes,
+	// unquoted keys, comments and trailing commas to strict JSON first. Script is never run. It needs Assign.
 	JSLiteral bool `json:"jsLiteral,omitempty"`
-	// ScriptTag (batch 50) looks for the anchor in the opening tags of `<script>` elements that hold JSON (type absent,
-	// application/json or text/json), ASCII case-insensitive, and reads that element's whole body:
-	// `<script data-product-json>{...}</script>`. MaxOccurrences counts such elements. Not with Assign or JSLiteral.
+	// ScriptTag looks for the anchor in the opening tags of `<script>` elements that hold JSON (type absent,
+	// application/json or text/json), ASCII case-insensitive, and reads that element's whole body: `<script
+	// data-product-json>{...}</script>`. MaxOccurrences counts such elements. Not with Assign or JSLiteral.
 	ScriptTag bool `json:"scriptTag,omitempty"`
-	// Attribute (batch 50) takes the anchor as an attribute name, ASCII case-insensitive, and reads the object in that
+	// Attribute takes the anchor as an attribute name, ASCII case-insensitive, and reads the object in that
 	// attribute's quoted value after HTML entities are decoded: `<div data-product="{&quot;id&quot;:1}">`.
 	// MaxOccurrences counts such attributes. Not with Assign, JSLiteral, ScriptTag or AllowArray.
 	Attribute bool `json:"attribute,omitempty"`
@@ -409,15 +409,15 @@ type HTMLSelectAllSpec struct {
 	// ParentHeading walks each matched element's ancestors to find the nearest element matching ParentCSS and
 	// stores its trimmed HeadingCSS text under IntoField on the item object.
 	ParentHeading *HTMLParentHeadingSpec `json:"parentHeading,omitempty"`
-	// LabelField (batch 51) reads unmarked label and value siblings (`<div><p>Fork</p><p>Carbon</p></div>`): matched
-	// elements with the same parent are taken two at a time. The first one's text goes to this field and the item is the
+	// LabelField reads unmarked label and value siblings (`<div><p>Fork</p><p>Carbon</p></div>`): matched elements
+	// with the same parent are taken two at a time. The first one's text goes to this field and the item is the
 	// second one. An element left without a partner is dropped.
 	LabelField string `json:"labelField,omitempty"`
 }
 
-// HTMLParentHeadingSpec attaches the nearest matching ancestor's heading text to each matched selectAll item.
-// Without ParentCSS (batch 51) the heading is the last one before the item in document order, for lists whose headings
-// are not in a container with their items.
+// HTMLParentHeadingSpec attaches the nearest matching ancestor's heading text to each matched selectAll item. Without
+// ParentCSS the heading is the last one before the item in document order, for lists whose headings are not in a
+// container with their items.
 type HTMLParentHeadingSpec struct {
 	ParentCSS  string `json:"parentCss,omitempty"`
 	HeadingCSS string `json:"headingCss"`
@@ -431,11 +431,11 @@ type HTMLFieldReadSpec struct {
 	CSSAllText  *CSSAllTextSpec `json:"cssAllText,omitempty"`
 	CSSAllAttr  *CSSAllAttrSpec `json:"cssAllAttr,omitempty"`
 	CSSHTMLToMd []string        `json:"cssHtmlToMd,omitempty"`
-	// CSSHTMLToMdExclude (batch 53) drops matching descendants from the CSSHTMLToMd container before the conversion, as
-	// the var option of the same name does. It needs CSSHTMLToMd.
+	// CSSHTMLToMdExclude drops matching descendants from the CSSHTMLToMd container before the conversion, as the var
+	// option of the same name does. It needs CSSHTMLToMd.
 	CSSHTMLToMdExclude []string `json:"cssHtmlToMdExclude,omitempty"`
-	// CSSHTMLToMdQuotes (batch 53) converts each `<blockquote>` in that container on its own, so its paragraphs, lists
-	// and code stay separate `> ` lines in the place where the quote stands (html_quotes.go). It needs CSSHTMLToMd.
+	// CSSHTMLToMdQuotes converts each `<blockquote>` in that container on its own, so its paragraphs, lists and code
+	// stay separate `> ` lines in the place where the quote stands (html_quotes.go). It needs CSSHTMLToMd.
 	CSSHTMLToMdQuotes bool `json:"cssHtmlToMdQuotes,omitempty"`
 	StripTags         bool `json:"stripTags,omitempty"`
 	// CSSRichText reads one element's inner HTML as rich text: Markdown without images
@@ -446,9 +446,9 @@ type HTMLFieldReadSpec struct {
 	DLKv *HTMLDLKvSpec `json:"dlKv,omitempty"`
 }
 
-// CSSRichTextSpec (P31) selects the element whose inner HTML is read (Selector "" or ":scope" is the matched
-// element itself, else its first matching descendant) and caps the Markdown at MaxChars UTF-16 code units, or the
-// plain-field fallback at MaxChars runes (1..MaxRichTextChars).
+// CSSRichTextSpec selects the element whose inner HTML is read (Selector "" or ":scope" is the matched element
+// itself, else its first matching descendant) and caps the Markdown at MaxChars UTF-16 code units, or the plain-field
+// fallback at MaxChars runes (1..MaxRichTextChars).
 type CSSRichTextSpec struct {
 	Selector string `json:"selector,omitempty"`
 	MaxChars int    `json:"maxChars"`
@@ -466,8 +466,8 @@ type CSSAllTextSpec struct {
 	Limit    int    `json:"limit,omitempty"`
 	Dedupe   *bool  `json:"dedupe,omitempty"`
 	Join     string `json:"join,omitempty"`
-	// CodeFile (batch 53, `selectAll` fields only) reads the matches as the lines of one code file: indentation and
-	// empty lines stay, and the result is a fenced block whose language comes from the file name found by this selector.
+	// CodeFile (`selectAll` fields only) reads the matches as the lines of one code file: indentation and empty lines
+	// stay, and the result is a fenced block whose language comes from the file name found by this selector.
 	CodeFile string `json:"codeFile,omitempty"`
 }
 
@@ -555,7 +555,7 @@ type DelimitedSpec struct {
 	MaxBytes  int      `json:"maxBytes,omitempty"`
 	IntoField string   `json:"intoField,omitempty"` // defaults to "rows"
 
-	// P11 options (line_readers.go):
+	// Line reader options (line_readers.go):
 	HeaderCase          string         `json:"headerCase,omitempty"`          // "" (as written, trimmed) | "lower"
 	RequireHeaders      []string       `json:"requireHeaders,omitempty"`      // every name must be a header key
 	RequireAnyHeaders   []string       `json:"requireAnyHeaders,omitempty"`   // at least one name must be a header key
@@ -604,12 +604,12 @@ type GuardSpec struct {
 	// The same 64 KiB ASCII-lowercase probe, rejecting when any needle appears (e.g. an HTML
 	// shell or WAF page served where a plain-text file is expected).
 	RejectAnyProbe []string `json:"rejectAnyProbe,omitempty"`
-	// RejectShellProbe (batch 45) rejects when any needle appears in the same 64 KiB probe and the probe carries no
-	// rich-body marker (ProbeHasRichBody: ld+json, <h1, <article, <table, __next_data__, __nuxt). It is the conditional
-	// empty client-rendered app-shell check (legacy `waveNegativeShellOpts.ExtraSPAShellMarkers`), unlike the
-	// unconditional rejectAnyProbe: a page that carries the marker alongside real content still passes.
+	// RejectShellProbe rejects when any needle appears in the same 64 KiB probe and the probe carries no rich-body
+	// marker (ProbeHasRichBody: ld+json, <h1, <article, <table, __next_data__, __nuxt). It is the conditional empty
+	// client-rendered app-shell check (legacy `negativeShellOpts.ExtraSPAShellMarkers`), unlike the unconditional
+	// rejectAnyProbe: a page that carries the marker alongside real content still passes.
 	RejectShellProbe []string `json:"rejectShellProbe,omitempty"`
-	// RejectSmallPage (batch 46, small_page_guard.go) rejects a page under a size limit that carries an outage or empty
+	// RejectSmallPage (small_page_guard.go) rejects a page under a size limit that carries an outage or empty
 	// app-shell text, unless it also carries a listed content marker.
 	RejectSmallPage []SmallPageRule `json:"rejectSmallPage,omitempty"`
 	// RejectWAFProbe rejects common Cloudflare / Akamai / Incapsula bot-challenge and site-maintenance 64 KiB probes.
@@ -617,7 +617,7 @@ type GuardSpec struct {
 	// GateChallengePlatform exempts passive `challenge-platform` script embeds on >= 16 KiB content pages when RejectWAFProbe is set.
 	GateChallengePlatform bool `json:"gateChallengePlatform,omitempty"`
 
-	// Negative HTML shell guard (`#3`: 404/403/410/429/5xx/WAF/maintenance/login/empty-CSR + adapter-scoped genericTitles).
+	// Negative HTML shell guard (404/403/410/429/5xx/WAF/maintenance/login/empty-CSR + adapter-scoped genericTitles).
 	RejectNegativeShell     bool     `json:"rejectNegativeShell,omitempty"`
 	GenericTitles           []string `json:"genericTitles,omitempty"`
 	ExtraNotFoundSubstrings []string `json:"extraNotFoundSubstrings,omitempty"`
@@ -694,7 +694,7 @@ type FindLangSpec struct {
 
 // PreferWhereSpec narrows an array value to the preferred matching element.
 //
-// Matches either `When` (a P3 ConditionSpec evaluated against each element) or `Path` == `Equals`.
+// Matches either `When` (a ConditionSpec evaluated against each element) or `Path` == `Equals`.
 // When no element matches, `FallbackEquals` (with `Path`) or `FallbackFirst` (element 0) supplies the fallback.
 type PreferWhereSpec struct {
 	Path           string         `json:"path,omitempty"`
@@ -707,7 +707,7 @@ type PreferWhereSpec struct {
 
 // RegexExtractSpec runs a bounded RE2 linear regex capture on HTML or clean text.
 type RegexExtractSpec struct {
-	Source    string `json:"source,omitempty"` // "" (clean HTML <= 200KB) | "doc_text_and_img_alts" | P29 "probe" (raw first 64 KiB) | "raw" (raw body <= MaxHTMLBytes) | "markup" (the raw body without text, JSON-LD and links to other sites, see pageMarkup)
+	Source    string `json:"source,omitempty"` // "" (clean HTML <= 200KB) | "doc_text_and_img_alts" | "probe" (raw first 64 KiB) | "raw" (raw body <= MaxHTMLBytes) | "markup" (the raw body without text, JSON-LD and links to other sites, see pageMarkup)
 	Pattern   string `json:"pattern"`
 	Group     int    `json:"group,omitempty"`
 	Transform string `json:"transform,omitempty"` // "" | "upper" | "lower"
@@ -724,7 +724,7 @@ type VarSpec struct {
 	// number, bool, array, object); any other hit is skipped as if the path missed. On `lenOf` it blanks the
 	// count unless the value's type is listed. It needs `paths` or `lenOf`.
 	PathTypes              []string             `json:"pathTypes,omitempty"`
-	LenOf                  string               `json:"lenOf,omitempty"` // P2: element count of an array / key count of an object at this path
+	LenOf                  string               `json:"lenOf,omitempty"` // element count of an array / key count of an object at this path
 	CoalesceVars           []string             `json:"coalesceVars,omitempty"`
 	Literal                string               `json:"literal,omitempty"`
 	QueryParams            []string             `json:"queryParams,omitempty"`
@@ -803,15 +803,14 @@ type VarSpec struct {
 	// Chained Stage 2 pipeline steps (`<= 16` steps, `<= 64 KiB` scalar cap):
 	Steps []StepSpec `json:"steps,omitempty"`
 
-	// Per-element mapping (P4). When set, the value selected by `paths` / `embeddedPaths` /
-	// `jsonLdPaths` is treated as a list (a lone value is a one-element list) and `Each` is
-	// evaluated once per element with that element as the active object. Empty results are
-	// dropped, then `Dedupe`, `Limit`, `ItemWrap` and `Join` apply. ValidateEachSpec (each.go)
-	// holds the compile-time rules and bounds.
+	// Per-element mapping. When set, the value selected by `paths` / `embeddedPaths` / `jsonLdPaths` is treated as a
+	// list (a lone value is a one-element list) and `Each` is evaluated once per element with that element as the
+	// active object. Empty results are dropped, then `Dedupe`, `Limit`, `ItemWrap` and `Join` apply. ValidateEachSpec
+	// (each.go) holds the compile-time rules and bounds.
 	Each   *VarSpec    `json:"each,omitempty"`
 	Dedupe *EachDedupe `json:"dedupe,omitempty"`
-	// EachEntries (DSL v2 batch 35) iterates sorted key/value entries of a selected object map (`{"_key": k, "_value": v}`)
-	// instead of treating the object as a single-element list. Requires `Each`.
+	// EachEntries iterates sorted key/value entries of a selected object map (`{"_key": k, "_value": v}`) instead of
+	// treating the object as a single-element list. Requires `Each`.
 	EachEntries bool `json:"eachEntries,omitempty"`
 	// EachVars declares element-local vars for `Each`: inside one element, a name resolves
 	// to its EachVars entry (evaluated lazily against the element, memoized per element) before the element's own
@@ -948,22 +947,22 @@ type ConditionSpec struct {
 	Any []ConditionSpec `json:"any,omitempty"`
 }
 
-// DateFormatSpec configures deterministic locale-independent date formatting (`#2`).
+// DateFormatSpec configures deterministic locale-independent date formatting.
 type DateFormatSpec struct {
 	InputLayouts []string `json:"inputLayouts,omitempty"` // optional explicit Go or YYYY-MM-DD layouts
 	Output       string   `json:"output,omitempty"`       // "isoDate" (default: 2006-01-02) | "isoDateTime" | "humanDate" (Jan 2, 2006) | "monthYear" (Jan 2006) | custom Go layout
 	EpochUnit    string   `json:"epochUnit,omitempty"`    // "" (auto) | "s" | "ms"
 	OnInvalid    string   `json:"onInvalid,omitempty"`    // "keep" | "empty" (default "empty")
-	// Layouts (DSL v2 batch 16, date_layouts.go) is an ordered list of DateLayoutTable names. With it, only these
-	// layouts are tried, in order; it excludes InputLayouts and EpochUnit. At most MaxDateLayouts entries.
+	// Layouts (date_layouts.go) is an ordered list of DateLayoutTable names. With it, only these layouts are tried,
+	// in order; it excludes InputLayouts and EpochUnit. At most MaxDateLayouts entries.
 	Layouts []string `json:"layouts,omitempty"`
-	// Min / Max (DSL v2 batch 16) are inclusive UTC bounds (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ), compared in whole seconds.
-	// A date outside them is invalid (OnInvalid applies).
+	// Min / Max are inclusive UTC bounds (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ), compared in whole seconds. A date
+	// outside them is invalid (OnInvalid applies).
 	Min string `json:"min,omitempty"`
 	Max string `json:"max,omitempty"`
 }
 
-// CurrencyFormatSpec configures deterministic currency formatting (`#5`).
+// CurrencyFormatSpec configures deterministic currency formatting.
 type CurrencyFormatSpec struct {
 	Currency     string  `json:"currency,omitempty"`     // literal ISO-4217 code or symbol (e.g. "USD", "$")
 	CurrencyPath string  `json:"currencyPath,omitempty"` // dot-path on active object
@@ -975,7 +974,7 @@ type CurrencyFormatSpec struct {
 	OnInvalid    string  `json:"onInvalid,omitempty"`    // "keep" | "empty"
 }
 
-// NumberFormatSpec configures deterministic numeric formatting (`#11`).
+// NumberFormatSpec configures deterministic numeric formatting.
 type NumberFormatSpec struct {
 	Decimals     *int    `json:"decimals,omitempty"`
 	ThousandsSep string  `json:"thousandsSep,omitempty"` // e.g. ","
@@ -986,7 +985,7 @@ type NumberFormatSpec struct {
 	OnInvalid    string  `json:"onInvalid,omitempty"` // "keep" | "empty"
 }
 
-// BytesFormatSpec configures byte-size formatting (`#16`).
+// BytesFormatSpec configures byte-size formatting.
 type BytesFormatSpec struct {
 	Base      int    `json:"base,omitempty"`      // 1024 (`KiB`/`MiB`/`GiB`, default) | 1000 (`KB`/`MB`/`GB`)
 	Style     string `json:"style,omitempty"`     // "" | "iec" (KiB/MiB) | "si" (KB/MB base 1000) | "legacy_kb_mb" (v1 bytes_human parity)
@@ -994,14 +993,14 @@ type BytesFormatSpec struct {
 	OnInvalid string `json:"onInvalid,omitempty"` // "keep" | "empty" | "dash"
 }
 
-// DurationFormatSpec configures duration formatting (`#16`).
+// DurationFormatSpec configures duration formatting.
 type DurationFormatSpec struct {
 	InputUnit string `json:"inputUnit,omitempty"` // "s" (default) | "ms" | "m" | "iso"
 	Style     string `json:"style,omitempty"`     // "human" (default: "1h 2m 3s") | "clock" ("1:02:03" / "02:03")
 	OnInvalid string `json:"onInvalid,omitempty"` // "keep" | "empty"
 }
 
-// UnitFormatSpec formats a numeric scalar with a physical/measurement unit (`#16`).
+// UnitFormatSpec formats a numeric scalar with a physical/measurement unit.
 type UnitFormatSpec struct {
 	Unit      string  `json:"unit,omitempty"`
 	UnitPath  string  `json:"unitPath,omitempty"`
@@ -1028,7 +1027,7 @@ type ObjectEntriesSpec struct {
 
 // CollectionPipelineSpec transforms a source array into a filtered/deduped/sorted/sliced collection or aggregate.
 //
-// P6 collection sources compose in a fixed order:
+// Collection sources compose in a fixed order:
 // source (`arrayPath` | `arrayPaths` [+ `asArray`] | `objectEntries` | `parallelArrays`) -> `unnest` -> `concat`
 // -> `filter` -> `dedupeBy` -> `sort` -> `limit`. Every stage keeps `MaxCollectionItems`.
 type CollectionPipelineSpec struct {
@@ -1039,7 +1038,7 @@ type CollectionPipelineSpec struct {
 	// AsArray turns a non-empty object found at `arrayPath`/`arrayPaths` into a single row.
 	AsArray bool `json:"asArray,omitempty"`
 	// ScalarRows turns string, number and bool elements of the source array, or a lone
-	// scalar at the path, into rows `{"_value": el}` (the P4 `each` scalar key), so string lists such as
+	// scalar at the path, into rows `{"_value": el}` (the `each` scalar key), so string lists such as
 	// version arrays can be filtered, sorted and limited. Object elements stay rows; null and nested
 	// arrays are skipped. When SplitSep is also set (`1..MaxScalarSplitSepBytes`), a string scalar at the path
 	// is split on SplitSep into non-blank `{"_value": part}` rows (up to MaxCollectionItems).
@@ -1097,7 +1096,7 @@ type TupleRowsSpec struct {
 	MinLength             int    `json:"minLength,omitempty"`
 }
 
-// UnnestSpec is one P6 `unnest` stage: every row's `ChildPath` value becomes child rows.
+// UnnestSpec is one `unnest` stage: every row's `ChildPath` value becomes child rows.
 //
 //   - An array yields one row per object element.
 //   - An object yields one row, unless `KeyField` is set: then it is read as a map of arrays or of objects
@@ -1116,7 +1115,7 @@ type UnnestSpec struct {
 	ScalarRows    bool              `json:"scalarRows,omitempty"`    // a string, number or bool child becomes {"_value": child}, as in a collection's scalarRows
 }
 
-// FilterSpec filters array elements in O(n) bounded time (`#13`).
+// FilterSpec filters array elements in O(n) bounded time.
 type FilterSpec struct {
 	// Composable v2 predicates (all conditions must hold when All is set; at least one when Any is set):
 	All []ConditionSpec `json:"all,omitempty"`
@@ -1148,7 +1147,7 @@ type TagFilterParamSpec struct {
 	TagsField    string `json:"tagsField"`
 }
 
-// DedupeSpec deduplicates and merges array items by key (`#7`).
+// DedupeSpec deduplicates and merges array items by key.
 type DedupeSpec struct {
 	KeyPaths          []string `json:"keyPaths"`
 	MergeTextPaths    []string `json:"mergeTextPaths,omitempty"`
@@ -1159,7 +1158,7 @@ type DedupeSpec struct {
 	OrBoolTargetField string   `json:"orBoolTargetField,omitempty"`
 }
 
-// SortKeySpec defines a deterministic sort key (`#19`, extended in DSL v2 batch 26).
+// SortKeySpec defines a deterministic sort key.
 type SortKeySpec struct {
 	Field         string         `json:"field,omitempty"`
 	Paths         []string       `json:"paths,omitempty"`         // fallback dot-paths (first non-empty scalar wins, <= MaxSortKeyPaths)
@@ -1168,10 +1167,10 @@ type SortKeySpec struct {
 	Type          string         `json:"type,omitempty"`          // "str" (default) | "num" | "date" | "bool" | "version" | "semverCore"
 	Order         []string       `json:"order,omitempty"`         // explicit case-insensitive rank list (1..MaxSortOrderValues); unmatched sort last in asc, first in desc
 	Pattern       string         `json:"pattern,omitempty"`       // optional RE2 guard; values whose trimmed text does not match sort as ""
-	PlainMaxChars int            `json:"plainMaxChars,omitempty"` // optional P29 plainField pre-normalization (1..MaxPlainFieldChars) before pattern/order/version/semverCore/str comparison
+	PlainMaxChars int            `json:"plainMaxChars,omitempty"` // optional plainField pre-normalization (1..MaxPlainFieldChars) before pattern/order/version/semverCore/str comparison
 }
 
-// GroupBySpec partitions rows into ordered `###` groups (`#20`, `maxGroups <= 50`).
+// GroupBySpec partitions rows into ordered `###` groups (`maxGroups <= 50`).
 type GroupBySpec struct {
 	Field           string `json:"field"`
 	DefaultGroup    string `json:"defaultGroup,omitempty"`
@@ -1185,10 +1184,10 @@ type GroupBySpec struct {
 // EmitSpec configures Stage 3 presentation blocks, records, links, and pagination.
 type EmitSpec struct {
 	TitleTemplate string `json:"titleTemplate,omitempty"`
-	// HeadingTemplate is the text of the `# ` heading when it differs from the document
-	// title. When it expands to a non-empty string it replaces the title in the H1 (escaped and sanitized like
-	// the title); doc.Title is unchanged. `{_returned}` / `{_total}` work as in titleTemplate.
-	// With `allowEmptyTitle`, a document whose title is empty still gets this heading (batch 49).
+	// HeadingTemplate is the text of the `# ` heading when it differs from the document title.
+	// When it expands to a non-empty string it replaces the title in the H1 (escaped and sanitized like the title);
+	// doc.Title is unchanged. `{_returned}` / `{_total}` work as in titleTemplate. With `allowEmptyTitle`, a document
+	// whose title is empty still gets this heading.
 	HeadingTemplate       string `json:"headingTemplate,omitempty"`
 	TitleWhenVar          string `json:"titleWhenVar,omitempty"`
 	TitleFallbackTemplate string `json:"titleFallbackTemplate,omitempty"`
@@ -1230,11 +1229,11 @@ type EmitSpec struct {
 
 	LinksVars     []string `json:"linksVars,omitempty"`
 	LinkTemplates []string `json:"linkTemplates,omitempty"`
-	// ReplaceLinks (batch 48, HTML routes) returns only the links this spec collects, instead of adding the page's
-	// other links after them.
+	// ReplaceLinks (HTML routes) returns only the links this spec collects, instead of adding the page's other links
+	// after them.
 	ReplaceLinks bool `json:"replaceLinks,omitempty"`
-	// PreserveBodyLinksFromVar names a cssHtmlToMd or mainContentMd var, or a coalesceVars var that picks one (batch 52),
-	// or a `selectAll` whose fields use cssHtmlToMd (batch 53).
+	// PreserveBodyLinksFromVar names a cssHtmlToMd or mainContentMd var, or a coalesceVars var that picks one, or a
+	// `selectAll` whose fields use cssHtmlToMd.
 	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`
@@ -1251,7 +1250,7 @@ type BulletSpec struct {
 	ColonInsideBold bool   `json:"colonInsideBold,omitempty"`
 }
 
-// KVTableSpec renders an object or `<dl>`/`<table>` KV map as a 2-column GFM table (`#14`).
+// KVTableSpec renders an object or `<dl>`/`<table>` KV map as a 2-column GFM table.
 type KVTableSpec struct {
 	Heading     string            `json:"heading,omitempty"`
 	Path        string            `json:"path,omitempty"` // dot-path to map[string]any ("" means root object)
@@ -1279,7 +1278,7 @@ type TableColumnSpec struct {
 	SliceMax        int      `json:"sliceMax,omitempty"`
 	StrictHTTPSLink bool     `json:"strictHttpsLink,omitempty"` // v1 XML items_table `[{label}]({url})` parity
 	EmptyValue      *string  `json:"emptyValue,omitempty"`
-	// KeepLink (batch 46) is accepted for older specs. Every cell now keeps its links whole (CutTableCell).
+	// KeepLink is accepted for older specs. Every cell now keeps its links whole (CutTableCell).
 	KeepLink bool `json:"keepLink,omitempty"`
 }
 
@@ -1330,21 +1329,21 @@ type SectionSpec struct {
 	// MaxCollectionItems), and `pagination.totalFromCollection` counts the kept rows rather than the source rows.
 	// It needs `requireItemVar` and `columns` (ValidateLimitAfterRequire).
 	LimitAfterRequire bool `json:"limitAfterRequire,omitempty"`
-	// RowNumberVar (P20 extension, DSL v2 batch 22) names a row var holding the 1-based ordinal of the rows the
-	// section keeps: those that passed `requireItemVar` and the `limit`, counted across groups. Columns, item
-	// templates and recordFields read it; itemVars do not (they are evaluated first). `index1` is the source
-	// position instead. ValidateRowNumberVar holds the rules.
+	// RowNumberVar (extension) names a row var holding the 1-based ordinal of the rows the section keeps: those
+	// that passed `requireItemVar` and the `limit`, counted across groups. Columns, item templates and recordFields
+	// read it; itemVars do not (they are evaluated first). `index1` is the source position instead.
+	// ValidateRowNumberVar holds the rules.
 	RowNumberVar string `json:"rowNumberVar,omitempty"`
 
 	// Row variables & output formats:
 	ItemVars       map[string]VarSpec `json:"itemVars,omitempty"`
 	RequireItemVar string             `json:"requireItemVar,omitempty"`
 	Columns        []TableColumnSpec  `json:"columns,omitempty"`
-	AutoColumns    *AutoColumnsSpec   `json:"autoColumns,omitempty"`    // P7: data-driven columns (auto_columns.go)
+	AutoColumns    *AutoColumnsSpec   `json:"autoColumns,omitempty"`    // data-driven columns (auto_columns.go)
 	TableSeparator string             `json:"tableSeparator,omitempty"` // "" (default `| --- |`) | "compact" (`|---|`)
 	ItemTemplate   string             `json:"itemTemplate,omitempty"`
-	// ListStyle (DSL v2 batch 35) sets the item marker and CommonMark heading blank line for `itemTemplate`:
-	// "" (legacy "- " without heading blank line) | "bullet" ("- ") | "ordered" ("1. ", "2. ", ...) | "none" (no marker).
+	// ListStyle sets the item marker and CommonMark heading blank line for `itemTemplate`: "" (legacy "- " without
+	// heading blank line) | "bullet" ("- ") | "ordered" ("1. ", "2. ", ...) | "none" (no marker).
 	ListStyle             string                    `json:"listStyle,omitempty"`
 	ItemBlockTemplate     string                    `json:"itemBlockTemplate,omitempty"`
 	IndentField           string                    `json:"indentField,omitempty"`
@@ -1354,11 +1353,11 @@ type SectionSpec struct {
 	RecordFields          map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes           map[string]RecordTypeSpec `json:"recordTypes,omitempty"`
 	KeepEmptyRecordFields bool                      `json:"keepEmptyRecordFields,omitempty"`
-	// RecordLimit (P11) caps the records a `columns` table section emits while its rows keep rendering up to
-	// `limit` (e.g. a 50-row index table with 25 records); 0 means one record per rendered row.
+	// RecordLimit caps the records a `columns` table section emits while its rows keep rendering up to `limit` (e.g.
+	// a 50-row index table with 25 records); 0 means one record per rendered row.
 	RecordLimit int `json:"recordLimit,omitempty"`
-	// EmptyRecordFields (P6) emits exactly one fallback record, expanded against top-level vars, when the
-	// section's source yields no rows (`<= MaxEmptyRecordFields` keys).
+	// EmptyRecordFields emits exactly one fallback record, expanded against top-level vars, when the section's source
+	// yields no rows (`<= MaxEmptyRecordFields` keys).
 	EmptyRecordFields map[string]string `json:"emptyRecordFields,omitempty"`
 
 	// Subsections rendering:
@@ -1385,10 +1384,10 @@ type CodeByPathSpec struct {
 // PaginationSpec populates Document.Total, Returned, Truncated, and NextCursor.
 type PaginationSpec struct {
 	TotalPath           string `json:"totalPath,omitempty"`    // numeric field, or an array whose length is the total
-	TotalVar            string `json:"totalVar,omitempty"`     // P2: integer total from a computed var (e.g. math max of meta total and lenOf)
-	ReturnedVar         string `json:"returnedVar,omitempty"`  // P7: integer returned count from a computed var instead of the emitted row count
-	TruncatedVar        string `json:"truncatedVar,omitempty"` // P11: a non-empty var forces truncated=true (e.g. a Range-cut body) even when total <= returned
-	TotalOnly           bool   `json:"totalOnly,omitempty"`    // P9: Total alone; Returned, Truncated and the derived cursor stay unset (NextCursorPath still applies)
+	TotalVar            string `json:"totalVar,omitempty"`     // integer total from a computed var (e.g. math max of meta total and lenOf)
+	ReturnedVar         string `json:"returnedVar,omitempty"`  // integer returned count from a computed var instead of the emitted row count
+	TruncatedVar        string `json:"truncatedVar,omitempty"` // a non-empty var forces truncated=true (e.g. a Range-cut body) even when total <= returned
+	TotalOnly           bool   `json:"totalOnly,omitempty"`    // Total alone; Returned, Truncated and the derived cursor stay unset (NextCursorPath still applies)
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`
@@ -1472,7 +1471,7 @@ func FirstNonEmptyPathValue(v any) any {
 	return nil
 }
 
-// resolvePathIndex parses an array index segment; negative indices count from the end (P5 `[-1]` / `.-1`).
+// resolvePathIndex parses an array index segment; negative indices count from the end (`[-1]` / `.-1`).
 func resolvePathIndex(s string, n int) (int, bool) {
 	idx, err := strconv.Atoi(s)
 	if err != nil {
@@ -1487,7 +1486,7 @@ func resolvePathIndex(s string, n int) (int, bool) {
 	return idx, true
 }
 
-// firstSortedKeyValue returns the value of the lexically smallest key without allocating (P5 `*` segment).
+// firstSortedKeyValue returns the value of the lexically smallest key without allocating (`*` segment).
 func firstSortedKeyValue(m map[string]any) any {
 	first := ""
 	found := false
@@ -1526,7 +1525,7 @@ func GetByDotPathFold(root any, dotPath string) any {
 	return getByDotPath(root, dotPath, 0, true)
 }
 
-// foldKeyLookup returns m[key], else the value of the smallest key EqualFold to key (P15).
+// foldKeyLookup returns m[key], else the value of the smallest key EqualFold to key.
 func foldKeyLookup(m map[string]any, key string) (any, bool) {
 	if v, ok := m[key]; ok {
 		return v, true

@@ -27,8 +27,7 @@ type PlanInput struct {
 	CloudflareEngine string `json:"cloudflareEngine,omitempty"`
 	// EnvDefaultMode is SEARCH_DEFAULT_MODE; "waterfall" forces the waterfall everywhere.
 	EnvDefaultMode string `json:"envDefaultMode,omitempty"`
-	// BraveDisabled is SEARCH_DISABLE_BRAVE.
-	BraveDisabled bool `json:"braveDisabled,omitempty"`
+	BraveDisabled  bool   `json:"braveDisabled,omitempty"`
 	// DefaultMode is the surface's strategy when the payload names none: "rrf" for direct search surfaces (MCP
 	// search, /v1/search), "" (waterfall) for internal fan-out that must not queue behind Brave's pacing.
 	DefaultMode string `json:"defaultMode,omitempty"`

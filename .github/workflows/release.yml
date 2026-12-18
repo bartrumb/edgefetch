@@ -51,13 +51,13 @@ jobs:
           cache-dependency-path: hub/package-lock.json
 
       # Same split as ci.yml: the wall-clock CPU-budget tests flake when they share the runner with every other
-      # package under -race (v2.8.47's gate failed TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB at
+      # package under -race (v2.8.47's gate failed TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB at
       # 79ms vs a 75ms budget), so the full suite skips them and a second step runs them alone. Keep CPU_BUDGET_TESTS
       # and SINGLE_THREADED_TESTS identical to ci.yml's.
       - name: Run Go vet, staticcheck & race test suite
         env:
-          CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestBatch51ReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestR9H3Adversarial240KBPerformanceBudget|TestR8RedactEmbeddedURLsLinear1MiBUnder15ms|TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestRound8H8LinearCPUBudgetsUnder40ms|TestWave3CommunityNegativeShellsAndPerfBudget|TestWave3CyclingComponentsM7PerfBudget|TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestWave3CyclingOEMsM7RegressionsAndPerfBudget|TestWave3DevInfraHTMLAndCWSScan|TestWave3DevM7StreamingAndLatencyFixes|TestWave3EduM7CanvasFalsePositiveAndEdlioLatency|TestWave3FinanceM7SECCompanyFactsStreamingLatency|TestWave3GovM7PreemptionsAndLatency|TestWave3JobsM7ParadoxOliviaLatency|TestWave3ResaleM7RegressionsAndPerfBudget|TestWave3SecurityIntelHTMLExtractorsAndFixtures|TestWave3SocialCreatorFixturesGoldenAndNegativeShells|TestWave3StoreAddonsPreemptionAnd2MBPerfBudget|TestM3MultiPassEntitySanitizeMarkdownAndPerf|TestM3Iteration7AmpChainAndCommentHardening|TestR6RobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestRound6YAMLAndSanitizerHardening|TestWave3CyclingComponentsETRTOAndAllNineHTMLExtractors|TestWave3CyclingOEMsFixturesGoldenAndNegative|TestWave3DevInfraJSONAndTextFormatters|TestWave3MediaLyricsFixturesGoldenAndNegativeShells|TestWave3ResaleFixturesGoldenAndNegativeShells|TestWave3ScholarlyHTMLExtractorsAndNegativeGuards|TestWave3SecM7StreamingAndLatencyFixes|TestWave3SecurityIntelJSONAndTextFormatters|TestWave3StoreAddonsNegativeShellsAndLatencyBudget|TestWave3TradeHTMLExtractorsAndGuardrails|TestWave3TradeJSONAndXMLFormatters)$'
-          SINGLE_THREADED_TESTS: '^Test(DSLV2Batch[0-9]+|Batch[0-9]+DSLV2|AllPureDataRoutesV1ToV2ByteIdentical$|ReplyStaysUnderTheInlineCap$)'
+          CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
+          SINGLE_THREADED_TESTS: '^Test(AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap)$'
         run: |
           go vet ./...
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
@@ -66,7 +66,7 @@ jobs:
           # These comparisons start no goroutines, so -race cannot find anything in them; it only made them ten times slower.
           set -o pipefail
           go test -v -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./... | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
-          test "$(grep -c '^--- PASS: ' single-threaded.log)" -ge 39
+          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 2
           go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract ./internal/extract/dsl | tee cpu-budget.log
           test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 37
 

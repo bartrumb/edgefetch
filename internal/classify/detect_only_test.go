@@ -6,8 +6,8 @@ import (
 )
 
 func TestClassifyDetectOnlyAllTargets(t *testing.T) {
-	// Round 2 (M0): pre-fetch detect-only blocking is retired across the scraper/extractor;
-	// ClassifyDetectOnly must return Matched=false for all URLs and adapter IDs.
+	// Pre-fetch detect-only blocking is retired across the scraper/extractor; ClassifyDetectOnly must return
+	// Matched=false for all URLs and adapter IDs.
 	urls := []string{
 		"https://www.amazon.com/dp/B09V3KXJPB",
 		"https://amzn.to/3abc123",

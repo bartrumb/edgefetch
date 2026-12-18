@@ -1,0 +1,119 @@
+package extract
+
+import (
+	"bytes"
+	"net/url"
+	"strings"
+)
+
+const (
+	sportsMaxJSONBytes = maxSiteJSONBytes
+	sportsMaxTextBytes = 2 * 1024 * 1024
+	sportsMaxHTMLBytes = 1024 * 1024
+)
+
+// sportsMiscDSLV2HTMLModes maps every Sports & Misc HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute.
+var sportsMiscDSLV2HTMLModes = map[string]htmlRouteTarget{
+	"mlb_statsapi_html": {adapterID: "mlb-statsapi", routeIdx: 0},
+	"nhl_api_html":      {adapterID: "nhl-api", routeIdx: 0},
+	"slideshare_html":   {adapterID: "slide-decks", routeIdx: 0},
+	"speakerdeck_html":  {adapterID: "slide-decks", routeIdx: 1},
+	"public_share_html": {adapterID: "public-share-links", routeIdx: 0},
+	"typeform_html":     {adapterID: "public-forms", routeIdx: 0},
+	"jotform_html":      {adapterID: "public-forms", routeIdx: 1},
+}
+
+// ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
+
+// IsSportsMiscJSONMode reports whether mode is handled by Sports & Misc JSON formatters.
+func IsSportsMiscJSONMode(mode string) bool {
+	switch mode {
+	case "mlb_statsapi_json",
+		"nhl_api_json",
+		"strava_segments_json",
+		// typeform_json is a pure-data dslV2 route; the legacy name dispatches to it.
+		"typeform_json":
+		return true
+	default:
+		return false
+	}
+}
+
+// FormatSportsMiscJSONDoc formats a Sports & Misc JSON payload into a DeclarativeFormattedDoc.
+func FormatSportsMiscJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsSportsMiscJSONMode(mode) || len(raw) == 0 || len(raw) > sportsMaxJSONBytes {
+		return nil, false
+	}
+	payload := bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF"))
+	payload = bytes.TrimSpace(payload)
+	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
+		return nil, false
+	}
+	if mode == "typeform_json" {
+		// The three commerce-social/public-forms twin routes are pure-data dslV2; the kept legacy mode name
+		// dispatches to that spec.
+		return formatAdapterDSLV2CompanionJSONParams("public-forms", payload, origURL, params)
+	}
+	if mode == "strava_segments_json" {
+		// commerce-social/strava-segments is pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSONParams("strava-segments", payload, origURL, params)
+	}
+	if mode == "mlb_statsapi_json" {
+		// commerce-social/mlb-statsapi is pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSONParams("mlb-statsapi", payload, origURL, params)
+	}
+	if mode == "nhl_api_json" {
+		// commerce-social/nhl-api twin route is pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSONParams("nhl-api", payload, origURL, params)
+	}
+	return nil, false
+}
+
+// IsSportsMiscTextMode reports whether mode is handled by Sports & Misc text/CSV formatters.
+func IsSportsMiscTextMode(mode string) bool {
+	return mode == "public_share_csv"
+}
+
+// FormatSportsMiscTextDoc formats a sports and forms text/CSV payload into a DeclarativeFormattedDoc.
+func FormatSportsMiscTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if mode != "public_share_csv" || len(rawBody) == 0 || len(rawBody) > sportsMaxTextBytes {
+		return nil, false
+	}
+	// commerce-social/public-share-links CSV twin routes are pure-data dslV2; the kept legacy mode name dispatches to
+	// them.
+	return formatAdapterDSLV2DelimitedRouteParams("public-share-links", rawBody, origURL, params)
+}
+
+// IsSportsMiscHTMLMode reports whether mode is handled by Sports & Misc HTML extractors.
+func IsSportsMiscHTMLMode(mode string) bool {
+	_, ok := sportsMiscDSLV2HTMLModes[mode]
+	return ok
+}
+
+// SportsMiscRunHTML executes a Sports & Misc HTML extractor via its pure-data dslV2 htmlRoute.
+func SportsMiscRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
+	target, ok := sportsMiscDSLV2HTMLModes[mode]
+	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+		return nil
+	}
+	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
+	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
+		return nil
+	}
+	if len(rawHTML) > sportsMaxHTMLBytes*2 {
+		rawHTML = rawHTML[:sportsMaxHTMLBytes*2]
+	}
+	trimmedBase := strings.TrimSpace(baseURL)
+	u, err := url.Parse(trimmedBase)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
+		return nil
+	}
+	if extractorID == "" {
+		extractorID = target.adapterID
+	}
+	out := dispatchLegacyHTMLModeToDSLV2Route(target.adapterID, target.routeIdx, rawHTML, trimmedBase, nil, extractorID)
+	if out == nil || strings.TrimSpace(out.Markdown) == "" {
+		return nil
+	}
+	return sanitizePostFetchResultDeclHTML(out)
+}

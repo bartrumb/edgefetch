@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// FuzzDSLRichText drives P31 `cssRichText` and P32 `keepEmpty` over arbitrary bodies, selectors and caps.
+// FuzzDSLRichText drives `cssRichText` and `keepEmpty` over arbitrary bodies, selectors and caps.
 // Invariants: no panic; deterministic; every validated read stays within maxChars (UTF-16 units for Markdown, runes
 // for the plain-field branch); the converter
 // sees at most MaxRichTextInputBytes per call and at most maxItems calls per field; keepEmpty never yields fewer
@@ -86,7 +86,7 @@ func FuzzDSLRichText(f *testing.F) {
 	})
 }
 
-// FuzzDSLRegexSplit drives P33 `regexSplit` with arbitrary inputs, patterns and limits. Invariants: no panic; a
+// FuzzDSLRegexSplit drives `regexSplit` with arbitrary inputs, patterns and limits. Invariants: no panic; a
 // pattern the validator rejects is never run; an accepted split yields at most min(limit, MaxRegexSplitParts)
 // parts whose concatenation (with the separators) is a prefix-preserving cover of the input; one split finishes
 // inside a hard time bound.
@@ -148,7 +148,7 @@ func FuzzDSLRegexSplit(f *testing.F) {
 	})
 }
 
-// FuzzDSLToInt drives the P34 `toInt` step. Invariants: no panic; the output is "" or a canonical base-10 int64
+// FuzzDSLToInt drives the `toInt` step. Invariants: no panic; the output is "" or a canonical base-10 int64
 // (it round-trips through strconv); strict output is also the truncate output; a strict result equals
 // strconv.ParseInt of the trimmed input; a truncate result is within 1 of the parsed float; inputs over
 // MaxToIntInputBytes read "".

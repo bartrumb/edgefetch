@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// FuzzDSLCollectionSources drives the P6 collection sources (arrayPaths fallback, asArray, two unnest stages,
+// FuzzDSLCollectionSources drives the collection sources (arrayPaths fallback, asArray, two unnest stages,
 // keyField map-of-arrays, concat across collections, dependency-ordered evaluation, emptyRecordFields) through
 // the full emitter, plus ValidateCollections over fuzzed collection specs. Invariants: no panic, collection and
 // record caps hold, the spec under test validates, and 10x input stays inside the shared linear time ceiling.

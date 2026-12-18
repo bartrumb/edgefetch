@@ -27,4 +27,3 @@ func (l *lazyRegexp) ReplaceAllString(src, repl string) string {
 	return l.get().ReplaceAllString(src, repl)
 }
 func (l *lazyRegexp) Split(s string, n int) []string { return l.get().Split(s, n) }
-func (l *lazyRegexp) String() string                 { return l.pat }

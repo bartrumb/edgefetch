@@ -15,7 +15,7 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-moc
 import prodWorker from '../src/index.ts';
 
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
-import { resetSearchHealthForTests } from '../src/web-search';
+import { resetSearchProviderPacingForTests } from '../src/web-search';
 
 const OWNER_SECRET = 'policy-int-owner-secret-0123456789abcdef';
 const VAULT_KEY = 'policy-int-vault-master-key-0123456789abcdef';
@@ -951,7 +951,7 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
 test('node processing: a node answers jobs, and this hub runs its web searches without handing over a key', async () => {
   const h = await setup();
   const searched: Array<{ url: string; key: string | null; q: string }> = [];
-  resetSearchHealthForTests(); // searches without results make the hub skip a provider
+  resetSearchProviderPacingForTests(); // searches without results make the hub skip a provider
   answerSearch = async (req) => {
     const { q } = (await req.json()) as { q: string };
     searched.push({ url: req.url, key: req.headers.get('x-api-key'), q });

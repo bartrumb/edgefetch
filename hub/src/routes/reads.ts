@@ -5,7 +5,7 @@ import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { buildCapabilities, sanitizeStorageUserId } from '../storage';
 import { HUB_VERSION } from '../update-check';
-import { readSearchSpend } from '../web-search';
+import { readSearchSpend } from '../search-store';
 import type { RouteContext } from './context';
 
 export async function handleCapabilities(c: RouteContext): Promise<Response | null> {

@@ -3036,4 +3036,3 @@ func ExtractStructuredProduct(rawBody, finalURL, fallbackTitle, fallbackDescript
 
 	return nil
 }
-

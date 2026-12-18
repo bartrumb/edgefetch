@@ -715,4 +715,3 @@ func ExtractBigCommerceHTML(rawURL, rawHTML, _ string, extractorID string) *Post
 		Records:     records,
 	}
 }
-

@@ -1,7 +1,7 @@
 /**
  * Node processing (docs/HUB-NODE-PROCESSING-PLAN.md, phase 1): with `NODE_PROCESSING=on`, the hub authenticates and
  * checks a request as usual, then hands the processing to a connected node instead of doing it here. The node answers
- * with the Go hub built into every node since v2.8.37 (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`), so the
+ * with its built-in Go hub (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`), so the
  * extraction runs once, in Go, on the node.
  *
  * `/v1/scrape`, `/v1/extract` and `/v1/map` are handed over, when a node can answer the request completely on its own:

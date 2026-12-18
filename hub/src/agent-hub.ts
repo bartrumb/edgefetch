@@ -486,8 +486,8 @@ function isAttachment(v: unknown): v is AgentAttachment {
   return typeof a.siteId === 'string' && typeof a.connectedAt === 'number' && a.replaced !== true;
 }
 
-/** Nodes answer `relay` messages with their built-in Go hub from this version on (internal/agent/relay.go). */
-export const MIN_RELAY_NODE_VERSION = '2.8.37';
+/** From this version on, a node's built-in Go hub answers scrape, extract and map the way this hub does. */
+export const MIN_RELAY_NODE_VERSION = '2.8.42';
 /** The node allows 120 s per relayed request, plus the reply upload. */
 export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
 
@@ -1402,7 +1402,7 @@ export class AgentHubEngine {
 
   /**
    * Node processing (NODE_PROCESSING=on): sends one whole hub API request to a connected node, which answers it with
-   * the Go hub built into every node since v2.8.37 (`internal/agent/relay.go`), and waits for the reply the node posts
+   * its built-in Go hub (`internal/agent/relay.go`), and waits for the reply the node posts
    * to `/agent/relay-reply`. Returns null when no node can take it, so the caller can process on the hub instead.
    * Delegates candidate ordering to Go `internal/fleet` (`fleet_plan` WASM op) and records Fleet job counters.
    */

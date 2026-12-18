@@ -11,6 +11,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
 - **`edgefetch init --dry-run` shows only the entry it would add.** It used to print the whole settings file of each
   client, including the keys of other servers.
+- **With `NODE_PROCESSING=on`, nodes also answer the owner's `extract` and `map` requests**, not only `scrape`. The hub
+  sends them to nodes on 2.8.42 or later.
 - **Plain output starts with the page title** when the page has no main heading of its own.
 - **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and
   `POST /v1/batch/scrape` answer at once with a status address, as on the Cloudflare hub; `"sync": true` waits for the

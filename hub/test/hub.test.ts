@@ -14030,7 +14030,7 @@ test('scrape skips the speculative llms.txt probe on site-adapter hosts unless a
   assert.equal(await sentDiscover({ url: 'https://plain-docs.example.org/guide/start' }), true, 'non-adapter host keeps auto discovery');
 });
 
-test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply to the node and nonce, skips busy nodes, times out', async () => {
+test('node processing: relayToNode picks only nodes on 2.8.42+, binds the reply to the node and nonce, skips busy nodes, times out', async () => {
   const sockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
   let n = 0;
   const engine = new AgentHubEngine({
@@ -14049,7 +14049,7 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   const old = makeFakeSocket(['site:site-old']);
   sockets.push(old);
   engine.registerAgent(old, 'site-old', 'amd64', { version: '2.8.35' });
-  assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.8.37 cannot answer relay messages');
+  assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.8.42 cannot answer relay messages');
   assert.equal(lastRelay(old), undefined);
 
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.

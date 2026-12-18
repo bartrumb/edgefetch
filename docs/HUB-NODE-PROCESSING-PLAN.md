@@ -22,16 +22,16 @@ Why:
 
 ## How it works today
 
-- A node **fetches** and returns **raw HTML** (`kind:'scrape'`, scrape.ts:4349-4400). The **hub** then runs the heavy steps in WASM:
-  - HTML to Markdown, `extract_html_full` (scrape.ts:7441, 8099, 8385, 6312; search-index.ts:1550/2383; map-crawl.ts:834/2141);
+- A node **fetches** and returns **raw HTML** (`kind:'scrape'`, scrape.ts). The **hub** then runs the heavy steps in WASM:
+  - HTML to Markdown, `extract_html_full` (scrape.ts; search-index.ts; map-crawl.ts);
   - formatters, `format_payload`;
   - cleaning, `finalize_markdown` (about 40 call sites);
   - prompt-injection checks, `detect_prompt_injection`;
   - site adapters, twins, schema.org, commerce;
   - WAF and content-state classification;
   - search chunking and indexing.
-- Nodes only extract pages **over 4 MiB** themselves (`offloadOverBudgetDocumentOnNode`, internal/crawl/llms_scrape.go:499; hub accepts it at scrape.ts:6867). Even then, some formats (links, images, branding, JSON schema) still need the hub.
-- Crawls are orchestrated by the hub: CrawlWorkflow → `executeCrawlJob` (map-crawl.ts:1970), which extracts and indexes each page on the hub.
+- Nodes only extract pages **over 4 MiB** themselves (`offloadOverBudgetDocumentOnNode`, internal/crawl/llms_scrape.go:499; hub accepts it at scrape.ts). Even then, some formats (links, images, branding, JSON schema) still need the hub.
+- Crawls are orchestrated by the hub: CrawlWorkflow → `executeCrawlJob` (map-crawl.ts), which extracts and indexes each page on the hub.
 - The hub no longer requests sites: the `container` target and its `429` overflow are gone (`container` is an alias of `auto`). Some service calls still come **from the Worker itself**: official-API calls that use a stored key (twin-transport.ts), search providers (web-search.ts), federated MCP calls (mcp-federation.ts) and catalog pulls.
 - Every node already contains a **complete Go hub**: `cmd/edgefetch/hub_relay.go` (`newLocalHubRelay` → `hub.NewServer`), which answers whole API requests relayed to the node.
 
@@ -127,7 +127,7 @@ So on the free plan, any request that calls the engine goes over 10 ms: on a fre
 | Phase | Work | Done when |
 |---|---|---|
 | **0. Quick wins** (built) | #193: import `compiled.json` once; memoize the vault-key check per isolate. 2026-12-01: one shared vault-key memo; the overlay validates the key only when overrides are stored; caller-id resolution memoized; the test hook counts every engine entry point; the `engine-free routes` test guards the control-plane routes. | No engine call on a warm isolate for the routes the hub keeps, and none ever on `/health` (test passes) |
-| **1. Hand-off for owner-level scrapes** (built) | No Go change was needed: every node since v2.8.37 already answers `relay` messages with its built-in Go hub, acting as the owner. Hub side: the `NODE_PROCESSING` switch (default off); `AgentHubEngine.relayToNode` (nodes on 2.8.37+, busy nodes skipped, 130 s timeout); the `POST /agent/relay-reply` route (reply bound to node and nonce); `/v1/scrape` forwarded for owner-level callers with no hub-only fields. Protocol notes in `docs/PROTOCOL.md`. | One route (`/v1/scrape`) works end to end through a node with the switch on |
+| **1. Hand-off for the owner's scrape, extract and map** (built) | No Go change was needed: every node since v2.8.37 already answers `relay` messages with its built-in Go hub, acting as the owner. Hub side: the `NODE_PROCESSING` switch (default off); `AgentHubEngine.relayToNode` (nodes on 2.8.42+, busy nodes skipped, 130 s timeout); the `POST /agent/relay-reply` route (reply bound to node and nonce); `/v1/scrape`, `/v1/extract` and `/v1/map` forwarded for owner-level callers with no hub-only fields. Protocol notes in `docs/PROTOCOL.md`. | These routes work end to end through a node with the switch on |
 | **2. Parity** (started) | A shared corpus runs on both hubs: the Cloudflare hub records its answers, and the node's relay path (`newLocalHubRelay`) is compared with them (see "Phase 2: the parity harness"). Close every gap in **Go** (the node's hub), never in TypeScript. Nodes accept relayed `/v2` and `/compat` requests from the next release. | `hub/test/fixtures/hub-parity/gaps.json` is empty |
 | **3. Storage and identity** | Node artifacts to R2; search chunks to D1; crawl, batch and agent status from node progress; per-user ownership in the node's Go hub. | Member and private-visibility tests pass with the switch on |
 | **4. Switch production** | Turn `NODE_PROCESSING` on for your hub; watch errors, latency and node load. | A week clean |

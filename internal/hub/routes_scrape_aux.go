@@ -317,7 +317,7 @@ func (h *RouteHandler) HandleInteract(w http.ResponseWriter, r *http.Request) {
 }
 
 // ExecuteInteract validates browser availability (`T2-A4`), HMAC-binds `sessionId`, and runs interactive browser actions.
-func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, string, int) {
+func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (outBody map[string]any, via string, status int) {
 	if rawSlice, isSlice := payload["actions"].([]any); isSlice && len(rawSlice) > browser.MaxInteractActions {
 		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
 	}
@@ -329,7 +329,19 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	if len(actions) > browser.MaxInteractActions {
 		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
 	}
+	private := isPrivateResult(ownerID, strField(payload["visibility"]), nil)
+	defer func() {
+		if private && outBody != nil {
+			outBody["visibility"] = "private"
+		}
+	}()
+	if payloadHasCallerCookies(payload) {
+		return sessionCookiesRefused(), "hub", http.StatusBadRequest
+	}
 	rawSess := strings.TrimSpace(strField(payload["sessionId"]))
+	if rawSess == "" && strings.TrimSpace(strField(payload["url"])) == "" {
+		return map[string]any{"ok": false, "error": "missing_url_or_session", "message": "provide url (new session) or sessionId (resume/close session)"}, "hub", http.StatusBadRequest
+	}
 	sessHash := ""
 	if rawSess != "" {
 		sessHash = sha256HexStr(rawSess)[:16]
@@ -410,17 +422,28 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		}
 	}
 
-	scOut, via, st := h.ExecuteScrape(ctx, ScrapeRequest{
-		URL: scrapeURL, RenderMode: "always", Actions: actions, Target: strField(payload["target"]), Site: pinnedSite,
-		skipRouteSpan: true,
-		interactSpec: &crawl.InteractSpec{
-			SessionID:          backendSID,
-			KeepSession:        keepReq && !closeReq,
-			CloseSession:       closeReq,
-			IncludeScreenshots: includeShots,
-			Actions:            actions,
-		},
-	}, hdr, ownerID)
+	pageReq := interactPageRequest(payload).forURL(scrapeURL)
+	sent := pageReq.settle(actions, scrapeURL == "")
+	pageReq.Actions, pageReq.Site = sent, pinnedSite
+	pageReq.interactSpec = &crawl.InteractSpec{
+		SessionID:          backendSID,
+		KeepSession:        keepReq && !closeReq,
+		CloseSession:       closeReq,
+		IncludeScreenshots: includeShots,
+		Actions:            sent,
+	}
+	scOut, via, st := h.ExecuteScrape(ctx, pageReq, hdr, ownerID)
+	if st != http.StatusOK && strField(scOut["outcome"]) != "challenge" && isYouTubeURL(rawURL) && len(actions) == 0 && rawSess == "" && !keepReq && !closeReq {
+		// YouTube turns a headless browser away, but serves the watch page over plain HTTP. A bot challenge is final.
+		plain := interactPageRequest(payload).forURL(rawURL)
+		plain.RenderMode, plain.Site = "off", pinnedSite
+		if pOut, pVia, pStatus := h.ExecuteScrape(ctx, plain, hdr, ownerID); pStatus == http.StatusOK {
+			scOut, via, st = pOut, pVia, pStatus
+		}
+	}
+	if results, ok := scOut["actionResults"].([]browser.ActionResult); ok && len(results) > len(actions) {
+		scOut["actionResults"] = results[:len(actions)] // without the added wait
+	}
 	statusOut = st
 	retBackendSID := strField(scOut["_backendSessionId"])
 	delete(scOut, "_backendSessionId")

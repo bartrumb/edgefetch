@@ -1406,8 +1406,10 @@ export class AgentHubEngine {
    * to `/agent/relay-reply`. Returns null when no node can take it, so the caller can process on the hub instead.
    * Delegates candidate ordering to Go `internal/fleet` (`fleet_plan` WASM op) and records Fleet job counters.
    */
-  async relayToNode(envelope: RelayRequestBody, opts: { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
-    const eligible = this.activeSocketsBySite().filter(({ att }) => !att.replaced && nodeSupportsRelay(att.version));
+  async relayToNode(envelope: RelayRequestBody, opts: { timeoutMs?: number; needsBrowser?: boolean } = {}): Promise<NodeRelayResult | null> {
+    const eligible = this.activeSocketsBySite().filter(
+      ({ att }) => !att.replaced && nodeSupportsRelay(att.version) && (!opts.needsBrowser || att.capabilities?.includes('browser-v1')),
+    );
     if (eligible.length === 0) return null;
     const bySite = new Map(eligible.map((e) => [e.att.siteId, e]));
     const busy = new Set<string>();

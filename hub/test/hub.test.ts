@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { nodeProcessingEnabled, requestNeedsHub } from '../src/node-processing.ts';
+import { interactNeedsHub, nodeProcessingEnabled, requestNeedsHub } from '../src/node-processing.ts';
 import { gzipSync } from 'node:zlib';
 import { readRouteSources } from './helpers/route-sources';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
@@ -14052,6 +14052,14 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.9.4 ignore scrape options');
   assert.equal(lastRelay(old), undefined);
 
+  // A page that needs a browser only goes to a node that has one.
+  const plain = makeFakeSocket(['site:site-plain']);
+  sockets.push(plain);
+  engine.registerAgent(plain, 'site-plain', 'amd64', { version: '2.9.4' });
+  assert.equal(await engine.relayToNode(envelope, { needsBrowser: true }), null);
+  assert.equal(lastRelay(plain), undefined);
+  sockets.pop();
+
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
   const cur = makeFakeSocket(['site:site-new']);
   sockets.push(cur);
@@ -14111,6 +14119,9 @@ test('node processing: off unless NODE_PROCESSING=on; only owner-level requests 
     requestNeedsHub({ url: 'https://example.com/', redactPii: true, includeTags: ['main'], formats: ['markdown', 'links'] }),
     null,
   );
+  assert.equal(interactNeedsHub({ url: 'https://example.com/', actions: [{ type: 'observe' }], formats: ['markdown', 'transcript'] }), null);
+  assert.equal(interactNeedsHub({ url: 'https://example.com/', keepSession: true }), 'browser_session');
+  assert.equal(interactNeedsHub({ sessionId: 'site-a.s1.abc' }), 'browser_session');
 });
 
 test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects and DO hibernation', async () => {
@@ -14246,7 +14257,7 @@ test('node processing: relayToNode distributes evenly across 3 nodes across DO h
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, arch, { version: '2.9.3', publicIp });
+    engine.registerAgent(ws, siteId, arch, { version: '2.9.4', publicIp });
     return ws;
   };
 
@@ -14338,7 +14349,7 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
       }
     });
     sockets.push(ws);
-    const att = engine.registerAgent(ws, c.siteId, 'amd64', { version: '2.9.3', publicIp: c.publicIp });
+    const att = engine.registerAgent(ws, c.siteId, 'amd64', { version: '2.9.4', publicIp: c.publicIp });
     ws.serializeAttachment({ ...att, connectedAt: c.connectedAt, lastJobAt: c.lastJobAt });
   }
   const triedOrder: string[] = [];

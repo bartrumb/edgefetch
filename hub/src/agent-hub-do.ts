@@ -315,8 +315,8 @@ export class AgentHubDO extends DurableObject<Env> {
   }
 
   /** Node processing: forwards one hub API request to a connected node and returns its reply (null: no node). */
-  async relayToNode(envelope: RelayRequestBody): Promise<NodeRelayResult | null> {
-    return await this.engine.relayToNode(envelope);
+  async relayToNode(envelope: RelayRequestBody, opts?: { needsBrowser?: boolean }): Promise<NodeRelayResult | null> {
+    return await this.engine.relayToNode(envelope, opts);
   }
 
   async hasPendingRelay(jobId: string, nonce: string, siteId: string): Promise<boolean> {

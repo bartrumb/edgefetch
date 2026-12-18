@@ -71,6 +71,7 @@ type ScrapeRequest struct {
 
 	skipRouteSpan bool
 	interactSpec  *crawl.InteractSpec
+	offset        int // where in the Markdown the answer starts
 }
 
 func (h *RouteHandler) requireScope(w http.ResponseWriter, r *http.Request, scope string) (AuthPrincipal, bool) {
@@ -610,6 +611,9 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 	if schemaOrgOut != nil {
 		out["schemaOrg"] = schemaOrgOut
+	}
+	if req.interactSpec != nil {
+		addTranscript(out, rawBody, opts)
 	}
 	if len(res.ActionResults) > 0 {
 		out["actionResults"] = res.ActionResults

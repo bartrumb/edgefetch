@@ -11,8 +11,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
 - **`edgefetch init --dry-run` shows only the entry it would add.** It used to print the whole settings file of each
   client, including the keys of other servers.
-- **With `NODE_PROCESSING=on`, nodes also answer `extract` and `map`, and the requests of members**, not only the owner's
-  `scrape`. The hub sends them to nodes on 2.9.4 or later. Long pages that a node cuts can now be read with
+- **With `NODE_PROCESSING=on`, nodes also answer `extract`, `map` and `interact`, and the requests of members**, not only the
+  owner's `scrape`. The hub sends them to nodes on 2.9.4 or later, and pages that need a browser only to nodes with one. Long pages that a node cuts can now be read with
   `read_artifact`; their IDs used to lead nowhere.
 - **Plain output starts with the page title** when the page has no main heading of its own.
 - **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and
@@ -28,8 +28,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **Scrape options on the self-hosted hub.** It accepted `redactPii`, `includeTags`, `excludeTags`, `checkPromptInjection`,
   `headers`, `jsonFilter`, `waitSelector`, `blockTrackers`, `location`, `timeout`, `maxPages`, `discoverLlmsTxt`,
   `preferOriginMarkdown`, `noCache`, `ephemeral` and the `attributes` and `branding` formats without a word and ignored
-  them. They now work as on the Cloudflare hub, and `extract` follows its page options too. **If you relied on `redactPii` there, stored pages may still contain
-  personal data.**
+  them. They now work as on the Cloudflare hub, and `extract` follows its page options too. **If you relied on `redactPii`
+  there, stored pages may still contain personal data.**
+- **`interact` options on the self-hosted hub.** `formats`, `maxChars`, `offset`, `waitForMs`, `waitSelector`,
+  `blockTrackers`, `visibility` and the `transcript` format were ignored in the same way.
+- **Long pages on the self-hosted hub end at a paragraph, line or word**, and a code block that is cut is closed.
 - **The scrape cache of the self-hosted hub returns the page you asked for.** After a scrape with `maxChars` or `query`, a
   later request with `maxAge` got the shortened page, and one with other options got the first one's content.
 - **`jobs` on the self-hosted hub reads large job boards.** Boards over 8 MiB, which many well-known employers have, were

@@ -10,7 +10,7 @@ import { buildRelayRequest, relayReplyToResponse, type RelayReplyBody, type Rela
 import { findCallerCookieRejection, isPrivateRequestPayload, sanitizeStorageUserId, storeMarkdown } from './storage';
 
 export interface NodeRelayStub {
-  relayToNode(envelope: RelayRequestBody): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
+  relayToNode(envelope: RelayRequestBody, opts?: { needsBrowser?: boolean }): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
 }
 
 interface NodeProcessingEnv {
@@ -53,6 +53,22 @@ export function requestNeedsHub(payload: Record<string, unknown>): string | null
   return optionNotInGo(payload);
 }
 
+/** Whether only a node with a browser can answer. */
+function asksForBrowser(payload: Record<string, unknown>): boolean {
+  const mode = typeof payload.renderMode === 'string' ? payload.renderMode.trim().toLowerCase() : '';
+  return mode === 'always' || mode === 'browser' || (Array.isArray(payload.actions) && payload.actions.length > 0);
+}
+
+/**
+ * Why an interact call must stay on the hub, or null. A kept browser session lives on one node, and the hub signs its
+ * ID, so only a call that starts and ends its own session can go to any node.
+ */
+export function interactNeedsHub(payload: Record<string, unknown>): string | null {
+  if (payload.sessionId || payload.keepSession) return 'browser_session';
+  const formats = Array.isArray(payload.formats) ? payload.formats.filter((f) => f !== 'transcript') : undefined;
+  return requestNeedsHub({ ...payload, ...(formats ? { formats } : {}) });
+}
+
 /** Stores the pages a node sent back. One that cannot be stored is logged: only a later `read_artifact` needs it. */
 async function storePages(env: NodeProcessingEnv, userId: string, privateOnly: boolean, reply: RelayReplyBody): Promise<void> {
   const bucket = env.ARTIFACTS;
@@ -80,9 +96,11 @@ export async function answerOnNode(params: {
   payload: Record<string, unknown>;
   callerUserId: string;
   shards: () => NodeRelayStub[];
+  /** The route's own check; requestNeedsHub when left out. */
+  needsHub?: (payload: Record<string, unknown>) => string | null;
 }): Promise<Response | null> {
-  const { env, request, url, payload, callerUserId } = params;
-  if (!nodeProcessingEnabled(env) || requestNeedsHub(payload) !== null) return null;
+  const { env, request, url, payload, callerUserId, needsHub = requestNeedsHub } = params;
+  if (!nodeProcessingEnabled(env) || needsHub(payload) !== null) return null;
   const headers = new Headers({ 'content-type': 'application/json' });
   for (const h of ['accept', 'traceparent', 'tracestate']) {
     const v = request.headers.get(h);
@@ -92,10 +110,11 @@ export async function answerOnNode(params: {
   if (!envelope) return null; // over the relay's 4 MiB request cap
   const userId = sanitizeStorageUserId(callerUserId);
   const isPrivate = isPrivateRequestPayload(payload, callerUserId);
+  const needsBrowser = url.pathname === '/v1/interact' || asksForBrowser(payload);
   for (const shard of params.shards()) {
     let result: Awaited<ReturnType<NodeRelayStub['relayToNode']>>;
     try {
-      result = await shard.relayToNode({ ...envelope, userId });
+      result = await shard.relayToNode({ ...envelope, userId }, { needsBrowser });
     } catch {
       continue;
     }

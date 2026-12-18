@@ -71,7 +71,7 @@ Node selection reuses the coordinator: per-host pacing, 429 cooldowns and host a
 
 ### The Go hub on nodes must support caller identity
 
-**Built for scrape, extract and map.** The relay message names the caller the Cloudflare hub authenticated (`userId`), and the node's hub acts as that member: a cache per user, private results, no owner rights. Pages it would store go back with the reply, and the Cloudflare hub stores them for the caller it authenticated, so a node never decides who owns a page. Still open: collections, and API keys kept in the hub's vault, which a node does not have.
+**Built for scrape, extract, map and interact.** (A kept browser session still goes through the hub, which signs its ID and knows its node.) The relay message names the caller the Cloudflare hub authenticated (`userId`), and the node's hub acts as that member: a cache per user, private results, no owner rights. Pages it would store go back with the reply, and the Cloudflare hub stores them for the caller it authenticated, so a node never decides who owns a page. Still open: collections, and API keys kept in the hub's vault, which a node does not have.
 
 ## Does it fit the free plan
 

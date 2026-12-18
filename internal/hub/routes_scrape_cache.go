@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
+	"unicode/utf16"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -222,23 +222,52 @@ func (h *RouteHandler) storeScrape(ctx context.Context, out map[string]any, req 
 	h.mem.mu.Unlock()
 }
 
-// cutToMaxChars shortens the Markdown to maxChars and stores the whole page for read_artifact, except for an ephemeral
-// scrape.
+// cutToMaxChars cuts the Markdown to the page the caller asked for and stores the whole text for read_artifact, except
+// for an ephemeral scrape.
 func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, req ScrapeRequest, ownerID string) {
 	md := strField(out["markdown"])
-	if req.MaxChars <= 0 || len(md) <= req.MaxChars {
+	if req.offset <= 0 && (req.MaxChars <= 0 || len(md) <= req.MaxChars) {
 		return
 	}
+	// The hub that forwarded a relayed request serves the stored text, and counts in UTF-16 units.
+	_, relayed := relayCallerOf(ctx)
+	count, offset := func(i int) int { return i }, min(req.offset, len(md))
+	if relayed {
+		count, offset = func(i int) int { return utf16Len(md[:i]) }, byteOffsetOfUTF16(md, req.offset)
+	}
+	page, next := extract.SliceMarkdown(md, offset, req.MaxChars)
+	out["markdown"], out["truncated"], out["totalChars"] = page, next != nil, count(len(md))
+	if req.offset > 0 {
+		out["offset"] = count(offset)
+	}
+	if next == nil {
+		return
+	}
+	out["nextOffset"] = count(*next)
 	if !req.Ephemeral {
 		if id := h.persistArtifact(ctx, md, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
 			out["markdownArtifactId"] = id
 		}
 	}
-	cut := req.MaxChars
-	for cut > 0 && !utf8.RuneStart(md[cut]) {
-		cut--
+}
+
+func utf16Len(s string) int {
+	n := 0
+	for _, r := range s {
+		n += utf16.RuneLen(r)
 	}
-	out["markdown"], out["truncated"], out["totalChars"], out["nextOffset"] = md[:cut], true, len(md), cut
+	return n
+}
+
+// byteOffsetOfUTF16 returns where in s the first units UTF-16 units end.
+func byteOffsetOfUTF16(s string, units int) int {
+	for i, r := range s {
+		if units <= 0 {
+			return i
+		}
+		units -= utf16.RuneLen(r)
+	}
+	return len(s)
 }
 
 func mergeLowerHeaders(maps ...map[string]string) map[string]string {

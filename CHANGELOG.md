@@ -4,6 +4,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **`fetch_url` and `fetch_batch` show the market currency and language again.** Nodes have reported the currency a
+  Shopify store priced a response in (`x-edgefetch-cart-currency`) and `content-language` since 2.9.2, but the hub
+  dropped both from the headers it returned. A test now keeps the hub's header list equal to the nodes'.
+
 ## [2.9.3] - 2026-12-17
 
 ### Added

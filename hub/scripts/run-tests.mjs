@@ -102,6 +102,7 @@ const suiteSpecs = [
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
   ['test/catalog-market-currency.test.ts', 'catalog-market-currency.test.mjs'],
+  ['test/safe-response-headers.test.ts', 'safe-response-headers.test.mjs'],
   ['test/product-market-currency.test.ts', 'product-market-currency.test.mjs'],
   ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
   ['test/challenge-final.test.ts', 'challenge-final.test.mjs'],

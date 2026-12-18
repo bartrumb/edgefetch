@@ -16,6 +16,8 @@ const (
 )
 
 // SafeResponseHeaderAllowlist lists response headers safe for framework/platform detection without leaking secrets like set-cookie.
+// Nodes report exactly these (internal/crawl), plus CartCurrencyHeader. The Worker filters what it shows callers with a copy
+// in hub/src/framework-detect.ts; hub/test/safe-response-headers.test.ts fails when the two differ.
 var SafeResponseHeaderAllowlist = []string{
 	"server",
 	"powered-by",
@@ -43,6 +45,7 @@ var SafeResponseHeaderAllowlist = []string{
 	"content-signal",
 	"x-markdown-tokens",
 	"cache-control",
+	"content-language",
 }
 
 // BrowserFrameworkGlobals captures optional client-side framework globals observed during CDP browser rendering.

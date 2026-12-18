@@ -72,7 +72,7 @@ export async function handleCompatRoutes(params: {
     return null;
   }
 
-  // M6 Security Invariant: Authenticate header-based callers BEFORE buffering POST request bodies!
+  // Authenticate header-based callers BEFORE buffering POST request bodies!
   // Only Tavily SDKs pass `{ api_key: "tvly-..." }` inside the JSON body; for Tavily without header auth, cap pre-auth body at 64 KiB.
   let authorized = false;
   const auth = await authorizeMcpRequest({

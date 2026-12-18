@@ -4,7 +4,6 @@ import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
 import { buildCrawlChildSpans } from '../otel';
 import { isHostInAllowlist } from '../overflow';
-import { appendAdapterPackTrace, getActiveAdapterPackSeq } from '../pack-verify';
 import { extractRobotsBypassHostsFromTrace } from '../robots-bypass';
 import {
   type ArtifactRetention,
@@ -112,26 +111,19 @@ async function storePrivateBodies(
   return bodyText;
 }
 
-/** Stamps the adapter pack and any robots.txt bypass into the reply's trace. */
-export function annotateReply(env: Env, call: HubFetchCall, status: number, replyBody: string) {
+/** Puts any robots.txt bypass into the reply's trace. */
+export function annotateReply(call: HubFetchCall, status: number, replyBody: string) {
   const { bypassedHosts, bypassAllowlist } = call;
   let bodyText = replyBody;
-  const hubPackSeq = getActiveAdapterPackSeq(env);
-  let effectivePackSeq = hubPackSeq;
   const recordedBypassHostsSet = new Set<string>(bypassedHosts);
   if (status === 200) {
     try {
       const parsedReply = JSON.parse(bodyText) as {
-        packSeq?: unknown;
         results?: Array<Record<string, unknown>>;
         trace?: unknown;
         [k: string]: unknown;
       };
-      if (typeof parsedReply.packSeq === 'number' && Number.isSafeInteger(parsedReply.packSeq) && parsedReply.packSeq > 0) {
-        effectivePackSeq = parsedReply.packSeq;
-      }
-      let mutatedReply = parsedReply.packSeq !== effectivePackSeq;
-      parsedReply.packSeq = effectivePackSeq;
+      let mutatedReply = false;
       if (Array.isArray(parsedReply.results)) {
         const aggregatedTrace: Array<Record<string, unknown>> = [];
         for (const item of parsedReply.results) {
@@ -159,13 +151,6 @@ export function annotateReply(env: Env, call: HubFetchCall, status: number, repl
               }
             }
           }
-          if (effectivePackSeq > 0) {
-            const nextItemTrace = appendAdapterPackTrace(item.trace, effectivePackSeq);
-            if (!Array.isArray(item.trace) || item.trace.length !== nextItemTrace.length) {
-              item.trace = nextItemTrace;
-              mutatedReply = true;
-            }
-          }
           if (Array.isArray(item.trace)) {
             for (const st of item.trace) {
               if (st && typeof st === 'object') {
@@ -177,20 +162,10 @@ export function annotateReply(env: Env, call: HubFetchCall, status: number, repl
             }
           }
         }
-        const finalBatchTrace =
-          effectivePackSeq > 0
-            ? appendAdapterPackTrace(parsedReply.trace ?? aggregatedTrace, effectivePackSeq)
-            : aggregatedTrace;
-        if (finalBatchTrace.length > 0 && !Array.isArray(parsedReply.trace)) {
-          parsedReply.trace = finalBatchTrace;
-          mutatedReply = true;
-        } else if (effectivePackSeq > 0) {
-          parsedReply.trace = finalBatchTrace;
+        if (aggregatedTrace.length > 0 && !Array.isArray(parsedReply.trace)) {
+          parsedReply.trace = aggregatedTrace;
           mutatedReply = true;
         }
-      } else if (effectivePackSeq > 0) {
-        parsedReply.trace = appendAdapterPackTrace(parsedReply.trace, effectivePackSeq);
-        mutatedReply = true;
       }
       if (mutatedReply) {
         bodyText = JSON.stringify(parsedReply);
@@ -199,20 +174,16 @@ export function annotateReply(env: Env, call: HubFetchCall, status: number, repl
       // Preserve bodyText if non-JSON
     }
   }
-  return { bodyText, effectivePackSeq, recordedBypassHostsSet };
+  return { bodyText, recordedBypassHostsSet };
 }
 
 export function recordReplyAttributes(
   call: HubFetchCall,
   spans: DispatchSpans,
-  effectivePackSeq: number,
   allBypassedHosts: string[],
 ): void {
   const { pendingEvents, source } = call;
   const { span, dispatchSpan, activeParent } = spans;
-  span.setAttribute('edgefetch.pack_seq', effectivePackSeq);
-  dispatchSpan.setAttribute('edgefetch.pack_seq', effectivePackSeq);
-  activeParent?.setAttribute('edgefetch.pack_seq', effectivePackSeq);
   if (allBypassedHosts.length > 0) {
     pendingEvents.push({
       level: 'warn',

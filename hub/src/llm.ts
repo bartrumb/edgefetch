@@ -19,7 +19,7 @@ import {
 } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-const MAX_LLM_RESPONSE_BYTES = 4 * 1024 * 1024; // 4 MiB ceiling on LLM API JSON responses (H5)
+const MAX_LLM_RESPONSE_BYTES = 4 * 1024 * 1024; // 4 MiB ceiling on LLM API JSON responses
 
 export type LlmProvider =
   | 'openai'

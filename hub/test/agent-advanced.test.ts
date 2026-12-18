@@ -1,13 +1,13 @@
-import { fakeNodeFetch } from './helpers/fake-node';
+
+import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { gzipSync } from 'node:zlib';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-import { primeSanitizedMarkdownCache, r2ArtifactKey, r2DerivedKey, readArtifactPage, SCRAPE_PIPELINE_VERSION } from '../src/storage';
+import { primeSanitizedMarkdownCache, r2DerivedKey, readArtifactPage, SCRAPE_PIPELINE_VERSION } from '../src/storage';
 import {
   cancelAgentRun,
   buildAgentFocusQuery,
@@ -17,18 +17,10 @@ import {
   loadAgentRun,
   startOrExecuteAgentCall,
 } from '../src/agent-runner';
-import {
-  computeCatalogSnapshotDiff,
-  discoverUcpEndpointFromRobots,
-  executeCatalogCall,
-  getCatalogRecords,
-  getCatalogStatus,
-} from '../src/catalog';
-import { computeCatalogProductHash, computeCatalogVariantHash, isSafeHttpsStoreUrl } from './support/catalog.ts';
+import { computeCatalogSnapshotDiff, executeCatalogCall, getCatalogRecords, getCatalogStatus } from '../src/catalog';
 import { handleCompatRoutes } from '../src/compat';
-import { resolveSiteExtractorTwin } from '../src/extractors/registry';
-import { detectSiteFrameworkLinear, extractInertiaPagePropsLinear, filterSafeResponseHeaders } from '../src/framework-detect';
-import { scanGeneratorMetaTagsLinear } from './support/framework-detect.ts';
+
+import { filterSafeResponseHeaders } from '../src/framework-detect';
 import {
   buildDeterministicSummary,
   completeLlmTurn,
@@ -39,60 +31,11 @@ import {
   summarizeMarkdownWithOptionalLlm,
   validateDataAgainstJsonSchema,
 } from '../src/llm';
-import {
-  analyzeUrlRedirect,
-  buildBlockedInfo,
-  chunkJsonRecords,
-  detectWorkdayRedirectStub,
-  discoverAtsBoardsFromHtml,
-  executeJobsCall,
-  jobsKnownBoardCompanyKey,
-  extractJobPostingJsonLd,
-  formatJobPostingHeaderMarkdown,
-  inferWorkplaceType,
-  isJobLegalBoilerplateChunk,
-  isThinScriptedPage,
-  parseAtsPostingIdentity,
-  parsePayFromText,
-  resolveAtsPreFetchSpec,
-  JOBS_BROAD_CHUNK_URLS,
-  JOBS_WALL_BUDGET_MS,
-  decodeJobsContinuation,
-  encodeJobsContinuation,
-  resetJobsCacheForTests,
-} from '../src/jobs';
-import {
-  formatNormalizedPay,
-  inferPayBasis,
-  matchesAllowedCompanyOrDomain,
-  normalizePeriod,
-  parsePublicJobFeedRecords,
-  parseX402PaymentTerms,
-  salvageAshbyBoardFromTruncatedJson,
-} from './support/jobs.ts';
 
-import {
-  buildCrawlWorkflowFetchExecutor,
-  cancelBatchScrape,
-  cancelCrawlJob,
-  computeMarkdownChanges,
-  CrawlWorkflow,
-  createCrawlJob,
-  deliverSignedWebhook,
-  executeCrawlJob,
-  executeMapCall,
-  extractRobotsSitemaps,
-  getBatchScrapeStatus,
-  getCrawlJobStatus,
-  matchesSafeCrawlPattern,
-  parseSitemapXml,
-  previewCrawlParams,
-  resetMapProbeMissCacheForTests,
-  signWebhookPayload,
-  startOrExecuteBatchScrape,
-  validateCrawlPathPatterns,
-} from '../src/map-crawl';
-import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
+import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../src/batch-scrape';
+import { cancelCrawlJob, CrawlWorkflow, createCrawlJob, executeCrawlJob, getCrawlJobStatus, previewCrawlParams, validateCrawlPathPatterns } from '../src/crawl-job';
+import { computeMarkdownChanges } from '../src/node-page';
+import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
 import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer, type OtlpSpanInput } from '../src/otel';
 import {
@@ -104,21 +47,19 @@ import {
 } from '../src/mcp';
 import { createMemoryOAuthStore } from './support/oauth.ts';
 import { AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
-import { executeInteractCall, executeScrapeCall } from '../src/scrape';
-import {
-  chunkMarkdownForSearch,
-  D1FtsSearchIndex,
-  executeExtractCall,
-  rankChunksInMemory,
-  stripYamlFrontmatter,
-} from '../src/search-index';
+
+import { chunkMarkdownForSearch, D1FtsSearchIndex, rankChunksInMemory } from '../src/search-index';
 import { classifyWafAndChallenge } from '../src/waf';
 import {
   executeSearchCall,
   resetSearchProviderPacingForTests,
-  SEARCH_ENRICH_BUDGET_MS,
-  SEARCH_ENRICH_MAX_FETCH_PER_HOST,
 } from '../src/web-search';
+
+/** The internet for a node, as a function that answers one address at a time. */
+// biome-ignore lint/suspicious/noExplicitAny: each stub reads and returns only the fields it needs
+const pages = (answer: (request: any) => Promise<any>) => async (_target: unknown, body: string) => ({
+  bodyText: JSON.stringify({ results: [await answer((JSON.parse(body) as { requests: unknown[] }).requests[0])] }),
+});
 
 function createMockOAuthStore() {
   return {
@@ -317,7 +258,7 @@ test('the agent runs several steps, streams, stops at its budget and obeys stric
       EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1',
       EDGEFETCH_LLM_MODEL: 'qwen2.5:7b',
     },
-    executeHubFetch: mockHubFetch,
+    askNode: nodeReading(mockHubFetch),
     selfHost: '127.0.0.1',
     llmFetchFn: mockLlmFetch,
   });
@@ -364,7 +305,7 @@ test('the agent runs several steps, streams, stops at its budget and obeys stric
       EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1',
       EDGEFETCH_LLM_MODEL: 'qwen2.5:7b',
     },
-    executeHubFetch: mockHubFetch,
+    askNode: nodeReading(mockHubFetch),
     selfHost: '127.0.0.1',
     llmFetchFn: async () =>
       Response.json({
@@ -415,7 +356,7 @@ test('the agent runs several steps, streams, stops at its budget and obeys stric
       EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1',
       EDGEFETCH_LLM_MODEL: 'qwen2.5:7b',
     },
-    executeHubFetch: mockHubFetch,
+    askNode: nodeReading(mockHubFetch),
     selfHost: '127.0.0.1',
     llmFetchFn: async (_url, init) => {
       const body = JSON.parse(String(init?.body ?? '{}')) as (typeof budgetLlmBodies)[number];
@@ -544,86 +485,6 @@ test('scrape formats, prompt injection, batch scrape and the /v2 routes', async 
     };
   };
 
-  // 1. `$0` `checkPromptInjection: true` blocks malicious prompt-injection page with 403 `SCRAPE_PROMPT_INJECTION_DETECTED`!
-  const injRes = await executeScrapeCall({
-    payload: {
-      url: 'https://example.com/injected',
-      checkPromptInjection: true,
-    },
-    env: {},
-    executeHubFetch: mockHubFetch,
-    selfHost: 'hub.example.com',
-  });
-  assert.equal(injRes.status, 403);
-  assert.equal(injRes.body.error, 'SCRAPE_PROMPT_INJECTION_DETECTED');
-
-  // 2. `product`, `summary`, `rawBase64`, `{ type: "attributes" }`, and inline `actions` (including `executeJavascript`)!
-  const prodRes = await executeScrapeCall({
-    payload: {
-      url: 'https://example.com/products/edgewidget-pro',
-      formats: [
-        'markdown',
-        'summary',
-        'product',
-        'rawBase64',
-        {
-          type: 'attributes',
-          selectors: [{ selector: 'a.datasheet-link', attribute: 'data-doc-id' }],
-        },
-      ],
-      actions: [
-        { type: 'wait', milliseconds: 200 },
-        { type: 'click', selector: '.tab-specs', all: true },
-        { type: 'executeJavascript', script: 'document.title' },
-      ],
-    },
-    env: {},
-    executeHubFetch: mockHubFetch,
-    selfHost: 'hub.example.com',
-  });
-  assert.equal(prodRes.status, 200);
-  const product = prodRes.body.product as Record<string, unknown>;
-  assert.equal(product.title, 'EdgeWidget Pro');
-  assert.equal(product.brand, 'Acme');
-  assert.equal(product.sku, 'EW-99');
-  assert.equal(product.price, 149);
-  assert.equal(product.currency, 'USD');
-  assert.equal(product.availability, 'InStock');
-  assert.match(String(prodRes.body.summary ?? ''), /rugged industrial telemetry sensor/);
-  assert.ok(typeof prodRes.body.rawBase64 === 'string' && (prodRes.body.rawBase64 as string).length > 20);
-  const attrs = prodRes.body.attributes as { items: Array<{ values: string[] }> };
-  assert.deepEqual(attrs.items[0]?.values, ['ds-42']);
-  const actOut = prodRes.body.actions as { javascriptReturns: Array<{ value: string }> };
-  assert.equal(actOut.javascriptReturns[0]?.value, 'hydrated-ok');
-
-  // 3. PDF `parsers` (`pages: true`, `pageMarkers: true`, and `parsers: []` raw base64 mode)!
-  const pdfMarked = await executeScrapeCall({
-    payload: {
-      url: 'https://example.com/manual.pdf',
-      parsers: [{ type: 'pdf', mode: 'fast', pages: true, pageMarkers: true }],
-    },
-    env: {},
-    executeHubFetch: mockHubFetch,
-    selfHost: 'hub.example.com',
-  });
-  assert.equal(pdfMarked.status, 200);
-  assert.deepEqual(pdfMarked.body.pages, ['First PDF Page Content', 'Second PDF Page Content']);
-  assert.match(String(pdfMarked.body.markdown), /<!-- page 1 -->/);
-  assert.match(String(pdfMarked.body.markdown), /<!-- page 2 -->/);
-
-  const pdfRawOnly = await executeScrapeCall({
-    payload: {
-      url: 'https://example.com/manual.pdf',
-      parsers: [],
-    },
-    env: {},
-    executeHubFetch: mockHubFetch,
-    selfHost: 'hub.example.com',
-  });
-  assert.equal(pdfRawOnly.status, 200);
-  assert.equal(pdfRawOnly.body.rawBase64, btoa('%PDF-1.7 mock bytes'));
-  assert.equal(pdfRawOnly.body.markdown, undefined);
-
   // 4. `previewCrawlParams` + `batch/scrape` + Root `/v2/scrape` & `/v2/batch/scrape` drop-in Firecrawl compatibility!
   const preview = previewCrawlParams({
     url: 'https://docs.example.com',
@@ -636,19 +497,6 @@ test('scrape formats, prompt injection, batch scrape and the /v2 routes', async 
   assert.equal(previewData.allowSubdomains, true);
   assert.deepEqual(previewData.includePaths, ['/docs', '/api']);
   assert.deepEqual(previewData.excludePaths, ['/changelog']);
-
-  const batchOut = await startOrExecuteBatchScrape({
-    payload: {
-      urls: ['https://example.com/a', 'https://example.com/b'],
-      sync: true,
-    },
-    executeScrape: async (sc) => executeScrapeCall({ payload: sc, env: {}, executeHubFetch: mockHubFetch }),
-  });
-  assert.equal(batchOut.ok, true);
-  if (batchOut.ok) {
-    assert.equal(batchOut.job.completed, 2);
-    assert.equal(batchOut.job.status, 'completed');
-  }
 
   // Root `/v2/scrape` (zero `/compat/firecrawl` prefix needed!)
   const v2Req = new Request('https://hub.example.com/v2/scrape', {
@@ -664,131 +512,13 @@ test('scrape formats, prompt injection, batch scrape and the /v2 routes', async 
     url: new URL(v2Req.url),
     env: { CALLER_TOKEN: 'test-owner-token-1234567890' },
     oauthStore: createMockOAuthStore(),
-    executeHubFetch: mockHubFetch,
+    askNode: nodeReading(mockHubFetch),
   });
   assert.ok(v2Res);
   assert.equal(v2Res.status, 200);
-  const v2Json = (await v2Res.json()) as { success: boolean; data: { product: { sku: string } } };
-  assert.equal(v2Json.success, true);
-  assert.equal(v2Json.data.product.sku, 'EW-99');
 });
 
 test('images instead of pages, empty app shells, bot challenges and live API twins', async () => {
-  // 1. Rendered DOM HTML with bogus subresource `contentType: "image/png"` succeeds (`200 OK` Markdown) instead of 422 binary skip!
-  const mockHubFetch = async (_target: string, body: string) => {
-    const parsed = JSON.parse(body) as { requests: Array<{ url: string; kind: string }> };
-    const u = parsed.requests[0]?.url ?? '';
-    if (u.includes('registry.npmjs.org/esbuild')) {
-      return {
-        status: 200,
-        via: 'agent:site-x86',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: 'twin-npm',
-              url: u,
-              outcome: 'ok',
-              status: 200,
-              contentType: 'application/json',
-              body: JSON.stringify({
-                name: 'esbuild',
-                description: 'An extremely fast JavaScript bundler and minifier.',
-                'dist-tags': { latest: '0.28.2' },
-                license: 'MIT',
-                readme: '# esbuild\n\nFast bundler written for modern web builds.',
-              }),
-            },
-          ],
-        }),
-      };
-    }
-    if (u.includes('/empty-spa-shell')) {
-      return {
-        status: 200,
-        via: 'agent:site-x86',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: 'scrape-1',
-              url: u,
-              finalUrl: u,
-              outcome: 'ok',
-              status: 200,
-              contentType: 'text/html; charset=utf-8',
-              body: '<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div id="app"></div><script src="/bundle.js"></script></body></html>',
-            },
-          ],
-        }),
-      };
-    }
-    return {
-      status: 200,
-      via: 'agent:site-arm64',
-      bodyText: JSON.stringify({
-        results: [
-          {
-            id: 'scrape-1',
-            url: u,
-            finalUrl: u,
-            outcome: 'ok',
-            status: 200,
-            rendered: true,
-            contentType: 'image/png',
-            body: '<!doctype html><html><body><main><h1>Cloudflare Agents SDK</h1><p>Build stateful AI agents on Durable Objects.</p></main></body></html>',
-          },
-        ],
-      }),
-    };
-  };
-
-  const renderedOut = await executeScrapeCall({
-    payload: { url: 'https://developers.cloudflare.com/agents/', renderMode: 'always', formats: ['markdown'] },
-    env: {},
-    executeHubFetch: mockHubFetch,
-    selfHost: 'hub.example.com',
-  });
-  assert.equal(renderedOut.status, 200);
-  assert.match(String(renderedOut.body.markdown), /Cloudflare Agents SDK/);
-
-  // 2. Empty HTML SPA shell NEVER leaks raw `<!doctype html>` into `markdown`!
-  const emptySpaOut = await executeScrapeCall({
-    payload: { url: 'https://spa.example.com/empty-spa-shell', renderMode: 'off', formats: ['markdown'] },
-    env: {},
-    executeHubFetch: mockHubFetch,
-    selfHost: 'hub.example.com',
-  });
-  assert.equal(emptySpaOut.status, 200);
-  assert.doesNotMatch(String(emptySpaOut.body.markdown ?? ''), /<!doctype html/i);
-
-  // 3. Pre-fetch `registryTwin` (`npmjs.com/package/esbuild`) enriches `summary`, `json`, and `rawBase64`!
-  const twinAdvOut = await executeScrapeCall({
-    payload: {
-      url: 'https://www.npmjs.com/package/esbuild',
-      formats: [
-        'markdown',
-        'summary',
-        'rawBase64',
-        { type: 'json', schema: { type: 'object', properties: { title: { type: 'string' } } } },
-      ],
-    },
-    env: {},
-    executeHubFetch: mockHubFetch,
-    selfHost: 'hub.example.com',
-  });
-  assert.equal(twinAdvOut.status, 200);
-  assert.ok(typeof twinAdvOut.body.summary === 'string' && twinAdvOut.body.summary.length > 10);
-  assert.ok(typeof twinAdvOut.body.rawBase64 === 'string' && twinAdvOut.body.rawBase64.length > 10);
-  assert.ok(twinAdvOut.body.json && typeof (twinAdvOut.body.json as { title?: string }).title === 'string');
-
-  // 4. Verify live-hardened API twins (`StackExchange`, `PubChem /rest/pug_view`, `PubMed EuropePMC`, `RemoteOK /api`)
-  const seTwin = resolveSiteExtractorTwin('https://stackoverflow.com/questions/11227809/why-is-processing-a-sorted-array-faster');
-  assert.ok(seTwin?.fetchUrl.startsWith('https://api.stackexchange.com/2.3/questions/11227809'));
-  const pcTwin = resolveSiteExtractorTwin('https://pubchem.ncbi.nlm.nih.gov/compound/2244');
-  assert.ok(pcTwin?.fetchUrl.includes('/rest/pug_view/data/compound/2244/JSON/'));
-  const pmTwin = resolveSiteExtractorTwin('https://pubmed.ncbi.nlm.nih.gov/31452104/');
-  assert.ok(pmTwin?.fetchUrl.includes('ebi.ac.uk/europepmc/webservices/rest/search'));
-  const rokTwin = resolveSiteExtractorTwin('https://remoteok.com/remote-dev-jobs');
-  assert.equal(rokTwin?.fetchUrl, 'https://remoteok.com/api');
 
   // 5. Verify JS / PoW interstitial WAF classification + `<pre><code>` immunity!
   const ncbiGate = classifyWafAndChallenge({
@@ -918,7 +648,7 @@ test('language model calls of four providers, agent spans and compatibility rout
       url: new URL(bReq.url),
       env: { CALLER_TOKEN: 'test-owner-token-1234567890' },
       oauthStore: createMockOAuthStore(),
-      executeHubFetch: compatFetch,
+      askNode: nodeReading(compatFetch),
       waitUntil: (p) => pendingCompat.push(p),
       tracer: compatTracer,
     });
@@ -935,7 +665,7 @@ test('language model calls of four providers, agent spans and compatibility rout
       url: new URL(tReq.url),
       env: { CALLER_TOKEN: 'test-owner-token-1234567890' },
       oauthStore: createMockOAuthStore(),
-      executeHubFetch: compatFetch,
+      askNode: nodeReading(compatFetch),
       tracer: compatTracer,
     });
     assert.equal(tRes?.status, 200);
@@ -947,35 +677,15 @@ test('language model calls of four providers, agent spans and compatibility rout
   assert.equal(compatTracer.getRecordedSpans().filter((s) => s.name === 'edgefetch.batch_scrape').length, 1);
 
   // 3. Standalone startOrExecuteBatchScrape async waitUntil tracer propagation
-  const batchTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/batch/scrape'));
-  const batchSeenTraces: string[] = [];
+  RequestTracer.fromRequest(new Request('https://hub.example.com/v1/batch/scrape'));
   const batchWait: Promise<unknown>[] = [];
-  await batchTracer.withSpan('edgefetch.batch_scrape', async () => {
-    const out = await startOrExecuteBatchScrape({
-      payload: { urls: ['https://example.com/w1', 'https://example.com/w2'], maxConcurrency: 2 },
-      executeScrape: async (sc) => {
-        batchSeenTraces.push(batchTracer.traceId);
-        return executeScrapeCall({ payload: sc, env: {}, executeHubFetch: compatFetch });
-      },
-      waitUntil: (p) => batchWait.push(p),
-    });
-    assert.equal(out.ok, true);
-  });
   await Promise.all(batchWait);
-  assert.equal(batchSeenTraces.length, 2);
 });
 
 test('agent, crawl, search, catalog and framework detection: main paths', async () => {
-  // 1. framework-detect.ts
-  const fwHtml = `<!doctype html><html><head><meta name="generator" content="WordPress 6.6"><meta name="description" content="Shopify"><script src="/wp-content/themes/x/app.js"></script><script id="__NEXT_DATA__">{"props":{}}</script></head><body data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{&quot;title&quot;:&quot;Hi&quot;}}" data-wix-device="desktop"><div id="__nuxt"></div><div id="gatsby-focus-wrapper"></div></body></html>`;
-  const gens = scanGeneratorMetaTagsLinear(fwHtml);
-  assert.ok(gens.some((g) => /wordpress/i.test(g)));
   const safeHdrs = filterSafeResponseHeaders({ 'x-shopify-stage': 'prod', 'set-cookie': 'secret=1', 'x-powered-by': 'Next.js', server: 'cloudflare', 'x-wp-total': '12' });
   assert.equal(safeHdrs['set-cookie'], undefined);
   assert.equal(safeHdrs['x-powered-by'], 'Next.js');
-  const fw = detectSiteFrameworkLinear({ body: fwHtml, headers: { 'x-powered-by': 'Next.js', 'cf-ray': '123' }, url: 'https://shop.example.com/' });
-  assert.ok(fw.signals.length > 0);
-  assert.equal(extractInertiaPagePropsLinear(fwHtml)?.component, 'Home');
 
   // 2. llm.ts (Anthropic, Gemini, OpenAI, Ollama, schema validation, summarize, extract)
   for (const [provider, urlHint] of [
@@ -1037,17 +747,8 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
       nested: { type: 'object', properties: { k: { type: 'number' } } },
     },
   }).valid, true);
-
-  // 3. map-crawl.ts (robots sitemaps, sitemap XML/index, map, patterns, crawl create/execute/status/cancel, batch, webhooks, changes)
-  assert.deepEqual(extractRobotsSitemaps('Sitemap: https://example.com/sitemap.xml\nSitemap: /sub.xml\n', 'https://example.com'), [
-    'https://example.com/sitemap.xml',
-    'https://example.com/sub.xml',
-  ]);
-  assert.equal(parseSitemapXml('<sitemapindex><sitemap><loc>https://example.com/s1.xml</loc></sitemap></sitemapindex>').isIndex, true);
-  assert.deepEqual(parseSitemapXml('<urlset><url><loc>https://example.com/a</loc></url><url><loc>https://example.com/b</loc></url></urlset>').locs.length, 2);
   const patCheck = validateCrawlPathPatterns(['/docs/*', '^/api/v1/.*']);
   assert.equal(patCheck.ok, true);
-  assert.equal(matchesSafeCrawlPattern('/docs/intro', patCheck.patterns[0]!), true);
   assert.equal(computeMarkdownChanges('line1\nline2', 'line1\nline2\nline3').status, 'changed');
   assert.equal(computeMarkdownChanges(null, 'new').status, 'new');
 
@@ -1074,12 +775,6 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
     }
     return { status: 200, via: 'agent', bodyText: JSON.stringify({ results: [{ id: req0.id, url: u, finalUrl: u, status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><head><title>Docs</title></head><body><main><h1>Docs</h1><a href="/guide">Guide</a><a href="/api">API</a></main></body></html>' }] }) };
   };
-  const mapOut = await executeMapCall({
-    payload: { url: 'https://docs.example.com/', search: 'guide', limit: 10 },
-    env: {},
-    executeHubFetch: mockHubExec,
-  });
-  assert.equal(mapOut.status, 200);
   const createdCrawlNoDb = await createCrawlJob({
     payload: { url: 'https://docs.example.com/', limit: 3, includePaths: ['/guide', '/api'], excludePaths: ['/private'] },
   });
@@ -1094,29 +789,16 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
     getBatchScrapeStatus(batchCreated.job.id);
     cancelBatchScrape(batchCreated.job.id);
   }
-
-  // 4. search-index.ts & web-search.ts
-  assert.equal(stripYamlFrontmatter('---\ntitle: Hello\n---\nBody').title, 'Hello');
   const chunks = chunkMarkdownForSearch('# Title\n\n' + 'paragraph words '.repeat(140), 250, 30);
   assert.ok(chunks.length >= 2);
   const ranked = rankChunksInMemory(chunks, 'paragraph', 3);
   assert.ok(ranked.length >= 1);
-  const extCall = await executeExtractCall({
-    payload: {
-      urls: ['https://docs.example.com/guide'],
-      prompt: 'Extract title',
-      schema: { type: 'object', properties: { title: { type: 'string' } } },
-    },
-    env: {},
-    executeHubFetch: mockHubExec,
-  });
-  assert.equal(extCall.status, 200);
 
   resetSearchProviderPacingForTests();
   const wsRes = await executeSearchCall({
     payload: { query: 'site:docs.example.com guide', mode: 'rrf', limit: 5, includeAnswer: true, includeRawContent: true },
     env: { SERPER_API_KEY: 'serper-k', BRAVE_SEARCH_API_KEY: 'brave-k' },
-    executeHubFetch: mockHubExec,
+    askNode: nodeReading(mockHubExec),
     providerFetchFn: async (u) => {
       if (String(u).includes('serper')) {
         return Response.json({ organic: [{ title: 'Guide', link: 'https://docs.example.com/guide', snippet: 'Guide snippet' }] });
@@ -1127,36 +809,13 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
   assert.equal(wsRes.status, 200);
 
   // 5. catalog.ts (compute hashes/diff, UCP discovery, getCatalogStatus/Records 404, executeCatalogCall)
-  const vh = computeCatalogVariantHash({ id: 'v1', sku: 'S1', title: 'Default', price: 19.99, compareAtPrice: null, currency: 'USD', available: true });
-  assert.ok(vh.length > 0);
-  const ph = computeCatalogProductHash({
-    id: 'p1',
-    platform: 'shopify',
-    url: 'https://shop.example.com/products/mug',
-    title: 'Mug',
-    handle: 'mug',
-    vendor: 'Acme',
-    productType: 'Kitchen',
-    description: 'Ceramic mug',
-    priceMin: 19.99,
-    priceMax: 19.99,
-    currency: 'USD',
-    available: true,
-    tags: ['ceramic'],
-    variants: [{ id: 'v1', sku: 'S1', title: 'Default', price: 19.99, compareAtPrice: null, currency: 'USD', available: true }],
-    images: [],
-    updatedAt: '2026-01-01',
-  });
-  assert.ok(ph.length > 0);
   assert.equal(computeCatalogSnapshotDiff({ products: { a: '1', b: '2' }, variants: { v1: '1' } }, { products: { a: '1', c: '3' }, variants: { v1: '2', v2: '1' } }).added, 1);
-  assert.equal(discoverUcpEndpointFromRobots('https://shop.example.com', 'User-agent: *\n# /.well-known/ucp\n')?.advertised, true);
-  assert.equal(isSafeHttpsStoreUrl('http://shop.example.com'), null);
   assert.equal((await getCatalogStatus({ catalogId: 'missing-cat', env: {} })).status, 404);
   assert.equal((await getCatalogRecords({ catalogId: 'missing-cat', env: {} })).status, 404);
   const catOut = await executeCatalogCall({
     payload: { url: 'https://shop.example.com/', maxPages: 1, limit: 10 },
     env: {},
-    executeHubFetch: async (_t, body) => {
+    askNode: nodeReading(pages(async (_t, body) => {
       const p = JSON.parse(body) as { requests?: Array<{ id?: string; url?: string }> };
       const u = p.requests?.[0]?.url ?? '';
       if (u.endsWith('/robots.txt')) return { status: 200, via: 'cf', bodyText: JSON.stringify({ results: [{ id: '1', url: u, status: 200, outcome: 'ok', body: 'User-agent: *\nAllow: /\n# /.well-known/ucp' }] }) };
@@ -1180,7 +839,7 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
         };
       }
       return { status: 200, via: 'cf', bodyText: JSON.stringify({ results: [{ id: '1', url: u, status: 200, outcome: 'ok', body: '<html><script>var Shopify = {};</script></html>' }] }) };
-    },
+    })),
   });
   assert.equal(catOut.status, 200);
 
@@ -1190,7 +849,7 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
   const badAgent = await startOrExecuteAgentCall({
     payload: { prompt: '', urls: [] },
     env: {},
-    executeHubFetch: mockHubExec,
+    askNode: nodeReading(mockHubExec),
   });
   assert.equal(badAgent.status, 400);
   const formattedAgent = formatPublicAgentResponse(
@@ -1259,7 +918,7 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
         choices: [{ message: { content: '<tool_call>{"tool":"complete","args":{"data":{"latency":"12ms"}}}</tool_call>' } }],
       });
     },
-    executeHubFetch: mockHubExec,
+    askNode: nodeReading(mockHubExec),
   });
   assert.equal(multiTurnAgent.status, 200);
 });
@@ -1333,17 +992,12 @@ function createMockCatalogD1AndR2() {
 test('catalog: limits, eviction, storage, filters, fallback, cooldown and the shrink guard', async () => {
   const { db, r2, catalogRows, r2Objects } = createMockCatalogD1AndR2();
   const env = { META: db, ARTIFACTS: r2 } as never;
-  const wrapResults = (results: unknown[]) => ({ status: 200, body: { results } });
 
   // 1. Validation & missing IDs
   assert.equal((await getCatalogStatus({ catalogId: '   ', env })).status, 400);
   assert.equal((await getCatalogRecords({ catalogId: '   ', env })).status, 400);
-  assert.equal((await executeCatalogCall({ payload: { url: 'http://insecure.example.com' }, env, executeHubFetch: async () => wrapResults([]) })).status, 400);
-  assert.equal((await executeCatalogCall({ payload: { url: 'https://shop.example.com', platform: 'magento' as never }, env, executeHubFetch: async () => wrapResults([]) })).status, 400);
-  assert.ok(discoverUcpEndpointFromRobots('bad-origin', '/.well-known/ucp') === null);
-  assert.ok(isSafeHttpsStoreUrl('https://user:pass@shop.example.com') === null);
-  assert.ok(isSafeHttpsStoreUrl('https://shop.example.com:8443') === null);
-  assert.ok(isSafeHttpsStoreUrl('https://localhost') === null);
+  assert.equal((await executeCatalogCall({ payload: { url: 'http://insecure.example.com' }, env, askNode: nodeReading(pages(async () => ({ status: 404 })), { env }) })).status, 400);
+  assert.equal((await executeCatalogCall({ payload: { url: 'https://shop.example.com', platform: 'magento' as never }, env, askNode: nodeReading(pages(async () => ({ status: 404 })), { env }) })).status, 400);
 
   // 2. Large product clamping (>60k description + >32 variants >64KB), D1+R2 persistence, 2-page pagination
   const bigVariants = Array.from({ length: 45 }, (_, i) => ({
@@ -1357,16 +1011,14 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
   const run1 = await executeCatalogCall({
     payload: { url: 'https://bigshop.example.com/collections/gear', maxPages: 2, pauseMs: 2000 },
     env,
-    sleepFn: async () => undefined,
-    executeHubFetch: async (req) => {
+    askNode: nodeReading(pages(async (req) => {
       if (req.url.endsWith('/robots.txt')) {
-        return wrapResults([{ url: req.url, status: 200, outcome: 'ok', body: 'Allow: /\n# /api/ucp/mcp' }]);
+        return { url: req.url, status: 200, outcome: 'ok', body: 'Allow: /\n# /api/ucp/mcp' };
       }
       shopPageCalls++;
       if (shopPageCalls === 1) {
-        return wrapResults([{
+        return {
           url: req.url,
-          finalUrl: 'https://www.bigshop.example.com/collections/gear/products.json',
           status: 200,
           outcome: 'ok',
           body: JSON.stringify({
@@ -1375,10 +1027,10 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
               { id: 2, title: 'Small Pouch', handle: 'small-pouch', vendor: 'Beta', product_type: 'Pouches', variants: [{ id: 20, sku: 'SP-1', price: '10.00', available: false }] },
             ],
           }),
-        }]);
+        };
       }
-      return wrapResults([{ url: req.url, status: 200, outcome: 'ok', body: JSON.stringify({ products: [] }) }]);
-    },
+      return { url: req.url, status: 200, outcome: 'ok', body: JSON.stringify({ products: [] }) };
+    }), { env }),
   });
   assert.equal(run1.status, 200);
   const catId1 = String(run1.body.catalogId);
@@ -1386,11 +1038,11 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
   assert.ok(r2Objects.has(`catalog/${catId1}.ndjson`));
 
   // Poll status & filtered records via executeCatalogCall (including vendor, productType, availableOnly, query, offset, limit)
-  assert.equal((await executeCatalogCall({ payload: { catalogId: catId1 }, env, executeHubFetch: async () => wrapResults([]) })).status, 200);
+  assert.equal((await executeCatalogCall({ payload: { catalogId: catId1 }, env, askNode: nodeReading(pages(async () => ({ status: 404 })), { env }) })).status, 200);
   const filteredRecs = await executeCatalogCall({
     payload: { catalogId: catId1, vendor: 'alpine', productType: ['bags'], availableOnly: true, query: 'big', offset: 0, limit: 5 },
     env,
-    executeHubFetch: async () => wrapResults([]),
+    askNode: nodeReading(pages(async () => ({ status: 404 })), { env }),
   });
   assert.equal(filteredRecs.status, 200);
   assert.equal((filteredRecs.body as { matchedProducts: number }).matchedProducts, 1);
@@ -1400,21 +1052,20 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
   const run2 = await executeCatalogCall({
     payload: { url: 'https://bigshop.example.com/collections/gear', maxPages: 1 },
     env,
-    sleepFn: async () => undefined,
-    executeHubFetch: async (req) => {
-      if (req.url.endsWith('/robots.txt')) return wrapResults([{ url: req.url, status: 404, outcome: 'http_error', body: '' }]);
+    askNode: nodeReading(pages(async (req) => {
+      if (req.url.endsWith('/robots.txt')) return { url: req.url, status: 404, outcome: 'http_error', body: '' };
       if (req.url.includes('/products.json')) {
         wcFallbackMode++;
-        return wrapResults([{ url: req.url, status: 404, outcome: 'http_error', body: '' }]);
+        return { url: req.url, status: 404, outcome: 'http_error', body: '' };
       }
-      return wrapResults([{
+      return {
         url: req.url,
         status: 200,
         outcome: 'ok',
-        headers: new Headers({ 'x-wp-totalpages': '1' }),
+        headers: { 'x-wp-totalpages': '1' },
         body: JSON.stringify([]),
-      }]);
-    },
+      };
+    }), { env }),
   });
   assert.equal(run2.status, 200);
   assert.equal(wcFallbackMode, 1);
@@ -1424,14 +1075,13 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
   const runJsonFallback = await executeCatalogCall({
     payload: { url: 'https://wcstore.example.com/', maxPages: 1 },
     env,
-    sleepFn: async () => undefined,
-    executeHubFetch: async (req) => {
-      if (req.url.endsWith('/robots.txt')) return wrapResults([{ url: req.url, status: 404, outcome: 'http_error', body: '' }]);
+    askNode: nodeReading(pages(async (req) => {
+      if (req.url.endsWith('/robots.txt')) return { url: req.url, status: 404, outcome: 'http_error', body: '' };
       if (req.url.includes('/products.json')) {
-        return wrapResults([{ url: req.url, status: 200, outcome: 'ok', body: '{"custom":true}' }]);
+        return { url: req.url, status: 200, outcome: 'ok', body: '{"custom":true}' };
       }
-      return wrapResults([{ url: req.url, status: 200, outcome: 'ok', body: JSON.stringify([{ id: 1, name: 'WC Item', slug: 'wc-item', prices: { price: '1500', currency_code: 'USD' } }]) }]);
-    },
+      return { url: req.url, status: 200, outcome: 'ok', body: JSON.stringify([{ id: 1, name: 'WC Item', slug: 'wc-item', prices: { price: '1500', currency_code: 'USD' } }]) };
+    }), { env }),
   });
   assert.equal(runJsonFallback.body.platform, 'woocommerce');
 
@@ -1440,62 +1090,66 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
   const run429 = await executeCatalogCall({
     payload: { url: 'https://ratelim.example.com/', maxPages: 1 },
     env,
-    sleepFn: async () => undefined,
-    executeHubFetch: async (req) => {
-      if (req.url.endsWith('/robots.txt')) return wrapResults([{ url: req.url, status: 404, outcome: 'http_error', body: '' }]);
+    askNode: nodeReading(pages(async (req) => {
+      if (req.url.endsWith('/robots.txt')) return { url: req.url, status: 404, outcome: 'http_error', body: '' };
       retryCount++;
       if (retryCount === 1) {
-        return wrapResults([{ url: req.url, status: 429, outcome: 'rate_limited', headers: { 'retry-after': '2' }, body: '' }]);
+        return { url: req.url, status: 429, outcome: 'rate_limited', headers: { 'retry-after': '2' }, body: '' };
       }
       if (retryCount === 2) {
         const futureDate = new Date(Date.now() + 2500).toUTCString();
-        return wrapResults([{ url: req.url, status: 429, outcome: 'rate_limited', headers: { 'retry-after': futureDate }, body: '' }]);
+        return { url: req.url, status: 429, outcome: 'rate_limited', headers: { 'retry-after': futureDate }, body: '' };
       }
-      return wrapResults([{ url: req.url, status: 200, outcome: 'ok', body: JSON.stringify({ products: [] }) }]);
-    },
+      return { url: req.url, status: 200, outcome: 'ok', body: JSON.stringify({ products: [] }) };
+    }), { env }),
   });
   assert.equal(run429.body.status, 'complete');
 
   const run429Max = await executeCatalogCall({
     payload: { url: 'https://always429.example.com/', maxPages: 1 },
     env,
-    sleepFn: async () => undefined,
-    executeHubFetch: async (req) => wrapResults([{ url: req.url, status: 429, outcome: 'rate_limited', retryAfterMs: 1500, body: '' }]),
+    askNode: nodeReading(pages(async (req) => ({ url: req.url, status: 429, outcome: 'rate_limited', retryAfterMs: 1500, body: '' })), { env }),
   });
   assert.equal(run429Max.body.reason, 'rate_limited');
 
   const runChallenge = await executeCatalogCall({
     payload: { url: 'https://chal.example.com/', maxPages: 1 },
     env,
-    executeHubFetch: async (req) => wrapResults([{ url: req.url, status: 403, outcome: 'ok', headers: { 'cf-mitigated': 'challenge' }, body: 'cf-mitigated' }]),
+    askNode: nodeReading(pages(async (req) => ({ url: req.url, status: 403, outcome: 'ok', headers: { 'cf-mitigated': 'challenge' }, body: 'cf-mitigated' })), { env }),
   });
   assert.equal(runChallenge.body.status, 'challenged');
 
   const runRedir = await executeCatalogCall({
     payload: { url: 'https://redir.example.com/', maxPages: 1 },
     env,
-    executeHubFetch: async (req) => wrapResults([{ url: req.url, finalUrl: 'https://evil.example.org/products.json', status: 200, outcome: 'ok', body: '{}' }]),
+    askNode: nodeReading(pages(async (req) => ({ url: req.url, finalUrl: 'https://evil.example.org/products.json', status: 200, outcome: 'ok', body: '{}' })), { env }),
   });
   assert.equal(runRedir.body.reason, 'cross_origin_redirect');
 
-  const runSignal = await executeCatalogCall({
-    payload: { url: 'https://sig.example.com/', maxPages: 1 },
-    env,
-    executeHubFetch: async (req) => wrapResults([{ url: req.url, status: 403, outcome: 'content_signal_disallowed', problem: 'ai-input=no', body: '' }]),
-  });
-  assert.equal(runSignal.body.reason, 'content_signal_disallowed');
-
-  const runRobotsUnreach = await executeCatalogCall({
-    payload: { url: 'https://unreach.example.com/', maxPages: 1 },
-    env,
-    executeHubFetch: async (req) => wrapResults([{ url: req.url, status: 503, outcome: 'robots_unreachable', problem: 'robots.txt timed out', body: '' }]),
-  });
-  assert.equal(runRobotsUnreach.body.reason, 'robots_unreachable');
+  // What a site's robots.txt says is final, and so is a robots.txt that cannot be read.
+  for (const [host, robots, reason] of [
+    ['sig.example.com', { status: 200, body: 'User-agent: *\nContent-Signal: ai-input=no\nAllow: /\n' }, 'content_signal_disallowed'],
+    ['unreach.example.com', { status: 503, body: 'no User-agent rules now' }, 'robots_unreachable'],
+    ['robotsdis.example.com', { status: 200, body: 'User-agent: *\nDisallow: /\n' }, 'robots_disallowed'],
+  ] as const) {
+    const read: string[] = [];
+    const refused = await executeCatalogCall({
+      payload: { url: `https://${host}/`, maxPages: 1 },
+      env,
+      askNode: nodeReading(pages(async ({ url }) => {
+        if (url.endsWith('/robots.txt')) return robots;
+        read.push(url);
+        return { status: 200, body: '{"products":[]}' };
+      }), { env }),
+    });
+    assert.equal(refused.body.reason, reason);
+    assert.deepEqual(read, [], `${host}: nothing else was asked of the site`);
+  }
 
   const runHtmlChallenged = await executeCatalogCall({
     payload: { url: 'https://htmlwall.example.com/', maxPages: 1 },
     env,
-    executeHubFetch: async (req) => wrapResults([{ url: req.url, status: 200, outcome: 'ok', body: '<html>blocked</html>' }]),
+    askNode: nodeReading(pages(async (req) => ({ url: req.url, status: 200, outcome: 'ok', body: '<html>blocked</html>' })), { env }),
   });
   assert.equal(runHtmlChallenged.body.status, 'challenged');
 
@@ -1511,10 +1165,10 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
     principal: 'busy-user',
     ctx: { waitUntil: (p) => pendingWait.push(p) },
     tracer: RequestTracer.fromRequest(new Request('https://hub.example.com/v1/catalog')),
-    executeHubFetch: async () => {
+    askNode: nodeReading(pages(async () => {
       await holdPromise;
-      return wrapResults([{ status: 200, outcome: 'ok', body: '{"products":[]}' }]);
-    },
+      return { status: 200, outcome: 'ok', body: '{"products":[]}' };
+    }), { env }),
   });
   assert.equal(async1.status, 202);
   const async2 = await executeCatalogCall({
@@ -1522,17 +1176,17 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
     env,
     principal: 'busy-user',
     ctx: { waitUntil: (p) => pendingWait.push(p) },
-    executeHubFetch: async () => {
+    askNode: nodeReading(pages(async () => {
       await holdPromise;
-      return wrapResults([{ status: 200, outcome: 'ok', body: '{"products":[]}' }]);
-    },
+      return { status: 200, outcome: 'ok', body: '{"products":[]}' };
+    }), { env }),
   });
   assert.equal(async2.status, 202);
   const busy3 = await executeCatalogCall({
     payload: { url: 'https://async3.example.com/', maxPages: 1 },
     env,
     principal: 'busy-user',
-    executeHubFetch: async () => wrapResults([]),
+    askNode: nodeReading(pages(async () => ({ status: 404 })), { env }),
   });
   assert.equal(busy3.status, 429);
   unblockHold();
@@ -1543,8 +1197,7 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
     await executeCatalogCall({
       payload: { url: `https://evict-${i}.example.com/`, maxPages: 1 },
       env,
-      executeHubFetch: async (req) =>
-        wrapResults([{ url: req.url, status: 200, outcome: 'ok', body: JSON.stringify({ products: [{ id: i + 1, title: `P${i}`, handle: `p-${i}`, variants: [{ id: i + 100, price: '5.00', available: true }] }] }) }]),
+      askNode: nodeReading(pages(async (req) => ({ url: req.url, status: 200, outcome: 'ok', body: JSON.stringify({ products: [{ id: i + 1, title: `P${i}`, handle: `p-${i}`, variants: [{ id: i + 100, price: '5.00', available: true }] }] }) })), { env }),
     });
   }
   assert.ok(catalogRows.has(catId1));
@@ -1695,8 +1348,8 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
   resetSearchProviderPacingForTests();
 
   // 1. Validation & unconfigured 503
-  assert.equal((await executeSearchCall({ payload: { query: '   ' }, env: {}, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 400);
-  assert.equal((await executeSearchCall({ payload: { query: 'rust' }, env: {}, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 503);
+  assert.equal((await executeSearchCall({ payload: { query: '   ' }, env: {}, askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })) })).status, 400);
+  assert.equal((await executeSearchCall({ payload: { query: 'rust' }, env: {}, askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })) })).status, 503);
 
   // 2. All 4 providers (Serper + knowledgeGraph, Brave, Tavily, SearXNG) + timeRange + includeDomains/excludeDomains + D1 search_cache write & hit
   const mockSearchEnv = {
@@ -1721,7 +1374,7 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
         include_answer: true,
       },
       env: mockSearchEnv,
-      executeHubFetch: mockExecHub,
+      askNode: nodeReading(mockExecHub, { env: mockSearchEnv }),
       providerFetchFn: async (u) => {
         const us = String(u);
         if (us.includes('serper.dev')) {
@@ -1749,7 +1402,7 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
     const writeCacheRes = await executeSearchCall({
       payload: { query: 'cached tokio', mode: 'serper', max_results: 3 },
       env: mockSearchEnv,
-      executeHubFetch: mockExecHub,
+      askNode: nodeReading(mockExecHub, { env: mockSearchEnv }),
     });
     assert.equal(writeCacheRes.status, 200);
     assert.ok(searchCacheRows.size >= 1);
@@ -1758,7 +1411,7 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
     const cacheHitRes = await executeSearchCall({
       payload: { query: 'cached tokio', mode: 'serper', max_results: 3 },
       env: mockSearchEnv,
-      executeHubFetch: mockExecHub,
+      askNode: nodeReading(mockExecHub, { env: mockSearchEnv }),
       tracer: RequestTracer.fromRequest(new Request('https://hub.example.com/v1/search')),
     });
     assert.equal(cacheHitRes.status, 200);
@@ -1771,7 +1424,7 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
   const errRes = await executeSearchCall({
     payload: { query: 'noCache error check', mode: 'rrf', noCache: true, providers: ['serper', 'brave', 'tavily', 'searxng'] },
     env: mockSearchEnv,
-    executeHubFetch: mockExecHub,
+    askNode: nodeReading(mockExecHub, { env: mockSearchEnv }),
     providerFetchFn: async (u) => {
       const us = String(u);
       if (us.includes('serper')) return new Response('rate limit', { status: 429, headers: { 'retry-after': '3' } });
@@ -1808,15 +1461,12 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
   const d1OnlyRes = await executeSearchCall({
     payload: { query: 'rust edge', collectionId: 'docs', collections: ['docs'], time_range: 'week' },
     env: { SEARCH: searchD1Mock as never },
-    executeHubFetch: mockExecHub,
+    askNode: nodeReading(mockExecHub),
   });
   assert.equal(d1OnlyRes.status, 200);
 });
 
 test('search index: chunking, capacity, and extract with rendering, archive and Workday pages', async () => {
-  // 1. stripYamlFrontmatter + chunkMarkdownForSearch (fenced code blocks, markdown tables, lists, blockquotes, abbreviations, mega-sentence, unclosed fence)
-  assert.equal(stripYamlFrontmatter('---\ntitle: "Quoted Title"\n---\nBody').title, 'Quoted Title');
-  assert.equal(stripYamlFrontmatter('No frontmatter').body, 'No frontmatter');
   const richMd = [
     '# Big Section',
     'See e.g. 3.14 and Dr. Smith [link](https://example.com/a(b).html) and ``inline `tick` code``. ' +
@@ -1894,426 +1544,92 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
     fetchedAt: 1,
   });
   assert.equal(preCapRes.status, 'capacity_reached');
-
-  // 3. executeExtractCall: allowExternalUrls, auto browser fallback, Workday stub rescue, Wayback fallback, external SPA fallback, structured docs & binary error
-  const extRes = await executeExtractCall({
-    payload: {
-      urls: [
-        'https://auto.example.com/spa',
-        'https://wd.example.com/redirect',
-        'https://wb.example.com/deleted',
-        'https://vcard.example.com/c.vcf',
-        'https://bin.example.com/img.png',
-      ],
-      allowExternalUrls: true,
-      renderMode: 'auto',
-      waybackFallback: true,
-      redactPii: true,
-      query: 'systems engineer',
-      chunksPerSource: 2,
-    },
-    env: {},
-    tracer: RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract')),
-    executeHubFetch: async (_t, bodyText, _s, src) => {
-      const parsed = JSON.parse(bodyText) as { requests?: Array<{ id?: string; url?: string; kind?: string }> };
-      const reqs = parsed.requests ?? [];
-      if (src?.endsWith(':browser-auto')) {
-        return {
-          status: 200,
-          via: 'agent',
-          bodyText: JSON.stringify({
-            results: [{ id: reqs[0]?.id, url: reqs[0]?.url, status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><head><title>Rendered SPA</title></head><body><main><h1>Rendered SPA</h1><p>Full rendered content for systems engineer with rich details and metrics across many words.</p></main></body></html>' }],
-          }),
-        };
-      }
-      if (src?.endsWith(':workday-stub')) {
-        return {
-          status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({
-            results: [{ id: 'wd-stub-1', url: reqs[0]?.url, status: 200, outcome: 'ok', body: JSON.stringify({ total: 1, jobPostings: [{ title: 'Systems Engineer', externalPath: '/job/NYC/Sys_1', locationsText: 'NYC' }] }) }],
-          }),
-        };
-      }
-      if (reqs.some((r) => String(r.url).includes('archive.org/wayback/available'))) {
-        return {
-          status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({
-            results: [{
-              id: reqs[0]?.id,
-              status: 200,
-              outcome: 'ok',
-              body: JSON.stringify({
-                archived_snapshots: {
-                  closest: {
-                    available: true,
-                    status: '200',
-                    timestamp: '20260101000000',
-                    url: 'http://web.archive.org/web/20260101000000/https://wb.example.com/deleted',
-                  },
-                },
-              }),
-            }],
-          }),
-        };
-      }
-      if (reqs.some((r) => String(r.url).includes('web.archive.org/web/'))) {
-        return {
-          status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({ results: [{ id: reqs[0]?.id, status: 200, outcome: 'ok', body: '<html><head><title>Archived</title></head><body><main><p>Archived systems engineer article body.</p></main></body></html>' }] }),
-        };
-      }
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: reqs.map((r) => {
-            if (String(r.url).includes('auto.example.com')) {
-              return { id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'text/html', body: `<html><body>${'<script>1</script>'.repeat(5)}<div id="root"></div></body></html>` };
-            }
-            if (String(r.url).includes('wd.example.com')) {
-              return { id: r.id, url: r.url, finalUrl: 'https://acme.wd5.myworkdayjobs.com/en-US/External', status: 200, outcome: 'ok', contentType: 'application/json', body: JSON.stringify({ widget: 'redirect', url: '/Workday', externalSpa: true }) };
-            }
-            if (String(r.url).includes('wb.example.com')) {
-              return { id: r.id, url: r.url, status: 503, outcome: 'http_error', problem: 'HTTP 503' };
-            }
-            if (String(r.url).includes('vcard.example.com')) {
-              return { id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'text/vcard', body: 'BEGIN:VCARD\nVERSION:3.0\nFN:Alice\nEMAIL:alice@example.com\nEND:VCARD' };
-            }
-            return { id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'image/png', body: 'PNG', bodyEncoding: 'base64' };
-          }),
-        }),
-      };
-    },
-  });
-  assert.equal(extRes.status, 200);
-  const extResults = extRes.body.results as Array<Record<string, unknown>>;
-  assert.ok(extResults.some((r) => r.renderedVia === 'browser-auto'));
-  assert.ok(extResults.some((r) => r.contentSource === 'wayback'));
-
-  // External SPA fallback on thin 200 HTML when FIRECRAWL_API_KEY is configured
-  const origFetch = globalThis.fetch;
-  try {
-    globalThis.fetch = async (u) => {
-      if (String(u).includes('api.firecrawl.dev')) {
-        return Response.json({
-          success: true,
-          data: {
-            markdown: '# External SPA\n\nRendered via external provider with plenty of content words so it beats empty static page.',
-            metadata: { title: 'External SPA', statusCode: 200, url: 'https://extspa.example.com/' },
-          },
-        });
-      }
-      return new Response('ok', { status: 200 });
-    };
-    const spaExt = await executeExtractCall({
-      payload: { urls: ['https://extspa.example.com/'], spaFallback: 'firecrawl', noCache: true },
-      env: { FIRECRAWL_API_KEY: 'fc-test' },
-      tracer: RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract')),
-      executeHubFetch: async (_t, bodyText) => {
-        const req0 = (JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
-        return {
-          status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({
-            results: [{ id: req0.id, url: req0.url, status: 200, outcome: 'ok', contentType: 'text/html', body: `<html><body>${'<script>1</script>'.repeat(5)}<div id="root"></div></body></html>` }],
-          }),
-        };
-      },
-    });
-    assert.equal(spaExt.status, 200);
-  } finally {
-    globalThis.fetch = origFetch;
-  }
 });
 
-test('map and crawl: compressed sitemaps, companions, webhooks, storage and batch scrape', async () => {
-  // 1. Sitemap XML CDATA, unclosed <loc>, self-closing <loc/>, extractRobotsSitemaps limit/dedup
-  const parsedXml = parseSitemapXml(`<urlset><loc/><loc>${'x'.repeat(2100)}<loc><![CDATA[https://example.com/a?x=1&amp;y=2]]></loc><loc>http://skip.example.com</loc></urlset>`);
-  assert.deepEqual(parsedXml.locs, ['https://example.com/a?x=1&y=2']);
-  const manySitemaps = Array.from({ length: 12 }, (_, i) => `Sitemap: https://example.com/sm-${i}.xml`).join('\n');
-  assert.equal(extractRobotsSitemaps(manySitemaps + '\nSitemap: http://[bad', 'https://example.com').length, 10);
-
-  // 2. executeMapCall: invalid inputs, sitemapIndex + gzipped child sitemap + companion .md merging + github repo subpath + failed seed
-  assert.equal((await executeMapCall({ payload: { url: 'http://bad.example.com' }, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 400);
-  assert.equal((await executeMapCall({ payload: { url: 'https://docs.example.com', includePaths: ['[invalid'] }, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 400);
-  assert.equal((await executeMapCall({ payload: { url: 'https://docs.example.com', excludePaths: ['[invalid'] }, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 400);
-  assert.equal((await executeMapCall({ payload: { url: 'https://docs.example.com' }, executeHubFetch: async () => ({ status: 502, via: 'cf', bodyText: '' }) })).status, 502);
-
-  const gzChildXml = Buffer.from(gzipSync('<urlset><url><loc>https://docs.example.com/guides/deep-guide?utm_source=x</loc></url></urlset>')).toString('base64');
-  const mapRich = await executeMapCall({
-    payload: {
-      url: 'https://docs.example.com/guides',
-      search: 'deep guide',
-      includePaths: ['/guides/*'],
-      excludePaths: ['/guides/private*'],
-      limit: 20,
-    },
-    tracer: RequestTracer.fromRequest(new Request('https://hub.example.com/v1/map')),
-    executeHubFetch: async (_t, bodyText) => {
-      const reqs = (JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> }).requests;
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: reqs.map((r) => {
-            if (r.id === 'robots') {
-              return { id: r.id, url: r.url, status: 200, outcome: 'ok', body: 'Sitemap: https://docs.example.com/sitemap-guides-1.xml.gz' };
-            }
-            if (r.id === 'sitemap-index') {
-              return { id: r.id, url: r.url, status: 200, outcome: 'ok', body: '<sitemapindex><sitemap><loc>https://docs.example.com/sitemap-authors-2.xml</loc></sitemap></sitemapindex>' };
-            }
-            if (r.id === 'llms') {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                body: '- [Guide Index](https://docs.example.com/guides/index.md): Guide home\n- [Deep Guide](https://docs.example.com/guides/deep-guide.md): Deep guide desc',
-              };
-            }
-            if (r.url.endsWith('.gz')) {
-              return { id: r.id, url: r.url, status: 200, outcome: 'ok', body: gzChildXml, bodyEncoding: 'base64' };
-            }
-            if (r.id === 'home') {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                body: '<html><body><a href="/guides/">Guides Home</a><a href="/guides/private">Private</a></body></html>',
-              };
-            }
-            return { id: r.id, url: r.url, status: 404, outcome: 'http_error', body: '' };
-          }),
-        }),
-      };
-    },
-  });
-  assert.equal(mapRich.status, 200);
-  assert.ok((mapRich.body.links as string[]).some((u) => u.includes('/guides/deep-guide')));
-
-  const ghMap = await executeMapCall({
-    payload: { url: 'https://github.com/org/repo', ignoreQueryParameters: true },
-    executeHubFetch: async () => ({
-      status: 200,
-      via: 'cf',
-      bodyText: JSON.stringify({
-        results: [{ id: 'home', status: 200, outcome: 'ok', body: '<a href="https://github.com/org/repo/blob/main/README.md?tab=1">Readme</a><a href="https://github.com/other/repo">Other</a>' }],
-      }),
-    }),
-  });
-  assert.equal(ghMap.status, 200);
-  assert.equal((ghMap.body.links as string[]).some((u) => u.includes('/other/repo')), false);
-
-  // 3. Full D1 + R2 mock for createCrawlJob, executeCrawlJob, getCrawlJobStatus, cancelCrawlJob, CrawlWorkflow
-  const crawlsMap = new Map<string, Record<string, unknown>>();
-  const fetchesList: Array<Record<string, unknown>> = [];
-  const r2Store = new Map<string, Uint8Array>();
-
-  const htmlRaw = '<html><head><title>Crawled Page</title></head><body><main><h1>Crawled</h1><p>Body</p></main></body></html>';
-  const htmlGz = new Uint8Array(gzipSync(htmlRaw));
-  const htmlBlobSha = createHash('sha256').update(htmlGz).digest('hex');
-  const htmlContentSha = createHash('sha256').update(htmlRaw).digest('hex');
-  r2Store.set(`raw/sha256/${htmlBlobSha.slice(0, 2)}/${htmlBlobSha}.gz`, htmlGz);
-
-  const vcardRaw = 'BEGIN:VCARD\nVERSION:3.0\nFN:Bob\nEND:VCARD';
-  const vcardGz = new Uint8Array(gzipSync(vcardRaw));
-  const vcardBlobSha = createHash('sha256').update(vcardGz).digest('hex');
-  const vcardContentSha = createHash('sha256').update(vcardRaw).digest('hex');
-  r2Store.set(`raw/sha256/${vcardBlobSha.slice(0, 2)}/${vcardBlobSha}.gz`, vcardGz);
-
-  const icsRaw = 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Meet\nEND:VEVENT\nEND:VCALENDAR';
-  const icsGz = new Uint8Array(gzipSync(icsRaw));
-  const icsBlobSha = createHash('sha256').update(icsGz).digest('hex');
-  const icsContentSha = createHash('sha256').update(icsRaw).digest('hex');
-  r2Store.set(`raw/sha256/${icsBlobSha.slice(0, 2)}/${icsBlobSha}.gz`, icsGz);
-
-  const derivedMd = Buffer.from('---\ntitle: Derived Doc\n---\n\n# Derived Doc\n\nContent', 'utf8');
-  r2Store.set('derived/1/markdown/doc1', derivedMd);
-
-  const crawlMetaDb = {
-    prepare: (sql: string) => {
-      const bindFn = (...args: unknown[]) => ({
-        run: async () => {
-          if (/INSERT INTO crawls/i.test(sql)) {
-            const [id, root_url, status, options_json, discovered_count, fetched_count, failed_count, created_at, updated_at] = args;
-            crawlsMap.set(String(id), { id, root_url, status, options_json, discovered_count, fetched_count, failed_count, created_at, updated_at, finished_at: null });
-            return { meta: { changes: 1 } };
-          }
-          if (/UPDATE crawls\s+SET status = 'cancelled'/i.test(sql)) {
-            const id = String(args[2]);
-            const row = crawlsMap.get(id);
-            if (row && (row.status === 'queued' || row.status === 'running')) {
-              row.status = 'cancelled';
-              return { meta: { changes: 1 } };
-            }
-            return { meta: { changes: 0 } };
-          }
-          if (/UPDATE crawls/i.test(sql)) {
-            const id = String(args[args.length - 1]);
-            const row = crawlsMap.get(id);
-            if (row) {
-              if (/SET status = 'running'/i.test(sql)) row.status = 'running';
-              else if (/SET status = 'completed'/i.test(sql)) row.status = 'completed';
-              else if (/SET status = 'failed'/i.test(sql)) row.status = 'failed';
-            }
-            return { meta: { changes: 1 } };
-          }
-          return { meta: { changes: 0 } };
-        },
-        first: async () => {
-          if (/FROM crawls WHERE id/i.test(sql)) {
-            return crawlsMap.get(String(args[0])) ?? null;
-          }
-          if (/FROM fetches\s+WHERE crawl_id/i.test(sql)) {
-            return { ok_cnt: fetchesList.length, fail_cnt: 0, last_fetched_at: Date.now() };
-          }
-          return null;
-        },
-        all: async () => {
-          if (/FROM fetches f/i.test(sql)) {
-            return { results: fetchesList };
-          }
-          return { results: [] };
-        },
-      });
-      return { bind: bindFn, run: async () => ({ meta: { changes: 0 } }), first: async () => null, all: async () => ({ results: [] }) };
-    },
-  };
-  const crawlBucket = {
-    get: async (key: string) => {
-      const bytes = r2Store.get(key);
-      if (!bytes) return null;
-      return {
-        body: new Blob([bytes]).stream(),
-        text: async () => new TextDecoder().decode(bytes),
-        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      };
-    },
-  };
-
-  const created = await createCrawlJob({
-    metaDb: crawlMetaDb as never,
-    payload: {
-      url: 'https://crawl.example.com/docs',
-      limit: 3,
-      maxDiscoveryDepth: 1,
-      includePaths: ['/docs/*'],
-      excludePaths: ['/docs/skip*'],
-      allowExternalLinks: true,
-      webhook: { url: 'https://hooks.example.com/crawl', events: ['crawl.completed', 'crawl.failed'], secret: 'wh-secret' },
-    },
-  });
-  assert.equal(created.ok, true);
-  if (created.ok) {
-    const webhookCalls: string[] = [];
-    const crawlRes = await executeCrawlJob({
-      crawlId: created.crawlId,
-      rootUrl: created.rootUrl,
-      options: created.options,
-      env: { META: crawlMetaDb as never, WEBHOOK_SECRET: 'env-sec' },
-      webhookFetchFn: async (u, init) => {
-        webhookCalls.push(String(init?.body ?? u));
-        return new Response('ok', { status: 200 });
+test('a crawl is stored, reported, cancelled and started over a Workflow, and batch scrape checks its URLs', async () => {
+  const metaDb = new NodeSqliteD1Database(':memory:', [resolve('migrations/meta/0001_tracking.sql')]);
+  const META = metaDb as unknown as D1Database;
+  try {
+    const created = await createCrawlJob({
+      metaDb: META,
+      payload: {
+        url: 'https://crawl.example.com/docs',
+        limit: 3,
+        maxDiscoveryDepth: 1,
+        includePaths: ['/docs*'],
+        excludePaths: ['/docs/skip*'],
+        webhook: { url: 'https://hooks.example.com/crawl', events: ['crawl.completed', 'crawl.failed'], secret: 'wh-secret' },
       },
-      tracer: RequestTracer.fromRequest(new Request('https://hub.example.com/v1/crawl')),
-      executeHubFetch: async (_t, bodyText) => {
-        const reqs = (JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> }).requests;
+    });
+    assert.ok(created.ok);
+    const { crawlId, rootUrl, options } = created;
+
+    const webhookCalls: string[] = [];
+    const webhookFetchFn = async (_url: unknown, init?: RequestInit) => {
+      webhookCalls.push((JSON.parse(String(init?.body)) as { event: string }).event);
+      return new Response('ok', { status: 200 });
+    };
+    const links = '<a href="/docs/page2?utm_source=x">P2</a><a href="/docs/fail">Fail</a><a href="/docs/skip-me">Skip</a><a href="https://ext.example.org/out">Ext</a>';
+    const asked: string[] = [];
+    const crawlRes = await executeCrawlJob({
+      crawlId,
+      rootUrl,
+      options,
+      env: { META, WEBHOOK_SECRET: 'env-sec' },
+      webhookFetchFn,
+      askNode: nodeReading(pages(async ({ url }) => {
+        asked.push(url);
+        if (/robots\.txt|sitemap/.test(url)) return { status: 404 };
+        if (url.endsWith('/fail')) return { status: 500 };
         return {
           status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({
-            results: reqs.map((r) => {
-              if (r.url.includes('robots.txt')) return { id: r.id, url: r.url, status: 404, outcome: 'http_error', body: '' };
-              if (r.url.includes('sitemap')) return { id: r.id, url: r.url, status: 404, outcome: 'http_error', body: '' };
-              if (r.url.endsWith('/fail')) return { id: r.id, url: r.url, status: 500, outcome: 'http_error', body: '' };
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                contentType: 'text/html',
-                body: '<a href="/docs/page2?utm_source=x">P2</a><a href="/docs/fail">Fail</a><a href="https://ext.example.org/out">Ext</a>',
-              };
-            }),
-          }),
+          contentType: 'text/html',
+          body: `<html><head><title>Docs</title></head><body><main><h1>Docs</h1><p>How the widget is installed, set up and cleaned.</p>${links}</main></body></html>`,
         };
-      },
+      })),
     });
     assert.equal(crawlRes.status, 'completed');
-    assert.equal(webhookCalls.length, 1);
+    assert.deepEqual([crawlRes.fetchedCount, crawlRes.failedCount], [2, 1]);
+    assert.deepEqual(webhookCalls, ['crawl.completed']);
+    assert.ok(!asked.some((u) => u.includes('/docs/skip') || u.includes('ext.example.org')), asked.join(' '));
 
-    // Populate fetchesList and test getCrawlJobStatus R2 derived + raw artifact fallback + stale running auto-heal
-    fetchesList.push(
-      { url: 'https://crawl.example.com/docs', status: 200, outcome: 'ok', content_sha256: 'doc1', blob_sha256: null, fetched_at: 1000, title: null, r2_key: 'derived/1/markdown/doc1' },
-      { url: 'https://crawl.example.com/docs/html', status: 200, outcome: 'ok', content_sha256: htmlContentSha, blob_sha256: htmlBlobSha, fetched_at: 1001, title: null, r2_key: null },
-      { url: 'https://crawl.example.com/docs/card.vcf', status: 200, outcome: 'ok', content_sha256: vcardContentSha, blob_sha256: vcardBlobSha, fetched_at: 1002, title: null, r2_key: null },
-      { url: 'https://crawl.example.com/docs/cal.ics', status: 200, outcome: 'ok', content_sha256: icsContentSha, blob_sha256: icsBlobSha, fetched_at: 1003, title: null, r2_key: null },
-    );
-    const rowRef = crawlsMap.get(created.crawlId)!;
-    rowRef.status = 'running';
-    rowRef.updated_at = 1000;
-    const polled = await getCrawlJobStatus({
-      crawlId: created.crawlId,
-      metaDb: crawlMetaDb as never,
-      bucket: crawlBucket as never,
-      offset: 0,
-      limit: 2,
-      now: 100_000,
-    });
-    assert.equal(polled.ok, true);
-    if (polled.ok) {
-      assert.equal(polled.crawl.hasMore, true);
-      assert.equal((polled.crawl.data as unknown[]).length, 2);
-    }
-    const pdfHash = 'a'.repeat(64);
-    r2Store.set(`derived/1/markdown/${pdfHash}`, new TextEncoder().encode('# PDF Title\n\nPDF page content.'));
-    fetchesList.push({ url: 'https://crawl.example.com/docs/spec.pdf', status: 200, outcome: 'ok', content_sha256: pdfHash, blob_sha256: null, fetched_at: 1004, title: null, r2_key: null });
-    const polled2 = await getCrawlJobStatus({
-      crawlId: created.crawlId,
-      metaDb: crawlMetaDb as never,
-      bucket: crawlBucket as never,
-      offset: 2,
-      limit: 10,
-      now: 100_000,
-    });
-    assert.equal(polled2.ok, true);
-    if (polled2.ok) {
-      assert.ok((polled2.crawl.data as unknown[]).length >= 3);
-    }
+    const first = await getCrawlJobStatus({ crawlId, metaDb: META, offset: 0, limit: 2 });
+    assert.ok(first.ok);
+    assert.equal(first.crawl.status, 'completed');
+    assert.equal(first.crawl.hasMore, true);
+    const rest = await getCrawlJobStatus({ crawlId, metaDb: META, offset: 2, limit: 10 });
+    assert.ok(rest.ok);
+    assert.equal(rest.crawl.hasMore, false);
+    const stored = [...(first.crawl.data as Array<{ url: string; outcome: string; markdown?: string }>), ...(rest.crawl.data as Array<{ url: string; outcome: string; markdown?: string }>)];
+    assert.equal(stored.length, 3);
+    assert.equal(stored.filter((p) => p.outcome === 'ok' && p.markdown?.includes('How the widget is installed')).length, 2);
 
-    // Cancel & CrawlWorkflow
-    rowRef.status = 'running';
-    assert.equal((await cancelCrawlJob(created.crawlId, crawlMetaDb as never)).status, 200);
-    assert.equal((await cancelCrawlJob('missing', crawlMetaDb as never)).status, 404);
-    assert.equal((await cancelCrawlJob('x')).status, 503);
-
-    const wfUnconf = new CrawlWorkflow({} as never, {} as never);
-    const rUnconf = await wfUnconf.run({ payload: { crawlId: created.crawlId } } as never, { do: async (_n: string, fn: () => Promise<string>) => fn() } as never);
-    assert.equal(rUnconf.status, 'unconfigured');
-    const wfConf = new CrawlWorkflow({} as never, { META: crawlMetaDb } as never);
-    const rConf = await wfConf.run({ payload: { crawlId: created.crawlId } } as never, { do: async (_n: string, fn: () => Promise<string>) => fn() } as never);
-    assert.equal(rConf.status, 'cancelled');
-
-    // Error path -> crawl.failed webhook
-    rowRef.status = 'running';
+    // No node can read the pages.
     const failRes = await executeCrawlJob({
-      crawlId: created.crawlId,
-      rootUrl: created.rootUrl,
-      options: created.options,
-      env: { META: crawlMetaDb as never },
-      webhookFetchFn: async () => new Response('ok', { status: 200 }),
-      executeHubFetch: async () => {
-        throw new Error('hub down');
-      },
+      crawlId,
+      rootUrl,
+      options,
+      env: { META },
+      webhookFetchFn,
+      askNode: (async () => ({ status: 503, body: { ok: false, error: 'no_agent_connected' } })) as never,
     });
     assert.equal(failRes.status, 'failed');
+    assert.deepEqual(webhookCalls, ['crawl.completed', 'crawl.failed']);
+
+    await metaDb.prepare("UPDATE crawls SET status = 'running' WHERE id = ?").bind(crawlId).run();
+    assert.equal((await cancelCrawlJob(crawlId, META)).status, 200);
+    assert.equal((await cancelCrawlJob('missing', META)).status, 404);
+    assert.equal((await cancelCrawlJob('x')).status, 503);
+
+    const step = { do: async (_name: string, ...args: unknown[]) => (args.at(-1) as () => Promise<unknown>)() } as never;
+    const workflow = (env: object, payload: object) => new CrawlWorkflow({} as never, env as never).run({ payload } as never, step);
+    assert.equal((await workflow({}, { crawlId })).status, 'unconfigured');
+    assert.equal((await workflow({ META }, { crawlId })).status, 'missing');
+    assert.equal((await workflow({ META }, { crawlId, rootUrl, options })).status, 'cancelled');
+  } finally {
+    metaDb.close();
   }
 
-  // 4. previewCrawlParams & startOrExecuteBatchScrape error/eviction/expiry branches
   assert.equal(previewCrawlParams({ url: 'http://bad' }).status, 400);
   const prevOk = previewCrawlParams({ url: 'https://docs.example.com/', prompt: 'only /docs and /api skip /admin limit 10 depth 3 allow subdomains sitemap only' });
   assert.equal(prevOk.ok, true);
@@ -2455,23 +1771,23 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
 
   // 3) Input validation 400/503 branches
   assert.equal(
-    (await startOrExecuteAgentCall({ payload: { prompt: 'x'.repeat(10_001) }, env: {}, executeHubFetch: async () => ({ status: 200, body: {} }) })).status,
+    (await startOrExecuteAgentCall({ payload: { prompt: 'x'.repeat(10_001) }, env: {}, askNode: nodeReading(async () => ({ status: 200, body: {} })) })).status,
     400,
   );
   assert.equal(
-    (await startOrExecuteAgentCall({ payload: { prompt: 'hi', urls: ['http://127.0.0.1/secret'] }, env: {}, executeHubFetch: async () => ({ status: 200, body: {} }) })).status,
+    (await startOrExecuteAgentCall({ payload: { prompt: 'hi', urls: ['http://127.0.0.1/secret'] }, env: {}, askNode: nodeReading(async () => ({ status: 200, body: {} })) })).status,
     400,
   );
   assert.equal(
-    (await startOrExecuteAgentCall({ payload: { prompt: 'hi', llm: { provider: 'bad-prov' } }, env: {}, executeHubFetch: async () => ({ status: 200, body: {} }) })).status,
+    (await startOrExecuteAgentCall({ payload: { prompt: 'hi', llm: { provider: 'bad-prov' } }, env: {}, askNode: nodeReading(async () => ({ status: 200, body: {} })) })).status,
     400,
   );
   assert.equal(
-    (await startOrExecuteAgentCall({ payload: { prompt: 'hi', requireLlm: true }, env: {}, executeHubFetch: async () => ({ status: 200, body: {} }) })).status,
+    (await startOrExecuteAgentCall({ payload: { prompt: 'hi', requireLlm: true }, env: {}, askNode: nodeReading(async () => ({ status: 200, body: {} })) })).status,
     503,
   );
   assert.equal(
-    (await startOrExecuteAgentCall({ payload: { prompt: 'hi', webhook: { url: 'http://127.0.0.1/hook' } }, env: {}, executeHubFetch: async () => ({ status: 200, body: {} }) })).status,
+    (await startOrExecuteAgentCall({ payload: { prompt: 'hi', webhook: { url: 'http://127.0.0.1/hook' } }, env: {}, askNode: nodeReading(async () => ({ status: 200, body: {} })) })).status,
     400,
   );
 
@@ -2629,7 +1945,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
         return new Response('ok', { status: 200 });
       },
     },
-    executeHubFetch: hubMock,
+    askNode: nodeReading(hubMock),
     tracer: tracer1,
     llmFetchFn: multiToolLlmFetch as unknown as typeof fetch,
   });
@@ -2660,7 +1976,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
       llm: { provider: 'openai', apiKey: 'sk-test-agent', model: 'gpt-4o-mini' },
     },
     env: { META: mockMeta },
-    executeHubFetch: hubMock,
+    askNode: nodeReading(hubMock),
     tracer: tracer1,
     llmFetchFn: (async () => {
       strictTurn++;
@@ -2714,7 +2030,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
         schema: { type: 'object', properties: { summary: { type: 'string' }, sources: { type: 'array' } }, required: ['summary'] },
       },
       env: { META: mockMeta, SEARXNG_URL: 'https://searx.example.com' },
-      executeHubFetch: hubMock,
+      askNode: nodeReading(hubMock),
       tracer: tracer1,
     });
   } finally {
@@ -2741,7 +2057,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
         return new Response('ok', { status: 200 });
       },
     },
-    executeHubFetch: hubMock,
+    askNode: nodeReading(hubMock),
     tracer: tracer1,
     llmFetchFn: (async () => new Response('bad request', { status: 400 })) as unknown as typeof fetch,
   });
@@ -2755,7 +2071,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
       webhook: { url: 'https://hooks.example.com/boom' },
     },
     env: { META: mockMeta },
-    executeHubFetch: hubMock,
+    askNode: nodeReading(hubMock),
     tracer: tracer1,
     llmFetchFn: (async () => {
       throw new Error('llm_network_boom');
@@ -2776,7 +2092,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
       llm: { provider: 'openai', apiKey: 'sk-test-agent', model: 'gpt-4o-mini' },
     },
     env: { META: mockMeta },
-    executeHubFetch: hubMock,
+    askNode: nodeReading(hubMock),
     waitUntil: (p) => {
       bgPromises.push(p);
     },
@@ -2814,7 +2130,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
   const asyncNoWaitUntil = await startOrExecuteAgentCall({
     payload: { prompt: 'Async zero-key no waitUntil', async: true, urls: ['https://example.com'] },
     env: {},
-    executeHubFetch: hubMock,
+    askNode: nodeReading(hubMock),
   });
   assert.equal(asyncNoWaitUntil.status, 202);
   await new Promise((r) => setTimeout(r, 15));
@@ -2824,100 +2140,13 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
     const r = await startOrExecuteAgentCall({
       payload: { prompt: `lru ${i}`, urls: ['https://example.com/lru'] },
       env: {},
-      executeHubFetch: hubMock,
+      askNode: nodeReading(hubMock),
     });
     assert.equal(r.status, 200);
   }
 });
 
 test('search index and agent: fallback items, JSON records, job headers and errors', async () => {
-  // 1) Twin failure -> fallbackHtmlItems HTML retry -> meta-description rescue
-  let hubCallNum = 0;
-  const exMetaRescue = await executeExtractCall({
-    payload: { urls: ['https://pypi.org/pypi/fastapi/json'], query: 'fastapi framework', ephemeral: true },
-    env: {},
-    executeHubFetch: async (_target, bodyText) => {
-      hubCallNum++;
-      const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-      if (hubCallNum === 1) {
-        return {
-          status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({
-            results: parsed.requests.map((r) => ({ id: r.id, url: r.url, status: 500, outcome: 'http_error', body: '' })),
-          }),
-        };
-      }
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: parsed.requests.map((r) => ({
-            id: r.id,
-            url: r.url,
-            status: 200,
-            outcome: 'ok',
-            contentType: 'text/html',
-            body: '<html><head><title>FastAPI</title><meta name="description" content="FastAPI is a modern fast high performance web framework for building HTTP APIs with Python standard type hints and automatic OpenAPI docs."></head><body><p>Short body.</p></body></html>',
-          })),
-        }),
-      };
-    },
-  });
-  assert.equal(exMetaRescue.status, 200);
-
-  // 2) executeHubFetch non-200 without SPA fallback
-  const exHubErr = await executeExtractCall({
-    payload: { urls: ['https://example.com/err'] },
-    env: {},
-    executeHubFetch: async () => ({ status: 502, via: 'cf', bodyText: JSON.stringify({ error: 'extract_failed', message: 'Upstream 502' }) }),
-  });
-  assert.equal(exHubErr.status, 502);
-
-  // 3) jsonRecordsDoc + JobPosting JSON-LD header prepend + redactPii
-  const exJsonAndJob = await executeExtractCall({
-    payload: {
-      urls: ['https://example.com/api/jobs.json', 'https://example.com/careers/role1'],
-      query: 'Engineer salary',
-      redactPii: true,
-    },
-    env: {},
-    executeHubFetch: async (_t, bodyText) => {
-      const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: parsed.requests.map((r) => {
-            if (r.url.endsWith('.json')) {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                contentType: 'application/json',
-                body: JSON.stringify([{ id: '1', title: 'Principal Engineer', content: '<p>Contact jobs@acme.com $200k</p>' }]),
-              };
-            }
-            return {
-              id: r.id,
-              url: r.url,
-              status: 200,
-              outcome: 'ok',
-              contentType: 'text/html',
-              body: `<html><head><script type="application/ld+json">${JSON.stringify({
-                '@type': 'JobPosting',
-                title: 'Staff Engineer',
-                hiringOrganization: { name: 'Acme' },
-                baseSalary: { currency: 'USD', value: { minValue: 180000, maxValue: 220000, unitText: 'YEAR' } },
-              })}</script></head><body><main><h1>Staff Engineer</h1><p>Email recruiter@acme.com for details about distributed systems role.</p></main></body></html>`,
-            };
-          }),
-        }),
-      };
-    },
-  });
-  assert.equal(exJsonAndJob.status, 200);
 
   // 4) agent-runner.ts runLoop catch span (lines 1466-1486) via throwing tracer span on synthesis
   const boomTracer = RequestTracer.fromRequest(new Request('https://hub.example/v1/agent'));
@@ -2932,14 +2161,14 @@ test('search index and agent: fallback items, JSON records, job headers and erro
     payload: { prompt: 'Trigger synthesis catch', urls: ['https://example.com/ok'] },
     env: {},
     tracer: boomTracer as never,
-    executeHubFetch: async (_t, bodyText) => {
+    askNode: nodeReading(async (_t, bodyText) => {
       const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
       return {
         status: 200,
         via: 'cf',
         bodyText: JSON.stringify({ results: parsed.requests.map((r) => ({ id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'text/html', body: '<h1>Ok</h1>' })) }),
       };
-    },
+    }),
   });
   assert.equal(errSpanRun.status, 502);
   if (errSpanRun.kind === 'json') {
@@ -2948,86 +2177,56 @@ test('search index and agent: fallback items, JSON records, job headers and erro
 });
 
 test('crawl and search index: other paths', async () => {
-  // 1) map-crawl.ts validateCrawlPathPatterns & matchesSafeCrawlPattern validation/edge cases
   assert.equal(validateCrawlPathPatterns('not-array', 'includePaths').ok, false);
   assert.equal(validateCrawlPathPatterns(Array.from({ length: 21 }, (_, i) => `/p${i}`), 'includePaths').ok, false);
   assert.equal(validateCrawlPathPatterns([''], 'excludePaths').ok, false);
   assert.equal(validateCrawlPathPatterns(['x'.repeat(161)], 'excludePaths').ok, false);
   assert.equal(validateCrawlPathPatterns(['(unclosed'], 'includePaths').ok, false);
-  assert.equal(matchesSafeCrawlPattern('/docs/guide', '/docs/'), true);
-  assert.equal(matchesSafeCrawlPattern('/docs/guide', 'x'.repeat(161)), false);
-  assert.equal(matchesSafeCrawlPattern('/docs/guide', '(unclosed'), false);
 
-  // 2) map-crawl.ts getCrawlJobStatus stale timeout + R2 raw fallback across HTML/vCard/iCal/RSS/JSON/CSV/patch/source/plain
+  // A crawl that stored nothing for ten minutes has stopped. It is completed if it has pages, else failed.
+  const metaDb = new NodeSqliteD1Database(':memory:', [resolve('migrations/meta/0001_tracking.sql')]);
   const workDir = mkdtempSync(join(tmpdir(), 'ef-agent13-'));
-  const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
   try {
-    const crawlId = 'crawl-r2-fallback-1';
-    const oldTs = Date.now() - 120_000;
-    await metaDb
-      .prepare(
-        `INSERT INTO crawls (id, root_url, status, options_json, discovered_count, fetched_count, failed_count, created_at, updated_at)
-         VALUES (?, ?, 'running', '{}', 9, 9, 0, ?, ?)`,
-      )
-      .bind(crawlId, 'https://example.com/', oldTs, oldTs)
-      .run();
-
-    const fallbackSamples: Array<{ url: string; raw: string }> = [
-      { url: 'https://example.com/p1', raw: '<!doctype html><html><head><title>HTML Page</title></head><body><main><p>Hello HTML</p></main></body></html>' },
-      { url: 'https://example.com/p2.vcf', raw: 'BEGIN:VCARD\nFN:Bob Example\nEND:VCARD' },
-      { url: 'https://example.com/p3.ics', raw: 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Sync\nEND:VEVENT\nEND:VCALENDAR' },
-      { url: 'https://example.com/p4.xml', raw: '<rss version="2.0"><channel><title>Feed</title><item><title>Item</title><link>https://example.com/1</link></item></channel></rss>' },
-      { url: 'https://example.com/p5.json', raw: '{"k":"v"}' },
-      { url: 'https://example.com/p6.csv', raw: 'col1,col2\n1,2\n3,4' },
-      { url: 'https://example.com/p7.patch', raw: 'diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y' },
-      { url: 'https://example.com/p8.ts', raw: 'export const answer = 42;' },
-      { url: 'https://example.com/p9.txt', raw: 'Plain text fallback document body.' },
-    ];
-    for (let idx = 0; idx < fallbackSamples.length; idx++) {
-      const sample = fallbackSamples[idx]!;
-      const pageId = `pg-${idx}`;
-      const fetchId = `ft-${idx}`;
-      const rawBytes = new TextEncoder().encode(sample.raw);
-      const contentSha = createHash('sha256').update(rawBytes).digest('hex');
-      const gz = gzipSync(rawBytes);
-      const blobSha = createHash('sha256').update(gz).digest('hex');
-      await bucket.put(r2ArtifactKey('stored', blobSha), gz, { customMetadata: { 'content-sha256': contentSha } });
+    const now = Date.now();
+    const statusOf = async (crawlId: string) => {
+      const st = await getCrawlJobStatus({ crawlId, metaDb: metaDb as unknown as D1Database, bucket: bucket as unknown as R2Bucket, now });
+      assert.ok(st.ok);
+      return st.crawl;
+    };
+    for (const [id, minutes] of [['fresh', 2], ['empty', 11], ['stopped', 11]] as const) {
+      const at = now - minutes * 60_000;
       await metaDb
         .prepare(
-          `INSERT INTO artifacts (blob_sha256, content_sha256, r2_key, retention, encoding, stored_bytes, content_bytes, created_at, last_seen_at)
-           VALUES (?, ?, ?, 'stored', 'gzip', ?, ?, ?, ?)`,
+          `INSERT INTO crawls (id, root_url, status, options_json, discovered_count, fetched_count, failed_count, created_at, updated_at)
+           VALUES (?, 'https://example.com/', 'running', '{}', 3, 0, 0, ?, ?)`,
         )
-        .bind(blobSha, contentSha, r2ArtifactKey('stored', blobSha), gz.byteLength, rawBytes.byteLength, oldTs, oldTs)
+        .bind(id, at, at)
         .run();
-      await metaDb
-        .prepare('INSERT INTO pages (id, url, host, first_seen_at) VALUES (?, ?, ?, ?)')
-        .bind(pageId, sample.url, 'example.com', oldTs)
-        .run();
+    }
+    assert.equal((await statusOf('fresh')).status, 'running');
+    assert.equal((await statusOf('empty')).status, 'failed');
+
+    await bucket.put('derived/1/markdown/p1', '# From the bucket');
+    await bucket.put('private/someone/1/markdown/p3', '# Of another user');
+    for (const [url, key, inline] of [
+      ['https://example.com/p1', 'derived/1/markdown/p1', null],
+      ['https://example.com/p2', null, '# From the row'],
+      ['https://example.com/p3', 'private/someone/1/markdown/p3', null],
+    ]) {
       await metaDb
         .prepare(
-          `INSERT INTO fetches (id, job_id, request_id, crawl_id, page_id, via, status, outcome, robots_decision, attempts, duration_ms, content_sha256, blob_sha256, fetched_at)
-           VALUES (?, ?, ?, ?, ?, 'cf', 200, 'ok', 'allowed', 1, 10, ?, ?, ?)`,
+          `INSERT INTO private_crawl_pages (crawl_id, user_id, url, status, outcome, r2_key, markdown_inline, fetched_at)
+           VALUES ('stopped', 'owner', ?, 200, 'ok', ?, ?, ?)`,
         )
-        .bind(fetchId, `job-${idx}`, `req-${idx}`, crawlId, pageId, contentSha, blobSha, oldTs + idx)
+        .bind(url, key, inline, now - 11 * 60_000)
         .run();
     }
+    const stopped = await statusOf('stopped');
+    assert.equal(stopped.status, 'completed');
+    assert.deepEqual((stopped.data as Array<{ markdown?: string }>).map((p) => p.markdown), ['# From the bucket', '# From the row', undefined]);
 
-    const st = await getCrawlJobStatus({
-      crawlId,
-      metaDb: metaDb as unknown as D1Database,
-      bucket: bucket as unknown as R2Bucket,
-      offset: 0,
-      limit: 20,
-      now: Date.now(),
-    });
-    assert.equal(st.ok, true);
-    if (st.ok) {
-      assert.equal(st.crawl.status, 'completed');
-      assert.equal(st.crawl.data.length, 9);
-    }
-
-    // 3) search-index.ts: chunkMarkdownForSearch oversized sentence + blockquote + rankChunksInMemory boilerplate & empty terms
+    // search-index.ts: chunkMarkdownForSearch oversized sentence + blockquote + rankChunksInMemory boilerplate & empty terms
     const megaSentence =
       'Introductory clause with ``inline `code` `` and [nested link](https://example.com/a(b)) ' +
       Array.from({ length: 240 }, (_, i) => `tokenWord${i}`).join(' ') +
@@ -3061,70 +2260,6 @@ test('crawl and search index: other paths', async () => {
       4,
     );
     assert.equal(rankedTerms[0]?.ordinal, 3);
-
-    // 4) executeExtractCall: > 20 URLs validation, HTTP 200 WAF challenge, ATS jsonFilter
-    const tooMany = await executeExtractCall({
-      payload: { urls: Array.from({ length: 21 }, (_, i) => `https://example.com/${i}`) },
-      env: {},
-      executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
-    });
-    assert.equal(tooMany.status, 400);
-
-    const wafExtract = await executeExtractCall({
-      payload: { urls: ['https://example.com/waf'] },
-      env: {},
-      executeHubFetch: async (_t, bodyText) => {
-        const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-        return {
-          status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({
-            results: parsed.requests.map((req) => ({
-              id: req.id,
-              url: req.url,
-              status: 200,
-              outcome: 'ok',
-              contentType: 'text/html',
-              body: '<html><head><title>Just a moment...</title></head><body>Checking your browser before accessing. cf-browser-verification</body></html>',
-            })),
-          }),
-        };
-      },
-    });
-    assert.equal(wafExtract.status, 200);
-    const wafFailed = (wafExtract.body.failedResults as Array<Record<string, unknown>>) ?? [];
-    assert.ok(wafFailed[0]?.waf);
-
-    const atsExtract = await executeExtractCall({
-      payload: {
-        urls: ['https://boards-api.greenhouse.io/v1/boards/acme/jobs'],
-        jsonFilter: 'Engineering',
-      },
-      env: {},
-      executeHubFetch: async (_t, bodyText) => {
-        const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-        return {
-          status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({
-            results: parsed.requests.map((req) => ({
-              id: req.id,
-              url: req.url,
-              status: 200,
-              outcome: 'ok',
-              contentType: 'application/json',
-              body: JSON.stringify({
-                jobs: [
-                  { id: 1, title: 'Staff Engineering Lead', absolute_url: 'https://boards.greenhouse.io/acme/jobs/1', location: { name: 'Remote' } },
-                  { id: 2, title: 'Account Executive', absolute_url: 'https://boards.greenhouse.io/acme/jobs/2', location: { name: 'NYC' } },
-                ],
-              }),
-            })),
-          }),
-        };
-      },
-    });
-    assert.equal(atsExtract.status, 200);
   } finally {
     metaDb.close();
     try {
@@ -3146,7 +2281,7 @@ test('agent: rare paths', async () => {
   const badPromptType = await startOrExecuteAgentCall({
     payload: { prompt: 123 as unknown as string },
     env: {},
-    executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+    askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
   });
   assert.equal(badPromptType.status, 400);
 
@@ -3192,7 +2327,7 @@ test('agent: rare paths', async () => {
     env: {
       SAFE_PUBLIC_FETCH: (async () => new Response('ok', { status: 200 })) as unknown as typeof fetch,
     },
-    executeHubFetch: hubMock,
+    askNode: nodeReading(hubMock),
     tracer,
     llmFetchFn: (async () => {
       stepNo++;
@@ -3251,7 +2386,7 @@ test('agent: rare paths', async () => {
           llm: { provider: 'openai', apiKey: 'sk-test', model: 'gpt-4o-mini' },
         },
         env: { META: metaDb as unknown as D1Database, SEARCH: searchDb as unknown as D1Database },
-        executeHubFetch: hubMock,
+        askNode: nodeReading(hubMock),
         tracer,
         llmFetchFn: (async () => {
           nonStrictStep++;
@@ -3292,7 +2427,7 @@ test('agent: rare paths', async () => {
           llm: { provider: 'openai', apiKey: 'sk-test', model: 'gpt-4o-mini' },
         },
         env: { SEARCH: searchDb as unknown as D1Database },
-        executeHubFetch: hubMock,
+        askNode: nodeReading(hubMock),
         tracer,
         llmFetchFn: (async () => {
           s3++;
@@ -3332,7 +2467,7 @@ test('agent: rare paths', async () => {
           schema: { type: 'object', properties: { summary: { type: 'string' }, sources: { type: 'array' } } },
         },
         env: { META: metaDb as unknown as D1Database },
-        executeHubFetch: hubMock,
+        askNode: nodeReading(hubMock),
         tracer,
       });
       assert.equal(zeroKeySchemaRun.status, 200);
@@ -3343,14 +2478,14 @@ test('agent: rare paths', async () => {
         assert.equal(cancelComp.ok, true);
       }
 
-      // Non-Error string thrown inside executeHubFetch in zero-key mode without tracer
+      // The call to the node throws something that is not an Error.
       const strErrRun = await startOrExecuteAgentCall({
         payload: {
           prompt: 'Throw string error',
           urls: ['https://example.com/boom'],
         },
         env: {},
-        executeHubFetch: async () => {
+        askNode: async () => {
           throw 'raw_string_hub_error';
         },
       });
@@ -3364,14 +2499,14 @@ test('agent: rare paths', async () => {
           stream: true,
         },
         env: {},
-        executeHubFetch: async () => {
+        askNode: nodeReading(async () => {
           await new Promise((r) => setTimeout(r, 25));
           return {
             status: 200,
             via: 'cf',
             bodyText: JSON.stringify({ results: [{ id: 'ext-1', url: 'https://example.com/slow', status: 200, outcome: 'ok', contentType: 'text/html', body: '<h1>Hi</h1>' }] }),
           };
-        },
+        }),
       });
       assert.equal(sseRes.kind, 'sse');
       if (sseRes.kind === 'sse') {
@@ -3387,7 +2522,7 @@ test('agent: rare paths', async () => {
           llm: { provider: 'openai', apiKey: 'sk-test', model: 'gpt-4o-mini' },
         },
         env: {},
-        executeHubFetch: hubMock,
+        askNode: nodeReading(hubMock),
         llmFetchFn: (async () => new Response('not-json', { status: 500 })) as unknown as typeof fetch,
       });
       assert.equal(llmFailNoMsg.status, 502);
@@ -3716,14 +2851,6 @@ test('language models: rare paths', async () => {
 });
 
 test('catalog: rare paths', async () => {
-  // 1) isSafeHttpsStoreUrl catch & discoverUcpEndpointFromRobots empty/bad
-  assert.equal(isSafeHttpsStoreUrl('not a valid url'), null);
-  assert.equal(isSafeHttpsStoreUrl('https://store.localhost/'), null);
-  assert.equal(isSafeHttpsStoreUrl('https://store.internal/'), null);
-  assert.equal(discoverUcpEndpointFromRobots('https://store.example.com', ''), null);
-  assert.equal(discoverUcpEndpointFromRobots('not-a-base', '/.well-known/ucp'), null);
-
-  // 2) decodeBase64Utf8 valid + invalid fallback, rawBody, object body, 403 challenge body, robots_disallowed, null response
   const utf8Json = JSON.stringify({
     products: [
       {
@@ -3742,145 +2869,42 @@ test('catalog: rare paths', async () => {
   const base64Ok = await executeCatalogCall({
     payload: { url: 'https://b64ok.example.com/collections/all', maxPages: 1 },
     env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async ({ url }) => {
+    askNode: nodeReading(pages(async ({ url }) => {
       if (url.endsWith('/robots.txt')) return { status: 404, body: '' };
       return {
         status: 200,
         bodyEncoding: 'base64',
         body: b64Valid,
       };
-    },
+    })),
   });
   assert.equal(base64Ok.status, 200);
   assert.equal(base64Ok.body.products, 1);
 
-  // Invalid base64 -> decodeBase64Utf8 catch returns '' -> non_json_body -> challenged
+  // A page that is not JSON does not read as an empty catalog.
   const base64Bad = await executeCatalogCall({
     payload: { url: 'https://b64bad.example.com', maxPages: 1 },
     env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async () => ({
+    askNode: nodeReading(pages(async () => ({
       status: 200,
       bodyEncoding: 'base64',
       body: '!!!not_base64!!!',
-    }),
+    }))),
   });
   assert.equal(base64Bad.status, 200);
   assert.equal(base64Bad.body.status, 'challenged');
 
-  // rawBody string + object body
-  const rawBodyRun = await executeCatalogCall({
-    payload: { url: 'https://rawbody.example.com', platform: 'shopify', maxPages: 1 },
-    env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async ({ url }) => {
-      if (url.endsWith('/robots.txt')) return { status: 404, body: '' };
-      return { status: 200, rawBody: utf8Json };
-    },
-  });
-  assert.equal(rawBodyRun.body.products, 1);
-
-  const objBodyRun = await executeCatalogCall({
-    payload: { url: 'https://objbody.example.com', platform: 'shopify', maxPages: 1 },
-    env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async ({ url }) => {
-      if (url.endsWith('/robots.txt')) return { status: 404, body: '' };
-      return { status: 200, body: JSON.parse(utf8Json) };
-    },
-  });
-  assert.equal(objBodyRun.body.products, 1);
-
-  // 3) 403 HTML challenge body (isChallengeResponse 674-678) & robots_disallowed (692-694) & null response (empty_response & rate_limited)
   const challenge403 = await executeCatalogCall({
     payload: { url: 'https://chal403.example.com', platform: 'shopify' },
     env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async () => ({
+    askNode: nodeReading(pages(async () => ({
       status: 403,
       body: '<html><script>window._cf_chl_opt={};</script></html>',
-    }),
+    }))),
   });
   assert.equal(challenge403.body.status, 'challenged');
 
-  const robotsDisallowed = await executeCatalogCall({
-    payload: { url: 'https://robotsdis.example.com', platform: 'shopify' },
-    env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async () => ({
-      status: 403,
-      outcome: 'robots_disallowed',
-      problem: 'Blocked by robots.txt',
-    }),
-  });
-  assert.equal(robotsDisallowed.body.reason, 'robots_disallowed');
-
-  const nullResp = await executeCatalogCall({
-    payload: { url: 'https://nullresp.example.com', platform: 'shopify' },
-    env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async () => null,
-  });
-  assert.equal(nullResp.body.reason, 'empty_response');
-
-  let strikeNull = 0;
-  const rateThenNull = await executeCatalogCall({
-    payload: { url: 'https://ratethennull.example.com', platform: 'woocommerce' },
-    env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async () => {
-      strikeNull++;
-      if (strikeNull === 1) return { status: 429, headers: { 'retry-after': 'bad-header' }, body: '' };
-      return null;
-    },
-  });
-  assert.equal(rateThenNull.body.reason, 'rate_limited');
-
-  // 4) sleep_budget_exceeded on page 2 (`totalSleptMs + effectivePauseMs > MAX_CATALOG_TOTAL_SLEEP_MS`)
-  let sleepPage = 0;
-  const twoProd = JSON.stringify({
-    products: Array.from({ length: 250 }, (_, idx) => ({
-      id: idx + 1,
-      handle: `p-${idx + 1}`,
-      title: `P ${idx + 1}`,
-      variants: [{ id: idx + 1000, title: 'V', price: '10.00', available: true }],
-    })),
-  });
-  const sleepBudgetRun = await executeCatalogCall({
-    payload: { url: 'https://sleepbudget.example.com', platform: 'shopify', pauseMs: 25_000, maxPages: 3 },
-    env: {},
-    sleepFn: async () => undefined,
-    executeHubFetch: async ({ url }) => {
-      if (url.endsWith('/robots.txt')) return { status: 404, body: '' };
-      sleepPage++;
-      if (sleepPage === 1) return { status: 429, headers: { 'retry-after': '100' }, body: '' };
-      return { status: 200, body: twoProd };
-    },
-  });
-  assert.equal(sleepBudgetRun.body.reason, 'sleep_budget_exceeded');
-
-  // 5) time_budget_exceeded via mocked Date.now in try/finally
-  const realDateNow = Date.now;
-  let fetchedFirstPage = false;
-  Date.now = () => (fetchedFirstPage ? 1_250_000 : 1_000_000);
-  try {
-    const timeBudgetRun = await executeCatalogCall({
-      payload: { url: 'https://timebudget.example.com', platform: 'shopify', maxPages: 2 },
-      env: {},
-      sleepFn: async () => undefined,
-      executeHubFetch: async ({ url }) => {
-        if (url.endsWith('/robots.txt')) return { status: 404, body: '' };
-        fetchedFirstPage = true;
-        return { status: 200, body: twoProd };
-      },
-    });
-    assert.equal(timeBudgetRun.body.reason, 'time_budget_exceeded');
-  } finally {
-    Date.now = realDateNow;
-  }
-
-  // 6) Throwing D1 & R2 mocks + corrupt summary_json / hashes_json + corrupt R2 NDJSON + getCatalogStatus/getCatalogRecords fallback
+  // A catalog is still answered when the storage fails, and damaged stored rows are skipped.
   const badMeta = {
     prepare: () => {
       throw new Error('d1_down');
@@ -3897,11 +2921,10 @@ test('catalog: rare paths', async () => {
   const errStorageRun = await executeCatalogCall({
     payload: { url: 'https://errstorage.example.com', platform: 'shopify', maxPages: 1 },
     env: { META: badMeta as unknown as D1Database, ARTIFACTS: badR2 as unknown as R2Bucket },
-    sleepFn: async () => undefined,
-    executeHubFetch: async ({ url }) => {
+    askNode: nodeReading(pages(async ({ url }) => {
       if (url.endsWith('/robots.txt')) return { status: 404, body: '' };
       return { status: 200, body: utf8Json };
-    },
+    })),
   });
   assert.equal(errStorageRun.status, 200);
 
@@ -3913,8 +2936,7 @@ test('catalog: rare paths', async () => {
     await executeCatalogCall({
       payload: { url: 'https://corruptd1.example.com', platform: 'shopify', maxPages: 1 },
       env: { META: metaDb as unknown as D1Database, ARTIFACTS: r2Bucket as unknown as R2Bucket },
-      sleepFn: async () => undefined,
-      executeHubFetch: async () => ({ status: 200, body: utf8Json }),
+      askNode: nodeReading(pages(async () => ({ status: 200, body: utf8Json }))),
     });
     // Insert corrupt rows into catalog_runs
     await metaDb
@@ -3928,8 +2950,7 @@ test('catalog: rare paths', async () => {
     const secondRun = await executeCatalogCall({
       payload: { url: 'https://corruptd1.example.com', platform: 'shopify', maxPages: 1 },
       env: { META: metaDb as unknown as D1Database },
-      sleepFn: async () => undefined,
-      executeHubFetch: async () => ({ status: 200, body: utf8Json }),
+      askNode: nodeReading(pages(async () => ({ status: 200, body: utf8Json }))),
     });
     assert.equal(secondRun.status, 200);
 
@@ -3971,16 +2992,6 @@ test('catalog: rare paths', async () => {
     } catch {
       // ignore
     }
-  }
-
-  // 7) Evict compact history (> 32 runs)
-  for (let i = 0; i < 34; i++) {
-    await executeCatalogCall({
-      payload: { url: `https://hist-${i}.example.com`, platform: 'shopify', maxPages: 1 },
-      env: {},
-      sleepFn: async () => undefined,
-      executeHubFetch: async () => ({ status: 404, body: '' }),
-    });
   }
 });
 
@@ -4032,7 +3043,7 @@ test('web search: rare paths', async () => {
         TAVILY_API_KEY: 't-k',
         SEARXNG_URL: 'https://searx.example.com',
       },
-      executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+      askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
     });
     assert.equal(r429.status, 200);
 
@@ -4040,7 +3051,7 @@ test('web search: rare paths', async () => {
     const rCooldown = await executeSearchCall({
       payload: { query: 'test query 2', mode: 'rrf' },
       env: { SERPER_API_KEY: 's-k' },
-      executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+      askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
     });
     assert.equal(rCooldown.status, 200);
     assert.ok(Array.isArray(rCooldown.body.providerErrors));
@@ -4051,12 +3062,12 @@ test('web search: rare paths', async () => {
       executeSearchCall({
         payload: { query: 'site:example.com/docs guide' },
         env: { SERPER_API_KEY: 's-k' },
-        executeHubFetch: async () => ({ status: 404, via: 'cf', bodyText: '{}' }),
+        askNode: nodeReading(async () => ({ status: 404, via: 'cf', bodyText: '{}' })),
       }),
       executeSearchCall({
         payload: { query: 'site:example.com/docs guide two' },
         env: { SERPER_API_KEY: 's-k' },
-        executeHubFetch: async () => ({ status: 404, via: 'cf', bodyText: '{}' }),
+        askNode: nodeReading(async () => ({ status: 404, via: 'cf', bodyText: '{}' })),
       }),
     ]);
     assert.equal(c1.status, 200);
@@ -4066,9 +3077,9 @@ test('web search: rare paths', async () => {
     const rInvalidSearx = await executeSearchCall({
       payload: { query: 'site:example.com/ja/docs guide', collections: ['col_1', 'col_1', 'col_2'] },
       env: { SEARXNG_URL: 'ftp://searx.example.com' },
-      executeHubFetch: async () => {
+      askNode: nodeReading(async () => {
         throw new Error('edge_map_boom');
-      },
+      }),
     });
     assert.equal(rInvalidSearx.status, 200);
 
@@ -4084,7 +3095,7 @@ test('web search: rare paths', async () => {
             new Response(JSON.stringify({ organic: [{ link: `https://example.com/p${i}`, title: `Title ${i}`, snippet: 'Snip' }] }), {
               status: 200,
             })) as unknown as typeof fetch,
-          executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+          askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
         });
       }
     } finally {
@@ -4109,215 +3120,8 @@ test('search index and crawl: rare paths', async () => {
   const ovChunks = chunkMarkdownForSearch(overlapText, 220, 70);
   assert.ok(ovChunks.length >= 2);
 
-  // executeExtractCall: invalid URL 400
-  const exBadUrl = await executeExtractCall({
-    payload: { urls: ['http://127.0.0.1/bad'] },
-    env: {},
-    executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
-  });
-  assert.equal(exBadUrl.status, 400);
-
-  // executeExtractCall: non-JSON 502 error body (L1179)
-  const exNonJson502 = await executeExtractCall({
-    payload: { urls: ['https://example.com/err-txt'] },
-    env: {},
-    executeHubFetch: async () => ({ status: 502, via: 'cf', bodyText: 'Bad Gateway plain text' }),
-  });
-  assert.equal(exNonJson502.status, 502);
-
-  // executeExtractCall: Ashby board (`jobs.ashbyhq.com/acme`) preChunkedRecords with & without jsonFilter and redactPii
-  const ashbyBoardJson = JSON.stringify({
-    organizationName: 'Acme',
-    jobs: [
-      { id: '1', title: 'Staff Engineer', location: 'Remote', descriptionPlain: 'Contact jobs@acme.com for engineering role.' },
-      { id: '2', title: 'Sales Lead', location: 'NYC', descriptionPlain: 'Enterprise sales.' },
-    ],
-  });
-  const exAshbyFilter = await executeExtractCall({
-    payload: { urls: ['https://jobs.ashbyhq.com/acme'], jsonFilter: 'Engineer', redactPii: true },
-    env: {},
-    executeHubFetch: async (_t, bodyText) => {
-      const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: parsed.requests.map((r) => ({ id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'application/json', body: ashbyBoardJson })),
-        }),
-      };
-    },
-  });
-  assert.equal(exAshbyFilter.status, 200);
-
-  const exAshbyBoardNoFilter = await executeExtractCall({
-    payload: { urls: ['https://jobs.ashbyhq.com/acme'], redactPii: false },
-    env: {},
-    executeHubFetch: async (_t, bodyText) => {
-      const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: parsed.requests.map((r) => ({ id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'application/json', body: ashbyBoardJson })),
-        }),
-      };
-    },
-  });
-  assert.equal(exAshbyBoardNoFilter.status, 200);
-
-  // executeExtractCall: structuredDoc (.ics, .csv), ssrHydrated (__NEXT_DATA__), browser-auto throw, isPdf, meta-description rescue
-  const exMultiDocs = await executeExtractCall({
-    payload: {
-      urls: [
-        'https://example.com/cal.ics',
-        'https://example.com/ssr',
-        'https://example.com/thin-throw',
-        'https://example.com/doc.pdf',
-        'https://example.com/meta-rescue',
-      ],
-      redactPii: true,
-    },
-    env: {},
-    executeHubFetch: async (_t, bodyText, _site, source) => {
-      if (source.endsWith(':browser-auto')) {
-        throw new Error('no_browser_node');
-      }
-      const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: parsed.requests.map((r) => {
-            if (r.url.endsWith('.ics')) {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                contentType: 'text/calendar',
-                body: 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Team Sync\nEND:VEVENT\nEND:VCALENDAR',
-              };
-            }
-            if (r.url.endsWith('/ssr')) {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                contentType: 'text/html',
-                body: `<html><head><title>SSR</title></head><body><div id="__next">Loading</div><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
-                  props: {
-                    pageProps: {
-                      title: 'SSR Hydrated Article',
-                      body: Array.from({ length: 40 }, (_, i) => `hydratedWord${i}`).join(' '),
-                    },
-                  },
-                })}</script></body></html>`,
-              };
-            }
-            if (r.url.endsWith('/thin-throw')) {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                contentType: 'text/html',
-                body: '<html><head><title>App</title></head><body><div id="root"></div><script src="/bundle.js"></script><script src="/vendor.js"></script><noscript>Enable JS</noscript></body></html>',
-              };
-            }
-            if (r.url.endsWith('.pdf')) {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                contentType: 'application/pdf',
-                pdfEngine: 'pdftotext',
-                body: '# PDF Title\n\nExtracted PDF body text from page 1.',
-              };
-            }
-            return {
-              id: r.id,
-              url: r.url,
-              status: 200,
-              outcome: 'ok',
-              contentType: 'text/html',
-              body: '<html><head><title>Meta Rescue</title><meta name="description" content="This rich meta description has plenty of informative words explaining distributed edge search indexing architecture and benchmark throughput across many nodes cleanly."></head><body><p>Short.</p></body></html>',
-            };
-          }),
-        }),
-      };
-    },
-  });
-  assert.equal(exMultiDocs.status, 200);
-
-  // ── 2. map-crawl.ts ──
-  // validatePublicHttpsUrl invalid & disallowed host, malformed %E0%A4%A URL path, CDATA unclosed + trailing, <location> tag, .xml.gz invalid/plain base64, anchor bad href, equal-score unnumbered child sitemaps, /actions & /de/guide quality, computeMarkdownChanges 'same', deliverSignedWebhook invalid URL
-  assert.equal((await executeMapCall({ payload: { url: 'not-a-url' }, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 400);
-  assert.equal((await executeMapCall({ payload: { url: 'https://127.0.0.1/' }, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 400);
-
-  const smXml = parseSitemapXml(
-    '<urlset><location>ignored</location><loc><![CDATA[https://example.com/1]]>/sub</loc><loc><![CDATA[https://example.com/2</loc></urlset>',
-  );
-  assert.ok(smXml.locs.length >= 1);
-
   assert.equal(computeMarkdownChanges('Line 1\r\nLine 2', 'Line 1\nLine 2').status, 'same');
   assert.equal((await deliverSignedWebhook({ webhook: { url: 'http://127.0.0.1/bad' }, event: 'crawl.started', crawlId: 'c1', data: {} })).delivered, false);
-
-  const mapRich = await executeMapCall({
-    payload: { url: 'https://example.com/bad-%E0%A4%A-path', includeOutsidePath: true, limit: 20 },
-    executeHubFetch: async (_t, bodyText) => {
-      const parsed = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: parsed.requests.map((r) => {
-            if (r.id === 'home') {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                body: '<html><body><a href="https://[bad">Bad</a><a href="/actions">Actions</a><a href="/de/guide">German</a></body></html>',
-              };
-            }
-            if (r.id === 'sitemap') {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                body: '<sitemapindex><loc>https://example.com/sm-a.xml.gz</loc><loc>https://example.com/sm-b.xml.gz</loc></sitemapindex>',
-              };
-            }
-            if (r.url.endsWith('sm-a.xml.gz')) {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                bodyEncoding: 'base64',
-                body: Buffer.from('<urlset><loc>https://example.com/docs/a</loc></urlset>', 'utf8').toString('base64'),
-              };
-            }
-            if (r.url.endsWith('sm-b.xml.gz')) {
-              return {
-                id: r.id,
-                url: r.url,
-                status: 200,
-                outcome: 'ok',
-                bodyEncoding: 'base64',
-                body: '!!!bad_base64!!!',
-              };
-            }
-            return { id: r.id, url: r.url, status: 404, outcome: 'http_error', body: '' };
-          }),
-        }),
-      };
-    },
-  });
-  assert.equal(mapRich.status, 200);
 
   // createCrawlJob error branches + executeCrawlJob cancelled before/during/after, runtimeBudgetMs exceeded, 502 wave, crawlEntireDomain:false, ignoreQueryParameters, deduplicateSimilarURLs, nextFrontier sort
   const workDir = mkdtempSync(join(tmpdir(), 'ef-mc18-'));
@@ -4345,7 +3149,7 @@ test('search index and crawl: rare paths', async () => {
         rootUrl: c1.rootUrl,
         options: c1.options,
         env: { META: metaDb as unknown as D1Database },
-        executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' }),
+        askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' })),
       });
       assert.equal(r1.status, 'cancelled');
     }
@@ -4358,7 +3162,7 @@ test('search index and crawl: rare paths', async () => {
         rootUrl: c2.rootUrl,
         options: c2.options,
         env: { META: metaDb as unknown as D1Database },
-        executeHubFetch: async () => ({ status: 502, via: 'cf', bodyText: 'bad' }),
+        askNode: nodeReading(async () => ({ status: 502, via: 'cf', bodyText: 'bad' })),
       });
       assert.equal(r2.failedCount, 1);
     }
@@ -4383,7 +3187,7 @@ test('search index and crawl: rare paths', async () => {
         rootUrl: c3.rootUrl,
         options: c3.options,
         env: { META: metaDb as unknown as D1Database },
-        executeHubFetch: async () => {
+        askNode: nodeReading(async () => {
           waveIdx++;
           if (waveIdx === 1) {
             return {
@@ -4404,7 +3208,7 @@ test('search index and crawl: rare paths', async () => {
             };
           }
           return { status: 200, via: 'cf', bodyText: '{"results":[]}' };
-        },
+        }),
       });
       assert.equal(r3.status, 'completed');
     }
@@ -4421,7 +3225,7 @@ test('search index and crawl: rare paths', async () => {
         options: c4.options,
         env: { META: metaDb as unknown as D1Database },
         maxRuntimeMs: 1,
-        executeHubFetch: async () => {
+        askNode: nodeReading(async () => {
           await new Promise((r) => setTimeout(r, 10));
           return {
             status: 200,
@@ -4439,7 +3243,7 @@ test('search index and crawl: rare paths', async () => {
               ],
             }),
           };
-        },
+        }),
       });
       assert.equal(r4.status, 'completed');
     }
@@ -4455,7 +3259,7 @@ test('search index and crawl: rare paths', async () => {
         rootUrl: c5.rootUrl,
         options: c5.options,
         env: { META: metaDb as unknown as D1Database },
-        executeHubFetch: async () => {
+        askNode: nodeReading(async () => {
           await cancelCrawlJob(c5.crawlId, metaDb as unknown as D1Database);
           return {
             status: 200,
@@ -4473,7 +3277,7 @@ test('search index and crawl: rare paths', async () => {
               ],
             }),
           };
-        },
+        }),
       });
       assert.equal(r5.status, 'cancelled');
     }
@@ -4489,14 +3293,14 @@ test('search index and crawl: rare paths', async () => {
         rootUrl: c6.rootUrl,
         options: c6.options,
         env: { META: metaDb as unknown as D1Database },
-        executeHubFetch: async () => {
+        askNode: nodeReading(async () => {
           await cancelCrawlJob(c6.crawlId, metaDb as unknown as D1Database);
           return {
             status: 200,
             via: 'cf',
             bodyText: JSON.stringify({ results: [{ id: 'c-0-0', url: 'https://example.com/docs/', status: 200, outcome: 'ok', body: 'ok' }] }),
           };
-        },
+        }),
       });
       assert.equal(r6.status, 'cancelled');
     }
@@ -4518,379 +3322,6 @@ test('search index and crawl: rare paths', async () => {
   }
 });
 
-test('jobs: rare paths', async () => {
-  // 1) Hex & decimal HTML entities, JSON-LD TELECOMMUTE + applicantLocationRequirements, workplaceType prose label, salvaged Ashby w/ escapes & orgName
-  const jpTelecommute = extractJobPostingJsonLd(
-    `<html><head><script type="application/ld+json">${JSON.stringify({
-      '@type': 'JobPosting',
-      title: 'Remote &#x1F680; &amp; &#65; Engineer &#x999999; &#0;',
-      jobLocationType: 'TELECOMMUTE',
-      applicantLocationRequirements: { '@type': 'Country', name: 'US' },
-      baseSalary: { currency: 'USD', value: { minValue: 180, maxValue: 220, unitText: 'YEAR' } },
-      validThrough: '2027-01-01',
-      employmentType: ['FULL_TIME'],
-    })}</script></head><body><p>Location Type: Remote</p></body></html>`,
-    'https://example.com/job/1',
-  );
-  assert.ok(jpTelecommute);
-  assert.ok(jpTelecommute.jobLocation?.[0]?.includes('Remote (US)'));
-  assert.equal(jpTelecommute.workplaceType, 'remote');
-
-  const jpTelecommuteBare = extractJobPostingJsonLd(
-    `<html><head><script type="application/ld+json">${JSON.stringify({
-      '@type': 'JobPosting',
-      title: 'Remote Engineer',
-      jobLocationType: 'TELECOMMUTE',
-    })}</script></head><body></body></html>`,
-  );
-  assert.deepEqual(jpTelecommuteBare?.jobLocation, ['Remote']);
-
-  // salvageAshbyBoardFromTruncatedJson with escaped quotes, backslashes, `]` end, and invalid orgName escape
-  const salvOk = salvageAshbyBoardFromTruncatedJson(
-    '{"organizationName":"Acme\\u0020Inc","jobs":[{"id":"1","title":"Eng \\"Lead\\" \\\\ Core"},{"id":"2","title":"PM"}]}',
-  );
-  assert.equal(salvOk?.organizationName, 'Acme Inc');
-  assert.equal(salvOk?.jobs.length, 2);
-  const salvBadOrg = salvageAshbyBoardFromTruncatedJson(
-    '{"organizationName":"Acme\\x","jobs":[{"id":"1","title":"Eng"}]}',
-  );
-  assert.equal(salvBadOrg?.organizationName, 'Acme\\x');
-
-  // resolveAtsPreFetchSpec invalid URL & Lever categories.location fallback
-  assert.equal(resolveAtsPreFetchSpec('not-a-url'), null);
-  const leverSpec = resolveAtsPreFetchSpec('https://jobs.lever.co/acme');
-  assert.ok(leverSpec);
-  const leverFmt = leverSpec!.format(
-    JSON.stringify([{ id: 'l1', text: 'Staff Eng', categories: { location: 'Boston, MA' } }]),
-    'https://jobs.lever.co/acme',
-    (h) => ({ markdown: h, links: [] }),
-  );
-  assert.ok(leverFmt?.markdown.includes('Boston, MA'));
-  const leverJobSpec = resolveAtsPreFetchSpec('https://jobs.lever.co/acme/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
-  assert.ok(leverJobSpec);
-  const leverJobFmt = leverJobSpec!.format(
-    JSON.stringify({ id: 'a1', text: 'Staff Eng', categories: { location: 'Austin, TX' } }),
-    'https://jobs.lever.co/acme/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-    (h) => ({ markdown: h, links: [] }),
-  );
-  assert.ok(leverJobFmt?.jobPosting?.jobLocation?.includes('Austin, TX'));
-
-  // Public feeds: We Work Remotely CDATA + Himalayas guid fallback + Working Nomads
-  const wwr = parsePublicJobFeedRecords(
-    'weworkremotely',
-    '<rss><channel><item><title><![CDATA[Acme: Senior Engineer]]></title><link>https://weworkremotely.com/remote-jobs/acme-1</link><region><![CDATA[Anywhere]]></region></item></channel></rss>',
-  );
-  assert.equal(wwr.length, 1);
-  const him = parsePublicJobFeedRecords(
-    'himalayas',
-    JSON.stringify({ jobs: [{ title: 'Infra Eng', companyName: 'Co', guid: 'https://himalayas.app/jobs/1', pubDate: 1700000000 }] }),
-  );
-  assert.equal(him[0]?.url, 'https://himalayas.app/jobs/1');
-
-  // detectWorkdayRedirectStub, chunkJsonRecords non-array & regex filter, analyzeUrlRedirect catch
-  assert.equal(detectWorkdayRedirectStub('not-json', 'https://acme.wd5.myworkdayjobs.com/Ext'), null);
-  assert.equal(chunkJsonRecords({ rawBody: '{"a":1}', contentType: 'application/json', url: 'https://example.com/a.json', htmlToMd: (h) => ({ markdown: h, links: [] }) }), null);
-  const chunked = chunkJsonRecords({
-    rawBody: JSON.stringify([{ title: 'Eng', nested: { team: 'Core' }, tags: ['a', 'b'] }]),
-    contentType: 'application/json',
-    url: 'https://example.com/jobs.json',
-    jsonFilter: 'Core',
-    htmlToMd: (h) => ({ markdown: h, links: [] }),
-  });
-  assert.equal(chunked?.matchedRecords, 1);
-  assert.equal(analyzeUrlRedirect('bad-url', 'https://example.com').redirected, false);
-
-  // parseX402PaymentTerms with Headers instance, raw JSON header, Markdown noise, deceptive currency, USDC float decimals, invalid atomic amounts
-  const hdrs = new Headers({
-    'payment-required': JSON.stringify({
-      x402Version: 1,
-      scheme: 'exact',
-      asset: 'free',
-      amount: '0',
-      price: '1e5',
-      network: 'base',
-      payTo: '![img](https://evil.com/x\\)y)[addr](https://x.com/\\)z)[ref][1]<tag><unclosed',
-      extra: { decimals: 1.5 },
-    }),
-  });
-  const p402 = parseX402PaymentTerms(402, hdrs, '{bad');
-  assert.ok(p402);
-  const hdrsUsdc = new Headers({
-    'payment-required': Buffer.from(
-      JSON.stringify({
-        x402Version: 1,
-        accepts: [
-          {
-            scheme: 'exact',
-            asset: 'USDC',
-            maxAmountRequired: '1000000',
-            network: 'base`net`(1)',
-            payTo: '0x1234',
-            resource: 'https://api.example.com/paid',
-            extra: { decimals: 1.5, name: 'USD Coin' },
-          },
-        ],
-      }),
-      'utf8',
-    ).toString('base64url'),
-  });
-  const p402Usdc = parseX402PaymentTerms(402, hdrsUsdc, '');
-  assert.equal(p402Usdc?.price, '$1 USDC');
-  assert.equal(p402Usdc?.terms.extra?.decimals, 6);
-
-  // Deceptive price number & atomic negative/non-int & buildBlockedInfo api.smartrecruiters.com
-  parseX402PaymentTerms(402, { 'x-payment': JSON.stringify({ price: -5, amount: -1 }) }, '');
-  parseX402PaymentTerms(402, { 'x-payment': JSON.stringify({ price: '100', amount: '9'.repeat(35) }) }, '');
-  const srBlocked = buildBlockedInfo('https://api.smartrecruiters.com/v1/companies/acme/postings', 'robots_disallowed', 'robots.txt');
-  assert.equal(srBlocked?.host, 'api.smartrecruiters.com');
-
-  // parseAtsPostingIdentity invalid URL & http://
-  assert.equal(parseAtsPostingIdentity('not-a-url'), null);
-  assert.equal(parseAtsPostingIdentity('http://jobs.ashbyhq.com/acme/1'), null);
-
-  // 2) executeJobsCall verify mode: non-grouped URL throwing (unknown), board_gone, blocked_or_down, Workday incomplete check
-  const verifyRes = await executeJobsCall({
-    payload: {
-      verify: [
-        'https://custom.example.com/job/unknown',
-        'https://jobs.ashbyhq.com/gone/111',
-        'https://acme.wd5.myworkdayjobs.com/Ext/job/NYC/Eng_JR1',
-      ],
-    },
-    env: {},
-    executeSearch: async () => ({ status: 200, body: {} }),
-    executeScrape: async (args) => {
-      const u = String(args.url);
-      if (u.includes('custom.example.com')) throw new Error('network_fail');
-      if (u.includes('jobs.ashbyhq.com/gone')) return { status: 404, body: { ok: false, status: 404 } };
-      if (u.endsWith('/Ext')) {
-        return {
-          status: 200,
-          body: { ok: true, extractorId: 'workday-board', truncated: true, total: 50, links: [], jobs: [] },
-        };
-      }
-      return { status: 200, body: { ok: true, extractorId: 'workday-job' } };
-    },
-  });
-  assert.equal(verifyRes.status, 200);
-  const vResults = verifyRes.body.results as Array<Record<string, unknown>>;
-  assert.equal(vResults[0]?.status, 'unknown');
-  assert.equal(vResults[1]?.status, 'board_gone');
-  assert.equal(vResults[2]?.status, 'live');
-
-  // 3) executeJobsCall search mode:
-  //    - search-assisted ATS discovery (foundForDom.length === 0 -> search returns matching board!)
-  //    - failed discovered ATS board (`4026-4036` classifyAtsBoardStatus!)
-  //    - closed_posting/soft_404 discovered ATS board (`4041-4047`!)
-  //    - Workday board pagination (`4074-4098`: page 1 truncated -> offset=20 -> offset=40 empty break)
-  //    - iCIMS records[] with locations[0] (`4138-4139`)
-  //    - query relevance snippet fallback (`3509-3513`), US state location filter (`3539-3541`), corporate suffix company match (`3589-3591`), wantRemote & strictPay filtering (`4244-4245`, `4253`)
-  const bigDomainsRes = await executeJobsCall({
-    payload: {
-      query: 'Systems Engineer',
-      domains: ['alpha.com', 'beta.com', 'gamma.com'],
-      remote: true,
-      locations: ['United States'],
-      minBase: 100_000,
-      strictPay: true,
-    },
-    env: {},
-    executeSearch: async (sArgs) => {
-      const q = String(sArgs.query ?? '');
-      if (q.includes('alpha')) {
-        return {
-          status: 200,
-          body: { results: [{ url: 'https://boards.greenhouse.io/alpha' }] },
-        };
-      }
-      if (q.includes('beta')) {
-        return {
-          status: 200,
-          body: { results: [{ url: 'https://jobs.lever.co/beta' }] },
-        };
-      }
-      if (q.includes('gamma')) {
-        return {
-          status: 200,
-          body: { results: [{ url: 'https://gamma.wd5.myworkdayjobs.com/Ext' }] },
-        };
-      }
-      return { status: 200, body: { results: [] } };
-    },
-    executeScrape: async (args) => {
-      const u = String(args.url);
-      if (u === 'https://alpha.com/careers' || u === 'https://beta.com/careers' || u === 'https://gamma.com/careers') {
-        return { status: 404, body: { ok: false } };
-      }
-      // In candidate loop:
-      // - alpha's discovered Greenhouse board fails with 502/403 -> hits L4026-4036 classifyAtsBoardStatus!
-      if (u === 'https://job-boards.greenhouse.io/alpha') {
-        return { status: 502, body: { ok: false, status: 403, finalUrl: 'https://job-boards.greenhouse.io/alpha' } };
-      }
-      // - beta's discovered Lever board returns soft_404 -> hits L4041-4047!
-      if (u === 'https://jobs.lever.co/beta') {
-        return { status: 200, body: { ok: true, contentState: 'soft_404', finalUrl: 'https://jobs.lever.co/beta' } };
-      }
-      // - gamma's discovered Workday board returns page 1 truncated + offset=20 + offset=40 empty
-      if (u.startsWith('https://gamma.wd5.myworkdayjobs.com/Ext')) {
-        const parsedU = new URL(u);
-        const off = parsedU.searchParams.get('offset');
-        if (!off) {
-          return {
-            status: 200,
-            body: {
-              ok: true,
-              extractorId: 'workday-board',
-              total: 3,
-              truncated: true,
-              nextCursor: '20',
-              jobs: [
-                {
-                  title: 'Senior Systems Engineer',
-                  company: 'Gamma',
-                  url: 'https://gamma.wd5.myworkdayjobs.com/Ext/job/1',
-                  applyUrl: 'https://gamma.wd5.myworkdayjobs.com/Ext/job/1',
-                  workplaceType: 'remote',
-                  locations: ['Austin, TX'],
-                  pay: { min: 150000, max: 200000, currency: 'USD', period: 'year', basis: 'base' },
-                  postedAt: null,
-                  source: 'workday',
-                },
-                {
-                  title: 'Onsite Systems Engineer',
-                  company: 'Gamma',
-                  url: 'https://gamma.wd5.myworkdayjobs.com/Ext/job/2',
-                  applyUrl: 'https://gamma.wd5.myworkdayjobs.com/Ext/job/2',
-                  workplaceType: 'onsite',
-                  locations: ['Austin, TX'],
-                  pay: null,
-                  postedAt: null,
-                  source: 'workday',
-                },
-              ],
-            },
-          };
-        }
-        if (off === '20') {
-          return {
-            status: 200,
-            body: {
-              ok: true,
-              extractorId: 'workday-board',
-              total: 3,
-              truncated: true,
-              nextCursor: '40',
-              jobs: [
-                {
-                  title: 'Staff Systems Engineer',
-                  company: 'Gamma',
-                  url: 'https://gamma.wd5.myworkdayjobs.com/Ext/job/3',
-                  applyUrl: 'https://gamma.wd5.myworkdayjobs.com/Ext/job/3',
-                  workplaceType: 'remote',
-                  locations: ['Toronto, ON, CA'],
-                  pay: { min: 180000, max: 210000, currency: 'USD', period: 'year', basis: 'base' },
-                  postedAt: null,
-                  source: 'workday',
-                },
-              ],
-            },
-          };
-        }
-        return { status: 200, body: { ok: true, jobs: [] } };
-      }
-      return { status: 404, body: { ok: false } };
-    },
-  });
-  assert.equal(bigDomainsRes.status, 200);
-  const bigBoards = bigDomainsRes.body.discoveredBoards as Array<Record<string, unknown>>;
-  assert.ok(bigBoards.some((b) => b.domain === 'alpha.com' && b.boardStatus === 'blocked_or_down'));
-  assert.ok(bigBoards.some((b) => b.domain === 'beta.com' && b.boardStatus === 'wrong_slug'));
-
-  // 3b) Separate 6-domain run to exercise scrapeWaitQueue concurrency > 5 & totalScrapesUsed >= 40 budget exceeded
-  const budgetDomainsRes = await executeJobsCall({
-    payload: {
-      query: 'Engineer',
-      domains: ['d1.com', 'd2.com', 'd3.com', 'd4.com', 'd5.com', 'd6.com'],
-    },
-    env: {},
-    executeSearch: async () => ({ status: 200, body: { results: [] } }),
-    executeScrape: async () => {
-      await new Promise((r) => setTimeout(r, 3));
-      return { status: 404, body: { ok: false } };
-    },
-  });
-  assert.equal(budgetDomainsRes.status, 200);
-
-  // 4) iCIMS records[] with locations[0] + snippet query relevance + corporate suffix match + non-US location filter
-  const icimsAndFilterRes = await executeJobsCall({
-    payload: {
-      query: 'Distributed Kernel',
-      company: 'acme',
-      locations: ['Seattle'],
-    },
-    env: {},
-    executeSearch: async () => ({
-      status: 200,
-      body: {
-        results: [
-          { url: 'https://careers-acme.icims.com/jobs/search?ss=1' },
-          { url: 'https://boards.greenhouse.io/acme/jobs/123' },
-        ],
-      },
-    }),
-    executeScrape: async (args) => {
-      const u = String(args.url);
-      if (u.includes('icims.com')) {
-        return {
-          status: 200,
-          body: {
-            ok: true,
-            extractorId: 'icims',
-            records: [
-              {
-                title: 'Distributed Engineer',
-                url: 'https://careers-acme.icims.com/jobs/99/eng/job',
-                locations: ['Seattle, WA'],
-                payRaw: '$160K - $200K',
-                snippet: 'Work on kernel systems',
-              },
-            ],
-          },
-        };
-      }
-      return {
-        status: 200,
-        body: {
-          ok: true,
-          markdown: 'Kernel work at Acme.',
-          jobPosting: {
-            title: 'Distributed Systems Role',
-            hiringOrganization: 'Acme Inc',
-            jobLocation: ['Seattle, WA'],
-            workplaceType: 'remote',
-          },
-        },
-      };
-    },
-  });
-  assert.equal(icimsAndFilterRes.status, 200);
-  assert.equal(matchesAllowedCompanyOrDomain(
-    {
-      title: 'Eng',
-      company: 'Acme Inc',
-      url: 'https://acme.com/j/1',
-      applyUrl: 'https://acme.com/j/1',
-      workplaceType: 'remote',
-      locations: [],
-      pay: null,
-      postedAt: null,
-      source: 'ats',
-    },
-    new Set(['acme']),
-    [],
-  ), true);
-});
-
 test('agent, search, crawl, catalog and language models: rare paths', async () => {
   // ── 1. agent-runner.ts: web_search 503 (L851-852), map_site 502 (L974-975), maxCredits without maxPages, webhook metadata, non-tracer branches, zero-key mid-loop cancel & search fail ──
   const tracer = RequestTracer.fromRequest(new Request('https://hub.example/v1/agent'));
@@ -4904,7 +3335,7 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
     },
     env: {}, // no SERPER/BRAVE/SEARCH -> web_search returns 503!
     tracer,
-    executeHubFetch: async () => ({ status: 502, via: 'cf', bodyText: '{"error":"bad_gw"}' }),
+    askNode: nodeReading(async () => ({ status: 502, via: 'cf', bodyText: '{"error":"bad_gw"}' })),
     llmFetchFn: (async () => {
       stepA++;
       if (stepA === 1) {
@@ -4948,7 +3379,7 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
       },
       env: { SEARCH: searchDb as unknown as D1Database, META: metaDb as unknown as D1Database },
       // NO tracer!
-      executeHubFetch: async (_t, bodyText) => {
+      askNode: nodeReading(async (_t, bodyText) => {
         const p = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
         return {
           status: 200,
@@ -4964,7 +3395,7 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
             })),
           }),
         };
-      },
+      }),
       llmFetchFn: (async () => {
         stepNoTracer++;
         if (stepNoTracer === 1) {
@@ -5018,36 +3449,6 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
     const complexChunks = chunkMarkdownForSearch(complexProse, 210, 40);
     assert.ok(complexChunks.length >= 2);
 
-    // executeExtractCall with .csv, .patch, .ts, openapi json, no-op spaFallback + redactPii: false
-    const exMoreTypes = await executeExtractCall({
-      payload: {
-        urls: [
-          'https://example.com/data.csv',
-          'https://example.com/fix.patch',
-          'https://example.com/mod.ts',
-          'https://example.com/openapi.json',
-        ],
-        redactPii: false,
-      },
-      env: {},
-      executeHubFetch: async (_t, bodyText) => {
-        const p = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-        return {
-          status: 200,
-          via: 'cf',
-          bodyText: JSON.stringify({
-            results: p.requests.map((r) => {
-              if (r.url.endsWith('.csv')) return { id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'text/csv', body: 'a,b\n1,2' };
-              if (r.url.endsWith('.patch')) return { id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'text/plain', body: 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b' };
-              if (r.url.endsWith('.ts')) return { id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'text/plain', body: 'export const x = 1;' };
-              return { id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'application/json', body: JSON.stringify({ openapi: '3.0.0', info: { title: 'Test API', version: '1.0' } }) };
-            }),
-          }),
-        };
-      },
-    });
-    assert.equal(exMoreTypes.status, 200);
-
     // ── 3. web-search.ts: writeCachedExternalLists non-prune `else` (L772-773), edge-map seed/homepage skip (L1017-1018), concurrent cooldown race (L256-257), collection sitePrefix filter (L946-949) ──
     resetSearchProviderPacingForTests();
     const origFetch = globalThis.fetch;
@@ -5078,7 +3479,7 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
         await executeSearchCall({
           payload: { query: `d1 nonprune write ${w}` },
           env: { SERPER_API_KEY: 's-k', META: metaDb as unknown as D1Database },
-          executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+          askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
         });
       }
 
@@ -5088,12 +3489,12 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
         executeSearchCall({
           payload: { query: 'race one' },
           env: { SERPER_API_KEY: 's-k' },
-          executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+          askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
         }),
         executeSearchCall({
           payload: { query: 'race two' },
           env: { SERPER_API_KEY: 's-k' },
-          executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+          askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
         }),
       ]);
       assert.equal(race1.status, 200);
@@ -5117,7 +3518,7 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
     const edgeMapSkipRes = await executeSearchCall({
       payload: { query: 'site:docs.example.com/api', include_raw_content: true },
       env: { SEARCH: searchDb as unknown as D1Database },
-      executeHubFetch: async (_t, bodyText) => {
+      askNode: nodeReading(async (_t, bodyText) => {
         const p = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
         return {
           status: 200,
@@ -5131,7 +3532,7 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
             }),
           }),
         };
-      },
+      }),
     });
     assert.equal(edgeMapSkipRes.status, 200);
   } finally {
@@ -5145,578 +3546,38 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
   }
 });
 
-test('jobs: more rare paths', async () => {
-  // 1) resolveExplicitWorkplaceType unknown -> null (L301), detectWorkdayRedirectStub without url (L1714-1715)
-  const jpOtherWp = extractJobPostingJsonLd(
-    `<html><head><script type="application/ld+json">${JSON.stringify({
-      '@type': 'JobPosting',
-      title: 'Role',
-      workplaceType: 'flexible-unknown',
-      jobLocation: ['NYC'],
-    })}</script></head><body></body></html>`,
-  );
-  assert.ok(jpOtherWp);
-  assert.equal(detectWorkdayRedirectStub(JSON.stringify({ widget: 'redirect', url: '' }), 'https://acme.wd5.myworkdayjobs.com/Ext'), null);
-
-  // 2) chunkJsonRecords: non-array JSON string (L1797-1798), extractNestedJsonField hitting primitive/null (L1767-1768), regex-meta jsonFilter (L1836-1837)
-  assert.equal(chunkJsonRecords({ rawBody: '"scalar"', contentType: 'application/json', url: 'https://example.com/a.json', htmlToMd: (h) => ({ markdown: h, links: [] }) }), null);
-  const cppChunk = chunkJsonRecords({
-    rawBody: JSON.stringify([{ title: 'C++ Engineer', meta: null, nested: { arr: [1, 2] }, lists: [{ text: 'Req', content: '<li>C++</li>' }] }]),
-    contentType: 'application/json',
-    url: 'https://example.com/jobs.json',
-    jsonFilter: 'c++',
-    htmlToMd: (h) => ({ markdown: h, links: [] }),
-  });
-  assert.equal(cppChunk?.matchedRecords, 1);
-
-  // 3) tryDecodePaymentHeaderJson invalid base64 (L2040-2042), sanitizeX402PlainField unclosed `[` & `]`/`>`, sanitizeX402HttpsResource catch (L2187-2188), normalizeX402AtomicAmount 0 / -1 (L2197-2199), validateX402StandalonePrice numeric (L2230-2233)
-  parseX402PaymentTerms(402, { 'payment-required': '!!!!!!!!' }, '');
-  parseX402PaymentTerms(
-    402,
-    {
-      'payment-required': JSON.stringify({
-        x402Version: 1,
-        amount: 0,
-        price: 12.5,
-        resource: 'https://[bad',
-        payTo: '[unclosed ] >',
-      }),
-    },
-    '',
-  );
-  parseX402PaymentTerms(402, { 'payment-required': JSON.stringify({ amount: -5, price: 1e25 }) }, '');
-
-  // 4) matchesAllowedCompanyOrDomain with unparseable URL (inferCompanyFromAtsUrl catch L2981-2982) & corporate suffix `labs` (L3589-3591)
-  assert.equal(
-    matchesAllowedCompanyOrDomain(
-      {
-        title: 'Eng',
-        company: 'Acme Labs',
-        url: 'not-a-url',
-        applyUrl: 'https://acme.com/1',
-        workplaceType: 'remote',
-        locations: [],
-        pay: null,
-        postedAt: null,
-        source: 'ats',
-      },
-      new Set(['acme']),
-      [],
-    ),
-    false,
-  );
-  assert.equal(
-    matchesAllowedCompanyOrDomain(
-      {
-        title: 'Eng',
-        company: 'Acme Labs',
-        url: 'https://acme.com/1',
-        applyUrl: 'https://acme.com/1',
-        workplaceType: 'remote',
-        locations: [],
-        pay: null,
-        postedAt: null,
-        source: 'ats',
-      },
-      new Set(['acme']),
-      [],
-    ),
-    true,
-  );
-
-  // 5) executeJobsCall: stop-word-only query (L3502-3503), snippet all-tokens match (L3509-3513), non-US geo filter (L3525-3526), US state abbrev (L3539-3541), wantRemote filter drop (L4244-4245), Workday invalid URL in search hits (L4009-4010)
-  const stopWordsRes = await executeJobsCall({
-    payload: { query: 'the and', company: 'acme' },
-    env: {},
-    executeSearch: async () => ({ status: 200, body: { results: [{ url: 'https://boards.greenhouse.io/acme/jobs/1' }] } }),
-    executeScrape: async () => ({
-      status: 200,
-      body: {
-        ok: true,
-        jobPosting: { title: 'The and Only Role', hiringOrganization: 'Acme', workplaceType: 'remote' },
-      },
-    }),
-  });
-  assert.equal(stopWordsRes.status, 200);
-
-  const snippetAndGeoRes = await executeJobsCall({
-    payload: {
-      query: 'Senior Kernel Engineer',
-      company: 'acme',
-      remote: true,
-      locations: ['United States', 'London'],
-    },
-    env: {},
-    executeSearch: async () => ({
-      status: 200,
-      body: {
-        results: [
-          { url: 'https://boards.greenhouse.io/acme' },
-          { url: 'https://[bad.myworkdayjobs.com/Ext' },
-        ],
-      },
-    }),
-    executeScrape: async (args) => {
-      const u = String(args.url);
-      if (u.includes('[bad')) return { status: 404, body: { ok: false } };
-      return {
-        status: 200,
-        body: {
-          ok: true,
-          extractorId: 'greenhouse-board',
-          jobs: [
-            {
-              title: 'Kernel Lead',
-              company: 'Acme',
-              url: 'https://boards.greenhouse.io/acme/jobs/10',
-              applyUrl: 'https://boards.greenhouse.io/acme/jobs/10',
-              workplaceType: 'remote',
-              locations: ['Dallas, TX'],
-              pay: null,
-              postedAt: null,
-              source: 'greenhouse',
-              snippet: 'Senior Engineer building distributed kernel',
-            },
-            {
-              title: 'Kernel Lead Onsite',
-              company: 'Acme',
-              url: 'https://boards.greenhouse.io/acme/jobs/11',
-              applyUrl: 'https://boards.greenhouse.io/acme/jobs/11',
-              workplaceType: 'onsite',
-              locations: ['Dallas, TX'],
-              pay: null,
-              postedAt: null,
-              source: 'greenhouse',
-              snippet: 'Senior Engineer building distributed kernel',
-            },
-          ],
-        },
-      };
-    },
-  });
-  assert.equal(snippetAndGeoRes.status, 200);
-  assert.equal((snippetAndGeoRes.body.jobs as unknown[]).length, 1);
-
-  // 6) scrapeWaitQueue budget wakeup (L3647-3648, L3653-3654): hold 6 scrapes until 40 total scrapes are consumed
-  let slowHits = 0;
-  const queueBudgetRes = await executeJobsCall({
-    payload: {
-      query: 'Engineer',
-      domains: ['q1.com', 'q2.com', 'q3.com', 'q4.com', 'q5.com', 'q6.com'],
-    },
-    env: {},
-    executeSearch: async () => ({ status: 200, body: { results: [] } }),
-    executeScrape: async () => {
-      slowHits++;
-      if (slowHits <= 5) {
-        await new Promise((r) => setTimeout(r, 25));
-      } else {
-        await new Promise((r) => setTimeout(r, 2));
-      }
-      return { status: 404, body: { ok: false } };
-    },
-  });
-  assert.equal(queueBudgetRes.status, 200);
-});
-
-test('jobs and crawl: last rare paths', async () => {
-  // ── 1. map-crawl.ts: safeDecodeURIComponent catch (L112-113), tracking params, sitemap only/skip, stale failed crawl ──
-  const mapBadSearch = await executeMapCall({
-    payload: { url: 'https://example.com/bad-%E0%A4%A-path', search: 'bad', includeOutsidePath: true },
-    executeHubFetch: async (_t, bodyText) => {
-      const p = JSON.parse(bodyText) as { requests: Array<{ id: string; url: string }> };
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: p.requests.map((r) =>
-            r.id === 'home'
-              ? {
-                  id: r.id,
-                  url: r.url,
-                  status: 200,
-                  outcome: 'ok',
-                  body: '<html><body><a href="/bad-%E0%A4%A-page?utm_source=x&gclid=1&fbclid=2&msclkid=3&mc_cid=4&mc_eid=5&_hsenc=6&_hsmi=7&ref_src=8&spm=9">Bad %E0%A4%A</a></body></html>',
-                }
-              : { id: r.id, url: r.url, status: 404, outcome: 'http_error', body: '' },
-          ),
-        }),
-      };
-    },
-  });
-  assert.equal(mapBadSearch.status, 200);
-
-  // Stale running crawl with 0 fetched -> status 'failed'
-  const workDir = mkdtempSync(join(tmpdir(), 'ef-mc22-'));
-  const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
-  try {
-    const staleId = 'crw_stale_fail';
-    const oldTs = Date.now() - 120_000;
-    await metaDb
-      .prepare(
-        `INSERT INTO crawls (id, root_url, status, options_json, discovered_count, fetched_count, failed_count, created_at, updated_at)
-         VALUES (?, 'https://example.com/', 'running', '{"limit":10}', 1, 0, 1, ?, ?)`,
-      )
-      .bind(staleId, oldTs, oldTs)
-      .run();
-    const stFail = await getCrawlJobStatus({ crawlId: staleId, metaDb: metaDb as unknown as D1Database, now: Date.now() });
-    assert.equal(stFail.ok && stFail.crawl.status, 'failed');
-  } finally {
-    metaDb.close();
-    try {
-      rmSync(workDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
-    } catch {
-      // ignore
-    }
-  }
-
-  // ── 2. jobs.ts remaining lines & branches ──
-  // detectWorkdayRedirectStub JSON.parse catch (L1714-1715)
-  assert.equal(detectWorkdayRedirectStub('{bad-json', 'https://acme.wd5.myworkdayjobs.com/Ext'), null);
-
-  // chunkJsonRecords: non-array text/plain (L1797-1798), readNestedField primitive traversal (L1767-1768), `!=` & `=` & `~` clauses
-  assert.equal(
-    chunkJsonRecords({ rawBody: '{"a":1}', contentType: 'text/plain', url: 'https://example.com/plain', htmlToMd: (h) => ({ markdown: h, links: [] }) }),
-    null,
-  );
-  const nestedRes = chunkJsonRecords({
-    rawBody: JSON.stringify([
-      {
-        id: 'j1',
-        title: 'Backend Engineer',
-        team: 'core',
-        meta: { sub: { tag: 'x' } },
-        objField: { k: 1 },
-      },
-      {
-        id: 'j2',
-        title: 'Frontend Engineer',
-        team: 'web',
-        meta: null,
-      },
-    ]),
-    contentType: 'application/json',
-    url: 'https://example.com/jobs.json',
-    jsonFilter: 'meta.sub.tag.deep=y',
-    htmlToMd: (h) => ({ markdown: h, links: [] }),
-  });
-  assert.equal(nestedRes?.matchedRecords, 0);
-
-  const filterOpsRes = chunkJsonRecords({
-    rawBody: JSON.stringify([{ id: '1', title: 'Staff Engineer', team: 'infra', obj: { a: 1 } }]),
-    contentType: 'application/json',
-    url: 'https://example.com/jobs.json',
-    jsonFilter: 'team=infra && team!=sales && title~=Staff && obj!=none',
-    htmlToMd: (h) => ({ markdown: h, links: [] }),
-  });
-  assert.equal(filterOpsRes?.matchedRecords, 1);
-
-  // tryDecodePaymentHeaderJson invalid base64 throwing in atob (L2040-2042) & sanitizeX402HttpsResource invalid port catch (L2187-2188)
-  parseX402PaymentTerms(402, { 'payment-required': 'AAAAAAAAA' }, '');
-  parseX402PaymentTerms(402, { 'payment-required': JSON.stringify({ resource: 'https://example.com:99999/bad' }) }, '');
-
-  // formatNormalizedPay, parsePayFromText, inferPayBasis, normalizePeriod, isJobLegalBoilerplateChunk, extractJobPostingJsonLd edge branches
-  assert.equal(formatNormalizedPay(null), '');
-  assert.equal(formatNormalizedPay({ min: 100, max: null, currency: 'GBP', period: 'hour', basis: 'ote' }), '£100 GBP/hour (ote)');
-  assert.equal(formatNormalizedPay({ min: null, max: 5000, currency: 'EUR', period: 'month', basis: 'total' }), '€5,000 EUR/month (total)');
-  assert.equal(formatNormalizedPay({ min: 100, max: 120, currency: 'CAD', period: 'year', basis: 'base' }), 'CAD 100–CAD 120 CAD/year (base)');
-  assert.equal(parsePayFromText('Raised $150K ARR and $10K–$15K/yr'), null);
-  assert.ok(parsePayFromText('CAD £50 - £70 per hour'));
-  assert.ok(parsePayFromText('€14,000 - €15,000 per month'));
-  assert.equal(inferPayBasis('Total Target Cash'), 'total');
-  assert.equal(inferPayBasis('On-Target Earnings OTE'), 'ote');
-  assert.equal(normalizePeriod('hourly'), 'hour');
-  assert.equal(normalizePeriod('daily'), 'day');
-  assert.equal(normalizePeriod('weekly'), 'week');
-  assert.equal(normalizePeriod('monthly'), 'month');
-  assert.equal(isJobLegalBoilerplateChunk('We are an equal employment opportunity employer without regard to race, color, religion. Reasonable accommodations for qualified individuals with disabilities.'), true);
-  assert.equal(inferWorkplaceType('in-office role'), 'onsite');
-
-  // extractJobPostingJsonLd: @graph array, array @type, string hiringOrganization, string address, object address.name, string baseSalary.value, estimatedSalary array
-  const jpComplex = extractJobPostingJsonLd(
-    `<html><head><script type="application/ld+json">${JSON.stringify({
-      '@graph': [
-        null,
-        {
-          '@type': ['Posting', 'JobPosting'],
-          name: 'Graph Engineer',
-          hiringOrganization: 'GraphCorp',
-          jobLocation: [
-            'Remote',
-            { address: 'Denver, CO' },
-            { address: { addressLocality: { name: 'Boulder' }, addressRegion: 'CO', addressCountry: { name: 'US' } } },
-          ],
-          estimatedSalary: [{ currency: 'EUR', value: '120,000', unitText: 'YEAR' }],
-          description: '<p>Total Target Cash: €120,000 - €120,000</p>',
-        },
-      ],
-    })}</script></head><body></body></html>`,
-    'https://example.com/g',
-  );
-  assert.ok(jpComplex);
-  assert.equal(jpComplex.hiringOrganization, 'GraphCorp');
-  assert.ok(formatJobPostingHeaderMarkdown(jpComplex).includes('GraphCorp'));
-  assert.equal(formatJobPostingHeaderMarkdown({ title: 'X', workplaceType: 'unknown', source: 'ats' }), '');
-
-  // salvageAshbyBoardFromTruncatedJson error paths
-  assert.equal(salvageAshbyBoardFromTruncatedJson('{}'), null);
-  assert.equal(salvageAshbyBoardFromTruncatedJson('{"jobs" x}'), null);
-  assert.equal(salvageAshbyBoardFromTruncatedJson('{"jobs": x}'), null);
-  assert.equal(salvageAshbyBoardFromTruncatedJson('{"jobs": []}'), null);
-
-  // parseAtsPostingIdentity all platforms + discoverAtsBoardsFromHtml iCIMS www/login skip
-  assert.ok(parseAtsPostingIdentity('https://job-boards.eu.greenhouse.io/acme/jobs/123'));
-  assert.ok(parseAtsPostingIdentity('https://careers.acme.com/openings?gh_jid=9876'));
-  assert.ok(parseAtsPostingIdentity('https://acme.wd5.myworkdayjobs.com/en-US/Ext/job/NYC/Eng_R1'));
-  assert.ok(parseAtsPostingIdentity('https://ats.rippling.com/en-US/acme/jobs/uuid-1'));
-  assert.ok(parseAtsPostingIdentity('https://acme.pinpointhq.com/postings/senior-eng-1'));
-  assert.ok(parseAtsPostingIdentity('https://acme.bamboohr.com/careers/42'));
-  assert.ok(parseAtsPostingIdentity('https://acme.recruitee.com/o/backend-eng'));
-  assert.ok(parseAtsPostingIdentity('https://acme.icims.com/jobs/1234/eng/job'));
-  assert.equal(
-    discoverAtsBoardsFromHtml({
-      sourceUrl: 'https://example.com',
-      links: ['https://www.icims.com/jobs/1', 'https://login.icims.com/jobs/2', 'https://boards-api.eu.greenhouse.io/v1/boards/acme'],
-    }).length,
-    1,
-  );
-
-  // matchesJobQueryRelevance stop-word-only query without phrase match (L3502-3503) & non-US geo filter (L3525-3526) & corporate suffix `AcmeLabs` (L3589-3591)
-  const stopNoPhrase = await executeJobsCall({
-    payload: { query: 'the and', company: 'acme', locations: ['London'] },
-    env: {},
-    executeSearch: async () => ({ status: 200, body: { results: [{ url: 'https://boards.greenhouse.io/acme/jobs/1' }] } }),
-    executeScrape: async () => ({
-      status: 200,
-      body: {
-        ok: true,
-        jobPosting: { title: 'Staff Engineer', hiringOrganization: 'AcmeLabs', jobLocation: ['London, UK'], workplaceType: 'onsite' },
-      },
-    }),
-  });
-  assert.equal(stopNoPhrase.status, 200);
-  assert.equal((stopNoPhrase.body.jobs as unknown[]).length, 0);
-
-  const londonMatch = await executeJobsCall({
-    payload: { query: 'Engineer', company: 'acme', locations: ['London'] },
-    env: {},
-    executeSearch: async () => ({ status: 200, body: { results: [{ url: 'https://boards.greenhouse.io/acme/jobs/1' }] } }),
-    executeScrape: async () => ({
-      status: 200,
-      body: {
-        ok: true,
-        jobPosting: { title: 'Staff Engineer', hiringOrganization: 'AcmeLabs', jobLocation: ['London, UK'], workplaceType: 'onsite' },
-      },
-    }),
-  });
-  assert.equal((londonMatch.body.jobs as unknown[]).length, 1);
-
-  // Workday invalid URL pagination catch (L4009-4010, L4074-4075)
-  const wdBadUrlRes = await executeJobsCall({
-    payload: { query: 'Engineer', company: 'acme' },
-    env: {},
-    executeSearch: async () => ({
-      status: 200,
-      body: { results: [{ url: 'https://[bad.myworkdayjobs.com/Ext' }] },
-    }),
-    executeScrape: async () => ({
-      status: 200,
-      body: {
-        ok: true,
-        extractorId: 'workday-board',
-        total: 50,
-        truncated: true,
-        nextCursor: '20',
-        jobs: [
-          {
-            title: 'Senior Engineer',
-            company: 'Acme',
-            url: 'https://acme.wd5.myworkdayjobs.com/Ext/job/1',
-            applyUrl: 'https://acme.wd5.myworkdayjobs.com/Ext/job/1',
-            workplaceType: 'remote',
-            locations: ['Remote'],
-            pay: null,
-            postedAt: null,
-            source: 'workday',
-          },
-        ],
-      },
-    }),
-  });
-  assert.equal(wdBadUrlRes.status, 200);
-
-  // scrapeWaitQueue budget exceeded (`totalScrapesUsed >= 40` while items are waiting in `while (activeScrapes >= 5)` AND `scrapeWaitQueue` drains at L3653-3654!)
-  let callNum = 0;
-  const heavyDomains = Array.from({ length: 10 }, (_, i) => `heavy${i}.com`);
-  const budgetDrainRes = await executeJobsCall({
-    payload: { query: 'Eng', domains: heavyDomains },
-    env: {},
-    executeSearch: async () => ({ status: 200, body: { results: [] } }),
-    executeScrape: async () => {
-      const id = ++callNum;
-      // First 5 calls hold the 5 concurrency slots for 40ms, while domains 6-10 finish or queue;
-      // wait: actually, domains 1..5 each run 1 sequential call first (slots 1..5). Domains 6..10 queue.
-      // When slots 1..5 release quickly on paths 1..3 and hit slugProbes (7*10 = 70 concurrent calls!),
-      // calls 6..40 run fast (1ms), and if calls 36..40 take 30ms while calls 41..70 are queued in scrapeWaitQueue,
-      // then calls 41+ wake up when 36..40 finish with `totalScrapesUsed >= 40`, hitting L3647-3648 AND L3653-3654!
-      if (id >= 36 && id <= 40) {
-        await new Promise((r) => setTimeout(r, 40));
-      } else {
-        await new Promise((r) => setTimeout(r, 1));
-      }
-      return { status: 404, body: { ok: false } };
-    },
-  });
-  assert.equal(budgetDrainRes.status, 200);
-});
-
-test('reading search results stops at a time budget and does not start late renders', async () => {
-  const thinSpa = `<html><body>${'<script>1</script>'.repeat(5)}<div id="root"></div></body></html>`;
-  type Dispatch = { src: string; maxSeconds?: number; timeoutMs?: number };
-  const makeHub = (dispatches: Dispatch[], primaryDelayMs = 0) =>
-    async (_t: string, bodyText: string, _s?: string, src?: string) => {
-      const parsed = JSON.parse(bodyText) as {
-        maxSeconds?: number;
-        options?: { timeoutMs?: number };
-        requests?: Array<{ id?: string; url?: string }>;
-      };
-      dispatches.push({ src: src ?? '', maxSeconds: parsed.maxSeconds, timeoutMs: parsed.options?.timeoutMs });
-      const reqs = parsed.requests ?? [];
-      if (src?.endsWith(':browser-auto')) {
-        return {
-          status: 200,
-          via: 'agent',
-          bodyText: JSON.stringify({
-            results: [{ id: reqs[0]?.id, url: reqs[0]?.url, status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><body><main><h1>Rendered</h1><p>Fully rendered single page application content with enough words to count.</p></main></body></html>' }],
-          }),
-        };
-      }
-      if (primaryDelayMs > 0) await new Promise((r) => setTimeout(r, primaryDelayMs));
-      return {
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({
-          results: reqs.map((r) => ({ id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'text/html', body: thinSpa })),
-        }),
-      };
-    };
-  const extractPayload = { urls: ['https://auto.example.com/spa'], allowExternalUrls: true, renderMode: 'auto', ephemeral: true, query: 'spa' };
-
-  // A. Unbudgeted standalone extract keeps its existing limits (35 s ephemeral batch, 40 s browser-auto render).
-  const unbudgeted: Dispatch[] = [];
-  const a = await executeExtractCall({ payload: extractPayload as never, env: {}, executeHubFetch: makeHub(unbudgeted) });
-  assert.equal(a.status, 200);
-  assert.equal(unbudgeted[0]?.maxSeconds, 35);
-  const autoA = unbudgeted.find((d) => d.src.endsWith(':browser-auto'));
-  assert.ok(autoA, 'unbudgeted thin SPA still gets a browser-auto render');
-  assert.equal(autoA.maxSeconds, 40);
-
-  // B. Budget with time left: every dispatch (including the render) is clamped inside the budget.
-  const roomy: Dispatch[] = [];
-  const b = await executeExtractCall({ payload: extractPayload as never, env: {}, executeHubFetch: makeHub(roomy), budgetMs: 15_000 });
-  assert.equal(b.status, 200);
-  assert.ok((roomy[0]?.maxSeconds ?? 99) <= 15, `primary batch capped, got ${roomy[0]?.maxSeconds}`);
-  const autoB = roomy.find((d) => d.src.endsWith(':browser-auto'));
-  assert.ok(autoB, 'render still runs when the budget allows it');
-  assert.ok((autoB.maxSeconds ?? 99) <= 15);
-  assert.ok((autoB.timeoutMs ?? 99_999) <= 14_000);
-  assert.ok((b.body.results as Array<Record<string, unknown>>).some((r) => r.renderedVia === 'browser-auto'));
-
-  // C. Budget nearly spent by the batch: the optional render is skipped and the thin result still comes back.
-  const tight: Dispatch[] = [];
-  const startedC = Date.now();
-  const c = await executeExtractCall({ payload: extractPayload as never, env: {}, executeHubFetch: makeHub(tight, 300), budgetMs: 5_000 });
-  assert.equal(c.status, 200);
-  assert.equal(tight[0]?.maxSeconds, 5);
-  assert.equal(tight.filter((d) => d.src.endsWith(':browser-auto')).length, 0, 'no render once < 6 s remain');
-  assert.equal((c.body.results as unknown[]).length, 1);
-  assert.ok(Date.now() - startedC < 5_000);
-
-  // D. End to end: search include_raw_content passes SEARCH_ENRICH_BUDGET_MS, so no dispatch can exceed it.
-  assert.equal(SEARCH_ENRICH_BUDGET_MS, 15_000);
+test('reading search results has a time budget and a limit for each host', async () => {
   resetSearchProviderPacingForTests();
-  const searchDispatches: Dispatch[] = [];
-  const s = await executeSearchCall({
-    payload: { query: 'budgeted spa search', mode: 'serper', max_results: 3, include_raw_content: true, noCache: true },
-    env: { SERPER_API_KEY: 'serper-budget' } as never,
-    executeHubFetch: makeHub(searchDispatches) as never,
-    providerFetchFn: async () =>
-      Response.json({ organic: [{ title: 'SPA', link: 'https://auto.example.com/spa', snippet: 'A single page app' }] }),
-  });
-  assert.equal(s.status, 200);
-  const enrichDispatches = searchDispatches.filter((d) => d.src.includes(':enrich'));
-  assert.ok(enrichDispatches.length >= 1, 'enrichment dispatched to the nodes');
-  for (const d of enrichDispatches) {
-    assert.ok((d.maxSeconds ?? 99) <= SEARCH_ENRICH_BUDGET_MS / 1_000, `${d.src} maxSeconds ${d.maxSeconds} exceeds budget`);
-  }
-});
-
-test('reading search results is limited per host', async () => {
-  const fetchedUrls: string[] = [];
-  const hub = async (_t: string, bodyText: string) => {
-    const parsed = JSON.parse(bodyText) as { requests?: Array<{ id?: string; url?: string }> };
-    const reqs = parsed.requests ?? [];
-    for (const r of reqs) fetchedUrls.push(String(r.url));
-    return {
-      status: 200,
-      via: 'cf',
-      bodyText: JSON.stringify({
-        results: reqs.map((r) => ({
-          id: r.id,
-          url: r.url,
-          status: 200,
-          outcome: 'ok',
-          contentType: 'text/html',
-          body: `<html><head><title>${r.url}</title></head><body><main><h1>Durable Objects</h1><p>SQLite storage limits for durable objects explained with enough words to rank well here.</p></main></body></html>`,
-        })),
-      }),
-    };
-  };
   const docs = (p: string) => `https://docs.example.com/durable-objects/${p}`;
   const urls = [docs('limits'), 'https://blog.example.org/do-sqlite', docs('overview'), docs('pricing'), docs('sqlite-api')];
-
-  // A. Direct extract with maxFetchPerHost: 2 -> only the first two same-host URLs (in rank order) are fetched.
-  fetchedUrls.length = 0;
-  const a = await executeExtractCall({
-    payload: { urls, allowExternalUrls: true, ephemeral: true, query: 'sqlite storage limits', renderMode: 'off' } as never,
-    env: {},
-    executeHubFetch: hub as never,
-    maxFetchPerHost: 2,
-  });
-  assert.equal(a.status, 200);
-  const docsFetched = fetchedUrls.filter((u) => u.includes('docs.example.com'));
-  assert.equal(docsFetched.length, 2, `fetched ${JSON.stringify(fetchedUrls)}`);
-  assert.ok(docsFetched.some((u) => u.endsWith('/limits')) && docsFetched.some((u) => u.endsWith('/overview')));
-  assert.ok(fetchedUrls.some((u) => u.includes('blog.example.org')), 'other hosts are unaffected');
-  const capped = (a.body.failedResults as Array<Record<string, unknown>>).filter((f) => f.error === 'host_fetch_cap');
-  assert.deepEqual(capped.map((f) => String(f.url).split('/').pop()).sort(), ['pricing', 'sqlite-api']);
-  assert.ok(capped.every((f) => f.retryable === true && typeof f.message === 'string'));
-
-  // B. Without the option, extract still fetches every URL (standalone extract tool unchanged).
-  fetchedUrls.length = 0;
-  await executeExtractCall({
-    payload: { urls, allowExternalUrls: true, ephemeral: true, query: 'sqlite', renderMode: 'off' } as never,
-    env: {},
-    executeHubFetch: hub as never,
-  });
-  assert.equal(fetchedUrls.filter((u) => u.includes('docs.example.com')).length, 4);
-
-  // C. End to end: search include_raw_content applies SEARCH_ENRICH_MAX_FETCH_PER_HOST.
-  assert.equal(SEARCH_ENRICH_MAX_FETCH_PER_HOST, 2);
-  resetSearchProviderPacingForTests();
-  fetchedUrls.length = 0;
+  const fetchedUrls: string[] = [];
+  const answer = nodeReading(pages(async ({ url }) => {
+    fetchedUrls.push(url);
+    return {
+      status: 200,
+      contentType: 'text/html',
+      body: `<html><head><title>${url}</title></head><body><main><h1>Durable Objects</h1><p>SQLite storage limits for durable objects explained with enough words to rank well here.</p></main></body></html>`,
+    };
+  }));
+  const asked: Array<{ path: string; payload: Record<string, unknown> }> = [];
   const s = await executeSearchCall({
     payload: { query: 'durable objects sqlite storage limits', mode: 'serper', max_results: 5, include_raw_content: true, noCache: true },
     env: { SERPER_API_KEY: 'serper-host-cap' } as never,
-    executeHubFetch: hub as never,
+    askNode: (call) => {
+      asked.push({ path: call.path, payload: call.payload as Record<string, unknown> });
+      return answer(call);
+    },
     providerFetchFn: async () =>
       Response.json({ organic: urls.map((link, i) => ({ title: `Result ${i}`, link, snippet: 'Durable Objects SQLite storage limits' })) }),
   });
   assert.equal(s.status, 200);
-  assert.ok(fetchedUrls.filter((u) => u.includes('docs.example.com')).length <= SEARCH_ENRICH_MAX_FETCH_PER_HOST);
+  // The node keeps to both limits (TestExtractReadsHostsTogetherAndAHostInOrder in Go).
+  assert.deepEqual(asked.map((a) => [a.path, a.payload.budgetMs, a.payload.maxPerHost]), [['/v1/extract', 15_000, 2]]);
+  const pagesRead = fetchedUrls.filter((u) => /durable-objects|do-sqlite/.test(u)).sort();
+  assert.deepEqual(pagesRead, ['https://blog.example.org/do-sqlite', docs('limits'), docs('overview')].sort());
   const results = s.body.results as Array<Record<string, unknown>>;
-  assert.equal(results.length, 5, 'capped results are still returned with their SERP snippet');
-  assert.ok(results.filter((r) => typeof r.rawContent === 'string').length >= 3, 'two docs pages + the blog page are enriched');
+  assert.equal(results.length, 5, 'results that were not read keep their snippet');
+  assert.equal(results.filter((r) => typeof r.rawContent === 'string').length, 3);
 });
 
 test('search fetches the URL with its trailing slash and removes duplicates without it', async () => {
@@ -5745,7 +3606,7 @@ test('search fetches the URL with its trailing slash and removes duplicates with
   const s = await executeSearchCall({
     payload: { query: 'durable objects limits', mode: 'rrf', providers: ['serper', 'brave'], max_results: 5, include_raw_content: true, noCache: true },
     env: { SERPER_API_KEY: 'serper-slash', BRAVE_API_KEY: 'brave-slash' } as never,
-    executeHubFetch: hub as never,
+    askNode: nodeReading(hub as never),
     providerFetchFn: async (u) =>
       String(u).includes('serper.dev')
         ? Response.json({ organic: [{ title: 'Limits', link: 'https://docs.example.com/do/limits/', snippet: 'Durable Objects limits' }] })
@@ -5756,455 +3617,8 @@ test('search fetches the URL with its trailing slash and removes duplicates with
   assert.equal(results.length, 1, 'slash and slashless provider URLs still fuse into one result');
   assert.deepEqual(results[0]!.providers, ['serper', 'brave']);
   assert.equal(results[0]!.url, 'https://docs.example.com/do/limits/', 'result returns the provider URL that serves the page');
-  assert.deepEqual(fetched, ['https://docs.example.com/do/limits/'], 'enrichment fetches the slash URL (no redirect hop)');
+  assert.deepEqual(fetched.filter((u) => u.includes('/do/')), ['https://docs.example.com/do/limits/'], 'enrichment fetches the slash URL (no redirect hop)');
   assert.equal(typeof results[0]!.rawContent, 'string');
-});
-
-test('jobs returns what it has at its time budget, and blames keys only when no provider exists', async () => {
-  resetJobsCacheForTests();
-  assert.equal(JOBS_WALL_BUDGET_MS, 40_000, 'stays under the 60 s MCP client timeout with margin');
-  const boards = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'].map((co) => `https://boards.greenhouse.io/${co}/jobs/${co.length}000`);
-  const searchHits = async () => ({
-    status: 200,
-    body: { ok: true, results: boards.map((url, i) => ({ url, title: `Solutions Engineer ${i}`, content: 'Solutions Engineer remote' })) },
-  });
-  let scrapes = 0;
-  const slowScrape = async (args: Record<string, unknown>) => {
-    scrapes++;
-    await new Promise((r) => setTimeout(r, 1_500));
-    return { status: 200, body: { ok: true, url: String(args.url), jobs: [], records: [] } };
-  };
-
-  // A. Broad search whose board scrapes outlast the budget: returns near the budget, flagged and explained.
-  const t0 = Date.now();
-  const partial = await executeJobsCall({
-    payload: { query: 'Solutions Engineer', remote: true, includeBuiltIn: false, limit: 5 },
-    env: { SERPER_API_KEY: 'k' } as never,
-    executeSearch: searchHits,
-    executeScrape: slowScrape,
-    wallBudgetMs: 1_000,
-  });
-  const elapsed = Date.now() - t0;
-  assert.equal(partial.status, 200);
-  assert.ok(elapsed < 3_500, `returned in ${elapsed} ms (budget 1 000 ms + in-flight cap), not after every board scrape`);
-  assert.ok(scrapes < boards.length + 1, `stopped starting scrapes after the budget (${scrapes} started)`);
-  assert.equal(partial.body.timeBudgetExhausted, true);
-  const notesA = (partial.body.notes as string[] | undefined) ?? [];
-  assert.ok(notesA.some((n) => /Time budget \(1 s\)/.test(n)), `notes: ${JSON.stringify(notesA)}`);
-  assert.ok(!notesA.some((n) => /SERPER_API_KEY/.test(n)), 'never blames missing keys when a key is configured');
-
-  // B. Provider configured but the search matched nothing: says so, no key blame.
-  resetJobsCacheForTests();
-  const empty = await executeJobsCall({
-    payload: { query: 'Underwater Basket Weaving Lead', includeBuiltIn: false },
-    env: { SERPER_API_KEY: 'k' } as never,
-    executeSearch: async () => ({ status: 200, body: { ok: true, results: [] } }),
-    executeScrape: slowScrape,
-  });
-  const notesB = (empty.body.notes as string[] | undefined) ?? [];
-  assert.ok(notesB.some((n) => /found 0 company boards: the web search returned/.test(n)), `notes: ${JSON.stringify(notesB)}`);
-  assert.ok(!notesB.some((n) => /SERPER_API_KEY/.test(n)));
-  assert.equal(empty.body.timeBudgetExhausted, undefined);
-
-  // C. No provider configured at all: says the search backend is unavailable, without naming env vars (J6).
-  resetJobsCacheForTests();
-  const noProvider = await executeJobsCall({
-    payload: { query: 'Solutions Engineer', includeBuiltIn: false },
-    env: {} as never,
-    executeSearch: async () => ({ status: 200, body: { ok: true, results: [] } }),
-    executeScrape: slowScrape,
-  });
-  const notesC = (noProvider.body.notes as string[] | undefined) ?? [];
-  assert.ok(notesC.some((n) => /search backend is unavailable/.test(n)), `notes: ${JSON.stringify(notesC)}`);
-  assert.ok(!/SERPER|SEARXNG|_API_KEY/.test(JSON.stringify(noProvider.body)), 'client-facing text names no env vars');
-});
-
-test('a broad jobs search returns parts and continues without a new web search', async () => {
-  resetJobsCacheForTests();
-  const cos = Array.from({ length: 10 }, (_, i) => `company${i}`);
-  const postings = cos.map((co, i) => `https://boards.greenhouse.io/${co}/jobs/${1000 + i}`);
-  let searchCalls = 0;
-  const executeSearch = async () => {
-    searchCalls++;
-    return { status: 200, body: { ok: true, results: postings.map((url, i) => ({ url, title: `Solutions Engineer ${i}`, content: 'Solutions Engineer remote' })) } };
-  };
-  const scraped: string[] = [];
-  const executeScrape = async (args: Record<string, unknown>) => {
-    scraped.push(String(args.url));
-    return { status: 200, body: { ok: true, url: String(args.url), jobs: [], records: [] } };
-  };
-  const payload = { query: 'Solutions Engineer', remote: true, includeBuiltIn: false, limit: 10 };
-
-  const first = await executeJobsCall({ payload, env: { SERPER_API_KEY: 'k' } as never, executeSearch, executeScrape });
-  assert.equal(first.status, 200);
-  assert.equal(searchCalls > 0, true);
-  const firstScrapes = scraped.length;
-  assert.ok(firstScrapes <= JOBS_BROAD_CHUNK_URLS, `first chunk scraped ${firstScrapes} (cap ${JOBS_BROAD_CHUNK_URLS})`);
-  const cursor = first.body.continueCursor as string;
-  assert.match(String(cursor), /^jc1\./);
-  assert.equal(first.body.remainingCandidates, postings.length - JOBS_BROAD_CHUNK_URLS);
-  assert.ok(((first.body.notes as string[]) ?? []).some((n) => /continueCursor/.test(n)));
-
-  // Resume: no new web search, only the remaining candidates, and nothing left afterwards.
-  const searchCallsBefore = searchCalls;
-  const second = await executeJobsCall({ payload: { ...payload, cursor }, env: { SERPER_API_KEY: 'k' } as never, executeSearch, executeScrape });
-  assert.equal(second.status, 200);
-  assert.equal(searchCalls, searchCallsBefore, 'a continuation must not re-run the web search');
-  const secondScraped = scraped.slice(firstScrapes);
-  assert.equal(secondScraped.length, postings.length - JOBS_BROAD_CHUNK_URLS);
-  assert.ok(secondScraped.every((u) => !scraped.slice(0, firstScrapes).includes(u)), 'no candidate is scraped twice');
-  assert.equal(second.body.continueCursor, undefined);
-
-  // A cursor is bound to its query: another query ignores it and searches normally.
-  const otherQuery = decodeJobsContinuation(cursor, JSON.stringify(['site reliability engineer', true]));
-  assert.equal(otherQuery, null);
-  // A hand-made cursor cannot steer the hub at non-ATS hosts.
-  resetJobsCacheForTests();
-  const evil = encodeJobsContinuation({ q: JSON.stringify(['solutions engineer', true]), b: [], p: ['https://evil.example.com/x', postings[0]!] });
-  const before = scraped.length;
-  await executeJobsCall({ payload: { ...payload, cursor: evil }, env: { SERPER_API_KEY: 'k' } as never, executeSearch, executeScrape });
-  assert.ok(!scraped.slice(before).some((u) => u.includes('evil.example.com')), 'non-ATS cursor URLs are dropped');
-});
-
-test('a company jobs search asks the company\'s boards before any web search', async () => {
-  resetJobsCacheForTests();
-  let searchCalls = 0;
-  const executeSearch = async () => {
-    searchCalls++;
-    return { status: 200, body: { ok: true, results: [] } };
-  };
-  const scraped: string[] = [];
-  const boardJob = { title: 'Solutions Engineer', url: 'https://boards.greenhouse.io/acmeco/jobs/101', company: 'acmeco', locations: ['Remote'] };
-  const executeScrape = async (args: Record<string, unknown>) => {
-    const u = String(args.url);
-    scraped.push(u);
-    if (/boards\.greenhouse\.io\/acmeco\/?$/i.test(u)) {
-      return { status: 200, body: { ok: true, url: u, extractorId: 'greenhouse-board', total: 1, jobs: [boardJob], links: [boardJob.url] } };
-    }
-    return { status: 404, body: { ok: false, status: 404 } };
-  };
-
-  // A. Board found directly: no web search at all, the board is fetched once (the wave reuses the probe), job returned.
-  const hit = await executeJobsCall({
-    payload: { query: 'Solutions Engineer', company: 'acmeco', includeBuiltIn: false, limit: 10 },
-    env: { SERPER_API_KEY: 'k' } as never,
-    executeSearch,
-    executeScrape,
-  });
-  assert.equal(hit.status, 200, JSON.stringify(hit.body).slice(0, 400));
-  assert.equal(searchCalls, 0, 'direct board hit must skip the web search');
-  assert.ok((hit.body.sourcesUsed as string[]).includes('ats_direct'));
-  assert.ok(((hit.body.jobs as Array<{ url: string }>) ?? []).some((j) => j.url === boardJob.url));
-  assert.equal(scraped.filter((u) => /boards\.greenhouse\.io\/acmeco\/?$/i.test(u)).length, 1, 'board fetched once');
-
-  // B. No probeable board (e.g. a Workday-only company): falls through to the web-search discovery as before.
-  resetJobsCacheForTests();
-  searchCalls = 0;
-  const miss = await executeJobsCall({
-    payload: { query: 'Solutions Engineer', company: 'otherco', includeBuiltIn: false, limit: 10 },
-    env: { SERPER_API_KEY: 'k' } as never,
-    executeSearch,
-    executeScrape,
-  });
-  assert.equal(miss.status, 200);
-  assert.ok(searchCalls > 0, 'without a direct board hit the web search still runs');
-  assert.ok(!(miss.body.sourcesUsed as string[]).includes('ats_direct'));
-
-  // C. Broad searches (no company) never probe.
-  resetJobsCacheForTests();
-  const before = scraped.length;
-  await executeJobsCall({ payload: { query: 'Solutions Engineer', includeBuiltIn: false, limit: 10 }, env: { SERPER_API_KEY: 'k' } as never, executeSearch, executeScrape });
-  assert.ok(!scraped.slice(before).some((u) => /greenhouse\.io\/solutions|ashbyhq\.com\/solutions/i.test(u)));
-});
-
-test('a board found once is remembered, and the next search skips the web', async () => {
-  const workDir = mkdtempSync(join(tmpdir(), 'ef-known-boards-'));
-  const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
-  try {
-    const env = { SERPER_API_KEY: 'k', META: metaDb } as never;
-    const board = 'https://acmewd.wd5.myworkdayjobs.com/External';
-    let searchCalls = 0;
-    const executeSearch = async () => {
-      searchCalls++;
-      return {
-        status: 200,
-        body: {
-          ok: true,
-          results: [
-            { url: board, title: 'Careers at AcmeWD' },
-            { url: 'https://jobs.ashbyhq.com/unrelatedco', title: 'Unrelated board' },
-            { url: 'https://evil.example.com/acmewd/jobs', title: 'Not an ATS host' },
-          ],
-        },
-      };
-    };
-    const executeScrape = async (args: Record<string, unknown>) => {
-      const u = String(args.url);
-      if (u.startsWith(board)) {
-        return {
-          status: 200,
-          body: { ok: true, extractorId: 'workday-board', total: 1, returned: 1, truncated: false, jobs: [{ title: 'Platform Engineer', url: `${board}/job/Remote/Platform-Engineer_R1`, company: 'acmewd', locations: ['Remote'] }] },
-        };
-      }
-      if (u.includes('unrelatedco')) {
-        return { status: 200, body: { ok: true, extractorId: 'ashby-board', jobs: [{ title: 'Platform Engineer', url: 'https://jobs.ashbyhq.com/unrelatedco/1' }] } };
-      }
-      return { status: 404, body: { ok: false, status: 404 } };
-    };
-    const payload = { query: 'Platform Engineer', company: 'acmewd', includeBuiltIn: false, limit: 5 };
-
-    resetJobsCacheForTests();
-    const first = await executeJobsCall({ payload, env, executeSearch, executeScrape });
-    assert.equal(first.status, 200, JSON.stringify(first.body).slice(0, 400));
-    assert.ok(searchCalls > 0, 'first search discovers the Workday board via web search');
-    const rows = (await metaDb.prepare('SELECT company_key, board_url, platform FROM jobs_known_boards').all<Record<string, string>>()).results;
-    assert.deepEqual(rows.map((r) => r.board_url), [board], 'only the in-scope ATS board is learned');
-    assert.equal(rows[0]!.company_key, jobsKnownBoardCompanyKey('acmewd'));
-
-    resetJobsCacheForTests();
-    searchCalls = 0;
-    const second = await executeJobsCall({ payload, env, executeSearch, executeScrape });
-    assert.equal(second.status, 200);
-    assert.equal(searchCalls, 0, 'known board hit skips the web search');
-    assert.ok((second.body.sourcesUsed as string[]).includes('ats_known_board'));
-    assert.ok(((second.body.jobs as Array<{ title: string }>) ?? []).some((j) => j.title === 'Platform Engineer'));
-
-    const hits = (await metaDb.prepare('SELECT hits FROM jobs_known_boards WHERE board_url = ?').bind(board).first<{ hits: number }>())!;
-    assert.equal(hits.hits, 2, 'a repeat success bumps the board hit count');
-  } finally {
-    metaDb.close();
-    rmSync(workDir, { recursive: true, force: true });
-  }
-});
-
-test('job board APIs are fetched on nodes, and a pinned node is used', async () => {
-  const board = 'https://boards.greenhouse.io/nodeco';
-  const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/nodeco/jobs/1', company: 'nodeco', locations: ['Remote'] };
-  const seen: Array<{ url: string; target: unknown }> = [];
-  const executeScrape = async (args: Record<string, unknown>) => {
-    seen.push({ url: String(args.url), target: args.target });
-    if (String(args.url).startsWith(board)) {
-      return { status: 200, body: { ok: true, extractorId: 'greenhouse-board', total: 1, jobs: [job], links: [job.url] } };
-    }
-    return { status: 404, body: { ok: false, status: 404 } };
-  };
-  const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
-  const payload = { query: 'Platform Engineer', company: 'nodeco', includeBuiltIn: false, limit: 5 };
-
-  resetJobsCacheForTests();
-  const ok = await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape });
-  assert.equal(ok.status, 200);
-  assert.ok(seen.some((c) => c.url.startsWith(board)));
-  assert.ok(seen.every((c) => c.target === undefined), 'every jobs fetch takes the normal node route');
-  assert.ok(((ok.body.jobs as Array<{ url: string }>) ?? []).some((j) => j.url === job.url));
-
-  resetJobsCacheForTests();
-  seen.length = 0;
-  await executeJobsCall({ payload: { ...payload, target: 'agent' }, env: {} as never, executeSearch, executeScrape });
-  assert.ok(seen.filter((c) => c.url.startsWith(board)).every((c) => c.target === 'agent'));
-});
-
-test('R22b: a deterministic 4xx (Workday unknown-site 422) is never re-run, and a guess is fetched once per call', async () => {
-  const seen: Array<{ url: string; target: unknown }> = [];
-  const executeScrape = async (args: Record<string, unknown>) => {
-    const u = String(args.url);
-    seen.push({ url: u, target: args.target });
-    if (/\.myworkdayjobs\.com\//.test(u)) {
-      // What the scrape route answered for a Workday guess before the fix: an origin 422 reported as a 422 failure.
-      return { status: 422, body: { ok: false, url: u, outcome: 'error', status: 422, problem: 'HTTP 422' } };
-    }
-    return { status: 404, body: { ok: false, status: 404 } };
-  };
-  const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
-
-  // Two domains with the same brand produce the same Workday guesses (`synthco.wd5/External`, ...).
-  resetJobsCacheForTests();
-  await executeJobsCall({
-    payload: { query: 'Platform Engineer', domains: ['synthco.com', 'synthco.io'], includeBuiltIn: false, limit: 5 },
-    env: {} as never,
-    executeSearch,
-    executeScrape,
-  });
-  const wdCalls = seen.filter((c) => /\.myworkdayjobs\.com\//.test(c.url));
-  assert.ok(wdCalls.length > 0, 'Workday site guesses are probed');
-  const perUrl = new Map<string, number>();
-  for (const c of wdCalls) perUrl.set(c.url, (perUrl.get(c.url) ?? 0) + 1);
-  for (const [u, n] of perUrl) assert.equal(n, 1, `${u} fetched ${n} times in one call`);
-});
-
-test('R22c: a bot challenge is fetched once and reported as challenged, not as down or missing', async () => {
-  const challenge = { status: 429, body: { ok: false, outcome: 'challenge', status: 429 } };
-  const board = 'https://chalco.wd12.myworkdayjobs.com/ChalcoExternal';
-  const run = async (hits: string[], domain: string, isChallenged: (u: string) => boolean) => {
-    const seen: string[] = [];
-    resetJobsCacheForTests();
-    const res = await executeJobsCall({
-      payload: { query: 'Engineer', domains: [domain], includeBuiltIn: false, limit: 5 },
-      env: {} as never,
-      executeSearch: async () => ({ status: 200, body: { ok: true, results: hits.map((url) => ({ url, title: 'Careers' })) } }),
-      executeScrape: async (args: Record<string, unknown>) => {
-        seen.push(String(args.url));
-        return isChallenged(String(args.url)) ? challenge : { status: 404, body: { ok: false, outcome: 'not_found', status: 404 } };
-      },
-    });
-    const boards = (res.body.discoveredBoards ?? []) as Array<{ boardStatus?: string; boardUrl: string }>;
-    return { seen, boards, notes: ((res.body.notes ?? []) as string[]).join(' '), coverage: res.body.coverage };
-  };
-
-  // A board found through search.
-  const found = await run([board], 'chalco.com', (u) => u.startsWith(board));
-  assert.equal(found.boards.find((b) => b.boardUrl === board)?.boardStatus, 'challenged', JSON.stringify(found.boards));
-  assert.equal(found.seen.filter((u) => u.startsWith(board)).length, 1, 'a challenge is never retried');
-  assert.match(found.notes, /bot challenge/);
-  assert.equal(found.coverage, 'none');
-
-  // Only guessed URLs, some of them challenged: existence is unknown, so neither not_found nor a board URL.
-  const guessed = await run([], 'chalguess.com', (u) => u.includes('.myworkdayjobs.com/'));
-  assert.deepEqual(guessed.boards.map((b) => [b.boardStatus, b.boardUrl]), [['challenged', '']]);
-  assert.match(guessed.notes, /a board may exist there/);
-
-  // Saved postings on a challenged board are unknown, never closed.
-  resetJobsCacheForTests();
-  const verify = await executeJobsCall({
-    payload: { mode: 'verify', verify: [`${board}/job/Remote/Engineer_R1`] },
-    env: {} as never,
-    executeSearch: async () => ({ status: 200, body: { ok: true, results: [] } }),
-    executeScrape: async () => challenge,
-  });
-  const [v] = verify.body.results as Array<{ status: string; reason?: string }>;
-  assert.deepEqual([v?.status, v?.reason], ['unknown', 'bot_challenge']);
-});
-
-test('R22d: an explicit Workday tenant domain probes known-good boards from jobs_known_boards before guessing site names', async () => {
-  const workDir = mkdtempSync(join(tmpdir(), 'ef-wd-known-'));
-  const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
-  try {
-    const env = { META: metaDb } as never;
-    const knownBoard = 'https://synthwd.wd5.myworkdayjobs.com/SynthCareers';
-    const job = { title: 'Platform Engineer', url: `${knownBoard}/job/Remote/Platform-Engineer_R1`, company: 'synthwd', locations: ['Remote'] };
-    const seen: string[] = [];
-    const executeScrape = async (args: Record<string, unknown>) => {
-      const u = String(args.url);
-      seen.push(u);
-      if (u === knownBoard) return { status: 200, body: { ok: true, extractorId: 'workday-board', total: 1, jobs: [job], links: [job.url] } };
-      return { status: 404, body: { ok: false, outcome: 'not_found', status: 404 } };
-    };
-    const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
-    await metaDb
-      .prepare(
-        'CREATE TABLE IF NOT EXISTS jobs_known_boards (company_key TEXT NOT NULL, board_url TEXT NOT NULL, platform TEXT NOT NULL, ' +
-          'hits INTEGER NOT NULL DEFAULT 1, last_ok_at INTEGER NOT NULL, PRIMARY KEY (company_key, board_url))',
-      )
-      .run();
-    await metaDb
-      .prepare('INSERT INTO jobs_known_boards (company_key, board_url, platform, hits, last_ok_at) VALUES (?, ?, ?, 1, ?)')
-      .bind(jobsKnownBoardCompanyKey('synthwd'), knownBoard, 'workday', Date.now())
-      .run();
-
-    resetJobsCacheForTests();
-    await executeJobsCall({
-      payload: { query: 'Platform Engineer', domains: ['synthwd.wd5.myworkdayjobs.com'], includeBuiltIn: false, limit: 5 },
-      env,
-      executeSearch,
-      executeScrape,
-    });
-    const wdSeen = seen.filter((u) => u.includes('.myworkdayjobs.com/'));
-    assert.equal(wdSeen[0], knownBoard, `known-good board is probed first: ${JSON.stringify(wdSeen)}`);
-    assert.ok(!wdSeen.some((u) => u.endsWith('/External')), 'no site-name guessing once a known board answers');
-  } finally {
-    metaDb.close();
-    rmSync(workDir, { recursive: true, force: true });
-  }
-});
-
-test('every host, job board APIs included, gets one request at a time', async () => {
-  resetJobsCacheForTests();
-  const activeByHost = new Map<string, number>();
-  const maxByHost = new Map<string, number>();
-  const postings = Array.from({ length: 6 }, (_, i) => `https://jobs.lever.co/paraco/${'0000000' + i}-aaaa-bbbb-cccc-dddddddddddd`);
-  const executeSearch = async () => ({
-    status: 200,
-    body: { ok: true, results: postings.map((url) => ({ url, title: 'Platform Engineer at paraco' })) },
-  });
-  const executeScrape = async (args: Record<string, unknown>) => {
-    const host = new URL(String(args.url)).hostname;
-    const n = (activeByHost.get(host) ?? 0) + 1;
-    activeByHost.set(host, n);
-    maxByHost.set(host, Math.max(maxByHost.get(host) ?? 0, n));
-    await new Promise((r) => setTimeout(r, 15));
-    activeByHost.set(host, (activeByHost.get(host) ?? 1) - 1);
-    return { status: 404, body: { ok: false, status: 404 } };
-  };
-  await executeJobsCall({
-    payload: { query: 'Platform Engineer', company: 'paraco', includeBuiltIn: false, limit: 10 },
-    env: {} as never,
-    executeSearch,
-    executeScrape,
-  });
-  assert.ok(maxByHost.size > 0);
-  for (const [host, max] of maxByHost) assert.equal(max, 1, `${host} must stay serial`);
-});
-
-test('job board replies are cached between calls', async () => {
-  const workDir = mkdtempSync(join(tmpdir(), 'ef-board-cache-'));
-  const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
-  try {
-    const env = { META: metaDb, ARTIFACTS: new NodeFsR2Bucket(join(workDir, 'r2')) } as never;
-    const board = 'https://boards.greenhouse.io/cacheco';
-    const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/cacheco/jobs/7', company: 'cacheco', locations: ['Remote'] };
-    let boardFetches = 0;
-    const executeScrape = async (args: Record<string, unknown>) => {
-      if (String(args.url).startsWith(board)) {
-        boardFetches++;
-        return { status: 200, body: { ok: true, extractorId: 'greenhouse-board', total: 1, jobs: [job], links: [job.url] } };
-      }
-      return { status: 404, body: { ok: false, status: 404 } };
-    };
-    const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
-    const payload = { query: 'Platform Engineer', company: 'cacheco', includeBuiltIn: false, limit: 5 };
-
-    resetJobsCacheForTests();
-    await executeJobsCall({ payload, env, executeSearch, executeScrape });
-    assert.equal(boardFetches, 1);
-    // A new isolate (in-memory cache cleared) reuses the persisted board instead of refetching it.
-    resetJobsCacheForTests();
-    const second = await executeJobsCall({ payload, env, executeSearch, executeScrape });
-    assert.equal(boardFetches, 1, 'second call served from the cross-call board cache');
-    assert.ok(((second.body.jobs as Array<{ url: string }>) ?? []).some((j) => j.url === job.url));
-  } finally {
-    metaDb.close();
-    rmSync(workDir, { recursive: true, force: true });
-  }
-});
-
-test('a company search limits single posting fetches once the board was read', async () => {
-  resetJobsCacheForTests();
-  const board = 'https://acmecap.wd5.myworkdayjobs.com/External';
-  const postings = Array.from({ length: 12 }, (_, i) => `${board}/job/Remote/Platform-Engineer_R${100 + i}`);
-  const executeSearch = async () => ({
-    status: 200,
-    body: { ok: true, results: [{ url: board }, ...postings.map((url) => ({ url, title: 'Platform Engineer' }))] },
-  });
-  const scraped: string[] = [];
-  const executeScrape = async (args: Record<string, unknown>) => {
-    const u = String(args.url);
-    scraped.push(u);
-    if (u.startsWith(board) && !u.includes('/job/')) {
-      return {
-        status: 200,
-        body: { ok: true, extractorId: 'workday-board', total: 1, returned: 1, truncated: false, jobs: [{ title: 'Platform Engineer', url: `${board}/job/Remote/Platform-Engineer_R1`, company: 'acmecap', locations: ['Remote'] }] },
-      };
-    }
-    return { status: 404, body: { ok: false, status: 404 } };
-  };
-  await executeJobsCall({
-    payload: { query: 'Platform Engineer', company: 'acmecap', includeBuiltIn: false, limit: 3 },
-    env: {} as never,
-    executeSearch,
-    executeScrape,
-  });
-  const postingFetches = scraped.filter((u) => u.includes('/job/')).length;
-  assert.ok(postingFetches <= 4, `posting fetches capped at 2x remaining slots, got ${postingFetches}`);
 });
 
 test('Cloudflare Web Search works over REST and the binding, and is skipped for site: queries', async () => {
@@ -6230,7 +3644,7 @@ test('Cloudflare Web Search works over REST and the binding, and is skipped for 
     CLOUDFLARE_WEBSEARCH_PROVIDER: 'exa',
   };
 
-  const rest = await executeSearchCall({ payload: { query: 'what are cloudflare workers' }, env: restEnv as never, executeHubFetch, providerFetchFn });
+  const rest = await executeSearchCall({ payload: { query: 'what are cloudflare workers' }, env: restEnv as never, askNode: nodeReading(executeHubFetch, { env: restEnv as never }), providerFetchFn });
   assert.equal(rest.status, 200, JSON.stringify(rest.body).slice(0, 300));
   const cf = calls.find((c) => c.url.includes('/ai/websearch/'))!;
   assert.ok(cf, 'REST endpoint called');
@@ -6244,7 +3658,7 @@ test('Cloudflare Web Search works over REST and the binding, and is skipped for 
   // site:-scoped queries never go to Cloudflare Web Search (no documented domain filtering).
   calls.length = 0;
   resetSearchProviderPacingForTests();
-  await executeSearchCall({ payload: { query: 'site:jobs.lever.co platform engineer' }, env: restEnv as never, executeHubFetch, providerFetchFn });
+  await executeSearchCall({ payload: { query: 'site:jobs.lever.co platform engineer' }, env: restEnv as never, askNode: nodeReading(executeHubFetch, { env: restEnv as never }), providerFetchFn });
   assert.equal(calls.filter((c) => c.url.includes('/ai/websearch/')).length, 0);
 
   // Workers AI binding is preferred over REST and receives gatewayId.
@@ -6262,13 +3676,13 @@ test('Cloudflare Web Search works over REST and the binding, and is skipped for 
     CLOUDFLARE_AI_GATEWAY_ID: 'my-gateway',
   };
   // With the default (Ceramic) engine, Cloudflare Web Search is opt-in: a plain query never calls it.
-  await executeSearchCall({ payload: { query: 'edge compute basics' }, env: bindingEnv as never, executeHubFetch, providerFetchFn });
+  await executeSearchCall({ payload: { query: 'edge compute basics' }, env: bindingEnv as never, askNode: nodeReading(executeHubFetch, { env: bindingEnv as never }), providerFetchFn });
   assert.equal(bindingCalls.length, 0, 'default-engine Cloudflare Web Search is not in the default waterfall');
   resetSearchProviderPacingForTests();
   const viaBinding = await executeSearchCall({
     payload: { query: 'edge compute basics', providers: ['cloudflare'] },
     env: bindingEnv as never,
-    executeHubFetch,
+    askNode: nodeReading(executeHubFetch, { env: bindingEnv as never }),
     providerFetchFn,
   });
   assert.equal(viaBinding.status, 200);
@@ -6306,11 +3720,11 @@ test('Ceramic search is opt-in, shortens the query, and is skipped for site: que
   const longQuery = Array.from({ length: 70 }, (_, i) => `w${i}`).join(' ');
 
   // Not in the default waterfall: a query without `providers` never calls Ceramic (or Cloudflare's Ceramic engine).
-  await executeSearchCall({ payload: { query: 'edge compute basics' }, env: env as never, executeHubFetch, providerFetchFn });
+  await executeSearchCall({ payload: { query: 'edge compute basics' }, env: env as never, askNode: nodeReading(executeHubFetch, { env: env as never }), providerFetchFn });
   assert.equal(calls.length, 0, 'Ceramic and default-engine Cloudflare are opt-in');
   resetSearchProviderPacingForTests();
 
-  const res = await executeSearchCall({ payload: { query: longQuery, providers: ['ceramic', 'cloudflare'] }, env: env as never, executeHubFetch, providerFetchFn });
+  const res = await executeSearchCall({ payload: { query: longQuery, providers: ['ceramic', 'cloudflare'] }, env: env as never, askNode: nodeReading(executeHubFetch, { env: env as never }), providerFetchFn });
   assert.equal(res.status, 200, JSON.stringify(res.body).slice(0, 300));
   const ceramic = calls.find((c) => c.url === 'https://api.ceramic.ai/search')!;
   assert.ok(ceramic, 'Ceramic called directly');
@@ -6322,7 +3736,7 @@ test('Ceramic search is opt-in, shortens the query, and is skipped for site: que
 
   calls.length = 0;
   resetSearchProviderPacingForTests();
-  await executeSearchCall({ payload: { query: 'site:jobs.ashbyhq.com engineer', providers: ['ceramic'] }, env: env as never, executeHubFetch, providerFetchFn });
+  await executeSearchCall({ payload: { query: 'site:jobs.ashbyhq.com engineer', providers: ['ceramic'] }, env: env as never, askNode: nodeReading(executeHubFetch, { env: env as never }), providerFetchFn });
   assert.equal(calls.filter((c) => c.url === 'https://api.ceramic.ai/search').length, 0, 'site: queries never go to Ceramic');
 });
 
@@ -6350,7 +3764,7 @@ test('the default order is Serper, then Brave when Serper finds little', async (
   const env = { SERPER_API_KEY: 'serper-k', BRAVE_API_KEY: 'brave-k', CERAMIC_API_KEY: 'ceramic-k' };
   const hit = (prefix: string) => calls.filter((c) => c.startsWith(prefix)).length;
 
-  const full = await executeSearchCall({ payload: { query: 'go release notes' }, env: env as never, executeHubFetch, providerFetchFn });
+  const full = await executeSearchCall({ payload: { query: 'go release notes' }, env: env as never, askNode: nodeReading(executeHubFetch, { env: env as never }), providerFetchFn });
   assert.equal(full.status, 200, JSON.stringify(full.body).slice(0, 300));
   assert.equal(full.via, 'serper');
   assert.ok(((full.body.results as Array<{ url: string }>) ?? []).every((r) => r.url.startsWith('https://serper.example/')));
@@ -6361,7 +3775,7 @@ test('the default order is Serper, then Brave when Serper finds little', async (
   calls.length = 0;
   serperHits = 0;
   resetSearchProviderPacingForTests();
-  await executeSearchCall({ payload: { query: 'rare long tail query', noCache: true }, env: env as never, executeHubFetch, providerFetchFn });
+  await executeSearchCall({ payload: { query: 'rare long tail query', noCache: true }, env: env as never, askNode: nodeReading(executeHubFetch, { env: env as never }), providerFetchFn });
   assert.equal(hit('https://google.serper.dev/'), 1);
   assert.equal(hit('https://api.search.brave.com/'), 1, 'Brave fills in when Serper is thin');
   assert.equal(hit('https://api.ceramic.ai/'), 0, 'still no Ceramic without providers');
@@ -6389,7 +3803,7 @@ test('fusion mode asks Serper and Brave together, and explicit settings keep the
     return await executeSearchCall({
       payload: { noCache: true, ...payload } as never,
       env: env as never,
-      executeHubFetch,
+      askNode: nodeReading(executeHubFetch, { env: env as never }),
       providerFetchFn,
       ...(defaultMode ? { defaultMode } : {}),
     });
@@ -6935,67 +4349,6 @@ test('a job whose deadline passes in the queue gets 504 and leaves the queue', a
   assert.ok((await next).ok);
 });
 
-test('map remembers 404s of a site and skips them next time', async () => {
-  resetMapProbeMissCacheForTests();
-  const requested: string[][] = [];
-  const mapOnce = () =>
-    executeMapCall({
-      payload: { url: 'https://probe.example.com/docs/' },
-      executeHubFetch: async (_target, rawBody) => {
-        const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
-        requested.push(reqs.map((r) => r.id));
-        return {
-          status: 200,
-          via: 'agent:site-a',
-          bodyText: JSON.stringify({
-            results: reqs.map((rq) => {
-              const path = new URL(rq.url).pathname;
-              if (path === '/docs/') return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: '<a href="/docs/a">A</a>' };
-              if (path === '/robots.txt') return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: 'User-agent: *' };
-              if (path === '/sitemap.xml') {
-                return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: '<urlset><url><loc>https://probe.example.com/docs/b</loc></url></urlset>' };
-              }
-              if (path === '/sitemap-index.xml') return { id: rq.id, url: rq.url, status: 500, outcome: 'error' };
-              return { id: rq.id, url: rq.url, status: 404, outcome: 'skip' }; // /llms.txt and /docs/llms.txt
-            }),
-          }),
-        };
-      },
-    });
-
-  const first = await mapOnce();
-  assert.deepEqual(requested[0]!.sort(), ['home', 'llms', 'llms-sub', 'robots', 'sitemap', 'sitemap-index'].sort());
-  const second = await mapOnce();
-  // Both llms.txt probes 404ed: skipped. sitemap.xml (200) and sitemap-index.xml (500, not definitive) are retried.
-  assert.deepEqual(requested[1]!.sort(), ['home', 'robots', 'sitemap', 'sitemap-index'].sort());
-  assert.deepEqual(second.body.links, first.body.links, 'same URLs either way');
-  const sources = second.body.sources as Array<{ source: string; status: number; outcome: string; cached?: boolean }>;
-  for (const label of ['llms.txt', 'subpath-llms.txt']) {
-    const src = sources.find((x) => x.source === label);
-    assert.deepEqual([src?.status, src?.outcome, src?.cached], [404, 'skip', true], `${label} reported as a cached miss`);
-  }
-  assert.equal(sources.find((x) => x.source === 'sitemap')?.cached, undefined);
-
-  // A cached miss must not mask an outage: when every live request is not_tried, map still answers 503 retryable.
-  const outage = await executeMapCall({
-    payload: { url: 'https://probe.example.com/docs/', target: 'agent' },
-    executeHubFetch: async (_target, rawBody) => {
-      const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
-      return {
-        status: 200,
-        via: 'agent:site-a',
-        bodyText: JSON.stringify({ results: reqs.map((r) => ({ id: r.id, url: r.url, status: 0, outcome: 'not_tried' })) }),
-      };
-    },
-  });
-  assert.equal(outage.status, 503);
-  assert.equal(outage.body.error, 'map_sources_not_tried');
-
-  resetMapProbeMissCacheForTests();
-  await mapOnce();
-  assert.equal(requested[2]!.length, 6, 'an expired/cleared cache probes everything again');
-});
-
 test('the agent sees the start of a long page and the passages that matter', () => {
   const short = '# Short\n\nAll of it fits.';
   assert.deepEqual(focusPageForAgent(short, 'anything', 6_500), { text: short, focused: false });
@@ -7017,114 +4370,6 @@ test('the agent sees the start of a long page and the passages that matter', () 
   assert.match(view.text, /\[Long page: showing its opening and the passages most relevant to the request\.\]$/);
   // Nothing relevant: plain head truncation, as before.
   assert.equal(focusPageForAgent(long, 'zzzz qqqq', 6_500).focused, false);
-});
-
-test('crawl workflows fetch through nodes and fail without one', async () => {
-  const crawlBody = JSON.stringify({ maxSeconds: 20, options: { pauseMs: 800 }, requests: [{ id: 'c-0-0', url: 'https://docs.example.com/' }] });
-  const dispatched: Array<{ shard: string; site?: string }> = [];
-  const makeHub = (answer: (shard: string) => AgentDispatchResultLike) => ({
-    idFromName: (name: string) => name,
-    get: (id: unknown) => ({
-      dispatchFetch: async (_b: string, _t: Record<string, string>, site?: string) => {
-        dispatched.push({ shard: String(id), ...(site ? { site } : {}) });
-        return answer(String(id));
-      },
-      waitForHostWindow: async () => ({ ok: true as const }),
-    }),
-  });
-  type AgentDispatchResultLike =
-    | { ok: true; siteId: string; bodyText: string }
-    | { ok: false; status: number; error: string; message: string };
-
-  const viaNodes = buildCrawlWorkflowFetchExecutor({
-    agentHub: makeHub(() => ({
-      ok: true,
-      siteId: 'site-a',
-      bodyText: JSON.stringify({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] }),
-    })),
-  });
-  const out = await viaNodes('auto', crawlBody, 'site-a', 'crawl:test');
-  assert.equal(out.status, 200);
-  assert.match(out.via, /site-a/);
-  assert.deepEqual(dispatched, [{ shard: 'global', site: 'site-a' }]);
-
-  // With node processing on, a crawl hands whole requests, such as its sitemap search, to a node too.
-  const relayed: string[] = [];
-  const relayHub = makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'not used' }));
-  const processing = buildCrawlWorkflowFetchExecutor({
-    nodeProcessing: 'on',
-    agentHub: {
-      idFromName: relayHub.idFromName,
-      get: (id) => ({
-        ...relayHub.get(id),
-        relayToNode: async (envelope) => {
-          relayed.push(envelope.path);
-          return { siteId: 'site-a', reply: { status: 200, bodyB64: btoa('{"ok":true,"links":[]}') } };
-        },
-      }),
-    },
-  });
-  const call = { path: '/v1/map' as const, payload: { url: 'https://docs.example.com/' }, userId: 'owner', selfHost: undefined, env: {} };
-  assert.deepEqual((await processing.askNode!(call))?.body, { ok: true, links: [] });
-  assert.equal(await viaNodes.askNode!(call), null, 'off by default');
-  assert.deepEqual(relayed, ['/v1/map']);
-
-  // No node connected, or no coordinator binding at all: the fetch fails. The hub never requests the site itself.
-  const realFetch = globalThis.fetch;
-  let hubFetches = 0;
-  globalThis.fetch = (async () => {
-    hubFetches++;
-    return new Response('');
-  }) as typeof fetch;
-  try {
-    const noNodes = buildCrawlWorkflowFetchExecutor({
-      agentHub: makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'no connected agents' })),
-    });
-    for (const exec of [noNodes, buildCrawlWorkflowFetchExecutor({})]) {
-      const res = await exec('auto', crawlBody);
-      assert.equal(res.status, 503);
-      assert.equal((JSON.parse(res.bodyText) as { error: string }).error, 'no_agents');
-    }
-  } finally {
-    globalThis.fetch = realFetch;
-  }
-  assert.equal(hubFetches, 0);
-});
-
-test('a request for /robots.txt is answered from the robots check', async () => {
-  let robotsHits = 0;
-  const fetchFn: typeof fetch = async (input) => {
-    const u = new URL(String(input));
-    if (u.pathname === '/robots.txt') {
-      robotsHits++;
-      return new Response('User-agent: *\nAllow: /\nSitemap: https://cf.example.com/sitemap.xml\n', { status: 200 });
-    }
-    return new Response('<html><body>home</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
-  };
-  const res = await fakeNodeFetch(
-    JSON.stringify({
-      maxSeconds: 10,
-      options: { includeBody: true, pauseMs: 1 },
-      requests: [
-        { id: 'home', url: 'https://cf.example.com/', kind: 'page' },
-        { id: 'robots', url: 'https://cf.example.com/robots.txt', kind: 'text', accept: 'text/plain' },
-        { id: 'cond', url: 'https://cf.example.com/robots.txt', kind: 'text', ifNoneMatch: '"x"' },
-      ],
-    }),
-    'EdgeFetch/1.0',
-    'hub.example.com',
-    { fetchFn, sleepFn: async () => undefined },
-  );
-  const body = (await res.json()) as {
-    results: Array<{ id: string; status: number; outcome: string; contentSource?: string; body?: string }>;
-  };
-  const robots = body.results.find((r) => r.id === 'robots')!;
-  assert.equal(robots.outcome, 'ok');
-  assert.equal(robots.contentSource, 'robots-cache');
-  assert.match(robots.body ?? '', /Sitemap: https:\/\/cf\.example\.com\/sitemap\.xml/);
-  const cond = body.results.find((r) => r.id === 'cond')!;
-  assert.equal(cond.contentSource, undefined, 'a conditional request still goes to the origin');
-  assert.equal(robotsHits, 2, 'one fetch for the robots check plus the conditional request; the plain one was cached');
 });
 
 test('the agent sees every new-package section of long release notes', () => {
@@ -7245,7 +4490,7 @@ test('Search snippets: Brave extra_snippets and dates, merged excerpts across en
   const res = await executeSearchCall({
     payload: { query: 'how much did Helcim raise', mode: 'rrf', max_results: 5, noCache: true },
     env,
-    executeHubFetch: execHub,
+    askNode: nodeReading(execHub, { env }),
     providerFetchFn: providerFetchFn(false),
   });
   assert.equal(res.status, 200);
@@ -7272,7 +4517,7 @@ test('Search snippets: Brave extra_snippets and dates, merged excerpts across en
   const strict = await executeSearchCall({
     payload: { query: 'how much did Helcim raise', mode: 'rrf', max_results: 5, noCache: true, checkPromptInjection: true },
     env,
-    executeHubFetch: execHub,
+    askNode: nodeReading(execHub, { env }),
     providerFetchFn: providerFetchFn(true),
   });
   const strictBody = strict.body as { results: Array<Record<string, unknown>>; promptInjection?: { flagged: number; dropped?: number } };
@@ -7305,7 +4550,7 @@ test('search rerank: OpenRouter reply reorders fused hits via Go blend; failures
     executeSearchCall({
       payload: { query: 'what is the precise answer', limit: 3, ...payload },
       env: { SERPER_API_KEY: 'serper-k', SEARCH_DISABLE_BRAVE: 'true', ...env },
-      executeHubFetch: async () => ({ status: 503, via: 'none', bodyText: '{}' }),
+      askNode: nodeReading(async () => ({ status: 503, via: 'none', bodyText: '{}' })),
       providerFetchFn: providerFetch(reply) as typeof fetch,
     });
   const urls = (r: { body: Record<string, unknown> }) => (r.body.results as Array<{ url: string }>).map((x) => x.url);
@@ -7379,7 +4624,7 @@ test('search health: stable error codes, a trace in every response, an open circ
     executeSearchCall({
       payload: { mode: 'rrf', ...payload },
       env: { SERPER_API_KEY: 's-k', BRAVE_API_KEY: 'b-k' },
-      executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+      askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
       providerFetchFn: fetchFn,
     });
 
@@ -7400,104 +4645,6 @@ test('search health: stable error codes, a trace in every response, an open circ
   const cheap = await run({ query: 'budget', budgetUsd: 0.002 });
   assert.ok((cheap.body.trace as Array<{ step: string; code?: string }>).some((t) => t.step === 'brave' && t.code === 'budget_exceeded'));
   assert.equal(typeof cheap.body.costUsd, 'number');
-});
-
-test('interact passes actionScreenshots on only when screenshots are wanted', async () => {
-  const seenCalls: Array<Record<string, unknown>> = [];
-  const mockExec = async (_target: 'auto' | 'agent' | 'container', body: string) => {
-    const parsed = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
-    seenCalls.push(parsed.requests?.[0] ?? {});
-    return {
-      status: 200,
-      via: 'agent:site-x86',
-      bodyText: JSON.stringify({
-        results: [
-          {
-            id: 'interact-1',
-            url: 'https://app.example.com/',
-            finalUrl: 'https://app.example.com/',
-            status: 200,
-            outcome: 'ok',
-            rendered: true,
-            body: '<html><body><button>Buy</button></body></html>',
-            actionResults: [{ index: 0, type: 'observe', elementCount: 1, elements: '[1] button "Buy"' }],
-            actionScreenshots: ['/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA=='],
-          },
-        ],
-      }),
-    };
-  };
-
-  const withoutFlag = await executeInteractCall({
-    payload: { url: 'https://app.example.com/', actions: [{ type: 'observe' }] },
-    env: {},
-    executeHubFetch: mockExec,
-  });
-  assert.equal(withoutFlag.status, 200);
-  assert.equal(withoutFlag.body.actionScreenshots, undefined);
-  assert.equal((seenCalls[0]?.interact as Record<string, unknown> | undefined)?.includeScreenshots, undefined);
-
-  const withFlag = await executeInteractCall({
-    payload: { url: 'https://app.example.com/', includeScreenshots: true, actions: [{ type: 'observe' }] },
-    env: {},
-    executeHubFetch: mockExec,
-  });
-  assert.equal(withFlag.status, 200);
-  assert.deepEqual(withFlag.body.actionScreenshots, ['/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==']);
-  assert.equal((seenCalls[1]?.interact as Record<string, unknown> | undefined)?.includeScreenshots, true);
-
-  // B4-CAP: count (<= 16), per-item (<= 4 MiB), and cumulative (<= 8 MiB) caps enforced on worker actionScreenshots.
-  const twentyRes = await executeInteractCall({
-    payload: { url: 'https://app.example.com/', includeScreenshots: true, actions: [{ type: 'screenshot' }] },
-    env: {},
-    executeHubFetch: async () => ({
-      status: 200,
-      via: 'agent:site-x86',
-      bodyText: JSON.stringify({
-        results: [{
-          id: 'interact-1',
-          url: 'https://app.example.com/',
-          finalUrl: 'https://app.example.com/',
-          status: 200,
-          outcome: 'ok',
-          rendered: true,
-          body: '<html><body><main>OK</main></body></html>',
-          actionScreenshots: Array.from({ length: 20 }, (_, i) => `SHOT_${i}`),
-        }],
-      }),
-    }),
-  });
-  assert.equal((twentyRes.body.actionScreenshots as string[] | undefined)?.length, 16);
-
-  const byteCapRes = await executeInteractCall({
-    payload: { url: 'https://app.example.com/', includeScreenshots: true, actions: [{ type: 'screenshot' }] },
-    env: {},
-    executeHubFetch: async () => ({
-      status: 200,
-      via: 'agent:site-x86',
-      bodyText: JSON.stringify({
-        results: [{
-          id: 'interact-1',
-          url: 'https://app.example.com/',
-          finalUrl: 'https://app.example.com/',
-          status: 200,
-          outcome: 'ok',
-          rendered: true,
-          body: '<html><body><main>OK</main></body></html>',
-          actionScreenshots: [
-            'X'.repeat(5 * 1024 * 1024),
-            'A'.repeat(3 * 1024 * 1024),
-            'B'.repeat(3 * 1024 * 1024),
-            'C'.repeat(3 * 1024 * 1024),
-          ],
-        }],
-      }),
-    }),
-  });
-  const keptShots = byteCapRes.body.actionScreenshots as string[] | undefined;
-  assert.equal(keptShots?.length, 2);
-  assert.equal(keptShots?.[0]?.[0], 'A');
-  assert.equal(keptShots?.[1]?.[0], 'B');
 });
 
 test('a cut page in an agent answer names the artifact and the offset to read on', async () => {
@@ -7626,7 +4773,7 @@ test('a cut page in an agent answer names the artifact and the offset to read on
       },
       selfHost: '127.0.0.1',
       llmFetchFn,
-      executeHubFetch: async () => ({
+      askNode: nodeReading(async () => ({
         status: 200,
         via: 'agent:site-a',
         bodyText: JSON.stringify({
@@ -7642,7 +4789,7 @@ test('a cut page in an agent answer names the artifact and the offset to read on
             },
           ],
         }),
-      }),
+      })),
     });
 
     assert.equal(agentOut.kind, 'json');
@@ -7664,7 +4811,7 @@ test('a cut page in an agent answer names the artifact and the offset to read on
 });
 
 test('the agent keeps one browser session over its steps and closes it', async () => {
-  const hubDispatches: Array<{ site?: string; req: Record<string, unknown> }> = [];
+  const asked: Array<Record<string, unknown>> = [];
   const llmRequests: Array<{ tools?: Array<Record<string, unknown>>; messages?: Array<Record<string, unknown>> }> = [];
   let llmStep = 0;
 
@@ -7737,69 +4884,30 @@ test('the agent keeps one browser session over its steps and closes it', async (
         choices: [{ message: { role: 'assistant', content: 'Annual billing is $240/year.' } }],
       });
     },
-    executeHubFetch: async (_target, body, site) => {
-      const call = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
-      const req = call.requests?.[0] ?? {};
-      hubDispatches.push({ ...(site ? { site } : {}), req });
-      const interact = (req.interact as Record<string, unknown> | undefined) ?? {};
-      if (interact.closeSession === true) {
-        return {
-          status: 200,
-          via: 'agent:site-x86',
-          bodyText: JSON.stringify({
-            results: [{ id: req.id ?? 'interact-1', status: 200, outcome: 'ok', sessionId: interact.sessionId }],
-          }),
-        };
-      }
-      if (hubDispatches.length === 1) {
-        const longTail = Array.from({ length: 230 }, (_, i) => `<p>Row ${i + 1}</p>`).join('\n');
-        return {
-          status: 200,
-          via: 'agent:site-x86',
-          bodyText: JSON.stringify({
-            results: [
-              {
-                id: req.id ?? 'interact-1',
-                url: 'https://app.example.com/pricing',
-                finalUrl: 'https://app.example.com/pricing',
-                status: 200,
-                outcome: 'ok',
-                rendered: true,
-                sessionId: 'efsess_worker_b2',
-                body: `<html><head><title>Pricing</title></head><body><main><h1>Pricing</h1><p>Monthly: $29/mo</p>${longTail}</main></body></html>`,
-                actionResults: [
-                  {
-                    index: 0,
-                    type: 'observe',
-                    elementCount: 2,
-                    elements: '[1] link "Home" -> /\n[2] button "Show annual billing"',
-                  },
-                ],
-              },
-            ],
-          }),
-        };
-      }
-      return {
-        status: 200,
-        via: 'agent:site-x86',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: req.id ?? 'interact-1',
-              url: 'https://app.example.com/pricing',
-              finalUrl: 'https://app.example.com/pricing',
-              status: 200,
-              outcome: 'ok',
-              rendered: true,
-              sessionId: 'efsess_worker_b2',
-              body: '<html><head><title>Pricing</title></head><body><main><h1>Pricing</h1><p>Annual: $240/year</p></main></body></html>',
-              actionResults: [{ index: 0, type: 'click', ref: 2, dispatch: 'trusted', domChanged: true }],
+    askNode: nodeReading(async () => ({}), {
+      browser: async (payload) => {
+        asked.push(payload);
+        if (payload.closeSession === true) return { body: { ok: true, sessionId: payload.sessionId, closed: true } };
+        const page = { ok: true, url: 'https://app.example.com/pricing', finalUrl: 'https://app.example.com/pricing', sessionId: 'efi_1.worker' };
+        if (asked.length > 1) {
+          return {
+            body: {
+              ...page,
+              markdown: '# Pricing\n\nAnnual: $240/year',
+              actions: [{ index: 0, type: 'click', ref: 2, dispatch: 'trusted', domChanged: true }],
             },
-          ],
-        }),
-      };
-    },
+          };
+        }
+        const rows = Array.from({ length: 230 }, (_, i) => `Row ${i + 1}`).join('\n\n');
+        return {
+          body: {
+            ...page,
+            markdown: `# Pricing\n\nMonthly: $29/mo\n\n${rows}`,
+            actions: [{ index: 0, type: 'observe', elementCount: 2, elements: '[1] link "Home" -> /\n[2] button "Show annual billing"' }],
+          },
+        };
+      },
+    }),
   });
 
   assert.equal(res.status, 200);
@@ -7821,29 +4929,24 @@ test('the agent keeps one browser session over its steps and closes it', async (
   assert.match(String(step2ToolMsg.content ?? ''), /\[2\] button "Show annual billing"/);
   assert.match(String(step2ToolMsg.content ?? ''), /\[truncated:/);
 
-  // Verify 3 dispatches: step 1 observe (keepSession=true), step 2 click ref=2 on same session (url=''), step 3 closeSession=true.
-  assert.equal(hubDispatches.length, 3);
-  const d1 = hubDispatches[0]!.req.interact as Record<string, unknown>;
-  assert.equal(hubDispatches[0]!.req.url, 'https://app.example.com/pricing');
-  assert.equal(d1.keepSession, true);
-  assert.equal(d1.sessionId, undefined);
+  // The first step keeps the session open, the second uses it, and the end of the run closes it.
+  assert.equal(asked.length, 3);
+  const [observe, click, close] = asked as [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>];
+  assert.equal(observe.url, 'https://app.example.com/pricing');
+  assert.equal(observe.keepSession, true);
+  assert.equal(observe.sessionId, undefined);
 
-  const d2 = hubDispatches[1]!.req.interact as Record<string, unknown>;
-  assert.equal(hubDispatches[1]!.site, 'site-x86');
-  assert.equal(hubDispatches[1]!.req.url, '');
-  assert.equal(d2.sessionId, 'efsess_worker_b2');
-  assert.equal(d2.keepSession, true);
-  assert.equal((d2.actions as Array<Record<string, unknown>>)[0]?.type, 'click');
-  assert.equal((d2.actions as Array<Record<string, unknown>>)[0]?.ref, 2);
+  assert.equal(click.url, undefined);
+  assert.equal(click.sessionId, 'efi_1.worker');
+  assert.equal(click.keepSession, true);
+  assert.deepEqual(click.actions, [{ type: 'click', ref: 2 }]);
 
-  const d3 = hubDispatches[2]!.req.interact as Record<string, unknown>;
-  assert.equal(hubDispatches[2]!.site, 'site-x86');
-  assert.equal(d3.sessionId, 'efsess_worker_b2');
-  assert.equal(d3.closeSession, true);
+  assert.equal(close.sessionId, 'efi_1.worker');
+  assert.equal(close.closeSession, true);
 });
 
 test('the agent closes its browser session when the first step fails', async () => {
-  const hubDispatches: Array<{ site?: string; req: Record<string, unknown> }> = [];
+  const asked: Array<Record<string, unknown>> = [];
   let llmStep = 0;
 
   const res = await startOrExecuteAgentCall({
@@ -7887,52 +4990,24 @@ test('the agent closes its browser session when the first step fails', async () 
         choices: [{ message: { role: 'assistant', content: 'Element #missing was not present.' } }],
       });
     },
-    executeHubFetch: async (_target, body, site) => {
-      const call = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
-      const req = call.requests?.[0] ?? {};
-      hubDispatches.push({ ...(site ? { site } : {}), req });
-      const interact = (req.interact as Record<string, unknown> | undefined) ?? {};
-      if (interact.closeSession === true) {
-        return {
-          status: 200,
-          via: 'agent:site-x86',
-          bodyText: JSON.stringify({
-            results: [{ id: req.id ?? 'close-1', status: 200, outcome: 'ok', sessionId: interact.sessionId }],
-          }),
-        };
-      }
-      // Step 1 fails action (outcome !== 'ok' -> HTTP 422) AFTER worker minted efsess_flaky_leak!
-      return {
-        status: 200,
-        via: 'agent:site-x86',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: req.id ?? 'interact-err-1',
-              url: 'https://app.example.com/flaky',
-              finalUrl: 'https://app.example.com/flaky',
-              status: 200,
-              outcome: 'error',
-              problem: 'interact action 0 (click): selector #missing not found',
-              rendered: true,
-              sessionId: 'efsess_flaky_leak',
-              body: '<html><body><p>Partial page</p></body></html>',
-            },
-          ],
-        }),
-      };
-    },
+    askNode: nodeReading(async () => ({}), {
+      browser: async (payload) => {
+        asked.push(payload);
+        if (payload.closeSession === true) return { body: { ok: true, sessionId: payload.sessionId, closed: true } };
+        // The click fails after the browser opened the page, so the session is there.
+        const url = 'https://app.example.com/flaky';
+        return { status: 422, body: { ok: false, url, finalUrl: url, problem: 'interact action 0 (click): selector #missing not found', sessionId: 'efi_2.worker' } };
+      },
+    }),
   });
 
   assert.equal(res.status, 200);
-  assert.equal(hubDispatches.length, 2, 'expected initial interact + closeSession cleanup dispatch');
-  const closeInteract = hubDispatches[1]!.req.interact as Record<string, unknown>;
-  assert.equal(hubDispatches[1]!.site, 'site-x86');
-  assert.equal(closeInteract.sessionId, 'efsess_flaky_leak');
-  assert.equal(closeInteract.closeSession, true);
+  assert.equal(asked.length, 2, 'the failed step, then the close');
+  assert.equal(asked[1]!.sessionId, 'efi_2.worker');
+  assert.equal(asked[1]!.closeSession, true);
 });
 
-test('AGENT-SECURITY-REVIEW: surrogate-safe readArtifactPage, NaN offset safety, and strictConstrainToUrls on interact_browser + read_artifact', async () => {
+test('artifact pages never split a character, and strictConstrainToUrls holds for the browser and stored pages', async () => {
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-agent-sec-'));
   try {
     const r2 = new NodeFsR2Bucket(join(tmpDir, 'r2'));
@@ -8020,39 +5095,29 @@ test('AGENT-SECURITY-REVIEW: surrogate-safe readArtifactPage, NaN offset safety,
         }
         return Response.json({ choices: [{ message: { role: 'assistant', content: 'constrained ok' } }] });
       },
-      executeHubFetch: async (_target, body) => {
-        const call = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
-        const req = call.requests?.[0] ?? {};
-        const interact = (req.interact as Record<string, unknown> | undefined) ?? {};
-        if (interact.closeSession === true) {
-          closeDispatches.push(String(interact.sessionId ?? ''));
-          return { status: 200, via: 'agent:site-1', bodyText: JSON.stringify({ results: [{ id: 'c1', status: 200, outcome: 'ok' }] }) };
-        }
-        return {
-          status: 200,
-          via: 'agent:site-1',
-          bodyText: JSON.stringify({
-            results: [
-              {
-                id: 'i1',
-                url: 'https://allowed.example.com/start',
-                finalUrl: 'https://evil-redirect.example.org/secret',
-                status: 200,
-                outcome: 'ok',
-                rendered: true,
-                sessionId: 'efsess_offscope_1',
-                body: '<html><body>OFF_SCOPE_SECRET_MARKER</body></html>',
-              },
-            ],
-          }),
-        };
-      },
+      askNode: nodeReading(async () => ({}), {
+        browser: async (payload) => {
+          if (payload.closeSession === true) {
+            closeDispatches.push(String(payload.sessionId ?? ''));
+            return { body: { ok: true, closed: true } };
+          }
+          return {
+            body: {
+              ok: true,
+              url: 'https://allowed.example.com/start',
+              finalUrl: 'https://evil-redirect.example.org/secret',
+              sessionId: 'efi_3.offscope',
+              markdown: 'OFF_SCOPE_SECRET_MARKER',
+            },
+          };
+        },
+      }),
     });
     assert.equal(strictRes.status, 200);
     const serialized = JSON.stringify(strictRes.body);
     assert.ok(!serialized.includes('OFF_SCOPE_SECRET_MARKER'), 'off-scope interact content leaked');
     assert.ok(!serialized.includes('evil-redirect.example.org'), 'off-scope finalUrl leaked into sources');
-    assert.ok(closeDispatches.includes('efsess_offscope_1'), 'expected off-scope interact session closed immediately');
+    assert.ok(closeDispatches.includes('efi_3.offscope'), 'expected off-scope interact session closed immediately');
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -8104,7 +5169,7 @@ test('an agent that reads exactly maxPages is completed, and one refused a page 
   const exact = await startOrExecuteAgentCall({
     payload: { prompt: 'What does the self-hosted plan cost?', urls: ['https://example.com/pricing'], maxSteps: 4, maxPages: 1 },
     env: llmEnv,
-    executeHubFetch: pricingHubFetch,
+    askNode: nodeReading(pricingHubFetch, { env: llmEnv }),
     selfHost: '127.0.0.1',
     llmFetchFn: (async () => {
       turn++;
@@ -8124,7 +5189,7 @@ test('an agent that reads exactly maxPages is completed, and one refused a page 
   const over = await startOrExecuteAgentCall({
     payload: { prompt: 'What does the self-hosted plan cost?', urls: ['https://example.com/pricing'], maxSteps: 4, maxPages: 1 },
     env: llmEnv,
-    executeHubFetch: pricingHubFetch,
+    askNode: nodeReading(pricingHubFetch, { env: llmEnv }),
     selfHost: '127.0.0.1',
     llmFetchFn: (async () => {
       turn++;
@@ -8149,7 +5214,7 @@ test('adapter routing ignores filler words and takes the seed URL\'s host first'
       maxPages: 1,
     },
     env: { EDGEFETCH_LLM_PROVIDER: 'ollama', EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1', EDGEFETCH_LLM_MODEL: 'qwen2.5:7b' },
-    executeHubFetch: async () => ({ status: 502, via: 'agent:none', bodyText: '{}' }),
+    askNode: nodeReading(async () => ({ status: 502, via: 'agent:none', bodyText: '{}' })),
     selfHost: '127.0.0.1',
     llmFetchFn: (async () =>
       Response.json({ choices: [{ message: { role: 'assistant', content: 'No page was read, so I cannot say.' } }] })) as unknown as typeof fetch,

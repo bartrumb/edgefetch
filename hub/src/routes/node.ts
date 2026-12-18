@@ -95,7 +95,7 @@ export async function handleNodeRelayReply(c: HubContext): Promise<Response | nu
   const { request, url, shardNames, hubShard } = c;
 
   if (request.method === 'POST' && url.pathname === '/agent/relay-reply') {
-    // A node's answer to a node-processing request (NODE_PROCESSING=on). Only the node the job was sent to, with
+    // A node's answer to a relayed request. Only the node the job was sent to, with
     // the job's nonce, can complete it; the body is read only once a shard confirms it is waiting for it.
     const auth = await authorizeNode(c, '/agent/relay-reply');
     if (!auth.ok) {

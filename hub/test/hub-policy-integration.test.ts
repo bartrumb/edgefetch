@@ -13,14 +13,24 @@ import { sanitizeSecretHeadersInput } from '../src/mcp-vault.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import prodWorker from '../src/index.ts';
-import { resetBuiltinManifestRegistryViewForTests } from '../src/manifest-view.ts';
+
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
+import { resetSearchHealthForTests } from '../src/web-search';
 
 const OWNER_SECRET = 'policy-int-owner-secret-0123456789abcdef';
 const VAULT_KEY = 'policy-int-vault-master-key-0123456789abcdef';
 const ORIGIN = 'https://hub.example.com';
 const MAPS_URL = 'https://mapstools.example.com/mcp';
 const ALICE_MAPS_KEY = 'AIzaALICE_PRIVATE_MAPS_KEY_123';
+// The hub's own web searches go out with the global fetch. No test may reach the real service.
+const noResults = async (_req: Request): Promise<Response> => Response.json({ organic: [] });
+let answerSearch = noResults;
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const req = new Request(input, init);
+  return req.url.startsWith('https://google.serper.dev/') ? answerSearch(req) : realFetch(req);
+}) as typeof fetch;
+
 const SERPER_OVERRIDE = 'serper-override-value-XYZ-987';
 
 interface OtlpSpan {
@@ -452,7 +462,7 @@ test('policy integration: members share their own MCP server; shared calls unsea
     assert.ok(!JSON.stringify(companyJson).includes(ALICE_MAPS_KEY));
 
     // A node that builds the profile gets the Maps answer, never the key or the server.
-    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN: 'agent-token-for-node-processing-0123456789', SEC_CONTACT: 'ops@example.com' });
+    Object.assign(h.env, { AGENT_TOKEN: 'agent-token-for-node-processing-0123456789', SEC_CONTACT: 'ops@example.com' });
     const relayed: string[] = [];
     const node = h.coordinator.connectMockAgent({
       siteId: 'site-node',
@@ -485,7 +495,6 @@ test('policy integration: members share their own MCP server; shared calls unsea
     assert.equal((await profile({ includePlaces: false })).company?.places, '');
     assert.deepEqual(h.mapsCalls, [], 'includePlaces: false asks no map');
     node.close();
-    Object.assign(h.env, { NODE_PROCESSING: 'off' });
 
     // Unshare revokes access.
     const unshare = await h.admin('/admin/api/mcp/shares', alice, 'DELETE', { slug: 'google-maps', subject: 'gh_202' }, true);
@@ -730,11 +739,11 @@ test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /
   }
 });
 
-test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps are answered by a 2.9.4+ node through /agent/relay-reply', async () => {
+test('node processing: scrapes, extracts and maps are answered by a 2.9.4+ node through /agent/relay-reply', async () => {
   const h = await setup();
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
-    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
+    Object.assign(h.env, { AGENT_TOKEN });
     const relayed: Array<{ jobId: string; jobNonce: string; relay: { method: string; path: string; headers: Record<string, string>; bodyB64?: string } }> = [];
     const nodeAnswer = { ok: true, url: 'https://example.com/', markdown: '# answered by the node' };
     const reply = (m: { jobId: string; jobNonce: string }, site: string, nonce = m.jobNonce) =>
@@ -765,7 +774,7 @@ test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps 
       body: JSON.stringify({ url: 'https://example.com/', formats: ['markdown'], interact: { smuggled: true } }),
     });
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get('x-edgefetch-processing'), 'node');
+    assert.equal(res.headers.get('x-crawler-via'), 'agent:site-node');
     // As for every scrape, the hub names the node that answered.
     assert.deepEqual(await res.json(), { via: 'agent:site-node', ...nodeAnswer });
 
@@ -789,7 +798,7 @@ test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps 
           body: JSON.stringify(body),
         });
       const answered = await send(payload);
-      assert.equal(answered.headers.get('x-edgefetch-processing'), 'node', path);
+      assert.equal(answered.headers.get('x-crawler-via'), 'agent:site-node', path);
       assert.deepEqual(await answered.json(), nodeAnswer, path);
       assert.equal(relayed.at(-1)!.relay.path, path);
       const before = relayed.length;
@@ -813,7 +822,7 @@ test('node processing: a node acts for a member, and the page it sends back is s
   const dir = await mkdtemp(join(tmpdir(), 'edgefetch-node-pages-'));
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
-    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN, ARTIFACTS: new NodeFsR2Bucket(dir) });
+    Object.assign(h.env, { AGENT_TOKEN, ARTIFACTS: new NodeFsR2Bucket(dir) });
     const page = `# Guide\n\n${'Useful text about the product. '.repeat(40)}`;
     const id = `md:${createHash('sha256').update(page).digest('hex')}`;
     const callers: unknown[] = [];
@@ -848,7 +857,7 @@ test('node processing: a node acts for a member, and the page it sends back is s
 
     const res = await scrape(h.bearer('gh_101'));
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get('x-edgefetch-processing'), 'node');
+    assert.equal(res.headers.get('x-crawler-via'), 'agent:site-node');
     assert.equal(res.headers.get('cache-control'), 'private, no-store');
     assert.equal(((await res.json()) as { markdownArtifactId: string }).markdownArtifactId, id);
 
@@ -876,7 +885,7 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
   const h = await setup();
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
-    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
+    Object.assign(h.env, { AGENT_TOKEN });
     const relayed: Array<{ path: string; userId?: string; keepNothing?: boolean; robotsBypassHosts?: string[] }> = [];
     let busy = false;
     h.coordinator.connectMockAgent({
@@ -931,7 +940,8 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
     busy = true;
     const out = await post('/v1/scrape', { url });
     assert.equal(relayed.length, 1);
-    assert.equal(out.headers.get('x-edgefetch-processing'), null, 'a busy node is not the answer');
+    assert.equal(out.status, 503, 'a busy node is not the answer');
+    assert.equal(out.headers.get('x-crawler-via'), 'hub');
     assert.ok(!(await out.text()).includes('relay_node_busy'));
   } finally {
     h.coordinator.close();
@@ -940,18 +950,16 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
 
 test('node processing: a node answers jobs, and this hub runs its web searches without handing over a key', async () => {
   const h = await setup();
-  const realFetch = globalThis.fetch;
   const searched: Array<{ url: string; key: string | null; q: string }> = [];
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const req = new Request(input, init);
-    if (!req.url.startsWith('https://google.serper.dev/')) return realFetch(req);
+  resetSearchHealthForTests(); // searches without results make the hub skip a provider
+  answerSearch = async (req) => {
     const { q } = (await req.json()) as { q: string };
     searched.push({ url: req.url, key: req.headers.get('x-api-key'), q });
     return Response.json({ organic: [{ title: 'Engineer', link: 'https://jobs.lever.co/example/1', snippet: 'An opening.' }] });
-  }) as typeof fetch;
+  };
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
-    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
+    Object.assign(h.env, { AGENT_TOKEN });
     const raw: string[] = [];
     const replies: Array<{ status: number; body: Record<string, unknown> }> = [];
     let done: Promise<unknown> = Promise.resolve();
@@ -1006,7 +1014,7 @@ test('node processing: a node answers jobs, and this hub runs its web searches w
     assert.deepEqual(searched.map((s) => [s.key, s.q]), [[h.env.SERPER_API_KEY, 'example engineer jobs']], 'only the valid search is paid for');
     assert.ok(!JSON.stringify(replies).includes(h.env.SERPER_API_KEY));
   } finally {
-    globalThis.fetch = realFetch;
+    answerSearch = noResults;
     h.coordinator.close();
   }
 });
@@ -1016,7 +1024,7 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
   const dir = await mkdtemp(join(tmpdir(), 'edgefetch-node-catalog-'));
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
-    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
+    Object.assign(h.env, { AGENT_TOKEN });
     const relayed: Array<Record<string, unknown>> = [];
     const replies: object[] = [];
     h.coordinator.connectMockAgent({
@@ -1079,8 +1087,8 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
   }
 });
 
-// Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms
-// (docs/HUB-NODE-PROCESSING-PLAN.md). So the control-plane routes the hub keeps must not call the engine on a warm
+// Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms.
+// So the control-plane routes the hub keeps must not call the engine on a warm
 // isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin
 // request resolves its caller id; the admin state reports whether the vault key is usable), and nothing else may.
 const COLD_ISOLATE_ENGINE_CALLS: Record<string, Record<string, number>> = {
@@ -1148,7 +1156,6 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
     invalidateHubSecretsCache();
     invalidateAccessPolicyCache();
     resetValidatedKeyMemoForTests();
-    resetBuiltinManifestRegistryViewForTests();
     const engineCalls: Record<string, Record<string, number>> = {};
     for (const pass of ['cold', 'warm']) {
       for (const [label, send] of routes) {

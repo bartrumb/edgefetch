@@ -3,7 +3,6 @@ import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
 import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from '../crawl-job';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
-import { appendAdapterPackTrace, getActiveAdapterPackSeq } from '../pack-verify';
 import { readBodyTextCapped, safeDecodeURIComponent } from '../safe-input';
 import { resolveUserCollectionId } from '../search-index';
 import {
@@ -180,18 +179,15 @@ export async function handleCrawlStart(c: RouteContext): Promise<Response | null
         sync: payload.sync === true,
         waitUntil: trackedCtx?.waitUntil ? (p) => trackedCtx.waitUntil(p) : undefined,
       });
-      const crawlPackSeq = getActiveAdapterPackSeq(env);
-      const trace = crawlPackSeq > 0 ? appendAdapterPackTrace(outcome?.trace, crawlPackSeq) : outcome?.trace;
       return Response.json(
         {
           ok: true,
-          packSeq: crawlPackSeq,
           ...(isPrivateReq ? { visibility: 'private' as const } : {}),
           id: created.crawlId,
           status: outcome?.status ?? 'queued',
           collectionId: displayCollectionId ?? created.options.collectionId,
           url: `${url.origin}/v1/crawl/${created.crawlId}`,
-          ...(trace && trace.length > 0 ? { trace } : {}),
+          ...(outcome?.trace?.length ? { trace: outcome.trace } : {}),
         },
         { status: outcome ? 200 : 202, headers: crawlHdrs },
       );
@@ -254,9 +250,8 @@ export async function handleCrawlJob(c: RouteContext): Promise<Response | null> 
         }
         const isCrawlPrivate = isCallerPrivate || st.crawl.visibility === 'private';
         const crawlStatusHdrs = { 'cache-control': isCrawlPrivate ? 'private, no-store' : 'no-store' };
-        const crawlPackSeq = getActiveAdapterPackSeq(env);
         return Response.json(
-          { ok: true, packSeq: crawlPackSeq, ...(isCrawlPrivate ? { visibility: 'private' as const } : {}), ...st.crawl },
+          { ok: true, ...(isCrawlPrivate ? { visibility: 'private' as const } : {}), ...st.crawl },
           { status: 200, headers: crawlStatusHdrs },
         );
       }

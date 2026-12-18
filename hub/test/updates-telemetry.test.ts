@@ -33,7 +33,7 @@ import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 
 const OWNER_SECRET = 'owner-secret-token-0123456789abcdef';
 
-test('Pillar 4: checkHubUpdateStatus caches 1h TTL, compares Hub & Go fleet versions, and respects EDGEFETCH_DISABLE_UPDATE_CHECK=1', async () => {
+test('checkHubUpdateStatus caches 1h TTL, compares Hub & Go fleet versions, and respects EDGEFETCH_DISABLE_UPDATE_CHECK=1', async () => {
   resetUpdateCheckCacheForTests();
   let fetchCalls = 0;
   const mockPublicFetch: typeof fetch = async (input) => {
@@ -112,7 +112,7 @@ test('Pillar 4: checkHubUpdateStatus caches 1h TTL, compares Hub & Go fleet vers
   assert.equal(fetchCalls, 2);
 });
 
-test('Pillar 4 & 5: /admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings persistence + DO_NOT_TRACK=1 override', async () => {
+test('/admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings persistence + DO_NOT_TRACK=1 override', async () => {
   resetUpdateCheckCacheForTests();
   const coordinator = new LocalAgentHubCoordinator(':memory:');
   try {
@@ -300,7 +300,7 @@ test('Pillar 4 & 5: /admin Update Pill + POST /admin/api/telemetry CSRF toggle +
   }
 });
 
-test('Pillar 5: Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (zero URLs/PII, DO_NOT_TRACK=1 honored)', async () => {
+test('Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (zero URLs/PII, DO_NOT_TRACK=1 honored)', async () => {
   resetCollectorRateLimiters();
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const collectorSql = readFileSync(resolve(hubRoot, '../telemetry/migrations/0001_errors.sql'), 'utf8');

@@ -4,7 +4,7 @@
  *
  * Parses all contributor `#`-commented `.yaml` manifests in `internal/extract/manifests/*.yaml`
  * using the single vetted `yaml` 1.2 Core parser (`maxAliasCount: 0, merge: false, uniqueKeys: true`),
- * enforces strict ASCII-only exact schema keys (eliminating Go-vs-TS YAML/JSON parser differentials — R6-H5/M8),
+ * enforces strict ASCII-only exact schema keys (eliminating Go-vs-TS YAML/JSON parser differentials),
  * enforces M2 host-claim & duplicate-ID guards, and writes deterministic `internal/extract/manifests/compiled.json`
  * embedded by both TypeScript and Go (`//go:embed manifests/compiled.json`).
  */
@@ -1233,7 +1233,7 @@ function validateTwin(manifest, twin, ctxPath) {
     const cApproved = APPROVED_CROSS_DOMAIN_TWIN_HOSTS.get(manifest.id);
     if ((!cReg || !claimedRegistrableDomains(manifest.domains).has(cReg)) && !(cApproved && cApproved.has(cHost))) {
       throw new Error(
-        `${ctxPath}.companion.fetchUrl: cross-domain host "${cHost}" is not in APPROVED_CROSS_DOMAIN_TWIN_HOSTS (H7)`,
+        `${ctxPath}.companion.fetchUrl: cross-domain host "${cHost}" is not in APPROVED_CROSS_DOMAIN_TWIN_HOSTS`,
       );
     }
   }
@@ -1250,11 +1250,11 @@ function validateTwin(manifest, twin, ctxPath) {
         fu.startsWith('https://{host}//') ||
         fu.startsWith('{origin}//')
       ) {
-        throw new Error(`${ctxPath}.fetchUrl: {host}/{origin} must be bound strictly to https://{host}/... or {origin}/... (M2)`);
+        throw new Error(`${ctxPath}.fetchUrl: {host}/{origin} must be bound strictly to https://{host}/... or {origin}/...`);
       }
       const restAfterOrigin = fu.startsWith('https://{host}/') ? fu.slice('https://{host}/'.length) : fu.slice('{origin}/'.length);
       if (restAfterOrigin.includes('{origin}')) {
-        throw new Error(`${ctxPath}.fetchUrl: {origin} must not appear more than once in "${fu}" (M2)`);
+        throw new Error(`${ctxPath}.fetchUrl: {origin} must not appear more than once in "${fu}"`);
       }
       const dynSample = fu
         .replace(/^https:\/\/\{host\}\//, 'https://example.com/')
@@ -1278,7 +1278,7 @@ function validateTwin(manifest, twin, ctxPath) {
         !(approvedCross && approvedCross.has(targetHost))
       ) {
         throw new Error(
-          `${ctxPath}.fetchUrl: cross-domain twin host "${targetHost}" does not match manifest registrable domains and is not in APPROVED_CROSS_DOMAIN_TWIN_HOSTS (H7)`,
+          `${ctxPath}.fetchUrl: cross-domain twin host "${targetHost}" does not match manifest registrable domains and is not in APPROVED_CROSS_DOMAIN_TWIN_HOSTS`,
         );
       }
     }
@@ -1346,10 +1346,10 @@ function validateManifestInner(m, fileLabel, meta) {
   for (const rawPat of m.domains) {
     const pat = normalizeManifestDomainPattern(rawPat);
     if (!pat || !isAsciiPrintable(pat) || /[\s/\\:?#@]/.test(pat) || pat === '*' || pat === '*.*') {
-      throw new Error(`${fileLabel}: invalid or overly broad domain "${rawPat}" (M2)`);
+      throw new Error(`${fileLabel}: invalid or overly broad domain "${rawPat}"`);
     }
     if (seenInManifest.has(pat)) {
-      throw new Error(`${fileLabel}: duplicate domain "${pat}" within manifest "${m.id}" (M2)`);
+      throw new Error(`${fileLabel}: duplicate domain "${pat}" within manifest "${m.id}"`);
     }
     seenInManifest.add(pat);
     if (RESERVED_CORE_ATS_DOMAINS.has(pat)) {
@@ -1360,7 +1360,7 @@ function validateManifestInner(m, fileLabel, meta) {
         const suffix = pat.slice(2);
         const isBuiltInShopify = m.id === 'shopify' && pat === '*.myshopify.com';
         if (!isBuiltInShopify && (isPublicOrPrivateSuffix(suffix) || hasPrivateSharedHostingSuffix(suffix))) {
-          throw new Error(`${fileLabel}: overly broad TLD/eTLD/hosting wildcard "${rawPat}" is forbidden (M2)`);
+          throw new Error(`${fileLabel}: overly broad TLD/eTLD/hosting wildcard "${rawPat}" is forbidden`);
         }
       }
       if (!APPROVED_WILDCARD_DOMAIN_PATTERNS.has(pat)) {
@@ -1369,7 +1369,7 @@ function validateManifestInner(m, fileLabel, meta) {
         );
       }
     } else if (isPublicOrPrivateSuffix(pat) || hasPrivateSharedHostingSuffix(pat)) {
-      throw new Error(`${fileLabel}: public or private shared-hosting suffix in domain "${rawPat}" is forbidden (H7)`);
+      throw new Error(`${fileLabel}: public or private shared-hosting suffix in domain "${rawPat}" is forbidden`);
     }
   }
   if (!Array.isArray(m.exampleUrls) || m.exampleUrls.length === 0 || !m.exampleUrls.every((u) => typeof u === 'string' && u.startsWith('https://'))) {
@@ -1742,7 +1742,7 @@ export function validateManifestSet(manifestEntries) {
     });
 
     if (seenIds.has(obj.id)) {
-      throw new Error(`${label}: duplicate manifest id "${obj.id}" (M2)`);
+      throw new Error(`${label}: duplicate manifest id "${obj.id}"`);
     }
     seenIds.add(obj.id);
 
@@ -1752,14 +1752,14 @@ export function validateManifestSet(manifestEntries) {
         const prevWildOwner = wildcardOwners.get(normDomain);
         if (prevWildOwner && prevWildOwner !== obj.id) {
           throw new Error(
-            `${label}: wildcard domain "${normDomain}" overlaps "${normDomain}" already claimed by manifest "${prevWildOwner}" (H7)`,
+            `${label}: wildcard domain "${normDomain}" overlaps "${normDomain}" already claimed by manifest "${prevWildOwner}"`,
           );
         }
         for (const [prevExact, prevOwner] of exactOwners.entries()) {
           if (prevOwner === obj.id) continue;
           if (matchesApprovedWildcard(normDomain, prevExact) && !isExemptSapAtsExactClaim(obj.id, normDomain, prevOwner, prevExact)) {
             throw new Error(
-              `${label}: wildcard "${normDomain}" overlaps exact domain "${prevExact}" already claimed by manifest "${prevOwner}" (H7)`,
+              `${label}: wildcard "${normDomain}" overlaps exact domain "${prevExact}" already claimed by manifest "${prevOwner}"`,
             );
           }
         }
@@ -1767,7 +1767,7 @@ export function validateManifestSet(manifestEntries) {
           if (prevWild.id === obj.id) continue;
           if (matchesApprovedWildcard(normDomain, prevWild.pattern) || matchesApprovedWildcard(prevWild.pattern, normDomain)) {
             throw new Error(
-              `${label}: wildcard "${normDomain}" overlaps "${prevWild.pattern}" already claimed by manifest "${prevWild.id}" (H7)`,
+              `${label}: wildcard "${normDomain}" overlaps "${prevWild.pattern}" already claimed by manifest "${prevWild.id}"`,
             );
           }
         }
@@ -1781,7 +1781,7 @@ export function validateManifestSet(manifestEntries) {
           !isExemptPathDisjointExactClaim(prevExactOwner, obj.id, normDomain)
         ) {
           throw new Error(
-            `${label}: duplicate domain "${normDomain}" overlaps claim by manifest "${prevExactOwner}" (M2)`,
+            `${label}: duplicate domain "${normDomain}" overlaps claim by manifest "${prevExactOwner}"`,
           );
         }
         for (const prevWild of wildcardClaims) {
@@ -1813,7 +1813,7 @@ export function validateManifestSet(manifestEntries) {
       const tid = r.twin.id || obj.id;
       const prev = twinOwnerById.get(tid);
       if (prev && prev !== obj.id) {
-        throw new Error(`${label}: duplicate twin id "${tid}" already owned by "${prev}" (M2)`);
+        throw new Error(`${label}: duplicate twin id "${tid}" already owned by "${prev}"`);
       }
       twinOwnerById.set(tid, obj.id);
     }
@@ -1872,7 +1872,7 @@ if (isMainModule) {
   validateManifestSet(parsedEntries);
   for (const { obj, label } of parsedEntries) {
     if (obj.auth_mode === 'detect-only' || obj.detect_only !== undefined) {
-      throw new Error(`${label}: detect-only manifests are retired in Round 2 (zero detect-only manifests allowed in compiled.json)`);
+      throw new Error(`${label}: detect-only manifests are not supported`);
     }
   }
   const manifests = parsedEntries.map((e) => e.obj);

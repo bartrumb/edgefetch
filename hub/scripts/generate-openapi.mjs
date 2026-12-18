@@ -29,7 +29,7 @@ try {
       'cloudflare:workflows': resolve(hubRoot, 'test', 'cloudflare-workflows-stub.ts'),
     },
     loader: { '.sql': 'text', '.yaml': 'text', '.yml': 'text' },
-    // The keyless adapter count in the spec comes from the Go engine (src/manifest-view.ts), so load the real module.
+    // The keyless adapter count in the spec comes from the Go engine, so load the real module.
     plugins: [createNodeWasmPlugin({ wasmAbsPath: ensureCoreWasmBuilt() })],
   });
 

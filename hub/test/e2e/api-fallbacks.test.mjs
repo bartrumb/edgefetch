@@ -304,11 +304,10 @@ describe('API failures', () => {
     assert.match(res.body.markdown, /HTML Recovery/);
   });
 
-  test('over 4 MiB: the page is read', async () => {
+  test('an article over 4 MiB is read from the API', async () => {
     const res = await hub.scrape({ url: 'https://zd-t2-4.zendesk.com/hc/en-us/articles/104-huge', discoverLlmsTxt: false });
     assert.equal(res.status, 200);
-    assert.notEqual(res.body.extractorId, 'zendesk-hc');
-    assert.match(res.body.markdown, /Huge Article Fallback/);
+    assert.equal(res.body.extractorId, 'zendesk-hc');
   });
 
   test('a redirect to another host is refused', async () => {
@@ -374,7 +373,7 @@ describe('API failures', () => {
     assert.match(res.body.markdown, /24-777/);
     assert.ok(router.countRequests('www.saferproducts.gov', '/RestWebServices/Recall') >= 1);
   });
-  test('a document over 4 MiB is replaced by its summary', async () => {
+  test('a document over 4 MiB is read, and its answer says where it stops', async () => {
     const res = await hub.scrape({
       url: 'https://www.govinfo.gov/app/details/CFR-2023-title16-vol9',
       discoverLlmsTxt: false,
@@ -382,19 +381,18 @@ describe('API failures', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.ok, true);
     assert.equal(res.body.extractorId, 'us-cfr-govinfo');
-    assert.match(res.body.markdown, /Title 16 Volume 9 Summary/);
-    assert.ok((res.body.warnings ?? []).some((w) => /4 MiB/i.test(w)));
+    assert.match(res.body.markdown, /16 CFR Vol 9 Huge/);
+    assert.ok((res.body.warnings ?? []).some((w) => /first 2 MiB/.test(w)));
   });
 
-  test('the document and its summary both 404: the first page is used', async () => {
+  test('the document and its summary both 404: an empty page is not an answer', async () => {
     router.clearLog();
     const res = await hub.scrape({
       url: 'https://www.govinfo.gov/app/details/CFR-2023-title49-404',
       discoverLlmsTxt: false,
     });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.ok, true);
-    assert.notEqual(res.body.extractorId, 'us-cfr-govinfo');
+    assert.equal(res.status, 503);
+    assert.equal(res.body.error, 'adapter_unavailable');
     assert.ok(router.countRequests('www.govinfo.gov', '/wssearch/getContentDetail') >= 1);
   });
 });

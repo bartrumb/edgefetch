@@ -14,7 +14,6 @@ interface CoreReactorExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
   _initialize: () => void;
   ef_in_ptr: (size: number) => number;
-  ef_pack_in_ptr: (size: number) => number;
   ef_out_ptr: () => number;
   ef_out_len: () => number;
   ef_call: (inLen: number) => number;
@@ -29,19 +28,13 @@ const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder();
 const EMPTY_BYTES = new Uint8Array(0);
 
-// Shared edge WASM input & isolate concurrency budgets (`PR #73` + `PR #74`):
-//   - Fresh reactor baseline (after build-tagging `crypto/*` out of `wasip1` to eliminate Go 1.26's 32 MiB
-//     `fips140/drbg.memory` BSS + lazy-compiling 641 package-level regexes via `sync.Once`):
-//     `initialMemoryBytes ≈ 7.25 MiB` (`initial_pages = 92`, `initHeapAlloc ≈ 141 KiB`, down `-43.75 MiB` from `51.00 MiB`).
-//   - `MAX_WASM_INPUT_BYTES = 4 MiB` enforced in every shared writer below so all ~30 raw/JSON/RE2 ops are bounded in one place.
+// Limits for the Go engine in a Worker isolate, which has 128 MiB:
+//   - A fresh engine takes about 7.25 MiB: it has no crypto packages and compiles its regexes on first use.
+//   - `MAX_WASM_INPUT_BYTES = 4 MiB` enforced in every shared writer below, so every op is bounded in one place.
 //   - `MAX_ISOLATE_IN_FLIGHT_BYTES = 12 MiB` semaphore caps concurrent multi-MiB requests sharing one 128 MiB Worker isolate.
 //   - Evict `cachedReactor` only when I/O exceeds `8 MiB` (`WASM_EVICT_IO_BYTES`) or total linear memory exceeds `64 MiB`
-//     (`WASM_MAX_TOTAL_MEMORY_BYTES`). Measured with the 7.25 MiB baseline: repeated `2M` `<` sanitizes (`8.00 MB` out)
-//     step 34 -> 42 -> 50 MiB and plateau at `50 MiB` (30-call run, 0 rebuilds). With the old 51 MiB baseline the same
-//     workload plateaued at 93.5 MiB, which is why the ceiling was 96 MiB before this cut. At 64 MiB the worst
-//     old+new instance overlap during an eviction is ~64 + 7.25 MiB, far below the 128 MiB isolate limit.
+//     (`WASM_MAX_TOTAL_MEMORY_BYTES`). Repeated 2 MiB sanitizes level off at 50 MiB, so ordinary work never reaches it.
 export const MAX_WASM_INPUT_BYTES = 4 * 1024 * 1024;
-export const MAX_WASM_PACK_INPUT_BYTES = 8 * 1024 * 1024;
 export const WASM_EVICT_IN_BYTES = 8 * 1024 * 1024;
 export const WASM_EVICT_OUT_BYTES = 8 * 1024 * 1024;
 export const WASM_MAX_TOTAL_MEMORY_BYTES = 64 * 1024 * 1024;
@@ -220,13 +213,6 @@ export function setAdapterDiagnosticsSink(fn: ((entries: AdapterDiagnostic[]) =>
   adapterDiagnosticsSink = fn;
 }
 
-let onReactorInitHook: (() => void) | null = null;
-let inReactorInitHook = false;
-
-export function setWasmReactorInitHook(fn: (() => void) | null): void {
-  onReactorInitHook = fn;
-}
-
 function getReactor(): CoreReactorExports {
   if (cachedReactor) return cachedReactor;
   let instanceRef: WebAssembly.Instance | null = null;
@@ -237,14 +223,6 @@ function getReactor(): CoreReactorExports {
   cachedReactor = exports;
   cachedReactorInitMemBytes = exports.memory.buffer.byteLength;
   reactorGeneration++;
-  if (onReactorInitHook && !inReactorInitHook) {
-    inReactorInitHook = true;
-    try {
-      onReactorInitHook();
-    } finally {
-      inReactorInitHook = false;
-    }
-  }
   return exports;
 }
 
@@ -489,52 +467,6 @@ export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: u
   return parsed;
 }
 
-/**
- * Loads a cryptographically verified adapter pack JSON payload (`<= 8 MiB`) into WASM via `ef_pack_in_ptr` + `ef_call_raw`.
- * Never relaxes `MAX_WASM_INPUT_BYTES` (`4 MiB`) for untrusted scrape documents.
- */
-export function callCoreWasmPackLoad<T = Record<string, unknown>>(meta: unknown, verifiedPackJsonBytes: Uint8Array): T {
-  noteWasmCallForTests('load_adapter_pack');
-  if (verifiedPackJsonBytes.byteLength > MAX_WASM_PACK_INPUT_BYTES) {
-    throw new WasmInputBudgetExceededError(verifiedPackJsonBytes.byteLength, MAX_WASM_PACK_INPUT_BYTES);
-  }
-  let reactor = getReactor();
-  const metaBytes = utf8Encoder.encode(JSON.stringify({ op: 'load_adapter_pack', meta }));
-  const allocLen = metaBytes.byteLength + verifiedPackJsonBytes.byteLength;
-  const run = (r: CoreReactorExports): number => {
-    const ptr = r.ef_pack_in_ptr(allocLen) >>> 0;
-    if (ptr === 0 && allocLen > 0) {
-      throw new Error(`WASM adapter pack input buffer allocation failed (${allocLen} bytes)`);
-    }
-    const mem = new Uint8Array(r.memory.buffer);
-    mem.set(metaBytes, ptr);
-    if (verifiedPackJsonBytes.byteLength > 0) {
-      mem.set(verifiedPackJsonBytes, ptr + metaBytes.byteLength);
-    }
-    return r.ef_call_raw(metaBytes.byteLength, allocLen) >>> 0;
-  };
-  let outLen = 0;
-  let jsonText = '{}';
-  try {
-    outLen = run(reactor);
-  } catch (err) {
-    if (isWasmInputBudgetExceededError(err)) throw err;
-    resetWasmReactor();
-    reactor = getReactor();
-    outLen = run(reactor);
-  }
-  const outPtr = reactor.ef_out_ptr() >>> 0;
-  if (outLen > 0) {
-    jsonText = utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, outPtr, outLen));
-  }
-  // The engine is not checked for its size here: replacing it now would drop the pack it just loaded.
-  const parsed = JSON.parse(jsonText) as T & { error?: string };
-  if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {
-    throw new Error(parsed.error);
-  }
-  return parsed;
-}
-
 export function callCoreWasmRawPair<T = Record<string, unknown>>(op: string, rawA: string, rawB: string): T {
   noteWasmCallForTests(op);
   if (rawA.length + rawB.length > MAX_WASM_INPUT_BYTES) {
@@ -589,7 +521,7 @@ export function callCoreWasmRawPair<T = Record<string, unknown>>(op: string, raw
 }
 
 /**
- * Zero-JSON-escape WASI RPC for string -> string transforms (`sanitize_markdown`, `full_artifact_markdown`).
+ * Zero-JSON-escape WASI RPC for string -> string transforms such as `full_artifact_markdown`.
  * Neither the input nor the output goes through `JSON.stringify` / `JSON.parse`.
  */
 export function callCoreWasmRawString(op: string, meta: unknown, rawStr: string): string {

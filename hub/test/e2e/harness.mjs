@@ -1045,124 +1045,6 @@ function extractSetCookiePairs(res) {
   return pairs;
 }
 
-export async function connectMockAgent(mf, options = {}) {
-  const origin = options.origin ?? DEFAULT_HUB_ORIGIN;
-  const site = options.site ?? 'site-1';
-  const agentToken = options.agentToken;
-  if (!agentToken) {
-    throw new Error('connectMockAgent requires options.agentToken');
-  }
-  const capabilities = options.capabilities ?? 'artifacts-v1,browser-v1,pdf-v1';
-
-  const res = await mf.dispatchFetch(`${origin}/agent/ws`, {
-    headers: {
-      upgrade: 'websocket',
-      authorization: `Bearer ${agentToken}`,
-      'x-agent-site': site,
-      'x-agent-arch': options.arch ?? 'amd64',
-      'x-agent-version': options.version ?? '1.1.0',
-      'x-agent-capabilities': capabilities,
-    },
-  });
-  if (res.status !== 101 || !res.webSocket) {
-    throw new Error(`Failed to connect mock agent WebSocket: status=${res.status}`);
-  }
-  const ws = res.webSocket;
-  ws.accept();
-
-  const frames = [];
-  let closed = false;
-
-  const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
-
-  ws.addEventListener('message', async (event) => {
-    const raw = String(event.data);
-    if (!raw.includes('"dispatch"')) return;
-    const msg = JSON.parse(raw);
-    const parsedCall = typeof msg.call === 'string' ? JSON.parse(msg.call) : (msg.call ?? {});
-    frames.push({ msg, call: parsedCall, rawBytes: Buffer.byteLength(raw) });
-
-    if (typeof options.onDispatch === 'function') {
-      const helpers = {
-        call: parsedCall,
-        async uploadArtifact(rawData, artOpts = {}) {
-          const rawBuf = typeof rawData === 'string' ? Buffer.from(rawData, 'utf8') : Buffer.from(rawData);
-          const gz = gzipSync(rawBuf);
-          const blobSha256 = sha256Hex(gz);
-          const contentSha256 = sha256Hex(rawBuf);
-          const retention = artOpts.retention ?? msg.artifacts?.retention ?? 'transient';
-          const requestId = artOpts.requestId ?? parsedCall.requests?.[0]?.id ?? 'scrape-1';
-          const upRes = await mf.dispatchFetch(`${origin}/agent/artifacts/${blobSha256}`, {
-            method: 'PUT',
-            headers: {
-              authorization: `Bearer ${agentToken}`,
-              'x-agent-site': site,
-              'x-job-id': msg.jobId,
-              'x-job-nonce': msg.jobNonce,
-              'x-request-id': requestId,
-              'x-content-sha256': contentSha256,
-              'x-content-bytes': String(rawBuf.byteLength),
-              'x-artifact-retention': retention,
-              'content-type': 'application/gzip',
-              'content-length': String(gz.byteLength),
-            },
-            body: gz,
-          });
-          if (upRes.status !== 200) {
-            throw new Error(`Mock agent artifact upload failed: ${upRes.status} ${await upRes.text()}`);
-          }
-          return {
-            blobSha256,
-            contentSha256,
-            contentBytes: rawBuf.byteLength,
-            storedBytes: gz.byteLength,
-            encoding: 'gzip',
-            retention,
-          };
-        },
-        async sendReply(replyPayload, replyOpts = {}) {
-          const jsonStr = typeof replyPayload === 'string' ? replyPayload : JSON.stringify(replyPayload);
-          const body = replyOpts.gzip ? gzipSync(jsonStr) : jsonStr;
-          const headers = {
-            authorization: `Bearer ${agentToken}`,
-            'x-agent-site': site,
-            'x-job-id': msg.jobId,
-            'x-job-nonce': msg.jobNonce,
-            'content-type': 'application/json',
-            ...(replyOpts.gzip ? { 'content-encoding': 'gzip' } : {}),
-            ...(replyOpts.headers ?? {}),
-          };
-          return await mf.dispatchFetch(`${origin}/agent/reply`, {
-            method: 'POST',
-            headers,
-            body,
-          });
-        },
-      };
-      await options.onDispatch(msg, helpers);
-    }
-  });
-
-  ws.addEventListener('close', () => {
-    closed = true;
-  });
-
-  return {
-    ws,
-    frames,
-    close(code = 1000, reason = 'done') {
-      if (!closed) {
-        closed = true;
-        try {
-          ws.close(code, reason);
-        } catch {
-          // Ignore close error if already closing/closed
-        }
-      }
-    },
-  };
-}
-
 let hubCounter = 0;
 
 export async function createHubInstance(options = {}) {
@@ -1227,7 +1109,7 @@ export async function createHubInstance(options = {}) {
           r2Buckets: ['ARTIFACTS'],
           d1Databases: ['META', 'SEARCH'],
           bindings,
-          outboundService: withTestNode((req) => router.handle(req), bindings.USER_AGENT),
+          outboundService: withTestNode((req) => router.handle(req), { userAgent: bindings.USER_AGENT, waits: options.nodeWaits }),
         },
       ],
     }),
@@ -1235,7 +1117,6 @@ export async function createHubInstance(options = {}) {
 
   let disposed = false;
   let rpcSeq = 0;
-  const connectedAgents = [];
 
   try {
     if (withMigrations) {
@@ -1718,21 +1599,9 @@ export async function createHubInstance(options = {}) {
       adminStoreApiKey,
       adminDisconnectMcp,
       adminOAuthMcp,
-      connectMockAgent: async (agentOpts = {}) => {
-        const agent = await connectMockAgent(mf, {
-          origin,
-          agentToken,
-          ...agentOpts,
-        });
-        connectedAgents.push(agent);
-        return agent;
-      },
       dispose: async () => {
         if (disposed) return;
         disposed = true;
-        for (const agent of connectedAgents) {
-          agent.close();
-        }
         await mf.dispose();
       },
     };

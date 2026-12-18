@@ -1,8 +1,7 @@
-/** The daily cron: adapter packs, fetch history and the tracker list. */
+/** The daily cron: fetch history and the tracker list. */
 import type { Env } from './env';
 import { hubShardNames } from './hub-shards';
 import { pruneExpiredFetchHistory } from './ingest';
-import { isRemoteAdapterPacksEnabled, maybeSyncRemoteAdapterPack } from './pack-verify';
 import {
   buildTrackerListWsFrames,
   isTrackerListDisabled,
@@ -11,10 +10,6 @@ import {
 } from './tracker-list';
 
 export async function runScheduled(env: Env): Promise<void> {
-  // DARK BY DEFAULT: zero R2/HTTP remote pack reads unless `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'`.
-  if (isRemoteAdapterPacksEnabled(env)) {
-    await maybeSyncRemoteAdapterPack(env).catch(() => null);
-  }
   if (env.META) {
     await pruneExpiredFetchHistory(env.META).catch(() => undefined);
   }

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import search0001Sql from '../migrations/search/0001_fts.sql';
-import { createAskNode, type NodeRelayStub } from '../src/node-processing.ts';
+import { createAskNode, type NodeCall, type NodeDeps, type NodeRelayStub } from '../src/node-processing.ts';
 import { addHubPart, splitPayload } from '../src/node-page.ts';
 import type { NodePage, RelayOptions, RelayRequestBody } from '../src/node-relay.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
@@ -14,6 +14,13 @@ import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.t
 
 const URL_ = 'https://example.com/guide';
 const PAGE = { url: URL_, title: 'Guide', markdown: '# Guide\n\nThe blue pump moves forty litres.' };
+
+/** A hub that has one node. */
+const hubWith = (node: NodeRelayStub, env: OptionalStorageBindings = {} as OptionalStorageBindings): NodeDeps => ({
+  env,
+  shardsFor: () => [node],
+  robotsBypassHosts: async () => [],
+});
 
 async function withHub(run: (h: {
   env: OptionalStorageBindings;
@@ -35,14 +42,14 @@ async function withHub(run: (h: {
       return { siteId: 'site-a', reply: { status: 200, bodyB64: btoa(JSON.stringify(body)), ...(envelope.wantPages && page ? { pages: [page] } : {}) } };
     },
   };
-  const askNode = createAskNode({ NODE_PROCESSING: 'on' }, () => [node], async () => []);
+  const askNode = createAskNode(hubWith(node, env));
   try {
     await run({
       env,
       asked,
       sentPayload: () => JSON.parse(atob(asked.at(-1)!.bodyB64!)) as Record<string, unknown>,
       ask: async (payload, userId = 'owner') => {
-        const out = await askNode({ path: '/v1/scrape', payload: { url: URL_, ...payload }, userId, selfHost: undefined, env });
+        const out = await askNode({ path: '/v1/scrape', payload: { url: URL_, ...payload }, userId });
         assert.ok(out, 'a node must answer');
         return { httpStatus: out.status, ...out.body };
       },
@@ -66,7 +73,7 @@ test('node page: a scrape into a collection is indexed from the whole page, unde
     await h.ask({ collectionId: 'docs', maxChars: 10 });
     assert.equal(h.asked[0]!.wantPages, true);
     assert.equal('collectionId' in h.sentPayload(), false, 'the collection is the hub\'s business');
-    const publicId = splitPayload({ collectionId: 'docs' }, { env: h.env, userId: 'owner', isPrivate: false, selfHost: undefined });
+    const publicId = splitPayload({ collectionId: 'docs' }, { env: h.env, userId: 'owner', isPrivate: false });
     assert.ok(publicId.ok);
     assert.deepEqual(await hits(publicId.part!.collectionId!), [URL_], 'words after maxChars are found too');
 
@@ -96,8 +103,9 @@ test('node page: a request that names a node goes to that node only', async () =
       return null;
     },
   };
-  const ask = createAskNode({ NODE_PROCESSING: 'on' }, () => [node], async () => []);
-  assert.equal(await ask({ path: '/v1/map', payload: { url: URL_, site: ' Home ' }, userId: 'owner', selfHost: undefined, env: {} }), null);
+  const ask = createAskNode(hubWith(node));
+  const out = await ask({ path: '/v1/map', payload: { url: URL_, site: ' Home ' }, userId: 'owner', source: 'test' });
+  assert.deepEqual([out.status, out.body.error, out.body.message], [503, 'no_agents', 'The node "home" is busy or not connected.']);
   assert.deepEqual(seen, [{ needsBrowser: false, site: 'home' }, { url: URL_ }]);
 });
 
@@ -136,7 +144,7 @@ test('node page: the language model runs on the hub, and no node sees the caller
     },
   } as unknown as OptionalStorageBindings;
   const payload = { url: URL_, llm, formats: ['markdown', { type: 'json', schema: { type: 'object', properties: { litres: { type: 'number' } } } }] };
-  const split = splitPayload(payload, { env, userId: 'owner', isPrivate: false, selfHost: undefined });
+  const split = splitPayload(payload, { env, userId: 'owner', isPrivate: false });
   assert.ok(split.ok && split.part);
   assert.equal(JSON.stringify(split.forNode).includes('made-up-model-key'), false);
 
@@ -156,7 +164,7 @@ test('node page: the language model runs on the hub, and no node sees the caller
   assert.deepEqual(kept.warnings, [note]);
 
   // Without a model the node's answer is complete.
-  const keyless = splitPayload({ url: URL_, formats: ['summary'] }, { env: {}, userId: 'owner', isPrivate: false, selfHost: undefined });
+  const keyless = splitPayload({ url: URL_, formats: ['summary'] }, { env: {}, userId: 'owner', isPrivate: false });
   assert.ok(keyless.ok);
   assert.equal(keyless.part, null);
 });
@@ -170,7 +178,10 @@ function nodeThatAnswers(answer: Record<string, unknown>, opts: { pages?: NodePa
       return { siteId: opts.siteId ?? 'site-a', reply: { status: 200, bodyB64: btoa(JSON.stringify(answer)), ...(opts.pages ? { pages: opts.pages } : {}) } };
     },
   };
-  return { sent, ask: createAskNode({ NODE_PROCESSING: 'on' }, () => [node], async () => []) };
+  return {
+    sent,
+    ask: ({ env, ...call }: NodeCall & { env?: OptionalStorageBindings }) => createAskNode(hubWith(node, env))(call),
+  };
 }
 
 const APOD = 'https://api.nasa.gov/planetary/apod?date=2024-07-04';
@@ -191,7 +202,7 @@ test('node page: the hub asks an official API with the key, and the node gets th
   const asked: string[] = [];
   const h = nodeThatAnswers({ ok: true, results: [], failedResults: [] });
   const call = (path: '/v1/scrape' | '/v1/extract', payload: Record<string, unknown>, status = 200) =>
-    h.ask({ path, payload, userId: 'owner', selfHost: undefined, env: officialApi(status, asked) });
+    h.ask({ path, payload, userId: 'owner', env: officialApi(status, asked) });
 
   for (const [path, page] of [['/v1/scrape', { url: APOD }], ['/v1/extract', { urls: [APOD, URL_] }]] as const) {
     for (const keys of [{ apiKeys: { 'nasa-apis': key } }, { headers: { 'x-edgefetch-api-keys': JSON.stringify({ 'nasa-apis': key }) } }]) {
@@ -221,10 +232,10 @@ test('node page: the hub asks an official API with the key, and the node gets th
 
 test('node page: a node hears nothing about connected servers or caller credentials', async () => {
   const h = nodeThatAnswers({ ok: true, url: URL_ });
-  await h.ask({ path: '/v1/scrape', payload: { url: URL_, preferMcp: true, allowedMcpTools: ['a.b'], auth: { type: 'bearer' } }, userId: 'owner', selfHost: undefined, env: {} });
+  await h.ask({ path: '/v1/scrape', payload: { url: URL_, preferMcp: true, allowedMcpTools: ['a.b'], auth: { type: 'bearer' } }, userId: 'owner' });
   assert.deepEqual(h.sent[0]!.payload, { url: URL_, visibility: 'private' });
 
-  const refused = await h.ask({ path: '/v1/scrape', payload: { url: URL_, cookies: 'a=b' }, userId: 'owner', selfHost: undefined, env: {} });
+  const refused = await h.ask({ path: '/v1/scrape', payload: { url: URL_, cookies: 'a=b' }, userId: 'owner' });
   assert.deepEqual([refused?.status, refused?.body.error, h.sent.length], [400, 'session_cookies_not_supported', 1]);
 });
 
@@ -232,7 +243,7 @@ test('node page: an extract into a collection indexes each page that was read', 
   await withHub(async ({ env }) => {
     const second = { url: 'https://example.com/wall', title: 'Sign in', markdown: 'Sign in to see the pump.', contentState: 'login_wall' };
     const h = nodeThatAnswers({ ok: true, results: [{ url: URL_ }, { url: second.url }, { url: 'https://example.com/huge' }], failedResults: [] }, { pages: [PAGE, second] });
-    const out = await h.ask({ path: '/v1/extract', payload: { urls: [URL_, second.url], collectionId: 'docs' }, userId: 'gh_7', selfHost: undefined, env });
+    const out = await h.ask({ path: '/v1/extract', payload: { urls: [URL_, second.url], collectionId: 'docs' }, userId: 'gh_7', env });
     assert.equal(h.sent[0]!.envelope.wantPages, true);
     const hits = await new D1FtsSearchIndex(env.SEARCH!).searchCollection({ collectionId: String(out!.body.collectionId), query: 'pump', limit: 5 });
     assert.deepEqual(hits.map((x) => x.url), [URL_]);
@@ -244,7 +255,7 @@ test('node page: a kept browser session goes back to the node that holds it', as
   const id = 'efi_0123456789abcdef01234567.0123456789abcdef0123456789abcdef'; // gitleaks:allow
   const h = nodeThatAnswers({ ok: true, sessionId: id }, { siteId: 'home-2' });
   const interact = (payload: Record<string, unknown>) =>
-    h.ask({ path: '/v1/interact', payload, principal: 'client-a', userId: 'owner', selfHost: undefined, env: {} });
+    h.ask({ path: '/v1/interact', payload, principal: 'client-a', userId: 'owner' });
 
   const opened = await interact({ url: URL_, keepSession: true });
   assert.equal(opened?.body.sessionId, `home-2.${id}`);
@@ -254,8 +265,8 @@ test('node page: a kept browser session goes back to the node that holds it', as
 
   assert.equal('sessionId' in (await interact({ url: URL_ }))!.body, false, 'the node closed it');
   assert.equal((await interact({ sessionId: id }))?.status, 400);
-  const gone = createAskNode({ NODE_PROCESSING: 'on' }, () => [{ relayToNode: async () => null }], async () => []);
-  const lost = await gone({ path: '/v1/interact', payload: { sessionId: `home-2.${id}` }, userId: 'owner', selfHost: undefined, env: {} });
+  const gone = createAskNode(hubWith({ relayToNode: async () => null }));
+  const lost = await gone({ path: '/v1/interact', payload: { sessionId: `home-2.${id}` }, userId: 'owner' });
   assert.deepEqual([lost?.status, lost?.body.error], [503, 'session_node_unavailable']);
 });
 

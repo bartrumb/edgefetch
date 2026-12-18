@@ -71,7 +71,7 @@ function startNetwork() {
 
 /**
  * Connects a node. `to.fetchSite` answers its requests to sites and `to.search` its web searches; the node lives as long
- * as `to` does. Returns a function that gives it a job and resolves to the answer, as JSON text.
+ * as `to` does. It does not pause between requests unless `to.waits` is set. Returns a function that gives it a job and resolves to the answer, as JSON text.
  */
 export function connectTestNode(to) {
   const key = randomUUID();
@@ -82,7 +82,7 @@ export function connectTestNode(to) {
     networkUrl ??= startNetwork();
     const res = await fetch(node, {
       method: 'POST',
-      body: JSON.stringify({ key, network: `${await networkUrl}/${key}`, userAgent: to.userAgent, ...job }),
+      body: JSON.stringify({ key, network: `${await networkUrl}/${key}`, userAgent: to.userAgent, waits: to.waits, ...job }),
     });
     const text = await res.text();
     if (!res.ok) throw new Error(`test node: HTTP ${res.status} ${text}`);

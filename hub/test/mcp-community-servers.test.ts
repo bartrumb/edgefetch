@@ -8,11 +8,10 @@ import { handleAdminRoute } from '../src/admin';
 import { discoverMcps, resetMcpRegistryCacheForTests } from '../src/mcp-registry';
 import { buildMaskedAuthSummary, sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
-import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+
 import { createMemoryMcpVaultStore } from './support/mcp-vault';
 
 test('directory servers are marked untrusted, and no credential can be stored for them', async () => {
-  resetIsolateBudgetForTests();
   resetMcpRegistryCacheForTests();
 
   const mockFetch = (async (input: RequestInfo | URL) => {
@@ -154,7 +153,6 @@ test('directory servers are marked untrusted, and no credential can be stored fo
 });
 
 test('the admin test call refuses a stored directory server before it reads the credential', async () => {
-  resetIsolateBudgetForTests();
 
   const mcpVault = createMemoryMcpVaultStore();
   const ownerSecret = 'wave2d_dev_case1_owner_secret_32ch';

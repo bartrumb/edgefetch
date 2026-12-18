@@ -13,7 +13,6 @@ import { type AskNode, createAskNode, type NodeRelayStub } from './node-processi
 import { getActiveCallerAuthContext } from './oauth';
 import { setActiveSpanAttribute } from './otel';
 import { validateCallRobotsPolicy } from './overflow';
-import { appendAdapterPackTrace, getActiveAdapterPackSeq } from './pack-verify';
 import { validatePublicHttpsUrl } from './public-url';
 import { extractRobotsBypassHostsFromTrace, getEffectiveRobotsBypassHosts } from './robots-bypass';
 import { compileSafeUserRegex } from './safe-input';
@@ -631,6 +630,7 @@ interface CrawlWorkflowEnv extends OptionalStorageBindings {
   HUB_SHARDS?: string;
   ROBOTS_BYPASS_HOSTS?: string;
   WEBHOOK_SECRET?: string;
+  EDGEFETCH_ADAPTER_DIAGNOSTICS?: string;
 }
 
 /** Crawls with at most this many pages return their pages inline unless the caller sets `async: true`. */
@@ -815,11 +815,9 @@ export async function getCrawlJobStatus(params: {
   const rawStoredCollectionId = typeof parsedOpts.collectionId === 'string' ? parsedOpts.collectionId : undefined;
   const displayCollectionId = toDisplayCollectionId(rawStoredCollectionId, effectiveUserId);
 
-  const activeStatusPackSeq = getActiveAdapterPackSeq();
   return {
     ok: true,
     crawl: {
-      packSeq: activeStatusPackSeq,
       id: row.id,
       rootUrl: row.root_url,
       status: effectiveStatus,
@@ -828,7 +826,6 @@ export async function getCrawlJobStatus(params: {
       discoveredCount: effectiveDiscovered,
       fetchedCount: effectiveFetched,
       failedCount: effectiveFailed,
-      ...(activeStatusPackSeq > 0 ? { trace: appendAdapterPackTrace(undefined, activeStatusPackSeq) } : {}),
       createdAt: row.created_at,
       updatedAt: effectiveUpdatedAt,
       finishedAt: effectiveFinishedAt,

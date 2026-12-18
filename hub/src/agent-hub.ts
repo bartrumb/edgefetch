@@ -30,7 +30,7 @@ import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOption
 import { compareSemver, normalizeSemverVersion } from './update-check';
 import { isChallengeItem } from './waf';
 import type { ArtifactSetSummary } from './artifact-set';
-import type { ArtifactSetPartAuthorization } from './storage';
+import { type ArtifactSetPartAuthorization, MAX_ARTIFACT_CONTENT_BYTES } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 
 export interface FleetPlanResult {
@@ -433,13 +433,12 @@ interface JobReply {
   sets: Map<string, ArtifactSetSummary>;
 }
 
-interface PendingJob {
-  jobId: string;
+/** What a node may upload ahead of its reply, and what it has uploaded. */
+interface JobUploads {
   jobNonce: string;
   siteId: string;
-  ws: HubSocketLike;
-  timer: ReturnType<typeof setTimeout>;
-  requestIds: Set<string>;
+  /** The requests an upload may belong to. A relayed request makes its own, so it has no list. */
+  requestIds?: Set<string>;
   authorizedBlobs: Set<string>;
   /** Verified set blocks (blob -> `<contentSha256>:<bytes>`) and accepted indexes (set ID -> hub-computed summary). */
   setBlocks: Map<string, string>;
@@ -448,6 +447,21 @@ interface PendingJob {
   uploadedObjects: number;
   uploadedStoredBytes: number;
   uploadedContentBytes: number;
+}
+
+const nothingUploaded = () => ({
+  authorizedBlobs: new Set<string>(),
+  setBlocks: new Map<string, string>(),
+  sets: new Map<string, ArtifactSetSummary>(),
+  uploadedObjects: 0,
+  uploadedStoredBytes: 0,
+  uploadedContentBytes: 0,
+});
+
+interface PendingJob extends JobUploads {
+  jobId: string;
+  ws: HubSocketLike;
+  timer: ReturnType<typeof setTimeout>;
   resolve: (res: JobReply) => void;
   reject: (err: Error) => void;
 }
@@ -461,7 +475,7 @@ export type AgentDispatchResult =
       /**
        * Time this call spent queued before a node worked on it: `hostMs` behind other calls to the same origin
        * (FIFO per-host lock + `pauseMs` / Retry-After pacing, H5) and `nodeMs` behind other jobs on the chosen
-       * worker node (H1). Lets callers tell politeness queueing apart from a slow fetch.
+       * worker node. Lets callers tell politeness queueing apart from a slow fetch.
        */
       queueWaitMs?: { hostMs: number; nodeMs: number };
     }
@@ -748,7 +762,7 @@ export class AgentHubEngine {
   private activeTrackerListFrames: string[] = [];
   private readonly pendingRelays = new Map<
     string,
-    { nonce: string; siteId: string; userId: string; searchesLeft: number; privateSearches: boolean; resolve: (r: RelayReplyBody) => void }
+    { nonce: string; siteId: string; userId: string; searchesLeft: number; privateSearches: boolean; uploads: JobUploads; resolve: (r: RelayReplyBody) => void }
   >();
   private lastIssuedJobStamp = 0;
 
@@ -813,7 +827,7 @@ export class AgentHubEngine {
     return this.affinities.getStickySite(host, now);
   }
 
-  /** Serializes concurrent operations per origin host in FIFO order with bounded queue depth and deadline checks (H5). */
+  /** Serializes concurrent operations per origin host in FIFO order with bounded queue depth and deadline checks. */
   private async withSingleHostLock<T>(host: string, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
     const depth = this.hostLockDepth.get(host) ?? 0;
     if (depth >= MAX_HOST_QUEUE_DEPTH) {
@@ -886,7 +900,7 @@ export class AgentHubEngine {
 
   /**
    * FIFO counting semaphore per origin host: at most `maxHostConcurrency` calls hold a slot at once, waiters are
-   * admitted in arrival order, and calls in flight + waiting are bounded by `MAX_HOST_QUEUE_DEPTH` (H5).
+   * admitted in arrival order, and calls in flight + waiting are bounded by `MAX_HOST_QUEUE_DEPTH`.
    * Spacing between dispatch starts is enforced separately by the short pacing mutex (`withHostLocks`).
    */
   private async withSingleHostSlot<T>(host: string, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
@@ -1014,7 +1028,7 @@ export class AgentHubEngine {
   }
 
   /**
-   * Runs `fn` in one of the node's job slots (H1), waiting in arrival order until the job may start there. The job's
+   * Runs `fn` in one of the node's job slots, waiting in arrival order until the job may start there. The job's
    * own timer starts at send, so this wait never eats into it.
    */
   private async withNodeSlot<T>(att: AgentAttachment, job: NodeJob, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
@@ -1394,9 +1408,9 @@ export class AgentHubEngine {
   }
 
   /**
-   * Node processing (NODE_PROCESSING=on): sends one whole hub API request to a connected node, which answers it with
-   * its built-in Go hub (`internal/agent/relay.go`), and waits for the reply the node posts
-   * to `/agent/relay-reply`. Returns null when no node can take it, so the caller can process on the hub instead.
+   * Sends one whole API request to a connected node, which answers it with its built-in Go hub
+   * (`internal/agent/relay.go`), and waits for the reply the node posts to `/agent/relay-reply`. Returns null when no
+   * node can take it.
    * Delegates candidate ordering to Go `internal/fleet` (`fleet_plan` WASM op) and records Fleet job counters.
    */
   async relayToNode(envelope: RelayRequestBody, opts: RelayOptions & { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
@@ -1456,6 +1470,22 @@ export class AgentHubEngine {
         userId: envelope.userId ?? 'owner',
         searchesLeft: envelope.search ? MAX_RELAY_SEARCHES : 0,
         privateSearches: opts.privateSearches === true,
+        uploads: {
+          jobNonce: nonce,
+          siteId,
+          ...nothingUploaded(),
+          ...(envelope.largeFiles
+            ? {
+                artifactPolicy: {
+                  mode: 'sets',
+                  retention: 'transient',
+                  maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES,
+                  sets: envelope.largeFiles,
+                  ...(opts.largeFilesOf !== undefined ? { setUserId: opts.largeFilesOf } : {}),
+                },
+              }
+            : {}),
+        },
         resolve: (r) => {
           clearTimeout(timer);
           this.pendingRelays.delete(jobId);
@@ -1629,7 +1659,7 @@ export class AgentHubEngine {
     const budgetDeadlineAt = callStartedAt + maxSeconds * 1_000;
     const hostQueueDeadlineAt = opts.timeoutMs !== undefined ? callStartedAt + opts.timeoutMs : budgetDeadlineAt;
 
-    // Serialize concurrent calls touching any of the same origin hosts in strict FIFO order with bounded queue depth & pre-queue deadline (H5).
+    // Serialize concurrent calls touching any of the same origin hosts in strict FIFO order with bounded queue depth & pre-queue deadline.
     try {
       return await this.withHostSlots(allCallHosts, async () => {
         const startedAt = callStartedAt;
@@ -1909,7 +1939,7 @@ export class AgentHubEngine {
                 const origIdx = reqIndices[j]!;
                 const dispatchedReq = call.requests![origIdx];
                 const rawItem = parsed.results[j]!;
-                // H6: Force `id` and `url` to the exact dispatched request, validate node-supplied `finalUrl`, and strip unauthorized artifact hashes!
+                // Force `id` and `url` to the exact dispatched request, validate node-supplied `finalUrl`, and strip unauthorized artifact hashes!
                 const rawFinalUrl = rawItem.finalUrl;
                 const validatedFinal =
                   typeof rawFinalUrl === 'string' && rawFinalUrl.trim()
@@ -2004,7 +2034,7 @@ export class AgentHubEngine {
                   if (att.publicIp) triedIps[origIdx]!.add(att.publicIp);
                   const exactRetryMs = parseExactRetryAfterMs(item.retryAfter, replyNow);
                   const rawRequiredWaitMs = exactRetryMs !== null ? exactRetryMs : DEFAULT_429_NO_HEADER_WAIT_MS;
-                  // M7: Clamp shared host pacing to MAX_COOLDOWN_MS while still honoring budget checks on exactRetryMs!
+                  // Clamp shared host pacing to MAX_COOLDOWN_MS while still honoring budget checks on exactRetryMs!
                   const clampedPacingWaitMs = Math.min(MAX_COOLDOWN_MS, rawRequiredWaitMs);
                   const cooldownDurMs = Math.min(MAX_COOLDOWN_MS, rawRequiredWaitMs + DEFAULT_429_COOLDOWN_MS);
 
@@ -2193,13 +2223,8 @@ export class AgentHubEngine {
         ws,
         timer,
         requestIds,
-        authorizedBlobs: new Set<string>(),
-        setBlocks: new Map(),
-        sets: new Map(),
+        ...nothingUploaded(),
         ...(artifactPolicy ? { artifactPolicy } : {}),
-        uploadedObjects: 0,
-        uploadedStoredBytes: 0,
-        uploadedContentBytes: 0,
         resolve,
         reject,
       });
@@ -2226,7 +2251,7 @@ export class AgentHubEngine {
   }
 
   authorizeArtifactUpload(params: AuthorizeArtifactUploadParams): AuthorizeArtifactUploadResult {
-    const job = this.pending.get(params.jobId);
+    const job: JobUploads | undefined = this.pending.get(params.jobId) ?? this.pendingRelays.get(params.jobId)?.uploads;
     if (!job) return { ok: false, status: 404, error: 'unknown_or_expired_job' };
     const nonceOk = params.jobNonce.length > 0 && sameBytes(params.jobNonce, job.jobNonce);
     const siteOk = params.siteId.trim().toLowerCase() === job.siteId;
@@ -2239,7 +2264,7 @@ export class AgentHubEngine {
     if (params.retention !== job.artifactPolicy.retention) {
       return { ok: false, status: 400, error: 'retention_mismatch' };
     }
-    if (!params.requestId || !job.requestIds.has(params.requestId)) {
+    if (!params.requestId || job.requestIds?.has(params.requestId) === false) {
       return { ok: false, status: 400, error: 'unknown_request_id' };
     }
     if (params.contentBytes < 0 || params.contentBytes > job.artifactPolicy.maxContentBytes) {

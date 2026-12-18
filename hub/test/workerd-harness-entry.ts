@@ -262,7 +262,7 @@ export default {
       const bombRowCount =
         (await meta.prepare('SELECT COUNT(*) AS c FROM artifacts WHERE blob_sha256 = ?').bind(bombBlobSha).first<{ c: number }>())?.c ?? 0;
 
-      // S6: Verify `derive-<contentSha>-v1` recorded `pipeline_version = 1` + derived Markdown in R2 ONLY for the verified artifact!
+      // Verify `derive-<contentSha>-v1` recorded `pipeline_version = 1` + derived Markdown in R2 ONLY for the verified artifact!
       const derivedDocRow = await meta
         .prepare('SELECT pipeline_version, r2_key, bytes FROM documents WHERE content_sha256 = ? LIMIT 1')
         .bind(goodContentSha)
@@ -275,7 +275,7 @@ export default {
         contentSha256: expiredContentSha,
       });
 
-      // S7: Verify 9 GB capacity ceiling halts new FTS5 indexing cleanly with `search_capacity_reached`!
+      // Verify 9 GB capacity ceiling halts new FTS5 indexing cleanly with `search_capacity_reached`!
       const cappedIdx = new D1FtsSearchIndex(env.SEARCH as D1Database, {
         warnBytes: 512,
         maxBytes: 1024,
@@ -353,7 +353,6 @@ export default {
           BRAVE_API_KEY: 'brave_mock_key',
           SEARXNG_URL: 'https://searx.example.org',
         },
-        executeHubFetch: async () => ({ status: 200, via: 'noop', bodyText: '{"results":[]}' }),
         providerFetchFn: async (reqUrl) => {
           const u = String(reqUrl);
           if (u.includes('api.search.brave.com')) {

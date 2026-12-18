@@ -3,7 +3,7 @@
  * and IPv6 `/64` rate-limit key canonicalization (`hub/src/safe-input.ts`).
  */
 
-import { compileWasmRe2, getWasmReactorStats, type WasmRe2Compiled } from './wasm-bridge'; // 2 MiB ceiling on regex/DOM scan inputs (M4)
+import { compileWasmRe2, getWasmReactorStats, type WasmRe2Compiled } from './wasm-bridge'; // 2 MiB ceiling on regex/DOM scan inputs
 
 const utf8Decoder = new TextDecoder();
 
@@ -634,7 +634,7 @@ export function buildRe2RegExp(
   }
 }
 
-// Validates and compiles a caller-supplied regular expression (`M4`, `M5`, `R3-H3`) via structural AST precheck +
+// Validates and compiles a caller-supplied regular expression via structural AST precheck +
 // `RE2JS` linear-time Thompson NFA execution (`O(N)` guarantee, zero V8 backtracking `RegExp`), supporting leading `(?i)`
 // and disjoint-delimiter multi-segment patterns (`^/[^/]+/[^/]+$`, `/[a-z]+/[a-z]+/`, `/release-notes/v\d+\.\d+\.\d+`,
 // `.*/blog/.*`, `^/blog/.*/comments/.*$`, `^/a/(b|c)?$`) while rejecting:
@@ -1299,7 +1299,7 @@ function parseStrictIpv4Canonical(s: string): string | null {
 }
 
 /**
- * Canonicalizes a client IP for brute-force lockout / rate-limiting (`H4`, `R3-M4`, & `Low`):
+ * Canonicalizes a client IP for brute-force lockout / rate-limiting:
  *  - Strips `:port` from IPv4 (`1.2.3.4:12345` -> `1.2.3.4`) and bracketed IPv6 (`[::1]:12345` -> `::1`).
  *  - Strips IPv4-mapped IPv6 prefix in both dotted-quad (`::ffff:192.0.2.1`) and hex (`::ffff:c000:0201`) forms.
  *  - Collapses IPv6 addresses to their `/64` subnet prefix (`2001:0db8:0001:0002::/64`) so an attacker rotating

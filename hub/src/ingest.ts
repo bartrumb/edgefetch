@@ -533,7 +533,7 @@ export async function verifyStoredArtifact(params: {
         };
       }
     } else {
-      // H6 Security Invariant: NEVER delete an already-verified blob when another agent/caller submits a false
+      // NEVER delete an already-verified blob when another agent/caller submits a false
       // `expectedContentSha256` claim against that blob's content-addressed key!
       return { status: 'rejected', blobSha256, reason: 'content_hash_mismatch' };
     }
@@ -631,7 +631,7 @@ export async function verifyStoredArtifact(params: {
 
   const actualSha256 = bytesToHex(await digestStream.digest);
   if (actualSha256 !== expectedContentSha256) {
-    // H6: If the stored object's decompressed SHA-256 matches its recorded `existingRow.content_sha256`, the stored
+    // If the stored object's decompressed SHA-256 matches its recorded `existingRow.content_sha256`, the stored
     // object itself is genuine — only the caller's `expectedContentSha256` claim was false. Stamp `verified_at` and
     // preserve the genuine object instead of letting a bogus claim delete it!
     if (existingRow && existingRow.content_sha256 === actualSha256) {

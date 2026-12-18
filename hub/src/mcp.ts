@@ -280,7 +280,7 @@ export interface McpServerDeps {
     args: Record<string, unknown>;
     principal?: string;
     userId?: string;
-    /** The caller's OAuth scopes: search fetches caller-chosen sites only with crawl:fetch (executeSearchCall allowLiveFetch). */
+    /** The caller's OAuth scopes: search fetches caller-chosen sites only with crawl:fetch. */
     scopes?: readonly string[];
   }) => Promise<{ status: number; body: Record<string, unknown> }>;
   executeJobs?: (params: {

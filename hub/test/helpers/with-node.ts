@@ -9,6 +9,7 @@
 import worker from '../../src/index';
 import type { AgentDispatchResult } from '../../src/agent-hub';
 import type { RelayOptions, RelayReplyBody, RelayRequestBody } from '../../src/node-relay';
+import { askBrowser, type TestBrowser } from './test-browser';
 
 export const TEST_NODE_SITE = 'test-node';
 
@@ -33,7 +34,11 @@ function nodeMethods(env: AnyEnv, ask: AskTestNode) {
       return { ok: true, siteId: TEST_NODE_SITE, bodyText: text };
     },
     async relayToNode(relay: RelayRequestBody, opts: RelayOptions = {}): Promise<{ siteId: string; reply: RelayReplyBody } | null> {
-      if (opts.needsBrowser || (opts.site && opts.site !== TEST_NODE_SITE)) return null;
+      if (opts.site && opts.site !== TEST_NODE_SITE) return null;
+      if (opts.needsBrowser) {
+        const browser = env.TEST_BROWSER as TestBrowser | undefined;
+        return browser ? { siteId: TEST_NODE_SITE, reply: await askBrowser(browser, relay) } : null;
+      }
       return { siteId: TEST_NODE_SITE, reply: JSON.parse(await ask(env, { relay })) as RelayReplyBody };
     },
   };

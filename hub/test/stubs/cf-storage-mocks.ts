@@ -61,17 +61,8 @@ import {
   type PendingMcpOAuthStateRow,
   type StoredMcpServerRow,
 } from '../../src/mcp-vault';
-import {
-  createSqliteOAuthStore,
-  OAUTH_SQLITE_SCHEMA,
-  type HubUserRecord,
-  type OAuthClientRecord,
-  type OAuthCodeRecord,
-  type OAuthStore,
-  type RotateRefreshParams,
-  type SqlStorageLike,
-  type UserRole,
-} from '../../src/oauth';
+import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../../src/oauth';
+import { type HubUserRecord, type OAuthClientRecord, type OAuthCodeRecord, type OAuthStore, type RotateRefreshParams, type SqlStorageLike, type UserRole } from '../../src/oauth/types';
 
 if (typeof (globalThis.crypto as unknown as { DigestStream?: unknown }).DigestStream !== 'function') {
   class NodeDigestStream extends WritableStream<Uint8Array> {

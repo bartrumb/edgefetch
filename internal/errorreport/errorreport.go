@@ -108,12 +108,17 @@ func Body(spans []Span, from Sender) []byte {
 	return raw
 }
 
+// The patterns take 130 KB, so they wait for the first report.
 var (
-	versionPattern  = regexp.MustCompile(`^(?:\d{1,3}\.\d{1,3}\.\d{1,4}(?:-(?:alpha|beta|rc)(?:\.\d{1,3})?)?|dev)$`)
-	spanNamePattern = regexp.MustCompile(`^(?:edgefetch\.(?:go|http|scrape|batch_scrape|ingest_tab|fetch|extract|search|` +
-		`collection_search|jobs|catalog|map|crawl|interact|agent|agents|browser|bug_report|mcp|mcp_registry|mcp_query|llm|` +
-		`dispatch|admin|oauth|artifacts|hub|spa_fallback|span|cache|overflow|ingest|webhook|capabilities|extractors|hosts)` +
-		`(?:\.[a-z0-9_]{1,24}){0,2}|cache:(?:r2-d1|private-r2|304))$`)
+	versionPattern = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`^(?:\d{1,3}\.\d{1,3}\.\d{1,4}(?:-(?:alpha|beta|rc)(?:\.\d{1,3})?)?|dev)$`)
+	})
+	spanNamePattern = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`^(?:edgefetch\.(?:go|http|scrape|batch_scrape|ingest_tab|fetch|extract|search|` +
+			`collection_search|jobs|catalog|map|crawl|interact|agent|agents|browser|bug_report|mcp|mcp_registry|mcp_query|llm|` +
+			`dispatch|admin|oauth|artifacts|hub|spa_fallback|span|cache|overflow|ingest|webhook|capabilities|extractors|hosts)` +
+			`(?:\.[a-z0-9_]{1,24}){0,2}|cache:(?:r2-d1|private-r2|304))$`)
+	})
 )
 
 var (
@@ -172,7 +177,7 @@ func oneOf(words []string, value, otherwise string) string {
 func versionOf(raw string) string {
 	// What follows a + describes the build, and may name the machine.
 	version, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(raw), "v"), "+")
-	if !versionPattern.MatchString(version) {
+	if !versionPattern().MatchString(version) {
 		return "unknown"
 	}
 	return version
@@ -203,7 +208,7 @@ func reportOf(span Span, from Sender) (Report, bool) {
 	}
 
 	name := strings.TrimSpace(span.Name)
-	if !spanNamePattern.MatchString(name) {
+	if !spanNamePattern().MatchString(name) {
 		name = "edgefetch.span"
 	}
 	return Report{

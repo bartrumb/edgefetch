@@ -13,7 +13,8 @@ import {
 import { API_KEYS_VAULT_SQLITE_SCHEMA, type ApiKeyVaultStore, createSqliteApiKeyVaultStore } from '../../src/api-keys';
 import { type CallerKeyStoreMethods, createSqliteCallerKeyMethods } from '../../src/caller-keys';
 import { createSqliteHubSettingsStore, HUB_SETTINGS_SQLITE_SCHEMA, type HubSettingsStore } from '../../src/dev-telemetry';
-import { createSqliteMcpVaultStore, MCP_VAULT_SQLITE_SCHEMA, type McpVaultStore } from '../../src/mcp-vault';
+import { type McpVaultStore } from '../../src/mcp-vault';
+import { createSqliteMcpVaultStore, MCP_VAULT_SQLITE_SCHEMA } from '../../src/mcp-vault-store';
 import { createSqliteNodeTokenStore, type NodeTokenStore } from '../../src/node-tokens';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../../src/oauth';
 import type { OAuthStore, SqlStorageLike } from '../../src/oauth/types';

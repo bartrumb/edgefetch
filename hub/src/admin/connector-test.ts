@@ -1,34 +1,23 @@
 /** `POST /admin/api/mcp/test`: `initialize` + `tools/list` against a stored or an unsaved connector. */
-import { classifyClosedApiMcpTarget } from '../mcp-catalog';
 import { testAndListRemoteMcpTools } from '../mcp-remote';
-import { isCommunityMcpBlocked, isSafePublicHttpsUrl } from '../mcp-registry';
+import { isSafePublicHttpsUrl } from '../mcp-registry';
 import {
   sanitizeSecretHeadersInput,
   type StoredMcpServerRow,
   unsealVaultCredentials,
   type VaultSecretPayload,
 } from '../mcp-vault';
-import { readBodyTextCapped } from '../safe-input';
 import type { AdminSessionContext } from './context';
-import { adminJson, withAdminAuditSpan } from './http';
+import { adminJson, readAdminJsonObject, refuseConnector, withAdminAuditSpan } from './http';
 
 export async function handleConnectorTest(c: AdminSessionContext): Promise<Response | null> {
   const { path, request } = c;
 
   if (path === '/admin/api/mcp/test') {
     return withAdminAuditSpan('mcp_test', async () => {
-      const capped = await readBodyTextCapped(request, 65_536);
-      if (!capped.ok) return adminJson({ ok: false, error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
-      let body: Record<string, unknown> = {};
-      try {
-        const parsed = JSON.parse(capped.text || '{}') as unknown;
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          return adminJson({ ok: false, error: 'bad_json' }, 400);
-        }
-        body = parsed as Record<string, unknown>;
-      } catch {
-        return adminJson({ ok: false, error: 'invalid_json' }, 400);
-      }
+      const read = await readAdminJsonObject(request, 65_536);
+      if (!read.ok) return adminJson({ ok: false, error: read.error }, read.status);
+      const body = read.value;
 
       const existingRef =
         typeof body.slug === 'string' && body.slug.trim()
@@ -55,46 +44,9 @@ async function retestStoredConnector(
   if (!deps.vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
   const existing = await deps.vaultStore.getServer(userId, existingRef);
   if (!existing) return adminJson({ ok: false, error: 'mcp_server_not_found' }, 404);
-  const existingMeta = existing as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
-  const closedExisting = classifyClosedApiMcpTarget({
-    slug: existing.slug,
-    name: existing.name,
-    remoteUrl: existing.remoteUrl,
-    remoteOrigin: existing.remoteOrigin,
-  });
-  if (closedExisting.refused) {
-    return adminJson(
-      { ok: false, status: 'closed_api_refusal', error: closedExisting.error, target: closedExisting.target, guidance: closedExisting.guidance, message: closedExisting.guidance },
-      closedExisting.status,
-    );
-  }
-  if (
-    isCommunityMcpBlocked({
-      slug: existing.slug,
-      name: existing.name,
-      remoteUrl: existing.remoteUrl,
-      remoteOrigin: existing.remoteOrigin,
-      trustTier: existingMeta.trustTier,
-      untrusted: existingMeta.untrusted,
-      source: existingMeta.source,
-    }) ||
-    isCommunityMcpBlocked({
-      slug: existing.name,
-      remoteUrl: existing.remoteOrigin,
-      trustTier: body.trustTier,
-      untrusted: body.untrusted,
-      source: body.source,
-    })
-  ) {
-    return adminJson(
-      {
-        ok: false,
-        error: 'community_mcp_vault_blocked',
-        message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
-      },
-      403,
-    );
-  }
+  const { trustTier, untrusted, source } = body;
+  const refused = refuseConnector(existing) ?? refuseConnector({ ...existing, trustTier, untrusted, source });
+  if (refused) return refused;
   let secret: VaultSecretPayload | null = { kind: 'none', pinnedOrigin: existing.remoteOrigin };
   let resealedCiphertext: string | undefined;
   let resealedSecretVersion: number | undefined;
@@ -166,38 +118,8 @@ async function testUnsavedConnector(c: AdminSessionContext, body: Record<string,
   if (!urlCheck.ok) {
     return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
   }
-  const closedTest = classifyClosedApiMcpTarget({
-    slug: body.slug,
-    name: body.name,
-    remoteUrl: urlCheck.normalized,
-    remoteOrigin: urlCheck.origin,
-  });
-  if (closedTest.refused) {
-    return adminJson(
-      { ok: false, status: 'closed_api_refusal', error: closedTest.error, target: closedTest.target, guidance: closedTest.guidance, message: closedTest.guidance },
-      closedTest.status,
-    );
-  }
-  if (
-    isCommunityMcpBlocked({
-      slug: typeof body.slug === 'string' ? body.slug.trim() : undefined,
-      name: typeof body.name === 'string' ? body.name.trim() : undefined,
-      remoteUrl: urlCheck.normalized,
-      remoteOrigin: urlCheck.origin,
-      trustTier: body.trustTier,
-      untrusted: body.untrusted,
-      source: body.source,
-    })
-  ) {
-    return adminJson(
-      {
-        ok: false,
-        error: 'community_mcp_vault_blocked',
-        message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
-      },
-      403,
-    );
-  }
+  const refused = refuseConnector({ ...body, remoteUrl: urlCheck.normalized, remoteOrigin: urlCheck.origin });
+  if (refused) return refused;
   const hdrCheck = sanitizeSecretHeadersInput({ bearerToken: body.bearerToken, headers: body.headers });
   if (!hdrCheck.ok) {
     return adminJson({ ok: false, error: 'invalid_headers', message: hdrCheck.error }, 400);

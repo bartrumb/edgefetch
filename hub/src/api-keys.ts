@@ -16,7 +16,8 @@ import {
   resolveUserAgentProfile,
 } from './adapter-policy';
 import { isSafePublicHttpsUrl } from './mcp-registry';
-import { validateVaultMasterKey, unsealVaultCredentials, type McpVaultStore, type SqlStorageLike } from './mcp-vault';
+import { validateVaultMasterKey, unsealVaultCredentials, type McpVaultStore } from './mcp-vault';
+import type { SqlStorageLike } from './oauth';
 import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './otel';
 import { checkRobotsTxt } from './robots';
 import { callCoreWasm, callCoreWasmRawString } from './wasm-bridge';

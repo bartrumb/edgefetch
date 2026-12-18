@@ -19,13 +19,8 @@ import {
   isSafePublicHttpsUrl,
   resetMcpRegistryCacheForTests,
 } from '../src/mcp-registry.ts';
-import {
-  completeDownstreamMcpOAuthCallback,
-  resolveCallerUserId,
-  sealVaultCredentials,
-  startDownstreamMcpOAuth,
-  unsealVaultCredentials,
-} from '../src/mcp-vault.ts';
+import { completeDownstreamMcpOAuthCallback, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
+import { resolveCallerUserId, sealVaultCredentials, unsealVaultCredentials } from '../src/mcp-vault.ts';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
 import { detectPromptInjection } from '../src/scrape-advanced.ts';
 import { DatabaseSync } from 'node:sqlite';

@@ -1,6 +1,5 @@
-import { classifyClosedApiMcpTarget } from '../mcp-catalog';
 import { testAndListRemoteMcpTools } from '../mcp-remote';
-import { isCommunityMcpBlocked, isSafePublicHttpsUrl, validateConnectorDomains } from '../mcp-registry';
+import { isSafePublicHttpsUrl, validateConnectorDomains } from '../mcp-registry';
 import {
   buildMaskedAuthSummary,
   isValidMcpConnectorSlug,
@@ -11,10 +10,9 @@ import {
   toPublicMcpServerSummary,
   type VaultSecretPayload,
 } from '../mcp-vault';
-import { readBodyTextCapped } from '../safe-input';
 import { stripInvisibleSmugglingChars } from '../scrape-advanced';
 import type { AdminSessionContext } from './context';
-import { adminJson, withAdminAuditSpan } from './http';
+import { adminJson, readAdminJsonObject, refuseConnector, withAdminAuditSpan } from './http';
 
 /** `POST /admin/api/mcp/connect`: validates, seals and stores a connector for the signed-in user. */
 export async function handleConnectorConnect(c: AdminSessionContext): Promise<Response | null> {
@@ -23,55 +21,16 @@ export async function handleConnectorConnect(c: AdminSessionContext): Promise<Re
   if (path === '/admin/api/mcp/connect') {
     return withAdminAuditSpan('mcp_connect', async () => {
       if (!deps.vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
-      const capped = await readBodyTextCapped(request, 65_536);
-      if (!capped.ok) return adminJson({ ok: false, error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
-      let body: Record<string, unknown> = {};
-      try {
-        const parsed = JSON.parse(capped.text || '{}') as unknown;
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          return adminJson({ ok: false, error: 'bad_json' }, 400);
-        }
-        body = parsed as Record<string, unknown>;
-      } catch {
-        return adminJson({ ok: false, error: 'invalid_json' }, 400);
-      }
+      const read = await readAdminJsonObject(request, 65_536);
+      if (!read.ok) return adminJson({ ok: false, error: read.error }, read.status);
+      const body = read.value;
 
       const urlCheck = isSafePublicHttpsUrl(body.remoteUrl, selfHost);
       if (!urlCheck.ok) {
         return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
       }
-      const closedConnect = classifyClosedApiMcpTarget({
-        slug: body.slug,
-        name: body.name,
-        remoteUrl: urlCheck.normalized,
-        remoteOrigin: urlCheck.origin,
-      });
-      if (closedConnect.refused) {
-        return adminJson(
-          { ok: false, status: 'closed_api_refusal', error: closedConnect.error, target: closedConnect.target, guidance: closedConnect.guidance, message: closedConnect.guidance },
-          closedConnect.status,
-        );
-      }
-      if (
-        isCommunityMcpBlocked({
-          slug: typeof body.slug === 'string' ? body.slug.trim() : undefined,
-          name: typeof body.name === 'string' ? body.name.trim() : undefined,
-          remoteUrl: urlCheck.normalized,
-          remoteOrigin: urlCheck.origin,
-          trustTier: body.trustTier,
-          untrusted: body.untrusted,
-          source: body.source,
-        })
-      ) {
-        return adminJson(
-          {
-            ok: false,
-            error: 'community_mcp_vault_blocked',
-            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
-          },
-          403,
-        );
-      }
+      const refused = refuseConnector({ ...body, remoteUrl: urlCheck.normalized, remoteOrigin: urlCheck.origin });
+      if (refused) return refused;
       const hdrCheck = sanitizeSecretHeadersInput({ bearerToken: body.bearerToken, headers: body.headers });
       if (!hdrCheck.ok) {
         return adminJson({ ok: false, error: 'invalid_headers', message: hdrCheck.error }, 400);

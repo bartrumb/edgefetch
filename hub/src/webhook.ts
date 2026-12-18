@@ -1,6 +1,6 @@
 /** Signed webhooks for crawls and agent runs. */
 import { getActiveRequestTracer, type RequestTracer, sanitizeUrlForSpan, type TraceContext } from './otel';
-import { validatePublicHttpsUrl } from './public-url';
+import { validatePublicHttpsTargetUrl } from './public-url';
 
 export type WebhookEventType =
   | 'crawl.started'
@@ -42,7 +42,7 @@ export async function deliverSignedWebhook(params: {
   if (Array.isArray(webhook.events) && webhook.events.length > 0 && !webhook.events.includes(event)) {
     return { delivered: false };
   }
-  const urlCheck = validatePublicHttpsUrl(webhook.url, selfHost);
+  const urlCheck = validatePublicHttpsTargetUrl(webhook.url, selfHost);
   if (!urlCheck.ok) {
     return { delivered: false };
   }

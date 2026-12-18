@@ -5,7 +5,6 @@ import (
 	"fmt"
 	stdhtml "html"
 	"math"
-	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -13,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
-	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // Execute runs the complete 3-stage bounded `dsl: 2` pipeline (`Stage 1 Readers -> Stage 2 Ops -> Stage 3 Sanitized Emitter`)
@@ -3782,11 +3781,6 @@ func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
 	return out.String()
 }
 
-var disallowedHostSuffixes = []string{
-	".local", ".localhost", ".localdomain", ".internal", ".intranet", ".corp", ".home", ".lan",
-	".arpa", ".onion", ".invalid", ".nip.io", ".sslip.io", ".xip.io",
-}
-
 func isSafePublicHTTPSURL(raw string, hooks *SanitizerHooks) bool {
 	if hooks != nil && hooks.IsSafePublicHTTPSURL != nil {
 		return hooks.IsSafePublicHTTPSURL(raw) && isSafePublicHTTPSStandalone(raw)
@@ -3820,29 +3814,8 @@ func isSafePublicHTTPSStandalone(raw string) bool {
 	if port := u.Port(); port != "" && port != "443" {
 		return false
 	}
-	host := strings.TrimSuffix(asciiLowerString(u.Hostname()), ".")
-	if host == "" || host == "localhost" {
-		return false
-	}
-	if ip := net.ParseIP(strings.Trim(host, "[]")); ip != nil {
-		return politeness.IsPublicIP(ip)
-	}
-	if !strings.Contains(host, ".") {
-		return false
-	}
-	for _, sfx := range disallowedHostSuffixes {
-		if strings.HasSuffix(host, sfx) {
-			return false
-		}
-	}
-	labels := strings.Split(host, ".")
-	for _, lbl := range labels {
-		if lbl == "" || lbl[0] == '-' || lbl[len(lbl)-1] == '-' {
-			return false
-		}
-	}
-	tld := labels[len(labels)-1]
-	return !isAllASCIIDigits(tld)
+	publicAddr, _ := publichost.Address(u.Hostname())
+	return publicAddr || publichost.Name(u.Hostname())
 }
 
 // parseSectionLimitVar parses a Stage 3 section `limitVar` string into 0..500 without 32-bit overflow.

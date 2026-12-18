@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // DefaultHandshakeTimeout bounds the SOCKS greeting, authentication and CONNECT exchange when the caller's context
@@ -120,7 +121,8 @@ func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.
 		return nil, fmt.Errorf("socks5: invalid target hostname length")
 	}
 	if d.proxy.remoteDNS {
-		if !d.opts.AllowLocalHostnames && isLocalOnlyHostname(name) {
+		// The URL rules refuse these names before a connection is tried; the proxy would look them up in its own network.
+		if !d.opts.AllowLocalHostnames && !publichost.Name(name) {
 			return nil, fmt.Errorf("%w: %q", ErrLocalHostname, name)
 		}
 		return d.connect(ctx, name, port)
@@ -413,23 +415,4 @@ func replyText(code byte) string {
 	default:
 		return fmt.Sprintf("reply code 0x%02x", code)
 	}
-}
-
-// isLocalOnlyHostname reports names that can only resolve inside a private network. name is lowercased with no
-// trailing dot. This is defense in depth for socks5h; the crawl URL policy (`crawl.PublicHTTPS`) rejects the same
-// names, plus wildcard-DNS rebinding services, before a dial is attempted.
-func isLocalOnlyHostname(name string) bool {
-	if !strings.Contains(name, ".") {
-		return true // single-label names resolve through the proxy host's search domains
-	}
-	switch name {
-	case "localhost.localdomain", "home.arpa", "metadata.google.internal":
-		return true
-	}
-	for _, suf := range []string{".localhost", ".local", ".internal", ".home.arpa", ".lan", ".intranet", ".localdomain"} {
-		if strings.HasSuffix(name, suf) {
-			return true
-		}
-	}
-	return false
 }

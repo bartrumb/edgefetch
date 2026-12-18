@@ -349,7 +349,7 @@ func validatePlatformCandidateURL(adapterID, rawCandidate, pageHost, selfHost st
 	if err != nil {
 		return ""
 	}
-	if !isSafePublicHostnameWithSelfSchemaGo(u.Hostname(), selfHost) {
+	if !isOtherPublicHost(u.Hostname(), selfHost) {
 		return ""
 	}
 	if !isAllowedPlatformTwinHost(adapterID, u.Hostname(), pageHost) {
@@ -469,7 +469,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		return PlatformTwinCandidate{}
 	}
 	pageHost := strings.TrimSuffix(strings.ToLower(pageU.Hostname()), ".")
-	if !isSafePublicHostnameWithSelfSchemaGo(pageHost, in.SelfHost) {
+	if !isOtherPublicHost(pageHost, in.SelfHost) {
 		return PlatformTwinCandidate{}
 	}
 	// An archived page carries the archived site's platform markers, but its host is the replay host: same-origin

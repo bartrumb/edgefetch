@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 func TestHostStateSerializesConcurrentCallersAndCancelsCleanly(t *testing.T) {
@@ -802,9 +804,9 @@ func TestSSRFGuardEdgeCasesAndDialerControl(t *testing.T) {
 	if IsPublicIP(nil) || IsPublicIP(net.IP{1, 2, 3}) {
 		t.Fatal("invalid net.IP must return false")
 	}
-	if IsPublicAddr(netip.Addr{}) ||
-		IsPublicAddr(netip.MustParseAddr("fe80::1%eth0")) ||
-		IsPublicAddr(netip.MustParseAddr("2001:4860:4860::8888%eth0")) {
+	if publichost.PublicAddr(netip.Addr{}) ||
+		publichost.PublicAddr(netip.MustParseAddr("fe80::1%eth0")) ||
+		publichost.PublicAddr(netip.MustParseAddr("2001:4860:4860::8888%eth0")) {
 		t.Fatal("invalid or zoned netip.Addr must return false")
 	}
 

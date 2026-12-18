@@ -2750,7 +2750,7 @@ func ResolveTwinOnValidatedManifestWithOptions(cp *DeclarativeAdapterManifest, r
 		return nil, false
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if !isSafePublicHostnameGo(host) {
+	if !IsSafePublicHostname(host) {
 		return nil, false
 	}
 	domainOK := cp.UniversalEngine

@@ -12,7 +12,7 @@ import { indexPage } from './node-page';
 import { type AskNode, createAskNode, type NodeRelayStub } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { setActiveSpanAttribute } from './otel';
-import { validatePublicHttpsUrl } from './public-url';
+import { validatePublicHttpsTargetUrl } from './public-url';
 import { extractRobotsBypassHostsFromTrace, getEffectiveRobotsBypassHosts, validateCallRobotsPolicy } from './robots-bypass';
 import { COLLECTION_ID_RE, ensureD1ColumnIfMissing, INTERNAL_COLLECTION_ID_RE, resolveUserCollectionId } from './search-index';
 import {
@@ -151,10 +151,11 @@ export async function createCrawlJob(params: {
       message: String(rejected.message),
     };
   }
-  const urlCheck = validatePublicHttpsUrl(payload.url, selfHost);
+  const urlCheck = validatePublicHttpsTargetUrl(payload.url, selfHost);
   if (!urlCheck.ok) {
     return { ok: false, status: 400, error: 'invalid_url', message: urlCheck.message };
   }
+  urlCheck.url.hash = '';
   const callerRespectRobots = !(payload.respectRobots === false || payload.robots === false);
   if (!callerRespectRobots) {
     const robCheck = validateCallRobotsPolicy(
@@ -205,7 +206,7 @@ export async function createCrawlJob(params: {
   let webhook: WebhookConfig | undefined;
   if (payload.webhook && typeof payload.webhook === 'object') {
     const w = payload.webhook as Record<string, unknown>;
-    const whCheck = validatePublicHttpsUrl(w.url, selfHost);
+    const whCheck = validatePublicHttpsTargetUrl(w.url, selfHost);
     if (!whCheck.ok) {
       return { ok: false, status: 400, error: 'invalid_webhook_url', message: whCheck.message };
     }
@@ -860,10 +861,11 @@ export function previewCrawlParams(payload: Record<string, unknown>, selfHost?: 
   status: number;
   body: Record<string, unknown>;
 } {
-  const urlCheck = validatePublicHttpsUrl(payload.url, selfHost);
+  const urlCheck = validatePublicHttpsTargetUrl(payload.url, selfHost);
   if (!urlCheck.ok) {
     return { ok: false, status: 400, body: { ok: false, success: false, error: 'invalid_url', message: urlCheck.message } };
   }
+  urlCheck.url.hash = '';
   const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : '';
   const lower = prompt.toLowerCase();
 

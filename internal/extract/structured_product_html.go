@@ -99,7 +99,7 @@ func resolveStructuredProductURLSliceGo(rawURL, finalURL string) string {
 		return finalURL
 	}
 	hostname := asciiLowerSliceGo(resolved.Hostname())
-	if !isSafePublicHostnameSliceGo(hostname) {
+	if !IsSafePublicHostname(hostname) {
 		return finalURL
 	}
 	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") || port == "" {

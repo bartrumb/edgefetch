@@ -97,7 +97,7 @@ import {
 
 import { executeSearchCall } from '../src/web-search.ts';
 import { encodeBodyForWire } from '../src/bytes.ts';
-import { isSafePublicHostname, validatePublicHttpsTargetUrl } from '../src/public-url.ts';
+import { validatePublicHttpsTargetUrl } from '../src/public-url.ts';
 import { isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { normalizeClientRateLimitIp, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
@@ -2015,13 +2015,13 @@ test('framework detection and Cloudflare fetches: edge cases', async () => {
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { robots: false }, requests: [{ url: 'bad' }, { url: 'https://sub.allowed.example.com/a' }] }), allowlist).ok, true);
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { respectRobots: false }, requests: [{ url: 'https://forbidden.example.com/a' }] }), allowlist).ok, false);
 
-  assert.equal(isSafePublicHostname('localhost'), false);
-  assert.equal(isSafePublicHostname('a.nip.io'), false);
-  assert.equal(isSafePublicHostname('hub.example.com', 'hub.example.com'), false);
-  assert.equal(isSafePublicHostname('bad..example.com'), false);
-  assert.equal(isSafePublicHostname('127.1'), false);
-  assert.equal(isSafePublicHostname('[::1]'), false);
-  assert.equal(isSafePublicHostname('no-dot'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://localhost/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://a.nip.io/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://hub.example.com/', 'hub.example.com').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://bad..example.com/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://127.1/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://[::1]/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://no-dot/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl(123).ok, false);
   assert.equal(validatePublicHttpsTargetUrl('not-url').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('http://example.com').ok, false);
@@ -2507,8 +2507,8 @@ test('all security modules: rare branches', async () => {
   );
 
   // --- 5. Refused host names ---
-  assert.equal(isSafePublicHostname('bad:host.com'), false);
-  assert.equal(isSafePublicHostname('metadata.goog'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://bad:host.com/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://metadata.goog/').ok, false);
 
   // --- 6. agent-hub.ts remaining lines ---
   // Cooldown listPins expired cleanup (line 352)
@@ -2895,11 +2895,11 @@ test('robots.txt policy and refused addresses', async () => {
     true,
   );
 
-  assert.equal(isSafePublicHostname('[::1]'), false);
-  assert.equal(isSafePublicHostname('foo:80'), false);
-  assert.equal(isSafePublicHostname('-bad.com'), false);
-  assert.equal(isSafePublicHostname('bad-.com'), false);
-  assert.equal(isSafePublicHostname('a..b.com'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://[::1]/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://foo:80/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://-bad.com/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://bad-.com/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://a..b.com/').ok, false);
 });
 
 test('firewalls: vendor rules, frames, job pages, hydration and the archive', async () => {
@@ -3140,9 +3140,8 @@ test('framework detection, scrape options, firewalls and safe input: rare branch
 
   // 4. Host lists and addresses
   assert.deepEqual(parseHostAllowlist(', ,'), []);
-  assert.equal(isSafePublicHostname('nodot'), false);
-  assert.equal(isSafePublicHostname('a\nb.com'), false);
-  assert.equal(isSafePublicHostname('foo]'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://nodot/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://foo]/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://user:pass@example.com/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://example.com:8443/').ok, false);
 

@@ -9,26 +9,27 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 func TestValidateTargetURLGivesTheHubsReasonsAndMessages(t *testing.T) {
 	cases := []struct {
 		raw, reason, message string
 	}{
-		{"", targetURLInvalid, "url must be a non-empty https:// string"},
-		{"   ", targetURLInvalid, "url must be a non-empty https:// string"},
-		{"not a url", targetURLInvalid, "invalid URL: not a url"},
-		{"ftp://example.com/f", targetURLScheme, "only https:// URLs are permitted"},
-		{"http://127.0.0.1/admin", targetURLScheme, "only https:// URLs are permitted"},
-		{"https://user:pw@example.com/", targetURLCredentials, "URLs with embedded credentials are not permitted"},
-		{"https://example.com:8443/", targetURLPort, "only port 443 is permitted"},
-		{"https://8.8.8.8/", targetURLIPLiteral, "IP address literals are not allowed (8.8.8.8); provide a public DNS hostname."},
-		{"https://127.0.0.1/", targetURLSSRF, "disallowed non-public IP address (127.0.0.1): private, loopback, and metadata IPs are blocked"},
-		{"https://169.254.169.254/latest", targetURLSSRF, "disallowed non-public IP address (169.254.169.254): private, loopback, and metadata IPs are blocked"},
-		{"https://[::1]/", targetURLSSRF, "disallowed non-public IP address (::1): private, loopback, and metadata IPs are blocked"},
-		{"https://127.1/", targetURLSSRF, "disallowed non-public IP address (127.1): private, loopback, and metadata IPs are blocked"},
-		{"https://localhost/", targetURLSSRF, "disallowed hostname: localhost"},
-		{"https://intranet/", targetURLSSRF, "disallowed hostname: intranet"},
+		{"", publichost.Invalid, "url must be a non-empty https:// string"},
+		{"   ", publichost.Invalid, "url must be a non-empty https:// string"},
+		{"not a url", publichost.Invalid, "invalid URL: not a url"},
+		{"ftp://example.com/f", publichost.Scheme, "only https:// URLs are permitted"},
+		{"http://127.0.0.1/admin", publichost.Scheme, "only https:// URLs are permitted"},
+		{"https://user:pw@example.com/", publichost.Credentials, "URLs with embedded credentials are not permitted"},
+		{"https://example.com:8443/", publichost.Port, "only port 443 is permitted"},
+		{"https://8.8.8.8/", publichost.IPLiteral, "IP address literals are not allowed (8.8.8.8); provide a public DNS hostname."},
+		{"https://127.0.0.1/", publichost.NotPublic, "disallowed non-public IP address (127.0.0.1): private, loopback, and metadata IPs are blocked"},
+		{"https://169.254.169.254/latest", publichost.NotPublic, "disallowed non-public IP address (169.254.169.254): private, loopback, and metadata IPs are blocked"},
+		{"https://[::1]/", publichost.NotPublic, "disallowed non-public IP address (::1): private, loopback, and metadata IPs are blocked"},
+		{"https://127.1/", publichost.NotPublic, "disallowed non-public IP address (127.1): private, loopback, and metadata IPs are blocked"},
+		{"https://localhost/", publichost.NotPublic, "disallowed hostname: localhost"},
+		{"https://intranet/", publichost.NotPublic, "disallowed hostname: intranet"},
 		{"https://example.com/page", "", ""},
 		{"https://example.com:443/page", "", ""},
 	}
@@ -45,7 +46,7 @@ func TestValidateTargetURLGivesTheHubsReasonsAndMessages(t *testing.T) {
 		}
 		return nil
 	}
-	if reason, _ := validateTargetURL("https://blocked.example.com/", deny); reason != targetURLSSRF {
+	if reason, _ := validateTargetURL("https://blocked.example.com/", deny); reason != publichost.NotPublic {
 		t.Errorf("policy-denied host: reason %q", reason)
 	}
 	// A hub whose operator allows private addresses (--allow-private) fetches what its policy accepts.
@@ -55,7 +56,7 @@ func TestValidateTargetURLGivesTheHubsReasonsAndMessages(t *testing.T) {
 			t.Errorf("policy accepts %q, got (%q, %q)", raw, reason, msg)
 		}
 	}
-	if reason, _ := validateTargetURL("", allowAll); reason != targetURLInvalid {
+	if reason, _ := validateTargetURL("", allowAll); reason != publichost.Invalid {
 		t.Errorf("an empty URL is invalid under any policy, got %q", reason)
 	}
 }

@@ -299,7 +299,7 @@ test('a fallback fetch, a mix of nodes and missing hashes never serve an old pag
   assert.equal(mixReq3.body.cached, false);
   assert.ok(String(mixReq3.body.markdown).includes('Mixed V2'));
 
-  // Case 3: Overflow T3.09-T3.11 sibling optionsHash preservation on unchanged body
+  // Case 3: Overflow sibling optionsHash preservation on unchanged body
   const url3 = 'https://sibling-l01.example.com/data.json';
   const sibBody = JSON.stringify([
     { id: '1', team: 'Eng', title: 'Alice' },

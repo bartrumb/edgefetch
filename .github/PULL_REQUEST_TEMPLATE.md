@@ -5,7 +5,7 @@
 ## Contributor Rules Checklist
 
 - [ ] **Politeness & Ethics:** Verified `https://<domain>/robots.txt` allows any new adapter/twin URL; zero CAPTCHA solvers, stealth spoofers, or anti-bot bypasses.
-- [ ] **Keyless MIT Adapters:** New built-in adapters (`internal/extract/manifests/` or `hub/src/extractors/`) use public, keyless endpoints or HTML (no paid B2B API keys).
+- [ ] **Keyless MIT Adapters:** New built-in adapters (`internal/extract/manifests/`) use public, keyless endpoints or HTML (no paid B2B API keys).
 - [ ] **Minimal Supply Chain:** Kept `go.mod` at 1 external dependency (`github.com/coder/websocket`, `CGO_ENABLED=0`) and added no unapproved npm dependencies in `hub/`.
 - [ ] **Workflow & Key Hygiene:** Does not touch `keys/release-signing-pub.pem` or release-signing workflows without maintainer coordination.
 - [ ] **Tests & Formatting:** Added/updated deterministic unit tests or `hub/test/fixtures/adapters/<slug>.json` fixture (`gofmt -s`, `go test -race ./...`, and `cd hub && npm test` pass).

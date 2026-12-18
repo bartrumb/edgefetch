@@ -7,6 +7,7 @@ import type { OptionalStorageBindings } from './storage';
 
 /** Matches `FetchReport` (internal/crawl/report.go). */
 export interface NodeFetch extends ManifestResultItem {
+  rendered?: boolean;
   trace?: unknown[];
 }
 
@@ -40,11 +41,13 @@ export async function recordNodeFetches(
       details: { hosts, source },
     });
   }
+  // A node numbers the requests of each step from one. A job's rows need ids of their own; `render-` marks browser time.
+  const rows = fetches.slice(0, MAX_TRACKED_FETCHES).map((f, i) => ({ ...f, id: `${f.rendered ? 'render' : 'fetch'}-${i + 1}` }));
   const jobId = `job_${crypto.randomUUID().replace(/-/g, '')}`;
   const work = [
     deps.recordEvents?.(events),
     deps.env.META && !isPrivate
-      ? trackManifestChunkInMetaD1(deps.env.META, { jobId, via, siteId, fetchedAt: Date.now() }, fetches.slice(0, MAX_TRACKED_FETCHES))
+      ? trackManifestChunkInMetaD1(deps.env.META, { jobId, via, siteId, fetchedAt: Date.now() }, rows)
       : undefined,
   ];
   for (const done of await Promise.allSettled(work)) {

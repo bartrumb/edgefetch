@@ -9,9 +9,9 @@
  */
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { deriveMarkdownDocument, sanitizeInlineHtmlInMarkdown, SCRAPE_PIPELINE_VERSION } from './scrape';
-import { D1FtsSearchIndex, INTERNAL_COLLECTION_ID_RE, sanitizeExtractedTitle } from './search-index';
-import { classifyContentState } from './waf';
+import { NOT_A_PAGE } from './node-page';
+import { D1FtsSearchIndex, INTERNAL_COLLECTION_ID_RE } from './search-index';
+import { deriveMarkdownDocument } from './stored-pages';
 import {
   MAX_ARTIFACT_CONTENT_BYTES,
   isValidRetention,
@@ -856,7 +856,6 @@ export async function executeIngestPipeline(
               contentSha256: verifyRes.contentSha256,
               ...(art.contentType ? { contentType: art.contentType } : {}),
               ...(art.url ? { baseUrl: art.url } : {}),
-              pipelineVersion: SCRAPE_PIPELINE_VERSION,
               alreadyVerified: true,
               ...(verifyRes.uncompressedBytes ? { preloadedBytes: verifyRes.uncompressedBytes } : {}),
               includeMarkdown: needMdForSearch,
@@ -867,41 +866,23 @@ export async function executeIngestPipeline(
               seenDerivedShas.add(verifyRes.contentSha256);
               derivedShas.push(verifyRes.contentSha256);
               if (needMdForSearch && searchIndex) {
-                let mdText = deriveRes.markdown;
-                if (mdText === undefined) {
-                  const mdObj = await env.ARTIFACTS!.get(deriveRes.r2Key);
-                  if (mdObj) mdText = await mdObj.text();
-                }
-                if (mdText !== undefined) {
-                  // R4: Never pollute SEARCH D1 FTS5 collections with soft-404 ("Page Not Found"), sign-in login-wall, or
-                  // transient temporarily-unavailable (maintenance / "try again later") pages!
-                  const stateCheck = classifyContentState({ status: 200, title: deriveRes.title ?? '', markdown: mdText });
-                  if (
-                    stateCheck.state !== 'soft_404' &&
-                    stateCheck.state !== 'login_wall' &&
-                    stateCheck.state !== 'temporarily_unavailable'
-                  ) {
-                    for (const pg of pagesForSha) {
-                      const safeMdText = sanitizeInlineHtmlInMarkdown(mdText, pg.url).trim();
-                      if (!safeMdText) continue;
-                      const safeDeriveTitle = deriveRes.title
-                        ? (sanitizeExtractedTitle(deriveRes.title, pg.url, false) ?? '')
-                        : '';
-                      const idxRes = await searchIndex.replacePageChunks({
-                        collectionId: activeCollection!,
-                        documentId: deriveRes.documentId,
-                        pageId: pg.pageId,
-                        url: pg.url,
-                        title: safeDeriveTitle,
-                        markdown: safeMdText,
-                        fetchedAt: pg.fetchedAt,
-                      });
-                      if (idxRes.status === 'indexed') {
-                        bIndexed++;
-                      } else if (idxRes.status === 'capacity_reached') {
-                        bCapStopped++;
-                        break;
-                      }
+                const markdown = deriveRes.markdown?.trim();
+                if (markdown && !NOT_A_PAGE.has(deriveRes.state ?? '')) {
+                  for (const pg of pagesForSha) {
+                    const idxRes = await searchIndex.replacePageChunks({
+                      collectionId: activeCollection!,
+                      documentId: deriveRes.documentId,
+                      pageId: pg.pageId,
+                      url: pg.url,
+                      title: deriveRes.title ?? '',
+                      markdown,
+                      fetchedAt: pg.fetchedAt,
+                    });
+                    if (idxRes.status === 'indexed') {
+                      bIndexed++;
+                    } else if (idxRes.status === 'capacity_reached') {
+                      bCapStopped++;
+                      break;
                     }
                   }
                 }

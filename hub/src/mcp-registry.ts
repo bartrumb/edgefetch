@@ -392,10 +392,6 @@ function buildFilteredVendorCatalogEntries(
 
 const registryCache = new Map<string, { expiresAt: number; result: DiscoverMcpsResult }>();
 
-export function resetMcpRegistryCacheForTests(): void {
-  registryCache.clear();
-}
-
 export async function discoverMcps(params: {
   query?: string;
   remoteOnly?: boolean;

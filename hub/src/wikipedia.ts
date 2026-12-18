@@ -5,14 +5,10 @@
  */
 
 import { callCoreWasm } from './wasm-bridge';
-
-export const DEFAULT_WIKIPEDIA_MAX_AGE_MS = 24 * 60 * 60_000;
 export const DEFAULT_WIKIPEDIA_HOURLY_ARTICLE_LIMIT = 200;
 
 const WIKIPEDIA_QUOTA_WINDOW_MS = 60 * 60_000;
 const MAX_WIKIPEDIA_QUOTA_BUCKETS = 4_096;
-const MAX_WIKIPEDIA_SITEMAP_CACHE_ENTRIES = 64;
-const WIKIPEDIA_SITEMAP_CACHE_TTL_MS = 24 * 60 * 60_000;
 
 export const WIKIPEDIA_BULK_CHANNELS = Object.freeze({
   wikimediaEnterprise: 'https://enterprise.wikimedia.com/',
@@ -31,39 +27,10 @@ export interface ParsedWikipediaArticle {
   underscoredTitle?: string;
 }
 
-export function isWikipediaHost(rawHost: string): boolean {
-  return callCoreWasm<{ isWikipedia: boolean }>('wiki_host_info', { host: String(rawHost ?? '') }).isWikipedia;
-}
-
 export function parseWikipediaArticleUrl(rawUrl: string): ParsedWikipediaArticle | null {
   return callCoreWasm<{ article: ParsedWikipediaArticle | null }>('wiki_parse_url', {
     url: String(rawUrl ?? ''),
   }).article;
-}
-
-/**
- * Wayback Machine HTML replay URL -> raw `id_` snapshot URL (Go: `extract.WaybackRawSnapshotURL`), or null when the
- * URL is not a rewritable replay link. Replay pages are script-heavy shells; the raw snapshot is the archived page.
- */
-export function waybackRawSnapshotUrl(rawUrl: string): string | null {
-  const res = callCoreWasm<{ url?: string; rewritten?: boolean }>('wayback_raw_snapshot_url', { url: String(rawUrl ?? '') });
-  return res.rewritten && typeof res.url === 'string' && res.url ? res.url : null;
-}
-
-export function resolveWikipediaCanonicalFinalUrl(params: {
-  requestedUrl: string;
-  storedFinalUrl?: string;
-  responseFinalUrl?: string;
-  title?: string;
-  markdown?: string;
-}): string {
-  const url = callCoreWasm<{ url: string }>('wiki_canonical_final', {
-    requestedUrl: params.requestedUrl,
-    storedFinalUrl: params.storedFinalUrl ?? params.responseFinalUrl ?? '',
-    title: params.title ?? '',
-    markdown: params.markdown ?? '',
-  }).url;
-  return url || params.storedFinalUrl || params.responseFinalUrl || params.requestedUrl;
 }
 
 interface WikipediaQuotaBucketEntry {
@@ -73,12 +40,6 @@ interface WikipediaQuotaBucketEntry {
 
 const wikipediaCallerBuckets = new Map<string, WikipediaQuotaBucketEntry>();
 let customHourlyLimitForTests: number | null = null;
-
-export function resetWikipediaStateForTests(customHourlyLimit?: number | null): void {
-  wikipediaCallerBuckets.clear();
-  wikipediaSitemapCache.clear();
-  customHourlyLimitForTests = typeof customHourlyLimit === 'number' && customHourlyLimit > 0 ? customHourlyLimit : null;
-}
 
 export interface WikipediaBulkChannelBlock {
   ok: false;
@@ -171,37 +132,4 @@ export function checkAndRecordWikipediaArticleQuota(params: {
   stamps.push(now);
   wikipediaCallerBuckets.set(bucketKey, { stamps, blocked: stamps.length >= limit });
   return { allowed: true, count: stamps.length, limitPerHour: limit };
-}
-
-const wikipediaSitemapCache = new Map<string, { urls: string[]; expiresAt: number }>();
-
-export function getCachedWikipediaSitemapUrls(host: string, now = Date.now()): string[] | null {
-  const key = host.trim().toLowerCase();
-  const hit = wikipediaSitemapCache.get(key);
-  if (!hit) return null;
-  if (now >= hit.expiresAt) {
-    wikipediaSitemapCache.delete(key);
-    return null;
-  }
-  wikipediaSitemapCache.delete(key);
-  wikipediaSitemapCache.set(key, hit);
-  return hit.urls;
-}
-
-export function setCachedWikipediaSitemapUrls(host: string, urls: string[], now = Date.now()): void {
-  const key = host.trim().toLowerCase();
-  wikipediaSitemapCache.delete(key);
-  while (wikipediaSitemapCache.size >= MAX_WIKIPEDIA_SITEMAP_CACHE_ENTRIES) {
-    const oldest = wikipediaSitemapCache.keys().next().value;
-    if (oldest === undefined) break;
-    wikipediaSitemapCache.delete(oldest);
-  }
-  wikipediaSitemapCache.set(key, {
-    urls: urls.slice(0, 5_000),
-    expiresAt: now + WIKIPEDIA_SITEMAP_CACHE_TTL_MS,
-  });
-}
-
-export function cleanMediaWikiMarkdownLinear(rawMd: string): string {
-  return callCoreWasm<{ out: string }>('wiki_clean_markdown', { md: String(rawMd ?? '') }).out;
 }

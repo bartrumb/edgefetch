@@ -127,7 +127,7 @@ explains why.
 
 ## License & Trademarks
 
-The command line, nodes, SDKs and adapters are [MIT](LICENSE). The hub (`hub/`, except `hub/src/extractors/`) is
+The command line, nodes, SDKs and adapters are [MIT](LICENSE). The hub (`hub/`) is
 [FSL-1.1-MIT](hub/LICENSE): you can read, change and run it yourself or inside your organization, but not sell it as a
 competing service. Each release becomes MIT two years after it ships.
 

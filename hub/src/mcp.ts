@@ -15,7 +15,7 @@ import type { AffinityPin, AgentAttachment, FetchTarget } from './agent-hub';
 import { SITE_ID_PATTERN } from './auth';
 import { buildDetectOnlyResponseBody, classifyDetectOnly } from './detect-only';
 import { filterSafeResponseHeaders } from './framework-detect';
-import { analyzeUrlRedirect, buildBlockedInfo } from './jobs';
+import { analyzeUrlRedirect, buildBlockedInfo } from './blocked';
 import { evaluateToolAccess, filterToolDefinitions, type AccessCallerContext, type AccessPolicyStore } from './access-policy';
 import { authorizeMcpRequest, getActiveCallerAuthContext, isTrustedMcpBrowserOrigin, type OAuthStore } from './oauth';
 import { formatFenceSafeUntrustedMcpEnvelope, sanitizeConnectorStructuredValue } from './mcp-federation';

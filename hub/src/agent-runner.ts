@@ -10,7 +10,6 @@
  */
 
 import { progressOf, runArtifactQuestion, startArtifactQuestion } from './agent-artifact';
-import type { AdapterCategory } from './extractors/types';
 import {
   classifyClosedApiMcpTarget,
   filterVendorListedTools,
@@ -64,7 +63,6 @@ import {
   type RequestTracer,
   type TraceContext,
 } from './otel';
-import { extractStructuredJsonFromPage } from './scrape';
 import {
   chunkMarkdownForSearch,
   D1FtsSearchIndex,
@@ -146,7 +144,7 @@ export interface AgentRunRecord {
 export interface RankedAdapterMatch {
   id: string;
   name: string;
-  category: AdapterCategory;
+  category: string;
   description: string;
   domains: readonly string[];
   exampleUrls: readonly string[];
@@ -2042,9 +2040,9 @@ export async function startOrExecuteAgentCall(params: {
             record.markdown = combinedMd;
             if (schema) {
               const allLinks = record.sources.map((s) => s.url);
-              const mergedHeuristic = extractStructuredJsonFromPage(
-                '',
-                {
+              const mergedHeuristic = callCoreWasm<{ result: Record<string, unknown> }>('extract_structured_json', {
+                rawHtml: '',
+                doc: {
                   markdown: combinedMd,
                   text: combinedMd,
                   title: gatheredEvidence.map((e) => e.title).filter(Boolean).join(' | ') || prompt.slice(0, 100),
@@ -2053,7 +2051,7 @@ export async function startOrExecuteAgentCall(params: {
                   branding: { title: prompt.slice(0, 100) },
                 },
                 schema,
-              );
+              }).result;
               for (const ev of gatheredEvidence) {
                 if (ev.json) {
                   for (const [k, v] of Object.entries(ev.json)) {

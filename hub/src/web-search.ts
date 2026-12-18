@@ -245,12 +245,6 @@ class SearchProviderRateLimitError extends Error {
 const providerLocks = new Map<string, Promise<void>>();
 const providerNextAllowedAt = new Map<string, number>();
 
-export function resetSearchProviderPacingForTests(): void {
-  providerLocks.clear();
-  providerNextAllowedAt.clear();
-  resetSearchHealthForTests();
-}
-
 /** Serializes calls per provider in this isolate, keeps `minGapMs` between them, and honors 429 cooldowns. */
 async function runWithProviderPoliteness<T>(
   provider: string,
@@ -337,11 +331,6 @@ interface CallRecord {
 const providerBreakers = new Map<string, BreakerState>();
 /** Longest wait in a provider's pacing queue (websearch.MaxPacingWaitMs); past it the provider is skipped. */
 const MAX_PACING_WAIT_MS = 30_000;
-
-export function resetSearchHealthForTests(): void {
-  providerBreakers.clear();
-  monthSpendCache = null;
-}
 
 /** SEARCH_BUDGET_<PROVIDER>_USD_MONTH caps by provider id. */
 function searchMonthCaps(env: SearchBindings): Record<string, number> {

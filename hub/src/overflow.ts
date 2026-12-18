@@ -20,10 +20,7 @@ const MAX_TRACKED_HOSTS = 512;
 const ROBOTS_CACHE_MIN_MS = 60_000;
 const ROBOTS_CACHE_MAX_MS = 86_400_000;
 const ROBOTS_CACHE_DEFAULT_MS = 3_600_000;
-export const ROBOTS_UNREACHABLE_CACHE_MAX_MS = 10_000; // <= 10s negative cache ceiling on transient `robots_unreachable`
-export const HTML_PAGE_ACCEPT = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8';
-export const MARKDOWN_FOR_AGENTS_ACCEPT =
-  'text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.8, */*;q=0.7';
+export const ROBOTS_UNREACHABLE_CACHE_MAX_MS = 10_000;
 
 export interface ContentSignals {
   search?: boolean;
@@ -794,18 +791,6 @@ export function validatePublicHttpsTargetUrl(
   return { ok: true, url: u, normalized: u.toString() };
 }
 
-/**
- * Validates a node/remote-supplied `finalUrl` against public-HTTPS SSRF rules, returning the
- * canonical normalized URL when valid or `fallbackUrl` when absent/invalid.
- */
-export function resolveValidatedFinalUrl(rawFinal: unknown, fallbackUrl: string, selfHost?: string): string {
-  if (typeof rawFinal !== 'string' || !rawFinal.trim()) {
-    return fallbackUrl;
-  }
-  const check = validatePublicHttpsTargetUrl(rawFinal, selfHost);
-  return check.ok ? check.normalized : fallbackUrl;
-}
-
 export function isDisallowedOverflowUrl(u: URL, canonicalSelf: string): boolean {
   return (
     u.protocol !== 'https:' ||
@@ -907,29 +892,6 @@ export function decodeNonUtf8TextBytes(bytes: Uint8Array, contentType?: unknown)
   }
 }
 
-export function decodeBase64TextWireBody(base64Body: unknown, contentType?: unknown): string | null {
-  if (typeof base64Body !== 'string' || base64Body.length === 0 || !isTextualWireContentType(contentType)) {
-    return null;
-  }
-  try {
-    const binStr = atob(base64Body);
-    const bytes = new Uint8Array(binStr.length);
-    for (let i = 0; i < binStr.length; i++) {
-      bytes[i] = binStr.charCodeAt(i);
-    }
-    try {
-      if (!hasBinaryControlBytes(bytes)) {
-        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-      }
-      return null;
-    } catch {
-      return decodeNonUtf8TextBytes(bytes, contentType);
-    }
-  } catch {
-    return null;
-  }
-}
-
 export function encodeBodyForWire(
   bytes: Uint8Array,
   contentType?: string,
@@ -996,11 +958,6 @@ export async function readBoundedBytes(
 
 const processHostLastFetchAt = new Map<string, number>();
 const processHostLocks = new Map<string, Promise<void>>();
-
-export function resetHostPacingForTests(): void {
-  processHostLastFetchAt.clear();
-  processHostLocks.clear();
-}
 
 export async function acquireOverflowHostLock(host: string): Promise<() => void> {
   const prev = processHostLocks.get(host) ?? Promise.resolve();

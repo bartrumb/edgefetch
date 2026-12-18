@@ -30,7 +30,6 @@ import {
   stripInvisibleSmugglingChars,
   type MarkdownSliceCheckpoint,
 } from './scrape-advanced';
-import { listConfiguredSpaFallbacks, type SpaFallbackEnv, type SpaFallbackProvider } from './spa-fallback';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export type ArtifactRetention = 'transient' | 'stored';
@@ -94,7 +93,7 @@ export interface Wave2EnvBindings {
   SAFE_FETCH?: typeof fetch;
 }
 
-export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings, Wave2EnvBindings {
+export interface OptionalStorageBindings extends LlmEnvBindings, Wave2EnvBindings {
   ARTIFACTS?: R2Bucket;
   META?: D1Database;
   SEARCH?: D1Database;
@@ -104,13 +103,6 @@ export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings,
   CRAWL?: {
     create(options?: { id?: string; params?: unknown }): Promise<{ id: string }>;
   };
-  /** Optional Service Binding (`PdfOcrService` for optional external worker) for PyMuPDF + Tesseract 5.5.0 PDF OCR. */
-  PDF_OCR?: {
-    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
-  };
-  /** Optional HTTP URL + token fallback for PDF OCR when running outside Service Bindings. */
-  PDF_OCR_URL?: string;
-  PDF_OCR_TOKEN?: string;
 }
 
 // The Go hub mirrors this as scrapePipelineVersion (internal/hub/scrape_envelope.go); the hub parity test fails if they differ.
@@ -198,22 +190,6 @@ export interface NormalizeVisibilityOptions {
   hasAuthContext?: boolean;
   hasApiKeys?: boolean;
   userId?: string;
-}
-
-export function isFalsyEnvFlag(raw: unknown): boolean {
-  if (typeof raw !== 'string') return false;
-  const v = raw.trim().toLowerCase();
-  return v === 'false' || v === '0';
-}
-
-export function resolveAllowPageKeyTwins(
-  payload?: { allowPageKeyTwins?: unknown } | null,
-  env?: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS?: string } | null,
-): boolean {
-  if (typeof payload?.allowPageKeyTwins === 'boolean') {
-    return payload.allowPageKeyTwins;
-  }
-  return !isFalsyEnvFlag(env?.EDGEFETCH_ALLOW_PAGE_KEY_TWINS);
 }
 
 const CALLER_HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -419,17 +395,6 @@ export function r2PrivateDerivedKey(
   return `private/${safeUser}/derived/${pipelineVersion}/${format}/${contentSha256}`;
 }
 
-export function r2PrivateScrapeCacheKey(userId: string, pipelineVersion: number, urlSha256: string): string {
-  if (!Number.isInteger(pipelineVersion) || pipelineVersion < 1) {
-    throw new Error('invalid pipelineVersion');
-  }
-  if (!isValidSha256Hex(urlSha256)) {
-    throw new Error('invalid urlSha256');
-  }
-  const safeUser = sanitizeStorageUserId(userId);
-  return `private/${safeUser}/cache/${pipelineVersion}/${urlSha256}.json`;
-}
-
 export async function writePrivateArtifactToR2(params: {
   bucket: R2Bucket;
   userId: string;
@@ -545,12 +510,9 @@ export interface HubCapabilities {
     ingestWorkflow: boolean;
     search: boolean;
     webSearch: boolean;
-    pdfOcr: boolean;
     webBotAuth: boolean;
-    spaFallback: boolean;
   };
   searchProviders: string[];
-  spaFallbacks: SpaFallbackProvider[];
 }
 
 export function buildCapabilities(
@@ -580,7 +542,6 @@ export function buildCapabilities(
     searchProviders.push('cloudflare');
   }
   if (env.CERAMIC_API_KEY?.trim()) searchProviders.push('ceramic');
-  const spaFallbacks = listConfiguredSpaFallbacks(env);
 
   const hasWebProvider = Boolean(
     env.SERPER_API_KEY?.trim() ||
@@ -606,12 +567,9 @@ export function buildCapabilities(
       ingestWorkflow: Boolean(env.INGEST),
       search: Boolean(env.SEARCH || hasWebProvider),
       webSearch: hasWebProvider,
-      pdfOcr: Boolean(env.PDF_OCR || (env.PDF_OCR_URL?.trim() && env.PDF_OCR_TOKEN?.trim())),
       webBotAuth: Boolean(env.BOT_SIGNING_PRIVATE_KEY?.trim() || env.BOT_SIGNING_PUBLIC_KEY?.trim()),
-      spaFallback: spaFallbacks.length > 0,
     },
     searchProviders,
-    spaFallbacks,
   };
 }
 
@@ -660,11 +618,6 @@ interface RecentDecodedBucketCache {
 }
 
 let recentDecodedByBucket = new WeakMap<object, RecentDecodedBucketCache>();
-
-export function resetRecentArtifactUploadsForTests(): void {
-  recentArtifactUploads.clear();
-  recentDecodedByBucket = new WeakMap<object, RecentDecodedBucketCache>();
-}
 
 function rememberDecodedArtifactForHydration(
   bucket: R2Bucket,

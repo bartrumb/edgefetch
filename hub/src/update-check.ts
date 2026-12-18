@@ -108,11 +108,6 @@ interface CachedFailureEntry {
 const releaseCache = new Map<string, CachedReleaseEntry>();
 const failureCache = new Map<string, CachedFailureEntry>();
 
-export function resetUpdateCheckCacheForTests(): void {
-  releaseCache.clear();
-  failureCache.clear();
-}
-
 export function isUpdateCheckDisabled(env?: { EDGEFETCH_DISABLE_UPDATE_CHECK?: string; DO_NOT_TRACK?: string }): boolean {
   if (isDoNotTrackEnabled(env?.DO_NOT_TRACK)) return true;
   const raw = (env?.EDGEFETCH_DISABLE_UPDATE_CHECK ?? '').trim().toLowerCase();

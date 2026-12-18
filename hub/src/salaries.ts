@@ -8,7 +8,6 @@
  */
 
 import { callCoreWasm } from './wasm-bridge';
-import type { StructuredJobRecord } from './jobs';
 
 const SALARY_OBS_DDL =
   'CREATE TABLE IF NOT EXISTS jobs_salary_observations (' +
@@ -47,27 +46,6 @@ export interface SalaryObservation {
   currency: string;
   seenAt: number;
   [k: string]: unknown;
-}
-
-/** Converts job records with pay into observations (Go plausibility gate) and upserts them. Best-effort. */
-export async function recordSalaryObservations(
-  metaDb: D1Database | undefined,
-  jobs: readonly StructuredJobRecord[],
-  now = Date.now(),
-): Promise<number> {
-  if (!metaDb || jobs.length === 0) return 0;
-  const withPay = jobs.filter((j) => j && (j as { pay?: unknown }).pay).slice(0, MAX_SALARY_OBSERVATIONS_WRITE);
-  if (withPay.length === 0) return 0;
-  let observations: SalaryObservation[] = [];
-  try {
-    observations = callCoreWasm<{ observations: SalaryObservation[] }>('salary_observations', {
-      jobs: withPay,
-      seenAtMs: now,
-    }).observations;
-  } catch {
-    return 0;
-  }
-  return storeSalaryObservations(metaDb, observations);
 }
 
 /** Stores observations, made here or by the node that ran the search. Best-effort. */

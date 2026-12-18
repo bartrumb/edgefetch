@@ -10,7 +10,7 @@
  *       `{ schemaVersion: 1, version, runtime, os, arch, mode, spanName, adapterId, wafVendor, httpStatus, errorClass }`
  *     — ZERO URLs, ZERO hostnames, ZERO paths, ZERO query strings, ZERO vault server/tool names, ZERO stack messages, ZERO tokens!
  */
-import { memoizeOnManifestView } from './manifest-view';
+import { adapterIds } from './adapters';
 import hubPkg from '../package.json';
 import type { SqlStorageLike } from './oauth';
 import type { OtlpSpanInput } from './otel';
@@ -188,13 +188,6 @@ export const KNOWN_TELEMETRY_ERROR_CLASSES: ReadonlySet<string> = new Set([
   'internal_error',
 ]);
 
-interface CompiledTelemetryManifestEntry {
-  id: string;
-  twin?: { id?: string };
-  routes?: Array<{ twin?: { id?: string } }>;
-  htmlRoutes?: Array<{ id?: string }>;
-}
-
 export const BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS: readonly string[] = [
   'arbeitnow',
   'ashby',
@@ -290,42 +283,16 @@ export const BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS: readonly string[] = [
   'youtube',
 ];
 
-function collectCompiledManifestTelemetryIds(manifests: readonly CompiledTelemetryManifestEntry[]): string[] {
-  const out: string[] = [];
-  for (const m of manifests) {
-    if (m.id) out.push(m.id);
-    if (m.twin?.id) out.push(m.twin.id);
-    for (const r of m.routes ?? []) {
-      if (r.twin?.id) out.push(r.twin.id);
-    }
-    for (const hr of m.htmlRoutes ?? []) {
-      if (hr.id) out.push(hr.id);
-    }
-  }
-  return out;
-}
-
-/**
- * Exhaustive allowlist of static built-in EdgeFetch adapter, ATS, commerce, and pipeline extractor IDs,
- * derived directly from `internal/extract/manifests/compiled.json` plus non-manifest built-in pipeline IDs.
- * Guarantees zero customer domains, zero hostnames, and zero private federated MCP server/tool slugs can ever be emitted!
- *
- * The manifest ids come from the Go engine's embedded-bundle registry view (`manifest-view.ts`) on the first telemetry
- * event of an isolate, never at module load. If the engine cannot answer, only the non-manifest ids are allowed for
- * that call (fail closed: an unlisted id is scrubbed to `''`, never emitted).
- */
-const knownTelemetryAdapterIdsFromView = memoizeOnManifestView(
-  (view): ReadonlySet<string> =>
-    new Set([...BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS, ...collectCompiledManifestTelemetryIds(view.manifests ?? [])]),
-);
-const NON_MANIFEST_TELEMETRY_ADAPTER_IDS: ReadonlySet<string> = new Set(BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS);
+/** Every adapter id there is. Any other id could name a customer's site, so it is never sent. */
+let knownAdapterIds: ReadonlySet<string> | undefined;
 
 export function getKnownTelemetryAdapterIds(): ReadonlySet<string> {
   try {
-    return knownTelemetryAdapterIdsFromView();
+    knownAdapterIds ??= new Set([...BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS, ...adapterIds()]);
   } catch {
-    return NON_MANIFEST_TELEMETRY_ADAPTER_IDS;
+    return new Set(BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS);
   }
+  return knownAdapterIds;
 }
 
 const SAFE_SEMVER_RE = /^(?:\d{1,3}\.\d{1,3}\.\d{1,4}(?:-(?:alpha|beta|rc)(?:\.\d{1,3})?)?|dev|unknown)$/;

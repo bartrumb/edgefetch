@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/url"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -2167,7 +2168,12 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 		twinOwners[tid] = m.ID
 	}
 
-	var modes []string
+	pageKey := m.RequiresPageKeyOptIn || m.AuthMode == "page-key"
+	for _, r := range m.Routes {
+		pageKey = pageKey || r.Twin.RequiresPageKeyOptIn || r.Twin.AuthMode == "page-key"
+	}
+
+	modes := []string{}
 	if len(m.Routes) > 0 {
 		modes = append(modes, "twin")
 	}
@@ -2196,7 +2202,7 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 		UniversalEngine:      m.UniversalEngine,
 		ExampleURLs:          append([]string(nil), m.ExampleURLs...),
 		AuthMode:             m.AuthMode,
-		RequiresPageKeyOptIn: m.RequiresPageKeyOptIn || m.AuthMode == "page-key",
+		RequiresPageKeyOptIn: pageKey,
 		UserAgentProfile:     m.UserAgentProfile,
 		MinIntervalMs:        m.MinIntervalMs,
 		MaxCacheTtlMs:        m.MaxCacheTtlMs,
@@ -2353,7 +2359,7 @@ func ListDeclarativeAdapters() []DeclarativeAdapterSummary {
 			Name:                 s.Name,
 			Category:             s.Category,
 			Description:          s.Description,
-			Modes:                append([]string(nil), s.Modes...),
+			Modes:                slices.Clone(s.Modes),
 			Domains:              append([]string(nil), s.Domains...),
 			UniversalEngine:      s.UniversalEngine,
 			ExampleURLs:          append([]string(nil), s.ExampleURLs...),

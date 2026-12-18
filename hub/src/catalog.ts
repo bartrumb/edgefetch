@@ -4,8 +4,7 @@
  */
 
 import { cloudflareNativeSpanSink } from './cf-native-spans';
-import { getCatalogAdapter, type CatalogRecord, type CatalogSpec } from './extractors/registry';
-import { buildBlockedInfo, type BlockedSuggestion } from './jobs';
+import type { BlockedSuggestion } from './blocked';
 import type { AskNode, NodeAnswer } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type OtelEnvConfig, type RequestTracer, type TraceContext } from './otel';
@@ -21,6 +20,40 @@ import {
   callCoreWasm,
   callCoreWasmRaw,
 } from './wasm-bridge';
+
+export interface CatalogVariantRecord {
+  variantId: string;
+  sku: string | null;
+  barcode?: string | null;
+  title: string | null;
+  options: string[];
+  price: number | null;
+  compareAt: number | null;
+  currency: string | null;
+  available: boolean | null;
+  inventoryPolicy?: 'deny' | 'continue' | null;
+  inventoryQuantity?: number | null;
+  grams: number | null;
+  image: string | null;
+}
+
+export interface CatalogRecord {
+  platform: string;
+  origin: string;
+  productId: string;
+  handle: string;
+  url: string;
+  title: string;
+  vendor: string | null;
+  productType: string | null;
+  tags: string[];
+  descriptionText?: string;
+  publishedAt: string | null;
+  updatedAt: string | null;
+  images?: string[];
+  options: Array<{ name: string; values: string[] }>;
+  variants: CatalogVariantRecord[];
+}
 
 export type CatalogRunStatus = 'running' | 'cooling_down' | 'complete' | 'partial' | 'challenged';
 
@@ -154,8 +187,6 @@ interface StoredCatalogRun {
   records: CatalogRecord[] | null;
   retainedBytes: number;
 }
-
-export const MAX_CATALOG_IN_MEMORY_BYTES = 16 * 1024 * 1024;
 export const MAX_GLOBAL_CATALOG_BYTES = 32 * 1024 * 1024;
 export const MAX_PER_USER_CATALOG_BYTES = 8 * 1024 * 1024;
 export const MAX_CACHED_CATALOG_RUNS = 16;
@@ -214,37 +245,6 @@ export function approxHashBundleBytes(hashes: SnapshotHashBundle | null): number
 
 export function computeCatalogSnapshotDiff(prev: SnapshotHashBundle, curr: SnapshotHashBundle): CatalogSnapshotDiff {
   return callCoreWasm<{ diff: CatalogSnapshotDiff }>('catalog_snapshot_diff', { prev, curr }).diff;
-}
-
-export function getCatalogMemoryUsageForTests() {
-  let recordsBytes = 0;
-  let hashesBytes = 0;
-  for (const v of MEMORY_CATALOG_RUNS.values()) {
-    if (v.records !== null) recordsBytes += v.retainedBytes;
-    if (v.hashes !== null) hashesBytes += v.hashesBytes;
-  }
-  let reloadCacheBytes = 0;
-  for (const c of R2_RELOAD_LRU_CACHE.values()) reloadCacheBytes += c.bytes;
-  return {
-    runsCount: MEMORY_CATALOG_RUNS.size,
-    recordsBytes,
-    hashesBytes,
-    reloadCacheBytes,
-    totalBytes: recordsBytes + hashesBytes + reloadCacheBytes,
-    maxBytes: MAX_GLOBAL_CATALOG_BYTES,
-    activeR2Reloads,
-    peakR2ReloadsSeen,
-  };
-}
-
-export function resetCatalogStateForTests(): void {
-  MEMORY_CATALOG_RUNS.clear();
-  R2_RELOAD_LRU_CACHE.clear();
-  INFLIGHT_R2_RELOADS.clear();
-  ACTIVE_CATALOG_BY_PRINCIPAL.clear();
-  activeCatalogGlobal = 0;
-  activeCatalogNonOwnerGlobal = 0;
-  peakR2ReloadsSeen = 0;
 }
 
 function resolveCatalogTenantKey(params?: { userId?: string; principal?: string }) {
@@ -622,17 +622,6 @@ async function findPreviousCompleteCatalogRun(
     }
   }
   return null;
-}
-
-function decodeBase64Utf8(b64: string): string {
-  try {
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-  } catch {
-    return '';
-  }
 }
 
 function generateCatalogId(): string {
@@ -1090,8 +1079,6 @@ export async function executeCatalogCall(params: {
     return getCatalogStatus({ catalogId: existingId, userId: params.userId, principal: params.principal, env });
   }
 
-  const shopAdapter = getCatalogAdapter('shopify');
-  const wcAdapter = getCatalogAdapter('woocommerce');
   const scopeObj = payload.scope && typeof payload.scope === 'object' ? (payload.scope as Record<string, unknown>) : undefined;
   const reqPause = typeof payload.pauseMs === 'number' && Number.isFinite(payload.pauseMs) ? Math.floor(payload.pauseMs) : undefined;
   const reqMaxPages = typeof payload.maxPages === 'number' && Number.isFinite(payload.maxPages) ? Math.floor(payload.maxPages) : undefined;
@@ -1123,20 +1110,12 @@ export async function executeCatalogCall(params: {
     ...(reqMaxPages !== undefined ? { maxPages: reqMaxPages } : {}),
     ...(reqPause !== undefined ? { pauseMs: reqPause } : {}),
     selfHost: params.selfHost ?? '',
-    shopifyPauseMs: shopAdapter?.catalog?.pauseMs ?? 1000,
-    shopifyPageCap: shopAdapter?.catalog?.pageCap ?? 200,
-    wooPauseMs: wcAdapter?.catalog?.pauseMs ?? 1000,
-    wooPageCap: wcAdapter?.catalog?.pageCap ?? 200,
   });
 
   if (!initRes.ok || !initRes.plan) {
     return { status: 400, body: { ok: false, error: initRes.error || 'invalid_url', message: initRes.message || 'Invalid catalog request.' } };
   }
   const plan = initRes.plan;
-  const initialAdapter = getCatalogAdapter(plan.initialPlatform);
-  if (!initialAdapter?.catalog) {
-    return { status: 500, body: { ok: false, error: 'missing_catalog_adapter', message: `Catalog adapter "${plan.initialPlatform}" is not registered.` } };
-  }
 
   const { ownerKey, concurrencyBucketKey, isOwner } = resolveCatalogTenantKey({ userId: params.userId, principal: params.principal });
   const isPrivateCatalog = isPrivateRequestPayload(payload, ownerKey);
@@ -1163,9 +1142,8 @@ export async function executeCatalogCall(params: {
   };
 
   const wantAsync = payload.sync === false && typeof params.ctx?.waitUntil === 'function';
-  const activeSpec: CatalogSpec = initialAdapter.catalog;
   if (!wantAsync || plan.rawPlatform !== 'auto' || plan.initialPlatform === 'woocommerce') {
-    activeTracer?.setAttribute('edgefetch.adapter_id', activeSpec.platform);
+    activeTracer?.setAttribute('edgefetch.adapter_id', plan.initialPlatform);
   }
   activeTracer?.setAttribute('edgefetch.catalog.sync', payload.sync !== false);
 
@@ -1181,7 +1159,7 @@ export async function executeCatalogCall(params: {
       ...(isPrivateCatalog ? { visibility: 'private' as const } : {}),
       catalogId,
       status: 'running',
-      platform: activeSpec.platform,
+      platform: plan.initialPlatform,
       origin: plan.origin,
       ...(collection ? { collection } : {}),
       ...(plan.country ? { country: plan.country } : {}),
@@ -1225,7 +1203,7 @@ export async function executeCatalogCall(params: {
         activeTracer
           ? activeTracer.withSpan(
               'edgefetch.catalog.run',
-              { kind: 1, attributes: { 'edgefetch.adapter_id': activeSpec.platform, 'edgefetch.catalog.sync': false } },
+              { kind: 1, attributes: { 'edgefetch.adapter_id': plan.initialPlatform, 'edgefetch.catalog.sync': false } },
               (_runSpan, runTracer) => runPull(runTracer),
             )
           : runPull();

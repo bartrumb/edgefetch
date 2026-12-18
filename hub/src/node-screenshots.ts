@@ -89,25 +89,3 @@ export async function storeActionScreenshotArtifacts(params: {
   }
   return refs;
 }
-
-const MAX_ACTION_SCREENSHOTS = 16;
-const MAX_SINGLE_ACTION_SCREENSHOT_CHARS = 4 * 1024 * 1024;
-const MAX_TOTAL_ACTION_SCREENSHOTS_CHARS = 8 * 1024 * 1024;
-
-export function capActionScreenshots(raw: unknown): string[] {
-  if (!Array.isArray(raw) || raw.length === 0) return [];
-  const out: string[] = [];
-  let totalChars = 0;
-  for (const entry of raw) {
-    if (out.length >= MAX_ACTION_SCREENSHOTS) break;
-    if (typeof entry !== 'string' || entry.length === 0 || entry.length > MAX_SINGLE_ACTION_SCREENSHOT_CHARS) {
-      continue;
-    }
-    if (totalChars + entry.length > MAX_TOTAL_ACTION_SCREENSHOTS_CHARS) {
-      continue;
-    }
-    out.push(entry);
-    totalChars += entry.length;
-  }
-  return out;
-}

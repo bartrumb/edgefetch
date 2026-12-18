@@ -691,15 +691,6 @@ export function hasExplicitCallerApiKeys(payload: unknown, headers?: unknown): b
   return Object.keys(map).length > 0;
 }
 
-export async function computeCallerApiKeysScopeHash(payload: unknown, headers?: unknown): Promise<string | undefined> {
-  const obj = payload && typeof payload === 'object' && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
-  const map = extractCallerApiKeysMap(obj.apiKeys, headers ?? obj.headers);
-  const entries = Object.entries(map).sort((a, b) => a[0].localeCompare(b[0]));
-  if (entries.length === 0) return undefined;
-  const digest = await sha256Hex(`edgefetch-caller-apikeys:${JSON.stringify(entries)}`);
-  return `caller:${digest.slice(0, 16)}`;
-}
-
 export async function computeNonSecretKeyScope(params: {
   source: OfficialApiKeySource;
   userId: string;

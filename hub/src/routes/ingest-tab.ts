@@ -1,17 +1,18 @@
 /** `/v1/ingest-tab`: the page open in a browser, sent in by the clipper. */
-import { sha256HexString } from '../storage';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { sanitizeUrlForSpan, setActiveSpanAttribute } from '../otel';
 import { readBodyTextCapped } from '../safe-input';
-import { extractHtmlDocument, sanitizeInlineHtmlInMarkdown, SCRAPE_PIPELINE_VERSION } from '../scrape';
-import { D1FtsSearchIndex, resolveUserCollectionId, sanitizeExtractedTitle } from '../search-index';
+import { D1FtsSearchIndex, resolveUserCollectionId } from '../search-index';
+import { renderStoredPage } from '../stored-pages';
 import {
   isPrivateRequestPayload,
   normalizeVisibility,
   r2DerivedKey,
   r2PrivateDerivedKey,
   sanitizeStorageUserId,
+  SCRAPE_PIPELINE_VERSION,
+  sha256HexString,
 } from '../storage';
 import type { RouteContext } from './context';
 
@@ -130,24 +131,14 @@ export async function handleIngestTab(c: RouteContext): Promise<Response | null>
       setActiveSpanAttribute('url.full', sanitizeUrlForSpan(cleanUrl));
       setActiveSpanAttribute('edgefetch.collection_id', collectionId);
 
-      let markdown = typeof clipPayload.markdown === 'string' ? clipPayload.markdown.trim() : '';
-      let resolvedTitle = typeof clipPayload.title === 'string' ? clipPayload.title.trim() : '';
-      let description: string | undefined;
-      if (!markdown && typeof clipPayload.html === 'string' && clipPayload.html.trim()) {
-        const extracted = extractHtmlDocument(clipPayload.html, {
-          baseUrl: cleanUrl,
-          onlyMainContent: clipPayload.onlyMainContent !== false,
-        });
-        markdown = extracted.markdown.trim();
-        if (!resolvedTitle && extracted.title) resolvedTitle = extracted.title;
-        description = extracted.description;
-      }
-      if (markdown) {
-        markdown = sanitizeInlineHtmlInMarkdown(markdown, cleanUrl).trim();
-      }
-      if (resolvedTitle) {
-        resolvedTitle = sanitizeExtractedTitle(resolvedTitle, cleanUrl, false) ?? '';
-      }
+      const clippedMarkdown = typeof clipPayload.markdown === 'string' ? clipPayload.markdown.trim() : '';
+      const page = renderStoredPage(clippedMarkdown || (typeof clipPayload.html === 'string' ? clipPayload.html : ''), {
+        contentType: clippedMarkdown ? 'text/markdown' : 'text/html',
+        url: cleanUrl,
+        title: typeof clipPayload.title === 'string' ? clipPayload.title.trim() : '',
+        wholePage: clipPayload.onlyMainContent === false,
+      });
+      const { markdown = '', title = '', description } = page ?? {};
       if (!markdown) {
         return Response.json(
           {
@@ -184,7 +175,7 @@ export async function handleIngestTab(c: RouteContext): Promise<Response | null>
           documentId,
           pageId,
           url: cleanUrl,
-          title: resolvedTitle || cleanUrl,
+          title: title || cleanUrl,
           markdown,
           fetchedAt: nowMs,
         });
@@ -196,7 +187,7 @@ export async function handleIngestTab(c: RouteContext): Promise<Response | null>
         {
           ok: true,
           url: cleanUrl,
-          title: resolvedTitle || cleanUrl,
+          title: title || cleanUrl,
           ...(description ? { description } : {}),
           collectionId,
           visibility: clipVisibility,

@@ -12,7 +12,7 @@ import {
   type VaultSecretPayload,
 } from '../mcp-vault';
 import { readBodyTextCapped } from '../safe-input';
-import { stripInvisibleSmugglingChars } from '../scrape';
+import { stripInvisibleSmugglingChars } from '../scrape-advanced';
 import type { AdminSessionContext } from './context';
 import { adminJson, withAdminAuditSpan } from './http';
 

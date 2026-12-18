@@ -4,8 +4,6 @@
  * of the request before a node gets it, and does them on the whole page the node sends back.
  */
 import { extractJsonWithOptionalLlm, resolveLlmConfig, type ResolvedLlmConfig, summarizeMarkdownWithOptionalLlm } from './llm';
-import { computeMarkdownChanges } from './map-crawl';
-import { sanitizeRecordUrlsDeep } from './scrape';
 import type { NodePage } from './node-relay';
 import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
 import {
@@ -25,7 +23,8 @@ export interface HubPart {
   llm?: { config: ResolvedLlmConfig; summary: boolean; json?: { prompt?: string; schema?: Record<string, unknown> } };
 }
 
-const NOT_A_PAGE = new Set(['soft_404', 'login_wall', 'temporarily_unavailable']);
+/** Content states of an answer that is not the page itself, so it is not indexed. */
+export const NOT_A_PAGE = new Set(['soft_404', 'login_wall', 'temporarily_unavailable']);
 
 function formatName(f: unknown): unknown {
   return typeof f === 'string' ? f : (f as { type?: unknown } | null)?.type;
@@ -130,7 +129,7 @@ export async function addHubPart(params: {
       const heuristic = body.json && typeof body.json === 'object' && !Array.isArray(body.json) ? (body.json as Record<string, unknown>) : {};
       const out = await extractJsonWithOptionalLlm({ markdown: page.markdown, ...title, url, ...json, heuristicFallback: heuristic, llmConfig: config });
       if (out.viaLlm) {
-        body.json = sanitizeRecordUrlsDeep(out.data);
+        body.json = encodeUrls(out.data);
         body.jsonExtractionMode = 'llm';
         // The node's note that its own extraction missed some fields no longer applies.
         if (Array.isArray(body.warnings)) {
@@ -188,4 +187,48 @@ async function swapLastVersion(
     await bucket.put(key, page.markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } }).catch(() => undefined);
   }
   return previous;
+}
+
+/** Compares the lines of two versions of a page. */
+export function computeMarkdownChanges(prevMarkdown: string | null, nextMarkdown: string): {
+  status: 'new' | 'same' | 'changed';
+  addedCount: number;
+  removedCount: number;
+  diffPreview: string;
+} {
+  if (prevMarkdown === null) {
+    return { status: 'new', addedCount: nextMarkdown.split('\n').length, removedCount: 0, diffPreview: '' };
+  }
+  const prevClean = prevMarkdown.replace(/\r\n/g, '\n').trim();
+  const nextClean = nextMarkdown.replace(/\r\n/g, '\n').trim();
+  if (prevClean === nextClean) {
+    return { status: 'same', addedCount: 0, removedCount: 0, diffPreview: '' };
+  }
+
+  const prevSet = new Set(prevClean.split('\n').map((l) => l.trim()).filter(Boolean));
+  const nextSet = new Set(nextClean.split('\n').map((l) => l.trim()).filter(Boolean));
+  const added = [...nextSet].filter((l) => !prevSet.has(l));
+  const removed = [...prevSet].filter((l) => !nextSet.has(l));
+  const previewLines = [
+    ...removed.slice(0, 15).map((l) => `- ${l}`),
+    ...added.slice(0, 15).map((l) => `+ ${l}`),
+  ];
+  return {
+    status: 'changed',
+    addedCount: added.length,
+    removedCount: removed.length,
+    diffPreview: previewLines.join('\n').slice(0, 4_000),
+  };
+}
+
+/** Escapes what would end a Markdown link in the URLs of a language model's answer. */
+export function encodeUrls(value: unknown, depth = 0): unknown {
+  if (depth > 16) return value;
+  if (typeof value === 'string') {
+    const url = value.trim();
+    return /^https?:\/\/\S+$/i.test(url) ? url.replace(/[()[\]<>\\]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`) : value;
+  }
+  if (Array.isArray(value)) return value.map((v) => encodeUrls(v, depth + 1));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, encodeUrls(v, depth + 1)]));
+  return value;
 }

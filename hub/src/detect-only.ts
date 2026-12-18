@@ -5,8 +5,8 @@
  * (`internal/classify/detect_only.go` & `internal/extract/schema_org.go`).
  */
 
-import type { UniversalSchemaOrgResult } from './extractors/schema-org';
-import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
+
+import { callCoreWasm } from './wasm-bridge';
 
 export interface DetectOnlyClassification {
   matched: true;
@@ -81,34 +81,4 @@ export function buildDetectOnlyResponseBody(
     message: hit.guidance,
     ...(isPrivate ? { visibility: 'private' as const } : {}),
   };
-}
-
-export function buildDetectOnlyErrorResponse(
-  hit: DetectOnlyClassification,
-  isPrivate = false,
-): { status: 422; via: 'hub'; body: Record<string, unknown> } {
-  return {
-    status: 422,
-    via: 'hub',
-    body: buildDetectOnlyResponseBody(hit, isPrivate),
-  };
-}
-
-/**
- * Extracts bounded static Schema.org JSON-LD (`@type: Product`) for `detect-only` HTML pages
- * with `allowJsonLdFallback: true` (e.g., `#136 target` product pages) via Go WASM.
- */
-export function extractDetectOnlyJsonLdDoc(
-  rawHtml: string,
-  baseUrl?: string,
-): UniversalSchemaOrgResult | null {
-  const s = String(rawHtml ?? '');
-  if (!s || !/ld(?:\+|&#x2b;|&#43;)json/i.test(s)) return null;
-  return (
-    callCoreWasmRaw<{ result: UniversalSchemaOrgResult | null }>(
-      'extract_detect_only_jsonld',
-      { baseUrl: baseUrl ?? '' },
-      s,
-    ).result ?? null
-  );
 }

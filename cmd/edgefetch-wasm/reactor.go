@@ -15,6 +15,7 @@ import (
 	"unsafe"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
@@ -566,6 +567,13 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		return map[string]any{
 			"product": extract.ExtractStructuredProduct(rawStr, p.FinalURL, p.FallbackTitle, p.FallbackDescription),
 		}, nil
+
+	case "render_stored_page":
+		in := docformat.StoredInput{Body: rawStr}
+		if err := json.Unmarshal(env.Meta, &in); err != nil {
+			return nil, err
+		}
+		return map[string]any{"page": docformat.RenderStored(in)}, nil
 
 	case "extract_list_records":
 		var p struct {

@@ -248,11 +248,6 @@ export async function noteLegacyCallerTokenUse(params: {
   }
 }
 
-/** Test hook: forget buffered legacy-token counts and flush times. */
-export function resetLegacyCallerTokenUsageBufferForTests(): void {
-  legacyPending.clear();
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Use-count buffer shared by both store backends
 

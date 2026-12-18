@@ -115,7 +115,6 @@ export class AgentHubDO extends DurableObject<Env> {
   private readonly nodeTokens: NodeTokenStore;
   private readonly accessPolicy: AccessPolicyStore;
   private readonly helloLogBySocket = new WeakMap<WebSocket, number>();
-  private alarmScheduled = false;
   private trackerHydrated = false;
   private trackerHydrateRetryAt = 0;
 
@@ -137,7 +136,6 @@ export class AgentHubDO extends DurableObject<Env> {
       if (existingAlarm === null) {
         await this.ctx.storage.setAlarm(Date.now() + DAILY_CLEANUP_INTERVAL_MS);
       }
-      this.alarmScheduled = true;
     });
 
     let selfHost: string | undefined;
@@ -219,7 +217,6 @@ export class AgentHubDO extends DurableObject<Env> {
     }
 
     await this.ctx.storage.setAlarm(now + DAILY_CLEANUP_INTERVAL_MS);
-    this.alarmScheduled = true;
   }
 
   private async ensureTrackerListHydrated(): Promise<void> {

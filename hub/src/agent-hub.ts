@@ -28,7 +28,7 @@ import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
 import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
-import { isChallengeWireItem } from './twin-transport';
+import { isChallengeItem } from './waf';
 import type { ArtifactSetSummary } from './artifact-set';
 import type { ArtifactSetPartAuthorization } from './storage';
 import { callCoreWasm } from './wasm-bridge';
@@ -1581,8 +1581,6 @@ export class AgentHubEngine {
 
     const total = call.requests.length;
     const maxSeconds = call.maxSeconds && call.maxSeconds > 0 ? call.maxSeconds : 60;
-    const defaultTimeout = Math.min(MAX_JOB_TIMEOUT_MS, Math.max(MIN_JOB_TIMEOUT_MS, (maxSeconds + 5) * 1_000));
-    const timeoutMs = opts.timeoutMs ?? defaultTimeout;
     const wantSite = opts.preferredSite?.trim().toLowerCase();
 
     const requiresBrowser = call.requests.some(
@@ -2002,7 +2000,7 @@ export class AgentHubEngine {
                 );
                 this.recordHostPacing(itemHost, replyNow + effectiveHostPause);
 
-                if (item.status === 429 && !isChallengeWireItem(item as Record<string, unknown>)) {
+                if (item.status === 429 && !isChallengeItem(item as Record<string, unknown>)) {
                   if (att.publicIp) triedIps[origIdx]!.add(att.publicIp);
                   const exactRetryMs = parseExactRetryAfterMs(item.retryAfter, replyNow);
                   const rawRequiredWaitMs = exactRetryMs !== null ? exactRetryMs : DEFAULT_429_NO_HEADER_WAIT_MS;

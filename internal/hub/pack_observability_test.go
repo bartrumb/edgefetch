@@ -282,7 +282,7 @@ func TestGoHubPackSeqHealthOpenAPIAndScrapeTraces(t *testing.T) {
 
 func TestBotPageNamesTheRobotsExemption(t *testing.T) {
 	for want, hosts := range map[string][]string{
-		"strict-rfc9309":                            nil,
+		"strict-rfc9309": nil,
 		"rfc9309-except-hosts-exempted-by-operator": {"docs.example.com"},
 	} {
 		srv := NewServer(Config{CallerToken: "test-caller-token-0123456789abcdef", AgentToken: "test-agent-token-0123456789abcdef", RobotsBypassHosts: hosts})

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -252,5 +253,24 @@ func TestScrapeForAMemberIsPrivate(t *testing.T) {
 	// Another caller does not get the member's cached page.
 	if again, _, _ := h.ExecuteScrape(context.Background(), ScrapeRequest{URL: optionsTestURL, MaxAge: 60_000}, http.Header{}, "owner"); again["cached"] == true || again["visibility"] != nil {
 		t.Fatalf("the owner got a member's answer: %+v", again)
+	}
+}
+
+// Nodes send a body that is not UTF-8 in base64, and the page is still read.
+func TestScrapeReadsPagesInOldEncodings(t *testing.T) {
+	for _, tc := range []struct{ charset, title, want string }{
+		{"iso-8859-1", "Caf\xe9 cr\xe8me", "Caf\u00e9 cr\u00e8me"},
+		{"shift_jis", "\x93\xfa\x96\x7b\x8c\xea", "\u65e5\u672c\u8a9e"},
+		{"windows-1251", "\xd6\xe5\xed\xe0", "\u0426\u0435\u043d\u0430"},
+	} {
+		page := optionsTestPage()
+		page.ContentType, page.BodyEncoding, page.Markdown = "text/html", "base64", ""
+		page.Body = base64.StdEncoding.EncodeToString([]byte(`<html><head><meta charset="` + tc.charset + `"><title>` + tc.title +
+			"</title></head><body><main><h1>" + tc.title + "</h1><p>" + strings.Repeat(tc.title+" and more text. ", 30) + "</p></main></body></html>"))
+		h, _ := scrapeOptionsHandler(t, page)
+		out := scrapeOK(t, h, ScrapeRequest{})
+		if md := strField(out["markdown"]); !strings.Contains(md, "# "+tc.want) || !strings.Contains(md, tc.want+" and more text.") {
+			t.Errorf("%s: %q", tc.charset, md[:min(len(md), 120)])
+		}
 	}
 }

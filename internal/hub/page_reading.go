@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -197,7 +198,7 @@ func (p *pageReading) render() {
 		return
 	}
 	raw := decodeReplyBodyString(res)
-	if raw == "" || res.BodyEncoding == "base64" {
+	if raw == "" || !utf8.ValidString(raw) {
 		return
 	}
 	seen := &pageReading{h: p.h, ctx: p.ctx, run: p.run, res: res, raw: raw, finalURL: firstNonEmpty(res.FinalURL, p.finalURL)}

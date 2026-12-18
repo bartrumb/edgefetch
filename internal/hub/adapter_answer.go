@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -236,9 +237,10 @@ func mayRetryLiteBoard(res crawl.Result) bool {
 
 func usableATSReply(spec *jobs.ATSPreFetchSpec, res crawl.Result) bool {
 	trusted, _ := extract.ValidateTwinRedirectFull(spec.ID, spec.FetchURL, res.FinalURL, "")
+	body := decodeReplyBodyString(res)
 	return trusted && !hasContentSignalDisallowed(res) &&
 		(res.Outcome == classify.OutcomeOK || (res.Truncated && res.Status == http.StatusOK)) &&
-		(len(res.SiteDoc) > 0 || (res.BodyEncoding != "base64" && strings.TrimSpace(decodeReplyBodyString(res)) != ""))
+		(len(res.SiteDoc) > 0 || (utf8.ValidString(body) && strings.TrimSpace(body) != ""))
 }
 
 func (h *RouteHandler) atsDocumentAnswer(ctx context.Context, r scrapeRun, spec *jobs.ATSPreFetchSpec, res crawl.Result, via string) *scrapeAnswer {

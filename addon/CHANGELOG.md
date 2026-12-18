@@ -46,6 +46,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Fixed
 - **`POST /fetch/batch` with `urls` works.** The hub left out a field that every node requires, so nodes refused the batch.
+- **Nodes and the self-hosted hub read pages in old encodings**, such as Latin-1, Windows-1251, Shift_JIS, GBK, Big5 and
+  EUC-KR. Their accents and characters used to come out broken. `fetch_url` still returns the original bytes.
 - **A bot check sent with status 200 is reported as blocked**, not as the page's text.
 - **A page larger than the 2 MiB that are read of it says so**, with a warning and `sourceTruncated`. `rawBase64` returns the
   whole file, up to about 9.7 MiB through the Cloudflare hub.

@@ -377,7 +377,7 @@ async function dispatch(c: Omit<CompatCall, 'isPrivate' | 'id'>, routes: CompatR
     const hasCookies =
       (route.cookies && hasInboundHttpCookieHeader(c.request)) ||
       (route.cookies === 'header and body' && findCallerCookieRejection(c.body).rejected);
-    if (hasCookies) return reply({ success: false, ...buildSessionCookieRejectedBody(isPrivate) }, isPrivate, 400);
+    if (hasCookies) return reply(buildSessionCookieRejectedBody(isPrivate), isPrivate, 400);
     return route.run({ ...c, isPrivate, id });
   }
   return fail('not_found', c.isMember, 404);

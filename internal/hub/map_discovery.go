@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
-	"fmt"
 	"io"
 	"net/url"
 	"regexp"
@@ -155,7 +154,7 @@ func matchesSingleScopedHost(candidateHost, scopeHost string, allowSubdomains, e
 	return matchesHostScope(candidateHost, scopeHost, allowSubdomains)
 }
 
-// mapTargetCheck validates a discovered URL like validatePublicHttpsTargetUrl (hub/src/public-url.ts): public https on
+// mapTargetCheck validates a discovered URL (see internal/publichost): public https on
 // port 443 without credentials, accepted by the node's URL policy. It returns the parsed URL and its serialization.
 type mapTargetCheck func(raw string) (*url.URL, string, bool)
 
@@ -644,43 +643,4 @@ func setCachedWikipediaSitemapURLs(host string, urls []string, now time.Time) {
 		urls = urls[:5000]
 	}
 	wikipediaSitemapCache.set(strings.ToLower(strings.TrimSpace(host)), append([]string(nil), urls...), now)
-}
-
-// payloadHasCallerCookies reports caller session cookies (payload.cookies or a Cookie header), which map refuses.
-func payloadHasCallerCookies(payload map[string]any) bool {
-	switch c := payload["cookies"].(type) {
-	case string:
-		if strings.TrimSpace(c) != "" {
-			return true
-		}
-	case []any:
-		if len(c) > 0 {
-			return true
-		}
-	case map[string]any:
-		if len(c) > 0 {
-			return true
-		}
-	}
-	isCookieName := func(k string) bool {
-		lk := strings.ToLower(strings.TrimSpace(k))
-		return lk == "cookie" || lk == "cookie2" || lk == "set-cookie"
-	}
-	switch hdrs := payload["headers"].(type) {
-	case map[string]any:
-		for k, v := range hdrs {
-			if isCookieName(k) && v != nil && strings.TrimSpace(fmt.Sprint(v)) != "" {
-				return true
-			}
-		}
-	case []any:
-		for _, entry := range hdrs {
-			if pair, ok := entry.([]any); ok && len(pair) > 0 {
-				if k, ok := pair[0].(string); ok && isCookieName(k) {
-					return true
-				}
-			}
-		}
-	}
-	return false
 }

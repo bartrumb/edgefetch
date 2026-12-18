@@ -8,8 +8,13 @@ import {
   findCallerCookieRejection,
   hasInboundHttpCookieHeader,
 } from '../storage';
-import { checkAndRecordWikipediaArticleQuota, parseWikipediaArticleUrl } from '../wikipedia';
+import { takeWikipediaArticle } from '../wikipedia';
 import type { RouteContext } from './context';
+
+function tooManyArticles(url: unknown): Response | null {
+  const refusal = typeof url === 'string' ? takeWikipediaArticle(url, 'owner') : null;
+  return refusal && Response.json(refusal, { status: 429, headers: { 'cache-control': 'no-store', 'retry-after': '60' } });
+}
 
 export async function handleRawFetch(c: RouteContext): Promise<Response | null> {
   const { request, url, withRouteSpan, env, oauthStore, executeHubFetch } = c;
@@ -56,18 +61,8 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
           });
         }
         if (url.pathname === '/fetch') {
-          if (typeof parsedReq.url === 'string') {
-            const wikiArt = parseWikipediaArticleUrl(parsedReq.url);
-            if (wikiArt) {
-              const q = checkAndRecordWikipediaArticleQuota({ callerKey: 'owner', host: wikiArt.host });
-              if (!q.allowed) {
-                return Response.json(q.block, {
-                  status: 429,
-                  headers: { 'cache-control': 'no-store', 'retry-after': '60' },
-                });
-              }
-            }
-          }
+          const refusal = tooManyArticles(parsedReq.url);
+          if (refusal) return refusal;
         } else {
           const rawItems: unknown[] = Array.isArray(parsedReq.requests)
             ? (parsedReq.requests as unknown[])
@@ -91,18 +86,8 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
               item && typeof item === 'object' && !Array.isArray(item)
                 ? (item as Record<string, unknown>).url
                 : item;
-            if (typeof rawItemUrl === 'string') {
-              const wikiArt = parseWikipediaArticleUrl(rawItemUrl);
-              if (wikiArt) {
-                const q = checkAndRecordWikipediaArticleQuota({ callerKey: 'owner', host: wikiArt.host });
-                if (!q.allowed) {
-                  return Response.json(q.block, {
-                    status: 429,
-                    headers: { 'cache-control': 'no-store', 'retry-after': '60' },
-                  });
-                }
-              }
-            }
+            const refusal = tooManyArticles(rawItemUrl);
+            if (refusal) return refusal;
           }
           if (Array.isArray(parsedReq.urls) && !Array.isArray(parsedReq.requests)) {
             body = JSON.stringify({

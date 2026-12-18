@@ -72,7 +72,7 @@ func PrepareNostrNIP01(rawURL, selfHost, subID string, maxEvents int) NostrNIP01
 		return NostrNIP01Plan{Enabled: enabled, OK: false, Reason: "nostr_credentials_forbidden"}
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if !isSafePublicHostnameWithSelfSchemaGo(host, selfHost) {
+	if !isOtherPublicHost(host, selfHost) {
 		return NostrNIP01Plan{Enabled: enabled, OK: false, Reason: "ssrf_blocked"}
 	}
 	clampMax := maxEvents

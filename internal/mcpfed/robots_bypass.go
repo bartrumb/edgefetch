@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // Owner-managed robots_bypass_hosts validation, IDNA canonicalization, startup+admin merging, and host matching.
@@ -66,67 +67,6 @@ type RobotsBypassCallDecision struct {
 	Error         string   `json:"error,omitempty"`
 	Message       string   `json:"message,omitempty"`
 	BypassedHosts []string `json:"bypassedHosts"`
-}
-
-var disallowedBypassSuffixes = []string{
-	".localhost",
-	".localhost.localdomain",
-	".localdomain",
-	".local",
-	".home.arpa",
-	".arpa",
-	".internal",
-	".intranet",
-	".corp",
-	".lan",
-	".home",
-	".onion",
-	".invalid",
-	".nip.io",
-	".sslip.io",
-	".xip.io",
-	".localtest.me",
-	".lvh.me",
-	".vcap.me",
-	".traefik.me",
-	".1u.ms",
-	".rebind.network",
-}
-
-var disallowedBypassExact = map[string]bool{
-	"none":                       true,
-	"[]":                         true,
-	"localhost":                  true,
-	"ip6-localhost":              true,
-	"ip6-loopback":               true,
-	"supervisor":                 true,
-	"homeassistant":              true,
-	"hassio":                     true,
-	"intranet":                   true,
-	"host.docker.internal":       true,
-	"localhost.localdomain":      true,
-	"localdomain":                true,
-	"local":                      true,
-	"home.arpa":                  true,
-	"arpa":                       true,
-	"internal":                   true,
-	"corp":                       true,
-	"lan":                        true,
-	"home":                       true,
-	"onion":                      true,
-	"invalid":                    true,
-	"nip.io":                     true,
-	"sslip.io":                   true,
-	"xip.io":                     true,
-	"localtest.me":               true,
-	"lvh.me":                     true,
-	"vcap.me":                    true,
-	"traefik.me":                 true,
-	"1u.ms":                      true,
-	"rebind.network":             true,
-	"metadata.goog":              true,
-	"metadata.google.internal":   true,
-	"instance-data.ec2.internal": true,
 }
 
 func hasWhitespaceOrControl(s string) bool {
@@ -251,36 +191,11 @@ func encodePunycode(runes []rune) (string, bool) {
 	return "xn--" + out.String(), true
 }
 
-func isDisallowedCompatibilityIDNARune(r rune) bool {
-	if r == 0x00AA || r == 0x00B2 || r == 0x00B3 || r == 0x00B5 || r == 0x00B9 || r == 0x00BA {
-		return true
-	}
-	if r == 0x0130 || r == 0x0149 || r == 0x017F || r == 0x037A {
-		return true
-	}
-	if (r >= 0x1D2C && r <= 0x1D6A) || r == 0x1D78 || (r >= 0x1D9B && r <= 0x1DBF) {
-		return true
-	}
-	if (r >= 0x2070 && r <= 0x209F) || (r >= 0x2100 && r <= 0x218F) || (r >= 0x2460 && r <= 0x24FF) {
-		return true
-	}
-	if (r >= 0x2C7C && r <= 0x2C7D) || (r >= 0x3200 && r <= 0x33FF) || (r >= 0xA770 && r <= 0xA770) || (r >= 0xA7F8 && r <= 0xA7F9) {
-		return true
-	}
-	if (r >= 0xF900 && r <= 0xFDFF) || (r >= 0xFE30 && r <= 0xFE6F) || (r >= 0xFE70 && r <= 0xFFEF) {
-		return true
-	}
-	if (r >= 0x1D400 && r <= 0x1D7FF) || (r >= 0x1F100 && r <= 0x1F2FF) || (r >= 0x2F800 && r <= 0x2FA1F) {
-		return true
-	}
-	return false
-}
-
 func isValidIDNARune(r rune) bool {
 	if r < 0x80 {
 		return (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-'
 	}
-	if r == 0xFFFD || !utf8.ValidRune(r) || isMCPSmugglingRune(r) || isDisallowedCompatibilityIDNARune(r) {
+	if r == 0xFFFD || !utf8.ValidRune(r) || isMCPSmugglingRune(r) || publichost.Lookalike(r) {
 		return false
 	}
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
@@ -471,7 +386,7 @@ func canonicalizeDNSLabel(rawLabel string) (string, bool) {
 				return "", false
 			}
 			for _, r := range decoded {
-				if isDisallowedCompatibilityIDNARune(r) || isMCPSmugglingRune(r) || unicode.ToLower(r) != r {
+				if publichost.Lookalike(r) || isMCPSmugglingRune(r) || unicode.ToLower(r) != r {
 					return "", false
 				}
 			}
@@ -482,7 +397,7 @@ func canonicalizeDNSLabel(rawLabel string) (string, bool) {
 
 	runes := make([]rune, 0, len(rawLabel))
 	for _, r := range rawLabel {
-		if isDisallowedCompatibilityIDNARune(r) || isMCPSmugglingRune(r) {
+		if publichost.Lookalike(r) || isMCPSmugglingRune(r) {
 			return "", false
 		}
 		lr := unicode.ToLower(r)
@@ -596,7 +511,7 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
-	if ipKind := classifyIPLiteralHost(normalizedRaw); ipKind != "" {
+	if _, address := publichost.Address(normalizedRaw); address {
 		return "", &RobotsBypassError{
 			Status:  400,
 			Error:   "ip_literal_not_allowed",
@@ -613,25 +528,7 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
-	if disallowedBypassExact[canon] {
-		return "", &RobotsBypassError{
-			Status:  400,
-			Error:   "disallowed_robots_bypass_host",
-			Message: fmt.Sprintf("Internal, local, or reserved hostname %q is not permitted in robots_bypass_hosts; external public domain names only.", canon),
-		}
-	}
-	for _, suf := range disallowedBypassSuffixes {
-		if strings.HasSuffix(canon, suf) {
-			return "", &RobotsBypassError{
-				Status:  400,
-				Error:   "disallowed_robots_bypass_host",
-				Message: fmt.Sprintf("Local or internal domain %q is not permitted in robots_bypass_hosts; external public domain names only.", canon),
-			}
-		}
-	}
-
-	labels := strings.Split(canon, ".")
-	if len(labels) < 2 {
+	if !strings.Contains(canon, ".") {
 		if _, isKnownPublicTLD := extract.LookupKnownRegistrableDomain("sub." + canon); isKnownPublicTLD {
 			return "", &RobotsBypassError{
 				Status:  400,
@@ -646,11 +543,11 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
-	if numericOrHexTLDRe.MatchString(labels[len(labels)-1]) {
+	if !publichost.Name(canon) {
 		return "", &RobotsBypassError{
 			Status:  400,
-			Error:   "public_suffix_not_allowed",
-			Message: fmt.Sprintf("Unregistrable hostname %q is not permitted in robots_bypass_hosts.", canon),
+			Error:   "disallowed_robots_bypass_host",
+			Message: fmt.Sprintf("Local or internal domain %q is not permitted in robots_bypass_hosts; external public domain names only.", canon),
 		}
 	}
 
@@ -875,7 +772,7 @@ func extractCanonicalTargetHost(hostOrURL string) string {
 	if _, err := netip.ParseAddr(rawHost); err == nil {
 		return ""
 	}
-	if classifyIPLiteralHost(rawHost) != "" {
+	if _, address := publichost.Address(rawHost); address {
 		return ""
 	}
 	canon, ok := canonicalizeHostnameLabels(rawHost)

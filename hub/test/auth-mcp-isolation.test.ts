@@ -73,7 +73,6 @@ import {
 } from '../src/mcp-vault.ts';
 import { handleMcpRequest, isMcpRootRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
-import { truncateResultBodies } from '../src/mcp-fetch.ts';
 import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, MAX_OAUTH_GRANTS_PER_OPEN_USER, MAX_OAUTH_GRANTS_PER_USER, MAX_OAUTH_TOKENS_GLOBAL, MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_PER_USER, MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, REFRESH_RATE_LIMIT_WINDOW_MS, RESERVED_VETTED_OAUTH_TOKEN_POOL, runWithCallerAuthContext, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type HubUserRecord, type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
@@ -86,11 +85,7 @@ import {
   sanitizeMarkdownPageSlice,
 } from '../src/scrape-advanced.ts';
 import { executeSearchCall } from '../src/web-search.ts';
-import {
-  checkAndRecordWikipediaArticleQuota,
-  parseWikipediaArticleUrl,
-  resetWikipediaStateForTests,
-} from '../src/wikipedia.ts';
+import { parseWikipediaArticleUrl } from '../src/wikipedia.ts';
 import { validateManifest } from '../scripts/compile-manifests.mjs';
 import {
   analyzeHtmlForManifestProposal,
@@ -4957,38 +4952,40 @@ test('MCP fetches report policy refusals, blocked batch items, redirects and pau
   assert.equal((batchResults[2]?.blocked as { reason: string }).reason, 'ip_literal_not_allowed');
   assert.equal(batchResults[3]?.outcome, 'ok');
 
-  // #5 & #6: Synthetic 403 "Forbidden redirect target:" -> blocked/ssrf with zero artifact; https->http redirect -> scheme_downgrade
-  const normRedirects = truncateResultBodies({
-    results: [
-      {
-        id: 'r-internal',
-        url: 'https://httpbin.org/redirect-to?url=https%3A%2F%2F127.0.0.1%2F',
-        status: 403,
-        outcome: 'stop',
-        problem: 'HTTP 403',
-        body: 'Forbidden redirect target: redirect target is an internal address',
-        artifact: { blobSha256: 'a'.repeat(64), retention: 'transient' },
-      },
-      {
-        id: 'r-downgrade',
-        url: 'https://httpbin.org/redirect-to?url=http%3A%2F%2Fexample.com%2F',
-        status: 0,
-        outcome: 'blocked_ssrf',
-        blockedReason: 'scheme_downgrade',
-        problem: 'HTTPS-to-HTTP redirect downgrade is not permitted',
-      },
-    ],
-    summary: { total: 2, byOutcome: { stop: 1, blocked_ssrf: 1 } },
-  });
-  const nr = normRedirects.results as Array<Record<string, unknown>>;
-  assert.equal(nr[0]?.outcome, 'blocked');
-  assert.equal((nr[0]?.blocked as { reason: string }).reason, 'ssrf');
-  assert.equal(nr[0]?.artifact, undefined);
-  assert.equal(nr[0]?.artifactId, undefined);
-  assert.equal(nr[0]?.body, undefined);
+  // What Go changes in the results of a node reaches the client.
+  deps.executeFetch = async ({ body }) => {
+    const { requests } = JSON.parse(body) as { requests: Array<{ id: string; url: string }> };
+    const artifact = { blobSha256: 'a'.repeat(64), retention: 'transient' };
+    const pages: Record<string, Record<string, unknown>> = {
+      '/long': { status: 200, outcome: 'ok', contentType: 'text/html', headers: { server: 'x', 'set-cookie': 'sid=1' }, body: 'a' + '😀'.repeat(300), artifact },
+      '/proxy': { status: 403, outcome: 'stop', body: 'Forbidden redirect target: redirect target is an internal address', artifact },
+      '/error': { status: 502, outcome: 'stop', body: `<span id="cf-footer-ip">198.51.100.42</span>${'e'.repeat(70_000)}`, artifact },
+    };
+    const results = requests.map(({ id, url }) => ({ id, url, ...pages[new URL(url).pathname] }));
+    return { status: 200, via: 'agent:site-x86', bodyText: JSON.stringify({ results, summary: { total: results.length, byOutcome: {} } }) };
+  };
+  const only = async (url: string, args: Record<string, unknown> = {}) => {
+    const { parsed, isError } = await callMcp('fetch_url', { url, ...args });
+    return { isError, reply: parsed, page: (parsed.results as Array<Record<string, unknown>>)[0]! };
+  };
 
-  assert.equal(nr[1]?.outcome, 'blocked');
-  assert.equal((nr[1]?.blocked as { reason: string }).reason, 'scheme_downgrade');
+  const long = await only('https://example.com/long', { maxBytes: 300 });
+  assert.equal(long.page.body, 'a' + '😀'.repeat(149), 'the cut must not split a character');
+  assert.deepEqual([long.page.nextOffset, long.page.bodyOriginalChars, long.page.artifactId], [299, 601, 'a'.repeat(64)]);
+  assert.deepEqual(long.page.headers, { server: 'x' });
+  assert.equal(long.reply.ok, true);
+
+  const hidden = await only('https://example.com/long', { includeBody: false });
+  assert.equal(hidden.page.body, undefined);
+  assert.equal(hidden.page.nextOffset, 0, 'a caller who saw nothing reads from the start');
+
+  const proxy = await only('https://example.com/proxy');
+  assert.equal(proxy.isError, true);
+  assert.deepEqual([proxy.reply.outcome, (proxy.reply.blocked as { reason: string }).reason], ['blocked', 'ssrf']);
+  for (const field of ['body', 'artifact', 'artifactId']) assert.equal(field in proxy.page, false, field);
+
+  const failed = await only('https://example.com/error', { allowLarge: true });
+  assert.equal(failed.page.body, `<span id="cf-footer-ip">[redacted]</span>${'e'.repeat(70_000)}`);
 });
 
 test('fixes for reported bugs, and the dashboard counters', async () => {
@@ -9100,79 +9097,8 @@ test('adapter proposals are bound to their host, and robots redirects are checke
   assert.equal(boundedProposal.host, 'fresh-unclaimed-site.example.com');
 });
 
-test('Wikipedia quotas are kept, and look-alike job domains are refused', () => {
-  // P3-2 Part 1: Spraying 1,100 other buckets MUST NOT evict an actively blocked (or non-expired within-window) quota bucket!
-  resetWikipediaStateForTests();
-  const baseNow = 1_000_000;
-  assert.equal(
-    checkAndRecordWikipediaArticleQuota({ callerKey: 'attacker', host: 'en.wikipedia.org', now: baseNow, limitPerHour: 2 }).allowed,
-    true,
-  );
-  assert.equal(
-    checkAndRecordWikipediaArticleQuota({ callerKey: 'attacker', host: 'en.wikipedia.org', now: baseNow + 10, limitPerHour: 2 }).allowed,
-    true,
-  );
-  const blockedInitial = checkAndRecordWikipediaArticleQuota({
-    callerKey: 'attacker',
-    host: 'en.wikipedia.org',
-    now: baseNow + 20,
-    limitPerHour: 2,
-  });
-  assert.equal(blockedInitial.allowed, false);
-
-  // Also put a 1-of-2 active bucket in slot 1 (`pacing-attacker|de.wikipedia.org`)
-  assert.equal(
-    checkAndRecordWikipediaArticleQuota({ callerKey: 'pacing', host: 'de.wikipedia.org', now: baseNow + 30, limitPerHour: 2 }).allowed,
-    true,
-  );
-
-  // Spray 1,100 distinct caller/host buckets within the same hour window
-  for (let i = 0; i < 1_100; i++) {
-    checkAndRecordWikipediaArticleQuota({
-      callerKey: `spray_${i}`,
-      host: `l${i % 200}.wikipedia.org`,
-      now: baseNow + 100 + i,
-      limitPerHour: 200,
-    });
-  }
-
-  // Blocked bucket MUST remain blocked!
-  const stillBlocked = checkAndRecordWikipediaArticleQuota({
-    callerKey: 'attacker',
-    host: 'en.wikipedia.org',
-    now: baseNow + 5_000,
-    limitPerHour: 2,
-  });
-  assert.equal(stillBlocked.allowed, false, 'P3-2: Blocked Wikipedia quota bucket must NEVER be evicted by other-host/caller spray');
-
-  // Pacing bucket (`1/2`) MUST retain its prior hit count (so hit #2 succeeds and hit #3 blocks)!
-  const pacingSecond = checkAndRecordWikipediaArticleQuota({
-    callerKey: 'pacing',
-    host: 'de.wikipedia.org',
-    now: baseNow + 5_010,
-    limitPerHour: 2,
-  });
-  assert.equal(pacingSecond.allowed, true);
-  if (pacingSecond.allowed) assert.equal(pacingSecond.count, 2);
-  const pacingThird = checkAndRecordWikipediaArticleQuota({
-    callerKey: 'pacing',
-    host: 'de.wikipedia.org',
-    now: baseNow + 5_020,
-    limitPerHour: 2,
-  });
-  assert.equal(pacingThird.allowed, false, 'P3-2: Active within-window quota bucket must not lose its count to spray eviction');
-
-  // After the 1-hour window expires, expired buckets sweep cleanly and new callers succeed
-  const afterWindow = checkAndRecordWikipediaArticleQuota({
-    callerKey: 'fresh_after_hour',
-    host: 'fr.wikipedia.org',
-    now: baseNow + 3_700_000,
-    limitPerHour: 2,
-  });
-  assert.equal(afterWindow.allowed, true);
-  resetWikipediaStateForTests();
-
-  // P3-2 Part 2: `?title=`, `?oldid=`, and `action=render` forms count as Wikipedia article URLs!
+test('Wikipedia addresses with a query, and look-alike job domains are refused', () => {
+  // `?title=`, `?oldid=`, and `action=render` forms count as Wikipedia article URLs!
   const rustIndex = parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?title=Rust_(programming_language)');
   assert.ok(rustIndex);
   assert.equal(rustIndex.canonicalUrl, 'https://en.wikipedia.org/wiki/Rust_(programming_language)');

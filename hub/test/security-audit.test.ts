@@ -49,14 +49,11 @@ import {
   verifyDirectoryResponseSignature,
 } from './support/bot-auth.ts';
 import { executeCatalogCall, getCatalogRecords } from '../src/catalog.ts';
-import { filterSafeResponseHeaders } from '../src/framework-detect.ts';
 import { verifyStoredArtifact } from '../src/ingest.ts';
 
-import { buildBlockedInfo } from '../src/blocked.ts';
 import { buildDeterministicSummary, completeLlmTurn, redactLlmConfigForLog, resolveLlmConfig } from '../src/llm.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import type { McpServerDeps } from '../src/mcp-call.ts';
-import { truncateResultBodies } from '../src/mcp-fetch.ts';
 import { callTool } from '../src/mcp-tools.ts';
 import {
   ADMIN_COOKIE_NAME,
@@ -97,14 +94,14 @@ import {
 
 import { executeSearchCall } from '../src/web-search.ts';
 import { encodeBodyForWire } from '../src/bytes.ts';
-import { isSafePublicHostname, validatePublicHttpsTargetUrl } from '../src/public-url.ts';
+import { validatePublicHttpsTargetUrl } from '../src/public-url.ts';
 import { isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { normalizeClientRateLimitIp, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 
 import { detectPromptInjection } from '../src/scrape-advanced.ts';
 import { r2ArtifactKey } from '../src/storage.ts';
-import { classifyWafAndChallenge, refineBlockedInfo } from '../src/waf.ts';
+import { classifyWafAndChallenge } from '../src/waf.ts';
 import { assertFastAsync, assertFastSync } from './perf-budget.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { createMemoryAffinityStore, createMemoryCallerKeyMethods, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createTestHubEngine, sqlStorage } from './support/stores.ts';
@@ -701,26 +698,6 @@ test('Markdown from the site, Content-Signal and payment required', async () => 
   assert.ok(botTransparencyRes);
   const botJson = (await botTransparencyRes.json()) as { policies: { contentSignals: string } };
   assert.equal(botJson.policies.contentSignals, 'honored (ai-input)');
-  assert.equal(buildBlockedInfo('https://paywall.example.com/report', 'payment_required', 'HTTP 402', 402)?.reason, 'payment_required');
-});
-
-test('closed postings on other hosts, duplicate links, llms.txt and addresses in footers', async () => {
-
-  // 5. `truncateResultBodies` scrubs `cf-footer-ip` home IP from Cloudflare 5xx error pages
-  const scrubbed = truncateResultBodies({
-    results: [
-      {
-        id: 'mcp-1',
-        url: 'https://broken.example.com/',
-        status: 502,
-        outcome: 'stop',
-        body: '<div>Your IP: <span class="hidden" id="cf-footer-ip">198.51.100.42</span></div>',
-      },
-    ],
-  });
-  const firstItem = (scrubbed.results as Array<{ body: string }>)[0]!;
-  assert.ok(!firstItem.body.includes('198.51.100.42'));
-  assert.ok(firstItem.body.includes('[redacted]'));
 });
 
 test('linear HTML scanners, tags split to make script, and safe patterns', async () => {
@@ -752,33 +729,6 @@ test('Markdown from the site is cleaned and checked, and payment terms are parse
 });
 
 test('an unreachable robots.txt, repeated 429, content kinds and safe headers', async () => {
-
-  const unreachable = 'robots_unreachable: robots.txt returned HTTP 503 (disallow assumed per RFC 9309)';
-  const refinedUnreachable = refineBlockedInfo({
-    url: 'https://down-robots.example.com/page',
-    outcome: 'stop',
-    problem: unreachable,
-    status: 0,
-    baseBlocked: buildBlockedInfo('https://down-robots.example.com/page', 'stop', unreachable, 0),
-  });
-  assert.equal(refinedUnreachable?.reason, 'robots_unreachable');
-
-  // Verify `truncateResultBodies` strips `set-cookie` even if supplied upstream
-  const truncHdrCheck = truncateResultBodies({
-    results: [
-      {
-        id: '1',
-        url: 'https://shop.example.com/',
-        status: 200,
-        outcome: 'ok',
-        headers: { 'x-generator': 'Drupal 11', 'set-cookie': 'sid=secret', authorization: 'Bearer leak' },
-        body: 'ok',
-      },
-    ],
-  });
-  const truncItemHdrs = (truncHdrCheck.results as Array<{ headers?: Record<string, string> }>)[0]?.headers;
-  assert.deepEqual(truncItemHdrs, { 'x-generator': 'Drupal 11' });
-  assert.equal(filterSafeResponseHeaders({ 'set-cookie': 'a=b' }), undefined);
 
   let mcpFetchSeenAccept = '';
   const mcpOwnerSecret = 'mcp-owner-secret-0123456789abcdef';
@@ -1317,7 +1267,7 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
     false,
   );
 
-  // 3. waf.ts vendor signatures, wayback, refineBlockedInfo
+  // 3. waf.ts vendor signatures, wayback
   const wafFixtures: Array<[string, number, Record<string, string>, string]> = [
     ['cloudflare', 403, {}, '<title>Just a moment...</title>'],
     ['datadome', 403, {}, '<script src="https://geo.captcha-delivery.com/captcha/"></script>'],
@@ -1339,18 +1289,6 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
       rawBody: `<p>${'word '.repeat(130)}</p><nav><a href="/a">a</a><a href="/b">b</a><a href="/c">c</a><a href="/d">d</a></nav>`,
     }),
     null,
-  );
-  assert.equal(
-    refineBlockedInfo({ url: 'https://x.icims.com/jobs', outcome: 'stop', problem: 'robots_unreachable: timeout', baseBlocked: {} })?.reason,
-    'robots_unreachable',
-  );
-  assert.equal(
-    refineBlockedInfo({ url: 'https://x.example.com/', status: 429, retryAfter: '12', baseBlocked: {} })?.retryAfterMs,
-    12_000,
-  );
-  assert.equal(
-    refineBlockedInfo({ url: 'https://careers.icims.com/jobs', baseBlocked: { category: 'aggregator', suggestion: 'go directly to the employer' } })?.category,
-    undefined,
   );
 
   // 4. bot-auth.ts
@@ -1866,7 +1804,7 @@ test('an Azure firewall 406 is recognized, and other 406 replies are not', async
 });
 
 test('firewall and scrape options: edge cases', async () => {
-  // --- 1. Layer 1 headers (Headers object + plain record), vetoes, DOM vendors, iframe, contentState, SSR hydration, wayback, refineBlockedInfo ---
+  // --- 1. Layer 1 headers (Headers object + plain record), vetoes, DOM vendors, iframe, contentState, SSR hydration, wayback ---
   assert.equal(classifyWafAndChallenge({ status: 403, headers: new Headers({ 'cf-mitigated': 'block' }) })?.category, 'waf_block');
   assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'CF-Mitigated': 'managed' } })?.category, 'challenge');
   assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'x-amzn-waf-action': 'challenge' } })?.vendor, 'aws-waf');
@@ -1947,24 +1885,6 @@ test('firewall and scrape options: edge cases', async () => {
     'generic',
   );
 
-  // refineBlockedInfo
-  assert.equal(
-    refineBlockedInfo({ url: 'not-a-url', outcome: 'error', problem: 'robots.txt timed out', baseBlocked: [] })?.reason,
-    'robots_unreachable',
-  );
-  const futureHttpDate = new Date(1_800_000_030_000).toUTCString();
-  assert.equal(
-    refineBlockedInfo({
-      url: 'https://api.example.com',
-      status: 429,
-      retryAfter: futureHttpDate,
-      nowMs: 1_800_000_000_000,
-      baseBlocked: { suggestion: 'Custom cooldown message' },
-    })?.retryAfterMs,
-    30_000,
-  );
-  assert.equal(refineBlockedInfo({ url: 'https://careers.icims.com/jobs', baseBlocked: { suggestion: 'Normal note' } })?.suggestion, 'Normal note');
-  assert.equal(refineBlockedInfo({ url: 'https://x.example.com', baseBlocked: null }), undefined);
 
   // --- 2. scrape-advanced.ts ---
   const safeDocWithCode = [
@@ -2002,9 +1922,6 @@ test('firewall and scrape options: edge cases', async () => {
 
 test('framework detection and Cloudflare fetches: edge cases', async () => {
 
-  assert.equal(filterSafeResponseHeaders(undefined), undefined);
-  assert.equal(filterSafeResponseHeaders({ 'x-not-allowed': '1', server: '   ' }), undefined);
-  assert.equal(filterSafeResponseHeaders({ server: 'x'.repeat(600) })?.server?.length, 512);
   const allowlist = parseHostAllowlist('*,none,*.Allowed.Example.com.');
   assert.deepEqual(allowlist, ['allowed.example.com']);
   assert.equal(isHostInAllowlist('sub.allowed.example.com', allowlist), true);
@@ -2015,13 +1932,13 @@ test('framework detection and Cloudflare fetches: edge cases', async () => {
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { robots: false }, requests: [{ url: 'bad' }, { url: 'https://sub.allowed.example.com/a' }] }), allowlist).ok, true);
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { respectRobots: false }, requests: [{ url: 'https://forbidden.example.com/a' }] }), allowlist).ok, false);
 
-  assert.equal(isSafePublicHostname('localhost'), false);
-  assert.equal(isSafePublicHostname('a.nip.io'), false);
-  assert.equal(isSafePublicHostname('hub.example.com', 'hub.example.com'), false);
-  assert.equal(isSafePublicHostname('bad..example.com'), false);
-  assert.equal(isSafePublicHostname('127.1'), false);
-  assert.equal(isSafePublicHostname('[::1]'), false);
-  assert.equal(isSafePublicHostname('no-dot'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://localhost/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://a.nip.io/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://hub.example.com/', 'hub.example.com').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://bad..example.com/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://127.1/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://[::1]/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://no-dot/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl(123).ok, false);
   assert.equal(validatePublicHttpsTargetUrl('not-url').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('http://example.com').ok, false);
@@ -2507,8 +2424,8 @@ test('all security modules: rare branches', async () => {
   );
 
   // --- 5. Refused host names ---
-  assert.equal(isSafePublicHostname('bad:host.com'), false);
-  assert.equal(isSafePublicHostname('metadata.goog'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://bad:host.com/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://metadata.goog/').ok, false);
 
   // --- 6. agent-hub.ts remaining lines ---
   // Cooldown listPins expired cleanup (line 352)
@@ -2895,11 +2812,11 @@ test('robots.txt policy and refused addresses', async () => {
     true,
   );
 
-  assert.equal(isSafePublicHostname('[::1]'), false);
-  assert.equal(isSafePublicHostname('foo:80'), false);
-  assert.equal(isSafePublicHostname('-bad.com'), false);
-  assert.equal(isSafePublicHostname('bad-.com'), false);
-  assert.equal(isSafePublicHostname('a..b.com'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://[::1]/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://foo:80/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://-bad.com/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://bad-.com/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://a..b.com/').ok, false);
 });
 
 test('firewalls: vendor rules, frames, job pages, hydration and the archive', async () => {
@@ -2978,37 +2895,6 @@ test('firewalls: vendor rules, frames, job pages, hydration and the archive', as
   let nested: Record<string, unknown> = { body: 'deep '.repeat(40) };
   for (let d = 0; d < 10; d++) nested = { child: nested };
 
-  assert.equal(
-    refineBlockedInfo({
-      url: 'https://r.example',
-      outcome: 'robots_unreachable',
-      problem: 'robots.txt timed out',
-      baseBlocked: ['not-obj'],
-    })?.reason,
-    'robots_unreachable',
-  );
-  const futureDate = new Date(1_700_000_060_000).toUTCString();
-  const ref429Custom = refineBlockedInfo({
-    url: 'https://r.example',
-    status: 429,
-    retryAfter: futureDate,
-    nowMs: 1_700_000_000_000,
-    baseBlocked: { suggestion: 'Custom retry suggestion' },
-  });
-  assert.equal(ref429Custom?.retryAfterMs, 60_000);
-  assert.equal(ref429Custom?.suggestion, 'Custom retry suggestion');
-  const ref429Rob = refineBlockedInfo({
-    url: 'https://r.example',
-    status: 429,
-    baseBlocked: { suggestion: 'Site disallows this path in robots.txt' },
-  });
-  assert.match(String(ref429Rob?.suggestion ?? ''), /HTTP 429/);
-  const refIcims = refineBlockedInfo({
-    url: 'https://careers.icims.com/jobs',
-    baseBlocked: { category: 'aggregator', suggestion: 'Normal' },
-  });
-  assert.equal(refIcims?.category, undefined);
-  assert.match(String(refIcims?.suggestion ?? ''), /iCIMS/);
 });
 
 test('safe input: body limit, scanners, split tags, code, patterns and IPv6', async () => {
@@ -3125,24 +3011,11 @@ test('framework detection, scrape options, firewalls and safe input: rare branch
   );
   assert.equal(classifyWafAndChallenge({ status: 403, rawBody: 'word '.repeat(90) }), null);
 
-  assert.equal(
-    refineBlockedInfo({ url: 'https://r.example', outcome: 'error', problem: 'generic', retryAfter: 'not-a-date', baseBlocked: { x: 1 } })?.x,
-    1,
-  );
-  assert.equal(
-    refineBlockedInfo({ url: 'https://r.example', status: 429, outcome: 'challenge', baseBlocked: { reason: 'challenge' } })?.reason,
-    'challenge',
-  );
-  assert.equal(
-    refineBlockedInfo({ url: 'https://sub.icims.com/j', baseBlocked: { suggestion: 'Clean suggestion' } })?.suggestion,
-    'Clean suggestion',
-  );
 
   // 4. Host lists and addresses
   assert.deepEqual(parseHostAllowlist(', ,'), []);
-  assert.equal(isSafePublicHostname('nodot'), false);
-  assert.equal(isSafePublicHostname('a\nb.com'), false);
-  assert.equal(isSafePublicHostname('foo]'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://nodot/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://foo]/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://user:pass@example.com/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://example.com:8443/').ok, false);
 

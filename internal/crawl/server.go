@@ -8,9 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
@@ -20,6 +18,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 const (
@@ -54,59 +53,6 @@ func CollectBatchTrace(results []Result) []TraceStep {
 	return out
 }
 
-var disallowedPublicHostSuffixes = []string{
-	".localhost",
-	".localhost.localdomain",
-	".local",
-	".home.arpa",
-	".arpa",
-	".internal",
-	".intranet",
-	".corp",
-	".lan",
-	".nip.io",
-	".sslip.io",
-	".xip.io",
-	".localtest.me",
-	".lvh.me",
-	".vcap.me",
-	".traefik.me",
-	".1u.ms",
-	".rebind.network",
-}
-
-var disallowedPublicExactHosts = map[string]bool{
-	"localhost":                  true,
-	"localhost.localdomain":      true,
-	"local":                      true,
-	"home.arpa":                  true,
-	"arpa":                       true,
-	"nip.io":                     true,
-	"sslip.io":                   true,
-	"xip.io":                     true,
-	"localtest.me":               true,
-	"lvh.me":                     true,
-	"vcap.me":                    true,
-	"traefik.me":                 true,
-	"1u.ms":                      true,
-	"rebind.network":             true,
-	"metadata.goog":              true,
-	"metadata.google.internal":   true,
-	"instance-data.ec2.internal": true,
-}
-
-func isDisallowedPublicHost(host string) bool {
-	if disallowedPublicExactHosts[host] {
-		return true
-	}
-	for _, suf := range disallowedPublicHostSuffixes {
-		if strings.HasSuffix(host, suf) {
-			return true
-		}
-	}
-	return false
-}
-
 // PublicHTTPS enforces the baseline SSRF URL invariant: https on port 443 with a multi-label DNS hostname (never an
 // IP literal, localhost, mDNS .local, RFC 8375 .home.arpa, .internal, or credentialed user:pass@ URL).
 // Paired with politeness.RejectNonPublicPeer at dial time.
@@ -121,32 +67,10 @@ func PublicHTTPS(u *url.URL) error {
 		return fmt.Errorf("port %s not allowed", p)
 	}
 	host := politeness.CanonicalHost(u.Hostname())
-	if host == "" ||
-		net.ParseIP(host) != nil ||
-		isNetipLiteralOrShorthandIP(host) ||
-		isDisallowedPublicHost(host) ||
-		!strings.Contains(host, ".") {
+	if !publichost.Name(host) {
 		return fmt.Errorf("host %q not allowed", host)
 	}
 	return nil
-}
-
-func isNetipLiteralOrShorthandIP(host string) bool {
-	if _, err := netip.ParseAddr(host); err == nil {
-		return true
-	}
-	if strings.ContainsAny(host, ":%[] \t\r\n/\\") {
-		return true
-	}
-	lastDot := strings.LastIndexByte(host, '.')
-	if lastDot < 0 || lastDot == len(host)-1 {
-		return true
-	}
-	tld := host[lastDot+1:]
-	if tld[0] < 'a' || tld[0] > 'z' {
-		return true
-	}
-	return false
 }
 
 // WithAllowedHosts restricts base to exact or subdomain matches of hosts when hosts contains non-empty entries.

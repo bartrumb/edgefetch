@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
@@ -102,6 +104,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleJobsRPC,
 	handleCatalogRPC,
 	handleAgentRPC,
+	handleFetchToolRPC,
 	handleMcpRPC,
 	handleHubPolicyRPC,
 	handleAdapterRPC,
@@ -372,23 +375,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 	}
 
 	switch env.Op {
-	case "psl_lookup":
-		var p struct {
-			Host string `json:"host"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		reg := extract.GetRegistrableDomain(p.Host)
-		known, isKnown := extract.LookupKnownRegistrableDomain(p.Host)
-		return map[string]any{
-			"registrableDomain": reg,
-			"isSuffix":          reg == "",
-			"isPrivateShared":   extract.HasPrivateSharedHostingSuffix(p.Host),
-			"knownRegistrable":  known,
-			"isKnown":           isKnown,
-		}, nil
-
 	case "sanitize_slice":
 		var p struct {
 			FullMD              string                            `json:"fullMd"`
@@ -643,6 +629,21 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
 
+	case "check_public_url":
+		var p struct {
+			URL      string `json:"url"`
+			SelfHost string `json:"selfHost"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		u, err := url.Parse(p.URL)
+		if err != nil {
+			return map[string]any{"reason": publichost.Invalid, "message": "invalid URL"}, nil
+		}
+		reason, message := publichost.CheckURL(u, p.SelfHost)
+		return map[string]any{"reason": reason, "message": message}, nil
+
 	case "resolve_user_agent_profile":
 		var p struct {
 			Profile  string `json:"profile"`
@@ -674,13 +675,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return extract.ResolveAdapterPolicyForURL(p.URL), nil
 		}
 		return extract.ResolveAdapterPolicyByID(p.AdapterID), nil
-
-	case "refine_blocked_map":
-		var p classify.RefineBlockedMapInput
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": classify.RefineBlockedInfoMap(p)}, nil
 
 	case "official_api_helper":
 		var p struct {

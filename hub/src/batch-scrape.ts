@@ -2,7 +2,7 @@
 import { checkMemberJobRateQuota } from './caller-limits';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
-import { validatePublicHttpsUrl } from './public-url';
+import { validatePublicHttpsTargetUrl } from './public-url';
 import { buildSessionCookieRejectedBody, findCallerCookieRejection, isPrivateRequestPayload, sanitizeStorageUserId } from './storage';
 
 export interface BatchScrapeJobRecord {
@@ -88,13 +88,14 @@ export async function startOrExecuteBatchScrape(params: {
   const ignoreInvalidURLs = Boolean(payload.ignoreInvalidURLs);
 
   for (const rawU of payload.urls) {
-    const check = validatePublicHttpsUrl(rawU, selfHost);
+    const check = validatePublicHttpsTargetUrl(rawU, selfHost);
     if (!check.ok) {
       if (!ignoreInvalidURLs) {
         return { ok: false, status: 400, error: 'invalid_url', message: check.message };
       }
       invalidErrors.push({ url: String(rawU), error: check.message });
     } else {
+      check.url.hash = '';
       validUrls.push(check.url.toString());
     }
   }

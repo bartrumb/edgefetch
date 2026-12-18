@@ -13,7 +13,7 @@ import { type HubSocketLike } from '../src/agent-hub';
 import { executeFederatedMcpQuery } from '../src/mcp-federation';
 import { sealVaultCredentials } from '../src/mcp-vault';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
-import { isSafePublicHostname, validatePublicHttpsTargetUrl } from '../src/public-url';
+import { validatePublicHttpsTargetUrl } from '../src/public-url';
 import { MAX_WASM_INPUT_BYTES } from '../src/wasm-bridge';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
@@ -194,9 +194,8 @@ test('binary bodies, bad JSON, job-board redirects and read errors', async (t) =
 });
 
 test('prompt injection in large pages and app shells, private headers, empty bodies and local host names', async (t) => {
-  // localhost.localdomain blocked in TS isSafePublicHostname
-  assert.equal(isSafePublicHostname('localhost.localdomain'), false);
-  assert.equal(isSafePublicHostname('sub.localhost.localdomain'), false);
+  assert.equal(validatePublicHttpsTargetUrl('https://localhost.localdomain/').ok, false);
+  assert.equal(validatePublicHttpsTargetUrl('https://sub.localhost.localdomain/').ok, false);
 
   // Full HTTP Worker tests for /v2/search, /v1/* privacy headers, /oauth/register, /admin/*
   const dataDir = mkdtempSync(join(tmpdir(), 'ef-r2-ts-'));
@@ -474,13 +473,13 @@ test('private errors look the same on every route', async () => {
 
 test('wiki cache scope, unsafe host names, OCR text and the final URL a node reports', async () => {
 
-  // isSafePublicHostname & validatePublicHttpsTargetUrl reject bare public/private PSL suffixes
-  for (const bare of ['co.uk', 'com.au', 'github.io', 'blogspot.com', 's3.amazonaws.com', 'herokuapp.com', 'pages.dev', 'workers.dev']) {
-    assert.equal(isSafePublicHostname(bare), false, `isSafePublicHostname(${bare}) must be false`);
-    assert.equal(validatePublicHttpsTargetUrl(`https://${bare}/`).ok, false, `validatePublicHttpsTargetUrl(${bare}) must fail`);
+  // A public suffix can be a site too, as in scrape; names of local networks never are.
+  for (const host of ['github.io', 'user.github.io', 'example.co.uk']) {
+    assert.equal(validatePublicHttpsTargetUrl(`https://${host}/`).ok, true, host);
   }
-  assert.equal(isSafePublicHostname('user.github.io'), true);
-  assert.equal(isSafePublicHostname('example.co.uk'), true);
+  for (const host of ['nas.lan', 'db.internal', '10.0.0.1.nip.io']) {
+    assert.equal(validatePublicHttpsTargetUrl(`https://${host}/`).ok, false, host);
+  }
 
   // AgentHubEngine drops an unsafe finalUrl that a node reports
   let attState: unknown = null;

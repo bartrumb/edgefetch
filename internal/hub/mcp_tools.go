@@ -4,12 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/docs"
-	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
@@ -206,95 +203,10 @@ func (h *RouteHandler) executeMCPToolCall(
 		hits := h.searchCollectionDocs(ctx, colID, q, ownerID, intField(args["limit"], 10, 1, 100))
 		return formatMCPToolPayload(map[string]any{"ok": true, "collectionId": colID, "query": q, "hits": hits}, false)
 
-	case "fetch_url":
-		u := strings.TrimSpace(strField(args["url"]))
-		if !h.checkMCPRobotsBypassAllowed(ctx, args, nonEmptySingleton(u)) {
-			isErr = true
-			errReason = "robots_bypass_forbidden"
-			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
-		}
-		pu, err := url.Parse(u)
-		if err != nil || pu.Host == "" || h.allowURL(pu) != nil {
-			isErr = true
-			errReason = "bad_url"
-			return formatMCPToolPayload(map[string]any{"ok": false, "error": "bad_url"}, true)
-		}
-		if h.deps.DispatchFetch == nil {
-			isErr = true
-			errReason = "hub_unavailable"
-			return formatMCPToolPayload(map[string]any{"ok": false, "error": "hub_unavailable"}, true)
-		}
-		respect := !(args["respectRobots"] == false || args["robots"] == false)
-		k := classify.Kind(firstNonEmpty(strField(args["kind"]), string(classify.KindPage)))
-		rep, via, st, dErr := h.deps.DispatchFetch(withSetOwner(ctx, ownerID), crawl.FetchCall{
-			MaxSeconds: 45,
-			Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(respect)},
-			Requests:   []crawl.Request{{ID: "mcp-1", URL: u, Kind: k, StoreLarge: true}},
-		}, strField(args["target"]), strField(args["site"]), hdr)
-		if dErr != nil {
-			isErr = true
-			errReason = dErr.Error()
-			return formatMCPToolPayload(map[string]any{"ok": false, "status": st, "error": dErr.Error()}, true)
-		}
-		isErr = st >= 400
-		payloadOut := map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": capMCPFetchResultBodies(rep.Results, boolField(args["allowLarge"])), "summary": rep.Summary}
-		if len(rep.Trace) > 0 {
-			payloadOut["trace"] = rep.Trace
-			if bypassHost := crawl.RobotsBypassHostFromTrace(rep.Trace); bypassHost != "" {
-				span.SetAttribute("edgefetch.robots.bypassed", true)
-				span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
-			}
-		}
-		return formatMCPToolPayload(payloadOut, isErr)
-
-	case "fetch_batch":
-		urls := stringSliceField(args["urls"])
-		if !h.checkMCPRobotsBypassAllowed(ctx, args, urls) {
-			isErr = true
-			errReason = "robots_bypass_forbidden"
-			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
-		}
-		if len(urls) == 0 || len(urls) > 25 {
-			isErr = true
-			errReason = "invalid_urls"
-			return formatMCPUntrustedText("urls must contain 1 to 25 HTTPS URLs", true)
-		}
-		reqs := make([]crawl.Request, 0, len(urls))
-		for i, u := range urls {
-			pu, err := url.Parse(u)
-			if err != nil || pu.Host == "" || h.allowURL(pu) != nil {
-				isErr = true
-				errReason = "bad_url"
-				return formatMCPToolPayload(map[string]any{"ok": false, "error": "bad_url", "url": u}, true)
-			}
-			reqs = append(reqs, crawl.Request{ID: "mcp-" + string(rune('1'+i)), URL: u, Kind: classify.KindPage, StoreLarge: true})
-		}
-		if h.deps.DispatchFetch == nil {
-			isErr = true
-			errReason = "hub_unavailable"
-			return formatMCPToolPayload(map[string]any{"ok": false, "error": "hub_unavailable"}, true)
-		}
-		respect := !(args["respectRobots"] == false || args["robots"] == false)
-		rep, via, st, dErr := h.deps.DispatchFetch(withSetOwner(ctx, ownerID), crawl.FetchCall{
-			MaxSeconds: 60,
-			Options:    crawl.Options{Concurrency: 4, IncludeBody: true, RespectRobots: crawl.Bool(respect)},
-			Requests:   reqs,
-		}, strField(args["target"]), strField(args["site"]), hdr)
-		if dErr != nil {
-			isErr = true
-			errReason = dErr.Error()
-			return formatMCPToolPayload(map[string]any{"ok": false, "error": dErr.Error()}, true)
-		}
-		isErr = st >= 400
-		payloadOut := map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": capMCPFetchResultBodies(rep.Results, boolField(args["allowLarge"])), "summary": rep.Summary}
-		if len(rep.Trace) > 0 {
-			payloadOut["trace"] = rep.Trace
-			if bypassHost := crawl.RobotsBypassHostFromTrace(rep.Trace); bypassHost != "" {
-				span.SetAttribute("edgefetch.robots.bypassed", true)
-				span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
-			}
-		}
-		return formatMCPToolPayload(payloadOut, isErr)
+	case "fetch_url", "fetch_batch":
+		out, why := h.fetchPagesForMCP(ctx, span, name == "fetch_batch", args, hdr, p)
+		isErr, errReason = out["isError"] == true, why
+		return out
 
 	case "scrape":
 		u := strings.TrimSpace(strField(args["url"]))
@@ -489,57 +401,6 @@ func (h *RouteHandler) executeMCPToolCall(
 }
 
 const mcpInlineCapHint = "Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true."
-
-const mcpLargeTextHint = "This file is too large to return whole. Page it with read_artifact, or find text and records with search_artifact, using artifactId."
-
-// capMCPFetchResultBodies trims each inline fetch body to extract.MCPSafeInlineChars (unless allowLarge) and adds
-// the paging fields (offset, nextOffset, hasMore, artifactId) the client needs to read the rest via read_artifact.
-func capMCPFetchResultBodies(results []crawl.Result, allowLarge bool) any {
-	capChars, _ := extract.ClampMCPInlineChars(0, extract.MCPSafeInlineChars, 0, allowLarge)
-	needsCap := false
-	for i := range results {
-		if results[i].ArtifactSet != nil || (!allowLarge && len(results[i].Body) > capChars) {
-			needsCap = true
-			break
-		}
-	}
-	if !needsCap {
-		return results
-	}
-	out := make([]map[string]any, 0, len(results))
-	for i := range results {
-		r := results[i]
-		var m map[string]any
-		b, _ := json.Marshal(r)
-		_ = json.Unmarshal(b, &m)
-		if len(r.Body) > capChars {
-			cut := capChars
-			for cut > 0 && !utf8.RuneStart(r.Body[cut]) {
-				cut--
-			}
-			m["body"] = r.Body[:cut]
-			m["truncated"] = true
-			m["bodyPreviewTruncated"] = true
-			m["bodyOriginalChars"] = len(r.Body)
-			m["offset"] = 0
-			m["nextOffset"] = cut
-			m["hasMore"] = true
-			if r.Artifact != nil && r.Artifact.BlobSHA256 != "" {
-				m["artifactId"] = r.Artifact.BlobSHA256
-				m["hint"] = mcpInlineCapHint
-			}
-		}
-		if set := r.ArtifactSet; set != nil && r.Truncated {
-			// The body is the start of a large download the hub keeps whole; offsets count in all of it.
-			shown, _ := m["body"].(string)
-			m["artifactId"], m["bodyOriginalChars"], m["bodyPreviewTruncated"] = set.ID, set.Bytes, true
-			m["offset"], m["nextOffset"], m["hasMore"] = 0, len(shown), true
-			m["hint"] = mcpLargeTextHint
-		}
-		out = append(out, m)
-	}
-	return out
-}
 
 func nonEmptySingleton(s string) []string {
 	if strings.TrimSpace(s) == "" {

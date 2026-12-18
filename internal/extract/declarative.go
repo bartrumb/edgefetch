@@ -10,7 +10,6 @@ import (
 	"io"
 	"io/fs"
 	"math"
-	"net"
 	"net/url"
 	"reflect"
 	"slices"
@@ -23,7 +22,6 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
-	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
 //go:embed manifests/compiled.json.gz manifests/public_suffix_list.dat
@@ -2257,7 +2255,7 @@ func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string,
 		return nil, false
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if !isSafePublicHostnameGo(host) {
+	if !IsSafePublicHostname(host) {
 		return nil, false
 	}
 	var hostCandidates []*DeclarativeAdapterManifest
@@ -2647,7 +2645,7 @@ func validateTwinRedirect(twinID, initialFetchURL, finalURL, selfHost string, do
 	}
 	finalHost := strings.TrimSuffix(strings.ToLower(finalParsed.Hostname()), ".")
 	initHost := strings.TrimSuffix(strings.ToLower(initParsed.Hostname()), ".")
-	if !isSafePublicHostnameWithSelfSchemaGo(finalHost, selfHost) {
+	if !isOtherPublicHost(finalHost, selfHost) {
 		return false, errorPage
 	}
 	finalPath := finalParsed.Path
@@ -2895,10 +2893,6 @@ func isAllowedGoKindTextAcceptGo(mime string) bool {
 	}
 }
 
-func isSafePublicHostnameGo(h string) bool {
-	return IsSafePublicHostname(h)
-}
-
 // IsSafeDeclarativeTwinURL reports whether raw is a safe public HTTPS declarative twin URL.
 func IsSafeDeclarativeTwinURL(raw string) bool {
 	return isSafePublicTwinURL(raw)
@@ -3029,7 +3023,7 @@ func isSafePublicTwinURL(raw string) bool {
 		return false
 	}
 	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if !isSafePublicHostnameGo(h) {
+	if !IsSafePublicHostname(h) {
 		return false
 	}
 	for _, seg := range strings.Split(u.Path, "/") {
@@ -5259,14 +5253,7 @@ func isSafePublicHTTPSFeedURL(raw string) bool {
 		if port := u.Port(); port != "" && port != "443" {
 			return false
 		}
-		host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-		if !isSafePublicHostnameGo(host) {
-			return false
-		}
-		if ip := net.ParseIP(strings.Trim(host, "[]")); ip != nil {
-			return politeness.IsPublicIP(ip)
-		}
-		return true
+		return IsSafePublicHostname(u.Hostname())
 	}
 	if !checkParsed(s) {
 		return false

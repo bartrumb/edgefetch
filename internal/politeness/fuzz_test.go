@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 func FuzzRobotsParseAndMatch(f *testing.F) {
@@ -59,7 +61,7 @@ func FuzzIsPublicIP(f *testing.F) {
 		ip := net.ParseIP(raw)
 		gotSlice := IsPublicIP(ip)
 		if addr, err := netip.ParseAddr(raw); err == nil {
-			gotAddr := IsPublicAddr(addr)
+			gotAddr := publichost.PublicAddr(addr)
 			if ip != nil && gotSlice != gotAddr {
 				t.Fatalf("IsPublicIP(%q)=%v != IsPublicAddr=%v", raw, gotSlice, gotAddr)
 			}

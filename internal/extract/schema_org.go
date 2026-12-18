@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"net"
 	"net/url"
 	"sort"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // UniversalSchemaOrgResult holds structured metadata, records, and synthesized Markdown
@@ -94,43 +94,6 @@ var (
 		"ngo":                     true,
 		"educationalorganization": true,
 		"governmentorganization":  true,
-	}
-
-	disallowedHostSuffixesSchemaGo = []string{
-		".localhost",
-		".localhost.localdomain",
-		".local",
-		".internal",
-		".arpa",
-		".intranet",
-		".corp",
-		".lan",
-		".nip.io",
-		".sslip.io",
-		".xip.io",
-		".localtest.me",
-		".lvh.me",
-		".vcap.me",
-		".traefik.me",
-		".1u.ms",
-		".rebind.network",
-	}
-
-	disallowedExactHostsSchemaGo = map[string]bool{
-		"localhost":                  true,
-		"localhost.localdomain":      true,
-		"nip.io":                     true,
-		"sslip.io":                   true,
-		"xip.io":                     true,
-		"localtest.me":               true,
-		"lvh.me":                     true,
-		"vcap.me":                    true,
-		"traefik.me":                 true,
-		"1u.ms":                      true,
-		"rebind.network":             true,
-		"metadata.goog":              true,
-		"metadata.google.internal":   true,
-		"instance-data.ec2.internal": true,
 	}
 )
 
@@ -2801,67 +2764,9 @@ func preEncodeWhitespaceForURLParseSchemaGo(s string) string {
 	return sb.String()
 }
 
-func isSafePublicHostnameWithSelfSchemaGo(rawHost, selfHost string) bool {
-	trimmed := strings.TrimSpace(strings.ToLower(rawHost))
-	if trimmed == "" || strings.Contains(trimmed, "..") {
-		return false
-	}
-	host := strings.TrimSuffix(trimmed, ".")
-	if host == "" || len(host) > 253 || !strings.Contains(host, ".") {
-		return false
-	}
-	for i := 0; i < len(host); i++ {
-		b := host[i]
-		if b <= 0x20 || b == 0x7F || b == ':' || b == '[' || b == ']' || b == '\\' || b == '/' {
-			return false
-		}
-	}
-	if net.ParseIP(host) != nil || !isSafePublicHostnameGo(host) {
-		return false
-	}
-	if disallowedExactHostsSchemaGo[host] {
-		return false
-	}
-	for _, suf := range disallowedHostSuffixesSchemaGo {
-		if strings.HasSuffix(host, suf) {
-			return false
-		}
-	}
-	canonSelf := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(selfHost)), ".")
-	if canonSelf != "" && host == canonSelf {
-		return false
-	}
-	labels := strings.Split(host, ".")
-	for _, lbl := range labels {
-		if lbl == "" || strings.HasPrefix(lbl, "-") || strings.HasSuffix(lbl, "-") {
-			return false
-		}
-	}
-	tld := labels[len(labels)-1]
-	allDigits := true
-	for i := 0; i < len(tld); i++ {
-		if tld[i] < '0' || tld[i] > '9' {
-			allDigits = false
-			break
-		}
-	}
-	if allDigits {
-		return false
-	}
-	if len(tld) > 2 && tld[0] == '0' && (tld[1] == 'x' || tld[1] == 'X') {
-		allHex := true
-		for i := 2; i < len(tld); i++ {
-			c := tld[i]
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-				allHex = false
-				break
-			}
-		}
-		if allHex {
-			return false
-		}
-	}
-	return true
+// isOtherPublicHost is IsSafePublicHostname for any host but the hub's own.
+func isOtherPublicHost(rawHost, selfHost string) bool {
+	return IsSafePublicHostname(rawHost) && publichost.Canonical(rawHost) != publichost.Canonical(selfHost)
 }
 
 func normalizeAndValidatePublicHTTPSURLSchemaGo(u *url.URL, selfHost string) (string, bool) {
@@ -2872,7 +2777,7 @@ func normalizeAndValidatePublicHTTPSURLSchemaGo(u *url.URL, selfHost string) (st
 		return "", false
 	}
 	rawHost := u.Hostname()
-	if !isSafePublicHostnameWithSelfSchemaGo(rawHost, selfHost) {
+	if !isOtherPublicHost(rawHost, selfHost) {
 		return "", false
 	}
 	clone := *u

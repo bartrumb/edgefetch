@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 )
@@ -136,8 +137,8 @@ func (h *RouteHandler) startCrawl(ctx context.Context, payload map[string]any, h
 
 func (h *RouteHandler) readCrawlOptions(ctx context.Context, payload map[string]any) (crawlOptions, map[string]any) {
 	var o crawlOptions
-	if payloadHasCallerCookies(payload) {
-		return o, sessionCookiesRefused()
+	if fetchtool.HasCookies(payload) {
+		return o, fetchtool.CookiesRefused(true)
 	}
 	root, badURL := h.mapValidateRootURL(payload["url"])
 	if root == nil {

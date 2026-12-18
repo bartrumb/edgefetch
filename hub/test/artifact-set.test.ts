@@ -15,7 +15,6 @@ import { loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import { type AgentHubEngine, type ArtifactDispatchPolicy, type HubSocketLike } from '../src/agent-hub.ts';
 import type { RelayOptions, RelayRequestBody } from '../src/node-relay.ts';
 import hubWorker from './helpers/worker-with-node';
-import { truncateResultBodies } from '../src/mcp-fetch.ts';
 
 import { handleAgentArtifactUpload, readArtifactPage, searchArtifact, writeArtifactToR2, type ArtifactRetention } from '../src/storage.ts';
 import { createMemoryHostWindowStore, createTestHubEngine } from './support/stores.ts';
@@ -197,12 +196,12 @@ test('a large download goes node to R2 and reads and searches back through the R
     const engine = engineWithNode(CAPS, async (f) => {
       frame = f;
       for (const p of [...set.blocks, set.index]) {
-        const res = await worker.call(putRequest(p, f));
+        const res = await worker.call(putRequest(p, f, {}, f.call.requests[0]!.id));
         assert.equal(res.status, 200, await res.text());
       }
       return [
         {
-          id: 'r1',
+          id: f.call.requests[0]!.id,
           url: f.call.requests[0]!.url,
           outcome: 'ok',
           status: 200,
@@ -233,7 +232,11 @@ test('a large download goes node to R2 and reads and searches back through the R
     });
 
     // The MCP tools add the paging fields.
-    const mcp = (truncateResultBodies(reply, 500).results as Array<Record<string, unknown>>)[0]!;
+    const toolCall = { name: 'fetch_url', arguments: { url: fetchBody.requests[0]!.url, kind: 'text', maxBytes: 500 } };
+    const rpc = (await (await worker.call(authed('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: toolCall }))).json()) as {
+      result: { content: Array<{ text: string }> };
+    };
+    const mcp = (JSON.parse(rpc.result.content[0]!.text) as { results: Array<Record<string, unknown>> }).results[0]!;
     assert.deepEqual(
       [mcp.artifactId, mcp.offset, mcp.nextOffset, mcp.hasMore, mcp.bodyOriginalChars, (mcp.body as string).length],
       [set.id, 0, 500, true, text.length, 500],

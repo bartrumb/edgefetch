@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
@@ -413,7 +414,7 @@ func BuildBlockedInfo(urlStr, outcome, problem string, status int, headers map[s
 		}
 	}
 
-	if outStr == "dns_not_found" || reDNSNotFoundProb.MatchString(probStr) {
+	if classify.IsDNSNotFound(outStr, probStr) {
 		return nil
 	}
 

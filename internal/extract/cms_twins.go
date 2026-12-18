@@ -52,7 +52,7 @@ func DiscoverWordPressRestTwinURL(rawHTML, pageFinalURL, selfHost string) string
 	if port := base.Port(); port != "" && port != "443" {
 		return ""
 	}
-	if !isSafePublicHostnameWithSelfSchemaGo(base.Hostname(), selfHost) {
+	if !isOtherPublicHost(base.Hostname(), selfHost) {
 		return ""
 	}
 	baseHost := strings.TrimSuffix(strings.ToLower(base.Hostname()), ".")
@@ -120,7 +120,7 @@ func ResolveGatsbyPageDataTwinURL(rawHTML, pageFinalURL, selfHost string) string
 	if port := u.Port(); port != "" && port != "443" {
 		return ""
 	}
-	if !isSafePublicHostnameWithSelfSchemaGo(u.Hostname(), selfHost) {
+	if !isOtherPublicHost(u.Hostname(), selfHost) {
 		return ""
 	}
 

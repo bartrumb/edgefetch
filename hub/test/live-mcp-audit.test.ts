@@ -14,12 +14,7 @@ import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
-import { truncateResultBodies } from '../src/mcp-fetch.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
-import {
-  isDnsNotFoundError,
-  scrubResolverIpFromError,
-} from '../src/fetch-errors.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import { handleArtifactGetRequest, readArtifactPage, writeArtifactToR2 } from '../src/storage.ts';
 import { HUB_VERSION } from '../src/update-check.ts';
@@ -161,35 +156,6 @@ function createSqliteD1(schemaSql: string): D1Database {
 
 const META_SQL = `${metaSql1}\n${metaSql2}\n${metaSql3}`;
 const SEARCH_SQL = searchSql1;
-
-test('A.2: dns_not_found returns non-retryable NXDOMAIN error (never robots_unreachable) and redacts resolver IPs', async () => {
-  assert.equal(
-    scrubResolverIpFromError('Get "https://dead.invalid/robots.txt": dial tcp: lookup dead.invalid on 127.0.0.11:53: no such host'),
-    'Get "https://dead.invalid/robots.txt": dial tcp: lookup dead.invalid: no such host',
-  );
-  assert.equal(isDnsNotFoundError('stop', 'lookup dead.invalid on 127.0.0.11:53: no such host'), true);
-
-  // 3) mcp.ts truncateResultBodies normalizes Go's NXDOMAIN error and strips resolver IP
-  const mcpTrunc = truncateResultBodies({
-    results: [
-      {
-        id: 'm1',
-        url: 'https://nxdomain-audit-check.example/',
-        status: 0,
-        outcome: 'stop',
-        problem: 'robots_unreachable: dial tcp: lookup nxdomain-audit-check.example on 10.0.0.53:53: Name or service not known',
-      },
-    ],
-    summary: { total: 1, byOutcome: { stop: 1 }, byStatus: { '0': 1 } },
-  });
-  const mcpItem = (mcpTrunc.results as Array<Record<string, unknown>>)[0]!;
-  assert.equal(mcpItem.outcome, 'dns_not_found');
-  assert.equal(mcpItem.error, 'dns_not_found');
-  assert.equal(mcpItem.retryable, false);
-  assert.equal(mcpItem.blocked, undefined);
-  assert.equal(JSON.stringify(mcpTrunc).includes('10.0.0.53'), false);
-  assert.equal((mcpTrunc.summary as { byOutcome: Record<string, number> }).byOutcome.dns_not_found, 1);
-});
 
 test('A.5: wrangler.toml binds CRAWL CrawlWorkflow in production, and MCP crawl dispatches asynchronously to env.CRAWL without leaking principal/pollUrl', async () => {
   const wranglerToml = readFileSync(resolve('wrangler.toml'), 'utf8');
@@ -343,26 +309,7 @@ test('B.3 & B.4: extract omits duplicate rawContent by default + flags 0-match q
   assert.ok(typeof cachingHits[1]!.snippet === 'string' && cachingHits[1]!.snippet!.length <= 200);
 });
 
-test('B.5 & B.6: fetch_batch maps 404->not_found vs 410->gone, normalizes SSRF redirects to blocked:{reason:"ssrf"}, and read_artifact returns consistent 404 artifact_not_found', async () => {
-
-  // Also verify Go's `blocked_ssrf` outcome normalizes identically and drops raw error body
-  const goSsrfNorm = truncateResultBodies({
-    results: [
-      {
-        id: 'go-ssrf',
-        url: 'https://redirect.example.com/aws',
-        status: 403,
-        outcome: 'blocked_ssrf',
-        problem: 'dial tcp 169.254.169.254:80: non-public peer blocked',
-        body: 'internal error trace',
-      },
-    ],
-    summary: { total: 1, byOutcome: { blocked_ssrf: 1 }, byStatus: { '403': 1 } },
-  });
-  const goItem = (goSsrfNorm.results as Array<Record<string, unknown>>)[0]!;
-  assert.equal(goItem.outcome, 'blocked');
-  assert.equal((goItem.blocked as { reason: string }).reason, 'ssrf');
-  assert.equal(goItem.body, undefined);
+test('read_artifact gives the same 404 for a missing artifact everywhere', async () => {
 
   // B.6: read_artifact consistent error shape across storage.ts, HTTP route, and MCP tool
   const bucket = createMemoryR2Bucket();

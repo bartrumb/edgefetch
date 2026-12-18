@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
-	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 var (
@@ -21,46 +21,8 @@ var (
 	reCloseBracketSpaceParen    = newLazyRegexp(`\]\s*\(`)
 	reCloseBracketSpaceOpen     = newLazyRegexp(`\]\s*\[`)
 	reCloseBracketSpaceColon    = newLazyRegexp(`\]\s*:`)
-	reNumericOrHexTLD           = newLazyRegexp(`(?i)^(?:\d+|0x[0-9a-f]+)$`)
 	reISOCurrency3              = newLazyRegexp(`^[A-Z]{3}$`)
 	reMarkdownImgTag            = newLazyRegexp(`!\[([^\]]*)\]\(([^)\r\n]+)\)`)
-
-	disallowedHostSuffixes = []string{
-		".localhost",
-		".localhost.localdomain",
-		".local",
-		".internal",
-		".arpa",
-		".intranet",
-		".corp",
-		".lan",
-		".nip.io",
-		".sslip.io",
-		".xip.io",
-		".localtest.me",
-		".lvh.me",
-		".vcap.me",
-		".traefik.me",
-		".1u.ms",
-		".rebind.network",
-	}
-
-	disallowedExactHosts = map[string]bool{
-		"localhost":                  true,
-		"localhost.localdomain":      true,
-		"nip.io":                     true,
-		"sslip.io":                   true,
-		"xip.io":                     true,
-		"localtest.me":               true,
-		"lvh.me":                     true,
-		"vcap.me":                    true,
-		"traefik.me":                 true,
-		"1u.ms":                      true,
-		"rebind.network":             true,
-		"metadata.goog":              true,
-		"metadata.google.internal":   true,
-		"instance-data.ec2.internal": true,
-	}
 )
 
 func strPtrOrNil(s string) *string {
@@ -348,56 +310,15 @@ func formatCommerceSKUDisplay(sku *string, escapePipesForProse bool) string {
 	return prepared
 }
 
-// IsSafePublicHostname validates that rawHost is a public internet DNS name and NOT an IP literal,
-// numeric/hex IPv4 obfuscation, loopback/LAN/metadata name, wildcard DNS-rebinding domain, bare public
-// suffix, or recursive self-hub hostname.
+// IsSafePublicHostname reports whether rawHost is an ASCII name that a shop can have: public, registrable and not the
+// hub's own.
 func IsSafePublicHostname(rawHost, selfHost string) bool {
-	host := strings.TrimRight(strings.ToLower(strings.TrimSpace(rawHost)), ".")
-	if host == "" || len(host) > 253 || !strings.Contains(host, ".") {
-		return false
-	}
-	for i := 0; i < len(host); i++ {
-		c := host[i]
-		if c <= 0x20 || c >= 0x7f || c == ':' || c == '[' || c == ']' || c == '\\' || c == '/' || c == '%' {
+	for i := 0; i < len(rawHost); i++ {
+		if rawHost[i] >= 0x7f {
 			return false
 		}
 	}
-	if _, err := netip.ParseAddr(host); err == nil {
-		return false
-	}
-	if disallowedExactHosts[host] {
-		return false
-	}
-	for _, suf := range disallowedHostSuffixes {
-		if strings.HasSuffix(host, suf) {
-			return false
-		}
-	}
-	canonicalSelf := strings.TrimRight(strings.ToLower(strings.TrimSpace(selfHost)), ".")
-	if canonicalSelf != "" && host == canonicalSelf {
-		return false
-	}
-	labels := strings.Split(host, ".")
-	pureLDH := true
-	for _, lbl := range labels {
-		if lbl == "" || len(lbl) > 63 || lbl[0] == '-' || lbl[len(lbl)-1] == '-' {
-			return false
-		}
-		for i := 0; i < len(lbl); i++ {
-			ch := lbl[i]
-			if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-') {
-				pureLDH = false
-			}
-		}
-	}
-	tld := labels[len(labels)-1]
-	if reNumericOrHexTLD.MatchString(tld) {
-		return false
-	}
-	if pureLDH && extract.IsPublicOrPrivateSuffix(host) {
-		return false
-	}
-	return true
+	return extract.IsSafePublicHostname(rawHost) && publichost.Canonical(rawHost) != publichost.Canonical(selfHost)
 }
 
 func canonicalizeParsedHTTPSURL(u *url.URL) string {

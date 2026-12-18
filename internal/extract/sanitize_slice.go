@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 const maxHTMLScanBytesSliceGo = 2 * 1024 * 1024
@@ -107,43 +107,6 @@ func NormalizeStrictGTIN(raw string) string {
 		}
 	}
 	return s
-}
-
-var disallowedHostSuffixesSliceGo = []string{
-	".localhost",
-	".localhost.localdomain",
-	".local",
-	".internal",
-	".arpa",
-	".intranet",
-	".corp",
-	".lan",
-	".nip.io",
-	".sslip.io",
-	".xip.io",
-	".localtest.me",
-	".lvh.me",
-	".vcap.me",
-	".traefik.me",
-	".1u.ms",
-	".rebind.network",
-}
-
-var disallowedExactHostsSliceGo = map[string]bool{
-	"localhost":                  true,
-	"localhost.localdomain":      true,
-	"nip.io":                     true,
-	"sslip.io":                   true,
-	"xip.io":                     true,
-	"localtest.me":               true,
-	"lvh.me":                     true,
-	"vcap.me":                    true,
-	"traefik.me":                 true,
-	"1u.ms":                      true,
-	"rebind.network":             true,
-	"metadata.goog":              true,
-	"metadata.google.internal":   true,
-	"instance-data.ec2.internal": true,
 }
 
 var dangerousBlockTagsSliceGo = map[string]bool{
@@ -2345,70 +2308,11 @@ func ExtractHTMLAttributesBySelectors(rawHTML string, selectors []AttrSelectorSp
 	return results
 }
 
-func isSafePublicHostnameSliceGo(rawHost string) bool {
-	host := strings.TrimRight(asciiLowerSliceGo(strings.TrimSpace(rawHost)), ".")
-	if host == "" || len(host) > 253 || strings.IndexByte(host, '.') < 0 {
-		return false
-	}
-	for i := 0; i < len(host); i++ {
-		c := host[i]
-		if c <= 0x20 || c == ':' || c == '[' || c == ']' {
-			return false
-		}
-	}
-	for _, r := range host {
-		if unicode.IsSpace(r) {
-			return false
-		}
-	}
-	if disallowedExactHostsSliceGo[host] {
-		return false
-	}
-	for _, sfx := range disallowedHostSuffixesSliceGo {
-		if strings.HasSuffix(host, sfx) {
-			return false
-		}
-	}
-	labels := strings.Split(host, ".")
-	for _, lbl := range labels {
-		if lbl == "" || lbl[0] == '-' || lbl[len(lbl)-1] == '-' {
-			return false
-		}
-	}
-	tld := labels[len(labels)-1]
-	allDigits := true
-	for i := 0; i < len(tld); i++ {
-		if tld[i] < '0' || tld[i] > '9' {
-			allDigits = false
-			break
-		}
-	}
-	if allDigits {
-		return false
-	}
-	if len(tld) > 2 && tld[0] == '0' && (tld[1] == 'x' || tld[1] == 'X') {
-		allHex := true
-		for i := 2; i < len(tld); i++ {
-			c := tld[i]
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
-				allHex = false
-				break
-			}
-		}
-		if allHex {
-			return false
-		}
-	}
-	if net.ParseIP(host) != nil || IsPublicOrPrivateSuffix(host) {
-		return false
-	}
-	return true
-}
-
-// IsSafePublicHostname validates that rawHost is a safe public DNS hostname (rejecting localhost,
-// .localhost.localdomain, local/internal/DNS-rebinding suffixes, IP literals, and bare public suffixes).
+// IsSafePublicHostname reports whether rawHost is a public name that a site can have. A public suffix on its own, such
+// as co.uk or github.io, is not. The suffix list cannot read a name with an underscore, and no suffix has one.
 func IsSafePublicHostname(rawHost string) bool {
-	return isSafePublicHostnameSliceGo(rawHost)
+	host := publichost.Canonical(rawHost)
+	return publichost.Name(rawHost) && (strings.Contains(host, "_") || !IsPublicOrPrivateSuffix(host))
 }
 
 func normalizePublicProductImageURLSliceGo(raw string, baseURL string) string {
@@ -2459,7 +2363,7 @@ func normalizePublicProductImageURLSliceGo(raw string, baseURL string) string {
 		return ""
 	}
 	hostname := asciiLowerSliceGo(resolved.Hostname())
-	if !isSafePublicHostnameSliceGo(hostname) {
+	if !IsSafePublicHostname(hostname) {
 		return ""
 	}
 	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") || port == "" {

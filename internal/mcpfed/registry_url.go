@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 var (
@@ -17,45 +17,8 @@ var (
 	slugifyNonSlugRunRe     = newLazyRegexp(`[^a-z0-9_-]+`)
 	slugifyMultiSepRe       = newLazyRegexp(`[_-]{2,}`)
 	strictConnectorDomainRe = newLazyRegexp(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
-	dottedIPv4DigitsRe      = newLazyRegexp(`^\d+(?:\.\d+){3}$`)
 	reservedInternalTLDRe   = newLazyRegexp(`(?i)\.(?:local|localhost|internal|intranet|corp|home|lan|arpa|onion)$`)
-	numericOrHexTLDRe       = newLazyRegexp(`(?i)^(?:\d+|0x[0-9a-f]+)$`)
 )
-
-var disallowedHostSuffixes = []string{
-	".localhost",
-	".local",
-	".internal",
-	".arpa",
-	".intranet",
-	".corp",
-	".lan",
-	".nip.io",
-	".sslip.io",
-	".xip.io",
-	".localtest.me",
-	".lvh.me",
-	".vcap.me",
-	".traefik.me",
-	".1u.ms",
-	".rebind.network",
-}
-
-var disallowedExactHosts = map[string]bool{
-	"localhost":                  true,
-	"nip.io":                     true,
-	"sslip.io":                   true,
-	"xip.io":                     true,
-	"localtest.me":               true,
-	"lvh.me":                     true,
-	"vcap.me":                    true,
-	"traefik.me":                 true,
-	"1u.ms":                      true,
-	"rebind.network":             true,
-	"metadata.goog":              true,
-	"metadata.google.internal":   true,
-	"instance-data.ec2.internal": true,
-}
 
 // SafeHTTPSURLResult holds the outcome of IsSafePublicHTTPSURL.
 type SafeHTTPSURLResult struct {
@@ -131,144 +94,6 @@ func StripMCPSmugglingChars(s string) string {
 		i += w
 	}
 	return sb.String()
-}
-
-func isNonPublicIPv4Octets(a, b, c, d int) bool {
-	_ = d
-	if a == 0 || a == 10 || a == 127 || a >= 224 {
-		return true
-	}
-	if a == 100 && b >= 64 && b <= 127 {
-		return true
-	}
-	if a == 169 && b == 254 {
-		return true
-	}
-	if a == 172 && b >= 16 && b <= 31 {
-		return true
-	}
-	if a == 192 && b == 168 {
-		return true
-	}
-	if a == 192 && b == 0 && (c == 0 || c == 2) {
-		return true
-	}
-	if a == 192 && b == 88 && c == 99 {
-		return true
-	}
-	if a == 198 && (b == 18 || b == 19) {
-		return true
-	}
-	if a == 198 && b == 51 && c == 100 {
-		return true
-	}
-	if a == 203 && b == 0 && c == 113 {
-		return true
-	}
-	return false
-}
-
-func classifyIPLiteralHost(rawHost string) string {
-	host := strings.TrimRight(strings.ToLower(strings.TrimSpace(rawHost)), ".")
-	if host == "" {
-		return ""
-	}
-	if strings.HasPrefix(host, "[") || strings.HasSuffix(host, "]") || strings.Contains(host, ":") {
-		inner := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
-		if inner == "::" || inner == "::1" ||
-			strings.HasPrefix(inner, "fe8") || strings.HasPrefix(inner, "fe9") ||
-			strings.HasPrefix(inner, "fea") || strings.HasPrefix(inner, "feb") ||
-			strings.HasPrefix(inner, "fc") || strings.HasPrefix(inner, "fd") ||
-			strings.HasPrefix(inner, "ff") ||
-			strings.HasPrefix(inner, "2001:db8:") || strings.HasPrefix(inner, "100::") {
-			return "private_ip"
-		}
-		if strings.HasPrefix(inner, "::ffff:") {
-			rest := inner[len("::ffff:"):]
-			if parts := strings.Split(rest, "."); len(parts) == 4 {
-				a, e1 := strconv.Atoi(parts[0])
-				b, e2 := strconv.Atoi(parts[1])
-				c, e3 := strconv.Atoi(parts[2])
-				d, e4 := strconv.Atoi(parts[3])
-				if e1 == nil && e2 == nil && e3 == nil && e4 == nil && a <= 255 && b <= 255 && c <= 255 && d <= 255 {
-					if isNonPublicIPv4Octets(a, b, c, d) {
-						return "private_ip"
-					}
-					return "public_ip"
-				}
-			}
-			if parts := strings.Split(rest, ":"); len(parts) == 2 && len(parts[0]) <= 4 && len(parts[1]) <= 4 {
-				hi, e1 := strconv.ParseUint(parts[0], 16, 16)
-				lo, e2 := strconv.ParseUint(parts[1], 16, 16)
-				if e1 == nil && e2 == nil {
-					if isNonPublicIPv4Octets(int((hi>>8)&0xff), int(hi&0xff), int((lo>>8)&0xff), int(lo&0xff)) {
-						return "private_ip"
-					}
-					return "public_ip"
-				}
-			}
-		}
-		return "public_ip"
-	}
-	if parts := strings.Split(host, "."); len(parts) == 4 && dottedIPv4DigitsRe.MatchString(host) {
-		a, e1 := strconv.Atoi(parts[0])
-		b, e2 := strconv.Atoi(parts[1])
-		c, e3 := strconv.Atoi(parts[2])
-		d, e4 := strconv.Atoi(parts[3])
-		if e1 == nil && e2 == nil && e3 == nil && e4 == nil && a <= 255 && b <= 255 && c <= 255 && d <= 255 {
-			if isNonPublicIPv4Octets(a, b, c, d) {
-				return "private_ip"
-			}
-			return "public_ip"
-		}
-		return "private_ip"
-	}
-	labels := strings.Split(host, ".")
-	tld := labels[len(labels)-1]
-	if numericOrHexTLDRe.MatchString(tld) {
-		return "private_ip"
-	}
-	return ""
-}
-
-// IsSafePublicHostname validates that rawHost is a public DNS name (no IP literals, loopback/LAN/metadata, rebinding, or self-hub).
-func IsSafePublicHostname(rawHost, selfHost string) bool {
-	host := strings.TrimRight(strings.ToLower(strings.TrimSpace(rawHost)), ".")
-	if host == "" || len(host) > 253 || !strings.Contains(host, ".") {
-		return false
-	}
-	for i := 0; i < len(host); i++ {
-		b := host[i]
-		if b <= 0x20 || b >= 0x7f || b == ':' || b == '[' || b == ']' || b == '%' || b == '/' || b == '\\' {
-			return false
-		}
-	}
-	if disallowedExactHosts[host] {
-		return false
-	}
-	for _, suffix := range disallowedHostSuffixes {
-		if strings.HasSuffix(host, suffix) {
-			return false
-		}
-	}
-	canonicalSelf := strings.TrimRight(strings.ToLower(strings.TrimSpace(selfHost)), ".")
-	if canonicalSelf != "" && host == canonicalSelf {
-		return false
-	}
-	labels := strings.Split(host, ".")
-	for _, lbl := range labels {
-		if lbl == "" || len(lbl) > 63 || lbl[0] == '-' || lbl[len(lbl)-1] == '-' {
-			return false
-		}
-		for i := 0; i < len(lbl); i++ {
-			c := lbl[i]
-			if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
-				return false
-			}
-		}
-	}
-	tld := labels[len(labels)-1]
-	return !numericOrHexTLDRe.MatchString(tld)
 }
 
 func resolveWHATWGPath(escapedPath string) string {
@@ -366,20 +191,10 @@ func IsSafePublicHTTPSURL(rawURL, selfHost string) SafeHTTPSURLResult {
 	}
 
 	hostLower := strings.ToLower(rawHostname)
-	if !IsSafePublicHostname(hostLower, selfHost) {
-		ipKind := classifyIPLiteralHost(hostLower)
-		if ipKind == "public_ip" {
-			return SafeHTTPSURLResult{
-				OK:     false,
-				Reason: fmt.Sprintf("IP address literals are not allowed (%s); provide a public DNS hostname.", hostLower),
-			}
-		}
-		if ipKind == "private_ip" {
-			return SafeHTTPSURLResult{
-				OK:     false,
-				Reason: fmt.Sprintf("disallowed non-public IP address (%s): private, loopback, and metadata IPs are blocked", hostLower),
-			}
-		}
+	if reason, message := publichost.Check(hostLower, selfHost); reason != "" {
+		return SafeHTTPSURLResult{OK: false, Reason: message}
+	}
+	if !strictConnectorDomainRe.MatchString(publichost.Canonical(hostLower)) {
 		return SafeHTTPSURLResult{OK: false, Reason: "disallowed hostname: " + hostLower}
 	}
 

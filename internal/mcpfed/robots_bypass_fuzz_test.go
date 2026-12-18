@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 var robotsBypassSeedCorpus = []string{
@@ -170,8 +171,8 @@ func assertCanonicalRobotsBypassInvariants(t testing.TB, rawInput, out string) {
 	if _, addrErr := netip.ParseAddr(out); addrErr == nil {
 		t.Fatalf("CanonicalizeRobotsBypassHost(%q) = %q parsed as netip.Addr", rawInput, out)
 	}
-	if ipKind := classifyIPLiteralHost(out); ipKind != "" {
-		t.Fatalf("CanonicalizeRobotsBypassHost(%q) = %q classified as IP literal (%s)", rawInput, out, ipKind)
+	if _, address := publichost.Address(out); address {
+		t.Fatalf("CanonicalizeRobotsBypassHost(%q) = %q is an IP address", rawInput, out)
 	}
 	for _, forbiddenSuffix := range []string{
 		".local",

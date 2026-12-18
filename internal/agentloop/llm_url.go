@@ -1,52 +1,17 @@
 package agentloop
 
 import (
-	"fmt"
 	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
-
-var disallowedHostSuffixes = []string{
-	".localhost",
-	".local",
-	".internal",
-	".arpa",
-	".intranet",
-	".corp",
-	".lan",
-	".nip.io",
-	".sslip.io",
-	".xip.io",
-	".localtest.me",
-	".lvh.me",
-	".vcap.me",
-	".traefik.me",
-	".1u.ms",
-	".rebind.network",
-}
-
-var disallowedExactHosts = map[string]bool{
-	"localhost":                  true,
-	"nip.io":                     true,
-	"sslip.io":                   true,
-	"xip.io":                     true,
-	"localtest.me":               true,
-	"lvh.me":                     true,
-	"vcap.me":                    true,
-	"traefik.me":                 true,
-	"1u.ms":                      true,
-	"rebind.network":             true,
-	"metadata.goog":              true,
-	"metadata.google.internal":   true,
-	"instance-data.ec2.internal": true,
-}
 
 var (
 	reEncodedPathBypass = newLazyRegexp(`(?i)%2e|%2f|%5c|%3b|%3f|%23`)
-	reNumericOrHexLabel = newLazyRegexp(`(?i)^(?:\d+|0x[0-9a-f]+)$`)
 )
 
 // PublicURLCheckResult reports validation of a public HTTPS target URL.
@@ -352,107 +317,6 @@ func MatchesTrustedBaseURLPrefix(candidateURLStr, trustedURLStr string) bool {
 	return candPath == trustPath || strings.HasPrefix(candPath, trustPath+"/")
 }
 
-func isNonPublicIPv4Octets(a, b, c, _ byte) bool {
-	if a == 0 || a == 10 || a == 127 || a >= 224 {
-		return true
-	}
-	if a == 100 && b >= 64 && b <= 127 {
-		return true
-	}
-	if a == 169 && b == 254 {
-		return true
-	}
-	if a == 172 && b >= 16 && b <= 31 {
-		return true
-	}
-	if a == 192 && b == 168 {
-		return true
-	}
-	if a == 192 && b == 0 && (c == 0 || c == 2) {
-		return true
-	}
-	if a == 192 && b == 88 && c == 99 {
-		return true
-	}
-	if a == 198 && (b == 18 || b == 19) {
-		return true
-	}
-	if a == 198 && b == 51 && c == 100 {
-		return true
-	}
-	return a == 203 && b == 0 && c == 113
-}
-
-func classifyIPLiteralHost(rawHost string) string {
-	host := strings.TrimRight(strings.ToLower(strings.TrimSpace(rawHost)), ".")
-	if host == "" {
-		return ""
-	}
-	if strings.HasPrefix(host, "[") || strings.HasSuffix(host, "]") || strings.ContainsRune(host, ':') {
-		inner := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
-		addr, err := netip.ParseAddr(inner)
-		if err != nil {
-			return "private_ip"
-		}
-		if addr.Is4In6() {
-			v4 := addr.Unmap().As4()
-			if isNonPublicIPv4Octets(v4[0], v4[1], v4[2], v4[3]) {
-				return "private_ip"
-			}
-			return "public_ip"
-		}
-		s := strings.ToLower(addr.String())
-		if addr.IsUnspecified() || addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
-			addr.IsMulticast() || addr.IsPrivate() || strings.HasPrefix(s, "2001:db8:") || strings.HasPrefix(s, "100::") {
-			return "private_ip"
-		}
-		return "public_ip"
-	}
-	if addr, err := netip.ParseAddr(host); err == nil && addr.Is4() {
-		v4 := addr.As4()
-		if isNonPublicIPv4Octets(v4[0], v4[1], v4[2], v4[3]) {
-			return "private_ip"
-		}
-		return "public_ip"
-	}
-	labels := strings.Split(host, ".")
-	if reNumericOrHexLabel.MatchString(labels[len(labels)-1]) {
-		return "private_ip"
-	}
-	return ""
-}
-
-func isSafePublicHostname(rawHost, selfHost string) bool {
-	host := strings.TrimRight(strings.ToLower(strings.TrimSpace(rawHost)), ".")
-	if host == "" || len(host) > 253 || !strings.ContainsRune(host, '.') {
-		return false
-	}
-	for i := 0; i < len(host); i++ {
-		if host[i] <= 0x20 || host[i] == ':' || host[i] == '[' || host[i] == ']' {
-			return false
-		}
-	}
-	if disallowedExactHosts[host] {
-		return false
-	}
-	for _, suf := range disallowedHostSuffixes {
-		if strings.HasSuffix(host, suf) {
-			return false
-		}
-	}
-	canonSelf := strings.TrimRight(strings.ToLower(strings.TrimSpace(selfHost)), ".")
-	if canonSelf != "" && host == canonSelf {
-		return false
-	}
-	labels := strings.Split(host, ".")
-	for _, lbl := range labels {
-		if lbl == "" || strings.HasPrefix(lbl, "-") || strings.HasSuffix(lbl, "-") {
-			return false
-		}
-	}
-	return !reNumericOrHexLabel.MatchString(labels[len(labels)-1])
-}
-
 // ValidatePublicHTTPSTargetURL validates that raw is a public https:// URL on port 443.
 func ValidatePublicHTTPSTargetURL(raw, selfHost string) PublicURLCheckResult {
 	trimmed := strings.TrimSpace(raw)
@@ -476,21 +340,8 @@ func ValidatePublicHTTPSTargetURL(raw, selfHost string) PublicURLCheckResult {
 	if parsed.explicitPort != "" {
 		return PublicURLCheckResult{OK: false, Error: "invalid_url", Reason: "port_not_allowed", Message: "only port 443 is permitted"}
 	}
-	if !isSafePublicHostname(parsed.hostname, selfHost) {
-		switch classifyIPLiteralHost(parsed.hostname) {
-		case "public_ip":
-			return PublicURLCheckResult{
-				OK: false, Error: "invalid_url", Reason: "ip_literal_not_allowed",
-				Message: fmt.Sprintf("IP address literals are not allowed (%s); provide a public DNS hostname.", parsed.hostname),
-			}
-		case "private_ip":
-			return PublicURLCheckResult{
-				OK: false, Error: "invalid_url", Reason: "ssrf",
-				Message: fmt.Sprintf("disallowed non-public IP address (%s): private, loopback, and metadata IPs are blocked", parsed.hostname),
-			}
-		default:
-			return PublicURLCheckResult{OK: false, Error: "invalid_url", Reason: "ssrf", Message: "disallowed hostname: " + parsed.hostname}
-		}
+	if reason, message := publichost.Check(parsed.hostname, selfHost); reason != "" {
+		return PublicURLCheckResult{OK: false, Error: "invalid_url", Reason: reason, Message: message}
 	}
 	u.Scheme = "https"
 	u.Host = parsed.hostname

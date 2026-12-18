@@ -1,15 +1,12 @@
 /**
- * Virtual OAuth MCP Facades (`strava`, `trailforks`, `garmin-connect`),
- * Closed-API Refusals (`linkedin`, `indeed`, `glassdoor`, `zillow`), and
- * Internal-Only Dealer Portal Hook (`dealer-portal-internal` / `qbp` / `jbi` / `hlc`)
- * (`hub/src/mcp-virtual.ts`).
+ * Virtual OAuth MCP Facades (`strava`, `trailforks`, `garmin-connect`) and
+ * Closed-API Refusals (`linkedin`, `indeed`, `glassdoor`, `zillow`).
  *
  * Security invariants:
  *  - Per-user Vault isolation (`userId` scoped; never falls back to shared env or cross-user tokens).
  *  - Origin-pinned REST calls via `fetchWithOfficialApiKey` (`redirect: 'manual'`, `Cookie`/`Set-Cookie` stripped, `robots.txt` respected).
  *  - Read-only default allowlists with explicit per-call `<slug>/<tool>` consent for write tools.
  *  - Full prompt-injection & secret scrubbing via `mcp_fed_sanitize_call_result` + `VAULT_MASTER_KEY` redaction.
- *  - Internal dealer portal hook is strictly gated by `env.INTERNAL_DEALER_MCP_ENABLED === '1'` and NEVER exposed publicly.
  */
 
 import {
@@ -21,7 +18,6 @@ import {
   buildCatalogToolSchemaList,
   classifyClosedApiMcpTarget,
   CLOSED_API_MCP_TARGETS,
-  isInternalOnlyDealerPortalTarget,
   PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS,
   type ClosedApiMcpClassification,
   type ClosedApiMcpTarget,
@@ -42,7 +38,6 @@ import { callCoreWasmRaw } from './wasm-bridge';
 export {
   classifyClosedApiMcpTarget,
   CLOSED_API_MCP_TARGETS,
-  isInternalOnlyDealerPortalTarget,
   type ClosedApiMcpClassification,
   type ClosedApiMcpTarget,
   type McpTargetMatchInput,
@@ -459,27 +454,6 @@ export async function executeVirtualMcpRestCall(
         target: closed.target,
         guidance: closed.guidance,
         message: closed.guidance,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  if (
-    isInternalOnlyDealerPortalTarget({
-      slug: serverRow.slug,
-      name: serverRow.name,
-      remoteUrl: serverRow.remoteUrl,
-      remoteOrigin: serverRow.remoteOrigin,
-    })
-  ) {
-    return {
-      status: 403,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'internal_dealer_portal_forbidden',
-        message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.',
         sanitized: true,
         fullySanitized: true,
       },

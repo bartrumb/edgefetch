@@ -1,4 +1,4 @@
-import { classifyClosedApiMcpTarget, isInternalOnlyDealerPortalTarget } from '../mcp-catalog';
+import { classifyClosedApiMcpTarget } from '../mcp-catalog';
 import { testAndListRemoteMcpTools } from '../mcp-federation';
 import { isCommunityMcpBlocked, isSafePublicHttpsUrl, validateConnectorDomains } from '../mcp-registry';
 import {
@@ -50,19 +50,6 @@ export async function handleConnectorConnect(c: AdminSessionContext): Promise<Re
         return adminJson(
           { ok: false, status: 'closed_api_refusal', error: closedConnect.error, target: closedConnect.target, guidance: closedConnect.guidance, message: closedConnect.guidance },
           closedConnect.status,
-        );
-      }
-      if (
-        isInternalOnlyDealerPortalTarget({
-          slug: body.slug,
-          name: body.name,
-          remoteUrl: urlCheck.normalized,
-          remoteOrigin: urlCheck.origin,
-        })
-      ) {
-        return adminJson(
-          { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
-          403,
         );
       }
       if (

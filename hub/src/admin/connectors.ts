@@ -2,7 +2,7 @@
  * Per-user MCP registry and encrypted vault connectors. Every row is scoped to the signed-in user, so members and
  * owners both have access.
  */
-import { classifyClosedApiMcpTarget, isInternalOnlyDealerPortalTarget } from '../mcp-catalog';
+import { classifyClosedApiMcpTarget } from '../mcp-catalog';
 import { discoverMcps, isCommunityMcpBlocked, isSafePublicHttpsUrl } from '../mcp-registry';
 import { probeRemoteMcpOAuthMetadata, toPublicMcpServerSummary, validateVaultMasterKey } from '../mcp-vault';
 import { readBodyTextCapped } from '../safe-input';
@@ -80,19 +80,6 @@ export async function handleConnectorProbe(c: AdminSessionContext): Promise<Resp
       return adminJson(
         { ok: false, supported: false, status: 'closed_api_refusal', error: closedProbe.error, target: closedProbe.target, guidance: closedProbe.guidance, message: closedProbe.guidance },
         closedProbe.status,
-      );
-    }
-    if (
-      isInternalOnlyDealerPortalTarget({
-        slug: body.slug,
-        name: body.name,
-        remoteUrl: check.normalized,
-        remoteOrigin: check.origin,
-      })
-    ) {
-      return adminJson(
-        { ok: false, supported: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
-        403,
       );
     }
     if (

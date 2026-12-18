@@ -580,19 +580,6 @@ export const VIRTUAL_OAUTH_MCPS = {
       '/wellness-api/rest/dailies': [{ calendarDate: '2026-11-27', steps: 11420, restingHeartRateInBeatsPerMinute: 49 }],
     },
   },
-  'dealer-portal-internal': {
-    serverId: 'dealer-portal-internal',
-    kind: 'internal_dealer_portal_hook',
-    internalOnly: true,
-    exposedPublicly: false,
-    providers: ['qbp', 'jbi', 'hlc'],
-    domains: ['qbp.com', 'b2b.qbp.com', 'jbi.bike', 'hlc.bike'],
-    mockPortals: {
-      qbp: { distributor: 'QBP', sku: 'CR1234', dealerCostCents: 4500, stock: 18 },
-      jbi: { distributor: 'JBI', sku: 'JB-9012', dealerCostCents: 3200, stock: 7 },
-      hlc: { distributor: 'HLC', sku: 'HL-5501', dealerCostCents: 6100, stock: 12 },
-    },
-  },
 };
 
 /**

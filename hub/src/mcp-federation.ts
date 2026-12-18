@@ -10,7 +10,6 @@ import {
   classifyClosedApiMcpTarget,
   evaluateVendorMcpToolPolicy,
   filterVendorListedTools,
-  isInternalOnlyDealerPortalTarget,
   lookupOfficialVendorMcp,
 } from './mcp-catalog';
 import { isCommunityMcpBlocked, isJsonDepthWithinLimit, isSafePublicHttpsUrl } from './mcp-registry';
@@ -545,16 +544,6 @@ async function refreshDownstreamOAuthIfNeeded(params: {
   });
   if (closedPre.refused) {
     return { ok: false, error: closedPre.guidance };
-  }
-  if (
-    isInternalOnlyDealerPortalTarget({
-      slug: server.slug,
-      name: server.name,
-      remoteUrl: server.remoteUrl,
-      remoteOrigin: server.remoteOrigin,
-    })
-  ) {
-    return { ok: false, error: 'Internal dealer portal MCP hooks cannot be accessed via federated refresh' };
   }
   if (secret.kind !== 'oauth2' || !secret.oauth) {
     return { ok: true, secret, refreshed: false };
@@ -2014,21 +2003,6 @@ async function resolveDecryptedServerSecret(params: {
       message: closed.guidance,
     };
   }
-  if (
-    isInternalOnlyDealerPortalTarget({
-      slug: params.server.slug,
-      name: params.server.name,
-      remoteUrl: params.server.remoteUrl,
-      remoteOrigin: params.server.remoteOrigin,
-    })
-  ) {
-    return {
-      ok: false,
-      status: 403,
-      error: 'mcp_internal_only_connector',
-      message: 'Internal dealer portal MCP hooks cannot be decrypted or accessed via federated query.',
-    };
-  }
   if (!params.server.encryptedCredentials || params.server.authType === 'none') {
     return { ok: true, secret: { kind: 'none', pinnedOrigin: params.server.remoteOrigin } };
   }
@@ -2152,15 +2126,7 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
   const effectiveAllowedTools = new Set<string>([...parsedParamAllowed.allowed, ...parsedInputAllowed.allowed]);
 
   if (action === 'list_connected') {
-    const rows = (await params.vaultStore.listServers(params.userId)).filter(
-      (r) =>
-        !isInternalOnlyDealerPortalTarget({
-          slug: r.slug,
-          name: r.name,
-          remoteUrl: r.remoteUrl,
-          remoteOrigin: r.remoteOrigin,
-        }),
-    );
+    const rows = await params.vaultStore.listServers(params.userId);
     const summaries: PublicMcpServerSummary[] = rows.map(toPublicMcpServerSummary);
     const rawServers = summaries.map((s) => ({
       slug: s.slug,
@@ -2217,19 +2183,6 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
     };
   }
 
-  if (isInternalOnlyDealerPortalTarget({ slug: serverRef, remoteUrl: serverRef })) {
-    return {
-      status: 403,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'mcp_internal_only_connector',
-        message: 'Internal dealer portal MCP hooks are not exposed via public MCP federation.',
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
   const preClosed = classifyClosedApiMcpTarget({ slug: serverRef, remoteUrl: serverRef });
   if (preClosed.refused) {
     return {
@@ -2329,26 +2282,6 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
     };
   }
 
-  if (
-    isInternalOnlyDealerPortalTarget({
-      slug: serverRow.slug,
-      name: serverRow.name,
-      remoteUrl: serverRow.remoteUrl,
-      remoteOrigin: serverRow.remoteOrigin,
-    })
-  ) {
-    return {
-      status: 403,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'mcp_internal_only_connector',
-        message: 'Internal dealer portal MCP hooks cannot be queried via public federation.',
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
   const rowClosed = classifyClosedApiMcpTarget({
     slug: serverRow.slug,
     name: serverRow.name,
@@ -3056,7 +2989,6 @@ export function matchConnectedMcpsForContext(params: {
     (s) => {
       const m = s as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
       return (
-        !isInternalOnlyDealerPortalTarget({ slug: s.slug, name: s.name, remoteUrl: s.remoteUrl, remoteOrigin: s.remoteOrigin }) &&
         !isCommunityMcpBlocked({
           slug: s.slug,
           name: s.name,
@@ -3123,7 +3055,6 @@ export async function tryScrapeViaConnectedMcp(params: {
     (s) => {
       const m = s as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
       return (
-        !isInternalOnlyDealerPortalTarget({ slug: s.slug, name: s.name, remoteUrl: s.remoteUrl, remoteOrigin: s.remoteOrigin }) &&
         !isCommunityMcpBlocked({
           slug: s.slug,
           name: s.name,

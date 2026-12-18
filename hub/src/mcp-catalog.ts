@@ -1,6 +1,6 @@
 /**
  * Official 26-Row Vendor Remote MCP Catalog, Per-Vendor Tool Policy Evaluator,
- * Closed-API Refusal Classifier, Internal-Only Dealer Guard & Public Virtual OAuth Descriptors
+ * Closed-API Refusal Classifier & Public Virtual OAuth Descriptors
  * (`hub/src/mcp-catalog.ts`).
  *
  * Pure zero-circularity catalog & policy module aligned with `spec_catalog.md` §3.
@@ -801,7 +801,7 @@ export function filterVendorListedTools<T extends ListableVendorToolShape>(
 }
 
 // ============================================================================
-// Pure Closed-API Refusal, Internal Dealer Guard & Public Virtual Descriptors
+// Closed-API Refusal & Public Virtual Descriptors
 // (Zero runtime imports; re-exported by `hub/src/mcp-virtual.ts`)
 // ============================================================================
 
@@ -896,34 +896,6 @@ export function classifyClosedApiMcpTarget(input: McpTargetMatchInput): ClosedAp
     }
   }
   return { refused: false };
-}
-
-const INTERNAL_DEALER_PORTAL_SLUGS = new Set(['dealer-portal-internal', 'dealer_portal_internal', 'qbp', 'jbi', 'hlc']);
-const INTERNAL_DEALER_PORTAL_DOMAINS = ['qbp.com', 'jbi.bike', 'hlc.bike'] as const;
-
-export function isInternalOnlyDealerPortalTarget(input: McpTargetMatchInput): boolean {
-  const strings = [input.slug, input.name, input.remoteUrl, input.remoteOrigin, input.query]
-    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
-    .map((v) => v.trim());
-
-  for (const val of strings) {
-    const lower = val.toLowerCase();
-    if (INTERNAL_DEALER_PORTAL_SLUGS.has(lower) || lower.includes('dealer-portal-internal')) {
-      return true;
-    }
-    const host = extractHostnameSafe(val);
-    if (host && INTERNAL_DEALER_PORTAL_DOMAINS.some((d) => hostMatchesDomain(host, d))) {
-      return true;
-    }
-    if (INTERNAL_DEALER_PORTAL_DOMAINS.some((d) => lower.includes(d))) {
-      return true;
-    }
-    const tokens = tokenizeMcpText(val);
-    if (tokens.some((t) => INTERNAL_DEALER_PORTAL_SLUGS.has(t))) {
-      return true;
-    }
-  }
-  return false;
 }
 
 export interface PublicVirtualOAuthMcpDescriptor {

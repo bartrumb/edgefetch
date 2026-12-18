@@ -18,15 +18,9 @@ import { appendAdapterPackTrace, getActiveAdapterPackSeq, type PackEnvFlags } fr
 import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import { getRegistrableDomain, hasPrivateSharedHostingSuffix, isPublicOrPrivateSuffix } from './psl';
 import {
-  asciiLower,
   compileSafeUserRegex,
   compileSafeUserRegexUnion,
-  isTagNameBoundary,
   MAX_HTML_SCAN_CHARS,
-  replacePairedHtmlElementsLinear,
-  stripHtmlCommentsLinear,
-  stripHtmlTagsLinear,
-  stripHtmlTagsQuoteAwareLinear,
 } from './safe-input';
 import {
   cleanPdfMarkdown,
@@ -48,6 +42,8 @@ import {
   SCRAPE_PIPELINE_VERSION,
   tryParseJsonPayloadForScrape,
 } from './scrape';
+import { cutMarkdownToSanitizerBudget } from './scrape-advanced';
+import { callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 import {
   COLLECTION_ID_RE,
   D1FtsSearchIndex,
@@ -210,89 +206,28 @@ function safeDecodeURIComponent(raw: string): string {
   }
 }
 
-function unwrapXmlCdataLinear(raw: string): string {
-  if (!raw.includes('<![CDATA[')) return raw;
-  let out = '';
-  let pos = 0;
-  while (pos < raw.length) {
-    const start = raw.indexOf('<![CDATA[', pos);
-    if (start < 0) {
-      out += raw.slice(pos);
-      break;
-    }
-    out += raw.slice(pos, start);
-    const end = raw.indexOf(']]>', start + 9);
-    if (end < 0) {
-      out += raw.slice(start + 9);
-      break;
-    }
-    out += raw.slice(start + 9, end);
-    pos = end + 3;
-  }
-  return out;
-}
+const MAX_SITEMAP_LOCS = 5_000;
 
-/** Parses XML `<sitemapindex>` and `<urlset>` `<loc>` entries in guaranteed linear O(N) time (`R3-H1`). */
+/** The valid `<loc>` addresses of a `<sitemapindex>` or `<urlset>`. Go scans the file; each address is checked here. */
 export function parseSitemapXml(xmlText: string, selfHost?: string): { isIndex: boolean; locs: string[] } {
-  const bounded = xmlText.length > 4 * 1024 * 1024 ? xmlText.slice(0, 4 * 1024 * 1024) : xmlText;
-  const isIndex = /<\s*sitemapindex\b/i.test(bounded.slice(0, 4_096));
-  const locs: string[] = [];
-  const seen = new Set<string>();
-  const lower = asciiLower(bounded);
-  let pos = 0;
-
-  while (pos < bounded.length && locs.length < 5_000) {
-    const openIdx = lower.indexOf('<loc', pos);
-    if (openIdx < 0) break;
-    const afterName = openIdx + 4;
-    if (afterName >= bounded.length) break;
-    const boundaryCode = bounded.charCodeAt(afterName);
-    if (!isTagNameBoundary(boundaryCode)) {
-      pos = afterName;
-      continue;
-    }
-    const openGt = bounded.indexOf('>', afterName);
-    if (openGt < 0) break;
-    if (bounded.charCodeAt(openGt - 1) === 0x2f /* self-closing <loc/> */) {
-      pos = openGt + 1;
-      continue;
-    }
-    const closeIdx = lower.indexOf('</loc', openGt + 1);
-    if (closeIdx < 0) break;
-    const afterCloseName = closeIdx + 5;
-    if (afterCloseName >= bounded.length) break;
-    const closeGt = bounded.indexOf('>', afterCloseName);
-    if (closeGt < 0) break;
-
-    // Handle malformed unclosed `<loc>` before a valid `<loc>...</loc>` by taking the last `<loc...>` before `closeIdx`.
-    let innerStart = openGt + 1;
-    if (closeIdx - innerStart > 2_048) {
-      const nestedLoc = lower.lastIndexOf('<loc', closeIdx - 1);
-      if (nestedLoc > openIdx && nestedLoc + 4 < closeIdx && isTagNameBoundary(bounded.charCodeAt(nestedLoc + 4))) {
-        const nestedGt = bounded.indexOf('>', nestedLoc + 4);
-        if (nestedGt > nestedLoc && nestedGt < closeIdx) {
-          innerStart = nestedGt + 1;
-        }
-      }
-    }
-
-    pos = closeGt + 1;
-    if (closeIdx - innerStart > 8_192) continue;
-    const raw = unwrapXmlCdataLinear(bounded.slice(innerStart, closeIdx))
-      .replace(/&amp;/g, '&')
-      .trim();
-    if (!raw || seen.has(raw)) continue;
-    const check = validatePublicHttpsTargetUrl(raw, selfHost);
-    if (check.ok) {
+  let rest = cutMarkdownToSanitizerBudget(xmlText, MAX_WASM_INPUT_BYTES).text;
+  const clean = new Set<string>();
+  let isIndex: boolean | undefined;
+  // The first call stops early, which is enough for a normal sitemap. The second takes all the rest.
+  for (const limit of [MAX_SITEMAP_LOCS, 0]) {
+    const scan = callCoreWasmRaw<{ isIndex: boolean; locs: string[]; next: number }>('sitemap_locs', { limit }, rest);
+    isIndex ??= scan.isIndex;
+    for (const raw of scan.locs) {
+      const check = validatePublicHttpsTargetUrl(raw, selfHost);
+      if (!check.ok) continue;
       check.url.hash = '';
-      const clean = check.url.toString();
-      if (!seen.has(clean)) {
-        seen.add(clean);
-        locs.push(clean);
-      }
+      clean.add(check.url.toString());
+      if (clean.size >= MAX_SITEMAP_LOCS) break;
     }
+    if (scan.next === 0 || clean.size >= MAX_SITEMAP_LOCS) break;
+    rest = rest.slice(scan.next);
   }
-  return { isIndex, locs };
+  return { isIndex: isIndex === true, locs: [...clean] };
 }
 
 async function decodeXmlOrGzipBody(bodyStr: string, bodyEncoding?: string, urlHint = ''): Promise<string> {
@@ -370,45 +305,18 @@ export interface MapRequestPayload {
 
 function extractAnchorTitlesFromHtml(html: string, baseUrl: string): Map<string, string> {
   const titles = new Map<string, string>();
-  const cleanedHtml = stripHtmlTagsLinear(
-    stripHtmlCommentsLinear(html, MAX_HTML_SCAN_CHARS),
-    ['script', 'style', 'svg', 'noscript', 'template'],
-    ' ',
-    MAX_HTML_SCAN_CHARS,
-  );
-  replacePairedHtmlElementsLinear(
-    cleanedHtml,
-    ['a'],
-    (_full, _t, attrStr, inner) => {
-      const hrefMatch = /\bhref[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/i.exec(attrStr);
-      const rawHref = (hrefMatch?.[1] ?? hrefMatch?.[2] ?? hrefMatch?.[3] ?? '').trim();
-      if (!rawHref || rawHref.startsWith('#') || /^(?:javascript|mailto|tel|data):/i.test(rawHref)) return '';
-      let resolved: string;
-      try {
-        const u = new URL(decodeHtmlEntities(rawHref), baseUrl);
-        if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
-        u.hash = '';
-        resolved = u.toString();
-      } catch {
-        return '';
-      }
-      if (titles.has(resolved)) return '';
-      const label = decodeHtmlEntities(stripHtmlTagsQuoteAwareLinear(inner, ' ', 1200))
-        .replace(/[#¶§🔗]+$/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (
-        label.length >= 3 &&
-        label.length <= 140 &&
-        !/^https?:\/\//i.test(label) &&
-        !/^(?:read more|learn more|click here|see more|more|link|here|view|open|next|prev|previous|\d+)$/i.test(label)
-      ) {
-        titles.set(resolved, label);
-      }
-      return '';
-    },
-    { maxChars: MAX_HTML_SCAN_CHARS, maxInnerChars: 600 },
-  );
+  const { text } = cutMarkdownToSanitizerBudget(html.slice(0, MAX_HTML_SCAN_CHARS));
+  for (const { href, label } of callCoreWasmRaw<{ titles: Array<{ href: string; label: string }> }>('anchor_titles', {}, text).titles) {
+    try {
+      const u = new URL(href, baseUrl);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') continue;
+      u.hash = '';
+      const resolved = u.toString();
+      if (!titles.has(resolved)) titles.set(resolved, label);
+    } catch {
+      // not a link
+    }
+  }
   return titles;
 }
 

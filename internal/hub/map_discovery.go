@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/sitemap"
 )
 
 // jsLen is a string's length in UTF-16 code units, like JavaScript's `String.prototype.length`.
@@ -40,17 +42,6 @@ func jsSliceUTF16(s string, n int) string {
 		return s
 	}
 	return string(utf16.Decode(u[:n]))
-}
-
-// asciiLowerString lowercases A-Z only, keeping byte offsets identical (asciiLower in hub/src/safe-input.ts).
-func asciiLowerString(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c | 0x20
-		}
-	}
-	return string(b)
 }
 
 func trimHostDots(h string) string { return strings.TrimRight(strings.ToLower(h), ".") }
@@ -201,125 +192,24 @@ func extractRobotsSitemaps(robotsText, origin string, check mapTargetCheck) []st
 	return out
 }
 
-func unwrapXMLCDATA(raw string) string {
-	const open, closeTok = "<![CDATA[", "]]>"
-	if !strings.Contains(raw, open) {
-		return raw
-	}
-	var sb strings.Builder
-	pos := 0
-	for pos < len(raw) {
-		start := strings.Index(raw[pos:], open)
-		if start < 0 {
-			sb.WriteString(raw[pos:])
-			break
-		}
-		start += pos
-		sb.WriteString(raw[pos:start])
-		end := strings.Index(raw[start+len(open):], closeTok)
-		if end < 0 {
-			sb.WriteString(raw[start+len(open):])
-			break
-		}
-		end += start + len(open)
-		sb.WriteString(raw[start+len(open) : end])
-		pos = end + len(closeTok)
-	}
-	return sb.String()
-}
-
-func isXMLTagNameBoundary(c byte) bool {
-	return c == ' ' || c == '\t' || c == '\n' || c == 0x0B || c == 0x0C || c == '\r' || c == '/' || c == '>'
-}
-
-var reSitemapIndexTag = regexp.MustCompile(`(?i)<\s*sitemapindex\b`)
-
-// parseSitemapXML reads `<loc>` entries of a `<urlset>` or `<sitemapindex>` in linear time (parseSitemapXml).
+// parseSitemapXML reads the valid `<loc>` addresses of a `<urlset>` or `<sitemapindex>`, at most 5,000.
 func parseSitemapXML(xmlText string, check mapTargetCheck) (isIndex bool, locs []string) {
-	bounded := xmlText
-	if len(bounded) > 4*1024*1024 {
-		bounded = bounded[:4*1024*1024]
+	if len(xmlText) > 4*1024*1024 {
+		xmlText = xmlText[:4*1024*1024]
 	}
-	head := bounded
-	if len(head) > 4096 {
-		head = head[:4096]
-	}
-	isIndex = reSitemapIndexTag.MatchString(head)
 	locs = []string{}
 	seen := map[string]bool{}
-	lower := asciiLowerString(bounded)
-	indexFrom := func(s, sub string, from int) int {
-		if from > len(s) {
-			return -1
-		}
-		i := strings.Index(s[from:], sub)
-		if i < 0 {
-			return -1
-		}
-		return i + from
-	}
-	pos := 0
-	for pos < len(bounded) && len(locs) < 5000 {
-		openIdx := indexFrom(lower, "<loc", pos)
-		if openIdx < 0 {
-			break
-		}
-		afterName := openIdx + 4
-		if afterName >= len(bounded) {
-			break
-		}
-		if !isXMLTagNameBoundary(bounded[afterName]) {
-			pos = afterName
-			continue
-		}
-		openGt := indexFrom(bounded, ">", afterName)
-		if openGt < 0 {
-			break
-		}
-		if bounded[openGt-1] == '/' {
-			pos = openGt + 1
-			continue
-		}
-		closeIdx := indexFrom(lower, "</loc", openGt+1)
-		if closeIdx < 0 {
-			break
-		}
-		afterCloseName := closeIdx + 5
-		if afterCloseName >= len(bounded) {
-			break
-		}
-		closeGt := indexFrom(bounded, ">", afterCloseName)
-		if closeGt < 0 {
-			break
-		}
-		innerStart := openGt + 1
-		if closeIdx-innerStart > 2048 {
-			nested := strings.LastIndex(lower[:closeIdx], "<loc")
-			if nested > openIdx && nested+4 < closeIdx && isXMLTagNameBoundary(bounded[nested+4]) {
-				nestedGt := indexFrom(bounded, ">", nested+4)
-				if nestedGt > nested && nestedGt < closeIdx {
-					innerStart = nestedGt + 1
-				}
-			}
-		}
-		pos = closeGt + 1
-		if closeIdx-innerStart > 8192 {
-			continue
-		}
-		raw := strings.TrimSpace(strings.ReplaceAll(unwrapXMLCDATA(bounded[innerStart:closeIdx]), "&amp;", "&"))
-		if raw == "" || seen[raw] {
-			continue
-		}
+	sitemap.Locs(xmlText, func(raw string, _ int) bool {
 		if u, _, ok := check(raw); ok {
 			jsClearHash(u)
-			clean := u.String()
-			if !seen[clean] {
+			if clean := u.String(); !seen[clean] {
 				seen[clean] = true
 				locs = append(locs, clean)
 			}
 		}
-	}
-	return isIndex, locs
+		return len(locs) < 5000
+	})
+	return sitemap.IsIndex(xmlText), locs
 }
 
 // decodeXMLOrGzipBody turns a fetched sitemap body into XML text: base64 bodies (and `.gz` URLs) are decoded and

@@ -5,8 +5,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/passages"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/sitemap"
 )
 
 // handleHubTextRawRPC serves the hub's plain-text ops: one call per file, with the text passed raw.
@@ -48,6 +50,31 @@ func handleHubTextRawRPC(op string, meta json.RawMessage, rawStr string) (any, b
 
 	case "passages_rank":
 		return rankPassages(meta, rawStr)
+
+	case "sitemap_locs":
+		var p struct {
+			Limit int `json:"limit"` // 0 means all
+		}
+		if err := json.Unmarshal(meta, &p); err != nil {
+			return nil, true, err
+		}
+		locs, next := []string{}, 0
+		seen := map[string]bool{}
+		sitemap.Locs(rawStr, func(raw string, end int) bool {
+			if !seen[raw] {
+				seen[raw] = true
+				locs = append(locs, raw)
+			}
+			if p.Limit > 0 && len(locs) >= p.Limit {
+				next = extract.UTF16Len(rawStr[:end])
+				return false
+			}
+			return true
+		})
+		return map[string]any{"isIndex": sitemap.IsIndex(rawStr), "locs": locs, "next": next}, true, nil
+
+	case "anchor_titles":
+		return map[string]any{"titles": extract.AnchorTitles(rawStr)}, true, nil
 
 	default:
 		return nil, false, nil

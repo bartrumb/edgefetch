@@ -10,10 +10,8 @@
  */
 
 import {
-  listPublicVirtualMcpCatalogEntries,
-  OFFICIAL_VENDOR_REMOTE_MCPS,
-  toOfficialVendorCatalogDiscoveryEntry,
-  type OfficialVendorDiscoveryEntry,
+  searchVendorDirectory,
+  type VendorDirectoryEntry,
 } from './mcp-catalog';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
@@ -103,8 +101,8 @@ export interface DiscoverMcpsResult {
   cached: boolean;
   count: number;
   servers: NormalizedMcpRegistryEntry[];
-  vendorCatalog?: OfficialVendorDiscoveryEntry[];
-  catalog?: OfficialVendorDiscoveryEntry[];
+  vendorCatalog?: VendorDirectoryEntry[];
+  catalog?: VendorDirectoryEntry[];
   catalogCount?: number;
   sourceStatus: {
     officialRegistry: 'ok' | 'error';
@@ -335,51 +333,6 @@ function sanitizeDiscoveredRegistryEntry(
   };
 }
 
-function matchesVendorCatalogQuery(entry: OfficialVendorDiscoveryEntry, q: string): boolean {
-  if (!q) return true;
-  const needle = q.toLowerCase();
-  return (
-    entry.serverId.toLowerCase().includes(needle) ||
-    entry.slug.toLowerCase().includes(needle) ||
-    entry.name.toLowerCase().includes(needle) ||
-    entry.title.toLowerCase().includes(needle) ||
-    entry.description.toLowerCase().includes(needle) ||
-    entry.category.toLowerCase().includes(needle) ||
-    (entry.aliases ?? []).some((a) => a.toLowerCase().includes(needle)) ||
-    entry.domains.some((d) => d.toLowerCase().includes(needle)) ||
-    entry.remotes.some((r) => r.url.toLowerCase().includes(needle))
-  );
-}
-
-function buildFilteredVendorCatalogEntries(
-  q: string,
-  remoteOnly: boolean,
-  limit: number,
-  selfHost?: string,
-): OfficialVendorDiscoveryEntry[] {
-  const combined: OfficialVendorDiscoveryEntry[] = [
-    ...OFFICIAL_VENDOR_REMOTE_MCPS.map(toOfficialVendorCatalogDiscoveryEntry),
-    ...listPublicVirtualMcpCatalogEntries(),
-  ];
-  const filtered: OfficialVendorDiscoveryEntry[] = [];
-  for (const item of combined) {
-    if (remoteOnly && !item.hasRemote) continue;
-    if (!matchesVendorCatalogQuery(item, q)) continue;
-    const safeRemotes = item.remotes.filter((r) => isSafePublicHttpsUrl(r.url, selfHost).ok);
-    if (remoteOnly && safeRemotes.length === 0) continue;
-    filtered.push({
-      ...item,
-      name: scrubDiscoveredDirectoryText(item.name, 160),
-      title: scrubDiscoveredDirectoryText(item.title, 140),
-      description: scrubDiscoveredDirectoryText(item.description, 600),
-      hasRemote: safeRemotes.length > 0,
-      remotes: safeRemotes,
-    });
-    if (filtered.length >= limit) break;
-  }
-  return filtered;
-}
-
 const registryCache = new Map<string, { expiresAt: number; result: DiscoverMcpsResult }>();
 
 export function resetMcpRegistryCacheForTests(): void {
@@ -600,7 +553,7 @@ export async function discoverMcps(params: {
     fused = fused.filter((s) => s.hasRemote);
   }
   const sliced = fused.slice(0, limit);
-  const vendorCatalog = buildFilteredVendorCatalogEntries(q, remoteOnly, limit, params.selfHost);
+  const vendorCatalog = searchVendorDirectory(q, limit);
   const partial = !officialOk || (glamaEnabled && !glamaOk) || !smitheryOk || !pulsemcpOk;
   const showsGlamaData = sliced.some((s) => s.sources.includes('glama'));
 

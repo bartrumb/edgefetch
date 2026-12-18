@@ -1,829 +1,171 @@
 /**
- * Virtual OAuth MCP Facades (`strava`, `trailforks`, `garmin-connect`) and
- * Closed-API Refusals (`linkedin`, `indeed`, `glassdoor`, `zillow`).
- *
- * Security invariants:
- *  - Per-user Vault isolation (`userId` scoped; never falls back to shared env or cross-user tokens).
- *  - Origin-pinned REST calls via `fetchWithOfficialApiKey` (`redirect: 'manual'`, `Cookie`/`Set-Cookie` stripped, `robots.txt` respected).
- *  - Read-only default allowlists with explicit per-call `<slug>/<tool>` consent for write tools.
- *  - Full prompt-injection & secret scrubbing via `mcp_fed_sanitize_call_result` + `VAULT_MASTER_KEY` redaction.
+ * Virtual MCP servers: services without an MCP server of their own (Strava, Trailforks, Garmin Connect) whose REST API
+ * the hub offers as tools. Go (`internal/mcpfed/virtual_*.go`) holds the tools, the consent rule, the request each tool
+ * stands for and the cleaning of the reply. The token is always the server owner's own, and goes to the vendor's API only.
  */
+import { fetchWithOfficialApiKey, type ApiKeyVaultStore } from './api-keys';
+import { unsealVaultCredentials, type CachedMcpToolSchema, type StoredMcpServerRow, type VaultSecretPayload } from './mcp-vault';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-import {
-  fetchWithOfficialApiKey,
-  type ApiKeyVaultStore,
-  type OfficialApiKeyInjection,
-} from './api-keys';
-import {
-  buildCatalogToolSchemaList,
-  classifyClosedApiMcpTarget,
-  CLOSED_API_MCP_TARGETS,
-  PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS,
-  type ClosedApiMcpClassification,
-  type ClosedApiMcpTarget,
-  type McpTargetMatchInput,
-} from './mcp-catalog';
-import { isCommunityMcpBlocked, isJsonDepthWithinLimit, isSafePublicHttpsUrl } from './mcp-registry';
-import {
-  isSafeMcpIdentifier,
-  parseAllowedMcpTools,
-  unsealVaultCredentials,
-  type CachedMcpToolSchema,
-  type McpVaultStore,
-  type StoredMcpServerRow,
-  type VaultSecretPayload,
-} from './mcp-vault';
-import { callCoreWasmRaw } from './wasm-bridge';
-
-export {
-  classifyClosedApiMcpTarget,
-  CLOSED_API_MCP_TARGETS,
-  type ClosedApiMcpClassification,
-  type ClosedApiMcpTarget,
-  type McpTargetMatchInput,
-};
-
-export interface VirtualOAuthMcpSpec {
-  serverId: 'strava' | 'trailforks' | 'garmin-connect';
-  displayName: string;
-  category: string;
-  mcpEndpoint: string;
-  apiBaseUrl: string;
-  domains: readonly string[];
-  bridgeAdapter?: string;
-  readOnlyTools: readonly string[];
-  writeTools: readonly string[];
-  tools: readonly CachedMcpToolSchema[];
+export interface VirtualMcpServer {
+  serverId: string;
+  domains: string[];
+  tools: CachedMcpToolSchema[];
 }
 
-export const VIRTUAL_OAUTH_MCPS: Readonly<Record<'strava' | 'trailforks' | 'garmin-connect', VirtualOAuthMcpSpec>> = {
-  strava: {
-    serverId: 'strava',
-    displayName: 'Strava',
-    category: 'Sports & Fitness',
-    mcpEndpoint: 'https://www.strava.com/mcp',
-    apiBaseUrl: 'https://www.strava.com/api/v3',
-    domains: ['strava.com', 'www.strava.com'],
-    bridgeAdapter: 'strava-segments',
-    readOnlyTools: PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[0]!.readOnlyTools,
-    writeTools: PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[0]!.writeTools,
-    tools: buildCatalogToolSchemaList(
-      PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[0]!.readOnlyTools,
-      PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[0]!.writeTools,
-    ),
-  },
-  trailforks: {
-    serverId: 'trailforks',
-    displayName: 'Trailforks',
-    category: 'Outdoor & Trails',
-    mcpEndpoint: 'https://www.trailforks.com/mcp',
-    apiBaseUrl: 'https://www.trailforks.com/api/1',
-    domains: ['trailforks.com', 'www.trailforks.com'],
-    bridgeAdapter: 'trailforks-mtb-project',
-    readOnlyTools: PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[1]!.readOnlyTools,
-    writeTools: PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[1]!.writeTools,
-    tools: buildCatalogToolSchemaList(
-      PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[1]!.readOnlyTools,
-      PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[1]!.writeTools,
-    ),
-  },
-  'garmin-connect': {
-    serverId: 'garmin-connect',
-    displayName: 'Garmin Connect',
-    category: 'Sports & Fitness',
-    mcpEndpoint: 'https://apis.garmin.com/mcp',
-    apiBaseUrl: 'https://apis.garmin.com/wellness-api/rest',
-    domains: ['connect.garmin.com', 'apis.garmin.com'],
-    readOnlyTools: PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[2]!.readOnlyTools,
-    writeTools: PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[2]!.writeTools,
-    tools: buildCatalogToolSchemaList(
-      PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[2]!.readOnlyTools,
-      PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS[2]!.writeTools,
-    ),
-  },
-};
-
-export function lookupVirtualOAuthMcp(slugOrOriginOrUrl: unknown): VirtualOAuthMcpSpec | null {
-  if (typeof slugOrOriginOrUrl !== 'string') return null;
-  const raw = slugOrOriginOrUrl.trim();
-  if (!raw) return null;
-  const lower = raw.toLowerCase().replace(/\/+$/, '');
-
-  for (const spec of Object.values(VIRTUAL_OAUTH_MCPS)) {
-    if (lower === spec.serverId) return spec;
-    if (lower === spec.mcpEndpoint.toLowerCase().replace(/\/+$/, '')) return spec;
-    if (lower === spec.apiBaseUrl.toLowerCase().replace(/\/+$/, '')) return spec;
-    if (lower.startsWith(`${spec.apiBaseUrl.toLowerCase().replace(/\/+$/, '')}/`)) return spec;
-    try {
-      const parsed = new URL(raw);
-      const origin = parsed.origin.toLowerCase();
-      if (origin === new URL(spec.apiBaseUrl).origin.toLowerCase()) {
-        return spec;
-      }
-    } catch {
-      // not a URL
-    }
-  }
-  return null;
+/** The virtual server behind a connected row, or null when the row is a real MCP server. */
+export function virtualServerForRow(
+  row: Pick<StoredMcpServerRow, 'slug' | 'remoteUrl' | 'cachedTools'>,
+): VirtualMcpServer | null {
+  return callCoreWasm<{ server: VirtualMcpServer | null }>('mcp_virtual_server', {
+    slug: row.slug,
+    remoteUrl: row.remoteUrl,
+    cachedTools: row.cachedTools.length,
+  }).server;
 }
 
-export function isVirtualMcpRestMode(serverRow: {
-  slug?: string;
-  remoteUrl?: string;
-  cachedTools?: readonly CachedMcpToolSchema[];
-}): boolean {
-  const spec = lookupVirtualOAuthMcp(serverRow.slug) ?? lookupVirtualOAuthMcp(serverRow.remoteUrl);
-  if (!spec) return false;
-  const rawUrl = typeof serverRow.remoteUrl === 'string' ? serverRow.remoteUrl.trim().toLowerCase().replace(/\/+$/, '') : '';
-  if (!rawUrl) return false;
-  const apiBase = spec.apiBaseUrl.toLowerCase().replace(/\/+$/, '');
-  if (rawUrl === apiBase || rawUrl.startsWith(`${apiBase}/`)) {
-    return true;
-  }
-  const hasCachedTools = Array.isArray(serverRow.cachedTools) && serverRow.cachedTools.length > 0;
-  return !hasCachedTools && !rawUrl.endsWith('/mcp') && !rawUrl.endsWith('/sse');
+interface RestCredential {
+  apiKey: string;
+  header: string;
+  prefix?: string;
+  extra: Record<string, string>;
 }
 
-const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const VAULT_MASTER_KEY_ENV_RE = /\bVAULT_MASTER_KEY\s*=\s*[^\s"',;)]+/gi;
-const BEARER_TOKEN_TEXT_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi;
-
-function stripForbiddenProtoKeysDeep(node: unknown, depth = 0): unknown {
-  if (depth > 24 || node === null || node === undefined) return node;
-  if (typeof node !== 'object') return node;
-  if (Array.isArray(node)) {
-    return node.map((item) => stripForbiddenProtoKeysDeep(item, depth + 1));
-  }
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-    if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
-    out[k] = stripForbiddenProtoKeysDeep(v, depth + 1);
-  }
-  return out;
-}
-
-function expandSecretVariants(secrets: readonly string[]): string[] {
-  const seen = new Set<string>();
-  for (const raw of secrets) {
-    const trimmed = typeof raw === 'string' ? raw.trim() : '';
-    if (trimmed.length < 4) continue;
-    const uriComp = encodeURIComponent(trimmed);
-    const strictRfc3986 = uriComp.replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-    const queryEsc = strictRfc3986.replace(/%20/g, '+');
-    const uriFull = encodeURI(trimmed);
-    for (const cand of [trimmed, uriComp, strictRfc3986, queryEsc, uriFull]) {
-      if (cand.length >= 4) {
-        seen.add(cand);
-        const lowerHex = cand.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
-        if (lowerHex.length >= 4) seen.add(lowerHex);
-      }
-    }
-  }
-  return [...seen].sort((a, b) => b.length - a.length);
-}
-
-function scrubSecretsInTextAndValue(
-  raw: unknown,
-  secrets: readonly string[],
-): unknown {
-  const expandedSecrets = expandSecretVariants(secrets);
-  const scrubString = (s: string): string => {
-    let out = s;
-    for (const sec of expandedSecrets) {
-      if (out.includes(sec)) {
-        out = out.split(sec).join('[REDACTED]');
-      }
-    }
-    out = out.replace(VAULT_MASTER_KEY_ENV_RE, 'VAULT_MASTER_KEY=[REDACTED]');
-    out = out.replace(BEARER_TOKEN_TEXT_RE, 'Bearer [REDACTED]');
-    return out;
-  };
-
-  const walk = (node: unknown, depth: number): unknown => {
-    if (depth > 24 || node === null || node === undefined) return node;
-    if (typeof node === 'string') return scrubString(node);
-    if (typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map((item) => walk(item, depth + 1));
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-      if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
-      out[k] = walk(v, depth + 1);
-    }
-    return out;
-  };
-  return walk(raw, 0);
-}
-
-interface VirtualRestRequestPlan {
-  url: string;
-  method: 'GET' | 'POST' | 'PUT';
-  body?: string;
-}
-
-function asStringArg(args: Record<string, unknown>, ...keys: string[]): string {
-  for (const k of keys) {
-    const v = args[k];
-    if (typeof v === 'string' && v.trim()) return v.trim();
-    if (typeof v === 'number' && Number.isFinite(v)) return String(v);
-  }
-  return '';
-}
-
-function buildVirtualRestPlan(
-  spec: VirtualOAuthMcpSpec,
-  baseUrl: string,
-  toolName: string,
-  args: Record<string, unknown>,
-): { ok: true; plan: VirtualRestRequestPlan } | { ok: false; message: string } {
-  const cleanBase = baseUrl.trim().replace(/\/+$/, '');
-  if (spec.serverId === 'strava') {
-    switch (toolName) {
-      case 'get_athlete':
-        return { ok: true, plan: { url: `${cleanBase}/athlete`, method: 'GET' } };
-      case 'list_activities': {
-        const u = new URL(`${cleanBase}/athlete/activities`);
-        for (const qk of ['per_page', 'page', 'before', 'after']) {
-          const v = asStringArg(args, qk);
-          if (v) u.searchParams.set(qk, v);
-        }
-        return { ok: true, plan: { url: u.toString(), method: 'GET' } };
-      }
-      case 'get_activity': {
-        const id = asStringArg(args, 'id', 'activityId', 'activity_id');
-        if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
-          return { ok: false, message: 'Strava get_activity requires a valid activity id.' };
-        }
-        return { ok: true, plan: { url: `${cleanBase}/activities/${encodeURIComponent(id)}`, method: 'GET' } };
-      }
-      case 'list_routes':
-        return { ok: true, plan: { url: `${cleanBase}/athlete/routes`, method: 'GET' } };
-      case 'get_segment': {
-        let segId = asStringArg(args, 'id', 'segmentId', 'segment_id');
-        if (!segId) {
-          const urlArg = asStringArg(args, 'url');
-          const m = /\/segments\/(\d+)/i.exec(urlArg);
-          if (m?.[1]) segId = m[1];
-        }
-        if (!segId || !/^\d{1,20}$/.test(segId)) {
-          return { ok: false, message: 'Strava get_segment requires a numeric segment id or segment URL.' };
-        }
-        return { ok: true, plan: { url: `${cleanBase}/segments/${encodeURIComponent(segId)}`, method: 'GET' } };
-      }
-      case 'explore_segments': {
-        const u = new URL(`${cleanBase}/segments/explore`);
-        const bounds = asStringArg(args, 'bounds');
-        if (bounds) u.searchParams.set('bounds', bounds);
-        const activityType = asStringArg(args, 'activity_type', 'activityType');
-        if (activityType) u.searchParams.set('activity_type', activityType);
-        return { ok: true, plan: { url: u.toString(), method: 'GET' } };
-      }
-      case 'create_activity':
-        return { ok: true, plan: { url: `${cleanBase}/activities`, method: 'POST', body: JSON.stringify(args) } };
-      case 'update_activity': {
-        const id = asStringArg(args, 'id', 'activityId', 'activity_id');
-        if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
-          return { ok: false, message: 'Strava update_activity requires a valid activity id.' };
-        }
-        return {
-          ok: true,
-          plan: { url: `${cleanBase}/activities/${encodeURIComponent(id)}`, method: 'PUT', body: JSON.stringify(args) },
-        };
-      }
-      default:
-        return { ok: false, message: `Unsupported Strava tool "${toolName}".` };
-    }
-  }
-
-  if (spec.serverId === 'trailforks') {
-    switch (toolName) {
-      case 'get_trail': {
-        const u = new URL(`${cleanBase}/trail`);
-        const id = asStringArg(args, 'id', 'trailid', 'trailId');
-        if (id) u.searchParams.set('id', id);
-        return { ok: true, plan: { url: u.toString(), method: 'GET' } };
-      }
-      case 'search_trails': {
-        const u = new URL(`${cleanBase}/trails`);
-        const q = asStringArg(args, 'query', 'q');
-        if (q) u.searchParams.set('query', q);
-        return { ok: true, plan: { url: u.toString(), method: 'GET' } };
-      }
-      case 'get_trail_reports': {
-        const u = new URL(`${cleanBase}/reports`);
-        const id = asStringArg(args, 'id', 'trailid', 'trailId');
-        if (id) u.searchParams.set('id', id);
-        return { ok: true, plan: { url: u.toString(), method: 'GET' } };
-      }
-      case 'list_routes':
-        return { ok: true, plan: { url: `${cleanBase}/routes`, method: 'GET' } };
-      case 'submit_trail_report':
-        return { ok: true, plan: { url: `${cleanBase}/report`, method: 'POST', body: JSON.stringify(args) } };
-      default:
-        return { ok: false, message: `Unsupported Trailforks tool "${toolName}".` };
-    }
-  }
-
-  // garmin-connect
-  switch (toolName) {
-    case 'list_activities':
-      return { ok: true, plan: { url: `${cleanBase}/activities`, method: 'GET' } };
-    case 'get_wellness_summary':
-      return { ok: true, plan: { url: `${cleanBase}/dailies`, method: 'GET' } };
-    case 'get_route': {
-      const id = asStringArg(args, 'id', 'routeId', 'route_id');
-      return {
-        ok: true,
-        plan: {
-          url: id && /^[A-Za-z0-9_-]{1,64}$/.test(id) ? `${cleanBase}/routes/${encodeURIComponent(id)}` : `${cleanBase}/routes`,
-          method: 'GET',
-        },
-      };
-    }
-    case 'upload_course':
-      return { ok: true, plan: { url: `${cleanBase}/courses`, method: 'POST', body: JSON.stringify(args) } };
-    default:
-      return { ok: false, message: `Unsupported Garmin Connect tool "${toolName}".` };
-  }
-}
-
-export interface ExecuteVirtualMcpRestCallParams {
+export interface VirtualMcpCallParams {
   userId: string;
   serverRow: StoredMcpServerRow;
+  server: VirtualMcpServer;
   action: 'list_tools' | 'call_tool';
-  toolName?: string;
-  arguments?: Record<string, unknown>;
-  allowedMcpTools?: ReadonlyArray<string> | ReadonlySet<string>;
+  toolName: string;
+  arguments: Record<string, unknown>;
+  allowedMcpTools: ReadonlySet<string>;
   writeConsent?: boolean;
-  vaultStore: McpVaultStore;
   vaultMasterKey: string | undefined;
   apiKeyVaultStore?: ApiKeyVaultStore;
   fetchFn?: typeof fetch;
   selfHost?: string;
   timeoutMs?: number;
-  now?: number;
 }
 
-export interface ExecuteVirtualMcpRestCallResult {
+export interface VirtualMcpCallResult {
   status: number;
   body: Record<string, unknown>;
 }
 
-function extractRestAuthInjection(
-  secret: VaultSecretPayload | null,
-): { ok: true; apiKey: string; injection: OfficialApiKeyInjection; extraHeaders?: Record<string, string> } | { ok: false } {
-  if (!secret) return { ok: false };
-  if (secret.kind === 'oauth2' && secret.oauth?.accessToken) {
-    return {
+function listVirtualTools(row: StoredMcpServerRow, server: VirtualMcpServer): VirtualMcpCallResult {
+  return {
+    status: 200,
+    body: {
       ok: true,
-      apiKey: secret.oauth.accessToken,
-      injection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-    };
-  }
-  if (secret.kind === 'headers' && secret.headers) {
-    const extra: Record<string, string> = {};
-    let authVal = '';
-    let firstKeyName = '';
-    let firstKeyVal = '';
-    for (const [k, v] of Object.entries(secret.headers)) {
-      const lower = k.trim().toLowerCase();
-      if (!lower || lower === 'cookie' || lower === 'cookie2' || lower === 'set-cookie') continue;
-      if (lower === 'authorization') {
-        authVal = v.trim();
-      } else {
-        if (!firstKeyName) {
-          firstKeyName = k.trim();
-          firstKeyVal = v.trim();
-        }
-        extra[k.trim()] = v.trim();
-      }
-    }
-    if (authVal) {
-      const m = /^Bearer\s+(.+)$/i.exec(authVal);
-      if (m?.[1]) {
-        return {
-          ok: true,
-          apiKey: m[1].trim(),
-          injection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-          ...(Object.keys(extra).length > 0 ? { extraHeaders: extra } : {}),
-        };
-      }
-      return {
-        ok: true,
-        apiKey: authVal,
-        injection: { kind: 'header', name: 'Authorization' },
-        ...(Object.keys(extra).length > 0 ? { extraHeaders: extra } : {}),
-      };
-    }
-    if (firstKeyName && firstKeyVal) {
-      delete extra[firstKeyName];
-      return {
-        ok: true,
-        apiKey: firstKeyVal,
-        injection: { kind: 'header', name: firstKeyName },
-        ...(Object.keys(extra).length > 0 ? { extraHeaders: extra } : {}),
-      };
-    }
-  }
-  return { ok: false };
+      action: 'list_tools',
+      visibility: 'private',
+      cached: false,
+      server: row.slug,
+      domains: server.domains,
+      count: server.tools.length,
+      sanitized: true,
+      fullySanitized: true,
+      tools: server.tools,
+    },
+  };
 }
 
-/**
- * Executes a Virtual OAuth MCP facade call against a direct REST API base (`strava`, `trailforks`, `garmin-connect`)
- * using per-user decrypted Vault tokens, origin-pinned `fetchWithOfficialApiKey`, read-only allowlist gating,
- * and full prompt-injection / secret sanitization.
- */
-export async function executeVirtualMcpRestCall(
-  params: ExecuteVirtualMcpRestCallParams,
-): Promise<ExecuteVirtualMcpRestCallResult> {
-  const { serverRow, action } = params;
-
-  const closed = classifyClosedApiMcpTarget({
-    slug: serverRow.slug,
-    name: serverRow.name,
-    remoteUrl: serverRow.remoteUrl,
-    remoteOrigin: serverRow.remoteOrigin,
+/** Runs a tool of a virtual server. The caller has already checked the row: enabled, safe URL, not a refused site. */
+export async function executeVirtualMcpRestCall(params: VirtualMcpCallParams): Promise<VirtualMcpCallResult> {
+  const { serverRow: row, server, toolName } = params;
+  const refuse = (status: number, error: string, message: string): VirtualMcpCallResult => ({
+    status,
+    body: {
+      ok: false,
+      visibility: 'private',
+      server: row.slug,
+      ...(toolName ? { tool: toolName } : {}),
+      error,
+      message,
+      sanitized: true,
+      fullySanitized: true,
+    },
   });
-  if (closed.refused) {
-    return {
-      status: closed.status,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: closed.error,
-        status: closed.error,
-        target: closed.target,
-        guidance: closed.guidance,
-        message: closed.guidance,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
 
-  const rowMeta = serverRow as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
-  if (
-    isCommunityMcpBlocked({
-      slug: serverRow.slug,
-      name: serverRow.name,
-      remoteUrl: serverRow.remoteUrl,
-      remoteOrigin: serverRow.remoteOrigin,
-      trustTier: rowMeta.trustTier,
-      untrusted: rowMeta.untrusted,
-      source: rowMeta.source,
-    })
-  ) {
-    return {
-      status: 403,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'community_mcp_vault_blocked',
-        message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
+  // A person's own account is behind the token, so a row shared by someone else is not used here.
+  if (row.userId !== params.userId) {
+    return refuse(404, 'mcp_server_not_connected', `No connected MCP server matching "${row.slug}" found for current user`);
   }
+  if (params.action === 'list_tools') return listVirtualTools(row, server);
 
-  if (serverRow.userId !== params.userId) {
-    return {
-      status: 404,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'mcp_server_not_connected',
-        message: `No connected MCP server matching "${serverRow.slug}" found for current user`,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
+  const plan = callCoreWasm<{
+    status?: number;
+    errorCode?: string;
+    message?: string;
+    method: 'GET' | 'POST' | 'PUT';
+    url: string;
+    body?: string;
+  }>('mcp_virtual_plan', {
+    serverId: server.serverId,
+    slug: row.slug,
+    tool: toolName,
+    arguments: params.arguments,
+    allowedTools: [...params.allowedMcpTools],
+    ...(params.writeConsent !== undefined ? { writeConsent: params.writeConsent } : {}),
+  });
+  if (plan.errorCode) return refuse(plan.status ?? 400, plan.errorCode, plan.message ?? plan.errorCode);
 
-  const spec = lookupVirtualOAuthMcp(serverRow.slug) ?? lookupVirtualOAuthMcp(serverRow.remoteUrl);
-  if (!spec) {
-    return {
-      status: 404,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'mcp_server_not_connected',
-        message: `Unknown Virtual OAuth MCP server "${serverRow.slug}"`,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  if (!serverRow.enabled) {
-    return {
-      status: 409,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'mcp_server_disabled',
-        message: `Connected MCP server "${serverRow.slug}" is currently disabled`,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  const urlCheck = isSafePublicHttpsUrl(serverRow.remoteUrl, params.selfHost);
-  if (!urlCheck.ok || urlCheck.origin !== serverRow.remoteOrigin.toLowerCase()) {
-    return {
-      status: 400,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'unsafe_remote_mcp_url',
-        message: urlCheck.ok ? 'Remote URL origin does not match pinned vault origin' : urlCheck.reason,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  const parsedAllowed = parseAllowedMcpTools(params.allowedMcpTools);
-  if (!parsedAllowed.ok) {
-    return {
-      status: 400,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: parsedAllowed.error,
-        message: parsedAllowed.message,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-  const allowedSet = parsedAllowed.allowed;
-
-  if (action === 'list_tools') {
-    const toolsSan = callCoreWasmRaw<{
-      value: unknown;
-      sanitized: boolean;
-      fullySanitized: boolean;
-    }>(
-      'mcp_fed_sanitize_structured',
-      {
-        baseUrl: serverRow.remoteOrigin,
-        applyRedact: false,
-        redactSecret: null,
-        maxDepth: 12,
-        maxEntriesPerContainer: 256,
-        maxNodeBudget: 2048,
-        maxStringChars: 16 * 1024,
-      },
-      JSON.stringify(spec.tools),
-    );
-    return {
-      status: 200,
-      body: {
-        ok: true,
-        action: 'list_tools',
-        visibility: 'private',
-        cached: false,
-        server: serverRow.slug,
-        domains: [...spec.domains],
-        count: spec.tools.length,
-        sanitized: toolsSan.sanitized,
-        fullySanitized: toolsSan.fullySanitized,
-        tools: toolsSan.value,
-      },
-    };
-  }
-
-  const toolName = typeof params.toolName === 'string' ? params.toolName.trim() : '';
-  if (!toolName || !isSafeMcpIdentifier(toolName) || FORBIDDEN_PROTO_KEYS.has(toolName)) {
-    return {
-      status: 400,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'missing_tool',
-        message: 'Valid tool name (without "__") is required when action="call_tool"',
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  const isReadOnly = spec.readOnlyTools.includes(toolName) && !spec.writeTools.includes(toolName);
-  const isKnownWrite = spec.writeTools.includes(toolName);
-  if (!isReadOnly && !isKnownWrite) {
-    return {
-      status: 403,
-      body: {
-        ok: false,
-        visibility: 'private',
-        server: serverRow.slug,
-        tool: toolName,
-        error: 'mcp_tool_not_permitted',
-        message: `Tool "${toolName}" is not supported on Virtual OAuth MCP "${spec.serverId}".`,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  const cleanSlug = serverRow.slug.trim().toLowerCase();
-  const permitted = isReadOnly || (allowedSet.has(`${cleanSlug}/${toolName}`) && params.writeConsent !== false);
-  if (!permitted) {
-    return {
-      status: 403,
-      body: {
-        ok: false,
-        visibility: 'private',
-        server: serverRow.slug,
-        tool: toolName,
-        error: 'mcp_tool_not_permitted',
-        message: `Tool "${cleanSlug}/${toolName}" requires explicit per-call consent via allowedMcpTools.`,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  // Strictly per-user decrypted Vault token lookup (zero cross-user or env fallback)
-  let activeSecret: VaultSecretPayload | null = null;
-  if (serverRow.encryptedCredentials && serverRow.authType !== 'none') {
+  let secret: VaultSecretPayload | null = null;
+  if (row.encryptedCredentials && row.authType !== 'none') {
     const unsealed = await unsealVaultCredentials({
       vaultMasterKey: params.vaultMasterKey,
       userId: params.userId,
-      remoteOrigin: serverRow.remoteOrigin,
-      remoteUrl: serverRow.remoteUrl,
-      id: serverRow.id,
-      slug: serverRow.slug,
-      authType: serverRow.authType,
-      secretVersion: serverRow.secretVersion ?? 1,
-      ciphertext: serverRow.encryptedCredentials,
+      remoteOrigin: row.remoteOrigin,
+      remoteUrl: row.remoteUrl,
+      id: row.id,
+      slug: row.slug,
+      authType: row.authType,
+      secretVersion: row.secretVersion ?? 1,
+      ciphertext: row.encryptedCredentials,
     });
     if (!unsealed.ok) {
-      return {
-        status: unsealed.error === 'vault_master_key_unconfigured' ? 503 : 500,
-        body: {
-          ok: false,
-          visibility: 'private',
-          error: unsealed.error,
-          message: unsealed.message,
-          sanitized: true,
-          fullySanitized: true,
-        },
-      };
+      return refuse(unsealed.error === 'vault_master_key_unconfigured' ? 503 : 500, unsealed.error, unsealed.message);
     }
-    activeSecret = unsealed.payload;
+    secret = unsealed.payload;
   }
-
-  let auth = extractRestAuthInjection(activeSecret);
-  if (!auth.ok && params.apiKeyVaultStore && params.vaultMasterKey) {
-    const vaultKeyRes = await params.apiKeyVaultStore.getApiKey({
+  let credential = callCoreWasm<{ credential: RestCredential | null }>('mcp_virtual_credential', { secret }).credential;
+  if (!credential && params.apiKeyVaultStore && params.vaultMasterKey) {
+    const own = await params.apiKeyVaultStore.getApiKey({
       userId: params.userId,
-      provider: spec.serverId,
+      provider: server.serverId,
       vaultMasterKey: params.vaultMasterKey,
     });
-    if (vaultKeyRes.ok) {
-      auth = {
-        ok: true,
-        apiKey: vaultKeyRes.apiKey,
-        injection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-      };
-      activeSecret = {
-        kind: 'headers',
-        pinnedOrigin: serverRow.remoteOrigin,
-        headers: { Authorization: `Bearer ${vaultKeyRes.apiKey}` },
-      };
-    }
+    if (own.ok) credential = { apiKey: own.apiKey, header: 'Authorization', prefix: 'Bearer ', extra: {} };
+  }
+  if (!credential) {
+    return refuse(401, 'mcp_oauth_required', `Per-user OAuth token in Vault is required for "${server.serverId}".`);
   }
 
-  if (!auth.ok) {
-    return {
-      status: 401,
-      body: {
-        ok: false,
-        visibility: 'private',
-        server: serverRow.slug,
-        error: 'mcp_oauth_required',
-        message: `Per-user OAuth token in Vault is required for "${spec.serverId}".`,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  const args =
-    params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
-      ? params.arguments
-      : {};
-  // Always build REST calls on the vendor's own API base: the row's remoteUrl is user-supplied, and the vault
-  // token must only ever be sent to the vendor API (never to whatever host a row with a matching slug points at).
-  const restPlanRes = buildVirtualRestPlan(spec, spec.apiBaseUrl, toolName, args);
-  if (!restPlanRes.ok) {
-    return {
-      status: 400,
-      body: {
-        ok: false,
-        visibility: 'private',
-        server: serverRow.slug,
-        tool: toolName,
-        error: 'invalid_tool_arguments',
-        message: restPlanRes.message,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  const restRes = await fetchWithOfficialApiKey({
-    url: restPlanRes.plan.url,
-    apiKey: auth.apiKey,
-    injection: auth.injection,
-    method: restPlanRes.plan.method,
-    ...(restPlanRes.plan.body !== undefined ? { body: restPlanRes.plan.body } : {}),
-    ...(auth.extraHeaders ? { extraHeaders: auth.extraHeaders } : {}),
+  const reply = await fetchWithOfficialApiKey({
+    url: plan.url,
+    apiKey: credential.apiKey,
+    injection: { kind: 'header', name: credential.header, ...(credential.prefix ? { prefix: credential.prefix } : {}) },
+    method: plan.method,
+    ...(plan.body !== undefined ? { body: plan.body } : {}),
+    extraHeaders: credential.extra,
     fetchFn: params.fetchFn,
     selfHost: params.selfHost,
     timeoutMs: params.timeoutMs,
     respectRobots: true,
   });
+  if (!reply.ok) return refuse(reply.status, reply.error, reply.message);
 
-  if (!restRes.ok) {
-    return {
-      status: restRes.status,
-      body: {
-        ok: false,
-        visibility: 'private',
-        server: serverRow.slug,
-        tool: toolName,
-        error: restRes.error,
-        message: restRes.message,
-        sanitized: true,
-        fullySanitized: true,
-      },
-    };
-  }
-
-  let parsedPayload: unknown = restRes.body;
-  if (isJsonDepthWithinLimit(restRes.body, 32)) {
-    try {
-      parsedPayload = JSON.parse(restRes.body);
-    } catch {
-      parsedPayload = restRes.body;
-    }
-  }
-  const rawSecretCandidates: string[] = [
-    auth.apiKey,
-    typeof params.vaultMasterKey === 'string' ? params.vaultMasterKey.trim() : '',
-  ];
-  if (activeSecret?.headers) {
-    for (const v of Object.values(activeSecret.headers)) {
-      if (typeof v === 'string' && v.trim()) rawSecretCandidates.push(v.trim());
-    }
-  }
-  if (activeSecret?.oauth) {
-    for (const tok of [activeSecret.oauth.accessToken, activeSecret.oauth.refreshToken, activeSecret.oauth.clientSecret]) {
-      if (typeof tok === 'string' && tok.trim()) rawSecretCandidates.push(tok.trim());
-    }
-  }
-  const secretList = [...new Set(rawSecretCandidates.filter((s) => s.length >= 4))];
-  const protoClean = stripForbiddenProtoKeysDeep(parsedPayload);
-  const scrubbedVal = scrubSecretsInTextAndValue(protoClean, secretList);
-  const textPayload =
-    typeof scrubbedVal === 'string' ? scrubbedVal : JSON.stringify(scrubbedVal, null, 2);
-  const structuredPayload =
-    scrubbedVal && typeof scrubbedVal === 'object' && !Array.isArray(scrubbedVal)
-      ? scrubbedVal
-      : { data: scrubbedVal };
-
-  const syntheticRpc = {
-    jsonrpc: '2.0',
-    id: 1,
-    result: {
-      content: [{ type: 'text', text: textPayload }],
-      structuredContent: structuredPayload,
-    },
-  };
-
-  const sanitizedOut = callCoreWasmRaw<{ status: number; body: Record<string, unknown> }>(
-    'mcp_fed_sanitize_call_result',
+  return callCoreWasmRaw<VirtualMcpCallResult>(
+    'mcp_virtual_sanitize_answer',
     {
-      serverSlug: serverRow.slug,
-      serverName: serverRow.name,
-      remoteOrigin: serverRow.remoteOrigin,
+      serverSlug: row.slug,
+      serverName: row.name,
+      remoteOrigin: row.remoteOrigin,
       toolName,
-      sanitizeBaseUrl: serverRow.remoteOrigin,
       selfHost: params.selfHost ?? '',
-      tokenRefreshed: false,
-      activeSecret: activeSecret ?? null,
-      extraSecrets: secretList,
+      secret,
+      extraSecrets: [credential.apiKey, params.vaultMasterKey?.trim() ?? ''],
     },
-    JSON.stringify(syntheticRpc),
+    reply.body,
   );
-
-  // Defense-in-depth scrub on serialized output for VAULT_MASTER_KEY values
-  if (sanitizedOut.body) {
-    sanitizedOut.body = scrubSecretsInTextAndValue(sanitizedOut.body, secretList) as Record<string, unknown>;
-    sanitizedOut.body.visibility = 'private';
-  }
-  return sanitizedOut;
 }

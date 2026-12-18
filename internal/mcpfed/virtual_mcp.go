@@ -6,41 +6,36 @@ import (
 	"strings"
 )
 
-const (
-	// ClosedAPIRefusalGuidance is the standard remediation message for closed-API MCP refusals.
-	ClosedAPIRefusalGuidance = "Use the official API or user-authorized MCP; Virtual OAuth MCP and cookie-based access are prohibited."
-)
-
-var (
-	closedAPITargetTokenRe = newLazyRegexp(`(?i)(?:^|[^a-z0-9])(linkedin|indeed|glassdoor|zillow)(?:$|[^a-z0-9])`)
-)
-
-// VirtualMCPToolSpec describes a curated tool exposed by a Virtual OAuth MCP facade.
+// VirtualMCPToolSpec is one tool of a virtual MCP server, with the vendor API request it stands for.
 type VirtualMCPToolSpec struct {
-	Name        string        `json:"name"`
-	Title       string        `json:"title,omitempty"`
-	Description string        `json:"description,omitempty"`
-	ReadOnly    bool          `json:"readOnly"`
-	Destructive bool          `json:"destructive,omitempty"`
-	InputSchema OrderedObject `json:"inputSchema"`
+	Name        string
+	Title       string
+	Description string
+	ReadOnly    bool
+	Destructive bool
+	InputSchema OrderedObject
+	Endpoint    restEndpoint
 }
 
-// VirtualMCPFacadeSpec describes a Virtual OAuth MCP facade.
+// VirtualMCPFacadeSpec is a service without an MCP server of its own whose REST API the hub offers as one.
 type VirtualMCPFacadeSpec struct {
-	ServerID          string               `json:"serverId"`
-	DisplayName       string               `json:"displayName"`
-	Kind              string               `json:"kind"`
-	MCPEndpoint       string               `json:"mcpEndpoint,omitempty"`
-	RESTBaseURL       string               `json:"restBaseUrl,omitempty"`
-	Transport         string               `json:"transport,omitempty"`
-	AuthMethod        string               `json:"authMethod"`
-	OAuthAuthorizeURL string               `json:"oauthAuthorizeUrl,omitempty"`
-	OAuthTokenURL     string               `json:"oauthTokenUrl,omitempty"`
-	Domains           []string             `json:"domains"`
-	BridgeAdapter     string               `json:"bridgeAdapter,omitempty"`
-	ReadOnlyTools     []string             `json:"readOnlyTools"`
-	WriteTools        []string             `json:"writeTools"`
-	Tools             []VirtualMCPToolSpec `json:"tools"`
+	ServerID    string
+	DisplayName string
+	Description string
+	Category    string
+	MCPEndpoint string
+	RESTBaseURL string
+	Domains     []string
+	Tools       []VirtualMCPToolSpec
+}
+
+func (f *VirtualMCPFacadeSpec) tool(name string) *VirtualMCPToolSpec {
+	for i := range f.Tools {
+		if f.Tools[i].Name == name {
+			return &f.Tools[i]
+		}
+	}
+	return nil
 }
 
 // VirtualMCPToolPolicyResult captures tool-level allowlist and write-consent evaluation for a Virtual MCP facade.
@@ -52,75 +47,6 @@ type VirtualMCPToolPolicyResult struct {
 	RequiresWriteConsent bool   `json:"requiresWriteConsent"`
 	ErrorCode            string `json:"errorCode,omitempty"`
 	Reason               string `json:"reason,omitempty"`
-}
-
-// ClosedAPIRefusalResult captures explicit closed-API refusals for Virtual OAuth MCPs and federation.
-type ClosedAPIRefusalResult struct {
-	Refused  bool   `json:"refused"`
-	Status   int    `json:"status,omitempty"`
-	Error    string `json:"error,omitempty"`
-	Target   string `json:"target,omitempty"`
-	Guidance string `json:"guidance,omitempty"`
-	Reason   string `json:"reason,omitempty"`
-}
-
-// CheckClosedAPIMCPTarget enforces explicit refusals for closed-API targets
-// (`linkedin`, `indeed`, `glassdoor`, `zillow`).
-func CheckClosedAPIMCPTarget(slug, name, remoteURL string) ClosedAPIRefusalResult {
-	if target := matchClosedAPIHost(remoteURL); target != "" {
-		return newClosedAPIRefusal(target)
-	}
-	for _, candidate := range []string{slug, name} {
-		trimmed := strings.TrimSpace(candidate)
-		if trimmed == "" {
-			continue
-		}
-		if target := matchClosedAPIHost(trimmed); target != "" {
-			return newClosedAPIRefusal(target)
-		}
-		if m := closedAPITargetTokenRe.FindStringSubmatch(strings.ToLower(trimmed)); len(m) == 2 {
-			return newClosedAPIRefusal(strings.ToLower(m[1]))
-		}
-	}
-	return ClosedAPIRefusalResult{Refused: false}
-}
-
-func newClosedAPIRefusal(target string) ClosedAPIRefusalResult {
-	return ClosedAPIRefusalResult{
-		Refused:  true,
-		Status:   403,
-		Error:    "closed_api_refusal",
-		Target:   target,
-		Guidance: ClosedAPIRefusalGuidance,
-		Reason:   fmt.Sprintf("Closed API / anti-scraping target %q: Virtual OAuth MCP and cookie-based access are prohibited.", target),
-	}
-}
-
-func matchClosedAPIHost(raw string) string {
-	host := extractNormalizedHostname(raw)
-	if host == "" {
-		return ""
-	}
-	switch {
-	case host == "linkedin.com" || strings.HasSuffix(host, ".linkedin.com") ||
-		host == "lnkd.in" || strings.HasSuffix(host, ".lnkd.in"):
-		return "linkedin"
-	case host == "indeed.com" || strings.HasSuffix(host, ".indeed.com"):
-		return "indeed"
-	case host == "glassdoor.com" || strings.HasSuffix(host, ".glassdoor.com") ||
-		host == "glassdoor.co.uk" || strings.HasSuffix(host, ".glassdoor.co.uk") ||
-		host == "glassdoor.ca" || strings.HasSuffix(host, ".glassdoor.ca") ||
-		host == "glassdoor.de" || strings.HasSuffix(host, ".glassdoor.de") ||
-		host == "glassdoor.fr" || strings.HasSuffix(host, ".glassdoor.fr") ||
-		host == "glassdoor.in" || strings.HasSuffix(host, ".glassdoor.in") ||
-		host == "glassdoor.com.au" || strings.HasSuffix(host, ".glassdoor.com.au"):
-		return "glassdoor"
-	case host == "zillow.com" || strings.HasSuffix(host, ".zillow.com") ||
-		host == "zillowgroup.com" || strings.HasSuffix(host, ".zillowgroup.com"):
-		return "zillow"
-	default:
-		return ""
-	}
 }
 
 func extractNormalizedHostname(raw string) string {
@@ -182,71 +108,30 @@ func makeNumberProp(desc string) OrderedObject {
 	}
 }
 
-func cloneOrderedObject(src OrderedObject) OrderedObject {
-	if src == nil {
-		return OrderedObject{}
-	}
-	out := make(OrderedObject, len(src))
-	for i, entry := range src {
-		out[i] = OrderedEntry{
-			Key:   entry.Key,
-			Value: cloneOrderedValue(entry.Value),
-		}
-	}
-	return out
-}
-
-func cloneOrderedValue(v any) any {
-	switch x := v.(type) {
-	case OrderedObject:
-		return cloneOrderedObject(x)
-	case []any:
-		out := make([]any, len(x))
-		for i, item := range x {
-			out[i] = cloneOrderedValue(item)
-		}
-		return out
-	case []string:
-		return append([]string{}, x...)
-	default:
-		return x
-	}
-}
-
-func cloneVirtualMCPFacadeSpec(spec VirtualMCPFacadeSpec) VirtualMCPFacadeSpec {
-	out := spec
-	out.Domains = append([]string{}, spec.Domains...)
-	out.ReadOnlyTools = append([]string{}, spec.ReadOnlyTools...)
-	out.WriteTools = append([]string{}, spec.WriteTools...)
-	out.Tools = make([]VirtualMCPToolSpec, len(spec.Tools))
-	for i, t := range spec.Tools {
-		out.Tools[i] = t
-		out.Tools[i].InputSchema = cloneOrderedObject(t.InputSchema)
-	}
-	return out
-}
+var (
+	stravaActivityID    = []string{"id", "activityId", "activity_id"}
+	stravaActivityURLRe = newLazyRegexp(`/activities/(\d+)`)
+	stravaSegmentURLRe  = newLazyRegexp(`/segments/(\d+)`)
+	trailforksTrailID   = []string{"trailid", "id", "trailId"}
+	garminUploadWindow  = sameNames("uploadStartTimeInSeconds", "uploadEndTimeInSeconds")
+)
 
 var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 	{
-		ServerID:          "strava",
-		DisplayName:       "Strava Virtual OAuth MCP",
-		Kind:              "virtual_oauth_mcp",
-		MCPEndpoint:       "https://www.strava.com/mcp",
-		RESTBaseURL:       "https://www.strava.com/api/v3",
-		Transport:         "streamable-http",
-		AuthMethod:        "OAuth 2.1 (VAULT_MASTER_KEY)",
-		OAuthAuthorizeURL: "https://www.strava.com/oauth/authorize",
-		OAuthTokenURL:     "https://www.strava.com/oauth/token",
-		Domains:           []string{"strava.com", "www.strava.com"},
-		BridgeAdapter:     "strava-segments",
-		ReadOnlyTools:     []string{"get_athlete", "list_activities", "get_activity", "list_routes", "get_segment", "explore_segments"},
-		WriteTools:        []string{"create_activity", "update_activity"},
+		ServerID:    "strava",
+		DisplayName: "Strava",
+		Description: "Virtual OAuth MCP facade for Strava athlete profiles, activities, routes, and segments.",
+		Category:    "Sports & Fitness",
+		MCPEndpoint: "https://www.strava.com/mcp",
+		RESTBaseURL: "https://www.strava.com/api/v3",
+		Domains:     []string{"strava.com", "www.strava.com"},
 		Tools: []VirtualMCPToolSpec{
 			{
 				Name:        "get_athlete",
 				Title:       "Get Strava Athlete",
 				Description: "Get authenticated Strava athlete profile",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/athlete"},
 				InputSchema: makeObjectSchema(OrderedObject{}),
 			},
 			{
@@ -254,6 +139,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "List Strava Activities",
 				Description: "List authenticated athlete activities",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/athlete/activities", Query: sameNames("per_page", "page", "before", "after")},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "before", Value: makeIntegerProp("Epoch timestamp filter before")},
 					{Key: "after", Value: makeIntegerProp("Epoch timestamp filter after")},
@@ -266,6 +152,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Get Strava Activity",
 				Description: "Get detailed Strava activity by ID or URL",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/activities/{id}", ID: stravaActivityID, IDFromURL: stravaActivityURLRe},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "id", Value: makeStringProp("Strava activity ID")},
 					{Key: "url", Value: makeStringProp("Target resource URL")},
@@ -276,6 +163,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "List Strava Routes",
 				Description: "List authenticated athlete saved routes",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/athlete/routes", Query: sameNames("page", "per_page")},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "page", Value: makeIntegerProp("Page number")},
 					{Key: "per_page", Value: makeIntegerProp("Number of items per page")},
@@ -286,6 +174,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Get Strava Segment",
 				Description: "Get Strava segment details and metadata",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/segments/{id}", ID: []string{"id", "segmentId", "segment_id"}, IDFromURL: stravaSegmentURLRe},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "id", Value: makeStringProp("Strava segment ID")},
 					{Key: "url", Value: makeStringProp("Target resource URL")},
@@ -296,6 +185,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Explore Strava Segments",
 				Description: "Explore Strava segments within geographic bounds",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/segments/explore", Query: []restArg{{"bounds", []string{"bounds"}}, {"activity_type", []string{"activity_type", "activityType"}}}},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "bounds", Value: makeStringProp("Bounding box: south,west,north,east")},
 					{Key: "activity_type", Value: makeStringProp("running or riding")},
@@ -306,6 +196,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Create Strava Activity",
 				Description: "Create a manual Strava activity (requires explicit write consent)",
 				ReadOnly:    false,
+				Endpoint:    restEndpoint{Method: "POST", Path: "/activities"},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "name", Value: makeStringProp("Activity name")},
 					{Key: "sport_type", Value: makeStringProp("Sport type, e.g. Ride or Run")},
@@ -318,6 +209,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Update Strava Activity",
 				Description: "Update Strava activity metadata (requires explicit write consent)",
 				ReadOnly:    false,
+				Endpoint:    restEndpoint{Method: "PUT", Path: "/activities/{id}", ID: stravaActivityID},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "id", Value: makeStringProp("Strava activity ID")},
 					{Key: "name", Value: makeStringProp("Updated activity name")},
@@ -327,26 +219,22 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 		},
 	},
 	{
-		ServerID:        "trailforks",
-		DisplayName:     "Trailforks Virtual OAuth MCP",
-		Kind:            "virtual_oauth_mcp",
-		MCPEndpoint:     "https://www.trailforks.com/mcp",
-		RESTBaseURL:     "https://www.trailforks.com/api/1",
-		Transport:       "streamable-http",
-		AuthMethod:      "OAuth / API key (VAULT_MASTER_KEY)",
-		Domains:         []string{"trailforks.com", "www.trailforks.com"},
-		BridgeAdapter:   "trailforks-mtb-project",
-		ReadOnlyTools:   []string{"get_trail", "search_trails", "get_trail_reports", "list_routes"},
-		WriteTools:      []string{"submit_trail_report"},
+		ServerID:    "trailforks",
+		DisplayName: "Trailforks",
+		Description: "Virtual OAuth MCP facade for Trailforks trail conditions, routes, and ride reports.",
+		Category:    "Outdoor & Trails",
+		MCPEndpoint: "https://www.trailforks.com/mcp",
+		RESTBaseURL: "https://www.trailforks.com/api/1",
+		Domains:     []string{"trailforks.com", "www.trailforks.com"},
 		Tools: []VirtualMCPToolSpec{
 			{
 				Name:        "get_trail",
 				Title:       "Get Trailforks Trail",
 				Description: "Get Trailforks trail status, difficulty, and condition",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/trail", Query: []restArg{{"id", trailforksTrailID}}},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "id", Value: makeStringProp("Trailforks trail ID")},
-					{Key: "url", Value: makeStringProp("Target resource URL")},
 				}),
 			},
 			{
@@ -354,6 +242,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Search Trailforks Trails",
 				Description: "Search Trailforks trails by query or region",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/trails", Query: []restArg{{"query", []string{"query", "q"}}, {"region", []string{"region"}}, {"page", []string{"page"}}}},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "q", Value: makeStringProp("Search query")},
 					{Key: "region", Value: makeStringProp("Region identifier")},
@@ -365,6 +254,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Get Trailforks Reports",
 				Description: "Get recent trail condition reports",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/reports", Query: []restArg{{"id", trailforksTrailID}, {"rows", []string{"rows"}}}},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "trailid", Value: makeStringProp("Trailforks trail ID")},
 					{Key: "rows", Value: makeIntegerProp("Maximum number of reports")},
@@ -375,6 +265,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "List Trailforks Routes",
 				Description: "List curated Trailforks routes by region",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/routes", Query: sameNames("region", "page")},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "region", Value: makeStringProp("Region identifier")},
 					{Key: "page", Value: makeIntegerProp("Page number")},
@@ -385,6 +276,8 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Submit Trailforks Report",
 				Description: "Submit a new trail condition report (requires explicit write consent)",
 				ReadOnly:    false,
+				Destructive: true,
+				Endpoint:    restEndpoint{Method: "POST", Path: "/report"},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "trailid", Value: makeStringProp("Trailforks trail ID")},
 					{Key: "status", Value: makeIntegerProp("Trail status code")},
@@ -395,22 +288,20 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 		},
 	},
 	{
-		ServerID:        "garmin-connect",
-		DisplayName:     "Garmin Connect Virtual OAuth MCP",
-		Kind:            "virtual_oauth_mcp",
-		MCPEndpoint:     "https://apis.garmin.com/mcp",
-		RESTBaseURL:     "https://apis.garmin.com/wellness-api/rest",
-		Transport:       "streamable-http",
-		AuthMethod:      "OAuth (VAULT_MASTER_KEY)",
-		Domains:         []string{"connect.garmin.com", "apis.garmin.com"},
-		ReadOnlyTools:   []string{"list_activities", "get_wellness_summary", "get_route"},
-		WriteTools:      []string{"upload_course"},
+		ServerID:    "garmin-connect",
+		DisplayName: "Garmin Connect",
+		Description: "Virtual OAuth MCP facade for Garmin Connect activities, wellness summaries, and routes.",
+		Category:    "Sports & Fitness",
+		MCPEndpoint: "https://apis.garmin.com/mcp",
+		RESTBaseURL: "https://apis.garmin.com/wellness-api/rest",
+		Domains:     []string{"connect.garmin.com", "apis.garmin.com"},
 		Tools: []VirtualMCPToolSpec{
 			{
 				Name:        "list_activities",
 				Title:       "List Garmin Activities",
 				Description: "List Garmin Connect activities for the authenticated user",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/activities", Query: garminUploadWindow},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "uploadStartTimeInSeconds", Value: makeIntegerProp("Start window UTC epoch seconds")},
 					{Key: "uploadEndTimeInSeconds", Value: makeIntegerProp("End window UTC epoch seconds")},
@@ -421,6 +312,7 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Get Garmin Wellness Summary",
 				Description: "Get daily Garmin Connect wellness summary",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/dailies", Query: garminUploadWindow},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "uploadStartTimeInSeconds", Value: makeIntegerProp("Start window UTC epoch seconds")},
 					{Key: "uploadEndTimeInSeconds", Value: makeIntegerProp("End window UTC epoch seconds")},
@@ -431,9 +323,9 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Get Garmin Route",
 				Description: "Get saved Garmin Connect route metadata",
 				ReadOnly:    true,
+				Endpoint:    restEndpoint{Method: "GET", Path: "/routes/{id}", ID: []string{"id", "routeId", "route_id"}, IDOptional: true},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "id", Value: makeStringProp("Garmin route ID")},
-					{Key: "url", Value: makeStringProp("Target resource URL")},
 				}),
 			},
 			{
@@ -441,6 +333,8 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 				Title:       "Upload Garmin Course",
 				Description: "Upload a course to Garmin Connect (requires explicit write consent)",
 				ReadOnly:    false,
+				Destructive: true,
+				Endpoint:    restEndpoint{Method: "POST", Path: "/courses"},
 				InputSchema: makeObjectSchema(OrderedObject{
 					{Key: "courseName", Value: makeStringProp("Course name")},
 					{Key: "distanceInMeters", Value: makeNumberProp("Distance in meters")},
@@ -451,34 +345,23 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 	},
 }
 
-// ListVirtualMCPFacades returns Virtual OAuth MCP facade specs.
-func ListVirtualMCPFacades() []VirtualMCPFacadeSpec {
-	out := make([]VirtualMCPFacadeSpec, 0, len(publicVirtualMCPFacades))
-	for _, f := range publicVirtualMCPFacades {
-		out = append(out, cloneVirtualMCPFacadeSpec(f))
+// LookupVirtualMCPFacade finds a virtual MCP server by slug, endpoint or domain. The result is shared: do not change it.
+func LookupVirtualMCPFacade(slugOrOrigin string) (*VirtualMCPFacadeSpec, bool) {
+	lower := strings.ToLower(strings.TrimSpace(slugOrOrigin))
+	if lower == "" {
+		return nil, false
 	}
-	return out
-}
-
-// LookupVirtualMCPFacade resolves a Virtual OAuth MCP facade by canonical slug, bridge adapter, endpoint, or domain.
-func LookupVirtualMCPFacade(slugOrOrigin string) (VirtualMCPFacadeSpec, bool) {
-	trimmed := strings.TrimSpace(slugOrOrigin)
-	if trimmed == "" {
-		return VirtualMCPFacadeSpec{}, false
-	}
-	lower := strings.ToLower(trimmed)
 	host := extractNormalizedHostname(lower)
-
-	for _, f := range publicVirtualMCPFacades {
-		if matchesVirtualMCPFacade(f, lower, host) {
-			return cloneVirtualMCPFacadeSpec(f), true
+	for i := range publicVirtualMCPFacades {
+		if f := &publicVirtualMCPFacades[i]; matchesVirtualMCPFacade(f, lower, host) {
+			return f, true
 		}
 	}
-	return VirtualMCPFacadeSpec{}, false
+	return nil, false
 }
 
-func matchesVirtualMCPFacade(f VirtualMCPFacadeSpec, lowerInput, host string) bool {
-	if lowerInput == f.ServerID || (f.BridgeAdapter != "" && lowerInput == f.BridgeAdapter) {
+func matchesVirtualMCPFacade(f *VirtualMCPFacadeSpec, lowerInput, host string) bool {
+	if lowerInput == f.ServerID {
 		return true
 	}
 	normInput := strings.TrimRight(lowerInput, "/")
@@ -502,7 +385,7 @@ func matchesVirtualMCPFacade(f VirtualMCPFacadeSpec, lowerInput, host string) bo
 
 // EvaluateVirtualMCPToolPolicy enforces closed-API refusal, curated read-only default allowlists, and explicit per-call write consent for Virtual OAuth MCP tools.
 func EvaluateVirtualMCPToolPolicy(slugOrOrigin, toolName string, allowedSet map[string]bool, writeConsent bool) VirtualMCPToolPolicyResult {
-	if refusal := CheckClosedAPIMCPTarget(slugOrOrigin, "", slugOrOrigin); refusal.Refused {
+	if refusal := CheckClosedAPIMCPTarget(slugOrOrigin); refusal.Refused {
 		return VirtualMCPToolPolicyResult{
 			Permitted: false,
 			ToolName:  toolName,
@@ -530,13 +413,7 @@ func EvaluateVirtualMCPToolPolicy(slugOrOrigin, toolName string, allowedSet map[
 		}
 	}
 
-	var matchedTool *VirtualMCPToolSpec
-	for i := range facade.Tools {
-		if facade.Tools[i].Name == cleanTool {
-			matchedTool = &facade.Tools[i]
-			break
-		}
-	}
+	matchedTool := facade.tool(cleanTool)
 	if matchedTool == nil {
 		return VirtualMCPToolPolicyResult{
 			Permitted:  false,

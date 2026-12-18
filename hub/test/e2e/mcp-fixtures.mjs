@@ -487,7 +487,7 @@ export function buildVendorMcpServerConfig(vendorRow, overrides = {}) {
 }
 
 /**
- * All 4 Virtual OAuth MCP / internal entries.
+ * The three virtual MCP servers.
  */
 export const VIRTUAL_OAUTH_MCPS = {
   strava: {

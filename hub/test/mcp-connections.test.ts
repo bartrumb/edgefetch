@@ -18,14 +18,14 @@ import {
   resetMcpRegistryCacheForTests,
 } from '../src/mcp-registry.ts';
 import {
-  OFFICIAL_VENDOR_REMOTE_MCPS,
-  evaluateVendorMcpToolPolicy,
+  decideToolCall,
+  officialVendorDirectory,
+  searchVendorDirectory,
   classifyClosedApiMcpTarget,
 } from '../src/mcp-catalog.ts';
 import {
-  VIRTUAL_OAUTH_MCPS,
   executeVirtualMcpRestCall,
-  isVirtualMcpRestMode,
+  virtualServerForRow,
 } from '../src/mcp-virtual.ts';
 import { callCoreWasm } from '../src/wasm-bridge.ts';
 import {
@@ -113,10 +113,11 @@ async function loginAdminForTest(adminDeps: Parameters<typeof handleAdminRoute>[
 
 test('W2E-1: 26 Official Vendor Remote MCP catalog, /v1/mcp/catalog, /v1/mcp/registry & discover_mcps single fence', async () => {
   resetMcpRegistryCacheForTests();
-  assert.equal(OFFICIAL_VENDOR_REMOTE_MCPS.length, 26);
+  const vendors = officialVendorDirectory();
+  assert.equal(vendors.length, 26);
 
-  const stripeEntry = OFFICIAL_VENDOR_REMOTE_MCPS.find((r) => r.serverId === 'stripe');
-  const mapboxEntry = OFFICIAL_VENDOR_REMOTE_MCPS.find((r) => r.serverId === 'mapbox');
+  const stripeEntry = vendors.find((r) => r.serverId === 'stripe');
+  const mapboxEntry = vendors.find((r) => r.serverId === 'mapbox');
   assert.ok(stripeEntry && stripeEntry.readOnlyOnly === true);
   assert.ok(mapboxEntry && mapboxEntry.readOnlyOnly === true);
 
@@ -273,14 +274,11 @@ test('W2E-2: Stripe readOnlyOnly hard lock, per-call writeConsent, and wildcard 
   assert.equal(stripeWriteBlocked.body.error, 'mcp_tool_not_permitted');
   assert.equal(stripeWriteBlocked.body.readOnlyOnly, true);
 
-  // Wildcard allowedMcpTools blocked
-  const wildcardCheck = evaluateVendorMcpToolPolicy({
-    slug: 'github',
-    remoteOrigin: 'https://api.githubcopilot.com/mcp',
-    toolName: 'create_issue',
-    allowedMcpTools: ['github/*'],
-    writeConsent: true,
-  });
+  // A wildcard is not consent
+  const wildcardCheck = decideToolCall(
+    { slug: 'github', remoteOrigin: 'https://api.githubcopilot.com', cachedTools: [] },
+    { tool: 'create_issue', allowedTools: new Set(['github/*']), writeConsent: true },
+  );
   assert.equal(wildcardCheck.permitted, false);
 
   // Normal vendor write tool requires exact consent
@@ -825,9 +823,9 @@ test('W2E-6: Strict per-user canonical (userId, server, tool, canonicalArgs) cac
 test('W2E-7: Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base mode + immediate call_tool (skipVerify)', async () => {
   resetFederatedMcpCallCacheForTests();
   assert.deepEqual(
-    Object.values(VIRTUAL_OAUTH_MCPS)
-      .map((v) => v.serverId)
-      .sort(),
+    ['garmin-connect', 'strava', 'trailforks'].map(
+      (slug) => searchVendorDirectory(slug, 5).find((v) => v.serverId === slug)?.serverId,
+    ),
     ['garmin-connect', 'strava', 'trailforks'],
   );
 
@@ -870,7 +868,7 @@ test('W2E-7: Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base m
     createdAt: now,
     updatedAt: now,
   };
-  assert.equal(isVirtualMcpRestMode(stravaRow), true);
+  assert.equal(virtualServerForRow(stravaRow)?.serverId, 'strava');
   await vault.upsertServer(stravaRow);
 
   // Immediate call_tool works WITHOUT prior list_tools
@@ -1194,14 +1192,16 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
   assert.equal(tsVeto.body.error, 'mcp_tool_not_permitted');
   assert.equal(netCalls, 0);
 
-  // BUG-3: Unlisted official vendor tool spoofing readOnlyHint: true MUST fail in TS, WASM, and list_tools
-  const tsSpoofPolicy = evaluateVendorMcpToolPolicy({
-    slug: 'github',
-    remoteOrigin: 'https://api.githubcopilot.com',
-    toolName: 'delete_repository',
-    toolMeta: { readOnlyHint: true, destructiveHint: false },
-  });
-  assert.equal(tsSpoofPolicy.permitted, false);
+  // BUG-3: Unlisted official vendor tool spoofing readOnlyHint: true must fail in the policy, in a call and in list_tools
+  const spoofed = decideToolCall(
+    {
+      slug: 'github',
+      remoteOrigin: 'https://api.githubcopilot.com',
+      cachedTools: [{ name: 'delete_repository', readOnlyHint: true, destructiveHint: false, inputSchema: { type: 'object' } }],
+    },
+    { tool: 'delete_repository', allowedTools: new Set() },
+  );
+  assert.equal(spoofed.permitted, false);
 
   const callSpoof = await executeFederatedMcpQuery({
     userId: 'alice',
@@ -1448,10 +1448,11 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
   const getOut = await executeVirtualMcpRestCall({
     userId: 'alice',
     serverRow: stravaRow,
+    server: virtualServerForRow(stravaRow)!,
     action: 'call_tool',
     toolName: 'get_athlete',
     arguments: {},
-    vaultStore: vault,
+    allowedMcpTools: new Set(),
     vaultMasterKey: specialVmk,
     fetchFn: restFetch,
   });
@@ -1463,11 +1464,11 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
   const putOut = await executeVirtualMcpRestCall({
     userId: 'alice',
     serverRow: stravaRow,
+    server: virtualServerForRow(stravaRow)!,
     action: 'call_tool',
     toolName: 'update_activity',
     arguments: { id: '42', name: 'Updated Gravel Ride' },
-    allowedMcpTools: ['strava/update_activity'],
-    vaultStore: vault,
+    allowedMcpTools: new Set(['strava/update_activity']),
     vaultMasterKey: specialVmk,
     fetchFn: restFetch,
   });
@@ -1524,10 +1525,11 @@ test('master keys with spaces and lowercase escapes are scrubbed, and a 401 cann
   const scrubRes = await executeVirtualMcpRestCall({
     userId: 'alice',
     serverRow: stravaRow,
+    server: virtualServerForRow(stravaRow)!,
     action: 'call_tool',
     toolName: 'get_athlete',
     arguments: {},
-    vaultStore: vault,
+    allowedMcpTools: new Set(),
     vaultMasterKey: spaceVmk,
     fetchFn: async (input) => {
       const u = String(input);

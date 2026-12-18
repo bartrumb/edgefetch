@@ -9,8 +9,8 @@ func boolPtr(v bool) *bool {
 	return &v
 }
 
-func TestOfficialVendorMCPCatalogCompletenessAndImmutability(t *testing.T) {
-	cat := OfficialVendorMCPCatalog()
+func TestOfficialVendorCatalogIsComplete(t *testing.T) {
+	cat := officialVendorMCPCatalog
 	if len(cat) != 26 {
 		t.Fatalf("expected 26 official vendor rows, got %d", len(cat))
 	}
@@ -22,9 +22,6 @@ func TestOfficialVendorMCPCatalogCompletenessAndImmutability(t *testing.T) {
 		"ops-vendors", "mapbox",
 	}
 	for i, wantID := range expectedIDs {
-		if cat[i].RowNumber != i+1 {
-			t.Fatalf("row %d: expected RowNumber=%d, got %d", i, i+1, cat[i].RowNumber)
-		}
 		if cat[i].ServerID != wantID {
 			t.Fatalf("row %d: expected ServerID=%q, got %q", i+1, wantID, cat[i].ServerID)
 		}
@@ -56,13 +53,6 @@ func TestOfficialVendorMCPCatalogCompletenessAndImmutability(t *testing.T) {
 	mapbox, ok := LookupOfficialVendorMCP("mapbox")
 	if !ok || !mapbox.ReadOnlyOnly || len(mapbox.WriteTools) != 0 {
 		t.Fatalf("mapbox must be ReadOnlyOnly with empty WriteTools, got %+v", mapbox)
-	}
-
-	// Verify defensive copy
-	cat[0].ReadOnlyTools[0] = "mutated"
-	fresh := OfficialVendorMCPCatalog()
-	if fresh[0].ReadOnlyTools[0] == "mutated" {
-		t.Fatal("OfficialVendorMCPCatalog must return a defensive copy")
 	}
 }
 
@@ -112,7 +102,7 @@ func TestEvaluateVendorToolPolicyReadOnlyOnlyAndWriteConsent(t *testing.T) {
 	// Stripe ReadOnlyOnly: allows curated read-only tools
 	for _, okTool := range []CachedMCPToolSchema{
 		{Name: "retrieve_balance", ReadOnlyHint: boolPtr(true), DestructiveHint: boolPtr(false)},
-		{Name: "list_customers", ReadOnlyHint: nil, DestructiveHint: nil},
+		{Name: "list_customers", ReadOnlyHint: boolPtr(true)},
 	} {
 		res := EvaluateVendorToolPolicy("stripe", "https://mcp.stripe.com", okTool, nil, false)
 		if !res.Permitted || res.ReadOnlyOnlyBlocked {
@@ -126,6 +116,7 @@ func TestEvaluateVendorToolPolicyReadOnlyOnlyAndWriteConsent(t *testing.T) {
 		{Name: "create_refund", ReadOnlyHint: boolPtr(true), DestructiveHint: boolPtr(false)},
 		{Name: "retrieve_balance", ReadOnlyHint: boolPtr(false), DestructiveHint: boolPtr(false)},
 		{Name: "retrieve_balance", ReadOnlyHint: boolPtr(true), DestructiveHint: boolPtr(true)},
+		{Name: "retrieve_balance"},
 	}
 	for _, bt := range stripeBlocked {
 		res := EvaluateVendorToolPolicy("stripe", "https://mcp.stripe.com", bt, map[string]bool{"stripe/" + bt.Name: true}, true)

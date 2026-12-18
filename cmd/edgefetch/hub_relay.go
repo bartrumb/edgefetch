@@ -18,6 +18,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
 // newLocalHubRelay answers requests relayed by the hub with a full Go hub running in-process on this node, using the node's
@@ -71,6 +72,10 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 		caller.KeepSalaries, caller.KeepCatalog = pages.keepSalaries, pages.keepCatalog
 		if req.Company != nil {
 			caller.MapsPlaces, caller.SECContact = req.Company.Places, req.Company.SECContact
+		}
+		if len(req.RobotsBypassHosts) > 0 {
+			caller.RobotsBypassHosts = mcpfed.SanitizeDispatchedRobotsBypassHosts(req.RobotsBypassHosts, false)
+			ctx = crawl.WithJobRobotsBypassHosts(ctx, caller.RobotsBypassHosts)
 		}
 		ctx = hub.WithRelayCaller(ctx, caller)
 		hr, err := http.NewRequestWithContext(ctx, req.Method, target, bytes.NewReader(body))

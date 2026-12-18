@@ -64,7 +64,7 @@ export function createHubContext(params: RequestParams): HubContext {
     ctx,
     hub,
     dispatchAcrossShards: shards.dispatchAcrossShards,
-    askNode: createAskNode(env, (u) => shards.rotatedShardNames(extractPrimaryHost(u) ?? undefined).map((n) => shards.hubShard(n))),
+    askNode: createAskNode(env, (u) => shards.rotatedShardNames(extractPrimaryHost(u) ?? undefined).map((n) => shards.hubShard(n)), resolveEffectiveBypassAllowlist),
     trackedCtx: telemetry.trackedCtx,
     flushTracerWithTelemetry: telemetry.flushTracerWithTelemetry,
     resolveEffectiveBypassAllowlist,

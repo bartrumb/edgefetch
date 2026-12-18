@@ -16,7 +16,7 @@ import {
 } from './overflow';
 import { getActiveRequestTracer, sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer, type TraceContext } from './otel';
 import { appendAdapterPackTrace, getActiveAdapterPackSeq, type PackEnvFlags } from './pack-verify';
-import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
+import { extractRobotsBypassHostsFromTrace, getEffectiveRobotsBypassHosts } from './robots-bypass';
 import { getRegistrableDomain, hasPrivateSharedHostingSuffix, isPublicOrPrivateSuffix } from './psl';
 import {
   asciiLower,
@@ -3074,6 +3074,8 @@ export function buildCrawlWorkflowFetchExecutor(params: {
   agentHub?: CrawlHubNamespace;
   hubShards?: string;
   nodeProcessing?: string;
+  /** The sites whose robots.txt the owner lets a crawl ignore. */
+  robotsBypassHosts?: () => Promise<string[]>;
 }): HubFetchExecutor {
   const agentHub = params.agentHub;
   if (!agentHub) {
@@ -3089,7 +3091,7 @@ export function buildCrawlWorkflowFetchExecutor(params: {
     .filter((x) => /^[a-z0-9_-]{1,32}$/i.test(x));
   if (shardNames.length === 0) shardNames.push('global');
   const shard = (name: string) => agentHub.get(agentHub.idFromName(name));
-  const askNode = createAskNode({ NODE_PROCESSING: params.nodeProcessing }, () => shardNames.map(shard));
+  const askNode = createAskNode({ NODE_PROCESSING: params.nodeProcessing }, () => shardNames.map(shard), params.robotsBypassHosts ?? (async () => []));
   const fetchOnNodes: HubFetchExecutor = async (target, body, site) => {
     const res = await routeFetchToNodes({
       ...(site ? { site } : {}),
@@ -3142,6 +3144,11 @@ export class CrawlWorkflow extends WorkflowEntrypoint<OptionalStorageBindings, C
             agentHub: (this.env as { AGENT_HUB?: CrawlHubNamespace }).AGENT_HUB,
             hubShards: (this.env as { HUB_SHARDS?: string }).HUB_SHARDS,
             nodeProcessing: (this.env as { NODE_PROCESSING?: string }).NODE_PROCESSING,
+            robotsBypassHosts: () =>
+              getEffectiveRobotsBypassHosts({
+                ...(this.env.META ? { metaDb: this.env.META } : {}),
+                envRaw: (this.env as { ROBOTS_BYPASS_HOSTS?: string }).ROBOTS_BYPASS_HOSTS,
+              }),
           }),
         });
         return out.status;

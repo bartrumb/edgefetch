@@ -57,7 +57,6 @@ function optionNotInGo(payload: Record<string, unknown>): string | null {
 
 /** Why a request must stay on the hub, or null when a node can answer it on its own. */
 export function requestNeedsHub(payload: Record<string, unknown>): string | null {
-  if (payload.respectRobots === false || payload.robots === false) return 'robots_bypass_policy';
   for (const f of HUB_ONLY_FIELDS) {
     if (payload[f] !== undefined && payload[f] !== false) return `hub_only_field:${f}`;
   }
@@ -146,7 +145,12 @@ export function processingHeader(out: { processing?: 'node' }): Record<string, s
  * Builds the function that hands calls to nodes. It tries each hub shard in turn, since nodes connect to one shard
  * each, and answers null when the switch is off, the call needs the hub or no node is free.
  */
-export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url: unknown) => NodeRelayStub[]): AskNode {
+export function createAskNode(
+  env: { NODE_PROCESSING?: string },
+  shardsFor: (url: unknown) => NodeRelayStub[],
+  /** The sites whose robots.txt the owner lets a request ignore. */
+  robotsBypassHosts: () => Promise<string[]>,
+): AskNode {
   return async (call) => {
     const payload = call.payload as Record<string, unknown>;
     const isInteract = call.path === '/v1/interact';
@@ -178,10 +182,11 @@ export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url
     if (!callEnv.ARTIFACTS) envelope.keepNothing = true;
     if (part) envelope.wantPage = true;
     if (call.search) envelope.search = call.search;
+    if (forNode.respectRobots === false || forNode.robots === false) envelope.robotsBypassHosts = await robotsBypassHosts();
     if (call.company) envelope.company = await call.company();
     for (const shard of shardsFor(payload.url)) {
       const result = await shard
-        .relayToNode(envelope, { needsBrowser: isInteract || asksForBrowser(payload), ...(onlySite ? { site: onlySite } : {}) })
+        .relayToNode(envelope, { needsBrowser: isInteract || asksForBrowser(payload), ...(call.search && isPrivate ? { privateSearches: true } : {}), ...(onlySite ? { site: onlySite } : {}) })
         .catch(() => null);
       if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
       const res = relayReplyToResponse(result.reply);

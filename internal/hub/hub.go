@@ -1365,7 +1365,7 @@ func (s *Server) DispatchOrFallback(
 		}
 		if err == nil && status >= 200 && status < 400 {
 			reply.PackSeq = effectivePackSeq
-			s.ensureBypassTraceOnReply(call, &reply)
+			s.ensureBypassTraceOnReply(ctx, call, &reply)
 			if effectivePackSeq > 0 {
 				for i := range reply.Results {
 					reply.Results[i].Trace = crawl.AppendAdapterPackTraceStep(reply.Results[i].Trace, effectivePackSeq)
@@ -1762,7 +1762,7 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot
 		"call":     call,
 	}
 	if !call.Options.RobotsEnabled() {
-		if jobBypass := s.authorizedJobBypassHosts(call.Requests); len(jobBypass) > 0 {
+		if jobBypass := s.authorizedJobBypassHosts(ctx, call.Requests); len(jobBypass) > 0 {
 			env["robotsBypassHosts"] = jobBypass
 		}
 	}

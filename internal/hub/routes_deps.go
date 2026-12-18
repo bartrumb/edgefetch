@@ -360,7 +360,12 @@ func (h *RouteHandler) getenv(key string) string {
 	return ""
 }
 
-func (h *RouteHandler) effectiveRobotsBypassHosts() []string {
+// effectiveRobotsBypassHosts are the sites whose robots.txt a request may ask to ignore: those this hub's owner listed or,
+// for a relayed request, those the other hub's owner did.
+func (h *RouteHandler) effectiveRobotsBypassHosts(ctx context.Context) []string {
+	if c, relayed := relayCallerOf(ctx); relayed {
+		return c.RobotsBypassHosts
+	}
 	if h.deps.GetRobotsBypassHosts != nil {
 		return h.deps.GetRobotsBypassHosts()
 	}

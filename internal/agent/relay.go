@@ -54,6 +54,9 @@ type RelayRequest struct {
 	Search string `json:"search,omitempty"`
 	// Company is what the hub adds to a company request.
 	Company *RelayCompany `json:"company,omitempty"`
+	// RobotsBypassHosts are the sites whose robots.txt the hub's owner lets this request ignore. Set only when the request
+	// asks to ignore it.
+	RobotsBypassHosts []string `json:"robotsBypassHosts,omitempty"`
 	// SearchHub runs one of those searches. It is set on this node, and only when Search is.
 	SearchHub func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) `json:"-"`
 }

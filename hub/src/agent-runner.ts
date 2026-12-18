@@ -1079,12 +1079,14 @@ export async function startOrExecuteAgentCall(params: {
           record.pagesRead++;
           return withToolSpan(async (toolSpan) => {
             const jTracer = getLoopTracer();
+            const isPrivateRun = zeroDataRetention || record.visibility === 'private';
             const jOut = await executeJobsCall({
-              payload: args as JobsToolPayload,
+              payload: { ...(args as JobsToolPayload), ...(isPrivateRun ? { visibility: 'private' as const } : {}) },
               env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
               ...(jTracer ? { tracer: jTracer } : {}),
-              // A node would not know that this run keeps nothing, or keeps it private.
-              ...(zeroDataRetention || record.visibility === 'private' ? {} : { askNode: executeHubFetch.askNode, userId, selfHost }),
+              askNode: async (call) => (await executeHubFetch.askNode?.(zeroDataRetention ? { ...call, env: {} } : call)) ?? null,
+              userId,
+              selfHost,
               executeSearch: async (sArgs) => {
                 const sRes = await executeSearchCall({
                   payload: {

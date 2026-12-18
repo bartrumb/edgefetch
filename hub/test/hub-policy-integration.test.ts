@@ -877,7 +877,7 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
     Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
-    const relayed: Array<{ path: string; userId?: string; keepNothing?: boolean }> = [];
+    const relayed: Array<{ path: string; userId?: string; keepNothing?: boolean; robotsBypassHosts?: string[] }> = [];
     let busy = false;
     h.coordinator.connectMockAgent({
       siteId: 'site-node',
@@ -885,7 +885,7 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
       onServerMessage: (raw) => {
         const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: (typeof relayed)[number] };
         if (m.type !== 'relay') return;
-        relayed.push({ path: m.relay.path, userId: m.relay.userId, keepNothing: m.relay.keepNothing });
+        relayed.push({ path: m.relay.path, userId: m.relay.userId, keepNothing: m.relay.keepNothing, ...(m.relay.robotsBypassHosts ? { robotsBypassHosts: m.relay.robotsBypassHosts } : {}) });
         const answer = busy
           ? { ok: false, error: 'relay_node_busy' }
           : { ok: true, url: 'https://example.com/', markdown: '# answered by the node', results: [], links: [] };
@@ -920,6 +920,13 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
     const own = await post('/v1/scrape', { url: 'https://hub.example.com/admin' });
     assert.equal(own.status, 400, 'the hub refuses its own address');
     assert.deepEqual(relayed, [], 'and no node is asked to read it');
+
+    // Only a request that asks to ignore robots.txt carries the sites whose owner allows that. The node enforces it.
+    h.env.ROBOTS_BYPASS_HOSTS = 'listed-shop.com';
+    await post('/v1/scrape', { url, respectRobots: false });
+    await post('/v1/scrape', { url });
+    assert.deepEqual(relayed.map((r) => r.robotsBypassHosts), [['listed-shop.com'], undefined]);
+    relayed.length = 0;
 
     busy = true;
     const out = await post('/v1/scrape', { url });

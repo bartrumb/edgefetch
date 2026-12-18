@@ -35,7 +35,7 @@ async function withHub(run: (h: {
       return { siteId: 'site-a', reply: { status: 200, bodyB64: btoa(JSON.stringify(body)), ...(envelope.wantPage && page ? { page } : {}) } };
     },
   };
-  const askNode = createAskNode({ NODE_PROCESSING: 'on' }, () => [node]);
+  const askNode = createAskNode({ NODE_PROCESSING: 'on' }, () => [node], async () => []);
   try {
     await run({
       env,
@@ -96,7 +96,7 @@ test('node page: a request that names a node goes to that node only', async () =
       return null;
     },
   };
-  const ask = createAskNode({ NODE_PROCESSING: 'on' }, () => [node]);
+  const ask = createAskNode({ NODE_PROCESSING: 'on' }, () => [node], async () => []);
   assert.equal(await ask({ path: '/v1/map', payload: { url: URL_, site: ' Home ' }, userId: 'owner', selfHost: undefined, env: {} }), null);
   assert.deepEqual(seen, [{ needsBrowser: false, site: 'home' }, { url: URL_ }]);
 });

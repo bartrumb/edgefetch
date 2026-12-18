@@ -234,7 +234,7 @@ func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, 
 	if private {
 		r.req.Visibility = "private"
 	}
-	ans := h.scrapeRequestRefusal(r)
+	ans := h.scrapeRequestRefusal(ctx, r)
 	if ans == nil {
 		ans = h.scrapeAllowed(ctx, r, span)
 	}
@@ -252,7 +252,7 @@ func (req ScrapeRequest) respectsRobots() bool {
 }
 
 // scrapeRequestRefusal checks a request before anything is fetched, and returns the refusal of a bad one.
-func (h *RouteHandler) scrapeRequestRefusal(r scrapeRun) *scrapeAnswer {
+func (h *RouteHandler) scrapeRequestRefusal(ctx context.Context, r scrapeRun) *scrapeAnswer {
 	refuse := func(reason, code, msg string) *scrapeAnswer {
 		return &scrapeAnswer{body: map[string]any{"ok": false, "error": code, "message": msg, "via": "hub"}, via: "hub", status: http.StatusBadRequest, problem: reason}
 	}
@@ -269,7 +269,7 @@ func (h *RouteHandler) scrapeRequestRefusal(r scrapeRun) *scrapeAnswer {
 	if reason, msg := validateTargetURL(r.u, h.allowURL); reason != "" {
 		return refuse(reason, "invalid_url", msg)
 	}
-	if r.respectRobots || IsRobotBypassedHost(r.u, h.effectiveRobotsBypassHosts()) {
+	if r.respectRobots || IsRobotBypassedHost(r.u, h.effectiveRobotsBypassHosts(ctx)) {
 		return nil
 	}
 	host := hostOfURL(r.u)

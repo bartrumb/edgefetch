@@ -116,7 +116,7 @@ func (h *RouteHandler) crawlForMCP(ctx context.Context, args map[string]any, hdr
 }
 
 func (h *RouteHandler) startCrawl(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string, wait bool) (*liveJob, map[string]any, int) {
-	opts, problem := h.readCrawlOptions(payload)
+	opts, problem := h.readCrawlOptions(ctx, payload)
 	if problem != nil {
 		return nil, problem, http.StatusBadRequest
 	}
@@ -131,7 +131,7 @@ func (h *RouteHandler) startCrawl(ctx context.Context, payload map[string]any, h
 	})
 }
 
-func (h *RouteHandler) readCrawlOptions(payload map[string]any) (crawlOptions, map[string]any) {
+func (h *RouteHandler) readCrawlOptions(ctx context.Context, payload map[string]any) (crawlOptions, map[string]any) {
 	var o crawlOptions
 	if payloadHasCallerCookies(payload) {
 		return o, sessionCookiesRefused()
@@ -143,7 +143,7 @@ func (h *RouteHandler) readCrawlOptions(payload map[string]any) (crawlOptions, m
 	o.root = root
 	o.respectRobots = !(payload["respectRobots"] == false || payload["robots"] == false)
 	if !o.respectRobots {
-		if refusal := h.refuseRobotsBypass([]string{root.String()}); refusal != nil {
+		if refusal := h.refuseRobotsBypass(ctx, []string{root.String()}); refusal != nil {
 			return o, refusal
 		}
 	}
@@ -224,7 +224,7 @@ func (h *RouteHandler) crawlSite(ctx context.Context, job *liveJob, o crawlOptio
 			add(u, 0)
 		}
 	}
-	bypassHosts := h.effectiveRobotsBypassHosts()
+	bypassHosts := h.effectiveRobotsBypassHosts(ctx)
 	read := 0
 	for len(queue) > 0 && read < o.limit && ctx.Err() == nil {
 		step := queue[0]

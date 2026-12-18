@@ -1275,12 +1275,13 @@ export async function executeExtractCall(params: {
   mcpVaultStore?: McpVaultStore;
 }): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string; processing?: 'node' }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
-  const hasBudget = params.budgetMs !== undefined || params.maxFetchPerHost !== undefined; // a node cannot keep to it
-  const onNode = hasBudget
-    ? null
-    : await params.executeHubFetch.askNode?.({
-        path: '/v1/extract', payload: params.payload, userId: params.userId, selfHost: params.selfHost, env: params.env,
-      });
+  const limits = {
+    ...(params.budgetMs !== undefined ? { budgetMs: params.budgetMs } : {}),
+    ...(params.maxFetchPerHost !== undefined ? { maxPerHost: params.maxFetchPerHost } : {}),
+  };
+  const onNode = await params.executeHubFetch.askNode?.({
+    path: '/v1/extract', payload: { ...params.payload, ...limits }, userId: params.userId, selfHost: params.selfHost, env: params.env,
+  });
   if (onNode) return onNode;
   const runExtract = async (): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> => {
   const {

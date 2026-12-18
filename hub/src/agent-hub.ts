@@ -748,7 +748,7 @@ export class AgentHubEngine {
   private activeTrackerListFrames: string[] = [];
   private readonly pendingRelays = new Map<
     string,
-    { nonce: string; siteId: string; userId: string; searchesLeft: number; resolve: (r: RelayReplyBody) => void }
+    { nonce: string; siteId: string; userId: string; searchesLeft: number; privateSearches: boolean; resolve: (r: RelayReplyBody) => void }
   >();
   private lastIssuedJobStamp = 0;
 
@@ -1428,7 +1428,7 @@ export class AgentHubEngine {
 
     for (let attempt = 0; attempt < order.length; attempt++) {
       const { ws, att } = bySite.get(order[attempt]!)!;
-      const reply = await this.sendRelay(ws, att.siteId, envelope, opts.timeoutMs ?? NODE_RELAY_TIMEOUT_MS);
+      const reply = await this.sendRelay(ws, att.siteId, envelope, opts);
       const errCode = relayReplyError(reply);
       if (reply.status === 503 && errCode === 'relay_node_busy' && attempt + 1 < order.length) continue;
       if (errCode === 'relay_node_unreachable' || errCode === 'relay_timeout') {
@@ -1442,19 +1442,20 @@ export class AgentHubEngine {
     return null;
   }
 
-  private sendRelay(ws: HubSocketLike, siteId: string, envelope: RelayRequestBody, timeoutMs: number): Promise<RelayReplyBody> {
+  private sendRelay(ws: HubSocketLike, siteId: string, envelope: RelayRequestBody, opts: RelayOptions & { timeoutMs?: number }): Promise<RelayReplyBody> {
     const jobId = `rly_${this.uuid().replace(/-/g, '')}`;
     const nonce = this.uuid().replace(/-/g, '');
     return new Promise<RelayReplyBody>((resolve) => {
       const timer = setTimeout(() => {
         this.pendingRelays.delete(jobId);
         resolve(relayErrorReply(504, 'relay_timeout'));
-      }, timeoutMs);
+      }, opts.timeoutMs ?? NODE_RELAY_TIMEOUT_MS);
       this.pendingRelays.set(jobId, {
         nonce,
         siteId,
         userId: envelope.userId ?? 'owner',
         searchesLeft: envelope.search ? MAX_RELAY_SEARCHES : 0,
+        privateSearches: opts.privateSearches === true,
         resolve: (r) => {
           clearTimeout(timer);
           this.pendingRelays.delete(jobId);
@@ -1479,11 +1480,11 @@ export class AgentHubEngine {
    * Lets a node run one web search for the request it is answering, and returns whose request that is. Null when the
    * node is not answering it, or has used up the request's searches.
    */
-  takeRelaySearch(jobId: string, nonce: string, siteId: string): string | null {
+  takeRelaySearch(jobId: string, nonce: string, siteId: string): { userId: string; isPrivate: boolean } | null {
     const p = this.hasPendingRelay(jobId, nonce, siteId) ? this.pendingRelays.get(jobId)! : null;
     if (!p || p.searchesLeft <= 0) return null;
     p.searchesLeft--;
-    return p.userId;
+    return { userId: p.userId, isPrivate: p.privateSearches };
   }
 
   /** Delivers a node's relay reply; only the node the job was sent to, with the job's nonce, can complete it. */

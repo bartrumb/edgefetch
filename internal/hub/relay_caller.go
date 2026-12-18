@@ -33,6 +33,9 @@ type RelayCaller struct {
 	// KeepCatalog receives the products of a shop, one JSON object on each line, and their hashes. That hub keeps them and
 	// compares them with the caller's earlier runs.
 	KeepCatalog func(products string, hashes catalog.SnapshotHashBundle)
+	// RobotsBypassHosts are the sites whose robots.txt that hub's owner lets this request ignore. This hub's own list does
+	// not apply to it.
+	RobotsBypassHosts []string
 }
 
 type relayCallerKey struct{}

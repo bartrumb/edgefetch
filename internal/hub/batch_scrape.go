@@ -57,7 +57,7 @@ func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[strin
 	}
 	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
 	if !respectRobots {
-		if refusal := h.refuseRobotsBypass(urls); refusal != nil {
+		if refusal := h.refuseRobotsBypass(ctx, urls); refusal != nil {
 			return refusal, http.StatusBadRequest
 		}
 	}
@@ -171,8 +171,8 @@ func batchItemRequest(payload map[string]any) (ScrapeRequest, error) {
 }
 
 // refuseRobotsBypass returns the 400 body when robots.txt may not be ignored for one of the URLs.
-func (h *RouteHandler) refuseRobotsBypass(urls []string) map[string]any {
-	allowlist := h.effectiveRobotsBypassHosts()
+func (h *RouteHandler) refuseRobotsBypass(ctx context.Context, urls []string) map[string]any {
+	allowlist := h.effectiveRobotsBypassHosts(ctx)
 	for i, u := range urls {
 		if IsRobotBypassedHost(u, allowlist) {
 			continue

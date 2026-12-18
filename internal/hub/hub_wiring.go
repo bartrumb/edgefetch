@@ -537,6 +537,14 @@ func (s *Server) effectiveRobotsBypassHosts() []string {
 	return append([]string(nil), s.effectiveBypass...)
 }
 
+// robotsBypassHostsFor is the list that applies to a request: for a relayed one, that of the hub it came from.
+func (s *Server) robotsBypassHostsFor(ctx context.Context) []string {
+	if c, relayed := relayCallerOf(ctx); relayed {
+		return c.RobotsBypassHosts
+	}
+	return s.effectiveRobotsBypassHosts()
+}
+
 func (s *Server) currentRobotsBypassView() mcpfed.RobotsBypassView {
 	s.mu.Lock()
 	startup := append([]string(nil), s.startupBypassHosts...)
@@ -602,8 +610,8 @@ func (s *Server) updateAdminRobotsBypassHosts(rawHosts []string, actor string) (
 	return view, nil, nil
 }
 
-func (s *Server) authorizedJobBypassHosts(reqs []crawl.Request) []string {
-	eff := s.effectiveRobotsBypassHosts()
+func (s *Server) authorizedJobBypassHosts(ctx context.Context, reqs []crawl.Request) []string {
+	eff := s.robotsBypassHostsFor(ctx)
 	if len(eff) == 0 {
 		return nil
 	}
@@ -625,12 +633,12 @@ func (s *Server) authorizedJobBypassHosts(reqs []crawl.Request) []string {
 	return out
 }
 
-func (s *Server) ensureBypassTraceOnReply(call crawl.FetchCall, rep *crawl.FetchReply) {
+func (s *Server) ensureBypassTraceOnReply(ctx context.Context, call crawl.FetchCall, rep *crawl.FetchReply) {
 	if rep == nil {
 		return
 	}
 	if !call.Options.RobotsEnabled() {
-		effBypass := s.effectiveRobotsBypassHosts()
+		effBypass := s.robotsBypassHostsFor(ctx)
 		for i := range rep.Results {
 			if len(rep.Results[i].Trace) > 0 || rep.Results[i].Outcome == classify.OutcomeNotTried {
 				continue

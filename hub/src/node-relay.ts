@@ -32,6 +32,8 @@ export interface RelayRequestBody {
    * without Maps access, '' when nothing was found. `secContact` is the operator's contact for SEC EDGAR.
    */
   company?: { places?: string; secContact?: string };
+  /** The sites whose robots.txt the owner lets this request ignore. Set only when the request asks to ignore it. */
+  robotsBypassHosts?: string[];
 }
 
 /** Which nodes may answer a relayed request. */
@@ -39,6 +41,8 @@ export interface RelayOptions {
   needsBrowser?: boolean;
   /** Only this node. */
   site?: string;
+  /** The web searches this request needs are private to its caller. */
+  privateSearches?: boolean;
 }
 
 export interface RelayReplyBody {

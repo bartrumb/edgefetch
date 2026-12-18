@@ -158,12 +158,12 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
       await request.body?.cancel().catch(() => undefined);
       return Response.json({ error: 'bad_job_headers' }, { status: 400 });
     }
-    let userId: string | null = null;
+    let asker: { userId: string; isPrivate: boolean } | null = null;
     for (const sName of shardNames) {
-      userId = await hubShard(sName).takeRelaySearch(jobId, jobNonce, auth.siteId);
-      if (userId !== null) break;
+      asker = await hubShard(sName).takeRelaySearch(jobId, jobNonce, auth.siteId);
+      if (asker) break;
     }
-    if (userId === null) {
+    if (!asker) {
       await request.body?.cancel().catch(() => undefined);
       return Response.json({ error: 'unknown_job' }, { status: 404 });
     }
@@ -177,11 +177,11 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
     if (typeof asked.query !== 'string' || !asked.query.trim()) return Response.json({ error: 'bad_search' }, { status: 400 });
     const { query, maxResults, mode } = asked;
     const out = await executeSearchCall({
-      payload: { query, maxResults, ...(mode === 'serper' ? { mode } : {}) },
+      payload: { query, maxResults, ...(mode === 'serper' ? { mode } : {}), ...(asker.isPrivate ? { visibility: 'private' } : {}) },
       env,
       executeHubFetch,
       source: `node-search:${auth.siteId}`,
-      userId,
+      userId: asker.userId,
       allowLiveFetch: false,
     });
     const body = out.body as { ok?: unknown; results?: unknown; providerErrors?: unknown };

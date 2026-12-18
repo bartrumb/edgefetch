@@ -196,3 +196,45 @@ func (relayBoardTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 }
+
+// closedTransport is a site whose robots.txt lets nobody in.
+type closedTransport struct{}
+
+func (closedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path != "/robots.txt" {
+		return relayPageTransport{}.RoundTrip(r)
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/plain"}},
+		Body: io.NopCloser(strings.NewReader("User-agent: *\nDisallow: /\n")), Request: r,
+	}, nil
+}
+
+func TestLocalHubRelayIgnoresRobotsOnlyWhereTheHubsOwnerSaysSo(t *testing.T) {
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(closedTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	crawler.SetRobotsBypassHosts([]string{"node-owner.com"}) // this node's own list, which is not the hub's
+	relay := newLocalHubRelay(crawler, allow, log)
+	for _, tc := range []struct {
+		name, host, robots string
+		hosts              []string
+		ok                 bool
+	}{
+		{"listed, and asked for", "listed-shop.com", `,"respectRobots":false`, []string{"listed-shop.com"}, true},
+		{"listed, not asked for", "listed-shop.com", ``, []string{"listed-shop.com"}, false},
+		{"not listed", "other-shop.com", `,"respectRobots":false`, []string{"listed-shop.com"}, false},
+		{"nothing listed", "other-shop.com", `,"respectRobots":false`, nil, false},
+		{"listed on the node only", "node-owner.com", `,"respectRobots":false`, nil, false},
+	} {
+		res := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", RobotsBypassHosts: tc.hosts, Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://` + tc.host + `/guide","renderMode":"off"` + tc.robots + `}`)),
+		})
+		raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+		if read := strings.Contains(string(raw), "Useful text about the product."); read != tc.ok {
+			t.Errorf("%s: read %v: %.300s", tc.name, read, raw)
+		}
+	}
+}

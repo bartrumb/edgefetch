@@ -80,7 +80,7 @@ func primaryURLFromMCPArgs(args map[string]any) string {
 	return ""
 }
 
-func (h *RouteHandler) checkMCPRobotsBypassAllowed(args map[string]any, targetURLs []string) bool {
+func (h *RouteHandler) checkMCPRobotsBypassAllowed(ctx context.Context, args map[string]any, targetURLs []string) bool {
 	rr, hasRR := args["respectRobots"].(bool)
 	rb, hasRB := args["robots"].(bool)
 	wantsDisable := (hasRR && !rr) || (hasRB && !rb)
@@ -90,7 +90,7 @@ func (h *RouteHandler) checkMCPRobotsBypassAllowed(args map[string]any, targetUR
 	if len(targetURLs) == 0 {
 		return false
 	}
-	bypassHosts := h.effectiveRobotsBypassHosts()
+	bypassHosts := h.effectiveRobotsBypassHosts(ctx)
 	for _, u := range targetURLs {
 		if !IsRobotBypassedHost(u, bypassHosts) {
 			return false
@@ -208,7 +208,7 @@ func (h *RouteHandler) executeMCPToolCall(
 
 	case "fetch_url":
 		u := strings.TrimSpace(strField(args["url"]))
-		if !h.checkMCPRobotsBypassAllowed(args, nonEmptySingleton(u)) {
+		if !h.checkMCPRobotsBypassAllowed(ctx, args, nonEmptySingleton(u)) {
 			isErr = true
 			errReason = "robots_bypass_forbidden"
 			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
@@ -249,7 +249,7 @@ func (h *RouteHandler) executeMCPToolCall(
 
 	case "fetch_batch":
 		urls := stringSliceField(args["urls"])
-		if !h.checkMCPRobotsBypassAllowed(args, urls) {
+		if !h.checkMCPRobotsBypassAllowed(ctx, args, urls) {
 			isErr = true
 			errReason = "robots_bypass_forbidden"
 			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
@@ -298,7 +298,7 @@ func (h *RouteHandler) executeMCPToolCall(
 
 	case "scrape":
 		u := strings.TrimSpace(strField(args["url"]))
-		if !h.checkMCPRobotsBypassAllowed(args, nonEmptySingleton(u)) {
+		if !h.checkMCPRobotsBypassAllowed(ctx, args, nonEmptySingleton(u)) {
 			isErr = true
 			errReason = "robots_bypass_forbidden"
 			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
@@ -330,7 +330,7 @@ func (h *RouteHandler) executeMCPToolCall(
 		if len(extURLs) == 0 {
 			extURLs = nonEmptySingleton(strField(args["url"]))
 		}
-		if !h.checkMCPRobotsBypassAllowed(args, extURLs) {
+		if !h.checkMCPRobotsBypassAllowed(ctx, args, extURLs) {
 			isErr = true
 			errReason = "robots_bypass_forbidden"
 			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
@@ -350,7 +350,7 @@ func (h *RouteHandler) executeMCPToolCall(
 
 	case "map":
 		u := strings.TrimSpace(strField(args["url"]))
-		if !h.checkMCPRobotsBypassAllowed(args, nonEmptySingleton(u)) {
+		if !h.checkMCPRobotsBypassAllowed(ctx, args, nonEmptySingleton(u)) {
 			isErr = true
 			errReason = "robots_bypass_forbidden"
 			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
@@ -368,7 +368,7 @@ func (h *RouteHandler) executeMCPToolCall(
 
 	case "crawl":
 		u := strings.TrimSpace(strField(args["url"]))
-		if !h.checkMCPRobotsBypassAllowed(args, nonEmptySingleton(u)) {
+		if !h.checkMCPRobotsBypassAllowed(ctx, args, nonEmptySingleton(u)) {
 			isErr = true
 			errReason = "robots_bypass_forbidden"
 			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)

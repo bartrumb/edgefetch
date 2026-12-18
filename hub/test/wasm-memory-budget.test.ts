@@ -826,7 +826,7 @@ test('Catalog: an omitted (over inline/WASM budget) page body stops visibly inst
   }
 });
 
-test('Step 2b: prompt-injection detection sizes WASM calls in UTF-8 bytes (CJK pages under budget never throw)', () => {
+test('injection checks count bytes, so pages in Chinese or Japanese do not fail', () => {
   // ~2.9 MB of CJK HTML + ~1.8 MB of CJK markdown: each is under 1M/2M chars but the pair is ~4.7 MB in UTF-8.
   const cjkHtml = `<p>${'日本語のテキスト'.repeat(120_000)}</p>`;
   const cjkMd = '中文内容段落'.repeat(100_000);

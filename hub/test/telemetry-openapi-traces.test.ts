@@ -122,7 +122,7 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from '
 {
 const CALLER_TOKEN = 'r7-caller-secret-token-0123456789abcdef';
 
-test('R7-OTel: Unauthenticated 401/403 requests emit 0 outbound OTLP/telemetry POSTs, public unauth floods are rate-limited, and OTel parsers block CRLF/NaN/oversized inputs', async () => {
+test('refused requests send no telemetry, and trace headers with line breaks are refused', async () => {
   resetOtlpExportLimitersForTests();
   let otlpPosts = 0;
   let devTelPosts = 0;
@@ -232,7 +232,7 @@ test('R7-OTel: Unauthenticated 401/403 requests emit 0 outbound OTLP/telemetry P
   }
 });
 
-test('R7-DevTelemetry: DO_NOT_TRACK honors all non-disable values, scrubSpanToDevErrorReport strips hostnames/MCP-slugs/buildmeta, and AGENT_HUB admin_opt_out blocks background flushes', async () => {
+test('DO_NOT_TRACK is obeyed, error reports name no hosts, and an admin can opt out', async () => {
   // 1. Console DO_NOT_TRACK compliance (`2`, `enabled`, `y`, `1`, `true`, `ON` -> disabled; `0`, `false`, `no`, `off`, `unset`, `''` -> not DNT)
   for (const dntOn of ['1', 'true', ' ON ', '2', 'enabled', 'y', 'yes-please']) {
     assert.equal(isDoNotTrackEnabled(dntOn), true, `Expected DNT active for ${dntOn}`);
@@ -333,7 +333,7 @@ test('R7-DevTelemetry: DO_NOT_TRACK honors all non-disable values, scrubSpanToDe
   }
 });
 
-test('R7-Collector: Two-tier IPv6 /64+/48 rate limit, anti-LRU-thrash, strict enum schema, within-POST dedup, and anti-blinding count>=2 eviction protection', async () => {
+test('the collector limits addresses, checks its schema and keeps repeated errors', async () => {
   resetCollectorRateLimiters();
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const collectorSql = readFileSync(resolve(hubRoot, '../telemetry/migrations/0001_errors.sql'), 'utf8');
@@ -528,7 +528,7 @@ function sha256Base64Url(input: string): string {
   return createHash('sha256').update(input).digest('base64url');
 }
 
-test('Round 8 [Live Hub Medium]: Workers hub ignores forged x-ef-verified-auth: 1 header for OTLP & dev-telemetry', async () => {
+test('a forged internal auth header does not enable telemetry', async () => {
   const origFetch = globalThis.fetch;
   let otlpExports = 0;
   let devTelemetryPosts = 0;
@@ -608,7 +608,7 @@ test('Round 8 [Live Hub Medium]: Workers hub ignores forged x-ef-verified-auth: 
   }
 });
 
-test('Round 8 [New Medium — Jobs Filter]: matchesAllowedCompanyOrDomain accepts 50/50 legitimate corporate postings & rejects 35/35 impostors', () => {
+test('the jobs filter accepts 50 real employers and refuses 35 imitations', () => {
   const mkJob = (company: string, url: string, source?: string): StructuredJobRecord => ({
     title: 'Senior Software Engineer',
     company,
@@ -740,7 +740,7 @@ test('Round 8 [New Medium — Jobs Filter]: matchesAllowedCompanyOrDomain accept
   }
 });
 
-test('Round 8 [New Medium — 7 Un-Scoped Endpoints]: mcp:call-only OAuth token gets 403 insufficient_scope on ALL non-MCP /v1/* & /v2/* endpoints', async () => {
+test('a token for MCP only is refused on every other route', async () => {
   const { createHash } = await import('node:crypto');
   const tmpData = mkdtempSync(join(tmpdir(), 'ef-r8-scopes-'));
   const ownerToken = 'owner-secret-token-0123456789abcdef';
@@ -917,7 +917,7 @@ test('Round 8 [New Medium — 7 Un-Scoped Endpoints]: mcp:call-only OAuth token 
   }
 });
 
-test('Round 8 [Catalog Memory-Only Tenant Isolation]: User B running 40 memory-only catalog jobs cannot evict User A runs, records, or diff baseline', async () => {
+test('one user\'s catalogs in memory cannot push out another\'s', async () => {
   resetCatalogStateForTests();
   try {
     let priceCents = 1999;
@@ -1017,7 +1017,7 @@ test('Round 8 [Catalog Memory-Only Tenant Isolation]: User B running 40 memory-o
   }
 });
 
-test('Round 8 [Robots Parity + Redirect-to-NXDOMAIN Low]: /robots.txt redirect to DNS-failing host blocks SPA fallback & shared Go/TS corpus matches 100%', async () => {
+test('a robots.txt redirect to a dead host blocks the external renderer, and Go and TypeScript agree', async () => {
   resetOverflowRobotsCacheForTests();
   const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
   const corpus = JSON.parse(
@@ -1525,7 +1525,7 @@ function assertOpenApiSourceAndSchemaContract(params: {
   assert.deepEqual(components.schemas.CatalogRequest, MCP_TOOL_SCHEMAS.catalog);
 }
 
-test('Round 8 [Mutation-Proof OpenAPI Contract]: validates source parity, live response schemas & catches 10/10 synthetic mutations', async () => {
+test('the OpenAPI document matches the code and the replies, and ten planted errors are found', async () => {
   const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
   const pkg = JSON.parse(readFileSync(resolve(hubDir, 'package.json'), 'utf8')) as { version: string };
   const indexSrc = readFileSync(resolve(hubDir, 'src', 'index.ts'), 'utf8');
@@ -1759,7 +1759,7 @@ const hubRoot = process.env.EDGEFETCH_HUB_ROOT
   : resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const datPath = join(hubRoot, '..', 'internal', 'extract', 'manifests', 'public_suffix_list.dat');
 
-test('R8-PSL-1: Vendored public_suffix_list.dat enforces exact, wildcard, exception, IDN, and PRIVATE DOMAINS rules via Go WASM', () => {
+test('the public suffix list: exact, wildcard, exception, international and private rules', () => {
   const onDiskDat = readFileSync(datPath, 'utf8').replace(/\r\n/g, '\n');
   assert.ok(onDiskDat.includes('// ===BEGIN ICANN DOMAINS==='));
   assert.ok(onDiskDat.includes('// ===BEGIN PRIVATE DOMAINS==='));
@@ -1808,7 +1808,7 @@ test('R8-PSL-1: Vendored public_suffix_list.dat enforces exact, wildcard, except
   }
 });
 
-test('R8-H7-1: matchesApprovedWildcard matches identically in compiler and runtime across all 3 allowlisted shapes', () => {
+test('approved wildcards match the same in compiler and runtime', () => {
   const mustMatch: Array<[string, string]> = [
     ['*.wikipedia.org', 'en.wikipedia.org'],
     ['*.wikipedia.org', 'a.b.wikipedia.org'],
@@ -1837,7 +1837,7 @@ test('R8-H7-1: matchesApprovedWildcard matches identically in compiler and runti
   }
 });
 
-test('R8-H7-2: Compiler & runtime reject exact-subdomain hijack of *.wikipedia.org, careers.*.com, jobs.*.com, and gitlab.*', () => {
+test('an adapter cannot take over a host below an approved wildcard', () => {
   assert.ok(getDeclarativeSiteAdapters().length >= 68, `expected >= 68 declarative adapters, got ${getDeclarativeSiteAdapters().length}`);
   assert.doesNotThrow(() =>
     validateManifestSet(COMPILED_BUNDLE.manifests.map((obj) => ({ obj, label: `${obj.id}.yaml` }))),
@@ -1885,7 +1885,7 @@ test('R8-H7-2: Compiler & runtime reject exact-subdomain hijack of *.wikipedia.o
   assert.throws(() => validateManifestSet([{ obj: exfil, label: 'exfil.yaml' }]), /cross-domain twin host/i);
 });
 
-test('R8-H7-3: PSL PRIVATE DOMAINS shared multi-tenant PaaS/BaaS/tunnel suffixes are rejected for both wildcards and exact tenant subdomains', () => {
+test('shared hosting suffixes are refused as wildcards and as tenant hosts', () => {
   const forbiddenDomains = [
     '*.github.io',
     'victim.github.io',
@@ -1953,7 +1953,7 @@ test('R8-H7-3: PSL PRIVATE DOMAINS shared multi-tenant PaaS/BaaS/tunnel suffixes
   }
 });
 
-test('R8-H7-4: Strict catalog.platform allowlist rejects unknown platforms instead of silently falling through to WooCommerce', () => {
+test('an unknown catalog platform is refused', () => {
   assert.deepEqual([...VALID_CATALOG_PLATFORMS].sort(), ['shopify', 'woocommerce']);
 
   const shopSpec = buildDeclarativeCatalogSpec({ platform: 'shopify', pauseMs: 1000, pageCap: 5 });
@@ -2005,7 +2005,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-test('Round 9 [OTel Security Audit Spans]: traceparent -00 cannot suppress owner login/admin/OAuth/MCP audit spans & public floods cannot drain audit budget', async () => {
+test('a caller cannot switch off audit spans or use up their budget', async () => {
   resetOtlpExportLimitersForTests();
   assert.equal(UNAUTH_OTLP_EXPORT_CAPACITY, 30);
   assert.equal(SECURITY_AUDIT_OTLP_CAPACITY, 120);
@@ -2318,7 +2318,7 @@ function createSqliteD1Tracker(sqlite: DatabaseSync) {
   return { db, executedSql, alterErrors };
 }
 
-test('R10-1: browser_worker_required & HAOS jargon retirement + legacy fat_agent_required compatibility', async () => {
+test('the browser_worker_required error, and its older name', async () => {
   const emptyEngine = new AgentHubEngine({
     getSockets: () => [],
     cooldowns: createMemoryCooldownStore(),
@@ -2432,7 +2432,7 @@ test('R10-1: browser_worker_required & HAOS jargon retirement + legacy fat_agent
   }
 });
 
-test('R10-2: PRAGMA table_info guard eliminates duplicate column user_id SQLITE_ERROR on cold D1 isolates', async () => {
+test('a missing user_id column is added without an error', async () => {
   resetCatalogStateForTests();
 
   // Case A: Cold isolate against an ALREADY-migrated D1 database -> ZERO ALTER TABLE statements, ZERO SQLITE_ERROR!
@@ -2523,7 +2523,7 @@ test('R10-2: PRAGMA table_info guard eliminates duplicate column user_id SQLITE_
   assert.equal(legacyTracker.executedSql.filter((s) => /^\s*ALTER\s+TABLE/i.test(s)).length, 1);
 });
 
-test('R11: users column migrations use one PRAGMA and emit zero duplicate-column D1 error spans on sign-in', async () => {
+test('the users table is updated with one query and no error spans', async () => {
   const isAlter = (sql: string) => /^\s*ALTER\s+TABLE/i.test(sql);
   const isPragma = (sql: string) => /^\s*PRAGMA\s+table_info/i.test(sql);
 
@@ -2582,7 +2582,7 @@ test('R11: users column migrations use one PRAGMA and emit zero duplicate-column
   }
 });
 
-test('R10-3: Ashby 1x board deduplication, Greenhouse 505-job pre-filter retention, fast /careers discovery & Workday/Rippling handling', async () => {
+test('Ashby duplicates, large Greenhouse boards, careers pages, Workday and Rippling', async () => {
   resetJobsCacheForTests();
   const htmlToMd = (h: string) => ({ markdown: h.replace(/<[^>]+>/g, ' ').trim(), links: [] });
 
@@ -2756,7 +2756,7 @@ test('R10-3: Ashby 1x board deduplication, Greenhouse 505-job pre-filter retenti
   assert.equal((ripVerify.body.results as Array<{ status: string }>)[0]?.status, 'closed');
 });
 
-test('R10-4: postedWithinDays <= 30 parity, 5-min LRU + 6-way parallel coalescing + 12s timeout guard, SmartRecruiters Visa & NYC salary extraction', async () => {
+test('posting age, coalesced board reads, SmartRecruiters and salaries', async () => {
   resetJobsCacheForTests();
   const htmlToMd = (h: string) => ({ markdown: h.replace(/<[^>]+>/g, ' ').trim(), links: [] });
 
@@ -3231,7 +3231,7 @@ test('R10-4: postedWithinDays <= 30 parity, 5-min LRU + 6-way parallel coalescin
   assert.deepEqual(wbTitles, ['Staff Software Engineer']);
 });
 
-test('Blind Audit Closure (EF-BLIND-02, EF-BLIND-04, EF-BLIND-05) & Catalog Stored-Snapshot Currency Backfill', async () => {
+test('stored catalogs get their currency, and fixes of a blind audit', async () => {
   // EF-BLIND-02: `handleAgentArtifactUpload` cryptographically verifies `x-content-sha256` + `x-content-bytes` against gunzipped payload
   // and deduplicates `'transient'` uploads after `META.artifacts` promotes `retention = 'stored'`.
   resetRecentArtifactUploadsForTests();
@@ -3510,7 +3510,7 @@ test('Blind Audit Closure (EF-BLIND-02, EF-BLIND-04, EF-BLIND-05) & Catalog Stor
   assert.equal(parsedMcpInteract.screenshotBase64, undefined, 'MCP interact text must omit 188K inline screenshotBase64');
 });
 
-test('Wikipedia Spec Acceptance Suite (#1..#7): mediawiki cleanup, detected.adapter, redirects, de.wikipedia, Tier 2 resolver, robots suggestion, 24h cache & 201st use_bulk_channel', async () => {
+test('Wikipedia: cleanup, redirects, other languages, robots advice, cache and quota', async () => {
   resetWikipediaStateForTests();
   resetSearchProviderPacingForTests();
 
@@ -3825,7 +3825,7 @@ test('Wikipedia Spec Acceptance Suite (#1..#7): mediawiki cleanup, detected.adap
   resetWikipediaStateForTests();
 });
 
-test('Live Trace Remediation Suite: ATS 404 fast-return, closed ?error=true Chromium suppression, IC vs Manager role matching, & list_agents browserConfinement', async () => {
+test('missing boards return quickly, closed postings are not rendered, and roles are matched', async () => {
   resetJobsCacheForTests();
 
   // 1. Non-existent hosted ATS board (`boards.greenhouse.io/nonexistent`) makes 1 fetch (not 3) and returns 404 immediately
@@ -4318,7 +4318,7 @@ test('Live Trace Remediation Suite: ATS 404 fast-return, closed ?error=true Chro
   );
 });
 
-test('Job-Hunt-Kit Parity Retest (Items A–E) & Clean-Room Security Audit (F1–F3, I1–I2)', async () => {
+test('job search results, and fixes of a security audit', async () => {
   resetJobsCacheForTests();
   const htmlToMd = (frag: string) => ({
     markdown: frag.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),

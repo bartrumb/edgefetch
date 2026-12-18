@@ -91,7 +91,7 @@ async function mcpScrape(deps: McpServerDeps, args: Record<string, unknown>): Pr
 type Chunk = { ordinal: number; heading: string; text: string };
 const chunkChars = (chunks: Chunk[]) => chunks.reduce((n, c) => n + c.heading.length + c.text.length, 0);
 
-test('K1 follow-up: MCP scrape of a large JSON record array caps chunks at 40000 chars unless allowLarge', async (t) => {
+test('an MCP scrape of a large JSON array returns 40000 characters of chunks unless allowLarge is set', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ef-chunk-cap-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const deps = makeDeps(new NodeFsR2Bucket(dir) as unknown as R2Bucket);

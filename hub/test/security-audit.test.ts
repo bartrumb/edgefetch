@@ -225,7 +225,7 @@ function sendRawTcpRequest(port: number, rawHttp: string): Promise<string> {
   });
 }
 
-test('SEC-AUDIT-1 (C1 & H5): Operator LLM env keys are origin-locked and LLM HTTP 3xx redirects fail closed', async () => {
+test('the operator\'s language model keys go to their own host only, and redirects fail', async () => {
   const operatorEnv = {
     OPENAI_API_KEY: 'sk-operator-openai-secret',
     ANTHROPIC_API_KEY: 'sk-ant-operator-secret',
@@ -288,7 +288,7 @@ test('SEC-AUDIT-1 (C1 & H5): Operator LLM env keys are origin-locked and LLM HTT
   assert.match(redirTurn.error ?? '', /redirect|302/i);
 });
 
-test('SEC-AUDIT-2 (H4): Worker Hub blocks X-Forwarded-Host: localhost LLM escalation, revokes logged-out admin cookies, and enforces IP login lockout', async () => {
+test('a forged X-Forwarded-Host gains nothing, logout revokes the cookie, and logins lock per address', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'ef-sec-h4-'));
   const ownerTok = 'audit-owner-token-0123456789abcdef';
   const agentTok = 'audit-agent-token-0123456789abcdef';
@@ -382,7 +382,7 @@ test('SEC-AUDIT-2 (H4): Worker Hub blocks X-Forwarded-Host: localhost LLM escala
   }
 });
 
-test('SEC-AUDIT-4 (H6 & M7): AgentHubEngine enforces dispatched id/url + authorized blobs + clamped retryAfter; verifyStoredArtifact preserves honest blobs', async () => {
+test('a node can answer only for its own job and stored files', async () => {
   // 1. H6 + M7 in AgentHubEngine
   const cooldownMap = new Map<string, number>();
   let capturedSentFrame = '';
@@ -513,7 +513,7 @@ test('SEC-AUDIT-4 (H6 & M7): AgentHubEngine enforces dispatched id/url + authori
   }
 });
 
-test('SEC-AUDIT-5 (M4, M5, M8 & Low): Linear O(N) HTML scanners, safe user regex guard, /v1/agent browser action allowlist, robots blank lines, and IPv6 /64 normalization', async () => {
+test('linear HTML scanners, safe user patterns, allowed browser actions, robots blanks and IPv6 blocks', async () => {
   // 1. M4: 20,000 unclosed `<noscript>` + 20,000 unclosed `<script>` tags complete in linear O(N) time (< 250ms)!
   const adversarialHtml = `${'<noscript>'.repeat(20_000)}${'<script>'.repeat(20_000)}<main><h1>Fast Linear Parse</h1><p>No quadratic regex backtracking.</p></main>`;
   // Same 350 ms budget as before (unscaled); best of up to 5 samples absorbs single-sample CI noise (420 ms seen once).
@@ -712,7 +712,7 @@ test('Multi-tenant interact sessionId: HMAC-SHA256 caller principal binding bloc
   assert.equal(turn2Unsigned.status, 403);
 });
 
-test('SEC-V255-1 (H1): Linear O(N) HTML & prompt-injection scanners finish adversarial unclosed payloads in < 500ms total', () => {
+test('unclosed tags and injection text take under 500 ms in all', () => {
   // Warm up WASM instance once before timing so cold module init under CI contention does not skew linear O(N) timing.
   extractHtmlDocument('<p>warmup</p>', 'https://example.com');
   const t0 = performance.now();
@@ -736,7 +736,7 @@ test('SEC-V255-1 (H1): Linear O(N) HTML & prompt-injection scanners finish adver
   assert.ok(elapsedMs < 500, `Expected < 500ms total for H1 adversarial corpus, took ${elapsedMs.toFixed(1)}ms`);
 });
 
-test('SEC-V255-2 (M3): Turkish U+0130 UTF-16 offset preservation, form-feed 0x0C tag boundary, and nested tag convergence', () => {
+test('case changes that lengthen text, form feeds in tags and nested tags', () => {
   const turkishHtml = `${'İstanbul'.repeat(20)}<script>alert(1)</script><p>clean</p>`;
   const strippedTurkish = stripHtmlTagsLinear(turkishHtml, ['script']);
   assert.equal(strippedTurkish.includes('alert(1)'), false, 'Turkish İ caused UTF-16 offset shift leaking <script>!');
@@ -757,7 +757,7 @@ test('SEC-V255-2 (M3): Turkish U+0130 UTF-16 offset preservation, form-feed 0x0C
   assert.ok(strippedNested.includes('<p>safe</p>'));
 });
 
-test('SEC-V255-3 (M4): compileSafeUserRegex rejects empty/quantified groups & multi-unbounded polynomial patterns + 2048-char subject cap', () => {
+test('user patterns that could take exponential or polynomial time are refused', () => {
   for (const evil of ['(a?a?)+$', '(aa?)+$', '([\\w-]?[\\w-]?)+#', '(a\\b?a?)+$', 'a*a*a*a*b', '(a|b)+$']) {
     assert.equal(compileSafeUserRegex(evil), null, `Expected compileSafeUserRegex to reject ${evil}`);
   }
@@ -783,7 +783,7 @@ test('SEC-V255-3 (M4): compileSafeUserRegex rejects empty/quantified groups & mu
   assert.equal(chunked.chunks[0]?.recordId, '2');
 });
 
-test('SEC-V255-4 (M1, M12 & Low): Strict path-prefix LLM key isolation, loopback Ollama guard, URL/model sanitization & linear <think>/<tool_call>', async () => {
+test('keys are bound to a path prefix, local models to loopback, and thinking text is cut in linear time', async () => {
   // 1. Shared-origin AI Gateway: attacker account path on same origin NEVER gets operator key (`M1`).
   const cfGwEnv = {
     EDGEFETCH_LLM_PROVIDER: 'openai',
@@ -882,7 +882,7 @@ test('SEC-V255-4 (M1, M12 & Low): Strict path-prefix LLM key isolation, loopback
   }
 });
 
-test('SEC-V255-6 (M9 & Low): siteId & warn/error ring isolation, EDGEFETCH_PUBLIC_ORIGIN issuer, and admin_revocations', async () => {
+test('error logs are separate per site, the issuer is fixed, and admin revocations are stored', async () => {
   // 1. EDGEFETCH_PUBLIC_ORIGIN issuer pinning on Worker Hub
   const originCoord = new LocalAgentHubCoordinator(':memory:');
   try {
@@ -976,7 +976,7 @@ test('SEC-V255-6 (M9 & Low): siteId & warn/error ring isolation, EDGEFETCH_PUBLI
   }
 });
 
-test('SEC-V255-7 (Agentic Web G1–G3): Markdown for Agents Accept/origin-markdown, Content-Signal ai-input=no, and HTTP 402 x402 structured block', async () => {
+test('Markdown from the site, Content-Signal and payment required', async () => {
   // --- G1: Markdown for Agents (`Accept: text/markdown, ...` + `contentSource: 'origin-markdown'`) ---
   let seenAcceptHeader = '';
   const g1OverflowFetch: typeof fetch = (async (input, init) => {
@@ -1161,7 +1161,7 @@ test('SEC-V255-7 (Agentic Web G1–G3): Markdown for Agents Accept/origin-markdo
   );
 });
 
-test('QA-V255-ROUND3: cross-origin ATS closed_posting redirect, origin-markdown hygiene, inner-bracket duplicate URL collapse, llms.txt notes map search & cf-footer-ip redaction', async () => {
+test('closed postings on other hosts, duplicate links, llms.txt and addresses in footers', async () => {
   // 1. Cross-origin Greenhouse closed posting redirect (`job-boards.greenhouse.io/cloudflare/jobs/7347047` -> `www.cloudflare.com/careers/#open-roles`)
   const closedCheck = classifyContentState({
     status: 200,
@@ -1269,7 +1269,7 @@ test('QA-V255-ROUND3: cross-origin ATS closed_posting redirect, origin-markdown 
   assert.ok(firstItem.body.includes('[redacted]'));
 });
 
-test('SEC-V260-1 (R3-H1..R3-H3 & llm.ts O(N) summary): linear HTML/Markdown scanners, split-tag XSS defense, and safe regex validation', async () => {
+test('linear HTML scanners, tags split to make script, and safe patterns', async () => {
   // 1. `buildDeterministicSummary` on `'['.repeat(100_000)` and `'[a]('.repeat(80_000)` MUST remain strictly linear!
   buildDeterministicSummary('# Warmup\n\nSimple warmup paragraph with more than forty five characters for JIT.'); // JIT warm-up
   const sumBrackets = assertFastSync("buildDeterministicSummary('['.repeat(100_000))", 100, () =>
@@ -1339,7 +1339,7 @@ test('SEC-V260-1 (R3-H1..R3-H3 & llm.ts O(N) summary): linear HTML/Markdown scan
   assert.equal(badMapRes.body.error, 'invalid_pattern');
 });
 
-test('SEC-V260-2 (R3-M3 & R3-M5): origin-markdown sanitization/WAF/injection hardening & x402 payment parser safety', async () => {
+test('Markdown from the site is cleaned and checked, and payment terms are parsed safely', async () => {
   // 1. `R3-M3`: `text/markdown+html` is NOT treated as trusted `origin-markdown`
   const fakePlusHtml = await executeScrapeCall({
     payload: { url: 'https://docs.example.com/polyglot' },
@@ -1484,7 +1484,7 @@ test('SEC-V260-2 (R3-M3 & R3-M5): origin-markdown sanitization/WAF/injection har
   assert.equal(deceptiveFree.price, '$5 USDC');
 });
 
-test('SEC-V260-3 (RFC 9309, Content-Signal, 3-strikes 429, kindAuto, safe headers & fetch_url/scrape accept)', async () => {
+test('robots.txt rules, repeated 429, content kinds and safe headers', async () => {
   resetOverflowRobotsCacheForTests();
 
   // 1. `Content-Signal` quoted + `;foo=bar` params (`ai-input="NO";foo=bar`), pre-group `Content-Signal`, and `*` inherited by `edgefetch` group
@@ -1675,7 +1675,7 @@ test('SEC-V260-3 (RFC 9309, Content-Signal, 3-strikes 429, kindAuto, safe header
   assert.equal(mcpFetchSeenAccept, 'text/html');
 });
 
-test('SEC-V260-4 (Commerce & Jobs): custom-domain Shopify enrichment, /products.json twin, executeCatalogCall (Shopify/WooCommerce/shrink/diff), jobs verify & Ashby Hybrid', async () => {
+test('shops on their own domain, catalogs that shrink, and job verification', async () => {
   // 1. Custom-domain Shopify `/products/<handle>` enrichment (`.json` + `.js` + HTML currency)
   const customShopifyScrape = await executeScrapeCall({
     payload: { url: 'https://store.example.com/products/trail-runner' },
@@ -1973,7 +1973,7 @@ test('SEC-V260-4 (Commerce & Jobs): custom-domain Shopify enrichment, /products.
   assert.equal(ashbyJp?.workplaceType, 'hybrid', 'Ashby explicit Hybrid workplaceType must win over JSON-LD TELECOMMUTE');
 });
 
-test('SEC-V260-5 (Framework Detect, Inertia Unlock, Adapter Bulkhead & Browser Sandbox Telemetry)', async () => {
+test('framework detection, contained adapters and the browser sandbox', async () => {
   // 1. Astro + Starlight dual `<meta name="generator">` tags
   const dualAstro = detectSiteFrameworkLinear({
     url: 'https://docs.astro.build/en/getting-started/',
@@ -2112,7 +2112,7 @@ test('SEC-V260-5 (Framework Detect, Inertia Unlock, Adapter Bulkhead & Browser S
   assert.equal(engine.listAgents().agents[0]?.browserSandbox, 'off');
 });
 
-test('QA-V260-ROUND4: overflow kindAuto text/html fix, Cloudflare vs Mintlify origin-markdown, WooCommerce /product/<slug> enrichment, PyPI project-header & carousel clone dedup', async () => {
+test('content kinds, site Markdown, WooCommerce, PyPI and repeated carousels', async () => {
   resetOverflowRobotsCacheForTests();
 
   // 1. `fakeNodeFetch` with `kindAuto: true` accepts `200 text/html` & `200 text/markdown; charset=utf-8` as `ok`, while skipping `200 image/png`
@@ -2421,7 +2421,7 @@ test('QA-V260-ROUND4: overflow kindAuto text/html fix, Cloudflare vs Mintlify or
   assert.doesNotThrow(() => new Function(inlineJs), '/admin inline <script> must have zero JS syntax errors');
 });
 
-test('SEC-V261-ROUND5: R4-H1..H3 O(N) Scanners, R4-M6..M7 XSS/Sentinel Hygiene, D-M1 Prose Preservation & 6 Jobs Search/Verify Fixes', async () => {
+test('linear scanners, script in links, prose kept as it is, and job search fixes', async () => {
   // 1. R4-H1 & R4-H2 linear O(N) scanner/regex PoC timing guards
   const tH1Start = performance.now();
   extractHtmlDocument('<p>ok</p>' + '<x'.repeat(8_000), { baseUrl: 'https://example.com/' });
@@ -2690,7 +2690,7 @@ test('SEC-V261-ROUND5: R4-H1..H3 O(N) Scanners, R4-M6..M7 XSS/Sentinel Hygiene, 
   assert.equal(domJobs[0]?.company, 'nvidia');
 });
 
-test('SEC-V262-ROUND5-CLOSURE: R5-H1..H4, R5-M1..M5, v5.mjs PoCs, sentinel forgery, Host/safe-fetch & Hub Lows', async () => {
+test('forged markers, hostile hosts, and cleaning after conversion', async () => {
   assert.equal(SCRAPE_PIPELINE_VERSION, 49);
 
   // 1. Exact `v5.mjs` PoCs (`R5-H3`, `R5-H4`, `R5-M1`, `R5-M2`) + Sentinel Forgery
@@ -3055,7 +3055,7 @@ test('SEC-V262-ROUND5-CLOSURE: R5-H1..H4, R5-M1..M5, v5.mjs PoCs, sentinel forge
   assert.equal(redactedLlm?.baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
 });
 
-test('SEC-M1B-1: OTLP zero-secret, zero-query-string, & zero-session-id canary audit across otel, search, spa-fallback, interact, llm, jobs, catalog, agent & webhook', async () => {
+test('no secret, query string or session id is in any span', async () => {
   // 1. sanitizeErrorMessageForSpan & SENSITIVE_ATTR_KEY_RE (session_id redacted, session_hash preserved)
   const safeErr = sanitizeErrorMessageForSpan(
     new Error('HTTP 429 at https://user:pw_canary@api.search.brave.com/res/v1/web/search?q=CANARY_ERR_QUERY&api_key=CANARY_ERR_KEY with Bearer CANARY_BEARER_TOK'),
@@ -3229,7 +3229,7 @@ test('SEC-M1B-1: OTLP zero-secret, zero-query-string, & zero-session-id canary a
   }
 });
 
-test('SEC-M1C-1: adapter-sandbox non-configurable globals & runUntrustedAdapterInDynamicWorker', async () => {
+test('the adapter sandbox locks its globals, and untrusted adapters run in a worker', async () => {
   // adapter-sandbox.ts non-configurable global catch branches + runUntrustedAdapterInDynamicWorker
   const sandboxOut = runAdapterSyncInBulkhead(
     'test-err',
@@ -3273,7 +3273,7 @@ test('SEC-M1C-1: adapter-sandbox non-configurable globals & runUntrustedAdapterI
   }
 });
 
-test('SEC-M1C-2: auth, waf, bot-auth, spa-fallback, overflow, safe-input, scrape-advanced, otel & dynamic worker sandbox branches', async () => {
+test('auth, firewalls, signed bots, external renderer and robots: branches', async () => {
   // 1. runUntrustedAdapterInDynamicWorker
   const dynOk = await runUntrustedAdapterInDynamicWorker({
     loader: {
@@ -3566,7 +3566,7 @@ test('SEC-M1C-2: auth, waf, bot-auth, spa-fallback, overflow, safe-input, scrape
   assert.equal(noopTracer.bindCallback(() => 7)(), 7);
 });
 
-test('SEC-R2-B1: adapter-sandbox, auth, spa-fallback, bot-auth, otel & safe-fetch branch closure', async () => {
+test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edge cases', async () => {
   // --- 1. adapter-sandbox.ts ---
   const overBudget = runAdapterSyncInBulkhead('budget-test', () => 42, {}, -1);
   assert.equal(overBudget.ok && overBudget.overBudget, true);
@@ -4172,7 +4172,7 @@ test('SEC-R2-B1: adapter-sandbox, auth, spa-fallback, bot-auth, otel & safe-fetc
   assert.equal(injectTraceHeaders(wsLikeResp, healthTracer), wsLikeResp);
 });
 
-test('SEC-R2-B2: waf.ts and scrape-advanced.ts line and branch closure', async () => {
+test('firewall and scrape options: edge cases', async () => {
   // --- 1. waf.ts: Layer 1 headers (Headers object + plain record), vetoes, DOM vendors, iframe, contentState, SSR hydration, wayback, refineBlockedInfo ---
   assert.equal(classifyWafAndChallenge({ status: 403, headers: new Headers({ 'cf-mitigated': 'block' }) })?.category, 'waf_block');
   assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'CF-Mitigated': 'managed' } })?.category, 'challenge');
@@ -4614,7 +4614,7 @@ test('SEC-R2-B2: waf.ts and scrape-advanced.ts line and branch closure', async (
   assert.equal(encodeBodyToRawBase64({}), undefined);
 });
 
-test('SEC-R2-B3: framework-detect.ts and overflow.ts full line and branch closure', async () => {
+test('framework detection and Cloudflare fetches: edge cases', async () => {
   // --- 1. framework-detect.ts ---
   assert.deepEqual(
     scanGeneratorMetaTagsLinear(
@@ -5103,7 +5103,7 @@ test('SEC-R2-B3: framework-detect.ts and overflow.ts full line and branch closur
   assert.equal(ovBudgetJson.results[1]?.outcome, 'not_tried');
 });
 
-test('SEC-R2-B4: agent-hub.ts stores, locks, dispatch lifecycle, artifacts, failover & reply body closure', async () => {
+test('the hub object: locks, dispatch, artifacts, failover and reply bodies', async () => {
   const makeFakeWs = (onSend?: (frame: Record<string, unknown>, ws: HubSocketLike) => void, opts?: { readyState?: number; closeThrows?: boolean }) => {
     let att: unknown = undefined;
     const ws: HubSocketLike = {
@@ -5463,7 +5463,7 @@ test('SEC-R2-B4: agent-hub.ts stores, locks, dispatch lifecycle, artifacts, fail
   assert.equal(!tooBig.ok && tooBig.error, 'too_large');
 });
 
-test('SEC-R2-B5: safe-input.ts scanners, code escapes, RE2JS/user-regex AST & IPv6 closure', async () => {
+test('scanners, code escapes, user patterns and IPv6: edge cases', async () => {
   // --- 1. readBodyTextCapped & safeDecodeURIComponent & asciiLower ---
   assert.equal((await readBodyTextCapped(new Request('https://h.test/', { method: 'GET' }), 100)).ok, true);
   assert.equal(
@@ -5678,7 +5678,7 @@ test('SEC-R2-B5: safe-input.ts scanners, code escapes, RE2JS/user-regex AST & IP
   assert.equal(normalizeClientRateLimitIp('not-an-ip'), 'not-an-ip');
 });
 
-test('SEC-R2-B6: final line and branch closure across all 12 assigned modules', async () => {
+test('all security modules: rare branches', async () => {
   // --- 1. safe-input.ts remaining lines ---
   assert.equal(findTagOpenEndQuoteAware('<a x="1"', 2), -1);
   assert.equal(stripHtmlCommentsLinear('<!-- a <!-- b'), '<!-- a <!-- b');
@@ -5973,7 +5973,7 @@ test('SEC-R2-B6: final line and branch closure across all 12 assigned modules', 
   if (!qOut.ok) assert.equal(qOut.status, 504);
 });
 
-test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflow, and agent-hub', async () => {
+test('auth, signed bots, external renderer, Cloudflare fetches and hub object: rare branches', async () => {
   const tokA = 'a'.repeat(32);
 
   // --- 1. auth.ts branches ---
@@ -6295,7 +6295,7 @@ test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflo
   assert.equal(!lockErrRes.ok && lockErrRes.status, 503);
 });
 
-test('SEC-R3-B1: bot-auth.ts validity bounds, directory/request verification errors, and fallback branches', async () => {
+test('signed bots: validity limits and bad signatures', async () => {
   const kp = await generateBotAuthKeyPair(1_767_225_600_000);
 
   // resolveConfiguredBotJwks with whitespace-only BOT_KEY_NBF/BOT_KEY_EXP vs valid bounds vs invalid bounds
@@ -6370,7 +6370,7 @@ test('SEC-R3-B1: bot-auth.ts validity bounds, directory/request verification err
   assert.equal(fallbackMethodVerify.ok, true);
 });
 
-test('SEC-R3-B2: framework-detect.ts meta scanner, headers, origin-markdown, generators, HTML signals, globals & Inertia', () => {
+test('framework detection: tags, headers, site Markdown, globals and Inertia', () => {
   // Attribute scanner edge cases: whitespace variants, uppercase/digit/_/: attr names, <meta/>, trailing / on unquoted val, unclosed quote, malformed char, >= 8 cap
   const metaHtml = [
     '<meta/>',
@@ -6553,7 +6553,7 @@ test('SEC-R3-B2: framework-detect.ts meta scanner, headers, origin-markdown, gen
   assert.equal(extractInertiaPagePropsLinear('<div data-page="{&quot;component&quot;:&quot;X&quot;}"></div>', 10), null);
 });
 
-test('SEC-R3-B3: scrape-advanced.ts prompt injection, selectors, product fallbacks, actions, and pdf parsers', () => {
+test('scrape options: injection, selectors, products, actions and PDF', () => {
   // Multi-backtick inline code spans & unmatched backtick runs + inline HTML split tags + numeric entities
   const safeDoc = detectPromptInjection({
     markdown: '````md\n```js\nconst safeExample = 1;\n```\n````\nUse `` `nested` `` and ```unclosed\n<div>safe</div>',
@@ -6723,7 +6723,7 @@ test('SEC-R3-B3: scrape-advanced.ts prompt injection, selectors, product fallbac
   assert.equal(encodeBodyToRawBase64({}), undefined);
 });
 
-test('SEC-R3-B5: overflow.ts URI normalization, robots parser/signals/allowlist/URL validation & overflow fetch paths', async () => {
+test('Cloudflare fetches: URLs, robots.txt, signals and refused addresses', async () => {
   assert.equal(normalizeRobotsURI('/%41%7A%30%2D%2E%5F%7E%2F%ZZ'), '/Az0-._~%2F%ZZ');
   assert.equal(matchRobotsPattern('/exact$', '/exact'), true);
   assert.equal(matchRobotsPattern('/exact$', '/exact/more'), false);
@@ -6946,7 +6946,7 @@ test('SEC-R3-B5: overflow.ts URI normalization, robots parser/signals/allowlist/
   assert.equal(byId.throw!.outcome, 'error');
 });
 
-test('SEC-R3-B6: waf.ts vendor rules, iframes, ATS contentState, SSR/RSC recovery, Wayback & refineBlockedInfo', async () => {
+test('firewalls: vendor rules, frames, job pages, hydration and the archive', async () => {
   // Layer 1/2/3/4 WAF branches
   assert.equal(classifyWafAndChallenge({ status: 200, headers: { 'x-kpsdk-ct': 'tok' }, rawBody: '... ...' }), null);
   assert.equal(classifyWafAndChallenge({ status: 200, rawBody: 'x'.repeat(50_000) }), null);
@@ -7231,7 +7231,7 @@ test('SEC-R3-B6: waf.ts vendor rules, iframes, ATS contentState, SSR/RSC recover
   assert.match(String(refIcims?.suggestion ?? ''), /iCIMS/);
 });
 
-test('SEC-R3-B7: safe-input.ts body cap, scanners, split-tag guards, escapeOutsideCode, regex compiler & IPv6', async () => {
+test('safe input: body limit, scanners, split tags, code, patterns and IPv6', async () => {
   // readBodyTextCapped: invalid CL, small CL drain > 2MiB cap, >2MiB CL skip drain, multi-chunk stream, read error
   assert.equal(
     (
@@ -7418,7 +7418,7 @@ test('SEC-R3-B7: safe-input.ts body cap, scanners, split-tag guards, escapeOutsi
   assert.equal(normalizeClientRateLimitIp('not:an:ip:zzz'), 'not:an:ip:zzz');
 });
 
-test('SEC-R3-B8: deep branch closure across framework-detect, scrape-advanced, waf, overflow & safe-input', async () => {
+test('framework detection, scrape options, firewalls and safe input: rare branches', async () => {
   // 1. framework-detect.ts remaining branches
   assert.deepEqual(scanGeneratorMetaTagsLinear('<meta name><meta name='), []);
   assert.equal(
@@ -7935,7 +7935,7 @@ test('caller keys: use counts are buffered in memory and flushed with the once-a
   assert.doesNotMatch(src, /UPDATE\s+caller_key_events|DELETE\s+FROM\s+caller_key_events/i, 'caller_key_events is append-only');
 });
 
-test('caller keys: raw /fetch auth takes CALLER_TOKEN, CALLER_TOKEN_PREVIOUS or a fetch-scoped key, never an OAuth token (U1); /mcp needs the mcp scope', async () => {
+test('caller keys: raw /fetch takes CALLER_TOKEN, CALLER_TOKEN_PREVIOUS or a fetch-scoped key, never an OAuth token; /mcp needs the mcp scope', async () => {
   resetLegacyCallerTokenUsageBufferForTests();
   const store = createMemoryOAuthStore();
   const CALLER = 'raw-caller-token-0123456789abcdef0123';

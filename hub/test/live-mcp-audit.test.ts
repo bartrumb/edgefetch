@@ -346,7 +346,7 @@ test('A.2: dns_not_found returns non-retryable NXDOMAIN error (never robots_unre
   assert.equal((mcpTrunc.summary as { byOutcome: Record<string, number> }).byOutcome.dns_not_found, 1);
 });
 
-test('R14: cold public scrapes never issue a blind R2 GET on the options cache (index row gates it); warm ones still hit', async () => {
+test('an uncached public scrape never reads storage, and a cached one does', async () => {
   const inner = createMemoryR2Bucket();
   const cacheGets: string[] = [];
   const bucket = new Proxy(inner, {
@@ -1164,7 +1164,7 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.9
   }
 });
 
-test('K2 (R8): owner fetch_batch kind:"json" over the container path stores an artifact whose raw pages join to the exact body', async () => {
+test('a JSON batch fetch stores the exact body, to be read in pages', async () => {
   const bucket = createMemoryR2Bucket();
   const recs = Array.from({ length: 300 }, (_, i) => `{"id":"r${i}","name":"Synthetic item ${i} café \u{1F600}","price":${i}.10}`);
   const jsonBody = `{"items":[\n${recs.join(',\n')}\n]}`;
@@ -1249,7 +1249,7 @@ async function callMcpTool(deps: McpServerDeps, ownerSecret: string, name: strin
   return JSON.parse(rpc.result.content[0]!.text) as Record<string, unknown>;
 }
 
-test('K1 (R7): MCP read_artifact clamps limit to 40000 chars unless allowLarge, returning nextOffset + artifactId', async () => {
+test('read_artifact limits a page to 40000 characters unless allowLarge is set', async () => {
   const bucket = createMemoryR2Bucket();
   const doc = 'synthetic paragraph of filler text for paging.\n'.repeat(6000); // ~288K chars
   const { blobSha256 } = await writeArtifactToR2({ bucket, rawBytes: new TextEncoder().encode(doc) });

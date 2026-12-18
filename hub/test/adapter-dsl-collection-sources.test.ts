@@ -20,21 +20,21 @@ type CollectionCase = { name: string; collections: Record<string, unknown>; want
 type SectionCase = { name: string; section: Record<string, unknown>; want: string };
 const cases = JSON.parse(readFileSync(casesPath, 'utf8')) as { collections: CollectionCase[]; sections: SectionCase[] };
 
-test('P6: validateCollectionsV2 matches the shared Go case table', () => {
+test('collections are checked like the shared Go case table', () => {
   assert.ok(cases.collections.length >= 10);
   for (const c of cases.collections) {
     assert.equal(validateCollectionsV2(c.collections), c.want, c.name);
   }
 });
 
-test('P6: validateSectionEmptyRecordV2 matches the shared Go case table', () => {
+test('empty record sections are checked like the shared Go case table', () => {
   assert.ok(cases.sections.length >= 4);
   for (const c of cases.sections) {
     assert.equal(validateSectionEmptyRecordV2(c.section), c.want, c.name);
   }
 });
 
-test('P6: collection dependencies cover concat and arrayPath(s) first segments', () => {
+test('collection dependencies include the first segment of concat and arrayPath', () => {
   const cols = {
     a: { arrayPath: 'x' },
     b: { arrayPaths: ['a.rows', 'response.items'] },
@@ -45,7 +45,7 @@ test('P6: collection dependencies cover concat and arrayPath(s) first segments',
   assert.deepEqual(dslV2CollectionDependencies('c', cols), ['a', 'b']);
 });
 
-test('P6: DSL_V2_COLLECTION_LIMITS agree with the Go constants in dsl/types.go', () => {
+test('collection limits match the Go constants', () => {
   const src = readFileSync(goTypesPath, 'utf8');
   const goConst = (name: string): number => {
     const m = new RegExp(`\\b${name}\\s*=\\s*(\\d+)`).exec(src);

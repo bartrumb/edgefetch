@@ -347,7 +347,7 @@ test('JSON over the 2 MiB JS-parse cap keeps OpenAPI / notebook formatting via t
   assert.equal(tryParseJsonPayloadForScrape(generic, 'application/json', 'https://data.example.com/rows.json')?.structuredKind, undefined);
 });
 
-test('L-02: primary agent bodyOmitted without extractedOnNode returns edgeBudgetExceeded: true while preserving parsed PDFs', async () => {
+test('a body the node left out sets edgeBudgetExceeded, and parsed PDFs are kept', async () => {
   resetIsolateBudgetForTests();
   const pageUrl = 'https://omitted.example.com/sitemap.xml';
   const blobSha = 'c'.repeat(64);
@@ -410,7 +410,7 @@ test('L-02: primary agent bodyOmitted without extractedOnNode returns edgeBudget
   assert.match(String(pdfRes.body.markdown ?? ''), /Parsed on node\./);
 });
 
-test('L-03: hydrateReplyBodiesFromR2 and executeScrapeCall allow rawBase64/binary > 4 MiB up to wire budget', async (t) => {
+test('rawBase64 reads files over 4 MiB up to the inline limit', async (t) => {
   const dirs: string[] = [];
   t.after(() => {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -516,7 +516,7 @@ test('L-03: hydrateReplyBodiesFromR2 and executeScrapeCall allow rawBase64/binar
   assert.equal(Buffer.from(String(rawHtmlRes.body.rawBase64), 'base64').toString('utf-8'), bigHtml);
 });
 
-test('L-05: wd-stub-render-1 and auto-render-1 pass maxInlineBodyBytes: MAX_WASM_INPUT_BYTES', async () => {
+test('render requests carry the 4 MiB limit', async () => {
   resetIsolateBudgetForTests();
   const captured: Array<{ id: string; maxInlineBodyBytes: unknown }> = [];
 
@@ -587,7 +587,7 @@ test('L-05: wd-stub-render-1 and auto-render-1 pass maxInlineBodyBytes: MAX_WASM
   assert.equal(wdCap.maxInlineBodyBytes, MAX_WASM_INPUT_BYTES);
 });
 
-test('R16: inline records[] stay within the scrape maxChars budget (catalog twins could return ~439 KB for maxChars 600)', () => {
+test('inline records stay within maxChars', () => {
   const product = (i: number) => ({ id: i, title: `Product ${i}`, body: 'x'.repeat(2_000), variants: [{ sku: `SKU-${i}`, price: 999 }] });
   const records = Array.from({ length: 50 }, (_, i) => product(i));
   const body = { ok: true, markdown: '# Catalog', records, pagination: { page: 1, hasMore: true } };
@@ -640,7 +640,7 @@ test('R16: inline records[] stay within the scrape maxChars budget (catalog twin
 });
 
 
-test('Phase 0 datacite: maxChars 2000 keeps a single large record (trimmed) instead of records [] with total 1', async () => {
+test('maxChars 2000 cuts a single large record and keeps it', async () => {
   const doiUrl = 'https://api.datacite.org/dois/10.0000/example.records-budget';
   const payload = {
     data: {

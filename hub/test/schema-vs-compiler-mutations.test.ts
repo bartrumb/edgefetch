@@ -124,7 +124,7 @@ const TEN_MUTATIONS: readonly MutationSpec[] = [
   },
 ];
 
-test('Part C: adapter.schema.json and compiler agree on all 491 real adapter.yamls and 4,910 (10x) mutations', () => {
+test('the schema and the compiler agree on every adapter and ten changes of each', () => {
   const schemaPath = join(repoRoot, 'docs', 'adapters', 'adapter.schema.json');
   const schemaJson = JSON.parse(readFileSync(schemaPath, 'utf8')) as Record<string, any>;
   assert.equal(

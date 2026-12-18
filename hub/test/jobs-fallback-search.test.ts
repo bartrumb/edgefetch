@@ -7,7 +7,7 @@ import { executeJobsCall, resetJobsCacheForTests } from '../src/jobs';
 const isFallbackQuery = (q: string): boolean => q.endsWith(' careers');
 const unreadableBoard = async () => ({ status: 404, body: { ok: false, status: 404 } });
 
-test('jobs J4: fallbackSearch is off by default (no fallback search call, no unverifiedLeads)', async () => {
+test('the fallback search is off by default', async () => {
   resetJobsCacheForTests();
   const queries: string[] = [];
   const out = await executeJobsCall({
@@ -26,7 +26,7 @@ test('jobs J4: fallbackSearch is off by default (no fallback search call, no unv
   assert.equal('warnings' in out.body, false);
 });
 
-test('jobs J4: fallbackSearch:true returns search hits as unverifiedLeads, never as jobs', async () => {
+test('fallbackSearch returns its hits as unverified leads, never as jobs', async () => {
   resetJobsCacheForTests();
   const queries: string[] = [];
   const out = await executeJobsCall({
@@ -60,7 +60,7 @@ test('jobs J4: fallbackSearch:true returns search hits as unverifiedLeads, never
   assert.equal('warnings' in out.body, false);
 });
 
-test('jobs J4: an unavailable search backend is a warning, not a failure', async () => {
+test('an unavailable search provider is a warning and not a failure', async () => {
   for (const executeSearch of [
     async () => ({ status: 503, body: { ok: false, error: 'search_backend_unavailable' } }),
     async () => {

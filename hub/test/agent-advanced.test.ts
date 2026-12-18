@@ -18,23 +18,17 @@ import {
   startOrExecuteAgentCall,
 } from '../src/agent-runner';
 import {
-  computeCatalogProductHash,
   computeCatalogSnapshotDiff,
-  computeCatalogVariantHash,
   discoverUcpEndpointFromRobots,
   executeCatalogCall,
   getCatalogRecords,
   getCatalogStatus,
-  isSafeHttpsStoreUrl,
 } from '../src/catalog';
+import { computeCatalogProductHash, computeCatalogVariantHash, isSafeHttpsStoreUrl } from './support/catalog.ts';
 import { handleCompatRoutes } from '../src/compat';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
-import {
-  detectSiteFrameworkLinear,
-  extractInertiaPagePropsLinear,
-  filterSafeResponseHeaders,
-  scanGeneratorMetaTagsLinear,
-} from '../src/framework-detect';
+import { detectSiteFrameworkLinear, extractInertiaPagePropsLinear, filterSafeResponseHeaders } from '../src/framework-detect';
+import { scanGeneratorMetaTagsLinear } from './support/framework-detect.ts';
 import {
   buildDeterministicSummary,
   completeLlmTurn,
@@ -56,25 +50,27 @@ import {
   jobsKnownBoardCompanyKey,
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
-  formatNormalizedPay,
-  inferPayBasis,
   inferWorkplaceType,
   isJobLegalBoilerplateChunk,
   isThinScriptedPage,
-  matchesAllowedCompanyOrDomain,
-  normalizePeriod,
   parseAtsPostingIdentity,
   parsePayFromText,
-  parsePublicJobFeedRecords,
-  parseX402PaymentTerms,
   resolveAtsPreFetchSpec,
-  salvageAshbyBoardFromTruncatedJson,
   JOBS_BROAD_CHUNK_URLS,
   JOBS_WALL_BUDGET_MS,
   decodeJobsContinuation,
   encodeJobsContinuation,
   resetJobsCacheForTests,
 } from '../src/jobs';
+import {
+  formatNormalizedPay,
+  inferPayBasis,
+  matchesAllowedCompanyOrDomain,
+  normalizePeriod,
+  parsePublicJobFeedRecords,
+  parseX402PaymentTerms,
+  salvageAshbyBoardFromTruncatedJson,
+} from './support/jobs.ts';
 
 import {
   buildCrawlWorkflowFetchExecutor,
@@ -107,17 +103,17 @@ import {
   unknownToolArgumentsWarning,
   type McpServerDeps,
 } from '../src/mcp';
-import { createMemoryOAuthStore } from '../src/oauth';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import { AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
 import { executeInteractCall, executeScrapeCall } from '../src/scrape';
 import {
-  bm25RankToScore,
   chunkMarkdownForSearch,
   D1FtsSearchIndex,
   executeExtractCall,
   rankChunksInMemory,
   stripYamlFrontmatter,
 } from '../src/search-index';
+import { bm25RankToScore } from './support/search-index.ts';
 import { classifyWafAndChallenge } from '../src/waf';
 import {
   executeSearchCall,

@@ -84,18 +84,6 @@ export function filterSafeResponseHeaders(
   return count > 0 ? out : undefined;
 }
 
-export function scanGeneratorMetaTagsLinear(html: string, maxChars = FRAMEWORK_DETECT_WINDOW_CHARS): string[] {
-  const s = String(html ?? '');
-  if (!s) return [];
-  const cap = Math.max(0, maxChars);
-  return (
-    callCoreWasm<{ generators: string[] | null }>('scan_generator_metas', {
-      html: s.length > cap ? s.slice(0, cap) : s,
-      maxChars,
-    }).generators ?? []
-  );
-}
-
 export function detectSiteFrameworkLinear(params: {
   url?: string;
   body?: string;

@@ -12,26 +12,26 @@ import {
   resolveAdapterPolicyById,
   resolveAdapterPolicyForUrl,
   resolveUserAgentProfile,
-  USER_AGENT_PROFILES,
 } from '../src/adapter-policy';
+import { USER_AGENT_PROFILES } from './support/adapter-policy.ts';
 import {
   API_KEYS_VAULT_SQLITE_SCHEMA,
   buildKeyRequiredResponse,
-  createInMemoryApiKeyVaultStore,
   createSqliteApiKeyVaultStore,
   fetchWithOfficialApiKey,
   resolveOfficialApiKey,
-  resolveOfficialApiOrFallback,
   sealUserApiKey,
   unsealUserApiKey,
 } from '../src/api-keys';
+import { createInMemoryApiKeyVaultStore, resolveOfficialApiOrFallback } from './support/api-keys.ts';
 import { executeCatalogCall } from '../src/catalog';
 import { buildDetectOnlyErrorResponse, classifyDetectOnly } from '../src/detect-only';
-import { compileDeclarativeAdapter } from '../src/extractors/declarative';
+import { compileDeclarativeAdapter } from './support/extractors/declarative.ts';
 import { registerTemporarySiteAdapterForTests } from '../src/extractors/registry';
 import hubWorker from './helpers/worker-with-node';
 import { handleMcpRequest, MCP_TOOL_SCHEMAS } from '../src/mcp';
-import { ADMIN_COOKIE_NAME, createAdminSessionValue, createMemoryOAuthStore } from '../src/oauth';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/otel';
 
 import { deriveMarkdownDocument, executeScrapeCall } from '../src/scrape';

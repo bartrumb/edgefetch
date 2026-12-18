@@ -32,13 +32,13 @@ import {
 import { callCoreWasm } from '../src/wasm-bridge.ts';
 import {
   completeDownstreamMcpOAuthCallback,
-  createMemoryMcpVaultStore,
   probeRemoteMcpOAuthMetadata,
   sanitizeSecretHeadersInput,
   sealVaultCredentials,
   startDownstreamMcpOAuth,
   type PendingMcpOAuthStateRow,
 } from '../src/mcp-vault.ts';
+import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import {
   RequestTracer,
   isNonSuppressibleAuditSpanName,

@@ -7,7 +7,7 @@
  */
 import { resolveAdapterPolicyForUrl, resolveUserAgentProfile } from '../../src/adapter-policy';
 import { parseExactRetryAfterMs, recomputeSummary, type CrawlResultItem } from '../../src/agent-hub';
-import { signOutboundBotHeaders } from '../../src/bot-auth';
+import { signOutboundBotHeaders } from '../support/bot-auth.ts';
 import { filterSafeResponseHeaders } from '../../src/framework-detect';
 import { getActiveRequestTracer } from '../../src/otel';
 import {
@@ -26,7 +26,6 @@ import {
   isDisallowedOverflowUrl,
   isDnsNotFoundError,
   isHostInAllowlist,
-  isPrintableAsciiHeaderValue,
   isRobotsAllowed,
   isSafePublicHostname,
   isSchemeDowngradeError,
@@ -38,8 +37,10 @@ import {
   validateCallRobotsPolicy,
   type ParsedRobots,
 } from '../../src/overflow';
+import { isPrintableAsciiHeaderValue } from '../support/overflow.ts';
 import { appendAdapterPackTrace, getActiveAdapterPackSeq } from '../../src/pack-verify';
-import { extractRobotsBypassHostsFromTrace, type RobotsBypassTraceStep } from '../../src/robots-bypass';
+import { extractRobotsBypassHostsFromTrace } from '../../src/robots-bypass';
+import { type RobotsBypassTraceStep } from '../support/robots-bypass.ts';
 import { classifyWafAndChallenge } from '../../src/waf';
 import { callCoreWasm } from '../../src/wasm-bridge';
 

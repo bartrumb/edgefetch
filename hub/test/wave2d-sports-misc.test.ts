@@ -6,7 +6,7 @@ import test from 'node:test';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import { createInMemoryApiKeyVaultStore } from '../src/api-keys';
+import { createInMemoryApiKeyVaultStore } from './support/api-keys.ts';
 import { classifyDetectOnly } from '../src/detect-only';
 import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';

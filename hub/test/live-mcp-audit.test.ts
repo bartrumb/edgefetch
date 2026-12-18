@@ -19,7 +19,6 @@ import {
   truncateResultBodies,
   type McpServerDeps,
 } from '../src/mcp.ts';
-import { createMemoryOAuthStore } from './support/oauth.ts';
 import {
   isDnsNotFoundError,
   scrubResolverIpFromError,
@@ -27,6 +26,7 @@ import {
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import { handleArtifactGetRequest, readArtifactPage, writeArtifactToR2 } from '../src/storage.ts';
 import { HUB_VERSION } from '../src/update-check.ts';
+import { createMemoryOAuthStore } from './support/stores.ts';
 
 function createMemoryR2Bucket(): R2Bucket {
   const store = new Map<string, { bytes: Uint8Array; httpMetadata?: Record<string, string>; customMetadata?: Record<string, string>; uploaded: Date }>();

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AgentHubEngine, createMemoryHostWindowStore, type HubSocketLike } from '../src/agent-hub.ts';
+import { type AgentHubEngine, type HubSocketLike } from '../src/agent-hub.ts';
+import { createMemoryHostWindowStore, createTestHubEngine } from './support/stores.ts';
 const ASHBY = ['https://jobs.ashbyhq.com/acme', 'api.ashbyhq.com'] as const;
 
 test('adapter feeds go to a node that can finish large ones, and to an older node when there is no other', async () => {
   const dispatch = async (nodes: Array<[string, string[]]>, siteDoc: boolean) => {
     const used: string[] = [];
     const sockets: Array<HubSocketLike & { tags: string[] }> = [];
-    const engine = new AgentHubEngine({
+    const engine = createTestHubEngine({
       getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
       cooldowns: { isCooledDown: () => false, setCooldown() {}, clearSite() {} },
       hostWindows: createMemoryHostWindowStore(),

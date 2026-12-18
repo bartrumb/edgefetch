@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import type { ActivityStore } from '../src/activity-log.ts';
 import { MAX_RELAY_SEARCHES } from '../src/node-relay.ts';
@@ -22,26 +22,19 @@ import {
   redactUrlForLog,
   sanitizeDetails,
 } from '../src/activity-log.ts';
-import { createMemoryActivityStore } from './support/activity-log.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import { handleCompatRoutes } from '../src/compat.ts';
-import { AgentHubDO, CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
+import { CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
 import hubWorker from './helpers/worker-with-node';
-import { MAX_WASM_INPUT_BYTES } from '../src/wasm-bridge';
 import {
-  AgentHubEngine,
+  type AgentHubEngine,
   DEFAULT_429_NO_HEADER_WAIT_MS,
-  createMemoryAffinityStore,
-  createMemoryHostHealthStore,
-  createMemoryHostWindowStore,
-  createMemorySiteStatsStore,
   extractPrimaryHost,
   routeFetchToNodes,
   runFleetPlan,
   type CooldownStore,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
-import { createMemoryCooldownStore } from './support/agent-hub.ts';
 import { authorizeAgent } from '../src/auth.ts';
 import { handleBotTransparencyRoutes } from '../src/bot-auth.ts';
 import {
@@ -66,7 +59,6 @@ import {
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
 import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, isValidRedirectUri, matchesRegisteredRedirectUri, oauthCorsHeaders, parseRequestedScopes, readCookie, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
-import { createMemoryOAuthStore } from './support/oauth.ts';
 import {
   RequestTracer,
   buildCrawlChildSpans,
@@ -87,7 +79,6 @@ import { deriveMarkdownDocument } from '../src/stored-pages.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 import { stripInvisibleSmugglingChars } from '../src/scrape-advanced.ts';
 
-import { executeCatalogCall } from '../src/catalog.ts';
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index.ts';
 import {
@@ -116,7 +107,9 @@ import {
   LocalAgentHubCoordinator,
   NodeFsR2Bucket,
   NodeSqliteD1Database,
+  noNodeConnected,
 } from './stubs/cf-storage-mocks.ts';
+import { createMemoryActivityStore, createMemoryAffinityStore, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createMemorySiteStatsStore, createTestHubEngine } from './support/stores.ts';
 
 function memoryCooldowns(): CooldownStore {
   const map = new Map<string, number>();
@@ -176,7 +169,7 @@ test('extractPrimaryHost strips trailing FQDN dot', () => {
 test('all-nodes timeout returns clean 502 instead of sparse-array TypeError', async () => {
   const clock = 1_700_000_000_000;
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
-  const engine = new AgentHubEngine({
+  const engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
     cooldowns: memoryCooldowns(),
     now: () => clock,
@@ -223,7 +216,7 @@ test('public-IP load splitting + sticky host affinity: one store never rotates I
     return ws;
   };
 
-  engine = new AgentHubEngine({
+  engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
     cooldowns: memoryCooldowns(),
     now: () => clock,
@@ -294,7 +287,7 @@ test('overlapping concurrent calls to the same host serialize without race', asy
   });
   sockets.push(ws);
 
-  engine = new AgentHubEngine({
+  engine = createTestHubEngine({
     getSockets: () => sockets,
     cooldowns: memoryCooldowns(),
     now: () => clock,
@@ -343,7 +336,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   const cooldowns = memoryCooldowns();
   const hostWindows = createMemoryHostWindowStore();
 
-  engine = new AgentHubEngine({
+  engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
     cooldowns,
     hostWindows,
@@ -399,7 +392,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   // Case D: Follow-up calls 10s into that 300s Retry-After window (even after a Hub DO restart!) return 429 + Retry-After: 290
   // on BOTH unpinned target='auto' AND pinned target='agent' (never 502, never dispatching to idle site-2).
   clock += 10_000;
-  const restartedEngine = new AgentHubEngine({
+  const restartedEngine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
     cooldowns,
     hostWindows,
@@ -523,7 +516,7 @@ test('one job at a time per socket, deadlines, 413 and frames counted in bytes',
     void pumpSerialAgent();
   });
   serialSockets.push(wsSerial);
-  serialEngine = new AgentHubEngine({
+  serialEngine = createTestHubEngine({
     getSockets: (tag) => (tag ? serialSockets.filter((s) => s.tags.includes(tag)) : serialSockets),
     cooldowns: memoryCooldowns(),
     hostWindows: createMemoryHostWindowStore(),
@@ -549,7 +542,7 @@ test('one job at a time per socket, deadlines, 413 and frames counted in bytes',
   });
   const wsFail2 = makeFakeSocket(['site:s2']);
   failSockets.push(wsFail1, wsFail2);
-  failEngine = new AgentHubEngine({
+  failEngine = createTestHubEngine({
     getSockets: (tag) => (tag ? failSockets.filter((s) => s.tags.includes(tag)) : failSockets),
     cooldowns: memoryCooldowns(),
     hostWindows: createMemoryHostWindowStore(),
@@ -869,7 +862,7 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
   const qSockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
   const wsHung = makeFakeSocket(['site:s1']);
   qSockets.push(wsHung);
-  const qEngine = new AgentHubEngine({
+  const qEngine = createTestHubEngine({
     getSockets: (t) => (t ? qSockets.filter((s) => s.tags.includes(t)) : qSockets),
     cooldowns: memoryCooldowns(),
     hostWindows: createMemoryHostWindowStore(),
@@ -894,7 +887,7 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
   const pendingMsgs: Array<{ jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string }> } }> = [];
   const wsAtt = makeFakeSocket(['site:s'], (raw) => pendingMsgs.push(JSON.parse(raw)));
   attSockets.push(wsAtt);
-  attEngine = new AgentHubEngine({
+  attEngine = createTestHubEngine({
     getSockets: (t) => (t ? attSockets.filter((s) => s.tags.includes(t)) : attSockets),
     cooldowns: memoryCooldowns(),
     hostWindows: createMemoryHostWindowStore(),
@@ -994,7 +987,7 @@ test('a browser error on one node moves the site to another node', async () => {
   };
 
   let now = 10_000;
-  const engine = new AgentHubEngine({
+  const engine = createTestHubEngine({
     getSockets: () => sockets,
     cooldowns: memoryCooldowns(),
     hostWindows: createMemoryHostWindowStore(),
@@ -1790,7 +1783,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
 
   // --- R7: Adaptive Per-Host Politeness & Health Ledger (`host_health` + `GET /v1/hosts` + SDK `hosts()`) ---
   let r7Clock = 1_795_100_000_000;
-  const r7Engine = new AgentHubEngine({
+  const r7Engine = createTestHubEngine({
     getSockets: () => [],
     now: () => r7Clock,
   });
@@ -2022,9 +2015,6 @@ test('tracing: concurrency, explicit context, nesting, errors, cleaning and samp
 test('trace headers, route and MCP spans, and no secrets in audit spans', async () => {
   const callerToken = 'm1a-caller-canary-secret-0123456789abcdef';
   const botKeys = await generateBotAuthKeyPair();
-  const oauth = createMemoryOAuthStore();
-  const activity = createMemoryActivityStore();
-  const affinities = createMemoryAffinityStore();
 
   const otlpBatches: Array<{
     url: string;
@@ -2041,86 +2031,21 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
   }> = [];
 
   let throwCoordinatorError = false;
-  let forcePartial429Failover = false;
+  let siteIsThrottled = false;
   const capturedWsTraces: Array<Record<string, string>> = [];
 
-  const stub = {
-    fetch: async () => new Response('ok', { status: 200 }),
+  const hub = new LocalAgentHubCoordinator(':memory:');
+  const oauth = hub.oauth;
+  const agentHub = hub.asNamespace({
     listAgents: async () => {
       if (throwCoordinatorError) throw new Error('simulated_do_failure');
-      return { connected: 1, agents: [{ siteId: 'site-a', arch: 'amd64', connectedAt: Date.now() }], affinities: [] };
+      return hub.hub.listAgents();
     },
-    listAffinities: async () => [] as Array<{ host: string; siteId: string; expiresAt: number }>,
-    clearAffinities: async (siteId?: string) => {
-      if (siteId) affinities.clearSite(siteId);
-    },
-    listHostHealth: async () => [],
-    recordHostOutcome: async () => undefined,
-    recordHubEvents: async (events: Parameters<typeof activity.recordEvent>[0][]) => {
-      for (const ev of events) await activity.recordEvent(ev);
-    },
-    clearHubEvents: async () => activity.clearEvents(),
-    recordMcpCall: async (p: Parameters<typeof activity.recordMcpCall>[0]) => activity.recordMcpCall(p),
-    getPortalState: async (now: number) => ({
-      connected: 0,
-      agents: [],
-      affinities: [] as Array<{ host: string; siteId: string; expiresAt: number }>,
-      grants: await oauth.listGrants(now),
-      mcpClients: await activity.listMcpClients(),
-      events: await activity.listEvents(50),
-    }),
-    waitForHostWindow: async () => ({ ok: true as const }),
-    dispatchFetch: async (rawBody: string, trace: Record<string, string>) => {
+    dispatchFetch: async (_body: string, trace: Record<string, string>) => {
       capturedWsTraces.push(trace);
-      const parsed = JSON.parse(rawBody) as { requests?: Array<{ id?: string; url?: string; kind?: string }> };
-      const req0 = parsed.requests?.[0] ?? {};
-      if (forcePartial429Failover) {
-        return {
-          ok: true as const,
-          siteId: 'site-a',
-          bodyText: JSON.stringify({
-            results: [{ id: req0.id ?? '1', url: req0.url, status: 429, outcome: 'rate_limited', retryAfter: '0' }],
-          }),
-        };
-      }
-      return {
-        ok: true as const,
-        siteId: 'site-a',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: req0.id ?? '1',
-              url: req0.url,
-              finalUrl: req0.url,
-              status: 200,
-              outcome: 'ok',
-              contentType: 'text/html; charset=utf-8',
-              body: '<html><head><title>Test Page</title></head><body><main><h1>Hello M1A</h1><p>Content for testing trace spans.</p><a href="https://example.com/docs">Docs</a></main></body></html>',
-            },
-          ],
-        }),
-      };
+      return noNodeConnected;
     },
-    hasPendingJob: async () => false,
-    verifyPendingJob: async () => false,
-    authorizeArtifactUpload: async () => ({ ok: false, status: 403, error: 'forbidden' }),
-    failJob: async () => ({ ok: true }),
-    completeJob: async () => ({ ok: true, status: 200 }),
-    oauthPutClient: (c: Parameters<OAuthStore['putClient']>[0]) => oauth.putClient(c),
-    oauthGetClient: (id: string) => oauth.getClient(id),
-    oauthPutCode: (c: Parameters<OAuthStore['putCode']>[0]) => oauth.putCode(c),
-    oauthConsumeCode: (h: string, now: number) => oauth.consumeCode(h, now),
-    oauthPutTokenPair: (p: Parameters<OAuthStore['putTokenPair']>[0]) => oauth.putTokenPair(p),
-    oauthGetAccessToken: (h: string, now: number) => oauth.getAccessToken(h, now),
-    oauthConsumeRefreshToken: (h: string, now: number) => oauth.consumeRefreshToken(h, now),
-    oauthRotateRefreshToken: (p: Parameters<OAuthStore['rotateRefreshToken']>[0]) => oauth.rotateRefreshToken(p),
-    oauthListGrants: (now: number) => oauth.listGrants(now),
-    oauthRevokeGrant: (id: string) => oauth.revokeGrant(id),
-    oauthRevokeByTokenHash: (h: string) => oauth.revokeByTokenHash(h),
-    oauthCheckAuthLockout: (b: string, now: number, m?: number) => oauth.checkAuthLockout(b, now, m),
-    oauthRecordAuthFailure: (b: string, now: number, w: number, m: number) => oauth.recordAuthFailure(b, now, w, m),
-    oauthClearAuthFailures: (b: string) => oauth.clearAuthFailures(b),
-  };
+  });
 
   let safeFetchUsedForOtlp = false;
   let publicFetchCalledForLoopback = false;
@@ -2151,6 +2076,9 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     if (u.endsWith('/robots.txt')) {
       return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
     }
+    if (u.startsWith('https://example.com') && siteIsThrottled) {
+      return new Response('', { status: 429, headers: { 'retry-after': '0' } });
+    }
     if (u.startsWith('https://example.com')) {
       return new Response('<html><head><title>Overflow OK</title></head><body><p>Overflow body</p></body></html>', {
         status: 200,
@@ -2177,10 +2105,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     META: metaDb as unknown as D1Database,
     SEARCH: searchDb as unknown as D1Database,
     ARTIFACTS: r2Bucket as unknown as R2Bucket,
-    AGENT_HUB: {
-      idFromName: () => ({ toString: () => 'global' }),
-      get: () => stub,
-    },
+    AGENT_HUB: agentHub,
   } as unknown as Parameters<typeof hubWorker.fetch>[1];
 
   const pendingWaitUntil: Promise<unknown>[] = [];
@@ -2335,12 +2260,12 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     const dispatchSpanContainer = otlpBatches.flatMap((b) => b.spans).find((s) => s.name === 'edgefetch.dispatch');
     assert.ok(dispatchSpanContainer);
     assert.equal(dispatchSpanContainer.traceId, '66666666666666666666666666666666');
-    assert.equal(containerRes.headers.get('x-crawler-via'), 'agent:site-a');
+    assert.equal(containerRes.headers.get('x-crawler-via'), 'agent:test-node');
 
     // A 429 from the only node goes back to the caller
     otlpBatches.length = 0;
     capturedWsTraces.length = 0;
-    forcePartial429Failover = true;
+    siteIsThrottled = true;
     const partialRes = await hubWorker.fetch(
       new Request('https://hub.example.com/fetch?target=auto', {
         method: 'POST',
@@ -2354,9 +2279,9 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
       env,
       ctx,
     );
-    forcePartial429Failover = false;
+    siteIsThrottled = false;
     assert.equal(partialRes.status, 200);
-    assert.equal(partialRes.headers.get('x-crawler-via'), 'agent:site-a');
+    assert.equal(partialRes.headers.get('x-crawler-via'), 'agent:test-node');
     await drainWaitUntil();
     const partialDispatch = otlpBatches.flatMap((b) => b.spans).find((s) => s.name === 'edgefetch.dispatch');
     assert.ok(partialDispatch);
@@ -2833,7 +2758,6 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
 
 test('spans of browser sessions, indexed tabs and collection searches name no session and no query', async () => {
   const callerToken = 'm1b-bridge-caller-token-0123456789abcdef';
-  const oauth = createMemoryOAuthStore();
   createMemoryActivityStore();
   const artifactDir = mkdtempSync(join(tmpdir(), 'ef-m1b-r2-'));
   const dbDir = mkdtempSync(join(tmpdir(), 'ef-m1b-db-'));
@@ -2853,38 +2777,7 @@ test('spans of browser sessions, indexed tabs and collection searches name no se
     }>;
   }> = [];
 
-  const stub = {
-    fetch: async () => new Response('ok', { status: 200 }),
-    listAgents: async () => ({ connected: 1, agents: [{ siteId: 'site-m1b', arch: 'amd64', connectedAt: Date.now() }], affinities: [] }),
-    listAffinities: async () => [],
-    clearAffinities: async () => undefined,
-    listHostHealth: async () => [],
-    recordHostOutcome: async () => undefined,
-    recordHubEvents: async () => undefined,
-    clearHubEvents: async () => undefined,
-    recordMcpCall: async () => undefined,
-    getPortalState: async () => ({ connected: 0, agents: [], affinities: [], grants: [], mcpClients: [], events: [] }),
-    waitForHostWindow: async () => ({ ok: true as const }),
-    hasPendingJob: async () => false,
-    verifyPendingJob: async () => false,
-    authorizeArtifactUpload: async () => ({ ok: false, status: 403, error: 'forbidden' }),
-    failJob: async () => ({ ok: true }),
-    completeJob: async () => ({ ok: true, status: 200 }),
-    oauthPutClient: (c: Parameters<OAuthStore['putClient']>[0]) => oauth.putClient(c),
-    oauthGetClient: (id: string) => oauth.getClient(id),
-    oauthPutCode: (c: Parameters<OAuthStore['putCode']>[0]) => oauth.putCode(c),
-    oauthConsumeCode: (h: string, now: number) => oauth.consumeCode(h, now),
-    oauthPutTokenPair: (p: Parameters<OAuthStore['putTokenPair']>[0]) => oauth.putTokenPair(p),
-    oauthGetAccessToken: (h: string, now: number) => oauth.getAccessToken(h, now),
-    oauthConsumeRefreshToken: (h: string, now: number) => oauth.consumeRefreshToken(h, now),
-    oauthRotateRefreshToken: (p: Parameters<OAuthStore['rotateRefreshToken']>[0]) => oauth.rotateRefreshToken(p),
-    oauthListGrants: (now: number) => oauth.listGrants(now),
-    oauthRevokeGrant: (id: string) => oauth.revokeGrant(id),
-    oauthRevokeByTokenHash: (h: string) => oauth.revokeByTokenHash(h),
-    oauthCheckAuthLockout: (b: string, now: number, m?: number) => oauth.checkAuthLockout(b, now, m),
-    oauthRecordAuthFailure: (b: string, now: number, w: number, m: number) => oauth.recordAuthFailure(b, now, w, m),
-    oauthClearAuthFailures: (b: string) => oauth.clearAuthFailures(b),
-  };
+  const agentHub = new LocalAgentHubCoordinator(':memory:').asNamespace();
 
   const mockSafeFetch: typeof fetch = async (input, init) => {
     if (String(input) === 'http://127.0.0.1:4318/v1/traces') {
@@ -2911,10 +2804,7 @@ test('spans of browser sessions, indexed tabs and collection searches name no se
     META: metaDb as unknown as D1Database,
     SEARCH: searchDb as unknown as D1Database,
     ARTIFACTS: r2Bucket as unknown as R2Bucket,
-    AGENT_HUB: {
-      idFromName: () => ({ toString: () => 'global' }),
-      get: () => stub,
-    },
+    AGENT_HUB: agentHub,
   } as unknown as Parameters<typeof hubWorker.fetch>[1];
 
   const pendingWaitUntil: Promise<unknown>[] = [];
@@ -3019,7 +2909,6 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
   resetSearchProviderPacingForTests();
   const callerToken = 'm1b-orch-caller-token-0123456789abcdef';
   const webhookSecret = 'CANARY_M1B_WEBHOOK_SECRET_XYZ';
-  const oauth = createMemoryOAuthStore();
   const artifactDir = mkdtempSync(join(tmpdir(), 'ef-m1b-orch-r2-'));
   const dbDir = mkdtempSync(join(tmpdir(), 'ef-m1b-orch-db-'));
   const metaDb = new NodeSqliteD1Database(join(dbDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
@@ -3129,38 +3018,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
     return { ok: true as const, siteId: 'site-m1b', bodyText: JSON.stringify({ results }) };
   };
 
-  const stub = {
-    fetch: async () => new Response('ok', { status: 200 }),
-    listAgents: async () => ({ connected: 1, agents: [{ siteId: 'site-m1b', arch: 'amd64', connectedAt: Date.now() }], affinities: [] }),
-    listAffinities: async () => [],
-    clearAffinities: async () => undefined,
-    listHostHealth: async () => [],
-    recordHostOutcome: async () => undefined,
-    recordHubEvents: async () => undefined,
-    clearHubEvents: async () => undefined,
-    recordMcpCall: async () => undefined,
-    getPortalState: async () => ({ connected: 0, agents: [], affinities: [], grants: [], mcpClients: [], events: [] }),
-    waitForHostWindow: async () => ({ ok: true as const }),
-    hasPendingJob: async () => false,
-    verifyPendingJob: async () => false,
-    authorizeArtifactUpload: async () => ({ ok: false, status: 403, error: 'forbidden' }),
-    failJob: async () => ({ ok: true }),
-    completeJob: async () => ({ ok: true, status: 200 }),
-    oauthPutClient: (c: Parameters<OAuthStore['putClient']>[0]) => oauth.putClient(c),
-    oauthGetClient: (id: string) => oauth.getClient(id),
-    oauthPutCode: (c: Parameters<OAuthStore['putCode']>[0]) => oauth.putCode(c),
-    oauthConsumeCode: (h: string, now: number) => oauth.consumeCode(h, now),
-    oauthPutTokenPair: (p: Parameters<OAuthStore['putTokenPair']>[0]) => oauth.putTokenPair(p),
-    oauthGetAccessToken: (h: string, now: number) => oauth.getAccessToken(h, now),
-    oauthConsumeRefreshToken: (h: string, now: number) => oauth.consumeRefreshToken(h, now),
-    oauthRotateRefreshToken: (p: Parameters<OAuthStore['rotateRefreshToken']>[0]) => oauth.rotateRefreshToken(p),
-    oauthListGrants: (now: number) => oauth.listGrants(now),
-    oauthRevokeGrant: (id: string) => oauth.revokeGrant(id),
-    oauthRevokeByTokenHash: (h: string) => oauth.revokeByTokenHash(h),
-    oauthCheckAuthLockout: (b: string, now: number, m?: number) => oauth.checkAuthLockout(b, now, m),
-    oauthRecordAuthFailure: (b: string, now: number, w: number, m: number) => oauth.recordAuthFailure(b, now, w, m),
-    oauthClearAuthFailures: (b: string) => oauth.clearAuthFailures(b),
-  };
+  const agentHub = new LocalAgentHubCoordinator(':memory:').asNamespace();
 
   let tracesWentPublic = false;
   const mockSafeFetch: typeof fetch = async (input, init) => {
@@ -3206,10 +3064,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
     META: metaDb as unknown as D1Database,
     SEARCH: searchDb as unknown as D1Database,
     ARTIFACTS: r2Bucket as unknown as R2Bucket,
-    AGENT_HUB: {
-      idFromName: () => ({ toString: () => 'global' }),
-      get: () => stub,
-    },
+    AGENT_HUB: agentHub,
   } as unknown as Parameters<typeof hubWorker.fetch>[1];
 
   const pendingWaitUntil: Promise<unknown>[] = [];
@@ -3553,7 +3408,6 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
 
 test('an agent without a context flushes its spans, and a catalog falls back to WooCommerce', async () => {
   const callerToken = 'm1b-r2-caller-token-0123456789abcdef';
-  const oauth = createMemoryOAuthStore();
   const artifactDir = mkdtempSync(join(tmpdir(), 'ef-m1b-r2-r2-'));
   const dbDir = mkdtempSync(join(tmpdir(), 'ef-m1b-r2-db-'));
   const metaDb = new NodeSqliteD1Database(join(dbDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
@@ -3624,38 +3478,7 @@ test('an agent without a context flushes its spans, and a catalog falls back to 
     return { ok: true as const, siteId: 'site-r2', bodyText: JSON.stringify({ results }) };
   };
 
-  const stub = {
-    fetch: async () => new Response('ok', { status: 200 }),
-    listAgents: async () => ({ connected: 1, agents: [{ siteId: 'site-r2', arch: 'amd64', connectedAt: Date.now() }], affinities: [] }),
-    listAffinities: async () => [],
-    clearAffinities: async () => undefined,
-    listHostHealth: async () => [],
-    recordHostOutcome: async () => undefined,
-    recordHubEvents: async () => undefined,
-    clearHubEvents: async () => undefined,
-    recordMcpCall: async () => undefined,
-    getPortalState: async () => ({ connected: 0, agents: [], affinities: [], grants: [], mcpClients: [], events: [] }),
-    waitForHostWindow: async () => ({ ok: true as const }),
-    hasPendingJob: async () => false,
-    verifyPendingJob: async () => false,
-    authorizeArtifactUpload: async () => ({ ok: false, status: 403, error: 'forbidden' }),
-    failJob: async () => ({ ok: true }),
-    completeJob: async () => ({ ok: true, status: 200 }),
-    oauthPutClient: (c: Parameters<OAuthStore['putClient']>[0]) => oauth.putClient(c),
-    oauthGetClient: (id: string) => oauth.getClient(id),
-    oauthPutCode: (c: Parameters<OAuthStore['putCode']>[0]) => oauth.putCode(c),
-    oauthConsumeCode: (h: string, now: number) => oauth.consumeCode(h, now),
-    oauthPutTokenPair: (p: Parameters<OAuthStore['putTokenPair']>[0]) => oauth.putTokenPair(p),
-    oauthGetAccessToken: (h: string, now: number) => oauth.getAccessToken(h, now),
-    oauthConsumeRefreshToken: (h: string, now: number) => oauth.consumeRefreshToken(h, now),
-    oauthRotateRefreshToken: (p: Parameters<OAuthStore['rotateRefreshToken']>[0]) => oauth.rotateRefreshToken(p),
-    oauthListGrants: (now: number) => oauth.listGrants(now),
-    oauthRevokeGrant: (id: string) => oauth.revokeGrant(id),
-    oauthRevokeByTokenHash: (h: string) => oauth.revokeByTokenHash(h),
-    oauthCheckAuthLockout: (b: string, now: number, m?: number) => oauth.checkAuthLockout(b, now, m),
-    oauthRecordAuthFailure: (b: string, now: number, w: number, m: number) => oauth.recordAuthFailure(b, now, w, m),
-    oauthClearAuthFailures: (b: string) => oauth.clearAuthFailures(b),
-  };
+  const agentHub = new LocalAgentHubCoordinator(':memory:').asNamespace();
 
   const env = {
     CALLER_TOKEN: callerToken,
@@ -3677,10 +3500,7 @@ test('an agent without a context flushes its spans, and a catalog falls back to 
         return { response: 'Synthesized v2 answer.' };
       },
     },
-    AGENT_HUB: {
-      idFromName: () => ({ toString: () => 'global' }),
-      get: () => stub,
-    },
+    AGENT_HUB: agentHub,
   } as unknown as Parameters<typeof hubWorker.fetch>[1];
 
   const pendingWaitUntil: Promise<unknown>[] = [];
@@ -3839,7 +3659,8 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
     d1.close();
     // Re-open to hit "already migrated" branch
     const d1Reopened = new NodeSqliteD1Database(dbPath, [migPath, { name: '002_idx', path: migPath }]);
-    await d1Reopened.prepare('INSERT INTO items (id, name, flag, meta) VALUES (?, ?, ?, ?)').bind(1, 'alpha', true, { k: 1 }).run();
+    await d1Reopened.prepare('INSERT INTO items (id, name, flag, meta) VALUES (?, ?, ?, ?)').bind(1, 'alpha', true, '{"k":1}').run();
+    await assert.rejects(async () => d1Reopened.prepare('SELECT ?').bind({ k: 1 }).all(), /not supported/, 'an object is refused, as Cloudflare does');
     assert.equal((await d1Reopened.prepare('SELECT name FROM items WHERE id = ?').bind(1).first<string>('name')), 'alpha');
     assert.equal(await d1Reopened.prepare('SELECT name FROM items WHERE id = 999').first(), null);
     const rawItems = await d1Reopened.prepare('SELECT id, name FROM items').raw<[number, string]>();
@@ -3880,7 +3701,7 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
     const coord = new LocalAgentHubCoordinator(':memory:');
     const ns = coord.asNamespace() as { get(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> };
     const stub = ns.get('global');
-    const mockAgent = coord.connectMockAgent({
+    const mockAgent = coord.connectNode({
       siteId: 'site-coord',
       arch: 'linux/amd64',
       version: '2.7.0',
@@ -3907,7 +3728,7 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
     await stub.waitForHostWindow(['h1.example.com'], 10);
     await stub.clearAffinities();
     await stub.clearHubEvents();
-    const upgradeRes = (await stub.fetch()) as Response;
+    const upgradeRes = (await stub.fetch(new Request('https://hub.example.com/agent/ws'))) as Response;
     assert.equal(upgradeRes.status, 426);
 
     mockAgent.close();
@@ -4277,82 +4098,12 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
     assert.ok(pruned >= 0);
 
     // 4. AgentHubDO direct unit lifecycle (WebSocket handlers, alarm, RPC, OAuth SQLite bridge)
-    let scheduledAlarm: number | null = null;
-    const doSockets: Array<{
-      sent: string[];
-      closed: Array<{ code?: number; reason?: string }>;
-      attachment: unknown;
-      readyState: number;
-      send(data: string): void;
-      close(code?: number, reason?: string): void;
-      serializeAttachment(v: unknown): void;
-      deserializeAttachment(): unknown;
-    }> = [];
-    const makeMockWs = () => {
-      const sock = {
-        sent: [] as string[],
-        closed: [] as Array<{ code?: number; reason?: string }>,
-        attachment: null as unknown,
-        readyState: 1,
-        send(d: string) {
-          sock.sent.push(d);
-        },
-        close(code?: number, reason?: string) {
-          sock.readyState = 3;
-          sock.closed.push({ ...(code !== undefined ? { code } : {}), ...(reason !== undefined ? { reason } : {}) });
-        },
-        serializeAttachment(v: unknown) {
-          sock.attachment = v;
-        },
-        deserializeAttachment() {
-          return sock.attachment;
-        },
-      };
-      return sock;
-    };
-    const mockDoState = {
-      id: { toString: () => 'do-test-id' },
-      storage: {
-        sql: sqlAdapter,
-        async getAlarm() {
-          return scheduledAlarm;
-        },
-        async setAlarm(ts: number) {
-          scheduledAlarm = ts;
-        },
-        async deleteAlarm() {
-          scheduledAlarm = null;
-        },
-      },
-      blockConcurrencyWhile: async <T>(fn: () => Promise<T>) => await fn(),
-      setWebSocketAutoResponse() {},
-      acceptWebSocket(ws: (typeof doSockets)[number]) {
-        doSockets.push(ws);
-      },
-      getWebSockets() {
-        return doSockets.filter((s) => s.readyState === 1);
-      },
-    };
-    const origWsPair = (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-    if (origWsPair === undefined) {
-      (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair = class {
-        constructor(public request: string, public response: string) {}
-      };
-    }
-    let hubDo!: InstanceType<typeof AgentHubDO>;
-    try {
-      hubDo = new AgentHubDO(mockDoState as unknown as DurableObjectState, { CALLER_TOKEN: 'tok-do' } as never);
-    } finally {
-      if (origWsPair === undefined) {
-        delete (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-      }
-    }
+    const coordinator = new LocalAgentHubCoordinator(doSqlite, { CALLER_TOKEN: 'tok-do' });
+    const hubDo = coordinator.hub;
     // 426 when Upgrade is absent
     assert.equal((await hubDo.fetch(new Request('https://hub/agent/ws'))).status, 426);
     assert.equal((await hubDo.listAgents()).connected, 0);
-    const sock1 = makeMockWs();
-    sock1.serializeAttachment({ siteId: 'site-do-1', connectedAt: Date.now(), arch: 'amd64', version: '2.7' });
-    doSockets.push(sock1);
+    const sock1 = coordinator.connectNode({ siteId: 'site-do-1', arch: 'amd64', version: '2.7' }).socket;
     await hubDo.webSocketMessage(
       sock1 as unknown as WebSocket,
       JSON.stringify({ type: 'hello', siteId: 'site-do-1', arch: 'arm64', version: '2.7.1', wanIp: '198.51.100.2' }),
@@ -4382,53 +4133,17 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
     await hubDo.webSocketClose(sock1 as unknown as WebSocket);
 
     // 5. hubWorker routes + multi-shard failover + scheduled + CrawlWorkflow
-    const shardBStub = {
-      fetch: async () => new Response('ok', { status: 200 }),
-      listAgents: async () => ({ connected: 1, agents: [{ siteId: 's-b', arch: 'amd64', connectedAt: Date.now() }], affinities: [] }),
-      listAffinities: async () => [],
-      clearAffinities: async () => undefined,
-      listHostHealth: async () => [],
-      recordHostOutcome: async () => undefined,
-      recordHubEvents: async () => undefined,
-      clearHubEvents: async () => undefined,
-      recordMcpCall: async () => undefined,
-      getPortalState: async () => ({ connected: 1, agents: [], affinities: [], grants: [], mcpClients: [], events: [] }),
-      waitForHostWindow: async () => ({ ok: true as const }),
-      dispatchFetch: async () => ({
-        ok: true as const,
-        status: 200,
-        siteId: 's-b',
-        bodyText: JSON.stringify({
-          results: [{ id: '1', url: 'https://example.com/p', finalUrl: 'https://example.com/p', status: 200, outcome: 'ok', contentType: 'text/html', body: '<h1>Shard B</h1>' }],
-        }),
-      }),
-      hasPendingJob: async () => true,
+    const shardBStub = coordinator.stub({
       verifyPendingJob: async () => true,
       authorizeArtifactUpload: async () => ({ ok: true as const, retention: 'stored' as const }),
-      failJob: async () => ({ ok: true }),
       completeJob: async () => ({ ok: true, status: 200 }),
-      oauthPutClient: (c: Parameters<OAuthStore['putClient']>[0]) => hubDo.oauthPutClient(c),
-      oauthGetClient: (id: string) => hubDo.oauthGetClient(id),
-      oauthPutCode: (c: Parameters<OAuthStore['putCode']>[0]) => hubDo.oauthPutCode(c),
-      oauthConsumeCode: (h: string, now: number) => hubDo.oauthConsumeCode(h, now),
-      oauthPutTokenPair: (p: Parameters<OAuthStore['putTokenPair']>[0]) => hubDo.oauthPutTokenPair(p),
-      oauthGetAccessToken: (h: string, now: number) => hubDo.oauthGetAccessToken(h, now),
-      oauthConsumeRefreshToken: (h: string, now: number) => hubDo.oauthConsumeRefreshToken(h, now),
-      oauthRotateRefreshToken: (p: Parameters<OAuthStore['rotateRefreshToken']>[0]) => hubDo.oauthRotateRefreshToken(p),
-      oauthListGrants: (now: number) => hubDo.oauthListGrants(now),
-      oauthRevokeGrant: (id: string) => hubDo.oauthRevokeGrant(id),
-      oauthRevokeByTokenHash: (h: string) => hubDo.oauthRevokeByTokenHash(h),
-      oauthCheckAuthLockout: (b: string, now: number, m?: number) => hubDo.oauthCheckAuthLockout(b, now, m),
-      oauthRecordAuthFailure: (b: string, now: number, w: number, m: number) => hubDo.oauthRecordAuthFailure(b, now, w, m),
-      oauthClearAuthFailures: (b: string) => hubDo.oauthClearAuthFailures(b),
-    };
+    });
     const shardAErrStub = {
       ...shardBStub,
       fetch: async () => new Response('down', { status: 503 }),
       verifyPendingJob: async () => false,
       authorizeArtifactUpload: async () => ({ ok: false as const, status: 404, error: 'not_found' }),
       listAgents: async () => ({ connected: 0, agents: [], affinities: [] }),
-      dispatchFetch: async () => ({ ok: false as const, error: 'no_agents_connected' }),
     };
     const workerEnv = {
       CALLER_TOKEN: 'worker-caller-secret-0123456789abcd',
@@ -4735,63 +4450,12 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
   const doSqlite = new DatabaseSync(join(workDir, 'do2.sqlite'));
-  const origWsPair = (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-  if (origWsPair === undefined) {
-    (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair = class {
-      constructor(public request: string, public response: string) {}
-    };
-  }
 
   try {
-    doSqlite.exec(ACTIVITY_SQLITE_SCHEMA);
-    doSqlite.exec(OAUTH_SQLITE_SCHEMA);
-    const sqlAdapter: SqlStorageLike = {
-      exec<T extends Record<string, unknown>>(query: string, ...bindings: unknown[]) {
-        const isSelect = /^\s*(?:SELECT|PRAGMA|WITH)\b/i.test(query);
-        if (!isSelect && bindings.length === 0) {
-          doSqlite.exec(query);
-          const empty: T[] = [];
-          return { [Symbol.iterator]: () => empty[Symbol.iterator](), toArray: () => empty };
-        }
-        const stmt = doSqlite.prepare(query);
-        if (isSelect) {
-          const rows = stmt.all(...(bindings as Array<null | number | bigint | string | Uint8Array>)) as T[];
-          return { [Symbol.iterator]: () => rows[Symbol.iterator](), toArray: () => rows };
-        }
-        stmt.run(...(bindings as Array<null | number | bigint | string | Uint8Array>));
-        const empty: T[] = [];
-        return { [Symbol.iterator]: () => empty[Symbol.iterator](), toArray: () => empty };
-      },
-    };
-
     // 1. AgentHubDO full dispatchFetch -> pending job -> authorizeArtifactUpload -> completeJob + OAuth SQLite RPC
-    const sockets: Array<{ sent: string[]; closed: number; attachment: unknown; readyState: number; send(d: string): void; close(): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }> = [];
-    const sock = {
-      sent: [] as string[],
-      closed: 0,
-      attachment: { siteId: 'site-c2', connectedAt: Date.now(), arch: 'amd64', version: '2.7.0', publicIp: '203.0.113.10', capabilities: ['artifacts-v1'] } as unknown,
-      readyState: 1,
-      send(d: string) { sock.sent.push(d); },
-      close() { sock.readyState = 3; sock.closed++; },
-      serializeAttachment(v: unknown) { sock.attachment = v; },
-      deserializeAttachment() { return sock.attachment; },
-    };
-    sockets.push(sock);
-    let alarmTs: number | null = null;
-    const doState = {
-      id: { toString: () => 'do-c2' },
-      storage: {
-        sql: sqlAdapter,
-        async getAlarm() { return alarmTs; },
-        async setAlarm(ts: number) { alarmTs = ts; },
-        async deleteAlarm() { alarmTs = null; },
-      },
-      blockConcurrencyWhile: async <T>(fn: () => Promise<T>) => await fn(),
-      setWebSocketAutoResponse() {},
-      acceptWebSocket(ws: typeof sock) { sockets.push(ws); },
-      getWebSockets() { return sockets.filter((s) => s.readyState === 1); },
-    };
-    const hubDo = new AgentHubDO(doState as unknown as DurableObjectState, { CALLER_TOKEN: 'c2-tok' } as never);
+    const coordinator = new LocalAgentHubCoordinator(doSqlite, { CALLER_TOKEN: 'c2-tok' });
+    const hubDo = coordinator.hub;
+    const node = coordinator.connectNode({ siteId: 'site-c2', arch: 'amd64', version: '2.7.0', publicIp: '203.0.113.10', capabilities: 'artifacts-v1' });
     const dispatchP = hubDo.dispatchFetch(
       JSON.stringify({ requests: [{ id: '1', url: 'https://example.com/a', kind: 'page' }] }),
       { traceparent: '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01' },
@@ -4799,8 +4463,8 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
       { mode: 'r2', retention: 'stored', maxContentBytes: 1 << 20 },
     );
     await new Promise((r) => setTimeout(r, 15));
-    assert.ok(sock.sent.length >= 1);
-    const frame = JSON.parse(sock.sent[0]!) as { jobId: string; jobNonce: string };
+    const frame = node.sentMessages.map((m) => JSON.parse(m) as { jobId: string; jobNonce: string }).find((m) => m.jobId)!;
+    assert.ok(frame);
     assert.equal(await hubDo.hasPendingJob(frame.jobId, 'site-c2'), true);
     assert.equal(await hubDo.verifyPendingJob(frame.jobId, frame.jobNonce, 'site-c2'), true);
     assert.equal(await hubDo.verifyPendingJob(frame.jobId, frame.jobNonce, 'wrong-site'), false);
@@ -4863,54 +4527,18 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
     await hubDo.oauthClearAuthFailures('ip:1');
 
     // 2. hubWorker.fetch across /v1/extractors, /v1/scrape, /v1/map, /v1/search, /v1/extract, /v1/jobs, /v1/catalog, /oauth/*, /admin
-    const wStub = {
-      fetch: async () => new Response('ok', { status: 200 }),
-      listAgents: () => hubDo.listAgents(),
-      listAffinities: () => hubDo.listAffinities(),
-      clearAffinities: () => hubDo.clearAffinities(),
-      listHostHealth: () => hubDo.listHostHealth(),
-      recordHostOutcome: (p: Parameters<typeof hubDo.recordHostOutcome>[0]) => hubDo.recordHostOutcome(p),
-      recordHubEvents: (e: Parameters<typeof hubDo.recordHubEvents>[0]) => hubDo.recordHubEvents(e),
-      clearHubEvents: () => hubDo.clearHubEvents(),
-      recordMcpCall: (p: Parameters<typeof hubDo.recordMcpCall>[0]) => hubDo.recordMcpCall(p),
-      getPortalState: (n: number) => hubDo.getPortalState(n),
-      waitForHostWindow: (h: string[], p?: number, d?: number) => hubDo.waitForHostWindow(h, p, d),
-      dispatchFetch: async () => ({
-        ok: true as const,
-        status: 200,
-        siteId: 'site-c2',
-        bodyText: JSON.stringify({
-          results: [{ id: '1', url: 'https://docs.example.com/guide', finalUrl: 'https://docs.example.com/guide', status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><head><title>Guide</title></head><body><main><h1>Guide</h1><p>Full guide prose explaining systems architecture cleanly.</p></main></body></html>' }],
-        }),
-      }),
-      hasPendingJob: (j: string) => hubDo.hasPendingJob(j),
-      verifyPendingJob: (j: string, n: string, s: string) => hubDo.verifyPendingJob(j, n, s),
-      authorizeArtifactUpload: (p: Parameters<typeof hubDo.authorizeArtifactUpload>[0]) => hubDo.authorizeArtifactUpload(p),
-      failJob: (j: string, n: string, s: string, e: string, t?: boolean) => hubDo.failJob(j, n, s, e, t),
-      completeJob: (j: string, n: string, s: string, b: string) => hubDo.completeJob(j, n, s, b),
-      oauthPutClient: (c: Parameters<OAuthStore['putClient']>[0]) => hubDo.oauthPutClient(c),
-      oauthGetClient: (id: string) => hubDo.oauthGetClient(id),
-      oauthPutCode: (c: Parameters<OAuthStore['putCode']>[0]) => hubDo.oauthPutCode(c),
-      oauthConsumeCode: (h: string, now: number) => hubDo.oauthConsumeCode(h, now),
-      oauthPutTokenPair: (p: Parameters<OAuthStore['putTokenPair']>[0]) => hubDo.oauthPutTokenPair(p),
-      oauthGetAccessToken: (h: string, now: number) => hubDo.oauthGetAccessToken(h, now),
-      oauthConsumeRefreshToken: (h: string, now: number) => hubDo.oauthConsumeRefreshToken(h, now),
-      oauthRotateRefreshToken: (p: Parameters<OAuthStore['rotateRefreshToken']>[0]) => hubDo.oauthRotateRefreshToken(p),
-      oauthListGrants: (now: number) => hubDo.oauthListGrants(now),
-      oauthRevokeGrant: (id: string) => hubDo.oauthRevokeGrant(id),
-      oauthRevokeByTokenHash: (h: string) => hubDo.oauthRevokeByTokenHash(h),
-      oauthCheckAuthLockout: (b: string, now: number, m?: number) => hubDo.oauthCheckAuthLockout(b, now, m),
-      oauthRecordAuthFailure: (b: string, now: number, w: number, m: number) => hubDo.oauthRecordAuthFailure(b, now, w, m),
-      oauthClearAuthFailures: (b: string) => hubDo.oauthClearAuthFailures(b),
-    };
+    node.close();
     const wEnv = {
       CALLER_TOKEN: 'c2-caller-secret-0123456789abcdef',
       ARTIFACTS: bucket as unknown as R2Bucket,
       META: metaDb as unknown as D1Database,
       SEARCH: searchDb as unknown as D1Database,
       SAFE_FETCH: async () => new Response('{}', { status: 200 }),
-      SAFE_PUBLIC_FETCH: async () => new Response('User-agent: *\nAllow: /\n', { status: 200 }),
-      AGENT_HUB: { idFromName: (n: string) => ({ toString: () => n }), get: () => wStub },
+      SAFE_PUBLIC_FETCH: async (u: string) =>
+        u.endsWith('/robots.txt')
+          ? new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } })
+          : new Response('<html><head><title>Guide</title></head><body><main><h1>Guide</h1><p>Full guide prose explaining systems architecture cleanly.</p></main></body></html>', { headers: { 'content-type': 'text/html' } }),
+      AGENT_HUB: coordinator.asNamespace(),
     } as never;
     const wCtx = { waitUntil(p: Promise<unknown>) { void Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} } as unknown as ExecutionContext;
     const cAuth = { authorization: 'Bearer c2-caller-secret-0123456789abcdef', 'content-type': 'application/json' };
@@ -4984,9 +4612,6 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
       assert.ok(wf);
     }
   } finally {
-    if (origWsPair === undefined) {
-      delete (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-    }
     try { doSqlite.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;'); } catch {}
     try { doSqlite.close(); } catch {}
     metaDb.close();
@@ -6192,20 +5817,13 @@ test('MCP, OAuth and routing: edge cases', async () => {
       refreshExpiresAt: Date.now() + 120_000,
     });
 
-    const mcpActNoTurn: ActivityStore = {
-      recordEvent: async () => undefined,
-      listEvents: async () => [],
-      clearEvents: async () => undefined,
-      recordMcpCall: async () => undefined,
-      listMcpClients: async () => [],
-    };
     const minimalMcpDeps: McpServerDeps = {
       serverName: 'ef-min',
       serverVersion: '2.7',
       ownerSecret: mcpOwner,
       mcpToken: 'mcp-b2-static-token-0123456789abc',
       oauthStore: mcpOauth,
-      activity: mcpActNoTurn,
+      activity: createMemoryActivityStore(),
       allowedTargets: ['auto', 'agent', 'container'],
       defaultTarget: 'auto',
       allowedOrigins: ['app.allowed.example'],
@@ -6690,32 +6308,8 @@ test('MCP, OAuth and routing: edge cases', async () => {
     );
 
     // ── 4. src/index.ts AgentHubDO + all hubWorker.fetch routes & errors ──
-    const origWsPair = (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-    if (origWsPair === undefined) {
-      (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair = class {
-        constructor(public request: string, public response: string) {}
-      };
-    }
-    let hubDo!: InstanceType<typeof AgentHubDO>;
-    const doSockets: Array<{ sent: string[]; attachment: unknown; readyState: number; send(d: string): void; close(): void; serializeAttachment(v: unknown): void; deserializeAttachment(): unknown }> = [];
-    const doState = {
-      id: { toString: () => 'do-b2' },
-      storage: {
-        sql: sqlAdapter,
-        async getAlarm() { return null; },
-        async setAlarm() {},
-        async deleteAlarm() {},
-      },
-      blockConcurrencyWhile: async <T>(fn: () => Promise<T>) => await fn(),
-      setWebSocketAutoResponse() {},
-      acceptWebSocket(ws: (typeof doSockets)[number]) { doSockets.push(ws); },
-      getWebSockets() { return doSockets.filter((s) => s.readyState === 1); },
-    };
-    try {
-      hubDo = new AgentHubDO(doState as unknown as DurableObjectState, { CALLER_TOKEN: adminSecret } as never);
-    } finally {
-      if (origWsPair === undefined) delete (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-    }
+    const coordinator = new LocalAgentHubCoordinator(doSqlite, { CALLER_TOKEN: adminSecret });
+    const hubDo = coordinator.hub;
 
     // Exercise AgentHubDO SQLite stores (cooldowns expired, hostWindows expired, affinities expired, listAffinities, webSocketMessage edge cases)
     doSqlite.exec("INSERT OR REPLACE INTO site_cooldowns (host, site_id, expires_at) VALUES ('exp.com', 's1', 1)");
@@ -6723,64 +6317,19 @@ test('MCP, OAuth and routing: edge cases', async () => {
     doSqlite.exec("INSERT OR REPLACE INTO host_affinities (host, site_id, expires_at) VALUES ('exp.com', 's1', 1)");
     assert.deepEqual(await hubDo.listAffinities(), []);
     assert.equal((await hubDo.waitForHostWindow(['exp.com'], 10)).ok, true);
-    const wsB2 = {
-      sent: [] as string[],
-      attachment: { siteId: 's-b2', connectedAt: 1, arch: 'amd64', version: '2.7' } as unknown,
-      readyState: 1,
-      send(d: string) { wsB2.sent.push(d); },
-      close() { wsB2.readyState = 3; },
-      serializeAttachment(v: unknown) { wsB2.attachment = v; },
-      deserializeAttachment() { return wsB2.attachment; },
-    };
-    doSockets.push(wsB2);
+    const wsB2 = coordinator.connectNode({ siteId: 's-b2', arch: 'amd64', version: '2.7' }).socket;
     await hubDo.webSocketMessage(wsB2 as unknown as WebSocket, 'ping');
     await hubDo.webSocketMessage(wsB2 as unknown as WebSocket, 'not-json');
     await hubDo.webSocketClose(wsB2 as unknown as WebSocket, 1000, 'bye');
 
     // hubWorker.fetch route matrix (401, 403, 400, 413, 404, 503, 200)
-    const shardStub = {
+    const shardStub = coordinator.stub({
       fetch: async () => new Response('ws-forwarded', { status: 200 }),
-      listAgents: () => hubDo.listAgents(),
-      listAffinities: () => hubDo.listAffinities(),
-      clearAffinities: (s?: string) => hubDo.clearAffinities(s),
-      listHostHealth: (l?: number) => hubDo.listHostHealth(l),
-      recordHostOutcome: (p: Parameters<typeof hubDo.recordHostOutcome>[0]) => hubDo.recordHostOutcome(p),
-      recordHubEvents: (e: Parameters<typeof hubDo.recordHubEvents>[0]) => hubDo.recordHubEvents(e),
-      clearHubEvents: () => hubDo.clearHubEvents(),
-      recordMcpCall: (p: Parameters<typeof hubDo.recordMcpCall>[0]) => hubDo.recordMcpCall(p),
-      getPortalState: (n: number) => hubDo.getPortalState(n),
-      waitForHostWindow: (h: string[], p?: number, d?: number) => hubDo.waitForHostWindow(h, p, d),
       dispatchFetch: async (body: string) => {
         if (body.includes('trigger-shard-throw')) throw new Error('shard dead');
-        return {
-          ok: true as const,
-          status: 200,
-          siteId: 's-b2',
-          bodyText: JSON.stringify({
-            results: [{ id: '1', url: 'https://docs.example.com/b2', finalUrl: 'https://docs.example.com/b2', status: 200, outcome: 'ok', contentType: 'text/html', body: '<main><h1>B2</h1><p>Content prose.</p></main>' }],
-          }),
-        };
+        return noNodeConnected;
       },
-      hasPendingJob: (j: string, s: string) => hubDo.hasPendingJob(j, s),
-      verifyPendingJob: (j: string, n: string, s: string) => hubDo.verifyPendingJob(j, n, s),
-      authorizeArtifactUpload: (p: Parameters<typeof hubDo.authorizeArtifactUpload>[0]) => hubDo.authorizeArtifactUpload(p),
-      failJob: (j: string, n: string, s: string, e: string, t?: boolean) => hubDo.failJob(j, n, s, e, t),
-      completeJob: (j: string, n: string, s: string, b: string) => hubDo.completeJob(j, n, s, b),
-      oauthPutClient: (c: Parameters<OAuthStore['putClient']>[0]) => hubDo.oauthPutClient(c),
-      oauthGetClient: (id: string) => hubDo.oauthGetClient(id),
-      oauthPutCode: (c: Parameters<OAuthStore['putCode']>[0]) => hubDo.oauthPutCode(c),
-      oauthConsumeCode: (h: string, now: number) => hubDo.oauthConsumeCode(h, now),
-      oauthPutTokenPair: (p: Parameters<OAuthStore['putTokenPair']>[0]) => hubDo.oauthPutTokenPair(p),
-      oauthGetAccessToken: (h: string, now: number) => hubDo.oauthGetAccessToken(h, now),
-      oauthConsumeRefreshToken: (h: string, now: number) => hubDo.oauthConsumeRefreshToken(h, now),
-      oauthRotateRefreshToken: (p: Parameters<OAuthStore['rotateRefreshToken']>[0]) => hubDo.oauthRotateRefreshToken(p),
-      oauthListGrants: (now: number) => hubDo.oauthListGrants(now),
-      oauthRevokeGrant: (id: string) => hubDo.oauthRevokeGrant(id),
-      oauthRevokeByTokenHash: (h: string) => hubDo.oauthRevokeByTokenHash(h),
-      oauthCheckAuthLockout: (b: string, now: number, m?: number) => hubDo.oauthCheckAuthLockout(b, now, m),
-      oauthRecordAuthFailure: (b: string, now: number, w: number, m: number) => hubDo.oauthRecordAuthFailure(b, now, w, m),
-      oauthClearAuthFailures: (b: string) => hubDo.oauthClearAuthFailures(b),
-    };
+    });
     const wNoScopeTok = 'efa_worker_noscope_0123456789';
     await hubDo.oauthPutTokenPair({
       grantId: 'g-w-none',
@@ -7057,19 +6606,6 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
   const doSqlite = new DatabaseSync(join(workDir, 'do.sqlite'));
-
-  const sqlLike: SqlStorageLike = {
-    exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]): { toArray(): T[] } {
-      const stmt = doSqlite.prepare(query);
-      const bound = bindings.map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v)) as SQLInputValue[];
-      const up = query.trimStart().toUpperCase();
-      if (up.startsWith('SELECT') || up.startsWith('WITH') || /\bRETURNING\b/i.test(query)) {
-        return { toArray: () => stmt.all(...bound) as T[] };
-      }
-      stmt.run(...bound);
-      return { toArray: () => [] as T[] };
-    },
-  };
 
   try {
     // ── 1. src/storage.ts remaining branches (dedupe, R2 error fallback, readArtifactPage invalid/r2_key/derived fallback/404) ──
@@ -7403,6 +6939,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     await memOauth.putCode({
       codeHash: await sha256Base64Url('real-code-1'),
       clientId: 'cli-b5',
+      clientName: 'B5 client',
       redirectUri: 'http://127.0.0.1:9000/cb',
       codeChallenge: challenge,
       scopes: ['crawl:read'],
@@ -7434,6 +6971,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     await memOauth.putCode({
       codeHash: await sha256Base64Url('real-code-2'),
       clientId: 'cli-b5',
+      clientName: 'B5 client',
       redirectUri: 'http://127.0.0.1:9000/cb',
       codeChallenge: challenge,
       scopes: ['crawl:read'],
@@ -7461,14 +6999,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     assert.equal(await handleOAuthRoute(new Request('https://hub.example.com/oauth/unknown'), new URL('https://hub.example.com/oauth/unknown'), { store: memOauth }), null);
 
     // ── 5. src/index.ts: AgentHubDO expiry/cleanup + multi-shard artifact PUT + 413 routes + valid crawl/agent/batch GET/DELETE + INGEST success ──
-    const origWsPair = (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-    if (origWsPair === undefined) {
-      (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair = class {
-        constructor(public req: string, public res: string) {}
-      };
-    }
-    try {
-    const hubDo = new AgentHubDO({ storage: { sql: sqlLike, getAlarm: async () => null, setAlarm: async () => {} }, blockConcurrencyWhile: async (fn: () => Promise<void>) => { await fn(); }, acceptWebSocket: () => {}, setWebSocketAutoResponse: () => {}, getWebSockets: () => [] } as unknown as DurableObjectState, {});
+    const coordinator = new LocalAgentHubCoordinator(doSqlite);
     const adminSecret = 'b5-admin-secret-token-1234567890';
     let replyMode: 'ok' | 'rate' | 'malformed' = 'ok';
     const customDispatchFetch = async () => {
@@ -7478,31 +7009,9 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       if (replyMode === 'malformed') {
         return { ok: true as const, status: 200, siteId: 's-b5', bodyText: 'not-json' };
       }
-      return {
-        ok: true as const,
-        status: 200,
-        siteId: 's-b5',
-        bodyText: JSON.stringify({
-          results: [{
-            id: '1',
-            url: 'https://docs.example.com/b5',
-            finalUrl: 'https://docs.example.com/b5',
-            status: 200,
-            outcome: 'ok',
-            retryAfter: '3',
-            contentType: 'text/html',
-            body: '<main><h1>B5</h1><p>Content</p></main>',
-          }],
-        }),
-      };
+      return noNodeConnected;
     };
-    const shardStub = new Proxy(hubDo, {
-      get(target, prop, receiver) {
-        if (prop === 'dispatchFetch') return customDispatchFetch;
-        const val = Reflect.get(target, prop, receiver);
-        return typeof val === 'function' ? val.bind(target) : val;
-      },
-    });
+    const shardStub = coordinator.stub({ dispatchFetch: customDispatchFetch });
     const wEnv = {
       CALLER_TOKEN: adminSecret,
       AGENT_TOKEN: 'agent-b5-token-0123456789abcdef',
@@ -7669,11 +7178,6 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
         wCtx,
       );
     }
-    } finally {
-      if (origWsPair === undefined) {
-        delete (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-      }
-    }
   } finally {
     try { doSqlite.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;'); } catch {}
     try { doSqlite.close(); } catch {}
@@ -7710,55 +7214,8 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
     }
 
     // 3) src/index.ts: AgentHubDO SQLite cooldowns/hostWindows/affinities/hostHealth + Worker routes & MCP edge cases
-    const origWsPairComb = (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-    if (origWsPairComb === undefined) {
-      (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair = class {
-        constructor(public req: string, public res: string) {}
-      };
-    }
-    let doInst!: AgentHubDO;
-    try {
-      const alarms: number[] = [];
-      let initPromise: Promise<unknown> = Promise.resolve();
-      const doState = {
-        id: { toString: () => 'do-comb' },
-        storage: {
-          sql: {
-            exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]) {
-              const stmt = doSqlite.prepare(query);
-              const params = bindings as import('node:sqlite').SQLInputValue[];
-              if (/^\s*(SELECT|PRAGMA|WITH)\b/i.test(query)) {
-                const rows = stmt.all(...params) as T[];
-                return { toArray: () => rows };
-              }
-              if (bindings.length === 0 && query.includes(';')) {
-                doSqlite.exec(query);
-                return { toArray: () => [] as T[] };
-              }
-              stmt.run(...params);
-              return { toArray: () => [] as T[] };
-            },
-          },
-          getAlarm: async () => (alarms.length ? alarms[0]! : null),
-          setAlarm: async (ts: number) => {
-            alarms.push(ts);
-          },
-        },
-        blockConcurrencyWhile: <T>(fn: () => Promise<T>) => {
-          initPromise = fn();
-          return initPromise as Promise<T>;
-        },
-        acceptWebSocket: () => undefined,
-        setWebSocketAutoResponse: () => undefined,
-        getWebSockets: () => [],
-      } as unknown as DurableObjectState;
-      doInst = new AgentHubDO(doState, {});
-      await initPromise;
-    } finally {
-      if (origWsPairComb === undefined) {
-        delete (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-      }
-    }
+    const coordinator = new LocalAgentHubCoordinator(doSqlite);
+    const doInst = coordinator.hub;
     const nowMs = Date.now();
     // Seed cooldowns, host_windows, affinities, host_health directly via storage sql and exercise via AgentHubDO methods
     await doInst.waitForHostWindow(['win.example.com'], 25, nowMs + 2000);
@@ -7791,30 +7248,12 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
 
     // hubWorker.fetch edge routes: passThroughOnException, robots_required 400, multi-shard PUT 403, POST /agent/reply 413, /compat/tavily/*, MCP without ctx
     let passThroughCalled = false;
-    const shard1 = new Proxy(doInst, {
-      get(target, prop, receiver) {
-        if (prop === 'authorizeArtifactUpload') {
-          return async () => ({ ok: false as const, status: 404, error: 'unknown_job' });
-        }
-        if (prop === 'verifyPendingJob') {
-          return async () => true;
-        }
-        if (prop === 'failJob') {
-          return async () => ({ ok: true, status: 200 });
-        }
-        const v = Reflect.get(target, prop, receiver);
-        return typeof v === 'function' ? v.bind(target) : v;
-      },
+    const shard1 = coordinator.stub({
+      authorizeArtifactUpload: async () => ({ ok: false as const, status: 404, error: 'unknown_job' }),
+      verifyPendingJob: async () => true,
+      failJob: async () => ({ ok: true, status: 200 }),
     });
-    const shard2 = new Proxy(doInst, {
-      get(target, prop, receiver) {
-        if (prop === 'authorizeArtifactUpload') {
-          return async () => ({ ok: false as const, status: 403, error: 'forbidden' });
-        }
-        const v = Reflect.get(target, prop, receiver);
-        return typeof v === 'function' ? v.bind(target) : v;
-      },
-    });
+    const shard2 = coordinator.stub({ authorizeArtifactUpload: async () => ({ ok: false as const, status: 403, error: 'forbidden' }) });
     const callerTok = 'comb-caller-token-0123456789abcdef';
     const agentTok = 'comb-agent-token-0123456789abcdef';
     const cEnv = {
@@ -8649,21 +8088,14 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
   const doSqlite = new DatabaseSync(':memory:');
   const callerSecret = 'caller-token-for-index-r3-tests-0001';
-  const origWsPair = (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
 
   try {
-    if (origWsPair === undefined) {
-      (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair = class {
-        constructor(public req: string, public res: string) {}
-      };
-    }
-
-    const sockets: Array<HubSocketLike & { tags: string[] }> = [];
-    let doInst!: AgentHubDO;
+    const coordinator = new LocalAgentHubCoordinator(doSqlite);
+    const doInst = coordinator.hub;
     let replyMode: 'ok' | '429' | 'poison' = 'ok';
     let poisonBlobShaOverride = '1'.repeat(64);
 
-    const s1 = makeFakeSocket(['site:s1'], (raw) => {
+    const onJob = (raw: string) => {
       const msg = JSON.parse(raw) as {
         jobId?: string;
         jobNonce?: string;
@@ -8740,51 +8172,15 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
           }
         });
       }
-    });
-    s1.serializeAttachment({
+    };
+    const s1 = coordinator.connectNode({
       siteId: 's1',
       arch: 'amd64',
       version: '2.7.0',
-      connectedAt: Date.now(),
       publicIp: '198.51.100.1',
-      capabilities: ['http', 'browser', 'artifacts-v1'],
+      capabilities: 'http,browser,artifacts-v1',
+      onServerMessage: onJob,
     });
-    sockets.push(s1);
-
-    let initPromise: Promise<unknown> = Promise.resolve();
-    const doState = {
-      id: { toString: () => 'do-r3' },
-      storage: {
-        sql: {
-          exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]) {
-            const stmt = doSqlite.prepare(query);
-            const params = bindings as import('node:sqlite').SQLInputValue[];
-            if (/^\s*(SELECT|PRAGMA|WITH)\b/i.test(query)) {
-              const rows = stmt.all(...params) as T[];
-              return { toArray: () => rows };
-            }
-            if (bindings.length === 0 && query.includes(';')) {
-              doSqlite.exec(query);
-              return { toArray: () => [] as T[] };
-            }
-            stmt.run(...params);
-            return { toArray: () => [] as T[] };
-          },
-        },
-        getAlarm: async () => 1_900_000_000_000,
-        setAlarm: async () => undefined,
-      },
-      blockConcurrencyWhile: <T>(fn: () => Promise<T>) => {
-        initPromise = fn();
-        return initPromise as Promise<T>;
-      },
-      acceptWebSocket: () => undefined,
-      setWebSocketAutoResponse: () => undefined,
-      getWebSockets: (tag?: string) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
-    } as unknown as DurableObjectState;
-
-    doInst = new AgentHubDO(doState, {});
-    await initPromise;
 
     // 1) AgentHubDO SQLite cooldowns (isCooledDown, setCooldown) & affinities (getStickySite, setStickyHost, deleteStickyHost)
     replyMode = 'ok';
@@ -8872,10 +8268,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
           headers: { 'content-type': 'text/html' },
         });
       },
-      AGENT_HUB: {
-        idFromName: (name: string) => name as unknown as DurableObjectId,
-        get: () => doInst as unknown as DurableObjectStub<AgentHubDO>,
-      },
+      AGENT_HUB: coordinator.asNamespace(),
     } as unknown as Parameters<typeof hubWorker.fetch>[1];
 
     const waitUntilPromises: Promise<unknown>[] = [];
@@ -8907,7 +8300,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     assert.equal(poisonFetchRes.status, 200);
     const portalAfterPoison = await doInst.getPortalState(Date.now());
     assert.ok(portalAfterPoison.events.some((e) => e.event === 'artifact_verification_failed'));
-    replyMode = 'ok';
+    s1.close();
 
     // /v2/unknown -> resolveCompatSpanMeta fallback (line 776) -> 404
     const compatUnknownRes = await hubWorker.fetch(
@@ -8980,32 +8373,6 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     );
     assert.equal(catRecRes.status, 404);
 
-    // POST /v1/catalog with failing hub fetch (makeCatalogHubFetch hubOut.status !== 200 -> lines 1233-1240)
-    const noAgentEnv = {
-      ...env,
-      AGENT_HUB: {
-        idFromName: (name: string) => name as unknown as DurableObjectId,
-        get: () => ({
-          ...doInst,
-          dispatchFetch: async () => ({ ok: false as const, status: 503, error: 'no_agents' }),
-          getPortalState: async () => ({ connected: 0, distinctPublicIps: 0, agents: [], affinities: [], grants: [], mcpClients: [], events: [] }),
-          recordHubEvents: async () => undefined,
-          clearHubEvents: async () => undefined,
-          recordMcpCall: async () => undefined,
-          waitForHostWindow: async () => ({ ok: true as const }),
-        }),
-      },
-    } as unknown as Parameters<typeof hubWorker.fetch>[1];
-    const catFailRes = await hubWorker.fetch(
-      new Request('https://hub.example.com/v1/catalog', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${callerSecret}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ url: 'https://shop.example.com', target: 'agent', sync: true }),
-      }),
-      noAgentEnv,
-    );
-    assert.ok(catFailRes.status === 200 || catFailRes.status >= 400);
-
     // MCP crawl invalid URL (1344-1345) & MCP agent stream: true (1449-1450) & MCP without ARTIFACTS (1482)
     const mcpCrawlBadRes = await hubWorker.fetch(
       new Request('https://hub.example.com/mcp', {
@@ -9055,11 +8422,6 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     await Promise.allSettled(waitUntilPromises);
     assert.equal(passThroughFlag, false);
   } finally {
-    if (origWsPair === undefined) {
-      delete (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair;
-    } else {
-      (globalThis as { WebSocketRequestResponsePair?: unknown }).WebSocketRequestResponsePair = origWsPair;
-    }
     try { doSqlite.close(); } catch {}
     metaDb.close();
     searchDb.close();
@@ -9074,7 +8436,7 @@ test('coordinator cooldowns, host affinity and the file bucket', async () => {
     const coord = new LocalAgentHubCoordinator(':memory:');
     try {
       const stub = (coord.asNamespace() as { get(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> }).get('global');
-      const mockAgent = coord.connectMockAgent({
+      const mockAgent = coord.connectNode({
         siteId: 's-coord',
         arch: 'amd64',
         version: '2.7.0',
@@ -9768,7 +9130,7 @@ test('error pages behind a byte order mark are soft_404 and not indexed', async 
 test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply to the node and nonce, skips busy nodes, times out', async () => {
   const sockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
   let n = 0;
-  const engine = new AgentHubEngine({
+  const engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
     cooldowns: memoryCooldowns(),
     uuid: () => `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`,
@@ -9854,7 +9216,7 @@ test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects an
   let engine!: AgentHubEngine;
 
   const newEngine = () =>
-    new AgentHubEngine({
+    createTestHubEngine({
       getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
       cooldowns,
       hostWindows,
@@ -9949,7 +9311,7 @@ test('node processing: relayToNode distributes evenly across 3 nodes across DO h
   let engine!: AgentHubEngine;
 
   const newEngine = () =>
-    new AgentHubEngine({
+    createTestHubEngine({
       getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
       cooldowns,
       siteStats,
@@ -10046,7 +9408,7 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
 
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
   let engine!: AgentHubEngine;
-  engine = new AgentHubEngine({
+  engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
     cooldowns: createMemoryCooldownStore(),
     now: () => 1000,
@@ -10086,29 +9448,4 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
   const out = await engine.relayToNode({ method: 'POST', path: '/v1/scrape', headers: {}, bodyB64: btoa('{}') });
   assert.equal(out?.siteId, 'site-x86');
   assert.deepEqual(triedOrder, plan.order, 'engine walk order must match WASM fleet_plan order');
-});
-
-test('createMemorySiteStatsStore keeps counters monotonic and prunes only above 512-entry cap', () => {
-  const store = createMemorySiteStatsStore();
-  store.setStats({ siteId: 'Site-Alpha', lastJobAt: 5_000, jobsOk: 12, jobsErr: 3 });
-  // Out-of-order / stale / negative write must never move counters backwards!
-  store.setStats({ siteId: 'site-alpha', lastJobAt: 1_200, jobsOk: 2, jobsErr: -4 });
-  assert.deepEqual(store.getStats('site-alpha'), {
-    siteId: 'site-alpha',
-    lastJobAt: 5_000,
-    jobsOk: 12,
-    jobsErr: 3,
-  });
-
-  store.clearAll();
-  for (let i = 0; i < 512; i++) {
-    store.setStats({ siteId: `site-${i}`, lastJobAt: 100 + i, jobsOk: 1, jobsErr: 0 });
-  }
-  assert.ok(store.getStats('site-0'), 'must NOT prune before exceeding 512-entry cap');
-  assert.ok(store.getStats('site-511'));
-
-  store.setStats({ siteId: 'site-512', lastJobAt: 999, jobsOk: 1, jobsErr: 0 });
-  assert.equal(store.getStats('site-0'), null, 'oldest entry must be pruned once cap 512 is exceeded');
-  assert.ok(store.getStats('site-1'));
-  assert.ok(store.getStats('site-512'));
 });

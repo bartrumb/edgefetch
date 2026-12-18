@@ -215,14 +215,12 @@ export async function handleLogout(c: AdminSignInContext): Promise<Response | nu
         return adminJson({ error: 'invalid_csrf' }, 403);
       }
       // Server-side revocation of this exact admin session cookie: revoke both `csrf` AND JWT `jti`!
-      if (typeof deps.oauthStore.recordAuthFailure === 'function') {
-        const nowRevoke = Date.now();
-        const csrfHash = await sha256Base64Url(session.csrf);
-        await deps.oauthStore.recordAuthFailure(`revoked_admin:${csrfHash}`, nowRevoke, 8 * 60 * 60_000, 1);
-        if (session.jti) {
-          const jtiHash = await sha256Base64Url(session.jti);
-          await deps.oauthStore.recordAuthFailure(`revoked_admin:jti:${jtiHash}`, nowRevoke, 8 * 60 * 60_000, 1);
-        }
+      const nowRevoke = Date.now();
+      const csrfHash = await sha256Base64Url(session.csrf);
+      await deps.oauthStore.recordAuthFailure(`revoked_admin:${csrfHash}`, nowRevoke, 8 * 60 * 60_000, 1);
+      if (session.jti) {
+        const jtiHash = await sha256Base64Url(session.jti);
+        await deps.oauthStore.recordAuthFailure(`revoked_admin:jti:${jtiHash}`, nowRevoke, 8 * 60 * 60_000, 1);
       }
       const headers = new Headers({
         location: '/admin',

@@ -9,7 +9,7 @@ import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-import { createMemoryOAuthStore } from './support/oauth';
+import { createMemoryOAuthStore } from './support/stores.ts';
 
 test('session cookies are refused on every REST, compatibility and MCP entry point', async (t) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'ef-wave2a-cookies-'));

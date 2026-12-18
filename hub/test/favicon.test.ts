@@ -6,8 +6,8 @@ import { handleAdminRoute } from '../src/admin.ts';
 import { APPLE_TOUCH_ICON_PNG_BASE64, FAVICON_PNG_BASE64 } from '../src/favicon-assets.ts';
 import hubWorker from '../src/index.ts';
 import { handleMcpRequest, type McpServerDeps } from '../src/mcp.ts';
-import { createMemoryOAuthStore } from './support/oauth.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import { createMemoryOAuthStore } from './support/stores.ts';
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const CALLER_TOKEN = 'favicon-caller-token-0123456789abcdef';

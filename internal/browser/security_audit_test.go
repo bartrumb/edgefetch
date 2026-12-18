@@ -372,7 +372,7 @@ func TestFailedKeepSessionDisposesSlotAndExtraHeadersClearedAfterNavigate(t *tes
 	}))
 	defer srv.Close()
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(srv.URL, "http://"), nil, "EdgeFetchTest/2.6.0")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(srv.URL, "http://"), nil, "EdgeFetchTest/2.6.0")
 	defer r.Close()
 
 	// 1. Failed initial KeepSession navigation MUST dispose the browser context and NOT retain a leaked session slot!
@@ -639,7 +639,7 @@ func TestTopNavAndSubresourceSecFetchSiteHeaderResidual(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	r := NewMockRenderer("ws://"+strings.TrimPrefix(srv.URL, "http://"), nil, "EdgeFetchTest/2.7.4")
+	r := NewRemoteRenderer("ws://"+strings.TrimPrefix(srv.URL, "http://"), nil, "EdgeFetchTest/2.7.4")
 	defer r.Close()
 
 	if _, err := r.Execute(context.Background(), Task{
@@ -891,7 +891,7 @@ func TestAll15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		r := NewMockRenderer("ws://"+strings.TrimPrefix(srv.URL, "http://"), nil, "EdgeFetchTest/2.7.4")
+		r := NewRemoteRenderer("ws://"+strings.TrimPrefix(srv.URL, "http://"), nil, "EdgeFetchTest/2.7.4")
 		defer r.Close()
 		if _, err := r.Execute(context.Background(), Task{
 			URL:       "https://bound.example.com/start",

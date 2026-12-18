@@ -38,6 +38,7 @@ const MAX_MEMBER_ACTIVE_CRAWLS = 4;
 
 const crawlsUserIdMigratedDbs = new WeakSet<object>();
 const crawlsUserIdColumnVerifiedDbs = new WeakSet<object>();
+const crawlPagesWarningsColumnVerifiedDbs = new WeakSet<object>();
 const privateCrawlPagesMigratedDbs = new WeakSet<object>();
 
 export interface CrawlJobOptions {
@@ -106,11 +107,19 @@ async function ensurePrivateCrawlPagesTable(metaDb: D1Database): Promise<void> {
          content_sha256 TEXT,
          r2_key TEXT,
          markdown_inline TEXT,
-         fetched_at INTEGER NOT NULL
+         fetched_at INTEGER NOT NULL,
+         warnings_json TEXT
        )`,
     )
     .run()
     .catch(() => undefined);
+  await ensureD1ColumnIfMissing({
+    db: metaDb,
+    table: 'private_crawl_pages',
+    column: 'warnings_json',
+    alterSql: 'ALTER TABLE private_crawl_pages ADD COLUMN warnings_json TEXT',
+    cacheSet: crawlPagesWarningsColumnVerifiedDbs,
+  });
   await metaDb
     .prepare('CREATE INDEX IF NOT EXISTS private_crawl_pages_idx ON private_crawl_pages(crawl_id, user_id, fetched_at ASC)')
     .run()
@@ -387,10 +396,11 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
 /** A page of a crawl step: the scrape reply a node would give for it. */
 interface NodeCrawlPage {
   url: string;
-  status?: number;
+  status: number;
   title?: string;
   markdown?: string;
   contentState?: string;
+  warnings?: string[];
   metadata?: { title?: string };
 }
 
@@ -399,7 +409,6 @@ async function storeCrawledPage(run: CrawlRun, userId: string, page: NodeCrawlPa
   const isPrivate = userId !== 'owner' || options.visibility === 'private';
   const markdown = (page.markdown ?? '').trim();
   const title = page.title ?? page.metadata?.title;
-  const status = page.status ?? 200;
   let r2Key: string | undefined;
   let sha: string | undefined;
   if (markdown) {
@@ -412,7 +421,8 @@ async function storeCrawledPage(run: CrawlRun, userId: string, page: NodeCrawlPa
     }
   }
   await insertCrawlPage(env.META!, {
-    crawlId: run.crawlId, userId, url: page.url, status, outcome: 'ok',
+    crawlId: run.crawlId, userId, url: page.url, status: page.status, outcome: 'ok',
+    ...(page.warnings?.length ? { warnings: page.warnings } : {}),
     ...(title ? { title } : {}), ...(sha ? { sha } : {}), ...(r2Key ? { r2Key } : { inline: markdown.slice(0, 262_144) }),
   });
   const collection = env.SEARCH && options.collectionId ? resolveUserCollectionId(options.collectionId, userId, isPrivate ? 'private' : 'public') : null;
@@ -424,21 +434,21 @@ async function storeCrawledPage(run: CrawlRun, userId: string, page: NodeCrawlPa
       now: Date.now(),
     });
   }
-  await sendCrawlEvent(run, 'crawl.page', { url: page.url, status, title, markdownPreview: markdown.slice(0, 2_000) });
+  await sendCrawlEvent(run, 'crawl.page', { url: page.url, status: page.status, title, markdownPreview: markdown.slice(0, 2_000) });
 }
 
 /** A repeated step stores no page twice. */
 async function insertCrawlPage(
   db: D1Database,
-  p: { crawlId: string; userId: string; url: string; status: number; outcome: string; title?: string; sha?: string; r2Key?: string; inline?: string },
+  p: { crawlId: string; userId: string; url: string; status: number; outcome: string; title?: string; sha?: string; r2Key?: string; inline?: string; warnings?: string[] },
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO private_crawl_pages (crawl_id, user_id, url, status, outcome, title, content_sha256, r2_key, markdown_inline, fetched_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+      `INSERT INTO private_crawl_pages (crawl_id, user_id, url, status, outcome, title, content_sha256, r2_key, markdown_inline, fetched_at, warnings_json)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
        WHERE NOT EXISTS (SELECT 1 FROM private_crawl_pages WHERE crawl_id = ?1 AND user_id = ?2 AND url = ?3)`,
     )
-    .bind(p.crawlId, p.userId, p.url, p.status, p.outcome, p.title ?? null, p.sha ?? null, p.r2Key ?? null, p.inline ?? null, Date.now())
+    .bind(p.crawlId, p.userId, p.url, p.status, p.outcome, p.title ?? null, p.sha ?? null, p.r2Key ?? null, p.inline ?? null, Date.now(), p.warnings ? JSON.stringify(p.warnings) : null)
     .run();
 }
 
@@ -737,7 +747,7 @@ export async function getCrawlJobStatus(params: {
     (
       await metaDb
         .prepare(
-          `SELECT url, status, outcome, title, r2_key, markdown_inline, fetched_at
+          `SELECT url, status, outcome, title, r2_key, markdown_inline, fetched_at, warnings_json
            FROM private_crawl_pages
            WHERE crawl_id = ? AND user_id = ?
            ORDER BY fetched_at ASC, id ASC
@@ -752,6 +762,7 @@ export async function getCrawlJobStatus(params: {
           r2_key: string | null;
           markdown_inline: string | null;
           fetched_at: number;
+          warnings_json: string | null;
         }>()
     ).results ?? [];
   const hasMoreRows = rows.length > safeLimit;
@@ -767,6 +778,7 @@ export async function getCrawlJobStatus(params: {
         ...(isPrivateCrawl ? { visibility: 'private' as const } : {}),
         ...(p.title ? { title: p.title } : {}),
         ...(markdown !== null ? { markdown } : {}),
+        ...(p.warnings_json ? { warnings: JSON.parse(p.warnings_json) as string[] } : {}),
         fetchedAt: p.fetched_at,
       };
     }),

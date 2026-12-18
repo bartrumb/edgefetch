@@ -10,31 +10,12 @@ import test from 'node:test';
 import metaSchema0001 from '../migrations/meta/0001_tracking.sql';
 import metaSchema0002 from '../migrations/meta/0002_multiuser.sql';
 import searchSchemaSql from '../migrations/search/0001_fts.sql';
-import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import type { TestBrowser } from './helpers/test-browser';
 import workerEntry from './helpers/worker-with-node';
 import { mintSessionJwt, verifySessionJwt } from '../src/github-auth.ts';
 import { createSqliteOAuthStore, isAdminSessionRevoked, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
-import type { SqlStorageLike } from '../src/oauth/types.ts';
-
-function createNodeSqlStorage(db: DatabaseSync): SqlStorageLike {
-  return {
-    exec(query: string, ...bindings: Array<string | number | null>) {
-      const trimmed = query.trim();
-      if (bindings.length === 0 && trimmed.includes(';') && !trimmed.toUpperCase().startsWith('SELECT')) {
-        db.exec(query);
-        return { toArray: () => [] };
-      }
-      const stmt = db.prepare(query);
-      if (/^\s*(SELECT|PRAGMA|WITH)\b/i.test(trimmed)) {
-        const rows = stmt.all(...bindings) as Record<string, unknown>[];
-        return { toArray: () => rows };
-      }
-      stmt.run(...bindings);
-      return { toArray: () => [] };
-    },
-  };
-}
+import { sqlStorage } from './support/stores.ts';
 
 function makePkcePair(): { verifier: string; challenge: string } {
   const verifier = randomBytes(32).toString('base64url');
@@ -143,8 +124,10 @@ function createMockGitHubSafeFetch(params: {
 
 function createInProcessHubHarness(overrides: Record<string, unknown> = {}) {
   const tempDir = mkdtempSync(join(tmpdir(), 'ef-gh-multi-'));
-  const doSqlite = new DatabaseSync(':memory:');
-  const oauthStore = createSqliteOAuthStore(createNodeSqlStorage(doSqlite));
+  const hub = new LocalAgentHubCoordinator(':memory:');
+  const oauthStore = hub.oauth;
+  // Too old for relayed work, which the suite's own Go node does.
+  hub.connectNode({ siteId: 'site-alpha', publicIp: '198.51.100.42', arch: 'amd64', version: '2.7.0' });
   const metaDb = new NodeSqliteD1Database(':memory:', [
     { name: 'meta/0001_tracking.sql', sql: metaSchema0001 },
     { name: 'meta/0002_multiuser.sql', sql: metaSchema0002 },
@@ -153,67 +136,9 @@ function createInProcessHubHarness(overrides: Record<string, unknown> = {}) {
     { name: 'search/0001_fts.sql', sql: searchSchemaSql },
   ]);
   const artifacts = new NodeFsR2Bucket(join(tempDir, 'r2'));
-  const events: Array<Record<string, unknown>> = [];
-
-  // Minimal in-process AgentHubDO stub backed by real SQLite OAuthStore so workerEntry.fetch runs all real Hub routes.
-  const stubObj = {
-    getPortalState: async (now: number) => ({
-      connected: 1,
-      distinctPublicIps: 1,
-      agents: [
-        {
-          siteId: 'site-alpha',
-          publicIp: '198.51.100.42',
-          arch: 'amd64',
-          version: '2.7.0',
-          connectedAt: now - 10_000,
-          lastJobAt: now - 1_000,
-        },
-      ],
-      affinities: [{ host: 'docs.example.com', siteId: 'site-alpha', expiresAt: now + 60_000 }],
-      grants: await oauthStore.listGrants(now),
-      mcpClients: [],
-      events,
-      users: (await oauthStore.listUsers?.()) ?? [],
-    }),
-    listAgents: async () => ({ connected: 1, distinctPublicIps: 1, agents: [] }),
-    listHostHealth: async () => [],
-    clearAffinities: async () => 1,
-    clearHubEvents: async () => {
-      events.length = 0;
-    },
-    recordHubEvents: async (evs: Array<Record<string, unknown>>) => {
-      events.push(...evs);
-    },
-    recordMcpCall: async () => undefined,
-    waitForHostWindow: async () => ({ ok: true as const }),
-    oauthPutClient: (c: Parameters<typeof oauthStore.putClient>[0]) => oauthStore.putClient(c),
-    oauthGetClient: (id: string) => oauthStore.getClient(id),
-    oauthPutCode: (c: Parameters<typeof oauthStore.putCode>[0]) => oauthStore.putCode(c),
-    oauthConsumeCode: (h: string, now: number) => oauthStore.consumeCode(h, now),
-    oauthPutTokenPair: (p: Parameters<typeof oauthStore.putTokenPair>[0]) => oauthStore.putTokenPair(p),
-    oauthGetAccessToken: (h: string, now: number) => oauthStore.getAccessToken(h, now),
-    oauthConsumeRefreshToken: (h: string, now: number) => oauthStore.consumeRefreshToken(h, now),
-    oauthRotateRefreshToken: (p: Parameters<typeof oauthStore.rotateRefreshToken>[0]) => oauthStore.rotateRefreshToken(p),
-    oauthListGrants: (now: number, userId?: string) => oauthStore.listGrants(now, userId),
-    oauthRevokeGrant: (id: string, userId?: string) => oauthStore.revokeGrant(id, userId),
-    oauthRevokeByTokenHash: (h: string) => oauthStore.revokeByTokenHash(h),
-    oauthCheckAuthLockout: (b: string, now: number, m?: number) => oauthStore.checkAuthLockout(b, now, m),
-    oauthRecordAuthFailure: (b: string, now: number, w: number, m: number) => oauthStore.recordAuthFailure(b, now, w, m),
-    oauthClearAuthFailures: (b: string) => oauthStore.clearAuthFailures(b),
-    oauthUpsertUser: (u: Parameters<NonNullable<typeof oauthStore.upsertUser>>[0]) => oauthStore.upsertUser!(u),
-    oauthGetUser: (id: string) => oauthStore.getUser!(id),
-    oauthListUsers: () => oauthStore.listUsers!(),
-    oauthCountUsers: () => oauthStore.countUsers!(),
-    oauthUpdateUserRole: (id: string, role: 'owner' | 'member') => oauthStore.updateUserRole!(id, role),
-  };
-
   const pendingWaitUntil: Promise<unknown>[] = [];
   const env = {
-    AGENT_HUB: {
-      idFromName: (name: string) => ({ toString: () => name }),
-      get: () => stubObj,
-    },
+    AGENT_HUB: hub.asNamespace(),
     CALLER_TOKEN: 'owner_caller_secret_token_0123456789',
     SESSION_SECRET: ' dedicated_session_secret_key_0123456789'.trim(),
     GITHUB_CLIENT_ID: 'Iv23liMockGitHubClientId01',
@@ -250,7 +175,7 @@ function createInProcessHubHarness(overrides: Record<string, unknown> = {}) {
 
   const cleanup = () => {
     try {
-      doSqlite.close();
+      hub.close();
     } catch {
       // ignore
     }
@@ -267,7 +192,7 @@ function createInProcessHubHarness(overrides: Record<string, unknown> = {}) {
     rmSync(tempDir, { recursive: true, force: true });
   };
 
-  return { env, oauthStore, doSqlite, metaDb, searchDb, artifacts, dispatch, flushWaitUntil, cleanup };
+  return { env, oauthStore, metaDb, searchDb, artifacts, dispatch, flushWaitUntil, cleanup };
 }
 
 async function loginViaGitHub(
@@ -599,7 +524,7 @@ test('jose HS256 JWT tamper/alg=none/expiry rejection, jti logout revocation & l
     `INSERT INTO oauth_tokens (token_hash, kind, grant_id, client_id, client_name, scopes_json, resource, created_at, expires_at)
      VALUES ('legacy_hash_1', 'access', 'legacy_grant_1', 'cid_1', 'Legacy CLI', '["crawl:read","crawl:fetch"]', '', 1000, 9999999999999)`,
   );
-  const upgradedStore = createSqliteOAuthStore(createNodeSqlStorage(legacyDb));
+  const upgradedStore = createSqliteOAuthStore(sqlStorage(legacyDb));
   const legacyTok = await upgradedStore.getAccessToken('legacy_hash_1', 2000);
   assert.ok(legacyTok);
   assert.equal(legacyTok.userId, 'owner');

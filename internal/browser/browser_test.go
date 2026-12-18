@@ -236,7 +236,7 @@ func TestRendererExecuteInteractAndChallengeStopOverCDP(t *testing.T) {
 	defer srv.Close()
 
 	r := NewRenderer("", nil, "EdgeFetch/2.0", 2, nil)
-	r.dialOverrideWS = "ws://" + strings.TrimPrefix(srv.URL, "http://")
+	r.remoteWS = "ws://" + strings.TrimPrefix(srv.URL, "http://")
 	defer r.Close()
 
 	ctx := context.Background()
@@ -416,7 +416,7 @@ func TestRendererWaitsForAsyncXHRNetworkIdleOverCDP(t *testing.T) {
 	defer srv.Close()
 
 	r := NewRenderer("", nil, "EdgeFetch/2.4", 2, nil)
-	r.dialOverrideWS = "ws://" + strings.TrimPrefix(srv.URL, "http://")
+	r.remoteWS = "ws://" + strings.TrimPrefix(srv.URL, "http://")
 	defer r.Close()
 
 	out, err := r.Execute(context.Background(), Task{

@@ -31,7 +31,6 @@ type FullExtractOptions struct {
 	IsPDF               bool     `json:"isPdf,omitempty"`
 	PreserveOriginMD    bool     `json:"preserveOriginMarkdown,omitempty"`
 	IsFragment          bool     `json:"isFragment,omitempty"`
-	MaxScanChars        int      `json:"maxScanChars,omitempty"`
 	// StripHiddenSubtrees removes hidden (hidden attr, display:none, aria-hidden, non-content role) subtrees even when
 	// OnlyMainContent is false. Full-page extraction otherwise keeps them; fragments always strip them.
 	StripHiddenSubtrees bool `json:"stripHiddenSubtrees,omitempty"`
@@ -6348,14 +6347,10 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 	excludeTags := opts.ExcludeTags
 	redactPII := opts.RedactPII
 
-	scanCap := maxHTMLScanCharsFullDocGo
-	if opts.MaxScanChars > scanCap {
-		scanCap = opts.MaxScanChars
-	}
 	if !opts.IsFragment && isBgpHeNetBaseURLGo(baseURL) {
 		rawHTML = trimBgpHeNetTruncatedHTMLGo(rawHTML)
 	}
-	boundedRawHTML := truncateUTF8SafeFullDocGo(rawHTML, scanCap)
+	boundedRawHTML := truncateUTF8SafeFullDocGo(rawHTML, maxHTMLScanCharsFullDocGo)
 	if strings.IndexByte(boundedRawHTML, 0) >= 0 {
 		boundedRawHTML = strings.ReplaceAll(boundedRawHTML, "\x00", "")
 	}
@@ -7694,7 +7689,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 			}
 		}
 		declRawHTML := boundedRawHTML
-		if len(rawHTML) > scanCap && scanCap < HardMaxHTMLDocChars {
+		if len(rawHTML) > maxHTMLScanCharsFullDocGo {
 			declRawHTML = truncateUTF8SafeFullDocGo(rawHTML, HardMaxHTMLDocChars)
 			if strings.IndexByte(declRawHTML, 0) >= 0 {
 				declRawHTML = strings.ReplaceAll(declRawHTML, "\x00", "")

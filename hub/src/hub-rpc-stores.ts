@@ -5,36 +5,9 @@ import { type ApiKeyVaultStore, createApiKeyVaultStore } from './api-keys';
 import type { McpVaultStore } from './mcp-vault';
 import type { OAuthStore } from './oauth';
 
-export function hubOAuthStore(hub: () => DurableObjectStub<AgentHubDO>): OAuthStore {
-  const enforcePinnedFounderOwnersWithFallback = async (pinnedOwnerId: string): Promise<number> => {
-    const stub = hub() as unknown as Partial<AgentHubDO>;
-    if (typeof stub.oauthEnforcePinnedFounderOwners === 'function') {
-      return await stub.oauthEnforcePinnedFounderOwners(pinnedOwnerId);
-    }
-    const users = await hub().oauthListUsers();
-    let demoted = 0;
-    for (const u of users) {
-      if (
-        u.userId !== 'owner' &&
-        u.role === 'owner' &&
-        String(u.githubId ?? '') !== pinnedOwnerId &&
-        u.promotedByOwnerId !== pinnedOwnerId &&
-        u.promotedByOwnerId !== 'owner'
-      ) {
-        await hub().oauthUpsertUser({
-          ...u,
-          role: 'member',
-          promotedByOwnerId: undefined,
-          sessionEpoch: (u.sessionEpoch ?? 1) + 1,
-          mutationKind: 'demote_unapproved_owner',
-          reconcilePinnedOwnerId: pinnedOwnerId,
-        });
-        demoted++;
-      }
-    }
-    return demoted;
-  };
+type Hub = () => DurableObjectStub<AgentHubDO>;
 
+export function hubOAuthStore(hub: Hub): OAuthStore {
   return {
     putClient: (c) => hub().oauthPutClient(c),
     getClient: (id) => hub().oauthGetClient(id),
@@ -43,51 +16,19 @@ export function hubOAuthStore(hub: () => DurableObjectStub<AgentHubDO>): OAuthSt
     putTokenPair: (p) => hub().oauthPutTokenPair(p),
     getAccessToken: (h, now) => hub().oauthGetAccessToken(h, now),
     consumeRefreshToken: (h, now) => hub().oauthConsumeRefreshToken(h, now),
-    getRefreshTokenLineageHint: async (h, now) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      if (typeof stub.oauthGetRefreshTokenLineageHint === 'function') {
-        return await stub.oauthGetRefreshTokenLineageHint(h, now);
-      }
-      return null;
-    },
+    getRefreshTokenLineageHint: (h, now) => hub().oauthGetRefreshTokenLineageHint(h, now),
     rotateRefreshToken: (p) => hub().oauthRotateRefreshToken(p),
     listGrants: (now, userId) => hub().oauthListGrants(now, userId),
     revokeGrant: (id, userId) => hub().oauthRevokeGrant(id, userId),
     revokeByTokenHash: (h) => hub().oauthRevokeByTokenHash(h),
-    // Guarded like resolveMcpAccessToken: a hub object without the caller-key RPCs simply has no named keys.
-    createCallerKey: async (k) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      if (typeof stub.oauthCreateCallerKey !== 'function') throw new Error('caller_keys_unavailable');
-      await stub.oauthCreateCallerKey(k);
-    },
-    listCallerKeys: async () => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.oauthListCallerKeys === 'function' ? await stub.oauthListCallerKeys() : [];
-    },
-    revokeCallerKey: async (id, now, actor) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.oauthRevokeCallerKey === 'function' ? await stub.oauthRevokeCallerKey(id, now, actor) : false;
-    },
-    renameCallerKey: async (id, name, now, actor) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.oauthRenameCallerKey === 'function' ? await stub.oauthRenameCallerKey(id, name, now, actor) : false;
-    },
-    resolveCallerKey: async (params) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.oauthResolveCallerKey === 'function' ? await stub.oauthResolveCallerKey(params) : { status: 'invalid' as const };
-    },
-    listCallerKeyEvents: async (limit) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.oauthListCallerKeyEvents === 'function' ? await stub.oauthListCallerKeyEvents(limit) : [];
-    },
-    recordLegacyCallerTokenUse: async (batch) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      if (typeof stub.oauthRecordLegacyCallerTokenUse === 'function') await stub.oauthRecordLegacyCallerTokenUse(batch);
-    },
-    listLegacyCallerTokenUsage: async () => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.oauthListLegacyCallerTokenUsage === 'function' ? await stub.oauthListLegacyCallerTokenUsage() : [];
-    },
+    createCallerKey: (k) => hub().oauthCreateCallerKey(k),
+    listCallerKeys: () => hub().oauthListCallerKeys(),
+    revokeCallerKey: (id, now, actor) => hub().oauthRevokeCallerKey(id, now, actor),
+    renameCallerKey: (id, name, now, actor) => hub().oauthRenameCallerKey(id, name, now, actor),
+    resolveCallerKey: (params) => hub().oauthResolveCallerKey(params),
+    listCallerKeyEvents: (limit) => hub().oauthListCallerKeyEvents(limit),
+    recordLegacyCallerTokenUse: (batch) => hub().oauthRecordLegacyCallerTokenUse(batch),
+    listLegacyCallerTokenUsage: () => hub().oauthListLegacyCallerTokenUsage(),
     checkAuthLockout: (b, now, m) => hub().oauthCheckAuthLockout(b, now, m),
     recordAuthFailure: (b, now, w, m) => hub().oauthRecordAuthFailure(b, now, w, m),
     clearAuthFailures: (b) => hub().oauthClearAuthFailures(b),
@@ -96,111 +37,47 @@ export function hubOAuthStore(hub: () => DurableObjectStub<AgentHubDO>): OAuthSt
     listUsers: () => hub().oauthListUsers(),
     countUsers: () => hub().oauthCountUsers(),
     updateUserRole: (id, role, promotedByOwnerId) => hub().oauthUpdateUserRole(id, role, promotedByOwnerId),
-    resolveMcpAccessToken: async (params) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      if (typeof stub.oauthResolveMcpAccessToken === 'function') {
-        return await stub.oauthResolveMcpAccessToken(params);
-      }
-      const token = await hub().oauthGetAccessToken(params.tokenHash, params.now);
-      if (!token) return { token: null, user: null };
-      const uid = token.userId ?? 'owner';
-      if (uid === 'owner') return { token, user: null };
-      if (params.pinnedOwnerId) {
-        await enforcePinnedFounderOwnersWithFallback(params.pinnedOwnerId);
-      }
-      const user = typeof stub.oauthGetUser === 'function' ? await stub.oauthGetUser(uid) : null;
-      return { token, user };
-    },
-    enforcePinnedFounderOwners: enforcePinnedFounderOwnersWithFallback,
+    resolveMcpAccessToken: (params) => hub().oauthResolveMcpAccessToken(params),
+    enforcePinnedFounderOwners: (pinnedOwnerId) => hub().oauthEnforcePinnedFounderOwners(pinnedOwnerId),
   };
 }
 
-export function hubMcpVaultStore(hub: () => DurableObjectStub<AgentHubDO>, cacheScope?: object): McpVaultStore {
+export function hubMcpVaultStore(hub: Hub, cacheScope?: object): McpVaultStore {
   return {
     ...(cacheScope ? { cacheScope } : {}),
-    listServers: async (userId) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.vaultListServers === 'function' ? await stub.vaultListServers(userId) : [];
-    },
-    getServer: async (userId, slugOrDomain) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.vaultGetServer === 'function' ? await stub.vaultGetServer(userId, slugOrDomain) : null;
-    },
-    upsertServer: async (row) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      if (typeof stub.vaultUpsertServer === 'function') await stub.vaultUpsertServer(row);
-    },
-    resealServerSecret: async (params) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.vaultResealServerSecret === 'function'
-        ? await stub.vaultResealServerSecret(params)
-        : false;
-    },
-    deleteServer: async (userId, slug) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.vaultDeleteServer === 'function' ? await stub.vaultDeleteServer(userId, slug) : false;
-    },
-    putOAuthState: async (row) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      if (typeof stub.vaultPutOAuthState === 'function') await stub.vaultPutOAuthState(row);
-    },
-    consumeOAuthState: async (stateHash, userId, now) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.vaultConsumeOAuthState === 'function'
-        ? await stub.vaultConsumeOAuthState(stateHash, userId, now)
-        : null;
-    },
+    listServers: (userId) => hub().vaultListServers(userId),
+    getServer: (userId, slugOrDomain) => hub().vaultGetServer(userId, slugOrDomain),
+    upsertServer: (row) => hub().vaultUpsertServer(row),
+    resealServerSecret: (params) => hub().vaultResealServerSecret(params),
+    deleteServer: (userId, slug) => hub().vaultDeleteServer(userId, slug),
+    putOAuthState: (row) => hub().vaultPutOAuthState(row),
+    consumeOAuthState: (stateHash, userId, now) => hub().vaultConsumeOAuthState(stateHash, userId, now),
   };
 }
 
-export function hubApiKeyVaultStore(hub: () => DurableObjectStub<AgentHubDO>): ApiKeyVaultStore {
+export function hubApiKeyVaultStore(hub: Hub): ApiKeyVaultStore {
   return createApiKeyVaultStore({
-    getEncryptedRow: async (userId, provider) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.apiKeyGetEncryptedRow === 'function'
-        ? await stub.apiKeyGetEncryptedRow(userId, provider)
-        : null;
-    },
-    putEncryptedRow: async (row) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      if (typeof stub.apiKeyPutEncryptedRow === 'function') await stub.apiKeyPutEncryptedRow(row);
-    },
-    listUserKeys: async (userId) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.apiKeyListUserKeys === 'function' ? await stub.apiKeyListUserKeys(userId) : [];
-    },
-    deleteUserKey: async (userId, provider) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.apiKeyDeleteUserKey === 'function' ? await stub.apiKeyDeleteUserKey(userId, provider) : false;
-    },
+    getEncryptedRow: (userId, provider) => hub().apiKeyGetEncryptedRow(userId, provider),
+    putEncryptedRow: (row) => hub().apiKeyPutEncryptedRow(row),
+    listUserKeys: (userId) => hub().apiKeyListUserKeys(userId),
+    deleteUserKey: (userId, provider) => hub().apiKeyDeleteUserKey(userId, provider),
   });
 }
 
-export function hubActivityProxy(hub: () => DurableObjectStub<AgentHubDO>): ActivityStore {
+/** Activity is best effort: a hub that cannot record an event never fails the request that caused it. */
+export function hubActivityProxy(hub: Hub): ActivityStore {
+  const bestEffort = (write: Promise<unknown>): Promise<void> =>
+    write.then(
+      () => undefined,
+      () => undefined,
+    );
   return {
-    recordEvent: (ev) =>
-      hub()
-        .recordHubEvents([ev])
-        .catch(() => undefined),
+    recordEvent: (ev) => bestEffort(hub().recordHubEvents([ev])),
+    recordEvents: (evs) => bestEffort(hub().recordHubEvents(evs)),
     listEvents: async () => (await hub().getPortalState(Date.now())).events ?? [],
-    clearEvents: () =>
-      hub()
-        .clearHubEvents()
-        .catch(() => undefined),
-    recordMcpCall: (p) =>
-      hub()
-        .recordMcpCall(p)
-        .catch(() => undefined),
-    recordMcpTurn: (p) => {
-      const stub = hub() as unknown as Partial<AgentHubDO>;
-      if (typeof stub.recordMcpTurn === 'function') {
-        return stub.recordMcpTurn(p).catch(() => undefined);
-      }
-      return hub()
-        .recordMcpCall(p)
-        .then(() => (p.event ? hub().recordHubEvents([p.event]) : undefined))
-        .catch(() => undefined);
-    },
+    clearEvents: () => bestEffort(hub().clearHubEvents()),
+    recordMcpCall: (p) => bestEffort(hub().recordMcpCall(p)),
+    recordMcpTurn: (p) => bestEffort(hub().recordMcpTurn(p)),
     listMcpClients: async () => (await hub().getPortalState(Date.now())).mcpClients ?? [],
   };
 }

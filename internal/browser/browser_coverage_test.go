@@ -999,13 +999,13 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 		return nil
 	}
 
-	// 1. Unavailable renderer, closed renderer, unreachable dialOverrideWS.
+	// 1. Unavailable renderer, closed renderer, unreachable remoteWS.
 	unavail := NewRenderer("", nil, "UA", 1, nil)
 	unavail.chromeBin = ""
 	if _, err := unavail.Execute(context.Background(), Task{URL: "https://app.example.com/"}); !errors.Is(err, ErrBrowserUnavailable) {
 		t.Fatalf("expected ErrBrowserUnavailable, got %v", err)
 	}
-	badMock := NewMockRenderer("ws://127.0.0.1:1", nil, "UA")
+	badMock := NewRemoteRenderer("ws://127.0.0.1:1", nil, "UA")
 	if _, err := badMock.Execute(context.Background(), Task{URL: "https://app.example.com/"}); err == nil {
 		t.Fatal("expected dial error on badMock")
 	}
@@ -1015,7 +1015,7 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 	}
 
 	// 2. Semaphore ctx.Done() contention with maxConcurrent=1.
-	rSem := NewMockRenderer(wsURL, allowHTTPS, "UA")
+	rSem := NewRemoteRenderer(wsURL, allowHTTPS, "UA")
 	rSem.sem = make(chan struct{}, 1)
 	rSem.sem <- struct{}{}
 	semCtx, cancelSem := context.WithTimeout(context.Background(), 20*time.Millisecond)
@@ -1027,7 +1027,7 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 	_ = rSem.Close()
 
 	// 3. CDP setup failures (CreateBC, CreateTarget, Attach, Fetch.enable) + unknown session + header scoping on resumed/new sessions.
-	r := NewMockRenderer(wsURL, allowHTTPS, "UA")
+	r := NewRemoteRenderer(wsURL, allowHTTPS, "UA")
 	defer r.Close()
 
 	mu.Lock()
@@ -1357,7 +1357,7 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 	origIdleInt := idleReaperInterval
 	t.Cleanup(func() { idleReaperInterval = origIdleInt })
 	idleReaperInterval = 10 * time.Millisecond
-	rIdle := NewMockRenderer(wsURL, allowHTTPS, "UA")
+	rIdle := NewRemoteRenderer(wsURL, allowHTTPS, "UA")
 	rIdle.log = slog.New(slog.NewJSONHandler(io.Discard, nil))
 	cdpIdle, err := rIdle.ensureBrowser(context.Background())
 	if err != nil {
@@ -1467,10 +1467,10 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 }
 
 func TestRendererProbeStartupPipeLaunchAndSandboxFallback(t *testing.T) {
-	// 1. ProbeStartup early returns (nil, empty chromeBin, dialOverrideWS, cancelled ctx).
+	// 1. ProbeStartup early returns (nil, empty chromeBin, remoteWS, cancelled ctx).
 	var nilR *Renderer
 	nilR.ProbeStartup(context.Background())
-	NewMockRenderer("ws://127.0.0.1:1", nil, "UA").ProbeStartup(context.Background())
+	NewRemoteRenderer("ws://127.0.0.1:1", nil, "UA").ProbeStartup(context.Background())
 	cancelledCtx, cancelNow := context.WithCancel(context.Background())
 	cancelNow()
 
@@ -1714,7 +1714,7 @@ func TestRendererRemainingReachableBranches(t *testing.T) {
 	<-cdpDirect.closeCh
 
 	// Resumed session Fetch.enable error (renderer.go:810-811), final validateFinalURL (1017-1019) & actionScrapes validateFinalURL (1021-1023).
-	r := NewMockRenderer(wsURL, func(u *url.URL) error { return nil }, "UA")
+	r := NewRemoteRenderer(wsURL, func(u *url.URL) error { return nil }, "UA")
 	defer r.Close()
 	outKeep, err := r.Execute(context.Background(), Task{URL: "https://app.example.com/ok", KeepSession: true, WaitForMs: 5})
 	if err != nil {
@@ -1844,7 +1844,7 @@ func TestRendererRemainingReachableBranches(t *testing.T) {
 	origIdleInt := idleReaperInterval
 	t.Cleanup(func() { idleReaperInterval = origIdleInt })
 	idleReaperInterval = 10 * time.Millisecond
-	rTick := NewMockRenderer(wsURL, nil, "UA")
+	rTick := NewRemoteRenderer(wsURL, nil, "UA")
 	cdpTick, err := rTick.ensureBrowser(context.Background())
 	if err != nil {
 		t.Fatal(err)

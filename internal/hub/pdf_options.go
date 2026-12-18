@@ -2,7 +2,6 @@ package hub
 
 import (
 	"encoding/base64"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -104,7 +103,7 @@ func replyRawBase64(res crawl.Result, relayed bool) string {
 func skippedPDFAnswer(u, finalURL, via string, res crawl.Result, relayed bool) map[string]any {
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": u, "finalUrl": finalURL,
-		"status": firstPositiveStatus(res.Status, http.StatusOK), "via": via, "metadata": map[string]any{"contentType": "application/pdf"},
+		"status": res.Status, "via": via, "metadata": map[string]any{"contentType": "application/pdf"},
 	}
 	if raw := replyRawBase64(res, relayed); raw != "" {
 		out["rawBase64"] = raw

@@ -14,8 +14,7 @@ import { gzipSync } from 'node:zlib';
 import { readRouteSources } from './helpers/route-sources';
 import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
-import { AgentHubEngine, type HubSocketLike } from '../src/agent-hub.ts';
-import { createMemoryCooldownStore } from './support/agent-hub.ts';
+import { type HubSocketLike } from '../src/agent-hub.ts';
 import {
   executeCatalogCall,
   getCatalogRecords,
@@ -72,6 +71,7 @@ import collectorWorker, {
   resetCollectorRateLimiters,
 } from '../../telemetry/src/index.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import { createMemoryCooldownStore, createTestHubEngine } from './support/stores.ts';
 
 /** The internet for a node, as a function that answers one address at a time. */
 // biome-ignore lint/suspicious/noExplicitAny: each stub reads and returns only the fields it needs
@@ -1768,7 +1768,7 @@ function createSqliteD1Tracker(sqlite: DatabaseSync) {
 }
 
 test('the browser_worker_required error, and its older name', async () => {
-  const emptyEngine = new AgentHubEngine({
+  const emptyEngine = createTestHubEngine({
     getSockets: () => [],
     cooldowns: createMemoryCooldownStore(),
   });
@@ -1811,7 +1811,7 @@ test('the browser_worker_required error, and its older name', async () => {
       jobsErr: 0,
     }),
   };
-  const httpOnlyEngine = new AgentHubEngine({
+  const httpOnlyEngine = createTestHubEngine({
     getSockets: () => [httpOnlySocket],
     cooldowns: createMemoryCooldownStore(),
   });

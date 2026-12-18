@@ -94,7 +94,7 @@ func explainFailedSource(r scrapeRun, out map[string]any, res crawl.Result, via 
 	return &scrapeAnswer{
 		body: map[string]any{
 			"ok": false, "success": false, "outcome": "adapter_unavailable", "error": "adapter_unavailable", "adapter": id, "extractorId": id,
-			"retryable": true, "upstreamStatus": firstPositiveStatus(res.Status, http.StatusOK), "via": via,
+			"retryable": true, "upstreamStatus": res.Status, "via": via,
 			"message": fmt.Sprintf("The %s adapter could not read its source (%s) and the page itself had no content (HTTP %d); retry shortly.", id, reason, res.Status),
 		},
 		via: via, status: http.StatusServiceUnavailable, problem: "adapter_unavailable", adapterID: id,

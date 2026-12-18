@@ -94,7 +94,7 @@ export function createSqliteCooldownStore(sql: SqlStorage): CooldownStore {
 }
 
 /** When a host may next be fetched, by any node. */
-export function createSqliteHostWindowStore(sql: SqlStorage): HostWindowStore {
+export function createSqliteHostWindowStore(sql: SqlStorage, clock: () => number = Date.now): HostWindowStore {
   return {
     getNextAllowed: (host, now) => {
       const key = host.toLowerCase();
@@ -111,8 +111,7 @@ export function createSqliteHostWindowStore(sql: SqlStorage): HostWindowStore {
     },
     setNextAllowed: (host, nextAllowedAt) => {
       const key = host.toLowerCase();
-      const now = Date.now();
-      sql.exec('DELETE FROM host_windows WHERE next_allowed_at <= ?', now);
+      sql.exec('DELETE FROM host_windows WHERE next_allowed_at <= ?', clock());
       const rows = sql
         .exec<{ next_allowed_at: number }>('SELECT next_allowed_at FROM host_windows WHERE host = ?', key)
         .toArray();
@@ -135,7 +134,7 @@ export function createSqliteHostWindowStore(sql: SqlStorage): HostWindowStore {
 }
 
 /** Which node a host sticks to. */
-export function createSqliteAffinityStore(sql: SqlStorage): AffinityStore {
+export function createSqliteAffinityStore(sql: SqlStorage, clock: () => number = Date.now): AffinityStore {
   return {
     getStickySite: (host, now) => {
       const key = host.toLowerCase();
@@ -151,7 +150,7 @@ export function createSqliteAffinityStore(sql: SqlStorage): AffinityStore {
     },
     setStickyHost: (host, siteId, expiresAt) => {
       const key = host.toLowerCase();
-      sql.exec('DELETE FROM host_affinities WHERE expires_at <= ?', Date.now());
+      sql.exec('DELETE FROM host_affinities WHERE expires_at <= ?', clock());
       sql.exec(
         'INSERT OR REPLACE INTO host_affinities (host, site_id, expires_at) VALUES (?, ?, ?)',
         key,
@@ -275,7 +274,7 @@ export function createSqliteHostHealthStore(sql: SqlStorage): HostHealthStore {
 }
 
 /** Job counters per node, kept across restarts. */
-export function createSqliteSiteStatsStore(sql: SqlStorage): SiteStatsStore {
+export function createSqliteSiteStatsStore(sql: SqlStorage, clock: () => number = Date.now): SiteStatsStore {
   let siteStatsWritesSincePrune = 0;
   return {
     getStats: (siteId) => {
@@ -304,7 +303,7 @@ export function createSqliteSiteStatsStore(sql: SqlStorage): SiteStatsStore {
         record.lastJobAt,
         record.jobsOk,
         record.jobsErr,
-        Date.now(),
+        clock(),
       );
       if (++siteStatsWritesSincePrune >= 64) {
         siteStatsWritesSincePrune = 0;

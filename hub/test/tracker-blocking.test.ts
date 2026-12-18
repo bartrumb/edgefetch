@@ -18,11 +18,11 @@ import {
   loadStoredTrackerList,
   buildTrackerListWsFrames,
 } from '../src/tracker-list';
-import { AgentHubEngine } from '../src/agent-hub';
 import { buildCrawlChildSpans } from '../src/otel';
 import { buildCrawlActivityEvents } from '../src/activity-log';
 
 import { executeCatalogCall, getCatalogRecords, resetCatalogStateForTests } from '../src/catalog';
+import { createTestHubEngine } from './support/stores.ts';
 
 const OWNER_TOKEN = 'ef_owner_tracker_test_secret_token_0123456789';
 const AGENT_TOKEN = 'ef_agent_tracker_test_secret_token_0123456789';
@@ -434,9 +434,9 @@ test('Acceptance 5, 6 & 7: EDGEFETCH_TRACKER_LIST=off makes zero requests; start
       assert.equal(listFetchCalls, 1);
 
       // Connect a simulated agent -> must immediately receive `tracker_list` v1 (`2026112401`)!
-      const connectMockAgent = () => {
+      const connectNode = () => {
         const receivedTrackerVersions: string[] = [];
-        const handle = liveCoordinator.connectMockAgent({
+        const handle = liveCoordinator.connectNode({
           siteId: 'node-test-1',
           arch: 'amd64',
           version: '2.7.8',
@@ -473,7 +473,7 @@ test('Acceptance 5, 6 & 7: EDGEFETCH_TRACKER_LIST=off makes zero requests; start
         return { handle, waitForVersion };
       };
 
-      const agent1 = connectMockAgent();
+      const agent1 = connectNode();
       await agent1.waitForVersion('2026112401');
 
       // Verify `GET /agents` and MCP `list_agents` expose `trackerListVersion: "2026112401"`
@@ -569,7 +569,7 @@ test('Acceptance 5, 6 & 7: EDGEFETCH_TRACKER_LIST=off makes zero requests; start
 
       agent1.handle.close();
 
-      const agentReconnected = connectMockAgent();
+      const agentReconnected = connectNode();
       await agentReconnected.waitForVersion('2026112501');
 
       // `/admin` owner session sees `trackerList` metadata (`version`, `fetchedAt`, `hostCount`, `sourceUrl`, `licenseUrl`) AND dashboard HTML links EasyPrivacy licence!
@@ -831,7 +831,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         return att2;
       },
     };
-    const engine = new AgentHubEngine({
+    const engine = createTestHubEngine({
       getSockets: (tag) =>
         !tag
           ? [mockWsSynced, mockWsStale]
@@ -913,7 +913,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
 
     try {
       const wsVersions: string[] = [];
-      const wsAgent = adminRefreshCoord.connectMockAgent({
+      const wsAgent = adminRefreshCoord.connectNode({
         siteId: 'node-refresh-1',
         arch: 'amd64',
         version: '2.8.0',

@@ -32,7 +32,7 @@ export async function isAdminSessionRevoked(
   now: number,
   jti?: string,
 ): Promise<boolean> {
-  if (!store || typeof store.checkAuthLockout !== 'function') return false;
+  if (!store) return false;
   if (jti) {
     const jtiHash = await sha256Base64Url(jti);
     const jtiCheck = await store.checkAuthLockout(`revoked_admin:jti:${jtiHash}`, now, 1);
@@ -193,9 +193,9 @@ export async function verifyLiveAdminSession(params: {
   }
   if (session.authMethod === 'github' || session.userId !== 'owner') {
     await reconcileUpgradedFounderOwners({ store: params.store, env: params.githubAuthEnv });
-    let liveUser = (await params.store.getUser?.(session.userId)) ?? null;
+    let liveUser = await params.store.getUser(session.userId);
     if (!liveUser) {
-      const userCount = (await params.store.countUsers?.()) ?? 0;
+      const userCount = await params.store.countUsers();
       if (githubEnabled || userCount > 0 || session.role === 'owner') {
         return { ok: false };
       }
@@ -228,7 +228,7 @@ export async function verifyLiveAdminSession(params: {
       if (!orgCheck.ok) {
         return { ok: false };
       }
-      liveUser = (await params.store.getUser?.(session.userId)) ?? null;
+      liveUser = await params.store.getUser(session.userId);
       if (!liveUser || liveUser.disabled || (liveUser.sessionEpoch ?? 1) !== expectedEpoch) {
         return { ok: false };
       }

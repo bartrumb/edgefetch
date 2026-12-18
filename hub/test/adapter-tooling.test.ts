@@ -7,7 +7,6 @@ import { dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { gzipSync } from 'node:zlib';
 import { discoverManifestFiles, PURE_DATA_HTML_MODES } from '../scripts/adapter-schema-and-docs.mjs';
 import { manifestSharesRouteDslV2, routeInheritsSharedDslV2 } from '../scripts/compile-manifests.mjs';
 

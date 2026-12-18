@@ -17,11 +17,9 @@ import {
   scrubSpanToDevErrorReport,
   validateDevErrorReport,
 } from '../src/dev-telemetry.ts';
-import { createMemoryHubSettingsStore } from './support/dev-telemetry.ts';
 import hubWorker from '../src/index.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue, readCookie } from '../src/oauth.ts';
-import { createMemoryOAuthStore } from './support/oauth.ts';
 import { RequestTracer } from '../src/otel.ts';
 import {
   checkHubUpdateStatus,
@@ -30,6 +28,7 @@ import {
   UPDATE_CHECK_TTL_MS,
 } from '../src/update-check.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import { createMemoryHubSettingsStore, createMemoryOAuthStore } from './support/stores.ts';
 
 const OWNER_SECRET = 'owner-secret-token-0123456789abcdef';
 

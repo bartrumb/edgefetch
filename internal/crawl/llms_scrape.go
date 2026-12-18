@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -492,6 +491,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 		// Full-fidelity extractor (same as the Hub/WASM path): drops `<script>`/`<style>` and hidden
 		// (`display:none`, `hidden`, `aria-hidden`) subtrees before main-content selection, so inline
 		// JS and visually hidden text never leak into node Markdown.
+		res.SourceTruncated = len(rawBody) > extract.MaxHTMLBytes && (strings.Contains(ct, "html") || looksLikeHTMLPrefix(string(rawBody)))
 		ext := extract.ExtractHTMLDocumentFull(string(rawBody), extract.FullExtractOptions{
 			BaseURL:         baseURL,
 			OnlyMainContent: onlyMain,
@@ -660,12 +660,12 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 
 	isHTML := !isOriginMarkdown && (strings.Contains(ct, "html") || looksLikeHTMLPrefix(rawStr))
 	if isHTML {
+		res.SourceTruncated = len(rawStr) > extract.MaxHTMLBytes
 		full := extract.ExtractHTMLDocumentFull(rawStr, extract.FullExtractOptions{
 			BaseURL:         baseURL,
 			OnlyMainContent: onlyMain,
 			IncludeImages:   r.IncludeImages == nil || *r.IncludeImages,
 			RedactPII:       r.RedactPII,
-			MaxScanChars:    16 << 20,
 			IncludeTags:     r.IncludeTags,
 			ExcludeTags:     r.ExcludeTags,
 		})
@@ -840,7 +840,7 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 		case errors.Is(err, browser.ErrChallengeDetected):
 			res.FinalURL = out.FinalURL
 			res.Outcome = classify.OutcomeChallenge
-			res.WAF = classify.ClassifyWAF(http.StatusOK, out.Headers, []byte(out.HTML))
+			res.WAF = classify.ClassifyWAF(out.Status, out.Headers, []byte(out.HTML))
 			res.Problem = RedactEmbeddedURLs(err.Error())
 		case isSSRFBlockError(err):
 			res.Status = 0
@@ -855,6 +855,12 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 			res.Outcome = classify.OutcomeError
 			res.Problem = RedactEmbeddedURLs(err.Error())
 		}
+		res.DurationMs = c.Now().Sub(started).Milliseconds()
+		return res
+	}
+
+	if task.URL == "" && task.CloseSession && len(task.Actions) == 0 { // a closed session, and no page
+		res.SessionID, res.Outcome = out.SessionID, classify.OutcomeOK
 		res.DurationMs = c.Now().Sub(started).Milliseconds()
 		return res
 	}
@@ -894,10 +900,14 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 		return res
 	}
 
-	res.Status = out.Status
-	if res.Status == 0 {
-		res.Status = http.StatusOK
+	if out.Status == 0 {
+		closeMintedSessionOnReject()
+		res.Outcome = classify.OutcomeError
+		res.Problem = "the browser reported no HTTP status for the page"
+		res.DurationMs = c.Now().Sub(started).Milliseconds()
+		return res
 	}
+	res.Status = out.Status
 	res.Bytes = len(rawBody)
 	if len(rawBody) > 0 {
 		res.ContentType = "text/html; charset=utf-8"

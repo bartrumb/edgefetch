@@ -10,14 +10,15 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 
-import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
+import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import { loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
-import { AgentHubEngine, createMemoryHostWindowStore, type ArtifactDispatchPolicy, type HubSocketLike } from '../src/agent-hub.ts';
+import { type AgentHubEngine, type ArtifactDispatchPolicy, type HubSocketLike } from '../src/agent-hub.ts';
 import type { RelayOptions, RelayRequestBody } from '../src/node-relay.ts';
 import hubWorker from './helpers/worker-with-node';
 import { truncateResultBodies } from '../src/mcp.ts';
 
 import { handleAgentArtifactUpload, readArtifactPage, searchArtifact, writeArtifactToR2, type ArtifactRetention } from '../src/storage.ts';
+import { createMemoryHostWindowStore, createTestHubEngine } from './support/stores.ts';
 
 const SITE = 'node-1';
 const NONCE = 'n'.repeat(32);
@@ -114,7 +115,7 @@ function engineWithNode(capabilities: string[], onJob: (f: Frame, engine: AgentH
     },
     deserializeAttachment: () => attachment,
   } as unknown as HubSocketLike;
-  const engine: AgentHubEngine = new AgentHubEngine({
+  const engine: AgentHubEngine = createTestHubEngine({
     getSockets: () => [sock],
     cooldowns: { isCooledDown: () => false, setCooldown() {}, clearSite() {} },
     hostWindows: createMemoryHostWindowStore(),
@@ -162,23 +163,17 @@ const CAPS = ['artifacts-v1', 'site-doc-v1', 'artifact-sets-v1'];
 const CALLER = 'caller-secret-0123456789abcdef0123';
 
 function workerEnv(engine: AgentHubEngine, bucket?: R2Bucket): { call: (req: Request) => Promise<Response> } {
-  const hub = new Proxy(
-    {
-      dispatchFetch: (body: string, trace: Record<string, string>, site?: string, policy?: ArtifactDispatchPolicy) =>
-        engine.dispatchFetch(body, trace, { ...(site ? { preferredSite: site } : {}), ...(policy ? { artifactPolicy: policy } : {}) } as never),
-      authorizeArtifactUpload: async (p: never) => engine.authorizeArtifactUpload(p),
-      relayToNode: (relay: RelayRequestBody, opts?: RelayOptions) => engine.relayToNode(relay, opts),
-      vaultListServers: async () => [],
-      listMcpServerShares: async () => [],
-      listAccessPolicyRules: async () => [],
-    } as Record<string, unknown>,
-    { get: (t, k) => t[k as string] ?? (k === 'then' ? undefined : async () => undefined) },
-  );
+  const hub = new LocalAgentHubCoordinator(':memory:').asNamespace({
+    dispatchFetch: (body: string, trace: Record<string, string>, site?: string, policy?: ArtifactDispatchPolicy) =>
+      engine.dispatchFetch(body, trace, { ...(site ? { preferredSite: site } : {}), ...(policy ? { artifactPolicy: policy } : {}) } as never),
+    authorizeArtifactUpload: async (p: never) => engine.authorizeArtifactUpload(p),
+    relayToNode: (relay: RelayRequestBody, opts?: RelayOptions) => engine.relayToNode(relay, opts),
+  });
   const env = {
     CALLER_TOKEN: CALLER,
     AGENT_TOKEN: 'a'.repeat(40),
     ...(bucket ? { ARTIFACTS: bucket } : {}),
-    AGENT_HUB: { idFromName: (n: string) => n, get: () => hub },
+    AGENT_HUB: hub,
   } as never;
   const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException() {} } as unknown as ExecutionContext;
   return { call: (req) => hubWorker.fetch(req as never, env, ctx) as Promise<Response> };

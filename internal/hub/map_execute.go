@@ -572,7 +572,7 @@ func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, h
 						wikiCacheSeen[key] = true
 					}
 				}
-				sourcesReport = append(sourcesReport, mapSourceReport{Source: "wikipedia-sitemap-cache", URL: wikiAllowedSitemapURL, Status: 200, Outcome: "ok", URLsFound: len(wikiCacheSeen)})
+				sourcesReport = append(sourcesReport, mapSourceReport{Source: "wikipedia-sitemap-cache", URL: wikiAllowedSitemapURL, Status: 200, Outcome: "ok", URLsFound: len(wikiCacheSeen), Cached: true})
 			} else if wikiSmItem := byID["wiki-sitemap"]; wikiSmItem != nil {
 				found := 0
 				if wikiSmItem.Outcome == "ok" && wikiSmItem.Body != "" {

@@ -87,11 +87,7 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
         env,
       }),
     getTrackerListStatus: async () => {
-      const stub = hub() as unknown as { getHubSetting?: (k: string) => Promise<string | null> };
-      const settingVal =
-        typeof stub.getHubSetting === 'function'
-          ? await stub.getHubSetting('tracker_list').catch(() => null)
-          : null;
+      const settingVal = await hub().getHubSetting('tracker_list').catch(() => null);
       return getTrackerListAdminStatus({
         bucket: env.ARTIFACTS ?? env.TRACKER_BUCKET,
         env,
@@ -99,28 +95,13 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
       });
     },
     refreshTrackerList: () => refreshTrackerList(c),
-    getTelemetrySettings: async () => {
-      const stub = hub() as unknown as { getHubSetting?: (k: string) => Promise<string | null> };
-      const dbSettingValue =
-        typeof stub.getHubSetting === 'function' ? await stub.getHubSetting(DEV_TELEMETRY_SETTING_KEY) : null;
-      return resolveDevTelemetryState({ env, dbSettingValue });
-    },
-    getHubSetting: async (k) => {
-      const stub = hub() as unknown as { getHubSetting?: (key: string) => Promise<string | null> };
-      return typeof stub.getHubSetting === 'function' ? await stub.getHubSetting(k) : null;
-    },
-    setHubSetting: async (k, v) => {
-      const stub = hub() as unknown as { setHubSetting?: (key: string, val: string) => Promise<void> };
-      if (typeof stub.setHubSetting === 'function') {
-        await stub.setHubSetting(k, v);
-      }
-    },
+    getTelemetrySettings: async () =>
+      resolveDevTelemetryState({ env, dbSettingValue: await hub().getHubSetting(DEV_TELEMETRY_SETTING_KEY) }),
+    getHubSetting: (k) => hub().getHubSetting(k),
+    setHubSetting: (k, v) => hub().setHubSetting(k, v),
     setTelemetryOptIn: async (enabled) => {
       const val = enabled ? '1' : '0';
-      const stub = hub() as unknown as { setHubSetting?: (k: string, v: string) => Promise<void> };
-      if (typeof stub.setHubSetting === 'function') {
-        await stub.setHubSetting(DEV_TELEMETRY_SETTING_KEY, val);
-      }
+      await hub().setHubSetting(DEV_TELEMETRY_SETTING_KEY, val);
       const cacheKey = (env.AGENT_HUB as unknown as object | undefined) ?? null;
       if (cacheKey) {
         devTelemetrySettingCache.set(cacheKey, { value: val, expiresAt: Date.now() + 30_000 });
@@ -158,11 +139,7 @@ async function refreshTrackerList(c: RouteContext) {
   const { env, hub, safePublicFetch, url, shardNames, hubShard, activity } = c;
 
   const trackerBucket = env.ARTIFACTS ?? env.TRACKER_BUCKET;
-  const stub = hub() as unknown as { getHubSetting?: (k: string) => Promise<string | null> };
-  const settingVal =
-    typeof stub.getHubSetting === 'function'
-      ? await stub.getHubSetting('tracker_list').catch(() => null)
-      : null;
+  const settingVal = await hub().getHubSetting('tracker_list').catch(() => null);
   const refreshed = await refreshHubTrackerList({
     bucket: trackerBucket,
     fetchFn: safePublicFetch,
@@ -177,16 +154,8 @@ async function refreshTrackerList(c: RouteContext) {
       publicOrigin: env.EDGEFETCH_PUBLIC_ORIGIN ?? url.origin,
     });
     const frames = buildTrackerListWsFrames(refreshed.current, extraAllow);
-    await Promise.allSettled(
-      shardNames.map((sName) => {
-        const shardStub = hubShard(sName) as unknown as {
-          syncTrackerList?: (v: string | null, f: string[]) => Promise<void>;
-        };
-        return typeof shardStub.syncTrackerList === 'function'
-          ? shardStub.syncTrackerList(refreshed.current!.meta.version, frames)
-          : Promise.resolve();
-      }),
-    );
+    const { version } = refreshed.current.meta;
+    await Promise.allSettled(shardNames.map((name) => hubShard(name).syncTrackerList(version, frames)));
   }
   if (refreshed.updated && refreshed.current) {
     await activity.recordEvent({

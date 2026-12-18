@@ -1007,6 +1007,12 @@ async function readLegacySseRpcForId(params: {
   }
 }
 
+/** What `mcp_fed_parse_and_sanitize_call_result` read in a tool call's reply. */
+type CallReplyReading =
+  | { found: false; depthExceeded?: boolean }
+  | { found: true; needsSessionInit: true; depthExceeded?: undefined }
+  | { found: true; needsSessionInit?: undefined; depthExceeded?: undefined; status: number; body: Record<string, unknown> };
+
 async function postOnLegacySseSession(params: {
   session: LegacySseSession;
   pinnedOrigin: string;
@@ -1104,12 +1110,7 @@ async function postOnLegacySseSession(params: {
     if (postRead.ok && postRead.text.trim()) {
       params.budget.remainingBytes = Math.max(0, params.budget.remainingBytes - postRead.byteLength);
       if (params.sanitizeCallOpts) {
-        const combined = callCoreWasmRaw<{
-          found: boolean;
-          depthExceeded?: boolean;
-          status?: number;
-          body?: Record<string, unknown>;
-        }>(
+        const combined = callCoreWasmRaw<CallReplyReading>(
           'mcp_fed_parse_and_sanitize_call_result',
           {
             contentType: resp.headers.get('content-type') ?? '',
@@ -1127,9 +1128,9 @@ async function postOnLegacySseSession(params: {
           },
           postRead.text,
         );
-        if (combined.found) {
+        if (combined.found && !combined.needsSessionInit) {
           const scrubbed = postScrubCallOutput(
-            { status: combined.status ?? 200, body: combined.body ?? {} },
+            { status: combined.status, body: combined.body },
             params.sanitizeCallOpts.extraSecrets ?? [],
             params.secret,
           );
@@ -1403,13 +1404,7 @@ async function sendSingleRemoteJsonRpc(params: {
 
       const expectedId = params.rpcBody.id as string | number | undefined;
       if (params.sanitizeCallOpts) {
-        const combined = callCoreWasmRaw<{
-          found: boolean;
-          depthExceeded?: boolean;
-          needsSessionInit?: boolean;
-          status?: number;
-          body?: Record<string, unknown>;
-        }>(
+        const combined = callCoreWasmRaw<CallReplyReading>(
           'mcp_fed_parse_and_sanitize_call_result',
           {
             contentType: resp.headers.get('content-type') ?? '',
@@ -1461,7 +1456,7 @@ async function sendSingleRemoteJsonRpc(params: {
           };
         }
         const scrubbedCall = postScrubCallOutput(
-          { status: combined.status ?? 200, body: combined.body ?? {} },
+          { status: combined.status, body: combined.body },
           params.sanitizeCallOpts.extraSecrets ?? [],
           params.secret,
         );
@@ -2060,33 +2055,18 @@ async function resolveDecryptedServerSecret(params: {
   if (unsealed.resealedCiphertext && params.vaultStore) {
     const rotatedAt = params.now ?? Date.now();
     const nextSecretVer = unsealed.resealedSecretVersion ?? 2;
-    if (typeof params.vaultStore.resealServerSecret === 'function') {
-      const resealedOk = await params.vaultStore.resealServerSecret({
-        id: params.server.id,
-        userId: params.server.userId,
-        expectedEncryptedCredentials: previousCiphertext,
-        encryptedCredentials: unsealed.resealedCiphertext,
-        secretVersion: nextSecretVer,
-        updatedAt: rotatedAt,
-      });
-      if (resealedOk) {
-        params.server.encryptedCredentials = unsealed.resealedCiphertext;
-        params.server.secretVersion = nextSecretVer;
-        params.server.updatedAt = rotatedAt;
-      }
-    } else {
-      const current = await params.vaultStore.getServer(params.server.userId, params.server.id);
-      if (current && current.encryptedCredentials === previousCiphertext && (current.secretVersion ?? 1) <= nextSecretVer) {
-        await params.vaultStore.upsertServer({
-          ...current,
-          encryptedCredentials: unsealed.resealedCiphertext,
-          secretVersion: nextSecretVer,
-          updatedAt: rotatedAt,
-        });
-        params.server.encryptedCredentials = unsealed.resealedCiphertext;
-        params.server.secretVersion = nextSecretVer;
-        params.server.updatedAt = rotatedAt;
-      }
+    const resealedOk = await params.vaultStore.resealServerSecret({
+      id: params.server.id,
+      userId: params.server.userId,
+      expectedEncryptedCredentials: previousCiphertext,
+      encryptedCredentials: unsealed.resealedCiphertext,
+      secretVersion: nextSecretVer,
+      updatedAt: rotatedAt,
+    });
+    if (resealedOk) {
+      params.server.encryptedCredentials = unsealed.resealedCiphertext;
+      params.server.secretVersion = nextSecretVer;
+      params.server.updatedAt = rotatedAt;
     }
   }
   return { ok: true, secret: unsealed.payload };

@@ -75,7 +75,7 @@ function splitCompositeSessionId(raw: unknown): { siteId?: string; agentSessionI
   return { malformed: true };
 }
 
-function normalizeInteractPrincipal(principal?: string, source?: string): string {
+export function normalizeInteractPrincipal(principal?: string, source?: string): string {
   if (typeof principal === 'string' && principal.trim()) {
     return principal.trim();
   }

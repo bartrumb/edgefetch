@@ -23,8 +23,10 @@ export interface RelayRequestBody {
   userId?: string;
   /** Keep no page, and name no stored page in the answer. */
   keepNothing?: boolean;
-  /** Send back the whole page a scrape read, for what only this hub can do with it. */
-  wantPage?: boolean;
+  /** The client the caller used. A browser session belongs to the caller and the client that opened it. */
+  principal?: string;
+  /** Send back each whole page that was read, for what only this hub can do with it. */
+  wantPages?: boolean;
   /** This hub runs web searches for the request (`/agent/relay-search`): "serper" when it has that provider, else "any". */
   search?: 'serper' | 'any';
   /**
@@ -32,6 +34,8 @@ export interface RelayRequestBody {
    * without Maps access, '' when nothing was found. `secContact` is the operator's contact for SEC EDGAR.
    */
   company?: { places?: string; secContact?: string };
+  /** What official APIs that need a key answered this hub. `url` is the one the site's adapter asks, without the key. */
+  officialApis?: Array<{ url: string; status: number; contentType?: string; body: string; truncated?: boolean }>;
   /** The sites whose robots.txt the owner lets this request ignore. Set only when the request asks to ignore it. */
   robotsBypassHosts?: string[];
 }
@@ -51,12 +55,20 @@ export interface RelayReplyBody {
   bodyB64?: string;
   /** Pages this hub must store, so that it can serve the `md:<sha256>` IDs named in the body. */
   artifacts?: Array<{ markdown: string; private?: boolean }>;
-  /** The whole page, when the request asked for it and it fits. */
-  page?: { title?: string; markdown: string };
+  /** The whole pages, when the request asked for them and they fit. */
+  pages?: NodePage[];
   /** Pay ranges a jobs search read. */
   salaries?: unknown;
   /** What a catalog request read: the products as NDJSON, and their hashes. */
   catalog?: RelayCatalog;
+}
+
+/** A page as a node read it: after redaction, before the query and maxChars. `url` is the one that was asked for. */
+export interface NodePage {
+  url: string;
+  title?: string;
+  markdown: string;
+  contentState?: string;
 }
 
 export interface RelayCatalog {

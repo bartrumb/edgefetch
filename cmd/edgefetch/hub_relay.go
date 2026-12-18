@@ -15,6 +15,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
@@ -54,11 +55,11 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			target += "?" + req.RawQuery
 		}
 		var pages relayPages
-		caller := hub.RelayCaller{UserID: req.UserID}
+		caller := hub.RelayCaller{UserID: req.UserID, Principal: req.Principal, OfficialAPIs: officialAPIResults(req.OfficialAPIs)}
 		if !req.KeepNothing {
 			caller.StoreArtifact = pages.add
 		}
-		if req.WantPage {
+		if req.WantPages {
 			caller.KeepPage = pages.keep
 		}
 		if req.SearchHub != nil {
@@ -105,11 +106,23 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			Headers:   agent.FilterRelayResponseHeaders(rec.header),
 			BodyB64:   base64.StdEncoding.EncodeToString(rec.buf.Bytes()),
 			Artifacts: slices.Clone(pages.pages),
-			Page:      pages.whole,
+			Pages:     slices.Clone(pages.whole),
 			Salaries:  pages.salaries,
 			Catalog:   pages.catalog,
 		}
 	}
+}
+
+// officialAPIResults are the API answers the forwarding hub sent along, as if this node had fetched them.
+func officialAPIResults(answers []agent.RelayOfficialAPI) map[string]crawl.Result {
+	out := make(map[string]crawl.Result, len(answers))
+	for _, a := range answers {
+		out[a.URL] = crawl.Result{
+			ID: "twin-1", URL: a.URL, FinalURL: a.URL, Outcome: classify.OutcomeOK, Status: a.Status, ContentType: a.ContentType,
+			Body: a.Body, Bytes: len(a.Body), Truncated: a.Truncated,
+		}
+	}
+	return out
 }
 
 func searchForRelay(
@@ -132,7 +145,7 @@ type relayPages struct {
 	pages []agent.RelayArtifact
 	seen  map[string]int
 	size  int
-	whole *agent.RelayPage
+	whole []agent.RelayPage
 	// salaries holds []jobs.SalaryObservation, or nil so that the reply leaves it out.
 	salaries any
 	catalog  *agent.RelayCatalog
@@ -160,13 +173,13 @@ func (p *relayPages) add(markdown, visibility string) string {
 	return id
 }
 
-// keep takes the whole page a scrape read, unless the reply has no room for it.
-func (p *relayPages) keep(title, markdown string) {
+// keep takes a whole page that was read, unless the reply has no room for it.
+func (p *relayPages) keep(page hub.ReadPage) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.size+len(markdown) <= agent.MaxRelayArtifactBytes {
-		p.size += len(markdown)
-		p.whole = &agent.RelayPage{Title: title, Markdown: markdown}
+	if p.size+len(page.Markdown) <= agent.MaxRelayArtifactBytes {
+		p.size += len(page.Markdown)
+		p.whole = append(p.whole, agent.RelayPage(page))
 	}
 }
 

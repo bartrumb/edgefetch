@@ -529,11 +529,13 @@ func runSession(
 						return searchOnHub(ctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, q)
 					}
 				}
+				rctx, cancel := context.WithTimeout(ctx, relayTimeout)
+				defer cancel()
 				select {
 				case relaySem <- struct{}{}:
-					resp = executeRelay(ctx, rtOpts.HubRelay, relayMsg.Relay)
+					resp = executeRelay(rctx, rtOpts.HubRelay, relayMsg.Relay)
 					<-relaySem
-				default:
+				case <-time.After(relayQueueWait):
 					resp = relayError(http.StatusServiceUnavailable, "relay_node_busy")
 				}
 				uctx, ucancel := context.WithTimeout(context.Background(), rtOpts.UploadTimeout)

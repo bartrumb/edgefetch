@@ -128,12 +128,12 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 	// A hub that indexes the page gets all of it, whatever part the caller asked for, from the site and from the cache.
 	for _, opts := range []string{`"noCache":true,"maxChars":50`, `"maxAge":60000,"maxChars":50`, `"query":"nothing here"`} {
 		res = relay(context.Background(), agent.RelayRequest{
-			Method: "POST", Path: "/v1/scrape", WantPage: true,
+			Method: "POST", Path: "/v1/scrape", WantPages: true,
 			Headers: map[string]string{"content-type": "application/json"},
 			BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://docs.example.com/guide",` + opts + `}`)),
 		})
-		if res.Page == nil || len(res.Page.Markdown) < 200 {
-			t.Fatalf("%s: page %+v", opts, res.Page)
+		if len(res.Pages) != 1 || len(res.Pages[0].Markdown) < 200 || res.Pages[0].URL != "https://docs.example.com/guide" {
+			t.Fatalf("%s: pages %+v", opts, res.Pages)
 		}
 	}
 }
@@ -235,6 +235,30 @@ func TestLocalHubRelayIgnoresRobotsOnlyWhereTheHubsOwnerSaysSo(t *testing.T) {
 		raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
 		if read := strings.Contains(string(raw), "Useful text about the product."); read != tc.ok {
 			t.Errorf("%s: read %v: %.300s", tc.name, read, raw)
+		}
+	}
+}
+
+// An API that needs a key was asked by the hub. The node formats the answer and does not ask the API again.
+func TestLocalHubRelayFormatsTheOfficialAPIAnswerOfTheHub(t *testing.T) {
+	const apod = "https://api.nasa.gov/planetary/apod?date=2024-07-04"
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(relayPageTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	relay := newLocalHubRelay(crawler, allow, log)
+	for path, payload := range map[string]string{"/v1/scrape": `{"url":"` + apod + `"}`, "/v1/extract": `{"urls":["` + apod + `"]}`} {
+		res := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: path, Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(payload)),
+			OfficialAPIs: []agent.RelayOfficialAPI{{
+				URL: apod, Status: http.StatusOK, ContentType: "application/json",
+				Body: `{"date":"2024-07-04","title":"NGC 6188","explanation":"Cosmic sculpture in Ara.","media_type":"image","url":"https://apod.nasa.gov/a.jpg"}`,
+			}},
+		})
+		body, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+		if res.Status != http.StatusOK || !strings.Contains(string(body), "Cosmic sculpture") || !strings.Contains(string(body), "nasa-apis") {
+			t.Fatalf("%s: status %d, body %.500s", path, res.Status, body)
 		}
 	}
 }

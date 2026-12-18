@@ -34,6 +34,11 @@ func fromAdapterAPI(out map[string]any) bool {
 // own host and an entry that does not exist are final.
 func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswer {
 	fetch := func(fctx context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
+		if c, _ := relayCallerOf(fctx); len(call.Requests) == 1 {
+			if res, ok := c.OfficialAPIs[call.Requests[0].URL]; ok {
+				return crawl.FetchReply{Results: []crawl.Result{res}}, "hub:official-api", nil
+			}
+		}
 		rep, via, _, err := h.deps.DispatchFetch(fctx, call, r.req.Target, r.req.Site, r.hdr)
 		return rep, via, err
 	}

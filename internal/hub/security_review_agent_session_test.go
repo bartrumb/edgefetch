@@ -77,6 +77,33 @@ func TestSecurityReviewAgentAndInteractRegressions(t *testing.T) {
 		}
 	})
 
+	t.Run("InteractSessionOfARelayedCaller", func(t *testing.T) {
+		h := NewRouteHandler(RouteDeps{
+			HasBrowserCapability: func() bool { return true },
+			SessionSecret:        "test_session_secret_0123456789abcdef",
+			DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, site string, _ http.Header) (crawl.FetchReply, string, int, error) {
+				if site != "" {
+					t.Errorf("dispatched to site %q, which this process is not", site)
+				}
+				return crawl.FetchReply{Results: []crawl.Result{{
+					ID: "1", URL: "https://example.com/", FinalURL: "https://example.com/", Status: 200, Outcome: classify.OutcomeOK,
+					SessionID: "backend_sid", Body: "<html><body>ok</body></html>",
+				}}}, "local", 200, nil
+			},
+		})
+		as := func(user, client string) context.Context {
+			return WithRelayCaller(context.Background(), RelayCaller{UserID: user, Principal: client})
+		}
+		out, _, _ := h.ExecuteInteract(as("owner", "client-a"), map[string]any{"url": "https://example.com/", "keepSession": true}, nil, "owner")
+		resume := map[string]any{"sessionId": out["sessionId"], "keepSession": true}
+		if _, _, st := h.ExecuteInteract(as("owner", "client-b"), resume, nil, "owner"); st != http.StatusForbidden {
+			t.Fatalf("another client of the same user resumed the session: %d", st)
+		}
+		if _, _, st := h.ExecuteInteract(as("owner", "client-a"), resume, nil, "owner"); st != http.StatusOK {
+			t.Fatalf("the client that opened the session cannot resume it: %d", st)
+		}
+	})
+
 	t.Run("F02_InteractSessionBoundToFullCallerPrincipal", func(t *testing.T) {
 		h := NewRouteHandler(RouteDeps{
 			HasBrowserCapability: func() bool { return true },

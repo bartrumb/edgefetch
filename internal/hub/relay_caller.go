@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
@@ -15,11 +16,15 @@ import (
 type RelayCaller struct {
 	// UserID is the caller's ID on that hub. Empty or "owner" is its owner.
 	UserID string
+	// Principal is the client they used there.
+	Principal string
 	// StoreArtifact keeps a page for a later read_artifact, which that hub answers, and returns its ID. It returns ""
 	// when it cannot take the page.
 	StoreArtifact func(markdown, visibility string) string
-	// KeepPage receives the whole page a scrape read, before the query and maxChars. Nil when that hub has no use for it.
-	KeepPage func(title, markdown string)
+	// KeepPage receives each whole page that was read, before the query and maxChars. Nil when that hub has no use for it.
+	KeepPage func(ReadPage)
+	// OfficialAPIs are the answers of site APIs that only that hub has a key for, by the URL the site's adapter asks.
+	OfficialAPIs map[string]crawl.Result
 	// Search runs a web search on that hub, which has the provider keys. Nil when it offers none. SearchMode is the mode
 	// to ask for, or "".
 	Search     func(ctx context.Context, req jobs.WebSearchRequest) (jobs.WebSearchReply, error)
@@ -36,6 +41,11 @@ type RelayCaller struct {
 	// RobotsBypassHosts are the sites whose robots.txt that hub's owner lets this request ignore. This hub's own list does
 	// not apply to it.
 	RobotsBypassHosts []string
+}
+
+// ReadPage is a page as it was read. URL is the one that was asked for.
+type ReadPage struct {
+	URL, Title, Markdown, ContentState string
 }
 
 type relayCallerKey struct{}
@@ -76,7 +86,7 @@ func keepPage(ctx context.Context, out map[string]any, redact bool) {
 	if redact {
 		title, md = extract.RedactPIIMarkdownSafe(title), extract.RedactPIIMarkdownSafe(md)
 	}
-	c.KeepPage(title, md)
+	c.KeepPage(ReadPage{URL: strField(out["url"]), Title: title, Markdown: md, ContentState: strField(out["contentState"])})
 }
 
 // wantsWholePage reports that keepPage has a taker. A cached answer to a query is not the whole page.

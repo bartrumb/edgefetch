@@ -29,9 +29,11 @@ const (
 	MaxRelayArtifactBytes = 8 << 20
 	// maxRelayReplyBytes is the hub's limit for the whole reply (MAX_RELAY_REPLY_BYTES in hub/src/node-relay.ts).
 	maxRelayReplyBytes = 24 << 20
-	// maxConcurrentRelays bounds in-flight relayed requests per node.
-	maxConcurrentRelays = 4
+	// maxConcurrentRelays bounds in-flight relayed requests per node. One more waits relayQueueWait for its turn, then
+	// the node says that it is busy and the hub tries another.
+	maxConcurrentRelays = 8
 	relayTimeout        = 120 * time.Second
+	relayQueueWait      = 20 * time.Second
 	relaySearchTimeout  = 20 * time.Second
 	maxRelaySearchReply = 1 << 20
 )
@@ -47,13 +49,17 @@ type RelayRequest struct {
 	UserID string `json:"userId,omitempty"`
 	// KeepNothing tells the node to return no page to store, and to name none in its answer.
 	KeepNothing bool `json:"keepNothing,omitempty"`
-	// WantPage asks for the whole page a scrape read, for what only the hub can do with it.
-	WantPage bool `json:"wantPage,omitempty"`
+	// Principal is the client the caller used. A browser session belongs to the caller and the client that opened it.
+	Principal string `json:"principal,omitempty"`
+	// WantPages asks for each whole page that was read, for what only the hub can do with it.
+	WantPages bool `json:"wantPages,omitempty"`
 	// Search says that the hub runs web searches for this request, with its own provider keys: "serper" when it has
 	// that provider, else "any".
 	Search string `json:"search,omitempty"`
 	// Company is what the hub adds to a company request.
 	Company *RelayCompany `json:"company,omitempty"`
+	// OfficialAPIs are the answers of site APIs that need a key. The hub asked them, so no key leaves it.
+	OfficialAPIs []RelayOfficialAPI `json:"officialApis,omitempty"`
 	// RobotsBypassHosts are the sites whose robots.txt the hub's owner lets this request ignore. Set only when the request
 	// asks to ignore it.
 	RobotsBypassHosts []string `json:"robotsBypassHosts,omitempty"`
@@ -67,6 +73,15 @@ type RelayCompany struct {
 	Places *string `json:"places,omitempty"`
 	// SECContact is the contact that SEC EDGAR asks every client to name.
 	SECContact string `json:"secContact,omitempty"`
+}
+
+// RelayOfficialAPI is what a site's official API answered the hub. URL is the one the site's adapter asks, without the key.
+type RelayOfficialAPI struct {
+	URL         string `json:"url"`
+	Status      int    `json:"status"`
+	ContentType string `json:"contentType,omitempty"`
+	Body        string `json:"body"`
+	Truncated   bool   `json:"truncated,omitempty"`
 }
 
 // RelaySearch is a web search that a node asks the hub to run while it answers a request.
@@ -99,8 +114,8 @@ type RelayResponse struct {
 	BodyB64 string            `json:"bodyB64,omitempty"`
 	// Artifacts are the pages the hub must store, so that it can serve the IDs named in the body.
 	Artifacts []RelayArtifact `json:"artifacts,omitempty"`
-	// Page is the whole page, when the request asked for it and it fits.
-	Page *RelayPage `json:"page,omitempty"`
+	// Pages are the whole pages that were read, when the request asked for them and they fit.
+	Pages []RelayPage `json:"pages,omitempty"`
 	// Salaries are the pay ranges a jobs search read, for the hub's salaries tool.
 	Salaries any `json:"salaries,omitempty"`
 	// Catalog is what a catalog request read, for the hub to keep.
@@ -113,10 +128,12 @@ type RelayCatalog struct {
 	Hashes   any    `json:"hashes"`
 }
 
-// RelayPage is the page a scrape read: after redaction, before the query and maxChars.
+// RelayPage is a page as it was read: after redaction, before the query and maxChars. URL is the one that was asked for.
 type RelayPage struct {
-	Title    string `json:"title,omitempty"`
-	Markdown string `json:"markdown"`
+	URL          string `json:"url"`
+	Title        string `json:"title,omitempty"`
+	Markdown     string `json:"markdown"`
+	ContentState string `json:"contentState,omitempty"`
 }
 
 // RelayArtifact is one stored page. Its ID is "md:" and the SHA-256 of Markdown. The hub decides who owns it.
@@ -225,9 +242,7 @@ func executeRelay(ctx context.Context, relay HubRelayFunc, req *RelayRequest) Re
 	if status, code := ValidateRelayRequest(req); status != 0 {
 		return relayError(status, code)
 	}
-	rctx, cancel := context.WithTimeout(ctx, relayTimeout)
-	defer cancel()
-	resp := relay(rctx, *req)
+	resp := relay(ctx, *req)
 	if base64.StdEncoding.DecodedLen(len(resp.BodyB64)) > MaxRelayResponseBytes {
 		return relayError(http.StatusBadGateway, "relay_response_too_large")
 	}

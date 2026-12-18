@@ -4,18 +4,19 @@
  * built-in Go hub (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`), so the extraction runs once, in Go.
  *
  * The node acts for the caller this hub names, and sends back the pages to store. This hub decides who owns them.
- * What needs this hub's storage or keys is added to a scrape's answer here (node-page.ts). A request that needs more than
- * that from this hub, and every request while no node can take it, is processed here.
+ * What needs this hub's keys is asked here and sent along (node-official-api.ts); what needs its storage or language model
+ * is added to the answer (node-page.ts). While no node can take a request, it is processed here.
  *
  * The shared scrape, extract, map, interact, jobs, company and catalog functions ask a node themselves, so every route and tool
  * that reads a page goes the same way.
  */
-import { hasExplicitCallerApiKeys } from './api-keys';
-import { addHubPart, splitScrapePayload } from './node-page';
+import { askOfficialApis, type KeyStores, type RefusedPage, withoutCallerKeys } from './node-official-api';
+import { addHubPart, splitPayload } from './node-page';
 import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayCatalog, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { getActiveRequestTracer, type RequestTracer, setActiveSpanAttribute } from './otel';
 import { type SalaryObservation, storeSalaryObservations } from './salaries';
 import {
+  buildSessionCookieRejectedBody,
   findCallerCookieRejection,
   isPrivateRequestPayload,
   type OptionalStorageBindings,
@@ -33,37 +34,7 @@ export function nodeProcessingEnabled(env: { NODE_PROCESSING?: string }): boolea
   return raw === 'on' || raw === '1' || raw === 'true' || raw === 'yes';
 }
 
-/** Payload fields that need the Cloudflare hub itself (its MCP vault or D1 collections). */
-const HUB_ONLY_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId'] as const;
-
-/** Scrape options and formats the Go hub does not have yet. Remove each one here when Go gains it. */
-const NOT_IN_GO_YET = ['apiKeys', 'auth', 'llm'] as const;
-const GO_FORMATS = new Set([
-  'markdown', 'text', 'html', 'rawHtml', 'rawBase64', 'links', 'images', 'branding', 'records', 'attributes', 'product', 'json', 'summary',
-  'screenshot', 'llmsTxt',
-]);
-
-/** The first option or format only the hub handles. A node would ignore it, and the caller would not know. */
-function optionNotInGo(payload: Record<string, unknown>): string | null {
-  for (const f of NOT_IN_GO_YET) {
-    if (payload[f] !== undefined && payload[f] !== null) return `option:${f}`;
-  }
-  for (const f of Array.isArray(payload.formats) ? payload.formats : []) {
-    const name = typeof f === 'string' ? f : (f as { type?: unknown } | null)?.type;
-    if (typeof name !== 'string' || !GO_FORMATS.has(name)) return `format:${String(name)}`;
-  }
-  return null;
-}
-
-/** Why a request must stay on the hub, or null when a node can answer it on its own. */
-export function requestNeedsHub(payload: Record<string, unknown>): string | null {
-  for (const f of HUB_ONLY_FIELDS) {
-    if (payload[f] !== undefined && payload[f] !== false) return `hub_only_field:${f}`;
-  }
-  if (findCallerCookieRejection(payload).rejected) return 'caller_cookies'; // the hub refuses these
-  if (hasExplicitCallerApiKeys(payload)) return 'caller_api_keys';
-  return optionNotInGo(payload);
-}
+const MAX_EXTRACT_URLS = 20;
 
 /** Whether only a node with a browser can answer. */
 function asksForBrowser(payload: Record<string, unknown>): boolean {
@@ -78,13 +49,12 @@ function asksForBrowser(payload: Record<string, unknown>): boolean {
 }
 
 /**
- * Why an interact call must stay on the hub, or null. A kept browser session lives on one node, and the hub signs its
- * ID, so only a call that starts and ends its own session can go to any node.
+ * The node that holds a kept browser session, and the ID the session has there: `<node>.<ID>`. The node signs its ID for
+ * the caller and their client, so only they can use it.
  */
-export function interactNeedsHub(payload: Record<string, unknown>): string | null {
-  if (payload.sessionId || payload.keepSession) return 'browser_session';
-  const formats = Array.isArray(payload.formats) ? payload.formats.filter((f) => f !== 'transcript') : undefined;
-  return requestNeedsHub({ ...payload, ...(formats ? { formats } : {}) });
+function sessionOf(payload: Record<string, unknown>): { site: string; id: string } | null {
+  const m = typeof payload.sessionId === 'string' ? /^([a-z0-9][a-z0-9_-]{0,31})\.(efi_[0-9a-z.]+)$/i.exec(payload.sessionId.trim()) : null;
+  return m ? { site: m[1]!.toLowerCase(), id: m[2]! } : null;
 }
 
 /** Whether a request names this hub's own address, which the hub refuses. A node would not know it. */
@@ -117,6 +87,10 @@ export interface NodeCall {
   selfHost: string | undefined;
   /** The storage and language model the call may use. Without a bucket no page is kept, and the answer names none. */
   env: OptionalStorageBindings;
+  /** The client the caller used, which a kept browser session belongs to. */
+  principal?: string;
+  /** The caller's own API keys, for a page whose site has an official API. */
+  keys?: KeyStores;
   /** Set when this hub runs the web searches the call needs (`RelayRequestBody.search`). */
   search?: RelayRequestBody['search'];
   /** Reads what a company profile needs from this hub. Called only when a node is about to be asked. */
@@ -153,25 +127,52 @@ export function createAskNode(
 ): AskNode {
   return async (call) => {
     const payload = call.payload as Record<string, unknown>;
-    const isInteract = call.path === '/v1/interact';
-    if (!nodeProcessingEnabled(env) || asksForHubItself(payload, call.selfHost)) return null;
+    const { env: callEnv, selfHost, path } = call;
+    if (!nodeProcessingEnabled(env) || asksForHubItself(payload, selfHost)) return null;
     const userId = sanitizeStorageUserId(call.userId);
-    const isPrivate = isPrivateRequestPayload(payload, userId);
-    const { env: callEnv, selfHost } = call;
-    const split =
-      call.path === '/v1/scrape'
-        ? splitScrapePayload(payload, { env: callEnv, userId, isPrivate, selfHost })
-        : { ok: true as const, forNode: payload, part: null };
+    let isPrivate = isPrivateRequestPayload(payload, userId);
+    if (findCallerCookieRejection(payload).rejected) return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivate) };
+
+    const readsPages = path === '/v1/scrape' || path === '/v1/extract';
+    const split = readsPages
+      ? splitPayload(payload, { env: callEnv, userId, isPrivate, selfHost })
+      : { ok: true as const, forNode: payload, part: null };
     if (!split.ok) {
       return { status: split.status, via: 'hub', body: { ok: false, error: split.error, message: 'Invalid or unauthorized collectionId' } };
     }
-    const { site, ...forNode } = split.forNode; // the hub picks the node, so the node need not know its name
     const { part } = split;
-    const onlySite = typeof site === 'string' ? site.trim().toLowerCase() : '';
-    if ((isInteract ? interactNeedsHub(forNode) : requestNeedsHub(forNode)) !== null) return null;
+
+    // The hub picks the node and has tried the caller's connected servers, so the node need not know about either.
+    const { site, auth: _auth, preferMcp: _prefer, useConnectedMcp: _connected, allowedMcpTools: _tools, ...rest } = split.forNode;
+    const forNode = withoutCallerKeys(rest);
+    let onlySite = typeof site === 'string' ? site.trim().toLowerCase() : '';
+    const session = path === '/v1/interact' ? sessionOf(payload) : null;
+    if (session) {
+      onlySite = session.site;
+      forNode.sessionId = session.id;
+    } else if (path === '/v1/interact' && payload.sessionId) {
+      return { status: 400, via: 'hub', body: { ok: false, error: 'invalid_session_id', message: 'malformed interact sessionId' } };
+    }
+
+    const refused: RefusedPage[] = [];
+    let officialApis: RelayRequestBody['officialApis'];
+    if (readsPages) {
+      const urls = path === '/v1/extract' && Array.isArray(payload.urls) ? payload.urls.slice(0, MAX_EXTRACT_URLS) : [payload.url];
+      const apis = await askOfficialApis(urls, payload, { env: callEnv, userId, isPrivate, selfHost, keys: call.keys ?? {} });
+      isPrivate = apis.isPrivate;
+      if (apis.refused.length === urls.length) {
+        const { status, body } = apis.refused[0]!;
+        return { status, via: 'hub', body: { ...body, ...(isPrivate ? { visibility: 'private' } : {}) } };
+      }
+      refused.push(...apis.refused);
+      if (refused.length > 0) forNode.urls = (payload.urls as unknown[]).filter((u) => !refused.some((r) => r.url === u));
+      if (apis.answers.length > 0) officialApis = apis.answers;
+      if (isPrivate) forNode.visibility = 'private';
+    }
+
     const tracer: RequestTracer | null = getActiveRequestTracer();
     const envelope = await buildRelayRequest(
-      new Request(`https://node.invalid${call.path}`, {
+      new Request(`https://node.invalid${path}`, {
         method: 'POST',
         headers: { accept: 'application/json', 'content-type': 'application/json', ...tracer?.getTraceHeaders() },
         body: JSON.stringify(forNode),
@@ -179,36 +180,51 @@ export function createAskNode(
     );
     if (!envelope) return null; // over the relay's 4 MiB request cap
     envelope.userId = userId;
+    if (call.principal) envelope.principal = call.principal;
     if (!callEnv.ARTIFACTS) envelope.keepNothing = true;
-    if (part) envelope.wantPage = true;
+    if (part) envelope.wantPages = true;
+    if (officialApis) envelope.officialApis = officialApis;
     if (call.search) envelope.search = call.search;
     if (forNode.respectRobots === false || forNode.robots === false) envelope.robotsBypassHosts = await robotsBypassHosts();
     if (call.company) envelope.company = await call.company();
+    const options: RelayOptions = {
+      needsBrowser: path === '/v1/interact' || asksForBrowser(payload),
+      ...(call.search && isPrivate ? { privateSearches: true } : {}),
+      ...(onlySite ? { site: onlySite } : {}),
+    };
     for (const shard of shardsFor(payload.url)) {
-      const result = await shard
-        .relayToNode(envelope, { needsBrowser: isInteract || asksForBrowser(payload), ...(call.search && isPrivate ? { privateSearches: true } : {}), ...(onlySite ? { site: onlySite } : {}) })
-        .catch(() => null);
+      const result = await shard.relayToNode(envelope, options).catch(() => null);
       if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
       const res = relayReplyToResponse(result.reply);
-      const body = (await res.json().catch(() => null)) as unknown;
-      if (!body || typeof body !== 'object' || Array.isArray(body)) continue;
+      const parsed = (await res.json().catch(() => null)) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+      const body = parsed as Record<string, unknown>;
       if (callEnv.ARTIFACTS) await storePages(callEnv.ARTIFACTS, userId, isPrivate, result.reply);
-      if (part) {
-        const page = result.reply.page;
-        await addHubPart({ part, payload, body: body as Record<string, unknown>, page, env: callEnv, userId, isPrivate });
-      }
+      if (part) await addHubPart({ part, payload, body, pages: result.reply.pages ?? [], env: callEnv, userId, isPrivate });
       if (Array.isArray(result.reply.salaries)) await storeSalaryObservations(callEnv.META, result.reply.salaries as SalaryObservation[]);
+      if (refused.length > 0 && Array.isArray(body.failedResults)) {
+        body.failedResults.push(...refused.map((r) => ({ url: r.url, status: r.status, error: r.body.error, message: r.body.message, retryable: false })));
+      }
+      if (path === '/v1/interact') {
+        if (typeof body.sessionId === 'string' && (payload.keepSession || session)) body.sessionId = `${result.siteId}.${body.sessionId}`;
+        else delete body.sessionId; // the node has closed it
+      }
       setActiveSpanAttribute('edgefetch.processing', 'node');
       const retryAfter = res.headers.get('retry-after');
       return {
         status: res.status,
         via: res.headers.get('x-crawler-via') ?? `agent:${result.siteId}`,
-        body: body as Record<string, unknown>,
+        body,
         ...(retryAfter ? { retryAfter } : {}),
         processing: 'node',
         ...(result.reply.catalog ? { catalog: result.reply.catalog } : {}),
       };
     }
-    return null;
+    if (!session) return null;
+    return {
+      status: 503,
+      via: 'hub',
+      body: { ok: false, error: 'session_node_unavailable', message: 'The node that holds this browser session is busy or not connected.' },
+    };
   };
 }

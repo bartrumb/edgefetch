@@ -7,6 +7,7 @@ import { sha256HexString } from './ingest';
 import { extractJsonWithOptionalLlm, resolveLlmConfig, type ResolvedLlmConfig, summarizeMarkdownWithOptionalLlm } from './llm';
 import { computeMarkdownChanges } from './map-crawl';
 import { sanitizeRecordUrlsDeep } from './scrape';
+import type { NodePage } from './node-relay';
 import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
 import {
   hasAnyCallerHeader,
@@ -17,13 +18,7 @@ import {
   SCRAPE_PIPELINE_VERSION,
 } from './storage';
 
-/** The whole page a scrape read: after redaction, before the query and maxChars. */
-export interface NodePage {
-  title?: string;
-  markdown: string;
-}
-
-/** The parts of a scrape request that the hub does itself. */
+/** The parts of a scrape or extract that the hub does itself. */
 export interface HubPart {
   collectionId?: string;
   changes?: { tag?: string; asFormat: boolean };
@@ -37,10 +32,10 @@ function formatName(f: unknown): unknown {
 }
 
 /**
- * Splits a scrape request into what a node answers and what the hub adds to that answer. `part` is null when the node's
+ * Splits a scrape or extract into what a node answers and what the hub adds to that answer. `part` is null when the node's
  * answer is complete. A collection the caller may not write to is an error.
  */
-export function splitScrapePayload(
+export function splitPayload(
   payload: Record<string, unknown>,
   caller: { env: OptionalStorageBindings; userId: string; isPrivate: boolean; selfHost: string | undefined },
 ): { ok: true; forNode: Record<string, unknown>; part: HubPart | null } | { ok: false; status: number; error: string } {
@@ -83,23 +78,30 @@ export async function addHubPart(params: {
   part: HubPart;
   payload: Record<string, unknown>;
   body: Record<string, unknown>;
-  page: NodePage | undefined;
+  pages: NodePage[];
   env: OptionalStorageBindings;
   userId: string;
   isPrivate: boolean;
   now?: number;
 }): Promise<void> {
-  const { part, payload, body, page, env, isPrivate, now = Date.now() } = params;
+  const { part, payload, body, pages, env, isPrivate, now = Date.now() } = params;
   if (body.ok !== true) return;
   const askedForText = Array.isArray(payload.formats) && payload.formats.includes('text');
   if (part.changes && !askedForText) delete body.text;
-  if (!page) {
-    addWarning(body, 'The page was too large to index, compare with its previous version or send to the language model.');
-    return;
-  }
   const url = typeof body.url === 'string' ? body.url : String(payload.url);
   const userId = sanitizeStorageUserId(params.userId);
   const kept = payload.ephemeral !== true;
+  if (part.collectionId) {
+    body.collectionId = part.collectionId;
+    if (env.SEARCH && (kept || Array.isArray(payload.urls))) {
+      for (const page of pages) await indexPage(env.SEARCH, { collectionId: part.collectionId, page, owner: isPrivate ? userId : '', now, body });
+    }
+  }
+  const page = pages[0];
+  if (Array.isArray(body.results) ? body.results.length > pages.length : !page) {
+    addWarning(body, 'A page was too large to index, compare with its previous version or send to the language model.');
+  }
+  if (!page) return;
 
   if (part.changes) {
     const comparable = kept && !hasAnyCallerHeader(payload.headers);
@@ -138,23 +140,29 @@ export async function addHubPart(params: {
       }
     }
   }
+}
 
-  if (part.collectionId && env.SEARCH && kept && page.markdown.trim() && !NOT_A_PAGE.has(String(body.contentState))) {
-    const owner = isPrivate ? `${userId}:` : '';
-    try {
-      await new D1FtsSearchIndex(env.SEARCH).replacePageChunks({
-        collectionId: part.collectionId,
-        documentId: `${isPrivate ? 'pdoc' : 'doc'}_${(await sha256HexString(owner + page.markdown)).slice(0, 32)}`,
-        pageId: `pg_${(await sha256HexString(owner + url)).slice(0, 32)}`,
-        url,
-        title: page.title || url,
-        markdown: page.markdown,
-        fetchedAt: now,
-      });
-    } catch (err) {
-      console.warn(JSON.stringify({ msg: 'edgefetch.node_page_not_indexed', error: err instanceof Error ? err.message : String(err) }));
-      addWarning(body, 'The page could not be added to the collection.');
-    }
+/** Adds a page to a collection. `owner` is set for a page only that user may find. */
+async function indexPage(
+  db: D1Database,
+  params: { collectionId: string; page: NodePage; owner: string; now: number; body: Record<string, unknown> },
+): Promise<void> {
+  const { collectionId, page, owner, now, body } = params;
+  if (!page.markdown.trim() || NOT_A_PAGE.has(String(page.contentState))) return;
+  const scope = owner ? `${owner}:` : '';
+  try {
+    await new D1FtsSearchIndex(db).replacePageChunks({
+      collectionId,
+      documentId: `${owner ? 'pdoc' : 'doc'}_${(await sha256HexString(scope + page.markdown)).slice(0, 32)}`,
+      pageId: `pg_${(await sha256HexString(scope + page.url)).slice(0, 32)}`,
+      url: page.url,
+      title: page.title || page.url,
+      markdown: page.markdown,
+      fetchedAt: now,
+    });
+  } catch (err) {
+    console.warn(JSON.stringify({ msg: 'edgefetch.node_page_not_indexed', error: err instanceof Error ? err.message : String(err) }));
+    addWarning(body, 'The page could not be added to the collection.');
   }
 }
 

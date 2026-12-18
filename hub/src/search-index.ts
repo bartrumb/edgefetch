@@ -1281,6 +1281,7 @@ export async function executeExtractCall(params: {
   };
   const onNode = await params.executeHubFetch.askNode?.({
     path: '/v1/extract', payload: { ...params.payload, ...limits }, userId: params.userId, selfHost: params.selfHost, env: params.env,
+    keys: { apiKeys: params.apiKeyVaultStore, mcp: params.mcpVaultStore },
   });
   if (onNode) return onNode;
   const runExtract = async (): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> => {

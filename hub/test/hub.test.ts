@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { MAX_RELAY_SEARCHES } from '../src/node-relay.ts';
-import { interactNeedsHub, nodeProcessingEnabled, requestNeedsHub } from '../src/node-processing.ts';
+import { nodeProcessingEnabled } from '../src/node-processing.ts';
 import { gzipSync } from 'node:zlib';
 import { readRouteSources } from './helpers/route-sources';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
@@ -14108,37 +14108,10 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   assert.match(atob(timedOut!.reply.bodyB64!), /relay_timeout/);
 });
 
-test('node processing: off unless NODE_PROCESSING=on; only owner-level requests with no hub-only fields leave the hub', () => {
+test('node processing: off unless NODE_PROCESSING=on', () => {
   assert.equal(nodeProcessingEnabled({}), false);
   assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: 'off' }), false);
   for (const v of ['on', 'ON', '1', 'true', 'yes']) assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: v }), true, v);
-  assert.equal(requestNeedsHub({ url: 'https://example.com/' }), null);
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', preferMcp: true }), 'hub_only_field:preferMcp');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', preferMcp: false }), null);
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }), 'hub_only_field:collectionId');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }), 'hub_only_field:allowedMcpTools');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', visibility: 'private' }), null);
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', site: 'home' }), null, 'the hub picks that node');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', cookies: 'a=b' }), 'caller_cookies');
-  // A node would ignore an option its Go hub does not have, so such a request stays here.
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', llm: { provider: 'x' } }), 'option:llm');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', auth: { type: 'bearer' } }), 'option:auth');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: ['markdown', 'changes'] }), 'format:changes');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: [{ type: 'changeTracking' }] }), 'format:changeTracking');
-  for (const options of [
-    { ocr: 'always' }, { parsers: [{ type: 'pdf', pages: true }] }, { waybackFallback: true }, { atsLiteBoard: true }, { allowPageKeyTwins: false },
-    { formats: ['summary', 'product', 'json', 'llmsTxt', 'rawBase64', 'screenshot'] },
-    { formats: [{ type: 'json', schema: {} }, { type: 'screenshot', fullPage: true }] },
-  ]) {
-    assert.equal(requestNeedsHub({ url: 'https://example.com/', ...options }), null, JSON.stringify(options));
-  }
-  assert.equal(
-    requestNeedsHub({ url: 'https://example.com/', redactPii: true, includeTags: ['main'], formats: ['markdown', 'links'] }),
-    null,
-  );
-  assert.equal(interactNeedsHub({ url: 'https://example.com/', actions: [{ type: 'observe' }], formats: ['markdown', 'transcript'] }), null);
-  assert.equal(interactNeedsHub({ url: 'https://example.com/', keepSession: true }), 'browser_session');
-  assert.equal(interactNeedsHub({ sessionId: 'site-a.s1.abc' }), 'browser_session');
 });
 
 test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects and DO hibernation', async () => {

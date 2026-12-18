@@ -163,6 +163,7 @@ export async function executeScrapeCall(params: ScrapeCallParams): Promise<Scrap
   const activeTracer = getActiveRequestTracer(params.tracer);
   const onNode = await params.executeHubFetch.askNode?.({
     path: '/v1/scrape', payload: params.payload, userId: params.userId, selfHost: params.selfHost, env: params.env,
+    keys: { apiKeys: params.apiKeyVaultStore, mcp: params.mcpVaultStore },
   });
   if (onNode) return onNode;
   const runScrape = () => scrapePage(params, activeTracer);

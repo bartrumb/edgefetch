@@ -286,6 +286,9 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 }
 
 func interactPrincipalKey(ctx context.Context, ownerID string) string {
+	if c, ok := relayCallerOf(ctx); ok {
+		return ownerID + "|relay|" + c.Principal
+	}
 	p := PrincipalFromContext(ctx)
 	if !p.Authenticated {
 		return ownerID

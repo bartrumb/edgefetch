@@ -292,7 +292,7 @@ func TestRedactVaultSecretsHardeningAndExtraSecrets(t *testing.T) {
 	}
 
 	noSecret := RedactVaultSecretsWithExtra("VAULT_MASTER_KEY=abc_123_secret sk_live_secret_987654", nil)
-	if strings.Contains(noSecret, "abc_123_secret") || strings.Contains(noSecret, "sk_live_secret_987654") {
+	if strings.Contains(noSecret, "abc_123_secret") || strings.Contains(noSecret, "sk_live_secret_987654") { // gitleaks:allow (made-up values)
 		t.Fatalf("known secret patterns must be removed even without a vault secret: %q", noSecret)
 	}
 }

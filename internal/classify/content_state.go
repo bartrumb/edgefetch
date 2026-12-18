@@ -105,8 +105,6 @@ var (
 	reRobotsTLSCSGo             = newLazyRegexp(`(?i)\bx509: |\btls: failed to verify certificate`)
 	reDisallowsPathInRobotsCSGo = newLazyRegexp(`(?i)disallows\s+this\s+path\s+in\s+robots\.txt`)
 	reAggregatorSugCSGo         = newLazyRegexp(`(?i)aggregator|go\s+directly\s+to\s+the\s+employer|board\s+instead\s+of\s+job\s+boards`)
-	reBlockedAggregatorHostCSGo = newLazyRegexp(`(?i)(?:^|\.)(?:linkedin\.com|indeed\.com|dice\.com|startup\.jobs|glassdoor\.com|ziprecruiter\.com)$`)
-	rePyPIJSONPathCSGo          = newLazyRegexp(`(?i)/json/?$`)
 	reJSRedirectShellCSGo       = newLazyRegexp(`(?is)(?:window|document|self|top)?\.?location(?:\.href)?\s*=\s*["']([^"']{1,500})["']|location\.replace\(\s*["']([^"']{1,500})["']\s*\)`)
 	reEmptyAppRootCSGo          = newLazyRegexp(`(?is)<app-root\b[^>]*>\s*</app-root>`)
 	reEmptyDivAppIDCSGo         = newLazyRegexp(`(?is)<div\b[^>]*\bid\s*=\s*["']application["'][^>]*>\s*</div>`)

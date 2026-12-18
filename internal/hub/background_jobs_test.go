@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -226,6 +227,43 @@ func TestCrawlFollowsItsRules(t *testing.T) {
 		if got := run(tc.extra); !slices.Equal(got, tc.want) {
 			t.Errorf("%s:\n got %v\nwant %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// Another hub runs a crawl in steps. Each step goes on from the state of the one before it, on any node.
+func TestCrawlInSteps(t *testing.T) {
+	site := mapTestSite{
+		"https://docs.example.com/guide":     jobTestPage("Guide", "/guide/one", "/guide/two", "/guide/gone"),
+		"https://docs.example.com/guide/one": jobTestPage("One", "/guide/three"),
+		"https://docs.example.com/guide/two": jobTestPage("Two"),
+	}
+	payload := map[string]any{"url": "https://docs.example.com/guide", "sitemap": "skip", "limit": float64(4), "delay": 1.0}
+	var read, failed []string
+	var state json.RawMessage
+	steps := 0
+	for done := false; !done; steps++ {
+		if steps > 10 {
+			t.Fatal("the crawl never ends")
+		}
+		var calls [][]crawl.Request
+		h := site.handler(t, &calls)
+		ctx := WithRelayCaller(context.Background(), RelayCaller{CrawlStep: &CrawlStep{State: state, Seconds: 1}})
+		out, st := h.ExecuteCrawl(ctx, payload, http.Header{}, "owner", "")
+		if st != http.StatusOK {
+			t.Fatalf("step %d: %d %v", steps, st, out)
+		}
+		for _, page := range out["data"].([]map[string]any) {
+			read = append(read, strField(page["url"]))
+		}
+		for _, page := range out["errors"].([]map[string]any) {
+			failed = append(failed, strField(page["url"]))
+		}
+		state, _ = json.Marshal(out["state"])
+		done = out["done"] == true
+	}
+	want := []string{"https://docs.example.com/guide", "https://docs.example.com/guide/one", "https://docs.example.com/guide/two"}
+	if !slices.Equal(read, want) || !slices.Equal(failed, []string{"https://docs.example.com/guide/gone"}) || steps < 2 {
+		t.Fatalf("%d steps read %v, failed %v", steps, read, failed)
 	}
 }
 

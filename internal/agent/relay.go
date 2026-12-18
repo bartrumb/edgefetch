@@ -60,6 +60,8 @@ type RelayRequest struct {
 	Company *RelayCompany `json:"company,omitempty"`
 	// OfficialAPIs are the answers of site APIs that need a key. The hub asked them, so no key leaves it.
 	OfficialAPIs []RelayOfficialAPI `json:"officialApis,omitempty"`
+	// Crawl asks for one part of a crawl that the hub runs and stores.
+	Crawl *RelayCrawl `json:"crawl,omitempty"`
 	// RobotsBypassHosts are the sites whose robots.txt the hub's owner lets this request ignore. Set only when the request
 	// asks to ignore it.
 	RobotsBypassHosts []string `json:"robotsBypassHosts,omitempty"`
@@ -73,6 +75,12 @@ type RelayCompany struct {
 	Places *string `json:"places,omitempty"`
 	// SECContact is the contact that SEC EDGAR asks every client to name.
 	SECContact string `json:"secContact,omitempty"`
+}
+
+// RelayCrawl is one step of a crawl. State is what the step before returned in its answer, and empty for the first one.
+type RelayCrawl struct {
+	State   json.RawMessage `json:"state,omitempty"`
+	Seconds int             `json:"seconds,omitempty"`
 }
 
 // RelayOfficialAPI is what a site's official API answered the hub. URL is the one the site's adapter asks, without the key.

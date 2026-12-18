@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -78,6 +77,9 @@ func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any,
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.crawl", 1, map[string]any{"url.full": otel.SanitizeURL(strings.TrimSpace(strField(payload["url"])))})
 	defer func() { finishJobReply(span, out, status) }()
 
+	if c, _ := relayCallerOf(ctx); c.CrawlStep != nil {
+		return h.runCrawlStep(ctx, *c.CrawlStep, payload, hdr, ownerID)
+	}
 	wait := payload["sync"] == true
 	job, refusal, st := h.startCrawl(ctx, payload, hdr, ownerID, wait)
 	if refusal != nil {
@@ -200,88 +202,13 @@ func (h *RouteHandler) readCrawlOptions(ctx context.Context, payload map[string]
 	return o, nil
 }
 
-type crawlStep struct {
-	url   string
-	depth int
-}
-
 func (h *RouteHandler) crawlSite(ctx context.Context, job *liveJob, o crawlOptions, hdr http.Header, ownerID string) {
 	id := job.snapshot().ID
 	h.sendCrawlWebhook(ctx, o.webhook, "crawl.started", id, map[string]any{"rootUrl": o.root.String(), "limit": o.limit, "maxDepth": o.maxDepth})
-	seen := map[string]bool{}
-	var queue []crawlStep
-	add := func(u string, depth int) {
-		if !seen[u] {
-			seen[u] = true
-			queue = append(queue, crawlStep{u, depth})
-		}
-	}
-	if o.sitemap != "only" {
-		add(o.root.String(), 0)
-	}
-	if o.sitemap != "skip" && o.limit > 1 {
-		for _, u := range h.crawlSeeds(ctx, job, o, hdr) {
-			add(u, 0)
-		}
-	}
-	bypassHosts := h.effectiveRobotsBypassHosts(ctx)
-	read := 0
-	for len(queue) > 0 && read < o.limit && ctx.Err() == nil {
-		step := queue[0]
-		queue = queue[1:]
-		if read > 0 && o.delay > 0 {
-			select {
-			case <-ctx.Done():
-				continue
-			case <-time.After(o.delay):
-			}
-		}
-		read++
-		// The exemption covers the hosts the owner listed, not every site this crawl links to.
-		respectRobots := o.respectRobots || !IsRobotBypassedHost(step.url, bypassHosts)
-		page, _, code := h.ExecuteScrape(ctx, ScrapeRequest{
-			URL: step.url, Formats: []any{"markdown", "links"}, RenderMode: o.renderMode, Target: o.target, Site: o.site,
-			Visibility: o.visibility, RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true,
-		}, hdr, ownerID)
-		if ctx.Err() != nil {
-			break
-		}
-		delete(page, "_etag")
-		okVal, _ := page["ok"].(bool)
-		readable := code == http.StatusOK && okVal
-		if readable && step.depth < o.maxDepth && o.sitemap != "only" {
-			links := make([]string, 0, 16)
-			for _, raw := range stringSliceField(page["links"]) {
-				if u := h.crawlLink(o, step.url, raw); u != "" {
-					links = append(links, u)
-				}
-			}
-			sortUnderRoot(links, o)
-			for _, u := range links {
-				if len(seen) < o.limit*3 {
-					add(u, step.depth+1)
-				}
-			}
-		}
-		goOn := job.update(func(rec *AsyncJobRecord) {
-			rec.Total = len(seen)
-			appendTrace(rec, page)
-			if readable {
-				rec.Completed++
-				rec.Data = append(rec.Data, page)
-			} else {
-				rec.Failed++
-				rec.Errors = append(rec.Errors, map[string]any{"url": step.url, "status": code, "error": scrapeProblem(page, code)})
-			}
-		})
-		if !goOn {
-			return
-		}
-		if readable {
-			h.keepCrawledPage(ctx, o, step.url, page, id, ownerID, code)
-		}
-	}
-	if !job.update(nil) {
+	goOn := h.newCrawlRun(ctx, job, o, hdr).read(ctx, func() bool { return true }, func(pageURL string, page map[string]any, code int) {
+		h.keepCrawledPage(ctx, o, pageURL, page, id, ownerID, code)
+	}, ownerID)
+	if !goOn || !job.update(nil) {
 		return
 	}
 	if ctx.Err() != nil {

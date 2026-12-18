@@ -14068,7 +14068,7 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   const searching = engine.relayToNode({ ...envelope, userId: 'gh_7', search: 'any' });
   const asked = lastRelay(sockets.at(-1)!)!;
   const askedSite = sockets.at(-1)!.tags[0]!.slice('site:'.length);
-  for (let i = 0; i < MAX_RELAY_SEARCHES; i++) assert.equal(engine.takeRelaySearch(asked.jobId!, asked.jobNonce!, askedSite), 'gh_7');
+  for (let i = 0; i < MAX_RELAY_SEARCHES; i++) assert.deepEqual(engine.takeRelaySearch(asked.jobId!, asked.jobNonce!, askedSite), { userId: 'gh_7', isPrivate: false });
   assert.equal(engine.takeRelaySearch(asked.jobId!, asked.jobNonce!, askedSite), null, 'the searches of one request are limited');
   engine.deliverRelayReply(asked.jobId!, asked.jobNonce!, askedSite, okReply);
   await searching;

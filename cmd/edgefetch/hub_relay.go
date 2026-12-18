@@ -74,6 +74,9 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 		if req.Company != nil {
 			caller.MapsPlaces, caller.SECContact = req.Company.Places, req.Company.SECContact
 		}
+		if req.Crawl != nil {
+			caller.CrawlStep = &hub.CrawlStep{State: req.Crawl.State, Seconds: req.Crawl.Seconds}
+		}
 		if len(req.RobotsBypassHosts) > 0 {
 			caller.RobotsBypassHosts = mcpfed.SanitizeDispatchedRobotsBypassHosts(req.RobotsBypassHosts, false)
 			ctx = crawl.WithJobRobotsBypassHosts(ctx, caller.RobotsBypassHosts)

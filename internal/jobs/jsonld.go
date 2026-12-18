@@ -705,23 +705,21 @@ func IsJobLegalBoilerplateChunk(text, heading string) bool {
 		return true
 	}
 	combined := strings.ToLower(heading + "\n" + text)
-	signals := 0
-	if reBoilerplateEEO1.MatchString(combined) {
-		signals += 2
+	// Ranking runs this on every passage of a page, and these patterns are slow in WASM, so look for words that a match
+	// must contain first.
+	has := func(words ...string) bool {
+		for _, w := range words {
+			if !strings.Contains(combined, w) {
+				return false
+			}
+		}
+		return true
 	}
-	if reBoilerplateEEO2.MatchString(combined) {
-		signals += 2
-	}
-	if reBoilerplateAccomm.MatchString(combined) {
-		signals += 2
-	}
-	if reBoilerplateAI1.MatchString(combined) {
-		signals += 2
-	}
-	if reBoilerplateAI2.MatchString(combined) {
-		signals += 2
-	}
-	return signals >= 2
+	return (has("equal", "opportunity") && reBoilerplateEEO1.MatchString(combined)) ||
+		((has("without", "regard", "religion") || has("national", "origin,")) && reBoilerplateEEO2.MatchString(combined)) ||
+		(has("reasonable", "accommodation") && reBoilerplateAccomm.MatchString(combined)) ||
+		(has("artificial", "intelligence") && reBoilerplateAI1.MatchString(combined)) ||
+		((has("automated", "tool") || has("nyc", "144") || has("candidate", "privacy")) && reBoilerplateAI2.MatchString(combined))
 }
 
 // DetectWorkdayRedirectStub detects Workday's `{"widget":"redirect","url":"/Workday","externalSpa":true}` stub response.

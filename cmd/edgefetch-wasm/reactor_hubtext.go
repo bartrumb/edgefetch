@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/passages"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -35,9 +36,77 @@ func handleHubTextRawRPC(op string, meta json.RawMessage, rawStr string) (any, b
 		e := politeness.RobotsEntry{Rules: decodeRobotsRules(rawStr)}
 		return map[string]any{"allowed": e.Allowed(p.Path)}, true, nil
 
+	case "passages_split":
+		var p struct {
+			TargetChars  int `json:"targetChars"`
+			OverlapChars int `json:"overlapChars"`
+		}
+		if err := json.Unmarshal(meta, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"chunks": passages.Split(rawStr, p.TargetChars, p.OverlapChars)}, true, nil
+
+	case "passages_rank":
+		return rankPassages(meta, rawStr)
+
 	default:
 		return nil, false, nil
 	}
+}
+
+// rankPassages reads the chunks as "heading\ntext\n" back to back, with the UTF-16 length of each part in meta. Chunks
+// that do not fit one engine input come in several calls: each returns the stats so far, and the last one ranks.
+func rankPassages(meta json.RawMessage, raw string) (any, bool, error) {
+	var p struct {
+		Query   string           `json:"query"`
+		TopK    int              `json:"topK"`
+		Lengths []int            `json:"lengths"`
+		Prior   []passages.Stats `json:"prior"`
+		More    bool             `json:"more"`
+	}
+	if err := json.Unmarshal(meta, &p); err != nil {
+		return nil, true, err
+	}
+	next := func(units int) string {
+		end := 0
+		for end < len(raw) && units > 0 {
+			switch c := raw[end]; {
+			case c < 0x80:
+				end, units = end+1, units-1
+			case c < 0xE0:
+				end, units = end+2, units-1
+			case c < 0xF0:
+				end, units = end+3, units-1
+			default:
+				end, units = end+4, units-2
+			}
+		}
+		end = min(end, len(raw))
+		part := raw[:end]
+		raw = raw[min(end+1, len(raw)):]
+		return part
+	}
+	chunks := make([]passages.Chunk, len(p.Lengths)/2)
+	for i := range chunks {
+		chunks[i].Heading = next(p.Lengths[2*i])
+		chunks[i].Text = next(p.Lengths[2*i+1])
+	}
+	terms := passages.QueryTerms(p.Query)
+	stats := append(p.Prior, passages.CollectStats(chunks, terms)...)
+	if p.More {
+		return map[string]any{"stats": stats}, true, nil
+	}
+	ranked := passages.RankStats(stats, p.TopK)
+	if len(terms) == 0 {
+		for i := range ranked {
+			ranked[i].Score = 1
+		}
+	}
+	order := make([][2]float64, len(ranked))
+	for i, r := range ranked {
+		order[i] = [2]float64{float64(r.Index), r.Score}
+	}
+	return map[string]any{"ranked": order}, true, nil
 }
 
 // Rules travel as one "+pattern" (allow) or "-pattern" (disallow) per line. A pattern cannot contain a line break, and

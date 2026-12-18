@@ -51,7 +51,6 @@ import {
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
   inferWorkplaceType,
-  isJobLegalBoilerplateChunk,
   isThinScriptedPage,
   parseAtsPostingIdentity,
   parsePayFromText,
@@ -64,6 +63,7 @@ import {
 } from '../src/jobs';
 import {
   formatNormalizedPay,
+  isJobLegalBoilerplateChunk,
   inferPayBasis,
   matchesAllowedCompanyOrDomain,
   normalizePeriod,
@@ -1103,6 +1103,11 @@ test('AGENT-5: M1-C agent-runner, llm, map-crawl, search-index, web-search, cata
   assert.ok(chunks.length >= 2);
   assert.ok(bm25RankToScore(-2.5) > 0);
   const ranked = rankChunksInMemory(chunks, 'paragraph', 3);
+  // Passages that do not fit one engine call are ranked over all calls: the rare term and the word counts are global.
+  const big = Array.from({ length: 40 }, (_, i) => ({ ordinal: i, heading: `Part ${i}`, text: `${i === 37 ? 'needle ' : ''}${'filler '.repeat(9_000)}` }));
+  const bigRanked = rankChunksInMemory(big, 'needle filler', 2);
+  assert.equal(bigRanked[0]?.ordinal, 37);
+  assert.equal(bigRanked[1]?.ordinal, 0);
   assert.ok(ranked.length >= 1);
   const extCall = await executeExtractCall({
     payload: {

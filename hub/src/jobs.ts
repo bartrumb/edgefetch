@@ -325,13 +325,6 @@ export function formatJobPostingHeaderMarkdown(jp: StructuredJobPosting, pageMar
   }).markdown;
 }
 
-export function isJobLegalBoilerplateChunk(text: string, heading = ''): boolean {
-  return callCoreWasm<{ boilerplate: boolean }>('jobs_is_legal_boilerplate', {
-    text: String(text ?? ''),
-    heading: String(heading ?? ''),
-  }).boilerplate;
-}
-
 export function resolveAtsPreFetchSpec(urlStr: string, opts?: { liteBoard?: boolean }): AtsPreFetchSpec | null {
   if (!urlStr) return null;
   let effectiveUrl = String(urlStr);

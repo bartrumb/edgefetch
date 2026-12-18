@@ -110,7 +110,6 @@ import {
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
   inferWorkplaceType,
-  isJobLegalBoilerplateChunk,
   isThinScriptedPage,
   parseAtsPostingIdentity,
   parsePayFromText,
@@ -118,6 +117,7 @@ import {
 } from '../src/jobs.ts';
 import {
   formatNormalizedPay,
+  isJobLegalBoilerplateChunk,
   inferPayBasis,
   matchesAllowedCompanyOrDomain,
   normalizePeriod,

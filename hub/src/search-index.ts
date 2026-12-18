@@ -46,6 +46,7 @@ import {
   extractDetectOnlyJsonLdDoc,
   type DetectOnlyClassification,
 } from './detect-only';
+import { cutMarkdownToSanitizerBudget, MAX_SANITIZER_WASM_UTF8_BYTES } from './scrape-advanced';
 import { hasHtmlSiteAdapterForHost, resolveSiteExtractorTwin } from './extractors/registry';
 import {
   checkUnboundedTwinEndpointGuard,
@@ -54,6 +55,7 @@ import {
 } from './extractors/twin-companions';
 import {
   acquireIsolateByteBudget,
+  callCoreWasmRaw,
   isWasmInputBudgetExceededError,
   MAX_WASM_INPUT_BYTES,
 } from './wasm-bridge';
@@ -67,7 +69,6 @@ import {
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
   hasExecutableScriptTag,
-  isJobLegalBoilerplateChunk,
   isThinScriptedPage,
   resolveAtsPreFetchSpec,
   type BlockedSuggestion,
@@ -154,7 +155,6 @@ import {
 
 export const DEFAULT_CHUNK_CHARS = 1_500;
 export const DEFAULT_CHUNK_OVERLAP = 150;
-export const MAX_CHUNK_CHARS = 64_000; // Well under D1's 2 MB row limit
 export const SEARCH_BATCH_INSERT_LIMIT = 45; // <= 46 statements per db.batch() including initial DELETE
 export const WARN_SEARCH_DB_BYTES = 7 * 1024 * 1024 * 1024; // 7 GB warning threshold
 export const MAX_SEARCH_DB_BYTES = 9 * 1024 * 1024 * 1024; // 9 GB hard stop for new indexing
@@ -334,460 +334,16 @@ export function stripYamlFrontmatter(md: string): { title?: string; body: string
   };
 }
 
-/**
- * Splits an oversized prose paragraph or list item into link-safe, inline-code-safe sentence units (`<= maxLen`)
- * so `chunkMarkdownForSearch` (`P6`) NEVER cuts inside `[anchor](https://...)` or `` `code` `` and never starts a
- * chunk mid-sentence with a lowercase continuation word or a dangling `](...)` tail.
- */
-function splitOversizedBlockIntoSafeUnits(block: string, maxLen: number): Array<{ text: string; allowOverlap: boolean }> {
-  const trimmed = block.trim();
-  if (!trimmed) return [];
-  if (trimmed.length <= maxLen) return [{ text: trimmed, allowOverlap: true }];
-
-  // Step 1: Extract natural sentence spans while respecting inline `` `...` `` and `[...](...)` Markdown links.
-  const sentences: string[] = [];
-  let inCodeTicks = 0;
-  let bracketDepth = 0;
-  let linkParenDepth = 0;
-  let sentStart = 0;
-  const len = trimmed.length;
-
-  for (let i = 0; i < len; i++) {
-    const ch = trimmed[i]!;
-    if (ch === '`') {
-      let run = 1;
-      while (i + run < len && trimmed[i + run] === '`') run++;
-      if (inCodeTicks === 0) inCodeTicks = run;
-      else if (run === inCodeTicks) inCodeTicks = 0;
-      i += run - 1;
-      continue;
-    }
-    if (inCodeTicks > 0) continue;
-
-    if (linkParenDepth > 0) {
-      if (ch === '(') linkParenDepth++;
-      else if (ch === ')') linkParenDepth = Math.max(0, linkParenDepth - 1);
-      continue;
-    }
-    if (ch === '[') {
-      bracketDepth++;
-      continue;
-    }
-    if (ch === ']' && bracketDepth > 0) {
-      bracketDepth--;
-      if (i + 1 < len && trimmed[i + 1] === '(') {
-        linkParenDepth = 1;
-        i++;
-      }
-      continue;
-    }
-
-    if (bracketDepth === 0 && (ch === '.' || ch === '!' || ch === '?')) {
-      // Skip common abbreviations ("e.g.", "i.e.", "vs.", "Mr.", "Dr.", "St.", "U.S.") and decimal numbers ("3.14")
-      if (ch === '.' && i > 0 && i + 1 < len && /\d/.test(trimmed[i - 1]!) && /\d/.test(trimmed[i + 1]!)) {
-        continue;
-      }
-      const prevWord = trimmed.slice(Math.max(0, i - 5), i);
-      if (ch === '.' && /(?:^|\s)(?:e\.g|i\.e|vs|mr|mrs|ms|dr|jr|sr|st|inc|ltd|co|corp|fig|no)$/i.test(prevWord)) {
-        continue;
-      }
-
-      let after = i + 1;
-      while (after < len && (trimmed[after] === '"' || trimmed[after] === "'" || trimmed[after] === '\u201d' || trimmed[after] === ')' || trimmed[after] === ']')) {
-        after++;
-      }
-      if (after < len && /\s/.test(trimmed[after]!)) {
-        let nextNonWs = after;
-        while (nextNonWs < len && /\s/.test(trimmed[nextNonWs]!)) nextNonWs++;
-        if (nextNonWs < len && /[\p{Lu}0-9#*`\[>-]/u.test(trimmed[nextNonWs]!)) {
-          const piece = trimmed.slice(sentStart, after).trim();
-          if (piece) sentences.push(piece);
-          sentStart = nextNonWs;
-          i = nextNonWs - 1;
-        }
-      }
-    }
-  }
-  const tail = trimmed.slice(sentStart).trim();
-  if (tail) sentences.push(tail);
-
-  // Step 2: Pack sentences up to `maxLen`; if a single mega-sentence still exceeds `maxLen`, split at link-safe whitespace with `allowOverlap: false`.
-  const units: Array<{ text: string; allowOverlap: boolean }> = [];
-  for (const sent of sentences) {
-    if (sent.length <= maxLen) {
-      units.push({ text: sent, allowOverlap: true });
-      continue;
-    }
-    // Split oversized single sentence only at whitespace outside `[...](...)` and `` `...` ``
-    let pos = 0;
-    while (pos < sent.length) {
-      if (sent.length - pos <= maxLen) {
-        const rem = sent.slice(pos).trim();
-        if (rem) units.push({ text: rem, allowOverlap: false });
-        break;
-      }
-      let bestWs = -1;
-      let firstSafeWsAfter = -1;
-      let cTicks = 0;
-      let bDepth = 0;
-      let pDepth = 0;
-      const scanLimit = Math.min(sent.length, pos + maxLen + 240);
-      for (let j = pos; j < scanLimit; j++) {
-        const c = sent[j]!;
-        if (c === '`') {
-          let r = 1;
-          while (j + r < scanLimit && sent[j + r] === '`') r++;
-          if (cTicks === 0) cTicks = r;
-          else if (r === cTicks) cTicks = 0;
-          j += r - 1;
-          continue;
-        }
-        if (cTicks > 0) continue;
-        if (pDepth > 0) {
-          if (c === '(') pDepth++;
-          else if (c === ')') pDepth = Math.max(0, pDepth - 1);
-          continue;
-        }
-        if (c === '[') {
-          bDepth++;
-          continue;
-        }
-        if (c === ']' && bDepth > 0) {
-          bDepth--;
-          if (j + 1 < scanLimit && sent[j + 1] === '(') {
-            pDepth = 1;
-            j++;
-          }
-          continue;
-        }
-        if (bDepth === 0 && pDepth === 0 && /\s/.test(c)) {
-          if (j - pos <= maxLen) {
-            bestWs = j;
-          } else if (firstSafeWsAfter === -1) {
-            firstSafeWsAfter = j;
-            break;
-          }
-        }
-      }
-      const cut = bestWs > pos + Math.floor(maxLen * 0.25) ? bestWs : firstSafeWsAfter > pos ? firstSafeWsAfter : Math.min(sent.length, pos + maxLen);
-      const sub = sent.slice(pos, cut).trim();
-      if (sub) units.push({ text: sub, allowOverlap: false });
-      pos = cut;
-      while (pos < sent.length && /\s/.test(sent[pos]!)) pos++;
-    }
-  }
-  return units;
-}
-
-interface AtomicMdUnit {
-  text: string;
-  sepBefore: ' ' | '\n' | '\n\n';
-  allowOverlap: boolean;
-}
-
-function parseSectionIntoAtomicUnits(sectionBody: string, safeTarget: number): AtomicMdUnit[] {
-  const lines = sectionBody.split('\n');
-  const rawBlocks: Array<{ kind: 'heading' | 'fence' | 'table' | 'list' | 'quote' | 'para'; text: string; fenceHeader?: string; fenceClose?: string }> = [];
-  let i = 0;
-
-  while (i < lines.length) {
-    const line = lines[i]!;
-    const trimmed = line.trim();
-    if (!trimmed) {
-      i++;
-      continue;
-    }
-
-    // 1. Fenced code block
-    const fm = /^(`{3,}|~{3,})(.*)$/.exec(trimmed);
-    if (fm?.[1] && !(fm[1][0] === '`' && fm[2]!.includes('`'))) {
-      const fChar = fm[1][0]!;
-      const fLen = fm[1].length;
-      const fLines = [line];
-      i++;
-      let closed = false;
-      while (i < lines.length) {
-        const cl = lines[i]!;
-        fLines.push(cl);
-        i++;
-        const ct = cl.trim();
-        const cm = /^(`{3,}|~{3,})\s*$/.exec(ct);
-        if (cm?.[1] && cm[1][0] === fChar && cm[1].length >= fLen) {
-          closed = true;
-          break;
-        }
-      }
-      const closeFence = fChar.repeat(fLen);
-      if (!closed) fLines.push(closeFence);
-      rawBlocks.push({ kind: 'fence', text: fLines.join('\n'), fenceHeader: trimmed, fenceClose: closeFence });
-      continue;
-    }
-
-    // 2. Heading
-    if (/^#{1,6}\s+/.test(trimmed)) {
-      rawBlocks.push({ kind: 'heading', text: trimmed });
-      i++;
-      continue;
-    }
-
-    // 3. Markdown Table
-    if (trimmed.startsWith('|')) {
-      const tLines: string[] = [];
-      while (i < lines.length && lines[i]!.trim().startsWith('|')) {
-        tLines.push(lines[i]!);
-        i++;
-      }
-      rawBlocks.push({ kind: 'table', text: tLines.join('\n') });
-      continue;
-    }
-
-    // 4. List item (`- `, `* `, `+ `, `1. ` + indented continuation lines)
-    if (/^(?:[-*+]|\d+[.)])\s+/.test(trimmed)) {
-      const itemLines = [line];
-      i++;
-      while (i < lines.length) {
-        const nl = lines[i]!;
-        const nt = nl.trim();
-        if (!nt) break;
-        if (/^(?:[-*+]|\d+[.)])\s+/.test(nt) && !/^\s{2,}/.test(nl)) break;
-        if (/^(?:#{1,6}\s+|`{3,}|~{3,}|\|)/.test(nt)) break;
-        itemLines.push(nl);
-        i++;
-      }
-      rawBlocks.push({ kind: 'list', text: itemLines.join('\n') });
-      continue;
-    }
-
-    // 5. Blockquote
-    if (trimmed.startsWith('>')) {
-      const qLines: string[] = [];
-      while (i < lines.length && lines[i]!.trim().startsWith('>')) {
-        qLines.push(lines[i]!);
-        i++;
-      }
-      rawBlocks.push({ kind: 'quote', text: qLines.join('\n') });
-      continue;
-    }
-
-    // 6. Prose paragraph
-    const pLines: string[] = [];
-    while (i < lines.length) {
-      const pl = lines[i]!;
-      const pt = pl.trim();
-      if (!pt) break;
-      if (/^(?:#{1,6}\s+|`{3,}|~{3,}|\||>|(?:[-*+]|\d+[.)])\s+)/.test(pt)) break;
-      pLines.push(pl);
-      i++;
-    }
-    if (pLines.length > 0) {
-      rawBlocks.push({ kind: 'para', text: pLines.join('\n') });
-    } else {
-      i++;
-    }
-  }
-
-  const units: AtomicMdUnit[] = [];
-  let prevKind: string | null = null;
-
-  for (const b of rawBlocks) {
-    const sepBefore: '\n' | '\n\n' = prevKind === 'list' && b.kind === 'list' ? '\n' : '\n\n';
-    prevKind = b.kind;
-
-    if (b.text.length <= safeTarget) {
-      units.push({
-        text: b.text,
-        sepBefore,
-        allowOverlap: b.kind === 'para' || b.kind === 'list' || b.kind === 'quote',
-      });
-      continue;
-    }
-
-    if (b.kind === 'fence') {
-      const innerLines = b.text.split('\n');
-      const openHdr = b.fenceHeader ?? '```';
-      const closeHdr = b.fenceClose ?? '```';
-      const bodyLines = innerLines.slice(1, innerLines.length - 1);
-      const maxInner = Math.max(80, safeTarget - openHdr.length - closeHdr.length - 4);
-      let curLines: string[] = [];
-      let curLen = 0;
-      for (const cl of bodyLines) {
-        if (curLines.length > 0 && curLen + cl.length + 1 > maxInner) {
-          units.push({ text: `${openHdr}\n${curLines.join('\n')}\n${closeHdr}`, sepBefore: '\n\n', allowOverlap: false });
-          curLines = [];
-          curLen = 0;
-        }
-        curLines.push(cl);
-        curLen += cl.length + 1;
-      }
-      if (curLines.length > 0) {
-        units.push({ text: `${openHdr}\n${curLines.join('\n')}\n${closeHdr}`, sepBefore: '\n\n', allowOverlap: false });
-      }
-      continue;
-    }
-
-    if (b.kind === 'table') {
-      const tRows = b.text.split('\n');
-      const hasHeader = tRows.length >= 2 && /^\|\s*[-:]+/.test(tRows[1]!.trim());
-      const headerPrefix = hasHeader ? `${tRows[0]}\n${tRows[1]}` : '';
-      const dataRows = hasHeader ? tRows.slice(2) : tRows;
-      let curRows: string[] = headerPrefix ? [headerPrefix] : [];
-      let curLen = headerPrefix.length;
-      for (const r of dataRows) {
-        if (curRows.length > (headerPrefix ? 1 : 0) && curLen + r.length + 1 > safeTarget) {
-          units.push({ text: curRows.join('\n'), sepBefore: '\n\n', allowOverlap: false });
-          curRows = headerPrefix ? [headerPrefix] : [];
-          curLen = headerPrefix.length;
-        }
-        curRows.push(r);
-        curLen += r.length + 1;
-      }
-      if (curRows.length > (headerPrefix ? 1 : 0)) {
-        units.push({ text: curRows.join('\n'), sepBefore: '\n\n', allowOverlap: false });
-      }
-      continue;
-    }
-
-    const subUnits = splitOversizedBlockIntoSafeUnits(b.text, safeTarget);
-    subUnits.forEach((su, idx) => {
-      units.push({
-        text: su.text,
-        sepBefore: idx === 0 ? sepBefore : ' ',
-        allowOverlap: su.allowOverlap,
-      });
-    });
-  }
-
-  return units;
-}
-
-/**
- * Splits extracted Markdown or text into ~1,500-character chunks on clean block & sentence boundaries (`P6`),
- * preserving Markdown `#`..`######` section headings on every chunk while guaranteeing that NO chunk ever cuts
- * inside `[anchor](url)` links or starts mid-sentence with a lowercase fragment or dangling `](...)` link tail.
- */
+/** Splits Markdown into passages at headings, blocks and sentences (Go `internal/passages`). */
 export function chunkMarkdownForSearch(
   markdown: string,
   targetChars = DEFAULT_CHUNK_CHARS,
   overlapChars = DEFAULT_CHUNK_OVERLAP,
 ): MarkdownChunk[] {
-  const clean = markdown.replace(/\r\n/g, '\n').trim();
-  if (!clean) return [];
-
-  const safeTarget = Math.min(MAX_CHUNK_CHARS, Math.max(200, Math.floor(targetChars)));
-  const safeOverlap = Math.min(Math.floor(safeTarget / 3), Math.max(0, Math.floor(overlapChars)));
-
-  // Split into sections at Markdown headings first (ignoring `#` comments inside fenced code blocks) so every chunk knows its nearest heading.
-  const lines = clean.split('\n');
-  const sections: Array<{ heading: string; body: string }> = [];
-  let currentHeading = '';
-  let buf: string[] = [];
-  let secFenceChar = '';
-  let secFenceLen = 0;
-
-  for (const line of lines) {
-    const trimmedLine = line.trim();
-    const fenceMatch = /^(`{3,}|~{3,})(.*)$/.exec(trimmedLine);
-    if (fenceMatch?.[1] && !(!secFenceChar && fenceMatch[1][0] === '`' && fenceMatch[2]!.includes('`'))) {
-      const ch = fenceMatch[1][0]!;
-      const len = fenceMatch[1].length;
-      if (!secFenceChar) {
-        secFenceChar = ch;
-        secFenceLen = len;
-      } else if (ch === secFenceChar && len >= secFenceLen && /^[`~]+\s*$/.test(trimmedLine)) {
-        secFenceChar = '';
-        secFenceLen = 0;
-      }
-      buf.push(line);
-      continue;
-    }
-    const hm = !secFenceChar ? /^(#{1,6})\s+(.+)$/.exec(trimmedLine) : null;
-    if (hm) {
-      if (buf.length > 0) {
-        const body = buf.join('\n').trim();
-        if (body) sections.push({ heading: currentHeading, body });
-        buf = [];
-      }
-      currentHeading = hm[2]!.trim().slice(0, 200);
-      buf.push(line);
-    } else {
-      buf.push(line);
-    }
-  }
-  if (buf.length > 0) {
-    let body = buf.join('\n').trim();
-    if (secFenceChar && body) {
-      body = `${body}\n${secFenceChar.repeat(secFenceLen)}`;
-    }
-    if (body) sections.push({ heading: currentHeading, body });
-  }
-
-  const chunks: MarkdownChunk[] = [];
-  for (const sec of sections) {
-    const text = sec.body;
-    if (text.length <= safeTarget) {
-      chunks.push({ ordinal: chunks.length, heading: sec.heading, text });
-      continue;
-    }
-
-    const units = parseSectionIntoAtomicUnits(text, safeTarget);
-    if (units.length === 0) continue;
-
-    let curUnits: AtomicMdUnit[] = [];
-    let curLen = 0;
-
-    const renderUnits = (arr: AtomicMdUnit[]): string => {
-      if (arr.length === 0) return '';
-      let out = arr[0]!.text;
-      for (let k = 1; k < arr.length; k++) {
-        out += arr[k]!.sepBefore + arr[k]!.text;
-      }
-      return out.trim();
-    };
-
-    for (let uIdx = 0; uIdx < units.length; uIdx++) {
-      const u = units[uIdx]!;
-      const addedLen = curUnits.length === 0 ? u.text.length : u.sepBefore.length + u.text.length;
-
-      // Never strand a lone section heading in its own tiny chunk before the first content block.
-      const onlyHeadingSoFar = curUnits.length === 1 && /^#{1,6}\s+/.test(curUnits[0]!.text);
-
-      if (curUnits.length > 0 && !onlyHeadingSoFar && curLen + addedLen > safeTarget) {
-        const rendered = renderUnits(curUnits);
-        if (rendered) {
-          chunks.push({ ordinal: chunks.length, heading: sec.heading, text: rendered });
-        }
-
-        // Carry over trailing complete sentence/list/paragraph units (`allowOverlap === true`) up to `safeOverlap` chars!
-        const overlapSeed: AtomicMdUnit[] = [];
-        if (safeOverlap > 0) {
-          let ovLen = 0;
-          for (let back = curUnits.length - 1; back >= 0; back--) {
-            const cand = curUnits[back]!;
-            if (!cand.allowOverlap) break;
-            const candCost = overlapSeed.length === 0 ? cand.text.length : cand.sepBefore.length + cand.text.length;
-            if (ovLen + candCost > safeOverlap) break;
-            overlapSeed.unshift(cand);
-            ovLen += candCost;
-          }
-        }
-        curUnits = [...overlapSeed];
-        curLen = renderUnits(curUnits).length;
-      }
-
-      const nextAdded = curUnits.length === 0 ? u.text.length : u.sepBefore.length + u.text.length;
-      curUnits.push(u);
-      curLen += nextAdded;
-    }
-
-    if (curUnits.length > 0) {
-      const rendered = renderUnits(curUnits);
-      if (rendered) {
-        chunks.push({ ordinal: chunks.length, heading: sec.heading, text: rendered });
-      }
-    }
-  }
-
-  return chunks;
+  if (!markdown.trim()) return [];
+  const { text } = cutMarkdownToSanitizerBudget(markdown);
+  const meta = { targetChars: Math.floor(targetChars), overlapChars: Math.floor(overlapChars) };
+  return callCoreWasmRaw<{ chunks: MarkdownChunk[] | null }>('passages_split', meta, text).chunks ?? [];
 }
 
 function buildCompactQuerySnippet(text: string, queryTerms: readonly string[], maxLen = 200): string | undefined {
@@ -1145,33 +701,7 @@ export class D1FtsSearchIndex implements SearchIndex {
   }
 }
 
-function chunkBoilerplateMultiplier(text: string, heading = ''): number {
-  const trimmed = text.trim();
-  if (!trimmed) return 0.1;
-  // P4: Down-weight EEO, disability accommodations, AI-in-hiring, and applicant privacy notices so they never outrank pay/role facts.
-  if (isJobLegalBoilerplateChunk(trimmed, heading)) {
-    return 0.18;
-  }
-  if (/was this (page )?helpful|all rights reserved|cookie preferences|privacy policy\s*\|\s*terms/i.test(trimmed)) {
-    return 0.25;
-  }
-  if (/"@context"\s*:\s*"https?:\/\/schema\.org"/i.test(trimmed)) {
-    return 0.2;
-  }
-  if (/^(?:on this page|table of contents|in this article|related resources|was this page helpful\??)$/i.test(heading.trim())) {
-    return 0.35;
-  }
-  const withoutLinks = trimmed.replace(/\[([^\]]*)\]\([^)]+\)/g, ' ');
-  const linkSyntaxChars = trimmed.length - withoutLinks.length;
-  const linkRatio = linkSyntaxChars / Math.max(1, trimmed.length);
-  const proseChars = withoutLinks.replace(/[#>*_`\-\s|]+/g, ' ').trim().length;
-  if (linkRatio > 0.55 || (trimmed.length > 120 && proseChars < 50)) {
-    return 0.25;
-  }
-  return 1.0;
-}
-
-/** In-memory BM25 chunk scorer used by `POST /v1/extract` to select top `chunksPerSource` passages for a `query`. */
+/** The best `topK` (1 to 20) passages for a query, best first, scored with BM25 (Go `internal/passages`). */
 export function rankChunksInMemory(
   chunks: MarkdownChunk[],
   query: string,
@@ -1179,42 +709,32 @@ export function rankChunksInMemory(
 ): Array<MarkdownChunk & { score: number }> {
   const safeTopK = Math.max(1, Math.min(20, Math.floor(topK)));
   if (chunks.length === 0) return [];
-  const terms = [...new Set((query.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []).filter((t) => t.length >= 2))].slice(0, 12);
-  if (terms.length === 0) {
-    return chunks.slice(0, safeTopK).map((c) => ({ ...c, score: 1 }));
-  }
 
-  const tokenized: string[][] = chunks.map((c) => [...(`${c.heading} ${c.text}`.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [])]);
-  const avgLen = Math.max(1, tokenized.reduce((s, t) => s + t.length, 0) / tokenized.length);
-  const df = new Map<string, number>();
-  for (const q of terms) {
-    let count = 0;
-    for (const toks of tokenized) if (toks.includes(q)) count++;
-    df.set(q, count);
-  }
-
-  const k1 = 1.5;
-  const b = 0.75;
-  const scored = chunks.map((chunk, idx) => {
-    const toks = tokenized[idx]!;
-    const tf = new Map<string, number>();
-    for (const t of toks) tf.set(t, (tf.get(t) ?? 0) + 1);
-    let rawScore = 0;
-    for (const q of terms) {
-      const f = tf.get(q) ?? 0;
-      if (f === 0) continue;
-      const n = df.get(q) ?? 0;
-      const idf = Math.log(1 + (chunks.length - n + 0.5) / (n + 0.5));
-      const norm = (f * (k1 + 1)) / (f + k1 * (1 - b + (b * toks.length) / avgLen));
-      const headingBoost = chunk.heading.toLowerCase().includes(q) ? 1.35 : 1.0;
-      rawScore += idf * norm * headingBoost;
+  // One engine call takes 4 MiB. Passages over that are measured in several calls and ranked in the last one.
+  let prior: unknown[] = [];
+  for (let from = 0; ; ) {
+    const lengths: number[] = [];
+    const parts: string[] = [];
+    let size = 0;
+    let to = from;
+    for (; to < chunks.length; to++) {
+      const { heading, text } = chunks[to]!;
+      const added = (heading.length + text.length + 2) * 3; // UTF-8 needs at most 3 bytes per UTF-16 unit
+      if (to > from && size + added > MAX_SANITIZER_WASM_UTF8_BYTES) break;
+      size += added;
+      lengths.push(heading.length, text.length);
+      parts.push(heading, text);
     }
-    rawScore *= chunkBoilerplateMultiplier(chunk.text, chunk.heading);
-    return { ...chunk, score: Number(rawScore.toFixed(4)) };
-  });
-
-  scored.sort((a, b2) => (b2.score !== a.score ? b2.score - a.score : a.ordinal - b2.ordinal));
-  return scored.slice(0, safeTopK);
+    const more = to < chunks.length;
+    const res = callCoreWasmRaw<{ stats?: unknown[]; ranked?: Array<[number, number]> }>(
+      'passages_rank',
+      { query, topK: safeTopK, lengths, prior, more },
+      `${parts.join('\n')}\n`,
+    );
+    if (!more) return (res.ranked ?? []).map(([index, score]) => ({ ...chunks[index]!, score }));
+    prior = res.stats ?? [];
+    from = to;
+  }
 }
 
 export interface ExtractRequestPayload {

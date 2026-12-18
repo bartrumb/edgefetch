@@ -1,10 +1,9 @@
 // Package passages splits extracted Markdown into heading-aware chunks and ranks them against a query with BM25.
 // It backs `POST /v1/extract` ("BM25-ranked passages across 1..20 URLs").
 //
-// This is the Go home of the Cloudflare hub's chunker and ranker (chunkMarkdownForSearch and rankChunksInMemory in
-// hub/src/search-index.ts). The hub parity test (cmd/edgefetch/hub_parity_test.go) holds the two to the same answers
-// until the hub stops processing pages (docs/HUB-NODE-PROCESSING-PLAN.md). Lengths count runes, which matches the
-// hub's UTF-16 lengths for all text outside the astral planes.
+// The self-hosted hub and the Cloudflare hub (cmd/edgefetch-wasm, ops passages_split and passages_rank) both use it.
+// Lengths count UTF-16 units, and whitespace and lowercasing follow JavaScript, because the search index and the
+// clients of both hubs were built on those rules.
 package passages
 
 import (
@@ -13,7 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode"
+	"unicode/utf16"
 
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
@@ -35,40 +34,24 @@ type Chunk struct {
 }
 
 var (
-	reFenceOpen      = regexp.MustCompile("^(`{3,}|~{3,})(.*)$")
-	reFenceClose     = regexp.MustCompile("^(`{3,}|~{3,})\\s*$")
-	reFenceOnly      = regexp.MustCompile("^[`~]+\\s*$")
-	reHeadingLine    = regexp.MustCompile(`^(#{1,6})\s+(.+)$`)
-	reHeadingPrefix  = regexp.MustCompile(`^#{1,6}\s+`)
-	reListItem       = regexp.MustCompile(`^(?:[-*+]|\d+[.)])\s+`)
-	reIndented2      = regexp.MustCompile(`^\s{2,}`)
-	reListBreak      = regexp.MustCompile("^(?:#{1,6}\\s+|`{3,}|~{3,}|\\|)")
-	reParaBreak      = regexp.MustCompile("^(?:#{1,6}\\s+|`{3,}|~{3,}|\\||>|(?:[-*+]|\\d+[.)])\\s+)")
-	reTableSep       = regexp.MustCompile(`^\|\s*[-:]+`)
-	reAbbrevTail     = regexp.MustCompile(`(?i)(?:^|\s)(?:e\.g|i\.e|vs|mr|mrs|ms|dr|jr|sr|st|inc|ltd|co|corp|fig|no)$`)
-	reTerm           = regexp.MustCompile(`[\p{L}\p{N}_]+`)
-	reBoilerFooter   = regexp.MustCompile(`(?i)was this (page )?helpful|all rights reserved|cookie preferences|privacy policy\s*\|\s*terms`)
-	reBoilerJSONLD   = regexp.MustCompile(`(?i)"@context"\s*:\s*"https?://schema\.org"`)
-	reBoilerHeading  = regexp.MustCompile(`(?i)^(?:on this page|table of contents|in this article|related resources|was this page helpful\??)$`)
-	reMDLink         = regexp.MustCompile(`\[([^\]]*)\]\([^)]+\)`)
-	reNonProseChars  = regexp.MustCompile("[#>*_`\\-\\s|]+")
-	reSentenceOpener = regexp.MustCompile("[\\p{Lu}0-9#*`\\[>-]")
+	reFenceOpen     = regexp.MustCompile("^(`{3,}|~{3,})([^\\n\\r\\x{2028}\\x{2029}]*)$")
+	reFenceClose    = regexp.MustCompile("^(`{3,}|~{3,})$")
+	reFenceOnly     = regexp.MustCompile("^[`~]+$")
+	reHeadingLine   = regexp.MustCompile(`^#{1,6}` + jsSpaceClass + `+([^\n\r\x{2028}\x{2029}]+)$`)
+	reHeadingPrefix = regexp.MustCompile(`^#{1,6}` + jsSpaceClass)
+	reListItem      = regexp.MustCompile(`^(?:[-*+]|\d+[.)])` + jsSpaceClass)
+	reTableSep      = regexp.MustCompile(`^\|` + jsSpaceClass + `*[-:]`)
+	reAbbrevTail    = regexp.MustCompile(`(?:^|` + jsSpaceClass + `)(?:e\.g|i\.e|vs|mr|mrs|ms|dr|jr|sr|st|inc|ltd|co|corp|fig|no)$`)
+	rePrivacyTerms  = regexp.MustCompile(`privacy policy` + jsSpaceClass + `*\|` + jsSpaceClass + `*terms`)
+	reBoilerJSONLD  = regexp.MustCompile(`"@context"` + jsSpaceClass + `*:` + jsSpaceClass + `*"https?://schema\.org"`)
+	reBoilerHeading = regexp.MustCompile(`^(?:on this page|table of contents|in this article|related resources|was this page helpful\??)$`)
+	reMDLink        = regexp.MustCompile(`\[([^\]]*)\]\([^)]+\)`)
 )
-
-func runeLen(s string) int { return len([]rune(s)) }
-
-func firstRunes(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
-}
 
 // Split splits Markdown into ~targetChars chunks on block and sentence boundaries. Every chunk carries its nearest
 // heading, no chunk cuts inside a `[link](url)` or inline code, and a chunk never starts mid-sentence.
 func Split(markdown string, targetChars, overlapChars int) []Chunk {
-	clean := strings.TrimSpace(strings.ReplaceAll(markdown, "\r\n", "\n"))
+	clean := trimSpace(strings.ReplaceAll(markdown, "\r\n", "\n"))
 	if clean == "" {
 		return nil
 	}
@@ -82,8 +65,8 @@ func Split(markdown string, targetChars, overlapChars int) []Chunk {
 	var buf []string
 	fenceChar, fenceLen := "", 0
 	for _, line := range strings.Split(clean, "\n") {
-		tl := strings.TrimSpace(line)
-		if fm := reFenceOpen.FindStringSubmatch(tl); fm != nil && !(fenceChar == "" && fm[1][0] == '`' && strings.Contains(fm[2], "`")) {
+		tl := trimSpace(line)
+		if fm := fenceOpen(tl); fm != nil && !(fenceChar == "" && fm[1][0] == '`' && strings.Contains(fm[2], "`")) {
 			ch, n := fm[1][:1], len(fm[1])
 			if fenceChar == "" {
 				fenceChar, fenceLen = ch, n
@@ -94,22 +77,22 @@ func Split(markdown string, targetChars, overlapChars int) []Chunk {
 			continue
 		}
 		var hm []string
-		if fenceChar == "" {
+		if fenceChar == "" && strings.HasPrefix(tl, "#") {
 			hm = reHeadingLine.FindStringSubmatch(tl)
 		}
 		if hm != nil {
 			if len(buf) > 0 {
-				if body := strings.TrimSpace(strings.Join(buf, "\n")); body != "" {
+				if body := trimSpace(strings.Join(buf, "\n")); body != "" {
 					sections = append(sections, section{heading, body})
 				}
 				buf = nil
 			}
-			heading = firstRunes(strings.TrimSpace(hm[2]), 200)
+			heading = firstUnits(trimSpace(hm[1]), 200)
 		}
 		buf = append(buf, line)
 	}
 	if len(buf) > 0 {
-		body := strings.TrimSpace(strings.Join(buf, "\n"))
+		body := trimSpace(strings.Join(buf, "\n"))
 		if fenceChar != "" && body != "" {
 			body += "\n" + strings.Repeat(fenceChar, fenceLen)
 		}
@@ -123,7 +106,7 @@ func Split(markdown string, targetChars, overlapChars int) []Chunk {
 		chunks = append(chunks, Chunk{Ordinal: len(chunks), Heading: heading, Text: text})
 	}
 	for _, sec := range sections {
-		if runeLen(sec.body) <= safeTarget {
+		if utf16Len(sec.body) <= safeTarget {
 			add(sec.heading, sec.body)
 			continue
 		}
@@ -131,11 +114,11 @@ func Split(markdown string, targetChars, overlapChars int) []Chunk {
 		var cur []unit
 		curLen := 0
 		for _, u := range units {
-			added := runeLen(u.text)
+			added := utf16Len(u.text)
 			if len(cur) > 0 {
-				added += runeLen(u.sep)
+				added += utf16Len(u.sep)
 			}
-			onlyHeading := len(cur) == 1 && reHeadingPrefix.MatchString(cur[0].text)
+			onlyHeading := len(cur) == 1 && isHeading(cur[0].text)
 			if len(cur) > 0 && !onlyHeading && curLen+added > safeTarget {
 				if r := renderUnits(cur); r != "" {
 					add(sec.heading, r)
@@ -149,9 +132,9 @@ func Split(markdown string, targetChars, overlapChars int) []Chunk {
 						if !c.allowOverlap {
 							break
 						}
-						cost := runeLen(c.text)
+						cost := utf16Len(c.text)
 						if len(seed) > 0 {
-							cost += runeLen(c.sep)
+							cost += utf16Len(c.sep)
 						}
 						if ov+cost > safeOverlap {
 							break
@@ -161,11 +144,11 @@ func Split(markdown string, targetChars, overlapChars int) []Chunk {
 					}
 				}
 				cur = seed
-				curLen = runeLen(renderUnits(cur))
+				curLen = utf16Len(renderUnits(cur))
 			}
-			next := runeLen(u.text)
+			next := utf16Len(u.text)
 			if len(cur) > 0 {
-				next += runeLen(u.sep)
+				next += utf16Len(u.sep)
 			}
 			cur = append(cur, u)
 			curLen += next
@@ -194,7 +177,7 @@ func renderUnits(us []unit) string {
 		b.WriteString(u.sep)
 		b.WriteString(u.text)
 	}
-	return strings.TrimSpace(b.String())
+	return trimSpace(b.String())
 }
 
 // atomicUnits splits a section into blocks (fences, headings, tables, list items, quotes, paragraphs) and splits any
@@ -205,12 +188,12 @@ func atomicUnits(body string, safeTarget int) []unit {
 	var blocks []block
 	for i := 0; i < len(lines); {
 		line := lines[i]
-		t := strings.TrimSpace(line)
+		t := trimSpace(line)
 		if t == "" {
 			i++
 			continue
 		}
-		if fm := reFenceOpen.FindStringSubmatch(t); fm != nil && !(fm[1][0] == '`' && strings.Contains(fm[2], "`")) {
+		if fm := fenceOpen(t); fm != nil && !(fm[1][0] == '`' && strings.Contains(fm[2], "`")) {
 			ch, n := fm[1][:1], len(fm[1])
 			fl := []string{line}
 			i++
@@ -219,7 +202,7 @@ func atomicUnits(body string, safeTarget int) []unit {
 				cl := lines[i]
 				fl = append(fl, cl)
 				i++
-				if cm := reFenceClose.FindStringSubmatch(strings.TrimSpace(cl)); cm != nil && cm[1][:1] == ch && len(cm[1]) >= n {
+				if cm := reFenceClose.FindStringSubmatch(trimSpace(cl)); cm != nil && cm[1][:1] == ch && len(cm[1]) >= n {
 					closed = true
 					break
 				}
@@ -231,27 +214,27 @@ func atomicUnits(body string, safeTarget int) []unit {
 			blocks = append(blocks, block{"fence", strings.Join(fl, "\n"), t, closeFence})
 			continue
 		}
-		if reHeadingPrefix.MatchString(t) {
+		if isHeading(t) {
 			blocks = append(blocks, block{kind: "heading", text: t})
 			i++
 			continue
 		}
 		if strings.HasPrefix(t, "|") {
 			var tl []string
-			for i < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i]), "|") {
+			for i < len(lines) && strings.HasPrefix(trimSpace(lines[i]), "|") {
 				tl = append(tl, lines[i])
 				i++
 			}
 			blocks = append(blocks, block{kind: "table", text: strings.Join(tl, "\n")})
 			continue
 		}
-		if reListItem.MatchString(t) {
+		if isListItem(t) {
 			il := []string{line}
 			i++
 			for i < len(lines) {
 				nl := lines[i]
-				nt := strings.TrimSpace(nl)
-				if nt == "" || (reListItem.MatchString(nt) && !reIndented2.MatchString(nl)) || reListBreak.MatchString(nt) {
+				nt := trimSpace(nl)
+				if nt == "" || (isListItem(nt) && !startsWithTwoSpaces(nl)) || breaksList(nt) {
 					break
 				}
 				il = append(il, nl)
@@ -262,7 +245,7 @@ func atomicUnits(body string, safeTarget int) []unit {
 		}
 		if strings.HasPrefix(t, ">") {
 			var ql []string
-			for i < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i]), ">") {
+			for i < len(lines) && strings.HasPrefix(trimSpace(lines[i]), ">") {
 				ql = append(ql, lines[i])
 				i++
 			}
@@ -271,8 +254,8 @@ func atomicUnits(body string, safeTarget int) []unit {
 		}
 		var pl []string
 		for i < len(lines) {
-			pt := strings.TrimSpace(lines[i])
-			if pt == "" || reParaBreak.MatchString(pt) {
+			pt := trimSpace(lines[i])
+			if pt == "" || breaksList(pt) || pt[0] == '>' || isListItem(pt) {
 				break
 			}
 			pl = append(pl, lines[i])
@@ -293,7 +276,7 @@ func atomicUnits(body string, safeTarget int) []unit {
 			sep = "\n"
 		}
 		prevKind = b.kind
-		if runeLen(b.text) <= safeTarget {
+		if utf16Len(b.text) <= safeTarget {
 			units = append(units, unit{b.text, sep, b.kind == "para" || b.kind == "list" || b.kind == "quote"})
 			continue
 		}
@@ -301,23 +284,23 @@ func atomicUnits(body string, safeTarget int) []unit {
 		case "fence":
 			inner := strings.Split(b.text, "\n")
 			body := inner[1 : len(inner)-1]
-			maxInner := max(80, safeTarget-runeLen(b.fenceHeader)-runeLen(b.fenceClose)-4)
+			maxInner := max(80, safeTarget-utf16Len(b.fenceHeader)-utf16Len(b.fenceClose)-4)
 			var cur []string
 			curLen := 0
 			for _, cl := range body {
-				if len(cur) > 0 && curLen+runeLen(cl)+1 > maxInner {
+				if len(cur) > 0 && curLen+utf16Len(cl)+1 > maxInner {
 					units = append(units, unit{b.fenceHeader + "\n" + strings.Join(cur, "\n") + "\n" + b.fenceClose, "\n\n", false})
 					cur, curLen = nil, 0
 				}
 				cur = append(cur, cl)
-				curLen += runeLen(cl) + 1
+				curLen += utf16Len(cl) + 1
 			}
 			if len(cur) > 0 {
 				units = append(units, unit{b.fenceHeader + "\n" + strings.Join(cur, "\n") + "\n" + b.fenceClose, "\n\n", false})
 			}
 		case "table":
 			rows := strings.Split(b.text, "\n")
-			hasHeader := len(rows) >= 2 && reTableSep.MatchString(strings.TrimSpace(rows[1]))
+			hasHeader := len(rows) >= 2 && reTableSep.MatchString(trimSpace(rows[1]))
 			header := ""
 			data := rows
 			if hasHeader {
@@ -329,18 +312,18 @@ func atomicUnits(body string, safeTarget int) []unit {
 			if header != "" {
 				cur, base = []string{header}, 1
 			}
-			curLen := runeLen(header)
+			curLen := utf16Len(header)
 			for _, r := range data {
-				if len(cur) > base && curLen+runeLen(r)+1 > safeTarget {
+				if len(cur) > base && curLen+utf16Len(r)+1 > safeTarget {
 					units = append(units, unit{strings.Join(cur, "\n"), "\n\n", false})
 					cur = nil
 					if header != "" {
 						cur = []string{header}
 					}
-					curLen = runeLen(header)
+					curLen = utf16Len(header)
 				}
 				cur = append(cur, r)
-				curLen += runeLen(r) + 1
+				curLen += utf16Len(r) + 1
 			}
 			if len(cur) > base {
 				units = append(units, unit{strings.Join(cur, "\n"), "\n\n", false})
@@ -366,14 +349,14 @@ type safeUnit struct {
 // splitOversized splits a long paragraph or list item into sentences, never inside `[...](...)` or inline code, then
 // splits any single sentence still over maxLen at safe whitespace.
 func splitOversized(blockText string, maxLen int) []safeUnit {
-	trimmed := strings.TrimSpace(blockText)
+	trimmed := trimSpace(blockText)
 	if trimmed == "" {
 		return nil
 	}
-	if runeLen(trimmed) <= maxLen {
+	if utf16Len(trimmed) <= maxLen {
 		return []safeUnit{{trimmed, true}}
 	}
-	r := []rune(trimmed)
+	r := utf16.Encode([]rune(trimmed))
 	n := len(r)
 	var sentences []string
 	ticks, brackets, parens, start := 0, 0, 0, 0
@@ -416,23 +399,23 @@ func splitOversized(blockText string, maxLen int) []safeUnit {
 			continue
 		}
 		if brackets == 0 && (ch == '.' || ch == '!' || ch == '?') {
-			if ch == '.' && i > 0 && i+1 < n && unicode.IsDigit(r[i-1]) && unicode.IsDigit(r[i+1]) && r[i-1] < 128 && r[i+1] < 128 {
+			if ch == '.' && i > 0 && i+1 < n && isDigit(r[i-1]) && isDigit(r[i+1]) {
 				continue
 			}
-			if ch == '.' && reAbbrevTail.MatchString(string(r[max(0, i-5):i])) {
+			if ch == '.' && reAbbrevTail.MatchString(asciiLower(decodeUnits(r[max(0, i-5):i]))) {
 				continue
 			}
 			after := i + 1
 			for after < n && (r[after] == '"' || r[after] == '\'' || r[after] == '”' || r[after] == ')' || r[after] == ']') {
 				after++
 			}
-			if after < n && unicode.IsSpace(r[after]) {
+			if after < n && isSpace(rune(r[after])) {
 				next := after
-				for next < n && unicode.IsSpace(r[next]) {
+				for next < n && isSpace(rune(r[next])) {
 					next++
 				}
-				if next < n && reSentenceOpener.MatchString(string(r[next])) {
-					if piece := strings.TrimSpace(string(r[start:after])); piece != "" {
+				if next < n && opensSentence(rune(r[next])) {
+					if piece := trimSpace(decodeUnits(r[start:after])); piece != "" {
 						sentences = append(sentences, piece)
 					}
 					start = next
@@ -441,20 +424,20 @@ func splitOversized(blockText string, maxLen int) []safeUnit {
 			}
 		}
 	}
-	if tail := strings.TrimSpace(string(r[start:])); tail != "" {
+	if tail := trimSpace(decodeUnits(r[start:])); tail != "" {
 		sentences = append(sentences, tail)
 	}
 
 	var units []safeUnit
 	for _, sent := range sentences {
-		sr := []rune(sent)
+		sr := utf16.Encode([]rune(sent))
 		if len(sr) <= maxLen {
 			units = append(units, safeUnit{sent, true})
 			continue
 		}
 		for pos := 0; pos < len(sr); {
 			if len(sr)-pos <= maxLen {
-				if rem := strings.TrimSpace(string(sr[pos:])); rem != "" {
+				if rem := trimSpace(decodeUnits(sr[pos:])); rem != "" {
 					units = append(units, safeUnit{rem, false})
 				}
 				break
@@ -500,7 +483,7 @@ func splitOversized(blockText string, maxLen int) []safeUnit {
 					}
 					continue
 				}
-				if bDepth == 0 && pDepth == 0 && unicode.IsSpace(c) {
+				if bDepth == 0 && pDepth == 0 && isSpace(rune(c)) {
 					if j-pos <= maxLen {
 						best = j
 					} else if firstAfter == -1 {
@@ -514,12 +497,14 @@ func splitOversized(blockText string, maxLen int) []safeUnit {
 				cut = best
 			} else if firstAfter > pos {
 				cut = firstAfter
+			} else if cut < len(sr) && utf16.DecodeRune(rune(sr[cut-1]), rune(sr[cut])) != '\uFFFD' {
+				cut-- // keep both halves of a character together
 			}
-			if sub := strings.TrimSpace(string(sr[pos:cut])); sub != "" {
+			if sub := trimSpace(decodeUnits(sr[pos:cut])); sub != "" {
 				units = append(units, safeUnit{sub, false})
 			}
 			pos = cut
-			for pos < len(sr) && unicode.IsSpace(sr[pos]) {
+			for pos < len(sr) && isSpace(rune(sr[pos])) {
 				pos++
 			}
 		}
@@ -531,8 +516,8 @@ func splitOversized(blockText string, maxLen int) []safeUnit {
 func QueryTerms(query string) []string {
 	seen := map[string]bool{}
 	var out []string
-	for _, t := range reTerm.FindAllString(strings.ToLower(query), -1) {
-		if runeLen(t) >= 2 && !seen[t] {
+	for _, t := range terms(query) {
+		if utf16Len(t) >= 2 && !seen[t] {
 			seen[t] = true
 			out = append(out, t)
 		}
@@ -545,105 +530,160 @@ func QueryTerms(query string) []string {
 
 // Tokens are the lowercase terms of a chunk's heading and text.
 func Tokens(c Chunk) []string {
-	return reTerm.FindAllString(strings.ToLower(c.Heading+" "+c.Text), -1)
+	return terms(c.Heading + " " + c.Text)
 }
 
 // boilerplateWeight down-weights legal notices, footers, JSON-LD and link-farm chunks so they never outrank content.
 func boilerplateWeight(text, heading string) float64 {
-	t := strings.TrimSpace(text)
-	switch {
-	case t == "":
+	t := trimSpace(text)
+	if t == "" {
 		return 0.1
-	case jobs.IsJobLegalBoilerplateChunk(t, heading):
+	}
+	if jobs.IsJobLegalBoilerplateChunk(t, heading) {
 		return 0.18
-	case reBoilerFooter.MatchString(t):
+	}
+	lower := asciiLower(t)
+	if strings.Contains(lower, "was this helpful") || strings.Contains(lower, "was this page helpful") ||
+		strings.Contains(lower, "all rights reserved") || strings.Contains(lower, "cookie preferences") ||
+		(strings.Contains(lower, "privacy policy") && rePrivacyTerms.MatchString(lower)) {
 		return 0.25
-	case reBoilerJSONLD.MatchString(t):
+	}
+	if strings.Contains(lower, `"@context"`) && reBoilerJSONLD.MatchString(lower) {
 		return 0.2
-	case reBoilerHeading.MatchString(strings.TrimSpace(heading)):
+	}
+	if reBoilerHeading.MatchString(asciiLower(trimSpace(heading))) {
 		return 0.35
 	}
-	withoutLinks := reMDLink.ReplaceAllString(t, " ")
-	linkRatio := float64(runeLen(t)-runeLen(withoutLinks)) / float64(max(1, runeLen(t)))
-	prose := runeLen(strings.TrimSpace(reNonProseChars.ReplaceAllString(withoutLinks, " ")))
-	if linkRatio > 0.55 || (runeLen(t) > 120 && prose < 50) {
+	withoutLinks := t
+	if strings.Contains(t, "](") {
+		withoutLinks = reMDLink.ReplaceAllString(t, " ")
+	}
+	size := utf16Len(t)
+	linkRatio := float64(size-utf16Len(withoutLinks)) / float64(max(1, size))
+	if linkRatio > 0.55 || (size > 120 && proseLen(withoutLinks) < 50) {
 		return 0.25
 	}
 	return 1.0
 }
 
-// Rank scores chunks against a query with BM25 (k1 1.5, b 0.75, a 1.35 boost for terms in the heading, times the
-// boilerplate weight) and returns the best topK, best first. With no usable query terms it returns the first topK,
-// each scored 1.
-func Rank(chunks []Chunk, query string, topK int) []Chunk {
-	topK = max(1, min(20, topK))
-	if len(chunks) == 0 {
-		return nil
-	}
-	terms := QueryTerms(query)
-	if len(terms) == 0 {
-		out := make([]Chunk, 0, min(topK, len(chunks)))
-		for _, c := range chunks[:min(topK, len(chunks))] {
-			c.Score = 1
-			out = append(out, c)
-		}
-		return out
-	}
-	toks := make([][]string, len(chunks))
-	total := 0
+// Stats is what ranking needs to know about one chunk. A caller whose chunks do not fit one engine call collects the
+// stats in several calls and ranks them together.
+type Stats struct {
+	Terms  int     `json:"n"`           // how many terms the chunk has
+	Counts []int   `json:"f"`           // how often each query term occurs
+	InHead []bool  `json:"h,omitempty"` // whether the heading contains each query term; nil when none
+	Weight float64 `json:"w"`
+}
+
+// Ranked points at a chunk by its position in the ranked list.
+type Ranked struct {
+	Index int
+	Score float64
+}
+
+// CollectStats measures chunks against the query terms.
+func CollectStats(chunks []Chunk, queryTerms []string) []Stats {
+	out := make([]Stats, len(chunks))
 	for i, c := range chunks {
-		toks[i] = Tokens(c)
-		total += len(toks[i])
-	}
-	avgLen := math.Max(1, float64(total)/float64(len(chunks)))
-	df := map[string]int{}
-	for _, q := range terms {
-		for _, ts := range toks {
-			for _, t := range ts {
+		st := Stats{Counts: make([]int, len(queryTerms)), Weight: 1}
+		found := false
+		for _, t := range Tokens(c) {
+			st.Terms++
+			for qi, q := range queryTerms {
 				if t == q {
-					df[q]++
-					break
+					st.Counts[qi]++
+					found = true
 				}
 			}
 		}
-	}
-	const k1, b = 1.5, 0.75
-	scored := make([]Chunk, len(chunks))
-	for i, c := range chunks {
-		tf := map[string]int{}
-		for _, t := range toks[i] {
-			tf[t]++
+		// A chunk without any query term scores zero whatever its weight, so the costly checks are skipped.
+		if found {
+			st.Weight = boilerplateWeight(c.Text, c.Heading)
+			head := lower(c.Heading)
+			for qi, q := range queryTerms {
+				if strings.Contains(head, q) {
+					if st.InHead == nil {
+						st.InHead = make([]bool, len(queryTerms))
+					}
+					st.InHead[qi] = true
+				}
+			}
 		}
+		out[i] = st
+	}
+	return out
+}
+
+// RankStats scores chunks with BM25 (k1 1.5, b 0.75, a 1.35 boost for terms in the heading, times the boilerplate
+// weight) and returns the best topK (1 to 20), best first. Equal scores keep document order.
+func RankStats(stats []Stats, topK int) []Ranked {
+	if len(stats) == 0 {
+		return nil
+	}
+	total := 0
+	df := make([]int, len(stats[0].Counts))
+	for _, st := range stats {
+		total += st.Terms
+		for qi, f := range st.Counts {
+			if f > 0 {
+				df[qi]++
+			}
+		}
+	}
+	avgLen := math.Max(1, float64(total)/float64(len(stats)))
+	const k1, b = 1.5, 0.75
+	scored := make([]Ranked, len(stats))
+	for i, st := range stats {
 		raw := 0.0
-		for _, q := range terms {
-			f := float64(tf[q])
-			if f == 0 {
+		for qi, count := range st.Counts {
+			if count == 0 {
 				continue
 			}
-			n := float64(df[q])
-			idf := math.Log(1 + (float64(len(chunks))-n+0.5)/(n+0.5))
-			norm := (f * (k1 + 1)) / (f + k1*(1-b+b*float64(len(toks[i]))/avgLen))
+			f, n := float64(count), float64(df[qi])
+			idf := math.Log(1 + (float64(len(stats))-n+0.5)/(n+0.5))
+			norm := (f * (k1 + 1)) / (f + k1*(1-b+(b*float64(st.Terms))/avgLen))
 			boost := 1.0
-			if strings.Contains(strings.ToLower(c.Heading), q) {
+			if st.InHead != nil && st.InHead[qi] {
 				boost = 1.35
 			}
 			raw += idf * norm * boost
 		}
-		raw *= boilerplateWeight(c.Text, c.Heading)
-		c.Score = round4(raw)
-		scored[i] = c
+		scored[i] = Ranked{Index: i, Score: round4(raw * st.Weight)}
 	}
-	sort.SliceStable(scored, func(i, j int) bool {
-		if scored[i].Score != scored[j].Score {
-			return scored[i].Score > scored[j].Score
-		}
-		return scored[i].Ordinal < scored[j].Ordinal
-	})
-	return scored[:min(topK, len(scored))]
+	sort.SliceStable(scored, func(i, j int) bool { return scored[i].Score > scored[j].Score })
+	return scored[:min(clampTopK(topK), len(scored))]
 }
 
-// round4 rounds like JavaScript's Number(x.toFixed(4)).
+func clampTopK(topK int) int { return max(1, min(20, topK)) }
+
+// Rank returns the topK chunks that match the query best, best first, with their scores. With no usable query terms
+// it returns the first topK, each scored 1.
+func Rank(chunks []Chunk, query string, topK int) []Chunk {
+	if len(chunks) == 0 {
+		return nil
+	}
+	queryTerms := QueryTerms(query)
+	if len(queryTerms) == 0 {
+		out := append([]Chunk(nil), chunks[:min(clampTopK(topK), len(chunks))]...)
+		for i := range out {
+			out[i].Score = 1
+		}
+		return out
+	}
+	var out []Chunk
+	for _, r := range RankStats(CollectStats(chunks, queryTerms), topK) {
+		c := chunks[r.Index]
+		c.Score = r.Score
+		out = append(out, c)
+	}
+	return out
+}
+
+// round4 rounds like JavaScript's Number(x.toFixed(4)): exact ties go up, where strconv would pick the even digit.
 func round4(x float64) float64 {
+	if y := x * 32; y == math.Trunc(y) && math.Mod(y, 2) == 1 {
+		return (math.Floor(x*1e4) + 1) / 1e4
+	}
 	v, _ := strconv.ParseFloat(strconv.FormatFloat(x, 'f', 4, 64), 64)
 	return v
 }

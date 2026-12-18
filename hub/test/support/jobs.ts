@@ -91,3 +91,10 @@ export function matchesAllowedCompanyOrDomain(
     allowedBoardPrefixes: allowedBoardPrefixes.slice(0, 64),
   }).matched;
 }
+
+export function isJobLegalBoilerplateChunk(text: string, heading = ''): boolean {
+  return callCoreWasm<{ boilerplate: boolean }>('jobs_is_legal_boilerplate', {
+    text: String(text ?? ''),
+    heading: String(heading ?? ''),
+  }).boilerplate;
+}

@@ -101,3 +101,37 @@ func TestQueryTerms(t *testing.T) {
 		t.Errorf("QueryTerms = %v, want %v", got, want)
 	}
 }
+
+func TestTextRulesFollowJavaScript(t *testing.T) {
+	if got := trimSpace("\ufeff\u00a0x\u0085\u3000"); got != "x\u0085" {
+		t.Errorf("trimSpace = %q", got)
+	}
+	if got := lower("ΟΔΟΣ ΣΑΣ. İ Σ"); got != "οδος σας. i\u0307 σ" {
+		t.Errorf("lower = %q", got)
+	}
+	if got := utf16Len("aé€😀"); got != 5 {
+		t.Errorf("utf16Len = %d, want 5", got)
+	}
+	// 0.03125 is an exact tie: toFixed(4) rounds it up, strconv would give 0.0312.
+	for in, want := range map[float64]float64{0.03125: 0.0313, 0.09375: 0.0938, 1.00005: 1.0001, 0.5: 0.5, 0: 0} {
+		if got := round4(in); got != want {
+			t.Errorf("round4(%v) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestSplitNeverCutsACharacterInHalf(t *testing.T) {
+	for _, pad := range []string{"", "x"} {
+		text := pad + strings.Repeat("😀", 1000)
+		var joined strings.Builder
+		for _, c := range Split(text, 301, 0) {
+			if strings.ContainsRune(c.Text, '\ufffd') {
+				t.Fatalf("broken character in %q", c.Text)
+			}
+			joined.WriteString(c.Text)
+		}
+		if joined.String() != text {
+			t.Fatal("the chunks do not add up to the text")
+		}
+	}
+}

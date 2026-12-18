@@ -975,9 +975,9 @@ function extractCanonicalRoutesFromSource(sources: {
   }
 
   // 3. Parse `/v2/*` documented compatibility routes from `hub/src/compat.ts`
-  for (const fcMatch of sources.compatSrc.matchAll(/fcSubpath\s*===\s*'\/(scrape|crawl|map|search|extract|agent)'\s*&&\s*request\.method\s*===\s*'([A-Z]+)'/g)) {
-    const sub = fcMatch[1]!;
-    const method = fcMatch[2]!.toLowerCase();
+  for (const fcMatch of sources.compatSrc.matchAll(/method: '([A-Z]+)', path: \/\^\\\/(scrape|crawl|map|search|extract|agent)\$\//g)) {
+    const sub = fcMatch[2]!;
+    const method = fcMatch[1]!.toLowerCase();
     const hasFetchScope = sources.compatSrc.includes("auth.scopes.includes('crawl:fetch')");
     upsert(`/v2/${sub}`, method, hasFetchScope ? 'oauth_fetch' : 'public');
   }

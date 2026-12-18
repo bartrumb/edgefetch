@@ -543,7 +543,7 @@ func TestCLISubcommandsMapCrawlScrapeBugReportAndDoctorEdges(t *testing.T) {
 	haFile := filepath.Join(tmpDir, "options.json")
 	_ = os.WriteFile(haFile, []byte(`{"hub_url":"https://hub.example.com","agent_token":"0123456789abcdef0123456789abcdef","site_id":"ha-site"}`), 0o600)
 
-	if rc := runOneShotCLI(context.Background(), nil, &out, &errBuf, cliDeps{haPath: haFile}); rc != 0 || !strings.Contains(out.String(), "Usage:") {
+	if rc := runOneShotCLI(context.Background(), nil, &out, &errBuf, cliDeps{haPath: haFile}); rc != 0 || !strings.Contains(out.String(), "Commands:") {
 		t.Fatalf("expected help on empty args, got rc=%d out=%q", rc, out.String())
 	}
 	if rc := runOneShotCLI(context.Background(), []string{"nonexistent"}, &out, &errBuf, cliDeps{}); rc != 2 {

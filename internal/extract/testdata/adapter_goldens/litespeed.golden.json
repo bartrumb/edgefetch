@@ -1,0 +1,34 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Model Guide: Which Electric Litespeed Bike Is Right For You?",
+      "description": "There are four new Litespeed E-Road and E-Gravel bikes. This guide breaks down the key differences so you can choose the best one for your next ride.",
+      "author": "Author One",
+      "publishedTime": "2026-11-05T12:05:38-05:00",
+      "markdown": "# Model Guide: Which Electric Litespeed Bike Is Right For You?\n\n- **Blog**: LITESPEED STORIES\n- **Author**: Author One\n- **Published**: 2026-11-05T12:05:38-05:00\n- **Updated**: 2026-11-06T05:11:15-05:00\n- **Tags**: Electric Bikes, Gravel Cycling, Road Cycling\n\nLitespeed has been building high-performance titanium bikes in Chattanooga, Tennessee, since 1986. Our bikes have been ridden to World Championship titles and Tour de France stage wins, and NASA even relied on our team to fabricate titanium components for the Mars Curiosity Rover. Now, that legacy is getting amplified.\n\nElectric Litespeeds [aren’t like other E-bikes](https://litespeed.com/blogs/litespeed-stories/litespeed-electric-bikes-let-riders-stay-on-the-wheel). Each one is based on a proven Litespeed titanium road or gravel model, designed to preserve the geometry, tire clearance, and titanium ride feel that make these bikes legendary. You just get a little extra boost when you want it. Each bike rides like a Litespeed first and an electric bike second.\n\nThere are four new electric Litespeed models, two for road and two for gravel. This guide breaks down the key differences so you can choose the best one for your next ride.\n\n[Explore Electric Titanium Bikes](https://litespeed.com/collections/litespeed-titanium-e-bikes)\n\n## What Makes Electric Litespeed Bikes Unique\n\nWhen most people picture an E-bike, they picture something heavy, bulky, and inelegant. We wanted none of that. At their core, Electric Litespeeds are something we’ve spent decades mastering: the world’s lightest, most advanced titanium frames. The only thing different is a little extra boost.\n\nThat boost comes from the MAHLE X20 system, the lightest E-bike drive system on the market. It uses a compact rear hub motor with 250 watts of power and 65 Nm of torque. We custom-formed all-new titanium tubesets to conceal the slim 250 Wh battery in the downtube. The entire system, battery included, only adds 3.2 kg (7.05 lbs). That means complete bikes weigh under 30 lbs!\n\nOur engineering team went through great pains developing the new Pure eLW and Superform eSL6/4 titanium tubesets to ensure these new electric bikes preserve the ethos and the legendary ride quality of Litespeed titanium. The electric assist system only adds what's needed, when it is needed. The pedaling feel is the most natural of an E-bike. There’s no drag to affect the feeling of coasting. Above 20 mph (the top speed for pedal assistance), or with the system switched off, the motor adds no resistance. At all times, these electric titanium bikes ride like a Litespeed.\n\n### How to Choose\n\nPicking the right electric Litespeed comes down to two questions...\n\n**Road vs. Gravel?**\n\nTire choice is the key differentiator. The **Sustain** and **Harmonizer** are road bikes with up to 35mm of tire clearance. The **Overdrive** and **Distortion** are gravel bikes with up to 50mm and 54mm of clearance. What type of terrain do you dream of riding? Is it mostly paved or unpaved? Narrower road tires increase your speed and efficiency on paved roads. Wide and knobby gravel tires give you more comfort and traction on rough and loose gravel.\n\n**Performance vs. Value?**\n\nThe **Sustain** and **Overdrive** use our most advanced Superform eSL6/4 titanium tubeset and race-inspired geometry for the lightest weight and sharpest performance. The **Harmonizer** and **Distortion** use our Pure eLW titanium tubeset and more relaxed geometry for comfort, durability, and value. Weight is going to be the biggest difference. **Sustain** and **Overdrive**are up to 3 pounds lighter than their more affordable counterparts. This makes them faster, more responsive, and easier to lift. **Harmonizer** and **Distortion are**still much lighter than standard E-bikes, and they give you the same amazing titanium ride quality at a more approachable price point.",
+      "links": [
+        "https://litespeed.com/blogs/litespeed-stories/litespeed-electric-bikes-let-riders-stay-on-the-wheel",
+        "https://litespeed.com/collections/litespeed-titanium-e-bikes"
+      ]
+    },
+    "damaged": "71a9bdeaf2e36fb5"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-missing-article",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:blog-index-without-article-jsonld",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:article-jsonld-but-no-body",
+    "ok": false
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sodium cation Na-22 (PubChem CID 71587009)",
+      "markdown": "# Sodium cation Na-22 (PubChem CID 71587009)\n\n- **PubChem CID**: `71587009`\n- **Molecular Formula**: `Na+`\n- **CAS Number**: `16759-27-6`\n- **IUPAC Name**: `sodium-22(1+)`\n- **InChIKey**: `FKNQFGJONOIPTF-BJUDXGSMSA-N`\n- **SMILES**: `[22Na+]`",
+      "links": [
+        "https://pubchem.ncbi.nlm.nih.gov/compound/71587009"
+      ]
+    },
+    "damaged": "5c67bd39218f955e"
+  }
+]

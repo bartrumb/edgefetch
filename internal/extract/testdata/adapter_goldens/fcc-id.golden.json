@@ -1,0 +1,117 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC ID BCG-E3542A Wireless Transceiver",
+      "description": "Equipment authorization grant issued for grantee BCG and product E3542A operating in 2402-2480 MHz.",
+      "markdown": "# FCC ID BCG-E3542A Wireless Transceiver\n\n- **FCC ID**: `BCG-E3542A`\n\nEquipment authorization grant issued for grantee BCG and product E3542A operating in 2402-2480 MHz.\n\n## Exhibit \u0026 Test Report Links\n\n| Document | URL |\n| --- | --- |\n| Test Report PDF | https://fccid.io/BCG-E3542A/Test-Report/Test-Report-5000001.pdf |",
+      "links": [
+        "https://fccid.io/BCG-E3542A/Test-Report/Test-Report-5000001.pdf"
+      ],
+      "records": [
+        {
+          "fccId": "BCG-E3542A",
+          "title": "FCC ID BCG-E3542A Wireless Transceiver"
+        }
+      ]
+    },
+    "damaged": "405061f8a13356c9"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "device-page-detail-tables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC ID BCG-E3542A",
+      "description": "FCC ID application submitted by Apple Inc. for SMARTPHONE.",
+      "author": "Apple Inc.",
+      "markdown": "# FCC ID BCG-E3542A\n\n- **FCC ID**: `BCG-E3542A`\n- **Frequencies**: 2402-2480 MHz, 13.56 MHz\n\nFCC ID application submitted by Apple Inc. for SMARTPHONE.\n\n## Technical Specifications\n\n| Parameter | Value |\n| --- | --- |\n| Applicant Business | Apple Inc. |\n| Equipment Class | SMARTPHONE |\n| Device Name | iPhone 12 |\n| Model Number | A2172 |\n\n## Exhibit \u0026 Test Report Links\n\n| Document | URL |\n| --- | --- |\n| Info Guide | https://fccid.io/BCG-E3542A/User-Manual/Info-Guide-4905134 |",
+      "links": [
+        "https://fccid.io/BCG-E3542A/User-Manual/Info-Guide-4905134"
+      ],
+      "records": [
+        {
+          "applicant": "Apple Inc.",
+          "deviceName": "iPhone 12",
+          "equipmentClass": "SMARTPHONE",
+          "fccId": "BCG-E3542A",
+          "modelNumber": "A2172",
+          "title": "FCC ID BCG-E3542A"
+        }
+      ]
+    },
+    "damaged": "030eee1aaec9bc8c"
+  },
+  {
+    "fixture": "device-page-detail-tables.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "device-page-detail-tables.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "device-page-detail-tables.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "device-page-plain.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC ID ABC-123",
+      "description": "Grantee: Example Radio Inc.",
+      "markdown": "# FCC ID ABC-123\n\n- **FCC ID**: `ABC-123`\n\nGrantee: Example Radio Inc.\n\n## Technical Specifications\n\n| Parameter | Value |\n| --- | --- |\n| Frequency Range | 2402 - 2480 MHz |\n\n## Exhibit \u0026 Test Report Links\n\n| Document | URL |\n| --- | --- |\n| User Manual | https://fccid.io/ABC-123/User-Manual/1.pdf |",
+      "links": [
+        "https://fccid.io/ABC-123/User-Manual/1.pdf"
+      ],
+      "records": [
+        {
+          "fccId": "ABC-123",
+          "title": "FCC ID ABC-123"
+        }
+      ]
+    },
+    "damaged": "eb9b51ae180f2d4f"
+  },
+  {
+    "fixture": "device-page-plain.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "device-page-plain.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "device-page-plain.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

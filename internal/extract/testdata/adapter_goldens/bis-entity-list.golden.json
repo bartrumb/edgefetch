@@ -1,0 +1,103 @@
+[
+  {
+    "fixture": "banner-then-main-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "About BIS",
+      "markdown": "# About BIS\n\n# About BIS\n\nThe Bureau of Industry and Security administers export controls, including the Entity List, for dual-use items.",
+      "links": [
+        "https://www.bis.gov/about-bis"
+      ],
+      "records": [
+        {
+          "source": "bis-entity-list",
+          "title": "About BIS",
+          "url": "https://www.bis.gov/about-bis"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "162af2652858c475"
+  },
+  {
+    "fixture": "banner-then-main-h1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Export Administration Regulations Part 744 (End-User \u0026 Entity List)",
+      "description": "Export Administration Regulations Part 744 End-User and End-Use Controls including the Entity List (Supplement No. 4).",
+      "markdown": "# Export Administration Regulations Part 744 (End-User \u0026 Entity List)\n\nExport Administration Regulations Part 744 End-User and End-Use Controls including the Entity List (Supplement No. 4).\n\n# Export Administration Regulations Part 744 (End-User \u0026 Entity List)\n\nPart 744 of the Export Administration Regulations establishes end-use and end-user based controls, including the BIS Entity List in Supplement No. 4 to Part 744.\n\n[Commerce Control List (Part 774)](https://www.bis.gov/regulations/ear/774)",
+      "links": [
+        "https://www.bis.gov/regulations/ear/744",
+        "https://www.bis.gov/regulations/ear/774"
+      ],
+      "records": [
+        {
+          "source": "bis-entity-list",
+          "title": "Export Administration Regulations Part 744 (End-User \u0026 Entity List)",
+          "url": "https://www.bis.gov/regulations/ear/744"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "9f5934457a605a19"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-nextjs-shell",
+    "ok": false
+  },
+  {
+    "fixture": "press-release-h2.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology",
+      "markdown": "# BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology\n\n## Bureau of Industry \u0026 Security\n\n## BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology\n\n**WASHINGTON, D.C**. – Today, the U.S. Commerce Department’s Bureau of Industry and Security (BIS) released an interim final rule (IFR)—written by and at the direction of the Department of Treasury and the National Security Council—to address remote access to advanced super intelligence (SI) chips and servers. The rule is designed to ensure that existing restrictions on access to sensitive American technology cannot be circumvented through remote computing arrangements involving data centers in third countries.\n\nThe United States is the global leader in advanced computing and super intelligence technology and is committed to promoting the global adoption of American technology for legitimate commercial purposes while ensuring that sensitive technologies are not exploited in ways that threaten U.S. national security.",
+      "links": [
+        "https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology"
+      ],
+      "records": [
+        {
+          "source": "bis-entity-list",
+          "title": "BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology",
+          "url": "https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "c7c1aefe1aa5f70b"
+  },
+  {
+    "fixture": "press-release-h2.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

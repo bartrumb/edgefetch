@@ -1,0 +1,34 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Hobbit, or There and Back Again",
+      "description": "In a hole in the ground there lived a hobbit. Not a nas…",
+      "author": "J.R.R. Tolkien, Douglas A. Anderson, Michael Hague, Jemima Catlin",
+      "markdown": "# The Hobbit, or There and Back Again\n\n- **Author**: [J.R.R. Tolkien](https://www.goodreads.com/author/show/656983.J_R_R_Tolkien)\n- **Contributors**: J.R.R. Tolkien, Douglas A. Anderson, Michael Hague, Jemima Catlin\n- **Series**: [Middle Earth #1](https://www.goodreads.com/series/66175-middle-earth)\n- **Rating**: 4.3 (4,678,585 ratings and 96,666 reviews)\n- **Rating breakdown**: 5 stars 2,536,912 (54%); 4 stars 1,350,194 (28%); 3 stars 549,313 (11%); 2 stars 146,932 (3%); 1 star 95,234 (2%)\n- **Format**: 366 pages, Paperback\n- **Published**: First published September 21, 1937\n- **Language**: English\n- **Genres**: Fantasy, Classics, Fiction, Adventure, Young Adult, Audiobook, High Fantasy\n- **Awards**: Keith Barker Millennium Book Award (2000), Books I Loved Best Yearly (BILBY) Awards Older Readers (1997), Mythopoeic Scholarship Award Inklings Studies (1990)\n- **Cover**: [Cover image](https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1546071216i/5907.jpg)\n\n## Description\n\nIn a hole in the ground there lived a hobbit. Not a nasty, dirty, wet hole, filled with the ends of worms and an oozy smell, nor yet a dry, bare, sandy hole with nothing in it to sit down on or to eat: it was a hobbit-hole, and that means comfort.\nWritten for J.R.R. Tolkien’s own children, The Hobbit met with instant critical acclaim when it was first published in 1937. Now recognized as a timeless classic, this introduction to the hobbit Bilbo Baggins, the wizard Gandalf, Gollum, and the spectacular world of Middle-earth recounts of the adventures of a reluctant hero, a powerful and dangerous ring, and the cruel dragon Smaug the Magnificent. The text in this 372-page paperback edition is based on that first published in Great Britain by Collins Modern Classics (1998), and includes a note on the text by Douglas A. Anderson (2001).\n\n9780618260300",
+      "links": [
+        "https://www.goodreads.com/book/show/5907.The_Hobbit_or_There_and_Back_Again",
+        "https://www.goodreads.com/author/show/656983.J_R_R_Tolkien",
+        "https://www.goodreads.com/series/66175-middle-earth"
+      ]
+    },
+    "damaged": "4fc3683cf61644e8"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:author-404-page-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:book-404-page-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:aws-waf-challenge-empty-body",
+    "ok": false
+  }
+]

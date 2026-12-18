@@ -64,7 +64,7 @@ description = "DBLP citation keys in dblp test fixtures"
 condition = "AND"
 regexTarget = "match"
 paths = [
-  '''^internal/extract/testdata/dslv2_migrations/dblp\.golden\.json$''',
+  '''^internal/extract/testdata/adapter_goldens/dblp\.golden\.json$''',
   '''^internal/extract/adapters/research-health/dblp/fixtures/[^/]+\.json$''',
 ]
 regexes = [

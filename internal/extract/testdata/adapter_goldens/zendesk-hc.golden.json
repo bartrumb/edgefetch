@@ -1,0 +1,38 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "What is Zendesk?",
+      "publishedTime": "2026-02-10T09:30:00Z",
+      "markdown": "# What is Zendesk?\n\n- **Breadcrumbs**: Documentation › Getting Started\n- **Updated**: 2026-02-10T09:30:00Z\n- **Labels**: `guide`, `getting-started`\n- **Canonical URL**: https://support.zendesk.com/hc/en-us/articles/4408886858138\n\nZendesk powers customer support. Download the [Quickstart Manual](https://support.zendesk.com/hc/article_attachments/100/quickstart.pdf).",
+      "links": [
+        "https://support.zendesk.com/hc/en-us/articles/4408886858138",
+        "https://support.zendesk.com/hc/en-us/sections/10",
+        "https://support.zendesk.com/hc/en-us/categories/1"
+      ]
+    },
+    "damaged": "e06209a42b741906"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-payload",
+    "ok": false
+  }
+]

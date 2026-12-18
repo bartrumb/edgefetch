@@ -23,7 +23,7 @@ sequenceDiagram
     participant R2 as Cloudflare R2
     participant Agent as Go Agent (65532:65532)
 
-    Agent->>Worker: GET /agent/ws (Upgrade: websocket, Bearer AGENT_SHARED_SECRET, X-Agent-*)
+    Agent->>Worker: GET /agent/ws (Upgrade: websocket, Bearer AGENT_TOKEN, X-Agent-*)
     Worker->>DO: Forward authenticated WebSocket upgrade
     DO-->>Agent: 101 Switching Protocols + {"type":"hello","site":"..."}
     Agent->>DO: {"type":"agent_hello","version":"2.1.0","capabilities":[...]}
@@ -61,7 +61,7 @@ sequenceDiagram
 
 | Header | Required | Example | Description |
 | :--- | :---: | :--- | :--- |
-| `Authorization` | Yes | `Bearer <token>` | Must match `AGENT_SHARED_SECRET` (or site-scoped token) via constant-time SHA-256 comparison (`>= 24` chars). |
+| `Authorization` | Yes | `Bearer <token>` | Must match `AGENT_TOKEN` (or the site's entry in `AGENT_TOKENS`) via constant-time SHA-256 comparison (`>= 24` chars). |
 | `X-Agent-Site` | Yes | `mac-mini-arm64` | Lowercase node ID matching `^[a-z0-9][a-z0-9_-]{0,31}$`. Only 1 active socket per `site`; reconnects evict stale sockets cleanly. |
 | `X-Agent-Arch` | Yes | `arm64` / `amd64` | Go `runtime.GOARCH`. |
 | `X-Agent-Version` | Yes | `2.1.0` | Binary version reported in `/admin` fleet telemetry. |

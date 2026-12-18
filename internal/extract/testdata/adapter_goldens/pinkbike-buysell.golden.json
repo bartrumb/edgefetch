@@ -1,0 +1,41 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2023 Santa Cruz Bronson CC X01",
+      "description": "Excellent condition mixed-wheel enduro mountain bike, size Large.",
+      "markdown": "# 2023 Santa Cruz Bronson CC X01\n\n- **Price**: 4250.00 USD\n- **Condition**: UsedCondition\n- **Seller**: trailrider_pnw\n- **Frame Size**: Large\n- **Wheel Size**: Mullet 29/27.5\n- **Location**: Bellingham, WA\n\n## Description\n\nExcellent condition mixed-wheel enduro mountain bike, size Large.",
+      "records": [
+        {
+          "condition": "UsedCondition",
+          "currency": "USD",
+          "price": "4250.00",
+          "title": "2023 Santa Cruz Bronson CC X01"
+        }
+      ]
+    },
+    "damaged": "2bac5062f2108368"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  }
+]

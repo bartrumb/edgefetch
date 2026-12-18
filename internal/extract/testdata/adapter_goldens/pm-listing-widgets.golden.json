@@ -1,0 +1,46 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Available Rentals",
+      "markdown": "# Available Rentals\n\n- **Platform**: Buildium | **Manager**: Portland Property Group\n\n## Available Rentals\n\n### [742 NW Flanders St, Unit 3B](https://portland.managebuilding.com/Resident/public/rentals/4412)\n- Rent: $1,895 | Beds: 2 | Baths: 1 | Sq Ft: 860",
+      "links": [
+        "https://portland.managebuilding.com/Resident/public/rentals/4412"
+      ],
+      "records": [
+        {
+          "baths": "1",
+          "beds": "2",
+          "platform": "Buildium",
+          "rent": "$1,895",
+          "sqft": "860",
+          "title": "742 NW Flanders St, Unit 3B",
+          "url": "https://portland.managebuilding.com/Resident/public/rentals/4412"
+        }
+      ]
+    },
+    "damaged": "1c956835033cad4c"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

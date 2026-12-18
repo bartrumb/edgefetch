@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "anthropic — Greenhouse Job Board (1 open roles)",
+      "markdown": "# anthropic — Greenhouse Job Board (1 open roles)\n\n| Role | Department | Location | Updated |\n| --- | --- | --- | --- |\n| [Research Engineer, Safety](https://job-boards.greenhouse.io/anthropic/jobs/5456619008) | - | San Francisco, CA \\| Seattle, WA | 2026-11-25 |",
+      "links": [
+        "https://job-boards.greenhouse.io/anthropic/jobs/5456619008"
+      ]
+    },
+    "damaged": "94e9ea43d73e424f"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-object-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  }
+]

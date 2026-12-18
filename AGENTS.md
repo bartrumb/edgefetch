@@ -1,22 +1,26 @@
-# EdgeFetch Agent & Contributor Engineering Rules (`AGENTS.md`)
+# Rules for coding agents and contributors
 
-These rules govern **all** coding agents (Antigravity, Claude, Codex, Cursor) and human contributors working in this repository:
+[docs/INTERNALS.md](docs/INTERNALS.md) explains the reasons behind most of these.
 
-1. **Go-First Single-Implementation Architecture (NEVER Duplicate Logic in TypeScript):**
-   - **EdgeFetch is a Go project (`cmd/`, `internal/`).** Every parser, HTML-to-Markdown extractor, CommonMark fence/prose sanitizer, `read_artifact` slice pager, declarative YAML/site adapter, ATS `jobs` engine, `catalog` engine, `/v1/agent` BYO-LLM loop, MCP federation/vault logic, `robots.txt` / `Content-Signal` evaluator, PSL lookup, and self-hosted Hub feature MUST be implemented **once, in Go** (`internal/*`, `go.mod` = strictly `github.com/coder/websocket` with `CGO_ENABLED=0`).
-   - **Thin Cloudflare Edge Boundary (`hub/`):** TypeScript in `hub/` exists **solely** for Cloudflare-specific platform glue (`AgentHubDO` hibernating WebSockets, R2 `ARTIFACTS`, D1 `META`/`SEARCH`, Cloudflare Workflows, `scheduled()` cron, and thin HTTP/OAuth routing).
-   - **Use Go WASM (`cmd/edgefetch-wasm`) on the Edge Instead of Writing TypeScript:** Whenever the Cloudflare Worker needs CPU-bound parsing, sanitization, Markdown slicing, adapter formatting, or offline fallback without a connected Go worker node, compile and call the Go `wasip1/wasm` module (`cmd/edgefetch-wasm`) — **never** port or re-implement Go logic in TypeScript, and **never** add Node/Deno portable Hub shims (self-hosted and Docker deployments run the native Go binary `edgefetch --mode=hub`).
-2. **Every Outbound Request Has a Deadline & Drains/Cancels Unread Bodies:**
-   - Every HTTP/WebSocket call (`http.NewRequestWithContext` in `internal/`, `fetch` in thin `hub/` glue) MUST bind an explicit timeout (`context.WithTimeout(...)` or `AbortSignal.timeout(...)`).
-   - Whenever an HTTP response body is not read to completion (e.g., `3xx` redirects, header-only checks, early size-cap aborts), cancel or bounded-drain + close `resp.Body` immediately so sockets never leak or hang host queues.
-3. **Strict Anti-Bypass & Politeness Invariants:**
-   - Never weaken RFC 9309 `/robots.txt` evaluation, `Content-Signal: ai-input=no` enforcement, `HTTP 402` (`payment_required`) non-payment, dial-time SSRF `RejectNonPublicPeer` / `net.BlockList` checks, or immediate halt on WAF/CAPTCHA challenges.
-   - Anti-bot browser fingerprinting, TLS/HTTP2 fingerprint spoofing, stealth plugins, and CAPTCHA solvers are permanently out of scope.
-4. **Zero-Secret Adapter Sandboxing:**
-   - Declarative YAML manifests (`internal/extract/manifests/*.yaml`) and Go site/ATS extractors (`internal/extract`, `internal/jobs`) are pure data transforms (`URL + raw text/HTML -> structured Markdown/records`). They MUST NEVER receive Hub secrets, storage credentials, or unrestricted network handles.
-5. **Linear `O(N)` Untrusted Input Processing:**
-   - Never run unbounded or nested-quantifier regular expressions or quadratic scans over untrusted HTML, Markdown, XML, or headers. Keep untrusted input scanning strictly linear `O(N)` in Go (`internal/extract`, `internal/politeness`) within bounded byte caps.
-   - Keep wall-clock microbenchmarks in dedicated `Benchmark*` / `bench/` suites rather than flaky millisecond assertions inside `-race` / `-fuzz` functional unit tests.
-6. **Pinned Bidirectional Conformance & Process Discipline:**
-   - Conformance and security regression suites pin expected outcomes in both directions: unexpected failures AND unexpected silent behavior shifts fail CI until deliberately reviewed.
-   - Never loosen test assertions/thresholds or add skips to get green; never re-run a failed CI workflow without fixing the root cause; never push directly to `main`, modify GitHub branch/environment rules, or push `v*` release tags / deploy production Workers without explicit operator instruction. Keep durable architectural contracts in package `EGM.md` files and code comments rather than committing scratch handoff notes.
+1. **Write logic once, in Go.** Parsing, sanitizing, adapters, jobs, catalogs, the research agent, MCP federation, robots
+   rules and policy live in `cmd/` and `internal/`. TypeScript in `hub/` connects them to Cloudflare: Durable Objects,
+   R2, D1, Workflows, cron, HTTP and OAuth routing. When the Worker needs something Go does, export it from
+   `cmd/edgefetch-wasm` and call it. Never port Go to TypeScript, and never add a Node or Deno version of the hub;
+   people who host it themselves run `edgefetch --mode=hub`.
+2. **Keep dependencies as they are.** `github.com/coder/websocket` is the only Go module, and cgo is off.
+3. **Give every outbound request a deadline** (`context.WithTimeout`, `AbortSignal.timeout`). If you do not read a body
+   to the end, drain a bounded amount or cancel it, and close it.
+4. **Never weaken politeness or safety.** That covers robots.txt, `Content-Signal: ai-input=no`, not paying on HTTP 402,
+   the address check at dial time (`RejectNonPublicPeer`), and stopping at a block or a CAPTCHA. Browser disguises,
+   TLS fingerprint spoofing and CAPTCHA solvers are out of scope.
+5. **Adapters are data.** The YAML in `internal/extract/adapters/` and the extractors in `internal/extract` and
+   `internal/jobs` turn a URL and a body into a record. They get no secrets and no network access.
+6. **Read untrusted input in linear time**, within a size limit. No nested quantifiers, no rescanning from each `<`.
+   Timing belongs in benchmarks, not in unit tests.
+7. **Do not bend tests.** Never loosen an assertion, raise a limit or add a skip to get a green run, and never rerun a
+   failed CI job without fixing the cause. If a recorded output changes, say why.
+8. **Leave these to the maintainer:** pushing to `main`, branch and environment rules, `v*` tags, releases, and
+   production deploys.
+9. **Write for a reader who was not there.** Name files, functions and tests after what they do, not after the batch,
+   round or ticket they came from. Comments give reasons, briefly. Rules that span packages go to
+   `docs/INTERNALS.md`. Do not commit plans, reports or handoff notes.

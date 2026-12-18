@@ -184,6 +184,7 @@ func LoadCodebaseIndex(repoRoot string) (*CodebaseIndex, error) {
 	pkgOrder := []string{
 		"internal/classify",
 		"internal/politeness",
+		"internal/pdftext",
 		"internal/extract/dsl",
 		"internal/extract/adapters/all",
 		"internal/extract",

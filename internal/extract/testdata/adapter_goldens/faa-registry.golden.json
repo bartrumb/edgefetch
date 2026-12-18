@@ -1,0 +1,52 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "N101 — CESSNA 208B",
+      "markdown": "# N101 — CESSNA 208B\n\n- **N-Number**: `N101`\n- **Serial Number**: 208B0101\n- **Status**: Valid\n- **Manufacturer Name**: CESSNA\n- **Model**: 208B\n- **Mfr Year**: 1989\n- **Aircraft Type**: Fixed Wing Single-Engine\n- **Engine Type**: Turbo-Prop\n- **Mode S Code (Base 16 / Hex)**: A0041C",
+      "links": [
+        "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101"
+      ],
+      "records": [
+        {
+          "aircraftType": "Fixed Wing Single-Engine",
+          "engineType": "Turbo-Prop",
+          "manufacturer": "CESSNA",
+          "modeSHex": "A0041C",
+          "model": "208B",
+          "nNumber": "N101",
+          "serialNumber": "208B0101",
+          "source": "faa-registry",
+          "status": "Valid",
+          "url": "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "4cbe2ab9b2c92137"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-akamai-access-denied",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-no-aircraft-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

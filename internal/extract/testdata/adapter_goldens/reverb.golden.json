@@ -1,0 +1,156 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Fender Stratocaster Knob Set - Black",
+      "description": "Genuine Fender Stratocaster control knob set in black.",
+      "author": "Tone Vault Music",
+      "markdown": "# Fender Stratocaster Knob Set - Black\n\n- **Listing ID**: 36356670\n- **Make / Model**: Fender Stratocaster Knob Set\n- **Finish**: Black\n- **Year**: 2023\n- **Condition**: Brand New\n- **Price**: 14.99 USD\n- **Shipping**: 5.00 USD\n- **Seller / Shop**: Tone Vault Music\n- **Location**: Nashville, TN, United States\n- **Categories**: Parts / Knobs\n- **Inventory**: 8\n- **State**: Live\n- **GTIN / UPC**: 885978102037\n- **Listing URL**: https://reverb.com/item/36356670-fender-stratocaster-knob-set-black\n\n## Description\n\nGenuine Fender Stratocaster control knob set in black.",
+      "links": [
+        "https://reverb.com/item/36356670-fender-stratocaster-knob-set-black"
+      ],
+      "records": [
+        {
+          "condition": "Brand New",
+          "currency": "USD",
+          "gtin": "885978102037",
+          "id": "36356670",
+          "make": "Fender",
+          "model": "Stratocaster Knob Set",
+          "price": "14.99",
+          "title": "Fender Stratocaster Knob Set - Black",
+          "url": "https://reverb.com/item/36356670-fender-stratocaster-knob-set-black"
+        }
+      ]
+    },
+    "damaged": "82c871f86daef8ee"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-accept-version-400",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "route-1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Fender Stratocaster Knob Set Black",
+      "description": "Set of 3 plastic push-on control knobs designed to fit 1/4\" split-shaft potentiometers on nearly all U.S.- and Mexico-made stratocasters manufactured from 1954 to now.",
+      "author": "Mantova's Two Street Music",
+      "markdown": "# Fender Stratocaster Knob Set Black\n\n- **Listing ID**: 36356670\n- **Make / Model**: Fender Stratocaster Knob Set Black\n- **Finish**: Black\n- **Condition**: Brand New\n- **Price**: 7.99 USD\n- **Seller / Shop**: Mantova's Two Street Music\n- **Location**: Eureka, CA, United States\n- **Categories**: Parts / Knobs\n- **Inventory**: 4\n- **State**: Live\n- **GTIN / UPC**: 00717669448264\n- **Listing URL**: https://reverb.com/item/36356670-fender-stratocaster-knob-set-black\n\n## Description\n\nSet of 3 plastic push-on control knobs designed to fit 1/4\" split-shaft potentiometers on nearly all U.S.- and Mexico-made stratocasters manufactured from 1954 to now.",
+      "links": [
+        "https://reverb.com/item/36356670-fender-stratocaster-knob-set-black"
+      ],
+      "records": [
+        {
+          "condition": "Brand New",
+          "currency": "USD",
+          "gtin": "00717669448264",
+          "id": "36356670",
+          "make": "Fender",
+          "model": "Fender Stratocaster Knob Set Black",
+          "price": "7.99",
+          "title": "Fender Stratocaster Knob Set Black",
+          "url": "https://reverb.com/item/36356670-fender-stratocaster-knob-set-black"
+        }
+      ]
+    },
+    "damaged": "c19d3aeb2d1c6f8e"
+  },
+  {
+    "fixture": "route-2.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Reverb Listings Search",
+      "markdown": "# Reverb Listings Search\n\n- **Total Matches**: 53911\n- **Page**: 1 of 50\n\n| Listing | Condition | Price | Shop | State |\n| --- | --- | --- | --- | --- |\n| Fender Stratocaster Knob Set Black | Brand New | 7.99 USD | Mantova's Two Street Music | Live |\n| 920D Custom FENDER STRATOCASTER pickguard FENDER STRATOCASTER pickguard | Very Good | 271.57 USD | Gear Junkie | Live |",
+      "links": [
+        "https://reverb.com/item/36356670-fender-stratocaster-knob-set-black",
+        "https://reverb.com/item/102787080-920d-custom-fender-stratocaster-pickguard-fender-stratocaster-pickguard"
+      ],
+      "records": [
+        {
+          "condition": "Brand New",
+          "currency": "USD",
+          "id": "36356670",
+          "price": "7.99",
+          "shop": "Mantova's Two Street Music",
+          "title": "Fender Stratocaster Knob Set Black",
+          "url": "https://reverb.com/item/36356670-fender-stratocaster-knob-set-black"
+        },
+        {
+          "condition": "Very Good",
+          "currency": "USD",
+          "id": "102787080",
+          "price": "271.57",
+          "shop": "Gear Junkie",
+          "title": "920D Custom FENDER STRATOCASTER pickguard FENDER STRATOCASTER pickguard",
+          "url": "https://reverb.com/item/102787080-920d-custom-fender-stratocaster-pickguard-fender-stratocaster-pickguard"
+        }
+      ],
+      "total": 53911,
+      "returned": 2,
+      "truncated": true
+    },
+    "damaged": "d1dcb55d91eeff64"
+  },
+  {
+    "fixture": "route-3.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Reverb Search: fender stratocaster",
+      "markdown": "# Reverb Search: fender stratocaster\n\n- **Total Matches**: 2\n- **Page**: 1 of 1\n\n| Listing | Condition | Price | Shop | State |\n| --- | --- | --- | --- | --- |\n| Synthetic Strat A | Used | 500.00 USD | Synthetic Shop | - |\n| Synthetic Strat B | Mint | 650.00 USD | Synthetic Shop | - |",
+      "links": [
+        "https://reverb.com/item/11-synthetic-strat-a",
+        "https://reverb.com/item/12-synthetic-strat-b"
+      ],
+      "records": [
+        {
+          "condition": "Used",
+          "currency": "USD",
+          "id": "11",
+          "price": "500.00",
+          "shop": "Synthetic Shop",
+          "title": "Synthetic Strat A",
+          "url": "https://reverb.com/item/11-synthetic-strat-a"
+        },
+        {
+          "condition": "Mint",
+          "currency": "USD",
+          "id": "12",
+          "price": "650.00",
+          "shop": "Synthetic Shop",
+          "title": "Synthetic Strat B",
+          "url": "https://reverb.com/item/12-synthetic-strat-b"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    },
+    "damaged": "aa9320b4dc5b336f"
+  }
+]

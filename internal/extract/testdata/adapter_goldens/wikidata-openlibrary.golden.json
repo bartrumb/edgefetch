@@ -1,0 +1,18 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Douglas Adams (Q42)",
+      "description": "English writer and humorist",
+      "publishedTime": "2026-02-01",
+      "markdown": "# Douglas Adams (Q42)\n\nEnglish writer and humorist\n\n- **Wikidata ID**: `Q42`\n- **Modified**: 2026-02-01\n- **Instance Of**: `Q5`\n- **Occupation**: `Q214917`, `Q28389`\n- **Date of Birth**: 1952-03-11\n- **Population**: 3,755,251\n- **Claim Properties**: `P106`, `P1082`, `P31`, `P569`\n- **English Wikipedia**: https://en.wikipedia.org/wiki/Douglas_Adams\n- **Wikidata URL**: https://www.wikidata.org/wiki/Q42",
+      "links": [
+        "https://www.wikidata.org/wiki/Q42",
+        "https://en.wikipedia.org/wiki/Douglas_Adams"
+      ]
+    },
+    "damaged": "945276b18f4168ff"
+  }
+]

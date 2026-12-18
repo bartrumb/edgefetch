@@ -40,13 +40,6 @@ func IsWave3EduJSONMode(mode string) bool {
 	return mode == "coursedog_json"
 }
 
-func wave3EduDefaultExtractorID(mode string) string {
-	if mode == "coursedog_json" {
-		return "coursedog"
-	}
-	return wave3EduDSLV2HTMLModes[mode]
-}
-
 // Wave3EduRunHTML executes a Category B Education HTML extractor via its pure-data dslV2 htmlRoute.
 func Wave3EduRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := wave3EduDSLV2HTMLModes[mode]

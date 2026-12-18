@@ -1,14 +1,13 @@
 // Package browser drives a headless Chromium process over the Chrome DevTools Protocol (CDP)
 // while forcing every subresource TCP socket through an in-process SSRF-guarded loopback CONNECT proxy.
 //
-// # OS Process Sandbox & Container Fallback
+// # OS Process Sandbox
 //
 // Chromium's native OS process sandbox (AppContainer/Restricted Token on Windows, Seatbelt on macOS, and
 // user/PID/network namespaces + seccomp-bpf on Linux) is enabled by default. On Linux, [Renderer.ProbeStartup]
-// and `ensureBrowser` probe native sandbox support first and automatically fall back to container-isolated flags
-// when container MAC profiles (such as AppArmor `edgefetch`), `NO_NEW_PRIVS`, or restricted user namespaces
-// block unprivileged namespace creation — unless `EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1` is set, in which case
-// browser rendering fails closed (`Available() == false`). Active browser version and sandbox state (`"on"`,
+// and `ensureBrowser` probe sandbox support first. When container MAC profiles, `NO_NEW_PRIVS` or restricted user
+// namespaces block it, rendering is off (`Available() == false`), unless `EDGEFETCH_ALLOW_NO_SANDBOX=1` allows Chromium
+// to run without it. Active browser version and sandbox state (`"on"`,
 // `"off"`, or `"unknown"`) are reported via [Renderer.BrowserInfo].
 //
 // # Cookie Consent Banners

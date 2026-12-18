@@ -27,9 +27,6 @@ func TestDSLV2Batch55LeavesOtherPages(t *testing.T) {
 		if r := ApplyAdapterDSLV2HTML("bosch-ebike-help", tc.page, tc.url); r != nil {
 			t.Errorf("bosch-ebike-help reads %s: %q\n%s", tc.name, r.Title, r.Markdown)
 		}
-		if r := b55Frozen("bosch_help_html", tc.page, tc.url); r != nil {
-			t.Errorf("the old Go read %s: %q\n%s", tc.name, r.Title, r.Markdown)
-		}
 	}
 }
 

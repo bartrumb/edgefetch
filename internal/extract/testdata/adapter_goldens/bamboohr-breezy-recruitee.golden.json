@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "posthog — BambooHR Careers (1 open roles)",
+      "markdown": "# posthog — BambooHR Careers (1 open roles)\n\n| Role | Department | Location |\n| --- | --- | --- |\n| [Product Engineer](https://posthog.bamboohr.com/careers/23) | Engineering | San Francisco, California |",
+      "links": [
+        "https://posthog.bamboohr.com/careers/23"
+      ]
+    },
+    "damaged": "bfb42fb92194dbd7"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-object-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  }
+]

@@ -1,0 +1,44 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Budget Deadline Approaches",
+      "author": "Associated Press",
+      "publishedTime": "2026-11-28T07:00:00Z",
+      "markdown": "# Federal Budget Deadline Approaches\n\n- **Author**: Associated Press\n- **Published**: 2026-11-28T07:00:00Z\n\nCongressional negotiators met late Friday ahead of next week's funding deadline.",
+      "records": [
+        {
+          "source": "ap-news",
+          "title": "Federal Budget Deadline Approaches",
+          "url": "https://apnews.com/hub/us-news"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "cce46511dfe52f3a"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-403-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -3,21 +3,18 @@ package extract
 import "testing"
 
 func FuzzExtractHTML(f *testing.F) {
-	f.Add(`<!doctype html><html><head><title>Doc</title></head><body><main><h1>Title</h1><p><code>Promise&lt;void&gt;</code></p><table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table></main></body></html>`, "Promise")
-	f.Add(`<pre><code class="language-go">package main</code></pre><a href="/next">Next</a>`, "")
+	f.Add(`<!doctype html><html><head><title>Doc</title></head><body><main><h1>Title</h1><p><code>Promise&lt;void&gt;</code></p><table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table></main></body></html>`)
+	f.Add(`<pre><code class="language-go">package main</code></pre><a href="/next">Next</a>`)
 
-	f.Fuzz(func(t *testing.T, rawHTML, query string) {
-		if len(rawHTML) > 64<<10 || len(query) > 256 {
+	f.Fuzz(func(t *testing.T, rawHTML string) {
+		if len(rawHTML) > 64<<10 {
 			return
 		}
-		got := ExtractHTML(rawHTML, ExtractOptions{
+		got := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
 			BaseURL:         "https://example.com/docs/page",
 			OnlyMainContent: true,
-			IncludeLinks:    true,
 			IncludeImages:   true,
-			IncludeBranding: true,
 			RedactPII:       true,
-			Query:           query,
 			MaxChars:        4096,
 		})
 		if len(got.Markdown) > 4096 {

@@ -7,7 +7,7 @@ build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o edgefetch ./cmd/edgefetch
 
 build-wasm:
-	GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o edgefetch-wasm.wasm ./cmd/edgefetch-wasm
+	GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o edgefetch-wasm.wasm ./cmd/edgefetch-wasm
 
 fmt:
 	gofmt -s -w .

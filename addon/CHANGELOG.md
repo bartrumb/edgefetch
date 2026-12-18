@@ -11,6 +11,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
 
 ### Fixed
+- **`edgefetch crawl` reads more than ten pages of a level.** It dropped the others without a word, so `--limit=50` rarely
+  reached 50. `crawl` and `map` now exit with 1 when they could read nothing, `init` names the clients it knows when
+  `--agent` is wrong, and `serve` and `desktop` use `EDGEFETCH_USER_AGENT`.
+- **`DO_NOT_TRACK=1` also stops the release check on the admin page**, on both hubs.
+- **The Render blueprint works under any service name.** It had a fixed public address, which broke sign-in.
 - **PDFs are readable without poppler.** A built-in reader now decodes the fonts, character maps and glyph positions of a
   PDF. Before, most papers came back as a few words run together or as an error. `pdftotext` is still used where it is
   installed.

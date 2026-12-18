@@ -278,7 +278,7 @@ Scrape Flags:
 
 Environment Variables (Agent & MCP Modes):
   EDGEFETCH_HUB_URL       Cloudflare Hub origin or wss:// endpoint (e.g. https://edgefetch.example.com)
-  EDGEFETCH_AGENT_TOKEN   Shared secret (>= 24 characters) matching AGENT_SHARED_SECRET on Hub
+  EDGEFETCH_AGENT_TOKEN   Shared secret (>= 24 characters) that the hub knows as AGENT_TOKEN, or under this site's name in AGENT_TOKENS
   EDGEFETCH_SITE_ID       Unique lowercase node identifier (e.g. site-mac-mini-1)
   EDGEFETCH_MAX_JOBS      Jobs an agent runs at once, 1-4 (default 3, less when GOMEMLIMIT is under 384 MiB).
                           Also --max-jobs=<n>. 1 runs jobs one after another.
@@ -502,6 +502,15 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 		return 1
 	}
 	return 0
+}
+
+// cliUserAgent is the configured User-Agent, or the default one when none is set or the setting is not valid.
+func cliUserAgent(getenv func(string) string) string {
+	ua := firstNonEmpty(getenv("EDGEFETCH_USER_AGENT"), getenv("CRAWLER_USER_AGENT"), crawl.DefaultUserAgent)
+	if crawl.ValidateUserAgent(ua) != nil {
+		return crawl.DefaultUserAgent
+	}
+	return ua
 }
 
 // joinFlagValues rewrites "--name value" to "--name=value" for the named flags, so that both spellings work. A flag that
@@ -799,10 +808,7 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 		return 2
 	}
 
-	ua := firstNonEmpty(deps.getenv("EDGEFETCH_USER_AGENT"), deps.getenv("CRAWLER_USER_AGENT"), crawl.DefaultUserAgent)
-	if err := crawl.ValidateUserAgent(ua); err != nil {
-		ua = crawl.DefaultUserAgent
-	}
+	ua := cliUserAgent(deps.getenv)
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
 	attachBrowserEgress(crawler, deps.proxy)
@@ -857,16 +863,28 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 		}
 	}
 
+	exit := exitFailedUnlessOneOK(rep.Results)
+	if exit != 0 {
+		_, _ = fmt.Fprintf(stderr, "could not read %s\n", targetURL)
+	}
 	if jsonOut {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
-		_ = enc.Encode(map[string]any{"ok": true, "url": origin, "total": len(links), "links": links})
-		return 0
+		_ = enc.Encode(map[string]any{"ok": exit == 0, "url": origin, "total": len(links), "links": links})
+		return exit
 	}
 	for _, l := range links {
 		_, _ = fmt.Fprintln(stdout, l)
 	}
-	return 0
+	return exit
+}
+
+// exitFailedUnlessOneOK is the exit code of a command that reads several pages: 1 when it could read none of them.
+func exitFailedUnlessOneOK(results []crawl.Result) int {
+	if slices.ContainsFunc(results, func(r crawl.Result) bool { return r.Outcome == classify.OutcomeOK }) {
+		return 0
+	}
+	return 1
 }
 
 func slugifyURLForFilename(rawURL string, idx int) string {
@@ -961,10 +979,7 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 		}
 	}
 
-	ua := firstNonEmpty(deps.getenv("EDGEFETCH_USER_AGENT"), deps.getenv("CRAWLER_USER_AGENT"), crawl.DefaultUserAgent)
-	if err := crawl.ValidateUserAgent(ua); err != nil {
-		ua = crawl.DefaultUserAgent
-	}
+	ua := cliUserAgent(deps.getenv)
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
 	attachBrowserEgress(crawler, deps.proxy)
@@ -983,44 +998,50 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 	frontier := []string{rootParsed.String()}
 	var pages []crawl.Result
 
-	for depth := 0; depth <= maxDepth && len(frontier) > 0 && len(pages) < limit; depth++ {
-		rem := limit - len(pages)
-		wave := frontier
-		if len(wave) > rem {
-			wave = wave[:rem]
-		}
-		if len(wave) > 10 {
-			wave = wave[:10]
-		}
+	// Breadth first, in calls of at most 10 pages.
+	for depth := 0; depth <= maxDepth && len(frontier) > 0; depth++ {
 		var nextFrontier []string
-		reqs := make([]crawl.Request, 0, len(wave))
-		for i, u := range wave {
-			reqs = append(reqs, crawl.Request{
-				ID:              fmt.Sprintf("c-%d-%d", depth, i),
-				URL:             u,
-				Kind:            kind,
-				Formats:         []string{"markdown", "links"},
-				OnlyMainContent: crawl.Bool(true),
-				RenderMode:      renderMode,
-			})
-		}
-		call := crawl.FetchCall{
-			MaxSeconds: 60,
-			Options:    crawl.Options{Concurrency: 2, RespectRobots: crawl.Bool(true), PauseMs: 800, PauseJitterMs: 200},
-			Requests:   reqs,
-		}
-		if _, _, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {
-			break
-		}
-		rep := crawl.ExecuteCall(ctx, crawler, call, silentLog)
-		for _, r := range rep.Results {
-			pages = append(pages, r)
-			if r.Outcome == classify.OutcomeOK && outDir != "" && r.Markdown != "" {
-				fname := filepath.Join(outDir, slugifyURLForFilename(r.URL, len(pages)))
-				doc := fmt.Sprintf("---\nurl: %q\ntitle: %q\nstatus: %d\n---\n\n%s\n", r.URL, r.Title, r.Status, strings.TrimSpace(r.Markdown))
-				_ = os.WriteFile(fname, []byte(doc), 0o644)
+		for len(frontier) > 0 && len(pages) < limit && ctx.Err() == nil {
+			n := min(len(frontier), limit-len(pages), 10)
+			wave := frontier[:n]
+			frontier = frontier[n:]
+			reqs := make([]crawl.Request, 0, n)
+			for i, u := range wave {
+				reqs = append(reqs, crawl.Request{
+					ID:              fmt.Sprintf("c-%d-%d", depth, i),
+					URL:             u,
+					Kind:            kind,
+					Formats:         []string{"markdown", "links"},
+					OnlyMainContent: crawl.Bool(true),
+					RenderMode:      renderMode,
+				})
 			}
-			if depth < maxDepth && r.Outcome == classify.OutcomeOK {
+			call := crawl.FetchCall{
+				MaxSeconds: 60,
+				Options:    crawl.Options{Concurrency: 2, RespectRobots: crawl.Bool(true), PauseMs: 800, PauseJitterMs: 200},
+				Requests:   reqs,
+			}
+			if code, msg, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {
+				_, _ = fmt.Fprintf(stderr, "%s: %s\n", code, msg)
+				break
+			}
+			rep := crawl.ExecuteCall(ctx, crawler, call, silentLog)
+			for _, r := range rep.Results {
+				pages = append(pages, r)
+				if r.Outcome != classify.OutcomeOK {
+					continue
+				}
+				if outDir != "" && r.Markdown != "" {
+					fname := filepath.Join(outDir, slugifyURLForFilename(r.URL, len(pages)))
+					doc := fmt.Sprintf("---\nurl: %q\ntitle: %q\nstatus: %d\n---\n\n%s\n", r.URL, r.Title, r.Status, strings.TrimSpace(r.Markdown))
+					if err := os.WriteFile(fname, []byte(doc), 0o644); err != nil {
+						_, _ = fmt.Fprintf(stderr, "write %s: %v\n", fname, err)
+						return 1
+					}
+				}
+				if depth == maxDepth {
+					continue
+				}
 				for _, lnk := range r.Links {
 					lu, lErr := url.Parse(lnk)
 					if lErr != nil || lu.Scheme != "https" || !strings.EqualFold(lu.Hostname(), rootParsed.Hostname()) {
@@ -1037,12 +1058,13 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 		}
 		frontier = nextFrontier
 	}
+	exit := exitFailedUnlessOneOK(pages)
 
 	if jsonOut {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
-		_ = enc.Encode(map[string]any{"ok": true, "rootUrl": rootParsed.String(), "fetched": len(pages), "pages": pages})
-		return 0
+		_ = enc.Encode(map[string]any{"ok": exit == 0, "rootUrl": rootParsed.String(), "fetched": len(pages), "pages": pages})
+		return exit
 	}
 	for _, p := range pages {
 		_, _ = fmt.Fprintf(stdout, "[%s %d] %s (%d chars)\n", p.Outcome, p.Status, p.URL, len(p.Markdown))
@@ -1050,7 +1072,7 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 	if outDir != "" {
 		_, _ = fmt.Fprintf(stdout, "Saved Markdown pages to %s\n", outDir)
 	}
-	return 0
+	return exit
 }
 
 func sanitizeURLForBugReport(raw string) string {

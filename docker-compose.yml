@@ -1,5 +1,5 @@
 # Zero-Cloud Local Stack (`docker compose up --build`)
-# Launches the full EdgeFetch Hub (`/admin`, OAuth 2.1, 14-tool `/mcp`, SQLite FTS5, `/data` artifacts) bound strictly
+# Launches the full EdgeFetch Hub (`/admin`, OAuth 2.1, `/mcp`, SQLite FTS5, `/data` artifacts) bound strictly
 # to loopback `http://127.0.0.1:8787` plus 2 Go worker containers (`agent-1`, `agent-2`) — zero cloud account needed!
 #
 # Quickstart:

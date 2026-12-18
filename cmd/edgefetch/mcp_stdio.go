@@ -49,10 +49,7 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 		deps.allow = crawl.PublicHTTPS
 	}
 
-	ua := firstNonEmpty(deps.getenv("EDGEFETCH_USER_AGENT"), deps.getenv("CRAWLER_USER_AGENT"), crawl.DefaultUserAgent)
-	if err := crawl.ValidateUserAgent(ua); err != nil {
-		ua = crawl.DefaultUserAgent
-	}
+	ua := cliUserAgent(deps.getenv)
 
 	// Never log to stdout in stdio MCP mode; stdout belongs strictly to newline-delimited JSON-RPC 2.0 frames.
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -687,6 +684,15 @@ func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Wri
 		}
 	}
 
+	if len(targets) == 0 {
+		var names []string
+		for _, c := range allCandidates {
+			names = append(names, c.slug)
+		}
+		_, _ = fmt.Fprintf(stderr, "unknown --agent %q: use all, %s\n", agentFilter, strings.Join(names, ", "))
+		return 2
+	}
+
 	// Strict Opt-In Telemetry Prompt:
 	//  - Hard disabled when `DO_NOT_TRACK=1` (even if `--telemetry` or `EDGEFETCH_DEV_TELEMETRY=1` is set).
 	//  - Strictly skipped when `stdin` is non-TTY (piped/CI/unattended) or `--dry-run` / `--no-telemetry` is passed.
@@ -808,7 +814,7 @@ func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.
 	urlStr := "http://127.0.0.1:" + boundPort
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
-	crawler := crawl.NewCrawler(rt, allowFn, crawl.DefaultUserAgent, log)
+	crawler := crawl.NewCrawler(rt, allowFn, cliUserAgent(deps.getenv), log)
 	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-serve", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
@@ -889,7 +895,7 @@ func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr i
 	urlStr := "http://127.0.0.1:" + boundPort
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
-	crawler := crawl.NewCrawler(rt, allowFn, crawl.DefaultUserAgent, log)
+	crawler := crawl.NewCrawler(rt, allowFn, cliUserAgent(deps.getenv), log)
 	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-desktop", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)

@@ -18,7 +18,6 @@ import meta0003 from '../migrations/meta/0003_round7_multiuser_hardening.sql';
 import meta0005 from '../migrations/meta/0005_round10_vault_and_oauth.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
 import { AdapterNetworkForbiddenError, runAdapterSyncInBulkhead } from '../src/adapter-sandbox.ts';
-import { MAX_ADAPTER_ISOLATE_OUTPUT_BYTES, runUntrustedAdapterInDynamicWorker } from './support/adapter-sandbox.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import { findRelevantAdapters, loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import { UNTRUSTED_REMOTE_PARAM_PREFIX } from './support/agent-runner.ts';
@@ -64,7 +63,6 @@ import {
   MAX_MCP_BLOCK_TEXT_CHARS,
   MAX_MCP_CONTENT_BLOCKS,
   MAX_MCP_RPC_ERROR_DATA_BYTES,
-  measureJsonSizeCapped,
   neutralizeUntrustedMcpBoundaryTags,
 } from './support/mcp-federation.ts';
 import {
@@ -1123,7 +1121,7 @@ await t.test('robots.txt and Content-Signal give the same answer as Go, and fail
   assert.equal(err503Robots.cacheTtlMs, 10_000);
 });
 
-await t.test('the adapter sandbox freezes input, blocks network and async, and limits output', async () => {
+await t.test('the adapter sandbox freezes input, and blocks network and async', async () => {
   const nestedInput = { url: 'https://example.com', meta: { tags: ['a', 'b'] } };
   const mutateAttempt = runAdapterSyncInBulkhead('mut', (inp) => {
     (inp.meta.tags as string[]).push('evil');
@@ -1146,23 +1144,6 @@ await t.test('the adapter sandbox freezes input, blocks network and async, and l
   assert.equal(asyncAttempt.ok, false);
   assert.match(asyncAttempt.error, /forbids async\/Promise/);
 
-  // Oversized Dynamic Worker isolate response (`> 4 MiB`) fails closed without OOM
-  const hugeStream = new ReadableStream<Uint8Array>({
-    pull(c) {
-      c.enqueue(new Uint8Array(1024 * 1024));
-    },
-  });
-  const isolateOut = await runUntrustedAdapterInDynamicWorker({
-    loader: {
-      load: () => ({
-        fetch: async () => new Response(hugeStream, { status: 200, headers: { 'content-type': 'application/json' } }),
-      }),
-    },
-    adapterModuleSource: 'export default () => ({});',
-    input: {},
-  });
-  assert.equal(isolateOut.ok, false);
-  assert.match(isolateOut.error, new RegExp(String(MAX_ADAPTER_ISOLATE_OUTPUT_BYTES)));
   void AdapterNetworkForbiddenError;
 });
 }
@@ -8705,12 +8686,11 @@ test('MCP replies are limited before cleaning and cleaned once', async () => {
     updatedAt: 1,
   });
 
-  // 4a. Giant 600 KiB `structuredContent` aborts in `measureJsonSizeCapped` BEFORE leaf sanitization!
+  // 4a. Giant 600 KiB `structuredContent` is replaced before its leaves are sanitized
   const hugeStructured: Record<string, string> = {};
   for (let i = 0; i < 40; i++) {
     hugeStructured[`field_${i}`] = `${'['.repeat(5_000)}${'A'.repeat(11_000)}`; // 40 * 16 KiB = 640 KiB
   }
-  assert.ok(measureJsonSizeCapped(hugeStructured, 65_536) > 65_536);
 
   const queryHuge = () => executeFederatedMcpQuery({
     userId: 'owner',

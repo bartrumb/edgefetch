@@ -28,7 +28,6 @@ import {
   type UserRole,
   RATE_LIMIT_MAX_FAILURES,
   MAX_AUTH_FAILURE_BUCKETS,
-  parseRequestedScopes,
 } from '../../src/oauth.ts';
 import { createMemoryCallerKeyMethods } from './caller-keys.ts';
 
@@ -1008,9 +1007,4 @@ export function createMemoryOAuthStore(): OAuthStore {
       failures.delete(bucket);
     },
   };
-}
-
-export function normalizeScopes(rawScope: string | null | undefined): string[] {
-  const parsed = parseRequestedScopes(rawScope);
-  return parsed.ok ? parsed.scopes : [];
 }

@@ -55,22 +55,18 @@ import {
   parseOverflowRobotsTxt,
 } from '../src/overflow.ts';
 import { compileSafeUserRegex, compileSafeUserRegexUnion } from '../src/safe-input.ts';
-import { compileLinearRegex } from './support/safe-input.ts';
 import * as scrapeAdvancedExports from '../src/scrape-advanced.ts';
 import * as scrapeAdvancedModule from '../src/scrape-advanced.ts';
 import {
   detectPromptInjection,
-  escapeResidualLtPreservingSafeCodeSpansLinear,
   extractStructuredProduct,
   neutralizeAllUnsafeMarkdownLinksLinear,
   sanitizeFullMarkdownDocumentForArtifact,
   trimTrailingAsciiWhitespaceLinear,
 } from '../src/scrape-advanced.ts';
 import {
-  isAsciiSpaceOrTabOnly,
   isDisallowedMarkdownLinkDestination,
   stripMarkdownTableDividerLinesLinear,
-  trimAsciiWhitespaceLinear,
 } from './support/scrape-advanced.ts';
 import * as scrapeModule from '../src/scrape.ts';
 import {
@@ -578,20 +574,15 @@ await t.test('selectors and the DOM stay linear on long and deep input', () => {
 });
 
 await t.test('regular expressions: cache, Unicode spaces, limited repetition and speed', async () => {
-  // 1. LRU cache hit returns cached compiled instance for `compileSafeUserRegex` & `compileLinearRegex`
+  // 1. LRU cache hit returns cached compiled instance for `compileSafeUserRegex`
   const r1 = compileSafeUserRegex('^/docs/[a-z0-9-]+$');
   const r2 = compileSafeUserRegex('^/docs/[a-z0-9-]+$');
   assert.ok(r1);
   assert.equal(r1, r2, 'compileSafeUserRegex must return LRU-cached RegExp wrapper');
 
-  const l1 = compileLinearRegex('^/v[0-9]+/items$', 'i');
-  const l2 = compileLinearRegex('^/v[0-9]+/items$', 'i');
-  assert.ok(l1);
-  assert.equal(l1, l2, 'compileLinearRegex must return LRU-cached RegExp wrapper');
-
-  // 2. Bounded-repetition state explosion rejected in `compileLinearRegex` (`r6A/re2c.mjs`)
-  assert.equal(compileLinearRegex('a{1000}'), null);
-  assert.equal(compileLinearRegex('((a{100}){100}){100}'), null);
+  // 2. Bounded-repetition state explosion is rejected
+  assert.equal(compileSafeUserRegex('a{1000}'), null);
+  assert.equal(compileSafeUserRegex('((a{100}){100}){100}'), null);
 
   // 3. `\s` and `\S` Unicode whitespace semantics (`r6A/re2a.mjs`, `r6A/re2b.mjs`, `r6A/refuzz6.mjs`)
   const jsSpaceChars = ['\t', '\n', '\x0b', '\f', '\r', ' ', '\u00a0', '\u1680', '\u2000', '\u200a', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff'];
@@ -614,7 +605,7 @@ await t.test('regular expressions: cache, Unicode spaces, limited repetition and
 
   // `.` without `/s` must NOT match `\r`, `\n`, `\u2028`, or `\u2029` (matching JS RegExp semantics)
   const dotNoS = compileSafeUserRegex('^.$');
-  const dotWithS = compileLinearRegex('^.$', 's');
+  const dotWithS = compileSafeUserRegex('^.$', 's');
   assert.ok(dotNoS && dotWithS);
   assert.equal(dotNoS.test('\r'), false);
   assert.equal(dotNoS.test('\u2028'), false);
@@ -2598,7 +2589,7 @@ test('a page slice is safe at every offset', async () => {
 
 test('cleaning stays linear, and three prompt injection cases are found', (t) => {
   // Warm up JIT once
-  trimAsciiWhitespaceLinear('   x   ');
+  trimTrailingAsciiWhitespaceLinear('x   ');
   sanitizeInlineHtmlInMarkdown('[a](https://example.com) <b/>');
   detectPromptInjection({ rawHtml: '<div hidden>warmup</div>', markdown: 'warmup' });
 
@@ -2617,14 +2608,11 @@ test('cleaning stays linear, and three prompt injection cases are found', (t) =>
   const covMult = process.env.NODE_V8_COVERAGE ? 15 : PERF_SCALE;
 
   // 1. H3: 64K and 2 MiB spaces + 'x' linear ASCII trim (< 5 ms / < 15 ms, scaled under V8 --coverage)
-  const spaces64k = `${' '.repeat(65_536)}x`;
-  const spaces2m = `${' '.repeat(2 * 1024 * 1024)}x`;
   const msTrim64k = bestMs(() => {
-    assert.equal(trimAsciiWhitespaceLinear(spaces64k), 'x');
     assert.equal(trimTrailingAsciiWhitespaceLinear(`x${' '.repeat(65_536)}`), 'x');
   });
   const msTrim2m = bestMs(() => {
-    assert.equal(trimAsciiWhitespaceLinear(spaces2m), 'x');
+    assert.equal(trimTrailingAsciiWhitespaceLinear(`x${' '.repeat(2 * 1024 * 1024)}`), 'x');
   });
   assert.ok(msTrim64k < 5 * covMult, `expected 64K spaces trim < ${5 * covMult}ms, got ${msTrim64k.toFixed(2)}ms`);
   assert.ok(msTrim2m < 15 * covMult, `expected 2MiB spaces trim < ${15 * covMult}ms, got ${msTrim2m.toFixed(2)}ms`);
@@ -5068,28 +5056,6 @@ test('nested fences are limited, and the document cache is separate per user', a
 });
 
 test('only spaces and tabs make a line blank', () => {
-  assert.equal(isAsciiSpaceOrTabOnly(''), true);
-  assert.equal(isAsciiSpaceOrTabOnly('    \t  \t '), true);
-  for (const nonBlankWs of [
-    '\u00A0', // NBSP
-    '\u1680', // Ogham space mark
-    '\u2000',
-    '\u2002',
-    '\u2003',
-    '\u2007',
-    '\u2009',
-    '\u200A',
-    '\u202F',
-    '\u205F',
-    '\u3000', // Ideographic space
-    '\uFEFF', // BOM
-    '\v',
-    '\f',
-  ]) {
-    assert.equal(isAsciiSpaceOrTabOnly(nonBlankWs), false, `U+${nonBlankWs.codePointAt(0)!.toString(16)} must NOT be treated as blank`);
-    assert.equal(isAsciiSpaceOrTabOnly(`  ${nonBlankWs}\t`), false);
-  }
-
   // List-indented code fence followed by `\u00A0` (or `\u3000`) at col 0: CommonMark closes the list & fence on that line,
   // so `<img src=x onerror=alert(1)>` on the next line is OUTSIDE the fence and MUST be escaped!
   for (const unicodeSpace of ['\u00A0', '\u2003', '\u3000', '\uFEFF']) {

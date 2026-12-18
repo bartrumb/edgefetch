@@ -7,11 +7,7 @@ import {
   normalizeProviderId,
   attachApiKeyHelpers,
   type PublicUserApiKeySummary,
-  type ResolveOfficialApiKeyResult,
-  resolveOfficialApiKey,
-  buildKeyRequiredResponse,
 } from '../../src/api-keys.ts';
-import { type McpVaultStore } from '../../src/mcp-vault';
 
 export function resolveOfficialApiExtraHeaders(params: {
   provider: string;
@@ -66,66 +62,4 @@ export function createInMemoryApiKeyVaultStore(): ApiKeyVaultStore {
       return rows.delete(keyFor(userId, provider));
     },
   });
-}
-
-export async function resolveOfficialApiOrFallback<T>(params: {
-  provider: string;
-  adapterId?: string;
-  userId?: string;
-  vaultStore?: ApiKeyVaultStore;
-  mcpVaultStore?: McpVaultStore;
-  vaultMasterKey?: string;
-  callerApiKeys?: unknown;
-  callerHeaders?: unknown;
-  env?: Record<string, unknown>;
-  isPrivate?: boolean;
-  htmlFallback?: () => Promise<T | null> | T | null;
-}): Promise<
-  | { kind: 'keyed'; key: Extract<ResolveOfficialApiKeyResult, { ok: true }> }
-  | { kind: 'fallback'; data: T; guidanceWarning: string }
-  | { kind: 'error'; response: { status: number; via: 'hub'; body: Record<string, unknown> } }
-> {
-  const keyRes = await resolveOfficialApiKey(params);
-  if (keyRes.ok) {
-    return { kind: 'keyed', key: keyRes };
-  }
-  if (keyRes.outcome === 'vault_error') {
-    return {
-      kind: 'error',
-      response: {
-        status: keyRes.status,
-        via: 'hub',
-        body: {
-          ok: false,
-          success: false,
-          error: keyRes.error,
-          adapter: keyRes.adapter,
-          provider: keyRes.provider,
-          message: keyRes.message,
-          ...(params.isPrivate ? { visibility: 'private' as const } : {}),
-        },
-      },
-    };
-  }
-  if (params.htmlFallback) {
-    const fb = await params.htmlFallback();
-    if (fb !== null && fb !== undefined) {
-      return {
-        kind: 'fallback',
-        data: fb,
-        guidanceWarning: keyRes.message,
-      };
-    }
-  }
-  return {
-    kind: 'error',
-    response: buildKeyRequiredResponse({
-      adapter: keyRes.adapter,
-      provider: keyRes.provider,
-      envKeyName: keyRes.envKeyName,
-      vaultProvider: keyRes.vaultProvider,
-      message: keyRes.message,
-      isPrivate: params.isPrivate,
-    }),
-  };
 }

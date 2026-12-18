@@ -4116,25 +4116,8 @@ test('missing boards return quickly, closed postings are not rendered, and roles
   assert.equal(cleanedRobotsWiki.includes('| Filename | `robots.txt` |'), true, 'Infobox table must stay intact');
 
   // 7. Full `wikipedia.ts` branch & edge-case coverage + animated counter dedup + Workday 403 JSON-LD hydration + pre-wave company ATS filtering + dev-telemetry wrapper filtering
-  const wikiMod = { ...(await import('../src/wikipedia')), ...(await import('./support/wikipedia.ts')) };
+  const wikiMod = await import('../src/wikipedia');
   wikiMod.resetWikipediaStateForTests();
-  assert.equal(wikiMod.isWikimediaHost('en.wiktionary.org'), true);
-  assert.equal(wikiMod.isWikimediaHost('www.wikidata.org'), true);
-  assert.equal(wikiMod.isWikimediaHost('www.mediawiki.org'), true);
-  assert.equal(wikiMod.isWikimediaHost('commons.wikimedia.org'), true);
-  assert.equal(wikiMod.isWikimediaHost(''), false);
-  assert.equal(wikiMod.isWikimediaHost('evilwikipedia.org'), false);
-  assert.equal(wikiMod.extractWikipediaLangFromHost('de.m.wikipedia.org'), 'de');
-  assert.equal(wikiMod.extractWikipediaLangFromHost('www.wikipedia.org'), null);
-  assert.equal(wikiMod.extractWikipediaLangFromHost('example.com'), null);
-  assert.equal(wikiMod.normalizeWikipediaLang(123, 'fr'), 'fr');
-  assert.equal(wikiMod.normalizeWikipediaLang('  ZH  ', 'en'), 'zh');
-  assert.equal(wikiMod.normalizeWikipediaLang('bad_lang!!', 'en'), 'en');
-  assert.equal(wikiMod.isDisallowedWikipediaTitle(''), true);
-  assert.equal(wikiMod.isDisallowedWikipediaTitle('Special:Search'), true);
-  assert.equal(wikiMod.isDisallowedWikipediaTitle('Spezial:Suche'), true);
-  assert.equal(wikiMod.isDisallowedWikipediaTitle('Custom_talk:Topic'), true);
-  assert.equal(wikiMod.isDisallowedWikipediaTitle('Star_Wars:_Episode_IV'), false);
   assert.equal(wikiMod.parseWikipediaArticleUrl('not-a-url'), null);
   assert.equal(wikiMod.parseWikipediaArticleUrl('ftp://en.wikipedia.org/wiki/HTTP'), null);
   assert.equal(wikiMod.parseWikipediaArticleUrl('https://en.wikipedia.org/w/api.php'), null);
@@ -4160,18 +4143,6 @@ test('missing boards return quickly, closed postings are not rendered, and roles
       markdown: '# HTTP/2\n\nLead paragraph.',
     }),
     'https://en.wikipedia.org/wiki/HTTP/2',
-  );
-  assert.equal(wikiMod.buildWikipediaDirectTitleGuessUrl(''), null);
-  assert.equal(wikiMod.buildWikipediaDirectTitleGuessUrl('site:en.wikipedia.org robots'), null);
-  assert.equal(wikiMod.buildWikipediaDirectTitleGuessUrl('one two three four five six seven'), null);
-  assert.equal(wikiMod.buildWikipediaDirectTitleGuessUrl('Special:Search'), null);
-  assert.equal(
-    wikiMod.buildWikipediaDirectTitleGuessUrl('history of the internet', 'en'),
-    'https://en.wikipedia.org/wiki/History_of_the_Internet',
-  );
-  assert.equal(
-    wikiMod.buildWikipediaDirectTitleGuessUrl('HTTP/2 protocol', 'de'),
-    'https://de.wikipedia.org/wiki/HTTP/2_Protocol',
   );
   wikiMod.setCachedWikipediaSitemapUrls('en.wikipedia.org', ['https://en.wikipedia.org/wiki/Robots.txt'], 1_000);
   assert.deepEqual(wikiMod.getCachedWikipediaSitemapUrls('en.wikipedia.org', 2_000), ['https://en.wikipedia.org/wiki/Robots.txt']);
@@ -4668,7 +4639,6 @@ test('job search results, and fixes of a security audit', async () => {
 
   // --- Security Audit F1, F3, I2: Wikipedia linear ReDoS defense + dot-segment / namespace canonicalizer hardening ---
   const { cleanMediaWikiMarkdownLinear, parseWikipediaArticleUrl } = await import('../src/wikipedia');
-  const { buildWikipediaDirectTitleGuessUrl, isWikimediaHost } = await import('./support/wikipedia.ts');
 
   const [cleanedSpacesBracket, cleanedSpacesClosedUnmatched, cleanedUnclosedEdit, cleanedRepeatedOpenLinks] =
     assertFastSync('cleanMediaWikiMarkdownLinear adversarial corpus', 50, () => [
@@ -4687,10 +4657,6 @@ test('job search results, and fixes of a security audit', async () => {
   assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/:Special:Search'), null);
   assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/Special%20:%20Search'), null);
   assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/Special_:_Search'), null);
-  assert.equal(buildWikipediaDirectTitleGuessUrl('../w/api.php', 'en'), null);
-  assert.equal(buildWikipediaDirectTitleGuessUrl(':Special:Search', 'en'), null);
-  assert.equal(isWikimediaHost('.wikimedia.org'), false);
-  assert.equal(isWikimediaHost('commons.wikimedia.org'), true);
 
   // --- Security Audit F2 & I1: JobPosting JSON-LD `text` + `jobPosting` sanitization + `checkPromptInjection: true` + comma-less counter ticker ---
   const { collapseAnimatedCounterTickersLinear } = await import('./support/scrape.ts');

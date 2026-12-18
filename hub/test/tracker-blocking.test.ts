@@ -1326,7 +1326,6 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         resetWasmReactor,
       } = await import('../src/wasm-bridge');
       const { compileSafeUserRegex, compileSafeUserRegexUnion } = await import('../src/safe-input');
-  const { compileLinearRegex } = await import('./support/safe-input.ts');
       const { tryParseJsonPayloadForScrape } = await import('../src/scrape');
 
       // Test 1: Oversized (>8 MiB) WASM calls evict `cachedReactor` immediately after decoding output so grown
@@ -1412,18 +1411,15 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.equal(rawPairOut.detected, false);
       assert.ok(getWasmReactorStats().memoryBytes <= 64 * 1024 * 1024);
 
-      // Test 3: RE2 matchers (`compileWasmRe2`, `compileLinearRegex`, `compileSafeUserRegex`, `compileSafeUserRegexUnion`)
+      // Test 3: RE2 matchers (`compileWasmRe2`, `compileSafeUserRegex`, `compileSafeUserRegexUnion`)
       // bind the reactor instance reference and never mis-evaluate against recycled handles (`1..k`) after reactor reset/eviction.
       resetWasmReactor();
       const directRe2 = compileWasmRe2('^https://allow\\.example\\.com/(?P<id>[0-9]+)$')!;
-      const linearRe = compileLinearRegex('^https://allow-linear\\.example\\.com/v1/[0-9]+$')!;
       const userRe = compileSafeUserRegex('^/allowed-user/[a-z0-9-]+$')!;
       const unionMatcher = compileSafeUserRegexUnion(['^/union-alpha/[0-9]+$', '^/union-beta/[0-9]+$'])!;
 
       assert.equal(directRe2.test('https://allow.example.com/42'), true);
       assert.equal(directRe2.exec('https://allow.example.com/42')?.groups?.id, '42');
-      assert.equal(linearRe.test('https://allow-linear.example.com/v1/7'), true);
-      assert.equal(linearRe.test('https://poison.example.org/hijack'), false);
       assert.equal(userRe.test('/allowed-user/ok-1'), true);
       assert.equal(userRe.test('/poison-user/hijack'), false);
       assert.equal(unionMatcher('/union-alpha/10'), true);
@@ -1441,9 +1437,6 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.equal(directRe2.test('https://poison.example.org/hijack'), false);
       assert.equal(directRe2.test('https://allow.example.com/42'), true);
       assert.equal(directRe2.exec('https://allow.example.com/99')?.groups?.id, '99');
-      assert.equal(linearRe.test('https://poison.example.org/hijack'), false);
-      assert.equal(linearRe.test('https://allow-linear.example.com/v1/7'), true);
-      assert.equal(linearRe.test('https://allow-linear.example.com/v1/88'), true);
       assert.equal(userRe.test('/poison-user/hijack'), false);
       assert.equal(userRe.test('/allowed-user/ok-1'), true);
       assert.equal(userRe.test('/allowed-user/ok-2'), true);

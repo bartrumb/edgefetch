@@ -20,9 +20,7 @@ import {
   NodeSqliteD1Database,
 } from './stubs/cf-storage-mocks.ts';
 import { AdapterNetworkForbiddenError, runAdapterSyncInBulkhead } from '../src/adapter-sandbox.ts';
-import { runUntrustedAdapterInDynamicWorker } from './support/adapter-sandbox.ts';
 import { authorizeAgent, callerToken, isCallerAuthorized, isValidSecretMatch } from '../src/auth.ts';
-import { isAuthorized } from './support/auth.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import {
   AgentHubEngine,
@@ -43,7 +41,7 @@ import {
   type AgentAttachment,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
-import { createMemoryCooldownStore, parseRetryAfterCooldownMs } from './support/agent-hub.ts';
+import { createMemoryCooldownStore } from './support/agent-hub.ts';
 import { startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import {
   computeEd25519JwkThumbprint,
@@ -135,7 +133,7 @@ import {
   validateCallRobotsPolicy,
   validatePublicHttpsTargetUrl,
 } from '../src/overflow.ts';
-import { matchRobotsPattern, validateCallTargetUrls } from './support/overflow.ts';
+import { matchRobotsPattern } from './support/overflow.ts';
 import {
   asciiLower,
   compileSafeUserRegex,
@@ -152,12 +150,6 @@ import {
   stripHtmlTagsQuoteAwareLinear,
   type ScannerDeadState,
 } from '../src/safe-input.ts';
-import {
-  compileLinearRegex,
-  escapeRegexLiteral,
-  escapeResidualHtmlTagsOutsideCode,
-  replaceHtmlOpenTagsLinear,
-} from './support/safe-input.ts';
 import {
   executeInteractCall,
   executeScrapeCall,
@@ -3229,8 +3221,8 @@ test('no secret, query string or session id is in any span', async () => {
   }
 });
 
-test('the adapter sandbox locks its globals, and untrusted adapters run in a worker', async () => {
-  // adapter-sandbox.ts non-configurable global catch branches + runUntrustedAdapterInDynamicWorker
+test('the adapter sandbox works when the globals are locked', async () => {
+  // adapter-sandbox.ts non-configurable global catch branches
   const sandboxOut = runAdapterSyncInBulkhead(
     'test-err',
     () => {
@@ -3274,30 +3266,6 @@ test('the adapter sandbox locks its globals, and untrusted adapters run in a wor
 });
 
 test('auth, firewalls, signed bots, external renderer and robots: branches', async () => {
-  // 1. runUntrustedAdapterInDynamicWorker
-  const dynOk = await runUntrustedAdapterInDynamicWorker({
-    loader: {
-      load: () => ({
-        fetch: async () => Response.json({ ok: true, output: { hello: 'world' } }),
-      }),
-    },
-    adapterModuleSource: 'export default (x) => x;',
-    input: { a: 1 },
-  });
-  assert.equal(dynOk.ok, true);
-  const dynFail500 = await runUntrustedAdapterInDynamicWorker({
-    loader: { load: () => ({ fetch: async () => new Response('err', { status: 500 }) }) },
-    adapterModuleSource: 'x',
-    input: {},
-  });
-  assert.equal(dynFail500.ok, false);
-  const dynErr = await runUntrustedAdapterInDynamicWorker({
-    loader: { load: () => { throw new Error('loader_fail'); } },
-    adapterModuleSource: 'x',
-    input: {},
-  });
-  assert.equal(dynErr.ok, false);
-
   // 2. auth.ts subprotocol & fallback branches
   const validTok = 'a'.repeat(32);
   const b64Tok = Buffer.from(validTok).toString('base64url');
@@ -3527,11 +3495,10 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
   const okChunks = await readBodyTextCapped(twoChunks, 1000);
   assert.equal(okChunks.ok && okChunks.text, 'hello world');
   assert.equal(safeDecodeURIComponent('%zz'), null);
-  assert.match(escapeResidualHtmlTagsOutsideCode('~~~\n<raw>\n~~~\n\n`unclosed <tag>\n\nnext <bad>'), /&lt;bad>/);
-  const re2 = compileLinearRegex('foo(\\d+)', 'i')!;
+  const re2 = compileSafeUserRegex('foo(\\d+)', 'i')!;
   assert.equal(re2.exec('FOO42')?.[1], '42');
   assert.equal(re2.toString(), '/foo(\\d+)/i');
-  assert.equal(compileLinearRegex('abc', 'y'), null);
+  assert.equal(compileSafeUserRegex('abc', 'y'), null);
   assert.equal(normalizeClientRateLimitIp('::ffff:c000:0201'), '192.0.2.1');
   assert.equal(normalizeClientRateLimitIp('2001:db8:1:2::5%eth0'), '2001:0db8:0001:0002::/64');
 
@@ -3571,38 +3538,6 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   const overBudget = runAdapterSyncInBulkhead('budget-test', () => 42, {}, -1);
   assert.equal(overBudget.ok && overBudget.overBudget, true);
 
-  const dynNullBody = await runUntrustedAdapterInDynamicWorker({
-    loader: { load: () => ({ fetch: async () => new Response('null', { status: 200 }) }) },
-    adapterModuleSource: 'x',
-    input: {},
-  });
-  assert.deepEqual(dynNullBody, { ok: false, error: 'isolate error' });
-
-  const dynCustomErr = await runUntrustedAdapterInDynamicWorker({
-    loader: { load: () => ({ fetch: async () => Response.json({ ok: false, error: 'bad_transform' }) }) },
-    adapterModuleSource: 'x',
-    input: {},
-  });
-  assert.deepEqual(dynCustomErr, { ok: false, error: 'bad_transform' });
-
-  const dynNonErrThrow = await runUntrustedAdapterInDynamicWorker({
-    loader: {
-      load: () => {
-        throw 'raw_string_failure';
-      },
-    },
-    adapterModuleSource: 'x',
-    input: {},
-  });
-  assert.deepEqual(dynNonErrThrow, { ok: false, error: 'raw_string_failure' });
-
-  const dynBadJson = await runUntrustedAdapterInDynamicWorker({
-    loader: { load: () => ({ fetch: async () => new Response('{bad', { status: 200 }) }) },
-    adapterModuleSource: 'x',
-    input: {},
-  });
-  assert.equal(dynBadJson.ok, false);
-
   // --- 2. auth.ts ---
   const tokA = 'a'.repeat(32);
   const tokB = 'b'.repeat(32);
@@ -3610,7 +3545,7 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   assert.equal(callerToken(new Request('https://hub.example.com/x', { headers: { authorization: `Bearer ${tokA}` } })), tokA);
   assert.equal(isValidSecretMatch(null, tokA), false);
   assert.equal(isValidSecretMatch(tokB, undefined, 'short', tokA, tokB), true);
-  assert.equal(isAuthorized(new Request('https://hub.example.com/x', { headers: { 'x-api-key': tokB } }), tokA, tokB), true);
+  assert.equal(isCallerAuthorized(new Request('https://hub.example.com/x', { headers: { 'x-api-key': tokB } }), tokA, tokB), true);
 
   const badUtf8B64 = Buffer.from([0xff, 0xfe]).toString('base64url');
   assert.equal(
@@ -4832,23 +4767,6 @@ test('framework detection and Cloudflare fetches: edge cases', async () => {
   assert.equal(validatePublicHttpsTargetUrl('https://u:p@example.com').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://example.com:8443').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://127.0.0.1/').ok, false);
-  assert.equal(validateCallTargetUrls('{bad').ok, true);
-  assert.equal(
-    validateCallTargetUrls(
-      JSON.stringify({
-        requests: [
-          null,
-          { sessionId: 'sess-1', actions: [{ type: 'navigate', url: 'https://example.com/ok' }] },
-          { interact: { sessionId: 'sess-2', actions: [{ type: 'navigate', url: 'http://127.0.0.1/' }] } },
-        ],
-      }),
-    ).ok,
-    false,
-  );
-  assert.equal(
-    validateCallTargetUrls(JSON.stringify({ requests: [{ url: 'ftp://example.com/' }] })).ok,
-    false,
-  );
 
   assert.equal(encodeBodyForWire(new Uint8Array([0xff, 0xfe])).bodyEncoding, 'base64');
 
@@ -5176,12 +5094,10 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   cd.clearAll();
   assert.equal(cd.listPins(200).length, 0);
 
-  // 2. Helpers: parseExactRetryAfterMs, parseRetryAfterCooldownMs, sanitizePublicIp, extractPrimaryHost, extractDistinctHostsFromBody
+  // 2. Helpers: parseExactRetryAfterMs, sanitizePublicIp, extractPrimaryHost, extractDistinctHostsFromBody
   assert.equal(parseExactRetryAfterMs(null, 0), null);
   assert.equal(parseExactRetryAfterMs(new Date(20_000).toUTCString(), 5_000), 15_000);
   assert.equal(parseExactRetryAfterMs('not-a-date', 0), null);
-  assert.equal(parseRetryAfterCooldownMs('120', 0), 120_000);
-  assert.equal(parseRetryAfterCooldownMs('bad', 0), 300_000);
   assert.equal(sanitizePublicIp('1.2.3.4, 5.6.7.8'), '1.2.3.4');
   assert.equal(sanitizePublicIp('bad host!'), undefined);
   assert.equal(extractPrimaryHost('bad-url'), null);
@@ -5572,13 +5488,10 @@ test('scanners, code escapes, user patterns and IPv6: edge cases', async () => {
   }, 10_000, true);
   assert.equal(seenUnclosed.length, 0);
 
-  // Split-tag guard on empty removal + replaceHtmlOpenTagsLinear + replacePairedHtmlElementsLinear + replaceHtmlTagBlocksLinear
+  // Split-tag guard on empty removal + replacePairedHtmlElementsLinear + replaceHtmlTagBlocksLinear
   assert.equal(replaceHtmlTagsQuoteAwareLinear('plain text', () => ''), 'plain text');
   assert.equal(replaceHtmlTagsQuoteAwareLinear('<123>nope', () => ''), '<123>nope');
   assert.match(replaceHtmlTagsQuoteAwareLinear('<<br>img src=x>', (t) => (t.tagNameLower === 'br' ? '' : t.rawTag)), /^&lt;img/);
-  assert.equal(replaceHtmlOpenTagsLinear('plain', ['br'], () => ''), 'plain');
-  assert.equal(replaceHtmlOpenTagsLinear('<div class="a"><br/>ok</div>', new Set(['br']), () => ' '), '<div class="a"> ok</div>');
-  assert.equal(replaceHtmlOpenTagsLinear('<<br>img>', ['br'], () => ''), '&lt;img>');
 
   assert.equal(replacePairedHtmlElementsLinear('plain', ['div'], () => ''), 'plain');
   assert.equal(replacePairedHtmlElementsLinear('<p>hi</p>', ['div'], () => ''), '<p>hi</p>');
@@ -5592,20 +5505,28 @@ test('scanners, code escapes, user patterns and IPv6: edge cases', async () => {
   assert.equal(replaceHtmlTagBlocksLinear('<div>hi</div ', 'div', () => ''), '');
   assert.equal(stripHtmlTagsLinear('<sc<style></style>ript>x</script>', ['script', 'style']), '');
 
-  // --- 3. escapeResidualHtmlTagsOutsideCode ---
-  assert.equal(escapeResidualHtmlTagsOutsideCode('no angle brackets'), 'no angle brackets');
-  assert.match(escapeResidualHtmlTagsOutsideCode('```js `bad\n<tag>'), /&lt;tag>/);
-  assert.equal(escapeResidualHtmlTagsOutsideCode('```js\n<inside>\n```'), '```js\n<inside>\n```');
-  assert.equal(escapeResidualHtmlTagsOutsideCode('```js\n<inside>\n'), '```js\n&lt;inside>\n');
-  assert.equal(escapeResidualHtmlTagsOutsideCode('~~~\n<inside>\n~~~   \r\n'), '~~~\n<inside>\n~~~   \r\n');
-  assert.match(escapeResidualHtmlTagsOutsideCode('\\`<escaped> ' + '`'.repeat(35) + '<x>' + '`'.repeat(35) + ' `a ``b` <?xml><!doc></div>'), /&lt;escaped>/);
-  assert.match(escapeResidualHtmlTagsOutsideCode('`span`\n\n<outside>', 8), /&lt;outside>/);
+  // --- 3. Tags outside code are escaped ---
+  for (const md of [
+    '```js `bad\n<img src=x onerror=1>',
+    '~~~\n<b>\n~~~\n\n`unclosed <b>\n\nnext <img src=x onerror=1>',
+    '\\`<img src=x onerror=1>`',
+    '``unclosed\n  \n<img src=x onerror=1>``',
+    '`a\nb\n\n<img src=x onerror=1>`',
+    '`span`\n\n<img src=x onerror=1>',
+    '```js\n<b>code</b>\n```\n<img src=x onerror=1>',
+  ]) {
+    assert.doesNotMatch(sanitizeInlineHtmlInMarkdown(md), /<img/i, JSON.stringify(md));
+  }
+  assert.ok(sanitizeInlineHtmlInMarkdown('```js\n<inside>\n```').includes('<inside>'), 'code inside a closed fence is kept');
 
-  // --- 4. escapeRegexLiteral, compileLinearRegex, compileSafeUserRegex ---
-  assert.equal(escapeRegexLiteral('a.b[c]+?'), 'a\\.b\\[c\\]\\+\\?');
-  assert.equal(compileLinearRegex('(?i)'), null);
-  assert.equal(compileLinearRegex('['), null);
-  const ciRe = compileLinearRegex('(?i)hello', 'g')!;
+  // --- 4. compileSafeUserRegex ---
+  assert.equal(compileSafeUserRegex('(?i)'), null);
+  assert.equal(compileSafeUserRegex('['), null);
+  assert.equal(compileSafeUserRegex('abc', 'yy'), null);
+  assert.equal(compileSafeUserRegex('(a)\\1'), null);
+  assert.equal(compileSafeUserRegex(123 as unknown as string), null);
+  assert.equal(compileSafeUserRegex('a', 123 as unknown as string), null);
+  const ciRe = compileSafeUserRegex('(?i)hello', 'g')!;
   assert.equal(ciRe.test('HELLO'), true);
 
   assert.equal(compileSafeUserRegex(''), null);
@@ -5688,8 +5609,6 @@ test('all security modules: rare branches', async () => {
   assert.equal(replacePairedHtmlElementsLinear('<div>hi</div ', ['div'], () => ''), '<div>hi</div ');
   assert.equal(replaceHtmlTagBlocksLinear('ok<script href="x', 'script', () => ''), 'ok');
   assert.equal(replaceHtmlTagBlocksLinear('<script/>', 'script', () => 'X'), 'X');
-  assert.equal(escapeResidualHtmlTagsOutsideCode('`a\nb\n\n<c>`'), '`a\nb\n\n&lt;c>`');
-  assert.equal(escapeResidualHtmlTagsOutsideCode('```js<x>'), '```js&lt;x>');
   assert.ok(compileSafeUserRegex('[a-\u0100]') !== null);
   assert.equal(compileSafeUserRegex('(?i)abc', 'g')?.test('ABC'), true);
   assert.equal(compileSafeUserRegex('(?:a{1,})')?.test('aaa'), true);
@@ -5753,7 +5672,6 @@ test('all security modules: rare branches', async () => {
   // --- 5. overflow.ts remaining lines (440-444, 547, 586, 634-649, 665, 868-881, 958-961, 1049-1050) ---
   assert.equal(isSafePublicHostname('bad:host.com'), false);
   assert.equal(isSafePublicHostname('metadata.goog'), false);
-  assert.equal(validateCallTargetUrls(JSON.stringify({ requests: [{ url: 'https://example.com/ok' }] })).ok, true);
 
   // Shared cache >512 eviction + expired entry
   const origGF = globalThis.fetch;
@@ -6781,20 +6699,6 @@ test('Cloudflare fetches: URLs, robots.txt, signals and refused addresses', asyn
   assert.equal(isSafePublicHostname('bad-.com'), false);
   assert.equal(isSafePublicHostname('a..b.com'), false);
 
-  assert.equal(validateCallTargetUrls(JSON.stringify({})).ok, true);
-  assert.equal(
-    validateCallTargetUrls(
-      JSON.stringify({
-        requests: [
-          { sessionId: 's1', url: '' },
-          { url: undefined },
-          { interact: { sessionId: 's2', actions: [{ type: 'click' }, { type: 'navigate', url: 'http://bad.example' }] } },
-        ],
-      }),
-    ).ok,
-    false,
-  );
-
   // fetchOverflowRobots: 301 w/o Location, invalid Location, 429, 404, 5x redirect, non-Error throw
   assert.equal(
     (
@@ -7311,10 +7215,6 @@ test('safe input: body limit, scanners, split tags, code, patterns and IPv6', as
   assert.equal(stripHtmlTagsLinear('<scr<style></style>ipt>alert(1)</script>', ['script', 'style']), '');
   assert.equal(stripHtmlTagsLinear('<<div></div>/script>', ['div']), '&lt;/script>');
   assert.equal(
-    replaceHtmlOpenTagsLinear('<img src="a"><span>b</span>', new Set(['img']), () => ''),
-    '<span>b</span>',
-  );
-  assert.equal(
     replacePairedHtmlElementsLinear('<a href="x"/><a href="y">hi</a><a href="z">unclosed</a', ['a'], () => ''),
     '<a href="z">unclosed</a',
   );
@@ -7322,37 +7222,6 @@ test('safe input: body limit, scanners, split tags, code, patterns and IPv6', as
     replaceHtmlTagBlocksLinear('<scriptx></scriptx><script /><div>a</div', 'div', () => 'X'),
     '<scriptx></scriptx><script />a</div',
   );
-
-  // escapeResidualHtmlTagsOutsideCode: tilde fence, backtick info string, unclosed fence, CR/tab closing fence, para break, escaped backtick, >32 ticks, >maxChars tail
-  const escMd = [
-    '~~~md',
-    '<keep>',
-    '~~~\t \r',
-    '```js`badinfo',
-    '<esc1>',
-    '',
-    '\\`<esc2>`',
-    '``unclosed\n  \n<esc3>``',
-    '`'.repeat(35) + '<esc4>' + '`'.repeat(35),
-    '~~~unclosed',
-  ].join('\n');
-  const escOut = escapeResidualHtmlTagsOutsideCode(escMd, 250);
-  assert.match(escOut, /&lt;esc1>/);
-  assert.match(escOut, /&lt;esc2>/);
-  assert.match(escOut, /&lt;esc3>/);
-  assert.match(escOut, /&lt;esc4>/);
-  assert.match(escapeResidualHtmlTagsOutsideCode('ok <tail>', 3), /^ok &lt;tail>$/);
-
-  // compileLinearRegex edge cases
-  assert.equal(compileLinearRegex('(?i)'), null);
-  assert.equal(compileLinearRegex('abc', 'yy'), null);
-  assert.equal(compileLinearRegex('abc', 'y'), null);
-  assert.equal(compileLinearRegex('[', ''), null);
-  const linRe = compileLinearRegex('(?i)hello\\0', '');
-  assert.ok(linRe);
-  assert.equal(linRe.test('HELLO\0'), true);
-  assert.equal(linRe.exec('HELLO\0')?.[0], 'HELLO\0');
-  assert.equal(linRe.toString(), '/(?i)hello\\0/i');
 
   // compileSafeUserRegex: lookaround w/ unbounded (lines 1648-1655!), branchProduct > 64, escapes, char classes, groups, quantifiers
   assert.equal(compileSafeUserRegex('(?=a+)b'), null); // executes 1648-1655 (RE2JS rejects lookahead afterwards)
@@ -7660,10 +7529,6 @@ test('framework detection, scrape options, firewalls and safe input: rare branch
   assert.equal(isSafePublicHostname('foo]'), false);
   assert.equal(validatePublicHttpsTargetUrl('https://user:pass@example.com/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://example.com:8443/').ok, false);
-  assert.equal(
-    validateCallTargetUrls(JSON.stringify({ requests: [{ interact: 'not-obj' }, { interact: { actions: 'not-arr' } }] })).ok,
-    true,
-  );
 
   // Shared robots cache eviction > 512 + Retry-After + 404 + 403 + redirect finalUrl + missing content-type + bad headers
   const origGF3 = globalThis.fetch;
@@ -7769,17 +7634,11 @@ test('framework detection, scrape options, firewalls and safe input: rare branch
   assert.equal(stripHtmlCommentsLinear('<!-- unclosed <!-- again'), '<!-- unclosed <!-- again');
   scanHtmlTagsLinear('<!123><div<a', () => false, 100, true);
   assert.equal(replaceHtmlTagsQuoteAwareLinear('1 < 2', () => 'X'), '1 < 2');
-  assert.equal(replaceHtmlOpenTagsLinear('1 < 2', ['img'], () => 'X'), '1 < 2');
   assert.equal(replacePairedHtmlElementsLinear('<span>x</span>', ['div'], () => 'X'), '<span>x</span>');
   assert.equal(replacePairedHtmlElementsLinear('<a>12345</a>', ['a'], () => 'X', { maxInnerChars: 2 }), '<a>12345</a>');
   assert.equal(replaceHtmlTagBlocksLinear('<script />', 'script', () => 'X'), 'X');
   assert.equal(stripHtmlTagsLinear('<div>hi</div>', ['div'], ' '), ' ');
-  assert.equal(escapeResidualHtmlTagsOutsideCode('1 < 2'), '1 < 2');
-  assert.equal(escapeResidualHtmlTagsOutsideCode('   ```\n<a>\n   ```\n`x` ``a\n\n`b` `` ```info'), '   ```\n&lt;a>\n   ```\n`x` ``a\n\n`b` `` ```info');
 
-  assert.equal(compileLinearRegex(123 as unknown as string), null);
-  assert.equal(compileLinearRegex('a', 123 as unknown as string), null);
-  assert.ok(compileLinearRegex('(?i)^a.b$', 'ims'));
   assert.ok(compileSafeUserRegex('(?i)abc', 'i'));
   assert.ok(compileSafeUserRegex('^a.*bc$', 'm'));
   assert.ok(compileSafeUserRegex('a.*bc$'));

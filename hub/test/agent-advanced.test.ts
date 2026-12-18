@@ -43,7 +43,6 @@ import {
   analyzeUrlRedirect,
   buildBlockedInfo,
   chunkJsonRecords,
-  classifyAtsBoardStatus,
   detectWorkdayRedirectStub,
   discoverAtsBoardsFromHtml,
   executeJobsCall,
@@ -113,7 +112,6 @@ import {
   rankChunksInMemory,
   stripYamlFrontmatter,
 } from '../src/search-index';
-import { bm25RankToScore } from './support/search-index.ts';
 import { classifyWafAndChallenge } from '../src/waf';
 import {
   executeSearchCall,
@@ -1101,7 +1099,6 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
   assert.equal(stripYamlFrontmatter('---\ntitle: Hello\n---\nBody').title, 'Hello');
   const chunks = chunkMarkdownForSearch('# Title\n\n' + 'paragraph words '.repeat(140), 250, 30);
   assert.ok(chunks.length >= 2);
-  assert.ok(bm25RankToScore(-2.5) > 0);
   const ranked = rankChunksInMemory(chunks, 'paragraph', 3);
   assert.ok(ranked.length >= 1);
   const extCall = await executeExtractCall({
@@ -1846,7 +1843,6 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
   assert.ok(chunks.some((c) => c.text.includes('| ColA | ColB |')));
   assert.ok(chunks.some((c) => c.text.includes('```ts')));
   assert.equal(chunkMarkdownForSearch('   ').length, 0);
-  assert.ok(bm25RankToScore(0) > 0);
   assert.ok(rankChunksInMemory(chunks, 'row_15', 3).length >= 1);
 
   // 2. D1FtsSearchIndex: multi-batch (>40 chunks), capacity warning callback, capacity_reached initial & mid-loop

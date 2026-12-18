@@ -32,7 +32,7 @@ import { resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import hubWorker from './helpers/worker-with-node';
 import { postExtractHtml } from './post-fetch-wasm';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
-import { createInMemoryApiKeyVaultStore, resolveOfficialApiOrFallback } from './support/api-keys';
+import { createInMemoryApiKeyVaultStore } from './support/api-keys';
 import { createMemoryMcpVaultStore } from './support/mcp-vault';
 
 const TEST_MASTER_KEY = 'wave2a-test-vault-master-key-0123456789abcdef';
@@ -215,30 +215,7 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
     assert.equal(rEnv.requiresPrivateVisibility, false);
   }
 
-  // 3. Unconfigured fallback vs structured key_required guidance
-  const fbRes = await resolveOfficialApiOrFallback({
-    provider: 'fec',
-    adapterId: 'fec',
-    userId: 'carol',
-    env: {},
-    htmlFallback: () => ({ markdown: '# FEC Public HTML' }),
-  });
-  assert.equal(fbRes.kind, 'fallback');
-
-  const keyReqRes = await resolveOfficialApiOrFallback({
-    provider: 'fec',
-    adapterId: 'fec',
-    userId: 'carol',
-    env: {},
-  });
-  assert.equal(keyReqRes.kind, 'error');
-  if (keyReqRes.kind === 'error') {
-    assert.equal(keyReqRes.response.status, 422);
-    assert.equal(keyReqRes.response.body.error, 'key_required');
-    assert.equal(keyReqRes.response.body.outcome, 'key_required');
-    assert.equal(keyReqRes.response.body.envKeyName, 'DATA_GOV_API_KEY');
-    assert.equal(keyReqRes.response.body.vaultProvider, 'api-data-gov');
-  }
+  // 3. A missing key gives a structured answer (keyed-adapters.test.ts checks it for every keyed adapter)
   const builtReq = buildKeyRequiredResponse({
     adapter: 'congress-gov',
     provider: 'api-data-gov',

@@ -331,6 +331,27 @@ test('binary bodies, bad JSON, job-board redirects and read errors', async (t) =
     const body = (await res.json()) as { visibility?: string };
     assert.equal(body.visibility, 'private', `${method} ${path} visibility`);
   }
+  // A browser action cannot leave the public web either
+  for (const privateUrl of ['http://127.0.0.1/', 'https://127.0.0.1/', 'https://169.254.169.254/latest/meta-data/', 'https://[::1]/', 'ftp://example.com/']) {
+    const res = await callWorker(
+      'POST',
+      '/v1/interact',
+      JSON.stringify({ url: 'https://example.com/', actions: [{ type: 'click', selector: 'a' }, { type: ' Navigate ', url: privateUrl }] }),
+      bobTok,
+    );
+    assert.equal(res.status, 400, `navigate to ${privateUrl}`);
+    assert.equal(((await res.json()) as { error?: string }).error, 'invalid_action');
+  }
+
+  // `artifacts=off` stores nothing; the same fetch without it is indexed
+  const countFetches = async () => (await metaDb.prepare('SELECT COUNT(*) AS n FROM fetches').first<{ n: number }>())?.n ?? 0;
+  const rawFetchBody = JSON.stringify({ requests: [{ id: '1', url: 'https://retention.example.com/', kind: 'page' }] });
+  const fetchesBefore = await countFetches();
+  assert.equal((await callWorker('POST', '/fetch?artifacts=off', rawFetchBody, ownerTok)).status, 200);
+  assert.equal(await countFetches(), fetchesBefore);
+  assert.equal((await callWorker('POST', '/fetch?artifacts=stored', rawFetchBody, ownerTok)).status, 200);
+  assert.ok((await countFetches()) > fetchesBefore);
+
   const col200Res = await callWorker('POST', '/v1/collections/missing-coll/search', JSON.stringify({ query: 'test' }), bobTok);
   assert.equal(col200Res.status, 200);
   assert.equal(col200Res.headers.get('cache-control'), 'private, no-store');

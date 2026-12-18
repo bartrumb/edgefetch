@@ -26,27 +26,11 @@ import { getRegisteredAdapterById, listCatalogAdapters } from './support/extract
 import { normalizeShopifyProductRecord, normalizeWooCommerceProductRecord } from './support/extractors/commerce-engine.ts';
 import { compileDeclarativeAdapter, parseDeclarativeManifest } from './support/extractors/declarative.ts';
 import {
-  attrHasTokenLinear,
-  extractXmlTagTextLinear,
-  findAllElementInnersLinear,
-  findAllOpenTagsLinear,
-  findElementInnerLinear,
-  findOpenTagLinear,
-  getAttrValueLinear,
-} from './support/extractors/types.ts';
-import {
   decodeBasicEntities,
-  detectFenceLang,
-  escapeGfmCell,
-  extractAllMetaContents,
-  extractBalancedDivAt,
   extractJsonLdObjects,
-  formatGfmTable,
-  formatUsdCompact,
   formatYamlFrontmatterCard,
   parseHtmlDoc,
   safeFence,
-  unescapeHrefUrl,
 } from './support/extractors/utils.ts';
 import { isTrustedTwinRedirectUrl } from '../src/scrape.ts';
 
@@ -161,7 +145,6 @@ import {
   redactPiiText,
   resetCompanionMdCacheForTests,
   resetOriginLlmsCacheForTests,
-  sanitizeInlineHtmlInMarkdown,
   SCRAPE_PIPELINE_VERSION,
   stripInvisibleSmugglingChars,
   touchRevalidatedPage,
@@ -811,9 +794,8 @@ test('a failing podcast or Hacker News adapter is contained, and hidden text is 
   assert.ok(!/[\u{E0000}-\u{E007F}\u202A-\u202E]/u.test(doc.markdown));
 });
 
-test('HTML parsing, linear regular expressions and shared manifests', async () => {
+test('HTML parsing and shared manifests', async () => {
   const { parseHtmlDoc } = await import('./support/extractors/utils.ts');
-  const { compileLinearRegex } = await import('./support/safe-input.ts');
   const { getDeclarativeSiteAdapters } = await import('../src/extractors/declarative.ts');
 
   // 1. All 56+ shared Go+TS declarative YAML manifests compiled cleanly and contain zero detect-only manifests
@@ -850,12 +832,6 @@ test('HTML parsing, linear regular expressions and shared manifests', async () =
     ['Lite', '8 MB'],
   ]);
 
-  // 3. `compileLinearRegex` executes classic exponential backtracking pattern `(a+)+$` in guaranteed O(N) time via re2js
-  const linRe = compileLinearRegex('(a+)+$');
-  assert.ok(linRe, 're2js must compile (a+)+$ into a linear automaton');
-  const t0 = performance.now();
-  assert.equal(linRe.test(`${'a'.repeat(5_000)}!`), false);
-  assert.ok(performance.now() - t0 < 50, 're2js Thompson NFA must evaluate 5,000-char non-matching subject in <50ms');
 });
 
 test('every adapter path records the adapter id, and jobs pass the tracer on', async () => {
@@ -1175,37 +1151,8 @@ test('extractor types, utilities, HTML documents, registry and declarative adapt
   assert.equal(postExtractHtml('<p>hi</p>', 'not a url', ''), null);
   assert.equal(postExtractHtml('<p>hi</p>', 'https://unknown.example.com/', ''), null);
 
-  // 2. types.ts linear HTML/XML helpers
-  assert.equal(getAttrValueLinear('  id="foo" data-x=\'bar\' bare=baz empty noval="unclosed', 'bare'), 'baz');
-  assert.equal(getAttrValueLinear('noval="unclosed', 'noval'), 'unclosed');
-  assert.equal(getAttrValueLinear('  ===  id=1', 'id'), '1');
-  assert.equal(getAttrValueLinear('a=1', 'missing'), null);
-  assert.equal(attrHasTokenLinear('class="foo bar"', 'class', 'BAR'), true);
-  assert.equal(attrHasTokenLinear('id="x"', 'class', 'x'), false);
-  assert.equal(findAllOpenTagsLinear('<div><div id="a"/><DIV id="b">x</DIV>', 'div', undefined, 5).length, 3);
-  assert.equal(findElementInnerLinear('<br/>', 'br'), '');
-  assert.equal(findElementInnerLinear('<div>unclosed', 'div'), null);
-  assert.equal(extractXmlTagTextLinear('<x><![CDATA[ hello ]]></x>', 'x'), 'hello');
-  assert.equal(extractXmlTagTextLinear('<y>plain</y>', 'missing'), '');
-
-  // 3. utils.ts
+  // 2. utils.ts
   assert.match(safeFence('```\ncode\n```\r\n', 'ts'), /^````ts\n/);
-  assert.equal(detectFenceLang('Dockerfile.prod').lang, 'dockerfile');
-  assert.equal(detectFenceLang('GNUmakefile').lang, 'makefile');
-  assert.equal(detectFenceLang('docs/README.mdx').isMarkdown, true);
-  assert.equal(detectFenceLang('script.unknownext').lang, 'unknownext');
-  assert.equal(escapeGfmCell('  '), '-');
-  assert.equal(escapeGfmCell('a|b\nc', 4), 'a\\|…');
-  assert.equal(formatGfmTable([], []), '');
-  assert.deepEqual(extractAllMetaContents('<meta name="author" content="A"><meta property="author" content="B"><meta name="author" content="A">', 'author'), ['A', 'B']);
-  assert.equal(extractBalancedDivAt('<div id="x"/>', 0), '');
-  assert.equal(extractBalancedDivAt('<div id="x" unclosed', 0), null);
-  assert.equal(extractBalancedDivAt('<div id="x"><div>nested</div></div>', 0), '<div>nested</div>');
-  assert.equal(formatUsdCompact(NaN), '');
-  assert.equal(formatUsdCompact(-2_500_000_000), '-$2.50B');
-  assert.equal(formatUsdCompact(3_500_000), '$3.50M');
-  assert.equal(formatUsdCompact(12_345), '$12,345');
-  assert.equal(formatUsdCompact(99.5), '$99.50');
   assert.equal(formatYamlFrontmatterCard('Just body', 'Fallback').title, 'Fallback');
   const cardWithFm = formatYamlFrontmatterCard(
     '---\npretty_name: Model X\ndescription: Short desc\ntags:\n  - nlp\n  - code\n---\nBody text',
@@ -1981,40 +1928,10 @@ test('registry, types, utilities and HTML documents: edge cases', () => {
   });
   assert.equal(textCharsetAd.resolveTwin!(mkTwinCtx('https://txt.example.com/hello'))?.accept, 'text/plain; charset=utf-8');
 
-  // 2. types.ts: getAttrValueLinear, findOpenTagLinear, findCloseTagLinear, findAllElementInnersLinear, extractXmlTagTextLinear
-  assert.equal(getAttrValueLinear('  =ignored  disabled  unquoted=abc  single=\'q\'  unclosed="tail', 'unclosed'), 'tail');
-  assert.equal(getAttrValueLinear('unquoted=val1', 'unquoted'), 'val1');
-  assert.equal(getAttrValueLinear('disabled', 'disabled'), '');
-  assert.equal(getAttrValueLinear('foo="bar"', 'missing'), null);
-  assert.equal(findOpenTagLinear('no closing bracket <div', 'div'), null);
-  assert.equal(findOpenTagLinear('<div <span id="x">ok</span>', 'div'), null);
-  assert.ok(findOpenTagLinear('<div <div id="a">ok</div>', 'div', (a) => a.includes('id="a"')));
-  assert.equal(findOpenTagLinear('<div id="x"></div>', 'div', () => false), null);
-  assert.equal(findElementInnerLinear('<div/>', 'div'), '');
-  assert.equal(findElementInnerLinear('<div>unclosed', 'div'), null);
-  assert.equal(findElementInnerLinear('<div><span>x</span></div   >', 'div'), '<span>x</span>');
-  assert.deepEqual(findAllElementInnersLinear('<br/><br/>', 'br'), ['', '']);
-  assert.deepEqual(findAllElementInnersLinear('<p>one', 'p'), []);
-  assert.equal(extractXmlTagTextLinear('<title></title>', 'title'), '');
-  assert.equal(extractXmlTagTextLinear('<title><![CDATA[Hello & Co]]></title>', 'title'), 'Hello & Co');
-
-  // 3. utils.ts: decodeBasicEntities bounds, unescapeHrefUrl, extractJsonLdObjects @graph & arrays, extractBalancedDivAt, formatYamlFrontmatterCard
+  // 2. utils.ts: decodeBasicEntities bounds, extractJsonLdObjects @graph & arrays, formatYamlFrontmatterCard
   assert.equal(decodeBasicEntities('&#x0;&#x110000;&#0;&#9999999;&#x41;&#66;'), '&#x0;&#x110000;&#0;&#9999999;AB');
-  assert.equal(unescapeHrefUrl('https://example.com/?a=1&amp;section=2&#38;b=3&#x26;c=4'), 'https://example.com/?a=1&section=2&b=3&c=4');
-  assert.equal(detectFenceLang('Dockerfile.prod').lang, 'dockerfile');
-  assert.equal(detectFenceLang('Makefile').lang, 'makefile');
-  assert.equal(detectFenceLang('guide.mdx').isMarkdown, true);
-  assert.equal(escapeGfmCell('x'.repeat(220), 20).length, 20);
-  assert.equal(formatGfmTable([], []), '');
   assert.equal(extractJsonLdObjects('<script type="application/ld+json">[{"@graph":[{"@type":"Thing","name":"A"}]}]</script>').length, 2);
   assert.equal(extractJsonLdObjects('<script type="text/javascript">1</script><script type="application/ld+json">   </script>').length, 0);
-  assert.equal(extractBalancedDivAt('<div id="unclosed"', 0), null);
-  assert.equal(extractBalancedDivAt('<div/>', 0), '');
-  assert.equal(extractBalancedDivAt('<div><span></span><div>nested</div></div>', 0), '<span></span><div>nested</div>');
-  assert.equal(extractBalancedDivAt('<div>unclosed', 0), null);
-  assert.equal(formatUsdCompact(1_500_000_000), '$1.50B');
-  assert.equal(formatUsdCompact(-2_500_000), '-$2.50M');
-  assert.equal(formatUsdCompact(1250), '$1,250');
   assert.equal(formatYamlFrontmatterCard('Plain text without frontmatter', 'Fallback').title, 'Fallback');
   assert.match(formatYamlFrontmatterCard('---\npretty_name: ModelX\ndescription: Great model\ntags:\n  - nlp\n  - vision\n---\nBody text', 'Fallback').markdown, /ModelX/);
 
@@ -3345,21 +3262,7 @@ test('extractors: rare inputs', () => {
     return { url, baseUrl: u, host: url.hostname.toLowerCase(), path: url.pathname, parts: url.pathname.split('/').filter(Boolean), rawHtml, currentMd, htmlToMd: simpleHtmlToMd };
   };
 
-  // 1. types.ts: findOpenTagLinear predicate reject returning null (340) + findCloseTagLinear malformed close tag `</div x>` (392-394)
-  assert.equal(findOpenTagLinear('<div class="a">', 'div', (a) => attrHasTokenLinear(a, 'class', 'missing')), null);
-  assert.equal(findOpenTagLinear('<div class="a">hi</div>', 'div', (a) => attrHasTokenLinear(a, 'class', 'missing')), null);
-  assert.equal(findElementInnerLinear('<div class="hit">text</div extra>', 'div', (a) => attrHasTokenLinear(a, 'class', 'hit')), null);
-  assert.equal(findElementInnerLinear('<div class="hit">text</div extra></div>', 'div', (a) => attrHasTokenLinear(a, 'class', 'hit')), 'text</div extra>');
-  assert.equal(findElementInnerLinear('<img src="x" />', 'img'), '');
-  assert.deepEqual(findAllElementInnersLinear('<br/><p>a</p>', 'br'), ['']);
-  assert.equal(getAttrValueLinear('  disabled="yes" data-x=raw \'unclosed="abc', 'unclosed'), 'abc');
-  assert.equal(getAttrValueLinear('data-x="unclosed missing=1', 'missing'), null);
-  assert.equal(getAttrValueLinear('data-x="unclosed', 'data-x'), 'unclosed');
-  assert.equal(getAttrValueLinear('flag', 'flag'), '');
-  assert.equal(extractXmlTagTextLinear('<item><title><![CDATA[Hello &amp; World]]></title></item>', 'title'), 'Hello &amp; World');
-  assert.equal(extractXmlTagTextLinear('<item><title>Plain &amp; Simple</title></item>', 'title'), 'Plain &amp; Simple');
-
-  // 2. registry.ts: isSafePublicTwinUrl blocking IPv4 / localhost / .internal / IPv6 via universal engines (189-190, 193-194)
+  // 1. registry.ts: isSafePublicTwinUrl blocking IPv4 / localhost / .internal / IPv6 via universal engines (189-190, 193-194)
   assert.equal(resolveSiteExtractorTwin('https://127.0.0.1/wiki/Test_Page'), null);
   assert.equal(resolveSiteExtractorTwin('https://localhost/t/slug/123'), null);
   assert.equal(resolveSiteExtractorTwin('https://intranet.internal/wiki/Main_Page'), null);

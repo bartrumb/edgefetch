@@ -28,7 +28,6 @@ import {
   WASM_EVICT_OUT_BYTES,
   WasmRe2RecompileError,
 } from '../src/wasm-bridge';
-import { evaluateWasmStartupMemoryBudget, WASM_STARTUP_HARD_LIMIT_BYTES, WASM_STARTUP_WARN_BYTES } from './support/wasm-bridge.ts';
 import { parseDeclarativeManifest } from './support/extractors/declarative.ts';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { executeJobsCall, resetJobsCacheForTests, resolveAtsPreFetchSpec } from '../src/jobs';
@@ -45,6 +44,10 @@ import {
 import { executeScrapeCall, finalizeScrapedMarkdown, sanitizeInlineHtmlInMarkdown } from '../src/scrape';
 import { hydrateReplyBodiesFromR2, writeArtifactToR2 } from '../src/storage';
 import { NodeFsR2Bucket } from './stubs/cf-storage-mocks';
+
+// The limits scripts/check-wasm-startup-memory.mjs enforces.
+const WASM_STARTUP_WARN_BYTES = 14 * 1024 * 1024;
+const WASM_STARTUP_HARD_LIMIT_BYTES = 16 * 1024 * 1024;
 
 function createTempR2Bucket(dirs: string[]): NodeFsR2Bucket {
   const dir = mkdtempSync(join(tmpdir(), 'ef-mem-r2-'));
@@ -202,7 +205,7 @@ function generateCorpusPayload(kind: CorpusKind, targetBytes: number): {
   }
 }
 
-test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right after _initialize()', (t) => {
+test('wasm_mem_stats captures exact Go runtime MemStats snapshot right after _initialize()', (t) => {
   resetWasmReactor();
   const memStats = getWasmRuntimeMemStats();
   const reactorStats = getWasmReactorStats();
@@ -213,18 +216,10 @@ test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right a
   );
   assert.equal(reactorStats.active, true);
   assert.ok(reactorStats.initialMemoryBytes > 0);
-  const startupCheck = evaluateWasmStartupMemoryBudget(reactorStats.initialMemoryBytes);
-  if (startupCheck.status === 'warn' && startupCheck.githubActionsAnnotation) {
-    t.diagnostic(startupCheck.githubActionsAnnotation);
-    if (process.env.GITHUB_ACTIONS === 'true') {
-      process.stdout.write(`${startupCheck.githubActionsAnnotation}\n`);
-    }
-  }
   assert.ok(
     reactorStats.initialMemoryBytes <= WASM_STARTUP_HARD_LIMIT_BYTES,
     `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 16.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B)`,
   );
-  assert.notEqual(startupCheck.status, 'fail');
   assert.ok(
     memStats.init.heapAlloc < 1024 * 1024,
     `Fresh Go WASM init HeapAlloc (${memStats.init.heapAlloc} B) must stay < 1 MiB`,
@@ -232,22 +227,7 @@ test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right a
   assert.ok(memStats.init.sys > 0 && memStats.current.sys >= memStats.init.sys);
 });
 
-test('Step 4b: WASM startup memory budget emits CI warning above 14.00 MiB and fails above 16.00 MiB', () => {
-  const okCheck = evaluateWasmStartupMemoryBudget(13.5 * 1024 * 1024);
-  assert.equal(okCheck.status, 'ok');
-  assert.equal(okCheck.githubActionsAnnotation, null);
-
-  const exactWarnBoundary = evaluateWasmStartupMemoryBudget(WASM_STARTUP_WARN_BYTES);
-  assert.equal(exactWarnBoundary.status, 'ok');
-
-  const warnCheck = evaluateWasmStartupMemoryBudget(WASM_STARTUP_WARN_BYTES + 65_536);
-  assert.equal(warnCheck.status, 'warn');
-  assert.ok(warnCheck.githubActionsAnnotation?.startsWith('::warning title=WASM Startup Memory Headroom Low::'));
-
-  const failCheck = evaluateWasmStartupMemoryBudget(WASM_STARTUP_HARD_LIMIT_BYTES + 65_536);
-  assert.equal(failCheck.status, 'fail');
-  assert.ok(failCheck.githubActionsAnnotation?.startsWith('::error title=WASM Startup Memory Budget Exceeded::'));
-
+test('WASM startup memory budget emits CI warning above 14.00 MiB and fails above 16.00 MiB', () => {
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
   const scriptPath = join(hubRoot, 'scripts', 'check-wasm-startup-memory.mjs');
 
@@ -299,7 +279,7 @@ test('Worker bundle budget: parses the wrangler dry-run gzip size; warns above 9
   assert.match(missing.stdout, /^::error title=Worker Bundle Budget::/m);
 });
 
-test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all 6 document types (1 MiB, 4 MiB, 8 MiB)', async (t) => {
+test('Global 4 MiB WASM input budget & memory matrix across all 6 document types (1 MiB, 4 MiB, 8 MiB)', async (t) => {
   const tempDirs: string[] = [];
   t.after(() => {
     for (const d of tempDirs) rmSync(d, { recursive: true, force: true });
@@ -650,7 +630,7 @@ test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all
   }
 });
 
-test('Step 3: Per-isolate 12 MiB bytesInFlight semaphore queues brief spikes and rejects sustained multi-MiB stacking with 429', async () => {
+test('Per-isolate 12 MiB bytesInFlight semaphore queues brief spikes and rejects sustained multi-MiB stacking with 429', async () => {
   resetIsolateBudgetForTests();
 
   // 1) Brief contention: 3 x 4 MiB = 12 MiB saturates `MAX_ISOLATE_IN_FLIGHT_BYTES`; 4th 4 MiB waiter wakes as soon as slot 1 releases!
@@ -838,7 +818,7 @@ test('injection checks count bytes, so pages in Chinese or Japanese do not fail'
   assert.equal(hit.detected, true, 'injection in the tail of a windowed CJK document must still be detected');
 });
 
-test('Step 2c: Go-node offload only accepts real in-budget output and never drops request scoping silently', async (t) => {
+test('Go-node offload only accepts real in-budget output and never drops request scoping silently', async (t) => {
   const tempDirs: string[] = [];
   t.after(() => {
     for (const d of tempDirs) rmSync(d, { recursive: true, force: true });
@@ -988,7 +968,7 @@ test('Step 2c: Go-node offload only accepts real in-budget output and never drop
   assert.equal(originOut.includes('<script'), false);
 });
 
-test('Step 3b: a timed-out head waiter does not block smaller waiters behind it that already fit', async () => {
+test('a timed-out head waiter does not block smaller waiters behind it that already fit', async () => {
   resetIsolateBudgetForTests();
   const MiB = 1024 * 1024;
   const held = await acquireIsolateByteBudget(10 * MiB, 0);
@@ -1006,7 +986,7 @@ test('Step 3b: a timed-out head waiter does not block smaller waiters behind it 
   assert.equal(getIsolateBudgetStats().queuedWaiters, 0);
 });
 
-test('Step 5: Manifest twin maxBytes inheritance/validation + default lite Greenhouse board with top-posting pay enrichment', async () => {
+test('Manifest twin maxBytes inheritance/validation + default lite Greenhouse board with top-posting pay enrichment', async () => {
   // 1) Built-in JSON twins inherit 2 MiB default maxBytes; text/patch twins inherit 4 MiB default maxBytes.
   const hnTwin = resolveSiteExtractorTwin('https://news.ycombinator.com/item?id=1');
   assert.ok(hnTwin);
@@ -1128,7 +1108,7 @@ test('Step 5: Manifest twin maxBytes inheritance/validation + default lite Green
   assert.equal(ghEnrichRes.body.payUnknownExcludedCount, 2);
 });
 
-test('Step 6: >512K-char mostly-emoji & CJK strings verify TextEncoder.encodeInto read === str.length with zero truncation', () => {
+test('>512K-char mostly-emoji & CJK strings verify TextEncoder.encodeInto read === str.length with zero truncation', () => {
   // 300,000 surrogate-pair emojis = 600,000 UTF-16 code units (> 512K threshold) = 1,200,000 UTF-8 bytes (~2.0x UTF-16 length > ~1.06x optimistic buffer!).
   const emojiHeavy = '🧪🚀'.repeat(150_000);
   // 600,000 BMP CJK chars (> 512K threshold) = 1,800,000 UTF-8 bytes (3.0x UTF-16 length > ~1.06x optimistic buffer!).
@@ -1150,7 +1130,7 @@ test('Step 6: >512K-char mostly-emoji & CJK strings verify TextEncoder.encodeInt
   }
 });
 
-test('Step 7: parseHtmlDoc re-parses once when the reactor is replaced mid-dom_parse and throws instead of returning a silently empty doc', (t) => {
+test('parseHtmlDoc re-parses once when the reactor is replaced mid-dom_parse and throws instead of returning a silently empty doc', (t) => {
   t.after(() => setWasmForcedEvictionForTests(null));
   resetWasmReactor();
   parseHtmlDoc('<p>warmup</p>');
@@ -1182,7 +1162,7 @@ test('Step 7: parseHtmlDoc re-parses once when the reactor is replaced mid-dom_p
   assert.equal(parseHtmlDoc('<p>back</p>').text('p'), 'back');
 });
 
-test('Step 7b: dom_parse at the full 4 MiB input budget can never trip the 8 MiB I/O eviction (handle stays live)', () => {
+test('dom_parse at the full 4 MiB input budget can never trip the 8 MiB I/O eviction (handle stays live)', () => {
   assert.ok(MAX_WASM_INPUT_BYTES < WASM_EVICT_IN_BYTES, 'input budget must stay below the I/O eviction threshold');
   assert.ok(MAX_WASM_INPUT_BYTES < WASM_EVICT_OUT_BYTES);
   resetWasmReactor();
@@ -1210,7 +1190,7 @@ test('Step 7b: dom_parse at the full 4 MiB input budget can never trip the 8 MiB
   assert.equal(doc.select('li.r', 1).length, 1);
 });
 
-test('Step 8: RE2 recompile failure after a reactor swap throws WasmRe2RecompileError and crawl path filters fail closed', (t) => {
+test('RE2 recompile failure after a reactor swap throws WasmRe2RecompileError and crawl path filters fail closed', (t) => {
   t.after(() => setWasmRe2RecompileFaultForTests(false));
   resetWasmReactor();
 

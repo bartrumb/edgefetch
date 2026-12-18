@@ -90,7 +90,7 @@ import {
   type OAuthStore,
   type SqlStorageLike,
 } from '../src/oauth.ts';
-import { createMemoryOAuthStore, normalizeScopes } from './support/oauth.ts';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import {
   RequestTracer,
   buildCrawlChildSpans,
@@ -160,7 +160,6 @@ import {
   replacePairedHtmlElementsLinear,
   stripHtmlCommentsLinear,
 } from '../src/safe-input.ts';
-import { escapeRegexLiteral, replaceHtmlOpenTagsLinear } from './support/safe-input.ts';
 import { executeJobsCall } from '../src/jobs.ts';
 import { executeCatalogCall } from '../src/catalog.ts';
 import { createCrawlJob, executeCrawlJob, executeMapCall, getCrawlJobStatus } from '../src/map-crawl.ts';
@@ -181,7 +180,6 @@ import {
   STORED_RETENTION_MS,
   TRANSIENT_RETENTION_MS,
 } from '../src/storage.ts';
-import { shouldIngestFetchReply } from './support/storage.ts';
 import {
   executeSearchCall,
   resetSearchProviderPacingForTests,
@@ -814,7 +812,7 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   });
   assert.equal(unallowlistedExt.status, 400, 'H-S2: non-loopback redirect_uri must be rejected when not in allowlist');
 
-  assert.deepEqual(normalizeScopes('bogus'), [], 'H-S2: unknown scope must not silently grant all scopes');
+  assert.equal(parseRequestedScopes('bogus').ok, false, 'H-S2: unknown scope must not silently grant all scopes');
 
   const extRegRes = await callOAuth(
     '/oauth/register',
@@ -6651,9 +6649,7 @@ test('scrape and safe input: formats, companions, cache, documents and scanners'
     assert.equal(asciiLower('HeLLo_123'), 'hello_123');
     assert.equal(stripHtmlCommentsLinear('a<!-- c -->b<!-- unclosed'), 'ab<!-- unclosed');
     assert.equal(replaceHtmlTagBlocksLinear('x<script>bad()</script>y', ['script'], () => ' '), 'x y');
-    assert.equal(replaceHtmlOpenTagsLinear('<div a="1"><p>hi</p>', ['div'], () => '<span>'), '<span><p>hi</p>');
     assert.equal(replacePairedHtmlElementsLinear('<a href="/x">link</a>', ['a'], (_m, _t, _a, inner) => `[${inner}]`), '[link]');
-    assert.equal(escapeRegexLiteral('a.b+c?'), 'a\\.b\\+c\\?');
     assert.equal(compileSafeUserRegex('^docs/.*', 'i')?.test('DOCS/a'), true);
     assert.equal(compileSafeUserRegex('(a+)+$', ''), null);
 
@@ -7689,7 +7685,6 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     });
     assert.equal(fullCaps.capabilities.pdfOcr, true);
     assert.equal(fullCaps.capabilities.webBotAuth, true);
-    assert.equal(shouldIngestFetchReply({ status: 200, retention: 'off', hasArtifacts: true, hasMeta: true }), false);
 
     // handleAgentArtifactUpload validation + stream + collision + dedup
     const goodRaw = new TextEncoder().encode('<html><body><p>Storage test doc</p></body></html>');
@@ -8666,7 +8661,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
     assert.equal(matchesRegisteredRedirectUri('https://app.example/cb', ['http://127.0.0.1/cb']), false);
     assert.equal(matchesRegisteredRedirectUri('http://127.0.0.1:9999/cb', ['http://127.0.0.1/cb']), true);
     assert.deepEqual(parseRequestedScopes('offline_access'), { ok: true, scopes: ['crawl:read', 'crawl:fetch'] });
-    assert.deepEqual(normalizeScopes('bad:scope'), []);
+    assert.equal(parseRequestedScopes('bad:scope').ok, false);
     assert.equal(isTrustedMcpBrowserOrigin('vscode-webview://abc123', 'https://hub.example.com'), true);
     assert.equal(isTrustedMcpBrowserOrigin('http://localhost:5173', 'https://hub.example.com'), true);
     assert.equal(isTrustedMcpBrowserOrigin('not-a-url', 'https://hub.example.com'), false);

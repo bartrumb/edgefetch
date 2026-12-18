@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
@@ -15,22 +14,6 @@ func init() {
 // internal/jobs/salary.go; the Worker only persists observations (one per posting URL) and calls these.
 func handleSalaryRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
-	case "salary_observations":
-		var p struct {
-			Jobs     []jobs.StructuredJobRecord `json:"jobs"`
-			SeenAtMs int64                      `json:"seenAtMs"`
-		}
-		if len(payload) > 0 {
-			if err := json.Unmarshal(payload, &p); err != nil {
-				return nil, true, err
-			}
-		}
-		if p.SeenAtMs <= 0 {
-			p.SeenAtMs = time.Now().UnixMilli()
-		}
-		obs, rejected := jobs.SalaryObservationsFromJobs(p.Jobs, p.SeenAtMs)
-		return map[string]any{"observations": obs, "rejected": rejected}, true, nil
-
 	case "salary_match_query":
 		var p struct {
 			Title    string `json:"title"`

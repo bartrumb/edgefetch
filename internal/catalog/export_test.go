@@ -8,5 +8,10 @@ func FormatWCStoreAPIListTwin(rawBody, origURL string) *TwinFormattedDoc {
 }
 
 func applyAdapterHTML(adapterID, rawHTML, pageURL string) *extract.DeclarativePostFetchResult {
-	return extract.ApplyAdapterDSLV2HTMLAs(adapterID, rawHTML, pageURL, adapterID)
+	res, _ := extract.ExtractHTMLOnValidatedManifest(extract.LookupBuiltInManifest(adapterID), rawHTML, pageURL, "", nil)
+	return res
+}
+
+func applySiteAdapters(rawHTML, pageURL, currentMD string, htmlToMD func(frag, base string) (string, []string)) (*extract.DeclarativePostFetchResult, bool) {
+	return extract.ApplyDeclarativeHTMLExtractorLazy(rawHTML, pageURL, currentMD, nil, false, htmlToMD)
 }

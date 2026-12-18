@@ -690,56 +690,6 @@ func ParseWikipediaArticleURL(rawURL string) *ParsedWikipediaArticle {
 	}
 }
 
-var reWikiTitleSuffixWikiGo = newLazyRegexp(`(?i)\s+[–—-]\s+(?:Wikipedia|Wikipédia|Wikipedie|Wikipédia,.*|Wikipedia,.*)$`)
-
-// ResolveWikipediaCanonicalFinalURLFull resolves the canonical Wikipedia article URL from requestedURL,
-// storedFinalURL, cached title, and cached Markdown H1 (upgrading `oldid`/`curid` or redirect hits to canonical `/wiki/<Title>`).
-func ResolveWikipediaCanonicalFinalURLFull(requestedURL, storedFinalURL, title, markdown string) string {
-	reqTrim := strings.TrimSpace(requestedURL)
-	finTrim := strings.TrimSpace(storedFinalURL)
-	if finTrim != "" && finTrim != reqTrim {
-		if parsedFin := ParseWikipediaArticleURL(finTrim); parsedFin != nil {
-			return parsedFin.CanonicalURL
-		}
-		return finTrim
-	}
-	reqWiki := ParseWikipediaArticleURL(reqTrim)
-	if reqWiki == nil {
-		if finTrim != "" {
-			return finTrim
-		}
-		return reqTrim
-	}
-	if t := strings.TrimSpace(title); t != "" {
-		stripped := strings.TrimSpace(reWikiTitleSuffixWikiGo.ReplaceAllString(t, ""))
-		if stripped != "" && !IsDisallowedWikipediaTitle(stripped) {
-			if slug := encodeCanonicalWikiTitlePathWikiGo(stripped); slug != "" {
-				if cand := ParseWikipediaArticleURL("https://" + reqWiki.Host + "/wiki/" + slug); cand != nil {
-					return cand.CanonicalURL
-				}
-			}
-		}
-	}
-	if strings.HasPrefix(markdown, "# ") {
-		h1 := markdown[2:]
-		if nl := strings.IndexByte(h1, '\n'); nl >= 0 {
-			h1 = h1[:nl]
-		}
-		h1 = strings.TrimSpace(h1)
-		if h1 != "" && !strings.Contains(h1, "[") && !IsDisallowedWikipediaTitle(h1) {
-			if slug := encodeCanonicalWikiTitlePathWikiGo(h1); slug != "" {
-				if cand := ParseWikipediaArticleURL("https://" + reqWiki.Host + "/wiki/" + slug); cand != nil {
-					return cand.CanonicalURL
-				}
-			}
-		}
-	}
-	if finTrim != "" {
-		return finTrim
-	}
-	return reqTrim
-}
-
 func utf16LenWikiGo(s string) int {
 	n := 0
 	for _, r := range s {

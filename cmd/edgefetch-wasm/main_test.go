@@ -2,12 +2,10 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -115,19 +113,19 @@ func TestWasmReactorExportsRoundTrip(t *testing.T) {
 	}
 	_ = efOutPtr()
 
-	rpcReq := `{"op":"is_disallowed_link","payload":{"href":"javascript:alert(1)"}}`
+	rpcReq := `{"op":"wiki_parse_url","payload":{"url":"https://en.wikipedia.org/wiki/Bicycle"}}`
 	copy(wasmInBuf, rpcReq)
 	callLen := efCall(uint32(len(rpcReq)))
-	if callLen == 0 || !strings.Contains(string(wasmOutBuf[:callLen]), `"disallowed":true`) {
+	if callLen == 0 || !strings.Contains(string(wasmOutBuf[:callLen]), `"Bicycle"`) {
 		t.Fatalf("unexpected efCall output: %q", string(wasmOutBuf[:callLen]))
 	}
 
-	rawMeta := `{"op":"has_unicode_tag","meta":null}`
+	rawMeta := `{"op":"classify_waf","meta":null}`
 	rawBody := "clean text"
 	copy(wasmInBuf, rawMeta)
 	copy(wasmInBuf[len(rawMeta):], rawBody)
 	rawLen := efCallRaw(uint32(len(rawMeta)), uint32(len(rawMeta)+len(rawBody)))
-	if rawLen == 0 || !strings.Contains(string(wasmOutBuf[:rawLen]), `"hit":false`) {
+	if rawLen == 0 || !strings.Contains(string(wasmOutBuf[:rawLen]), `"match"`) {
 		t.Fatalf("unexpected efCallRaw output: %q", string(wasmOutBuf[:rawLen]))
 	}
 
@@ -139,64 +137,9 @@ func TestWasmReactorExportsRoundTrip(t *testing.T) {
 	if strLen == 0 || strings.Contains(string(wasmOutBuf[:strLen]), "<script") || !strings.HasPrefix(string(wasmOutBuf[:strLen]), "Hi") {
 		t.Fatalf("unexpected efCallRawStr output: %q", string(wasmOutBuf[:strLen]))
 	}
-
-	// post_extract_html via efCallRaw with htmlByteLen meta-pair split
-	paradoxHTML := `<!doctype html><html><head><title>Account Manager II | FedEx Careers</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Account Manager II","hiringOrganization":{"@type":"Organization","name":"FedEx"},"jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Memphis","addressRegion":"TN","addressCountry":"US"}},"description":"Manage enterprise shipping accounts across regional territories."}</script><script>window.oliviaChatConfig = {"clientId":"fedex"};</script></head><body><h1>Account Manager II</h1></body></html>`
-	curMD := "# Account Manager II"
-	postMeta := `{"op":"post_extract_html","meta":{"baseUrl":"https://careers.fedex.com/account-manager-ii/job/P25-397759-1","htmlByteLen":` + strconv.Itoa(len(paradoxHTML)) + `}}`
-	_ = efInPtr(uint32(len(postMeta) + len(paradoxHTML) + len(curMD)))
-	copy(wasmInBuf, postMeta)
-	copy(wasmInBuf[len(postMeta):], paradoxHTML)
-	copy(wasmInBuf[len(postMeta)+len(paradoxHTML):], curMD)
-	postLen := efCallRaw(uint32(len(postMeta)), uint32(len(postMeta)+len(paradoxHTML)+len(curMD)))
-	if postLen == 0 || !strings.Contains(string(wasmOutBuf[:postLen]), `"ok":true`) || !strings.Contains(string(wasmOutBuf[:postLen]), `"extractorId":"paradox-olivia"`) {
-		t.Fatalf("unexpected post_extract_html efCallRaw output: %q", string(wasmOutBuf[:postLen]))
-	}
-	// Non-matching page via post_extract_html raw meta-pair returns ok:false
-	emptyHTML := `<!doctype html><html><head><title>Blank</title></head><body><p>Nothing special here.</p></body></html>`
-	negMeta := `{"op":"post_extract_html","meta":{"baseUrl":"https://example.org/plain","htmlByteLen":` + strconv.Itoa(len(emptyHTML)) + `}}`
-	_ = efInPtr(uint32(len(negMeta) + len(emptyHTML)))
-	copy(wasmInBuf, negMeta)
-	copy(wasmInBuf[len(negMeta):], emptyHTML)
-	negLen := efCallRaw(uint32(len(negMeta)), uint32(len(negMeta)+len(emptyHTML)))
-	if negLen == 0 || !strings.Contains(string(wasmOutBuf[:negLen]), `"ok":false`) {
-		t.Fatalf("expected post_extract_html ok:false for non-matching page, got: %q", string(wasmOutBuf[:negLen]))
-	}
 }
 
-func TestWasmManifestFormatTwinPageKeyOptIn(t *testing.T) {
-	_ = efInPtr(16384)
-	manifestJSON := `{"id":"test-pagekey-raw","name":"Test PageKey Raw","category":"commerce-social","description":"Test page-key raw RPC formatting.","domains":["shop-pagekey.example.com"],"exampleUrls":["https://shop-pagekey.example.com/item/42"],"auth_mode":"page-key","requires_page_key_opt_in":true,"match":{"pathPrefix":"/item/"},"twin":{"fetchUrl":"https://shop-pagekey.example.com/api/item.json","kind":"json","accept":"application/json","requires_page_key_opt_in":true,"auth_mode":"page-key"},"extract":{"titleTemplate":"{title}","vars":{"title":{"paths":["name"]},"summary":{"paths":["summary"]}},"bodyVar":"summary"}}`
-	rawBody := `{"name":"Gravel Pro","summary":"Carbon gravel frame."}`
-
-	callRaw := func(allowFlag string) string {
-		meta := `{"op":"manifest_format_twin","meta":{"manifest":` + manifestJSON + `,"url":"https://shop-pagekey.example.com/item/42","origUrl":"https://shop-pagekey.example.com/item/42"` + allowFlag + `}}`
-		_ = efInPtr(uint32(len(meta) + len(rawBody)))
-		copy(wasmInBuf, meta)
-		copy(wasmInBuf[len(meta):], rawBody)
-		outLen := efCallRaw(uint32(len(meta)), uint32(len(meta)+len(rawBody)))
-		if outLen == 0 {
-			t.Fatalf("expected non-empty efCallRaw output")
-		}
-		return string(wasmOutBuf[:outLen])
-	}
-
-	// Default omitted MUST succeed (page-key default ON); explicit false MUST reject
-	outDefault := callRaw("")
-	if !strings.Contains(outDefault, `"ok":true`) || !strings.Contains(outDefault, "Gravel Pro") || !strings.Contains(outDefault, "Carbon gravel frame.") {
-		t.Fatalf("expected page-key manifest_format_twin with omitted allowPageKeyTwins to succeed, got %s", outDefault)
-	}
-	if outFalse := callRaw(`,"allowPageKeyTwins":false`); !strings.Contains(outFalse, `"ok":false`) {
-		t.Fatalf("expected page-key manifest_format_twin with allowPageKeyTwins:false to return ok:false, got %s", outFalse)
-	}
-
-	// Explicit allowPageKeyTwins: true MUST format twin doc
-	outTrue := callRaw(`,"allowPageKeyTwins":true`)
-	if !strings.Contains(outTrue, `"ok":true`) || !strings.Contains(outTrue, "Gravel Pro") || !strings.Contains(outTrue, "Carbon gravel frame.") {
-		t.Fatalf("expected page-key manifest_format_twin with allowPageKeyTwins:true to succeed, got %s", outTrue)
-	}
-
-	// Verify resolve_twin with omitted allowPageKeyTwins defaults ON, while false opts out
+func TestWasmPageKeyTwinsCanBeTurnedOff(t *testing.T) {
 	callResolve := func(allowFlag string) string {
 		req := `{"op":"resolve_twin","payload":{"url":"https://latency-dsn.algolia.net/1/indexes/instant_search?query=apple"` + allowFlag + `}}`
 		_ = efInPtr(uint32(len(req)))
@@ -215,51 +158,10 @@ func TestWasmManifestFormatTwinPageKeyOptIn(t *testing.T) {
 	}
 }
 
-func TestWasmPostExtractHTMLRawPairMatchesJSON(t *testing.T) {
-	callRaw := func(baseURL, rawHTML, curMD string) string {
-		meta := `{"op":"post_extract_html","meta":{"baseUrl":"` + baseURL + `","htmlByteLen":` + strconv.Itoa(len(rawHTML)) + `}}`
-		_ = efInPtr(uint32(len(meta) + len(rawHTML) + len(curMD)))
-		copy(wasmInBuf, meta)
-		copy(wasmInBuf[len(meta):], rawHTML)
-		copy(wasmInBuf[len(meta)+len(rawHTML):], curMD)
-		outLen := efCallRaw(uint32(len(meta)), uint32(len(meta)+len(rawHTML)+len(curMD)))
-		if outLen == 0 {
-			t.Fatalf("expected non-empty efCallRaw output")
-		}
-		return string(wasmOutBuf[:outLen])
-	}
-	callJSON := func(baseURL, rawHTML, curMD string) string {
-		payload, err := json.Marshal(map[string]any{"op": "post_extract_html", "payload": map[string]string{
-			"rawHtml": rawHTML, "baseUrl": baseURL, "currentMd": curMD,
-		}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = efInPtr(uint32(len(payload)))
-		copy(wasmInBuf, payload)
-		outLen := efCall(uint32(len(payload)))
-		return string(wasmOutBuf[:outLen])
-	}
-
-	const pubmedHTML = `<h1>T</h1><div id="eng-abstract"><p>Abs</p></div>`
-	raw := callRaw("https://pubmed.ncbi.nlm.nih.gov/123/", pubmedHTML, "")
-	if !strings.Contains(raw, `"ok":true`) || !strings.Contains(raw, "Abs") {
-		t.Fatalf("expected raw post_extract_html to match pubmed htmlRoute, got %s", raw)
-	}
-	if viaJSON := callJSON("https://pubmed.ncbi.nlm.nih.gov/123/", pubmedHTML, ""); viaJSON != raw {
-		t.Fatalf("raw-pair and JSON post_extract_html diverged:\nraw:  %s\njson: %s", raw, viaJSON)
-	}
-	for _, base := range []string{"", "not a url", "https://unknown.example.com/"} {
-		if out := callRaw(base, "<p>hi</p>", ""); !strings.Contains(out, `"ok":false`) {
-			t.Fatalf("expected ok:false for baseUrl %q, got %s", base, out)
-		}
-	}
-}
-
 func TestWasmAdapterDiagnosticsAreOptIn(t *testing.T) {
 	call := func(extra string) string {
 		const html = "<h1>T</h1><p>redesigned page</p>"
-		meta := `{"op":"post_extract_html","meta":{"baseUrl":"https://pubmed.ncbi.nlm.nih.gov/123/","htmlByteLen":` + strconv.Itoa(len(html)) + `}` + extra + `}`
+		meta := `{"op":"render_stored_page","meta":{"url":"https://pubmed.ncbi.nlm.nih.gov/123/","contentType":"text/html"}` + extra + `}`
 		_ = efInPtr(uint32(len(meta) + len(html)))
 		copy(wasmInBuf, meta)
 		copy(wasmInBuf[len(meta):], html)
@@ -299,143 +201,5 @@ func TestWasip1DepsExcludeStdlibCrypto(t *testing.T) {
 	}
 	if len(forbidden) > 0 {
 		t.Fatalf("GOOS=wasip1 GOARCH=wasm ./cmd/edgefetch-wasm must NOT import stdlib crypto/ (pulls in 32 MiB fips140/drbg.memory BSS): %v", forbidden)
-	}
-}
-
-func TestWasmDSLV2ManifestTwinAndHTMLBridge(t *testing.T) {
-	yamlManifest := `
-id: wasm-dslv2-e2e
-name: WASM DSL v2 E2E
-category: developer
-dsl: 2
-description: Verifies dsl:2 twin and htmlRoutes execution through cmd/edgefetch-wasm RPCs.
-domains:
-  - wasm-v2.example.com
-exampleUrls:
-  - https://wasm-v2.example.com/item/42
-  - https://wasm-v2.example.com/doc/guide
-routes:
-  - match:
-      exactSegments: true
-      pathSegments:
-        - item
-        - param: id
-          charset: digits
-          minLen: 1
-          maxLen: 16
-    twin:
-      id: wasm-dslv2-twin
-      fetchUrl: https://wasm-v2.example.com/api/items/{id}.json
-      kind: json
-      accept: application/json
-    dslV2:
-      source:
-        kind: json
-      vars:
-        title:
-          paths: [title]
-          trim: true
-        status:
-          paths: [state]
-          steps:
-            - op: lookup
-              map:
-                open: Active
-                closed: Archived
-              default: Unknown
-      emit:
-        titleTemplate: "{title}"
-        bullets:
-          - label: Status
-            template: "{status}"
-            whenVar: status
-htmlRoutes:
-  - id: wasm-dslv2-html
-    match:
-      exactSegments: true
-      pathSegments: [doc, guide]
-    mode: dsl_v2
-    dslV2:
-      source:
-        kind: html
-        html:
-          dlKv:
-            meta:
-              css: "dl.meta"
-      vars:
-        heading:
-          cssText: ["h1"]
-          trim: true
-      emit:
-        titleTemplate: "{heading}"
-        kvTables:
-          - heading: Metadata
-            path: meta
-`
-	valPayload, _ := json.Marshal(map[string]any{
-		"op": "validate_manifest",
-		"payload": map[string]any{
-			"raw":    yamlManifest,
-			"isJson": false,
-		},
-	})
-	valResp, err := dispatchWasmRPC(valPayload)
-	if err != nil {
-		t.Fatalf("dispatchWasmRPC(validate_manifest): %v", err)
-	}
-	valMap, _ := valResp.(map[string]any)
-	if valMap["ok"] != true || valMap["manifest"] == nil {
-		t.Fatalf("validate_manifest failed: %#v", valResp)
-	}
-	manifestObj := valMap["manifest"]
-
-	resPayload, _ := json.Marshal(map[string]any{
-		"op": "manifest_resolve_twin",
-		"payload": map[string]any{
-			"manifest": manifestObj,
-			"url":      "https://wasm-v2.example.com/item/42",
-		},
-	})
-	resOut, err := dispatchWasmRPC(resPayload)
-	if err != nil {
-		t.Fatalf("dispatchWasmRPC(manifest_resolve_twin): %v", err)
-	}
-	resMap, _ := resOut.(map[string]any)
-	if resMap["matched"] != true || resMap["fetchUrl"] != "https://wasm-v2.example.com/api/items/42.json" {
-		t.Fatalf("unexpected manifest_resolve_twin output: %#v", resOut)
-	}
-
-	fmtMeta, _ := json.Marshal(map[string]any{
-		"op": "manifest_format_twin",
-		"meta": map[string]any{
-			"manifest": manifestObj,
-			"url":      "https://wasm-v2.example.com/item/42",
-			"origUrl":  "https://wasm-v2.example.com/item/42",
-		},
-	})
-	fmtOut, err := dispatchWasmRawRPC(fmtMeta, `{"title":"Item 42","state":"open"}`)
-	if err != nil {
-		t.Fatalf("dispatchWasmRawRPC(manifest_format_twin): %v", err)
-	}
-	fmtOutJSON, _ := json.Marshal(fmtOut)
-	if !strings.Contains(string(fmtOutJSON), "**Status**: Active") {
-		t.Fatalf("unexpected manifest_format_twin output: %s", string(fmtOutJSON))
-	}
-
-	htmlMeta, _ := json.Marshal(map[string]any{
-		"op": "manifest_extract_html",
-		"meta": map[string]any{
-			"manifest": manifestObj,
-			"baseUrl":  "https://wasm-v2.example.com/doc/guide",
-		},
-	})
-	htmlRaw := `<!doctype html><html><body><h1>WASM Guide</h1><dl class="meta"><dt>Author</dt><dd>EdgeFetch</dd><dt>Edition</dt><dd>2026</dd></dl></body></html>`
-	htmlOut, err := dispatchWasmRawRPC(htmlMeta, htmlRaw)
-	if err != nil {
-		t.Fatalf("dispatchWasmRawRPC(manifest_extract_html): %v", err)
-	}
-	htmlOutJSON, _ := json.Marshal(htmlOut)
-	if !strings.Contains(string(htmlOutJSON), "| author | EdgeFetch |") {
-		t.Fatalf("unexpected manifest_extract_html output: %s", string(htmlOutJSON))
 	}
 }

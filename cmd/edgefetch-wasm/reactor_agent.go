@@ -59,15 +59,6 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return agentloop.ResolveLLMConfig(p), true, nil
 
-	case "llm_redact_url":
-		var p struct {
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"out": agentloop.RedactLLMURLForLog(p.URL)}, true, nil
-
 	case "llm_redact_config":
 		var p struct {
 			Config *agentloop.LoggableLLMConfigInput `json:"config"`

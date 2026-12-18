@@ -490,27 +490,6 @@ type DistilledRecordsResult struct {
 	NextCursor string           `json:"nextCursor,omitempty"`
 }
 
-// DistillStructuredRecordsFull walks an arbitrary JSON state or XHR payload tree (`maxVisited = 2_500`, `maxDepth = 12`)
-// and returns the full DistilledRecordsResult (records + GFM Markdown + pagination metadata), or nil when none matches.
-func DistillStructuredRecordsFull(root any, baseURL string, maxRecords int) *DistilledRecordsResult {
-	res := distillRecordsWithMetaHydrateGo(root, baseURL, maxRecords)
-	if res == nil || len(res.records) == 0 {
-		return nil
-	}
-	out := &DistilledRecordsResult{
-		Records:    res.records,
-		Markdown:   res.markdown,
-		Returned:   res.returned,
-		Truncated:  res.truncated,
-		NextCursor: res.nextCursor,
-	}
-	if res.hasTotal {
-		t := res.total
-		out.Total = &t
-	}
-	return out
-}
-
 // ExtractNextRSCFlight extracts prose and structured records from Next.js App Router RSC Flight streams
 // (`self.__next_f.push([1, "..."])`), including `$` Flight chunk reference resolution, in linear O(N) time.
 func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base string) (string, []string)) *HydratedFrameworkStateResult {

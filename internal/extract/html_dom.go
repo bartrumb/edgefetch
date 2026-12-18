@@ -787,28 +787,6 @@ func isASCIIOrUnicodeWhitespaceRuneDOM(r rune) bool {
 		r == 0xFEFF
 }
 
-func stripTrailingColonsAndWhitespaceDOM(s string) string {
-	end := len(s)
-	for end > 0 {
-		r, width := utf8.DecodeLastRuneInString(s[:end])
-		if r == ':' || r == '：' || isASCIIOrUnicodeWhitespaceRuneDOM(r) {
-			end -= width
-		} else {
-			break
-		}
-	}
-	start := 0
-	for start < end {
-		r, width := utf8.DecodeRuneInString(s[start:end])
-		if isASCIIOrUnicodeWhitespaceRuneDOM(r) {
-			start += width
-		} else {
-			break
-		}
-	}
-	return s[start:end]
-}
-
 func collapseAndTrimWhitespaceDOM(raw string) string {
 	if raw == "" {
 		return ""
@@ -1899,69 +1877,6 @@ func (n *HTMLNode) AttrOf(subSelector, name string) string {
 		return ""
 	}
 	return target.AttrOrEmpty(name)
-}
-
-// DLMap pairs <dt> -> following <dd> inside <dl> or wrapper containers, normalizing <dt> keys to lowercase trimmed strings with trailing colons stripped.
-func (n *HTMLNode) DLMap(subSelector ...string) map[string]string {
-	out := make(map[string]string)
-	if n == nil || n.node == nil || n.budget == nil {
-		return out
-	}
-	var containers []*HTMLNode
-	if len(subSelector) > 0 {
-		containers = n.Select(subSelector[0], 200)
-	} else {
-		containers = []*HTMLNode{n}
-	}
-
-	count := 0
-	visits := 0
-	seenElements := make(map[*domNodeDOM]bool)
-
-	for _, container := range containers {
-		if container == nil || container.node == nil {
-			continue
-		}
-		if container.node.kind == nodeElementDOM && seenElements[container.node] {
-			continue
-		}
-		pendingKey := ""
-		walkSubtreeElementsDOM(container.node, n.budget, func(el *domNodeDOM) walkDirectiveDOM {
-			visits++
-			if visits > maxDLMapVisitsDOM {
-				return walkStopDOM
-			}
-			seenElements[el] = true
-			switch el.name {
-			case "dt":
-				pendingKey = stripTrailingColonsAndWhitespaceDOM(
-					strings.ToLower(extractCleanNodeTextDOM(el, n.budget)),
-				)
-				return walkSkipDOM
-			case "dd":
-				if pendingKey != "" {
-					val := extractCleanNodeTextDOM(el, n.budget)
-					if val != "" {
-						if _, exists := out[pendingKey]; !exists {
-							out[pendingKey] = val
-							count++
-							if count >= 200 {
-								return walkStopDOM
-							}
-						}
-					}
-					pendingKey = ""
-				}
-				return walkSkipDOM
-			default:
-				return walkContinueDOM
-			}
-		})
-		if count >= 200 || visits > maxDLMapVisitsDOM || n.budget.remaining <= 0 {
-			break
-		}
-	}
-	return out
 }
 
 // TableRows extracts a 2D slice of cleaned cell text from <tr> -> <th>/<td> rows.

@@ -7710,7 +7710,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 			var siteRes *DeclarativePostFetchResult
 			var siteOk bool
 			if !opts.SkipUniversalExtractors {
-				siteRes, siteOk = applyDeclarativeHTMLExtractorLazy(declRawHTML, baseURL, "", func() string {
+				siteRes, siteOk = ApplyDeclarativeHTMLExtractorLazy(declRawHTML, baseURL, "", func() string {
 					buildGenericBody()
 					return md
 				}, true, func(frag, fragBase string) (string, []string) {

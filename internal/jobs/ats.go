@@ -3,7 +3,6 @@ package jobs
 import (
 	"strconv"
 	"strings"
-	"time"
 )
 
 func normalizeCanonicalAshbyURL(rawURL any, fallbackOrg, jobID string) string {
@@ -428,16 +427,4 @@ func (s *ATSPreFetchSpec) LiteFallbackSpec() *ATSPreFetchSpec {
 	clone := *s
 	clone.FetchURL = strings.TrimSuffix(s.FetchURL, contentTrueSuffix)
 	return &clone
-}
-
-// FormatATSResponse resolves urlStr via ResolveATSPreFetchSpec and formats rawBody into an ATSFormattedResult.
-func FormatATSResponse(urlStr, rawBody, origURL string, htmlToMD HTMLToMDFunc, now time.Time) *ATSFormattedResult {
-	spec := ResolveATSPreFetchSpec(urlStr)
-	if spec == nil {
-		return nil
-	}
-	if origURL == "" {
-		origURL = urlStr
-	}
-	return spec.formatWithNow(rawBody, origURL, htmlToMD, now)
 }

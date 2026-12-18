@@ -386,19 +386,11 @@ func TestRetailHTMLExtractorsAndFitment(t *testing.T) {
 		t.Fatalf("product-feed-discovery dsl:2 must reject SAP RMK job feeds with g:employer / g:job_title")
 	}
 
-	// #136 / Entity-encoded ld&#x2B;json & ld&#43;json must match IsJSONLDScriptAttr & ExtractDetectOnlyProductJSONLD
+	// #136 / Entity-encoded ld&#x2B;json & ld&#43;json must match IsJSONLDScriptAttr
 	for _, attr := range []string{`type="application/ld&#x2B;json"`, `type="application/ld&#43;json"`, `type="application/ld&#x2b;json; charset=utf-8"`} {
 		if !IsJSONLDScriptAttr(attr) {
 			t.Fatalf("IsJSONLDScriptAttr(%q) = false, want true", attr)
 		}
-	}
-	detectOnlyProd := ExtractDetectOnlyProductJSONLD(
-		`<html><head><script type="application/ld&#x2B;json">{"@type":"Product","name":"Target Coffee Maker","sku":"136001"}</script></head></html>`,
-		"https://www.target.com/p/coffee/-/A-136001",
-		nil,
-	)
-	if detectOnlyProd == nil || detectOnlyProd.Title != "Target Coffee Maker" {
-		t.Fatalf("ExtractDetectOnlyProductJSONLD failed on ld&#x2B;json: %+v", detectOnlyProd)
 	}
 
 	// Negative HTML shells across all 5 HTML modes

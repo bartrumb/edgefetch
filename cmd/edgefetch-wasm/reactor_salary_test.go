@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 func callSalaryEfCall(t *testing.T, req string) map[string]any {
@@ -22,20 +24,22 @@ func callSalaryEfCall(t *testing.T, req string) map[string]any {
 }
 
 func TestSalaryWasmOpsRoundTrip(t *testing.T) {
-	jobsReq := `{"op":"salary_observations","payload":{"seenAtMs":1700000000000,"jobs":[` +
-		`{"title":"Sr. Software Engineer II, Backend (Remote)","company":"Acme, Inc.","url":"https://boards.example.com/acme/1","applyUrl":"","workplaceType":"onsite","locations":["New York, NY"],"pay":{"min":150000,"max":190000,"currency":"USD","period":"year","basis":"base"},"postedAt":"2023-11-01","source":"greenhouse"},` +
-		`{"title":"Senior Software Engineer","company":"Acme","url":"https://boards.example.com/acme/2","applyUrl":"","workplaceType":"onsite","locations":["San Francisco, CA"],"pay":{"min":150000,"max":190000,"currency":"USD","period":"year","basis":"base"},"postedAt":null,"source":"greenhouse"},` +
-		`{"title":"Senior Software Engineer","company":"Beta","url":"https://jobs.example.com/beta/9","applyUrl":"","workplaceType":"remote","locations":["Remote - US"],"pay":{"min":80,"max":100,"currency":"USD","period":"hour","basis":"base"},"postedAt":null,"source":"lever"},` +
-		`{"title":"Senior Software Engineer","company":"Gamma","url":"https://jobs.example.com/gamma/1","applyUrl":"","workplaceType":"onsite","locations":["Austin, TX"],"pay":null,"postedAt":null,"source":"ashby"}` +
-		`]}}`
-	out := callSalaryEfCall(t, jobsReq)
-	obsRaw, _ := json.Marshal(out["observations"])
-	var obs []map[string]any
-	if err := json.Unmarshal(obsRaw, &obs); err != nil || len(obs) != 3 || out["rejected"].(float64) != 1 {
-		t.Fatalf("observations: %s rejected=%v", obsRaw, out["rejected"])
+	var postings []jobs.StructuredJobRecord
+	if err := json.Unmarshal([]byte(`[`+
+		`{"title":"Sr. Software Engineer II, Backend (Remote)","company":"Acme, Inc.","url":"https://boards.example.com/acme/1","applyUrl":"","workplaceType":"onsite","locations":["New York, NY"],"pay":{"min":150000,"max":190000,"currency":"USD","period":"year","basis":"base"},"postedAt":"2023-11-01","source":"greenhouse"},`+
+		`{"title":"Senior Software Engineer","company":"Acme","url":"https://boards.example.com/acme/2","applyUrl":"","workplaceType":"onsite","locations":["San Francisco, CA"],"pay":{"min":150000,"max":190000,"currency":"USD","period":"year","basis":"base"},"postedAt":null,"source":"greenhouse"},`+
+		`{"title":"Senior Software Engineer","company":"Beta","url":"https://jobs.example.com/beta/9","applyUrl":"","workplaceType":"remote","locations":["Remote - US"],"pay":{"min":80,"max":100,"currency":"USD","period":"hour","basis":"base"},"postedAt":null,"source":"lever"},`+
+		`{"title":"Senior Software Engineer","company":"Gamma","url":"https://jobs.example.com/gamma/1","applyUrl":"","workplaceType":"onsite","locations":["Austin, TX"],"pay":null,"postedAt":null,"source":"ashby"}`+
+		`]`), &postings); err != nil {
+		t.Fatal(err)
 	}
-	if obs[0]["titleFamily"] != "software engineer" || obs[0]["seniority"] != "senior" || obs[0]["locationBucket"] != "metro:new-york" || obs[2]["maxAnnual"].(float64) != 208000 {
-		t.Fatalf("unexpected observation fields: %s", obsRaw)
+	obs, rejected := jobs.SalaryObservationsFromJobs(postings, 1700000000000)
+	if len(obs) != 3 || rejected != 1 {
+		t.Fatalf("%d observations, %d rejected", len(obs), rejected)
+	}
+	obsRaw, err := json.Marshal(obs)
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	mq := callSalaryEfCall(t, `{"op":"salary_match_query","payload":{"title":"senior swe salary","location":"Bay Area"}}`)

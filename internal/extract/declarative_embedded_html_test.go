@@ -19,7 +19,7 @@ func TestEmbeddedHTMLReadmeBadgeRowConvertsToMarkdown(t *testing.T) {
 		"<a href=\"https://chat.qwenlm.ai/\" target=\"_blank\" style=\"margin: 2px;\">\n" +
 		"    <img alt=\"Chat\" src=\"https://img.shields.io/badge/%F0%9F%92%9C%EF%B8%8F%20Qwen%20Chat%20-536af5\" style=\"display: inline-block; vertical-align: middle;\"/>\n" +
 		"</a>\n\n<div align=\"center\">\n<p>A <strong>coder</strong> model. See <a href=\"https://qwenlm.github.io/blog/\">the blog</a>.</p>\n</div>\n\n## Introduction\n"
-	card := FormatYAMLFrontmatterCard(readme, "Qwen/Qwen2.5-Coder-32B-Instruct")
+	card := formatDeclarativeYAMLFrontmatterCard(readme, "Qwen/Qwen2.5-Coder-32B-Instruct")
 	if card == nil {
 		t.Fatal("nil card")
 	}

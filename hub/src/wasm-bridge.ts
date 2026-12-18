@@ -92,21 +92,17 @@ export function resetWasmReactor(): void {
   cachedReactorInitMemBytes = 0;
 }
 
-let forcedEvictionOpForTests: string | null = null;
-let forcedEvictionsForTests = 0;
-
 function maybeEvictOversizedReactor(
   reactor: CoreReactorExports,
   inBytes: number,
   outBytes: number,
-  skipTotalCeiling = false,
 ): void {
   if (cachedReactor !== reactor) return;
   const memBytes = reactor.memory.buffer.byteLength;
   if (
     inBytes > WASM_EVICT_IN_BYTES ||
     outBytes > WASM_EVICT_OUT_BYTES ||
-    (!skipTotalCeiling && memBytes > WASM_MAX_TOTAL_MEMORY_BYTES)
+    memBytes > WASM_MAX_TOTAL_MEMORY_BYTES
   ) {
     cachedReactor = null;
     cachedReactorInitMemBytes = 0;
@@ -280,8 +276,23 @@ function writeInputBytes(reactor: CoreReactorExports, bytes: Uint8Array): number
   return bytes.byteLength;
 }
 
+export function getWasmMemStatsForTests(): { init: Record<string, number>; current: Record<string, number> } {
+  return callCoreWasm<{ init: Record<string, number>; current: Record<string, number> }>('wasm_mem_stats', {});
+}
+
 // Off unless a test turns it on: counts engine calls per op, so tests can prove a hot path makes none.
 let wasmCallCountsForTests: Map<string, number> | null = null;
+
+/**
+ * Test hook: start (true) or stop (false) counting engine calls per op; returns the counts so far. Every way into the
+ * engine is counted (`callCoreWasm*`, and RE2 compile/test/exec as `re2_compile`/`re2_test`/`re2_exec`), so a test
+ * that sees an empty map has proven the code path never started the Go runtime.
+ */
+export function countWasmCallsForTests(enable: boolean): Map<string, number> {
+  const prev = wasmCallCountsForTests ?? new Map<string, number>();
+  wasmCallCountsForTests = enable ? new Map<string, number>() : null;
+  return prev;
+}
 
 function noteWasmCallForTests(op: string): void {
   if (wasmCallCountsForTests) wasmCallCountsForTests.set(op, (wasmCallCountsForTests.get(op) ?? 0) + 1);
@@ -315,14 +326,7 @@ export function callCoreWasm<T = Record<string, unknown>>(op: string, payload: u
       jsonText = utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, outPtr, outLen));
     }
   } finally {
-    // `dom_parse` skips the total-memory ceiling because evicting right after a parse orphans the new doc handle.
-    // The I/O ceiling cannot fire for it either: the request is capped at `MAX_WASM_INPUT_BYTES` (4 MiB) above and the
-    // reply is a tiny `{docId, rootNodeId}` object, both far below `WASM_EVICT_IN_BYTES` / `WASM_EVICT_OUT_BYTES`.
-    maybeEvictOversizedReactor(reactor, inLen, outLen, op === 'dom_parse');
-    if (forcedEvictionsForTests > 0 && forcedEvictionOpForTests === op && cachedReactor === reactor) {
-      forcedEvictionsForTests--;
-      resetWasmReactor();
-    }
+    maybeEvictOversizedReactor(reactor, inLen, outLen);
   }
   const parsed = JSON.parse(jsonText) as T & { error?: string };
   if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {
@@ -648,6 +652,11 @@ export function isWasmRe2RecompileError(err: unknown): err is WasmRe2RecompileEr
 }
 
 let re2RecompileFaultForTests = false;
+
+/** Test seam: forces every RE2 *re*compile (never the initial compile) to fail as if `ef_re2_compile` returned `0`. */
+export function setWasmRe2RecompileFaultForTests(enabled: boolean): void {
+  re2RecompileFaultForTests = enabled;
+}
 
 export interface WasmRe2Compiled {
   /** Throws `WasmRe2RecompileError` instead of returning `false` when the handle cannot be re-established. */

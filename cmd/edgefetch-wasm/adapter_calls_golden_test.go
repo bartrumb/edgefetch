@@ -8,9 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/catalog"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-// testdata/adapter_calls holds calls the Worker makes about adapters: which API stands behind a URL, the rules for a
+// testdata/adapter_calls holds questions about adapters and their answers: which API stands behind a URL, the rules for a
 // site, which redirects of an API are trusted, and the text made from a reply or a page. The inputs are the odd cases
 // that adapter fixtures do not have: URLs an adapter must leave alone, cut or hostile pages, and several extractors
 // that claim one page. After an intended change, rewrite the answers and read the diff:
@@ -20,37 +23,72 @@ import (
 type adapterCall struct {
 	Name string          `json:"name"`
 	Args json.RawMessage `json:"args"`
-	// Raw is the page or reply that goes with the call, and Markdown the text the Worker already has for it.
+	// Raw is the page or reply that goes with the call, and Markdown the text already made from it.
 	Raw      *string         `json:"raw,omitempty"`
 	Markdown string          `json:"markdown,omitempty"`
 	Want     json.RawMessage `json:"want"`
 }
 
+// adapterCallArgs are the arguments of every call below, each using the fields it needs.
+type adapterCallArgs struct {
+	AdapterID           string            `json:"adapterId"`
+	BaseURL             string            `json:"baseUrl"`
+	FallbackDescription string            `json:"fallbackDescription"`
+	FallbackTitle       string            `json:"fallbackTitle"`
+	FinalURL            string            `json:"finalUrl"`
+	InitialFetchURL     string            `json:"initialFetchUrl"`
+	AllowPageKeyTwins   *bool             `json:"allowPageKeyTwins"`
+	Mode                string            `json:"mode"`
+	OrigURL             string            `json:"origUrl"`
+	Raw                 any               `json:"raw"`
+	ResponseHeaders     map[string]string `json:"responseHeaders"`
+	SelfHost            string            `json:"selfHost"`
+	TwinID              string            `json:"twinId"`
+	URL                 string            `json:"url"`
+}
+
 func runAdapterCall(op string, c adapterCall) (json.RawMessage, error) {
+	var a adapterCallArgs
+	if err := json.Unmarshal(c.Args, &a); err != nil {
+		return nil, err
+	}
+	raw := ""
+	if c.Raw != nil {
+		raw = *c.Raw
+	}
 	var resp any
-	var err error
-	if c.Raw == nil {
-		req, mErr := json.Marshal(map[string]any{"op": op, "payload": c.Args})
-		if mErr != nil {
-			return nil, mErr
+	switch op {
+	case "commerce_format_wave2a_mode":
+		resp = map[string]any{"doc": catalog.FormatCommerceMode(a.Mode, raw, a.OrigURL)}
+	case "extract_structured_product":
+		resp = map[string]any{"product": extract.ExtractStructuredProduct(raw, a.FinalURL, a.FallbackTitle, a.FallbackDescription)}
+	case "is_safe_twin_url":
+		resp = map[string]any{"ok": extract.IsSafeDeclarativeTwinURL(a.URL)}
+	case "sanitize_schema_url":
+		resp = map[string]any{"out": extract.SanitizeSchemaHTTPSURL(a.Raw, a.BaseURL)}
+	case "manifest_format_twin":
+		resp = map[string]any{"ok": false}
+		m := extract.LookupBuiltInManifest(a.AdapterID)
+		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: a.AllowPageKeyTwins, ResponseHeaders: a.ResponseHeaders}
+		if doc, ok := extract.FormatTwinOnValidatedManifestWithOptions(m, a.URL, raw, a.OrigURL, opts); ok && doc != nil {
+			resp = map[string]any{"ok": true, "doc": doc}
 		}
-		resp, err = dispatchWasmRPC(req)
-	} else {
-		meta := map[string]any{}
-		if err := json.Unmarshal(c.Args, &meta); err != nil {
+	case "post_extract_html":
+		resp = map[string]any{"ok": false}
+		if res, ok := extract.ApplyDeclarativeHTMLExtractorLazy(raw, a.BaseURL, c.Markdown, nil, false, defaultHTMLToMD); ok && res != nil {
+			resp = map[string]any{"ok": true, "result": res}
+		}
+	case "validate_twin_redirect":
+		trusted, errorPage := extract.ValidateTwinRedirectFull(a.TwinID, a.InitialFetchURL, a.FinalURL, a.SelfHost)
+		resp = map[string]any{"valid": trusted, "trusted": trusted, "errorPage": errorPage}
+	default:
+		req, err := json.Marshal(map[string]any{"op": op, "payload": c.Args})
+		if err != nil {
 			return nil, err
 		}
-		if op == "post_extract_html" {
-			meta["htmlByteLen"] = len(*c.Raw)
+		if resp, err = dispatchWasmRPC(req); err != nil {
+			resp = map[string]any{"error": err.Error()}
 		}
-		req, mErr := json.Marshal(map[string]any{"op": op, "meta": meta})
-		if mErr != nil {
-			return nil, mErr
-		}
-		resp, err = dispatchWasmRawRPC(req, *c.Raw+c.Markdown)
-	}
-	if err != nil {
-		resp = map[string]any{"error": err.Error()}
 	}
 	return marshalAdapterCallJSON(resp, "")
 }

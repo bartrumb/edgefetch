@@ -247,7 +247,7 @@ func classifyEntryExpressibility(
 					if fnName == "All" || fnName == "Select" || strings.Contains(lowFn, "findallopentags") || strings.Contains(lowFn, "findallstringsubmatch") || strings.Contains(lowFn, "extractlinks") {
 						prims["html-select-all"] = true
 					}
-					if fnName == "TableRows" || fnName == "DLMap" ||
+					if fnName == "TableRows" ||
 						strings.Contains(lowFn, "table") && !strings.Contains(lowFn, "gfmtable") ||
 						strings.Contains(lowFn, "spec") && strings.Contains(lowFn, "kv") ||
 						strings.Contains(lowFn, "dl") && strings.Contains(lowFn, "dt") {

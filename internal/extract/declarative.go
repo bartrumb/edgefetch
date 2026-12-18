@@ -2312,8 +2312,6 @@ func loadBaselineRegistry() *declarativeRegistry {
 			return
 		}
 
-		noteBaselineBundleForRegistryView(raw)
-
 		var bundle compiledManifestBundle
 		if dErr := dsl.UnmarshalSharingRaw(raw, &bundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)

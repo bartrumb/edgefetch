@@ -1601,7 +1601,7 @@ func StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 		return runCompanionNoOpHTML()
 	}
 	if id := storeDSLV2Modes[mode]; id != "" {
-		return ApplyAdapterDSLV2HTMLAs(id, rawHTML, baseURL, extractorID)
+		return dispatchLegacyHTMLModeToDSLV2(id, rawHTML, baseURL, nil, extractorID)
 	}
 	return nil
 }

@@ -81,16 +81,6 @@ func CanonicalModel(model string) string {
 // AllowedModel reports whether model is a supported rerank model ID or an alias of one.
 func AllowedModel(model string) bool { return allowedModels[CanonicalModel(model)] }
 
-// AllowedModels returns the supported (canonical) model IDs, sorted.
-func AllowedModels() []string {
-	out := make([]string, 0, len(allowedModels))
-	for m := range allowedModels {
-		out = append(out, m)
-	}
-	slices.Sort(out)
-	return out
-}
-
 // Choice is the rerank decision for one search request.
 type Choice struct {
 	// Model is the model to call; empty when reranking is off.

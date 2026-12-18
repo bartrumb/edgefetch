@@ -35,7 +35,7 @@ func TestSpreeNextjsProductAdapterAndHydrationIgnoreStyleTokens(t *testing.T) {
 	raw := readSweepFixture(t, "spree_nextjs_product.html")
 	const pageURL = "https://demo.spreecommerce.org/us/en/products/espresso-barista-kit"
 
-	res, ok := extract.ApplyDeclarativeHTMLExtractor(raw, pageURL, "", nil)
+	res, ok := applySiteAdapters(raw, pageURL, "", nil)
 	if !ok || res == nil || res.ExtractorID != "spree-solidus" {
 		t.Fatalf("spree-solidus did not fire: ok=%v res=%+v", ok, res)
 	}
@@ -99,7 +99,7 @@ func TestSquarespaceProductPageFiresBehindLargeGallery(t *testing.T) {
 	if !IsSquarespaceCommerceHTMLOrHeaders(page, nil) {
 		t.Fatal("expected Squarespace commerce detection")
 	}
-	res, ok := extract.ApplyDeclarativeHTMLExtractor(page, pageURL, "", nil)
+	res, ok := applySiteAdapters(page, pageURL, "", nil)
 	if !ok || res == nil || res.ExtractorID != "squarespace-commerce" {
 		t.Fatalf("squarespace-commerce did not fire: ok=%v res=%+v", ok, res)
 	}

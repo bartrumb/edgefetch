@@ -2753,10 +2753,8 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 	}, true
 }
 
-// ValidateRedirectTarget verifies that a twin HTTP redirect destination remains a safe public HTTPS URL
-// on the exact initial FetchURL host or an explicitly declared non-wildcard manifest domain (matching
-// TypeScript `isTrustedTwinRedirectUrl` 1:1 without following redirects to unclaimed same-registrable subdomains
-// or across multi-tenant wildcards).
+// ValidateRedirectTarget reports whether the adapter's data may be read from finalURL, the address a request for FetchURL
+// ended at. See ValidateTwinRedirectFull for the rules.
 func (m *DeclarativeTwinMatch) ValidateRedirectTarget(finalURL string) bool {
 	if m == nil {
 		return false
@@ -2764,43 +2762,16 @@ func (m *DeclarativeTwinMatch) ValidateRedirectTarget(finalURL string) bool {
 	if finalURL == "" {
 		return true
 	}
-	cleanFinal := finalURL
-	if hash := strings.IndexByte(cleanFinal, '#'); hash >= 0 {
-		cleanFinal = cleanFinal[:hash]
-	}
-	if !isSafePublicTwinURL(cleanFinal) {
+	clean, _, _ := strings.Cut(finalURL, "#")
+	if !isSafePublicTwinURL(clean) {
 		return false
 	}
-	initParsed, err1 := url.Parse(m.FetchURL)
-	finalParsed, err2 := url.Parse(cleanFinal)
-	if err1 != nil || err2 != nil {
-		return false
+	id := m.AdapterID
+	if id == "" {
+		id = m.ID
 	}
-	initHost := strings.TrimSuffix(strings.ToLower(initParsed.Hostname()), ".")
-	finalHost := strings.TrimSuffix(strings.ToLower(finalParsed.Hostname()), ".")
-	if finalHost == initHost {
-		return true
-	}
-	if IsPublicOrPrivateSuffix(finalHost) || HasPrivateSharedHostingSuffix(finalHost) {
-		return false
-	}
-	hasWildcard := m.universalEngine
-	for _, d := range m.domains {
-		if strings.Contains(d, "*") {
-			hasWildcard = true
-			break
-		}
-	}
-	if hasWildcard {
-		// On multi-tenant wildcard / universal adapters (e.g. *.myshopify.com), never follow redirects across tenants.
-		return false
-	}
-	for _, d := range m.domains {
-		if matchesHostPatternLinearGo(finalHost, d) {
-			return true
-		}
-	}
-	return false
+	trusted, errorPage := validateTwinRedirect(id, m.FetchURL, clean, "", m.domains, m.universalEngine)
+	return trusted && !errorPage
 }
 
 var (
@@ -2890,8 +2861,18 @@ func IsTwinRedirectErrorPage(fetchURL, finalURL string) bool {
 }
 
 // ValidateTwinRedirectFull validates whether finalURL is a trusted redirect destination for twinID starting from initialFetchURL,
-// and also reports whether finalURL landed on an error page.
+// and also reports whether finalURL landed on an error page. Another host is trusted only when the adapter names it, and
+// never for an adapter that serves many sites.
 func ValidateTwinRedirectFull(twinID, initialFetchURL, finalURL, selfHost string) (trusted bool, errorPage bool) {
+	var domains []string
+	universal := false
+	if bm := LookupBuiltInManifest(strings.TrimSpace(twinID)); bm != nil {
+		domains, universal = bm.Domains, bm.UniversalEngine
+	}
+	return validateTwinRedirect(twinID, initialFetchURL, finalURL, selfHost, domains, universal)
+}
+
+func validateTwinRedirect(twinID, initialFetchURL, finalURL, selfHost string, domains []string, universal bool) (trusted bool, errorPage bool) {
 	trimmedFinal := strings.TrimSpace(finalURL)
 	if trimmedFinal == "" {
 		return true, false
@@ -2970,19 +2951,15 @@ func ValidateTwinRedirectFull(twinID, initialFetchURL, finalURL, selfHost string
 		}
 		return false, errorPage
 	}
-	bm := LookupBuiltInManifest(id)
-	if bm == nil || bm.UniversalEngine || len(bm.Domains) == 0 {
+	if universal || IsPublicOrPrivateSuffix(finalHost) || HasPrivateSharedHostingSuffix(finalHost) {
 		return false, errorPage
 	}
-	if IsPublicOrPrivateSuffix(finalHost) || HasPrivateSharedHostingSuffix(finalHost) {
-		return false, errorPage
-	}
-	for _, d := range bm.Domains {
+	for _, d := range domains {
 		if strings.Contains(d, "*") {
 			return false, errorPage
 		}
 	}
-	for _, d := range bm.Domains {
+	for _, d := range domains {
 		if matchesHostPatternLinearGo(finalHost, d) {
 			return true, errorPage
 		}

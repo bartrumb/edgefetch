@@ -42,6 +42,8 @@ type PreFetchTwinDoc struct {
 	Result crawl.Result
 	// SourceFailed: the twin could not be fetched, so the page itself has to answer. Only Result says why.
 	SourceFailed bool
+	// Untrusted: the twin answered from an address its adapter does not vouch for, so nothing of it may be used.
+	Untrusted bool
 }
 
 type twinCandidate struct {
@@ -226,6 +228,11 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_non_200")
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes, SourceFailed: true}, false
+	}
+	if cand.trustsFinalURL != nil && !cand.trustsFinalURL(finalURL) {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(false, "twin_untrusted_redirect")
+		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes, SourceFailed: true, Untrusted: true}, false
 	}
 	body := decodeReplyBodyString(tRes)
 	if text, ok := extract.DecodeBoundedGzipText([]byte(body), extract.MaxGzipTwinTextBytes); ok {

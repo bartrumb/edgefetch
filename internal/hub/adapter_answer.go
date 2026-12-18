@@ -45,8 +45,7 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	doc, ok := resolvePreFetchTwin(ctx, r.u, r.opts.pageKeyTwins, h.allowURL, fetch, h.deps.OtelExporter)
 	if !ok {
 		if doc != nil && doc.SourceFailed {
-			r.failed.adapterID, r.failed.outcome = doc.AdapterID, string(doc.Result.Outcome)
-			return nil
+			return h.failedTwinAnswer(r, doc)
 		}
 		if doc == nil || (doc.Result.Outcome != classify.OutcomeChallenge && doc.Result.Outcome != classify.OutcomeNotFound) {
 			return nil
@@ -104,6 +103,27 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	}
 	etag := firstNonEmpty(doc.Result.ETag, lowerHeadersMap(doc.Result.ResponseHeaders)["etag"])
 	return finishedAnswer(h.finishScrape(ctx, out, answerSource{}, r.req, r.opts, r.u, r.ownerID, etag), doc.Via, doc.AdapterID)
+}
+
+// failedTwinAnswer answers for an adapter whose source failed. It returns nil when the page itself can still answer: when
+// its address is the source's own, asking again would only repeat the request or read a file nobody vouches for.
+func (h *RouteHandler) failedTwinAnswer(r scrapeRun, doc *PreFetchTwinDoc) *scrapeAnswer {
+	asksSource := doc.FetchURL == r.u && len(r.opts.headers) == 0
+	switch {
+	case asksSource && doc.Untrusted:
+		out := map[string]any{
+			"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u, "status": doc.Result.Status,
+			"via": doc.Via, "extractorId": doc.AdapterID, "rendered": false, "contentState": "soft_404",
+			"contentStateReason": "The site's API redirected to another host or to an error page.",
+			"markdown":           "", "metadata": map[string]any{"contentType": doc.Result.ContentType},
+		}
+		return &scrapeAnswer{body: out, via: doc.Via, status: http.StatusOK, outcome: "soft_404", adapterID: doc.AdapterID}
+	case asksSource && doc.Result.Status >= http.StatusBadRequest:
+		r.failed.reply, r.failed.via = &doc.Result, doc.Via
+	case !doc.Untrusted:
+		r.failed.adapterID, r.failed.outcome = doc.AdapterID, string(doc.Result.Outcome)
+	}
+	return nil
 }
 
 func addPaging(out map[string]any, total, returned *int, truncated *bool, next string) {

@@ -144,7 +144,11 @@ type scrapeRun struct {
 }
 
 // failedSource names an adapter whose source could not be fetched, and what happened.
-type failedSource struct{ adapterID, outcome string }
+// reply is the source's refusal when its address is also the page's, so that it is not asked twice.
+type failedSource struct {
+	adapterID, outcome, via string
+	reply                   *crawl.Result
+}
 
 // scrapeAnswer is the end of a scrape. problem, outcome and adapterID go to the trace.
 type scrapeAnswer struct {
@@ -380,6 +384,14 @@ func (h *RouteHandler) fetchForScrape(ctx context.Context, r scrapeRun, call cra
 	return res, via, res.Outcome == classify.OutcomeOK && !hasContentSignalDisallowed(res)
 }
 
+// fetchPage fetches the page, unless an adapter already asked its address and was refused.
+func (h *RouteHandler) fetchPage(ctx context.Context, r scrapeRun, call crawl.FetchCall) (crawl.FetchReply, string, int, error) {
+	if r.failed != nil && r.failed.reply != nil {
+		return crawl.FetchReply{Results: []crawl.Result{*r.failed.reply}}, r.failed.via, http.StatusOK, nil
+	}
+	return h.deps.DispatchFetch(ctx, call, r.req.Target, r.req.Site, r.hdr)
+}
+
 // scrapePage fetches the page itself and reads it.
 func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[string]any, knownETag string, span *otel.ActiveSpan) *scrapeAnswer {
 	started := time.Now()
@@ -395,7 +407,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 		}},
 	}
 	r.opts.applyTo(&call, r.req)
-	reply, via, dStatus, err := h.deps.DispatchFetch(ctx, call, r.req.Target, r.req.Site, r.hdr)
+	reply, via, dStatus, err := h.fetchPage(ctx, r, call)
 	if err != nil {
 		return &scrapeAnswer{
 			body: map[string]any{"ok": false, "error": "hub_unavailable", "message": err.Error()}, via: via,

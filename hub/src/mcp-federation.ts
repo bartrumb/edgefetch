@@ -8,7 +8,7 @@ import {
   resolveMcpServerForCaller,
   type AccessPolicyStore,
 } from './access-policy';
-import type { ApiKeyVaultStore } from './api-keys';
+import type { ApiKeyVaultStore } from './api-key-store';
 import { decideToolCall, filterVendorListedTools, type ToolCallDecision } from './mcp-catalog';
 import { withServerCredentials } from './mcp-credentials';
 import { throughMcpReadCache } from './mcp-read-cache';

@@ -1,15 +1,10 @@
 /** `POST /v1/jobs`. */
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
+import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  hasInboundHttpCookieHeader,
-  isPrivateRequestPayload,
-  sanitizeStorageUserId,
-} from '../storage';
+import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
 import {
   inFlightScrapesByUser,
@@ -68,12 +63,8 @@ export async function handleJobs(c: RouteContext): Promise<Response | null> {
         );
       }
       const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
-      if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
-        return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
-          status: 400,
-          headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
-        });
-      }
+      const cookieRefusal = refuseCookies(request, payload, isPrivateReq);
+      if (cookieRefusal) return cookieRefusal;
       const releaseScrapeSlot = tryAcquireUserConcurrencySlot(
         inFlightScrapesByUser,
         callerUserId,

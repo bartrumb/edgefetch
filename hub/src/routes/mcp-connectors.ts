@@ -1,6 +1,6 @@
 /** Federated MCP servers over REST: the catalog, registry search, shared servers and tool calls. */
 import { listSharedServersFor } from '../access-policy';
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { officialVendorDirectory } from '../mcp-catalog';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../mcp-federation';
 import { sanitizeConnectorStructuredValue } from '../mcp-sanitize';

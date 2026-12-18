@@ -1,7 +1,7 @@
 /** The hub's stores as seen from the Worker: each call is an RPC to the primary shard's `AgentHubDO`. */
 import type { ActivityStore } from './activity-log';
 import type { AgentHubDO } from './agent-hub-do';
-import { type ApiKeyVaultStore, createApiKeyVaultStore } from './api-keys';
+import { type ApiKeyVaultStore, withSealing } from './api-key-store';
 import type { McpVaultStore } from './mcp-vault';
 import type { OAuthStore } from './oauth';
 
@@ -56,7 +56,7 @@ export function hubMcpVaultStore(hub: Hub, cacheScope?: object): McpVaultStore {
 }
 
 export function hubApiKeyVaultStore(hub: Hub): ApiKeyVaultStore {
-  return createApiKeyVaultStore({
+  return withSealing({
     getEncryptedRow: (userId, provider) => hub().apiKeyGetEncryptedRow(userId, provider),
     putEncryptedRow: (row) => hub().apiKeyPutEncryptedRow(row),
     listUserKeys: (userId) => hub().apiKeyListUserKeys(userId),

@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
@@ -230,8 +231,8 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 }
 
 func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string, span *otel.ActiveSpan) *scrapeAnswer {
-	if fetchtool.HasCookies(map[string]any{"cookies": req.Cookies, "headers": req.Headers}) {
-		return &scrapeAnswer{body: fetchtool.CookiesRefused(true), via: "hub", status: http.StatusBadRequest, problem: "session_cookies_not_supported"}
+	if callerinput.HasCookies(map[string]any{"cookies": req.Cookies, "headers": req.Headers}) {
+		return &scrapeAnswer{body: callerinput.CookiesRefused(true), via: "hub", status: http.StatusBadRequest, problem: "session_cookies_not_supported"}
 	}
 	r := scrapeRun{req: req, opts: req.options(), u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots(), failed: &failedSource{}}
 	if r.req.MaxChars <= 0 {
@@ -240,7 +241,7 @@ func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, 
 	if r.opts.pageKeyTwins == nil {
 		r.opts.pageKeyTwins = extract.BoolPtr(h.pageKeyTwinsAllowed())
 	}
-	private := isPrivateResult(ownerID, req.Visibility, req.Headers)
+	private := callerinput.IsPrivate(map[string]any{"visibility": req.Visibility, "headers": req.Headers}, ownerID)
 	if private {
 		r.req.Visibility = "private"
 	}

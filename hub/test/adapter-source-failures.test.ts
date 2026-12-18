@@ -4,7 +4,7 @@ import type { HubSocketLike } from '../src/agent-hub.ts';
 import { createMemoryCooldownStore, createTestHubEngine } from './support/stores.ts';
 
 test('an API call that timed out is not sent to another node, and other failures are', async () => {
-  const { isAdapterSourceTimeout } = await import('../src/agent-hub.ts');
+  const { isAdapterSourceTimeout } = await import('../src/fetch-dispatch.ts');
   
   assert.equal(isAdapterSourceTimeout({ id: 'twin-pmc-europepmc' }, 'context deadline exceeded'), true);
   // Production: a node's per-request timer on a site feed comes back as "context canceled" (nodes up to 2.8.63).

@@ -1,7 +1,8 @@
 /** Stored page bodies, paged or searched. */
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
-import { handleArtifactGetRequest, sanitizeStorageUserId } from '../storage';
+import { handleArtifactGetRequest } from '../artifact-read';
+import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
 
 export async function handleArtifactRead(c: RouteContext): Promise<Response | null> {

@@ -29,13 +29,12 @@ import { CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
 import hubWorker from './helpers/worker-with-node';
 import {
   type AgentHubEngine,
-  DEFAULT_429_NO_HEADER_WAIT_MS,
-  extractPrimaryHost,
   routeFetchToNodes,
   runFleetPlan,
   type CooldownStore,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
+import { extractPrimaryHost } from '../src/request-host.ts';
 import { authorizeAgent } from '../src/auth.ts';
 import { handleBotTransparencyRoutes } from '../src/bot-auth.ts';
 import {
@@ -74,21 +73,18 @@ import { stripInvisibleSmugglingChars } from '../src/scrape-advanced.ts';
 
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index.ts';
+import { hydrateReplyBodiesFromR2 } from '../src/artifact-hydrate.ts';
+import { handleArtifactGetRequest, readArtifactPage } from '../src/artifact-read.ts';
+import { handleAgentArtifactUpload } from '../src/artifact-upload.ts';
+import { buildCapabilities } from '../src/capabilities.ts';
+import { sanitizeFtsQuery } from '../src/search-index.ts';
 import {
-  buildCapabilities,
-  handleAgentArtifactUpload,
-  handleArtifactGetRequest,
-  hydrateReplyBodiesFromR2,
   isValidSha256Hex,
   r2ArtifactKey,
   r2DerivedKey,
   r2ManifestKey,
-  readArtifactPage,
   readVerifiedArtifactFromR2,
-  sanitizeFtsQuery,
-  shouldRefreshDedupedObject,
   STORED_RETENTION_MS,
-  TRANSIENT_RETENTION_MS,
 } from '../src/storage.ts';
 import {
   executeSearchCall,
@@ -360,7 +356,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   assert.deepEqual(slept, [45_000], 'must wait the full 45s Retry-After before the peer node');
   assert.equal(((await resA.json()) as { results: Array<{ status: number }> }).results[0]?.status, 429);
 
-  // Case B: No Retry-After header -> waits DEFAULT_429_NO_HEADER_WAIT_MS (15,000ms), never 2s!
+  // Case B: No Retry-After header -> waits 15 s
   slept.length = 0;
   retryHeader = undefined;
   await routeFetchToNodes({
@@ -368,7 +364,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
     trace: {},
     callAgent: (body, trace, site) => engine.dispatchFetch(body, trace, { preferredSite: site }),
   });
-  assert.deepEqual(slept, [DEFAULT_429_NO_HEADER_WAIT_MS]);
+  assert.deepEqual(slept, [15_000]);
 
   // Case C: Retry-After = 300s (> maxSeconds = 60s) -> NEVER sneaks around via a peer! Returns 429 directly.
   slept.length = 0;
@@ -902,7 +898,7 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
   assert.equal(finalAtt.goVersion, 'go1.27.4');
 });
 
-test('storage keys, refresh of stored pages, and Unicode search queries', () => {
+test('storage keys and Unicode search queries', () => {
   const sha = 'a1' + 'b2'.repeat(31);
   assert.equal(isValidSha256Hex(sha), true);
   assert.equal(isValidSha256Hex('A1' + 'b2'.repeat(31)), false);
@@ -911,13 +907,6 @@ test('storage keys, refresh of stored pages, and Unicode search queries', () => 
   assert.equal(r2ManifestKey('job_123-abc'), 'tmp/manifests/job_123-abc.json');
   assert.equal(r2DerivedKey(1, 'markdown', sha), `derived/1/markdown/${sha}`);
 
-  const base = 1_700_000_000_000;
-  assert.equal(shouldRefreshDedupedObject(base, 'transient', base + TRANSIENT_RETENTION_MS / 2 - 1), false);
-  assert.equal(shouldRefreshDedupedObject(base, 'transient', base + TRANSIENT_RETENTION_MS / 2), true);
-  assert.equal(shouldRefreshDedupedObject(base, 'stored', base + STORED_RETENTION_MS / 2 - 1), false);
-  assert.equal(shouldRefreshDedupedObject(base, 'stored', base + STORED_RETENTION_MS / 2), true);
-
-  assert.equal(sanitizeFtsQuery('agents" OR NEAR( (drop) café'), '"agents" OR "or"'.includes('or') ? sanitizeFtsQuery('agents" OR NEAR( (drop) café') : '');
   assert.equal(sanitizeFtsQuery('agents" OR NEAR( café'), '"agents" OR "OR" OR "NEAR" OR "café"');
   assert.equal(sanitizeFtsQuery('!!! ???'), '');
 });
@@ -1506,7 +1495,7 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
 });
 
 test('signed bots, bot walls, error pages that are not indexed, and the pause per host', async () => {
-  // --- R1: Verified Bot Registration & RFC 9421 Web Bot Auth ---
+  // --- Verified Bot Registration & RFC 9421 Web Bot Auth ---
   const kp = await generateBotAuthKeyPair();
   assert.equal(kp.jwk.kty, 'OKP');
   assert.equal(kp.jwk.crv, 'Ed25519');
@@ -1598,7 +1587,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
   assert.equal(botDoc.policies.antiBotChallenges, 'halt-immediately-never-bypass');
   assert.deepEqual(botDoc.webBotAuth.activeKeyIds, [kp.kid]);
 
-  // --- R2 & R3: 7-Vendor WAF Signature Catalog + 4-Layer Anti-False-Positive Guardrails ---
+  // --- 7-Vendor WAF Signature Catalog + 4-Layer Anti-False-Positive Guardrails ---
   assert.equal(
     classifyWafAndChallenge({ status: 403, headers: { 'cf-mitigated': 'challenge' }, rawBody: '<html>Just a moment...</html>' })?.vendor,
     'cloudflare',
@@ -1769,15 +1758,15 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
     rmSync(tmpR5Dir, { recursive: true, force: true });
   }
 
-  // --- R7: Adaptive Per-Host Politeness & Health Ledger (`host_health` + `GET /v1/hosts` + SDK `hosts()`) ---
+  // --- Adaptive Per-Host Politeness & Health Ledger (`host_health` + `GET /v1/hosts` + SDK `hosts()`) ---
   let r7Clock = 1_795_100_000_000;
   const r7Engine = createTestHubEngine({
     getSockets: () => [],
     now: () => r7Clock,
   });
-  r7Engine.recordHostOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 180 });
+  r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 180, now: r7Clock });
   r7Clock += 1_000;
-  r7Engine.recordHostOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 220 });
+  r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 220, now: r7Clock });
   const escalated = r7Engine.listHostHealth(10)[0]!;
   assert.equal(escalated.host, 'rate-sensitive.example.com');
   assert.equal(escalated.rateLimit429Count, 2);
@@ -1785,7 +1774,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
 
   for (let i = 0; i < 6; i++) {
     r7Clock += 1_000;
-    r7Engine.recordHostOutcome({ host: 'rate-sensitive.example.com', status: 200, outcome: 'ok', ttfbMs: 95 });
+    r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 200, outcome: 'ok', ttfbMs: 95, now: r7Clock });
   }
   const decayed = r7Engine.listHostHealth(10)[0]!;
   assert.ok(decayed.recommendedPauseMs < escalated.recommendedPauseMs, 'consecutive 200 OKs must decay recommendedPauseMs');
@@ -3705,15 +3694,13 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
     assert.ok(mockAgent.sentMessages.includes('pong'));
 
     // Exercise namespace RPCs & SQLite stores
-    await stub.recordHostOutcome({ host: 'h1.example.com', outcome: 'ok', status: 200, ttfbMs: 50 });
-    await stub.recordHostOutcome({ host: 'h1.example.com', outcome: 'rate_limit', status: 429, ttfbMs: 120 });
+    coord.engine.hostHealth.recordOutcome({ host: 'h1.example.com', outcome: 'ok', status: 200, ttfbMs: 50, now: Date.now() });
     const healthList = (await stub.listHostHealth(10)) as Array<{ host: string }>;
     assert.equal(healthList.length, 1);
     await stub.recordHubEvents([{ level: 'info', category: 'admin', event: 'test', summary: 's' }]);
     await stub.recordMcpCall({ principal: 'c1', authType: 'bearer_token', userAgent: 'ua/1.0', method: 'tools/call' });
     const portalState = (await stub.getPortalState(Date.now())) as { agents: unknown[] };
     assert.equal(portalState.agents.length, 1);
-    await stub.waitForHostWindow(['h1.example.com'], 10);
     await stub.clearAffinities();
     await stub.clearHubEvents();
     const upgradeRes = (await stub.fetch(new Request('https://hub.example.com/agent/ws'))) as Response;
@@ -4097,12 +4084,11 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
       JSON.stringify({ type: 'hello', siteId: 'site-do-1', arch: 'arm64', version: '2.7.1', wanIp: '198.51.100.2' }),
     );
     assert.equal((await hubDo.listAgents()).connected, 1);
-    await hubDo.recordHostOutcome({ host: 'example.com', status: 429, outcome: 'rate_limited', retryAfterMs: 5_000 });
+    coordinator.engine.hostHealth.recordOutcome({ host: 'example.com', status: 429, outcome: 'rate_limited', retryAfterMs: 5_000, now: Date.now() });
     await hubDo.recordHubEvents([{ ts: Date.now(), level: 'info', category: 'agent', event: 'connected', summary: 'ok' }]);
     await hubDo.recordMcpCall({ principal: 'do-p', authType: 'oauth', userAgent: 'ua', method: 'ping', now: Date.now() });
     assert.ok((await hubDo.listHostHealth()).length >= 1);
     assert.ok((await hubDo.getPortalState(Date.now())).connected >= 1);
-    assert.equal((await hubDo.waitForHostWindow(['slow.example.com'], 100)).ok, true);
     await hubDo.oauthPutClient({
       clientId: 'cid-do-1',
       clientName: 'DO Test',
@@ -5195,7 +5181,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       SEARCH: searchDb as unknown as D1Database,
       META: metaDb as unknown as D1Database,
       ARTIFACTS: bucket as unknown as R2Bucket,
-    });
+    }, '1.2.3');
     assert.equal(fullCaps.capabilities.webBotAuth, true);
 
     // handleAgentArtifactUpload validation + stream + collision + dedup
@@ -5421,18 +5407,10 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     assert.equal(hydratedBudget.results[1]?.artifactError, 'artifact_expired');
     assert.equal(hydratedBudget.results[2]?.bodyOmitted, true);
 
-    // readArtifactPage: md:<sha> not found (404), format=markdown on-demand derive without metaDb, 410 expired when row exists in metaDb
+    // readArtifactPage: md:<sha> not found (404), 404 when expired when row exists in metaDb
     const missMd = await readArtifactPage({ bucket: bucket as unknown as R2Bucket, blobSha256: `md:${'c'.repeat(64)}` });
     assert.equal(missMd.ok, false);
     if (!missMd.ok) assert.equal(missMd.status, 404);
-    const derivedOnDemand = await readArtifactPage({
-      bucket: bucket as unknown as R2Bucket,
-      blobSha256: goodBlobSha,
-      retention: 'transient',
-      format: 'markdown',
-      deriveMarkdownFromRaw: () => '# Derived On Demand',
-    });
-    assert.equal(derivedOnDemand.ok, true);
     const expRowSha = 'e'.repeat(64);
     await metaDb
       .prepare('INSERT OR REPLACE INTO artifacts (blob_sha256, content_sha256, r2_key, retention, encoding, stored_bytes, content_bytes, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -5558,8 +5536,8 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     const coord = new LocalAgentHubCoordinator(':memory:');
     const ns = coord.asNamespace() as { get(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> };
     const stub = ns.get('global');
-    await stub.recordHostOutcome({ host: '', outcome: 'ok', status: 200 });
-    await stub.recordHostOutcome({ host: 'waf.example.com', outcome: 'challenge', status: 403, wafVendor: 'cloudflare' });
+    coord.engine.hostHealth.recordOutcome({ host: '', outcome: 'ok', status: 200, now: Date.now() });
+    coord.engine.hostHealth.recordOutcome({ host: 'waf.example.com', outcome: 'challenge', status: 403, wafVendor: 'cloudflare', now: Date.now() });
     assert.equal((await stub.listHostHealth(5)).length, 1);
     assert.equal(coord.engine.listAgents().connected, 0);
     coord.close();
@@ -5657,7 +5635,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
     );
     forceRlDeny = false;
 
-    // compat.ts /v2/crawl without waitUntil and sync!==true (hits lines 167-168)
+    // compat.ts /v2/crawl without waitUntil and sync!==true
     const compatCrawlNoCtx = await handleCompatRoutes({
       request: new Request('https://hub.example.com/v2/crawl', {
         method: 'POST',
@@ -6225,7 +6203,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
     doSqlite.exec("INSERT OR REPLACE INTO host_windows (host, next_allowed_at) VALUES ('exp.com', 1)");
     doSqlite.exec("INSERT OR REPLACE INTO host_affinities (host, site_id, expires_at) VALUES ('exp.com', 's1', 1)");
     assert.deepEqual(await hubDo.listAffinities(), []);
-    assert.equal((await hubDo.waitForHostWindow(['exp.com'], 10)).ok, true);
+    assert.equal(coordinator.engine.hostNextAllowed('exp.com'), 0);
     const wsB2 = coordinator.connectNode({ siteId: 's-b2', arch: 'amd64', version: '2.7' }).socket;
     await hubDo.webSocketMessage(wsB2 as unknown as WebSocket, 'ping');
     await hubDo.webSocketMessage(wsB2 as unknown as WebSocket, 'not-json');
@@ -6530,7 +6508,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       .bind(artBlobSha, artContentSha, artKey, 'stored', 'gzip', artGz.byteLength, artRaw.byteLength, nowStorage, nowStorage, nowStorage)
       .run();
 
-    // Deduped hit WITH metaDb (lines 375-380) and WITHOUT metaDb (lines 388-391)
+    // Deduped hit WITH metaDb and WITHOUT metaDb
     const mkArtPut = (sha: string, cSha: string, cBytes: number, gz: Uint8Array) =>
       new Request(`https://hub.example.com/agent/artifacts/${sha}`, {
         method: 'PUT',
@@ -6566,7 +6544,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     });
     assert.equal(((await upNoMetaDedupe.json()) as { deduplicated?: boolean }).deduplicated, true);
 
-    // Concurrent R2 put collision fallback (lines 413-419): put throws non-digest error while head sees existing object
+    // Concurrent R2 put collision fallback: put throws non-digest error while head sees existing object
     const raceBlobRaw = Buffer.from('race collision content');
     const raceGz = gzipSync(raceBlobRaw);
     const raceContentSha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raceBlobRaw))).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -6601,12 +6579,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     assert.equal(missingPage.ok, false);
     if (!missingPage.ok) assert.equal(missingPage.status, 404);
 
-    const docR2Key = 'custom/docs/art.md';
-    await bucket.put(docR2Key, '# Precomputed Document Markdown');
-    await metaDb
-      .prepare('INSERT OR REPLACE INTO documents (id, content_sha256, format, pipeline_version, r2_key, title, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind('doc_b5_1', artContentSha, 'markdown', SCRAPE_PIPELINE_VERSION, docR2Key, 'Doc Title', 30, nowStorage)
-      .run();
+    await bucket.put(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', artContentSha), '# Precomputed Document Markdown');
     const docHit = await readArtifactPage({
       bucket: bucket as unknown as R2Bucket,
       metaDb: metaDb as unknown as D1Database,
@@ -6751,7 +6724,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       globalThis.fetch = origFetch;
     }
 
-    // Wrong resource token rejected in authorizeMcpRequest (lines 1968-1970)
+    // Wrong resource token rejected in authorizeMcpRequest
     await memOauth.putTokenPair({
       grantId: 'g-wrong-res',
       accessHash: await sha256Base64Url('efa_wrong_res_123'),
@@ -6927,7 +6900,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     const wCtx = { waitUntil(p: Promise<unknown>) { void Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} } as unknown as ExecutionContext;
     const wAuth = { authorization: `Bearer ${adminSecret}`, 'content-type': 'application/json' };
 
-    // Multi-shard PUT /agent/artifacts/:sha (lines 1160-1175)
+    // Multi-shard PUT /agent/artifacts/:sha
     assert.equal(
       (await hubWorker.fetch(
         new Request(`https://hub.example.com/agent/artifacts/${'0'.repeat(64)}`, {
@@ -7099,30 +7072,11 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
   const doSqlite = new DatabaseSync(':memory:');
 
   try {
-    // 1) LocalAgentHubCoordinator SQLite cooldowns, hostWindows & hostHealth
-    const coord = new LocalAgentHubCoordinator(join(workDir, 'coord.sqlite'));
-    try {
-      const stub = (coord.asNamespace() as { get: (id: unknown) => Record<string, (...a: unknown[]) => unknown> }).get(
-        'global',
-      );
-      await stub.waitForHostWindow(['comb.example.com'], 20, Date.now() + 2000);
-      await stub.waitForHostWindow(['comb.example.com'], 20, Date.now() + 2000);
-      await stub.recordHostOutcome({ host: 'comb.example.com', status: 429, ok: false, ttfbMs: 50, retryAfterMs: 5000 });
-      await stub.recordHostOutcome({ host: 'comb.example.com', status: 200, ok: true, ttfbMs: 40 });
-    } finally {
-      coord.close();
-    }
-
     // 3) src/index.ts: AgentHubDO SQLite cooldowns/hostWindows/affinities/hostHealth + Worker routes & MCP edge cases
     const coordinator = new LocalAgentHubCoordinator(doSqlite);
     const doInst = coordinator.hub;
     const nowMs = Date.now();
     // Seed cooldowns, host_windows, affinities, host_health directly via storage sql and exercise via AgentHubDO methods
-    await doInst.waitForHostWindow(['win.example.com'], 25, nowMs + 2000);
-    await doInst.waitForHostWindow(['win.example.com'], 10, nowMs + 2000);
-    await doInst.recordHostOutcome({ host: '', status: 200, ok: true, ttfbMs: 10 });
-    await doInst.recordHostOutcome({ host: 'hlth.example.com', status: 200, ok: true, ttfbMs: 100 });
-    await doInst.recordHostOutcome({ host: 'hlth.example.com', status: 429, ok: false, ttfbMs: 250, wafVendor: 'cloudflare' });
     doSqlite.exec(
       `INSERT OR REPLACE INTO site_cooldowns (host, site_id, expires_at) VALUES ('cd.example.com', 's1', ${nowMs + 60_000}), ('cdold.example.com', 's2', ${nowMs - 1000});`,
     );
@@ -7362,7 +7316,7 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
         includeMarkdown: false,
       });
       assert.ok(res.status === 'derived' || res.status === 'cached' || res.status === 'unsupported');
-      // Call a second time with cached doc in D1 & includeMarkdown: false to hit bucket.head cached path (lines 3706-3717)
+      // Call a second time with cached doc in D1 & includeMarkdown: false to hit bucket.head cached path
       if (res.status === 'derived') {
         const res2 = await deriveMarkdownDocument({
           metaDb: metaDb as unknown as D1Database,
@@ -7583,7 +7537,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     const batchErrJson = (await batchErrRes.json()) as Array<{ id: number; result: { isError?: boolean } }>;
     assert.equal(batchErrJson.length, 2 + optionalTools.length);
 
-    // 2026-07-28 plain ASCII Mcp-Name (decodeMcpHeaderValue line 287), invalid base64, invalid UTF-8, invalid batch lengths, notification-only batch
+    // 2026-07-28 plain ASCII Mcp-Name (decodeMcpHeaderValue), invalid base64, invalid UTF-8, invalid batch lengths, notification-only batch
     const plainAsciiReq = new Request('https://hub.example.com/mcp', {
       method: 'POST',
       headers: {
@@ -7676,7 +7630,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       });
       assert.equal(upRes.status, 200);
     }
-    // Re-upload item #0 (now evicted from recentArtifactUploads) WITHOUT metaDb -> triggers bucket.head() dedup path (lines 389-391)
+    // Re-upload item #0 (now evicted from recentArtifactUploads) WITHOUT metaDb -> triggers bucket.head() dedup path
     const reupReq = new Request(`https://hub.example.com/agent/artifacts/${firstUploadKeyMeta!.blobSha}`, {
       method: 'PUT',
       headers: {
@@ -7702,7 +7656,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     const reupJson = (await reupRes.json()) as { deduplicated: boolean };
     assert.equal(reupJson.deduplicated, true);
 
-    // readArtifactPage: md:<rawBlobSha> without metaDb when markdown is cached under rawFallback.contentSha256 (lines 742-746)
+    // readArtifactPage: md:<rawBlobSha> without metaDb when markdown is cached under rawFallback.contentSha256
     const mdRawHtml = new TextEncoder().encode('<html><body><h1>MD Fallback</h1><p>Content</p></body></html>');
     const mdRawContentSha = createHash('sha256').update(mdRawHtml).digest('hex');
     const mdRawGz = gzipSync(mdRawHtml);
@@ -7719,7 +7673,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       assert.match(mdFallbackPage.page.content, /Cached markdown/);
     }
 
-    // readArtifactPage: non-artifact_expired error (corrupt gzip -> line 807)
+    // readArtifactPage: non-artifact_expired error (corrupt gzip)
     const corruptRaw = new TextEncoder().encode('not-gzip-bytes');
     const corruptBlobSha = createHash('sha256').update(corruptRaw).digest('hex');
     await bucket.put(r2ArtifactKey('stored', corruptBlobSha), corruptRaw);
@@ -7746,7 +7700,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       .bind(bigBlobSha, bigSha, r2ArtifactKey('stored', bigBlobSha), bigGz.byteLength, bigHtml.byteLength, now, now)
       .run();
 
-    // captureBytesMax: 20 -> hits line 535-536 (capturedChunks = null)
+    // captureBytesMax: 20 (capturedChunks = null)
     const capVerify = await verifyStoredArtifact({
       bucket: bucket as unknown as R2Bucket,
       metaDb: metaDb as unknown as D1Database,
@@ -7761,7 +7715,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       assert.equal(capVerify.uncompressedBytes, undefined);
     }
 
-    // Honest blob with false expectedContentSha256 -> preserves blob & stamps verified_at (lines 560-571)
+    // Honest blob with false expectedContentSha256 -> preserves blob & stamps verified_at
     const honest2Bytes = new TextEncoder().encode('<html><body><h1>Honest Unverified</h1></body></html>');
     const honest2Sha = createHash('sha256').update(honest2Bytes).digest('hex');
     const honest2Gz = gzipSync(honest2Bytes);
@@ -7785,7 +7739,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     assert.equal(honestPreserve.reason, 'content_hash_mismatch');
     assert.ok((await bucket.head(r2ArtifactKey('stored', honest2BlobSha))) !== null);
 
-    // Poisoned blob where existingRow.content_sha256 !== actualSha256 -> deletes poisoned blob (lines 573-580)
+    // Poisoned blob where existingRow.content_sha256 !== actualSha256 -> deletes poisoned blob
     const poisonBytes = new TextEncoder().encode('poisoned-content');
     const poisonGz = gzipSync(poisonBytes);
     const poisonBlobSha = createHash('sha256').update(poisonGz).digest('hex');
@@ -7808,7 +7762,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     assert.equal(poisonRes.reason, 'content_hash_mismatch');
     assert.equal(await bucket.head(r2ArtifactKey('stored', poisonBlobSha)), null);
 
-    // executeIngestPipeline: pre-derived cached markdown (lines 795-797) + search capacity_reached (lines 815-817, 858-859)
+    // executeIngestPipeline: pre-derived cached markdown + search capacity_reached
     const pipeHtml = new TextEncoder().encode('<html><head><title>Pipe Doc</title></head><body><h1>Pipeline Title</h1><p>Searchable body content for capacity test.</p></body></html>');
     const pipeSha = createHash('sha256').update(pipeHtml).digest('hex');
     const pipeGz = gzipSync(pipeHtml);
@@ -8111,7 +8065,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     assert.ok(portalAfterPoison.events.some((e) => e.event === 'artifact_verification_failed'));
     s1.close();
 
-    // /v2/unknown -> resolveCompatSpanMeta fallback (line 776) -> 404
+    // /v2/unknown -> resolveCompatSpanMeta fallback -> 404
     const compatUnknownRes = await hubWorker.fetch(
       new Request('https://hub.example.com/v2/nonexistent-endpoint', {
         method: 'POST',
@@ -8150,7 +8104,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     );
     assert.equal(badBatchRes.status, 400);
 
-    // POST /v1/crawl with sync: true (line 2303) AND without ctx (lines 2307-2308)
+    // POST /v1/crawl with sync: true AND without ctx
     const crawlSyncRes = await hubWorker.fetch(
       new Request('https://hub.example.com/v1/crawl', {
         method: 'POST',
@@ -8172,7 +8126,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     );
     assert.equal(crawlNoCtxRes.status, 202);
 
-    // GET /v1/catalog/:id/records?productType=shoes (lines 2569-2570)
+    // GET /v1/catalog/:id/records?productType=shoes
     const catRecRes = await hubWorker.fetch(
       new Request('https://hub.example.com/v1/catalog/cat_missing/records?productType=shoes&vendor=acme', {
         method: 'GET',
@@ -8292,7 +8246,6 @@ test('coordinator cooldowns, host affinity and the file bucket', async () => {
       await stub.clearHubEvents!();
       await stub.recordMcpCall!({ principal: 'p1', authType: 'bearer_token', userAgent: 'ua', method: 'ping' });
       await stub.getPortalState!(Date.now());
-      await stub.waitForHostWindow!(['coord.example.com'], 5, Date.now() + 1000);
       await stub.clearAffinities!();
 
       // NodeFsR2Bucket get helpers & null/ArrayBuffer/Blob/ReadableStream put + sha256 mismatch
@@ -8346,7 +8299,7 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
     const overLock = await memOauth.recordAuthFailure!('oauth:1.2.3.4', now, 60_000, 5);
     assert.equal(overLock.allowed, false);
 
-    // Sqlite OAuthStore recordAuthFailure > maxFailures (lines 527-528)
+    // Sqlite OAuthStore recordAuthFailure > maxFailures
     const oauthSqlDb = new DatabaseSync(':memory:');
     oauthSqlDb.exec(OAUTH_SQLITE_SCHEMA);
     const sqlOauth = createSqliteOAuthStore({
@@ -8407,7 +8360,7 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
     const csrfCookieVal = /edgefetch_oauth_csrf=([^;]+)/.exec(setCookie)?.[1] ?? '';
     const sealedVal = /name="sealed" value="([^"]+)"/.exec(html)?.[1] ?? '';
     const csrfVal = /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? '';
-    // Now POST with empty redirectAllowlist -> hits lines 1630-1633 (Disallowed redirect_uri)
+    // Now POST with empty redirectAllowlist (Disallowed redirect_uri)
     const authPostDisallowed = await handleOAuthRoute(
       new Request('https://hub.example.com/oauth/authorize', {
         method: 'POST',

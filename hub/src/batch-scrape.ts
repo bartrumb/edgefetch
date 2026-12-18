@@ -1,9 +1,10 @@
 /** Batch scrapes: one job for up to 100 URLs, kept in this Worker instance for a day. */
+import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { checkMemberJobRateQuota } from './caller-limits';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { validatePublicHttpsTargetUrl } from './public-url';
-import { buildSessionCookieRejectedBody, findCallerCookieRejection, isPrivateRequestPayload, sanitizeStorageUserId } from './storage';
+import { sanitizeStorageUserId } from './storage';
 
 export interface BatchScrapeJobRecord {
   id: string;
@@ -39,15 +40,8 @@ export async function startOrExecuteBatchScrape(params: {
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
   const activeTracer = getActiveRequestTracer(params.tracer);
-  if (findCallerCookieRejection(payload).rejected) {
-    const rejected = buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, effectiveUserId));
-    return {
-      ok: false,
-      status: 400,
-      error: 'session_cookies_not_supported',
-      message: String(rejected.message),
-    };
-  }
+  const refusal = cookiesRefused(payload);
+  if (refusal) return { ok: false, status: 400, error: String(refusal.error), message: String(refusal.message) };
   if (!Array.isArray(payload.urls) || payload.urls.length === 0) {
     return { ok: false, status: 400, error: 'missing_urls', message: 'urls must be a non-empty array of public https:// URLs' };
   }

@@ -1,4 +1,5 @@
 
+import { createSqliteD1Tracker } from './helpers/d1-sqlite';
 import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -60,7 +61,7 @@ import { ensureD1ColumnIfMissing } from '../src/search-index.ts';
 import { ensureD1ColumnsIfMissing } from '../src/d1-schema.ts';
 import { USERS_LEGACY_COLUMN_MIGRATIONS } from '../src/github-auth.ts';
 
-import { handleAgentArtifactUpload, resetRecentArtifactUploadsForTests } from '../src/storage.ts';
+import { handleAgentArtifactUpload, resetRecentArtifactUploadsForTests } from '../src/artifact-upload.ts';
 import { executeSearchCall, resetSearchProviderPacingForTests } from '../src/web-search.ts';
 import collectorWorker, {
   type D1DatabaseLike,
@@ -1726,47 +1727,6 @@ test('a caller cannot switch off audit spans or use up their budget', async () =
 }
 
 {
-function createSqliteD1Tracker(sqlite: DatabaseSync) {
-  const executedSql: string[] = [];
-  const alterErrors: string[] = [];
-
-  const wrapStmt = (sql: string, boundArgs: unknown[] = []) => ({
-    bind: (...args: unknown[]) => wrapStmt(sql, args),
-    run: async () => {
-      executedSql.push(sql);
-      try {
-        const stmt = sqlite.prepare(sql);
-        const res = stmt.run(...(boundArgs as never[]));
-        return { success: true, meta: { rows_written: Number(res.changes ?? 0), size_after: 4096 } };
-      } catch (err) {
-        if (/^\s*ALTER\s+TABLE/i.test(sql)) {
-          alterErrors.push(err instanceof Error ? err.message : String(err));
-        }
-        throw err;
-      }
-    },
-    first: async <T = Record<string, unknown>>() => {
-      executedSql.push(sql);
-      const stmt = sqlite.prepare(sql);
-      const row = stmt.get(...(boundArgs as never[]));
-      return (row ?? null) as T | null;
-    },
-    all: async <T = Record<string, unknown>>() => {
-      executedSql.push(sql);
-      const stmt = sqlite.prepare(sql);
-      const rows = stmt.all(...(boundArgs as never[]));
-      return { success: true, results: rows as T[], meta: { size_after: 4096 } };
-    },
-  });
-
-  const db = {
-    prepare: (sql: string) => wrapStmt(sql),
-    batch: async (stmts: Array<{ run: () => Promise<unknown> }>) => Promise.all(stmts.map((s) => s.run())),
-  };
-
-  return { db, executedSql, alterErrors };
-}
-
 test('the browser_worker_required error, and its older name', async () => {
   const emptyEngine = createTestHubEngine({
     getSockets: () => [],
@@ -1984,7 +1944,7 @@ test('the users table is updated with one query and no error spans', async () =>
 });
 
 test('stored catalogs get their currency, and fixes of a blind audit', async () => {
-  // EF-BLIND-02: `handleAgentArtifactUpload` cryptographically verifies `x-content-sha256` + `x-content-bytes` against gunzipped payload
+  // `handleAgentArtifactUpload` cryptographically verifies `x-content-sha256` + `x-content-bytes` against gunzipped payload
   // and deduplicates `'transient'` uploads after `META.artifacts` promotes `retention = 'stored'`.
   resetRecentArtifactUploadsForTests();
   const rawBytes = new TextEncoder().encode('verified payload for EF-BLIND-02');
@@ -2090,7 +2050,7 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
   assert.equal(putCalls, 1, 'Transient upload after stored promotion must deduplicate without re-PUTting');
   assert.equal(headCalls, 1);
 
-  // EF-BLIND-04: `sanitizeErrorMessageForSpan` & `sanitizeSpanAttributes` scrub ws://, wss://, JSON-escaped https:\/\/, schemeless userinfo, colon tokens, and password=
+  // `sanitizeErrorMessageForSpan` & `sanitizeSpanAttributes` scrub ws://, wss://, JSON-escaped https:\/\/, schemeless userinfo, colon tokens, and password=
   const secretSamples = [
     'WebSocket dial failed wss://agent:TEST_SECRET_123@hub.example.com/agent/ws?token=TEST_SECRET_456',
     'connect ws://user:TEST_SECRET_123@198.51.100.10:8080/ws?sig=TEST_SECRET_456 refused',
@@ -2106,7 +2066,7 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
     assert.ok(!String(cleanAttrs.detail).includes('TEST_SECRET_'), `sanitizeSpanAttributes leaked secret in: ${String(cleanAttrs.detail)}`);
   }
 
-  // EF-BLIND-05 + R11-S1/S2: List-container fences escape `<` as prose without inverting trailing prose, while top-level blank-line fences preserve raw code across checkpoints
+  // List-container fences escape `<` as prose without inverting trailing prose, while top-level blank-line fences preserve raw code across checkpoints
   const docC2 = [
     '1. first',
     '   - nested',

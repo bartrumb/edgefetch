@@ -24,7 +24,7 @@ import (
 const (
 	EasyPrivacySourceURL       = "https://easylist.to/easylist/easyprivacy.txt"
 	EasyPrivacyLicenseURL      = "https://easylist.to/pages/licence.html"
-	TrackerListUserAgent       = "EdgeFetch/2.7"
+	TrackerListUserAgent       = "EdgeFetch"
 	DefaultTrackerInitialDelay = 3 * time.Minute
 	DefaultTrackerPollInterval = 6 * time.Hour
 	DefaultTrackerRefreshAge   = 24 * time.Hour

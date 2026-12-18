@@ -1,13 +1,10 @@
 /** The raw owner routes: `/fetch`, `/fetch/batch` and the node list at `/agents`. */
-import { MAX_CALL_UTF8_BYTES, parseFetchTarget } from '../agent-hub';
+import { parseFetchTarget } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
+import { refuseCookies } from '../caller-input';
 import { authorizeRawCallerRequest } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
-import {
-  type ArtifactRetention,
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  hasInboundHttpCookieHeader,
-} from '../storage';
+import { type ArtifactRetention } from '../storage';
 import { takeWikipediaArticle } from '../wikipedia';
 import type { RouteContext } from './context';
 
@@ -50,16 +47,8 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
           return Response.json({ error: 'bad_json' }, { status: 400, headers: { 'cache-control': 'no-store' } });
         }
         const parsedReq = parsedRaw as Record<string, unknown>;
-        if (
-          hasInboundHttpCookieHeader(request) ||
-          findCallerCookieRejection(parsedReq).rejected ||
-          findCallerCookieRejection(parsedReq.options).rejected
-        ) {
-          return Response.json(buildSessionCookieRejectedBody(false), {
-            status: 400,
-            headers: { 'cache-control': 'no-store' },
-          });
-        }
+        const cookieRefusal = refuseCookies(request, parsedReq, false) ?? refuseCookies(request, parsedReq.options, false);
+        if (cookieRefusal) return cookieRefusal;
         if (url.pathname === '/fetch') {
           const refusal = tooManyArticles(parsedReq.url);
           if (refusal) return refusal;
@@ -70,18 +59,9 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
               ? (parsedReq.urls as unknown[])
               : [];
           for (const item of rawItems) {
-            if (
-              item &&
-              typeof item === 'object' &&
-              !Array.isArray(item) &&
-              (findCallerCookieRejection(item).rejected ||
-                findCallerCookieRejection((item as Record<string, unknown>).options).rejected)
-            ) {
-              return Response.json(buildSessionCookieRejectedBody(false), {
-                status: 400,
-                headers: { 'cache-control': 'no-store' },
-              });
-            }
+            const itemRefusal =
+              refuseCookies(request, item, false) ?? refuseCookies(request, (item as { options?: unknown } | null)?.options, false);
+            if (itemRefusal) return itemRefusal;
             const rawItemUrl =
               item && typeof item === 'object' && !Array.isArray(item)
                 ? (item as Record<string, unknown>).url

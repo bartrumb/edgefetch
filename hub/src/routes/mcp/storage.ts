@@ -1,7 +1,8 @@
 /** MCP tools that read what the hub stored; offered only with the matching binding. */
 import type { McpServerDeps } from '../../mcp-call';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../../search-index';
-import { readArtifactPage, sanitizeStorageUserId, searchArtifact } from '../../storage';
+import { readArtifactPage, searchArtifact } from '../../artifact-read';
+import { sanitizeStorageUserId } from '../../storage';
 import type { RouteContext } from '../context';
 
 export function searchCollectionTool(c: RouteContext): NonNullable<McpServerDeps['searchCollection']> {

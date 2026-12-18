@@ -1,4 +1,5 @@
 /** The MCP `crawl` tool: start, poll or cancel. */
+import { isPrivateRequestPayload } from '../../caller-input';
 import {
   cancelCrawlJob,
   createCrawlJob,
@@ -10,7 +11,7 @@ import {
 import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
 import { resolveUserCollectionId } from '../../search-index';
-import { isPrivateRequestPayload, sanitizeStorageUserId } from '../../storage';
+import { sanitizeStorageUserId } from '../../storage';
 import type { RouteContext } from '../context';
 
 export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCrawl']> {

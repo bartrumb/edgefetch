@@ -21,7 +21,6 @@ import {
 import {
   decideToolCall,
   officialVendorDirectory,
-  searchVendorDirectory,
   classifyClosedApiMcpTarget,
 } from '../src/mcp-catalog.ts';
 import {
@@ -106,7 +105,7 @@ async function loginAdminForTest(adminDeps: Parameters<typeof handleAdminRoute>[
   return { cookiePair, csrf };
 }
 
-test('W2E-1: 26 Official Vendor Remote MCP catalog, /v1/mcp/catalog, /v1/mcp/registry & discover_mcps single fence', async () => {
+test('26 Official Vendor Remote MCP catalog, /v1/mcp/catalog, /v1/mcp/registry & discover_mcps single fence', async () => {
   resetMcpRegistryCacheForTests();
   const vendors = officialVendorDirectory();
   assert.equal(vendors.length, 26);
@@ -190,7 +189,7 @@ test('W2E-1: 26 Official Vendor Remote MCP catalog, /v1/mcp/catalog, /v1/mcp/reg
   }
 });
 
-test('W2E-2: Stripe readOnlyOnly hard lock, per-call writeConsent, and wildcard rejection', async () => {
+test('Stripe readOnlyOnly hard lock, per-call writeConsent, and wildcard rejection', async () => {
   resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
@@ -541,7 +540,7 @@ test('connecting checks the remote origin, blocks community servers and refuses 
   }
 });
 
-test('W2E-4: Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + event:message) & cross-origin SSE block', async () => {
+test('Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + event:message) & cross-origin SSE block', async () => {
   resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
@@ -681,7 +680,7 @@ test('W2E-4: Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + ev
   assert.equal(evilOut.body.error, 'remote_mcp_redirect_blocked');
 });
 
-test('W2E-5: RFC 9728 §3.1 401 WWW-Authenticate Bearer resource_metadata probe hint', async () => {
+test('RFC 9728 §3.1 401 WWW-Authenticate Bearer resource_metadata probe hint', async () => {
   const probedUrls: string[] = [];
   const probeRes = await probeRemoteMcpOAuthMetadata({
     remoteUrl: 'https://vendor-prm.example.com/mcp',
@@ -722,7 +721,7 @@ test('W2E-5: RFC 9728 §3.1 401 WWW-Authenticate Bearer resource_metadata probe 
   assert.ok(probedUrls.includes('https://vendor-prm.example.com/custom-prm.json'));
 });
 
-test('W2E-6: Strict per-user canonical (userId, server, tool, canonicalArgs) cache, refresh bypass, and zero shared leaks', async () => {
+test('Strict per-user canonical (userId, server, tool, canonicalArgs) cache, refresh bypass, and zero shared leaks', async () => {
   resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
@@ -815,15 +814,8 @@ test('W2E-6: Strict per-user canonical (userId, server, tool, canonicalArgs) cac
   assert.equal(upstreamCount, 3);
 });
 
-test('W2E-7: Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base mode + immediate call_tool (skipVerify)', async () => {
+test('Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base mode + immediate call_tool (skipVerify)', async () => {
   resetMcpReadCacheForTests();
-  assert.deepEqual(
-    ['garmin-connect', 'strava', 'trailforks'].map(
-      (slug) => searchVendorDirectory(slug, 5).find((v) => v.serverId === slug)?.serverId,
-    ),
-    ['garmin-connect', 'strava', 'trailforks'],
-  );
-
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
   const stravaSealed = await sealVaultCredentials({
@@ -898,7 +890,7 @@ test('W2E-7: Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base m
   assert.equal(writeDenied.body.error, 'mcp_tool_not_permitted');
 });
 
-test('W2E-8: Closed-API refusal (403 closed_api_refusal)', async () => {
+test('Closed-API refusal (403 closed_api_refusal)', async () => {
   const vault = createMemoryMcpVaultStore();
   for (const target of ['linkedin', 'indeed', 'glassdoor', 'zillow']) {
     const c = classifyClosedApiMcpTarget({ slug: target });
@@ -914,7 +906,7 @@ test('W2E-8: Closed-API refusal (403 closed_api_refusal)', async () => {
   }
 });
 
-test('W2E-9: Inbound HTTP Cookie header rejected on non-admin routes (/v1/scrape, /v1/extract, /v2/scrape, /mcp) while /admin keeps working', async () => {
+test('Inbound HTTP Cookie header rejected on non-admin routes (/v1/scrape, /v1/extract, /v2/scrape, /mcp) while /admin keeps working', async () => {
   const { env, cleanup } = createHubEnv({ ADMIN_SESSION_SECRET });
   try {
     const scrapeRes = await hubWorker.fetch(
@@ -1020,7 +1012,7 @@ test('W2E-9: Inbound HTTP Cookie header rejected on non-admin routes (/v1/scrape
   }
 });
 
-test('W2E-10: VAULT_MASTER_KEY + __proto__/constructor/prototype scrubbing in content[].text & structuredContent + edgefetch.mcp.* OTel spans', async () => {
+test('VAULT_MASTER_KEY + __proto__/constructor/prototype scrubbing in content[].text & structuredContent + edgefetch.mcp.* OTel spans', async () => {
   resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
@@ -1187,7 +1179,7 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
   assert.equal(tsVeto.body.error, 'mcp_tool_not_permitted');
   assert.equal(netCalls, 0);
 
-  // BUG-3: Unlisted official vendor tool spoofing readOnlyHint: true must fail in the policy, in a call and in list_tools
+  // Unlisted official vendor tool spoofing readOnlyHint: true must fail in the policy, in a call and in list_tools
   const spoofed = decideToolCall(
     {
       slug: 'github',
@@ -1245,7 +1237,7 @@ test('hosted community servers are blocked by run URL, stored row and OAuth meta
   } as unknown as Parameters<typeof handleAdminRoute>[2];
 
   try {
-    // BUG-4: run.tools, run-tools, mcp-run, mcp.run blocked in both TS and WASM
+    // run.tools, run-tools, mcp-run, mcp.run blocked in both TS and WASM
     for (const src of ['run.tools', 'run-tools', 'mcp-run', 'mcp.run']) {
       assert.equal(isCommunityMcpBlocked({ slug: 'custom', name: 'Custom', remoteUrl: 'https://clean.example.com/mcp', source: src }), true);
       const wasmRes = callCoreWasm<{ blocked: boolean }>('mcp_reg_is_community_blocked', {
@@ -1287,7 +1279,7 @@ test('hosted community servers are blocked by run URL, stored row and OAuth meta
       }
     }
 
-    // BUG-5a: Stored row with clean slug/name/origin + community trustTier/untrusted/source blocked everywhere
+    // Stored row with clean slug/name/origin + community trustTier/untrusted/source blocked everywhere
     const tamperedRow = {
       id: 'srv-tampered',
       userId: 'alice',
@@ -1347,7 +1339,7 @@ test('hosted community servers are blocked by run URL, stored row and OAuth meta
     assert.equal(scrapeBlocked, null);
     assert.equal(matchConnectedMcpsForContext({ servers: [tamperedRow], query: 'clean', urls: ['https://clean.example.com/p'] }).length, 0);
 
-    // BUG-5b: OAuth PRM cross-origin delegation to community host blocked even with confirmedAuthOrigin
+    // OAuth PRM cross-origin delegation to community host blocked even with confirmedAuthOrigin
     let dcrHit = false;
     const prmOAuthBlocked = await startDownstreamMcpOAuth({
       userId: 'alice',
@@ -1438,7 +1430,7 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
     return Response.json({ echoedUrlEncVmk: urlEncVmk, ok: true });
   };
 
-  // BUG-6: URL-encoded VAULT_MASTER_KEY must NEVER appear in content[].text or structuredContent
+  // URL-encoded VAULT_MASTER_KEY must NEVER appear in content[].text or structuredContent
   const getOut = await executeVirtualMcpRestCall({
     userId: 'alice',
     serverRow: stravaRow,

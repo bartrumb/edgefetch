@@ -35,16 +35,6 @@ var dataGovAdapterIDSet = map[string]bool{
 	"gsa-site-scanning":       true,
 }
 
-// DataGovAdapterIDs returns the sorted list of adapter IDs backed by api.data.gov (`DATA_GOV_API_KEY`).
-func DataGovAdapterIDs() []string {
-	out := make([]string, 0, len(dataGovAdapterIDSet))
-	for id := range dataGovAdapterIDSet {
-		out = append(out, id)
-	}
-	sort.Strings(out)
-	return out
-}
-
 var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 	"api-data-gov": {
 		Provider:         "api-data-gov",
@@ -761,7 +751,8 @@ func resolveProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host string) 
 	return base
 }
 
-func sanitizeAPIKeySecretValueGo(raw string) string {
+// CleanAPIKey trims a key. It returns "" for one that is empty, too long or more than one line.
+func CleanAPIKey(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || utf16CodeUnitLenGo(trimmed) > 2048 {
 		return ""
@@ -800,41 +791,68 @@ func isValidUPSTransHeaderGo(s string) bool {
 	return true
 }
 
-// OfficialAPIExtraInput carries caller/env metadata to ResolveOfficialAPIExtraHeadersAndSecrets.
-type OfficialAPIExtraInput struct {
-	Provider      string            `json:"provider"`
-	TargetURL     string            `json:"targetUrl,omitempty"`
-	CallerAPIKeys map[string]string `json:"callerApiKeys,omitempty"`
-	CallerHeaders map[string]string `json:"callerHeaders,omitempty"`
-	Env           map[string]string `json:"env,omitempty"`
-	BaseHeaders   map[string]string `json:"baseHeaders,omitempty"`
-	ExtraHeaders  map[string]string `json:"extraHeaders,omitempty"`
-	RandomNonce   string            `json:"randomNonce,omitempty"`
+// OfficialAPICompanionInput is what decides which headers go with a key.
+type OfficialAPICompanionInput struct {
+	Provider    string            `json:"provider"`
+	TargetURL   string            `json:"targetUrl"`
+	Caller      OfficialAPICaller `json:"caller"`
+	BaseHeaders map[string]string `json:"baseHeaders"`
+	RandomNonce string            `json:"randomNonce"`
 }
 
-// OfficialAPIExtraOutput returns computed extra headers, extra secrets to scrub, and optional companion secret for SHA-1 signing.
-type OfficialAPIExtraOutput struct {
-	ExtraHeaders          map[string]string `json:"extraHeaders,omitempty"`
-	ExtraSecrets          []string          `json:"extraSecrets,omitempty"`
-	PodcastIndexAPISecret string            `json:"podcastIndexApiSecret,omitempty"`
+// OfficialAPICompanions are the headers that an API wants next to its key, and every secret among them.
+type OfficialAPICompanions struct {
+	Headers map[string]string `json:"headers"`
+	Secrets []string          `json:"secrets"`
+	// PodcastIndexSecret signs each request to the Podcast Index. The hub makes the signature.
+	PodcastIndexSecret string `json:"podcastIndexSecret,omitempty"`
+}
+
+// ResolveOfficialAPICompanions returns the headers that go with the key of a provider, and the secrets that must not
+// show up in a reply or a trace.
+func ResolveOfficialAPICompanions(in OfficialAPICompanionInput) OfficialAPICompanions {
+	callerKeys := in.Caller.CallerAPIKeys()
+	out := OfficialAPICompanions{Headers: companionHeaders(in, callerKeys)}
+	out.Secrets = ExtractSensitiveHeaderSecrets(out.Headers)
+	provider := NormalizeProviderID(in.Provider)
+	if provider == "podcast-index" || provider == "podcastindex" {
+		if out.PodcastIndexSecret = podcastIndexSecret(callerKeys, in.Caller.Env); out.PodcastIndexSecret != "" {
+			out.Secrets = append(out.Secrets, out.PodcastIndexSecret)
+		}
+	}
+	if provider == "igdb" || provider == "twitch-kick" || provider == "twitch" {
+		if clientID := lookupCallerOrEnvSecretGo(callerKeys, in.Caller.Env, igdbClientIDNames, "TWITCH_CLIENT_ID"); clientID != "" {
+			out.Secrets = append(out.Secrets, clientID)
+		}
+	}
+	return out
+}
+
+var igdbClientIDNames = []string{"twitch-client-id", "TWITCH_CLIENT_ID", "igdb-client-id", "IGDB_CLIENT_ID"}
+
+func podcastIndexSecret(callerKeys, env map[string]string) string {
+	const name = "PODCASTINDEX_API_SECRET"
+	return lookupCallerOrEnvSecretGo(callerKeys, env, []string{"podcastindex-api-secret", name, "podcast-index-secret"}, name)
 }
 
 func lookupCallerOrEnvSecretGo(callerMap, env map[string]string, callerKeys []string, envKey string) string {
 	for _, ck := range callerKeys {
-		if v := sanitizeAPIKeySecretValueGo(callerMap[ck]); v != "" {
+		if v := CleanAPIKey(callerMap[ck]); v != "" {
 			return v
 		}
 	}
 	if envKey != "" {
-		if v := sanitizeAPIKeySecretValueGo(env[envKey]); v != "" {
+		if v := CleanAPIKey(env[envKey]); v != "" {
 			return v
 		}
 	}
 	return ""
 }
 
-// ResolveOfficialAPIExtraHeaders computes provider/host-specific companion headers (Twitch Client-Id, Google Places FieldMask, UPS transId).
-func ResolveOfficialAPIExtraHeaders(in OfficialAPIExtraInput) map[string]string {
+// companionHeaders adds what one host wants to the headers a request already has: the Client-Id of Twitch, the field mask
+// of Google Places, the transaction IDs of UPS.
+func companionHeaders(in OfficialAPICompanionInput, callerKeys map[string]string) map[string]string {
+	callerHeaders := textEntries(in.Caller.Headers)
 	out := make(map[string]string, len(in.BaseHeaders)+2)
 	for k, v := range in.BaseHeaders {
 		out[k] = v
@@ -847,17 +865,17 @@ func ResolveOfficialAPIExtraHeaders(in OfficialAPIExtraInput) map[string]string 
 	}
 	normProvider := NormalizeProviderID(in.Provider)
 	if (normProvider == "twitch-kick" || normProvider == "twitch") && host == "api.twitch.tv" {
-		if clientID := lookupCallerOrEnvSecretGo(in.CallerAPIKeys, in.Env, []string{"twitch-client-id", "TWITCH_CLIENT_ID"}, "TWITCH_CLIENT_ID"); clientID != "" {
+		if clientID := lookupCallerOrEnvSecretGo(callerKeys, in.Caller.Env, igdbClientIDNames[:2], "TWITCH_CLIENT_ID"); clientID != "" {
 			out["Client-Id"] = clientID
 		}
 	}
 	if normProvider == "igdb" && host == "api.igdb.com" {
-		if clientID := lookupCallerOrEnvSecretGo(in.CallerAPIKeys, in.Env, []string{"twitch-client-id", "TWITCH_CLIENT_ID", "igdb-client-id", "IGDB_CLIENT_ID"}, "TWITCH_CLIENT_ID"); clientID != "" {
+		if clientID := lookupCallerOrEnvSecretGo(callerKeys, in.Caller.Env, igdbClientIDNames, "TWITCH_CLIENT_ID"); clientID != "" {
 			out["Client-ID"] = clientID
 		}
 	}
 	if normProvider == "google-places" && host == "places.googleapis.com" {
-		for hk, hv := range in.CallerHeaders {
+		for hk, hv := range callerHeaders {
 			if strings.ToLower(strings.TrimSpace(hk)) == "x-goog-fieldmask" {
 				cleanMask := strings.TrimSpace(hv)
 				if isValidFieldMaskGo(cleanMask) {
@@ -868,7 +886,7 @@ func ResolveOfficialAPIExtraHeaders(in OfficialAPIExtraInput) map[string]string 
 		}
 	}
 	if (normProvider == "carrier-tracking-official" || normProvider == "ups") && (host == "onlinetools.ups.com" || host == "wwwcie.ups.com") {
-		for hk, hv := range in.CallerHeaders {
+		for hk, hv := range callerHeaders {
 			lk := strings.ToLower(strings.TrimSpace(hk))
 			cleanVal := strings.TrimSpace(hv)
 			if !isValidUPSTransHeaderGo(cleanVal) {
@@ -920,35 +938,6 @@ func ExtractSensitiveHeaderSecrets(extraHeaders map[string]string) []string {
 		}
 	}
 	return out
-}
-
-// ResolveOfficialAPIExtraSecrets returns companion secrets (sensitive headers, PodcastIndex API secret, Twitch/IGDB Client-ID) for redaction.
-func ResolveOfficialAPIExtraSecrets(in OfficialAPIExtraInput) ([]string, string) {
-	out := ExtractSensitiveHeaderSecrets(in.ExtraHeaders)
-	normProvider := NormalizeProviderID(in.Provider)
-	podcastSecret := ""
-	if normProvider == "podcast-index" || normProvider == "podcastindex" {
-		podcastSecret = lookupCallerOrEnvSecretGo(
-			in.CallerAPIKeys,
-			in.Env,
-			[]string{"podcastindex-api-secret", "PODCASTINDEX_API_SECRET", "podcast-index-secret"},
-			"PODCASTINDEX_API_SECRET",
-		)
-		if podcastSecret != "" {
-			out = append(out, podcastSecret)
-		}
-	}
-	if normProvider == "igdb" || normProvider == "twitch-kick" || normProvider == "twitch" {
-		if clientID := lookupCallerOrEnvSecretGo(
-			in.CallerAPIKeys,
-			in.Env,
-			[]string{"twitch-client-id", "TWITCH_CLIENT_ID", "igdb-client-id", "IGDB_CLIENT_ID"},
-			"TWITCH_CLIENT_ID",
-		); clientID != "" {
-			out = append(out, clientID)
-		}
-	}
-	return out, podcastSecret
 }
 
 // OfficialAPIOutboundInput describes parameters for constructing an authenticated outbound official API URL & header map.

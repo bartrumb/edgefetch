@@ -105,6 +105,7 @@ const suiteSpecs = [
   ['test/catalog-market-currency.test.ts', 'catalog-market-currency.test.mjs'],
   ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
   ['test/artifact-set.test.ts', 'artifact-set.test.mjs'],
+  ['test/artifact-upload.test.ts', 'artifact-upload.test.mjs'],
   ['test/adapter-dsl-collection-sources.test.ts', 'adapter-dsl-collection-sources.test.mjs'],
   ['test/adapter-dsl-date-layouts.test.ts', 'adapter-dsl-date-layouts.test.mjs'],
   ['test/adapter-dsl-page-state-primitives.test.ts', 'adapter-dsl-page-state-primitives.test.mjs'],

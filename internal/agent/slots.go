@@ -13,7 +13,7 @@ import (
 
 // Parallel jobs on one node. The node announces how many dispatched jobs it runs at once (X-Agent-Max-Jobs and
 // agent_hello maxJobs). JobShape.CanJoin decides which jobs may overlap. The node's dispatchQueue and the Go hub
-// (internal/hub) call it directly, and the Cloudflare hub mirrors it (hub/src/agent-hub.ts, canJoinNode), so a hub
+// (internal/hub) call it directly, and the Cloudflare hub mirrors it (hub/src/job-queue.ts, canJoinNode), so a hub
 // keeps a job that cannot start yet in its own queue, where the job can still go to another node.
 
 const (

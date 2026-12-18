@@ -245,7 +245,7 @@ affect another node's job.
 On the node, jobs are queued away from the socket's read loop. If a job blocked that loop, keepalive replies would not
 be read and the hub would drop a healthy node. A node runs one to four jobs. It never runs two for the same site, because
 a render gives up the host lock before the page loads. When it has more than one slot, it keeps one free of renders.
-`CanJoin` in `internal/agent/slots.go` defines this; `canJoinNode` in `hub/src/agent-hub.ts` mirrors it.
+`CanJoin` in `internal/agent/slots.go` defines this; `canJoinNode` in `hub/src/job-queue.ts` mirrors it.
 
 In the Durable Object, a request that touches several hosts takes their locks in sorted order. Any other order can
 deadlock two overlapping batches. A host keeps going to the same node for 30 minutes, so a site does not see its
@@ -264,8 +264,8 @@ Fetched bodies and derived Markdown are stored by content hash: in R2 with D1 ta
 `internal/hub/hubstore` for the Go hub.
 
 - Public and private content live under different keys. A request with caller headers, cookies, API keys, a connected
-  MCP server or a non-owner user is always private, even if it asks to be public (`normalizeVisibility` in
-  `hub/src/storage.ts`). Add new per-user inputs to that function, or one user's page can be served to another
+  MCP server or a non-owner user is always private, even if it asks to be public (`IsPrivate` in
+  `internal/callerinput`). Add new per-user inputs to that function, or one user's page can be served to another
   from the cache.
 - Reading another user's private artifact gives the same 404 as a missing one. Paging and searching use the same
   lookup in the Go hub, so that they cannot differ.
@@ -349,9 +349,9 @@ Most constants are easy to find. These depend on each other:
 | Batch total, maximum | 18 MiB | `internal/crawl/crawl.go` | below the reply limit |
 | Decoded reply | 20 MiB | `hub/src/agent-hub.ts` | a larger reply is refused and the work is lost |
 | PDF streamed to disk | 64 MiB | `internal/crawl/crawl.go` | never held in memory, so not tied to the above |
-| WebSocket frame | 1 MiB | `internal/ws/client.go`, `hub/src/agent-hub.ts` | bodies travel over HTTP instead |
-| Jobs per node | 4 | `internal/agent/slots.go`, `hub/src/agent-hub.ts` | equal on both sides |
-| Queue per host | 16 | `hub/src/agent-hub.ts` | above it, callers get 503 |
+| WebSocket frame | 1 MiB | `internal/ws/client.go`, `hub/src/fetch-dispatch.ts` | bodies travel over HTTP instead |
+| Jobs per node | 4 | `internal/agent/slots.go`, `hub/src/job-queue.ts` | equal on both sides |
+| Queue per host | 16 | `hub/src/job-queue.ts` | above it, callers get 503 |
 | Go heap per job | 128 MiB | `internal/agent/slots.go` | decides the default number of jobs |
 
 ## The browser extension

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -134,8 +134,8 @@ func (h *RouteHandler) ExecuteMap(ctx context.Context, payload map[string]any, h
 }
 
 func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, hdr http.Header) (map[string]any, string, int) {
-	if fetchtool.HasCookies(payload) {
-		return fetchtool.CookiesRefused(true), "hub", http.StatusBadRequest
+	if callerinput.HasCookies(payload) {
+		return callerinput.CookiesRefused(true), "hub", http.StatusBadRequest
 	}
 	rootURL, badURL := h.mapValidateRootURL(payload["url"])
 	if rootURL == nil {

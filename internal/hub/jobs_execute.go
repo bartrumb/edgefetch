@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -25,11 +25,11 @@ func (h *RouteHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ownerID := p.EffectiveOwnerID()
-	private := isPrivateJobsCall(payload, ownerID)
+	private := callerinput.IsPrivate(payload, ownerID)
 	var out map[string]any
 	status := http.StatusBadRequest
 	if strings.TrimSpace(r.Header.Get("Cookie")) != "" {
-		out = fetchtool.CookiesRefused(private)
+		out = callerinput.CookiesRefused(private)
 	} else {
 		out, status = h.ExecuteJobs(r.Context(), payload, r.Header, ownerID)
 	}
@@ -39,10 +39,6 @@ func (h *RouteHandler) HandleJobs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
-func isPrivateJobsCall(payload map[string]any, ownerID string) bool {
-	return isPrivateResult(ownerID, strField(payload["visibility"]), payload["headers"])
-}
-
 // ExecuteJobs searches job boards for postings, or checks whether saved postings are still open (jobs.ExecuteCall). The
 // pay ranges it reads are kept for the salaries tool.
 func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, int) {
@@ -50,10 +46,10 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	status := http.StatusOK
 	defer func() { span.End(status < 400, "") }()
 
-	private := isPrivateJobsCall(payload, ownerID)
-	if fetchtool.HasCookies(payload) {
+	private := callerinput.IsPrivate(payload, ownerID)
+	if callerinput.HasCookies(payload) {
 		status = http.StatusBadRequest
-		return fetchtool.CookiesRefused(private), status
+		return callerinput.CookiesRefused(private), status
 	}
 	visibility := ""
 	if private {

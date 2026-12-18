@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-import { r2DerivedKey, readArtifactPage, SCRAPE_PIPELINE_VERSION } from '../src/storage';
+import { readArtifactPage } from '../src/artifact-read';
+import { r2DerivedKey, SCRAPE_PIPELINE_VERSION } from '../src/storage';
 import {
   cancelAgentRun,
   findRelevantAdapters,
@@ -1816,7 +1817,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
         headers: { 'content-type': 'application/json' },
       });
     }
-    // Empty final assistant text so line 1309-1320 (summarizeMarkdownWithOptionalLlm) runs!
+    // Empty final assistant text so summarizeMarkdownWithOptionalLlm runs
     return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '' } }] }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -2047,7 +2048,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
 
 test('search index and agent: fallback items, JSON records, job headers and errors', async () => {
 
-  // 4) agent-runner.ts runLoop catch span (lines 1466-1486) via throwing tracer span on synthesis
+  // 4) agent-runner.ts runLoop catch span via throwing tracer span on synthesis
   const boomTracer = RequestTracer.fromRequest(new Request('https://hub.example/v1/agent'));
   const origWithSpan = boomTracer.withSpan.bind(boomTracer);
   (boomTracer as unknown as { withSpan: typeof boomTracer.withSpan }).withSpan = async (name, opts, fn) => {
@@ -2565,7 +2566,7 @@ test('language models: rare paths', async () => {
     assert.equal(rToolCallsObj.toolCalls.length, 3);
     assert.equal(rToolCallsObj.toolCalls[0]?.arguments.url, 'https://example.com/b');
 
-    // 3. Native OpenAI tool_calls with object `arguments` (lines 1077-1079) + missing id
+    // 3. Native OpenAI tool_calls with object `arguments` + missing id
     const rNativeObj = await completeLlmTurn({
       config: oaiCfg.config,
       messages: [{ role: 'user', content: 'go' }],
@@ -2904,7 +2905,7 @@ test('web search: rare paths', async () => {
     });
     assert.equal(r429.status, 200);
 
-    // Second call immediately hits cooldownUntil > nowCheck (lines 239-241)
+    // Second call immediately hits cooldownUntil > nowCheck
     const rCooldown = await executeSearchCall({
       payload: { query: 'test query 2', mode: 'rrf' },
       env: { SERPER_API_KEY: 's-k' },
@@ -2914,7 +2915,7 @@ test('web search: rare paths', async () => {
     assert.ok(Array.isArray(rCooldown.body.providerErrors));
 
     resetSearchProviderPacingForTests();
-    // Concurrent pacing queue (nextAt > now -> lines 259-261) + sitePrefixes (`site:example.com/docs/`) + malformed %E0%A4%A title
+    // Concurrent pacing queue (nextAt > now) + sitePrefixes (`site:example.com/docs/`) + malformed %E0%A4%A title
     const [c1, c2] = await Promise.all([
       executeSearchCall({
         payload: { query: 'site:example.com/docs guide' },
@@ -2940,7 +2941,7 @@ test('web search: rare paths', async () => {
     });
     assert.equal(rInvalidSearx.status, 200);
 
-    // 3) D1 search_cache non-pruning write (calling >1 times hits `else` branch at line 771-773) + edge-map seed/homepage skip
+    // 3) D1 search_cache non-pruning write (calling >1 times hits `else` branch) + edge-map seed/homepage skip
     const workDir = mkdtempSync(join(tmpdir(), 'ef-ws17-'));
     const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
     try {
@@ -3891,7 +3892,7 @@ test('five calls to one site run at once at most, spread over idle nodes, one st
   let peak = 0;
   await Promise.all(
     [1, 2, 3].map(() =>
-      strict.withHostSlots(['one.example.com'], async () => {
+      strict.hostSlots.run(['one.example.com'], async () => {
         inFlight++;
         peak = Math.max(peak, inFlight);
         await new Promise((r) => setImmediate(r));
@@ -3999,6 +4000,25 @@ test('a call waiting for a busy node does not hold up its site', async () => {
   assert.ok(freeOut.ok && freeOut.queueWaitMs!.hostMs < 1_000, 'the free-node call barely waited for the host');
   const queuedOut = outs[1]!;
   assert.ok(queuedOut.ok && queuedOut.queueWaitMs!.nodeMs >= 0);
+});
+
+test('two nodes that share a call still take turns at the site', async () => {
+  const hub = makeFakeHub(2);
+  hub.engine.updateAgentHello(hub.sockets[1]!, { capabilities: ['site-doc-v1'] });
+  // Only site-2 can finish the feed, so the call is split although both requests go to one host.
+  const out = hub.engine.dispatchFetch(
+    JSON.stringify({
+      requests: [
+        { id: 'page', url: 'https://docs.example.com/a', kind: 'page' },
+        { id: 'feed', url: 'https://docs.example.com/feed', kind: 'page', siteDoc: true },
+      ],
+    }),
+  );
+  await hub.settle();
+  assert.deepEqual(hub.sends.map((s) => s.site).sort(), ['site-1', 'site-2']);
+  assert.ok(hub.sends[1]!.at - hub.sends[0]!.at >= 1_000, `${hub.sends[1]!.at - hub.sends[0]!.at} ms apart`);
+  for (const s of hub.sends) s.release();
+  assert.ok((await out).ok);
 });
 
 test('when every node is busy, a call waits on the one with the least work', async () => {

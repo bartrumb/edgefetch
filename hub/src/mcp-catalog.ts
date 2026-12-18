@@ -26,12 +26,7 @@ export interface VendorDirectoryEntry {
 
 /** Every vendor-run server. */
 export function officialVendorDirectory(): VendorDirectoryEntry[] {
-  return callCoreWasm<{ entries: VendorDirectoryEntry[] }>('mcp_vendor_directory', { officialOnly: true }).entries;
-}
-
-/** Vendor-run and virtual servers that match the query; an empty query matches all. */
-export function searchVendorDirectory(query: string, limit: number): VendorDirectoryEntry[] {
-  return callCoreWasm<{ entries: VendorDirectoryEntry[] }>('mcp_vendor_directory', { query, limit }).entries;
+  return callCoreWasm<{ entries: VendorDirectoryEntry[] }>('mcp_vendor_directory', {}).entries;
 }
 
 export type ClosedApiMcpClassification =

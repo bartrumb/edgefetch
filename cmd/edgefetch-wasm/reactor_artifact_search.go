@@ -8,7 +8,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-// The search_artifact ops for hub/src/storage.ts searchArtifact. A document may be larger than one WASM input, so the
+// The search_artifact ops for hub/src/artifact-read.ts searchArtifact. A document may be larger than one WASM input, so the
 // Worker feeds it in chunks and holds the scanner state between calls (it survives a reactor eviction):
 //
 //	artifact_search_start  {args, scope}                              -> {ok, state}

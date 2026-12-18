@@ -3,10 +3,11 @@
  * `new Firecrawl({ apiUrl: "https://<hub>" })` works unchanged.
  */
 
-import { MAX_CALL_UTF8_BYTES } from './agent-hub';
+import { MAX_CALL_UTF8_BYTES } from './fetch-dispatch';
 import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from './agent-runner';
 import { isValidSecretMatch } from './auth';
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from './batch-scrape';
+import { cookiesRefused, hasCookieHeader, isPrivateRequestPayload } from './caller-input';
 import {
   countExtractPayloadUrls,
   MAX_CONCURRENT_EXTRACT_URLS_PER_USER,
@@ -24,14 +25,7 @@ import { authorizeMcpRequest, type OAuthStore } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { readBodyTextCapped, safeDecodeURIComponent } from './safe-input';
 import { resolveUserCollectionId } from './search-index';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  hasInboundHttpCookieHeader,
-  isPrivateRequestPayload,
-  sanitizeStorageUserId,
-  type OptionalStorageBindings,
-} from './storage';
+import { sanitizeStorageUserId, type OptionalStorageBindings } from './storage';
 import { executeSearchCall, type SearchBindings } from './web-search';
 
 type Json = Record<string, unknown>;
@@ -374,10 +368,10 @@ async function dispatch(c: Omit<CompatCall, 'isPrivate' | 'id'>, routes: CompatR
     const id = safeDecodeURIComponent(match[1] ?? '');
     if (id === null) return fail('bad_request', c.isMember, 400);
     const isPrivate = isPrivateRequestPayload(c.body, c.userId);
-    const hasCookies =
-      (route.cookies && hasInboundHttpCookieHeader(c.request)) ||
-      (route.cookies === 'header and body' && findCallerCookieRejection(c.body).rejected);
-    if (hasCookies) return reply(buildSessionCookieRejectedBody(isPrivate), isPrivate, 400);
+    if (route.cookies) {
+      const refusal = cookiesRefused(route.cookies === 'header and body' ? c.body : {}, isPrivate, hasCookieHeader(c.request));
+      if (refusal) return reply(refusal, isPrivate, 400);
+    }
     return route.run({ ...c, isPrivate, id });
   }
   return fail('not_found', c.isMember, 404);

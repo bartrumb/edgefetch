@@ -16,7 +16,8 @@ import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools
 import { handleMcpRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
-import { handleArtifactGetRequest, readArtifactPage, writeArtifactToR2 } from '../src/storage.ts';
+import { handleArtifactGetRequest, readArtifactPage } from '../src/artifact-read.ts';
+import { writeArtifactToR2 } from '../src/storage.ts';
 import { HUB_VERSION } from '../src/update-check.ts';
 import { createMemoryOAuthStore } from './support/stores.ts';
 

@@ -52,6 +52,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   `POST /v1/batch/scrape` answer at once with a status address, as on the Cloudflare hub; `"sync": true` waits for the
   result. A crawl now starts from the sitemap, follows `excludePaths`, `allowExternalLinks`, `sitemap` and `delay`, and
   sends signed webhooks. Cancelling a job stops its requests. Job results are kept for a day.
+- **`fetch_url` and `fetch_batch` run the same code on both hubs.** `allowLarge` returns up to 16 MiB as documented; the
+  Cloudflare hub stopped at 64 KiB. `fetch_batch` on the self-hosted hub shows bodies only when you ask for them, at most
+  64 KiB each, and one refused address no longer fails the others.
+- **`discover_mcps` runs the same code on both hubs.** The self-hosted hub now says which directories did not answer,
+  asks Glama when `GLAMA_API_KEY` is set, and asks all directories at once. A directory whose answer cannot be read now
+  counts as one that failed.
 
 ### Added
 - **`company` and `salaries` on the self-hosted hub and in `edgefetch serve`.** They were only on the Cloudflare hub.

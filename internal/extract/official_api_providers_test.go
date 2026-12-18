@@ -29,10 +29,6 @@ func TestRedactSecretsInBodyEncodings(t *testing.T) {
 }
 
 func TestOfficialAPIProviderSpecsAndHelpers(t *testing.T) {
-	if !dataGovAdapterIDSet["congress-gov"] || dataGovAdapterIDSet["unknown-adapter"] {
-		t.Fatalf("unexpected DataGovAdapterIDs membership: %v", DataGovAdapterIDs())
-	}
-
 	spec := ResolveOfficialAPIProviderSpec("congress-gov")
 	if spec.Provider != "api-data-gov" || spec.EnvKeyName != "DATA_GOV_API_KEY" {
 		t.Fatalf("unexpected congress-gov spec: %+v", spec)
@@ -46,15 +42,6 @@ func TestOfficialAPIProviderSpecsAndHelpers(t *testing.T) {
 	fdc := ResolveOfficialAPIProviderSpecForURL("usda-nass-fdc", "https://api.nal.usda.gov/fdc/v1/food/123")
 	if fdc.EnvKeyName != "USDA_FDC_API_KEY" || fdc.DefaultInjection == nil || fdc.DefaultInjection.Name != "api_key" {
 		t.Fatalf("unexpected usda-fdc host spec: %+v", fdc)
-	}
-
-	hdrs := ResolveOfficialAPIExtraHeaders(OfficialAPIExtraInput{
-		Provider:      "google-places",
-		TargetURL:     "https://places.googleapis.com/v1/places/abc",
-		CallerHeaders: map[string]string{"x-goog-fieldmask": "id,displayName"},
-	})
-	if hdrs["X-Goog-FieldMask"] != "id,displayName" {
-		t.Fatalf("expected X-Goog-FieldMask header, got %+v", hdrs)
 	}
 
 	if MakeAPIKeyHint("shortkey12345") != "****" {

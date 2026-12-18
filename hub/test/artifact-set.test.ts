@@ -16,7 +16,9 @@ import { type AgentHubEngine, type ArtifactDispatchPolicy, type HubSocketLike } 
 import type { RelayOptions, RelayRequestBody } from '../src/node-relay.ts';
 import hubWorker from './helpers/worker-with-node';
 
-import { handleAgentArtifactUpload, readArtifactPage, searchArtifact, writeArtifactToR2, type ArtifactRetention } from '../src/storage.ts';
+import { readArtifactPage, searchArtifact } from '../src/artifact-read.ts';
+import { handleAgentArtifactUpload } from '../src/artifact-upload.ts';
+import { writeArtifactToR2, type ArtifactRetention } from '../src/storage.ts';
 import { createMemoryHostWindowStore, createTestHubEngine } from './support/stores.ts';
 
 const SITE = 'node-1';

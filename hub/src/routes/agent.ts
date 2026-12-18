@@ -1,16 +1,11 @@
 /** Agent runs: start, trace, status and cancel. */
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../agent-runner';
+import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped, safeDecodeURIComponent } from '../safe-input';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  hasInboundHttpCookieHeader,
-  isPrivateRequestPayload,
-  sanitizeStorageUserId,
-} from '../storage';
+import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
 import { wrapSseResponseWithFlush } from './telemetry';
 
@@ -65,12 +60,8 @@ export async function handleAgentStart(c: RouteContext): Promise<Response | null
         );
       }
       const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
-      if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
-        return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
-          status: 400,
-          headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
-        });
-      }
+      const cookieRefusal = refuseCookies(request, payload, isPrivateReq);
+      if (cookieRefusal) return cookieRefusal;
       const wantSse = (request.headers.get('accept') ?? '').toLowerCase().includes('text/event-stream');
       const agentWaitUntil = trackedCtx?.waitUntil
         ? (p: Promise<unknown>) => trackedCtx.waitUntil(p)

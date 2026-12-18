@@ -34,7 +34,7 @@ export async function resolveCimdClient(params: {
     // Note: Cloudflare Workers `workerd` only supports `redirect: 'follow' | 'manual'` (`'error'` throws TypeError).
     const res = await fetch(clientId, {
       method: 'GET',
-      headers: { accept: 'application/json', 'user-agent': 'EdgeFetch-OAuth-CIMD/2.0' },
+      headers: { accept: 'application/json', 'user-agent': 'EdgeFetch-OAuth-CIMD' },
       redirect: 'manual',
       signal: abortController.signal,
     });

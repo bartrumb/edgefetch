@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import { fetchWithOfficialApiKey } from '../src/api-keys';
+import { fetchWithOfficialApiKey } from '../src/keyed-fetch';
 import { executeCatalogCall } from '../src/catalog';
 
 import { handleMcpRequest } from '../src/mcp';
@@ -16,7 +16,7 @@ import { MCP_TOOL_SCHEMAS } from '../src/mcp-tools';
 import { validateCallRobotsPolicy } from '../src/robots-bypass';
 
 
-import { buildSessionCookieRejectedBody, findCallerCookieRejection } from '../src/storage';
+import { cookiesRefused } from '../src/caller-input';
 
 import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
@@ -104,11 +104,8 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
   });
 
   // 4. Explicit session cookie rejection across all entrypoints + Worker HTTP endpoints
-  assert.equal(findCallerCookieRejection({ cookies: 'sid=1' }).rejected, true);
-  assert.equal(findCallerCookieRejection({ headers: { Cookie: 'sid=1' } }).rejected, true);
-  assert.equal(findCallerCookieRejection({ headers: { cookie2: 'sid=1' } }).rejected, true);
-  assert.equal(findCallerCookieRejection({ headers: { 'Set-Cookie': 'sid=1' } }).rejected, true);
-  assert.equal(buildSessionCookieRejectedBody(true).error, 'session_cookies_not_supported');
+  assert.equal(cookiesRefused({ headers: { Cookie: 'sid=1' } })?.error, 'session_cookies_not_supported');
+  assert.equal(cookiesRefused({ headers: { Accept: 'text/html' } }), null);
 
   const catCk = await executeCatalogCall({
     payload: { url: 'https://shop.example.com', cookies: 'sid=1' },

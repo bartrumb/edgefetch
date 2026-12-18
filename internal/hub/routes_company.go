@@ -147,7 +147,7 @@ func (h *RouteHandler) companyAPI(ctx context.Context, apiURL string) string {
 	if err != nil {
 		return ""
 	}
-	agentName := "EdgeFetch-Company-Profile/2.8 (+https://github.com/bartrumb/edgefetch)"
+	agentName := "EdgeFetch-Company-Profile (+https://github.com/bartrumb/edgefetch)"
 	// SEC EDGAR asks every client to name a contact.
 	c, _ := relayCallerOf(ctx)
 	if contact := strings.Join(strings.Fields(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))), " "); contact != "" {

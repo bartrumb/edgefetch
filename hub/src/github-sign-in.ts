@@ -487,7 +487,7 @@ async function exchangeCode(s: SignIn, sealed: SealedGitHubState, callback: URLS
       callbackUrl(s.url, s.publicOrigin),
       sealed.codeVerifier,
       {
-        headers: { accept: 'application/json', 'user-agent': 'EdgeFetch-Hub/2.7' },
+        headers: { accept: 'application/json', 'user-agent': 'EdgeFetch-Hub' },
         [oauth.customFetch]: resolveGitHubSafeFetch(s.env),
       },
     );
@@ -506,7 +506,7 @@ function askGitHub(s: SignIn, accessToken: string, path: string): Promise<Respon
     new URL(path, 'https://api.github.com'),
     new Headers({
       accept: 'application/vnd.github+json',
-      'user-agent': 'EdgeFetch-Hub/2.7',
+      'user-agent': 'EdgeFetch-Hub',
       'x-github-api-version': '2022-11-28',
     }),
     undefined,

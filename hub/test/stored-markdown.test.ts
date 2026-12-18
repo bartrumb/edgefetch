@@ -6,15 +6,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { gzipSync } from 'node:zlib';
 
-import {
-  r2ArtifactKey,
-  r2DerivedKey,
-  readArtifactPage,
-  SCRAPE_PIPELINE_VERSION,
-  storeMarkdown,
-} from '../src/storage.ts';
+import { readArtifactPage } from '../src/artifact-read.ts';
+import { r2DerivedKey, SCRAPE_PIPELINE_VERSION, storeMarkdown } from '../src/storage.ts';
 import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 
 type ReadParams = Parameters<typeof readArtifactPage>[0];
@@ -82,25 +76,11 @@ test('every page of a stored document is safe, wherever it starts', async (t) =>
   assert.equal(hops, Math.ceil(whole.totalChars / 31));
 });
 
-test('Markdown of an older pipeline version is never served, and is made again from the stored page', async (t) => {
-  const { bucket, read, page, put } = store(t);
+test('Markdown of an older pipeline version is never served', async (t) => {
+  const { read, put } = store(t);
   const stale = sha256('stale');
   await put(stale, 'stale `<img src=x onerror=1>`', SCRAPE_PIPELINE_VERSION - 1);
   assert.equal((await read(stale)).ok, false);
-  assert.equal((await read(stale, { pipelineVersion: SCRAPE_PIPELINE_VERSION - 1 })).ok, false, 'a caller cannot ask for an older version');
-
-  const html = new TextEncoder().encode('<html><body><main><p>Hello</p></main></body></html>');
-  const stored = gzipSync(html);
-  const sha = sha256(stored);
-  await bucket.put(r2ArtifactKey('stored', sha), stored);
-  let made = 0;
-  const deriveMarkdownFromRaw = (bytes: Uint8Array) => {
-    made++;
-    return `Made from ${bytes.byteLength} bytes <svg onload=1>`;
-  };
-  assert.equal((await page(sha, { deriveMarkdownFromRaw })).content, `Made from ${html.byteLength} bytes &lt;svg onload=1>`);
-  await page(sha, { deriveMarkdownFromRaw });
-  assert.equal(made, 1, 'the second read uses the stored result');
 });
 
 test('a document that changed in the middle is cleaned again', async (t) => {

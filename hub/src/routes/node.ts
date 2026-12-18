@@ -6,7 +6,7 @@ import { type AgentAuthResult, agentTokenHint, extractAgentCredentials } from '.
 import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody } from '../node-relay';
 import { authorizeAgentRequest, type NodeTokenStore } from '../node-tokens';
 import { readBodyTextCapped } from '../safe-input';
-import { handleAgentArtifactUpload } from '../storage';
+import { handleAgentArtifactUpload } from '../artifact-upload';
 import { executeSearchCall } from '../web-search';
 import type { HubContext } from './context';
 

@@ -39,7 +39,7 @@ test('gzipped IMDb files are unpacked up to a limit, also when cut', async () =>
   assert.equal(mbPol.userAgentProfile, 'musicbrainz');
   assert.equal(mbPol.maxConcurrent, 1);
   assert.ok((mbPol.minIntervalMs ?? 0) >= 1000);
-  assert.equal(resolveUserAgentProfile('musicbrainz'), 'EdgeFetch/2.7 (bot@edgefetch.dev; musicbrainz-client)');
+  assert.equal(resolveUserAgentProfile('musicbrainz'), 'EdgeFetch (bot@edgefetch.dev; musicbrainz-client)');
 });
 
 test('shell and challenge checks stay linear on hostile pages', () => {

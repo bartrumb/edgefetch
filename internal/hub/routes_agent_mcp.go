@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
@@ -284,75 +285,75 @@ func (h *RouteHandler) HandleMCPRegistry(w http.ResponseWriter, r *http.Request)
 func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query string, remoteOnly bool, limit int) (map[string]any, int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.mcp_registry", 1, nil)
 	defer span.End(true, "")
-	if limit <= 0 {
-		limit = 20
-	} else if limit > 100 {
-		limit = 100
+	glamaKey := strings.TrimSpace(h.getenv("GLAMA_API_KEY"))
+	search := mcpfed.DirectorySearch{
+		Query: query, RemoteOnly: remoteOnly, Limit: limit,
+		SelfHost: hostOfURL(h.publicOriginOf(nil)), HasGlamaKey: glamaKey != "",
 	}
-	fetchRaw := func(baseURL, qParam string) []byte {
-		u, err := url.Parse(baseURL)
+	requests := search.Requests()
+	answers := make([]mcpfed.DirectoryAnswer, len(requests))
+	var wg sync.WaitGroup
+	for i, request := range requests {
+		wg.Go(func() {
+			if request.Source == mcpfed.GlamaSource {
+				request.Headers["authorization"] = "Bearer " + glamaKey
+			}
+			answers[i] = h.askMCPDirectory(ctx, search, request)
+		})
+	}
+	wg.Wait()
+	out := search.Merge(answers)
+	return structToMap(out), out.Status
+}
+
+// askMCPDirectory tries a directory's addresses in order until one answers.
+func (h *RouteHandler) askMCPDirectory(ctx context.Context, search mcpfed.DirectorySearch, request mcpfed.DirectoryRequest) mcpfed.DirectoryAnswer {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	ask := func(address string) mcpfed.DirectoryAnswer {
+		answer := mcpfed.DirectoryAnswer{Source: request.Source}
+		body, status, err := h.getMCPDirectory(ctx, address, request.Headers)
+		if err == nil && status == http.StatusOK {
+			answer.Entries, err = search.ReadAnswer(request.Source, body)
+		}
+		answer.Status = status
 		if err != nil {
-			return nil
+			answer.Error = err.Error()
 		}
-		qp := u.Query()
-		if query != "" {
-			qp.Set(qParam, query)
-		}
-		qp.Set("limit", strconv.Itoa(limit))
-		u.RawQuery = qp.Encode()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-		if err != nil {
-			return nil
-		}
-		req.Header.Set("Accept", "application/json")
-		resp, err := h.safeOutboundClientFor(u).Do(req)
-		if err != nil {
-			return nil
-		}
-		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode != http.StatusOK {
-			return nil
-		}
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-		return b
+		return answer
 	}
-	var offEntries, glamaEntries, smitheryEntries, pulsemcpEntries []mcpfed.NormalizedMCPRegistryEntry
-	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_OFFICIAL_REGISTRY_URL"), mcpfed.OfficialMCPRegistryURL), "search"); len(b) > 0 {
-		offEntries, _ = mcpfed.ParseOfficialRegistryPayload(b, "")
-	}
-	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_GLAMA_REGISTRY_URL"), mcpfed.GlamaMCPRegistryURL), "query"); len(b) > 0 {
-		glamaEntries, _ = mcpfed.ParseGlamaRegistryPayload(b, "")
-	}
-	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_SMITHERY_REGISTRY_URL"), mcpfed.SmitheryMCPRegistryURL), "search"); len(b) > 0 {
-		smitheryEntries, _ = mcpfed.ParseSmitheryRegistryPayload(b, "")
-	}
-	pulsePrimary := firstNonEmpty(h.getenv("MCP_PULSEMCP_DIRECTORY_URL"), mcpfed.PulseMCPAPIRegistryURL)
-	if b := fetchRaw(pulsePrimary, "query"); len(b) > 0 {
-		pulsemcpEntries, _ = mcpfed.ParsePulseMCPRegistryPayload(string(b), "")
-	} else if b := fetchRaw(mcpfed.PulseMCPWebDirectoryURL, "q"); len(b) > 0 {
-		pulsemcpEntries, _ = mcpfed.ParsePulseMCPRegistryPayload(string(b), "")
-	}
-	fused := mcpfed.FuseRegistryEntries(offEntries, glamaEntries, smitheryEntries, pulsemcpEntries)
-	filtered := make([]mcpfed.NormalizedMCPRegistryEntry, 0, len(fused))
-	qLow := strings.ToLower(query)
-	for _, e := range fused {
-		if remoteOnly && !e.HasRemote {
-			continue
-		}
-		if qLow != "" && !strings.Contains(strings.ToLower(e.Name+" "+e.Title+" "+e.Description+" "+e.Slug), qLow) {
-			continue
-		}
-		filtered = append(filtered, e)
-		if len(filtered) >= limit {
+	var answer mcpfed.DirectoryAnswer
+	for _, address := range request.URLs {
+		if answer = ask(address); answer.Error == "" && answer.Status == http.StatusOK {
 			break
 		}
 	}
-	vendorCatalog := mcpfed.SearchVendorDirectory(query, limit)
-	return map[string]any{
-		"ok": true, "query": query, "remoteOnly": remoteOnly, "count": len(filtered),
-		"servers": filtered, "vendorCatalog": vendorCatalog, "catalogCount": len(vendorCatalog),
-		"sanitized": true, "fullySanitized": true,
-	}, http.StatusOK
+	return answer
+}
+
+const maxMCPDirectoryBytes = 2 << 20
+
+func (h *RouteHandler) getMCPDirectory(ctx context.Context, address string, headers map[string]string) (body string, status int, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return "", 0, err
+	}
+	for name, value := range headers {
+		req.Header.Set(name, value)
+	}
+	resp, err := h.safeOutboundClientFor(req.URL).Do(req)
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return "", resp.StatusCode, nil
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxMCPDirectoryBytes+1))
+	if err == nil && len(raw) > maxMCPDirectoryBytes {
+		err = fmt.Errorf("the reply exceeds %d bytes", maxMCPDirectoryBytes)
+	}
+	return string(raw), resp.StatusCode, err
 }
 
 func (h *RouteHandler) HandleMCPQuery(w http.ResponseWriter, r *http.Request) {

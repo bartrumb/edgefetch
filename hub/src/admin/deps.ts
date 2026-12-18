@@ -2,7 +2,7 @@
 import type { AccessPolicyStore } from '../access-policy';
 import type { HubEventInput, HubEventRecord, McpClientActivity } from '../activity-log';
 import type { AffinityPin, AgentAttachment, FetchTarget } from '../agent-hub';
-import type { ApiKeyVaultStore } from '../api-keys';
+import type { ApiKeyVaultStore } from '../api-key-store';
 import type { DevTelemetrySettingsView } from '../dev-telemetry';
 import type { GitHubAuthEnv } from '../github-auth';
 import type { HubSecretsStore } from '../hub-secrets';

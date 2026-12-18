@@ -1,4 +1,5 @@
 /** The tools of the hub's MCP server: who may call each one, what it refuses, and which part of the hub runs it. */
+import { cookiesRefused } from './caller-input';
 import mcpTools from '../../docs/mcp-tools.json';
 import type { AffinityPin, AgentAttachment, FetchTarget } from './agent-hub';
 import {
@@ -21,7 +22,6 @@ import { fetchPages } from './mcp-fetch';
 import { formatFenceSafeUntrustedMcpEnvelope, sanitizeConnectorStructuredValue } from './mcp-sanitize';
 import { parseAllowedMcpTools } from './mcp-vault';
 import { isHostInAllowlist } from './robots-bypass';
-import { buildSessionCookieRejectedBody, findCallerCookieRejection, isPrivateRequestPayload } from './storage';
 
 const DEFAULT_SCRAPE_MAX_CHARS = 100_000;
 const MAX_SCRAPE_CHARS = 500_000;
@@ -131,15 +131,14 @@ async function mayIgnoreRobots(pages: unknown[], deps: McpServerDeps): Promise<b
 }
 
 async function runTool(call: ToolCall): Promise<ToolReply> {
-  const { name, args, scopes, userId, deps } = call;
+  const { name, args, scopes, deps } = call;
   const tool = toolNamed(name);
   if (!tool) return textReply(`Unknown tool: ${name}`, true);
   if (!scopes.includes('crawl:fetch') && !scopes.includes(tool.scope) && !(tool.orMcpCall && scopes.includes('mcp:call'))) {
     return textReply(`Insufficient OAuth scope: ${tool.scope} is required.`, true);
   }
-  if (tool.refusesCookies && findCallerCookieRejection(args).rejected) {
-    return jsonReply(buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)), true);
-  }
+  const cookies = tool.refusesCookies ? cookiesRefused(args) : null;
+  if (cookies) return jsonReply(cookies, true);
   // Asking for a crawl that already runs reads nothing.
   const readsPages = name !== 'crawl' || typeof args.crawlId !== 'string' || !args.crawlId.trim();
   if (tool.pages && readsPages && (args.respectRobots === false || args.robots === false)) {
@@ -327,7 +326,7 @@ function untrustedReply(attributes: Record<string, string>, payload: Record<stri
 }
 
 /**
- * Strips private/residential HAOS WAN IPs (`publicIp`) and internal LAN socket tuples in `lastError` before returning
+ * Strips nodes' own WAN IPs (`publicIp`) and internal LAN socket tuples in `lastError` before returning
  * `list_agents` over the public `/mcp` surface (preserving private origin shielding while keeping `/admin` diagnostics).
  */
 export function sanitizeFleetForMcp(fleet: {

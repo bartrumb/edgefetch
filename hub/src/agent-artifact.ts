@@ -7,7 +7,7 @@
 import { type AgentRunRecord, type AgentTraceSpan, isAgentRunStopped } from './agent-store';
 import { completeLlmTurn, type LlmMessage, type LlmToolDefinition, redactLlmConfigForLog, type ResolvedLlmConfig } from './llm';
 import type { RequestTracer } from './otel';
-import { readArtifactPage, searchArtifact } from './storage';
+import { readArtifactPage, searchArtifact } from './artifact-read';
 import { callCoreWasm } from './wasm-bridge';
 
 interface ArtifactCall {

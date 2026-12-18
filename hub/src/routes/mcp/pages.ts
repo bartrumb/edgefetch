@@ -1,4 +1,5 @@
 /** MCP tools that fetch and read pages. */
+import { cookiesRefused } from '../../caller-input';
 import {
   countExtractPayloadUrls,
   MAX_CONCURRENT_EXTRACT_URLS_PER_USER,
@@ -11,7 +12,6 @@ import type { McpServerDeps } from '../../mcp-call';
 import { tryScrapeViaConnectedMcp } from '../../mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from '../../mcp-vault';
 import { getActiveCallerAuthContext } from '../../oauth';
-import { buildSessionCookieRejectedBody, findCallerCookieRejection, isPrivateRequestPayload } from '../../storage';
 import type { RouteContext } from '../context';
 import {
   inFlightInteractsByUser,
@@ -115,13 +115,8 @@ export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeS
       };
     }
     try {
-      const cookieRejection = findCallerCookieRejection(cleanArgs);
-      if (cookieRejection.rejected) {
-        return {
-          status: 400,
-          body: buildSessionCookieRejectedBody(isPrivateRequestPayload(cleanArgs, effectiveUserId)),
-        };
-      }
+      const refusal = cookiesRefused(cleanArgs);
+      if (refusal) return { status: 400, body: refusal };
       if (cleanArgs.auth || cleanArgs.preferMcp === true || effectiveUserId !== 'owner') {
         cleanArgs.visibility = 'private';
       }

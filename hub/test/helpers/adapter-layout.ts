@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 function detectDefaultHubRoot(): string {
   if (process.env.EDGEFETCH_HUB_ROOT) {
@@ -17,111 +17,27 @@ const defaultRepoRoot = process.env.EDGEFETCH_REPO_ROOT
   ? resolve(process.env.EDGEFETCH_REPO_ROOT)
   : resolve(defaultHubRoot, '..');
 
-const LEGACY_MANIFEST_STEM_TO_ID: Record<string, string> = {
-  bluesky: 'bluesky-thread',
-  discourse: 'discourse-topic',
-  'greenhouse-lever': 'greenhouse-lever-boards',
-  mastodon: 'mastodon-status',
-  npm: 'npm-registry',
-  pypi: 'pypi-project',
-  reddit: 'reddit-thread',
-  stackexchange: 'stackexchange-qa',
-};
-
-const CANONICAL_ID_TO_LEGACY_STEM: Record<string, string> = {
-  'bluesky-thread': 'bluesky',
-  'discourse-topic': 'discourse',
-  'greenhouse-lever-boards': 'greenhouse-lever',
-  'mastodon-status': 'mastodon',
-  'npm-registry': 'npm',
-  'pypi-project': 'pypi',
-  'reddit-thread': 'reddit',
-  'stackexchange-qa': 'stackexchange',
-};
-
-/**
- * Resolves an adapter YAML manifest path across the unified
- * `internal/extract/adapters/<category>/<id>/adapter.yaml` layout first and
- * falls back to `internal/extract/manifests/<slug>.yaml` during Phase 1.5 coexistence.
- */
-export function resolveManifestPath(slug: string, repoRoot = defaultRepoRoot): string {
-  const clean = slug.trim().replace(/\.ya?ml$/i, '');
-  const canonicalId = LEGACY_MANIFEST_STEM_TO_ID[clean] ?? clean;
-  const idCandidates = canonicalId === clean ? [clean] : [canonicalId, clean];
-
+/** Where an adapter's YAML lives: `internal/extract/adapters/<category>/<id>/adapter.yaml`. */
+export function resolveManifestPath(id: string, repoRoot = defaultRepoRoot): string {
   const adaptersRoot = join(repoRoot, 'internal', 'extract', 'adapters');
-  if (existsSync(adaptersRoot)) {
-    const categories = readdirSync(adaptersRoot, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && d.name !== 'all')
-      .map((d) => d.name)
-      .sort();
-    for (const candId of idCandidates) {
-      for (const cat of categories) {
-        const cand = join(adaptersRoot, cat, candId, 'adapter.yaml');
-        if (existsSync(cand)) {
-          return cand;
-        }
-      }
-    }
+  for (const category of readdirSync(adaptersRoot)) {
+    const path = join(adaptersRoot, category, id, 'adapter.yaml');
+    if (existsSync(path)) return path;
   }
-
-  const stemCandidates = [clean];
-  const legacyStem = CANONICAL_ID_TO_LEGACY_STEM[clean];
-  if (legacyStem && !stemCandidates.includes(legacyStem)) {
-    stemCandidates.push(legacyStem);
-  }
-  if (!stemCandidates.includes(canonicalId)) {
-    stemCandidates.push(canonicalId);
-  }
-  const manifestsDir = join(repoRoot, 'internal', 'extract', 'manifests');
-  for (const stem of stemCandidates) {
-    const cand = join(manifestsDir, `${stem}.yaml`);
-    if (existsSync(cand)) {
-      return cand;
-    }
-  }
-  return join(manifestsDir, `${clean}.yaml`);
+  throw new Error(`no adapter.yaml for ${id}`);
 }
 
-/**
- * Resolves an adapter fixture JSON path across the unified
- * `internal/extract/adapters/<category>/<slug>/fixtures/default.json` layout first
- * (including secondary `<slug>.json` fixtures) and falls back to
- * `hub/test/fixtures/adapters/<slug>.json`.
- */
-export function resolveAdapterFixturePath(
-  slug: string,
-  { repoRoot = defaultRepoRoot, hubRoot = defaultHubRoot }: { repoRoot?: string; hubRoot?: string } = {},
-): string {
-  const clean = slug.trim().replace(/\.json$/i, '');
-  const adaptersRoot = join(repoRoot, 'internal', 'extract', 'adapters');
-
-  if (existsSync(adaptersRoot)) {
-    const categories = readdirSync(adaptersRoot, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && d.name !== 'all')
-      .map((d) => d.name)
-      .sort();
-
-    for (const cat of categories) {
-      const primary = join(adaptersRoot, cat, clean, 'fixtures', 'default.json');
-      if (existsSync(primary)) {
-        return primary;
-      }
-    }
-
-    for (const cat of categories) {
-      const catDir = join(adaptersRoot, cat);
-      for (const idDirent of readdirSync(catDir, { withFileTypes: true })) {
-        if (!idDirent.isDirectory()) continue;
-        const secondary = join(catDir, idDirent.name, 'fixtures', `${clean}.json`);
-        if (existsSync(secondary)) {
-          return secondary;
-        }
-      }
-    }
-  }
-
-  return join(hubRoot, 'test', 'fixtures', 'adapters', `${clean}.json`);
+/** An adapter's `fixtures/default.json` by adapter id, or any adapter's other fixture by its file name. */
+export function resolveAdapterFixturePath(name: string): string {
+  const adaptersRoot = join(defaultRepoRoot, 'internal', 'extract', 'adapters');
+  const adapterDirs = readdirSync(adaptersRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && d.name !== 'all')
+    .flatMap((d) => readdirSync(join(adaptersRoot, d.name), { withFileTypes: true }).filter((a) => a.isDirectory()).map((a) => join(adaptersRoot, d.name, a.name)));
+  const path =
+    adapterDirs.filter((dir) => basename(dir) === name).map((dir) => join(dir, 'fixtures', 'default.json')).find(existsSync) ??
+    adapterDirs.map((dir) => join(dir, 'fixtures', `${name}.json`)).find(existsSync);
+  if (!path) throw new Error(`no adapter fixture named ${name}`);
+  return path;
 }
 
 export function readAdapterFixture<T = unknown>(slug: string): T {

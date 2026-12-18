@@ -288,18 +288,7 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{"permitted": mcpfed.IsCachedMCPToolPermitted(p.ServerSlug, p.Tool, allowedSet)}, true, nil
 
 	case "mcp_vendor_directory":
-		var p struct {
-			Query        string `json:"query"`
-			Limit        int    `json:"limit"`
-			OfficialOnly bool   `json:"officialOnly"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		if p.OfficialOnly {
-			return map[string]any{"entries": mcpfed.OfficialVendorDirectory()}, true, nil
-		}
-		return map[string]any{"entries": mcpfed.SearchVendorDirectory(p.Query, p.Limit)}, true, nil
+		return map[string]any{"entries": mcpfed.OfficialVendorDirectory()}, true, nil
 
 	case "mcp_closed_api":
 		var p struct {
@@ -600,16 +589,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return mcpfed.IsSafePublicHTTPSURL(p.RawURL, p.SelfHost), true, nil
 
-	case "mcp_reg_sanitize_manifest_str":
-		var p struct {
-			Raw    string `json:"raw"`
-			MaxLen int    `json:"maxLen"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"out": mcpfed.SanitizeManifestString(p.Raw, p.MaxLen)}, true, nil
-
 	case "mcp_reg_validate_domains":
 		var p struct {
 			RawDomains            json.RawMessage `json:"rawDomains"`
@@ -625,19 +604,22 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"ok": true, "domains": doms}, true, nil
 
-	case "mcp_reg_fuse":
+	case "mcp_directory_requests":
+		var search mcpfed.DirectorySearch
+		if err := json.Unmarshal(payload, &search); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"search": search.Normalized(), "requests": search.Requests()}, true, nil
+
+	case "mcp_directory_merge":
 		var p struct {
-			Official []mcpfed.NormalizedMCPRegistryEntry `json:"official"`
-			Glama    []mcpfed.NormalizedMCPRegistryEntry `json:"glama"`
-			Smithery []mcpfed.NormalizedMCPRegistryEntry `json:"smithery"`
-			Pulsemcp []mcpfed.NormalizedMCPRegistryEntry `json:"pulsemcp"`
-			Query    string                              `json:"query"`
+			Search  mcpfed.DirectorySearch   `json:"search"`
+			Answers []mcpfed.DirectoryAnswer `json:"answers"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		fused := mcpfed.FuseRegistryEntries(p.Official, p.Glama, p.Smithery, p.Pulsemcp)
-		return map[string]any{"entries": mcpfed.PrependFirstPartyPresets(fused, p.Query)}, true, nil
+		return p.Search.Merge(p.Answers), true, nil
 
 	case "mcp_reg_is_community_blocked":
 		var p struct {
@@ -868,53 +850,15 @@ func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool,
 		}
 		return map[string]any{"withinLimit": mcpfed.IsJSONDepthWithinLimit(rawStr, m.MaxDepth)}, true, nil
 
-	case "mcp_reg_parse_official":
+	case "mcp_directory_read":
 		var m struct {
-			SelfHost string `json:"selfHost"`
+			Search mcpfed.DirectorySearch `json:"search"`
+			Source string                 `json:"source"`
 		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		entries, err := mcpfed.ParseOfficialRegistryPayload(json.RawMessage(rawStr), m.SelfHost)
-		if err != nil {
+		if err := json.Unmarshal(meta, &m); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"entries": entries}, true, nil
-
-	case "mcp_reg_parse_glama":
-		var m struct {
-			SelfHost string `json:"selfHost"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		entries, err := mcpfed.ParseGlamaRegistryPayload(json.RawMessage(rawStr), m.SelfHost)
-		if err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"entries": entries}, true, nil
-
-	case "mcp_reg_parse_smithery":
-		var m struct {
-			SelfHost string `json:"selfHost"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		entries, err := mcpfed.ParseSmitheryRegistryPayload(json.RawMessage(rawStr), m.SelfHost)
-		if err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"entries": entries}, true, nil
-
-	case "mcp_reg_parse_pulsemcp":
-		var m struct {
-			SelfHost string `json:"selfHost"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		entries, err := mcpfed.ParsePulseMCPRegistryPayload(rawStr, m.SelfHost)
+		entries, err := m.Search.ReadAnswer(m.Source, rawStr)
 		if err != nil {
 			return nil, true, err
 		}

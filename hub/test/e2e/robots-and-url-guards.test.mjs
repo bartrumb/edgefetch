@@ -780,7 +780,7 @@ describe('robots rules of API requests (2)', () => {
       { 'content-type': 'text/html', 'cf-mitigated': 'challenge' },
     );
 
-    // /v1/jobs Phase 1 Greenhouse succeeds without Workday wd1/wd5 probes
+    // /v1/jobs: Greenhouse succeeds without Workday wd1/wd5 probes
     router.json(
       (u) => u.hostname === 'boards-api.greenhouse.io' && u.pathname === '/v1/boards/glean-t2-dom/jobs',
       {

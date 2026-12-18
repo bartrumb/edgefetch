@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -135,8 +135,8 @@ func scrapeProblem(page map[string]any, status int) string {
 
 // batchURLs returns the URLs to scrape, and the refused ones when the caller set ignoreInvalidURLs.
 func (h *RouteHandler) batchURLs(payload map[string]any) (urls []string, invalid []map[string]any, problem map[string]any) {
-	if fetchtool.HasCookies(payload) {
-		return nil, nil, fetchtool.CookiesRefused(true)
+	if callerinput.HasCookies(payload) {
+		return nil, nil, callerinput.CookiesRefused(true)
 	}
 	raw := stringSliceField(payload["urls"])
 	if len(raw) == 0 {

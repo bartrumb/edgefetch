@@ -1,16 +1,10 @@
 /**
- * Multi-Source Model Context Protocol (MCP) Server Discovery (`hub/src/mcp-registry.ts`).
- *
- * Thin Cloudflare fetch/TTL-cache wrapper over Go `internal/mcpfed` (`edgefetch-core.wasm`)
- * + curated 26-row Official Vendor Remote MCP catalog & public Virtual OAuth MCP descriptors:
- *  1. Official Model Context Protocol Registry (`https://registry.modelcontextprotocol.io/v0/servers`, trustTier: "official")
- *  2. Glama MCP Directory (`https://glama.ai/api/mcp/v1/servers`, trustTier: "community", untrusted: true)
- *  3. Smithery MCP Registry (`https://registry.smithery.ai/servers`, trustTier: "community", untrusted: true)
- *  4. PulseMCP Directory (`https://api.pulsemcp.com/v0/servers` with fallback to `https://www.pulsemcp.com/servers`, trustTier: "community", untrusted: true)
+ * Finding and checking MCP servers. The rules, the list of public directories and the merging of their answers are in
+ * Go (`internal/mcpfed`); this file does the requests and keeps answers for a few minutes.
  */
 
 import { readTextCapped } from './bytes';
-import { classifyClosedApiMcpTarget, searchVendorDirectory, type VendorDirectoryEntry } from './mcp-catalog';
+import { classifyClosedApiMcpTarget, type VendorDirectoryEntry } from './mcp-catalog';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
@@ -23,21 +17,14 @@ export function stripMcpSmugglingChars(s: string): string {
   return callCoreWasm<{ out: string }>('mcp_reg_strip_smuggling', { text: s }).out;
 }
 
-export const OFFICIAL_MCP_REGISTRY_URL = 'https://registry.modelcontextprotocol.io/v0/servers';
-export const GLAMA_MCP_REGISTRY_URL = 'https://glama.ai/api/mcp/v1/servers';
-export const SMITHERY_MCP_REGISTRY_URL = 'https://registry.smithery.ai/servers';
-export const PULSEMCP_API_DIRECTORY_URL = 'https://api.pulsemcp.com/v0/servers';
-export const PULSEMCP_WEB_DIRECTORY_URL = 'https://www.pulsemcp.com/servers';
-/** Attribution the Glama API Data License requires wherever Glama records are displayed (each record links via `glamaUrl`). */
-export const GLAMA_ATTRIBUTION = 'MCP server data from Glama (https://glama.ai/mcp/servers). Each Glama record links to its Glama listing.';
-
 const REGISTRY_TIMEOUT_MS = 10_000;
-const MAX_REGISTRY_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MiB cap per upstream registry JSON payload
-const REGISTRY_CACHE_TTL_MS = 5 * 60_000; // 5m TTL for healthy dual-source responses
-const REGISTRY_PARTIAL_CACHE_TTL_MS = 15_000; // 15s short TTL when one upstream degraded
+const MAX_REGISTRY_RESPONSE_BYTES = 2 * 1024 * 1024;
+const REGISTRY_CACHE_TTL_MS = 5 * 60_000;
+/** An answer some directory is missing from is asked for again sooner. */
+const REGISTRY_PARTIAL_CACHE_TTL_MS = 15_000;
 const MAX_REGISTRY_CACHE_ENTRIES = 128;
 
-export interface McpRemoteHeaderSpec {
+interface McpRemoteHeaderSpec {
   name: string;
   description?: string;
   isRequired: boolean;
@@ -46,13 +33,13 @@ export interface McpRemoteHeaderSpec {
   placeholder?: string;
 }
 
-export interface McpRemoteEndpointSpec {
+interface McpRemoteEndpointSpec {
   type: 'streamable-http' | 'sse';
   url: string;
   headers: McpRemoteHeaderSpec[];
 }
 
-export interface McpEnvVarSpec {
+interface McpEnvVarSpec {
   name: string;
   description?: string;
   isRequired: boolean;
@@ -60,7 +47,7 @@ export interface McpEnvVarSpec {
   default?: string;
 }
 
-export interface McpPackageSpec {
+interface McpPackageSpec {
   registryType?: string;
   identifier: string;
   version?: string;
@@ -68,7 +55,7 @@ export interface McpPackageSpec {
   environmentVariables: McpEnvVarSpec[];
 }
 
-export interface NormalizedMcpRegistryEntry {
+interface NormalizedMcpRegistryEntry {
   id: string;
   slug: string;
   name: string;
@@ -90,7 +77,7 @@ export interface NormalizedMcpRegistryEntry {
   domains: string[];
 }
 
-export interface DiscoverMcpsResult {
+interface DiscoverMcpsResult {
   ok: boolean;
   status: number;
   query: string;
@@ -224,82 +211,35 @@ export function serverRefusal(server: ServerIdentity): { error: string; message:
   return isCommunityMcpBlocked(server) ? COMMUNITY_SERVER_REFUSAL : null;
 }
 
-export function fuseRegistryEntries(
-  officialEntries: readonly NormalizedMcpRegistryEntry[],
-  glamaEntries: readonly NormalizedMcpRegistryEntry[],
-  smitheryEntries: readonly NormalizedMcpRegistryEntry[] = [],
-  pulsemcpEntries: readonly NormalizedMcpRegistryEntry[] = [],
-  /** When set, matching first-party presets (e.g. Google's hosted Maps MCP) are prepended (Go `internal/mcpfed`). */
-  query?: string,
-): NormalizedMcpRegistryEntry[] {
-  return callCoreWasm<{ entries: NormalizedMcpRegistryEntry[] }>('mcp_reg_fuse', {
-    official: officialEntries,
-    glama: glamaEntries,
-    smithery: smitheryEntries,
-    pulsemcp: pulsemcpEntries,
-    ...(query ? { query } : {}),
-  }).entries;
-}
-
-async function readRegistryTextBounded(resp: Response, maxBytes: number, allowHtml = false): Promise<string> {
-  const trimmed = (await readTextCapped(resp, maxBytes)).trim();
-  if (!trimmed) return allowHtml ? '' : 'null';
-  if (!allowHtml || trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    if (!isJsonDepthWithinLimit(trimmed, 32)) {
-      throw new Error('Registry JSON nesting depth exceeded limit');
-    }
-    JSON.parse(trimmed);
-  }
-  return trimmed;
-}
-
-function scrubDiscoveredDirectoryText(raw: string, maxChars: number): string {
-  if (!raw) return '';
-  const stripped = stripMcpSmugglingChars(raw);
-  const san = callCoreWasmRaw<{ text: string }>('mcp_fed_sanitize_remote_text', { maxChars }, stripped).text;
-  if (!san || !/untrusted_/i.test(san)) return san;
-  return callCoreWasm<{ out: string }>('mcp_fed_neutralize_boundary_tags', { input: san }).out;
-}
-
-function sanitizeDiscoveredRegistryEntry(
-  entry: NormalizedMcpRegistryEntry,
-  selfHost?: string,
-): NormalizedMcpRegistryEntry {
-  const safeRemotes: McpRemoteEndpointSpec[] = [];
-  for (const r of entry.remotes ?? []) {
-    if (!r || typeof r.url !== 'string') continue;
-    const check = isSafePublicHttpsUrl(r.url, selfHost);
-    if (!check.ok) continue;
-    safeRemotes.push({
-      type: r.type === 'sse' ? 'sse' : 'streamable-http',
-      url: check.normalized,
-      headers: Array.isArray(r.headers) ? r.headers : [],
-    });
-  }
-  const websiteCheck = entry.websiteUrl ? isSafePublicHttpsUrl(entry.websiteUrl, selfHost) : null;
-  const repoCheck = entry.repositoryUrl ? isSafePublicHttpsUrl(entry.repositoryUrl, selfHost) : null;
-  const safeName = scrubDiscoveredDirectoryText(entry.name, 160);
-  const safeTitle = scrubDiscoveredDirectoryText(entry.title, 140) || safeName;
-  const safeDesc = scrubDiscoveredDirectoryText(entry.description, 600);
-  return {
-    ...entry,
-    name: safeName,
-    title: safeTitle,
-    description: safeDesc,
-    ...(websiteCheck?.ok ? { websiteUrl: websiteCheck.normalized } : { websiteUrl: undefined }),
-    ...(repoCheck?.ok ? { repositoryUrl: repoCheck.normalized } : { repositoryUrl: undefined }),
-    hasRemote: safeRemotes.length > 0,
-    remotes: safeRemotes,
-  };
-}
-
 const registryCache = new Map<string, { expiresAt: number; result: DiscoverMcpsResult }>();
 
 export function resetMcpRegistryCacheForTests(): void {
   registryCache.clear();
 }
 
-export async function discoverMcps(params: {
+interface DirectorySearch {
+  query: string;
+  remoteOnly: boolean;
+  limit: number;
+  selfHost: string;
+  hasGlamaKey: boolean;
+}
+
+interface DirectoryRequest {
+  source: string;
+  urls: string[];
+  headers: Record<string, string>;
+}
+
+/** What came of asking one directory: its servers, or the HTTP status or error it failed with. */
+interface DirectoryAnswer {
+  source: string;
+  entries?: NormalizedMcpRegistryEntry[];
+  status?: number;
+  error?: string;
+}
+
+interface DiscoverMcpsParams {
   query?: string;
   remoteOnly?: boolean;
   limit?: number;
@@ -308,265 +248,83 @@ export async function discoverMcps(params: {
   bypassCache?: boolean;
   now?: number;
   tracer?: RequestTracer;
-  /** Glama API key (`GLAMA_API_KEY`). Without one Glama is skipped: its API answers 401 to anonymous calls. */
+  /** Glama's API answers 401 without a key, so Glama is not asked without one. */
   glamaApiKey?: string;
-}): Promise<DiscoverMcpsResult> {
-  const activeTracer = getActiveRequestTracer(params.tracer);
-  const runDiscover = async (): Promise<DiscoverMcpsResult> => {
-  const q = callCoreWasm<{ out: string }>('mcp_reg_sanitize_manifest_str', {
-    raw: typeof params.query === 'string' ? params.query : '',
-    maxLen: 120,
-  }).out;
-  const remoteOnly = Boolean(params.remoteOnly);
-  const limit =
-    typeof params.limit === 'number' && Number.isFinite(params.limit)
-      ? Math.max(1, Math.min(100, Math.floor(params.limit)))
-      : 20;
-  const now = params.now ?? Date.now();
-  const selfHostKey = (params.selfHost ?? '').trim().toLowerCase();
-  const glamaApiKey = typeof params.glamaApiKey === 'string' ? params.glamaApiKey.trim() : '';
-  const glamaEnabled = glamaApiKey.length > 0;
-  const cacheKey = `${selfHostKey}|${q.toLowerCase()}|${remoteOnly ? '1' : '0'}|${limit}|${glamaEnabled ? 'g' : '-'}`;
+}
 
+/** Searches the public MCP directories. */
+export async function discoverMcps(params: DiscoverMcpsParams): Promise<DiscoverMcpsResult> {
+  const tracer = getActiveRequestTracer(params.tracer);
+  if (!tracer) return searchDirectories(params);
+  const attributes = { 'mcp.remote_only': Boolean(params.remoteOnly), 'mcp.query_present': Boolean(params.query?.trim()) };
+  return tracer.withSpan('edgefetch.mcp.discover', { kind: 1, attributes }, async (span) => {
+    const result = await searchDirectories(params);
+    span.setAttribute('mcp.cache', result.cached ? 'hit' : 'miss');
+    span.setAttribute('mcp.result_count', result.count);
+    span.setAttribute('http.response.status_code', result.status);
+    if (!result.ok) span.setStatus(false, result.error ?? 'registry_unavailable');
+    return result;
+  });
+}
+
+async function searchDirectories(params: DiscoverMcpsParams): Promise<DiscoverMcpsResult> {
+  const glamaApiKey = (params.glamaApiKey ?? '').trim();
+  const { search, requests } = callCoreWasm<{ search: DirectorySearch; requests: DirectoryRequest[] }>('mcp_directory_requests', {
+    query: params.query ?? '',
+    remoteOnly: Boolean(params.remoteOnly),
+    limit: Number.isFinite(params.limit) ? Math.max(1, Math.floor(params.limit!)) : 0,
+    selfHost: (params.selfHost ?? '').trim().toLowerCase(),
+    hasGlamaKey: glamaApiKey !== '',
+  });
+
+  const now = params.now ?? Date.now();
+  const cacheKey = JSON.stringify({ ...search, query: search.query.toLowerCase() });
   if (!params.bypassCache) {
     const hit = registryCache.get(cacheKey);
-    if (hit && hit.expiresAt > now) {
-      return { ...hit.result, cached: true };
-    }
-    if (hit) registryCache.delete(cacheKey);
+    if (hit && hit.expiresAt > now) return { ...hit.result, cached: true };
   }
 
   const fetchFn = params.fetchFn ?? fetch;
-  const upstreamLimit = Math.min(100, Math.max(limit, remoteOnly ? limit * 2 : limit));
+  const answers = await Promise.all(
+    requests.map((request) => {
+      const headers = request.source === 'glama' ? { ...request.headers, authorization: `Bearer ${glamaApiKey}` } : request.headers;
+      return askDirectory(search, { ...request, headers }, fetchFn);
+    }),
+  );
+  const result = callCoreWasm<DiscoverMcpsResult>('mcp_directory_merge', { search, answers });
+  if (result.ok) {
+    remember(cacheKey, { expiresAt: now + (result.partial ? REGISTRY_PARTIAL_CACHE_TTL_MS : REGISTRY_CACHE_TTL_MS), result });
+  }
+  return result;
+}
 
-  const officialUrl = new URL(OFFICIAL_MCP_REGISTRY_URL);
-  if (q) officialUrl.searchParams.set('search', q);
-  officialUrl.searchParams.set('limit', String(upstreamLimit));
-
-  const glamaUrl = new URL(GLAMA_MCP_REGISTRY_URL);
-  glamaUrl.searchParams.set('query', q);
-  glamaUrl.searchParams.set('first', String(upstreamLimit));
-
-  // NOTE: registry.smithery.ai/servers returns HTTP 500 on `?q=`; use `?search=` and apply local substring fallback.
-  const smitheryUrl = new URL(SMITHERY_MCP_REGISTRY_URL);
-  if (q) smitheryUrl.searchParams.set('search', q);
-  smitheryUrl.searchParams.set('pageSize', String(upstreamLimit));
-
-  const pulsemcpApiUrl = new URL(PULSEMCP_API_DIRECTORY_URL);
-  if (q) pulsemcpApiUrl.searchParams.set('query', q);
-  pulsemcpApiUrl.searchParams.set('count_per_page', String(upstreamLimit));
-
-  const pulsemcpWebUrl = new URL(PULSEMCP_WEB_DIRECTORY_URL);
-  if (q) pulsemcpWebUrl.searchParams.set('q', q);
-
-  const fetchSource = async (targetUrl: string, allowHtml = false, bearerToken?: string): Promise<string> => {
-    const check = isSafePublicHttpsUrl(targetUrl, params.selfHost);
-    if (!check.ok) throw new Error(check.reason);
-    const resp = await fetchFn(check.normalized, {
-      method: 'GET',
-      headers: {
-        accept: allowHtml ? 'text/html, application/json;q=0.9' : 'application/json',
-        'user-agent': 'EdgeFetch-MCP-Registry/2.7 (+https://edgefetch.dev)',
-        ...(bearerToken ? { authorization: `Bearer ${bearerToken}` } : {}),
-      },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
-    });
-    if (resp.status >= 300 && resp.status < 400) {
-      await resp.body?.cancel().catch(() => undefined);
-      throw new Error(`Unexpected HTTP ${resp.status} redirect from registry`);
-    }
-    if (!resp.ok) {
-      await resp.body?.cancel().catch(() => undefined);
-      if (bearerToken && (resp.status === 401 || resp.status === 403)) {
-        throw new Error(`HTTP ${resp.status} (GLAMA_API_KEY was rejected; check or rotate it)`);
+/** Tries a directory's addresses in order until one answers. */
+async function askDirectory(search: DirectorySearch, request: DirectoryRequest, fetchFn: typeof fetch): Promise<DirectoryAnswer> {
+  const { source, headers } = request;
+  let answer: DirectoryAnswer = { source };
+  for (const address of request.urls) {
+    try {
+      const reply = await fetchFn(address, { headers, redirect: 'manual', signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS) });
+      answer = { source, status: reply.status };
+      if (reply.ok) {
+        const body = await readTextCapped(reply, MAX_REGISTRY_RESPONSE_BYTES);
+        const { entries } = callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>('mcp_directory_read', { search, source }, body);
+        return { ...answer, entries };
       }
-      throw new Error(`HTTP ${resp.status}`);
-    }
-    return await readRegistryTextBounded(resp, MAX_REGISTRY_RESPONSE_BYTES, allowHtml);
-  };
-
-  const fetchPulsemcpWithFallback = async (): Promise<string> => {
-    try {
-      return await fetchSource(pulsemcpApiUrl.toString(), true);
-    } catch {
-      return await fetchSource(pulsemcpWebUrl.toString(), true);
-    }
-  };
-
-  const [officialOutcome, glamaOutcome, smitheryOutcome, pulsemcpOutcome] = await Promise.allSettled([
-    fetchSource(officialUrl.toString(), false),
-    glamaEnabled ? fetchSource(glamaUrl.toString(), false, glamaApiKey) : Promise.resolve(null),
-    fetchSource(smitheryUrl.toString(), false),
-    fetchPulsemcpWithFallback(),
-  ]);
-
-  const warnings: string[] = [];
-  let officialEntries: NormalizedMcpRegistryEntry[] = [];
-  let glamaEntries: NormalizedMcpRegistryEntry[] = [];
-  let smitheryEntries: NormalizedMcpRegistryEntry[] = [];
-  let pulsemcpEntries: NormalizedMcpRegistryEntry[] = [];
-
-  if (officialOutcome.status === 'fulfilled') {
-    try {
-      officialEntries = callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
-        'mcp_reg_parse_official',
-        { selfHost: params.selfHost ?? '' },
-        officialOutcome.value,
-      ).entries;
+      await reply.body?.cancel().catch(() => undefined);
     } catch (err) {
-      warnings.push(`Official MCP Registry parse error: ${err instanceof Error ? err.message : String(err)}`);
+      answer = { source, error: err instanceof Error ? err.message : String(err) };
     }
-  } else {
-    warnings.push(
-      `Official MCP Registry unavailable: ${officialOutcome.reason instanceof Error ? officialOutcome.reason.message : String(officialOutcome.reason)}`,
-    );
   }
+  return answer;
+}
 
-  if (glamaOutcome.status === 'fulfilled' && glamaOutcome.value === null) {
-    // Glama not configured: skipped on purpose, not an outage.
-  } else if (glamaOutcome.status === 'fulfilled') {
-    try {
-      glamaEntries = callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
-        'mcp_reg_parse_glama',
-        { selfHost: params.selfHost ?? '' },
-        glamaOutcome.value!,
-      ).entries;
-    } catch (err) {
-      warnings.push(`Glama MCP Directory parse error: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  } else {
-    warnings.push(
-      `Glama MCP Directory unavailable: ${glamaOutcome.reason instanceof Error ? glamaOutcome.reason.message : String(glamaOutcome.reason)}`,
-    );
-  }
-
-  if (smitheryOutcome.status === 'fulfilled') {
-    try {
-      smitheryEntries = callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
-        'mcp_reg_parse_smithery',
-        { selfHost: params.selfHost ?? '' },
-        smitheryOutcome.value,
-      ).entries;
-      if (q && smitheryEntries.length > 5) {
-        const needle = q.toLowerCase();
-        const matched = smitheryEntries.filter(
-          (e) =>
-            e.name.toLowerCase().includes(needle) ||
-            e.title.toLowerCase().includes(needle) ||
-            e.description.toLowerCase().includes(needle),
-        );
-        if (matched.length > 0 || smitheryEntries.length >= upstreamLimit) {
-          smitheryEntries = matched;
-        }
-      }
-    } catch (err) {
-      warnings.push(`Smithery MCP Directory parse error: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  } else {
-    warnings.push(
-      `Smithery MCP Directory unavailable: ${smitheryOutcome.reason instanceof Error ? smitheryOutcome.reason.message : String(smitheryOutcome.reason)}`,
-    );
-  }
-
-  if (pulsemcpOutcome.status === 'fulfilled') {
-    try {
-      pulsemcpEntries = callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
-        'mcp_reg_parse_pulsemcp',
-        { selfHost: params.selfHost ?? '' },
-        pulsemcpOutcome.value,
-      ).entries;
-    } catch (err) {
-      warnings.push(`PulseMCP Directory parse error: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  } else {
-    warnings.push(
-      `PulseMCP Directory unavailable: ${pulsemcpOutcome.reason instanceof Error ? pulsemcpOutcome.reason.message : String(pulsemcpOutcome.reason)}`,
-    );
-  }
-
-  const officialOk = officialOutcome.status === 'fulfilled';
-  const glamaOk = glamaEnabled && glamaOutcome.status === 'fulfilled';
-  const glamaStatus: 'ok' | 'error' | 'disabled' = !glamaEnabled ? 'disabled' : glamaOk ? 'ok' : 'error';
-  const smitheryOk = smitheryOutcome.status === 'fulfilled';
-  const pulsemcpOk = pulsemcpOutcome.status === 'fulfilled';
-
-  if (!officialOk && !glamaOk && !smitheryOk && !pulsemcpOk) {
-    return {
-      ok: false,
-      status: 502,
-      query: q,
-      remoteOnly,
-      partial: false,
-      cached: false,
-      count: 0,
-      servers: [],
-      sourceStatus: { officialRegistry: 'error', glama: glamaStatus, smithery: 'error', pulsemcp: 'error' },
-      warnings,
-      error: 'registry_unavailable',
-    };
-  }
-
-  let fused = fuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemcpEntries, q)
-    .map((s) => sanitizeDiscoveredRegistryEntry(s, params.selfHost));
-  if (remoteOnly) {
-    fused = fused.filter((s) => s.hasRemote);
-  }
-  const sliced = fused.slice(0, limit);
-  const vendorCatalog = searchVendorDirectory(q, limit);
-  const partial = !officialOk || (glamaEnabled && !glamaOk) || !smitheryOk || !pulsemcpOk;
-  const showsGlamaData = sliced.some((s) => s.sources.includes('glama'));
-
-  const result: DiscoverMcpsResult = {
-    ok: true,
-    status: 200,
-    query: q,
-    remoteOnly,
-    partial,
-    cached: false,
-    count: sliced.length,
-    servers: sliced,
-    vendorCatalog,
-    catalog: vendorCatalog,
-    catalogCount: vendorCatalog.length,
-    sourceStatus: {
-      officialRegistry: officialOk ? 'ok' : 'error',
-      glama: glamaStatus,
-      smithery: smitheryOk ? 'ok' : 'error',
-      pulsemcp: pulsemcpOk ? 'ok' : 'error',
-    },
-    ...(showsGlamaData ? { attribution: GLAMA_ATTRIBUTION } : {}),
-    ...(warnings.length > 0 ? { warnings } : {}),
-  };
-
-  const ttl = partial ? REGISTRY_PARTIAL_CACHE_TTL_MS : REGISTRY_CACHE_TTL_MS;
-  registryCache.delete(cacheKey);
-  registryCache.set(cacheKey, { expiresAt: now + ttl, result });
-  while (registryCache.size > MAX_REGISTRY_CACHE_ENTRIES) {
-    const oldest = registryCache.keys().next().value;
-    if (oldest === undefined) break;
+/** Keeps a result, dropping the oldest when there are too many. */
+function remember(key: string, entry: { expiresAt: number; result: DiscoverMcpsResult }): void {
+  registryCache.delete(key);
+  registryCache.set(key, entry);
+  for (const oldest of registryCache.keys()) {
+    if (registryCache.size <= MAX_REGISTRY_CACHE_ENTRIES) break;
     registryCache.delete(oldest);
   }
-
-  return result;
-  };
-  if (!activeTracer) return runDiscover();
-  return activeTracer.withSpan(
-    'edgefetch.mcp.discover',
-    {
-      kind: 1,
-      attributes: {
-        'mcp.remote_only': Boolean(params.remoteOnly),
-        'mcp.query_present': Boolean(typeof params.query === 'string' && params.query.trim()),
-      },
-    },
-    async (span) => {
-      const res = await runDiscover();
-      span.setAttribute('mcp.cache', res.cached ? 'hit' : 'miss');
-      span.setAttribute('mcp.result_count', res.count);
-      span.setAttribute('http.response.status_code', res.status);
-      if (!res.ok) span.setStatus(false, res.error ?? 'registry_unavailable');
-      return res;
-    },
-  );
 }

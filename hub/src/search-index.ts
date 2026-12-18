@@ -13,7 +13,7 @@ import {
   type TraceContext,
 } from './otel';
 import { cutMarkdownToSanitizerBudget } from './scrape-advanced';
-import { sanitizeFtsQuery, sanitizeStorageUserId, type ArtifactVisibility } from './storage';
+import { sanitizeStorageUserId, type ArtifactVisibility } from './storage';
 import { callCoreWasmRaw } from './wasm-bridge';
 
 export const SEARCH_BATCH_INSERT_LIMIT = 45; // <= 46 statements per db.batch() including initial DELETE
@@ -166,6 +166,24 @@ function buildCompactQuerySnippet(text: string, queryTerms: readonly string[], m
   const suffix = end < clean.length ? '...' : '';
   const slice = `${prefix}${clean.slice(start, end).trim()}${suffix}`;
   return slice.length > maxLen ? `${slice.slice(0, maxLen - 3).trimEnd()}...` : slice;
+}
+
+/** Sanitizes free-form user search text into a safe FTS5 `MATCH` expression (`"term1" OR "term2"`, max 12 Unicode terms). */
+export function sanitizeFtsQuery(rawQuery: string): string {
+  if (typeof rawQuery !== 'string') return '';
+  const terms = rawQuery.match(/[\p{L}\p{N}_]+/gu);
+  if (!terms || terms.length === 0) return '';
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const t of terms) {
+    const lower = t.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      unique.push(`"${t}"`);
+      if (unique.length >= 12) break;
+    }
+  }
+  return unique.join(' OR ');
 }
 
 export class D1FtsSearchIndex implements SearchIndex {

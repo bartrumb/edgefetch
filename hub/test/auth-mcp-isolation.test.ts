@@ -6840,7 +6840,7 @@ async function sealLegacyV1Ciphertext(params: {
 }
 
 // =====================================================================================================================
-// 1. S6: `vaultStore.getServer` Exact `id`/`slug` Only + `executeFederatedMcpQuery` & `tryScrapeViaConnectedMcp` Tool Gate
+// 1. `vaultStore.getServer` Exact `id`/`slug` Only + `executeFederatedMcpQuery` & `tryScrapeViaConnectedMcp` Tool Gate
 // =====================================================================================================================
 test('MCP servers resolve by exact id or slug, and only read-only tools run', async () => {
   const db = new DatabaseSync(':memory:');
@@ -6948,7 +6948,7 @@ test('MCP servers resolve by exact id or slug, and only read-only tools run', as
           fetchFn: mockFetch,
           selfHost: 'hub.example.com',
         });
-        assert.equal(res.status, 403, `[${label}] tool "${blockedTool}" must be blocked by S6 gate`);
+        assert.equal(res.status, 403, `[${label}] tool "${blockedTool}" must be blocked by the tool gate`);
         assert.equal(res.body.error, 'mcp_tool_not_permitted');
       }
       assert.equal(networkCalls, 0, `[${label}] zero network calls on blocked tools`);
@@ -7649,7 +7649,7 @@ test('MCP replies are limited before cleaning and cleaned once', async () => {
 });
 
 // =====================================================================================================================
-// 5. P3-3: `allowedMcpTools` Exact `<slug>/<tool>` Only & Refuse `__` in Connector Slugs and Tool Names
+// 5. `allowedMcpTools` Exact `<slug>/<tool>` Only & Refuse `__` in Connector Slugs and Tool Names
 // =====================================================================================================================
 test('allowedMcpTools needs the exact server/tool form', async () => {
   // 5a. `parseAllowedMcpTools` accepts valid `<slug>/<tool>` and rejects bare tools, wildcards, extra slashes, colons, uppercase slugs, and `__`
@@ -7852,7 +7852,7 @@ test('allowedMcpTools needs the exact server/tool form', async () => {
 });
 
 // =====================================================================================================================
-// 6. P3-4: `sanitized` and `fullySanitized` Computed Accurately from What Was Done
+// 6. `sanitized` and `fullySanitized` Computed Accurately from What Was Done
 // =====================================================================================================================
 test('cleaned text reports whether it was changed', async () => {
   // Invalid budget (`maxChars <= 0`) or non-string input cannot be verified as sanitized -> `sanitized: false`
@@ -8088,7 +8088,7 @@ test('secrets are sealed again on every hub, and scrape refuses bad allowedMcpTo
       SAFE_FETCH: mockFetch,
     };
 
-    // 2. S6 / P3-3: `/v1/scrape` and MCP `scrape` MUST reject malformed `allowedMcpTools` with 400 `invalid_allowed_mcp_tools`
+    // 2. `/v1/scrape` and MCP `scrape` MUST reject malformed `allowedMcpTools` with 400 `invalid_allowed_mcp_tools`
     //    instead of silently falling through to public HTTP `executeScrapeCall`!
     for (const badAllowed of [['docs__wire/read_page'], ['*'], ['read_page']]) {
       const restRes = await hubWorker.fetch(
@@ -8218,7 +8218,7 @@ test('secrets are sealed again on every hub, and scrape refuses bad allowedMcpTo
     assert.equal(closeMatches.length, openMatches.length, `Unescaped inner </untrusted_mcp_tool_output> breakout in deterministic markdown: ${detMd}`);
     assert.match(detMd, /&lt;\/untrusted_mcp_tool_output>/);
 
-    // 5. P3-3 / S6: `POST /admin/api/mcp/connect` rejects `__` or malformed explicit `slug` with `400 invalid_slug`
+    // 5. `POST /admin/api/mcp/connect` rejects `__` or malformed explicit `slug` with `400 invalid_slug`
     //    BEFORE any outbound `tools/list` probe, and normalizes `__` in `name` when `slug` is omitted!
     const { ADMIN_COOKIE_NAME, createAdminSessionValue } = await import('../src/oauth');
     const session = await createAdminSessionValue(TEST_OWNER_TOKEN, Date.now());
@@ -8270,7 +8270,7 @@ test('secrets are sealed again on every hub, and scrape refuses bad allowedMcpTo
     const derivedBody = (await derivedConn.json()) as { server?: { slug?: string } };
     assert.equal(derivedBody.server?.slug, 'my-public-mcp');
 
-    // P3-3 Audit Finding 6: `POST /admin/mcp/oauth/start` rejects non-string `slug`, invalid `slug` (`__`, `*`, `/`),
+    // `POST /admin/mcp/oauth/start` rejects non-string `slug`, invalid `slug` (`__`, `*`, `/`),
     // and invalid `domains` BEFORE making ANY outbound discovery or Dynamic Client Registration (DCR) network call!
     let oauthOutboundHits = 0;
     const oauthProbeEnv = {
@@ -9118,7 +9118,7 @@ test('Wikipedia addresses with a query, and look-alike job domains are refused',
   assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?oldid=123456&diff=prev'), null);
   assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/w/api.php?action=render&oldid=123'), null);
 
-  // P3-2 Audit Finding 5: Multi-subtag & `simple` editions, non-edition exclusions, duplicate params, empty `oldid=` fallback, & leading-zero IDs!
+  // Multi-subtag & `simple` editions, non-edition exclusions, duplicate params, empty `oldid=` fallback, & leading-zero IDs!
   assert.equal(
     parseWikipediaArticleUrl('https://simple.wikipedia.org/wiki/Rust_(programming_language)')?.host,
     'simple.wikipedia.org',

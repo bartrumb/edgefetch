@@ -7,18 +7,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
-import {
-  API_KEYS_VAULT_SQLITE_SCHEMA,
-  buildKeyRequiredResponse,
-  createSqliteApiKeyVaultStore,
-  extractSensitiveHeaderSecrets,
-  fetchWithOfficialApiKey,
-  redactSecretsInBody,
-  resolveOfficialApiKey,
-  scrubSecretFromText,
-  sealUserApiKey,
-  unsealUserApiKey,
-} from '../src/api-keys';
+import { API_KEYS_VAULT_SQLITE_SCHEMA, createSqliteApiKeyRows, sealUserApiKey, unsealUserApiKey, withSealing } from '../src/api-key-store';
+import { resolveOfficialApiKey } from '../src/api-keys';
+import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
 import { executeFederatedMcpQuery } from '../src/mcp-federation';
 import { sealVaultCredentials } from '../src/mcp-vault';
 import { virtualServerForRow } from '../src/mcp-virtual';
@@ -26,7 +17,7 @@ import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
 import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/otel';
 
 
-import { normalizeVisibility } from '../src/storage';
+import { isPrivateRequestPayload } from '../src/caller-input';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
 import { createMemoryApiKeyVaultStore, createMemoryMcpVaultStore } from './support/stores.ts';
@@ -43,13 +34,13 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
   // 1. SQLite + in-memory encrypted Vault isolation
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(API_KEYS_VAULT_SQLITE_SCHEMA);
-  const sqliteStore = createSqliteApiKeyVaultStore({
+  const sqliteStore = withSealing(createSqliteApiKeyRows({
     exec<T = Record<string, unknown>>(q: string, ...bindings: unknown[]) {
       const stmt = sqlite.prepare(q);
       const rows = /^\s*select/i.test(q) ? stmt.all(...(bindings as never[])) : (stmt.run(...(bindings as never[])), []);
       return { toArray: () => rows as T[] };
     },
-  });
+  }));
 
   // Missing VAULT_MASTER_KEY fails closed
   const missingMk = await sqliteStore.setApiKey({
@@ -114,12 +105,11 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
     updatedAt: 1,
   });
   const tamperedRes = await resolveOfficialApiKey({
-    provider: 'congress-gov',
     adapterId: 'congress-gov',
     userId: 'bob',
     vaultStore: memStore,
     vaultMasterKey: TEST_MASTER_KEY,
-    env: { DATA_GOV_API_KEY: 'env-fallback-must-not-run' },
+    caller: { env: { DATA_GOV_API_KEY: 'env-fallback-must-not-run' } },
   });
   assert.equal(tamperedRes.ok, false);
   if (!tamperedRes.ok) {
@@ -128,30 +118,25 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
 
   // 2. Precedence: (1) Vault > (2) Caller > (3) Env (`DATA_GOV_API_KEY` shared across api-data-gov adapters)
   const rVault = await resolveOfficialApiKey({
-    provider: 'congress-gov',
     adapterId: 'congress-gov',
     userId: 'alice',
     vaultStore: sqliteStore,
     vaultMasterKey: TEST_MASTER_KEY,
-    callerApiKeys: { 'api-data-gov': 'caller-key' },
-    env: { DATA_GOV_API_KEY: 'env-key' },
+    caller: { apiKeys: { 'api-data-gov': 'caller-key' }, env: { DATA_GOV_API_KEY: 'env-key' } },
   });
   assert.equal(rVault.ok, true);
   if (rVault.ok) {
     assert.equal(rVault.source, 'vault');
     assert.equal(rVault.apiKey, 'secret-alice-datagov-999');
     assert.equal(rVault.requiresPrivateVisibility, true);
-    assert.ok(!rVault.keyScope.includes('secret-alice'));
   }
 
   const rCaller = await resolveOfficialApiKey({
-    provider: 'regulations-gov',
     adapterId: 'regulations-gov',
     userId: 'carol',
     vaultStore: sqliteStore,
     vaultMasterKey: TEST_MASTER_KEY,
-    callerApiKeys: { 'api-data-gov': 'caller-key-carol' },
-    env: { DATA_GOV_API_KEY: 'env-key' },
+    caller: { apiKeys: { 'api-data-gov': 'caller-key-carol' }, env: { DATA_GOV_API_KEY: 'env-key' } },
   });
   assert.equal(rCaller.ok, true);
   if (rCaller.ok) {
@@ -161,12 +146,11 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
   }
 
   const rEnv = await resolveOfficialApiKey({
-    provider: 'fec',
     adapterId: 'fec',
     userId: 'carol',
     vaultStore: sqliteStore,
     vaultMasterKey: TEST_MASTER_KEY,
-    env: { DATA_GOV_API_KEY: 'env-datagov-secret' },
+    caller: { env: { DATA_GOV_API_KEY: 'env-datagov-secret' } },
   });
   assert.equal(rEnv.ok, true);
   if (rEnv.ok) {
@@ -176,16 +160,7 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
     assert.equal(rEnv.requiresPrivateVisibility, false);
   }
 
-  // 3. A missing key gives a structured answer
-  const builtReq = buildKeyRequiredResponse({
-    adapter: 'congress-gov',
-    provider: 'api-data-gov',
-    envKeyName: 'DATA_GOV_API_KEY',
-    vaultProvider: 'api-data-gov',
-    isPrivate: true,
-  });
-  assert.equal(builtReq.status, 422);
-  assert.equal(builtReq.body.visibility, 'private');
+  // 3. A redirect never takes the key along
   const seenUrls: string[] = [];
   const fetchRedirectTrap: typeof fetch = async (input) => {
     const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
@@ -230,7 +205,7 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
   }
 
   // 5. OTel scrubbing + visibility forcing
-  assert.equal(normalizeVisibility('public', undefined, { hasApiKeys: true }), 'private');
+  assert.equal(isPrivateRequestPayload({ visibility: 'public', apiKeys: { nps: 'abcdef123456' } }), true);
   const attrs = sanitizeSpanAttributes({
     apikey: 'abc123secret',
     webKey: 'wk-secret',
@@ -332,7 +307,6 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
 
   // Strict per-user isolation: gh_bob cannot resolve owner's POSTed key
   const ownerResolved = await resolveOfficialApiKey({
-    provider: 'api-data-gov',
     adapterId: 'fec',
     userId: 'owner',
     vaultStore: coord.apiKeyVault,
@@ -346,7 +320,6 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
     assert.equal(ownerResolved.requiresPrivateVisibility, true);
   }
   const bobMissing = await resolveOfficialApiKey({
-    provider: 'api-data-gov',
     adapterId: 'fec',
     userId: 'gh_bob',
     vaultStore: coord.apiKeyVault,
@@ -395,7 +368,6 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
 
   // resolveOfficialApiKey falls back cleanly to owner's mcpVault entry with source: 'vault' & requiresPrivateVisibility: true
   const mcpFallbackOwner = await resolveOfficialApiKey({
-    provider: 'api-data-gov',
     adapterId: 'college-scorecard',
     userId: 'owner',
     vaultStore: coord.apiKeyVault,
@@ -407,11 +379,9 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
     assert.equal(mcpFallbackOwner.apiKey, mcpSecret);
     assert.equal(mcpFallbackOwner.source, 'vault');
     assert.equal(mcpFallbackOwner.requiresPrivateVisibility, true);
-    assert.ok(mcpFallbackOwner.keyScope.startsWith('vault:'));
   }
   // And still strictly isolated from another userId!
   const mcpFallbackBob = await resolveOfficialApiKey({
-    provider: 'api-data-gov',
     adapterId: 'college-scorecard',
     userId: 'gh_bob',
     vaultStore: coord.apiKeyVault,
@@ -423,7 +393,7 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
 });
 
 test('BEA user ids are scrubbed from traces, and older environment names still work', async () => {
-  // Fix 4: UserID scrubbing vs userId / admin.user_id preservation
+  // UserID scrubbing vs userId / admin.user_id preservation
   const sanAttrs = sanitizeSpanAttributes({
     UserID: 'SECRET_BEA_KEY_1',
     'bea.UserID': 'SECRET_BEA_KEY_2',
@@ -445,12 +415,11 @@ test('BEA user ids are scrubbed from traces, and older environment names still w
   assert.match(sanErr, /UserID=\[redacted\]/);
   assert.match(sanErr, /admin\.user_id=bob_456/);
 
-  // Fix 5: Tier-3 env lookup honors uppercase spec.aliases (LEGISCAN_API_KEY, USDA_FDC_API_KEY)
+  // Tier-3 env lookup honors uppercase spec.aliases (LEGISCAN_API_KEY, USDA_FDC_API_KEY)
   const legiscanRes = await resolveOfficialApiKey({
-    provider: 'state-legislatures',
     adapterId: 'state-legislatures',
     userId: 'owner',
-    env: { LEGISCAN_API_KEY: 'legiscan-secret-env-key' },
+    caller: { env: { LEGISCAN_API_KEY: 'legiscan-secret-env-key' } },
   });
   assert.equal(legiscanRes.ok, true);
   if (legiscanRes.ok) {
@@ -461,12 +430,13 @@ test('BEA user ids are scrubbed from traces, and older environment names still w
 
   // Primary envKeyName takes precedence over alias when both are present
   const openstatesPrecedence = await resolveOfficialApiKey({
-    provider: 'state-legislatures',
     adapterId: 'state-legislatures',
     userId: 'owner',
-    env: {
+    caller: {
+      env: {
       OPENSTATES_API_KEY: 'openstates-primary-key',
       LEGISCAN_API_KEY: 'legiscan-secondary-key',
+      },
     },
   });
   assert.equal(openstatesPrecedence.ok, true);
@@ -476,10 +446,9 @@ test('BEA user ids are scrubbed from traces, and older environment names still w
   }
 
   const fdcRes = await resolveOfficialApiKey({
-    provider: 'usda-nass-fdc',
     adapterId: 'usda-nass-fdc',
     userId: 'owner',
-    env: { USDA_FDC_API_KEY: 'usda-fdc-secret-env-key' },
+    caller: { env: { USDA_FDC_API_KEY: 'usda-fdc-secret-env-key' } },
   });
   assert.equal(fdcRes.ok, true);
   if (fdcRes.ok) {
@@ -626,10 +595,9 @@ test('NASA falls back to the demo key, and a stored key wins', async () => {
 
   // 1. Unconfigured -> falls back to DEMO_KEY
   const demoResolved = await resolveOfficialApiKey({
-    provider: 'nasa-apis',
     adapterId: 'nasa-apis',
     userId: 'user-nasa-demo',
-    env: {},
+    caller: { env: {} },
   });
   assert.equal(demoResolved.ok, true);
   if (demoResolved.ok) {
@@ -640,11 +608,9 @@ test('NASA falls back to the demo key, and a stored key wins', async () => {
 
   // 2. Env beats DEMO_KEY; caller beats env; Vault beats caller & forces private visibility
   const callerResolved = await resolveOfficialApiKey({
-    provider: 'nasa-apis',
     adapterId: 'nasa-apis',
     userId: 'user-nasa-caller',
-    callerApiKeys: { 'nasa-apis': 'CALLER_NASA_SECRET_777' },
-    env: { NASA_API_KEY: 'ENV_NASA_SECRET_555' },
+    caller: { apiKeys: { 'nasa-apis': 'CALLER_NASA_SECRET_777' }, env: { NASA_API_KEY: 'ENV_NASA_SECRET_555' } },
   });
   assert.equal(callerResolved.ok, true);
   if (callerResolved.ok) {
@@ -654,13 +620,11 @@ test('NASA falls back to the demo key, and a stored key wins', async () => {
   }
 
   const vaultResolved = await resolveOfficialApiKey({
-    provider: 'nasa-apis',
     adapterId: 'nasa-apis',
     userId: 'user-nasa-vault',
     vaultStore,
     vaultMasterKey: masterKey,
-    callerApiKeys: { 'nasa-apis': 'CALLER_NASA_SECRET_777' },
-    env: { NASA_API_KEY: 'ENV_NASA_SECRET_555' },
+    caller: { apiKeys: { 'nasa-apis': 'CALLER_NASA_SECRET_777' }, env: { NASA_API_KEY: 'ENV_NASA_SECRET_555' } },
   });
   assert.equal(vaultResolved.ok, true);
   if (vaultResolved.ok) {
@@ -697,9 +661,5 @@ test('provider errors, spans and archives do not leak keys or pass as content', 
   assert.equal(
     sanitizeErrorMessageForSpan('header subscription-key: secret_sub_hdr_9999').includes('secret_sub_hdr_9999'),
     false,
-  );
-  assert.deepEqual(
-    extractSensitiveHeaderSecrets({ transactionSrc: 'edgefetch', transId: 'edgefetch-123', 'subscription-key': 'sub_secret_1234' }), // gitleaks:allow
-    ['sub_secret_1234'],
   );
 });

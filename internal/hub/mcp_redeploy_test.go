@@ -67,6 +67,9 @@ func TestMCPSessionSurvivesRedeploy(t *testing.T) {
 	}
 
 	// The call aliases kept for older clients are not unknown.
+	after.handler.pubCli = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return textResponse(r, http.StatusOK, `{"servers":[]}`), nil
+	})}
 	recAlias, aliasOut := doJSONReq(t, after.handler, "POST", "/mcp", map[string]any{
 		"jsonrpc": "2.0", "id": 4, "method": "tools/call",
 		"params": map[string]any{"name": "discover_mcp_servers", "arguments": map[string]any{"query": "docs"}},

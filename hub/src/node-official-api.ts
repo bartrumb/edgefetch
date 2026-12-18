@@ -4,21 +4,14 @@
  */
 import { isValidUserAgentHeaderValue } from './adapter-policy';
 import { type KeyedApi, keyedApiForPage } from './adapters';
-import {
-  type ApiKeyVaultStore,
-  buildKeyRequiredResponse,
-  fetchWithOfficialApiKey,
-  isSameApiEndpointOriginAndPath,
-  resolveOfficialApiExtraHeadersAsync,
-  resolveOfficialApiExtraSecrets,
-  resolveOfficialApiKey,
-  resolveOfficialApiProviderSpecForUrl,
-  scrubSecretFromText,
-} from './api-keys';
+import type { ApiKeyVaultStore } from './api-key-store';
+import { officialApiCompanions, type ResolvedApiKey, resolveOfficialApiKey } from './api-keys';
+import { fetchWithOfficialApiKey } from './keyed-fetch';
 import type { McpVaultStore } from './mcp-vault';
 import type { RelayRequestBody } from './node-relay';
 import { validatePublicHttpsTargetUrl } from './public-url';
 import type { OptionalStorageBindings } from './storage';
+import { callCoreWasm } from './wasm-bridge';
 
 /** Where a user's own keys are kept. */
 export interface KeyStores {
@@ -71,29 +64,29 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
   const envVars = env as unknown as Record<string, unknown>;
   const masterKey = [envVars.API_KEY_VAULT_MASTER_KEY, envVars.VAULT_MASTER_KEY].find((k): k is string => typeof k === 'string' && k.trim() !== '');
   const key = await resolveOfficialApiKey({
-    provider: api.id,
     adapterId: api.id,
     targetUrl: api.fetchUrl,
     userId,
     ...(keys.apiKeys ? { vaultStore: keys.apiKeys } : {}),
     ...(keys.mcp ? { mcpVaultStore: keys.mcp } : {}),
     ...(masterKey ? { vaultMasterKey: masterKey } : {}),
-    callerApiKeys: payload.apiKeys,
-    callerHeaders: payload.headers,
-    env: envVars,
+    caller: { apiKeys: payload.apiKeys, headers: payload.headers, env: envVars },
   });
   // A page has its HTML to fall back on. The API's own address has nothing else.
-  const hasNoPage = isSameApiEndpointOriginAndPath(api.fetchUrl, url.normalized) || api.id === 'walmart';
+  const hasNoPage =
+    callCoreWasm<{ same: boolean }>('official_api_same_endpoint', { a: api.fetchUrl, b: url.normalized }).same || api.id === 'walmart';
   if (!key.ok) {
     if (key.outcome === 'vault_error') {
       const { outcome, error, adapter: adapterId, provider, message } = key;
       return { refused: { url: rawUrl, status: key.status, body: { ok: false, success: false, outcome, error, adapter: adapterId, provider, message } } };
     }
-    return hasNoPage ? { refused: { url: rawUrl, ...buildKeyRequiredResponse({ ...key, isPrivate }) } } : {};
+    if (!hasNoPage) return {};
+    const { ok, status, ...missing } = key;
+    return { refused: { url: rawUrl, status, body: { ok, success: false, ...missing, ...(isPrivate ? { visibility: 'private' } : {}) } } };
   }
 
   const ask = async () => {
-    const answer = await sendWithKey(api, key.apiKey, payload, env, selfHost);
+    const answer = await sendWithKey(api, key, payload, env, selfHost);
     if (answer.ok) {
       const { status, contentType, body, truncated } = answer;
       return { answer: { url: api.fetchUrl, status, contentType, body, ...(truncated ? { truncated: true } : {}) } };
@@ -106,36 +99,39 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
 }
 
 /** Sends the API request. An error message never holds the key. */
-async function sendWithKey(api: KeyedApi, apiKey: string, payload: Record<string, unknown>, env: OptionalStorageBindings, selfHost: string | undefined) {
+async function sendWithKey(
+  api: KeyedApi,
+  { apiKey, injection }: Extract<ResolvedApiKey, { ok: true }>,
+  payload: Record<string, unknown>,
+  env: OptionalStorageBindings,
+  selfHost: string | undefined,
+) {
   const envVars = env as unknown as Record<string, unknown>;
-  const from = { provider: api.id, callerApiKeys: payload.apiKeys, callerHeaders: payload.headers, env: envVars };
-  const extraHeaders = await resolveOfficialApiExtraHeadersAsync({ ...from, apiKey, targetUrl: api.fetchUrl, baseHeaders: api.headers });
-  const extraSecrets = resolveOfficialApiExtraSecrets({ ...from, extraHeaders });
+  const companions = await officialApiCompanions({
+    provider: api.id,
+    apiKey,
+    targetUrl: api.fetchUrl,
+    caller: { apiKeys: payload.apiKeys, headers: payload.headers, env: envVars },
+    ...(api.headers ? { baseHeaders: api.headers } : {}),
+  });
   const contact = api.id === 'usajobs' ? envVars.USAJOBS_USER_AGENT : undefined; // USAJOBS asks for the key owner's address
   const fetchFn = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH;
   const res = await fetchWithOfficialApiKey({
     url: api.fetchUrl,
     apiKey,
-    injection: resolveOfficialApiProviderSpecForUrl(api.id, api.fetchUrl).defaultInjection ?? { kind: 'query', name: 'key' },
+    injection,
     ...(api.method === 'GET' || api.method === 'POST' ? { method: api.method } : {}),
     ...(api.requestBody ? { body: api.requestBody } : {}),
     ...(api.contentType ? { contentType: api.contentType } : {}),
     accept: api.accept,
-    ...(extraHeaders ? { extraHeaders } : {}),
-    ...(extraSecrets.length > 0 ? { extraSecrets } : {}),
+    extraHeaders: companions.headers,
+    extraSecrets: companions.secrets,
     ...(typeof contact === 'string' && isValidUserAgentHeaderValue(contact) ? { userAgent: contact.trim() } : {}),
     ...(fetchFn ? { fetchFn } : {}),
     ...(selfHost ? { selfHost } : {}),
     maxBytes: api.maxBytes,
-    respectRobots: true,
   });
-  if (res.ok) return res;
-  return {
-    ok: false as const,
-    status: res.status >= 400 && res.status < 500 ? res.status : 502,
-    error: res.error,
-    message: scrubSecretFromText(res.message, [apiKey, ...extraSecrets]),
-  };
+  return res.ok ? res : { ...res, status: res.status >= 400 && res.status < 500 ? res.status : 502 };
 }
 
 /**

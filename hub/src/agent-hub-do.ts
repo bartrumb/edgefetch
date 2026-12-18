@@ -43,11 +43,11 @@ import {
 } from './agent-hub-stores';
 import {
   API_KEYS_VAULT_SQLITE_SCHEMA,
-  type ApiKeyVaultStore,
-  createSqliteApiKeyVaultStore,
+  type ApiKeyRows,
+  createSqliteApiKeyRows,
   type PublicUserApiKeySummary,
   type StoredUserApiKeyRow,
-} from './api-keys';
+} from './api-key-store';
 import type {
   CallerKeyEvent,
   CallerKeyResolution,
@@ -109,7 +109,7 @@ export class AgentHubDO extends DurableObject<Env> {
   private readonly engine: AgentHubEngine;
   private readonly oauth: OAuthStore;
   private readonly mcpVault: McpVaultStore;
-  private readonly apiKeyVault: ApiKeyVaultStore;
+  private readonly apiKeyVault: ApiKeyRows;
   private readonly activity: ActivityStore;
   private readonly settings: HubSettingsStore;
   private readonly hubSecrets: HubSecretsStore;
@@ -158,7 +158,7 @@ export class AgentHubDO extends DurableObject<Env> {
     });
     this.oauth = createSqliteOAuthStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.mcpVault = createSqliteMcpVaultStore(this.ctx.storage.sql as unknown as SqlStorageLike);
-    this.apiKeyVault = createSqliteApiKeyVaultStore(this.ctx.storage.sql as unknown as SqlStorageLike);
+    this.apiKeyVault = createSqliteApiKeyRows(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.activity = createSqliteActivityStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.settings = createSqliteHubSettingsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.hubSecrets = createSqliteHubSecretsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
@@ -334,17 +334,6 @@ export class AgentHubDO extends DurableObject<Env> {
     return this.engine.listHostHealth(limit);
   }
 
-  async recordHostOutcome(params: {
-    host: string;
-    status: number;
-    outcome: string;
-    ttfbMs?: number;
-    retryAfterMs?: number;
-    wafVendor?: string;
-  }): Promise<void> {
-    this.engine.recordHostOutcome(params);
-  }
-
   async recordHubEvents(events: HubEventInput[]): Promise<void> {
     for (const ev of events) {
       await this.activity.recordEvent(ev);
@@ -392,14 +381,6 @@ export class AgentHubDO extends DurableObject<Env> {
         : await this.activity.listEvents(150),
       users: await this.oauth.listUsers(),
     };
-  }
-
-  async waitForHostWindow(
-    hosts: string[],
-    pauseMs?: number,
-    budgetDeadlineAt?: number,
-  ): Promise<{ ok: true } | { ok: false; retryAfterWaitMs: number }> {
-    return this.engine.waitForHostWindow(hosts, pauseMs, budgetDeadlineAt);
   }
 
   async dispatchFetch(

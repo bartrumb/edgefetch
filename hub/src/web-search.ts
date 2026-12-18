@@ -8,6 +8,7 @@
  */
 
 import { sha256Hex } from './bytes';
+import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import type { AskNode } from './node-processing';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { detectPromptInjection } from './scrape-advanced';
@@ -26,11 +27,6 @@ import {
   type SearchItem,
 } from './search-providers';
 import { forgetMonthSpendForTests, readCachedList, readMonthSpend, searchMonthCaps, writeCachedList, writeSearchTelemetry, type SearchSummary } from './search-store';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  isPrivateRequestPayload,
-} from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import { parseWikipediaArticleUrl } from './wikipedia';
 
@@ -314,9 +310,8 @@ async function search(call: SearchCall, tracer: RequestTracer | null): Promise<S
 async function startSearch(call: SearchCall, tracer: RequestTracer | null): Promise<SearchRun | SearchReply> {
   const { payload, env, askNode, source = 'search', userId = 'owner' } = call;
   const isPrivate = isPrivateRequestPayload(payload as Record<string, unknown>, userId);
-  if (findCallerCookieRejection(payload).rejected) {
-    return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivate) };
-  }
+  const refusal = cookiesRefused(payload);
+  if (refusal) return { status: 400, via: 'hub', body: refusal };
   const collections = chooseCollections(payload, userId, isPrivate, Boolean(env.SEARCH));
   if (!collections) {
     const body = { ok: false, ...markOf(isPrivate), error: 'forbidden_collection', message: 'Unauthorized collectionId' };

@@ -1,11 +1,12 @@
 /** The Firecrawl- and Tavily-compatible routes: access rules and quota here, the translation in `../compat`. */
 import { loadAccessPolicySnapshot } from '../access-policy';
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
+import { isPrivateRequestPayload } from '../caller-input';
 import { handleCompatRoutes } from '../compat';
 import { resolveCallerUserId } from '../mcp-vault';
 import { getActiveRequestTracer } from '../otel';
 import { readBodyTextCapped } from '../safe-input';
-import { isPrivateRequestPayload, sanitizeStorageUserId } from '../storage';
+import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
 import {
   inFlightScrapesByUser,

@@ -4,9 +4,9 @@ import {
   type AgentAttachment,
   type AgentDispatchResult,
   type ArtifactDispatchPolicy,
-  extractDistinctHostsFromBody,
   runFleetPlan,
 } from '../agent-hub';
+import { extractDistinctHostsFromBody } from '../request-host';
 import type { Env } from '../env';
 import { hubShardNames } from '../hub-shards';
 

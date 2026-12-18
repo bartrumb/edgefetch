@@ -12,6 +12,7 @@
 import { base64ToBytes } from './bytes';
 import { evaluateToolAccess, filterToolDefinitions, type AccessCallerContext } from './access-policy';
 import { redactUrlForLog, sanitizeDetails, type HubEventInput } from './activity-log';
+import { cookiesRefused, hasCookieHeader, isPrivateRequestPayload } from './caller-input';
 import { mcpServerIcons } from './favicon';
 import type { McpServerDeps, ToolReply } from './mcp-call';
 import {
@@ -27,12 +28,7 @@ import { resolveCallerUserId } from './mcp-vault';
 import { authorizeMcpRequest, getActiveCallerAuthContext, isTrustedMcpBrowserOrigin } from './oauth';
 import { getActiveRequestTracer } from './otel';
 import { readBodyTextCapped } from './safe-input';
-import {
-  buildSessionCookieRejectedBody,
-  hasInboundHttpCookieHeader,
-  isPrivateRequestPayload,
-  sanitizeStorageUserId,
-} from './storage';
+import { sanitizeStorageUserId } from './storage';
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
 const LEGACY_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
@@ -675,9 +671,9 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
 
   const userAgent = request.headers.get('user-agent') ?? 'mcp-client';
 
-  const inboundHasHttpCookie = hasInboundHttpCookieHeader(request);
+  const inboundHasHttpCookie = hasCookieHeader(request);
   const buildMcpInboundCookieRejection = (id: unknown, isPriv: boolean) => {
-    const rej = buildSessionCookieRejectedBody(isPriv);
+    const rej = cookiesRefused({}, isPriv, true);
     return {
       jsonrpc: '2.0',
       id: (id as string | number | null | undefined) ?? null,

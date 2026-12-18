@@ -11,6 +11,6 @@
 //     (`Promise<void>`, `#include <stdio.h>`) survive HTML tag stripping intact.
 //  4. GFM table reconstruction, optional BM25 passage reranking ([RerankPassages]), and optional PII redaction
 //     ([RedactPII]).
-//  5. Streaming Poppler `pdftotext -layout` extraction with a pure-Go FlateDecode fallback ([ExtractPDFText])
+//  5. Streaming Poppler `pdftotext -layout` extraction with a built-in reader when Poppler is missing ([ExtractPDFText])
 //     for distroless Lite deployments.
 package extract

@@ -246,7 +246,7 @@ Full extraction benchmark tables: **[bench/RESULTS.md](bench/RESULTS.md)**.
 - **Operations, OTLP Tracing, HA Mesh & MCP Reference:** **[docs/USAGE.md](docs/USAGE.md)**
 - **Home Assistant Integration & OS Add-on Guide:** **[https://edgefetch.dev/guides/home-assistant/](https://edgefetch.dev/guides/home-assistant/)**
 - **Hub ↔ Go Worker Wire Protocol:** **[docs/PROTOCOL.md](docs/PROTOCOL.md)**
-- **Go Concurrency & Internals:** **[docs/INTERNALS.md](docs/INTERNALS.md)**
+- **Internals for Contributors:** **[docs/INTERNALS.md](docs/INTERNALS.md)**
 - **Bot, WAF & MCP Registry Guide:** **[docs/REGISTRATION.md](docs/REGISTRATION.md)**
 - **Contributing Policy & Vouch Gate:** **[CONTRIBUTING.md](CONTRIBUTING.md)** · **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**
 

@@ -632,7 +632,7 @@ func TestRenderModeAutoPreChecksRobotsAndPDFExtraction(t *testing.T) {
 			_, _ = w.Write([]byte(`<!doctype html><html><head><script type="module" src="/main.js"></script></head><body><div id="root"></div></body></html>`))
 		case "/manual.pdf":
 			w.Header().Set("Content-Type", "application/pdf")
-			_, _ = w.Write([]byte("%PDF-1.7\n1 0 obj << /Length 48 >>\nstream\nBT /F1 12 Tf 72 712 Td (Battery Spec 720Wh) Tj ET\nendstream\nendobj\n%%EOF"))
+			_, _ = w.Write([]byte("%PDF-1.7\n1 0 obj << /Length 48 >>\nstream\nBT /F1 12 Tf 72 712 Td (Battery Spec 720Wh) Tj ET\nendstream\nendobj\n" + pdfPageObjects + "%%EOF"))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -731,12 +731,15 @@ func TestRobotsFollowsMultiHopRedirectsAndBlocksSSRFRedirect(t *testing.T) {
 	}
 }
 
+// pdfPageObjects makes object 1 of a PDF the content of its only page.
+const pdfPageObjects = "2 0 obj << /Type /Catalog /Pages 3 0 R >> endobj\n3 0 obj << /Type /Pages /Kids [4 0 R] >> endobj\n4 0 obj << /Type /Page /Contents 1 0 R /Resources << /Font << /F1 << /Subtype /Type1 /BaseFont /Helvetica >> >> >> >> endobj\ntrailer << /Root 2 0 R >>\n"
+
 func TestStreamingLargePDFExceedingMaxBytesExtractsMarkdownWithoutTruncation(t *testing.T) {
 	// Build a valid ~1.5 MiB PDF while setting Options.MaxBytes = 64 KiB + EDGEFETCH_MAX_PDF_BYTES = 4 MiB so
 	// in-memory HTML buffering would fail at 64 KiB while PDF streaming honors EDGEFETCH_MAX_PDF_BYTES.
 	t.Setenv("EDGEFETCH_MAX_PDF_BYTES", "4194304")
 	var pdfBuf strings.Builder
-	pdfBuf.WriteString("%PDF-1.7\n1 0 obj << /Length 64 >>\nstream\nBT /F1 12 Tf 72 712 Td (GOTRAX Porter Torque Spec 45 Nm) Tj ET\nendstream\nendobj\n")
+	pdfBuf.WriteString("%PDF-1.7\n1 0 obj << /Length 64 >>\nstream\nBT /F1 12 Tf 72 712 Td (GOTRAX Porter Torque Spec 45 Nm) Tj ET\nendstream\nendobj\n" + pdfPageObjects)
 	pdfBuf.WriteString("%DiagramPadding ")
 	pdfBuf.WriteString(strings.Repeat("0123456789ABCDEF", 96*1024)) // +1.5 MiB binary diagram padding
 	pdfBuf.WriteString("\n%%EOF\n")

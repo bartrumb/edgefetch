@@ -5,6 +5,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
+- **PDFs are readable without poppler.** A built-in reader now decodes the fonts, character maps and glyph positions of a
+  PDF. Before, most papers came back as a few words run together or as an error. `pdftotext` is still used where it is
+  installed.
 - **`fetch_url` and `fetch_batch` show the market currency and language again.** Nodes have reported the currency a
   Shopify store priced a response in (`x-edgefetch-cart-currency`) and `content-language` since 2.9.2, but the hub
   dropped both from the headers it returned. A test now keeps the hub's header list equal to the nodes'.

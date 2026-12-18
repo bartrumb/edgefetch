@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
@@ -50,5 +51,23 @@ func TestExecuteJobsCompanyWithoutCareersBoardIsGuess(t *testing.T) {
 	out, _ := h.ExecuteJobs(context.Background(), map[string]any{"company": "Examplecorp", "query": "Staff Software Engineer"}, http.Header{}, "owner")
 	if out["boardSource"] != "guess" {
 		t.Fatalf("boardSource = %v, want guess", out["boardSource"])
+	}
+}
+
+// The board with job descriptions is over the size limit, so the list without them is read instead.
+func TestExecuteJobsReadsTheLightListOfAHugeBoard(t *testing.T) {
+	const board = "https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs"
+	var calls [][]crawl.Request
+	h := mapTestSite{
+		"https://examplecorp.com/careers": {Body: `<html><body><a href="https://boards.greenhouse.io/examplecorp">Open roles</a></body></html>`},
+		board + "?content=true":           {Status: 200, Outcome: classify.OutcomeTooLarge, Body: `{"jobs":[{"id":7,"ti`, Truncated: true},
+		board:                             {Body: `{"jobs":[{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"}}]}`},
+	}.handler(t, &calls)
+	for _, args := range []map[string]any{{"company": "Examplecorp"}, {"domains": []any{"examplecorp.com"}}} {
+		out, _ := h.ExecuteJobs(context.Background(), args, http.Header{}, "owner")
+		found, _ := out["jobs"].([]jobs.StructuredJobRecord)
+		if len(found) != 1 || found[0].Title != "Staff Engineer" || out["coverage"] == "none" {
+			t.Errorf("%v: jobs=%+v coverage=%v", args, found, out["coverage"])
+		}
 	}
 }

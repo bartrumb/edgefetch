@@ -1,0 +1,165 @@
+package hub
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
+)
+
+// fakeAPIs answers public API requests by URL prefix and records what was asked.
+type fakeAPIs struct {
+	mu      sync.Mutex
+	replies map[string]string
+	asked   []*http.Request
+}
+
+func (f *fakeAPIs) RoundTrip(r *http.Request) (*http.Response, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = append(f.asked, r)
+	status, body := http.StatusNotFound, "{}"
+	for prefix, reply := range f.replies {
+		if strings.HasPrefix(r.URL.String(), prefix) {
+			status, body = http.StatusOK, reply
+		}
+	}
+	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+}
+
+const wikidataAPI = "https://www.wikidata.org/w/api.php?action="
+
+func TestExecuteCompanyMergesItsSources(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{
+		"https://examplecorp.com/": {ContentType: "text/html", Body: `<html><head><title>Examplecorp</title><script type="application/ld+json">` +
+			`{"@context":"https://schema.org","@type":"Organization","name":"Examplecorp","url":"https://examplecorp.com","foundingDate":"2009-07-01"}` +
+			`</script></head><body><main><h1>Examplecorp</h1><p>We build example infrastructure for everyone.</p></main></body></html>`},
+		"https://examplecorp.com/careers": {Body: `<html><body><a href="https://boards.greenhouse.io/examplecorp">Open roles</a></body></html>`},
+		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs?content=true": {
+			Body: `{"jobs":[{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"},"content":""}]}`,
+		},
+	}.handler(t, &calls)
+	apis := &fakeAPIs{replies: map[string]string{
+		wikidataAPI + "wbsearchentities": `{"search":[{"id":"Q1","label":"Examplecorp","description":"comic book"},{"id":"Q2","label":"Examplecorp","description":"American company"}]}`,
+		wikidataAPI + "wbgetentities": `{"entities":{"Q1":{"id":"Q1","labels":{"en":{"value":"Examplecorp"}},"claims":{}},` +
+			`"Q2":{"id":"Q2","labels":{"en":{"value":"Examplecorp"}},"claims":{"P856":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"https://www.examplecorp.com/"}}}]}}}}`,
+	}}
+	h.pubCli = &http.Client{Transport: apis}
+	h.deps.Getenv = func(k string) string { return map[string]string{"SEC_CONTACT": "ops@example.com\r\nX-Evil: 1"}[k] }
+
+	out, status := h.ExecuteCompany(context.Background(), map[string]any{"name": "Examplecorp", "domain": "https://www.examplecorp.com"}, http.Header{}, "owner")
+	if status != http.StatusOK || out["ok"] != true {
+		t.Fatalf("status=%d out=%v", status, out)
+	}
+	if out["wikidataId"] != "Q2" {
+		t.Errorf("wikidataId = %v, want the entry whose website is the company's", out["wikidataId"])
+	}
+	if out["founded"] != float64(2009) || out["googleMaps"] != "not_connected" {
+		t.Errorf("founded=%v googleMaps=%v", out["founded"], out["googleMaps"])
+	}
+	hiring, _ := out["hiring"].(map[string]any)
+	if hiring["openRoles"] != float64(1) {
+		t.Errorf("hiring = %v", hiring)
+	}
+	for _, r := range apis.asked {
+		if ua := r.Header.Get("User-Agent"); strings.ContainsAny(ua, "\r\n") || !strings.Contains(ua, "ops@example.com") {
+			t.Errorf("User-Agent = %q", ua)
+		}
+	}
+}
+
+func TestExecuteCompanyUsesThePlacesKeyOnlyAtGoogle(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{}.handler(t, &calls)
+	apis := &fakeAPIs{replies: map[string]string{
+		placesSearchURL: `{"places":[{"displayName":{"text":"Examplecorp"},"formattedAddress":"1 Example St, Austin, TX","websiteUri":"https://examplecorp.com/"}]}`,
+	}}
+	h.pubCli = &http.Client{Transport: apis}
+	h.deps.Getenv = func(k string) string { return map[string]string{"GOOGLE_MAPS_API_KEY": "test-key"}[k] }
+	out, _ := h.ExecuteCompany(context.Background(), map[string]any{"domain": "examplecorp.com", "includeHiring": false}, http.Header{}, "owner")
+	if out["googleMaps"] != "used" {
+		t.Errorf("googleMaps = %v", out["googleMaps"])
+	}
+	for _, r := range apis.asked {
+		if has, google := r.Header.Get("X-Goog-Api-Key") != "", r.URL.Host == "places.googleapis.com"; has != google {
+			t.Errorf("%s: key sent = %v", r.URL.Host, has)
+		}
+	}
+	apis.asked = nil
+	if out, _ := h.ExecuteCompany(context.Background(), map[string]any{"domain": "examplecorp.com", "includePlaces": false}, http.Header{}, "owner"); out["googleMaps"] != "no_result" {
+		t.Errorf("includePlaces=false: googleMaps = %v", out["googleMaps"])
+	}
+	for _, r := range apis.asked {
+		if r.URL.Host == "places.googleapis.com" {
+			t.Error("includePlaces=false still asked Google")
+		}
+	}
+}
+
+func TestExecuteCompanyRefusesBadInput(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{}.handler(t, &calls)
+	for _, c := range []struct {
+		args map[string]any
+		want string
+	}{
+		{map[string]any{}, "missing_company"},
+		{map[string]any{"domain": "localhost"}, "invalid_company"},
+		{map[string]any{"domain": "169.254.169.254"}, "invalid_company"},
+	} {
+		out, status := h.ExecuteCompany(context.Background(), c.args, http.Header{}, "owner")
+		if status != http.StatusBadRequest || out["error"] != c.want {
+			t.Errorf("%v: status=%d error=%v, want %s", c.args, status, out["error"], c.want)
+		}
+	}
+	if len(calls) != 0 {
+		t.Errorf("refused input still fetched %v", calls)
+	}
+}
+
+func TestSalariesUsesTheRangesThatJobsFound(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{
+		"https://api.ashbyhq.com/posting-api/job-board/examplecorp?includeCompensation=true": {
+			Body: `{"jobs":[{"id":"a1","title":"Senior Software Engineer","jobUrl":"https://jobs.ashbyhq.com/examplecorp/a1","location":"New York, NY","isListed":true,` +
+				`"compensation":{"summaryComponents":[{"compensationType":"Salary","interval":"1 YEAR","currencyCode":"USD","minValue":180000,"maxValue":220000}]}}]}`,
+		},
+	}.handler(t, &calls)
+	ctx := context.Background()
+	out, status := h.ExecuteSalaries(ctx, map[string]any{"title": "Senior Software Engineer", "company": "Examplecorp"}, http.Header{}, "owner")
+	if status != http.StatusOK || out["refreshed"] != true || out["matched"] != float64(1) || out["currency"] != "USD" {
+		t.Fatalf("status=%d matched=%v currency=%v refreshed=%v", status, out["matched"], out["currency"], out["refreshed"])
+	}
+	if len(h.salaries.Read("software engineer", 0)) != 1 {
+		t.Errorf("stored ranges = %v", h.salaries.Read("software engineer", 0))
+	}
+	for args, want := range map[string]string{"": "missing_title", "!!!": "unrecognized_title"} {
+		if out, status := h.ExecuteSalaries(ctx, map[string]any{"title": args}, http.Header{}, "owner"); status != http.StatusBadRequest || out["error"] != want {
+			t.Errorf("title %q: status=%d error=%v", args, status, out["error"])
+		}
+	}
+}
+
+func TestSummarizeHiring(t *testing.T) {
+	total := 40
+	got := summarizeHiring(map[string]any{
+		"jobs": []jobs.StructuredJobRecord{
+			{Title: "A", URL: "https://jobs.example.com/acme/1", Source: "ashby", Locations: []string{"Remote", "London"}},
+			{Title: "B", URL: "https://jobs.example.com/acme/2", Source: "ashby", Locations: []string{"London"}},
+		},
+		"boards": []jobs.DiscoveredATSBoard{{Total: &total}}, "postingsEvaluated": 2,
+	})
+	if got.OpenRoles != 40 || got.Platform != "ashby" || strings.Join(got.BoardURLs, " ") != "https://jobs.example.com/acme" ||
+		strings.Join(got.Locations, ",") != "London,Remote" || strings.Join(got.SampleRoles, ",") != "A,B" {
+		t.Errorf("got %+v", got)
+	}
+	if summarizeHiring(map[string]any{}) != nil {
+		t.Error("no jobs must give no summary")
+	}
+}

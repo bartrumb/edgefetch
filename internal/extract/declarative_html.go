@@ -49,8 +49,6 @@ type htmlExtractContextDeclHTML struct {
 	hasLowerProbe512K    bool
 	helpCenterNegChecked bool
 	helpCenterNegResult  bool
-	communityNegChecked  bool
-	communityNegResult   bool
 	dslBody              string
 }
 
@@ -146,24 +144,6 @@ func (ctx *htmlExtractContextDeclHTML) getHelpCenterNeg() bool {
 	return ctx.helpCenterNegResult
 }
 
-func (ctx *htmlExtractContextDeclHTML) getCommunityNeg() bool {
-	if !ctx.communityNegChecked {
-		if ctx.getHelpCenterNeg() {
-			ctx.communityNegResult = true
-		} else {
-			probe := ctx.rawHTML
-			if len(probe) > 65536 {
-				probe = probe[:65536]
-			}
-			lower := ctx.getLowerProbe64K()
-			ctx.communityNegResult = isCommunityErrorTitle(extractTitleLinearQuick(probe)) ||
-				(strings.Contains(lower, "just a moment...") && strings.Contains(lower, "cloudflare"))
-		}
-		ctx.communityNegChecked = true
-	}
-	return ctx.communityNegResult
-}
-
 var (
 	regexCacheMuDeclHTML sync.RWMutex
 	regexCacheDeclHTML   = make(map[string]*regexp.Regexp)
@@ -173,13 +153,7 @@ var (
 	reIETFSectionDeclHTML      = newLazyRegexp(`^(\d+(?:\.\d+){0,3})\.\s+([A-Z][^\r\n]{1,90})$`)
 	reJSRPublishedDeclHTML     = newLazyRegexp(`(?i)^Published\s+`)
 	reMediaWikiGenDeclHTML     = newLazyRegexp(`(?i)\bcontent=["']MediaWiki\b`)
-	reHrefAmpEntDeclHTML       = newLazyRegexp(`(?i)&(?:amp|#0*38|#x0*26);`)
 	reJSONLDScriptTypeDeclHTML = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
-
-	reISOCurrency3DeclHTML        = newLazyRegexp(`^[A-Z]{3}$`)
-	reNonPublicMdImgDeclHTML      = newLazyRegexp(`!\[([^\]]*)\]\(([^)\r\n]+)\)`)
-	reANSIEscapeDeclHTML          = newLazyRegexp("\x1b\\[[0-9;?]*[ -/]*[@-~]")
-	reDangerousInlineLinkDeclHTML = newLazyRegexp(`(?i)\]\(\s*(?:javascript|vbscript|data|file|blob):[^)]*\)`)
 
 	reMWFenceLineDeclHTML       = newLazyRegexp("^[ \t]{0,3}(`{3,}|~{3,})(.*)$")
 	reMWFooterHeadingDeclHTML   = newLazyRegexp(`(?i)^(?:##+[ \t]+)?(?:Navigation menu|Namespaces|Views|Personal tools)\b`)
@@ -1059,10 +1033,6 @@ func stripTagsPreservingNewlinesDeclHTML(s string) string {
 	return sb.String()
 }
 
-func unescapeHrefURLDeclHTML(rawHref string) string {
-	return strings.TrimSpace(reHrefAmpEntDeclHTML.ReplaceAllString(rawHref, "&"))
-}
-
 // ── Mode 4: Markdown Clean Presets (`ietf_rfc`, `jsr_io`, `mediawiki`) ──────────────────────────
 
 func stripMediaWikiInlineLinksDeclHTML(ln string) string {
@@ -1488,200 +1458,6 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 // ── Mode 5, 6, 7: Gist, StackExchange HTML, Reddit Shreddit ─────────────────────────────────────
 
 // ── Mode 9 & 10: Shopify & WooCommerce Product HTML (`commerce-engine.ts` 1:1) ──────────────────
-
-func sanitizeCommerceFieldDeclHTML(raw any, maxLen int) string {
-	s, ok := raw.(string)
-	if !ok || s == "" {
-		return ""
-	}
-	if maxLen <= 0 {
-		maxLen = 400
-	}
-	s = reANSIEscapeDeclHTML.ReplaceAllString(s, "")
-	s = stripInvisibleSmugglingCharsGo(s)
-	var flat strings.Builder
-	flat.Grow(len(s))
-	prevSpace := true
-	for _, r := range s {
-		if r <= 0x1F || r == 0x7F || r == 0x0085 || r == 0x2028 || r == 0x2029 || r == ' ' {
-			if r == '\r' || r == '\n' || r == '\t' || r == 0x0085 || r == 0x2028 || r == 0x2029 || r == ' ' {
-				if !prevSpace {
-					flat.WriteByte(' ')
-					prevSpace = true
-				}
-			}
-			continue
-		}
-		prevSpace = false
-		flat.WriteRune(r)
-	}
-	s = strings.TrimSpace(flat.String())
-	if s == "" {
-		return ""
-	}
-	if len(s) > maxLen {
-		s = strings.TrimSpace(sliceRunesMax(s, maxLen))
-		if s == "" {
-			return ""
-		}
-	}
-	if strings.Contains(s, "](") || strings.Contains(s, "]:") || strings.Contains(s, "//") {
-		s = NeutralizeAllUnsafeMarkdownLinks(s)
-	}
-	s = strings.ReplaceAll(s, "&", "&amp;")
-	s = strings.ReplaceAll(s, "<", "&lt;")
-	s = strings.ReplaceAll(s, ">", "&gt;")
-	if strings.Contains(s, "](") {
-		s = reDangerousInlineLinkDeclHTML.ReplaceAllString(s, "](#)")
-	}
-	var esc strings.Builder
-	esc.Grow(len(s) + 8)
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		bs := 0
-		for j := i - 1; j >= 0 && s[j] == '\\'; j-- {
-			bs++
-		}
-		prevEsc := bs%2 == 1
-		if !prevEsc {
-			switch c {
-			case '[', ']', '*', '_', '~', '`', '#':
-				esc.WriteByte('\\')
-				esc.WriteByte(c)
-				continue
-			case '(':
-				if i > 0 && (s[i-1] == ']' || s[i-1] == ' ') {
-					esc.WriteByte('\\')
-					esc.WriteByte('(')
-					continue
-				}
-			}
-		}
-		esc.WriteByte(c)
-	}
-	return esc.String()
-}
-
-func sanitizeCommerceTimestampDeclHTML(raw any) string {
-	s, ok := raw.(string)
-	if !ok || s == "" {
-		return ""
-	}
-	s = reANSIEscapeDeclHTML.ReplaceAllString(s, "")
-	s = stripInvisibleSmugglingCharsGo(s)
-	var flat strings.Builder
-	prevSpace := true
-	for _, r := range s {
-		if r <= 0x20 || (r >= 0x7F && r <= 0x9F) || r == 0x2028 || r == 0x2029 {
-			if !prevSpace {
-				flat.WriteByte(' ')
-				prevSpace = true
-			}
-			continue
-		}
-		prevSpace = false
-		flat.WriteRune(r)
-	}
-	s = strings.TrimSpace(flat.String())
-	if s == "" {
-		return ""
-	}
-	s = strings.TrimSpace(sliceRunesMax(s, 96))
-	if s == "" {
-		return ""
-	}
-	r := strings.NewReplacer(
-		"&", "&amp;",
-		"<", "&lt;",
-		">", "&gt;",
-		"[", `\[`,
-		"]", `\]`,
-		"(", `\(`,
-		")", `\)`,
-		"*", `\*`,
-		"_", `\_`,
-		"#", `\#`,
-		"`", "\\`",
-		"|", "&#124;",
-	)
-	return r.Replace(s)
-}
-
-func formatCommerceSKUDisplayDeclHTML(sku string, escapePipesForProse bool) string {
-	if sku == "" {
-		return "`-`"
-	}
-	prepared := sku
-	if escapePipesForProse {
-		prepared = strings.ReplaceAll(prepared, "|", `\|`)
-	}
-	if !strings.ContainsAny(prepared, `\&|`) {
-		return "`" + prepared + "`"
-	}
-	return prepared
-}
-
-func normalizePublicCommerceImageURLDeclHTML(raw any) string {
-	s, ok := raw.(string)
-	if !ok {
-		return ""
-	}
-	s = strings.TrimSpace(s)
-	if s == "" || len(s) > 2048 || strings.Contains(s, `\`) {
-		return ""
-	}
-	if strings.HasPrefix(s, "//") {
-		if strings.HasPrefix(s, "///") {
-			return ""
-		}
-		s = "https:" + s
-	} else if !strings.HasPrefix(strings.ToLower(s), "https://") {
-		return ""
-	}
-	u, err := url.Parse(s)
-	if err != nil || u.Scheme != "https" || u.User != nil {
-		return ""
-	}
-	if port := u.Port(); port != "" && port != "443" {
-		return ""
-	}
-	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if !isSafePublicHostnameGo(h) || IsPublicOrPrivateSuffix(h) {
-		return ""
-	}
-	return u.String()
-}
-
-func stripNonPublicMarkdownImagesDeclHTML(md string) string {
-	if md == "" || !strings.Contains(md, "![") {
-		return md
-	}
-	return reNonPublicMdImgDeclHTML.ReplaceAllStringFunc(md, func(full string) string {
-		sub := reNonPublicMdImgDeclHTML.FindStringSubmatch(full)
-		if len(sub) < 3 {
-			return full
-		}
-		trimmed := strings.TrimSpace(sub[2])
-		var rawDest string
-		if strings.HasPrefix(trimmed, "<") {
-			gt := strings.IndexByte(trimmed, '>')
-			if gt > 0 {
-				rawDest = strings.TrimSpace(trimmed[1:gt])
-			} else {
-				rawDest = strings.TrimSpace(trimmed[1:])
-			}
-		} else {
-			fields := strings.Fields(trimmed)
-			if len(fields) > 0 {
-				rawDest = fields[0]
-			}
-		}
-		if normalizePublicCommerceImageURLDeclHTML(rawDest) != "" {
-			return full
-		}
-		return ""
-	})
-}
 
 // ── Mode 1: Declarative DOM Route (`runDomHtmlRoute` 1:1) ───────────────────────────────────────
 
@@ -2991,7 +2767,6 @@ func applyDeclarativeHTMLExtractorLazy(
 				ctx.lowerProbe512K = ""
 				ctx.hasLowerProbe512K = false
 				ctx.helpCenterNegChecked = false
-				ctx.communityNegChecked = false
 			}
 		}
 		for _, hr := range adapter.HTMLRoutes {

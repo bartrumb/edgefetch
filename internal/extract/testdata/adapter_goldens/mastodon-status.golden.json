@@ -1,0 +1,14 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Real Python (@realpython@fosstodon.org)",
+      "author": "@realpython@fosstodon.org",
+      "publishedTime": "2026-11-28T16:00:33.625Z",
+      "markdown": "# Real Python (@realpython@fosstodon.org)\n\nSomeone on your team keeps asking where to start with Python?\n\nSend them this page. It lays out the entry-level tutorials and courses that take them from basic to intermediate.\n\n[https:// realpython.com/python-basics/? utm_source=mastodon\u0026utm_medium=social\u0026utm_campaign=2026-11-28\u0026utm_content=p02](https://realpython.com/python-basics/?utm_source=mastodon\u0026utm_medium=social\u0026utm_campaign=2026-11-28\u0026utm_content=p02)"
+    },
+    "damaged": "153c2db0c8f4317b"
+  }
+]

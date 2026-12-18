@@ -1,0 +1,109 @@
+[
+  {
+    "fixture": "amo-page-twin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "uBlock Origin",
+      "description": "Finally, an efficient wide-spectrum content blocker. Easy on CPU and memory.",
+      "author": "Author One",
+      "publishedTime": "2026-11-30",
+      "markdown": "# uBlock Origin\n\n- **Slug**: `ublock-origin`\n- **GUID**: `uBlock0@raymondhill.net`\n- **Version**: `1.77.4`\n- **Authors**: Author One\n- **Average Daily Users**: 11618802\n- **Rating**: 4.8025 (22363 ratings)\n- **License**: GNU General Public License v3.0 only\n- **Last Updated**: 2026-11-30\n\n## Summary\n\nFinally, an efficient wide-spectrum content blocker. Easy on CPU and memory.\n\n## Description\n\nuBlock Origin is not an \"ad blocker\", it's a wide-spectrum content blocker with CPU and memory efficiency as a primary feature. Out of the box, uBO blocks ads, trackers, coin miners, popups, etc. through the following lists of filters, enabled by default: EasyList (ads) EasyPrivacy (tracking) Peter Lowe’s Ad server list (ads and tracking) Online Malicious URL Blocklist uBO's own lists More lists are available for you to select if you wish: EasyList Cookie Fanboy Annoyances AdGuard Annoyances Dan Pollock’s hosts file And many others Additionally, you can point-and-click to block JavaScript locally or globally, create your own global or local rules to override entries from filter lists, and many more advanced features. Free. Open source with public license (GPLv3) For users by users. If ever you really do want to contribute something, think about the people working hard to maintain the filter lists you are using, which were made available to use by all for free. Documentation Release notes Community support @ Reddit Contributors @ GitHub Contributors @ Crowdin",
+      "links": [
+        "https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/"
+      ],
+      "records": [
+        {
+          "averageDailyUsers": "11618802",
+          "name": "uBlock Origin",
+          "slug": "ublock-origin",
+          "version": "1.77.4"
+        }
+      ]
+    },
+    "damaged": "659b8a19b377e315"
+  },
+  {
+    "fixture": "cws-item-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bitwarden Password Manager",
+      "description": "Bitwarden easily secures all your passwords",
+      "markdown": "# Bitwarden Password Manager\n\n- **Store**: Chrome Web Store\n- **Version**: `2026.11.1`\n- **Users**: 7,000,000+\n- **Rating**: 2.8 out of 5, ratings: 8,279\n- **URL**: https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb\n\n## Overview\n\nBitwarden easily secures all your passwords",
+      "records": [
+        {
+          "name": "Bitwarden Password Manager",
+          "store": "chrome-web-store",
+          "users": "7,000,000",
+          "version": "2026.11.1"
+        }
+      ]
+    },
+    "damaged": "3c281b48ec56cf8f"
+  },
+  {
+    "fixture": "cws-item-data.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "cws-item-data.json",
+    "case": "negative:challenge",
+    "ok": false
+  },
+  {
+    "fixture": "cws-item-data.json",
+    "case": "negative:item-gone",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "uBlock Origin",
+      "description": "Finally, an efficient wide-spectrum content blocker. Easy on CPU and memory.",
+      "author": "Author One",
+      "publishedTime": "2026-11-15",
+      "markdown": "# uBlock Origin\n\n- **Slug**: `ublock-origin`\n- **GUID**: `uBlock0@raymondhill.net`\n- **Version**: `1.60.0`\n- **Authors**: Author One\n- **Average Daily Users**: 8500000\n- **Rating**: 4.8 (21500 ratings)\n- **License**: GNU General Public License v3.0\n- **Last Updated**: 2026-11-15\n\n## Summary\n\nFinally, an efficient wide-spectrum content blocker. Easy on CPU and memory.",
+      "links": [
+        "https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/"
+      ],
+      "records": [
+        {
+          "averageDailyUsers": "8500000",
+          "name": "uBlock Origin",
+          "slug": "ublock-origin",
+          "version": "1.60.0"
+        }
+      ]
+    },
+    "damaged": "4511f8e0a8ea2509"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cws-item-not-available",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

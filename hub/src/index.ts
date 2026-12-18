@@ -6140,7 +6140,7 @@ export default {
   },
 
   async scheduled(_controller: ScheduledController, env: Env, _ctx?: ExecutionContext): Promise<void> {
-    // DARK BY DEFAULT (`PACKS-RFC` §1): zero R2/HTTP remote pack reads unless `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'`.
+    // DARK BY DEFAULT: zero R2/HTTP remote pack reads unless `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'`.
     if (isRemoteAdapterPacksEnabled(env)) {
       await maybeSyncRemoteAdapterPack(env).catch(() => null);
     }

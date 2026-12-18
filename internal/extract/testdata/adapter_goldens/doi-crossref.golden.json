@@ -1,0 +1,18 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Highly accurate protein structure prediction with AlphaFold",
+      "description": "Proteins are essential to life, and understanding their structure can facilitate a mechanistic understanding of their function. Through an enormous experimental effort 1–4 , the structures of around 100,000 unique proteins have been determined 5 , but this rep",
+      "author": "Author One, Author Two, Author Three, Author Four",
+      "publishedTime": "2021-07-15",
+      "markdown": "# Highly accurate protein structure prediction with AlphaFold\n\n- **DOI**: `10.1038/s41586-021-03819-2`\n- **Authors**: Author One, Author Two, Author Three, Author Four, Author Five, Author Six, Author Seven, Author Eight, Author Nine, Author Ten, Author Eleven, Author Twelve, Author Thirteen, Author Fourteen, Author Fifteen, Author Sixteen\n- **Venue / Journal**: Nature (Springer Science and Business Media LLC)\n- **Published**: 2021-07-15\n- **Cited By (Crossref)**: 48,012\n- **Publisher Link**: https://doi.org/10.1038/s41586-021-03819-2\n\n## Abstract\n\nProteins are essential to life, and understanding their structure can facilitate a mechanistic understanding of their function. Through an enormous experimental effort 1–4 , the structures of around 100,000 unique proteins have been determined 5 , but this represents a small fraction of the billions of known protein sequences 6,7 . Structural coverage is bottlenecked by the months to years of painstaking effort required to determine a single protein structure. Accurate computational approaches are needed to address this gap and to enable large-scale structural bioinformatics. Predicting the three-dimensional structure that a protein will adopt based solely on its amino acid sequence—the structure prediction component of the ‘protein folding problem’ 8 —has been an important open research problem for more than 50 years 9 . Despite recent progress 10–14 , existing methods fall far short of atomic accuracy, especially when no homologous structure is available. Here we provide the first computational method that can regularly predict protein structures with atomic accuracy even in cases in which no similar structure is known. We validated an entirely redesigned version of our neural network-based model, AlphaFold, in the challenging 14th Critical Assessment of protein Structure Prediction (CASP14) 15 , demonstrating accuracy competitive with experimental structures in a majority of cases and greatly outperforming other methods. Underpinning the latest version of AlphaFold is a novel machine learning approach that incorporates physical and biological knowledge about protein structure, leveraging multi-sequence alignments, into the design of the deep learning algorithm.",
+      "links": [
+        "https://doi.org/10.1038/s41586-021-03819-2"
+      ]
+    },
+    "damaged": "bc85864814a98f85"
+  }
+]

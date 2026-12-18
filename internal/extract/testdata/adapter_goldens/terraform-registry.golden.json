@@ -1,0 +1,17 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "hashicorp/random v3.8.1 (Terraform Provider)",
+      "description": "Terraform Random Provider",
+      "publishedTime": "2025-11-01",
+      "markdown": "# hashicorp/random v3.8.1 (Terraform Provider)\n\nTerraform Random Provider\n\n- **Provider**: `hashicorp/random`\n- **Version**: `3.8.1`\n- **Tier**: official\n- **Downloads**: 250,000,000\n- **Published**: 2025-11-01\n- **Available Versions**: 2\n- **Source**: https://github.com/hashicorp/terraform-provider-random\n\n## Documentation Entries\n\n| Title | Category | Language | Path |\n| --- | --- | --- | --- |\n| random_id | resources | hcl | `docs/resources/id.md` |",
+      "links": [
+        "https://github.com/hashicorp/terraform-provider-random"
+      ]
+    },
+    "damaged": "e3f894f366abf7a7"
+  }
+]

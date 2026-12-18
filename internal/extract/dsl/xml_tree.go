@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// XML tree source (`source.xml.mode: tree`, PRIMITIVES-RFC P12).
+// XML tree source (`source.xml.mode: tree`).
 //
 // The tree reader turns an XML document (RSS, Atom, OAI-PMH, sitemaps, SPL, DBLP, SOAP-style replies) into the
 // same normalized values the JSON source produces (`map[string]any`, `[]any`, `string`), so every existing path,

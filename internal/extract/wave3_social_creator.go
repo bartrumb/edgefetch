@@ -13,51 +13,6 @@ const (
 	wave3SocialMaxNostrEvents = 20
 )
 
-var wave3SocialJSONErrOpts = waveJSONErrorOpts{
-	IgnoreErrorsWhenDataPres: true,
-	CustomCheck: func(obj map[string]any) bool {
-		if len(obj) == 0 {
-			return true
-		}
-		if errVal, ok := obj["error"]; ok && errVal != nil {
-			if _, hasItems := obj["items"]; !hasItems {
-				if _, hasData := obj["data"]; !hasData {
-					return true
-				}
-			}
-		}
-		if errs, ok := obj["errors"].([]any); ok && len(errs) > 0 {
-			if dataVal, hasData := obj["data"]; !hasData || dataVal == nil {
-				return true
-			}
-		}
-		if meta, ok := obj["meta"].(map[string]any); ok {
-			if st, okNum := wave3SocialToInt(meta["status"]); okNum && st >= 400 {
-				return true
-			}
-		}
-		if ec := strings.TrimSpace(jsonScalarToString(obj["errCode"])); ec != "" {
-			return true
-		}
-		if st, okNum := wave3SocialToInt(obj["status"]); okNum && st >= 400 {
-			return true
-		}
-		if code, okNum := wave3SocialToInt(obj["code"]); okNum && code >= 400 {
-			if _, hasData := obj["data"]; !hasData {
-				return true
-			}
-		}
-		if msg := strings.TrimSpace(jsonScalarToString(obj["message"])); msg != "" && len(obj) <= 3 {
-			if _, hasName := obj["name"]; !hasName {
-				if _, hasData := obj["data"]; !hasData {
-					return true
-				}
-			}
-		}
-		return false
-	},
-}
-
 // registerBuiltinHTMLModesWave3SocialCreator registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3SocialCreator() {
 	registerWave3SocialCreatorHTMLModes()
@@ -192,32 +147,6 @@ func FormatWave3SocialCreatorJSONMode(mode string, raw []byte, params map[string
 }
 
 // ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
-
-func wave3SocialToInt(v any) (int64, bool) {
-	switch x := v.(type) {
-	case json.Number:
-		if i, err := x.Int64(); err == nil {
-			return i, true
-		}
-		if f, err := x.Float64(); err == nil {
-			return int64(f), true
-		}
-	case float64:
-		return int64(x), true
-	case int64:
-		return x, true
-	case int:
-		return int64(x), true
-	case string:
-		t := strings.TrimSpace(x)
-		if t != "" {
-			if i, err := strconv.ParseInt(t, 10, 64); err == nil {
-				return i, true
-			}
-		}
-	}
-	return 0, false
-}
 
 // ── #397 Nostr Relays (NIP-11 + NIP-01 Envelope) & njump.me (`nostr_relay_json` / `nostr_njump_html`) ──
 

@@ -47,17 +47,6 @@ func IsWave3ResaleJSONMode(mode string) bool {
 	}
 }
 
-func wave3ResaleDefaultExtractorID(mode string) string {
-	switch mode {
-	case "reverb_listing_json", "reverb_search_json":
-		return "reverb"
-	case "used_bikes_shopify_html":
-		return "used-bikes-shopify"
-	default:
-		return ""
-	}
-}
-
 // Wave3ResaleRunHTML executes a Category P HTML extractor via its pure-data dslV2 htmlRoute.
 func Wave3ResaleRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := wave3ResaleDSLV2HTMLModes[mode]

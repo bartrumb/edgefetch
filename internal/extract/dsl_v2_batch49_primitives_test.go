@@ -74,18 +74,17 @@ func FuzzDSLJSLiteralToJSON(f *testing.F) {
 	})
 }
 
-// TestDSLV2Batch49LongNextDataBoard: the Go said "of 100" for every longer board.
+// TestDSLV2Batch49LongNextDataBoard: a board with more jobs than are listed still reports how many it has.
 func TestDSLV2Batch49LongNextDataBoard(t *testing.T) {
 	row := `{"title":"Crew Member","location":"Austin, TX","url":"/jobs/1"}`
 	page := `<html><head><title>Jobs | Example</title></head><body>olivia paradox.ai<script id="__NEXT_DATA__" type="application/json">{"props":{"jobs":[` +
 		strings.Repeat(row+",", 129) + row + `]}}</script></body></html>`
-	got := runExternalHTMLModeForTest("paradox_olivia_html", page, "https://jobs.mchire.com/jobs")
-	old := b49Legacy("paradox_olivia_html", page, "https://jobs.mchire.com/jobs")
-	if got == nil || old == nil || got.Total == nil || old.Total == nil {
-		t.Fatalf("got %v, legacy %v", got, old)
+	got := ApplyAdapterDSLV2HTML("paradox-olivia", page, "https://jobs.mchire.com/jobs")
+	if got == nil || got.Total == nil {
+		t.Fatalf("got %+v", got)
 	}
-	if *got.Total != 130 || *old.Total == 130 || len(got.Records) != len(old.Records) {
-		t.Errorf("total %d (legacy %d), records %d (legacy %d)", *got.Total, *old.Total, len(got.Records), len(old.Records))
+	if *got.Total != 130 || len(got.Records) == 0 || len(got.Records) >= 130 {
+		t.Errorf("total %d, records %d", *got.Total, len(got.Records))
 	}
 }
 

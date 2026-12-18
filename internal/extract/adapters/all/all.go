@@ -1,5 +1,5 @@
 // Package all provides the static, init()-free formatter lookup table for site adapter
-// and shared formatter sub-packages (`LAYOUT-RFC` §3.1).
+// and shared formatter sub-packages.
 //
 // Do NOT add `func init()` registration anywhere in this package or its sub-packages:
 // WASM startup linear memory operates under a strict 16.00 MiB ceiling, and static map

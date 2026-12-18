@@ -454,6 +454,11 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	ctx context.Context, u string, res crawl.Result, rawBody, via string, onlyMain bool, req ScrapeRequest, hdr http.Header, ownerID string,
 ) (map[string]any, string) {
 	finalURL := firstNonEmpty(res.FinalURL, res.URL, u)
+	if res.ContentSource == "origin-markdown" || (res.Llms != nil && res.Llms.UsedCompanionMd) {
+		title, description, body := extract.OriginMarkdown(res.Markdown)
+		res.Markdown = body
+		res.Title, res.Description = firstNonEmpty(res.Title, title), firstNonEmpty(res.Description, description)
+	}
 	md := extract.SanitizeScrapedMarkdown(res.Markdown)
 	txt := extract.SanitizeScrapedMarkdown(res.Text)
 	title := extract.SanitizeScrapedMeta(res.Title)

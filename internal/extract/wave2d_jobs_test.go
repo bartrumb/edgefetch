@@ -314,16 +314,6 @@ func TestWave2dJobsJSONFormattersAnd25Cap(t *testing.T) {
 }
 
 func TestWave2dJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
-	// Rule 5 generic headings must always be rejected.
-	for _, g := range []string{"", "Job Details", "Careers", "Review Vacancy", "Job Opportunities", "Careers Home", "Open Positions", "StateJobsNY - Public Information: Review Vacancy"} {
-		if !wave2dJobsIsGenericHeading(g) {
-			t.Fatalf("wave2dJobsIsGenericHeading(%q) = false, want true", g)
-		}
-	}
-	if wave2dJobsIsGenericHeading("Attorney") {
-		t.Fatalf("wave2dJobsIsGenericHeading(Attorney) = true, want false")
-	}
-
 	// #168 Florida "<title>Attorney Job Details | State of Florida</title>" strips suffix honestly; empty generic shell rejected.
 	flHTML := `<!doctype html><html><head><title>Attorney Job Details | State of Florida</title><meta property="og:site_name" content="State of Florida"></head><body><main><p>Litigate administrative and regulatory cases on behalf of Florida agencies.</p></main></body></html>`
 	flRaw, flOK := RunWave2dJobsHTMLMode("state_workforce_boards_html", flHTML, "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/")
@@ -549,29 +539,8 @@ func TestWave2dJobsCornerstonePascalCaseAndStateJobsNYRows(t *testing.T) {
 	}
 }
 
-func TestWave2dJobsNormalizeTimestampUnixHandles64BitValues(t *testing.T) {
-	cases := []struct {
-		in   any
-		want string
-	}{
-		{json.Number("1735689600"), "2025-01-01"},    // seconds
-		{json.Number("1735689600000"), "2025-01-01"}, // milliseconds (> 32 bits)
-		{float64(1735689600000), "2025-01-01"},
-		{"1735689600000", "2025-01-01"},
-		{json.Number("4102444801"), ""}, // past the 2100 ceiling
-		{json.Number("946684799"), ""},  // before 2000
-		{json.Number("0"), ""},
-		{"not-a-number", ""},
-	}
-	for _, c := range cases {
-		if got := wave2dJobsNormalizeTimestampUnix(c.in); got != c.want {
-			t.Errorf("wave2dJobsNormalizeTimestampUnix(%#v) = %q, want %q", c.in, got, c.want)
-		}
-	}
-}
-
-// TestUSAJobsJSONLDScalarPathTypes pins the usajobs level-1 JSON-LD reads to scalar values (PRIMITIVES-RFC P30
-// `pathTypes: [string, number, bool]`, as on the enterprise-ats-full route). Legacy wave2dJobsNormalizeJobPostingLD
+// TestUSAJobsJSONLDScalarPathTypes pins the usajobs level-1 JSON-LD reads to scalar values
+// (`pathTypes: [string, number, bool]`, as on the enterprise-ats-full route). Legacy wave2dJobsNormalizeJobPostingLD
 // read every field through a scalar switch, so an array- or object-valued `title`, `name`, location part, salary
 // field, date or URL read "" there and must read "" here too, instead of the DSL's first-element path read.
 func TestUSAJobsJSONLDScalarPathTypes(t *testing.T) {

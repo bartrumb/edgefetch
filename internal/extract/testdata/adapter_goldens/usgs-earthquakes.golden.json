@@ -1,0 +1,95 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USGS Magnitude 4.5+ Earthquakes, Past Day",
+      "publishedTime": "2025-11-28T03:40:00Z",
+      "markdown": "# USGS Magnitude 4.5+ Earthquakes, Past Day\n\n- **Events**: 1 of 1\n\n## Earthquakes\n\n| Mag | Place | Depth (km) | Time (UTC) | Event ID |\n| --- | --- | --- | --- | --- |\n| 4.6 | 26 km NNW of Cuya, Chile | 78.8 | 2025-11-28T03:40:00Z | us6000ue1k |",
+      "links": [
+        "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k"
+      ],
+      "records": [
+        {
+          "depthKm": "78.8",
+          "id": "us6000ue1k",
+          "mag": "4.6",
+          "magType": "mb",
+          "place": "26 km NNW of Cuya, Chile",
+          "source": "usgs-earthquakes",
+          "status": "reviewed",
+          "time": "2025-11-28T03:40:00Z",
+          "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "f87a618e91da45cd"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-metadata-status",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "eventpage-twin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USGS Earthquake — 26 km NNW of Cuya, Chile",
+      "publishedTime": "2026-11-28T02:55:35Z",
+      "markdown": "# USGS Earthquake — 26 km NNW of Cuya, Chile\n\n- **Events**: 1 of 1\n\n## Earthquakes\n\n| Mag | Place | Depth (km) | Time (UTC) | Event ID |\n| --- | --- | --- | --- | --- |\n| 4.6 | 26 km NNW of Cuya, Chile | 78.8 | 2026-11-28T02:55:35Z | us6000ue1k |",
+      "links": [
+        "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k"
+      ],
+      "records": [
+        {
+          "id": "us6000ue1k",
+          "place": "26 km NNW of Cuya, Chile",
+          "source": "usgs-earthquakes",
+          "time": "2026-11-28T02:55:35Z",
+          "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k"
+        }
+      ]
+    },
+    "damaged": "c7508aca2c28e3c0"
+  },
+  {
+    "fixture": "eventpage-twin.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "eventpage-twin.json",
+    "case": "negative:api-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "eventpage-twin.json",
+    "case": "negative:soft-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "eventpage-twin.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  }
+]

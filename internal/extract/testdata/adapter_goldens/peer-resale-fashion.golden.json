@@ -1,0 +1,54 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Anthropologie Saturday Sunday Waffle Knit Lounge Set",
+      "description": "Two-piece waffle knit lounge set in heather grey, size 2X.",
+      "author": "closet_finds_co",
+      "markdown": "# Anthropologie Saturday Sunday Waffle Knit Lounge Set\n\n- **Brand**: Anthropologie\n- **Size**: 2X\n- **Price**: 48.00 USD\n- **Condition**: Used\n- **Seller**: closet_finds_co\n\n## Description\n\nTwo-piece waffle knit lounge set in heather grey, size 2X.",
+      "records": [
+        {
+          "brand": "Anthropologie",
+          "condition": "Used",
+          "currency": "USD",
+          "price": "48.00",
+          "size": "2X",
+          "title": "Anthropologie Saturday Sunday Waffle Knit Lounge Set"
+        }
+      ]
+    },
+    "damaged": "ffbd973ecf810d61"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:depop-forbidden",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

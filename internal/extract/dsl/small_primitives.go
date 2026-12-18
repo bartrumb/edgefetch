@@ -1,6 +1,6 @@
 package dsl
 
-// PRIMITIVES-RFC P14-P17 small primitives: shared validation messages and rules.
+// Small primitives: shared validation messages and rules.
 //
 //   - P14 regex `mode: findAll` (ops_scalar.go evalRegexFindAll)
 //   - P15 `caseInsensitive` key lookup on vars and collections (types.go GetByDotPathFold)

@@ -69,7 +69,7 @@ func TestText(t *testing.T) {
 		{"picture between texts", helvetica, []string{"BT /F1 10 Tf (a) Tj ET BI /W 1 ID \x00(EIx)\x01 EI BT /F1 10 Tf (b) Tj ET"}, nil, "ab"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Text(context.Background(), build(tc.font, tc.pages, tc.extra...), 10)
+			got, _, err := Text(context.Background(), build(tc.font, tc.pages, tc.extra...), 10)
 			if tc.name == "picture between texts" {
 				got = strings.ReplaceAll(got, "\n", "") // both texts are drawn in the same place
 			}
@@ -89,32 +89,35 @@ func TestPackedObjects(t *testing.T) {
 	z, text := deflate(head.String()+objs), "BT /F1 10 Tf (packed) Tj ET"
 	pdf := fmt.Sprintf("%%PDF-1.5\n9 0 obj << /Type /ObjStm /N 4 /First %d /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream endobj\n"+
 		"5 0 obj << /Length 999 >>\nstream\n%s\nendstream endobj\n8 0 obj << /Type /XRef /Root 1 0 R /Length 0 >>\nstream\n\nendstream endobj", head.Len(), len(z), z, text)
-	if got, err := Text(context.Background(), []byte(pdf), 5); err != nil || got != "packed" {
+	if got, _, err := Text(context.Background(), []byte(pdf), 5); err != nil || got != "packed" {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
 
 func TestLimitsAndErrors(t *testing.T) {
 	pages := []string{"BT /F1 10 Tf (one) Tj ET", "BT /F1 10 Tf (two) Tj ET"}
-	if got, err := Text(context.Background(), build(helvetica, pages), 1); err != nil || got != "one" {
-		t.Errorf("one page: %q, %v", got, err)
+	if got, more, err := Text(context.Background(), build(helvetica, pages), 1); err != nil || got != "one" || !more {
+		t.Errorf("one page: %q, more %v, %v", got, more, err)
 	}
-	if _, err := Text(context.Background(), build(helvetica, []string{"q Q"}), 1); !errors.Is(err, ErrNoText) {
+	if got, more, err := Text(context.Background(), build(helvetica, pages), 2); err != nil || got != "one\n\ntwo" || more {
+		t.Errorf("both pages: %q, more %v, %v", got, more, err)
+	}
+	if _, _, err := Text(context.Background(), build(helvetica, []string{"q Q"}), 1); !errors.Is(err, ErrNoText) {
 		t.Errorf("page without text: %v", err)
 	}
 	locked := bytes.Replace(build(helvetica, pages), []byte("trailer <<"), []byte("trailer << /Encrypt 9 0 R"), 1)
-	if _, err := Text(context.Background(), locked, 1); !errors.Is(err, ErrEncrypted) {
+	if _, _, err := Text(context.Background(), locked, 1); !errors.Is(err, ErrEncrypted) {
 		t.Errorf("encrypted file: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Text(ctx, build(helvetica, pages), 1); !errors.Is(err, context.Canceled) {
+	if _, _, err := Text(ctx, build(helvetica, pages), 1); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled: %v", err)
 	}
 	// A page tree and a form that contain themselves must end.
 	loop := build(helvetica, []string{"/X1 Do"}, "<< /Subtype /Form /Length 24 >>\nstream\n/X1 Do /X1 Do /X1 Do   \nendstream")
 	loop = bytes.Replace(loop, []byte("/Kids ["), []byte("/Kids [2 0 R "), 1)
-	if _, err := Text(context.Background(), loop, 5); !errors.Is(err, ErrNoText) {
+	if _, _, err := Text(context.Background(), loop, 5); !errors.Is(err, ErrNoText) {
 		t.Errorf("loop: %v", err)
 	}
 }
@@ -127,7 +130,7 @@ func FuzzText(f *testing.F) {
 		if len(b) > 64<<10 {
 			return
 		}
-		if text, _ := Text(context.Background(), b, 5); len(text) > maxTextSize+1<<20 {
+		if text, _, _ := Text(context.Background(), b, 5); len(text) > maxTextSize+1<<20 {
 			t.Fatalf("%d bytes of text", len(text))
 		}
 	})

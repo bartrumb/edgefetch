@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2ObjectEntriesValidation runs the shared PRIMITIVES-RFC P24 `objectEntries.valueField` case table through
+// TestDSLV2ObjectEntriesValidation runs the shared `objectEntries.valueField` case table through
 // the Go spec validator. hub/test/adapter-dsl-object-entries.test.ts runs the same table through the manifest
 // compiler, so the two validators must agree case by case, down to the rejection message (`error`).
 func TestDSLV2ObjectEntriesValidation(t *testing.T) {

@@ -3,8 +3,8 @@ package dsl
 import "encoding/json"
 
 // AuthoredJSON returns the spec's JSON exactly as the manifest carried it: before its `defaults` block
-// (PRIMITIVES-RFC P10) was merged into its branches. A spec built by NewLazySpec has no such bytes and
-// returns its decoded form, which is the most it can say. The result must be treated as read-only.
+// was merged into its branches. A spec built by NewLazySpec has no such bytes and returns
+// its decoded form, which is the most it can say. The result must be treated as read-only.
 func (l *LazySpec) AuthoredJSON() ([]byte, error) {
 	if l == nil {
 		return nil, nil

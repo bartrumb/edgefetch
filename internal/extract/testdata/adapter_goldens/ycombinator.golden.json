@@ -1,0 +1,34 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Supabase (YC S20)",
+      "description": "Build in a weekend. Scale to millions.",
+      "markdown": "# Supabase (YC S20)\n\n\u003e Build in a weekend. Scale to millions.\n\n- **YC Batch**: S20\n- **Status**: Active\n- **Founded**: 2020\n- **Team Size**: 120\n- **Location**: Singapore, Singapore\n- **Website**: https://supabase.com\n- **Tags**: Developer Tools, Open Source, Big Data, Data Engineering, Databases\n\n## About Supabase\n\nSupabase is the easiest way to get started with Postgres.     Each project within Supabase is an isolated Postgres cluster, allowing customers to scale independently, while still providing the features that you need to build: instant database setup, auth, row level security, realtime data streams, auto-generating APIs, and a simple to use web interface.    We are 100% remote.\n\n## Founders\n- **[Founder One](https://www.linkedin.com/in/founder-one/)** (Founder) — CEO, Supabase.\n- **[Founder Two](https://www.linkedin.com/in/founder-two/)** (Founder) — CTO @ Supabase (YC S20)",
+      "links": [
+        "https://www.linkedin.com/in/founder-one/",
+        "https://www.linkedin.com/in/founder-two/",
+        "https://supabase.com"
+      ]
+    },
+    "damaged": "ad1a3624203bccb4"
+  },
+  {
+    "fixture": "html-company.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Supabase (YC Summer 2020)",
+      "description": "Build in a weekend. Scale to millions.",
+      "markdown": "# Supabase (YC Summer 2020)\n\n\u003e Build in a weekend. Scale to millions.\n\n- **YC Batch**: Summer 2020\n- **Status**: Active\n- **Founded**: 2020\n- **Team Size**: 120\n- **Location**: Singapore, Singapore\n- **Website**: https://supabase.com\n- **Tags**: Developer Tools, Open Source, Big Data, Data Engineering, Databases\n\n## About Supabase\n\nSupabase is the easiest way to get started with Postgres.     Each project within Supabase is an isolated Postgres cluster, allowing customers to scale independently, while still providing the features that you need to build: instant database setup, auth, row level security, realtime data streams, auto-generating APIs, and a simple to use web interface.    We are 100% remote.\n\n## Founders\n- **[Founder One](https://www.linkedin.com/in/founder-one/)** (Founder) — CEO, Supabase.\n- **[Founder Two](https://www.linkedin.com/in/founder-two/)** (Founder) — CTO @ Supabase (YC S20)",
+      "links": [
+        "https://www.linkedin.com/in/founder-one/",
+        "https://www.linkedin.com/in/founder-two/",
+        "https://supabase.com"
+      ]
+    },
+    "damaged": "6c9c7900593fb9a5"
+  }
+]

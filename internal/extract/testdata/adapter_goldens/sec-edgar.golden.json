@@ -1,0 +1,33 @@
+[
+  {
+    "fixture": "company-filings-by-type.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cloudflare, Inc. (NET) — SEC EDGAR",
+      "description": "Cloudflare, Inc. SEC EDGAR filings (NET)",
+      "markdown": "# Cloudflare, Inc. (NET) — SEC EDGAR\n\n- **CIK**: `0001477333`\n- **Tickers**: `NET` (NYSE)\n- **SIC Industry**: 7372 — Services-Prepackaged Software\n- **Incorporation**: DE\n- **Fiscal Year End**: 12/31\n\n## Recent SEC Filings of type 10-K\n\n| Form | Filed | Period | 8-K Items |\n| --- | --- | --- | --- |\n| [**10-K**](https://www.sec.gov/Archives/edgar/data/1477333/000147733326000872/form28.htm) | 2026-11-28 | - | - |\n| [**10-K/A**](https://www.sec.gov/Archives/edgar/data/1477333/000147733326000862/form38.htm) | 2026-11-18 | - | - |\n| [**10-K**](https://www.sec.gov/Archives/edgar/data/1477333/000147733326000861/form39.htm) | 2026-11-17 | - | - |",
+      "links": [
+        "https://www.sec.gov/Archives/edgar/data/1477333/000147733326000872/form28.htm",
+        "https://www.sec.gov/Archives/edgar/data/1477333/000147733326000862/form38.htm",
+        "https://www.sec.gov/Archives/edgar/data/1477333/000147733326000861/form39.htm"
+      ]
+    },
+    "damaged": "8127496a44152fff"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cloudflare, Inc. (NET) — SEC EDGAR",
+      "description": "Cloudflare, Inc. SEC EDGAR filings (NET)",
+      "markdown": "# Cloudflare, Inc. (NET) — SEC EDGAR\n\n- **CIK**: `0001477333`\n- **Tickers**: `NET` (NYSE)\n- **SIC Industry**: 7372 — Services-Prepackaged Software\n- **Incorporation**: DE\n- **Fiscal Year End**: 12/31\n\n## Recent SEC Filings\n\n| Form | Filed | Period | 8-K Items |\n| --- | --- | --- | --- |\n| [**10-K**](https://www.sec.gov/Archives/edgar/data/1477333/000147733326000012/net-20251231.htm) | 2026-02-20 | 2025-12-31 | - |\n| [**8-K**](https://www.sec.gov/Archives/edgar/data/1477333/000147733326000088/net-8k.htm) | 2026-11-05 | 2026-11-05 | 2.02 |",
+      "links": [
+        "https://www.sec.gov/Archives/edgar/data/1477333/000147733326000012/net-20251231.htm",
+        "https://www.sec.gov/Archives/edgar/data/1477333/000147733326000088/net-8k.htm"
+      ]
+    },
+    "damaged": "aa9568820d0cc050"
+  }
+]

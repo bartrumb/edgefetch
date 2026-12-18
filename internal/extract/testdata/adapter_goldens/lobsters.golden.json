@@ -1,0 +1,22 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Zero-alloc Go parsers",
+      "author": "gopher",
+      "publishedTime": "2026-03-04T10:00:00.000-06:00",
+      "markdown": "# Zero-alloc Go parsers\n\n**Score**: 42 · **By**: @gopher · **Tags**: `go`, `performance` · **Link**: https://example.com/zero-alloc-go-parsers\n\nHow to parse without allocating.\n\n## Comments\n- **@reader1** (12 pts): Nice use of sync.Pool.\n  - **@reader2** (5 pts): The pool is not needed here:     the buffer never escapes.",
+      "links": [
+        "https://example.com/zero-alloc-go-parsers"
+      ]
+    },
+    "damaged": "8913dca12b87e1de"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:not-found",
+    "ok": false
+  }
+]

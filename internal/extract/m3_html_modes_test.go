@@ -681,14 +681,6 @@ func TestM3Iteration7MetaCommentSkipping(t *testing.T) {
 		<meta property="og:title" content="REAL_OG &#91;xss&#93;(https://evil.com)">
 	</head><body><main><div class="ft-topic-content"><p>Inspect the speed sensor magnet on the rear wheel spoke and ensure the gap is between 5 mm and 17 mm.</p></div></main></body></html>`
 
-	gotTitle := extractRawMetaTitleEscapingBracketsDeclHTML(headHTML, "og:title")
-	if strings.Contains(gotTitle, "COMMENTED_OG") {
-		t.Fatalf("extractRawMetaTitleEscapingBracketsDeclHTML matched commented <meta>: %q", gotTitle)
-	}
-	if gotTitle != `REAL_OG \[xss\](https://evil.com)` {
-		t.Fatalf("extractRawMetaTitleEscapingBracketsDeclHTML = %q, want escaped REAL_OG", gotTitle)
-	}
-
 	sramDoc := ExtractHTMLDocumentFull(headHTML, FullExtractOptions{
 		BaseURL:         "https://docs.sram.com/en-US/publications/7E6x3h",
 		OnlyMainContent: true,

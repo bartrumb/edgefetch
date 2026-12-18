@@ -28,7 +28,7 @@ func TestStaticRegistryZeroInitFunctions(t *testing.T) {
 		}
 		for _, decl := range af.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "init" {
-				t.Fatalf("%s defines forbidden func init() — adapters/all must remain 100%% static (LAYOUT-RFC §3.1)", ent.Name())
+				t.Fatalf("%s defines forbidden func init() — adapters/all must remain 100%% static", ent.Name())
 			}
 		}
 	}

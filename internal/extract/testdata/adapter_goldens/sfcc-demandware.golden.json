@@ -1,0 +1,87 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FX 3 Disc",
+      "markdown": "# FX 3 Disc\n\n- **SKU**: `FX-3-DISC`\n\n## Geometry\n\n| Size | Stack (mm) | Reach (mm) |\n| --- | --- | --- |\n| M | 568 | 394 |",
+      "records": [
+        {
+          "handle": "FX-3-DISC",
+          "images": null,
+          "options": [],
+          "origin": "https://www.demandware.com",
+          "platform": "sfcc",
+          "productId": "FX-3-DISC",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "FX 3 Disc",
+          "updatedAt": null,
+          "url": "https://www.demandware.com/product/sample",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": "FX-3-DISC",
+              "title": "FX 3 Disc",
+              "variantId": "FX-3-DISC"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "9584a9f680ec826e"
+  },
+  {
+    "fixture": "schema-swatches.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Wool Coat",
+      "description": "Double-breasted coat in heavy wool.",
+      "author": "Lumo",
+      "markdown": "# Lumo Wool Coat\n\n- **Brand**: Lumo\n- **SKU**: `LU-WC-9`\n- **Price**: USD 289.00\n- **Availability**: In Stock\n- **MPN**: `WC-9`\n\n## Specifications\n\n| Fabric | 80% wool |\n| --- | --- |\n| Lining | Viscose |\n\n## Description\n\nDouble-breasted coat in heavy wool.",
+      "records": [
+        {
+          "descriptionText": "Double-breasted coat in heavy wool.",
+          "handle": "LU-WC-9",
+          "images": null,
+          "options": [],
+          "origin": "https://www.lumo-style.example",
+          "platform": "sfcc",
+          "productId": "LU-WC-9",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Lumo Wool Coat",
+          "updatedAt": null,
+          "url": "https://www.lumo-style.example/p/lumo-wool-coat/LU-WC-9.html",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 289,
+              "sku": "LU-WC-9",
+              "title": "Lumo Wool Coat",
+              "variantId": "LU-WC-9"
+            }
+          ],
+          "vendor": "Lumo"
+        }
+      ]
+    },
+    "damaged": "79fa7289954ec65f"
+  }
+]

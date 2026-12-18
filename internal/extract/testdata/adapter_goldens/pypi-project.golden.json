@@ -1,0 +1,38 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "httpx 0.28.1",
+      "description": "The next generation HTTP client.",
+      "markdown": "# httpx 0.28.1\n\nThe next generation HTTP client.\n\n- **Install**: `pip install httpx`\n\nHTTPX is a fully featured HTTP client for Python 3, which provides sync and async APIs, and support for both HTTP/1.1 and HTTP/2."
+    },
+    "damaged": "bd1705fb1a054748"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:fastly-client-challenge-200",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

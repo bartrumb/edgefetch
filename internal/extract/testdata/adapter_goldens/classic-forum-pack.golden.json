@@ -1,0 +1,126 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Event Weekly Update",
+      "author": "AlexR",
+      "publishedTime": "2026-11-11T21:10:35Z",
+      "markdown": "# Event Weekly Update\n\n### Original Post — **AlexR** · 2026-11-11T21:10:35Z\n\n\u003e ChrisM said:\n\u003e\n\u003e Are contact missions included?\n\nYes, all contact missions and free mode challenges receive double rewards this week.",
+      "links": [
+        "https://gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-back-to-the-basics-w-bonuses-on-all-contact-missions-free-mode-challenges-stunt-race-series-more/"
+      ],
+      "records": [
+        {
+          "author": "AlexR",
+          "excerpt": "ChrisM said: Are contact missions included? Yes, all contact missions and free mode challenges receive double rewards this week.",
+          "id": "1072441",
+          "platform": "invision",
+          "position": 1,
+          "publishedAt": "2026-11-11T21:10:35Z"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "2a2ee2d45a1105b5"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-200-vbulletin-soft-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "phpbb-topic.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Loop a recording",
+      "author": "TomasK",
+      "markdown": "# Loop a recording\n\n### Original Post — **TomasK** · 2026-11-21T13:21:00\n\nCan the recorder repeat one part of a song?\nI want several takes.\n\n### Reply 1 — **OlgaR** · 2026-11-22T08:05:00\n\n\u003e Can the recorder repeat one part of a song?\n\nYes, turn on **loop recording**.",
+      "links": [
+        "https://forum.image-line.com/viewtopic.php?t=350118"
+      ],
+      "records": [
+        {
+          "author": "TomasK",
+          "excerpt": "Can the recorder repeat one part of a song? I want several takes.",
+          "id": "2083977",
+          "platform": "phpbb",
+          "position": 1,
+          "publishedAt": "2026-11-21T13:21:00"
+        },
+        {
+          "author": "OlgaR",
+          "excerpt": "Can the recorder repeat one part of a song? Yes, turn on loop recording.",
+          "id": "2084003",
+          "platform": "phpbb",
+          "position": 2,
+          "publishedAt": "2026-11-22T08:05:00"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "026fc731849bd3bd"
+  },
+  {
+    "fixture": "vbulletin-thread.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Levels after a colour conversion",
+      "author": "Iris Dunmore",
+      "markdown": "# Levels after a colour conversion\n\n### Original Post — **Iris Dunmore** · 2026-11-21T22:02:00\n\nThe picture gets darker after the conversion.\n\nWhich [levels](https://wiki.example.org/levels) should I keep?\n\n### Reply 1 — **qua_rel** · 2026-11-22T09:15:00\n\nQuote:\n\n| Originally Posted by **Iris Dunmore** Which levels should I keep? |\n| --- |\n\nKeep the limited range until the last step.",
+      "links": [
+        "https://wiki.example.org/levels",
+        "https://forum.doom9.org/showthread.php?t=190412"
+      ],
+      "records": [
+        {
+          "author": "Iris Dunmore",
+          "excerpt": "The picture gets darker after the conversion. Which levels should I keep?",
+          "id": "2052901",
+          "platform": "vbulletin",
+          "position": 1,
+          "publishedAt": "2026-11-21T22:02:00"
+        },
+        {
+          "author": "qua_rel",
+          "excerpt": "Quote: Originally Posted by Iris Dunmore Which levels should I keep? Keep the limited range until the last step.",
+          "id": "2052914",
+          "platform": "vbulletin",
+          "position": 2,
+          "publishedAt": "2026-11-22T09:15:00"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "628cb2526aad2863"
+  }
+]

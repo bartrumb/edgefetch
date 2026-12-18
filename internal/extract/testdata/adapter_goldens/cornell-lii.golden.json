@@ -1,0 +1,33 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "16 CFR Part 1512 - REQUIREMENTS FOR BICYCLES",
+      "markdown": "# 16 CFR Part 1512 - REQUIREMENTS FOR BICYCLES\n\n- [Subpart A—Regulations (§§ 1512.1 - 1512.20)](https://www.law.cornell.edu/cfr/text/16/part-1512/subpart-A)\n\n- Subpart B—Policies and Interpretations [Reserved]\n\n- [Figure 1 to Part 1512—Bicycle Front Fork Cantilever Bending Test Rig](https://www.law.cornell.edu/cfr/text/16/appendix-Figure_1_to_part_1512)\n\n- [Figures 2 and 3 to Part 1512—Handlebar Stem Loading and Entrance 8 Observation Angles](https://www.law.cornell.edu/cfr/text/16/appendix-Figures_2_and_3_to_part_1512)\n\n- [Figure 5 to Part 1512—Typical Handbrake Actuator Showing Grip Dimension](https://www.law.cornell.edu/cfr/text/16/appendix-Figure_5_to_part_1512)\n\n- [Figures 6 and 7 to Part 1512—Toe Clearance and Chain Guard Requirements](https://www.law.cornell.edu/cfr/text/16/appendix-Figures_6_and_7_to_part_1512)\n\n- [Figure 8 to Part 1512—Reflectorized Bicycle Wheel Rim Abrasion Test Device](https://www.law.cornell.edu/cfr/text/16/appendix-Figure_8_to_part_1512)\n\n- [Table 1 to Part 1512—Minimum Candlepower per Incident Foot-Candle for Clear Reflector 1](https://www.law.cornell.edu/cfr/text/16/appendix-Table_1_to_part_1512)\n\n- [Table 2 to Part 1512—Minimum Candlepower per Incident Foot-Candle for Clear Reflector 1](https://www.law.cornell.edu/cfr/text/16/appendix-Table_2_to_part_1512)\n\n- [Table 3 to Part 1512—Minimum Acceptable Values for the Quantity A Defined in the Retroreflective Tire and Rim Test Procedure](https://www.law.cornell.edu/cfr/text/16/appendix-Table_3_to_part_1512)\n\n- [Table 4 to Part 1512—Relative Energy Distribution of Sources](https://www.law.cornell.edu/cfr/text/16/appendix-Table_4_to_part_1512)\n\nAuthority:\n\nSecs. 2(f)(1)(D), (q)(1)(A), (s), 3(e)(1), [74 Stat. 372](https://www.law.cornell.edu/rio/citation/74_Stat._372), 374, 375, as amended, [80 Stat. 1304](https://www.law.cornell.edu/rio/citation/80_Stat._1304)-05, [83 Stat. 187](https://www.law.cornell.edu/rio/citation/83_Stat._187)-89 ([15](https://www.law.cornell.edu/uscode/text/15) U.S.C. [1261](https://www.law.cornell.edu/uscode/text/15/1261), [1262](https://www.law.cornell.edu/uscode/text/15/1262)); [Pub. L. 107-319](https://www.law.cornell.edu/rio/citation/Pub._L._107-319), [116 Stat. 2776](https://www.law.cornell.edu/rio/citation/116_Stat._2776).\n\nSource:\n\n[43 FR 60034](https://www.law.cornell.edu/rio/citation/43_FR_60034), Dec. 22, 1978, unless otherwise noted.",
+      "links": [
+        "https://www.law.cornell.edu/cfr/text/16/part-1512/subpart-A",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Figure_1_to_part_1512",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Figures_2_and_3_to_part_1512",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Figure_5_to_part_1512",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Figures_6_and_7_to_part_1512",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Figure_8_to_part_1512",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Table_1_to_part_1512",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Table_2_to_part_1512",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Table_3_to_part_1512",
+        "https://www.law.cornell.edu/cfr/text/16/appendix-Table_4_to_part_1512",
+        "https://www.law.cornell.edu/rio/citation/74_Stat._372",
+        "https://www.law.cornell.edu/rio/citation/80_Stat._1304",
+        "https://www.law.cornell.edu/rio/citation/83_Stat._187",
+        "https://www.law.cornell.edu/uscode/text/15",
+        "https://www.law.cornell.edu/uscode/text/15/1261",
+        "https://www.law.cornell.edu/uscode/text/15/1262",
+        "https://www.law.cornell.edu/rio/citation/Pub._L._107-319",
+        "https://www.law.cornell.edu/rio/citation/116_Stat._2776",
+        "https://www.law.cornell.edu/rio/citation/43_FR_60034"
+      ]
+    },
+    "damaged": "22264c27777bbde0"
+  }
+]

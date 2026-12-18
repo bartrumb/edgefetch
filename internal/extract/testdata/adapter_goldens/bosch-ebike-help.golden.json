@@ -1,0 +1,140 @@
+[
+  {
+    "fixture": "bosch-ebike-help-article.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "How long does it take to charge the rechargeable battery?",
+      "markdown": "# How long does it take to charge the rechargeable battery?\n\n**Charging time for 50% charge and 100% charge respectively:**\n\n- PowerPack 300: 1 hour and 2.5 hours\n- PowerTube 625: 2.1 hours and 4.9 hours\n- DualBattery 1250: 4.2 hours and 9.8 hours\n\nThe charging times apply to the 4 A Standard Charger from Bosch. Charging times can be reduced with the Fast Charger."
+    },
+    "damaged": "bc37002718092372"
+  },
+  {
+    "fixture": "bosch-ebike-help-breadcrumbs.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Range assistant",
+      "markdown": "# Range assistant\n\n- **Breadcrumbs**: Help Center › Apps › Range assistant\n\nThe range assistant estimates how far you can ride with the battery charge you have left.\n\nIt uses the riding mode, the elevation of the route and your [rider weight](https://help.bosch-ebike.com/en/help-center/asset/asf-00412).",
+      "links": [
+        "https://help.bosch-ebike.com/en/help-center/asset/asf-00412"
+      ]
+    },
+    "damaged": "b8982ce4a83c4c46"
+  },
+  {
+    "fixture": "bosch-ebike-help-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Error 503",
+      "markdown": "# Error 503\n\n- **Breadcrumbs**: Help Center\n- **Models**: bdu37yy\n\nCheck speed sensor alignment.\n\n[Sensor PDF](https://help.bosch-ebike.com/files/sensor.pdf)\n\n## PDF Manuals\n\n- [https://help.bosch-ebike.com/files/sensor.pdf](https://help.bosch-ebike.com/files/sensor.pdf)",
+      "links": [
+        "https://help.bosch-ebike.com/files/sensor.pdf"
+      ]
+    },
+    "damaged": "0a6f596a08a38baf"
+  },
+  {
+    "fixture": "bosch-ebike-help-manuals.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Drive unit manuals",
+      "markdown": "# Drive unit manuals\n\n- **Breadcrumbs**: Home › Manuals\n- **Models**: Kiox 300, BDU374Y, BDU384Y\n\n- [Performance Line CX (BDU374Y)](https://help.bosch-ebike.com/files/manuals/bdu374y-en.pdf)\n- [Performance Line CX (BDU384Y)](https://help.bosch-ebike.com/files/manuals/bdu384y-en.pdf#page=2)\n- [Kiox 300](https://help.bosch-ebike.com/files/manuals/download?file=kiox300-en.pdf)\n- [Older manuals](https://help.bosch-ebike.com/en/manuals/archive)\n\n## PDF Manuals\n\n- [https://help.bosch-ebike.com/files/manuals/bdu374y-en.pdf](https://help.bosch-ebike.com/files/manuals/bdu374y-en.pdf)\n- [https://help.bosch-ebike.com/files/manuals/bdu384y-en.pdf](https://help.bosch-ebike.com/files/manuals/bdu384y-en.pdf)\n- [https://help.bosch-ebike.com/files/manuals/download?file=kiox300-en.pdf](https://help.bosch-ebike.com/files/manuals/download?file=kiox300-en.pdf)",
+      "links": [
+        "https://help.bosch-ebike.com/files/manuals/bdu374y-en.pdf",
+        "https://help.bosch-ebike.com/files/manuals/bdu384y-en.pdf",
+        "https://help.bosch-ebike.com/files/manuals/download?file=kiox300-en.pdf",
+        "https://help.bosch-ebike.com/en/manuals/archive"
+      ]
+    },
+    "damaged": "3f0254e4526c8339"
+  },
+  {
+    "fixture": "bosch-ebike-help-orphan-slots.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Battery storage",
+      "markdown": "# Battery storage\n\n## Storing the battery\n\nStore the battery at 30 to 60 percent charge in a dry room between 0 and 20 degrees.\n\n### Winter\n\nCheck the charge every few months and top it up when it drops below 30 percent."
+    },
+    "damaged": "a2bb6b8fd32169cc"
+  },
+  {
+    "fixture": "bosch-ebike-help-sensor.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "How do I connect my heart rate or cadence sensor?",
+      "markdown": "# How do I connect my heart rate or cadence sensor?\n\nOpen the eBike Flow app and go to **Settings \u003e Connected devices**.\n\n- Wake the sensor.\n- Tap *Add device* and choose the sensor from the list.\n\nSee the [user manuals](https://help.bosch-ebike.com/#/help-center/manuals) for the Kiox 300 display.",
+      "links": [
+        "https://help.bosch-ebike.com/"
+      ]
+    },
+    "damaged": "24e5aa8445eb95f6"
+  },
+  {
+    "fixture": "bosch-ebike-help-suspense.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bosch eBike Help Center",
+      "markdown": "# Bosch eBike Help Center\n\n- **Models**: Performance Line\n\nPlease wait while loading article details...\n\n## Error Code 503 Troubleshooting\n\nInspect the speed sensor magnet on the rear wheel spoke and the sensor gap.\n\n[Sensor guide](https://help.bosch-ebike.com/files/speed-sensor-guide.pdf)\n\n## PDF Manuals\n\n- [https://help.bosch-ebike.com/files/speed-sensor-guide.pdf](https://help.bosch-ebike.com/files/speed-sensor-guide.pdf)",
+      "links": [
+        "https://help.bosch-ebike.com/files/speed-sensor-guide.pdf"
+      ]
+    },
+    "damaged": "4e1c582aeda96d59"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bosch eBike error code 6A0004",
+      "description": "Temperature error. Undertemperature detected.",
+      "markdown": "# Bosch eBike error code 6A0004\n\n| Generation | Code | Severity | Component | Description | Remedy |\n| --- | --- | --- | --- | --- | --- |\n| BES2 (eBike Connect / Gen 2-4) | 6A0004 | ERROR | - | Temperature error. Undertemperature detected. | Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Ser… |\n| BES3 (smart system) | 6A0004 | CRITICAL_ERROR | Battery | Your eBike is not designed for operation with a PowerMore battery. | Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer. |\n\n## BES2 (eBike Connect / Gen 2-4): Temperature error. Undertemperature detected.\n\n- **Code**: 6A0004\n- **Severity**: ERROR\n- **Release**: BES2\n\n**Description**: Temperature error. Undertemperature detected.\n\n**Solution steps**: Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Service hotline and send a report from the DiagnosticTool in advance.\n\n## BES3 (smart system): Your eBike is not PowerMore-ready.\n\n- **Code**: 6A0004\n- **Severity**: CRITICAL_ERROR\n- **Component**: Battery\n- **Release**: MY24.0\n\n**Description**: Your eBike is not designed for operation with a PowerMore battery.\n\n**Solution steps**: Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer.",
+      "links": [
+        "https://help.bosch-ebike.com/en/help-center/error/6A0004"
+      ],
+      "records": [
+        {
+          "code": "6A0004",
+          "description": "Temperature error. Undertemperature detected.",
+          "generation": "BES2",
+          "hidden": false,
+          "remedy": "Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Service hotline and send a report from the DiagnosticTool in advance.",
+          "severity": "ERROR",
+          "targetRelease": "BES2",
+          "title": "Temperature error. Undertemperature detected.",
+          "version": "8.1.6.1"
+        },
+        {
+          "code": "6A0004",
+          "component": "Battery",
+          "description": "Your eBike is not designed for operation with a PowerMore battery.",
+          "generation": "BES3",
+          "hidden": false,
+          "remedy": "Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer.",
+          "severity": "CRITICAL_ERROR",
+          "targetRelease": "MY24.0",
+          "title": "Your eBike is not PowerMore-ready.",
+          "version": "21.4.0"
+        }
+      ],
+      "returned": 2
+    },
+    "damaged": "9a301e16bb357150"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unknown-code-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:malformed-id-400",
+    "ok": false
+  }
+]

@@ -18,11 +18,6 @@ const (
 	wave3K2MaxHPTLocations = 50
 )
 
-var wave3K2JSONErrOpts = waveJSONErrorOpts{
-	CheckMessageMaxKeys:    3,
-	ExtraMessageSubstrings: []string{"no api key", "invalid api key"},
-}
-
 var wave3K2FinalizeOpts = waveFinalizeOpts{MaxRecords: wave3K2MaxRecords}
 
 // registerBuiltinHTMLModesWave3RegulatorsHealth registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
@@ -201,7 +196,7 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 	}
 	switch mode {
 	case "everycrs_csv":
-		// Migrated to the everycrsreport adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode name
+		// Migrated to the everycrsreport adapter's dslV2 spec (line readers). The mode name
 		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
 		return formatAdapterDSLV2CompanionText("everycrsreport", "/reports.csv", rawBody, origURL)
 	case "cms_hpt_txt":
@@ -290,38 +285,6 @@ func wave3K2StringVal(v any) string {
 		return "false"
 	default:
 		return ""
-	}
-}
-
-func wave3K2FloatVal(v any) (float64, bool) {
-	switch tv := v.(type) {
-	case float64:
-		if math.IsNaN(tv) || math.IsInf(tv, 0) {
-			return 0, false
-		}
-		return tv, true
-	case int:
-		return float64(tv), true
-	case int64:
-		return float64(tv), true
-	case json.Number:
-		f, err := tv.Float64()
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	case string:
-		s := strings.TrimSpace(strings.ReplaceAll(tv, ",", ""))
-		if s == "" {
-			return 0, false
-		}
-		f, err := strconv.ParseFloat(s, 64)
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	default:
-		return 0, false
 	}
 }
 

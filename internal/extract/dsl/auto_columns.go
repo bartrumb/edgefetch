@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P7 `autoColumns` bounds. The hub compiler mirrors them in DSL_V2_AUTO_COLUMNS_LIMITS
+// `autoColumns` bounds. The hub compiler mirrors them in DSL_V2_AUTO_COLUMNS_LIMITS
 // (hub/scripts/adapter-schema-and-docs.mjs); hub/test/adapter-dsl-auto-columns.test.ts keeps the two in sync.
 const (
 	// MaxAutoColumns caps `maxCols` (and the column count of any autoColumns table).
@@ -27,7 +27,7 @@ const (
 	MaxAutoColumnsRecordFields = 32
 	// MaxAutoColumnsRowKeys caps the keys read from one row (key collection stays bounded on wide rows).
 	MaxAutoColumnsRowKeys = 512
-	// MaxAutoColumnsHeaderFallback caps `headerFallback` (PRIMITIVES-RFC P23).
+	// MaxAutoColumnsHeaderFallback caps `headerFallback`.
 	MaxAutoColumnsHeaderFallback = 64
 
 	defaultAutoColumnsHeaderChars = 64
@@ -39,7 +39,7 @@ const (
 	AutoColumnsFromFirstRowKeys    = "firstRowKeys"
 	AutoColumnsFromUnionKeysFirstN = "unionKeysFirstN"
 	AutoColumnsFromLabels          = "labels"
-	// AutoColumnsFromHeaderRow (PRIMITIVES-RFC P23) takes the column labels from the first row of a positional
+	// AutoColumnsFromHeaderRow takes the column labels from the first row of a positional
 	// table (`col0`, `col1`, ... keys, as the HTML `tables` reader with `hasHeader: false` and the delimited
 	// reader with `header: false` produce) and renders the remaining rows under them.
 	AutoColumnsFromHeaderRow = "headerRow"
@@ -67,7 +67,7 @@ type AutoColumnsKeySource struct {
 	Order string `json:"order,omitempty"`
 }
 
-// AutoColumnsRecordsSpec emits each rendered row as a record keyed by data keys (PRIMITIVES-RFC P7).
+// AutoColumnsRecordsSpec emits each rendered row as a record keyed by data keys.
 type AutoColumnsRecordsSpec struct {
 	// Keys is "columns" (default: the column keys), "row" (every row key, sorted, after `exclude`),
 	// "headers" (the resolved plain column headers), or "headersSnake" (resolved column headers normalized
@@ -87,8 +87,8 @@ type AutoColumnsRecordsSpec struct {
 	KeepEmptyValues bool `json:"keepEmptyValues,omitempty"`
 }
 
-// AutoColumnsSpec derives a section's table columns from the data instead of a fixed `columns` list
-// (PRIMITIVES-RFC P7). Candidate keys come from `from`; `exclude` drops keys; keys are ordered (see
+// AutoColumnsSpec derives a section's table columns from the data instead of a fixed `columns` list.
+// Candidate keys come from `from`; `exclude` drops keys; keys are ordered (see
 // resolveAutoColumnKeys), `pinFirst` keys move to the front, and the list is cut to `maxCols`. When the
 // primary source yields no keys, `fallback` (one level, no nesting) is tried. Headers come from the
 // `labelsPath` map when it labels the key, else the key itself. Cells are plain text. `records` emits
@@ -188,7 +188,7 @@ func validateAutoColumnsKeySource(scope string, src AutoColumnsKeySource, labels
 	return ""
 }
 
-// ValidateSectionAutoColumns checks a section's `autoColumns` (PRIMITIVES-RFC P7). It returns "" when the
+// ValidateSectionAutoColumns checks a section's `autoColumns`. It returns "" when the
 // section has no autoColumns or they are valid, else a message relative to the section. The hub compiler
 // (validateSectionAutoColumnsV2) returns the same messages from the shared case table
 // testdata/auto_columns_validation_cases.json.

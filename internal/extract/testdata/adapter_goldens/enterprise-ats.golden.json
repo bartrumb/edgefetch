@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Oracle HCM (CX_1001) — Open Requisitions (2894)",
+      "markdown": "# Oracle HCM (CX_1001) — Open Requisitions (2894)\n\n| Requisition | Location | Workplace | Posted |\n| --- | --- | --- | --- |\n| [Senior Core Infrastructure Engineer](https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/348884) | United States | - | 2026-11-25 |",
+      "links": [
+        "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/348884"
+      ]
+    },
+    "damaged": "04a714e60a7025e8"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-object-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  }
+]

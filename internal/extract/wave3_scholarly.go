@@ -40,12 +40,6 @@ func RegisterWave3ScholarlyHTMLModes() {
 	registerDSLV2DispatchHTMLModes(wave3ScholarlyDSLV2HTMLModes)
 }
 
-// IsWave3ScholarlyHTMLMode reports whether mode is one of the Category L HTML extractors.
-func IsWave3ScholarlyHTMLMode(mode string) bool {
-	_, ok := wave3ScholarlyDSLV2HTMLModes[mode]
-	return ok
-}
-
 // IsWave3ScholarlyJSONMode reports whether mode is one of the Category L JSON formatters (#301-#313).
 func IsWave3ScholarlyJSONMode(mode string) bool {
 	switch mode {
@@ -56,7 +50,7 @@ func IsWave3ScholarlyJSONMode(mode string) bool {
 		"ror_json",
 		"nasa_ads_json",
 		"nih_reporter_json",
-		"nsf_awards_json", // runs the nsf-awards adapter's dslV2 route (PRIMITIVES-RFC P3)
+		"nsf_awards_json", // runs the nsf-awards adapter's dslV2 route
 		"doe_osti_json",
 		"research_repo_pack_json": // runs the research-repo-pack adapter's shared dslV2 spec (DSL v2 batch 20)
 		return true
@@ -158,7 +152,7 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 		return nil, false
 	}
 	if mode == "nsf_awards_json" {
-		// Migrated to the nsf-awards adapter's dslV2 spec (PRIMITIVES-RFC P3). The mode name stays so packs and
+		// Migrated to the nsf-awards adapter's dslV2 spec. The mode name stays so packs and
 		// manifests that still say `uses: legacy/nsf_awards_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("nsf-awards", trimmed, origURL)
 	}
@@ -212,7 +206,7 @@ func FormatWave3ScholarlyTextDoc(mode, rawBody string, params map[string]string,
 		return nil, false
 	}
 	if mode == "dblp_xml" {
-		// Migrated to the dblp adapter's record-XML dslV2 route (PRIMITIVES-RFC P12 XML tree). The mode name stays so
+		// Migrated to the dblp adapter's record-XML dslV2 route (XML tree). The mode name stays so
 		// packs and manifests that still say `uses: legacy/dblp_xml` validate.
 		return formatAdapterDSLV2XMLRoute("dblp", []byte(rawBody), origURL)
 	}

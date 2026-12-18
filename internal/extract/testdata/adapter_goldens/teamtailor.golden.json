@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Stratio Automotive — Open Roles (1)",
+      "markdown": "# Stratio Automotive — Open Roles (1)\n\n| Role | Department | Location | Published |\n| --- | --- | --- | --- |\n| [Product Manager](https://stratio.teamtailor.com/jobs/123456-product-manager) | Product | Lisbon | Thu, 26 Nov 2026 |",
+      "links": [
+        "https://stratio.teamtailor.com/jobs/123456-product-manager"
+      ]
+    },
+    "damaged": "d26b494c708fce7f"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:non-rss-html-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  }
+]

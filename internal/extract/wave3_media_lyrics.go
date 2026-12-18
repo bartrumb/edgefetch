@@ -3,43 +3,12 @@ package extract
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
 )
 
 const (
 	wave3MediaMaxJSONBytes = maxSiteJSONBytes
 	wave3MediaMaxTextBytes = 4 * 1024 * 1024
 )
-
-var wave3MediaJSONErrOpts = waveJSONErrorOpts{
-	AllowNumericSuccessZero: true,
-	CheckStatusCodeSmallSet: true,
-	CustomCheck: func(obj map[string]any) bool {
-		for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
-			if v, ok := obj[k]; ok && v != nil {
-				if f, okF := jsonValueToFloat(v); okF && f != 0 {
-					return true
-				}
-			}
-		}
-		if len(obj) <= 5 {
-			for _, mk := range []string{"message", "status_message", "detail", "description"} {
-				if msg := SanitizeSchemaPlainField(waveCommonCleanText(jsonScalarToString(obj[mk])), 240); msg != "" {
-					lm := strings.ToLower(msg)
-					for _, sub := range []string{
-						"not found", "unauthorized", "invalid api key",
-						"authorization header", "must authenticate", "forbidden", "does not exist",
-					} {
-						if strings.Contains(lm, sub) {
-							return true
-						}
-					}
-				}
-			}
-		}
-		return false
-	},
-}
 
 // registerBuiltinHTMLModesWave3MediaLyrics registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3MediaLyrics() {
@@ -96,7 +65,7 @@ func IsWave3MediaLyricsJSONMode(mode string) bool {
 	case "tmdb_json",
 		"tvmaze_json",
 		"musicbrainz_json",
-		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route (PRIMITIVES-RFC P1)
+		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route
 		"discogs_json",
 		"podcast_index_json",
 		"spotify_api_json", // runs the spotify-web-api adapter's api.spotify.com dslV2 route (DSL v2 batch 17)
@@ -170,7 +139,7 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		return nil, false
 	}
 	if mode == "coverart_archive_json" {
-		// Migrated to the musicbrainz-coverart adapter's coverartarchive.org dslV2 route (PRIMITIVES-RFC P1). The mode
+		// Migrated to the musicbrainz-coverart adapter's coverartarchive.org dslV2 route. The mode
 		// name stays so packs and manifests that still say `uses: legacy/coverart_archive_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2HostRouteJSON("musicbrainz-coverart", "coverartarchive.org", trimmed, origURL)
 	}

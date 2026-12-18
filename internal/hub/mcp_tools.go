@@ -488,7 +488,6 @@ func (h *RouteHandler) executeMCPToolCall(
 	}
 }
 
-
 const mcpInlineCapHint = "Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true."
 
 const mcpLargeTextHint = "This file is too large to return whole. Page it with read_artifact, or find text and records with search_artifact, using artifactId."

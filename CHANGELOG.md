@@ -13,7 +13,17 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   client, including the keys of other servers.
 - **Plain output starts with the page title** when the page has no main heading of its own.
 
+### Added
+- **`company` and `salaries` on the self-hosted hub and in `edgefetch serve`.** They were only on the Cloudflare hub.
+  Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
+
 ### Fixed
+- **`jobs` on the self-hosted hub reads large job boards.** Boards over 8 MiB, which many well-known employers have, were
+  reported as unreadable. `domains` now also looks at a company's careers pages instead of only its homepage.
+- **Pages start with their own content.** The logo link, breadcrumb and version menu that many sites print above the
+  heading are dropped, Hacker News lists no longer include the menu bar, and a blog post keeps its own title where the
+  site's name is also a top-level heading. The command line and the self-hosted hub keep the title of pages that a site
+  serves as Markdown, as the Cloudflare hub already did.
 - **`edgefetch crawl` reads more than ten pages of a level.** It dropped the others without a word, so `--limit=50` rarely
   reached 50. `crawl` and `map` now exit with 1 when they could read nothing, `init` names the clients it knows when
   `--agent` is wrong, and `serve` and `desktop` use `EDGEFETCH_USER_AGENT`.

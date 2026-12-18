@@ -1,6 +1,6 @@
 // Package packverify implements native Go Ed25519 signature generation/verification,
 // SHA-256 payload digest checks, streaming 8 MiB gzip decompression, and dark-gated
-// remote pack loading for signed EdgeFetch adapter packs (`docs/adapters/PACKS-RFC.md`).
+// remote pack loading for signed EdgeFetch adapter packs (`docs/adapters/DSL.md`).
 //
 // Architectural boundary: `cmd/edgefetch-wasm` (`GOOS=wasip1 GOARCH=wasm`) MUST NEVER import
 // `internal/packverify` so zero Go stdlib `crypto/*` packages enter the WASM linear memory image.

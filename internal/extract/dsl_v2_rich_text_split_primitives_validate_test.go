@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2RichTextSplitPrimitivesValidation runs the shared PRIMITIVES-RFC P31-P34 case table (and the depth-4
+// TestDSLV2RichTextSplitPrimitivesValidation runs the shared case table (and the depth-4
 // fallback nesting rule) through the Go spec validator. hub/test/adapter-dsl-rich-text-split-primitives.test.ts
 // runs the same table through the manifest compiler, so both validators accept and reject the same specs, and both
 // rejection messages contain `error`.

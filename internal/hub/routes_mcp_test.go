@@ -445,7 +445,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 	}
 }
 
-func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
+func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 	fedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/v0/servers") {
 			writeJSON(w, 200, map[string]any{"servers": []any{map[string]any{"name": "io.test/srv", "description": "Srv", "remotes": []any{map[string]any{"type": "streamable-http", "url": "https://mcp.example.com/sse"}}}}})
@@ -516,7 +516,7 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 		t.Fatalf("expected 400 on [] and 21-item batches, got %d and %d", recEmptyBatch.Code, rec21.Code)
 	}
 
-	// Notifications (202), initialize, server/discover (2026-07-28), tools/list (all 18 canonical tools)
+	// Notifications (202), initialize, server/discover (2026-07-28), tools/list (every canonical tool)
 	recNotif, _ := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"}, nil, nil)
 	if recNotif.Code != http.StatusAccepted {
 		t.Fatalf("expected 202 on notification, got %d", recNotif.Code)
@@ -566,11 +566,13 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 	}
 	_, bList := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/list"}, nil, nil)
 	toolsArr := bList["result"].(map[string]any)["tools"].([]any)
-	if len(toolsArr) != 18 {
-		t.Fatalf("expected 18 canonical tools, got %d", len(toolsArr))
+	if len(toolsArr) != len(CanonicalMCPToolNames) {
+		t.Fatalf("expected %d canonical tools, got %d", len(CanonicalMCPToolNames), len(toolsArr))
 	}
 
-	// Exercise all 18 canonical tools via JSON-RPC batch (chunks of <= 20)
+	// Call every canonical tool in one JSON-RPC batch. The public APIs that company asks answer 404.
+	realClient := rte.handler.pubCli
+	rte.handler.pubCli = &http.Client{Transport: &fakeAPIs{}}
 	toolCalls := []struct {
 		name string
 		args map[string]any
@@ -588,6 +590,8 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 		{"read_artifact", map[string]any{"artifactId": artID}},
 		{"search_artifact", map[string]any{"artifactId": artID, "text": "a"}},
 		{"jobs", map[string]any{"url": "https://example.com/jobs"}},
+		{"company", map[string]any{"domain": "example.com", "includeHiring": false}},
+		{"salaries", map[string]any{"title": "Software Engineer"}},
 		{"find_extractors", map[string]any{"query": "github"}},
 		{"catalog", map[string]any{"url": "https://shop.example.com", "maxPages": 1}},
 		{"agent", map[string]any{"prompt": "Research Example", "urls": []string{"https://example.com"}}},
@@ -601,12 +605,13 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 	bBytes, _ := json.Marshal(batchReq)
 	recBatch, _ := doJSONReq(t, rte.handler, "POST", "/mcp", bBytes, nil, nil)
 	if recBatch.Code != 200 {
-		t.Fatalf("18-tool batch failed: %d %s", recBatch.Code, recBatch.Body.String())
+		t.Fatalf("tool batch failed: %d %s", recBatch.Code, recBatch.Body.String())
 	}
 	var batchReplies []map[string]any
 	_ = json.Unmarshal(recBatch.Body.Bytes(), &batchReplies)
-	if len(batchReplies) != 18 {
-		t.Fatalf("expected 18 batch replies, got %d", len(batchReplies))
+	rte.handler.pubCli = realClient
+	if len(batchReplies) != len(CanonicalMCPToolNames) {
+		t.Fatalf("expected %d batch replies, got %d", len(CanonicalMCPToolNames), len(batchReplies))
 	}
 	for i, rep := range batchReplies {
 		if resObj, _ := rep["result"].(map[string]any); resObj == nil || resObj["isError"] == true {

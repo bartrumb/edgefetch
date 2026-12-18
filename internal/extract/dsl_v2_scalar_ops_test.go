@@ -40,7 +40,7 @@ func scalarJSSetEntries(t *testing.T, src []byte, re string) []string {
 }
 
 // TestDSLV2ScalarOpsSchemaAndCompilerAgree keeps the JS schema generator and the Go compiler in lockstep for the
-// PRIMITIVES-RFC P2 scalar ops: step op names, step / pagination keys, enums and numeric bounds.
+// scalar ops: step op names, step / pagination keys, enums and numeric bounds.
 func TestDSLV2ScalarOpsSchemaAndCompilerAgree(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))
 	if err != nil {

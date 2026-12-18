@@ -159,6 +159,7 @@ const suiteSpecs = [
   ['test/wave2-visibility-schema-where.test.ts', 'wave2-visibility-schema-where.test.mjs'],
   ['test/wave2-security-fixes.test.ts', 'wave2-security-fixes.test.mjs'],
   ['test/hub-secrets-policy.test.ts', 'hub-secrets-policy.test.mjs'],
+  ['test/route-gates.test.ts', 'route-gates.test.mjs'],
   ['test/hub-policy-integration.test.ts', 'hub-policy-integration.test.mjs'],
   ['test/manifest-view.test.ts', 'manifest-view.test.mjs'],
   ['test/admin-robots-bypass.test.ts', 'admin-robots-bypass.test.mjs'],

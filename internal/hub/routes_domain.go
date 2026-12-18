@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -80,39 +81,51 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 			return crawl.Result{}, "", false
 		}
 		candidatesChecked++
-		if spec := jobs.ResolveATSPreFetchSpec(targetURL); spec != nil {
-			if fu, fErr := url.Parse(spec.FetchURL); fErr == nil && h.allowURL(fu) == nil {
-				rep, _, _, dErr := h.deps.DispatchFetch(ctx, crawl.FetchCall{
-					MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true)},
-					Requests: []crawl.Request{{ID: "ats-1", URL: spec.FetchURL, Kind: classify.Kind(spec.Kind), Accept: spec.Accept}},
-				}, strField(payload["target"]), strField(payload["site"]), hdr)
-				if dErr == nil && len(rep.Results) > 0 {
-					markChallengeResults(&rep)
-					if rep.Results[0].Outcome == classify.OutcomeChallenge && sameSiteHost(spec.FetchURL, targetURL) {
-						return rep.Results[0], "", false
-					}
-				}
-				if dErr == nil && len(rep.Results) > 0 && rep.Results[0].Status == http.StatusOK {
-					bodyStr := decodeReplyBodyString(rep.Results[0])
-					if fmtRes := jobs.FormatATSResponse(targetURL, bodyStr, targetURL, jobs.DefaultHTMLToMD, time.Now()); fmtRes != nil {
-						adapterID = firstNonEmpty(adapterID, strings.Split(spec.ID, "-")[0])
-						collected = append(collected, fmtRes.Jobs...)
-						if fmtRes.JobPosting != nil {
-							singlePosting = fmtRes.JobPosting
-						}
-						return rep.Results[0], bodyStr, true
-					}
-				}
+		fetchOne := func(req crawl.Request) (crawl.Result, bool) {
+			rep, _, _, dErr := h.deps.DispatchFetch(ctx, crawl.FetchCall{
+				// A large employer's board with its job descriptions passes the 8 MiB default.
+				MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: crawl.MaxMaxBytes, RespectRobots: crawl.Bool(true)},
+				Requests: []crawl.Request{req},
+			}, strField(payload["target"]), strField(payload["site"]), hdr)
+			if dErr != nil || len(rep.Results) == 0 {
+				return crawl.Result{}, false
 			}
+			markChallengeResults(&rep)
+			return rep.Results[0], true
 		}
-		rep, _, _, dErr := h.deps.DispatchFetch(ctx, crawl.FetchCall{
-			MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true)},
-			Requests: []crawl.Request{{ID: "jobs-html-1", URL: targetURL, Kind: classify.KindScrape, Formats: []string{"markdown", "links"}}},
-		}, strField(payload["target"]), strField(payload["site"]), hdr)
-		if dErr != nil || len(rep.Results) == 0 {
+		spec := jobs.ResolveATSPreFetchSpec(targetURL)
+		for ; spec != nil; spec = spec.LiteFallbackSpec() {
+			fu, fErr := url.Parse(spec.FetchURL)
+			if fErr != nil || h.allowURL(fu) != nil {
+				break
+			}
+			res, ok := fetchOne(crawl.Request{ID: "ats-1", URL: spec.FetchURL, Kind: classify.Kind(spec.Kind), Accept: spec.Accept})
+			if ok && res.Outcome == classify.OutcomeTooLarge {
+				continue
+			}
+			if ok && res.Outcome == classify.OutcomeChallenge && sameSiteHost(spec.FetchURL, targetURL) {
+				return res, "", false
+			}
+			if !ok || res.Status != http.StatusOK {
+				break
+			}
+			bodyStr := decodeReplyBodyString(res)
+			fmtRes := jobs.FormatATSResponse(targetURL, bodyStr, targetURL, jobs.DefaultHTMLToMD, time.Now())
+			if fmtRes == nil {
+				break
+			}
+			adapterID = firstNonEmpty(adapterID, strings.Split(spec.ID, "-")[0])
+			collected = append(collected, fmtRes.Jobs...)
+			if fmtRes.JobPosting != nil {
+				singlePosting = fmtRes.JobPosting
+			}
+			return res, bodyStr, true
+		}
+		res, ok := fetchOne(crawl.Request{ID: "jobs-html-1", URL: targetURL, Kind: classify.KindScrape, Formats: []string{"markdown", "links"}})
+		if !ok {
 			return crawl.Result{}, "", false
 		}
-		return rep.Results[0], decodeReplyBodyString(rep.Results[0]), false
+		return res, decodeReplyBodyString(res), false
 	}
 
 	// discoverFromPage fetches one first-party page, reads any ATS boards it links to, and returns how many it found.
@@ -162,6 +175,14 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 				}
 				continue
 			}
+			if pu, uErr := url.Parse(rawURL); uErr == nil && strings.Trim(pu.Path, "/") == "" && pu.RawQuery == "" {
+				// A bare domain: its careers page links to the job board more often than its homepage does.
+				if slices.ContainsFunc([]string{"/careers", "/jobs", "/about/careers"}, func(path string) bool {
+					return discoverFromPage("https://"+pu.Host+path) > 0
+				}) {
+					continue
+				}
+			}
 			discoverFromPage(rawURL)
 		}
 	} else if company != "" {
@@ -205,7 +226,7 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 		Collected: collected, Query: query, WantRemote: wantRemote,
 		GeoLocationsFilter: stringSliceField(payload["locations"]), MinBase: minBase, Limit: limit,
 	})
-	_ = ownerID
+	h.recordSalaries(collected)
 	boardStatuses := make([]jobs.ATSBoardStatus, 0, len(discoveredBoards))
 	for _, b := range discoveredBoards {
 		if b.BoardStatus != "" {

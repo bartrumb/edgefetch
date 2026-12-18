@@ -129,7 +129,7 @@ func FormatWave3GTINIdentityTextDoc(mode, rawBody string, params map[string]stri
 	if !IsWave3GTINIdentityTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
-	// Migrated to the open-product-wikidata-gtin adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode
+	// Migrated to the open-product-wikidata-gtin adapter's dslV2 spec (line readers). The mode
 	// name stays so packs and manifests that still say `uses: legacy/opengtindb_text` validate.
 	return formatAdapterDSLV2CompanionText("open-product-wikidata-gtin", "", rawBody, origURL)
 }

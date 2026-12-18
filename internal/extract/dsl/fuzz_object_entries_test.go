@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// FuzzDSLObjectEntriesValueField drives PRIMITIVES-RFC P24 `objectEntries.valueField` over arbitrary JSON bodies.
+// FuzzDSLObjectEntriesValueField drives `objectEntries.valueField` over arbitrary JSON bodies.
 // Invariants: no panic; deterministic output; valid UTF-8 Markdown; at most MaxCollectionItems rows.
 func FuzzDSLObjectEntriesValueField(f *testing.F) {
 	for _, s := range []string{

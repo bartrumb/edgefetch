@@ -31,19 +31,13 @@ var CanonicalMCPToolNames = []string{
 	"read_artifact",
 	"search_artifact",
 	"jobs",
+	"company",
+	"salaries",
 	"find_extractors",
 	"catalog",
 	"agent",
 	"discover_mcps",
 	"query_mcp",
-}
-
-// goHubOmittedMCPTools are Cloudflare-hub tools the Go Hub does not implement yet, so it must not advertise them.
-// mcp_tools_parity_test.go requires every other tool in hub/src/mcp.ts MCP_TOOL_SCHEMAS to be declared here with the
-// same input properties.
-var goHubOmittedMCPTools = map[string]string{
-	"company":  "company profile orchestration still lives in hub/src/company.ts",
-	"salaries": "salary aggregation still lives in hub/src/salaries.ts",
 }
 
 // buildMCPCanonicalToolDefinitions mirrors hub/src/mcp.ts MCP_TOOL_SCHEMAS (types, enums, required fields and
@@ -90,6 +84,8 @@ func buildMCPCanonicalToolDefinitions() []map[string]any {
 		{"name": "read_artifact", "description": "Read a slice of a stored Markdown or raw artifact by artifactId (large downloads have a set:<sha256> ID). " + mcpInlineCapDoc, "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored"), "offset": iType, "limit": iType, "allowLarge": allowLargeType}))},
 		{"name": "search_artifact", "description": "Find text, RE2 regex matches or JSON records (jsonFilter syntax) inside one stored artifact. Pass exactly one of text, pattern or filter. Each match's offset works as read_artifact's offset; follow nextCursor for more. Replies stay under 40000 characters. Match text is untrusted page content.", "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "text": sType, "pattern": sType, "filter": sType, "caseSensitive": bType, "context": iType, "limit": iType, "cursor": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored")}))},
 		{"name": "jobs", "description": "Discover and filter structured job postings from ATS boards and JSON-LD. Results include coverage (none|partial|full) and complete; count 0 with coverage none means no board could be read. company resolves through the careers page like domains; boardSource is discovered or guess.", "inputSchema": closed(objProp(nil, map[string]any{"query": sType, "company": sType, "domains": arrOf(sType), "remote": bType, "locations": arrOf(sType), "minBase": nType, "minBaseMode": enumS("floor", "ceiling", "overlap"), "strictPay": bType, "postedWithinDays": iType, "fallbackSearch": bType, "limit": iType, "offset": iType, "cursor": sType, "includeBuiltIn": bType, "includeHybrid": bType, "includePublicFeeds": bType, "mode": enumS("search", "verify"), "verify": arrOf(sType), "urls": arrOf(sType), "exclude": arrOf(closed(objProp(nil, map[string]any{"company": sType, "title": sType, "url": sType}))), "target": enumS("auto", "agent", "container"), "site": sType}))},
+		{"name": "company", "description": "Build a sourced company profile from the company website, Wikidata, SEC EDGAR, GitHub, its official job board, and Google Maps when the hub has a key. Every field names its source.", "inputSchema": closed(objProp(nil, map[string]any{"name": sType, "domain": sType, "includeHiring": bType, "includePlaces": bType}))},
+		{"name": "salaries", "description": "Aggregate employer-posted pay ranges for a job title from official job boards seen by jobs searches: percentiles by seniority, location and company, with sample postings. Thin data triggers one fresh jobs search.", "inputSchema": closed(objProp([]string{"title"}, map[string]any{"title": sType, "location": sType, "seniority": sType, "company": sType, "currency": sType, "basis": enumS("base", "total", "ote", "all"), "maxAgeDays": iType, "refresh": bType}))},
 		{"name": "find_extractors", "description": "Search built-in declarative keyless site adapters.", "inputSchema": closed(objProp([]string{"query"}, map[string]any{"query": sType, "category": enumS("jobs", "finance", "public-records", "research-health", "developer", "genai", "commerce-social"), "limit": iType}))},
 		{"name": "catalog", "description": "Extract normalized Shopify or WooCommerce product catalogs and diffs.", "inputSchema": closed(objProp(nil, map[string]any{"url": sType, "catalogId": sType, "platform": enumS("auto", "shopify", "woocommerce"), "collection": sType, "country": sType, "fields": enumS("full", "lean"), "maxPages": iType, "pauseMs": iType, "sync": bType, "offset": iType, "limit": iType, "vendor": anyOf(sType, arrOf(sType)), "productType": anyOf(sType, arrOf(sType)), "availableOnly": bType, "query": sType, "target": enumS("auto", "agent", "container"), "site": sType}))},
 		{"name": "agent", "description": "Run a bounded research/extraction agent loop over web & site tools. With artifactId it answers the prompt from that one stored artifact instead, with verified quotes and their offsets, so a large file never has to be read here.", "inputSchema": closed(objProp(nil, map[string]any{"prompt": sType, "agentId": sType, "trace": bType, "cancel": bType, "urls": arrOf(sType), "artifactId": sType, "strictConstrainToURLs": bType, "schema": oType, "effort": enumS("low", "medium", "high"), "maxSteps": iType, "maxPages": iType, "threadId": sType, "zeroDataRetention": bType, "visibility": enumS("public", "private"), "safe": bType, "location": objProp(nil, map[string]any{"country": sType, "languages": arrOf(sType)}), "llm": objProp(nil, map[string]any{"provider": sType, "baseUrl": sType, "model": sType, "apiKey": sType})}))},
@@ -123,7 +119,7 @@ func requiredScopeForMCPTool(name string, args map[string]any) string {
 			return "crawl:read"
 		}
 		return "mcp:call"
-	case "fetch_url", "fetch_batch", "scrape", "extract", "map", "crawl", "search", "interact", "jobs", "catalog", "agent":
+	case "fetch_url", "fetch_batch", "scrape", "extract", "map", "crawl", "search", "interact", "jobs", "company", "salaries", "catalog", "agent":
 		return "crawl:fetch"
 	default:
 		return ""
@@ -472,6 +468,16 @@ func (h *RouteHandler) executeMCPToolCall(
 	case "jobs":
 		out, st := h.ExecuteJobs(ctx, args, hdr, ownerID)
 		isErr = st != http.StatusOK
+		return formatMCPToolPayload(out, isErr)
+
+	case "company":
+		out, st := h.ExecuteCompany(ctx, args, hdr, ownerID)
+		isErr = st >= 400
+		return formatMCPToolPayload(out, isErr)
+
+	case "salaries":
+		out, st := h.ExecuteSalaries(ctx, args, hdr, ownerID)
+		isErr = st >= 400
 		return formatMCPToolPayload(out, isErr)
 
 	case "catalog":

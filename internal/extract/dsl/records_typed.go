@@ -10,7 +10,7 @@ import (
 // MaxRecordArrayItems caps the elements of a single `type: array` or `type: objects` record value.
 const MaxRecordArrayItems = 256
 
-// `type: objects` bounds (PRIMITIVES-RFC P1 extension, batch 14).
+// `type: objects` bounds.
 const (
 	// MaxRecordObjectFields caps the sub-fields of one `type: objects` spec.
 	MaxRecordObjectFields = 32
@@ -31,7 +31,7 @@ const (
 	MaxRecordMapExcludeKeys = 8
 )
 
-// RecordTypeSpec types one Stage 3 record field (`recordTypes`, PRIMITIVES-RFC P1).
+// RecordTypeSpec types one Stage 3 record field (`recordTypes`).
 //
 // By default the field's value is its `recordFields` template result (a string), coerced to Type.
 // When Path is set, the raw value at Path on the current row (sections) or active root object (emit)
@@ -56,7 +56,7 @@ type RecordTypeSpec struct {
 	// DefaultEmpty emits the type's empty JSON value (`""` for string, `[]` for array/objects, `{}` for map) when empty.
 	DefaultEmpty bool `json:"defaultEmpty,omitempty"`
 	// OmitEmpty drops this field when it has no valid value even under scope-wide `keepEmptyRecordFields`
-	// (PRIMITIVES-RFC P6: legacy records that keep some empty strings but omit other empty fields).
+	// (for legacy records that keep some empty strings but omit other empty fields).
 	// It cannot be combined with KeepEmpty.
 	OmitEmpty bool `json:"omitEmpty,omitempty"`
 	// PreserveNewlines keeps `\n` line breaks on a string record field while still running Stage 3's UTF-8,

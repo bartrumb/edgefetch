@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// PRIMITIVES-RFC P23: `autoColumns.from: headerRow` reads the column labels from the first row of a positional
+// `autoColumns.from: headerRow` reads the column labels from the first row of a positional
 // (`col0..colN`) table and renders the rest; `skipEmptyRows` drops rows whose rendered cells are all empty
 // before `limit` counts them.
 

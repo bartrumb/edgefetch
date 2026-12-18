@@ -262,3 +262,49 @@ export function buildRobotsBypassAuditEvent(
     details,
   };
 }
+
+export function parseHostAllowlist(raw?: string): string[] {
+  if (!raw?.trim()) return [];
+  const merged = callCoreWasm<{ envHosts?: string[] }>('robots_bypass_merge', {
+    envRaw: raw,
+    storedJson: '',
+    allowPrivate: false,
+  });
+  return Array.isArray(merged.envHosts) ? merged.envHosts : [];
+}
+
+export function isHostInAllowlist(host: string, allowlist: string[]): boolean {
+  const h = host.trim();
+  if (!h || allowlist.length === 0) return false;
+  return callCoreWasm<{ allowed: boolean }>('robots_bypass_match', { host: h, allowlist }).allowed === true;
+}
+
+/** Validates a raw JSON call body against the owner's `ROBOTS_BYPASS_HOSTS` policy. */
+export function validateCallRobotsPolicy(
+  rawBody: string,
+  bypassAllowlist: string[],
+): { ok: true; bypassedHosts: string[] } | { ok: false; error: string; message: string } {
+  if (!rawBody.includes('false')) {
+    return { ok: true, bypassedHosts: [] };
+  }
+  const decision = callCoreWasm<{
+    ok: boolean;
+    error?: string;
+    message?: string;
+    bypassedHosts?: string[];
+  }>('robots_bypass_check_call', {
+    rawBody,
+    allowlist: bypassAllowlist,
+  });
+  if (!decision.ok) {
+    return {
+      ok: false,
+      error: decision.error ?? 'robots_required',
+      message: decision.message ?? 'disabling robots.txt is not permitted',
+    };
+  }
+  return {
+    ok: true,
+    bypassedHosts: Array.isArray(decision.bypassedHosts) ? decision.bypassedHosts : [],
+  };
+}

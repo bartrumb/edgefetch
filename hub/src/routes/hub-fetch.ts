@@ -15,7 +15,7 @@ import { MAX_ARTIFACT_SET_BYTES } from '../artifact-set';
 import type { Env } from '../env';
 import { getActiveCallerAuthContext } from '../oauth';
 import { type ActiveSpanHandle, getActiveRequestTracer, RequestTracer } from '../otel';
-import { validateCallRobotsPolicy } from '../overflow';
+import { validateCallRobotsPolicy } from '../robots-bypass';
 import { resolveUserCollectionId } from '../search-index';
 import { type ArtifactRetention, MAX_ARTIFACT_CONTENT_BYTES, sanitizeStorageUserId } from '../storage';
 import {

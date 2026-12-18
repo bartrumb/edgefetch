@@ -6,7 +6,7 @@ import { isGitHubAuthConfigured } from '../github-auth';
 import type { HubSecretsStore } from '../hub-secrets';
 import type { NodeTokenStore } from '../node-tokens';
 import { handleOAuthRoute } from '../oauth';
-import { parseHostAllowlist } from '../overflow';
+import { parseHostAllowlist } from '../robots-bypass';
 import {
   buildTrackerListWsFrames,
   getTrackerListAdminStatus,

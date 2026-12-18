@@ -20,9 +20,9 @@ import {
   type ArtifactSetPartKind,
   type ArtifactSetSummary,
 } from './artifact-set';
+import { encodeBodyForWire } from './bytes';
 import type { LlmEnvBindings } from './llm';
 import { getActiveCallerAuthContext } from './oauth';
-import { encodeBodyForWire } from './overflow';
 import {
   computeMarkdownSliceCheckpoints,
   sanitizeFullMarkdownDocumentForArtifact,
@@ -80,11 +80,6 @@ export function bytesToHex(buf: ArrayBuffer | Uint8Array): string {
 
 export async function sha256HexString(input: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return bytesToHex(digest);
-}
-
-export async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as unknown as BufferSource);
   return bytesToHex(digest);
 }
 

@@ -54,7 +54,7 @@ import {
   type ResolvedLlmConfig,
 } from './llm';
 import type { AskNode } from './node-processing';
-import { validatePublicHttpsTargetUrl } from './overflow';
+import { validatePublicHttpsTargetUrl } from './public-url';
 import {
   getActiveRequestTracer,
   sanitizeErrorMessageForSpan,

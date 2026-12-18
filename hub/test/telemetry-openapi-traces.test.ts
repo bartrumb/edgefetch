@@ -883,6 +883,11 @@ test('a robots.txt redirect to a dead host blocks the external renderer, and Go 
   assert.equal(crawl4AiCalled, 0, 'External SPA fallback must NEVER be called when /robots.txt redirects to NXDOMAIN!');
 });
 
+test('robots.txt checks refuse the fetch when the engine cannot answer', () => {
+  const tooLargeForOneCall = Array.from({ length: 5 }, (_, i) => ({ pattern: `/${i}${'a'.repeat(1 << 20)}`, allow: true }));
+  assert.equal(isRobotsAllowed({ unreachable: false, crawlDelayMs: 0, rules: tooLargeForOneCall }, '/'), false);
+});
+
 // ── Real Mutation-Verified OpenAPI 3.1.0 Contract Validator ──────────────────────────────────────────────────────────
 
 interface ExtractedSourceRoute {

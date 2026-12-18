@@ -7,6 +7,7 @@
  *  - Every D1 write uses unique constraints (`ON CONFLICT DO UPDATE`) so Workflow retries and duplicate runs are 100% idempotent.
  *  - `fetches` never stores URL query strings or bodies (linking to `pages.id`).
  */
+import { sha256HexBytes } from './bytes';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NOT_A_PAGE } from './node-page';
@@ -19,7 +20,6 @@ import {
   r2ArtifactKey,
   r2ManifestKey,
   bytesToHex,
-  sha256HexBytes,
   sha256HexString,
   type ArtifactRetention,
   type IngestWorkflowParams,

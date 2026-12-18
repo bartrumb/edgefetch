@@ -14,6 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
@@ -826,6 +827,17 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"init":    memStatsSnapshot(&initMemStats),
 			"current": memStatsSnapshot(&cur),
 		}, nil
+
+	case "path_patterns":
+		var p struct {
+			Patterns any    `json:"patterns"`
+			Field    string `json:"field"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		patterns, msg, ok := pathpattern.Validate(p.Patterns, p.Field)
+		return map[string]any{"ok": ok, "patterns": patterns, "message": msg}, nil
 
 	case "wiki_parse_url":
 		var p struct {

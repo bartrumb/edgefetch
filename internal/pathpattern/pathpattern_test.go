@@ -1,0 +1,51 @@
+package pathpattern
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestValidate(t *testing.T) {
+	for _, tc := range []struct {
+		raw  any
+		msg  string
+		want []string
+	}{
+		{nil, "", []string{}},
+		{[]any{"/docs", " ^/blog/.*$ ", "(?i)/API/"}, "", []string{"/docs", "^/blog/.*$", "(?i)/API/"}},
+		{"/docs", "includePaths must be an array of pattern strings", nil},
+		{[]any{"/ok", 3}, "includePaths[1] must be a non-empty pattern string up to 160 characters", nil},
+		{[]any{"  "}, "includePaths[0] must be a non-empty pattern string up to 160 characters", nil},
+		{[]any{"/" + strings.Repeat("a", 160)}, "includePaths[0] must be a non-empty pattern string up to 160 characters", nil},
+		{[]any{"(unclosed"}, "includePaths[0] is an invalid or unsafe regular expression: (unclosed", nil},
+		{[]any{`(a)\1`}, `includePaths[0] is an invalid or unsafe regular expression: (a)\1`, nil},
+		{[]any{"/x(?=y)"}, "includePaths[0] is an invalid or unsafe regular expression: /x(?=y)", nil},
+		{[]any{"((a{100}){100}){100}"}, "includePaths[0] is an invalid or unsafe regular expression: ((a{100}){100}){100}", nil},
+	} {
+		got, msg, ok := Validate(tc.raw, "includePaths")
+		if msg != tc.msg || ok != (tc.msg == "") || (ok && !reflect.DeepEqual(got, tc.want)) {
+			t.Errorf("validate(%v) = %q, %q, %v", tc.raw, got, msg, ok)
+		}
+	}
+	tooMany := make([]any, 21)
+	for i := range tooMany {
+		tooMany[i] = "/a"
+	}
+	if _, msg, ok := Validate(tooMany, "excludePaths"); ok || msg != "excludePaths exceeds maximum of 20 patterns" {
+		t.Fatalf("21 patterns: %q %v", msg, ok)
+	}
+}
+
+// Patterns that would take exponential time in a backtracking engine are fine here.
+func TestHostilePatternsMatchInLinearTime(t *testing.T) {
+	set := Compile([]string{"(a+)+$", "(a|aa)+$", "a*(b)?aa*(b)?aa*$", "^(([a-z])+.)+[A-Z]([a-z])+$"})
+	started := time.Now()
+	if set.Match("/" + strings.Repeat("a", 5000) + "!") {
+		t.Error("matched")
+	}
+	if took := time.Since(started); took > time.Second {
+		t.Errorf("took %v", took)
+	}
+}

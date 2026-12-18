@@ -8,7 +8,7 @@
  */
 import hubPkg from '../package.json';
 import { isDoNotTrackEnabled } from './dev-telemetry';
-import { validatePublicHttpsTargetUrl } from './overflow';
+import { validatePublicHttpsTargetUrl } from './public-url';
 
 async function readResponseTextCapped(res: Response, maxBytes: number): Promise<string> {
   const cl = res.headers.get('content-length');

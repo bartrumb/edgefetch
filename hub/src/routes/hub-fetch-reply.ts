@@ -3,8 +3,7 @@ import { buildCrawlActivityEvents } from '../activity-log';
 import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
 import { buildCrawlChildSpans } from '../otel';
-import { isHostInAllowlist } from '../overflow';
-import { extractRobotsBypassHostsFromTrace } from '../robots-bypass';
+import { extractRobotsBypassHostsFromTrace, isHostInAllowlist } from '../robots-bypass';
 import {
   type ArtifactRetention,
   hydrateReplyBodiesFromR2,

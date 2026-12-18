@@ -10,7 +10,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   about server security. When a site refuses a page, the message now says why and what to try.
   Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
 
+### Added
+- **`company` and `salaries` on the self-hosted hub and in `edgefetch serve`.** They were only on the Cloudflare hub.
+  Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
+
 ### Fixed
+- **`jobs` on the self-hosted hub reads large job boards.** Boards over 8 MiB, which many well-known employers have, were
+  reported as unreadable. `domains` now also looks at a company's careers pages instead of only its homepage.
 - **PDFs are readable without poppler.** A built-in reader now decodes the fonts, character maps and glyph positions of a
   PDF. Before, most papers came back as a few words run together or as an error. `pdftotext` is still used where it is
   installed.

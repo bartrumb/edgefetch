@@ -172,18 +172,6 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"matched": agentloop.DoesMCPServerSelectorMatchRow(p.Selector, p.RowID, p.RowSlug),
 		}, true, nil
 
-	case "agent_sanitize_tool_schema":
-		var p struct {
-			Node  json.RawMessage `json:"node"`
-			Depth int             `json:"depth"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{
-			"schema": agentloop.SanitizeRemoteToolSchemaJSON(p.Node, p.Depth),
-		}, true, nil
-
 	case "agent_check_url_constraint":
 		var p struct {
 			CandidateURL    string   `json:"candidateUrl"`

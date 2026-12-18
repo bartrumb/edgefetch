@@ -16,7 +16,6 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
@@ -485,16 +484,6 @@ func dispatchWasmRawStrRPC(metaBytes []byte, rawStr string) (string, bool, error
 			return "", false, err
 		}
 		return "J\x00" + string(jb), false, nil
-	case "escape_task_checkboxes":
-		return extract.EscapeGfmTaskListCheckboxes(rawStr), true, nil
-	case "escape_residual_lt":
-		var p struct {
-			AllowPdfPageMarkers bool `json:"allowPdfPageMarkers"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &p)
-		}
-		return extract.EscapeAllResidualLtInProse(rawStr, p.AllowPdfPageMarkers), true, nil
 	case "strip_invisible":
 		return extract.StripInvisibleSmugglingChars(rawStr), true, nil
 	case "strip_table_dividers":
@@ -1068,18 +1057,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"out": extract.SanitizeMarkdownWithOptions(p.MD, p.BaseURL, p.AllowPdfPageMarkers),
 		}, nil
 
-	case "sanitize_meta":
-		var p struct {
-			Text   string `json:"text"`
-			MaxLen int    `json:"maxLen"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"out": extract.SanitizePlainMetadataText(p.Text, p.MaxLen),
-		}, nil
-
 	case "recognize_fences":
 		var p struct {
 			MD                            string                                `json:"md"`
@@ -1157,25 +1134,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"disallowed": extract.IsDisallowedMarkdownLinkDestination(p.Href)}, nil
 
-	case "escape_task_checkboxes":
-		var p struct {
-			Prose string `json:"prose"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.EscapeGfmTaskListCheckboxes(p.Prose)}, nil
-
-	case "escape_residual_lt":
-		var p struct {
-			Prose               string `json:"prose"`
-			AllowPdfPageMarkers bool   `json:"allowPdfPageMarkers"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.EscapeAllResidualLtInProse(p.Prose, p.AllowPdfPageMarkers)}, nil
-
 	case "strip_invisible":
 		var p struct {
 			Text string `json:"text"`
@@ -1193,15 +1151,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"out": extract.StripMarkdownTableDividerLinesLinear(p.Text)}, nil
-
-	case "clean_fence_info":
-		var p struct {
-			Info string `json:"info"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.CleanFenceInfoString(p.Info)}, nil
 
 	case "detect_prompt_injection":
 		var p struct {
@@ -1236,45 +1185,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		return map[string]any{
 			"product": extract.ExtractStructuredProduct(p.RawBody, p.FinalURL, p.FallbackTitle, p.FallbackDescription),
 		}, nil
-
-	case "split_pdf_pages":
-		var p struct {
-			RawText  string `json:"rawText"`
-			MaxPages int    `json:"maxPages"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		pages, marked := extract.SplitPDFPagesAndMarkers(p.RawText, p.MaxPages)
-		return map[string]any{"pages": pages, "markedMarkdown": marked}, nil
-
-	case "list_adapters":
-		var p struct {
-			Category string `json:"category"`
-		}
-		_ = json.Unmarshal(env.Payload, &p)
-		all := extract.ListDeclarativeAdapters()
-		if cat := strings.ToLower(strings.TrimSpace(p.Category)); cat != "" {
-			filtered := make([]extract.DeclarativeAdapterSummary, 0, len(all))
-			for _, a := range all {
-				if a.Category == cat {
-					filtered = append(filtered, a)
-				}
-			}
-			all = filtered
-		}
-		return map[string]any{"adapters": all}, nil
-
-	case "find_adapters":
-		var p struct {
-			Query    string `json:"query"`
-			Category string `json:"category"`
-			Limit    int    `json:"limit"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"adapters": extract.FindDeclarativeAdapters(p.Query, p.Category, p.Limit)}, nil
 
 	case "resolve_twin":
 		var p struct {
@@ -1601,24 +1511,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"valid": m.ValidateRedirectTarget(p.FinalURL)}, nil
 
-	case "format_twin":
-		var p struct {
-			URL               string `json:"url"`
-			RawBody           string `json:"rawBody"`
-			OrigURL           string `json:"origUrl"`
-			AllowPageKeyTwins *bool  `json:"allowPageKeyTwins"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		doc, ok := extract.FormatDeclarativeTwinByURLWithOptions(p.URL, p.RawBody, p.OrigURL, extract.DeclarativeResolveOptions{
-			AllowPageKeyTwins: p.AllowPageKeyTwins,
-		})
-		if !ok || doc == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "doc": doc}, nil
-
 	case "post_extract_html":
 		var p struct {
 			RawHTML   string `json:"rawHtml"`
@@ -1841,17 +1733,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return evalAdapterFixture(p, defaultHTMLToMD), nil
 
-	case "match_declarative_route":
-		var p struct {
-			Match extract.DeclarativeMatchSpec `json:"match"`
-			URL   string                       `json:"url"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		params, ok := extract.MatchDeclarativeRouteURL(p.Match, p.URL)
-		return map[string]any{"ok": ok, "params": params}, nil
-
 	case "is_safe_twin_url":
 		var p struct {
 			URL string `json:"url"`
@@ -1999,81 +1880,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, fmt.Errorf("unknown dom_node_op %q", p.Op)
 		}
 
-	case "html_dom_query":
-		var p struct {
-			RawHTML     string `json:"rawHtml"`
-			MaxChars    int    `json:"maxChars"`
-			Selector    string `json:"selector"`
-			SubSelector string `json:"subSelector"`
-			AttrName    string `json:"attrName"`
-			Limit       int    `json:"limit"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		doc := extract.ParseHTMLDoc(p.RawHTML, p.MaxChars)
-		if p.Selector == "" {
-			var txt, inner string
-			if p.SubSelector != "" {
-				txt = doc.Text(p.SubSelector)
-				inner = doc.HTML(p.SubSelector)
-			} else {
-				txt = doc.Text()
-				inner = doc.HTML()
-			}
-			var dl map[string]string
-			var rows [][]string
-			if p.SubSelector != "" {
-				dl = doc.DLMap(p.SubSelector)
-				rows = doc.TableRows(p.SubSelector)
-			} else {
-				dl = doc.DLMap()
-				rows = doc.TableRows()
-			}
-			attrVal := ""
-			if p.SubSelector != "" && p.AttrName != "" {
-				attrVal = doc.AttrOf(p.SubSelector, p.AttrName)
-			}
-			return map[string]any{
-				"text":      txt,
-				"html":      inner,
-				"outerHtml": doc.OuterHTML(),
-				"attr":      attrVal,
-				"dlMap":     dl,
-				"tableRows": rows,
-			}, nil
-		}
-		lim := p.Limit
-		if lim <= 0 {
-			lim = 500
-		}
-		nodes := doc.Select(p.Selector, lim)
-		type domItem struct {
-			Tag       string            `json:"tag"`
-			Text      string            `json:"text"`
-			HTML      string            `json:"html"`
-			OuterHTML string            `json:"outerHtml"`
-			Attr      *string           `json:"attr,omitempty"`
-			DLMap     map[string]string `json:"dlMap,omitempty"`
-			TableRows [][]string        `json:"tableRows,omitempty"`
-		}
-		items := make([]domItem, len(nodes))
-		for i, n := range nodes {
-			it := domItem{
-				Tag:       n.Tag(),
-				Text:      n.Text(),
-				HTML:      n.HTML(),
-				OuterHTML: n.OuterHTML(),
-			}
-			if p.AttrName != "" {
-				if v, ok := n.Attr(p.AttrName); ok {
-					it.Attr = &v
-				}
-			}
-			items[i] = it
-		}
-		return map[string]any{"count": len(items), "items": items}, nil
-
 	case "extract_schema_org":
 		var p struct {
 			RawHTML string `json:"rawHtml"`
@@ -2113,27 +1919,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"out": extract.SanitizeSchemaHTTPSURL(p.Raw, p.BaseURL)}, nil
 
-	case "sanitize_schema_plain":
-		var p struct {
-			Raw    any `json:"raw"`
-			MaxLen int `json:"maxLen"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.SanitizeSchemaPlainField(p.Raw, p.MaxLen)}, nil
-
-	case "sanitize_schema_rich_md":
-		var p struct {
-			Raw      any    `json:"raw"`
-			BaseURL  string `json:"baseUrl"`
-			MaxChars int    `json:"maxChars"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.SanitizeSchemaRichMarkdown(p.Raw, p.BaseURL, defaultHTMLToMD, p.MaxChars)}, nil
-
 	case "extract_jsonld_objects":
 		var p struct {
 			RawHTML     string `json:"rawHtml"`
@@ -2161,15 +1946,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"out": extract.DecodeBasicEntities(p.Input)}, nil
-
-	case "is_jsonld_script_attr":
-		var p struct {
-			AttrStr string `json:"attrStr"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"ok": extract.IsJSONLDScriptAttr(p.AttrStr)}, nil
 
 	case "recover_ssr_hydration":
 		var p struct {
@@ -2200,21 +1976,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"result": extract.ExtractNextRSCFlight(p.RawHTML, p.BaseURL, defaultHTMLToMD)}, nil
-
-	case "extract_state_tree":
-		var p struct {
-			Root          any    `json:"root"`
-			Framework     string `json:"framework"`
-			BaseURL       string `json:"baseUrl"`
-			RawSourceHint string `json:"rawSourceHint"`
-			HasUnicodeTag bool   `json:"hasUnicodeTag"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"result": extract.ExtractFromParsedStateTree(p.Root, p.Framework, p.BaseURL, defaultHTMLToMD, p.RawSourceHint, p.HasUnicodeTag),
-		}, nil
 
 	case "deref_nuxt_devalue":
 		var p struct {
@@ -2330,15 +2091,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"url": extract.BuildWikipediaDirectTitleGuessURL(p.Query, p.Lang)}, nil
-
-	case "wiki_robots_suggestion":
-		var p struct {
-			Host string `json:"host"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"suggestion": extract.BuildWikimediaRobotsSuggestion(p.Host)}, nil
 
 	case "wiki_clean_markdown":
 		var p struct {
@@ -2549,45 +2301,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"result": classify.RefineBlockedInfoMap(p)}, nil
-
-	case "refine_blocked":
-		var p struct {
-			URL                string             `json:"url"`
-			Status             int                `json:"status"`
-			Outcome            string             `json:"outcome"`
-			WAF                *classify.WAFMatch `json:"waf"`
-			ExistingSuggestion string             `json:"existingSuggestion"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"result": classify.RefineBlockedInfo(p.URL, p.Status, p.Outcome, p.WAF, p.ExistingSuggestion),
-		}, nil
-
-	case "parse_robots":
-		var p struct {
-			Body      string   `json:"body"`
-			UserAgent string   `json:"userAgent"`
-			Paths     []string `json:"paths"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		ua := p.UserAgent
-		if ua == "" {
-			ua = "EdgeFetch"
-		}
-		entry := politeness.ParseRobotsTxt(p.Body, ua, time.Now().Add(time.Hour))
-		allowed := make([]bool, len(p.Paths))
-		for i, path := range p.Paths {
-			allowed[i] = entry.Allowed(path)
-		}
-		return map[string]any{
-			"allowed":         allowed,
-			"crawlDelayMs":    entry.CrawlDelay.Milliseconds(),
-			"disallowAiInput": entry.DisallowAIInput,
-		}, nil
 
 	case "extract_html_full":
 		var p struct {
@@ -2852,15 +2565,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"out": extract.MakeSafeCodeFence(p.Code, p.Lang, p.PreferTilde)}, nil
-
-	case "split_fences":
-		var p struct {
-			MD string `json:"md"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"segments": extract.SplitMarkdownByCodeFences(p.MD)}, nil
 
 	case "adapter_where":
 		var p struct {

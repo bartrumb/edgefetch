@@ -430,21 +430,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"out": mcpfed.FormatFenceSafeUntrustedMCPEnvelope(p.Tag, p.Attributes, p.Content, p.MaxChars),
 		}, true, nil
 
-	case "mcp_fed_rebuild_schema":
-		var p struct {
-			RawNode json.RawMessage `json:"rawNode"`
-			Depth   int             `json:"depth"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		var nodeAny any
-		if len(strings.TrimSpace(string(p.RawNode))) > 0 {
-			nodeAny, _ = mcpfed.ParseOrderedJSON(p.RawNode, 16)
-		}
-		schema, scrubbed := mcpfed.RebuildSafeMCPInputSchema(nodeAny, p.Depth)
-		return map[string]any{"schema": schema, "scrubbed": scrubbed}, true, nil
-
 	case "mcp_fed_extract_markdown":
 		var p struct {
 			Body json.RawMessage `json:"body"`
@@ -509,16 +494,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"ok": true, "headers": hdrs}, true, nil
 
-	case "mcp_fed_redact_secrets":
-		var p struct {
-			Raw    string          `json:"raw"`
-			Secret json.RawMessage `json:"secret"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"out": mcpfed.RedactVaultSecretsFromText(p.Raw, decodeOptionalVaultSecret(p.Secret))}, true, nil
-
 	case "mcp_fed_redact_secrets_extra":
 		var p struct {
 			Raw          string          `json:"raw"`
@@ -546,23 +521,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"ok": true, "key": key}, true, nil
 
-	case "mcp_catalog_list":
-		cat := mcpfed.OfficialVendorMCPCatalog()
-		return map[string]any{"count": len(cat), "catalog": cat}, true, nil
-
-	case "mcp_catalog_lookup":
-		var p struct {
-			Query string `json:"query"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		entry, found := mcpfed.LookupOfficialVendorMCP(p.Query)
-		if !found {
-			return map[string]any{"found": false}, true, nil
-		}
-		return map[string]any{"found": true, "entry": entry}, true, nil
-
 	case "mcp_catalog_eval_tool_policy":
 		var p struct {
 			Slug         string                     `json:"slug"`
@@ -584,42 +542,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		res := mcpfed.EvaluateMCPToolPermission(p.Slug, p.RemoteOrigin, p.Tool, allowedSet, wc, false)
 		return map[string]any{"result": res}, true, nil
-
-	case "mcp_virtual_list":
-		return map[string]any{"facades": mcpfed.ListVirtualMCPFacades(false)}, true, nil
-
-	case "mcp_virtual_lookup":
-		var p struct {
-			Query string `json:"query"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		facade, found := mcpfed.LookupVirtualMCPFacade(p.Query, false)
-		if !found {
-			return map[string]any{"found": false}, true, nil
-		}
-		return map[string]any{"found": true, "facade": facade}, true, nil
-
-	case "mcp_virtual_check_refusal":
-		var p struct {
-			Slug      string `json:"slug"`
-			Name      string `json:"name"`
-			RemoteURL string `json:"remoteUrl"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.CheckClosedAPIMCPTarget(p.Slug, p.Name, p.RemoteURL), true, nil
-
-	case "mcp_virtual_is_internal_dealer":
-		var p struct {
-			Target string `json:"target"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"internal": mcpfed.IsInternalOnlyDealerPortalTarget(p.Target)}, true, nil
 
 	case "mcp_reg_strip_smuggling":
 		var p struct {
@@ -649,15 +571,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return map[string]any{"out": mcpfed.SanitizeManifestString(p.Raw, p.MaxLen)}, true, nil
-
-	case "mcp_reg_slugify":
-		var p struct {
-			RawName string `json:"rawName"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"slug": mcpfed.SlugifyMCPServerName(p.RawName)}, true, nil
 
 	case "mcp_reg_is_shared_hosting":
 		var p struct {

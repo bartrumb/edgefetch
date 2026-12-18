@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -263,9 +264,12 @@ type mapTestSite map[string]crawl.Result
 
 func (s mapTestSite) handler(t *testing.T, calls *[][]crawl.Request) *RouteHandler {
 	t.Helper()
+	var mu sync.Mutex
 	return NewRouteHandler(RouteDeps{
 		AllowURL: crawl.PublicHTTPS,
 		DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			mu.Lock()
+			defer mu.Unlock()
 			*calls = append(*calls, call.Requests)
 			var rep crawl.FetchReply
 			for _, rq := range call.Requests {

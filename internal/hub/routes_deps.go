@@ -207,7 +207,9 @@ type RouteDeps struct {
 	SearchCollection     func(ctx context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error)
 	ExecuteWebSearch     func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error)
 	CatalogStore         *catalog.CatalogStore
-	ListConnectedMcp     func(ctx context.Context, ownerID string) ([]ConnectedMcpConfig, error)
+	// Salaries keeps the pay ranges that jobs searches return. Nil keeps them in memory.
+	Salaries         *hubstore.SalaryLog
+	ListConnectedMcp func(ctx context.Context, ownerID string) ([]ConnectedMcpConfig, error)
 	// SaveConnectedMcpTools stores the sanitised tool list of a connector, which call_tool is later checked against.
 	SaveConnectedMcpTools func(ownerID, serverID, remoteURL string, tools []mcpfed.CachedMCPToolSchema)
 }
@@ -252,6 +254,8 @@ type RouteHandler struct {
 	catSt  *catalog.CatalogStore
 	opCli  *http.Client
 	pubCli *http.Client
+
+	salaries *hubstore.SalaryLog
 }
 
 func newPublicEgressClient() *http.Client {
@@ -284,7 +288,11 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	if opCli == nil {
 		opCli = pubCli
 	}
-	return &RouteHandler{deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli}
+	salaries := deps.Salaries
+	if salaries == nil {
+		salaries = hubstore.NewSalaryLog("")
+	}
+	return &RouteHandler{deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries}
 }
 
 func (h *RouteHandler) safeOutboundClientFor(u *url.URL) *http.Client {
@@ -708,6 +716,10 @@ func (h *RouteHandler) TryServeRoute(w http.ResponseWriter, r *http.Request) boo
 		h.HandleHosts(w, r, true)
 	case p == "/v1/jobs" && r.Method == http.MethodPost:
 		h.HandleJobs(w, r)
+	case p == "/v1/company" && r.Method == http.MethodPost:
+		h.HandleCompany(w, r)
+	case p == "/v1/salaries" && r.Method == http.MethodPost:
+		h.HandleSalaries(w, r)
 	case p == "/v1/catalog" && r.Method == http.MethodPost:
 		h.HandleCatalog(w, r)
 	case strings.HasPrefix(p, "/v1/catalog/") && strings.HasSuffix(p, "/records") && r.Method == http.MethodGet:

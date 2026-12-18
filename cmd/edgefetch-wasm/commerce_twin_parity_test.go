@@ -296,7 +296,7 @@ func fieldOf(t *testing.T, doc *extract.DeclarativeFormattedDoc, field string) a
 }
 
 // legacyWorkerCommerceTwin replays the TypeScript composition that the Worker used before (formatCommerceTwinDoc): the
-// per-mode commerce_* op, then sanitize_meta caps and the is_safe_twin_url link filter.
+// per-mode commerce_* op, then the text length caps and the is_safe_twin_url link filter.
 func legacyWorkerCommerceTwin(t *testing.T, c commerceTwinParityCase, fetchURL string) (map[string]any, bool) {
 	t.Helper()
 	var op string
@@ -319,8 +319,6 @@ func legacyWorkerCommerceTwin(t *testing.T, c commerceTwinParityCase, fetchURL s
 		op = "commerce_format_wc_product"
 	case "squarespace_json":
 		op = "commerce_format_squarespace_json"
-	case "bigcommerce_sitemap":
-		op = "commerce_format_bigcommerce_sitemap"
 	case "sfcc_variation":
 		op = "commerce_format_sfcc_variation"
 	case "magento2_render_info":

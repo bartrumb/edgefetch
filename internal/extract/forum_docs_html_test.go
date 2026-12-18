@@ -699,8 +699,8 @@ func TestMetaCommentSkipping(t *testing.T) {
 func TestBoundedRawElementFallback(t *testing.T) {
 	// 1. Unbalanced inner <div> inside <main> slices up to </main> without dropping inner <section>/<blockquote><footer>.
 	unbalMain := `<main class="sw-product-detail"><div class="product-detail-description-text"><p>Safe &#91;xss&#93;&#40;https://evil.com&#41;</p><section><p>InnerSec</p></section><blockquote><footer>QuoteFooter</footer></blockquote><div><span>Unclosed<a href="https://videos.example/watch?v=1&currentTime=45&section=2&region=us">Watch</a></div></main><footer>PageFooter</footer>`
-	if _, ok := ExtractFirstRawElementHTML(unbalMain, RawElementSelector{Class: "product-detail-description-text"}); ok {
-		t.Fatal("expected strict ExtractFirstRawElementHTML to return false on unbalanced container")
+	if _, ok := extractFirstRawElementHTMLInternal(unbalMain, false, RawElementSelector{Class: "product-detail-description-text"}); ok {
+		t.Fatal("expected the strict search to return false on unbalanced container")
 	}
 	gotMain, ok := ExtractFirstRawElementOrBoundedHTML(unbalMain, RawElementSelector{Class: "product-detail-description-text"})
 	if !ok {

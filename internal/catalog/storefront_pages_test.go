@@ -162,11 +162,11 @@ func TestBigCommerceHTMLAndSitemap(t *testing.T) {
 		<url><loc>https://demo.mybigcommerce.com/gravel-frameset/</loc><lastmod>2026-04-01</lastmod><image:image><image:loc>https://cdn11.bigcommerce.com/s-demo123/frame.jpg</image:loc></image:image></url>
 		<url><loc>http://127.0.0.1/ssrf</loc><lastmod>2026-04-01</lastmod></url>
 	</urlset>`
-	smDoc := FormatBigCommerceXMLSitemap(sitemapXML, "https://demo.mybigcommerce.com/xmlsitemap.php")
+	smDoc := formatCommerceViaAdapterDSLV2("bigcommerce-store", sitemapXML, "https://demo.mybigcommerce.com/xmlsitemap.php")
 	if smDoc == nil || len(smDoc.Records) != 1 || strings.Contains(smDoc.Markdown, "127.0.0.1") {
 		t.Fatalf("unexpected BigCommerce sitemap result: %+v", smDoc)
 	}
-	if FormatBigCommerceXMLSitemap("<html><body>Not XML</body></html>", "https://example.com/xmlsitemap.php") != nil {
+	if formatCommerceViaAdapterDSLV2("bigcommerce-store", "<html><body>Not XML</body></html>", "https://example.com/xmlsitemap.php") != nil {
 		t.Fatal("expected non-XML to fail open (nil)")
 	}
 
@@ -421,7 +421,7 @@ func TestMarkdownLinkInjectionPrevention(t *testing.T) {
 			<image:image><image:loc>https://cdn.example.com/a[imgxss](https://evil.com)</image:loc></image:image>
 		</url>
 	</urlset>`
-	bcSM := FormatBigCommerceXMLSitemap(bcURLSet, "https://bc.example/xmlsitemap.php")
+	bcSM := formatCommerceViaAdapterDSLV2("bigcommerce-store", bcURLSet, "https://bc.example/xmlsitemap.php")
 	if bcSM == nil {
 		t.Fatal("expected BigCommerce urlset doc")
 	}
@@ -436,7 +436,7 @@ func TestMarkdownLinkInjectionPrevention(t *testing.T) {
 	<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 		<sitemap><loc>https://bc.example/sub)[xss](https://evil.com)</loc><lastmod>2026-04-01</lastmod></sitemap>
 	</sitemapindex>`
-	bcIdxDoc := FormatBigCommerceXMLSitemap(bcIndex, "https://bc.example/xmlsitemap.php")
+	bcIdxDoc := formatCommerceViaAdapterDSLV2("bigcommerce-store", bcIndex, "https://bc.example/xmlsitemap.php")
 	if bcIdxDoc == nil || strings.Contains(bcIdxDoc.Markdown, "](https://evil.com)") || !strings.Contains(bcIdxDoc.Markdown, "%29%5Bxss%5D%28") {
 		t.Fatalf("BigCommerce sitemapindex link injection not neutralized: %+v", bcIdxDoc)
 	}

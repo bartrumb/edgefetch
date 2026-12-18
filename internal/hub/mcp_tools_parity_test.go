@@ -81,19 +81,7 @@ func TestMCPToolSchemaParity(t *testing.T) {
 		goNames = append(goNames, name)
 	}
 
-	for name, reason := range goHubOmittedMCPTools {
-		if _, ok := contract.Tools[name]; !ok {
-			t.Errorf("goHubOmittedMCPTools lists %q (%s), but MCP_TOOL_SCHEMAS no longer has it; drop the entry", name, reason)
-		}
-		if _, ok := goTools[name]; ok {
-			t.Errorf("Go Hub advertises %q but goHubOmittedMCPTools says it is not implemented (%s); drop the entry", name, reason)
-		}
-	}
-
 	for name, want := range contract.Tools {
-		if _, omitted := goHubOmittedMCPTools[name]; omitted {
-			continue
-		}
 		got, ok := goTools[name]
 		if !ok {
 			t.Errorf("tool %q is in MCP_TOOL_SCHEMAS but missing from buildMCPCanonicalToolDefinitions()", name)

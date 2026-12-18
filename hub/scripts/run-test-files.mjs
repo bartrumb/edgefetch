@@ -1,4 +1,4 @@
-// Runs node:test files one `node --test` process per file, at most `concurrency` at a time, with a hard per-file
+// Runs node:test files one process per file, at most `concurrency` at a time, with a hard per-file
 // wall-clock limit. `node --test --test-timeout` cannot catch a file whose event loop is blocked (an execFileSync/
 // spawnSync on a Go or workerd child that never returns) or that hangs before registering a test, and a single
 // `node --test a b c ...` run gives no per-file timing. Twice a CI hub job ran ~45 min until GitHub lost the runner,
@@ -132,7 +132,9 @@ export async function runTestFiles({ label, files, concurrency, env, fileTimeout
       const name = basename(file);
       const start = Date.now();
       const chunks = [];
-      const child = spawn(process.execPath, ['--test', '--test-force-exit', '--test-reporter=spec', file], {
+      // Without `--test`: that mode starts a second process and, with --test-force-exit on Node 22, drops the results
+      // still in the pipe between the two, so a file could report 354 of its 400 tests and pass.
+      const child = spawn(process.execPath, ['--test-force-exit', '--test-reporter=spec', file], {
         env,
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: !isWin,

@@ -207,6 +207,7 @@ func (s *Server) initSubsystems() {
 	deps.CatalogStore = catalog.NewCatalogStore()
 
 	if s.store != nil {
+		deps.Salaries = hubstore.NewSalaryLog(s.store.DataDir())
 		deps.LookupScrapeCache = func(_ context.Context, rawURL, ownerID string, maxAgeMs int64, ifNoneMatch string) (ScrapeCacheLookup, error) {
 			key := ownerID + "|" + rawURL
 			payload, etag, notMod, hit := s.store.GetScrapeCache(key, maxAgeMs, ifNoneMatch)

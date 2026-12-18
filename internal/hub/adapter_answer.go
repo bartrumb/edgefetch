@@ -36,6 +36,9 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	fetch := func(fctx context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
 		if c, _ := relayCallerOf(fctx); len(call.Requests) == 1 {
 			if res, ok := c.OfficialAPIs[call.Requests[0].URL]; ok {
+				if res.Status >= http.StatusBadRequest {
+					res.Outcome = classify.OutcomeError // an error reply is never content, whatever that hub says
+				}
 				return crawl.FetchReply{Results: []crawl.Result{res}}, "hub:official-api", nil
 			}
 		}

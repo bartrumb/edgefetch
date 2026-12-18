@@ -37,7 +37,12 @@ func page(contentType, body string) http.HandlerFunc {
 }
 
 // scrapeInternet scrapes with a handler whose node is a real crawler.
-func scrapeInternet(t *testing.T, sites internet, req ScrapeRequest) (map[string]any, int) {
+func scrapeInternet(t *testing.T, sites http.RoundTripper, req ScrapeRequest) (map[string]any, int) {
+	t.Helper()
+	return scrapeInternetAs(t.Context(), t, sites, req)
+}
+
+func scrapeInternetAs(ctx context.Context, t *testing.T, sites http.RoundTripper, req ScrapeRequest) (map[string]any, int) {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	c := crawl.NewCrawler(sites, crawl.PublicHTTPS, crawl.DefaultUserAgent, log)
@@ -47,7 +52,7 @@ func scrapeInternet(t *testing.T, sites internet, req ScrapeRequest) (map[string
 	h := NewRouteHandler(RouteDeps{DispatchFetch: func(ctx context.Context, call crawl.FetchCall, _, _ string, hdr http.Header) (crawl.FetchReply, string, int, error) {
 		return crawl.ExecuteCallWithTrace(ctx, c, call, hdr, log, nil), "agent:n", http.StatusOK, nil
 	}})
-	out, _, status := h.ExecuteScrape(context.Background(), req, http.Header{}, "")
+	out, _, status := h.ExecuteScrape(ctx, req, http.Header{}, "")
 	return out, status
 }
 
@@ -149,5 +154,23 @@ func TestTextKeepsComparisons(t *testing.T) {
 		ScrapeRequest{URL: "https://docs.example.com/a", Formats: []any{"markdown", "text"}})
 	if text := strField(out["text"]); !strings.Contains(text, "5 < 10") || strings.Contains(text, "<img") {
 		t.Errorf("text %q", text)
+	}
+}
+
+// A store prices its product feed for the visitor's market, and names the currency only in a cookie.
+func TestProductFeedIsPricedInTheCurrencyOfTheMarket(t *testing.T) {
+	const feed = `{"product":{"id":9,"title":"Trail Board","handle":"trail-board","vendor":"Peak","product_type":"Boards","variants":[
+		{"id":91,"title":"Default Title","sku":"TB-1","price":"1764.00","compare_at_price":"2047.00","available":true}]}}`
+	asked := ""
+	out, status := scrapeInternet(t, internet{"board.example.com/products/trail-board.json": func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.RawQuery
+		w.Header().Add("Set-Cookie", "cart_currency=CAD; path=/")
+		page("application/json", feed)(w, r)
+	}}, ScrapeRequest{URL: "https://board.example.com/products/trail-board.json?country=ca"})
+	if md := strField(out["markdown"]); status != http.StatusOK || !strings.Contains(md, "CAD 1764.00") || strings.Contains(md, "$1764") {
+		t.Errorf("status %d: %s", status, toJSONText(t, out))
+	}
+	if asked != "country=CA" {
+		t.Errorf("asked for %q", asked)
 	}
 }

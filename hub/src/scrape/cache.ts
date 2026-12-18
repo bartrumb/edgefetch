@@ -3,6 +3,8 @@
 import { discoverPlatformCompanionTwin } from '../extractors/twin-companions';
 import { isContentVerifiedInMetaD1, sha256HexString } from '../ingest';
 import {
+  primeSanitizedMarkdownCache,
+  r2DerivedKey,
   r2PrivateDerivedKey,
   r2PrivateScrapeCacheKey,
   readVerifiedArtifactFromR2,
@@ -10,6 +12,7 @@ import {
   SCRAPE_PIPELINE_VERSION,
   writePrivateArtifactToR2,
 } from '../storage';
+import type { ScrapeRequest } from './request';
 import type { ScrapedImage } from './types';
 
 async function cachedEntryHasPageKeyCompanion(params: {
@@ -650,5 +653,71 @@ export async function touchRevalidatedPage(metaDb: D1Database, url: string, now 
     .prepare('UPDATE pages SET last_fetched_at = ? WHERE url = ?')
     .bind(now, url)
     .run()
+    .catch(() => undefined);
+}
+
+type RevalidationCandidate = NonNullable<Awaited<ReturnType<typeof lookupRevalidationCandidate>>>;
+
+export async function deleteOptionsScrapeCacheIfNoCache(
+  request: ScrapeRequest,
+  opts?: { force?: boolean },
+): Promise<void> {
+  const {
+    baseOptionsCacheEligible,
+    payload,
+    env,
+    isPrivateScrape,
+    userId,
+    normalizedUrl,
+    scrapeOptionsHash,
+    hasCallerHeadersOrCookies,
+    needsLiveHtmlForHashedOptions,
+    hasNonDefaultCacheOptionsWithoutRedact,
+  } = request;
+  if (baseOptionsCacheEligible && payload.ephemeral !== true && (Boolean(payload.noCache) || opts?.force === true) && env.ARTIFACTS) {
+    await deleteOptionsScrapeCache({
+      bucket: env.ARTIFACTS,
+      isPrivate: isPrivateScrape,
+      userId,
+      url: normalizedUrl,
+      optionsHash: scrapeOptionsHash,
+      pipelineVersion: SCRAPE_PIPELINE_VERSION,
+    }).catch(() => undefined);
+    if (isPrivateScrape && !hasCallerHeadersOrCookies && !needsLiveHtmlForHashedOptions && !hasNonDefaultCacheOptionsWithoutRedact) {
+      const urlSha = await sha256HexString(normalizedUrl);
+      await env.ARTIFACTS.delete(r2PrivateScrapeCacheKey(userId, SCRAPE_PIPELINE_VERSION, urlSha)).catch(() => undefined);
+    }
+  }
+}
+
+export async function putDerivedMarkdownForScrape(
+  request: ScrapeRequest,
+  mdSha: string,
+  mdContent: string,
+  ver = SCRAPE_PIPELINE_VERSION,
+): Promise<void> {
+  const { env, payload, userId, isPrivateScrape } = request;
+  if (!env.ARTIFACTS || payload.ephemeral === true) return;
+  await primeSanitizedMarkdownCache(mdSha, mdContent, {
+    userId,
+    privateOnly: isPrivateScrape,
+    pipelineVersion: ver,
+  });
+  const derivedKey = isPrivateScrape
+    ? r2PrivateDerivedKey(userId, ver, 'markdown', mdSha)
+    : r2DerivedKey(ver, 'markdown', mdSha);
+  await env.ARTIFACTS
+    .put(derivedKey, mdContent, {
+      httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
+      customMetadata: {
+        pipelineVersion: String(ver),
+        ...(isPrivateScrape
+          ? {
+              userId: sanitizeStorageUserId(userId),
+              visibility: 'private',
+            }
+          : {}),
+      },
+    })
     .catch(() => undefined);
 }

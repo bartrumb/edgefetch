@@ -7,6 +7,7 @@ import {
   sanitizeMarkdownPageSlice,
   trimTrailingAsciiWhitespaceLinear,
 } from '../scrape-advanced';
+import { chunkMarkdownForSearch, rankChunksInMemory } from '../search-index';
 import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawString, isWasmInputBudgetExceededError } from '../wasm-bridge';
 import { SCRAPE_UTF8_ENCODER } from './text';
 import type { ScrapedImage } from './types';
@@ -272,4 +273,30 @@ export function computeMarkdownBudgetWithRecords<T>(
   }
   const reserveForRecords = Math.min(recordsJsonLen, Math.floor(maxChars * 0.5));
   return Math.max(1, maxChars - reserveForRecords);
+}
+
+type ShapedMarkdown = ReturnType<typeof finalizeScrapedMarkdown>;
+
+/** With a `query`, keeps only the passages that rank for it. */
+export function applyQueryFocus(
+  focusQuery: string,
+  fullMarkdown: string,
+): { markdown: string; chunks: Array<{ ordinal: number; heading: string; text: string; score: number }>; queryFiltered: boolean } {
+  if (!focusQuery || !fullMarkdown.trim()) {
+    return { markdown: fullMarkdown, chunks: [], queryFiltered: false };
+  }
+  const allChunks = chunkMarkdownForSearch(fullMarkdown);
+  const ranked = rankChunksInMemory(allChunks, focusQuery, 5);
+  if (ranked.length === 0) {
+    return { markdown: fullMarkdown, chunks: [], queryFiltered: false };
+  }
+  const focused = [...ranked]
+    .sort((a, b) => a.ordinal - b.ordinal)
+    .map((c) => {
+      const trimmed = c.text.trim();
+      if (!c.heading || /^#{1,6}\s+/.test(trimmed)) return trimmed;
+      return `## ${c.heading}\n${trimmed}`;
+    })
+    .join('\n\n...\n\n');
+  return { markdown: focused, chunks: ranked, queryFiltered: true };
 }

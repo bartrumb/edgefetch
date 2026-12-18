@@ -1,6 +1,10 @@
 /** Shapes shared by the scrape modules. */
 
+import type { ApiKeyVaultStore } from '../api-keys';
 import type { PaginationInfo } from '../extractors/registry';
+import type { McpVaultStore } from '../mcp-vault';
+import type { RequestTracer, TraceContext } from '../otel';
+import type { ArtifactRetention, OptionalStorageBindings } from '../storage';
 
 export interface ScrapedImage {
   url: string;
@@ -110,4 +114,39 @@ export interface ScrapeRequestPayload {
   site?: unknown;
   respectRobots?: unknown;
   robots?: unknown;
+}
+
+/** One reply of a scrape step, as `executeScrapeCall` returns it. */
+export type ScrapeReply = { status: number; body: Record<string, unknown>; via: string; retryAfter?: string };
+
+/** What a step that may end the scrape returns: a finished reply, or the values the next steps need. */
+export type StepOutcome<T> = { reply: ScrapeReply } | (T & { reply?: undefined });
+
+/** The hub dispatcher's answer to one fetch job. */
+type HubFetchReply = { status: number; via: string; bodyText: string; retryAfter?: string };
+
+/** Sends a fetch job to a node. */
+export type ExecuteHubFetch = (
+  target: 'auto' | 'agent',
+  body: string,
+  site?: string,
+  source?: string,
+  artifactRetention?: ArtifactRetention | 'off',
+  hydrateInline?: boolean,
+  collectionId?: string,
+) => Promise<HubFetchReply>;
+
+export interface ScrapeCallParams {
+  payload: ScrapeRequestPayload;
+  env: OptionalStorageBindings;
+  executeHubFetch: ExecuteHubFetch;
+  source?: string;
+  selfHost?: string;
+  userId?: string;
+  now?: number;
+  sleepFn?: (ms: number) => Promise<void>;
+  tracer?: RequestTracer | TraceContext;
+  apiKeyVaultStore?: ApiKeyVaultStore;
+  mcpVaultStore?: McpVaultStore;
+  webSocketFactory?: (wssUrl: string) => WebSocket;
 }

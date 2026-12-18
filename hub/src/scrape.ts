@@ -3,18 +3,15 @@
  * each step lives in `./scrape/`. Everything other modules use from the pipeline is re-exported here.
  */
 
-import { clampMaxAgeMsByPolicy, resolveAdapterPolicyById, resolveAdapterPolicyForUrl } from './adapter-policy';
+import { resolveAdapterPolicyForUrl } from './adapter-policy';
 import {
   buildKeyRequiredResponse,
-  computeCallerApiKeysScopeHash,
-  hasExplicitCallerApiKeys,
   isSameApiEndpointOriginAndPath,
   resolveOfficialApiKey,
-  type ApiKeyVaultStore,
   type ResolveOfficialApiKeyResult,
 } from './api-keys';
 import type { ArtifactSetSummary } from './artifact-set';
-import { buildDetectOnlyErrorResponse, classifyDetectOnly, extractDetectOnlyJsonLdDoc } from './detect-only';
+import { buildDetectOnlyErrorResponse, extractDetectOnlyJsonLdDoc } from './detect-only';
 import { tryFetchCmsAutoTwin, type CmsAutoTwinResult } from './extractors/cms-twins';
 import { distillCapturedJsonResponses, type HydratedFrameworkStateResult } from './extractors/framework-hydration';
 import {
@@ -51,7 +48,6 @@ import {
   type UniversalSchemaOrgResult,
 } from './extractors/schema-org';
 import {
-  checkUnboundedTwinEndpointGuard,
   enrichCpscRecallFromSaferProducts,
   enrichDockerHubTags,
   enrichZendeskArticleAttachments,
@@ -88,14 +84,7 @@ import {
   type LlmEnvBindings,
 } from './llm';
 import { computeMarkdownChanges } from './map-crawl';
-import type { McpVaultStore } from './mcp-vault';
-import {
-  getActiveRequestTracer,
-  sanitizeUrlForSpan,
-  setActiveSpanAttribute,
-  type RequestTracer,
-  type TraceContext,
-} from './otel';
+import { getActiveRequestTracer, sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer } from './otel';
 import {
   decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
@@ -118,37 +107,26 @@ import {
   extractHtmlAttributesBySelectors,
   extractListRecords,
   extractStructuredProduct,
-  normalizeInlineBrowserActions,
-  parsePdfParserOptions,
   sanitizeMarkdownPageSlice,
   splitPdfPagesAndMarkers,
 } from './scrape-advanced';
-import { chunkMarkdownForSearch, D1FtsSearchIndex, rankChunksInMemory, resolveUserCollectionId } from './search-index';
+import { D1FtsSearchIndex, rankChunksInMemory, resolveUserCollectionId } from './search-index';
 import {
   isEligibleForExternalSpaFallback,
-  normalizeSpaFallbackMode,
   robotsFetchViaNode,
   tryExternalSpaFallback,
   type SpaFallbackProvider,
   type SpaFallbackSuccess,
 } from './spa-fallback';
 import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  hasAnyCallerCookies,
-  hasAnyCallerHeader,
   INLINE_HYDRATION_BUDGET_BYTES,
   isPrivateRequestPayload,
   isValidSha256Hex,
   MAX_ARTIFACT_CONTENT_BYTES,
   MAX_ARTIFACT_PAGE_LIMIT,
-  normalizeCallerHeadersRecord,
-  normalizeVisibility,
   primeSanitizedMarkdownCache,
   r2DerivedKey,
   r2PrivateDerivedKey,
-  r2PrivateScrapeCacheKey,
-  resolveAllowPageKeyTwins,
   sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
   writeArtifactToR2,
@@ -191,19 +169,17 @@ import {
 import {
   checkAndRecordWikipediaArticleQuota,
   cleanMediaWikiMarkdownLinear,
-  DEFAULT_WIKIPEDIA_MAX_AGE_MS,
   isWikipediaHost,
   parseWikipediaArticleUrl,
   resolveWikipediaCanonicalFinalUrl,
-  waybackRawSnapshotUrl,
 } from './wikipedia';
 import {
-  deleteOptionsScrapeCache,
-  hashCallerCookies,
+  deleteOptionsScrapeCacheIfNoCache,
   lookupCachedScrape,
   lookupOptionsScrapeCache,
   lookupPrivateCachedScrape,
   lookupRevalidationCandidate,
+  putDerivedMarkdownForScrape,
   touchRevalidatedPage,
   writeOptionsScrapeCache,
   writePrivateCachedScrape,
@@ -228,9 +204,9 @@ import {
   parseLlmsTxt,
   recordCompanionMdLinksFromLlmsPayload,
   recordOriginLlmsAbsent,
-  shouldAutoProbeOriginLlms,
 } from './scrape/llms-txt';
 import {
+  applyQueryFocus,
   computeMarkdownBudgetWithRecords,
   extractMarkdownLinksAndImages,
   finalizeScrapedMarkdown,
@@ -247,6 +223,7 @@ import {
   sanitizeNodeSuppliedUrls,
   sanitizeRecordUrlsDeep,
 } from './scrape/records';
+import { parseScrapeRequest } from './scrape/request';
 import { capActionScreenshots, storeScreenshotArtifactIfEnabled } from './scrape/screenshots';
 import {
   boundToSanitizerBudget,
@@ -278,7 +255,7 @@ import {
   tryParseJsonPayloadForScrape,
 } from './scrape/text-formats';
 import { TRANSIENT_TWIN_DISPATCH_STATUSES } from './scrape/twin';
-import type { ExtractedDocument, ScrapedImage, ScrapeRequestPayload } from './scrape/types';
+import type { ExtractedDocument, ScrapeCallParams, ScrapedImage, ScrapeReply } from './scrape/types';
 
 export { recognizeAndHardenMarkdownFences, sanitizeMarkdownPageSlice, stripInvisibleSmugglingChars } from './scrape-advanced';
 export { isSameApiEndpointOriginAndPath } from './api-keys';
@@ -368,548 +345,79 @@ export {
 export { cleanPdfMarkdown, hasPdfMagicHeader } from './scrape/pdf';
 export { executeInteractCall, type InteractRequestPayload } from './scrape/interact';
 
-export async function executeScrapeCall(params: {
-  payload: ScrapeRequestPayload;
-  env: OptionalStorageBindings;
-  executeHubFetch: (
-    target: 'auto' | 'agent',
-    body: string,
-    site?: string,
-    source?: string,
-    artifactRetention?: ArtifactRetention | 'off',
-    hydrateInline?: boolean,
-    collectionId?: string,
-  ) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
-  source?: string;
-  selfHost?: string;
-  userId?: string;
-  now?: number;
-  sleepFn?: (ms: number) => Promise<void>;
-  tracer?: RequestTracer | TraceContext;
-  apiKeyVaultStore?: ApiKeyVaultStore;
-  mcpVaultStore?: McpVaultStore;
-  webSocketFactory?: (wssUrl: string) => WebSocket;
-}): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> {
-  const activeTracer = getActiveRequestTracer(params.tracer);
-  const runScrape = async (): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> => {
+async function scrapeSteps(params: ScrapeCallParams, activeTracer: RequestTracer | null): Promise<ScrapeReply> {
+  const parsed = await parseScrapeRequest(params, activeTracer);
+  if (parsed.reply) return parsed.reply;
+  const { request } = parsed;
   const {
     payload,
     env,
-    executeHubFetch,
-    source = 'scrape',
+    normalizedUrl,
     selfHost,
-    userId = 'owner',
-    now = Date.now(),
-    sleepFn = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
+    parsedUrl,
+    now,
+    parsedWikiArticle,
+    detectOnlyJsonLdOnly,
+    userId,
     apiKeyVaultStore,
     mcpVaultStore,
-  } = params;
-  const hasCallerApiKeys = hasExplicitCallerApiKeys(payload, payload.headers);
-  let visibility = normalizeVisibility(payload.visibility, payload.headers, {
-    cookies: (payload as { cookies?: unknown }).cookies,
-    preferMcp:
-      (payload as { useConnectedMcp?: unknown }).useConnectedMcp === true ||
-      (payload as { preferMcp?: unknown }).preferMcp === true,
-    hasAuthContext: Boolean((payload as { auth?: unknown }).auth),
-    hasApiKeys: hasCallerApiKeys,
-    userId,
-  });
-  let isPrivateScrape = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
-  const cookieRejection = findCallerCookieRejection(payload);
-  if (cookieRejection.rejected) {
-    return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateScrape) };
-  }
-  const urlCheck = validatePublicHttpsTargetUrl(payload.url, selfHost);
-  if (!urlCheck.ok) {
-    return { status: 400, via: 'hub', body: { ok: false, error: 'invalid_url', message: urlCheck.message } };
-  }
-  let parsedUrl = urlCheck.url;
-  let normalizedUrl = urlCheck.normalized;
-  const prelimWikiArticle = parseWikipediaArticleUrl(normalizedUrl);
-  if (prelimWikiArticle && (/%20/i.test(parsedUrl.pathname) || /\s/.test(parsedUrl.pathname))) {
-    normalizedUrl = prelimWikiArticle.canonicalUrl;
-    parsedUrl = new URL(normalizedUrl);
-  }
-  const parsedWikiArticle = prelimWikiArticle ? parseWikipediaArticleUrl(normalizedUrl) : null;
-  // Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
-  if (parsedUrl.hostname.toLowerCase() === 'web.archive.org') {
-    const waybackRaw = waybackRawSnapshotUrl(normalizedUrl);
-    if (waybackRaw) {
-      normalizedUrl = waybackRaw;
-      parsedUrl = new URL(normalizedUrl);
-    }
-  }
-  // Target hostname on the scrape span, so adapter coverage can be read per domain from traces (the URL itself is
-  // only on sampled child fetch spans). Hostname only, and never for private scrapes.
-  if (!isPrivateScrape) {
-    setActiveSpanAttribute('edgefetch.target_host', parsedUrl.hostname.toLowerCase(), activeTracer ?? undefined);
-  }
-  const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
-  if (unboundedBlocked) {
-    setActiveSpanAttribute('edgefetch.outcome', 'skip', activeTracer ?? undefined);
-    return unboundedBlocked;
-  }
-  const detectOnlyHit = classifyDetectOnly(normalizedUrl);
-  if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
-    setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
-    return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
-  }
-  const detectOnlyJsonLdOnly = Boolean(detectOnlyHit && detectOnlyHit.allowJsonLdFallback);
-  const allowPageKeyTwins = resolveAllowPageKeyTwins(payload, env);
-  const hostAdapterPolicy = resolveAdapterPolicyForUrl(normalizedUrl);
-
-  const rawFormats = Array.isArray(payload.formats) && payload.formats.length > 0 ? payload.formats : ['markdown'];
-  const stringFormats = new Set<string>();
-  let jsonSchemaSpec: { prompt?: string; schema?: Record<string, unknown> } | undefined;
-  let attributesSpec: Array<{ selector: string; attribute: string }> | undefined;
-  let screenshotSpec: { fullPage?: boolean; quality?: number; viewport?: { width?: number; height?: number } } | undefined;
-  let changeTrackingSpec: { modes?: string[]; tag?: string } | undefined;
-
-  for (const f of rawFormats) {
-    if (typeof f === 'string') {
-      if (f === 'changeTracking') {
-        stringFormats.add('changes');
-        changeTrackingSpec = {};
-      } else {
-        stringFormats.add(f);
-      }
-    } else if (f && typeof f === 'object' && !Array.isArray(f)) {
-      const fObj = f as Record<string, unknown>;
-      if (fObj.type === 'json') {
-        jsonSchemaSpec = {
-          ...(typeof fObj.prompt === 'string' && fObj.prompt.trim() ? { prompt: fObj.prompt.trim() } : {}),
-          ...(fObj.schema && typeof fObj.schema === 'object' ? { schema: fObj.schema as Record<string, unknown> } : {}),
-        };
-      } else if (fObj.type === 'attributes' && Array.isArray(fObj.selectors)) {
-        attributesSpec = fObj.selectors
-          .filter((s): s is { selector: string; attribute: string } => Boolean(s && typeof s === 'object'))
-          .slice(0, 25);
-      } else if (fObj.type === 'screenshot') {
-        stringFormats.add('screenshot');
-        screenshotSpec = {
-          ...(typeof fObj.fullPage === 'boolean' ? { fullPage: fObj.fullPage } : {}),
-          ...(typeof fObj.quality === 'number' && Number.isFinite(fObj.quality)
-            ? { quality: Math.min(100, Math.max(1, Math.floor(fObj.quality))) }
-            : {}),
-          ...(fObj.viewport && typeof fObj.viewport === 'object'
-            ? { viewport: fObj.viewport as { width?: number; height?: number } }
-            : {}),
-        };
-      } else if (fObj.type === 'changeTracking') {
-        stringFormats.add('changes');
-        changeTrackingSpec = {
-          ...(Array.isArray(fObj.modes) ? { modes: fObj.modes.map(String) } : {}),
-          ...(typeof fObj.tag === 'string' ? { tag: fObj.tag } : {}),
-        };
-      }
-    }
-  }
-  if (stringFormats.size === 0 && !jsonSchemaSpec && !attributesSpec) {
-    stringFormats.add('markdown');
-  }
-
-  const inlineActionsParsed = normalizeInlineBrowserActions(payload.actions, selfHost, 50);
-  if (!inlineActionsParsed.ok) {
-    return { status: 400, via: 'hub', body: { ok: false, error: 'invalid_action', message: inlineActionsParsed.message } };
-  }
-  const inlineActions = inlineActionsParsed.actions;
-
-  const pdfParserOpts = parsePdfParserOptions(payload.parsers);
-  const mobileEmulation = Boolean(payload.mobile);
-  const checkPromptInjection = Boolean(payload.checkPromptInjection);
-
-  const locationObj =
-    payload.location && typeof payload.location === 'object' && !Array.isArray(payload.location)
-      ? (payload.location as Record<string, unknown>)
-      : null;
-  const locationLanguages = Array.isArray(locationObj?.languages)
-    ? locationObj!.languages
-        .filter((l): l is string => typeof l === 'string' && /^[A-Za-z]{2}(?:-[A-Za-z0-9]{2,8})?$/.test(l.trim()))
-        .map((l) => l.trim())
-    : [];
-  const acceptLanguageOpt = locationLanguages.length > 0 ? locationLanguages.join(', ') : undefined;
-
-  const normalizedCallerHeaders = normalizeCallerHeadersRecord(payload.headers);
-  const hasCallerAcceptLanguage = Object.keys(normalizedCallerHeaders).some(
-    (k) => k.toLowerCase() === 'accept-language',
-  );
-  const mergedHeaders: Record<string, string> = {
-    ...(acceptLanguageOpt && !hasCallerAcceptLanguage ? { 'Accept-Language': acceptLanguageOpt } : {}),
-    ...normalizedCallerHeaders,
-  };
-  let callerExplicitAccept: string | undefined;
-  for (const [hk, hv] of Object.entries(mergedHeaders)) {
-    if (hk.toLowerCase() === 'accept' && typeof hv === 'string' && hv.trim()) {
-      callerExplicitAccept = hv.trim();
-      break;
-    }
-  }
-  if (!callerExplicitAccept && typeof (payload as Record<string, unknown>).accept === 'string') {
-    const rawPayloadAccept = String((payload as Record<string, unknown>).accept).trim();
-    if (rawPayloadAccept) callerExplicitAccept = rawPayloadAccept;
-  }
-  const hasCallerHeaders = hasAnyCallerHeader(payload.headers);
-  const callerCookiesRaw = (payload as { cookies?: unknown }).cookies;
-  const hasCallerCookies = hasAnyCallerCookies(callerCookiesRaw);
-  const hasCallerHeadersOrCookies = hasCallerHeaders || hasCallerCookies;
-
-  const onlyMainContent = typeof payload.onlyMainContent === 'boolean' ? payload.onlyMainContent : true;
-  const includeImages = typeof payload.includeImages === 'boolean' ? payload.includeImages : true;
-  const includeTags = Array.isArray(payload.includeTags)
-    ? payload.includeTags.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(0, 25)
-    : [];
-  const excludeTags = Array.isArray(payload.excludeTags)
-    ? payload.excludeTags.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(0, 25)
-    : [];
-  const maxChars =
-    typeof payload.maxChars === 'number' && Number.isFinite(payload.maxChars)
-      ? Math.min(500_000, Math.max(1, Math.floor(payload.maxChars)))
-      : typeof payload.defaultMaxChars === 'number' && Number.isFinite(payload.defaultMaxChars)
-        ? Math.min(500_000, Math.max(1, Math.floor(payload.defaultMaxChars)))
-        : undefined;
-  const explicitDiscoverLlms = typeof payload.discoverLlmsTxt === 'boolean' ? payload.discoverLlmsTxt : undefined;
-  const discoverLlmsTxt = explicitDiscoverLlms ?? true;
-  // A host with a site adapter already gets structured extraction, so the speculative probe (two extra origin GETs on
-  // the node, unpaced unless the host declares a Crawl-delay) only adds work there. An explicit `discoverLlmsTxt: true`
-  // or `llmsTxt` format still probes.
-  const goDiscoverLlms =
-    stringFormats.has('llmsTxt') ||
-    (explicitDiscoverLlms !== false &&
-      (explicitDiscoverLlms === true || !hasHtmlSiteAdapterForHost(normalizedUrl)) &&
-      shouldAutoProbeOriginLlms(parsedUrl, now));
-  const redactPii = Boolean(payload.redactPii);
-  const spaFallbackMode = normalizeSpaFallbackMode(payload.spaFallback);
-  const rawWaitFor =
-    typeof payload.waitForMs === 'number' && Number.isFinite(payload.waitForMs)
-      ? payload.waitForMs
-      : typeof payload.waitFor === 'number' && Number.isFinite(payload.waitFor)
-        ? payload.waitFor
-        : undefined;
-  const waitForMsOpt = rawWaitFor !== undefined ? Math.min(15_000, Math.max(0, Math.floor(rawWaitFor))) : undefined;
-  const waitSelectorOpt =
-    typeof payload.waitSelector === 'string' && payload.waitSelector.trim()
-      ? payload.waitSelector.trim().slice(0, 200)
-      : undefined;
-  const rawMaxAge =
-    typeof payload.maxAgeMs === 'number' && Number.isFinite(payload.maxAgeMs)
-      ? payload.maxAgeMs
-      : typeof payload.maxAge === 'number' && Number.isFinite(payload.maxAge)
-        ? payload.maxAge
-        : parsedWikiArticle
-          ? DEFAULT_WIKIPEDIA_MAX_AGE_MS
-          : 0;
-  const rawMaxAgeMs = payload.noCache === true ? 0 : Math.max(0, Math.floor(rawMaxAge));
-  const rawRenderModeStrEarly = detectOnlyJsonLdOnly
-    ? 'off'
-    : typeof payload.renderMode === 'string'
-      ? payload.renderMode.trim().toLowerCase()
-      : '';
-  const requestedRenderModeEarly: 'always' | 'auto' | 'off' = detectOnlyJsonLdOnly
-    ? 'off'
-    : inlineActions.length > 0 || mobileEmulation || Boolean(screenshotSpec) || stringFormats.has('screenshot')
-      ? 'always'
-      : rawRenderModeStrEarly === 'always' || rawRenderModeStrEarly === 'browser'
-        ? 'always'
-        : rawRenderModeStrEarly === 'off'
-          ? 'off'
-          : 'auto';
-  const earlyTwinCandidate = !detectOnlyJsonLdOnly
-    ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
-    : null;
-  const isPageKeyTwinUrl = Boolean(
-    earlyTwinCandidate && (earlyTwinCandidate.requiresPageKeyOptIn || earlyTwinCandidate.authMode === 'page-key'),
-  );
-  const earlyRegistryTwin =
-    earlyTwinCandidate && (requestedRenderModeEarly !== 'always' || earlyTwinCandidate.id === 'walmart')
-      ? earlyTwinCandidate
-      : null;
-  const maxAgeMs = clampMaxAgeMsByPolicy(rawMaxAgeMs, normalizedUrl, earlyRegistryTwin?.id);
-  const earlyTwinPolicy = earlyRegistryTwin?.id ? resolveAdapterPolicyById(earlyRegistryTwin.id) : undefined;
-  const effectiveMaxCacheTtlMs =
-    hostAdapterPolicy.maxCacheTtlMs && earlyTwinPolicy?.maxCacheTtlMs
-      ? Math.min(hostAdapterPolicy.maxCacheTtlMs, earlyTwinPolicy.maxCacheTtlMs)
-      : (hostAdapterPolicy.maxCacheTtlMs ?? earlyTwinPolicy?.maxCacheTtlMs);
-  const timeoutMsOpt =
-    typeof payload.timeout === 'number' && Number.isFinite(payload.timeout)
-      ? Math.min(120_000, Math.max(1_000, Math.floor(payload.timeout)))
-      : 95_000;
-  const maxPagesCap =
-    pdfParserOpts.maxPagesOverride ??
-    (typeof payload.maxPages === 'number' && Number.isFinite(payload.maxPages)
-      ? Math.min(500, Math.max(1, Math.floor(payload.maxPages)))
-      : 60);
-  const ocrMode: 'auto' | 'always' | 'off' =
-    pdfParserOpts.ocrModeOverride ??
-    (payload.ocr === 'always' || payload.ocr === 'off' ? payload.ocr : 'auto');
-  const hasPdfOcr = Boolean(env.PDF_OCR || (env.PDF_OCR_URL?.trim() && env.PDF_OCR_TOKEN?.trim()));
-  const target: 'auto' | 'agent' =
-    payload.target === 'agent' ? 'agent' : inlineActions.length > 0
-        ? 'agent'
-        : 'auto';
-  const site = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim() : undefined;
-
-  const focusQuery = typeof payload.query === 'string' ? payload.query.trim() : '';
-  const applyQueryFocus = (
-    fullMarkdown: string,
-  ): { markdown: string; chunks: Array<{ ordinal: number; heading: string; text: string; score: number }>; queryFiltered: boolean } => {
-    if (!focusQuery || !fullMarkdown.trim()) {
-      return { markdown: fullMarkdown, chunks: [], queryFiltered: false };
-    }
-    const allChunks = chunkMarkdownForSearch(fullMarkdown);
-    const ranked = rankChunksInMemory(allChunks, focusQuery, 5);
-    if (ranked.length === 0) {
-      return { markdown: fullMarkdown, chunks: [], queryFiltered: false };
-    }
-    const focused = [...ranked]
-      .sort((a, b) => a.ordinal - b.ordinal)
-      .map((c) => {
-        const trimmed = c.text.trim();
-        if (!c.heading || /^#{1,6}\s+/.test(trimmed)) return trimmed;
-        return `## ${c.heading}\n${trimmed}`;
-      })
-      .join('\n\n...\n\n');
-    return { markdown: focused, chunks: ranked, queryFiltered: true };
-  };
-
-  const preferOriginMarkdown = payload.preferOriginMarkdown !== false;
-  const blockTrackersOpt = typeof payload.blockTrackers === 'boolean' ? payload.blockTrackers : undefined;
-  let officialApiKeyResult: ResolveOfficialApiKeyResult | undefined;
-  if (earlyRegistryTwin?.authMode === 'key') {
-    const envRecord = env as unknown as Record<string, unknown>;
-    const vaultMasterKey =
-      typeof envRecord.API_KEY_VAULT_MASTER_KEY === 'string' && envRecord.API_KEY_VAULT_MASTER_KEY.trim()
-        ? envRecord.API_KEY_VAULT_MASTER_KEY
-        : typeof envRecord.VAULT_MASTER_KEY === 'string'
-          ? envRecord.VAULT_MASTER_KEY
-          : undefined;
-    officialApiKeyResult = await resolveOfficialApiKey({
-      provider: earlyRegistryTwin.id,
-      adapterId: earlyRegistryTwin.id,
-      targetUrl: earlyRegistryTwin.fetchUrl,
-      userId,
-      vaultStore: apiKeyVaultStore,
-      mcpVaultStore,
-      vaultMasterKey,
-      callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
-      callerHeaders: payload.headers,
-      env: envRecord,
-    });
-    if (officialApiKeyResult.ok && officialApiKeyResult.requiresPrivateVisibility) {
-      visibility = 'private';
-      isPrivateScrape = true;
-    } else if (!officialApiKeyResult.ok && officialApiKeyResult.outcome === 'vault_error') {
-      return {
-        status: officialApiKeyResult.status,
-        via: 'hub',
-        body: {
-          ok: false,
-          success: false,
-          outcome: officialApiKeyResult.outcome,
-          error: officialApiKeyResult.error,
-          adapter: officialApiKeyResult.adapter,
-          provider: officialApiKeyResult.provider,
-          message: officialApiKeyResult.message,
-          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-        },
-      };
-    } else if (
-      !officialApiKeyResult.ok &&
-      (isSameApiEndpointOriginAndPath(earlyRegistryTwin.fetchUrl, normalizedUrl) || earlyRegistryTwin.id === 'walmart')
-    ) {
-      setActiveSpanAttribute('edgefetch.adapter_id', earlyRegistryTwin.id, activeTracer ?? undefined);
-      return buildKeyRequiredResponse({
-        adapter: earlyRegistryTwin.id,
-        provider: officialApiKeyResult.provider,
-        envKeyName: officialApiKeyResult.envKeyName,
-        vaultProvider: officialApiKeyResult.vaultProvider,
-        message: officialApiKeyResult.message,
-        isPrivate: isPrivateScrape,
-      });
-    }
-  }
-  const hasOfficialApiKeyScope = Boolean(officialApiKeyResult?.ok);
-  const sortedFormatsForCache = [...stringFormats].sort();
-  // `jsonFilter` changes the returned Markdown, so it is part of the cache identity. Trimmed like
-  // `jsonFilterStr` below; a blank filter is no filter.
-  const jsonFilterForCache = typeof payload.jsonFilter === 'string' ? payload.jsonFilter.trim() : '';
-  const locationCacheKey = locationObj
-    ? `${typeof locationObj.country === 'string' ? locationObj.country.trim().toUpperCase() : ''}|${locationLanguages.join(',')}`
-    : '';
-  const hasNonDefaultCacheOptionsWithoutRedact =
-    !onlyMainContent ||
-    requestedRenderModeEarly === 'always' ||
-    (rawRenderModeStrEarly !== '' && rawRenderModeStrEarly !== 'auto') ||
-    blockTrackersOpt === false ||
-    Boolean(mobileEmulation) ||
-    Boolean(locationCacheKey) ||
-    hasCallerHeadersOrCookies ||
-    hasCallerApiKeys ||
-    hasOfficialApiKeyScope ||
-    !allowPageKeyTwins ||
-    includeTags.length > 0 ||
-    excludeTags.length > 0 ||
-    waitForMsOpt !== undefined ||
-    Boolean(waitSelectorOpt) ||
-    !includeImages ||
-    Boolean(jsonFilterForCache) ||
-    sortedFormatsForCache.join(',') !== 'markdown' ||
-    ocrMode !== 'auto' ||
-    pdfParserOpts.includePagesArray ||
-    pdfParserOpts.includePageMarkers ||
-    pdfParserOpts.ocrModeOverride !== undefined ||
-    pdfParserOpts.maxPagesOverride !== undefined ||
-    maxPagesCap !== 60;
-  const hasNonDefaultCacheOptions = hasNonDefaultCacheOptionsWithoutRedact || Boolean(redactPii);
-  const cookiesCacheHash = hasCallerCookies ? await hashCallerCookies(callerCookiesRaw) : undefined;
-  const apiKeysScopeHash =
-    officialApiKeyResult?.ok
-      ? officialApiKeyResult.keyScope
-      : hasCallerApiKeys
-        ? await computeCallerApiKeysScopeHash(payload, payload.headers)
-        : undefined;
-  const scrapeOptionsHash = await sha256HexString(
-    JSON.stringify({
-      v: SCRAPE_PIPELINE_VERSION,
-      onlyMainContent,
-      renderMode: rawRenderModeStrEarly || requestedRenderModeEarly,
-      ...(blockTrackersOpt === false ? { blockTrackers: false } : {}),
-      mobile: Boolean(mobileEmulation),
-      location: locationCacheKey,
-      formats: sortedFormatsForCache,
-      includeTags: [...includeTags],
-      excludeTags: [...excludeTags],
-      waitForMs: waitForMsOpt ?? 0,
-      waitSelector: waitSelectorOpt ?? '',
-      includeImages,
-      preferOriginMarkdown,
-      redactPii: Boolean(payload.redactPii),
-      ...(parsedWikiArticle ? { mwClean: 2 } : {}),
-      // Only present when set, so the hash of every request without `jsonFilter` / `cookies` / these options is unchanged.
-      ...(jsonFilterForCache ? { jsonFilter: jsonFilterForCache } : {}),
-      ...(cookiesCacheHash ? { cookies: cookiesCacheHash } : {}),
-      ...(!allowPageKeyTwins ? { allowPageKeyTwins: false } : {}),
-      ...(apiKeysScopeHash ? { keyScope: apiKeysScopeHash } : {}),
-      ...(ocrMode !== 'auto' ? { ocrMode } : {}),
-      ...(pdfParserOpts.includePagesArray ? { pdfPages: true } : {}),
-      ...(pdfParserOpts.includePageMarkers ? { pdfPageMarkers: true } : {}),
-      ...(pdfParserOpts.ocrModeOverride ? { pdfMode: pdfParserOpts.ocrModeOverride } : {}),
-      ...(maxPagesCap !== 60 ? { maxPages: maxPagesCap } : {}),
-    }),
-  );
-
-  // Serve from verified META D1 + ARTIFACTS R2 cache when maxAgeMs is satisfied and only markdown/metadata are requested.
-  const needsLiveHtmlForHashedOptions =
-    !preferOriginMarkdown ||
-    stringFormats.has('html') ||
-    stringFormats.has('rawHtml') ||
-    stringFormats.has('rawBase64') ||
-    stringFormats.has('product') ||
-    stringFormats.has('links') ||
-    stringFormats.has('images') ||
-    stringFormats.has('branding') ||
-    stringFormats.has('llmsTxt') ||
-    stringFormats.has('changes') ||
-    inlineActions.length > 0 ||
-    includeTags.length > 0 ||
-    excludeTags.length > 0;
-
-  const needsLiveHtml =
-    needsLiveHtmlForHashedOptions ||
-    checkPromptInjection ||
-    Boolean(callerExplicitAccept) ||
-    pdfParserOpts.skipPdfParsing ||
-    Boolean(jsonSchemaSpec) ||
-    Boolean(attributesSpec);
-
-  const callerRespectRobots =
-    typeof payload.respectRobots === 'boolean'
-      ? payload.respectRobots
-      : typeof payload.robots === 'boolean'
-        ? payload.robots
-        : true;
-
-  const baseOptionsCacheEligible =
-    callerRespectRobots &&
-    preferOriginMarkdown &&
-    !hasCallerHeaders &&
-    !stringFormats.has('html') &&
-    !stringFormats.has('rawHtml') &&
-    !stringFormats.has('rawBase64') &&
-    !stringFormats.has('product') &&
-    !stringFormats.has('branding') &&
-    !stringFormats.has('screenshot') &&
-    !stringFormats.has('llmsTxt') &&
-    !stringFormats.has('changes') &&
-    !stringFormats.has('summary') &&
-    !stringFormats.has('records') &&
-    !stringFormats.has('json') &&
-    inlineActions.length === 0;
-
-  const canUseOptionsR2Cache =
-    baseOptionsCacheEligible &&
-    !checkPromptInjection &&
-    !callerExplicitAccept &&
-    !pdfParserOpts.skipPdfParsing &&
-    !jsonSchemaSpec &&
-    !attributesSpec;
-
-  const hasCustomContentScoping = !onlyMainContent || includeTags.length > 0 || excludeTags.length > 0;
-  const needsDomForTwin =
-    hasCustomContentScoping ||
-    stringFormats.has('html') ||
-    stringFormats.has('rawHtml') ||
-    stringFormats.has('images') ||
-    stringFormats.has('branding') ||
-    stringFormats.has('screenshot') ||
-    stringFormats.has('llmsTxt') ||
-    stringFormats.has('changes') ||
-    inlineActions.length > 0 ||
-    pdfParserOpts.skipPdfParsing ||
-    includeTags.length > 0 ||
-    excludeTags.length > 0 ||
-    Boolean(attributesSpec);
-
-  const deleteOptionsScrapeCacheIfNoCache = async (opts?: { force?: boolean }): Promise<void> => {
-    if (baseOptionsCacheEligible && payload.ephemeral !== true && (Boolean(payload.noCache) || opts?.force === true) && env.ARTIFACTS) {
-      await deleteOptionsScrapeCache({
-        bucket: env.ARTIFACTS,
-        isPrivate: isPrivateScrape,
-        userId,
-        url: normalizedUrl,
-        optionsHash: scrapeOptionsHash,
-        pipelineVersion: SCRAPE_PIPELINE_VERSION,
-      }).catch(() => undefined);
-      if (isPrivateScrape && !hasCallerHeadersOrCookies && !needsLiveHtmlForHashedOptions && !hasNonDefaultCacheOptionsWithoutRedact) {
-        const urlSha = await sha256HexString(normalizedUrl);
-        await env.ARTIFACTS.delete(r2PrivateScrapeCacheKey(userId, SCRAPE_PIPELINE_VERSION, urlSha)).catch(() => undefined);
-      }
-    }
-  };
-  const putDerivedMarkdownForScrape = async (mdSha: string, mdContent: string, ver = SCRAPE_PIPELINE_VERSION): Promise<void> => {
-    if (!env.ARTIFACTS || payload.ephemeral === true) return;
-    await primeSanitizedMarkdownCache(mdSha, mdContent, {
-      userId,
-      privateOnly: isPrivateScrape,
-      pipelineVersion: ver,
-    });
-    const derivedKey = isPrivateScrape
-      ? r2PrivateDerivedKey(userId, ver, 'markdown', mdSha)
-      : r2DerivedKey(ver, 'markdown', mdSha);
-    await env.ARTIFACTS
-      .put(derivedKey, mdContent, {
-        httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
-        customMetadata: {
-          pipelineVersion: String(ver),
-          ...(isPrivateScrape
-            ? {
-                userId: sanitizeStorageUserId(userId),
-                visibility: 'private',
-              }
-            : {}),
-        },
-      })
-      .catch(() => undefined);
-  };
+    visibility,
+    isPrivateScrape,
+    source,
+    executeHubFetch,
+    sleepFn,
+    detectOnlyHit,
+    stringFormats,
+    inlineActions,
+    screenshotSpec,
+    allowPageKeyTwins,
+    hostAdapterPolicy,
+    jsonSchemaSpec,
+    attributesSpec,
+    changeTrackingSpec,
+    mobileEmulation,
+    pdfParserOpts,
+    onlyMainContent,
+    hasCallerHeadersOrCookies,
+    includeTags,
+    excludeTags,
+    waitForMsOpt,
+    waitSelectorOpt,
+    includeImages,
+    redactPii,
+    hasCallerCookies,
+    checkPromptInjection,
+    callerExplicitAccept,
+    hasCallerHeaders,
+    maxChars,
+    goDiscoverLlms,
+    acceptLanguageOpt,
+    mergedHeaders,
+    discoverLlmsTxt,
+    spaFallbackMode,
+    blockTrackersOpt,
+    ocrMode,
+    maxPagesCap,
+    preferOriginMarkdown,
+    maxAgeMs,
+    isPageKeyTwinUrl,
+    focusQuery,
+    hasPdfOcr,
+    target,
+    site,
+    effectiveMaxCacheTtlMs,
+    timeoutMsOpt,
+    officialApiKeyResult,
+    baseOptionsCacheEligible,
+    scrapeOptionsHash,
+    hasNonDefaultCacheOptionsWithoutRedact,
+    callerRespectRobots,
+    canUseOptionsR2Cache,
+    hasNonDefaultCacheOptions,
+    needsLiveHtml,
+    hasCustomContentScoping,
+    needsDomForTwin,
+  } = request;
 
   let prevMarkdownForChanges: string | null = null;
   if (
@@ -1013,7 +521,7 @@ export async function executeScrapeCall(params: {
         includeImages,
         allowPdfPageMarkers: pdfParserOpts.includePageMarkers,
       }).markdown;
-      const focused = applyQueryFocus(fullCached);
+      const focused = applyQueryFocus(focusQuery, fullCached);
       const shaped = finalizeScrapedMarkdown(focused.markdown, {
         isPdf: false,
         includeImages,
@@ -1023,7 +531,7 @@ export async function executeScrapeCall(params: {
       let cachedMarkdownArtifactId: string | undefined;
       if (shaped.truncated && fullCached && payload.ephemeral !== true) {
         const cachedMdSha = await sha256HexString(fullCached);
-        await putDerivedMarkdownForScrape(cachedMdSha, fullCached, hit.pipelineVersion);
+        await putDerivedMarkdownForScrape(request, cachedMdSha, fullCached, hit.pipelineVersion);
         cachedMarkdownArtifactId = `md:${cachedMdSha}`;
       }
       const richHit = hit as Partial<PrivateCachedScrapeRecord>;
@@ -1137,7 +645,7 @@ export async function executeScrapeCall(params: {
       if (checkPromptInjection) {
         const piForcedOcr = detectPromptInjection({ markdown: fullOcrMd });
         if (piForcedOcr.detected) {
-          await deleteOptionsScrapeCacheIfNoCache({ force: true });
+          await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
           return {
             status: 403,
             via: forcedOcr.via,
@@ -1157,10 +665,10 @@ export async function executeScrapeCall(params: {
       let ocrMdArtifactId: string | undefined;
       if (env.ARTIFACTS && fullOcrMd && payload.ephemeral !== true && (shaped.truncated || isPrivateScrape)) {
         const mdSha = await sha256HexString(fullOcrMd);
-        await putDerivedMarkdownForScrape(mdSha, fullOcrMd);
+        await putDerivedMarkdownForScrape(request, mdSha, fullOcrMd);
         if (shaped.truncated) ocrMdArtifactId = `md:${mdSha}`;
       }
-      await deleteOptionsScrapeCacheIfNoCache();
+      await deleteOptionsScrapeCacheIfNoCache(request);
       return {
         status: 200,
         via: forcedOcr.via,
@@ -1194,7 +702,7 @@ export async function executeScrapeCall(params: {
       };
     }
     if (forcedOcr.originFailure) {
-      await deleteOptionsScrapeCacheIfNoCache();
+      await deleteOptionsScrapeCacheIfNoCache(request);
       return forcedOcr.originFailure;
     }
   }
@@ -1625,7 +1133,7 @@ export async function executeScrapeCall(params: {
               includeImages,
               baseUrl: normalizedUrl,
             });
-            const atsFocused = applyQueryFocus(atsShapedFull.markdown);
+            const atsFocused = applyQueryFocus(focusQuery, atsShapedFull.markdown);
             const atsShaped =
               atsFocused.queryFiltered || maxChars !== undefined
                 ? finalizeScrapedMarkdown(atsFocused.markdown, {
@@ -1675,7 +1183,7 @@ export async function executeScrapeCall(params: {
                   .join('\n\n'),
               });
               if (piAts.detected) {
-                await deleteOptionsScrapeCacheIfNoCache({ force: true });
+                await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
                 return {
                   status: 403,
                   via: atsVia,
@@ -1711,11 +1219,11 @@ export async function executeScrapeCall(params: {
             let atsMdArtifactId: string | undefined;
             if (atsShaped.truncated && env.ARTIFACTS && atsShapedFull.markdown && payload.ephemeral !== true) {
               const mdSha = await sha256HexString(atsShapedFull.markdown);
-              await putDerivedMarkdownForScrape(mdSha, atsShapedFull.markdown);
+              await putDerivedMarkdownForScrape(request, mdSha, atsShapedFull.markdown);
               atsMdArtifactId = `md:${mdSha}`;
             }
             setActiveSpanAttribute('edgefetch.adapter_id', atsSpec.id, activeTracer ?? undefined);
-            await deleteOptionsScrapeCacheIfNoCache();
+            await deleteOptionsScrapeCacheIfNoCache(request);
             return {
               status: 200,
               via: atsVia,
@@ -1804,7 +1312,7 @@ export async function executeScrapeCall(params: {
           const statusOut = upstreamStatus === 403 || upstreamStatus === 422 || upstreamStatus === 500 ? 404 : upstreamStatus;
           setActiveSpanAttribute('edgefetch.adapter_id', atsSpec.id, activeTracer ?? undefined);
           setActiveSpanAttribute('edgefetch.outcome', 'not_found', activeTracer ?? undefined);
-          await deleteOptionsScrapeCacheIfNoCache();
+          await deleteOptionsScrapeCacheIfNoCache(request);
           return {
             status: statusOut,
             via: atsRes.via,
@@ -1901,7 +1409,7 @@ export async function executeScrapeCall(params: {
             includeImages,
             baseUrl: directGhBlob.rawUrl,
           });
-          const ghFocused = applyQueryFocus(ghShapedFull.markdown);
+          const ghFocused = applyQueryFocus(focusQuery, ghShapedFull.markdown);
           const ghShaped =
             ghFocused.queryFiltered || maxChars !== undefined
               ? finalizeScrapedMarkdown(ghFocused.markdown, {
@@ -1915,10 +1423,10 @@ export async function executeScrapeCall(params: {
           let ghMdArtifactId: string | undefined;
           if (ghShaped.truncated && env.ARTIFACTS && ghShapedFull.markdown && payload.ephemeral !== true) {
             const mdSha = await sha256HexString(ghShapedFull.markdown);
-            await putDerivedMarkdownForScrape(mdSha, ghShapedFull.markdown);
+            await putDerivedMarkdownForScrape(request, mdSha, ghShapedFull.markdown);
             ghMdArtifactId = `md:${mdSha}`;
           }
-          await deleteOptionsScrapeCacheIfNoCache();
+          await deleteOptionsScrapeCacheIfNoCache(request);
           return {
             status: 200,
             via: ghDirectRes.via,
@@ -2004,7 +1512,7 @@ export async function executeScrapeCall(params: {
               includeImages: false,
               baseUrl: normalizedUrl,
             });
-            const patchFocused = applyQueryFocus(patchShapedFull.markdown);
+            const patchFocused = applyQueryFocus(focusQuery, patchShapedFull.markdown);
             const patchShaped =
               patchFocused.queryFiltered || maxChars !== undefined
                 ? finalizeScrapedMarkdown(patchFocused.markdown, {
@@ -2018,10 +1526,10 @@ export async function executeScrapeCall(params: {
             let patchMdArtifactId: string | undefined;
             if (patchShaped.truncated && env.ARTIFACTS && patchShapedFull.markdown && payload.ephemeral !== true) {
               const mdSha = await sha256HexString(patchShapedFull.markdown);
-              await putDerivedMarkdownForScrape(mdSha, patchShapedFull.markdown);
+              await putDerivedMarkdownForScrape(request, mdSha, patchShapedFull.markdown);
               patchMdArtifactId = `md:${mdSha}`;
             }
-            await deleteOptionsScrapeCacheIfNoCache();
+            await deleteOptionsScrapeCacheIfNoCache(request);
             return {
               status: 200,
               via: ghPatchRes.via,
@@ -2512,7 +2020,7 @@ export async function executeScrapeCall(params: {
           includeImages,
           baseUrl: normalizedUrl,
         });
-        const twinFocused = applyQueryFocus(twinShapedFull.markdown);
+        const twinFocused = applyQueryFocus(focusQuery, twinShapedFull.markdown);
         const twinMdMaxChars = computeMarkdownBudgetWithRecords(
           maxChars,
           stringFormats,
@@ -2533,7 +2041,7 @@ export async function executeScrapeCall(params: {
         let twinMdArtifactId: string | undefined;
         if (twinShaped.truncated && env.ARTIFACTS && twinShapedFull.markdown && payload.ephemeral !== true) {
           const mdSha = await sha256HexString(twinShapedFull.markdown);
-          await putDerivedMarkdownForScrape(mdSha, twinShapedFull.markdown);
+          await putDerivedMarkdownForScrape(request, mdSha, twinShapedFull.markdown);
           twinMdArtifactId = `md:${mdSha}`;
         }
         const twinJobPosting =
@@ -2547,7 +2055,7 @@ export async function executeScrapeCall(params: {
               .join('\n'),
           });
           if (piTwin.detected) {
-            await deleteOptionsScrapeCacheIfNoCache({ force: true });
+            await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
             return {
               status: 403,
               via: twinVia,
@@ -2712,7 +2220,7 @@ export async function executeScrapeCall(params: {
           ...(twinJobPosting?.validThrough ? { validThrough: twinJobPosting.validThrough } : {}),
           nowMs: now,
         });
-        await deleteOptionsScrapeCacheIfNoCache();
+        await deleteOptionsScrapeCacheIfNoCache(request);
         if (
           canUseOptionsR2Cache &&
           payload.ephemeral !== true &&
@@ -2859,7 +2367,7 @@ export async function executeScrapeCall(params: {
         };
       }
       if (!formatted && twinItem && twinDirectUntrustedSoft404) {
-        await deleteOptionsScrapeCacheIfNoCache();
+        await deleteOptionsScrapeCacheIfNoCache(request);
         setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
         return {
           status: 200,
@@ -2948,7 +2456,7 @@ export async function executeScrapeCall(params: {
             baseUrl: normalizedUrl,
           });
           const compAssets = extractMarkdownLinksAndImages(compShapedFull.markdown, normalizedUrl, includeImages);
-          const compFocused = applyQueryFocus(compShapedFull.markdown);
+          const compFocused = applyQueryFocus(focusQuery, compShapedFull.markdown);
           const compShaped =
             compFocused.queryFiltered || maxChars !== undefined
               ? finalizeScrapedMarkdown(compFocused.markdown, {
@@ -2962,13 +2470,13 @@ export async function executeScrapeCall(params: {
           let compMdArtifactId: string | undefined;
           if (compShaped.truncated && env.ARTIFACTS && compShapedFull.markdown && payload.ephemeral !== true) {
             const mdSha = await sha256HexString(compShapedFull.markdown);
-            await putDerivedMarkdownForScrape(mdSha, compShapedFull.markdown);
+            await putDerivedMarkdownForScrape(request, mdSha, compShapedFull.markdown);
             compMdArtifactId = `md:${mdSha}`;
           }
           const compTitle = sanitizeScrapedMetadataField(compShapedFull.frontmatterTitle || compAssets.title, 512);
           const compDesc = sanitizeScrapedMetadataField(compShapedFull.frontmatterDescription || compAssets.description, 2_000);
           const compWords = countTextWords(compShapedFull.markdown);
-          await deleteOptionsScrapeCacheIfNoCache();
+          await deleteOptionsScrapeCacheIfNoCache(request);
           return {
             status: 200,
             via: compRes.via,
@@ -3031,7 +2539,7 @@ export async function executeScrapeCall(params: {
         markdown: [spa.title ?? '', spa.description ?? '', spaFull.markdown, spa.markdown].filter(Boolean).join('\n\n'),
       });
       if (piSpa.detected) {
-        await deleteOptionsScrapeCacheIfNoCache({ force: true });
+        await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
         return {
           status: 403,
           via: spa.via,
@@ -3047,7 +2555,7 @@ export async function executeScrapeCall(params: {
         };
       }
     }
-    const spaFocused = applyQueryFocus(spaFull.markdown);
+    const spaFocused = applyQueryFocus(focusQuery, spaFull.markdown);
     const spaShaped =
       spaFocused.queryFiltered || maxChars !== undefined
         ? finalizeScrapedMarkdown(spaFocused.markdown, { isPdf: false, includeImages, maxChars, baseUrl: safeSpaFinalUrl })
@@ -3101,7 +2609,7 @@ export async function executeScrapeCall(params: {
   const fetchRes =
     reusedTwinFetchRes ?? (await executeHubFetch(target, JSON.stringify(fetchCall), site, source, retentionMode, true, collectionId));
   if (fetchRes.status !== 200) {
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     let errJson: Record<string, unknown> = { ok: false, error: 'scrape_failed' };
     try {
       errJson = { ok: false, ...(JSON.parse(fetchRes.bodyText) as Record<string, unknown>) };
@@ -3248,7 +2756,7 @@ export async function executeScrapeCall(params: {
     isLikelyPdfUrl(resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost));
 
   if (item.outcome !== 'ok') {
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     if (ocrMode !== 'off' && hasPdfOcr && item.outcome === 'error' && isPdfResponse) {
       const rescued = await runPdfOcrFallback({
         url: normalizedUrl,
@@ -3271,7 +2779,7 @@ export async function executeScrapeCall(params: {
         if (checkPromptInjection) {
           const piRescuedOcr = detectPromptInjection({ markdown: fullRescuedMd });
           if (piRescuedOcr.detected) {
-            await deleteOptionsScrapeCacheIfNoCache({ force: true });
+            await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
             return {
               status: 403,
               via: rescued.via,
@@ -3291,7 +2799,7 @@ export async function executeScrapeCall(params: {
         let rescuedMdArtifactId: string | undefined;
         if (env.ARTIFACTS && fullRescuedMd && payload.ephemeral !== true && (shaped.truncated || isPrivateScrape)) {
           const mdSha = await sha256HexString(fullRescuedMd);
-          await putDerivedMarkdownForScrape(mdSha, fullRescuedMd);
+          await putDerivedMarkdownForScrape(request, mdSha, fullRescuedMd);
           if (shaped.truncated) rescuedMdArtifactId = `md:${mdSha}`;
         }
         return {
@@ -3398,7 +2906,7 @@ export async function executeScrapeCall(params: {
             rawHtml: wb.rawBody,
           });
           if (piWb.detected) {
-            await deleteOptionsScrapeCacheIfNoCache({ force: true });
+            await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
             return {
               status: 403,
               via: wb.via,
@@ -3413,7 +2921,7 @@ export async function executeScrapeCall(params: {
             };
           }
         }
-        const wbFocused = applyQueryFocus(wbFull.markdown);
+        const wbFocused = applyQueryFocus(focusQuery, wbFull.markdown);
         const wbShaped =
           wbFocused.queryFiltered || maxChars !== undefined
             ? finalizeScrapedMarkdown(wbFocused.markdown, { isPdf: false, includeImages, maxChars, baseUrl: normalizedUrl })
@@ -3584,7 +3092,7 @@ export async function executeScrapeCall(params: {
   // A text or data file over the byte cap: the node stored all of it, so the reply is its start plus the ID to read on.
   const largeText = item.artifactSet as ArtifactSetSummary | undefined;
   if (largeText && item.truncated === true && typeof item.body === 'string') {
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     let nextOffset = Math.min(item.body.length, maxChars ?? MAX_ARTIFACT_PAGE_LIMIT);
     if (nextOffset > 1 && nextOffset < item.body.length && /[\ud800-\udbff]/.test(item.body[nextOffset - 1]!)) nextOffset--;
     const prefix = sanitizeMarkdownPageSlice('', 0, item.body.slice(0, nextOffset));
@@ -3690,7 +3198,7 @@ export async function executeScrapeCall(params: {
       redactPii ? redactPiiText(rawRevalMd) : rawRevalMd,
       { isPdf: isLikelyPdfUrl(normalizedUrl), includeImages },
     ).markdown;
-    const revalFocused = applyQueryFocus(fullReval);
+    const revalFocused = applyQueryFocus(focusQuery, fullReval);
     const revalShaped = finalizeScrapedMarkdown(revalFocused.markdown, { isPdf: false, includeImages, maxChars });
     const rawRevalTitle = revalCandidate.title || (isLikelyPdfUrl(normalizedUrl) ? extractPdfTitle(fullReval, normalizedUrl) : undefined);
     const revalTitle = sanitizeScrapedMetadataField(
@@ -3778,7 +3286,7 @@ export async function executeScrapeCall(params: {
     curItem: Record<string, unknown>,
     viaUsed: string,
   ): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     let overArt = !isPrivateScrape
       ? (curItem.artifact as { blobSha256?: string; contentSha256?: string } | undefined)
       : undefined;
@@ -4025,7 +3533,7 @@ export async function executeScrapeCall(params: {
   );
   const isolateLease = await acquireIsolateByteBudget(estWorkBytes, 200);
   if (!isolateLease) {
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     // Same constraint as the over-budget offload: the node markdown ignores include/exclude tags and carries no raw
     // body, so requests that need those get the retryable 429 below instead of a silently different response.
     if (
@@ -4089,7 +3597,7 @@ export async function executeScrapeCall(params: {
                 if (checkPromptInjection) {
                   const piBusy = detectPromptInjection({ markdown: `${busyRawTitle}\n${busyItem.markdown}` });
                   if (piBusy.detected) {
-                    await deleteOptionsScrapeCacheIfNoCache({ force: true });
+                    await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
                     return {
                       status: 403,
                       via: busyOffloadRes.via,
@@ -4215,7 +3723,7 @@ export async function executeScrapeCall(params: {
       ? classifyWafAndChallenge({ status: typeof item.status === 'number' ? item.status : 200, rawBody: wafSourceStr })
       : null);
   if (okWafMatch) {
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     setActiveSpanAttribute('edgefetch.waf.vendor', okWafMatch.vendor, activeTracer ?? undefined);
     setActiveSpanAttribute('edgefetch.outcome', 'challenge', activeTracer ?? undefined);
     const blockedInfo = refineBlockedInfo({
@@ -4319,7 +3827,7 @@ export async function executeScrapeCall(params: {
                   .join('\n\n'),
               });
               if (piStub.detected) {
-                await deleteOptionsScrapeCacheIfNoCache({ force: true });
+                await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
                 return {
                   status: 403,
                   via: stubRes.via,
@@ -4335,7 +3843,7 @@ export async function executeScrapeCall(params: {
                 };
               }
             }
-            await deleteOptionsScrapeCacheIfNoCache();
+            await deleteOptionsScrapeCacheIfNoCache(request);
             return {
               status: 200,
               via: stubRes.via,
@@ -4447,7 +3955,7 @@ export async function executeScrapeCall(params: {
     if (!isPdfResponse && checkPromptInjection && rawBodyStr.length > 0) {
       const piRawCheck = detectPromptInjection({ markdown: '', rawHtml: rawBodyStr });
       if (piRawCheck.detected) {
-        await deleteOptionsScrapeCacheIfNoCache({ force: true });
+        await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
         return {
           status: 403,
           via: fetchResUsed.via,
@@ -4463,7 +3971,7 @@ export async function executeScrapeCall(params: {
         };
       }
     }
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     const rawB64 = encodeBodyToRawBase64(item);
     // `parsers: []` (and rawBase64-only >4 MiB responses) return early, so they need their own artifact reference and
     // omission warning: without them a body too large to return inline produced `ok: true` with neither `rawBase64`
@@ -4506,7 +4014,7 @@ export async function executeScrapeCall(params: {
     if (checkPromptInjection && rawBodyStr.length > 0) {
       const piRawCheck = detectPromptInjection({ markdown: '', rawHtml: rawBodyStr });
       if (piRawCheck.detected) {
-        await deleteOptionsScrapeCacheIfNoCache({ force: true });
+        await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
         return {
           status: 403,
           via: fetchResUsed.via,
@@ -4542,7 +4050,7 @@ export async function executeScrapeCall(params: {
         isPdf: isPdfResponse,
       });
   if (binaryScrapeProblem) {
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     return {
       status: 422,
       via: fetchResUsed.via,
@@ -4962,7 +4470,7 @@ export async function executeScrapeCall(params: {
   }
   if (detectOnlyJsonLdOnly && detectOnlyHit && !universalSchemaDoc?.markdown) {
     setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
     return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
   }
   let rawSchemaOrgPiStrings =
@@ -5781,7 +5289,7 @@ export async function executeScrapeCall(params: {
             queryFiltered: true,
           };
         })()
-      : applyQueryFocus(rawCleanMarkdown);
+      : applyQueryFocus(focusQuery, rawCleanMarkdown);
   const earlyRecordsForBudget =
     customShopifyDoc?.records ??
     extracted?.records ??
@@ -6109,7 +5617,7 @@ export async function executeScrapeCall(params: {
       ...(isHtmlBody || isOriginMarkdown ? { rawHtml: rawBodyStr } : {}),
     });
     if (piCheck.detected) {
-      await deleteOptionsScrapeCacheIfNoCache({ force: true });
+      await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
       return {
         status: 403,
         via: viaOut,
@@ -6544,7 +6052,7 @@ export async function executeScrapeCall(params: {
   const resolvedRendered = Boolean(renderMode === 'always' || renderedViaOut !== undefined);
 
   if (baseOptionsCacheEligible && payload.ephemeral !== true && Boolean(payload.noCache) && env.ARTIFACTS) {
-    await deleteOptionsScrapeCacheIfNoCache();
+    await deleteOptionsScrapeCacheIfNoCache(request);
   } else if (
     canUseOptionsR2Cache &&
     payload.ephemeral !== true &&
@@ -6911,7 +6419,11 @@ export async function executeScrapeCall(params: {
   } finally {
     isolateLease.release();
   }
-  };
+}
+
+export async function executeScrapeCall(params: ScrapeCallParams): Promise<ScrapeReply> {
+  const activeTracer = getActiveRequestTracer(params.tracer);
+  const runScrape = () => scrapeSteps(params, activeTracer);
   const rawScrapeResult = await (activeTracer ? activeTracer.run(runScrape) : runScrape());
   const activePackSeq = getActiveAdapterPackSeq(params.env as unknown as PackEnvFlags);
   setActiveSpanAttribute('edgefetch.pack_seq', activePackSeq, activeTracer ?? undefined);

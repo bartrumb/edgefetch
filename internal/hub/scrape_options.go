@@ -76,6 +76,28 @@ func (req ScrapeRequest) options() scrapeOptions {
 	return o
 }
 
+// extractPageRequest is the scrape that `extract` runs for each of its pages, with the page options of its own payload.
+func extractPageRequest(payload map[string]any) ScrapeRequest {
+	opts := map[string]any{}
+	for _, k := range []string{
+		"jsonFilter", "renderMode", "blockTrackers", "maxAgeMs", "maxAge", "redactPii", "spaFallback", "noCache", "visibility", "headers", "ephemeral",
+	} {
+		if v, ok := payload[k]; ok {
+			opts[k] = v
+		}
+	}
+	var req ScrapeRequest
+	raw, _ := json.Marshal(opts)
+	_ = json.Unmarshal(raw, &req) // an option of the wrong type is ignored, the others are read
+	req.Formats, req.skipRouteSpan = []any{"markdown"}, true
+	return req
+}
+
+func (req ScrapeRequest) forURL(u string) ScrapeRequest {
+	req.URL = u
+	return req
+}
+
 func firstTags(raw any) []string {
 	tags := stringSliceField(raw)
 	return tags[:min(len(tags), maxScrapeTags)]

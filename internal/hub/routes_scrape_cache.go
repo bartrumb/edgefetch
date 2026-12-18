@@ -230,7 +230,9 @@ func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, re
 		return
 	}
 	if !req.Ephemeral {
-		out["markdownArtifactId"] = h.persistArtifact(ctx, md, ownerID, firstNonEmpty(req.Visibility, "public"))
+		if id := h.persistArtifact(ctx, md, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
+			out["markdownArtifactId"] = id
+		}
 	}
 	cut := req.MaxChars
 	for cut > 0 && !utf8.RuneStart(md[cut]) {

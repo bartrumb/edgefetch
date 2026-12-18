@@ -14095,21 +14095,20 @@ test('node processing: off unless NODE_PROCESSING=on; only owner-level requests 
   assert.equal(nodeProcessingEnabled({}), false);
   assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: 'off' }), false);
   for (const v of ['on', 'ON', '1', 'true', 'yes']) assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: v }), true, v);
-  assert.equal(requestNeedsHub({ url: 'https://example.com/' }, 'owner'), null);
-  assert.equal(requestNeedsHub({ url: 'https://example.com/' }, 'gh_101'), 'member_caller');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', preferMcp: true }, 'owner'), 'hub_only_field:preferMcp');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', preferMcp: false }, 'owner'), null);
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }, 'owner'), 'hub_only_field:collectionId');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }, 'owner'), 'hub_only_field:allowedMcpTools');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', visibility: 'private' }, 'owner'), 'private_visibility');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', site: 'home' }, 'owner'), 'hub_only_field:site');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', cookies: 'a=b' }, 'owner'), 'caller_cookies');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/' }), null);
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', preferMcp: true }), 'hub_only_field:preferMcp');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', preferMcp: false }), null);
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }), 'hub_only_field:collectionId');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }), 'hub_only_field:allowedMcpTools');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', visibility: 'private' }), null);
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', site: 'home' }), 'hub_only_field:site');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', cookies: 'a=b' }), 'caller_cookies');
   // A node would ignore an option its Go hub does not have, so such a request stays here.
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', ocr: 'always' }, 'owner'), 'option:ocr');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: ['markdown', 'summary'] }, 'owner'), 'format:summary');
-  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: [{ type: 'json', schema: {} }] }, 'owner'), 'format:json');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', ocr: 'always' }), 'option:ocr');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: ['markdown', 'summary'] }), 'format:summary');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: [{ type: 'json', schema: {} }] }), 'format:json');
   assert.equal(
-    requestNeedsHub({ url: 'https://example.com/', redactPii: true, includeTags: ['main'], formats: ['markdown', 'links'] }, 'owner'),
+    requestNeedsHub({ url: 'https://example.com/', redactPii: true, includeTags: ['main'], formats: ['markdown', 'links'] }),
     null,
   );
 });

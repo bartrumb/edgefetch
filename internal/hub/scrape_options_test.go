@@ -220,3 +220,37 @@ func TestScrapeErrorPagesAreNotRewritten(t *testing.T) {
 		t.Fatalf("status=%d out=%+v", status, out)
 	}
 }
+
+func TestExtractFollowsPageOptions(t *testing.T) {
+	h, calls := scrapeOptionsHandler(t, optionsTestPage())
+	out, _, status := h.ExecuteExtract(context.Background(), map[string]any{
+		"urls": []any{optionsTestURL}, "redactPii": true, "includeRawContent": true, "renderMode": "off", "headers": map[string]any{"X-Team": "docs"},
+	}, http.Header{}, "owner")
+	if status != http.StatusOK || out["visibility"] != "private" {
+		t.Fatalf("status=%d out=%+v", status, out)
+	}
+	if dump := toJSONText(t, out); strings.Contains(dump, "jane") || !strings.Contains(dump, "REDACTED_EMAIL") {
+		t.Fatalf("not redacted: %s", dump)
+	}
+	if r := (*calls)[0][0]; !r.RedactPII || r.RenderMode != "off" || r.Headers["X-Team"] != "docs" {
+		t.Fatalf("options did not reach the node: %+v", r)
+	}
+	if out, _, status = h.ExecuteExtract(context.Background(), map[string]any{"urls": []any{optionsTestURL}, "cookies": "sid=1"}, http.Header{}, "owner"); status != http.StatusBadRequest || out["error"] != "session_cookies_not_supported" {
+		t.Fatalf("cookies: status=%d out=%+v", status, out)
+	}
+}
+
+func TestScrapeForAMemberIsPrivate(t *testing.T) {
+	h, _ := scrapeOptionsHandler(t, optionsTestPage())
+	out, _, _ := h.ExecuteScrape(context.Background(), ScrapeRequest{URL: optionsTestURL, MaxChars: 60, Visibility: "public"}, http.Header{}, "gh_7")
+	if out["visibility"] != "private" {
+		t.Fatalf("a member's page must be private: %+v", out)
+	}
+	if a := h.mem.artifacts[strField(out["markdownArtifactId"])]; a.ownerID != "gh_7" || a.visibility != "private" {
+		t.Fatalf("stored as %+v", a)
+	}
+	// Another caller does not get the member's cached page.
+	if again, _, _ := h.ExecuteScrape(context.Background(), ScrapeRequest{URL: optionsTestURL, MaxAge: 60_000}, http.Header{}, "owner"); again["cached"] == true || again["visibility"] != nil {
+		t.Fatalf("the owner got a member's answer: %+v", again)
+	}
+}

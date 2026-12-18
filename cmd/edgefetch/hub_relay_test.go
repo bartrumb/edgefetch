@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -54,5 +56,59 @@ func TestLocalHubRelayServesAPIThroughInProcessGoHub(t *testing.T) {
 	}
 	if res.Headers["set-cookie"] != "" || res.Headers["www-authenticate"] != "" {
 		t.Fatalf("response headers not filtered: %v", res.Headers)
+	}
+}
+
+// relayPageTransport answers every request with one page long enough to be cut.
+type relayPageTransport struct{}
+
+func (relayPageTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	status, body := http.StatusNotFound, ""
+	if r.URL.Path == "/guide" {
+		status, body = http.StatusOK, "<html><body><main><h1>Guide</h1><p>"+strings.Repeat("Useful text about the product. ", 40)+"</p></main></body></html>"
+	}
+	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+}
+
+func TestLocalHubRelayActsForTheCaller(t *testing.T) {
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(relayPageTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	relay := newLocalHubRelay(crawler, allow, log)
+	scrape := func(userID, body string) (map[string]any, agent.RelayResponse) {
+		t.Helper()
+		res := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", UserID: userID,
+			// A request cannot name its own caller.
+			Headers: map[string]string{"content-type": "application/json", "x-user-id": "owner"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(body)),
+		})
+		raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil || res.Status != http.StatusOK {
+			t.Fatalf("status %d: %.300s", res.Status, raw)
+		}
+		return out, res
+	}
+
+	out, res := scrape("gh_7", `{"url":"https://docs.example.com/guide","maxChars":50}`)
+	if len(res.Artifacts) != 1 || !res.Artifacts[0].Private || out["visibility"] != "private" {
+		t.Fatalf("a member's page must come back as one private page: %+v %+v", res.Artifacts, out)
+	}
+	sum := sha256.Sum256([]byte(res.Artifacts[0].Markdown))
+	if id := "md:" + hex.EncodeToString(sum[:]); out["markdownArtifactId"] != id || out["totalChars"] != float64(len(res.Artifacts[0].Markdown)) {
+		t.Fatalf("the body names %v, the page is %s", out["markdownArtifactId"], id)
+	}
+
+	// The owner does not get the member's cached answer, and a page that is not cut is not sent twice.
+	out, res = scrape("", `{"url":"https://docs.example.com/guide","maxAge":60000}`)
+	if out["cached"] == true || out["visibility"] != nil || len(res.Artifacts) != 0 {
+		t.Fatalf("owner: %+v %+v", out, res.Artifacts)
+	}
+	// From the cache, the page is sent again: the hub may no longer have it.
+	out, res = scrape("owner", `{"url":"https://docs.example.com/guide","maxAge":60000,"maxChars":50}`)
+	if out["cached"] != true || len(res.Artifacts) != 1 || res.Artifacts[0].Private {
+		t.Fatalf("cached: %+v %+v", out, res.Artifacts)
 	}
 }

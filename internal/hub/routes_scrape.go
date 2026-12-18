@@ -166,8 +166,13 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	if req.MaxChars <= 0 {
 		req.MaxChars = req.DefaultMaxChars
 	}
-	if len(opts.headers) > 0 { // what a page shows to the caller's own headers is the caller's
+	if isPrivateResult(ownerID, req.Visibility, req.Headers) {
 		req.Visibility = "private"
+		defer func() {
+			if outBody != nil {
+				outBody["visibility"] = "private"
+			}
+		}()
 	}
 	if len(req.Actions) > browser.MaxInteractActions || (req.interactSpec != nil && len(req.interactSpec.Actions) > browser.MaxInteractActions) {
 		statusOut = http.StatusBadRequest

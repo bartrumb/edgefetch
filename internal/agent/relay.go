@@ -24,6 +24,11 @@ const (
 	MaxRelayRequestBytes = 4 << 20
 	// MaxRelayResponseBytes caps a relayed response body; larger responses fail with 502 relay_response_too_large.
 	MaxRelayResponseBytes = 16 << 20
+	// MaxRelayArtifactBytes caps the pages sent along with one response. A page over the cap is cut without a stored
+	// copy. Together with the largest response it stays below what the hub reads of a reply.
+	MaxRelayArtifactBytes = 8 << 20
+	// maxRelayReplyBytes is the hub's limit for the whole reply (MAX_RELAY_REPLY_BYTES in hub/src/node-relay.ts).
+	maxRelayReplyBytes = 24 << 20
 	// maxConcurrentRelays bounds in-flight relayed requests per node.
 	maxConcurrentRelays = 4
 	relayTimeout        = 120 * time.Second
@@ -36,6 +41,8 @@ type RelayRequest struct {
 	RawQuery string            `json:"rawQuery,omitempty"`
 	Headers  map[string]string `json:"headers,omitempty"`
 	BodyB64  string            `json:"bodyB64,omitempty"`
+	// UserID is the caller the hub authenticated. Empty or "owner" is the hub's owner.
+	UserID string `json:"userId,omitempty"`
 }
 
 // RelayResponse is the node's answer to a RelayRequest.
@@ -43,6 +50,14 @@ type RelayResponse struct {
 	Status  int               `json:"status"`
 	Headers map[string]string `json:"headers,omitempty"`
 	BodyB64 string            `json:"bodyB64,omitempty"`
+	// Artifacts are the pages the hub must store, so that it can serve the IDs named in the body.
+	Artifacts []RelayArtifact `json:"artifacts,omitempty"`
+}
+
+// RelayArtifact is one stored page. Its ID is "md:" and the SHA-256 of Markdown. The hub decides who owns it.
+type RelayArtifact struct {
+	Markdown string `json:"markdown"`
+	Private  bool   `json:"private,omitempty"`
 }
 
 // HubRelayFunc answers a validated RelayRequest (cmd/edgefetch wires it to an in-process Go hub).
@@ -150,6 +165,11 @@ func executeRelay(ctx context.Context, relay HubRelayFunc, req *RelayRequest) Re
 	resp := relay(rctx, *req)
 	if base64.StdEncoding.DecodedLen(len(resp.BodyB64)) > MaxRelayResponseBytes {
 		return relayError(http.StatusBadGateway, "relay_response_too_large")
+	}
+	if len(resp.Artifacts) > 0 {
+		if raw, err := json.Marshal(resp); err != nil || len(raw) > maxRelayReplyBytes {
+			return relayError(http.StatusBadGateway, "relay_response_too_large")
+		}
 	}
 	return resp
 }

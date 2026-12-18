@@ -48,6 +48,9 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 	defer func() {
 		activePackSeq := extract.ActiveAdapterPackSeq()
 		if outBody != nil {
+			if isPrivateResult(ownerID, strField(payload["visibility"]), payload["headers"]) {
+				outBody["visibility"] = "private"
+			}
 			outBody["packSeq"] = activePackSeq
 			if activePackSeq > 0 {
 				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
@@ -58,6 +61,10 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		span.End(statusOut < 400, "")
 	}()
 
+	if payloadHasCallerCookies(payload) {
+		statusOut = http.StatusBadRequest
+		return sessionCookiesRefused(), "hub", statusOut
+	}
 	urls := stringSliceField(payload["urls"])
 	if len(urls) == 0 {
 		if single, ok := payload["url"].(string); ok && strings.TrimSpace(single) != "" {
@@ -68,6 +75,7 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		statusOut = http.StatusBadRequest
 		return map[string]any{"ok": false, "error": "invalid_urls", "message": "urls must be an array of 1..20 public https:// URLs"}, "hub", statusOut
 	}
+	pageReq := extractPageRequest(payload)
 	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
 	if !respectRobots {
 		effBypass := h.effectiveRobotsBypassHosts()
@@ -96,12 +104,14 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 	colID := strings.TrimSpace(strField(payload["collectionId"]))
 	queryTerms := passages.QueryTerms(query)
 
+	pageReq.RespectRobots = crawl.Bool(respectRobots)
+
 	results := []map[string]any{}
 	failed := []map[string]any{}
 	var allTrace []crawl.TraceStep
 	via := ""
 	for _, rawU := range urls {
-		scOut, scVia, scSt := h.ExecuteScrape(ctx, ScrapeRequest{URL: rawU, Formats: []any{"markdown"}, RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true}, hdr, ownerID)
+		scOut, scVia, scSt := h.ExecuteScrape(ctx, pageReq.forURL(rawU), hdr, ownerID)
 		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
 			allTrace = append(allTrace, scTrace...)
 		}
@@ -271,7 +281,8 @@ func firstPositive(vals ...int) int {
 
 // HandleMap serves `POST /v1/map`.
 func (h *RouteHandler) HandleMap(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireScope(w, r, "crawl:fetch"); !ok {
+	p, ok := h.requireScope(w, r, "crawl:fetch")
+	if !ok {
 		return
 	}
 	payload, okBody := readV1JSON(w, r)
@@ -281,6 +292,9 @@ func (h *RouteHandler) HandleMap(w http.ResponseWriter, r *http.Request) {
 	out, via, status := h.ExecuteMap(r.Context(), payload, r.Header)
 	if via != "" {
 		w.Header().Set("X-Crawler-Via", via)
+	}
+	if isPrivateResult(p.EffectiveOwnerID(), strField(payload["visibility"]), payload["headers"]) {
+		out["visibility"] = "private"
 	}
 	writeJSON(w, status, out)
 }

@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { resetLegacyCallerTokenUsageBufferForTests } from '../src/caller-keys.ts';
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
@@ -7,7 +11,7 @@ import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache, resetValid
 import hubWorker from './helpers/worker-with-node';
 import { sanitizeSecretHeadersInput } from '../src/mcp-vault.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
-import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import prodWorker from '../src/index.ts';
 import { resetBuiltinManifestRegistryViewForTests } from '../src/manifest-view.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
@@ -764,6 +768,70 @@ test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps 
     assert.equal(unauth.status, 401, 'nodes must authenticate to reply');
   } finally {
     h.coordinator.close();
+  }
+});
+
+test('node processing: a node acts for a member, and the page it sends back is stored for that member alone', async () => {
+  const h = await setup();
+  const dir = await mkdtemp(join(tmpdir(), 'edgefetch-node-pages-'));
+  try {
+    const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
+    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN, ARTIFACTS: new NodeFsR2Bucket(dir) });
+    const page = `# Guide\n\n${'Useful text about the product. '.repeat(40)}`;
+    const id = `md:${createHash('sha256').update(page).digest('hex')}`;
+    const callers: unknown[] = [];
+    h.coordinator.connectMockAgent({
+      siteId: 'site-node',
+      version: '2.9.4',
+      onServerMessage: (raw) => {
+        const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: { userId?: string } };
+        if (m.type !== 'relay') return;
+        callers.push(m.relay.userId);
+        void h.call('/agent/relay-reply', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            bodyB64: btoa(JSON.stringify({ ok: true, markdown: page.slice(0, 50), truncated: true, markdownArtifactId: id })),
+            // Not marked private: this hub decides, because it knows who asked.
+            artifacts: [{ markdown: page }],
+          }),
+        });
+      },
+    });
+    const scrape = (headers: Record<string, string>, body: Record<string, unknown> = {}) =>
+      h.call('/v1/scrape', {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify({ url: 'https://example.com/guide', maxChars: 50, ...body }),
+      });
+    const read = (headers: Record<string, string>) => h.call(`/v1/artifacts/${id}`, { headers });
+    const owner = { authorization: `Bearer ${OWNER_SECRET}` };
+
+    const res = await scrape(h.bearer('gh_101'));
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-edgefetch-processing'), 'node');
+    assert.equal(res.headers.get('cache-control'), 'private, no-store');
+    assert.equal(((await res.json()) as { markdownArtifactId: string }).markdownArtifactId, id);
+
+    const own = await read(h.bearer('gh_101'));
+    assert.equal(own.status, 200, 'the member reads the page a node processed');
+    assert.ok((await own.text()).includes('Useful text about the product.'));
+    assert.notEqual((await read(h.bearer('gh_202'))).status, 200, 'another member does not');
+
+    // The owner's public page is stored once for the owner, and still not under another member's name.
+    assert.equal((await scrape(owner)).headers.get('cache-control'), 'no-store');
+    assert.equal((await read(owner)).status, 200);
+    assert.equal((await scrape(owner, { visibility: 'private' })).headers.get('cache-control'), 'private, no-store');
+    assert.deepEqual(callers, ['gh_101', 'owner', 'owner']);
+
+    const refused = await scrape(h.bearer('gh_101'), { cookies: 'session=1' });
+    assert.equal(refused.status, 400);
+    assert.equal(callers.length, 3, 'a request with caller cookies never reaches a node');
+  } finally {
+    h.coordinator.close();
+    await rm(dir, { recursive: true, force: true });
   }
 });
 

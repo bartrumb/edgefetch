@@ -476,6 +476,24 @@ export async function writeArtifactToR2(params: {
   return { blobSha256, contentSha256, key };
 }
 
+/** Stores a page's Markdown for `read_artifact`, under the ID `md:<sha256 of the Markdown>`. */
+export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; privateOnly: boolean; markdown: string }): Promise<void> {
+  const { bucket, userId, markdown } = params;
+  const isPrivate = params.privateOnly || sanitizeStorageUserId(userId) !== 'owner';
+  const bytes = new TextEncoder().encode(markdown);
+  const sha = bytesToHex(await crypto.subtle.digest('SHA-256', bytes));
+  const key = isPrivate
+    ? r2PrivateDerivedKey(userId, SCRAPE_PIPELINE_VERSION, 'markdown', sha)
+    : r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', sha);
+  await bucket.put(key, bytes, {
+    httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
+    customMetadata: {
+      pipelineVersion: String(SCRAPE_PIPELINE_VERSION),
+      ...(isPrivate ? { userId: sanitizeStorageUserId(userId), visibility: 'private' } : {}),
+    },
+  });
+}
+
 /**
  * R2 prefix lifecycle expiration starts at upload time, so content-addressed deduplication must refresh an existing
  * object whenever `head()` shows it is older than half its retention window (12h for `transient`, 15d for `stored`).

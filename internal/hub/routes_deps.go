@@ -428,6 +428,9 @@ func sha256HexStr(s string) string {
 }
 
 func (h *RouteHandler) persistArtifact(ctx context.Context, md, ownerID, visibility string) string {
+	if caller, ok := relayCallerOf(ctx); ok {
+		return caller.store(md, visibility)
+	}
 	if h.deps.PersistMarkdownArtifact != nil {
 		if id, err := h.deps.PersistMarkdownArtifact(ctx, md, ownerID, visibility); err == nil && id != "" {
 			return id

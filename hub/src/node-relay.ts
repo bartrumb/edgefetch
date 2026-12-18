@@ -16,12 +16,16 @@ export interface RelayRequestBody {
   rawQuery?: string;
   headers: Record<string, string>;
   bodyB64?: string;
+  /** The caller this hub authenticated. The node acts for them. */
+  userId?: string;
 }
 
 export interface RelayReplyBody {
   status: number;
   headers?: Record<string, string>;
   bodyB64?: string;
+  /** Pages this hub must store, so that it can serve the `md:<sha256>` IDs named in the body. */
+  artifacts?: Array<{ markdown: string; private?: boolean }>;
 }
 
 function bytesToB64(bytes: Uint8Array): string {

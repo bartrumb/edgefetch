@@ -101,13 +101,6 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
           { status: 403, headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' } },
         );
       }
-      // Node processing: an owner-level scrape that needs nothing hub-only is answered by a node's
-      // built-in Go hub. With no eligible node, or the switch off, it is processed here.
-      const onNode = await answerOnNode({
-        env, request, url, payload: cleanScrapeObj, callerUserId,
-        shards: () => rotatedShardNames(extractPrimaryHost(cleanScrapeObj.url) ?? undefined).map((n) => hubShard(n)),
-      });
-      if (onNode) return onNode;
       if (hasScrapeAllowedMcpTools) {
         const parsedAllowed = parseAllowedMcpTools(cleanScrapeObj.allowedMcpTools);
         if (!parsedAllowed.ok) {
@@ -176,6 +169,11 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
             });
           }
         }
+        const onNode = await answerOnNode({
+          env, request, url, payload: cleanScrapeObj, callerUserId,
+          shards: () => rotatedShardNames(extractPrimaryHost(cleanScrapeObj.url) ?? undefined).map((n) => hubShard(n)),
+        });
+        if (onNode) return onNode;
         const out = await executeScrapeCall({
           payload: cleanPayload,
           env,

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"log/slog"
@@ -18,7 +19,8 @@ import (
 
 // newLocalHubRelay answers requests relayed by the hub with a full Go hub running in-process on this node, using the node's
 // own crawler and URL policy. The in-process hub is created on the first relayed request and authenticates with a
-// random per-process token that never leaves this process, so the hub's normal auth checks still run.
+// random per-process token that never leaves this process, so the hub's normal auth checks still run. It acts for the
+// caller the request names, and returns the pages it would have stored, because the forwarding hub serves them later.
 func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *slog.Logger) agent.HubRelayFunc {
 	var (
 		once  sync.Once
@@ -47,6 +49,8 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 		if req.RawQuery != "" {
 			target += "?" + req.RawQuery
 		}
+		var pages relayPages
+		ctx = hub.WithRelayCaller(ctx, hub.RelayCaller{UserID: req.UserID, StoreArtifact: pages.add})
 		hr, err := http.NewRequestWithContext(ctx, req.Method, target, bytes.NewReader(body))
 		if err != nil {
 			return relayJSONError(http.StatusBadRequest, "relay_bad_request")
@@ -67,11 +71,48 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			status = http.StatusOK
 		}
 		return agent.RelayResponse{
-			Status:  status,
-			Headers: agent.FilterRelayResponseHeaders(rec.header),
-			BodyB64: base64.StdEncoding.EncodeToString(rec.buf.Bytes()),
+			Status:    status,
+			Headers:   agent.FilterRelayResponseHeaders(rec.header),
+			BodyB64:   base64.StdEncoding.EncodeToString(rec.buf.Bytes()),
+			Artifacts: pages.list(),
 		}
 	}
+}
+
+// relayPages collects the pages one relayed request stores.
+type relayPages struct {
+	mu    sync.Mutex
+	pages []agent.RelayArtifact
+	seen  map[string]int
+	size  int
+}
+
+// add keeps a page and returns its ID on the forwarding hub, or "" when the reply has no room for it.
+func (p *relayPages) add(markdown, visibility string) string {
+	sum := sha256.Sum256([]byte(markdown))
+	id := "md:" + hex.EncodeToString(sum[:])
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if i, ok := p.seen[id]; ok {
+		p.pages[i].Private = p.pages[i].Private || visibility == "private"
+		return id
+	}
+	if p.size+len(markdown) > agent.MaxRelayArtifactBytes {
+		return ""
+	}
+	if p.seen == nil {
+		p.seen = map[string]int{}
+	}
+	p.seen[id] = len(p.pages)
+	p.size += len(markdown)
+	p.pages = append(p.pages, agent.RelayArtifact{Markdown: markdown, Private: visibility == "private"})
+	return id
+}
+
+func (p *relayPages) list() []agent.RelayArtifact {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.pages
 }
 
 func relayJSONError(status int, code string) agent.RelayResponse {

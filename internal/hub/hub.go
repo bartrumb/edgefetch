@@ -687,7 +687,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, dec.Status, map[string]string{"error": "forbidden", "message": "insufficient permissions or scope"})
 			return
 		}
-		r = r.WithContext(WithPrincipal(r.Context(), AuthPrincipal{
+		principal := AuthPrincipal{
 			Authenticated: dec.Principal.Authenticated,
 			Kind:          dec.Principal.Kind,
 			UserID:        dec.Principal.UserID,
@@ -697,7 +697,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			GrantID:       dec.Principal.GrantID,
 			ClientID:      dec.Principal.ClientID,
 			IsOwner:       dec.Principal.IsOwner,
-		}))
+		}
+		if caller, ok := relayCallerOf(r.Context()); ok {
+			principal = relayPrincipal(principal, caller)
+		}
+		r = r.WithContext(WithPrincipal(r.Context(), principal))
 	} else if !s.isCallerAuthorized(r) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		httpSpan.Suppress()

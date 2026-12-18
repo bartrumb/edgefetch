@@ -1,19 +1,21 @@
 /**
- * Node processing (docs/HUB-NODE-PROCESSING-PLAN.md, phase 1): with `NODE_PROCESSING=on`, the hub authenticates and
- * checks a request as usual, then hands the processing to a connected node instead of doing it here. The node answers
- * with its built-in Go hub (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`), so the
- * extraction runs once, in Go, on the node.
+ * Node processing (docs/HUB-NODE-PROCESSING-PLAN.md): with `NODE_PROCESSING=on`, the hub authenticates and checks a
+ * request as usual, then hands the processing to a connected node instead of doing it here. The node answers with its
+ * built-in Go hub (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`), so the extraction runs once, in Go.
  *
- * `/v1/scrape`, `/v1/extract` and `/v1/map` are handed over, when a node can answer the request completely on its own:
- * - owner-level callers (CALLER_TOKEN, named caller keys, the owner's OAuth): a node's built-in hub acts as the owner;
- * - no hub-only features (connected MCP servers, hub collections, private visibility, a node chosen by the caller).
- * Everything else, and every request while no node can take it, is processed on the hub exactly as before.
+ * The node acts for the caller this hub names, and sends back the pages to store. This hub decides who owns them.
+ * A request that needs something only this hub has, and every request while no node can take it, is processed here.
  */
 import { buildRelayRequest, relayReplyToResponse, type RelayReplyBody, type RelayRequestBody } from './node-relay';
-import { findCallerCookieRejection } from './storage';
+import { findCallerCookieRejection, isPrivateRequestPayload, sanitizeStorageUserId, storeMarkdown } from './storage';
 
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
+}
+
+interface NodeProcessingEnv {
+  NODE_PROCESSING?: string;
+  ARTIFACTS?: R2Bucket;
 }
 
 /** `NODE_PROCESSING=on` (also 1/true/yes) turns node processing on; anything else, or unset, keeps it off. */
@@ -42,61 +44,37 @@ function optionNotInGo(payload: Record<string, unknown>): string | null {
 }
 
 /** Why a request must stay on the hub, or null when a node can answer it on its own. */
-export function requestNeedsHub(payload: Record<string, unknown>, callerUserId: string): string | null {
-  if (callerUserId !== 'owner') return 'member_caller';
+export function requestNeedsHub(payload: Record<string, unknown>): string | null {
   if (payload.respectRobots === false || payload.robots === false) return 'robots_bypass_policy';
   for (const f of HUB_ONLY_FIELDS) {
     if (payload[f] !== undefined && payload[f] !== false) return `hub_only_field:${f}`;
   }
-  if (payload.visibility === 'private') return 'private_visibility';
   if (findCallerCookieRejection(payload).rejected) return 'caller_cookies'; // the hub refuses these
   return optionNotInGo(payload);
 }
 
-/**
- * Sends the (already authenticated, already validated) request to a node. Tries each hub shard in turn, since nodes
- * connect to one shard each. Returns null when no node took it, so the caller processes on the hub.
- */
-async function processOnNode(params: {
-  shards: NodeRelayStub[];
-  url: URL;
-  method: string;
-  headers: Headers;
-  bodyText?: string;
-}): Promise<Response | null> {
-  const synthetic = new Request(params.url.toString(), {
-    method: params.method,
-    headers: params.headers,
-    ...(params.bodyText !== undefined ? { body: params.bodyText } : {}),
-  });
-  const envelope = await buildRelayRequest(synthetic);
-  if (!envelope) return null; // over the relay's 4 MiB request cap: the hub handles it
-  for (const shard of params.shards) {
-    let result: Awaited<ReturnType<NodeRelayStub['relayToNode']>>;
-    try {
-      result = await shard.relayToNode(envelope);
-    } catch {
-      continue;
-    }
-    if (!result) continue;
-    const res = relayReplyToResponse(result.reply);
-    const headers = new Headers(res.headers);
-    headers.delete('x-edgefetch-relay');
-    headers.set('x-edgefetch-processing', 'node');
-    if (!headers.has('x-crawler-via')) {
-      headers.set('x-crawler-via', `agent:${result.siteId}`);
-    }
-    return new Response(res.body, { status: res.status, headers });
-  }
-  return null;
+/** Stores the pages a node sent back. One that cannot be stored is logged: only a later `read_artifact` needs it. */
+async function storePages(env: NodeProcessingEnv, userId: string, privateOnly: boolean, reply: RelayReplyBody): Promise<void> {
+  const bucket = env.ARTIFACTS;
+  if (!bucket || !Array.isArray(reply.artifacts)) return;
+  await Promise.all(
+    reply.artifacts
+      .filter((a) => typeof a?.markdown === 'string' && a.markdown.length > 0)
+      .map((a) =>
+        storeMarkdown({ bucket, userId, privateOnly: privateOnly || a.private === true, markdown: a.markdown }).catch((err: unknown) => {
+          console.warn(JSON.stringify({ msg: 'edgefetch.node_page_not_stored', error: err instanceof Error ? err.message : String(err) }));
+        }),
+      ),
+  );
 }
 
 /**
- * Answers an API request on a node. Returns null when the switch is off, the request needs the hub or no node took it,
- * and the caller then processes it here.
+ * Answers an authenticated and checked API request on a node. Tries each hub shard in turn, since nodes connect to one
+ * shard each. Returns null when the switch is off, the request needs the hub or no node took it; the caller then
+ * processes it here.
  */
 export async function answerOnNode(params: {
-  env: { NODE_PROCESSING?: string };
+  env: NodeProcessingEnv;
   request: Request;
   url: URL;
   payload: Record<string, unknown>;
@@ -104,11 +82,32 @@ export async function answerOnNode(params: {
   shards: () => NodeRelayStub[];
 }): Promise<Response | null> {
   const { env, request, url, payload, callerUserId } = params;
-  if (!nodeProcessingEnabled(env) || requestNeedsHub(payload, callerUserId) !== null) return null;
+  if (!nodeProcessingEnabled(env) || requestNeedsHub(payload) !== null) return null;
   const headers = new Headers({ 'content-type': 'application/json' });
   for (const h of ['accept', 'traceparent', 'tracestate']) {
     const v = request.headers.get(h);
     if (v) headers.set(h, v);
   }
-  return processOnNode({ shards: params.shards(), url, method: 'POST', headers, bodyText: JSON.stringify(payload) });
+  const envelope = await buildRelayRequest(new Request(url.toString(), { method: 'POST', headers, body: JSON.stringify(payload) }));
+  if (!envelope) return null; // over the relay's 4 MiB request cap
+  const userId = sanitizeStorageUserId(callerUserId);
+  const isPrivate = isPrivateRequestPayload(payload, callerUserId);
+  for (const shard of params.shards()) {
+    let result: Awaited<ReturnType<NodeRelayStub['relayToNode']>>;
+    try {
+      result = await shard.relayToNode({ ...envelope, userId });
+    } catch {
+      continue;
+    }
+    if (!result) continue;
+    await storePages(env, userId, isPrivate, result.reply);
+    const res = relayReplyToResponse(result.reply);
+    const out = new Headers(res.headers);
+    out.delete('x-edgefetch-relay');
+    out.set('x-edgefetch-processing', 'node');
+    out.set('cache-control', isPrivate ? 'private, no-store' : 'no-store');
+    if (!out.has('x-crawler-via')) out.set('x-crawler-via', `agent:${result.siteId}`);
+    return new Response(res.body, { status: res.status, headers: out });
+  }
+  return null;
 }

@@ -28,11 +28,6 @@ var explicitNeedsCodeOverrides = map[string]string{
 	"textMode:apis_guru_list_bounded":                   "needs-code:streaming-partial-json",
 	"textMode:web_compat_json":                          "needs-code:streaming-partial-json",
 	"textMode:mitre_attack_stix_bundle":                 "needs-code:complex-graph-or-state-machine",
-	"textMode:boarddocs_text":                           "needs-code:custom-markup-parser",
-	"textMode:opengtindb_text":                          "needs-code:custom-markup-parser",
-	"textMode:security_txt_text":                        "needs-code:custom-markup-parser",
-	"textMode:cms_hpt_txt":                              "needs-code:custom-markup-parser",
-	"textMode:html_document":                            "needs-code:complex-graph-or-state-machine",
 	"jsonMode:openapi_postman_json":                     "needs-code:complex-graph-or-state-machine",
 }
 
@@ -44,9 +39,6 @@ func classifyEntryExpressibility(
 	pkgs []*ParsedPackage,
 	varRefs []string,
 ) (string, []string) {
-	if ep.NoOpCompanionStub {
-		return "already-expressible", []string{}
-	}
 	if override, ok := explicitNeedsCodeOverrides[ep.ID]; ok {
 		return override, []string{}
 	}
@@ -57,22 +49,6 @@ func classifyEntryExpressibility(
 	hasRecursiveTreeWalk := false
 	hasGTINCheckDigit := false
 	hasCustomLineStateMachine := false
-
-	// Check dispatcher chain for negative-shell-guard on HTML/text extractors.
-	if ep.Kind == "htmlMode" {
-		for _, dc := range ep.DispatcherChain {
-			// Look up function in extract or catalog matching dc.
-			for _, fn := range idx.Funcs {
-				if fn.DisplayName == dc {
-					for _, ck := range fn.DirectCalls {
-						if cfn := idx.Funcs[ck]; cfn != nil && classifyGuardFuncRole(cfn) == "negative_shell_guard_func" {
-							prims["negative-shell-guard"] = true
-						}
-					}
-				}
-			}
-		}
-	}
 
 	// Check referenced regex vars for structural patterns.
 	for _, vr := range varRefs {
@@ -138,7 +114,7 @@ func classifyEntryExpressibility(
 				}
 
 			case *ast.RangeStmt:
-				if cl, okCL := x.X.(*ast.CompositeLit); okCL && len(cl.Elts) >= 2 && (ep.Kind == "jsonMode" || ep.Kind == "commerceMode") {
+				if cl, okCL := x.X.(*ast.CompositeLit); okCL && len(cl.Elts) >= 2 && ep.Kind == "jsonMode" {
 					// Looping over >= 2 candidate JSON envelope keys or schema specs (e.g. OpenGov, Transitland, BEA).
 					if subtreeBuildsRowsOrRecords(x.Body) || subtreeLooksUpMapByIdent(x.Body) {
 						hasEnvelopeKeyLoop = true
@@ -749,9 +725,6 @@ func detectCustomLineParser(root ast.Node) bool {
 }
 
 func computeBehavioralSignature(ep *EntryPoint) string {
-	if ep.NoOpCompanionStub {
-		return fmt.Sprintf("%s:%s->noop-companion-stub", ep.Kind, ep.OutputShape.InputKind)
-	}
 	var parts []string
 	if ep.OutputShape.HasTitle {
 		parts = append(parts, "title")

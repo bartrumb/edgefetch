@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/ast"
-	"go/types"
 	"os"
 	"path/filepath"
 	"sort"
@@ -112,7 +111,7 @@ var knownHydrationMarkers = []string{
 func AnalyzeAllEntryPoints(idx *CodebaseIndex, res *ManifestResolutionResult) (fixtureFileCount, verifiedCases int, err error) {
 	entryFuncKeys := make(map[string]bool, len(res.EntryPoints))
 	for _, ep := range res.EntryPoints {
-		if t := res.Targets[ep.ID]; t != nil && t.Func != nil && !t.InlineInSwitch {
+		if t := res.Targets[ep.ID]; t != nil && t.Func != nil {
 			entryFuncKeys[t.Func.Key] = true
 		}
 	}
@@ -126,7 +125,7 @@ func AnalyzeAllEntryPoints(idx *CodebaseIndex, res *ManifestResolutionResult) (f
 		if t == nil || t.Func == nil {
 			continue
 		}
-		direct := collectDirectCallsFromTarget(idx, t)
+		direct := t.Func.DirectCalls
 		callsDepth3 := expandCallsUpToDepth(idx, direct, 3, t.Func.Key)
 		dispCalls := make([]string, 0, len(callsDepth3))
 		for _, ck := range callsDepth3 {
@@ -181,11 +180,7 @@ func AnalyzeAllEntryPoints(idx *CodebaseIndex, res *ManifestResolutionResult) (f
 		ep.InputsRead = extractInputsReadFromAST(idx, nodes, pkgs, varRefs)
 		ep.OutputShape = extractStaticOutputShape(ep, nodes, pkgs)
 
-		hashNode := ast.Node(t.Func.Decl.Body)
-		if t.InlineInSwitch && t.InlineNode != nil {
-			hashNode = t.InlineNode
-		}
-		ep.ASTNormalizedHash = normalizeFuncASTHash(idx, hashNode)
+		ep.ASTNormalizedHash = normalizeFuncASTHash(idx, t.Func.Decl.Body)
 	}
 
 	// Load and execute all recorded adapter fixtures in hub/test/fixtures/adapters/*.json!
@@ -204,28 +199,6 @@ func AnalyzeAllEntryPoints(idx *CodebaseIndex, res *ManifestResolutionResult) (f
 	}
 
 	return fixtureFileCount, verifiedCases, nil
-}
-
-func collectDirectCallsFromTarget(idx *CodebaseIndex, t *ResolvedTarget) []string {
-	if t == nil || t.Func == nil {
-		return nil
-	}
-	if !t.InlineInSwitch || t.InlineNode == nil {
-		return t.Func.DirectCalls
-	}
-	pp := idx.Packages[t.Func.PkgRelDir]
-	calls := make(map[string]bool)
-	ast.Inspect(t.InlineNode, func(n ast.Node) bool {
-		if ident, ok := n.(*ast.Ident); ok {
-			if fnObj, okF := pp.TypesInfo.Uses[ident].(*types.Func); okF {
-				if target, exists := idx.ByTypesFunc[fnObj]; exists && target.Key != t.Func.Key {
-					calls[target.Key] = true
-				}
-			}
-		}
-		return true
-	})
-	return sortedBoolMapKeys(calls)
 }
 
 func expandCallsUpToDepth(idx *CodebaseIndex, seeds []string, maxDepth int, selfKey string) []string {
@@ -326,10 +299,7 @@ func gatherEntryASTScope(
 	varSet := make(map[string]bool)
 
 	mainPP := idx.Packages[t.Func.PkgRelDir]
-	if t.InlineInSwitch && t.InlineNode != nil {
-		nodes = append(nodes, t.InlineNode)
-		pkgs = append(pkgs, mainPP)
-	} else if t.Func.Decl != nil && t.Func.Decl.Body != nil {
+	if t.Func.Decl != nil && t.Func.Decl.Body != nil {
 		nodes = append(nodes, t.Func.Decl.Body)
 		pkgs = append(pkgs, mainPP)
 		for _, vr := range t.Func.VarRefs {
@@ -512,12 +482,6 @@ func extractStaticOutputShape(ep *EntryPoint, nodes []ast.Node, pkgs []*ParsedPa
 		out.InputKind = "html"
 	case "jsonMode":
 		out.InputKind = "json"
-	case "commerceMode":
-		if strings.Contains(ep.Mode, "sitemap") {
-			out.InputKind = "xml"
-		} else {
-			out.InputKind = "json"
-		}
 	case "textMode":
 		switch {
 		case strings.Contains(ep.Mode, "csv") || strings.Contains(ep.Mode, "tsv") || strings.Contains(ep.Mode, "rdb"):
@@ -526,8 +490,6 @@ func extractStaticOutputShape(ep *EntryPoint, nodes []ast.Node, pkgs []*ParsedPa
 			out.InputKind = "xml"
 		case strings.Contains(ep.Mode, "json") || strings.Contains(ep.Mode, "stix"):
 			out.InputKind = "json"
-		case ep.Mode == "icimsPortal" || ep.Mode == "html_document":
-			out.InputKind = "html"
 		default:
 			out.InputKind = "text"
 		}
@@ -546,10 +508,6 @@ func extractStaticOutputShape(ep *EntryPoint, nodes []ast.Node, pkgs []*ParsedPa
 		default:
 			out.InputKind = "text"
 		}
-	}
-
-	if ep.NoOpCompanionStub {
-		return out
 	}
 
 	for nIdx, root := range nodes {
@@ -743,9 +701,9 @@ func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (in
 	for _, ep := range res.EntryPoints {
 		epByID[ep.ID] = ep
 	}
-	rawManifestByID := make(map[string]rawManifest, len(res.Manifests))
+	inInventory := make(map[string]bool, len(res.Manifests))
 	for _, m := range res.Manifests {
-		rawManifestByID[m.ID] = m
+		inInventory[m.ID] = true
 	}
 
 	verifiedCases := 0
@@ -817,12 +775,13 @@ func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (in
 		}
 
 		bm := extract.LookupBuiltInManifest(ff.AdapterID)
-		rm, hasRM := rawManifestByID[ff.AdapterID]
-		if (bm == nil || !hasRM) && df.folderAdapterID != "" {
-			bm = extract.LookupBuiltInManifest(df.folderAdapterID)
-			rm, hasRM = rawManifestByID[df.folderAdapterID]
+		if (bm == nil || !inInventory[ff.AdapterID]) && df.folderAdapterID != "" {
+			bm = nil
+			if inInventory[df.folderAdapterID] {
+				bm = extract.LookupBuiltInManifest(df.folderAdapterID)
+			}
 		}
-		if bm == nil || !hasRM {
+		if bm == nil {
 			continue
 		}
 
@@ -830,7 +789,7 @@ func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (in
 			if c.mode == "twin" {
 				opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: ff.AllowPageKeyTwins}
 				doc, ok := extract.FormatTwinOnValidatedManifestWithOptions(bm, c.url, c.payload, c.url, opts)
-				epID := findMatchingTwinEntryPointID(bm, rm, c.url)
+				epID := findMatchingTwinEntryPointID(bm, c.url)
 				if ep := epByID[epID]; ep != nil {
 					ep.Fixtures = append(ep.Fixtures, FixtureRef{
 						File:      relFile,
@@ -849,7 +808,7 @@ func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (in
 				}
 			} else if c.mode == "html" {
 				out, ok := extract.ExtractHTMLOnValidatedManifest(bm, c.payload, c.url, "", nil)
-				epID := findMatchingHTMLEntryPointID(bm, rm, c.url)
+				epID := findMatchingHTMLEntryPointID(bm, c.url)
 				if ep := epByID[epID]; ep != nil {
 					ep.Fixtures = append(ep.Fixtures, FixtureRef{
 						File:      relFile,
@@ -885,49 +844,27 @@ func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (in
 	return len(discovered), verifiedCases, nil
 }
 
-func findMatchingTwinEntryPointID(bm *extract.DeclarativeAdapterManifest, rm rawManifest, rawURL string) string {
-	for idx, r := range bm.Routes {
+func findMatchingTwinEntryPointID(bm *extract.DeclarativeAdapterManifest, rawURL string) string {
+	for _, r := range bm.Routes {
 		if _, ok := extract.MatchDeclarativeRouteURL(r.Match, rawURL); ok {
-			if r.Uses != "" {
-				uKind, uMode := extract.ResolveRouteUsesKindAndMode(r.Uses, false, r.Twin.Kind)
-				return uKind + ":" + uMode
-			}
-			var re rawExtract
-			if len(rm.Routes) == 0 && rm.Extract != nil {
-				re = *rm.Extract
-			} else if idx < len(rm.Routes) {
-				re = rm.Routes[idx].Extract
-			}
-			switch {
-			case re.CommerceMode != "":
-				return "commerceMode:" + re.CommerceMode
-			case re.JSONMode != "":
-				return "jsonMode:" + re.JSONMode
-			case re.TextMode != "":
-				return "textMode:" + re.TextMode
-			case re.IcimsPortal:
-				return "textMode:icimsPortal"
-			default:
+			if r.Uses == "" {
 				return ""
 			}
+			kind, name := extract.ResolveRouteUsesKindAndMode(r.Uses, false, r.Twin.Kind)
+			return kind + ":" + name
 		}
 	}
 	return ""
 }
 
-func findMatchingHTMLEntryPointID(bm *extract.DeclarativeAdapterManifest, rm rawManifest, rawURL string) string {
-	for idx, hr := range bm.HTMLRoutes {
+func findMatchingHTMLEntryPointID(bm *extract.DeclarativeAdapterManifest, rawURL string) string {
+	for _, hr := range bm.HTMLRoutes {
+		if hr.Uses == "" {
+			continue
+		}
 		if _, ok := extract.MatchDeclarativeRouteURL(hr.Match, rawURL); ok {
-			if hr.Uses != "" {
-				uKind, uMode := extract.ResolveRouteUsesKindAndMode(hr.Uses, true, "")
-				return uKind + ":" + uMode
-			}
-			if idx < len(rm.HTMLRoutes) {
-				m := rm.HTMLRoutes[idx].Mode
-				if !pureHTMLModes[m] {
-					return "htmlMode:" + m
-				}
-			}
+			kind, name := extract.ResolveRouteUsesKindAndMode(hr.Uses, true, "")
+			return kind + ":" + name
 		}
 	}
 	return ""

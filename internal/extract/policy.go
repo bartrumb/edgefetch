@@ -5,17 +5,18 @@ import (
 	"strings"
 )
 
-// DefaultPolicyUserAgent is the default honest EdgeFetch User-Agent header.
-const DefaultPolicyUserAgent = "EdgeFetch/2.7 (bot@edgefetch.dev)"
+// DefaultPolicyUserAgent is what EdgeFetch calls itself when nothing else is configured. It names a contact, which
+// SEC EDGAR, OpenAlex, Crossref and NCBI ask for.
+const DefaultPolicyUserAgent = "EdgeFetch (bot@edgefetch.dev)"
 
 // AllowlistedUserAgentProfiles maps vetted User-Agent profile identifiers to compliant header values.
 var AllowlistedUserAgentProfiles = map[string]string{
 	"default":       DefaultPolicyUserAgent,
-	"weather-gov":   "EdgeFetch/2.7 (bot@edgefetch.dev; weather-gov-client)",
-	"openstreetmap": "EdgeFetch/2.7 (bot@edgefetch.dev; osm-polite-client)",
-	"sec-edgar":     "EdgeFetch/2.7 (bot@edgefetch.dev; sec-edgar-client)",
-	"usajobs":       "EdgeFetch/2.7 (bot@edgefetch.dev; usajobs-client)",
-	"musicbrainz":   "EdgeFetch/2.7 (bot@edgefetch.dev; musicbrainz-client)",
+	"weather-gov":   "EdgeFetch (bot@edgefetch.dev; weather-gov-client)",
+	"openstreetmap": "EdgeFetch (bot@edgefetch.dev; osm-polite-client)",
+	"sec-edgar":     "EdgeFetch (bot@edgefetch.dev; sec-edgar-client)",
+	"usajobs":       "EdgeFetch (bot@edgefetch.dev; usajobs-client)",
+	"musicbrainz":   "EdgeFetch (bot@edgefetch.dev; musicbrainz-client)",
 }
 
 // AdapterPolicy describes per-adapter politeness, User-Agent profile, host pacing, concurrency, strict robots, and cache TTL rules.

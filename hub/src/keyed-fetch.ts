@@ -3,7 +3,7 @@
  * every other secret are removed from what comes back.
  */
 
-import { DEFAULT_EDGEFETCH_UA, isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl, resolveUserAgentProfile } from './adapter-policy';
+import { isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl, resolveUserAgentProfile } from './adapter-policy';
 import { isSafePublicHttpsUrl } from './mcp-registry';
 import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './otel';
 import { checkRobotsTxt } from './robots';
@@ -170,7 +170,7 @@ function hostRules(url: URL, userAgent: string | undefined): HostRules {
   const isOwnersAddress = (policy.adapterId === 'usajobs' || policy.userAgentProfile === 'usajobs') && isValidUserAgentHeaderValue(userAgent ?? '');
   return {
     host: url.hostname.toLowerCase().replace(/\.+$/, ''),
-    userAgent: isOwnersAddress && userAgent ? userAgent.trim() : resolveUserAgentProfile(policy.userAgentProfile, userAgent ?? DEFAULT_EDGEFETCH_UA),
+    userAgent: isOwnersAddress && userAgent ? userAgent.trim() : resolveUserAgentProfile(policy.userAgentProfile, userAgent),
     pauseMs,
     oneAtATime: policy.maxConcurrent === 1 || pauseMs > 0,
   };

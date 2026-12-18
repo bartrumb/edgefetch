@@ -494,7 +494,7 @@ func BuildPinnedOutboundHeaders(secret *VaultSecretPayload, targetOrigin, sessio
 	headers := OrderedObject{
 		{Key: "content-type", Value: "application/json"},
 		{Key: "accept", Value: "application/json, text/event-stream"},
-		{Key: "user-agent", Value: "EdgeFetch-MCP-Federation/2.7"},
+		{Key: "user-agent", Value: "EdgeFetch-MCP-Federation"},
 		{Key: "mcp-protocol-version", Value: "2025-03-26"},
 	}
 	if sessionID != "" && mcpSessionIDHeaderRe.MatchString(sessionID) {

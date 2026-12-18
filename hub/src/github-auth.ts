@@ -496,7 +496,7 @@ export async function reverifyGitHubOrgAdmission(params: {
       headers: {
         authorization: `Bearer ${ghAccessToken}`,
         accept: 'application/vnd.github+json',
-        'user-agent': 'EdgeFetch-Hub/2.7',
+        'user-agent': 'EdgeFetch-Hub',
         'x-github-api-version': '2022-11-28',
       },
       redirect: 'manual',

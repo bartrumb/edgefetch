@@ -18,7 +18,7 @@ import { callCoreWasmRaw } from './wasm-bridge';
 
 export const EASYPRIVACY_SOURCE_URL = 'https://easylist.to/easylist/easyprivacy.txt';
 export const EASYPRIVACY_LICENCE_URL = 'https://easylist.to/pages/licence.html';
-export const TRACKER_LIST_USER_AGENT = 'EdgeFetch/2.7';
+const TRACKER_LIST_USER_AGENT = 'EdgeFetch';
 
 export const MIN_TRACKER_POLL_INTERVAL_MS = 6 * 60 * 60_000; // 3 minutes after portable/Deno start (never during startup)
 

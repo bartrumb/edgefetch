@@ -199,6 +199,7 @@ try {
     'security-audit.test.mjs',
     'sanitizer-extraction.test.mjs',
     'large-adapter-pages.test.mjs',
+    'twin-redirect-trust.test.mjs',
   ]);
   const isPerfIsolated = (outName) => perfIsolatedOutNames.has(outName);
   const activeSpecs = filterSubstr ? suiteSpecs.filter(([e, o]) => e.includes(filterSubstr) || o.includes(filterSubstr)) : suiteSpecs;

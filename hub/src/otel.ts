@@ -12,8 +12,8 @@
  */
 
 // @ts-ignore: `hub/tsconfig.json` uses `@cloudflare/workers-types` without `@types/node`
-import { bytesToHex } from './bytes';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { bytesToHex } from './bytes';
 import { flushDevErrorTelemetry, type DevTelemetryEnvConfig } from './dev-telemetry';
 
 export interface TraceContext {

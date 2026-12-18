@@ -644,8 +644,9 @@ func TestCLIScrapeMapAndBugReportEdges(t *testing.T) {
 		t.Fatalf("expected rc=1 for --json WAF non-OK, got %d", rc)
 	}
 	out.Reset()
-	if rc := runOneShotCLI(context.Background(), []string{"scrape", "https://docs.example.com/empty"}, &out, &errBuf, deps); rc != 0 {
-		t.Fatalf("expected rc=0 for empty-markdown scrape fallback, rc=%d out=%q err=%q", rc, out.String(), errBuf.String())
+	errBuf.Reset()
+	if rc := runOneShotCLI(context.Background(), []string{"scrape", "https://docs.example.com/empty"}, &out, &errBuf, deps); rc != 1 || out.Len() != 0 || !strings.Contains(errBuf.String(), "has no text") {
+		t.Fatalf("an empty page must fail and say so, rc=%d out=%q err=%q", rc, out.String(), errBuf.String())
 	}
 
 	// runMapCLI full branches

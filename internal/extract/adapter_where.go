@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 )
 
@@ -566,323 +565,249 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, symbols map[stri
 		return nil, fmt.Errorf("invalid URL %q: expected https://<public-host>/<path>", rawURL)
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	regDom := GetRegistrableDomain(host)
-
-	rep := &AdapterWhereReport{
-		Query:             rawURL,
-		QueryKind:         "url",
-		Host:              host,
-		RegistrableDomain: regDom,
+	t := &urlRouteTrace{
+		rep: &AdapterWhereReport{
+			Query:             rawURL,
+			QueryKind:         "url",
+			Host:              host,
+			RegistrableDomain: GetRegistrableDomain(host),
+		},
+		reg:       reg,
+		symbols:   symbols,
+		u:         u,
+		host:      host,
+		pathParts: splitNonEmptyEscapedSegments(u.EscapedPath()),
+		resolve:   DeclarativeResolveOptions{AllowPageKeyTwins: opts.AllowPageKeyTwins},
+		hostMatch: make(map[*DeclarativeAdapterManifest]string),
 	}
+	t.listHostAdapters()
+	t.listDomainPeers()
+	t.traceHostTwins()
+	if t.rep.WinningTwin == nil {
+		t.traceUniversalTwins()
+	}
+	t.traceHTMLRoutes()
+	return t.rep, nil
+}
 
-	seenHostCand := make(map[*DeclarativeAdapterManifest]string)
-	var orderedHostAdapters []*DeclarativeAdapterManifest
-	pushHostCand := func(a *DeclarativeAdapterManifest, matchKind, pattern string) {
-		if _, seen := seenHostCand[a]; seen {
+// urlRouteTrace fills an AdapterWhereReport for one URL. It tries the routes in the order a fetch does.
+type urlRouteTrace struct {
+	rep       *AdapterWhereReport
+	reg       *declarativeRegistry
+	symbols   map[string]WhereGoSymbol
+	u         *url.URL
+	host      string
+	pathParts []string
+	resolve   DeclarativeResolveOptions
+
+	// hostAdapters are the adapters that claim the host, and hostMatch says how each one does.
+	hostAdapters []*DeclarativeAdapterManifest
+	hostMatch    map[*DeclarativeAdapterManifest]string
+}
+
+func (t *urlRouteTrace) listHostAdapters() {
+	t.reg.forEachHostAdapter(t.host, func(a *DeclarativeAdapterManifest, claim *declarativeWildcard) {
+		if _, seen := t.hostMatch[a]; seen {
 			return
 		}
-		seenHostCand[a] = matchKind
-		orderedHostAdapters = append(orderedHostAdapters, a)
-		rep.HostCandidates = append(rep.HostCandidates, WhereHostCandidate{
-			AdapterID:       a.ID,
-			Category:        a.Category,
-			MatchKind:       matchKind,
-			MatchedPattern:  pattern,
-			ManifestPath:    adapterFile(a),
-			UniversalEngine: a.UniversalEngine,
-			TwinRouteCount:  len(a.Routes),
-			HTMLRouteCount:  len(a.HTMLRoutes),
-			Domains:         append([]string(nil), a.Domains...),
-		})
-	}
+		matchKind, pattern := "exact-host", t.host
+		if claim != nil {
+			matchKind, pattern = "wildcard-"+claim.kind, claim.pattern
+			switch claim.kind {
+			case "suffix":
+				pattern = "*" + pattern
+			case "prefix":
+				pattern += "*"
+			}
+		}
+		t.hostMatch[a] = matchKind
+		t.hostAdapters = append(t.hostAdapters, a)
+		t.addHostCandidate(a, matchKind, pattern)
+	})
+}
 
-	for _, a := range reg.byHost[host] {
-		pushHostCand(a, "exact-host", host)
+// listDomainPeers adds the adapters that claim another host of the same site, such as api.<domain> for www.<domain>.
+func (t *urlRouteTrace) listDomainPeers() {
+	domain := t.rep.RegistrableDomain
+	if domain == "" {
+		return
 	}
-	hostTail2 := lastTwoLabelsHostGo(host)
-	if hostTail2 != "" {
-		for _, w := range reg.wildcardBySuffix[hostTail2] {
-			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
-				pushHostCand(w.adapter, "wildcard-suffix", "*"+w.pattern)
-			}
+	for _, a := range t.reg.manifests {
+		if _, claimsHost := t.hostMatch[a]; !claimsHost && claimedRegistrableDomainsGo(a.Domains)[domain] {
+			t.addHostCandidate(a, "registrable-domain-peer", domain)
 		}
 	}
-	for _, w := range reg.wildcardsOther {
-		switch w.kind {
-		case "suffix":
-			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
-				pushHostCand(w.adapter, "wildcard-suffix", "*"+w.pattern)
-			}
-		case "prefix":
-			if strings.HasPrefix(host, w.pattern) && len(host) > len(w.pattern) {
-				pushHostCand(w.adapter, "wildcard-prefix", w.pattern+"*")
-			}
-		case "infix":
-			if matchesHostPatternLinearGo(host, w.pattern) {
-				pushHostCand(w.adapter, "wildcard-infix", w.pattern)
-			}
-		}
-	}
+}
 
-	// Also note registrable-domain peers (e.g. api.<domain> vs www.<domain>) when not matched directly on host.
-	if regDom != "" {
-		for _, a := range reg.manifests {
-			if _, already := seenHostCand[a]; already {
-				continue
+func (t *urlRouteTrace) addHostCandidate(a *DeclarativeAdapterManifest, matchKind, pattern string) {
+	t.rep.HostCandidates = append(t.rep.HostCandidates, WhereHostCandidate{
+		AdapterID:       a.ID,
+		Category:        a.Category,
+		MatchKind:       matchKind,
+		MatchedPattern:  pattern,
+		ManifestPath:    adapterFile(a),
+		UniversalEngine: a.UniversalEngine,
+		TwinRouteCount:  len(a.Routes),
+		HTMLRouteCount:  len(a.HTMLRoutes),
+		Domains:         append([]string(nil), a.Domains...),
+	})
+}
+
+// traceHostTwins evaluates every twin route of the adapters that claim the host. The first match wins; the others are
+// listed too, so that a shadowed route shows up.
+func (t *urlRouteTrace) traceHostTwins() {
+	hashURL, hashParts, hasHashRoute := hashRouteAsPathGo(t.u)
+	for _, adapter := range t.hostAdapters {
+		source := t.hostMatch[adapter]
+		for i, route := range adapter.Routes {
+			ev := t.evalTwinRoute(adapter, route, i, source, t.u, t.pathParts)
+			if !ev.Matched && hasHashRoute && adapter.HashRoutes {
+				if hashEval := t.evalTwinRoute(adapter, route, i, source+"#hashRoute", hashURL, hashParts); hashEval.Matched {
+					ev = hashEval
+				}
 			}
-			if claimedRegistrableDomainsGo(a.Domains)[regDom] {
-				rep.HostCandidates = append(rep.HostCandidates, WhereHostCandidate{
-					AdapterID:       a.ID,
-					Category:        a.Category,
-					MatchKind:       "registrable-domain-peer",
-					MatchedPattern:  regDom,
-					ManifestPath:    adapterFile(a),
-					UniversalEngine: a.UniversalEngine,
-					TwinRouteCount:  len(a.Routes),
-					HTMLRouteCount:  len(a.HTMLRoutes),
-					Domains:         append([]string(nil), a.Domains...),
-				})
-			}
+			t.markFirstWinner(&ev)
+			t.rep.RouteTrace = append(t.rep.RouteTrace, ev)
 		}
 	}
+}
 
-	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
-	hashURL, hashParts, hasHashRoute := hashRouteAsPathGo(u)
-	resOpts := DeclarativeResolveOptions{AllowPageKeyTwins: opts.AllowPageKeyTwins}
+// traceUniversalTwins evaluates the twin routes that apply to any host, up to the first match. Routes that do not match
+// are left out: there are too many of them to be of use.
+func (t *urlRouteTrace) traceUniversalTwins() {
+	traced := make(map[*DeclarativeAdapterManifest]bool)
+	for _, adapter := range t.hostAdapters {
+		if len(adapter.Routes) > 0 {
+			traced[adapter] = true
+		}
+	}
+	for _, entry := range t.reg.universalRoutesFor(t.u, t.host, t.pathParts, traced) {
+		ev := t.evalTwinRoute(entry.adapter, entry.route, twinRouteIndex(entry), "universal-twin-index", t.u, t.pathParts)
+		if ev.Matched {
+			t.markFirstWinner(&ev)
+			t.rep.RouteTrace = append(t.rep.RouteTrace, ev)
+			return
+		}
+	}
+}
 
-	evalTwinRoute := func(adapter *DeclarativeAdapterManifest, route DeclarativeRouteSpec, rIdx int, candSrc string, evalU *url.URL, evalParts []string) WhereRouteEval {
-		rID, tier, mode, uses, dslVer, sym := classifyTwinRouteMeta(adapter, route, rIdx, symbols)
-		ev := WhereRouteEval{
-			Stage:           "twin",
-			CandidateSource: candSrc,
-			AdapterID:       adapter.ID,
-			Category:        adapter.Category,
-			ManifestPath:    adapterFile(adapter),
-			RouteID:         rID,
-			RouteIndex:      rIdx,
-			Tier:            tier,
-			DSLVersion:      dslVer,
-			Mode:            mode,
-			Uses:            uses,
-			GoSymbol:        sym,
+func twinRouteIndex(entry *universalRouteEntry) int {
+	for i, r := range entry.adapter.Routes {
+		if r.Twin.ID == entry.route.Twin.ID && r.Twin.FetchURL == entry.route.Twin.FetchURL {
+			return i
 		}
-		if u.Scheme != "https" {
-			ev.Reason = "skipped: pre-fetch twin upgrades require https://"
-			return ev
-		}
-		twinAuthMode := strings.TrimSpace(route.Twin.AuthMode)
-		if twinAuthMode == "" {
-			twinAuthMode = strings.TrimSpace(adapter.AuthMode)
-		}
-		requiresOptIn := route.Twin.RequiresPageKeyOptIn ||
-			twinAuthMode == "page-key" ||
-			(strings.TrimSpace(route.Twin.AuthMode) == "" && adapter.RequiresPageKeyOptIn)
-		if requiresOptIn && !allowPageKeyTwinsEnabled(resOpts.AllowPageKeyTwins) {
-			ev.Reason = "skipped: requires page-key opt-in (allowPageKeyTwins=false)"
-			return ev
-		}
-		params, matched, reason := diagnoseDeclarativeRouteMatch(route.Match, evalU, host, evalParts)
-		ev.Reason = reason
-		if !matched {
-			return ev
-		}
-		if resolvedMatch, okM := resolveSingleTwinRouteOnParsedURL(adapter, route, evalU, host, evalParts, resOpts); okM && resolvedMatch != nil {
-			ev.Matched = true
-			ev.Params = params
-			ev.FetchURL = resolvedMatch.FetchURL
-			ev.FallbackURL = resolvedMatch.FallbackFetchURL
-			ev.Kind = string(resolvedMatch.Kind)
-			ev.AuthMode = resolvedMatch.AuthMode
-			return ev
-		}
+	}
+	return 0
+}
+
+func (t *urlRouteTrace) markFirstWinner(ev *WhereRouteEval) {
+	if ev.Matched && t.rep.WinningTwin == nil {
+		ev.Winner = true
+		winner := *ev
+		t.rep.WinningTwin = &winner
+	}
+}
+
+func (t *urlRouteTrace) evalTwinRoute(adapter *DeclarativeAdapterManifest, route DeclarativeRouteSpec, index int, source string, u *url.URL, pathParts []string) WhereRouteEval {
+	ev := WhereRouteEval{
+		Stage:           "twin",
+		CandidateSource: source,
+		AdapterID:       adapter.ID,
+		Category:        adapter.Category,
+		ManifestPath:    adapterFile(adapter),
+		RouteIndex:      index,
+	}
+	ev.RouteID, ev.Tier, ev.Mode, ev.Uses, ev.DSLVersion, ev.GoSymbol = classifyTwinRouteMeta(adapter, route, index, t.symbols)
+	if t.u.Scheme != "https" {
+		ev.Reason = "skipped: pre-fetch twin upgrades require https://"
+		return ev
+	}
+	if twinNeedsPageKeyOptIn(adapter, route) && !allowPageKeyTwinsEnabled(t.resolve.AllowPageKeyTwins) {
+		ev.Reason = "skipped: requires page-key opt-in (allowPageKeyTwins=false)"
+		return ev
+	}
+	params, matched, reason := diagnoseDeclarativeRouteMatch(route.Match, u, t.host, pathParts)
+	ev.Reason = reason
+	if !matched {
+		return ev
+	}
+	twin, ok := resolveSingleTwinRouteOnParsedURL(adapter, route, u, t.host, pathParts, t.resolve)
+	if !ok || twin == nil {
 		ev.Reason = "skipped: resolved fetchUrl failed public HTTPS safety check"
 		return ev
 	}
+	ev.Matched = true
+	ev.Params = params
+	ev.FetchURL = twin.FetchURL
+	ev.FallbackURL = twin.FallbackFetchURL
+	ev.Kind = string(twin.Kind)
+	ev.AuthMode = twin.AuthMode
+	return ev
+}
 
-	// 1. Evaluate host-matched twin routes in exact runtime order.
-	seenTwinAdapters := make(map[*DeclarativeAdapterManifest]bool)
-	for _, adapter := range orderedHostAdapters {
-		if len(adapter.Routes) == 0 {
-			continue
-		}
-		seenTwinAdapters[adapter] = true
-		candSrc := seenHostCand[adapter]
-		for rIdx, route := range adapter.Routes {
-			ev := evalTwinRoute(adapter, route, rIdx, candSrc, u, rawParts)
-			if !ev.Matched && hasHashRoute && adapter.HashRoutes {
-				evHash := evalTwinRoute(adapter, route, rIdx, candSrc+"#hashRoute", hashURL, hashParts)
-				if evHash.Matched {
-					ev = evHash
-				}
-			}
-			if ev.Matched && rep.WinningTwin == nil {
-				ev.Winner = true
-				winCopy := ev
-				rep.WinningTwin = &winCopy
-			}
-			rep.RouteTrace = append(rep.RouteTrace, ev)
-		}
-	}
-
-	// 2. Evaluate indexed universal twin candidates in exact runtime order if no host twin won yet (or trace them).
-	if rep.WinningTwin == nil && len(reg.universal) > 0 {
-		var univCands []*universalRouteEntry
-		appendUniv := func(list []*universalRouteEntry) {
-			for _, e := range list {
-				if !seenTwinAdapters[e.adapter] {
-					univCands = append(univCands, e)
-				}
-			}
-		}
-		appendUniv(reg.univByExactHost[host])
-		if hostTail2 != "" {
-			appendUniv(reg.univByHostSubdomain[hostTail2])
-		}
-		if len(reg.univSocrata) > 0 && isLikelySocrataHostGo(host) {
-			appendUniv(reg.univSocrata)
-		}
-		if len(reg.univArcgis) > 0 && isArcgisRestLayerPathGo(u.Path) {
-			appendUniv(reg.univArcgis)
-		}
-		if len(reg.univByFirstSeg) > 0 && len(rawParts) > 0 {
-			dec0, err0 := url.PathUnescape(rawParts[0])
-			if err0 != nil {
-				dec0 = rawParts[0]
-			}
-			appendUniv(reg.univByFirstSeg[strings.ToLower(dec0)])
-		}
-		if u.RawQuery != "" && len(reg.univByQueryKey) > 0 {
-			qKeys := make([]string, 0, len(u.Query()))
-			for qk := range u.Query() {
-				qKeys = append(qKeys, qk)
-			}
-			sort.Strings(qKeys)
-			for _, qk := range qKeys {
-				appendUniv(reg.univByQueryKey[qk])
-			}
-		}
-		appendUniv(reg.univFallback)
-
-		for i := 1; i < len(univCands); i++ {
-			cur := univCands[i]
-			j := i - 1
-			for j >= 0 && univCands[j].order > cur.order {
-				univCands[j+1] = univCands[j]
-				j--
-			}
-			univCands[j+1] = cur
-		}
-		prevOrder := -1
-		for _, entry := range univCands {
-			if entry.order == prevOrder {
-				continue
-			}
-			prevOrder = entry.order
-			rIdx := 0
-			for idxR, candR := range entry.adapter.Routes {
-				if candR.Twin.ID == entry.route.Twin.ID && candR.Twin.FetchURL == entry.route.Twin.FetchURL {
-					rIdx = idxR
-					break
-				}
-			}
-			ev := evalTwinRoute(entry.adapter, entry.route, rIdx, "universal-twin-index", u, rawParts)
-			if ev.Matched && rep.WinningTwin == nil {
-				ev.Winner = true
-				winCopy := ev
-				rep.WinningTwin = &winCopy
-				rep.RouteTrace = append(rep.RouteTrace, ev)
-				break
-			}
-			if ev.Matched {
-				rep.RouteTrace = append(rep.RouteTrace, ev)
-			}
-		}
-	}
-
-	// 3. Evaluate post-fetch HTML candidate chain in exact runtime order (`ApplyDeclarativeHTMLExtractorLazy`).
-	explicitOwnerHost := false
-	seenHTMLAdapters := make(map[*DeclarativeAdapterManifest]bool)
-	for _, adapter := range orderedHostAdapters {
+// traceHTMLRoutes lists the routes that could read the page itself: those of the adapters that claim the host, then the
+// ones for any host. A host with an adapter of its own never gets the second group.
+func (t *urlRouteTrace) traceHTMLRoutes() {
+	hostHasOwner := false
+	for _, adapter := range t.hostAdapters {
 		if !adapter.UniversalEngine {
-			explicitOwnerHost = true
+			hostHasOwner = true
 		}
-		if len(adapter.HTMLRoutes) == 0 || seenHTMLAdapters[adapter] {
+		for i, route := range adapter.HTMLRoutes {
+			params, matched, reason := diagnoseDeclarativeRouteMatch(route.Match, t.u, t.host, t.pathParts)
+			ev := t.htmlRouteEval(adapter, route, i, t.hostMatch[adapter])
+			ev.Params, ev.Matched, ev.Reason = params, matched, reason
+			t.rep.RouteTrace = append(t.rep.RouteTrace, ev)
+			if matched {
+				t.addHTMLCandidate(ev)
+			}
+		}
+	}
+	if hostHasOwner {
+		t.rep.UniversalHTMLSkipped = true
+		t.rep.UniversalHTMLSkipReason = "host explicitly claimed by non-universal adapter (unmatched-host universal HTML sweep skipped)"
+		return
+	}
+	t.traceUniversalHTMLRoutes()
+}
+
+func (t *urlRouteTrace) traceUniversalHTMLRoutes() {
+	const maxListed = 12 // the report counts every match but lists only the first ones
+	for _, adapter := range t.reg.universal {
+		if _, traced := t.hostMatch[adapter]; traced {
 			continue
 		}
-		seenHTMLAdapters[adapter] = true
-		candSrc := seenHostCand[adapter]
-		for hIdx, hr := range adapter.HTMLRoutes {
-			rID, tier, mode, uses, dslVer, sym := classifyHTMLRouteMeta(adapter, hr, hIdx, symbols)
-			params, matched, reason := diagnoseDeclarativeRouteMatch(hr.Match, u, host, rawParts)
-			ev := WhereRouteEval{
-				Stage:           "html",
-				CandidateSource: candSrc,
-				AdapterID:       adapter.ID,
-				Category:        adapter.Category,
-				ManifestPath:    adapterFile(adapter),
-				RouteID:         rID,
-				RouteIndex:      hIdx,
-				Matched:         matched,
-				Reason:          reason,
-				Params:          params,
-				Tier:            tier,
-				DSLVersion:      dslVer,
-				Mode:            mode,
-				Uses:            uses,
-				GoSymbol:        sym,
-			}
-			rep.RouteTrace = append(rep.RouteTrace, ev)
-			if matched {
-				if len(rep.HTMLCandidateChain) == 0 {
-					ev.Winner = true
-				}
-				rep.HTMLCandidateChain = append(rep.HTMLCandidateChain, ev)
-			}
-		}
-	}
-
-	if explicitOwnerHost {
-		rep.UniversalHTMLSkipped = true
-		rep.UniversalHTMLSkipReason = "host explicitly claimed by non-universal adapter (unmatched-host universal HTML sweep skipped)"
-	} else {
-		for _, uEng := range reg.universal {
-			if len(uEng.HTMLRoutes) == 0 || seenHTMLAdapters[uEng] {
+		for i, route := range adapter.HTMLRoutes {
+			params, matched, reason := diagnoseDeclarativeRouteMatch(route.Match, t.u, t.host, t.pathParts)
+			if !matched {
 				continue
 			}
-			for hIdx, hr := range uEng.HTMLRoutes {
-				params, matched, reason := diagnoseDeclarativeRouteMatch(hr.Match, u, host, rawParts)
-				if !matched {
-					continue
-				}
-				rep.UniversalHTMLMatchCount++
-				// Include the first 12 URL-eligible universal HTML fallback candidates in HTMLCandidateChain so output stays crisp.
-				if len(rep.HTMLCandidateChain) < 12 {
-					rID, tier, mode, uses, dslVer, sym := classifyHTMLRouteMeta(uEng, hr, hIdx, symbols)
-					ev := WhereRouteEval{
-						Stage:           "html",
-						CandidateSource: "universal-html-fallback",
-						AdapterID:       uEng.ID,
-						Category:        uEng.Category,
-						ManifestPath:    adapterFile(uEng),
-						RouteID:         rID,
-						RouteIndex:      hIdx,
-						Matched:         true,
-						Winner:          len(rep.HTMLCandidateChain) == 0,
-						Reason:          reason,
-						Params:          params,
-						Tier:            tier,
-						DSLVersion:      dslVer,
-						Mode:            mode,
-						Uses:            uses,
-						GoSymbol:        sym,
-					}
-					rep.HTMLCandidateChain = append(rep.HTMLCandidateChain, ev)
-				}
+			t.rep.UniversalHTMLMatchCount++
+			if len(t.rep.HTMLCandidateChain) < maxListed {
+				ev := t.htmlRouteEval(adapter, route, i, "universal-html-fallback")
+				ev.Params, ev.Matched, ev.Reason = params, true, reason
+				t.addHTMLCandidate(ev)
 			}
 		}
 	}
+}
 
-	return rep, nil
+func (t *urlRouteTrace) htmlRouteEval(adapter *DeclarativeAdapterManifest, route DeclarativeHTMLRouteSpec, index int, source string) WhereRouteEval {
+	ev := WhereRouteEval{
+		Stage:           "html",
+		CandidateSource: source,
+		AdapterID:       adapter.ID,
+		Category:        adapter.Category,
+		ManifestPath:    adapterFile(adapter),
+		RouteIndex:      index,
+	}
+	ev.RouteID, ev.Tier, ev.Mode, ev.Uses, ev.DSLVersion, ev.GoSymbol = classifyHTMLRouteMeta(adapter, route, index, t.symbols)
+	return ev
+}
+
+func (t *urlRouteTrace) addHTMLCandidate(ev WhereRouteEval) {
+	ev.Winner = len(t.rep.HTMLCandidateChain) == 0
+	t.rep.HTMLCandidateChain = append(t.rep.HTMLCandidateChain, ev)
 }
 
 func whereAdapterByIdentifier(query string, reg *declarativeRegistry, symbols map[string]WhereGoSymbol) (*AdapterWhereReport, error) {

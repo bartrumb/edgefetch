@@ -657,11 +657,6 @@ func EnrichWooCommerceProductFromStoreAPI(params WooEnrichParams) *TwinFormatted
 	return doc
 }
 
-// FormatWCStoreAPIListTwin formats a `/wp-json/wc/store/v1/products` list response into a TwinFormattedDoc.
-func FormatWCStoreAPIListTwin(rawBody, origURL string) *TwinFormattedDoc {
-	return FormatWCStoreAPIListTwinWithOptions(rawBody, origURL, "")
-}
-
 // FormatWCStoreAPIListTwinWithOptions delegates `/wp-json/wc/store/v1/products` list formatting
 // to the pure-data `woocommerce` dslV2 manifest.
 func FormatWCStoreAPIListTwinWithOptions(rawBody, origURL, twinURL string) *TwinFormattedDoc {

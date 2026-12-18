@@ -55,7 +55,7 @@ export function getEffectiveAdapterPackKeys(): PackSigningKey[] {
 /**
  * Overrides the active adapter pack key ring for deterministic unit/vector tests and returns a restore callback.
  */
-export function setTestAdapterPackKeys(keys: readonly PackSigningKey[]): () => void {
+export function setAdapterPackKeysForTests(keys: readonly PackSigningKey[]): () => void {
   const prev = testPackKeys ? testPackKeys.map((k) => ({ ...k })) : null;
   testPackKeys = keys.map((k) => ({ ...k }));
   return () => {

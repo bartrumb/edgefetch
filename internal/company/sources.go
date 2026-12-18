@@ -747,13 +747,6 @@ func PickWikidataEntity(in PickInput) PickResult {
 	return res
 }
 
-// EntityFollowupsInput is the `company_entity_followups` request.
-type EntityFollowupsInput struct {
-	EntityJSON string `json:"entityJson"`
-	QID        string `json:"qid,omitempty"`
-	Domain     string `json:"domain,omitempty"`
-}
-
 // EntityFollowups lists the fetches derived from a chosen Wikidata entity.
 type EntityFollowups struct {
 	QID                string   `json:"qid,omitempty"`
@@ -764,28 +757,6 @@ type EntityFollowups struct {
 	LabelsURL          string   `json:"labelsUrl,omitempty"`
 	HomepageURL        string   `json:"homepageUrl,omitempty"`
 	GitHubOrgURL       string   `json:"githubOrgUrl,omitempty"`
-}
-
-// EntityFollowupsFor derives SEC URLs (from P5531 CIK), the label lookup URL for referenced items
-// (HQ, country, industry, exchanges), and — when no domain is known — the P856 homepage and P2037 GitHub org.
-func EntityFollowupsFor(in EntityFollowupsInput) EntityFollowups {
-	ents := parseWikidataEntities(in.EntityJSON)
-	var e *wdEntity
-	if in.QID != "" {
-		e = ents[in.QID]
-	} else if len(ents) == 1 {
-		for _, v := range ents {
-			e = v
-		}
-	}
-	if e == nil {
-		return EntityFollowups{LabelIDs: []string{}}
-	}
-	domain := ""
-	if strings.TrimSpace(in.Domain) != "" {
-		domain, _ = NormalizeDomain(in.Domain)
-	}
-	return entityFollowups(e, domain)
 }
 
 var labelProps = []string{"P159", "P17", "P452", "P414", "P749", "P127"}

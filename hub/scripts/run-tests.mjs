@@ -178,6 +178,7 @@ const suiteSpecs = [
   ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
   ['test/rerank-models-schema.test.ts', 'rerank-models-schema.test.mjs'],
   ['test/superlinear-check.test.ts', 'superlinear-check.test.mjs'],
+  ['test/unused-code.test.ts', 'unused-code.test.mjs'],
 ];
 
 // A suite missing from the list above would silently never run, here or in CI.

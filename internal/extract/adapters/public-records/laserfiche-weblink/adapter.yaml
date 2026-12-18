@@ -46,7 +46,7 @@ routes:
       requestBody: '{"repoName":"{repo}","entryId":{id}}'
       maxBytes: 2097152
     # DSL v2 batch 18: pure data, byte-identical to the retired legacy/laserfiche_doc_json formatter (goldens in
-    # testdata/dslv2_migrations/laserfiche-weblink.golden.json). The adapter is a universalEngine, so the guard
+    # testdata/adapter_goldens/laserfiche-weblink.golden.json). The adapter is a universalEngine, so the guard
     # repeats the legacy prefilter: an object root whose `data.name` is non-blank and whose `data.metadata` is an
     # object (WebLink answers an unknown entry or a wrong repository with an all-null shell).
     dslV2:

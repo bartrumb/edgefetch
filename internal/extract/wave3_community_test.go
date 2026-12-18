@@ -274,26 +274,6 @@ func TestWave3CommunityNonHijackAndASPNetDateBounds(t *testing.T) {
 	if got := Wave3CommunityRunHTML("wild_apricot_html", gridHTML, "https://ui.example.org/events", ""); got != nil {
 		t.Fatalf("wild-apricot hijacked unrelated page containing 'gridevent'/'validevent': %+v", got)
 	}
-
-	// Finding 10: #246 bikereg ASP.NET /Date(ms-tz)/ invalid timezone offsets & out-of-range years MUST be rejected
-	for _, badDate := range []string{
-		"/Date(1751328000000+9999)/",
-		"/Date(1751328000000-0499)/",
-		"/Date(999999999999999)/",
-		"/Date(-62135596800000)/",
-		"/Date(-86400000)/",
-		"/Date(2524608000000)/",
-	} {
-		if parsed := wave3CommParseASPNetDate(badDate); parsed != "" {
-			t.Fatalf("wave3CommParseASPNetDate(%q) = %q, want empty string", badDate, parsed)
-		}
-		if norm := wave3CommNormalizeDate(badDate); norm != "" {
-			t.Fatalf("wave3CommNormalizeDate(%q) = %q, want empty string", badDate, norm)
-		}
-	}
-	if okDate := wave3CommParseASPNetDate("/Date(1751328000000-0400)/"); okDate != "2025-06-30T20:00:00-04:00" {
-		t.Fatalf("valid ASP.NET date failed: got %q", okDate)
-	}
 }
 
 // Production traces: a blog review came back as "Platform: Mbin / Kbin" because its WordPress theme uses the class

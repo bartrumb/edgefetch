@@ -1,0 +1,13 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "phoenix 1.8.17 (Hex)",
+      "description": "Productive. Reliable. Fast. A productive web framework that does not compromise speed or maintainability.",
+      "markdown": "# phoenix 1.8.17 (Hex)\n\nProductive. Reliable. Fast. A productive web framework that does not compromise speed or maintainability.\n\n- **Mix**: `{:phoenix, \"~\u003e 1.8.17\"}`\n- **HexDocs**: https://phoenix.hexdocs.pm/\n- **License**: MIT\n- **github**: https://github.com/phoenixframework/phoenix"
+    },
+    "damaged": "d8e5c4ec850a7e89"
+  }
+]

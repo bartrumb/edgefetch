@@ -1,0 +1,46 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Available Rental Listings",
+      "markdown": "# Available Rental Listings\n\n- **Property Manager**: Los Angeles Property Management Group\n\n## Rental Listings\n\n### [1234 Sunset Blvd #204, Los Angeles, CA 90026](https://lapmg.appfolio.com/listings/detail/11111111-2222-3333-4444-555555555555)\n- Rent: $2,450 | Beds: 2 | Baths: 1 | Sq Ft: 920",
+      "links": [
+        "https://lapmg.appfolio.com/listings/detail/11111111-2222-3333-4444-555555555555"
+      ],
+      "records": [
+        {
+          "baths": "1",
+          "beds": "2",
+          "rent": "$2,450",
+          "source": "appfolio",
+          "sqft": "920",
+          "title": "1234 Sunset Blvd #204, Los Angeles, CA 90026",
+          "url": "https://lapmg.appfolio.com/listings/detail/11111111-2222-3333-4444-555555555555"
+        }
+      ]
+    },
+    "damaged": "84c3756e97c6aa93"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-page-not-found-sub",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

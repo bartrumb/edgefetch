@@ -1,0 +1,15 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "What was your win this week!?",
+      "description": "👋👋👋👋 Looking back on your week -- what was something you're proud of? All wins count -- big or small...",
+      "author": "Jess Lee",
+      "publishedTime": "2026-11-27T14:00:00Z",
+      "markdown": "# What was your win this week!?\n\n👋👋👋👋\nLooking back on your week -- what was something you're proud of?\nAll wins count -- big or small 🎉\n\nExamples of 'wins' include:\n\n- Getting a promotion!\n- Starting a new project\n- Fixing a tricky bug\n- Actually sticking to your budget this week 💸\n\nHappy Friday!\n\n![A cartoon hand draws a dollar from a wallet to hand to another hand which promptly takes the whole wallet instead.](https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExODJ6ajE4azU4OWozbThxMW0xMjVnOWlqeHl0cWJqd3c2Ymk3dDVjeCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/j3x5hjUoXIesM/giphy.gif)"
+    },
+    "damaged": "04e5ea5ee6413680"
+  }
+]

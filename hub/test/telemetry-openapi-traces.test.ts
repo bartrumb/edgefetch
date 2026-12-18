@@ -18,12 +18,8 @@ import { gzipSync } from 'node:zlib';
 import compiledBundleJson from '../../internal/extract/manifests/compiled.json';
 import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
-import {
-  AgentHubEngine,
-  createMemoryCooldownStore,
-  type HubSocketLike,
-  routeFetchToNodes,
-} from '../src/agent-hub.ts';
+import { AgentHubEngine, type HubSocketLike, routeFetchToNodes } from '../src/agent-hub.ts';
+import { createMemoryCooldownStore } from './support/agent-hub.ts';
 import {
   executeCatalogCall,
   getCatalogRecords,
@@ -44,30 +40,29 @@ import {
   type DeclarativeCatalogConfig,
   VALID_CATALOG_PLATFORMS,
 } from '../src/extractors/commerce-engine.ts';
+import { type CompiledManifestBundle, getDeclarativeSiteAdapters, type DeclarativeAdapterManifest } from '../src/extractors/declarative.ts';
 import {
   compileDeclarativeAdapter,
-  type CompiledManifestBundle,
   compileValidatedManifestSet,
-  getDeclarativeSiteAdapters,
-  type DeclarativeAdapterManifest,
   parseDeclarativeManifest,
   matchesApprovedWildcard as runtimeWildcardMatch,
-} from '../src/extractors/declarative.ts';
+} from './support/extractors/declarative.ts';
 import hubWorker from './helpers/worker-with-node';
 import {
   discoverAtsBoardsFromHtml,
   executeJobsCall,
   extractJobPostingJsonLd,
-  matchesAllowedCompanyOrDomain,
   parsePayFromText,
   parseSmartRecruitersBoardScrape,
   resetJobsCacheForTests,
   resolveAtsPreFetchSpec,
   type StructuredJobRecord,
 } from '../src/jobs.ts';
+import { matchesAllowedCompanyOrDomain } from './support/jobs.ts';
 import { executeCrawlJob } from '../src/map-crawl.ts';
 import { buildCanonicalMcpToolSchemas, handleMcpRequest, MCP_TOOL_SCHEMAS } from '../src/mcp.ts';
-import { ADMIN_COOKIE_NAME, createAdminSessionValue, createMemoryOAuthStore } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
   buildCrawlChildSpans,
@@ -4121,7 +4116,7 @@ test('Live Trace Remediation Suite: ATS 404 fast-return, closed ?error=true Chro
   assert.equal(cleanedRobotsWiki.includes('| Filename | `robots.txt` |'), true, 'Infobox table must stay intact');
 
   // 7. Full `wikipedia.ts` branch & edge-case coverage + animated counter dedup + Workday 403 JSON-LD hydration + pre-wave company ATS filtering + dev-telemetry wrapper filtering
-  const wikiMod = await import('../src/wikipedia');
+  const wikiMod = { ...(await import('../src/wikipedia')), ...(await import('./support/wikipedia.ts')) };
   wikiMod.resetWikipediaStateForTests();
   assert.equal(wikiMod.isWikimediaHost('en.wiktionary.org'), true);
   assert.equal(wikiMod.isWikimediaHost('www.wikidata.org'), true);
@@ -4672,12 +4667,8 @@ test('Job-Hunt-Kit Parity Retest (Items Aâ€“E) & Clean-Room Security Audit (F1â€
   assert.equal(unparsedShellOut, null, 'Unparsed iCIMS shell without explicit zero message must return null');
 
   // --- Security Audit F1, F3, I2: Wikipedia linear ReDoS defense + dot-segment / namespace canonicalizer hardening ---
-  const {
-    cleanMediaWikiMarkdownLinear,
-    parseWikipediaArticleUrl,
-    buildWikipediaDirectTitleGuessUrl,
-    isWikimediaHost,
-  } = await import('../src/wikipedia');
+  const { cleanMediaWikiMarkdownLinear, parseWikipediaArticleUrl } = await import('../src/wikipedia');
+  const { buildWikipediaDirectTitleGuessUrl, isWikimediaHost } = await import('./support/wikipedia.ts');
 
   const [cleanedSpacesBracket, cleanedSpacesClosedUnmatched, cleanedUnclosedEdit, cleanedRepeatedOpenLinks] =
     assertFastSync('cleanMediaWikiMarkdownLinear adversarial corpus', 50, () => [
@@ -4702,7 +4693,7 @@ test('Job-Hunt-Kit Parity Retest (Items Aâ€“E) & Clean-Room Security Audit (F1â€
   assert.equal(isWikimediaHost('commons.wikimedia.org'), true);
 
   // --- Security Audit F2 & I1: JobPosting JSON-LD `text` + `jobPosting` sanitization + `checkPromptInjection: true` + comma-less counter ticker ---
-  const { collapseAnimatedCounterTickersLinear } = await import('../src/scrape');
+  const { collapseAnimatedCounterTickersLinear } = await import('./support/scrape.ts');
   assert.equal(collapseAnimatedCounterTickersLinear('2026 2 0 2 6'), '2026');
 
   const adversarialLdHtml = `<!doctype html><html><head><title>Role</title><script type="application/ld+json">{

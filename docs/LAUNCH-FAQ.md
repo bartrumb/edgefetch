@@ -63,7 +63,7 @@ Unthrottled stealth scraping through shared residential proxy pools is abusive �
 **You run your own Hub (if you even need one) — there is no vendor cloud, and Cloudflare is optional:**
 
 1. **Local `stdio` MCP (`edgefetch mcp`):** No Hub or Docker required — coding agents spawn `edgefetch mcp` locally over `stdio` (`0` open ports).
-2. **Self-Hosted Docker (`docker compose up -d` or Fly.io / Railway / Render):** Runs the full-parity 18-tool Pure-Go Hub (`edgefetch --mode=hub`, zero Node.js), `56` declarative YAML adapters, `/admin` UI, and persistent `/data` BM25 search & disk/S3 artifacts with zero cloud accounts.
+2. **Self-Hosted Docker (`docker compose up -d` or Fly.io / Railway / Render):** Runs the full-parity 20-tool Pure-Go Hub (`edgefetch --mode=hub`, zero Node.js), `56` declarative YAML adapters, `/admin` UI, and persistent `/data` BM25 search & disk/S3 artifacts with zero cloud accounts.
 3. **Standalone Go Hub (`edgefetch --mode=hub`):** Single static Go binary on any Linux/BSD VPS or Tailscale node.
 4. **Cloudflare Workers (`hub/`):** Hibernating WebSocket Durable Object (`AgentHubDO`) that sleeps at `$0` idle while keeping outbound worker WebSockets connected via edge auto-ping/pong, with optional R2 + D1 FTS5 storage.
 

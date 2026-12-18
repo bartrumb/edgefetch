@@ -126,11 +126,6 @@ async function readResponseTextCapped(res: Response, maxBytes = MAX_LLM_RESPONSE
   return new TextDecoder().decode(joined);
 }
 
-export function redactLlmUrlForLog(rawUrl: string): string {
-  if (!rawUrl || rawUrl.startsWith('workers-ai://')) return rawUrl;
-  return callCoreWasm<{ out: string }>('llm_redact_url', { url: rawUrl }).out;
-}
-
 export function redactLlmConfigForLog(
   cfg: (ResolvedLlmConfig & { endpoint?: string; headers?: unknown }) | null,
 ): Record<string, unknown> | undefined {

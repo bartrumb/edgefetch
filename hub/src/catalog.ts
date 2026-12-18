@@ -8,7 +8,7 @@
  */
 
 import { cloudflareNativeSpanSink } from './cf-native-spans';
-import { getCatalogAdapter, type CatalogRecord, type CatalogSpec, type CatalogVariantRecord } from './extractors/registry';
+import { getCatalogAdapter, type CatalogRecord, type CatalogSpec } from './extractors/registry';
 import { buildBlockedInfo, type BlockedSuggestion } from './jobs';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type OtelEnvConfig, type RequestTracer, type TraceContext } from './otel';
@@ -250,14 +250,6 @@ export function approxHashBundleBytes(hashes: SnapshotHashBundle | null): number
   return hashes ? callCoreWasm<{ bytes: number }>('catalog_approx_hash_bytes', { hashes }).bytes : 0;
 }
 
-export function computeCatalogVariantHash(v: CatalogVariantRecord): string {
-  return callCoreWasm<{ hash: string }>('catalog_variant_hash', { variant: v }).hash;
-}
-
-export function computeCatalogProductHash(rec: CatalogRecord): string {
-  return callCoreWasm<{ hash: string }>('catalog_product_hash', { record: rec }).hash;
-}
-
 export function computeCatalogSnapshotDiff(prev: SnapshotHashBundle, curr: SnapshotHashBundle): CatalogSnapshotDiff {
   return callCoreWasm<{ diff: CatalogSnapshotDiff }>('catalog_snapshot_diff', { prev, curr }).diff;
 }
@@ -265,17 +257,6 @@ export function computeCatalogSnapshotDiff(prev: SnapshotHashBundle, curr: Snaps
 export function discoverUcpEndpointFromRobots(originStr: string, robotsText: string): CatalogUcpMetadata | null {
   if (!robotsText) return null;
   return callCoreWasmRaw<{ ucp: CatalogUcpMetadata | null }>('catalog_discover_ucp', { origin: String(originStr ?? '') }, String(robotsText)).ucp ?? null;
-}
-
-export function isSafeHttpsStoreUrl(urlStr: string, selfHost?: string): URL | null {
-  if (typeof urlStr !== 'string' || !urlStr.trim()) return null;
-  const res = callCoreWasm<{ ok: boolean; normalized?: string }>('catalog_validate_store_url', { url: urlStr, selfHost: selfHost ?? '' });
-  if (!res.ok || !res.normalized) return null;
-  try {
-    return new URL(res.normalized);
-  } catch {
-    return null;
-  }
 }
 
 export function getCatalogMemoryUsageForTests() {

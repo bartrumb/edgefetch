@@ -5,13 +5,15 @@ import test from 'node:test';
 import { readAdapterFixture } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { handleAdminRoute } from '../src/admin';
-import { createInMemoryApiKeyVaultStore, resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
+import { resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
+import { createInMemoryApiKeyVaultStore } from './support/api-keys.ts';
 import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { hasHtmlSiteAdapterForHost, resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { discoverMcps, resetMcpRegistryCacheForTests } from '../src/mcp-registry';
-import { buildMaskedAuthSummary, createMemoryMcpVaultStore, sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
+import { buildMaskedAuthSummary, sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
+import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
 import { RequestTracer } from '../src/otel';
 

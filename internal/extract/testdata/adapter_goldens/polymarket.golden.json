@@ -1,0 +1,13 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Fed decision in December?",
+      "description": "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal fund range are made by the Federal Open Market Committee (FOMC) meetings. This market will resolve to the amount of bas",
+      "markdown": "# Fed decision in December?\n\n- **Status**: Closed / Resolved\n- **Total Volume**: $393.91M\n- **End Date**: 2025-12-10\n\n## Market Odds\n\n| Market / Outcome | Implied Probability | Volume |\n| --- | --- | --- |\n| 50+ bps decrease | Yes: 0.0% · No: 100.0% | $161.57M |\n| 25 bps decrease | Yes: 100.0% · No: 0.0% | $54.63M |\n| No change | Yes: 0.0% · No: 100.0% | $44.52M |\n| 25+ bps increase | Yes: 0.0% · No: 100.0% | $133.17M |\n\n## Resolution Rules\n\nThe FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal fund range are made by the Federal Open Market Committee (FOMC) meetings.  This market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's December 2025 meeting.  If the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)  The resolution source for this market is the FOMC’s statement after its meeting scheduled for December 9 - 10, 2025 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.  The level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.  This market may resolve as soon as the FOMC’s statement for their December meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket."
+    },
+    "damaged": "d407566666c2d5a5"
+  }
+]

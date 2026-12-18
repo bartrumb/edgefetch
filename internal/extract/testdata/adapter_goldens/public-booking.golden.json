@@ -1,0 +1,126 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Calendly — demo",
+      "markdown": "# Calendly — demo\n\n| Event Type | Slug | Duration | Description |\n| --- | --- | --- | --- |\n| Ubot Demonstration | ubot-demonstration | 30 | Live walkthrough of platform capabilities. |\n| Architecture Review | architecture-review | 45 | Technical architecture Q\u0026A session. |",
+      "links": [
+        "https://calendly.com/demo"
+      ],
+      "records": [
+        {
+          "description": "Live walkthrough of platform capabilities.",
+          "duration": "30",
+          "name": "Ubot Demonstration",
+          "platform": "calendly",
+          "slug": "ubot-demonstration",
+          "source": "public-booking",
+          "uuid": "418f4dd6-8d9a-418d-b707-316bd1ddce41"
+        },
+        {
+          "description": "Technical architecture Q\u0026A session.",
+          "duration": "45",
+          "name": "Architecture Review",
+          "platform": "calendly",
+          "slug": "architecture-review",
+          "source": "public-booking",
+          "uuid": "8b9c1f2e-1111-4444-9999-222233334444"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "59458b1db77db1c5"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-not-found-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unavailability-reason-error-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-event-types-array",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Placester Sales",
+      "description": "Welcome to my scheduling page. Please follow the instructions to add an event to my calendar.",
+      "markdown": "# Placester Sales\n\nWelcome to my scheduling page. Please follow the instructions to add an event to my calendar.",
+      "links": [
+        "https://calendly.com/calendly-sales"
+      ],
+      "records": [
+        {
+          "source": "public-booking",
+          "title": "Placester Sales"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "53b89be5c8381888"
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:empty-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "route-1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Calendly Event Types",
+      "markdown": "# Calendly Event Types\n\n| Event Type | Slug | Duration | Description |\n| --- | --- | --- | --- |\n| Ubot Demonstration | ubot-demonstration | - | - |",
+      "links": [
+        "https://calendly.com/api/booking/profiles/demo/event_types"
+      ],
+      "records": [
+        {
+          "name": "Ubot Demonstration",
+          "platform": "calendly",
+          "slug": "ubot-demonstration",
+          "source": "public-booking",
+          "uuid": "418f4dd6-8d9a-418d-b707-316bd1ddce41"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "119116030db61c74"
+  }
+]

@@ -210,13 +210,6 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-func wave2dDevDefaultExtractorID(mode string) string {
-	if t, ok := wave2dDevDSLV2HTMLModes[mode]; ok {
-		return t.adapterID
-	}
-	return ""
-}
-
 // ── Shared Helpers ──────────────────────────────────────────────────────────────────────────────
 
 func wave2dDevIntPtr(n int) *int {

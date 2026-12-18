@@ -821,11 +821,6 @@ function buildCompactQuerySnippet(text: string, queryTerms: readonly string[], m
   const slice = `${prefix}${clean.slice(start, end).trim()}${suffix}`;
   return slice.length > maxLen ? `${slice.slice(0, maxLen - 3).trimEnd()}...` : slice;
 }
-export function bm25RankToScore(rank: number): number {
-  if (!Number.isFinite(rank)) return 0;
-  const clamped = Math.max(-50, Math.min(50, rank));
-  return Number((1 / (1 + Math.exp(clamped))).toFixed(4));
-}
 
 export class D1FtsSearchIndex implements SearchIndex {
   private lastKnownDbSizeBytes = 0;

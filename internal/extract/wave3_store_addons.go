@@ -60,29 +60,6 @@ func IsWave3StoreAddonsJSONMode(mode string) bool {
 	}
 }
 
-func wave3StoreDefaultExtractorID(mode string) string {
-	switch mode {
-	case "shopify_hydrogen_html":
-		return "shopify-hydrogen"
-	case "recharge_bold_subscriptions_html":
-		return "recharge-bold-subscriptions"
-	case "shopify_filter_apps_html", "shopify_filter_apps_json":
-		return "shopify-filter-apps"
-	case "rebuy_searchanise_html", "rebuy_searchanise_json":
-		return "rebuy-searchanise"
-	case "aftership_tracking_html":
-		return "aftership-tracking-page"
-	case "branded_tracking_pack_html":
-		return "branded-tracking-pack"
-	case "gorgias_reamaze_html":
-		return "gorgias-reamaze"
-	case "klaviyo_attentive_forms_html":
-		return "klaviyo-attentive-forms"
-	default:
-		return ""
-	}
-}
-
 // Wave3StoreAddonsRunHTML executes a Category I Store Add-Ons HTML extractor (#263-#270).
 // Companion-only modes (#265, #266) always return nil so they never preempt shopify_html.
 func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {

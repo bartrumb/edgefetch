@@ -52,18 +52,6 @@ export function createSqliteHubSettingsStore(sql: SqlStorageLike): HubSettingsSt
   };
 }
 
-export function createMemoryHubSettingsStore(): HubSettingsStore {
-  const map = new Map<string, string>();
-  return {
-    async getSetting(key: string): Promise<string | null> {
-      return map.get(key) ?? null;
-    },
-    async setSetting(key: string, value: string): Promise<void> {
-      map.set(key, value);
-    },
-  };
-}
-
 export type TelemetryRuntime = 'workers' | 'node' | 'deno' | 'go';
 
 export interface DevErrorReport {

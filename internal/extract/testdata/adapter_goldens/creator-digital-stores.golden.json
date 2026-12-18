@@ -1,0 +1,84 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GeoImgr Pro License",
+      "description": "Geotag photos and write EXIF GPS metadata in bulk.",
+      "author": "GeoImgr",
+      "markdown": "# GeoImgr Pro License\n\n- **Creator / Brand**: GeoImgr\n- **Price**: 12.90 USD\n- **Rating**: 4.8 (192 ratings)\n- **SKU**: TdVwG\n\n## Description\n\nGeotag photos and write EXIF GPS metadata in bulk.",
+      "records": [
+        {
+          "creator": "GeoImgr",
+          "currency": "USD",
+          "price": "12.90",
+          "ratingCount": "192",
+          "ratingValue": "4.8",
+          "sku": "TdVwG",
+          "title": "GeoImgr Pro License"
+        }
+      ]
+    },
+    "damaged": "b2ff15fba2b85fa5"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "sellfy-store.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Top hat 2",
+      "description": "**Custom Print Hat** Step up your hat game with our Custom Print Hat. This isn't just any ordinary hat - it's a canvas for your unique expression, designed by you. **High-Quality Material** Our hats are made from durable, high-quality materials that withstand",
+      "markdown": "# Top hat 2\n\n- **Price**: 20.00 CAD\n- **SKU**: wwvkv1\n\n## Description\n\n**Custom Print Hat** Step up your hat game with our Custom Print Hat. This isn't just any ordinary hat - it's a canvas for your unique expression, designed by you. **High-Quality Material** Our hats are made from durable, high-quality materials that withstand the test of time. They're comfortable to wear and easy to adjust, ensuring a perfect fit for everyone. **Personalized Design** With our print-on-demand option, you can personalize your hat with your own design. Whether it's a logo, a favorite quote, or a piece of artwork, your design will be printed in vibrant, high-resolution color that stands out. **Perfect for Any Occasion** Whether you're heading to a sports game, going on a hike, or just running errands, our Custom Print Hat is the perfect accessory. It's also a great gift idea for birthdays, holidays, or just because. **Easy to Order** Ordering your Custom Print Hat is easy. Just upload your design, choose your hat color, and we'll take care of the rest. Your custom hat will be printed and shipped to you as quickly as possible. Stand out from the crowd with a hat that's uniquely you. Order your Custom Print Hat today!",
+      "records": [
+        {
+          "currency": "CAD",
+          "price": "20.00",
+          "sku": "wwvkv1",
+          "title": "Top hat 2"
+        }
+      ]
+    },
+    "damaged": "030ca89018265751"
+  },
+  {
+    "fixture": "sellfy-store.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "sellfy-store.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "sellfy-store.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "sellfy-store.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  }
+]

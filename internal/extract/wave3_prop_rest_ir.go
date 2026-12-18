@@ -25,12 +25,6 @@ func registerBuiltinHTMLModesWave3PropRestIr() {
 	registerDSLV2DispatchHTMLModes(wave3PRIRDSLV2HTMLModes)
 }
 
-// IsWave3PropRestIRHTMLMode reports whether mode is handled by Categories F/G/H HTML extractors (#253-#261).
-func IsWave3PropRestIRHTMLMode(mode string) bool {
-	_, ok := wave3PRIRDSLV2HTMLModes[mode]
-	return ok
-}
-
 func wave3PRIRDefaultExtractorID(mode string) string {
 	return wave3PRIRDSLV2HTMLModes[mode]
 }

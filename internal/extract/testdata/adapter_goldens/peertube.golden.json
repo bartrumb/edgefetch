@@ -1,0 +1,153 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PAINT features + Bye 2026 - Blender Today LIVE #294",
+      "author": "Blender Today",
+      "publishedTime": "2026-11-25",
+      "markdown": "# PAINT features + Bye 2026 - Blender Today LIVE #294\n\n- **Platform**: PeerTube\n- **Channel**: Blender Today\n- **Published**: 2026-11-25\n- **Duration (s)**: 2712\n- **Views**: 4210\n- **Likes**: 315\n- **Category**: Science \u0026 Technology\n- **License**: CC-BY\n- **Watch URL**: https://video.blender.org/videos/watch/eb2c8482-d8aa-4e21-893f-868d1df60869\n- **Source**: https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6\n\nWeekly Blender development show from Amsterdam.",
+      "links": [
+        "https://video.blender.org/videos/watch/eb2c8482-d8aa-4e21-893f-868d1df60869"
+      ],
+      "records": [
+        {
+          "channel": "Blender Today",
+          "name": "PAINT features + Bye 2026 - Blender Today LIVE #294",
+          "publishedAt": "2026-11-25",
+          "shortUUID": "v3kudnbEWnLVG5Fzormny6",
+          "uuid": "eb2c8482-d8aa-4e21-893f-868d1df60869"
+        }
+      ]
+    },
+    "damaged": "7c7baa695ef7540f"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-captions-json",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PAINT features + Bye 2026 - Blender Today LIVE #294",
+      "description": "Hola Community! Pablo Vazquez here. Let's see what's new in Blender. What's New Changelog and Q\u0026A: https://forum.blender.org/t/paint-features-bye-2026-blender-today-live-294/46440?sort=old -- B...",
+      "author": "Blender",
+      "publishedTime": "2026-11-25",
+      "markdown": "# PAINT features + Bye 2026 - Blender Today LIVE #294\n\n- **Platform**: PeerTube\n- **Author / Channel**: Blender\n- **Upload Date**: 2026-11-25\n- **Duration**: PT5010S\n- **Embed URL**: https://video.blender.org/videos/embed/v3kudnbEWnLVG5Fzormny6\n- **Source**: https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6\n\nHola Community! Pablo Vazquez here. Let's see what's new in Blender. What's New Changelog and Q\u0026A: https://forum.blender.org/t/paint-features-bye-2026-blender-today-live-294/46440?sort=old -- B...",
+      "links": [
+        "https://video.blender.org/videos/embed/v3kudnbEWnLVG5Fzormny6"
+      ],
+      "records": [
+        {
+          "duration": "PT5010S",
+          "name": "PAINT features + Bye 2026 - Blender Today LIVE #294",
+          "uploadDate": "2026-11-25"
+        }
+      ]
+    },
+    "damaged": "d6ab0f8a5a15248f"
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:empty-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "route-0.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PAINT features + Bye 2026 - Blender Today LIVE #294",
+      "author": "Blender",
+      "publishedTime": "2026-11-25",
+      "markdown": "# PAINT features + Bye 2026 - Blender Today LIVE #294\n\n- **Platform**: PeerTube\n- **Channel**: Blender\n- **Published**: 2026-11-25\n- **Duration (s)**: 5010\n- **Views**: 79\n- **Likes**: 3\n- **Watch URL**: https://video.blender.org/videos/watch/eb2c8482-d8aa-4e21-893f-868d1df60869\n- **Source**: https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6\n\nHola Community! Pablo Vazquez here. Let's see what's new in Blender.\n\nWhat's New Changelog and Q\u0026A: https://forum.blender.org/t/paint-features-bye-2026-blender-today-live-294/46440?sort=old\n\n--\n\nBlenderToday is a live show highlighting the latest news in Blender development, the community, and Q\u0026A. Streaming from the Blender HQ in Amsterdam since 2018, hosted by Pablo Vazquez (Senior Product Designer at Blender).\n\n#b3d #blendertoday\n\n\n---\n\n0:00:00 Intro\n0:00:25 Hola!\n0:13:02 Animation\n0:18:05 Core\n0:20:36 EEVEE\n0:22:34 Grease Pencil\n0:26:54 Image\n0:28:03 I/O\n0:31:15 Nodes\n0:33:26 Paint\n0:37:25 User Interface\n0:44:45 Video Sequencer\n0:46:22 Q\u0026A\n1:19:56 Outro",
+      "links": [
+        "https://video.blender.org/videos/watch/eb2c8482-d8aa-4e21-893f-868d1df60869"
+      ],
+      "records": [
+        {
+          "channel": "Blender",
+          "name": "PAINT features + Bye 2026 - Blender Today LIVE #294",
+          "publishedAt": "2026-11-25",
+          "shortUUID": "v3kudnbEWnLVG5Fzormny6",
+          "uuid": "eb2c8482-d8aa-4e21-893f-868d1df60869"
+        }
+      ]
+    },
+    "damaged": "34b9d45b20306161"
+  },
+  {
+    "fixture": "route-1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PeerTube Video Captions",
+      "markdown": "# PeerTube Video Captions\n\n- **Platform**: PeerTube\n- **Source**: https://framatube.org/api/v1/videos/7QRGLC6rvjsYKvCAtupNNU/captions\n\n## Captions\n\n- **German**: `/lazy-static/video-captions/cf2dd960-976d-46c2-ae3d-7758ad1ce55b-de.vtt`",
+      "records": [
+        {
+          "captionPath": "/lazy-static/video-captions/cf2dd960-976d-46c2-ae3d-7758ad1ce55b-de.vtt",
+          "language": "German"
+        }
+      ]
+    },
+    "damaged": "0264ceef4df316e5"
+  },
+  {
+    "fixture": "route-3.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PAINT features + Bye 2026 - Blender Today LIVE #294",
+      "author": "Blender",
+      "publishedTime": "2026-11-25",
+      "markdown": "# PAINT features + Bye 2026 - Blender Today LIVE #294\n\n- **Platform**: PeerTube\n- **Channel**: Blender\n- **Published**: 2026-11-25\n- **Duration (s)**: 5010\n- **Views**: 79\n- **Likes**: 3\n- **Watch URL**: https://video.blender.org/videos/watch/eb2c8482-d8aa-4e21-893f-868d1df60869\n- **Source**: https://video.blender.org/videos/watch/v3kudnbEWnLVG5Fzormny6\n\nHola Community! Pablo Vazquez here. Let's see what's new in Blender.\n\nWhat's New Changelog and Q\u0026A: https://forum.blender.org/t/paint-features-bye-2026-blender-today-live-294/46440?sort=old\n\n--\n\nBlenderToday is a live show highlighting the latest news in Blender development, the community, and Q\u0026A. Streaming from the Blender HQ in Amsterdam since 2018, hosted by Pablo Vazquez (Senior Product Designer at Blender).\n\n#b3d #blendertoday\n\n\n---\n\n0:00:00 Intro\n0:00:25 Hola!\n0:13:02 Animation\n0:18:05 Core\n0:20:36 EEVEE\n0:22:34 Grease Pencil\n0:26:54 Image\n0:28:03 I/O\n0:31:15 Nodes\n0:33:26 Paint\n0:37:25 User Interface\n0:44:45 Video Sequencer\n0:46:22 Q\u0026A\n1:19:56 Outro",
+      "links": [
+        "https://video.blender.org/videos/watch/eb2c8482-d8aa-4e21-893f-868d1df60869"
+      ],
+      "records": [
+        {
+          "channel": "Blender",
+          "name": "PAINT features + Bye 2026 - Blender Today LIVE #294",
+          "publishedAt": "2026-11-25",
+          "shortUUID": "v3kudnbEWnLVG5Fzormny6",
+          "uuid": "eb2c8482-d8aa-4e21-893f-868d1df60869"
+        }
+      ]
+    },
+    "damaged": "31ce1cc6019aadc7"
+  }
+]

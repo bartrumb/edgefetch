@@ -1240,10 +1240,8 @@ async function loadTsSdk() {
 }
 
 async function loadHubBotAuth() {
-  const src = readFileSync(path.join(REPO_ROOT, 'hub', 'src', 'bot-auth.ts'), 'utf8');
-  const js = stripTypeScriptTypes(src, { mode: 'strip' });
-  const dataUrl = `data:text/javascript;base64,${Buffer.from(js, 'utf8').toString('base64')}`;
-  return import(dataUrl);
+  const load = (...parts) => import(pathToFileURL(path.join(REPO_ROOT, 'hub', ...parts)).href);
+  return { ...(await load('src', 'bot-auth.ts')), ...(await load('test', 'support', 'bot-auth.ts')) };
 }
 
 function findPythonBinary() {
@@ -1703,7 +1701,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
 
       const list = await mcpPost({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} });
       assert.equal(list.res.status, 200);
-      assert.equal(list.json.result.tools.length, 18);
+      assert.equal(list.json.result.tools.length, 20);
       assertTraceHeaders(list.res, { expectedTraceId: list.traceId, tag: '[F2/M1 /mcp tools/list]' });
 
       const callHeaders = (name) => ({ 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': name });

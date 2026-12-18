@@ -13,7 +13,6 @@ import {
   callCoreWasmRawPair,
   callCoreWasmRawString,
   compileWasmRe2,
-  evaluateWasmStartupMemoryBudget,
   getIsolateBudgetStats,
   getWasmReactorStats,
   getWasmRuntimeMemStats,
@@ -27,16 +26,15 @@ import {
   setWasmRe2RecompileFaultForTests,
   WASM_EVICT_IN_BYTES,
   WASM_EVICT_OUT_BYTES,
-  WASM_STARTUP_HARD_LIMIT_BYTES,
-  WASM_STARTUP_WARN_BYTES,
   WasmRe2RecompileError,
 } from '../src/wasm-bridge';
-import { parseDeclarativeManifest } from '../src/extractors/declarative';
+import { evaluateWasmStartupMemoryBudget, WASM_STARTUP_HARD_LIMIT_BYTES, WASM_STARTUP_WARN_BYTES } from './support/wasm-bridge.ts';
+import { parseDeclarativeManifest } from './support/extractors/declarative.ts';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { executeJobsCall, resetJobsCacheForTests, resolveAtsPreFetchSpec } from '../src/jobs';
 import { executeCatalogCall } from '../src/catalog';
 import { BATCH_BUSY_MAX_ATTEMPTS, pathAllowed, parseSitemapXml, startOrExecuteBatchScrape } from '../src/map-crawl';
-import { HtmlDocUnavailableError, parseHtmlDoc } from '../src/extractors/utils';
+import { HtmlDocUnavailableError, parseHtmlDoc } from './support/extractors/utils.ts';
 import {
   cutMarkdownToSanitizerBudget,
   detectPromptInjection,

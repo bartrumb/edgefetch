@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -112,5 +113,34 @@ func TestJoinFlagValuesAcceptsBothSpellings(t *testing.T) {
 	want := []string{"--json", "--query=two words", "https://example.com", "--max-chars", "--render", "--query"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestWithTitle(t *testing.T) {
+	for _, c := range []struct{ title, markdown, want string }{
+		{"Example Domain", "Some text.", "# Example Domain\n\nSome text."},
+		{"Page | Site", "# Page\n\nText", "# Page\n\nText"},
+		{"Page | Site", "Intro\n\n# Page", "Intro\n\n# Page"},
+		{"Page", "## Part", "# Page\n\n## Part"},
+		{"", "Text", "Text"},
+		{"Page", "", ""},
+	} {
+		if got := withTitle(c.title, c.markdown); got != c.want {
+			t.Errorf("withTitle(%q, %q) = %q, want %q", c.title, c.markdown, got, c.want)
+		}
+	}
+}
+
+func TestInitDryRunShowsOnlyOurEntry(t *testing.T) {
+	config := filepath.Join(t.TempDir(), "mcp.json")
+	if err := os.WriteFile(config, []byte(`{"mcpServers":{"other":{"env":{"API_KEY":"do-not-print"}}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errBuf bytes.Buffer
+	if rc := runInstallMCP([]string{"--config=" + config, "--exe=/bin/edgefetch", "--dry-run"}, &out, &errBuf); rc != 0 {
+		t.Fatalf("rc=%d stderr=%q", rc, errBuf.String())
+	}
+	if got := out.String(); strings.Contains(got, "do-not-print") || !strings.Contains(got, "would add to "+config) || !strings.Contains(got, `"/bin/edgefetch"`) {
+		t.Errorf("dry run printed %q", got)
 	}
 }

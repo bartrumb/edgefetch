@@ -1,0 +1,222 @@
+[
+  {
+    "fixture": "catalog.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "shop.bigcartel.com — Catalog",
+      "markdown": "# shop.bigcartel.com — Catalog\n\n- **Platform**: Big Cartel\n- **Products Returned**: 2 / 2\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| [Buy From Artists Tote Bag](https://shop.bigcartel.com/product/buy-from-artists-tote-bag) | - | 25.00 | In Stock |\n| [Studio Enamel Pin](https://shop.bigcartel.com/product/studio-enamel-pin) | - | 12.00 | Out of Stock |",
+      "links": [
+        "https://assets.bigcartel.com/product_images/398123456/tote.jpg"
+      ],
+      "records": [
+        {
+          "handle": "buy-from-artists-tote-bag",
+          "images": [
+            "https://assets.bigcartel.com/product_images/398123456/tote.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.bigcartel.com",
+          "platform": "big-cartel",
+          "productId": "141234567",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Buy From Artists Tote Bag",
+          "updatedAt": null,
+          "url": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": "https://assets.bigcartel.com/product_images/398123456/tote.jpg",
+              "options": [
+                "Default"
+              ],
+              "price": 25,
+              "sku": null,
+              "title": "Default",
+              "variantId": "412345678"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "studio-enamel-pin",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.bigcartel.com",
+          "platform": "big-cartel",
+          "productId": "141234568",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Studio Enamel Pin",
+          "updatedAt": null,
+          "url": "https://shop.bigcartel.com/product/studio-enamel-pin",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": 15,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12,
+              "sku": null,
+              "title": "Studio Enamel Pin",
+              "variantId": "141234568"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "a491248617536d92"
+  },
+  {
+    "fixture": "catalog.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Buy From Artists Tote Bag",
+      "description": "Heavyweight natural cotton canvas tote celebrating independent artists.",
+      "markdown": "# Buy From Artists Tote Bag\n\n- **Category**: Accessories\n- **Price**: 25.00\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Default | - | 25.00 | In Stock |\n\n## Description\n\nHeavyweight natural cotton canvas tote celebrating independent artists.",
+      "links": [
+        "https://assets.bigcartel.com/product_images/398123456/tote.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Heavyweight natural cotton canvas tote celebrating independent artists.",
+          "handle": "buy-from-artists-tote-bag",
+          "images": [
+            "https://assets.bigcartel.com/product_images/398123456/tote.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.bigcartel.com",
+          "platform": "big-cartel",
+          "productId": "141234567",
+          "productType": "Accessories",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Buy From Artists Tote Bag",
+          "updatedAt": null,
+          "url": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": "https://assets.bigcartel.com/product_images/398123456/tote.jpg",
+              "options": [
+                "Default"
+              ],
+              "price": 25,
+              "sku": null,
+              "title": "Default",
+              "variantId": "412345678"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "ac58877fbeae1f2f"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-image-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Buy From Artists Tote Bag",
+      "description": "100% certified organic cotton",
+      "markdown": "# Buy From Artists Tote Bag\n\n- **SKU**: `114590268`\n- **Price**: USD 25.00\n- **Availability**: In Stock\n- **Category**: Apparel\n\n## Description\n\n100% certified organic cotton",
+      "links": [
+        "https://assets.bigcartel.com/product_images/408405381/Tote+1.png?w=1200",
+        "https://assets.bigcartel.com/product_images/408405327/Tote+2.png?w=1200"
+      ],
+      "records": [
+        {
+          "descriptionText": "100% certified organic cotton",
+          "handle": "114590268",
+          "images": [
+            "https://assets.bigcartel.com/product_images/408405381/Tote+1.png?w=1200",
+            "https://assets.bigcartel.com/product_images/408405327/Tote+2.png?w=1200"
+          ],
+          "options": [],
+          "origin": "https://shop.bigcartel.com",
+          "platform": "big-cartel",
+          "productId": "114590268",
+          "productType": "Apparel",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Buy From Artists Tote Bag",
+          "updatedAt": null,
+          "url": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 25,
+              "sku": "114590268",
+              "title": "Buy From Artists Tote Bag",
+              "variantId": "114590268"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    },
+    "damaged": "4138ee8203de6309"
+  },
+  {
+    "fixture": "product-page-image-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-image-list.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-image-list.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

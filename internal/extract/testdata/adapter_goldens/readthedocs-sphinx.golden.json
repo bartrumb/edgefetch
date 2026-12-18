@@ -1,0 +1,39 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NumPy: the absolute basics for beginners",
+      "markdown": "# NumPy: the absolute basics for beginners\n\n- **Engine**: Sphinx / Read the Docs\n- **URL**: https://numpy.org/doc/stable/user/absolute_beginners.html\n\nWelcome to the absolute beginner's guide to NumPy.",
+      "records": [
+        {
+          "source": "readthedocs-sphinx",
+          "title": "NumPy: the absolute basics for beginners",
+          "url": "https://numpy.org/doc/stable/user/absolute_beginners.html"
+        }
+      ]
+    },
+    "damaged": "b0aaaa8c52c9e29d"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

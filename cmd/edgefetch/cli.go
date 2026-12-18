@@ -273,6 +273,7 @@ Scrape Flags:
   --render             Render JavaScript in sandboxed headless Chromium (requires Chromium in PATH)
   --query=<text>       BM25 passage rerank against <text>
   --max-chars=<n>      Truncate output Markdown to <n> characters
+  --max-pages=<n>      Read up to <n> pages of a PDF (default 60, at most 500)
   --timeout-ms=<n>     Per-request timeout in milliseconds (default: 30000)
 
 Environment Variables (Agent & MCP Modes):
@@ -519,12 +520,13 @@ func joinFlagValues(args []string, names ...string) []string {
 }
 
 func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
-	args = joinFlagValues(args, "--query", "--max-chars", "--timeout-ms")
+	args = joinFlagValues(args, "--query", "--max-chars", "--max-pages", "--timeout-ms")
 	var (
 		jsonOut   bool
 		render    bool
 		query     string
 		maxChars  int
+		maxPages  int
 		timeoutMs = 30_000
 		targetURL string
 	)
@@ -544,6 +546,13 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 				return 2
 			}
 			maxChars = v
+		case strings.HasPrefix(a, "--max-pages="):
+			v, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(a, "--max-pages=")))
+			if err != nil || v < 1 || v > 500 {
+				_, _ = fmt.Fprintf(stderr, "invalid --max-pages value %q (1 to 500)\n", a)
+				return 2
+			}
+			maxPages = v
 		case strings.HasPrefix(a, "--timeout-ms="):
 			v, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(a, "--timeout-ms=")))
 			if err != nil || v <= 0 {
@@ -601,6 +610,7 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 			{
 				ID:              "cli-1",
 				URL:             targetURL,
+				MaxPages:        maxPages,
 				Kind:            kind,
 				Formats:         []string{"markdown", "links"},
 				OnlyMainContent: crawl.Bool(true),

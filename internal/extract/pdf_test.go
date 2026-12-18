@@ -177,3 +177,19 @@ func TestPDFPureGoFallbacksAndEdgeCases(t *testing.T) {
 		t.Fatal("expected error for in-memory PDF with no text streams")
 	}
 }
+
+func TestPDFTextSaysWhenPagesAreLeftOut(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	writeExecutableScript(t, dir, "pdftotext", "#!/bin/sh\nprintf 'de\357\254\201ne\\n\\ftwo\\n\\f'\n")
+	pdf := buildMinimalFlatePDF(t, "BT /F1 10 Tf (unused) Tj ET")
+
+	if got, _, err := ExtractPDFText(context.Background(), pdf, 2); err != nil || got != "define\ntwo" {
+		t.Errorf("all pages: %q, %v", got, err)
+	}
+	want := "define\n\n[This PDF continues. Reading stopped after page 1. Set maxPages to read up to 500.]"
+	if got, _, err := ExtractPDFText(context.Background(), pdf, 1); err != nil || got != want {
+		t.Errorf("first page: %q, %v", got, err)
+	}
+}

@@ -19,28 +19,32 @@ var (
 
 const maxTextSize = 8 << 20
 
-// Text returns the text of the first maxPages pages. Lines end where they do on the page, and an empty line separates
+// Text returns the text of the first maxPages pages, and whether the file has more. Lines end where they do on the page, and an empty line separates
 // paragraphs. Columns come out one after the other, in the order the file draws them.
-func Text(ctx context.Context, b []byte, maxPages int) (string, error) {
+func Text(ctx context.Context, b []byte, maxPages int) (text string, more bool, err error) {
 	f := parse(b)
 	if f.locked {
-		return "", ErrEncrypted
+		return "", false, ErrEncrypted
 	}
 	r := &reader{file: f, ctx: ctx, fonts: map[any]*font{}}
-	for i, p := range f.pages(maxPages) {
+	pages := f.pages(maxPages + 1)
+	if more = len(pages) > maxPages; more {
+		pages = pages[:maxPages]
+	}
+	for i, p := range pages {
 		if i > 0 {
 			r.out.WriteString("\n\n")
 		}
 		r.line = line{}
 		r.run(f.content(p.dict["Contents"]), p.resources, state{ctm: identity, scale: 1}, 0)
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return "", false, err
 		}
 	}
 	if strings.TrimSpace(r.out.String()) == "" {
-		return "", ErrNoText
+		return "", false, ErrNoText
 	}
-	return r.out.String(), nil
+	return r.out.String(), more, nil
 }
 
 type page struct {

@@ -493,7 +493,7 @@ func Finalize(pool []Entry, maxResults int, order []int, blended []float64, opts
 	if diversity {
 		ranked = diversify(ranked, func(s scored) string { return siteOf(s.e.URL) })
 	}
-	ranked = ranked[:min(len(ranked), maxResults)]
+	ranked = ranked[:max(0, min(len(ranked), maxResults))]
 	maxRRF := 1.0
 	if len(ranked) > 0 {
 		maxRRF = ranked[0].e.RRFScore

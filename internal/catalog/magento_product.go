@@ -260,8 +260,8 @@ func sortedKeys[V any](m map[string]V) []string {
 func (c *magentoConfig) variant(child string, labels []string) CatalogVariantRecord {
 	v := c.base
 	v.VariantID = child
-	v.Options = labels
 	if len(labels) > 0 {
+		v.Options = labels
 		title := strings.Join(labels, " / ")
 		v.Title = &title
 	}

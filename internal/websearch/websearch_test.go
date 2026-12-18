@@ -410,6 +410,13 @@ func TestFinalizeDiversityCapsSites(t *testing.T) {
 	}
 }
 
+func TestFinalizeWithANegativeLimitReturnsNothing(t *testing.T) {
+	pool := []Entry{{URL: "https://a.example/1", RRFScore: 1}}
+	if got := Finalize(pool, -1, nil, nil, FinalizeOptions{Detail: DetailFull}); len(got) != 0 {
+		t.Fatalf("got %v", got)
+	}
+}
+
 func TestBreakerOpensProbesAndCloses(t *testing.T) {
 	var s BreakerState
 	for i := 0; i < BreakerThreshold; i++ {

@@ -76,7 +76,7 @@ func extractMagentoInitSwatchConfig(rawHTML string) map[string]any {
 			break
 		}
 		bodyStart := tagPos + gtRel + 1
-		endRel := strings.Index(strings.ToLower(rawHTML[bodyStart:]), "</script>")
+		endRel := strings.Index(extract.LowerASCII(rawHTML[bodyStart:]), "</script>")
 		if endRel < 0 {
 			break
 		}
@@ -89,8 +89,8 @@ func extractMagentoInitSwatchConfig(rawHTML string) map[string]any {
 		if !ok {
 			continue
 		}
-		for _, selVal := range obj {
-			selMap, okM := selVal.(map[string]any)
+		for _, selector := range sortedKeys(obj) { // sorted, so the same page always gives the same product
+			selMap, okM := obj[selector].(map[string]any)
 			if !okM {
 				continue
 			}

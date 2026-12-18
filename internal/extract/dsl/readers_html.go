@@ -4471,7 +4471,7 @@ func runCleanPresetHTML(preset string, ctx *htmlReadContext, fallbackTitle strin
 			return nil
 		}
 		body := curMD
-		skipIdx := strings.Index(strings.ToLower(body), "skip to main content")
+		skipIdx := strings.Index(asciiLowerString(body), "skip to main content")
 		if skipIdx != -1 && skipIdx < 1500 {
 			if h1Rel := strings.Index(body[skipIdx:], "\n# "); h1Rel != -1 {
 				h1Idx := skipIdx + h1Rel

@@ -1240,10 +1240,8 @@ async function loadTsSdk() {
 }
 
 async function loadHubBotAuth() {
-  const src = readFileSync(path.join(REPO_ROOT, 'hub', 'src', 'bot-auth.ts'), 'utf8');
-  const js = stripTypeScriptTypes(src, { mode: 'strip' });
-  const dataUrl = `data:text/javascript;base64,${Buffer.from(js, 'utf8').toString('base64')}`;
-  return import(dataUrl);
+  const load = (...parts) => import(pathToFileURL(path.join(REPO_ROOT, 'hub', ...parts)).href);
+  return { ...(await load('src', 'bot-auth.ts')), ...(await load('test', 'support', 'bot-auth.ts')) };
 }
 
 function findPythonBinary() {

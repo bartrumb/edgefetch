@@ -2,7 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"compress/zlib"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/pdftext"
 )
 
 const maxPDFTextOutputBytes = 8 << 20 // 8 MiB extracted text ceiling
@@ -44,47 +45,16 @@ func HasPDFToText() bool {
 	return err == nil
 }
 
-// ExtractPDFFileText extracts UTF-8 text from an on-disk PDF file up to `maxPages` (default 60) using `pdftotext`
-// (`poppler-utils`), falling back to a bounded pure-Go FlateDecode stream reader when `pdftotext` is absent.
-// Reading from a seekable file path allows Poppler to seek directly to the PDF `xref` trailer at EOF without buffering
-// large manuals in RAM.
+// ExtractPDFFileText returns the text of the first maxPages pages of a PDF file (60 when maxPages is 0, 500 at most). It
+// uses `pdftotext` (poppler-utils) when that is installed, and the built-in reader (package pdftext) otherwise. Poppler
+// can seek in a file, so it does not hold a large manual in memory.
 func ExtractPDFFileText(ctx context.Context, pdfPath string, maxPages int) (text string, usedPoppler bool, err error) {
-	if maxPages <= 0 {
-		maxPages = 60
-	}
-	if maxPages > 500 {
-		maxPages = 500
-	}
-	if bin, lookErr := exec.LookPath("pdftotext"); lookErr == nil {
-		pctx, cancel := context.WithTimeout(ctx, 45*time.Second)
-		defer cancel()
-
-		cmd := exec.CommandContext(pctx, bin, "-layout", "-enc", "UTF-8", "-nopgbrk", "-l", strconv.Itoa(maxPages), pdfPath, "-")
-		cmd.Env = sanitizedPopplerEnv()
-		cmd.Stderr = io.Discard
-		stdout, pipeErr := cmd.StdoutPipe()
-		if pipeErr == nil {
-			if startErr := cmd.Start(); startErr == nil {
-				out, readErr := io.ReadAll(io.LimitReader(stdout, maxPDFTextOutputBytes+1))
-				capped := false
-				if len(out) > maxPDFTextOutputBytes {
-					capped = true
-					out = out[:maxPDFTextOutputBytes]
-					cancel()
-					if cmd.Process != nil {
-						_ = cmd.Process.Kill()
-					}
-				}
-				waitErr := cmd.Wait()
-				if readErr == nil && (waitErr == nil || capped) {
-					cleaned := cleanPDFText(string(out))
-					if cleaned == "" {
-						return "", true, errors.New("PDF contains no extractable text (scanned image PDF)")
-					}
-					return cleaned, true, nil
-				}
-			}
+	maxPages = pdfPageLimit(maxPages)
+	if text, ok := runPDFToText(ctx, 45*time.Second, pdfPath, nil, maxPages); ok {
+		if text == "" {
+			return "", true, errors.New("PDF contains no extractable text (scanned image PDF)")
 		}
+		return text, true, nil
 	}
 
 	f, openErr := os.Open(pdfPath)
@@ -96,63 +66,79 @@ func ExtractPDFFileText(ctx context.Context, pdfPath string, maxPages int) (text
 	if readErr != nil {
 		return "", false, readErr
 	}
-	fallback := extractPDFTextPureGo(buf, maxPages)
-	if fallback == "" {
-		return "", false, fmt.Errorf("PDF contains no extractable text streams (install poppler-utils pdftotext for layout extraction)")
-	}
-	return fallback, false, nil
+	text, err = extractPDFTextPureGo(ctx, buf, maxPages)
+	return text, false, err
 }
 
-// ExtractPDFText extracts UTF-8 text from `pdfBytes` up to `maxPages` (default 60).
-// When `pdftotext` (`poppler-utils`) is installed, it streams `pdfBytes` directly over stdin into `pdftotext -layout`
-// (zero temporary files on disk). On distroless Lite nodes without `pdftotext`, it falls back to a pure-Go FlateDecode
-// content-stream text reader so PDF fetches remain functional everywhere.
+// ExtractPDFText is ExtractPDFFileText for a PDF in memory. It writes no temporary files.
 func ExtractPDFText(ctx context.Context, pdfBytes []byte, maxPages int) (text string, usedPoppler bool, err error) {
 	if !IsPDFBytes(pdfBytes) {
 		return "", false, errors.New("payload does not start with %PDF- magic header")
 	}
+	maxPages = pdfPageLimit(maxPages)
+	if text, ok := runPDFToText(ctx, 25*time.Second, "-", bytes.NewReader(pdfBytes), maxPages); ok {
+		return text, true, nil
+	}
+	text, err = extractPDFTextPureGo(ctx, pdfBytes, maxPages)
+	return text, false, err
+}
+
+func pdfPageLimit(maxPages int) int {
 	if maxPages <= 0 {
-		maxPages = 60
+		return 60
 	}
-	if maxPages > 500 {
-		maxPages = 500
-	}
+	return min(maxPages, 500)
+}
 
-	if bin, lookErr := exec.LookPath("pdftotext"); lookErr == nil {
-		pctx, cancel := context.WithTimeout(ctx, 25*time.Second)
-		defer cancel()
-
-		cmd := exec.CommandContext(pctx, bin, "-layout", "-enc", "UTF-8", "-nopgbrk", "-l", strconv.Itoa(maxPages), "-", "-")
-		cmd.Env = sanitizedPopplerEnv()
-		cmd.Stdin = bytes.NewReader(pdfBytes)
-		cmd.Stderr = io.Discard
-		stdout, pipeErr := cmd.StdoutPipe()
-		if pipeErr == nil {
-			if startErr := cmd.Start(); startErr == nil {
-				out, readErr := io.ReadAll(io.LimitReader(stdout, maxPDFTextOutputBytes+1))
-				capped := false
-				if len(out) > maxPDFTextOutputBytes {
-					capped = true
-					out = out[:maxPDFTextOutputBytes]
-					cancel()
-					if cmd.Process != nil {
-						_ = cmd.Process.Kill()
-					}
-				}
-				waitErr := cmd.Wait()
-				if readErr == nil && (waitErr == nil || capped) {
-					cleaned := cleanPDFText(string(out))
-					return cleaned, true, nil
-				}
-			}
-		}
+// pdfPagesOmittedNote ends the text of a PDF that has more pages than were read. Without it, a reader takes the part for
+// the whole document.
+func pdfPagesOmittedNote(maxPages int) string {
+	note := fmt.Sprintf("\n\n[This PDF continues. Reading stopped after page %d.", maxPages)
+	if maxPages < 500 {
+		note += " Set maxPages to read up to 500."
 	}
+	return note + "]"
+}
 
-	fallback := extractPDFTextPureGo(pdfBytes, maxPages)
-	if fallback == "" {
-		return "", false, fmt.Errorf("PDF contains no extractable text streams (install poppler-utils pdftotext for layout extraction)")
+// runPDFToText reads source (a path, or "-" for stdin) with pdftotext. ok is false when pdftotext is missing or fails.
+func runPDFToText(ctx context.Context, timeout time.Duration, source string, stdin io.Reader, maxPages int) (text string, ok bool) {
+	bin, err := exec.LookPath("pdftotext")
+	if err != nil {
+		return "", false
 	}
-	return fallback, false, nil
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	// pdftotext ends each page with a form feed. One page more than the limit shows whether there are any.
+	cmd := exec.CommandContext(ctx, bin, "-layout", "-enc", "UTF-8", "-l", strconv.Itoa(maxPages+1), source, "-")
+	cmd.Env = sanitizedPopplerEnv()
+	cmd.Stdin = stdin
+	cmd.Stderr = io.Discard
+	stdout, err := cmd.StdoutPipe()
+	if err != nil || cmd.Start() != nil {
+		return "", false
+	}
+	out, readErr := io.ReadAll(io.LimitReader(stdout, maxPDFTextOutputBytes+1))
+	capped := len(out) > maxPDFTextOutputBytes
+	if capped {
+		out = out[:maxPDFTextOutputBytes]
+		cancel()
+		_ = cmd.Process.Kill()
+	}
+	if waitErr := cmd.Wait(); readErr != nil || (waitErr != nil && !capped) {
+		return "", false
+	}
+	return joinPDFPages(strings.SplitAfterN(string(out), "\f", maxPages+1), maxPages), true
+}
+
+// joinPDFPages cleans the text of at most maxPages pages, and says so when there are more.
+func joinPDFPages(pages []string, maxPages int) string {
+	more := len(pages) > maxPages && pages[maxPages] != ""
+	text := cleanPDFText(strings.ReplaceAll(strings.Join(pages[:min(len(pages), maxPages)], ""), "\f", ""))
+	if more && text != "" {
+		text += pdfPagesOmittedNote(maxPages)
+	}
+	return text
 }
 
 // IsPDFBytes checks whether `data` starts with `%PDF-` within the first 1024 bytes (per PDF spec §7.5.2).
@@ -164,84 +150,31 @@ func IsPDFBytes(data []byte) bool {
 	return bytes.Contains(window, []byte("%PDF-"))
 }
 
-var (
-	rePDFStream  = newLazyRegexp(`(?s)stream\r?\n(.*?)\r?\nendstream`)
-	rePDFTextRun = newLazyRegexp(`\((?:\\.|[^\\)])*\)\s*Tj|\[(.*?)\]\s*TJ`)
-	rePDFParen   = newLazyRegexp(`\((?:\\.|[^\\)])*\)`)
-)
-
-func extractPDFTextPureGo(pdfBytes []byte, maxStreams int) string {
-	matches := rePDFStream.FindAllSubmatch(pdfBytes, maxStreams*3)
-	var out strings.Builder
-	streamsRead := 0
-
-	for _, m := range matches {
-		if len(m) < 2 {
-			continue
+// extractPDFTextPureGo reads the text without pdftotext. A PDF from the web may be made to trouble a reader, so a panic
+// counts as a file without text.
+func extractPDFTextPureGo(ctx context.Context, pdfBytes []byte, maxPages int) (text string, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			text, err = "", errors.New("the PDF is damaged")
 		}
-		raw := m[1]
-		decoded := raw
-		if zr, err := zlib.NewReader(bytes.NewReader(raw)); err == nil {
-			buf, rErr := io.ReadAll(io.LimitReader(zr, 2<<20))
-			_ = zr.Close()
-			if rErr == nil && len(buf) > 0 {
-				decoded = buf
-			}
-		}
-		runs := rePDFTextRun.FindAll(decoded, 4000)
-		if len(runs) == 0 {
-			continue
-		}
-		streamsRead++
-		for _, run := range runs {
-			for _, p := range rePDFParen.FindAll(run, -1) {
-				if len(p) >= 2 {
-					out.WriteString(unescapePDFString(string(p[1 : len(p)-1])))
-				}
-			}
-			out.WriteByte(' ')
-		}
-		out.WriteString("\n\n")
-		if out.Len() >= maxPDFTextOutputBytes || streamsRead >= maxPagesCap(maxStreams) {
-			break
-		}
+	}()
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	text, more, err := pdftext.Text(ctx, pdfBytes, maxPages)
+	if text = cleanPDFText(text); err == nil && text == "" {
+		err = pdftext.ErrNoText
 	}
-	return cleanPDFText(out.String())
+	if more && err == nil {
+		text += pdfPagesOmittedNote(maxPages)
+	}
+	return text, err
 }
 
-func maxPagesCap(n int) int {
-	if n <= 0 {
-		return 60
-	}
-	return n * 2
-}
-
-func unescapePDFString(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) {
-			i++
-			switch s[i] {
-			case 'n':
-				b.WriteByte('\n')
-			case 'r':
-				b.WriteByte('\r')
-			case 't':
-				b.WriteByte('\t')
-			default:
-				b.WriteByte(s[i])
-			}
-			continue
-		}
-		if s[i] >= 0x20 && s[i] <= 0x7E || s[i] == '\n' || s[i] == '\t' {
-			b.WriteByte(s[i])
-		}
-	}
-	return b.String()
-}
+// pdfTextReplacer spells out the ligatures that typesetting puts into words, so that a search for "definition" finds it.
+var pdfTextReplacer = strings.NewReplacer("\r\n", "\n", "ﬀ", "ff", "ﬁ", "fi", "ﬂ", "fl", "ﬃ", "ffi", "ﬄ", "ffl")
 
 func cleanPDFText(s string) string {
-	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	lines := strings.Split(pdfTextReplacer.Replace(s), "\n")
 	var out []string
 	blankRun := 0
 	for _, l := range lines {

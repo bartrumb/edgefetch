@@ -1003,3 +1003,20 @@ func TestMCPStdioInstallServeAndDesktopCoverage(t *testing.T) {
 		t.Fatalf("expected rc=1 for install-service WriteFile error, got %d", rc)
 	}
 }
+
+func TestCrawlReadsMoreThanTenPagesOfALevel(t *testing.T) {
+	t.Parallel()
+	var out, errBuf bytes.Buffer
+	deps, _ := newCoverageMockOrigin(t)
+	rc := runOneShotCLI(context.Background(), []string{"crawl", "--json", "--limit=50", "--max-depth=1", "https://docs.example.com/many"}, &out, &errBuf, deps)
+	if rc != 0 || !strings.Contains(out.String(), `"fetched": 13`) {
+		t.Fatalf("want the page and its 12 links: rc=%d, %s", rc, errBuf.String())
+	}
+}
+
+func TestInitNamesTheKnownClients(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if rc := runInstallMCP([]string{"--agent=nope", "--dry-run"}, &out, &errBuf); rc != 2 || !strings.Contains(errBuf.String(), "claude-code") {
+		t.Fatalf("rc=%d, %s", rc, errBuf.String())
+	}
+}

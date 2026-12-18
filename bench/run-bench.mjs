@@ -10,7 +10,7 @@
  *  - Extraction throughput (`pages/sec`)
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -58,7 +58,7 @@ const {
   formatOpenApiSpecToMarkdown,
 } = scrapeMod;
 
-const { formatYamlFrontmatterCard } = await (async () => {
+const { resolveSiteExtractorTwin } = await (async () => {
   const regOut = join(tmpDir, 'reg-bundle.mjs');
   await build({
     entryPoints: [resolve(hubDir, 'src/extractors/registry.ts')],
@@ -246,9 +246,9 @@ Koster, et al.               Standards Track                    [Page 9]</pre>
   },
   {
     name: 'Hugging Face Model Card (YAML Frontmatter -> GFM Table)',
-    url: 'https://huggingface.co/org/model/raw/main/README.md',
+    url: 'https://huggingface.co/org/model',
     raw: `---\nlicense: mit\npipeline_tag: text-ranking\nlibrary_name: onnxruntime\nlanguage:\n  - en\ntags:\n  - bm25\n  - rag\nextra_gate_fields:\n  company: text\n  country: text\n---\n\n# Fast-Rerank-Mini\n\nCompact cross-encoder producing \`Float32Array\` logits in <4 ms.`,
-    run: (raw) => formatYamlFrontmatterCard(raw, 'org/model').markdown,
+    run: (raw) => resolveSiteExtractorTwin('https://huggingface.co/org/model').formatTwin(raw, 'https://huggingface.co/org/model').markdown,
     mustInclude: ['| **license** | mit |', '| **pipeline_tag** | text-ranking |', '`Float32Array`'],
     mustExclude: ['extra_gate_fields'],
   },
@@ -335,9 +335,4 @@ ${rows.map((r) => `| ${r.name} | ${r.rawTok.toLocaleString('en-US')} | ${r.naive
 3. **Rich Format Structure:** Stack Overflow \`✅ Accepted Answer\` ordering, KaTeX \`\\sum\` LaTeX formulas, GFM tables, Jupyter \`.ipynb\` cell outputs, OpenAPI \`3.1\` endpoint summaries, and Hugging Face YAML frontmatter tables are preserved.
 `;
 
-if (process.argv.includes('--write')) {
-  writeFileSync(resolve(here, 'RESULTS.md'), markdownReport, 'utf8');
-  console.log(`Wrote bench/RESULTS.md (total LLM token reduction: -${totalSavingsPct}%, 8/8 fidelity gates passed)`);
-} else {
-  console.log(markdownReport);
-}
+console.log(markdownReport);

@@ -1220,7 +1220,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
   const compatSrc = readFileSync(resolve(hubDir, 'src', 'compat.ts'), 'utf8');
   const botAuthSrc = readFileSync(resolve(hubDir, 'src', 'bot-auth.ts'), 'utf8');
   const oauthSrc = readFileSync(resolve(hubDir, 'src', 'oauth.ts'), 'utf8');
-  const githubAuthSrc = readFileSync(resolve(hubDir, 'src', 'github-auth.ts'), 'utf8');
+  const githubAuthSrc = readFileSync(resolve(hubDir, 'src', 'github-sign-in.ts'), 'utf8');
 
   const spec = buildOpenApiSpec({ origin: 'https://edgefetch.dev', version: pkg.version });
 
@@ -1977,7 +1977,7 @@ test('the users table is updated with one query and no error spans', async () =>
   // Regression guard: no blind `ALTER TABLE users ADD COLUMN ... .run().catch(...)` left in sign-in/admin paths.
   const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const adminFiles = readdirSync(resolve(hubDir, 'src', 'admin')).filter((f) => f.endsWith('.ts'));
-  for (const file of ['github-auth.ts', 'admin.ts', ...adminFiles.map((f) => `admin/${f}`)]) {
+  for (const file of ['github-auth.ts', 'github-sign-in.ts', 'admin.ts', ...adminFiles.map((f) => `admin/${f}`)]) {
     const src = readFileSync(resolve(hubDir, 'src', file), 'utf8');
     assert.doesNotMatch(src, /prepare\(\s*['"`]ALTER TABLE[^'"`]*['"`]\s*\)\s*\.run\(\)\s*\.catch/, `${file} has a blind ALTER`);
   }

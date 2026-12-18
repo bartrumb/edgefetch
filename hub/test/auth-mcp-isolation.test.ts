@@ -20,15 +20,14 @@ import { executeCatalogCall, getCatalogRecords, getCatalogStatus, resetCatalogSt
 import {
   GITHUB_ORG_REVERIFY_TTL_MS,
   type GitHubAuthEnv,
-  handleGitHubOAuthCallback,
   isGitHubUserDeAllowlisted,
   mintSessionJwt,
   parseGitHubAllowlist,
   reconcileUpgradedFounderOwners,
   reverifyGitHubOrgAdmission,
   sealGitHubUserAccessToken,
-  startGitHubOAuthFlow,
 } from '../src/github-auth.ts';
+import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../src/github-sign-in.ts';
 import hubWorker from './helpers/worker-with-node';
 import { redactLlmConfigForLog } from '../src/llm.ts';
 import { executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';

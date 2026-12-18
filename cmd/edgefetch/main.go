@@ -9,9 +9,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,8 +20,6 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -31,15 +27,10 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
-	"github.com/bartrumb/edgefetch/v2/internal/hub"
-	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
-	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
-	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/priv"
 	"github.com/bartrumb/edgefetch/v2/internal/ws"
@@ -645,68 +636,12 @@ type mainDeps struct {
 	interfaceAddrs          func() ([]net.Addr, error)
 }
 
-const (
-	defaultSupervisorURL        = "http://supervisor"
-	supervisorDiscoveryEndpoint = "/discovery"
-)
-
-var (
-	validDiscoveryUUID       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	supervisorInternalPrefix = netip.MustParsePrefix("172.30.32.0/23")
-)
-
-type supervisorDiscoveryConfig struct {
-	Host string `json:"host"`
-	Port int    `json:"port"`
-}
-
-type supervisorDiscoveryPayload struct {
-	Service string                    `json:"service"`
-	Config  supervisorDiscoveryConfig `json:"config"`
-}
-
 func haOptionsFilePresent(path string) bool {
 	if strings.TrimSpace(path) == "" {
 		return false
 	}
 	st, err := os.Stat(path)
 	return err == nil && !st.IsDir()
-}
-
-// resolveHAHubBindAddr binds Home Assistant add-on hub mode strictly to the container's Supervisor internal bridge IP
-// (`172.30.32.0/23`), failing closed if no Supervisor internal interface is present. CLI `--addr=` and
-// `EDGEFETCH_BIND_ADDR` overrides are intentionally ignored so Hub mode can never be exposed outside `172.30.32.0/23`.
-func resolveHAHubBindAddr(port string, listAddrs func() ([]net.Addr, error)) (string, error) {
-	if listAddrs == nil {
-		listAddrs = net.InterfaceAddrs
-	}
-	addrs, err := listAddrs()
-	if err != nil {
-		return "", fmt.Errorf("failed to enumerate network interfaces: %w", err)
-	}
-	for _, a := range addrs {
-		var ip netip.Addr
-		switch v := a.(type) {
-		case *net.IPNet:
-			if parsed, ok := netip.AddrFromSlice(v.IP); ok {
-				ip = parsed.Unmap()
-			}
-		case *net.IPAddr:
-			if parsed, ok := netip.AddrFromSlice(v.IP); ok {
-				ip = parsed.Unmap()
-			}
-		default:
-			if pfx, pErr := netip.ParsePrefix(strings.TrimSpace(a.String())); pErr == nil {
-				ip = pfx.Addr().Unmap()
-			} else if parsed, aErr := netip.ParseAddr(strings.TrimSpace(a.String())); aErr == nil {
-				ip = parsed.Unmap()
-			}
-		}
-		if ip.IsValid() && ip.Is4() && supervisorInternalPrefix.Contains(ip) {
-			return net.JoinHostPort(ip.String(), port), nil
-		}
-	}
-	return "", errors.New("no Home Assistant Supervisor internal network interface (172.30.32.0/23) found")
 }
 
 func defaultVerifySecretsUnreadable(startedAsRoot bool, goos, path string) error {
@@ -724,141 +659,6 @@ func defaultVerifySecretsUnreadable(startedAsRoot bool, goos, path string) error
 	return nil
 }
 
-func newSupervisorHTTPClient() *http.Client {
-	return &http.Client{
-		Timeout: 5 * time.Second,
-		Transport: &http.Transport{
-			Proxy: nil,
-			DialContext: (&net.Dialer{
-				Timeout:   3 * time.Second,
-				KeepAlive: 15 * time.Second,
-			}).DialContext,
-			ResponseHeaderTimeout:  5 * time.Second,
-			MaxResponseHeaderBytes: maxResponseHeaderBytes,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
-}
-
-func announceSupervisorDiscovery(
-	ctx context.Context,
-	client *http.Client,
-	baseURL string,
-	supervisorToken string,
-	host string,
-	port int,
-	log *slog.Logger,
-) string {
-	tok := strings.TrimSpace(supervisorToken)
-	if tok == "" {
-		return ""
-	}
-	cleanHost := strings.TrimSpace(host)
-	if cleanHost == "" {
-		log.Warn("supervisor_discovery_skipped", slog.String("reason", "empty container hostname"))
-		return ""
-	}
-	if port <= 0 || port > 65535 {
-		port = 8080
-	}
-	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	if base == "" {
-		base = defaultSupervisorURL
-	}
-	// SECURITY INVARIANT: supervisorDiscoveryPayload contains ONLY {"service":"edgefetch","config":{"host":...,"port":...}}.
-	// Never include caller_key, agent_token, or any credential in Supervisor discovery messages.
-	bodyBytes, err := json.Marshal(supervisorDiscoveryPayload{
-		Service: "edgefetch",
-		Config: supervisorDiscoveryConfig{
-			Host: cleanHost,
-			Port: port,
-		},
-	})
-	if err != nil {
-		log.Warn("supervisor_discovery_failed", slog.String("error", err.Error()))
-		return ""
-	}
-	if client == nil {
-		client = newSupervisorHTTPClient()
-	}
-	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, base+supervisorDiscoveryEndpoint, bytes.NewReader(bodyBytes))
-	if err != nil {
-		log.Warn("supervisor_discovery_failed", slog.String("error", err.Error()))
-		return ""
-	}
-	req.Header.Set("Authorization", "Bearer "+tok)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Warn("supervisor_discovery_failed", slog.String("error", err.Error()))
-		return ""
-	}
-	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 16<<10))
-	_ = resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		log.Warn("supervisor_discovery_failed", slog.Int("status", resp.StatusCode))
-		return ""
-	}
-
-	var parsed struct {
-		UUID string `json:"uuid"`
-		Data struct {
-			UUID string `json:"uuid"`
-		} `json:"data"`
-	}
-	_ = json.Unmarshal(respBytes, &parsed)
-	uuid := firstNonEmpty(parsed.Data.UUID, parsed.UUID)
-	if !validDiscoveryUUID.MatchString(uuid) {
-		uuid = ""
-	}
-	log.Info("supervisor_discovery_announced",
-		slog.String("service", "edgefetch"),
-		slog.String("host", cleanHost),
-		slog.Int("port", port))
-	return uuid
-}
-
-func retractSupervisorDiscovery(
-	client *http.Client,
-	baseURL string,
-	supervisorToken string,
-	uuid string,
-	log *slog.Logger,
-) {
-	tok := strings.TrimSpace(supervisorToken)
-	if tok == "" || !validDiscoveryUUID.MatchString(uuid) {
-		return
-	}
-	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	if base == "" {
-		base = defaultSupervisorURL
-	}
-	if client == nil {
-		client = newSupervisorHTTPClient()
-	}
-	reqCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodDelete, base+supervisorDiscoveryEndpoint+"/"+uuid, nil)
-	if err != nil {
-		return
-	}
-	req.Header.Set("Authorization", "Bearer "+tok)
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Warn("supervisor_discovery_retract_failed", slog.String("error", err.Error()))
-		return
-	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 16<<10))
-	_ = resp.Body.Close()
-}
-
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -872,50 +672,8 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if selfExe, err := os.Executable(); err == nil {
 		_ = RecoverInterruptedUpdate(selfExe)
 	}
-	if deps.getenv == nil {
-		deps.getenv = os.Getenv
-	}
-	if deps.unsetenv == nil {
-		deps.unsetenv = os.Unsetenv
-	}
-	if deps.goos == "" {
-		deps.goos = runtime.GOOS
-	}
-	if deps.haPath == "" {
-		deps.haPath = agent.DefaultHAOptionsPath
-	}
-	if deps.lockDownSecrets == nil {
-		deps.lockDownSecrets = priv.LockDownSecretPaths
-	}
-	if deps.prepareHubDataDir == nil {
-		deps.prepareHubDataDir = priv.PrepareHubDataDir
-	}
-	if deps.dropRoot == nil {
-		deps.dropRoot = priv.DropRoot
-	}
-	startedAsRoot := deps.goos == "linux" && os.Geteuid() == 0
-	if deps.verifySecretsUnreadable == nil {
-		deps.verifySecretsUnreadable = func(path string) error {
-			return defaultVerifySecretsUnreadable(startedAsRoot, deps.goos, path)
-		}
-	}
-	// Capture Supervisor token in memory for discovery and immediately scrub SUPERVISOR_TOKEN / HASSIO_TOKEN
-	// from the process environment so child Chromium / pdftotext subprocesses can never inherit them.
-	supTok := strings.TrimSpace(firstNonEmpty(deps.getenv("SUPERVISOR_TOKEN"), deps.getenv("HASSIO_TOKEN")))
-	_ = deps.unsetenv("SUPERVISOR_TOKEN")
-	_ = deps.unsetenv("HASSIO_TOKEN")
-	if deps.supervisorHostname == nil {
-		deps.supervisorHostname = os.Hostname
-	}
-	if deps.interfaceAddrs == nil {
-		deps.interfaceAddrs = net.InterfaceAddrs
-	}
-	if deps.runAgent == nil {
-		deps.runAgent = agent.RunAll
-	}
-	if deps.runDesktop == nil {
-		deps.runDesktop = runDesktopMode
-	}
+	deps = deps.withDefaults()
+	supervisorToken := deps.takeSupervisorToken()
 
 	args, diagnosticsFlag := takeFlag(args, adapterDiagnosticsFlag)
 	if diagnosticsFlag || isTruthyEnv(deps.getenv("EDGEFETCH_ADAPTER_DIAGNOSTICS")) || addonWantsAdapterDiagnostics(deps.haPath) {
@@ -926,46 +684,21 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		_, _ = fmt.Fprintf(stderr, "edgefetch: %v\n", err)
 		return 2
 	}
-
 	var cliArgs []string
 	if len(args) > 1 {
 		cliArgs = args[1:]
 	}
-
-	if !isOneShotCLI(cliArgs) && !slices.ContainsFunc(cliArgs, func(a string) bool { return strings.HasPrefix(a, "--mode") }) {
-		if i := slices.IndexFunc(cliArgs, func(a string) bool { return !strings.HasPrefix(a, "-") }); i >= 0 {
-			pageURL, ok := bareURL(cliArgs[i])
-			if !ok {
-				_, _ = fmt.Fprint(stderr, unknownCommandMessage(cliArgs[i]))
-				return 2
-			}
-			cliArgs = slices.Concat([]string{"scrape"}, cliArgs[:i], []string{pageURL}, cliArgs[i+1:])
-		}
+	cliArgs, err := scrapeBareURL(cliArgs)
+	if err != nil {
+		_, _ = fmt.Fprint(stderr, err.Error())
+		return 2
 	}
-
+	oneShot := cliDeps{getenv: deps.getenv, haPath: deps.haPath, stdin: deps.stdin}
 	if isOneShotCLI(cliArgs) {
-		return runOneShotCLI(ctx, cliArgs, stdout, stderr, cliDeps{
-			getenv: deps.getenv,
-			haPath: deps.haPath,
-			stdin:  deps.stdin,
-		})
+		return runOneShotCLI(ctx, cliArgs, stdout, stderr, oneShot)
 	}
-
 	// Without arguments or settings there is no server to start: open the launchpad on a desktop, show the help elsewhere.
-	if len(args) <= 1 && !haOptionsFilePresent(deps.haPath) &&
-		firstNonEmpty(
-			deps.getenv("EDGEFETCH_MODE"),
-			deps.getenv("CRAWLER_MODE"),
-			deps.getenv("PORT"),
-			deps.getenv("EDGEFETCH_BIND_ADDR"),
-			deps.getenv("EDGEFETCH_SERVER_TOKEN"),
-			deps.getenv("EDGEFETCH_CALLER_TOKEN"),
-			deps.getenv("CALLER_TOKEN"),
-			deps.getenv("CRAWLER_TOKEN"),
-			deps.getenv("EDGEFETCH_ALLOW_UNAUTHENTICATED"),
-			deps.getenv("EDGEFETCH_HUB_URL"),
-			deps.getenv("EDGEFETCH_HUB_URLS"),
-		) == "" {
+	if len(args) <= 1 && !deps.hasServerSettings() {
 		if deps.goos == "windows" || deps.goos == "darwin" {
 			return deps.runDesktop(ctx, nil, stdout, stderr)
 		}
@@ -973,391 +706,116 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		return 2
 	}
 
-	envMode := firstNonEmpty(deps.getenv("EDGEFETCH_MODE"), deps.getenv("CRAWLER_MODE"))
-	modes, haAddon, modeErr := parseRuntimeModesWithAddon(cliArgs, envMode, deps.haPath)
+	modes, haAddon, modeErr := parseRuntimeModesWithAddon(cliArgs, deps.firstEnv("EDGEFETCH_MODE", "CRAWLER_MODE"), deps.haPath)
 	if modeErr != nil {
 		_, _ = fmt.Fprintf(stderr, "invalid mode configuration: %v\n", modeErr)
 		return 2
 	}
 	if modes.mcp {
-		return runOneShotCLI(ctx, []string{"mcp"}, stdout, stderr, cliDeps{
-			getenv: deps.getenv,
-			haPath: deps.haPath,
-			stdin:  deps.stdin,
-		})
+		return runOneShotCLI(ctx, []string{"mcp"}, stdout, stderr, oneShot)
 	}
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	hubTr := newHubTransport()
 	logBrowserSelection(log)
-	agentGetenv := withMaxJobsFlag(cliArgs, deps.getenv)
-
 	if modes.agent && !modes.hub && !modes.server {
-		cfg, err := agent.LoadConfigFrom(deps.haPath, agentGetenv)
-		if err != nil {
-			log.Error("agent_config", slog.String("error", err.Error()))
-			return 2
-		}
-		if err := deps.lockDownSecrets(deps.haPath); err != nil {
-			log.Error("agent_lockdown_secrets", slog.String("error", err.Error()))
-			return 2
-		}
-		if err := deps.dropRoot(); err != nil {
-			log.Error("agent_drop_privileges", slog.String("error", err.Error()))
-			return 2
-		}
-		if err := deps.verifySecretsUnreadable(deps.haPath); err != nil {
-			log.Error("secrets_readable_after_drop_root", slog.String("error", err.Error()))
-			return 2
-		}
+		return runAgentOnly(ctx, cliArgs, deps, hubTr, log)
+	}
+	run := &serverRun{deps: deps, args: cliArgs, modes: modes, hubTr: hubTr, log: log, supervisorToken: supervisorToken}
+	if modes.hub && !modes.agent && !modes.server && haAddon != nil && haAddon.Mode == "hub" {
+		run.addon = haAddon
+	}
+	return run.run(ctx)
+}
 
-		allowPrivate := shouldAllowPrivateOrigin(cliArgs, deps.getenv)
-		egressProxy, proxyErr := resolveEgressProxy(flagValue(cliArgs, proxyFlagPrefix), deps.getenv)
-		if proxyErr != nil {
-			log.Error("egress_proxy_config", slog.String("error", proxyErr.Error()))
-			return 2
+// withDefaults fills in what a test did not replace.
+func (d mainDeps) withDefaults() mainDeps {
+	if d.getenv == nil {
+		d.getenv = os.Getenv
+	}
+	if d.unsetenv == nil {
+		d.unsetenv = os.Unsetenv
+	}
+	if d.goos == "" {
+		d.goos = runtime.GOOS
+	}
+	if d.haPath == "" {
+		d.haPath = agent.DefaultHAOptionsPath
+	}
+	if d.lockDownSecrets == nil {
+		d.lockDownSecrets = priv.LockDownSecretPaths
+	}
+	if d.prepareHubDataDir == nil {
+		d.prepareHubDataDir = priv.PrepareHubDataDir
+	}
+	if d.dropRoot == nil {
+		d.dropRoot = priv.DropRoot
+	}
+	if d.verifySecretsUnreadable == nil {
+		goos := d.goos
+		startedAsRoot := goos == "linux" && os.Geteuid() == 0
+		d.verifySecretsUnreadable = func(path string) error {
+			return defaultVerifySecretsUnreadable(startedAsRoot, goos, path)
 		}
-		allow, crawlTr := newAgentCrawlPolicy(allowPrivate, cfg.AllowedHosts, cfg.HubURLs, 90*time.Second, 4)
-		applyEgressProxy(crawlTr, egressProxy, allowPrivate, cfg.HubURLs)
-		siteLog := log.With(slog.String("site", cfg.SiteID))
-		siteLog.Info("agent_startup",
-			slog.Int("controllers", len(cfg.HubURLs)),
-			slog.Int("max_jobs", cfg.MaxJobs),
-			slog.Bool("allow_private", allowPrivate),
-			slog.String("egress_proxy", egressProxyLabel(egressProxy)),
-			slog.String("token", agent.TokenHint(cfg.AgentToken)),
-			slog.Int("gomaxprocs", runtime.GOMAXPROCS(0)),
-			slog.String("go", runtime.Version()))
-		crawler := crawl.NewCrawler(crawlTr, allow, cfg.UserAgent, siteLog)
-		defer func() { _ = crawler.Close() }()
-		attachBrowserEgress(crawler, egressProxy)
-		crawler.SetRobotsBypassHosts(mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts))
-		crawler.SetAllowNoSandboxBrowser(cfg.AllowNoSandboxBrowser)
-		crawler.SetOtelExporter(otel.NewExporterFromEnv(deps.getenv, "edgefetch-agent-"+cfg.SiteID, agent.Version, hubTr))
-		if _, err := configureCrawlerBotAuth(crawler, cfg.HubURLs, deps.getenv, siteLog); err != nil {
-			return 2
-		}
-		warmCtx, cancelWarm := context.WithTimeout(ctx, 6*time.Second)
-		_ = crawler.WarmUp(warmCtx)
-		cancelWarm()
+	}
+	if d.supervisorHostname == nil {
+		d.supervisorHostname = os.Hostname
+	}
+	if d.interfaceAddrs == nil {
+		d.interfaceAddrs = net.InterfaceAddrs
+	}
+	if d.runAgent == nil {
+		d.runAgent = agent.RunAll
+	}
+	if d.runDesktop == nil {
+		d.runDesktop = runDesktopMode
+	}
+	return d
+}
 
-		relayOpts := agent.RuntimeOpts{HubRelay: newLocalHubRelay(crawler, allow, siteLog)}
-		if err := deps.runAgent(ctx, cfg, crawler, allow, hubTr, siteLog, relayOpts); err != nil {
-			log.Error("agent_stopped", slog.String("error", err.Error()))
-			return 1
-		}
-		return 0
-	}
+// takeSupervisorToken reads the Home Assistant Supervisor token and removes it from the process environment, so that
+// child processes such as Chromium and pdftotext never inherit it.
+func (d mainDeps) takeSupervisorToken() string {
+	token := d.firstEnv("SUPERVISOR_TOKEN", "HASSIO_TOKEN")
+	_ = d.unsetenv("SUPERVISOR_TOKEN")
+	_ = d.unsetenv("HASSIO_TOKEN")
+	return token
+}
 
-	isHAHub := modes.hub && !modes.agent && !modes.server && haAddon != nil && haAddon.Mode == "hub"
-	hubDataDir := strings.TrimSpace(deps.getenv("EDGEFETCH_DATA_DIR"))
-	if hubDataDir == "" && isHAHub {
-		hubDataDir = filepath.Join(filepath.Dir(deps.haPath), "hub")
-	}
-
-	port := firstNonEmpty(deps.getenv("PORT"), "8080")
-	envBindAddr := deps.getenv("EDGEFETCH_BIND_ADDR")
-	flagAddr := flagValue(cliArgs, "--addr=")
-	addr := firstNonEmpty(envBindAddr, ":"+port)
-	if flagAddr != "" {
-		addr = flagAddr
-	}
-
-	serverToken := firstNonEmpty(deps.getenv("EDGEFETCH_CALLER_TOKEN"), deps.getenv("CALLER_TOKEN"), deps.getenv("EDGEFETCH_SERVER_TOKEN"), deps.getenv("CRAWLER_TOKEN"))
-	if serverToken == "" && isHAHub {
-		serverToken = haAddon.CallerKey
-	}
-	allowUnauth := hasFlag(cliArgs, "--allow-unauthenticated") || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_UNAUTHENTICATED"))
-	if isHAHub {
-		// SECURITY INVARIANT: Home Assistant add-on hub mode MUST refuse to start without a configured caller_key
-		// (>= 24 Unicode characters) — never auto-generate a secret and never permit unauthenticated/loopback bypass.
-		cleanCallerKey := strings.TrimSpace(serverToken)
-		if cleanCallerKey == "" {
-			log.Error("hub_caller_key_required", slog.String("error", "caller_key is required in hub mode (at least 24 characters); configure caller_key in the Home Assistant add-on options"))
-			return 2
-		}
-		if utf8.RuneCountInString(cleanCallerKey) < agent.MinTokenLength {
-			log.Error("hub_caller_key_invalid", slog.String("error", fmt.Sprintf("caller_key must be at least %d characters", agent.MinTokenLength)))
-			return 2
-		}
-		serverToken = cleanCallerKey
-		allowUnauth = false
-		if strings.TrimSpace(deps.haTestBindAddr) != "" {
-			addr = strings.TrimSpace(deps.haTestBindAddr)
-		} else {
-			haAddr, bindErr := resolveHAHubBindAddr(port, deps.interfaceAddrs)
-			if bindErr != nil {
-				log.Error("hub_supervisor_network_required", slog.String("error", bindErr.Error()))
-				return 2
-			}
-			addr = haAddr
-		}
-	} else if err := validateServerSecurity(addr, serverToken, allowUnauth); err != nil {
-		log.Error("server_security_config", slog.String("error", err.Error()))
-		return 2
-	}
-
-	addonDefaultUA := ""
-	if isHAHub {
-		addonDefaultUA = haAddon.UserAgent
-	}
-	ua := firstNonEmpty(deps.getenv("EDGEFETCH_USER_AGENT"), deps.getenv("USER_AGENT"), deps.getenv("CRAWLER_USER_AGENT"), addonDefaultUA, crawl.DefaultUserAgent)
-	if err := crawl.ValidateUserAgent(ua); err != nil {
-		log.Error("invalid_user_agent", slog.String("error", err.Error()))
-		return 2
-	}
-
-	allowPrivate := shouldAllowPrivateOrigin(cliArgs, deps.getenv)
-	if isHAHub {
-		// SECURITY INVARIANT: Home Assistant add-on hub mode NEVER permits private/LAN/Supervisor origin fetches,
-		// even if --allow-private or EDGEFETCH_ALLOW_PRIVATE_ORIGIN was set.
-		allowPrivate = false
-	}
-	var (
-		allow    func(*url.URL) error
-		crawlTr  *http.Transport
-		agentCfg agent.Config
-	)
-	if modes.agent {
-		var err error
-		agentCfg, err = agent.LoadConfigFrom(deps.haPath, agentGetenv)
-		if err != nil {
-			log.Error("hybrid_agent_config", slog.String("error", err.Error()))
-			return 2
-		}
-		allow, crawlTr = newAgentCrawlPolicy(allowPrivate, agentCfg.AllowedHosts, agentCfg.HubURLs, 60*time.Second, 2)
-	} else {
-		allow, crawlTr = resolveCrawlPolicy(allowPrivate, 60*time.Second, 2)
-		if isHAHub && len(haAddon.AllowedHosts) > 0 {
-			allow = crawl.WithAllowedHosts(allow, haAddon.AllowedHosts)
+// firstEnv returns the first of the named variables that is not blank.
+func (d mainDeps) firstEnv(names ...string) string {
+	for _, name := range names {
+		if v := strings.TrimSpace(d.getenv(name)); v != "" {
+			return v
 		}
 	}
-	egressProxy, proxyErr := resolveEgressProxy(flagValue(cliArgs, proxyFlagPrefix), deps.getenv)
-	if proxyErr != nil {
-		log.Error("egress_proxy_config", slog.String("error", proxyErr.Error()))
-		return 2
-	}
-	applyEgressProxy(crawlTr, egressProxy, allowPrivate, agentCfg.HubURLs)
-	if egressProxy != nil {
-		log.Info("egress_proxy", slog.String("proxy", egressProxyLabel(egressProxy)), slog.Bool("remote_dns", egressProxy.RemoteDNS()))
-	}
+	return ""
+}
 
-	defaultOtelSvc := "edgefetch-server"
-	if modes.hub {
-		defaultOtelSvc = "edgefetch-go-hub"
-	}
-	disableFallback := isTruthyEnv(deps.getenv("EDGEFETCH_DISABLE_FALLBACK_CRAWLER"))
-	var crawler *crawl.Crawler
-	if !(modes.hub && !modes.agent && disableFallback) {
-		crawler = crawl.NewCrawler(crawlTr, allow, ua, log)
-		defer func() { _ = crawler.Close() }()
-		attachBrowserEgress(crawler, egressProxy)
-	}
-	bypassHosts := mcpfed.NormalizeRobotsBypassHosts(splitCSV(firstNonEmpty(deps.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), deps.getenv("ROBOTS_BYPASS_HOSTS"), deps.getenv("CRAWLER_ROBOTS_BYPASS_HOSTS"))))
-	if len(bypassHosts) == 0 && len(agentCfg.RobotsBypassHosts) > 0 {
-		bypassHosts = mcpfed.NormalizeRobotsBypassHosts(agentCfg.RobotsBypassHosts)
-	}
-	if len(bypassHosts) == 0 && isHAHub && len(haAddon.RobotsBypassHosts) > 0 {
-		bypassHosts = mcpfed.NormalizeRobotsBypassHosts(haAddon.RobotsBypassHosts)
-	}
-	otelExp := otel.NewExporterFromEnv(deps.getenv, defaultOtelSvc, agent.Version, hubTr)
-	if modes.hub && otelExp == nil && !otel.IsDoNotTrack(deps.getenv("DO_NOT_TRACK")) {
-		otelExp = otel.NewStandbyDevTelemetryExporter(deps.getenv, defaultOtelSvc, agent.Version, hubTr)
-	}
-	if otelExp != nil {
-		defer func() { _ = otelExp.Close() }()
-	}
-	if crawler != nil {
-		crawler.SetRobotsBypassHosts(bypassHosts)
-		crawler.SetAllowNoSandboxBrowser(agentCfg.AllowNoSandboxBrowser || (isHAHub && haAddon.AllowNoSandboxBrowser) || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_NO_SANDBOX")))
-		crawler.SetOtelExporter(otelExp)
-	}
-	botSigner, botErr := configureCrawlerBotAuth(crawler, agentCfg.HubURLs, deps.getenv, log)
-	if botErr != nil {
-		return 2
-	}
+// hasServerSettings tells whether anything outside the command line asks for a server or an agent.
+func (d mainDeps) hasServerSettings() bool {
+	return haOptionsFilePresent(d.haPath) || d.firstEnv(
+		"EDGEFETCH_MODE", "CRAWLER_MODE", "PORT", "EDGEFETCH_BIND_ADDR",
+		"EDGEFETCH_SERVER_TOKEN", "EDGEFETCH_CALLER_TOKEN", "CALLER_TOKEN", "CRAWLER_TOKEN",
+		"EDGEFETCH_ALLOW_UNAUTHENTICATED", "EDGEFETCH_HUB_URL", "EDGEFETCH_HUB_URLS",
+	) != ""
+}
 
-	var agentTokensMap map[string]string
-	var sharedAgentTok, mcpToken string
-	if modes.hub {
-		var tokErr error
-		agentTokensMap, tokErr = hub.ParseAgentTokensJSON(firstNonEmpty(deps.getenv("EDGEFETCH_AGENT_TOKENS"), deps.getenv("AGENT_TOKENS")))
-		if tokErr != nil {
-			log.Error("hub_agent_tokens_config", slog.String("error", tokErr.Error()))
-			return 2
-		}
-		sharedAgentTok = firstNonEmpty(deps.getenv("EDGEFETCH_AGENT_TOKEN"), deps.getenv("AGENT_TOKEN"))
-		if sharedAgentTok != "" && utf8.RuneCountInString(sharedAgentTok) < agent.MinTokenLength {
-			log.Error("hub_agent_token_config", slog.String("error", "EDGEFETCH_AGENT_TOKEN must be at least 24 characters"))
-			return 2
-		}
-		mcpToken = strings.TrimSpace(deps.getenv("MCP_TOKEN"))
-		if mcpToken != "" && utf8.RuneCountInString(mcpToken) < agent.MinTokenLength {
-			log.Error("hub_mcp_token_config", slog.String("error", "MCP_TOKEN must be at least 24 characters"))
-			return 2
-		}
+// scrapeBareURL turns a page address without a command into a scrape of it. The error is the message for a word that is
+// neither a command nor an address.
+func scrapeBareURL(args []string) ([]string, error) {
+	if isOneShotCLI(args) || slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--mode") }) {
+		return args, nil
 	}
-
-	ln, listenErr := net.Listen("tcp", addr)
-	if listenErr != nil {
-		log.Error("listen", slog.String("addr", addr), slog.String("error", listenErr.Error()))
-		return 1
+	i := slices.IndexFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") })
+	if i < 0 {
+		return args, nil
 	}
-	listenNetAddr := ln.Addr()
-	if modes.hub {
-		maxTotal, _ := strconv.Atoi(firstNonEmpty(deps.getenv("EDGEFETCH_MAX_TOTAL_SOCKETS"), deps.getenv("EDGEFETCH_MAX_CONNECTIONS_TOTAL")))
-		maxPerIP, _ := strconv.Atoi(firstNonEmpty(deps.getenv("EDGEFETCH_MAX_ESTABLISHED_SOCKETS_PER_IP"), deps.getenv("EDGEFETCH_MAX_CONNECTIONS_PER_IP")))
-		ln = hubauth.WrapListener(ln, hubauth.ConnGuardOptions{
-			MaxTotal: maxTotal,
-			MaxPerIP: maxPerIP,
-		})
+	pageURL, ok := bareURL(args[i])
+	if !ok {
+		return nil, errors.New(unknownCommandMessage(args[i]))
 	}
-	// Drop root privileges after reading /data/options.json, locking down /data, preparing /data/hub (when in HA hub
-	// mode), and binding the TCP listener — and BEFORE creating Hub DataDir state — so unprivileged UID 65532 owns
-	// /data/hub cleanly while /data/options.json stays unreadable (0600 root:root).
-	if err := deps.lockDownSecrets(deps.haPath); err != nil {
-		log.Error("lockdown_secrets", slog.String("error", err.Error()))
-		_ = ln.Close()
-		return 2
-	}
-	if isHAHub {
-		if err := deps.prepareHubDataDir(filepath.Dir(deps.haPath), hubDataDir); err != nil {
-			log.Error("hub_prepare_data_dir", slog.String("error", err.Error()))
-			_ = ln.Close()
-			return 2
-		}
-	}
-	if err := deps.dropRoot(); err != nil {
-		log.Error("drop_privileges", slog.String("error", err.Error()))
-		_ = ln.Close()
-		return 2
-	}
-	if err := deps.verifySecretsUnreadable(deps.haPath); err != nil {
-		log.Error("secrets_readable_after_drop_root", slog.String("error", err.Error()))
-		_ = ln.Close()
-		return 2
-	}
-
-	var handler http.Handler
-	var goHub *hub.Server
-	if modes.hub {
-		opTr := hubTr
-		if isHAHub {
-			opTr = newCrawlTransport(90*time.Second, 2)
-		}
-		operatorClient := &http.Client{
-			Timeout:   35 * time.Second,
-			Transport: opTr,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		}
-		goHub = hub.NewServer(hub.Config{
-			CallerToken:        serverToken,
-			McpToken:           mcpToken,
-			AgentToken:         sharedAgentTok,
-			AgentTokens:        agentTokensMap,
-			PeerURLs:           splitCSV(deps.getenv("EDGEFETCH_PEERS")),
-			PeerToken:          firstNonEmpty(deps.getenv("EDGEFETCH_PEER_TOKEN"), serverToken),
-			OperatorClient:     operatorClient,
-			FallbackCrawler:    crawler,
-			BotSigner:          botSigner,
-			BotContactURL:      deps.getenv("BOT_CONTACT_URL"),
-			UserAgent:          ua,
-			Allow:              allow,
-			Logger:             log,
-			OtelExporter:       otelExp,
-			DataDir:            hubDataDir,
-			SessionSecret:      firstNonEmpty(deps.getenv("EDGEFETCH_SESSION_SECRET"), deps.getenv("SESSION_SECRET")),
-			VaultMasterKey:     firstNonEmpty(deps.getenv("EDGEFETCH_VAULT_MASTER_KEY"), deps.getenv("VAULT_MASTER_KEY")),
-			PublicOrigin:       strings.TrimSpace(deps.getenv("EDGEFETCH_PUBLIC_ORIGIN")),
-			TrustProxy:         isTruthyEnv(deps.getenv("EDGEFETCH_TRUST_PROXY")),
-			TrustFly:           isTruthyEnv(deps.getenv("EDGEFETCH_TRUST_FLY_CLIENT_IP")),
-			DisableOAuth:       isHAHub,
-			DisableUpdateCheck: isTruthyEnv(deps.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")),
-			RobotsBypassHosts:  bypassHosts,
-			RedirectAllowlist:  hubauth.ParseRedirectAllowlist(deps.getenv("OAUTH_REDIRECT_ALLOWLIST")),
-			Getenv:             deps.getenv,
-		})
-		defer func() { _ = goHub.Close() }()
-		if err := goHub.AuthSetupError(); err != nil {
-			log.Error("hub_not_started", slog.String("error", "sign-in setup failed: "+err.Error()))
-			_ = ln.Close()
-			return 2
-		}
-		handler = goHub
-	} else {
-		handler = crawl.NewAuthenticatedHandler(crawler, allow, serverToken)
-	}
-
-	srv := newHTTPServer(addr, handler)
-	if modes.hub {
-		// Long-lived /agent/ws WebSockets must not be killed by a 30s HTTP ReadTimeout!
-		srv.ReadTimeout = 0
-		hubauth.TrackConnState(srv, hubauth.ConnGuardOptions{})
-	}
-
-	serveErrCh := make(chan error, 1)
-	go func() {
-		log.Info("listening",
-			slog.String("addr", ln.Addr().String()),
-			slog.Bool("hub_mode", modes.hub),
-			slog.Bool("hybrid_agent", modes.agent),
-			slog.Int("gomaxprocs", runtime.GOMAXPROCS(0)),
-			slog.String("go", runtime.Version()))
-		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Error("server", slog.String("error", err.Error()))
-			serveErrCh <- err
-		}
-	}()
-
-	var discoveryUUID string
-	if isHAHub && supTok != "" {
-		discHost, hErr := deps.supervisorHostname()
-		if hErr != nil {
-			log.Warn("supervisor_discovery_hostname_failed", slog.String("error", hErr.Error()))
-		} else {
-			discPort := 8080
-			if tcpAddr, ok := listenNetAddr.(*net.TCPAddr); ok && tcpAddr.Port > 0 {
-				discPort = tcpAddr.Port
-			}
-			discoveryUUID = announceSupervisorDiscovery(ctx, deps.supervisorClient, deps.supervisorURL, supTok, discHost, discPort, log)
-		}
-	}
-	if deps.onListen != nil {
-		deps.onListen(ln.Addr())
-	}
-
-	var hybridWg sync.WaitGroup
-	if modes.agent {
-		hybridWg.Add(1)
-		go func() {
-			defer hybridWg.Done()
-			siteLog := log.With(slog.String("site", agentCfg.SiteID))
-			if err := deps.runAgent(ctx, agentCfg, crawler, allow, hubTr, siteLog, agent.RuntimeOpts{}); err != nil {
-				siteLog.Error("hybrid_agent_stopped", slog.String("error", err.Error()))
-			}
-		}()
-	}
-
-	exitCode := 0
-	select {
-	case <-ctx.Done():
-	case <-serveErrCh:
-		exitCode = 1
-	}
-
-	log.Info("shutting down")
-	if discoveryUUID != "" {
-		retractSupervisorDiscovery(deps.supervisorClient, deps.supervisorURL, supTok, discoveryUUID, log)
-	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		log.Error("shutdown", slog.String("error", err.Error()))
-	}
-	hybridWg.Wait()
-	return exitCode
+	return slices.Concat([]string{"scrape"}, args[:i], []string{pageURL}, args[i+1:]), nil
 }
 
 func configureCrawlerBotAuth(c *crawl.Crawler, hubURLs []string, getenv func(string) string, log *slog.Logger) (*botauth.Signer, error) {

@@ -1193,8 +1193,8 @@ export async function createHubInstance(options = {}) {
     ...(options.allowPageKeyTwins === false ? { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '0' } : {}),
     ...(options.multiUser !== false
       ? {
-          GITHUB_CLIENT_ID: options.githubClientId ?? 'gh_client_e2e_wave2',
-          GITHUB_CLIENT_SECRET: options.githubClientSecret ?? 'gh_secret_e2e_wave2_0123456789abcdef',
+          GITHUB_CLIENT_ID: options.githubClientId ?? 'gh_client_e2e',
+          GITHUB_CLIENT_SECRET: options.githubClientSecret ?? 'gh_secret_e2e_0123456789abcdef',
           GITHUB_OWNER_ID: options.githubOwnerId ?? '900001',
           SIGNUP_MODE: options.signupMode ?? 'open',
         }
@@ -1360,7 +1360,7 @@ export async function createHubInstance(options = {}) {
           ? oauthOpts.scope.split(/\s+/).filter(Boolean)
           : ['crawl:read', 'crawl:fetch', 'mcp:call'];
       const redirectUri = oauthOpts.redirectUri ?? 'http://127.0.0.1:9999/cb';
-      const clientName = oauthOpts.clientName ?? `E2E Wave2 Client (${oauthOpts.userId ?? 'owner'})`;
+      const clientName = oauthOpts.clientName ?? `E2E Client (${oauthOpts.userId ?? 'owner'})`;
 
       const regRes = await dispatch('/oauth/register', {
         method: 'POST',

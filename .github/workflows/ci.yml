@@ -323,9 +323,9 @@ jobs:
         run: npm run wasm:check-budget
       - run: npm run adapter:test
       - name: Prebuild the Go packages the Hub suite shells out to
-        # Round 8/9 Go/TS parity tests run `go test ./internal/extract` mid-suite. On a build-cache miss (any change under
+        # Go/TS parity tests run `go test ./internal/extract` mid-suite. On a build-cache miss (any change under
         # internal/) that compile took ~37 s on every runner core, starving the wall-clock perf budgets running alongside
-        # (SEC-AUDIT-5 M4 went 357 ms -> 4.5 s). Compile once here so the in-suite run only links and executes.
+        # (a security-audit test went 357 ms -> 4.5 s). Compile once here so the in-suite run only links and executes.
         working-directory: .
         run: |
           start=$(date +%s)
@@ -411,15 +411,15 @@ jobs:
       - name: Regenerate generated files (pull requests do not commit them)
         working-directory: .
         run: bash scripts/generate.sh
-      - name: Run Wave 2 adapter & MCP E2E tiers (Tiers 1-5)
-        # Not covered by run-tests.mjs without --wave2-only; v2.8.29 merged with two of these failing unseen.
-        # Runs after the wall-clock-budgeted suites: these tiers start many Miniflare/workerd instances and exit with
+      - name: Run end-to-end tests (hub/test/e2e)
+        # Not covered by run-tests.mjs without --e2e-only; v2.8.29 merged with two of these failing unseen.
+        # Runs after the wall-clock-budgeted suites: these tests start many Miniflare/workerd instances and exit with
         # --test-force-exit, and when it ran just before `npm test` the Round 10 S1/S2 budgets (which pass in the
         # earlier coverage run of the same job) failed there in two consecutive PRs.
         timeout-minutes: 25
         run: |
-          node scripts/run-tests.mjs --wave2-only
-          echo "workerd processes still running after the Wave 2 tiers:"; pgrep -af workerd || echo "(none)"
+          node scripts/run-tests.mjs --e2e-only
+          echo "workerd processes still running after the end-to-end tests:"; pgrep -af workerd || echo "(none)"
       - name: Run Extraction & Token-Efficiency Fidelity Benchmark
         working-directory: .
         run: node bench/run-bench.mjs

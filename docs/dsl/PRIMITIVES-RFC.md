@@ -1700,7 +1700,7 @@ On the current bundle the largest drops are `headless-cms-delivery` (1,549 → 1
 
 - `internal/extract/testdata/shared_route_spec_validation_cases.json` (7 cases) drives both `TestSharedRouteSpecValidationCases` and `hub/test/adapter-shared-route-spec.test.ts`. The hub test also checks its messages against the Go constants.
 - Regression (`TestPackTemplateLiteralCapCountsAuthoredBytes`): a 9-route, 7-variant shared spec with 1,598 authored bytes (25,074 when expanded) passes. 2,118 authored bytes fail. Two different specs whose sum is over the cap fail. Static-var amplification from a `defaults` block still fails. A split injection across a defaults var and a branch var still fails.
-- Pack verifier: `TestSharedRouteSpecPackCountsAuthoredLiterals` (Go `BuildUnsignedPack` → sign → `VerifyAndLoadAdapterPack`, then format through two inheriting routes) and hub `PACKS-6` (WebCrypto + WASM) activate the same 1,598-byte pack and reject the 2,118-byte one.
+- Pack verifier: `TestSharedRouteSpecPackCountsAuthoredLiterals` (Go `BuildUnsignedPack` → sign → `VerifyAndLoadAdapterPack`, then format through two inheriting routes) and the hub test `adapter-packs.test.ts` (WebCrypto + WASM) activate the same 1,598-byte pack and reject the 2,118-byte one.
 
 **Bounds.**
 

@@ -67,7 +67,7 @@ Every migration is **byte-identical** to the Go code it replaces, unless a docum
 5. **Delete the dead Go,** then lower the entry-point floor and raise `--min-pure-data-pct`.
 6. **Run the full gates:**
    - Go: `gofmt`, `go vet`, `staticcheck`, `go test -race ./...`.
-   - Hub: `adapter:test`, `npm test`, `test:e2e-expansion`, the WASM and bundle budgets, `deploy:dry`.
+   - Hub: `adapter:test`, `npm test`, `node scripts/run-tests.mjs --e2e-only`, the WASM and bundle budgets, `deploy:dry`.
 
 ## Extend first: how primitives are designed
 

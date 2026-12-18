@@ -86,7 +86,7 @@ step that fails, saying why.
    adapter): every important fact kept, nothing added.
    npm run adapter:test
    npm run adapter:check
-   node --test --test-force-exit test/e2e-expansion/*.test.mjs
+   node scripts/run-tests.mjs --e2e-only
    If you changed Go or the cross-domain allowlist: go run ./cmd/adapterinv && go test ./internal/extract/... and
    node scripts/build-wasm.mjs.
 

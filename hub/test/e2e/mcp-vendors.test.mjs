@@ -1,5 +1,8 @@
+// Connecting to the official MCP servers of vendors.
+
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+
 import { createHubInstance, createOutboundRouter, withFreshHub } from './harness.mjs';
 import {
   buildVendorMcpServerConfig,
@@ -8,11 +11,7 @@ import {
   OFFICIAL_VENDOR_MCP_BY_ID,
   OFFICIAL_VENDOR_MCP_CATALOG,
   VIRTUAL_OAUTH_MCPS,
-} from './fixtures-part2.mjs';
-
-assert.equal(OFFICIAL_VENDOR_MCP_CATALOG.length, 26, 'Expected all 26 Official Vendor Remote MCP rows');
-assert.equal(Object.keys(VIRTUAL_OAUTH_MCPS).length, 4, 'Expected 4 Virtual OAuth / internal MCP entries');
-assert.equal(CLOSED_API_REFUSALS.length, 4, 'Expected 4 closed-API refusals');
+} from './mcp-fixtures.mjs';
 
 function vendorTokensForRow(row) {
   const tokens = [row.serverId];
@@ -81,11 +80,7 @@ function mountAllVirtualOAuthMocks(router) {
     },
   });
 }
-
-// ============================================================================
-// Group 1: Official Vendor Remote MCP Catalog Discovery & All 26 Vendor Rows
-// ============================================================================
-describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', () => {
+describe('official vendor servers', () => {
   let router;
   let hub;
   let ownerSession;
@@ -117,7 +112,7 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
     await hub?.dispose();
   });
 
-  test('Catalog discovery (/v1/mcp/registry & MCP discover_mcps) covers all 26 Official Vendor Remote MCP rows (github..mapbox)', async () => {
+  test('the registry lists every official server', async () => {
     const regRes = await hub.mcpRegistry({ q: '', limit: 100 });
     assert.equal(regRes.status, 200, `GET /v1/mcp/registry failed: ${JSON.stringify(regRes.body)}`);
     assert.equal(regRes.body.ok, true);
@@ -153,7 +148,7 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
       const expectedIds = vendorTokensForRow(row);
       const found = expectedIds.some((id) => discoveredIds.has(id));
       if (!found) {
-        missingRows.push(`#${row.rowNumber} ${row.serverId}`);
+        missingRows.push(`${row.serverId}`);
       }
     }
     assert.deepEqual(
@@ -164,7 +159,7 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
   });
 
   for (const vendorRow of OFFICIAL_VENDOR_MCP_CATALOG) {
-    test(`Vendor #${vendorRow.rowNumber} (${vendorRow.serverId}, ${vendorRow.transport}): adminConnectMcp + mcpQuery list_tools & call_tool (${vendorRow.readOnlyTools[0]})`, async () => {
+    test(`${vendorRow.serverId}: connects, lists its tools and calls ${vendorRow.readOnlyTools[0]}`, async () => {
       const slug = vendorRow.serverId;
       const bearerToken = `vendor_tok_${vendorRow.serverId}`;
 
@@ -178,7 +173,7 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
         },
         { session: ownerSession },
       );
-      assert.equal(conn.status, 200, `#${vendorRow.rowNumber} ${slug} connect failed: ${JSON.stringify(conn.body)}`);
+      assert.equal(conn.status, 200, `${slug} connect failed: ${JSON.stringify(conn.body)}`);
       assert.equal(conn.body.ok, true);
 
       const listRes = await hub.mcpQuery({ action: 'list_tools', server: slug });
@@ -202,7 +197,7 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
         action: 'call_tool',
         server: slug,
         tool: targetTool,
-        arguments: { query: 'wave2-e2e' },
+        arguments: { query: 'e2e' },
       });
       assert.equal(callRes.status, 200, `${slug}/${targetTool} call_tool failed: ${JSON.stringify(callRes.body)}`);
       assert.equal(callRes.body.ok, true);
@@ -214,7 +209,7 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
         action: 'call_tool',
         server: slug,
         tool: targetTool,
-        arguments: { query: 'wave2-e2e' },
+        arguments: { query: 'e2e' },
       });
       assert.equal(mcpToolRes.status, 200);
       assert.ok(!mcpToolRes.body?.result?.isError, `${slug}/${targetTool} query_mcp returned error: ${JSON.stringify(mcpToolRes.body)}`);
@@ -226,7 +221,7 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
     });
   }
 
-  test('Stripe (row #20) strictly exposes read-only tools only and blocks write/mutating tools even with consent', async () => {
+  test('Stripe is read-only, also with consent', async () => {
     const stripeRow = OFFICIAL_VENDOR_MCP_BY_ID.stripe;
     assert.deepEqual(stripeRow.writeTools, []);
     const listRes = await hub.mcpQuery({ action: 'list_tools', server: 'stripe' });
@@ -302,7 +297,7 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
     });
   });
 
-  test('Mutating write tools on non-readOnlyOnly vendors (e.g., github/create_issue, slack/post_message) are blocked by default without per-call consent', async () => {
+  test('write tools need consent for each call', async () => {
     for (const [server, writeTool] of [
       ['github', 'create_issue'],
       ['slack', 'post_message'],
@@ -318,12 +313,8 @@ describe('Tier 1 Part 2 — Official Vendor Remote MCP Catalog (All 26 Rows)', (
     }
   });
 });
-
-// ============================================================================
-// Group 2: OAuth 2.1 PKCE + DCR Flow (probeRemoteMcpOAuthMetadata + startDownstreamMcpOAuth + completeDownstreamMcpOAuthCallback)
-// ============================================================================
-describe('Tier 1 Part 2 — Downstream OAuth 2.1 PKCE (S256) + DCR Flow', () => {
-  test('Exercises real probeRemoteMcpOAuthMetadata, startDownstreamMcpOAuth (DCR + PKCE S256), completeDownstreamMcpOAuthCallback, and SSE/Streamable execution', async () => {
+describe('signing in to a server (OAuth 2.1, PKCE, client registration)', () => {
+  test('metadata, client registration, PKCE, callback and a tool call', async () => {
     const router = createOutboundRouter();
     const notionRow = OFFICIAL_VENDOR_MCP_BY_ID.notion;
     const atlassianRow = OFFICIAL_VENDOR_MCP_BY_ID.atlassian;
@@ -474,7 +465,7 @@ describe('Tier 1 Part 2 — Downstream OAuth 2.1 PKCE (S256) + DCR Flow', () => 
     });
   });
 
-  test('OAuth 2.1 cross-origin AS requires explicit confirmedAuthOrigin (409 -> 200) and refresh_token rotation works on 401', async () => {
+  test('another host as sign-in server needs confirmation, and a 401 refreshes the token', async () => {
     const router = createOutboundRouter();
     const linearRow = OFFICIAL_VENDOR_MCP_BY_ID.linear;
     let firstToken = '';
@@ -546,12 +537,8 @@ describe('Tier 1 Part 2 — Downstream OAuth 2.1 PKCE (S256) + DCR Flow', () => 
     });
   });
 });
-
-// ============================================================================
-// Group 3: Virtual OAuth MCP Facades (strava, trailforks, garmin-connect)
-// ============================================================================
-describe('Tier 1 Part 2 — Virtual OAuth MCP Facades (strava, trailforks, garmin-connect)', () => {
-  test('Exercises strava, trailforks, and garmin-connect via per-user OAuth (mintOAuthToken + VAULT_MASTER_KEY) and /mcp query_mcp returning <untrusted_mcp_output>', async () => {
+describe('Strava, Trailforks and Garmin through OAuth', () => {
+  test('each user signs in and gets marked, untrusted output', async () => {
     const router = createOutboundRouter();
     mountMcpDirectories(router);
     mountAllVirtualOAuthMocks(router);
@@ -652,11 +639,7 @@ describe('Tier 1 Part 2 — Virtual OAuth MCP Facades (strava, trailforks, garmi
     });
   });
 });
-
-// ============================================================================
-// Group 4: Internal-Only Hook (`dealer-portal-internal`) & Closed-API Refusals
-// ============================================================================
-describe('Tier 1 Part 2 — Internal-Only Dealer Hook & Closed-API Refusals', () => {
+describe('servers that are never offered', () => {
   let router;
   let hub;
 
@@ -670,7 +653,7 @@ describe('Tier 1 Part 2 — Internal-Only Dealer Hook & Closed-API Refusals', ()
     await hub?.dispose();
   });
 
-  test('dealer-portal-internal (qbp/jbi/hlc) is NEVER exposed in public discover_mcps, /v1/mcp/registry, /v1/extractors, or /v1/mcp/query', async () => {
+  test('the internal dealer portal is in no public list', async () => {
     const internalNeedles = ['dealer-portal-internal', 'qbp', 'jbi', 'hlc'];
 
     // 1. GET /v1/mcp/registry
@@ -712,7 +695,7 @@ describe('Tier 1 Part 2 — Internal-Only Dealer Hook & Closed-API Refusals', ()
       }
     }
 
-    // 3. GET /v1/extractors (Option A: allow public consumer #352 qbp-frame-brands, never internal dealer portal/domains or exact IDs)
+    // 3. GET /v1/extractors (Option A: allow public consumer qbp-frame-brands, never internal dealer portal/domains or exact IDs)
     const exRes = await hub.extractors();
     assert.equal(exRes.status, 200);
     const exSerialized = JSON.stringify(exRes.body).toLowerCase();
@@ -743,7 +726,7 @@ describe('Tier 1 Part 2 — Internal-Only Dealer Hook & Closed-API Refusals', ()
   });
 
   for (const refusal of CLOSED_API_REFUSALS) {
-    test(`Closed-API refusal (${refusal.id}): Virtual OAuth MCP / query_mcp / connect returns explicit closed_api_refusal or detect_only with zero outbound hits`, async () => {
+    test(`${refusal.id}: refused without any request`, async () => {
       router.clearLog();
       const session = await hub.adminLogin({ userId: `refusal-${refusal.id}` });
       const userTok = await hub.mintOAuthToken({

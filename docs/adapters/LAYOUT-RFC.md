@@ -116,7 +116,7 @@ htmlRoutes:
 
 ### 3.3 Fixture Co-Location & Runner Compatibility
 - Each adapter's `hub/test/fixtures/adapters/<id>.json` moves to `internal/extract/adapters/<category>/<id>/fixtures/default.json` (supporting multiple `<case>.json` files per adapter for multi-route and negative-shell cases).
-- `hub/scripts/test-adapter.mjs` (`adapter:test` and `adapter:test <id> <url> --record`), `e2e-expansion`, `e2e-wave2`, and `cmd/adapterinv` resolve fixtures from `internal/extract/adapters/<category>/<id>/fixtures/*.json`.
+- `hub/scripts/test-adapter.mjs` (`adapter:test` and `adapter:test <id> <url> --record`) and `cmd/adapterinv` resolve fixtures from `internal/extract/adapters/<category>/<id>/fixtures/*.json`.
 - Zero fixture expectations or bulkhead fuzz thresholds (`50 ms` per 100 KB payload) change during the move.
 
 ### 3.4 Preserving Match Order, Precedence & Hub-Only Checkouts

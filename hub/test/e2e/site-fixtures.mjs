@@ -1,7 +1,6 @@
-// Realistic opaque-box fixtures for Tier 1–4 E2E expansion tests (F01–F36).
-// Kept strictly under hub/test/e2e-expansion/ (never inside hub/test/fixtures/adapters/).
+// Pages and API replies of real sites, shortened.
 
-export const F01_ZENDESK = {
+export const ZENDESK = {
   articleJson: {
     article: {
       id: 4408886858138,
@@ -83,52 +82,7 @@ export const F01_ZENDESK = {
   },
 };
 
-export const F02_SHOPIFY = {
-  collectionHtml: (shopDomain) => `<!doctype html>
-<html>
-<head>
-  <title>Electric Bikes Collection</title>
-  <script>window.Shopify = { shop: "${shopDomain}", currency: { active: "USD" } };</script>
-</head>
-<body>
-  <main>
-    <h1>Electric Bikes</h1>
-    <p>Browse our commuter and cargo electric bicycles.</p>
-  </main>
-</body>
-</html>`,
-  collectionProductsJson: {
-    products: [
-      {
-        id: 881001,
-        title: 'Apex Commuter 500',
-        handle: 'apex-commuter-500',
-        vendor: 'VoltRide',
-        product_type: 'Electric Bike',
-        body_html: '<p>500W hub motor commuter e-bike with hydraulic disc brakes.</p>',
-        images: [{ src: 'https://cdn.shopify.com/s/files/1/apex-500.jpg' }],
-        variants: [
-          { id: 99101, title: 'Step-Over / Matte Black', sku: 'VR-APX-BLK', price: '1599.00', available: true },
-          { id: 99102, title: 'Step-Thru / Pearl White', sku: 'VR-APX-WHT', price: '1649.00', available: false },
-        ],
-      },
-      {
-        id: 881002,
-        title: 'Hauler Cargo Pro',
-        handle: 'hauler-cargo-pro',
-        vendor: 'VoltRide',
-        product_type: 'Cargo Bike',
-        body_html: '<p>Long-tail utility cargo e-bike rated to 400 lbs.</p>',
-        images: [{ src: 'https://cdn.shopify.com/s/files/1/hauler-pro.jpg' }],
-        variants: [
-          { id: 99201, title: 'Standard 750Wh', sku: 'VR-HLR-750', price: '2299.00', available: true },
-        ],
-      },
-    ],
-  },
-};
-
-export const F03_WOOCOMMERCE = {
+export const WOOCOMMERCE = {
   categoryHtml: (title = 'Electric Bikes') => `<!doctype html>
 <html>
 <head>
@@ -202,7 +156,7 @@ export const F03_WOOCOMMERCE = {
   ],
 };
 
-export const F04_FEDERAL_REGISTER = {
+export const FEDERAL_REGISTER = {
   doc2024_00001: {
     document_number: '2024-00001',
     title: 'Safety Standard for Lithium-Ion E-Bike Batteries and Chargers',
@@ -221,7 +175,7 @@ export const F04_FEDERAL_REGISTER = {
   },
 };
 
-export const F05_CPSC_RECALLS = {
+export const CPSC_RECALLS = {
   saferProductsRecall24123: [
     {
       RecallID: 98123,
@@ -256,7 +210,7 @@ export const F05_CPSC_RECALLS = {
 </html>`,
 };
 
-export const F06_GOVINFO = {
+export const GOVINFO = {
   cfrHtm: `<!doctype html>
 <html>
 <head><title>16 CFR Part 1512 - Requirements for Bicycles</title></head>
@@ -289,7 +243,7 @@ export const F06_GOVINFO = {
   angularSpaShell: `<!doctype html><html><head><title>govinfo</title></head><body><app-root></app-root><script src="/main.js"></script></body></html>`,
 };
 
-export const F07_EURLEX = {
+export const EURLEX = {
   enBatteryRegulationHtml: `<!doctype html>
 <html lang="en">
 <head><title>Regulation (EU) 2023/1542 - Batteries and waste batteries</title></head>
@@ -320,7 +274,7 @@ export const F07_EURLEX = {
   jsShellHtml: `<!doctype html><html><head><title>EUR-Lex</title></head><body><div id="loading">Loading EUR-Lex viewer...</div></body></html>`,
 };
 
-export const F08_XENFORO = {
+export const XENFORO = {
   threadHtml: (title = 'Bosch CX Gen4 Torque Specs & Motor Mount Bolts', withQuotes = true) => `<!doctype html>
 <html>
 <head><title>${title}</title></head>
@@ -362,7 +316,7 @@ export const F08_XENFORO = {
 </html>`,
 };
 
-export const F09_SQUARESPACE = {
+export const SQUARESPACE = {
   shopHtml: `<!doctype html>
 <html>
 <head>
@@ -445,49 +399,7 @@ export const F09_SQUARESPACE = {
   },
 };
 
-export const F10_BIGCOMMERCE = {
-  productHtml: (withCdn = true) => `<!doctype html>
-<html>
-<head>
-  <title>TrailBlazer Hydraulic Brake Kit - PeakBikes</title>
-  ${withCdn ? '<link rel="preconnect" href="https://cdn11.bigcommerce.com">' : ''}
-  <script>
-    window.BCData = {
-      "product_attributes": {
-        "sku": "BC-BRK-400",
-        "upc": "810012345678",
-        "price": { "without_tax": { "value": 249.95, "currency": "USD" } },
-        "instock": true,
-        "stock": 18,
-        "weight": { "value": 0.48 }
-      }
-    };
-  </script>
-</head>
-<body>
-  <main class="productView">
-    <h1 class="productView-title">TrailBlazer Hydraulic Brake Kit</h1>
-    <span class="productView-brand">PeakBikes</span>
-    <form data-cart-item-add>
-      <div data-product-option-change>
-        <label>Rotor Size</label>
-        <select name="attribute[101]">
-          <option value="1">180mm</option>
-          <option value="2">203mm</option>
-        </select>
-      </div>
-    </form>
-  </main>
-</body>
-</html>`,
-  xmlSitemap: `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://peakbikes.example.com/trailblazer-hydraulic-brake-kit/</loc><lastmod>2026-10-01</lastmod></url>
-  <url><loc>https://peakbikes.example.com/carbon-bar-35mm/</loc><lastmod>2026-10-05</lastmod></url>
-</urlset>`,
-};
-
-export const F11_SFCC = {
+export const SFCC = {
   productHtml: (host = 'www.trekbikes.com') => `<!doctype html>
 <html>
 <head>
@@ -534,7 +446,7 @@ export const F11_SFCC = {
   },
 };
 
-export const F12_SHOPWARE_MAGENTO = {
+export const SHOPWARE_MAGENTO = {
   magentoSwatchHtml: `<!doctype html>
 <html>
 <head><title>Magura MT7 Pro Disc Brake</title></head>
@@ -623,125 +535,7 @@ export const F12_SHOPWARE_MAGENTO = {
 </html>`,
 };
 
-export const F13_SRAM_BOSCH_HELP = {
-  sramDocsHtml: `<!doctype html>
-<html>
-<head><title>Eagle AXS Transmission User Manual | SRAM Docs</title></head>
-<body>
-  <div class="ft-breadcrumbs"><a href="/en-US">Docs</a> / <span>Eagle AXS</span></div>
-  <main class="ft-topic-content">
-    <h1>Eagle AXS Transmission Installation</h1>
-    <p>Tighten the Full Mount derailleur knurled bolt to <strong>35 Nm</strong> using a calibrated torque wrench.</p>
-    <a href="https://docs.sram.com/en-US/publications/1zPBXB1BWfF7E1mLreIuVi/eagle-axs.pdf">Download PDF Manual</a>
-  </main>
-</body>
-</html>`,
-  boschHelpHtml: `<!doctype html>
-<html>
-<head><title>Charging your eBike battery | Bosch eBike Help</title></head>
-<body>
-  <div class="dodo-service-include__error" aria-hidden="true">Service temporarily unavailable</div>
-  <main>
-    <nav class="breadcrumb">Help Center / Batteries</nav>
-    <h1>Charging your Bosch eBike Battery</h1>
-    <img src="data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=" alt="inline-blob">
-    <div id="S:0">
-      <p>Use only original Bosch eBike chargers at ambient temperatures between 0°C and 40°C.</p>
-      <ul><li>Standard Charger 4A: 50% charge in 1.7 hours for PowerTube 750.</li></ul>
-    </div>
-    <script>$RC("B:0","S:0");</script>
-  </main>
-</body>
-</html>`,
-};
-
-export const F14_MICRODATA_SPEC = {
-  booksToScrapeHtml: `<!doctype html>
-<html>
-<head><title>A Light in the Attic | Books to Scrape</title></head>
-<body>
-  <article class="product_page">
-    <h1>A Light in the Attic</h1>
-    <p class="price_color">£51.77</p>
-    <p class="instock availability">In stock (22 available)</p>
-    <div id="product_description"></div><p>It's hard to imagine a world without A Light in the Attic.</p>
-    <table class="table table-striped">
-      <tr><th>UPC</th><td>a897fe39b1053632</td></tr>
-      <tr><th>Product Type</th><td>Books</td></tr>
-      <tr><th>Price (excl. tax)</th><td>£51.77</td></tr>
-      <tr><th>Availability</th><td>In stock (22 available)</td></tr>
-    </table>
-  </article>
-</body>
-</html>`,
-  bikeschematicsHtml: `<!doctype html>
-<html>
-<head><title>Shimano EP801 Drive Unit | BikeSchematics</title></head>
-<body>
-  <main>
-    <h1>Shimano EP801 Drive Unit</h1>
-    <span class="price">$899.00</span>
-    <span class="instock">In Stock</span>
-    <table class="spec-table">
-      <tr><th>Part Number</th><td>SH-EP801-01</td></tr>
-      <tr><th>Brand</th><td>Shimano</td></tr>
-      <tr><th>Voltage</th><td>36V</td></tr>
-      <tr><th>Max Torque</th><td>85 Nm</td></tr>
-      <tr><th>Weight</th><td>2.7 kg</td></tr>
-    </table>
-  </main>
-</body>
-</html>`,
-  bafangDlHtml: `<!doctype html>
-<html>
-<head><title>Bafang M620 Ultra Motor | Bafang</title></head>
-<body>
-  <main>
-    <h1>Bafang M620 Ultra Mid-Drive Motor</h1>
-    <dl class="specs">
-      <dt>Model</dt><dd>MM G510.1000</dd>
-      <dt>Rated Voltage</dt><dd>48V</dd>
-      <dt>Rated Power</dt><dd>1000W</dd>
-      <dt>Max Torque</dt><dd>160 Nm</dd>
-    </dl>
-  </main>
-</body>
-</html>`,
-  microdataProductHtml: `<!doctype html>
-<html>
-<head><title>Bosch PowerTube 750</title></head>
-<body>
-  <main itemscope itemtype="https://schema.org/Product">
-    <h1 itemprop="name">Bosch PowerTube 750 Horizontal</h1>
-    <span itemprop="brand" itemscope itemtype="https://schema.org/Brand"><span itemprop="name">Bosch</span></span>
-    <span itemprop="sku">BCH-POWERTUBE-750</span>
-    <div itemprop="offers" itemscope itemtype="https://schema.org/Offer">
-      <meta itemprop="price" content="649.50" />
-      <meta itemprop="priceCurrency" content="EUR" />
-      <link itemprop="availability" href="https://schema.org/InStock" />
-    </div>
-    <img itemprop="image" src="/images/powertube-750.jpg" alt="PowerTube 750" />
-  </main>
-</body>
-</html>`,
-  euroSpecTableHtml: `<!doctype html>
-<html>
-<head><title>Cargo E-Bike Frame Kit</title></head>
-<body>
-  <main>
-    <h1>Cargo E-Bike Frame Kit</h1>
-    <table>
-      <tr><th>SKU</th><td>EU-CARGO-1</td></tr>
-      <tr><th>Brand</th><td>EuroCargo</td></tr>
-      <tr><th>Price</th><td>€1.299,00</td></tr>
-      <tr><th>Stock</th><td>Out of stock</td></tr>
-    </table>
-  </main>
-</body>
-</html>`,
-};
-
-export const F15_TERRAFORM = {
+export const TERRAFORM = {
   providerJson: {
     id: 'hashicorp/random/3.6.2',
     namespace: 'hashicorp',
@@ -777,7 +571,7 @@ export const F15_TERRAFORM = {
   },
 };
 
-export const F16_DOCKER_HUB = {
+export const DOCKER_HUB = {
   alpineRepoJson: {
     user: 'library',
     name: 'alpine',
@@ -817,7 +611,7 @@ export const F16_DOCKER_HUB = {
   },
 };
 
-export const F17_MAVEN_CENTRAL = {
+export const MAVEN_CENTRAL = {
   guavaSolrJson: {
     responseHeader: { status: 0 },
     response: {
@@ -856,7 +650,7 @@ export const F17_MAVEN_CENTRAL = {
   },
 };
 
-export const F18_NUGET = {
+export const NUGET = {
   newtonsoftIndexJson: {
     count: 1,
     items: [
@@ -897,7 +691,7 @@ export const F18_NUGET = {
   },
 };
 
-export const F19_HOMEBREW = {
+export const HOMEBREW = {
   jqFormulaJson: {
     name: 'jq',
     full_name: 'jq',
@@ -951,7 +745,7 @@ export const F19_HOMEBREW = {
   },
 };
 
-export const F20_OSV = {
+export const OSV = {
   ghsaVulnJson: (versionCount = 3) => ({
     id: 'GHSA-jfh8-c2jp-5v3q',
     summary: 'Apache Log4j2 Remote Code Execution (Log4Shell)',
@@ -983,7 +777,7 @@ export const F20_OSV = {
   },
 };
 
-export const F21_WORKDAY_ICIMS = {
+export const WORKDAY_ICIMS = {
   workdayCxs422: { errorCode: 'S22', errorCaseId: 'case-wd-422', httpStatus: 422, message: 'Invalid tenant or cluster' },
   workdayCxs500: { errorCode: 'INTERNAL_SERVER_ERROR', message: 'Tenant site not found on wd1 cluster' },
   workdayCxsJobsOk: {
@@ -1045,7 +839,7 @@ export const F21_WORKDAY_ICIMS = {
 </html>`,
 };
 
-export const F22_UKG_PAYLOCITY_DOVER = {
+export const UKG_PAYLOCITY_DOVER = {
   ukgRobotsTxt: 'User-agent: *\nDisallow: /\nAllow: */JobBoard/\nDisallow: */JobBoardView\n',
   ukgJobBoardHtml: `<!doctype html>
 <html>
@@ -1118,60 +912,7 @@ export const F22_UKG_PAYLOCITY_DOVER = {
 </html>`,
 };
 
-export const F23_NHTSA_FCC = {
-  vpicVinJson: {
-    Count: 1,
-    Message: 'Results returned successfully.',
-    SearchCriteria: 'VIN:1HGCM82633A004352',
-    Results: [
-      {
-        VIN: '1HGCM82633A004352',
-        Make: 'HONDA',
-        Model: 'Accord',
-        ModelYear: '2003',
-        VehicleType: 'PASSENGER CAR',
-        BodyClass: 'Sedan/Saloon',
-        PlantCountry: 'UNITED STATES (USA)',
-        EngineCylinders: '6',
-        DisplacementL: '3.0',
-        ErrorCode: '0',
-      },
-    ],
-  },
-  nhtsaRecallsJson: {
-    Count: 1,
-    Message: 'Results returned successfully',
-    results: [
-      {
-        NHTSACampaignNumber: '23V858000',
-        Component: 'FUEL SYSTEM, GASOLINE:DELIVERY:FUEL PUMP',
-        Summary: 'The low-pressure fuel pump impeller may deform and cause the fuel pump to fail.',
-        Consequence: 'A failed fuel pump can cause an engine stall while driving, increasing the risk of a crash.',
-        Remedy: 'Dealers will replace the fuel pump module, free of charge.',
-        ReportReceivedDate: '19/12/2023',
-      },
-    ],
-  },
-  fccRobotsTxt: 'User-agent: *\nDisallow: /ViewExhibitReport.cfm\nDisallow: /subscribe.php\nDisallow: /frequency?\nAllow: /\n',
-  fccHtml: `<!doctype html>
-<html>
-<head><title>FCC ID BCG-E3542A Wireless Device by Apple Inc.</title></head>
-<body>
-  <main>
-    <h1>FCC ID BCG-E3542A</h1>
-    <p>Grantee: Apple Inc. | Application Purpose: Original Grant</p>
-    <table>
-      <tr><th>Frequency Range</th><td>2402 - 2480 MHz</td></tr>
-      <tr><th>Max Output Power</th><td>0.019 W</td></tr>
-      <tr><th>Grant Date</th><td>2024-09-10</td></tr>
-    </table>
-    <a href="https://fccid.io/BCG-E3542A/User-Manual/User-Manual-654321.pdf">User Manual PDF</a>
-  </main>
-</body>
-</html>`,
-};
-
-export const F24_WIKIDATA_OPENLIBRARY = {
+export const WIKIDATA_OPENLIBRARY = {
   wikidataQ42Json: {
     entities: {
       Q42: {
@@ -1213,14 +954,14 @@ export const F24_WIKIDATA_OPENLIBRARY = {
   }),
 };
 
-export const F25_JSONFILTER_RECORDS = [
+export const JSONFILTER_RECORDS = [
   { id: 'r1', title: 'Platform Role Alpha', team: 'Platform' },
   { id: 'r2', title: 'Sales Role Bravo', team: 'Sales' },
   { id: 'r3', title: 'Platform Role Charlie', team: 'Platform' },
   { id: 'r4', title: 'Sales Role Delta', team: 'Sales' },
 ];
 
-export const F30_NFPA = {
+export const NFPA = {
   robotsTxt: 'User-agent: *\nDisallow: /-/media/\nDisallow: /ar/\nDisallow: /en/\nDisallow: /data/\nAllow: /\n',
   nextDataHtml: (title = 'NFPA 70 National Electrical Code') => {
     const nextData = {
@@ -1277,7 +1018,7 @@ export const F30_NFPA = {
   },
 };
 
-export const F31_GIANT_LIV = {
+export const GIANT_LIV = {
   robotsTxt: 'User-agent: *\nCrawl-delay: 2\nDisallow: /*shop*\nDisallow: /*comparison*\nDisallow: /*account*\nAllow: /\n',
   bikeHtml: (brand, model) => `<!doctype html>
 <html>
@@ -1322,7 +1063,7 @@ export const F31_GIANT_LIV = {
 </html>`,
 };
 
-export const F32_BUMM = {
+export const BUMM = {
   robotsTxt: 'User-agent: *\nDisallow: /typo3/\nAllow: /\n',
   productHtml: (lang = 'en') => `<!doctype html>
 <html lang="${lang}">
@@ -1353,7 +1094,7 @@ export const F32_BUMM = {
 </html>`,
 };
 
-export const F33_BICYCLE_RETAILER = {
+export const BICYCLE_RETAILER = {
   robotsTxt: 'User-agent: *\nCrawl-delay: 10\nDisallow: /admin/\nAllow: /\n',
   articleHtml: `<!doctype html>
 <html>
@@ -1409,7 +1150,7 @@ export const F33_BICYCLE_RETAILER = {
 </rss>`,
 };
 
-export const F34_YOUTUBE = {
+export const YOUTUBE = {
   robotsTxt: 'User-agent: *\nDisallow: /api/\nDisallow: /youtubei/\nDisallow: /feeds/videos.xml\nAllow: /watch\n',
   watchHtml: (title = 'Bosch Performance Line CX Gen5 Review', author = 'ElectricBikeLab') => {
     const playerResponse = {
@@ -1439,97 +1180,4 @@ export const F34_YOUTUBE = {
 </body>
 </html>`;
   },
-};
-
-export const F35_D1_HIGH_ROI = {
-  shimanoProductInfoRscHtml: (model = 'DU-EP801') => {
-    const specData = {
-      TableSpecContents: [
-        {
-          categoryName: 'Drive Unit Specifications',
-          specs: [
-            { specName: 'Model No', specValue: model },
-            { specName: 'Rated Continuous Power', specValue: '250 W' },
-            { specName: 'Maximum Torque', specValue: '85 Nm' },
-            { specName: 'Compatible Battery', specValue: 'BT-EN806 / BT-EN808' },
-          ],
-        },
-      ],
-    };
-    const escaped = JSON.stringify(specData).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    return `<!doctype html>
-<html>
-<head><title>${model} | SHIMANO PRODUCT INFO</title></head>
-<body>
-  <div id="__next"><div>Loading...</div></div>
-  <script>self.__next_f=self.__next_f||[];self.__next_f.push([1,"5:[\\"$\\",\\"div\\",null,{\\"spec\\":\\"${escaped}\\"}]\\n"])</script>
-</body>
-</html>`;
-  },
-  cornellCfrHtml: `<!doctype html>
-<html>
-<head><title>16 CFR Part 1512 - REQUIREMENTS FOR BICYCLES | LII</title></head>
-<body>
-  <header class="navbar">Cornell LII Top Nav Noise</header>
-  <aside class="sidebar">Cornell Donate Sidebar Noise</aside>
-  <main id="content">
-    <h1>16 CFR Part 1512 - REQUIREMENTS FOR BICYCLES</h1>
-    <div class="tab-pane active">
-      <p><strong>§ 1512.1 Scope.</strong> This part sets forth the requirements for a bicycle that is not a sidewalk bicycle.</p>
-      <p><strong>§ 1512.18 Tests and test procedures.</strong> Reflector and brake stopping distance test procedures.</p>
-    </div>
-  </main>
-</body>
-</html>`,
-  sramModelHtml: `<!doctype html>
-<html>
-<head>
-  <title>XX SL Eagle AXS Rear Derailleur | SRAM</title>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    "name": "XX SL Eagle AXS Rear Derailleur",
-    "sku": "00.7518.161.000",
-    "brand": { "@type": "Brand", "name": "SRAM" },
-    "offers": { "@type": "Offer", "price": "700.00", "priceCurrency": "USD", "availability": "https://schema.org/InStock" }
-  }
-  </script>
-</head>
-<body>
-  <main class="product-detail">
-    <h1>XX SL Eagle AXS Rear Derailleur</h1>
-    <table class="specs-table">
-      <tr><th>Speeds</th><td>12</td></tr>
-      <tr><th>Max Tooth</th><td>52T</td></tr>
-      <tr><th>Cage Material</th><td>Carbon</td></tr>
-    </table>
-  </main>
-</body>
-</html>`,
-  tqEbikeHtml: `<!doctype html>
-<html>
-<head>
-  <title>TQ HPR50 Drive System | TQ e-Mobility</title>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    "name": "TQ HPR50 Drive System",
-    "sku": "TQ-HPR50-SYS",
-    "brand": { "@type": "Brand", "name": "TQ" }
-  }
-  </script>
-</head>
-<body>
-  <main>
-    <h1>TQ HPR50 Drive System</h1>
-    <p>Harmonic Pin-Ring transmission delivering 50 Nm torque at just 1,850 g motor weight.</p>
-    <table class="tx-specs">
-      <tr><th>Torque</th><td>50 Nm</td></tr>
-      <tr><th>System Weight</th><td>3,900 g (with 360 Wh battery)</td></tr>
-    </table>
-  </main>
-</body>
-</html>`,
 };

@@ -190,43 +190,43 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 		kevVulns = append(kevVulns, `{"cveID":"`+cve+`","vendorProject":"Acme","product":"Widget","vulnerabilityName":"Test Bug","dateAdded":"2026-11-01","dueDate":"2026-11-22","knownRansomwareCampaignUse":"Known"}`)
 	}
 	kevPayload := `{"title":"CISA KEV","catalogVersion":"2026.11.28","dateReleased":"2026-11-28T00:00:00Z","count":1808,"vulnerabilities":[` + strings.Join(kevVulns, ",") + `]}`
-	kevRaw, ok := FormatSecurityIntelJSONMode("cisa_kev_json", []byte(kevPayload), nil, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json")
+	kevRaw, ok := formatTwinJSON("cisa-kev", []byte(kevPayload), nil, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json")
 	if !ok {
-		t.Fatalf("cisa_kev_json failed")
+		t.Fatalf("cisa-kev failed")
 	}
 	kevDoc := secDecodeDoc(t, kevRaw)
 	if len(kevDoc.Records) != secMaxRecords || kevDoc.Total == nil || *kevDoc.Total != 1808 || kevDoc.Truncated == nil || !*kevDoc.Truncated {
-		t.Fatalf("unexpected cisa_kev_json bounding: len=%d total=%v trunc=%v", len(kevDoc.Records), kevDoc.Total, kevDoc.Truncated)
+		t.Fatalf("unexpected cisa-kev bounding: len=%d total=%v trunc=%v", len(kevDoc.Records), kevDoc.Total, kevDoc.Truncated)
 	}
-	kevFiltRaw, ok := FormatSecurityIntelJSONMode("cisa_kev_json", []byte(kevPayload), nil, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json?cve=CVE-2026-1500")
+	kevFiltRaw, ok := formatTwinJSON("cisa-kev", []byte(kevPayload), nil, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json?cve=CVE-2026-1500")
 	if !ok {
-		t.Fatalf("cisa_kev_json ?cve= filter failed")
+		t.Fatalf("cisa-kev ?cve= filter failed")
 	}
 	kevFiltDoc := secDecodeDoc(t, kevFiltRaw)
 	if len(kevFiltDoc.Records) != 1 || kevFiltDoc.Records[0]["cveID"] != "CVE-2026-1500" {
-		t.Fatalf("unexpected cisa_kev_json filtered result: %+v", kevFiltDoc.Records)
+		t.Fatalf("unexpected cisa-kev filtered result: %+v", kevFiltDoc.Records)
 	}
-	kevMissRaw, missOK := FormatSecurityIntelJSONMode("cisa_kev_json", []byte(kevPayload), nil, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json?cve=CVE-1999-9999")
+	kevMissRaw, missOK := formatTwinJSON("cisa-kev", []byte(kevPayload), nil, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json?cve=CVE-1999-9999")
 	if !missOK {
-		t.Fatalf("cisa_kev_json must handle unmatched ?cve= query with concise bounded output")
+		t.Fatalf("cisa-kev must handle unmatched ?cve= query with concise bounded output")
 	}
 	kevMissDoc := secDecodeDoc(t, kevMissRaw)
 	if len(kevMissDoc.Records) != 0 || kevMissDoc.Returned == nil || *kevMissDoc.Returned != 0 || !strings.Contains(kevMissDoc.Markdown, "No matching KEV entry found for CVE-1999-9999") {
-		t.Fatalf("unexpected cisa_kev_json unmatched ?cve= result: %+v", kevMissDoc)
+		t.Fatalf("unexpected cisa-kev unmatched ?cve= result: %+v", kevMissDoc)
 	}
 
 	kevCSV := "cveID,vendorProject,product,vulnerabilityName,dateAdded,shortDescription,requiredAction,dueDate,knownRansomwareCampaignUse,notes\nCVE-2024-3094,Tukaani,XZ Utils,XZ Backdoor,2024-04-01,Malicious code,Apply updates,2024-04-22,Unknown,https://nvd.nist.gov\n"
-	if csvRaw, ok := FormatSecurityIntelTextMode("cisa_kev_csv", kevCSV, nil, "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"); !ok || !strings.Contains(csvRaw, "CVE-2024-3094") {
-		t.Fatalf("cisa_kev_csv failed: ok=%v raw=%s", ok, csvRaw)
+	if csvRaw, ok := formatTwinJSON("cisa-kev#1", kevCSV, nil, "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"); !ok || !strings.Contains(csvRaw, "CVE-2024-3094") {
+		t.Fatalf("cisa-kev failed: ok=%v raw=%s", ok, csvRaw)
 	}
 
 	// 2. first_epss_json
 	epssPayload := `{"status":"OK","status-code":200,"total":1,"data":[{"cve":"CVE-2024-3094","epss":"0.94210","percentile":"0.99950","date":"2026-11-28"}]}`
-	if epssRaw, ok := FormatSecurityIntelJSONMode("first_epss_json", []byte(epssPayload), nil, "https://api.first.org/data/v1/epss?cve=CVE-2024-3094"); !ok || !strings.Contains(epssRaw, "94.21%") || !strings.Contains(epssRaw, "99.95%") {
-		t.Fatalf("first_epss_json failed: ok=%v raw=%s", ok, epssRaw)
+	if epssRaw, ok := formatTwinJSON("first-epss", []byte(epssPayload), nil, "https://api.first.org/data/v1/epss?cve=CVE-2024-3094"); !ok || !strings.Contains(epssRaw, "94.21%") || !strings.Contains(epssRaw, "99.95%") {
+		t.Fatalf("first-epss failed: ok=%v raw=%s", ok, epssRaw)
 	}
-	if _, negOK := FormatSecurityIntelJSONMode("first_epss_json", []byte(`{"status":"OK","status-code":200,"total":0,"data":[]}`), nil, "https://api.first.org/data/v1/epss?cve=CVE-1999-0001"); negOK {
-		t.Fatalf("first_epss_json must reject empty data")
+	if _, negOK := formatTwinJSON("first-epss", []byte(`{"status":"OK","status-code":200,"total":0,"data":[]}`), nil, "https://api.first.org/data/v1/epss?cve=CVE-1999-0001"); negOK {
+		t.Fatalf("first-epss must reject empty data")
 	}
 
 	// 3. mitre-attack index.json (dslV2) + mitre_attack_stix_bundle (2 MiB Range-truncated prefix scan < 25ms)
@@ -253,7 +253,7 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 	// Truncate mid-object at exactly 2 MiB
 	stix2MiB := stixBuf.String()[:2*1024*1024]
 	tStart := time.Now()
-	stixRaw, stixOK := FormatSecurityIntelTextMode("mitre_attack_stix_bundle", stix2MiB, nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json")
+	stixRaw, stixOK := formatTwinJSON("mitre-attack#1", stix2MiB, nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json")
 	tElapsed := time.Since(tStart)
 	if !stixOK {
 		t.Fatalf("mitre_attack_stix_bundle failed on 2 MiB truncated prefix")
@@ -268,14 +268,14 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 	// STIX key order: "objects" BEFORE "type":"bundle" (> 4 KB offset)
 	var objectsFirstBuf strings.Builder
 	objectsFirstBuf.WriteString(`{"objects":[{"type":"x-mitre-collection","id":"x-mitre-collection--1","name":"Enterprise ATT&CK","x_mitre_version":"16.1","modified":"2026-10-31T00:00:00Z"},{"type":"attack-pattern","id":"attack-pattern--1","name":"PowerShell","description":"` + strings.Repeat("B", 5000) + `","external_references":[{"source_name":"mitre-attack","external_id":"T1059.001"}]}],"id":"bundle--late","type":"bundle"}`)
-	if ofRaw, ofOK := FormatSecurityIntelTextMode("mitre_attack_stix_bundle", objectsFirstBuf.String(), nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"); !ofOK || !strings.Contains(ofRaw, "T1059.001") {
+	if ofRaw, ofOK := formatTwinJSON("mitre-attack#1", objectsFirstBuf.String(), nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"); !ofOK || !strings.Contains(ofRaw, "T1059.001") {
 		t.Fatalf("mitre_attack_stix_bundle with objects before type:bundle (>4KB) failed: ok=%v", ofOK)
 	}
 
 	// 4. mitre_cwe_json
 	cwePayload := `{"Weaknesses":[{"ID":"79","Name":"Cross-site Scripting","Abstraction":"Base","Status":"Stable","Description":"Improper neutralization of input.","LikelihoodOfExploit":"High"}]}`
-	if cweRaw, ok := FormatSecurityIntelJSONMode("mitre_cwe_json", []byte(cwePayload), nil, "https://cwe-api.mitre.org/api/v1/cwe/weakness/79"); !ok || !strings.Contains(cweRaw, "CWE-79") {
-		t.Fatalf("mitre_cwe_json failed")
+	if cweRaw, ok := formatTwinJSON("mitre-cwe-capec", []byte(cwePayload), nil, "https://cwe-api.mitre.org/api/v1/cwe/weakness/79"); !ok || !strings.Contains(cweRaw, "CWE-79") {
+		t.Fatalf("mitre-cwe-capec failed")
 	}
 
 	// 5. cve-org (dslV2)
@@ -290,30 +290,30 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 
 	// 6. cisa_advisories_rss
 	rssPayload := `<?xml version="1.0"?><rss version="2.0"><channel><title>CISA ICS Advisories</title><item><title>ICSA-26-328-01 PLC</title><link>https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01</link><pubDate>Tue, 24 Nov 2026 12:00:00 +0000</pubDate><description>CVE-2026-41001 https://github.com/cisagov/CSAF/blob/develop/csaf_files/OT/white/2026/icsa-26-328-01.json</description></item></channel></rss>`
-	if rssRaw, ok := FormatSecurityIntelTextMode("cisa_advisories_rss", rssPayload, nil, "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml"); !ok || !strings.Contains(rssRaw, "CVE-2026-41001") || !strings.Contains(rssRaw, "icsa-26-328-01.json") {
-		t.Fatalf("cisa_advisories_rss failed")
+	if rssRaw, ok := formatTwinJSON("cisa-advisories-ics", rssPayload, nil, "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml"); !ok || !strings.Contains(rssRaw, "CVE-2026-41001") || !strings.Contains(rssRaw, "icsa-26-328-01.json") {
+		t.Fatalf("cisa-advisories-ics failed")
 	}
 
 	// 7. vendor_csaf_json (provider-metadata.json + advisory JSON)
 	pmPayload := `{"canonical_url":"https://security.access.redhat.com/data/csaf/v2/provider-metadata.json","metadata_version":"2.0","role":"csaf_publisher","last_updated":"2026-11-28T00:00:00Z","publisher":{"name":"Red Hat Product Security","namespace":"https://access.redhat.com"},"distributions":[{"directory_url":"https://security.access.redhat.com/data/csaf/v2/advisories/"}]}`
-	if pmRaw, ok := FormatSecurityIntelJSONMode("vendor_csaf_json", []byte(pmPayload), nil, "https://security.access.redhat.com/data/csaf/v2/provider-metadata.json"); !ok || !strings.Contains(pmRaw, "Red Hat Product Security") {
-		t.Fatalf("vendor_csaf_json provider-metadata failed")
+	if pmRaw, ok := formatTwinJSON("vendor-csaf", []byte(pmPayload), nil, "https://security.access.redhat.com/data/csaf/v2/provider-metadata.json"); !ok || !strings.Contains(pmRaw, "Red Hat Product Security") {
+		t.Fatalf("vendor-csaf provider-metadata failed")
 	}
 	csafAdvPayload := `{"document":{"csaf_version":"2.0","category":"csaf_security_advisory","title":"openssl update","tracking":{"id":"RHSA-2026:88339","status":"final","current_release_date":"2026-11-20T00:00:00Z"},"publisher":{"name":"Red Hat"}},"vulnerabilities":[{"cve":"CVE-2026-10001","title":"TLS bug","cwe":{"id":"CWE-125"},"scores":[{"cvss_v3":{"baseScore":7.5}}]}]}`
-	if advRaw, ok := FormatSecurityIntelJSONMode("vendor_csaf_json", []byte(csafAdvPayload), nil, "https://security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_88339.json"); !ok || !strings.Contains(advRaw, "RHSA-2026:88339") {
-		t.Fatalf("vendor_csaf_json advisory failed")
+	if advRaw, ok := formatTwinJSON("vendor-csaf", []byte(csafAdvPayload), nil, "https://security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_88339.json"); !ok || !strings.Contains(advRaw, "RHSA-2026:88339") {
+		t.Fatalf("vendor-csaf advisory failed")
 	}
 
 	// 8. security_txt_text (with PGP cleartext wrapper + negative checks)
 	pgpSecTxt := "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\n# Security policy\nContact: mailto:security@example.com\nExpires: 2027-06-30T23:59:59Z\nPolicy: https://example.com/security-policy\n-----BEGIN PGP SIGNATURE-----\niQIzBAEBCAAdFiEE\n-----END PGP SIGNATURE-----\n"
-	if secRaw, ok := FormatSecurityIntelTextMode("security_txt_text", pgpSecTxt, nil, "https://example.com/.well-known/security.txt"); !ok || !strings.Contains(secRaw, "mailto:security@example.com") || !strings.Contains(secRaw, "2027-06-30") {
-		t.Fatalf("security_txt_text failed")
+	if secRaw, ok := formatTwinJSON("security-txt", pgpSecTxt, nil, "https://example.com/.well-known/security.txt"); !ok || !strings.Contains(secRaw, "mailto:security@example.com") || !strings.Contains(secRaw, "2027-06-30") {
+		t.Fatalf("security-txt failed")
 	}
-	if _, negOK := FormatSecurityIntelTextMode("security_txt_text", "<!doctype html><html><body>Contact: mailto:a@b.com</body></html>", nil, "https://example.com/.well-known/security.txt"); negOK {
-		t.Fatalf("security_txt_text must reject HTML responses")
+	if _, negOK := formatTwinJSON("security-txt", "<!doctype html><html><body>Contact: mailto:a@b.com</body></html>", nil, "https://example.com/.well-known/security.txt"); negOK {
+		t.Fatalf("security-txt must reject HTML responses")
 	}
-	if _, negOK := FormatSecurityIntelTextMode("security_txt_text", "# comment\nExpires: 2027-06-30T23:59:59Z\n", nil, "https://example.com/.well-known/security.txt"); negOK {
-		t.Fatalf("security_txt_text must reject missing Contact:")
+	if _, negOK := formatTwinJSON("security-txt", "# comment\nExpires: 2027-06-30T23:59:59Z\n", nil, "https://example.com/.well-known/security.txt"); negOK {
+		t.Fatalf("security-txt must reject missing Contact:")
 	}
 
 	// 9. exploit_db_csv (Range-cut partial last line dropped + 2 MiB budget)
@@ -324,29 +324,29 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 	}
 	// Simulate partial trailing line from Range boundary
 	edbBuf.WriteString("99999,exploits/partial/TRUNCATED_LINE")
-	edbRaw, edbOK := FormatSecurityIntelTextMode("exploit_db_csv", edbBuf.String(), nil, "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv")
+	edbRaw, edbOK := formatTwinJSON("exploit-db", edbBuf.String(), nil, "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv")
 	if !edbOK || strings.Contains(edbRaw, "TRUNCATED_LINE") {
-		t.Fatalf("exploit_db_csv failed or emitted partial last line: ok=%v", edbOK)
+		t.Fatalf("exploit-db failed or emitted partial last line: ok=%v", edbOK)
 	}
 	edbDoc := secDecodeDoc(t, edbRaw)
 	if len(edbDoc.Records) != secMaxRecords || edbDoc.Truncated == nil || !*edbDoc.Truncated {
-		t.Fatalf("unexpected exploit_db_csv result: len=%d trunc=%v", len(edbDoc.Records), edbDoc.Truncated)
+		t.Fatalf("unexpected exploit-db result: len=%d trunc=%v", len(edbDoc.Records), edbDoc.Truncated)
 	}
 
 	// 10. cert_transparency_json (Cert Spotter + crt.sh)
 	crtShPayload := `[{"issuer_ca_id":1,"issuer_name":"C=US, O=Let's Encrypt","common_name":"example.org","name_value":"example.org\nwww.example.org","id":987654,"not_before":"2026-10-01T00:00:00","not_after":"2026-12-30T00:00:00","serial_number":"0123abcd"}]`
-	if ctRaw, ok := FormatSecurityIntelJSONMode("cert_transparency_json", []byte(crtShPayload), nil, "https://crt.sh/?q=example.org&output=json"); !ok || !strings.Contains(ctRaw, "example.org") || !strings.Contains(ctRaw, "Let's Encrypt") {
-		t.Fatalf("cert_transparency_json crt.sh failed")
+	if ctRaw, ok := formatTwinJSON("certificate-transparency", []byte(crtShPayload), nil, "https://crt.sh/?q=example.org&output=json"); !ok || !strings.Contains(ctRaw, "example.org") || !strings.Contains(ctRaw, "Let's Encrypt") {
+		t.Fatalf("certificate-transparency crt.sh failed")
 	}
 
 	// 11. rdap_bootstrap_json + rdap_json
 	bootPayload := `{"version":"1.0","publication":"2026-11-28T00:00:00Z","description":"IANA RDAP Bootstrap for DNS","services":[[["com","net"],["https://rdap.verisign.com/com/v1/"]]]}`
-	if bootRaw, ok := FormatSecurityIntelJSONMode("rdap_bootstrap_json", []byte(bootPayload), nil, "https://data.iana.org/rdap/dns.json"); !ok || !strings.Contains(bootRaw, "rdap.verisign.com") {
-		t.Fatalf("rdap_bootstrap_json failed")
+	if bootRaw, ok := formatTwinJSON("rdap", []byte(bootPayload), nil, "https://data.iana.org/rdap/dns.json"); !ok || !strings.Contains(bootRaw, "rdap.verisign.com") {
+		t.Fatalf("rdap failed")
 	}
 	ipRdap := `{"objectClassName":"ip network","handle":"NET-1-1-1-0-1","startAddress":"1.1.1.0","endAddress":"1.1.1.255","name":"APNIC-LABS","country":"AU","status":["active"]}`
-	if ipRaw, ok := FormatSecurityIntelJSONMode("rdap_json", []byte(ipRdap), nil, "https://rdap.apnic.net/ip/1.1.1.1"); !ok || !strings.Contains(ipRaw, "1.1.1.0 - 1.1.1.255") {
-		t.Fatalf("rdap_json IP failed")
+	if ipRaw, ok := formatTwinJSON("rdap#1", []byte(ipRdap), nil, "https://rdap.apnic.net/ip/1.1.1.1"); !ok || !strings.Contains(ipRaw, "1.1.1.0 - 1.1.1.255") {
+		t.Fatalf("rdap IP failed")
 	}
 
 	// 12. bgp_asn_ripe_json migrated to dsl: 2 (TestDSLV2MigrationGolden).
@@ -354,19 +354,14 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 
 func TestSecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 	htmlModes := []string{
-		"cisa_kev_html",
-		"mitre_attack_html",
-		"mitre_cwe_capec_html",
-		"cve_org_html",
-		"cisa_advisories_html",
-		"exploit_db_html",
-		"cert_transparency_html",
-		"bgp_he_html",
-	}
-	for _, m := range htmlModes {
-		if getExternalHTMLModeLazy(m) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", m)
-		}
+		"cisa-kev",
+		"mitre-attack",
+		"mitre-cwe-capec",
+		"cve-org",
+		"cisa-advisories-ics",
+		"exploit-db",
+		"certificate-transparency",
+		"bgp-asn",
 	}
 
 	// Verify all 12 fixture files exist, have >=4 negativeCases, and pass positive + negative checks
@@ -417,9 +412,9 @@ func TestSecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 			t.Fatalf("%s.json must have >= 4 negativeCases, got %d", slug, len(fx.NegativeCases))
 		}
 		if fx.Mode == "html" {
-			modeName := "exploit_db_html"
+			modeName := "exploit-db"
 			start := time.Now()
-			out, ok := RunSecurityIntelHTMLMode(modeName, fx.MockPayload, fx.InputURL)
+			out, ok := readPageJSON(modeName, fx.MockPayload, fx.InputURL)
 			elapsed := time.Since(start)
 			if !ok {
 				t.Fatalf("%s HTML golden failed", slug)
@@ -440,7 +435,7 @@ func TestSecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 				if u == "" {
 					u = fx.InputURL
 				}
-				if _, negOK := RunSecurityIntelHTMLMode(modeName, nc.Payload, u); negOK {
+				if _, negOK := readPageJSON(modeName, nc.Payload, u); negOK {
 					t.Fatalf("%s HTML negative case %q must be rejected", slug, nc.Name)
 				}
 			}
@@ -448,20 +443,20 @@ func TestSecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 	}
 
 	attackHTML := `<!doctype html><html><head><title>Command and Scripting Interpreter, Technique T1059 | MITRE ATT&CK</title></head><body><main><h1>Command and Scripting Interpreter</h1><div class="card-data">ID: T1059</div><div class="card-data">Tactics: Execution</div><div class="description-body"><p>Adversaries may abuse command and script interpreters to execute commands.</p></div></main></body></html>`
-	if out, ok := RunSecurityIntelHTMLMode("mitre_attack_html", attackHTML, "https://attack.mitre.org/techniques/T1059/"); !ok || !strings.Contains(out, "T1059") {
-		t.Fatalf("mitre_attack_html failed")
+	if out, ok := readPageJSON("mitre-attack", attackHTML, "https://attack.mitre.org/techniques/T1059/"); !ok || !strings.Contains(out, "T1059") {
+		t.Fatalf("mitre-attack failed")
 	}
 
 	// mitre_cwe_capec_html (CAPEC XHTML)
 	capecHTML := `<!doctype html><html><head><title>CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs</title></head><body><main><h1>CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs</h1><div id="Description"><div class="indent"><p>An adversary exploits missing access control checks.</p></div></div><div id="Mitigations"><div class="indent"><p>Enforce role-based authorization on every endpoint.</p></div></div></main></body></html>`
-	if out, ok := RunSecurityIntelHTMLMode("mitre_cwe_capec_html", capecHTML, "https://capec.mitre.org/data/definitions/1.html"); !ok || !strings.Contains(out, "CAPEC-1") || !strings.Contains(out, "role-based authorization") {
-		t.Fatalf("mitre_cwe_capec_html failed: ok=%v out=%s", ok, out)
+	if out, ok := readPageJSON("mitre-cwe-capec", capecHTML, "https://capec.mitre.org/data/definitions/1.html"); !ok || !strings.Contains(out, "CAPEC-1") || !strings.Contains(out, "role-based authorization") {
+		t.Fatalf("mitre-cwe-capec failed: ok=%v out=%s", ok, out)
 	}
 
 	// cve_org_html Vue CSR SPA shell strict rejection
 	vueShell := `<!DOCTYPE html><html lang="en"><head><title>CVE Record</title></head><body><h1 hidden>Common vulnerabilities and Exposures (CVE)</h1><div id="app"></div></body></html>`
-	if _, ok := RunSecurityIntelHTMLMode("cve_org_html", vueShell, "https://www.cve.org/CVERecord?id=CVE-2024-3094"); ok {
-		t.Fatalf("cve_org_html must reject Vue CSR SPA shell")
+	if _, ok := readPageJSON("cve-org", vueShell, "https://www.cve.org/CVERecord?id=CVE-2024-3094"); ok {
+		t.Fatalf("cve-org must reject Vue CSR SPA shell")
 	}
 
 	// bgp_he_html > 4 MiB HTML sliced to <= 1 MiB in Go before parsing (< 25ms)
@@ -471,37 +466,37 @@ func TestSecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 		t.Fatalf("expected bgpHuge > 4 MiB, got %d", len(bgpHuge))
 	}
 	tStart := time.Now()
-	bgpOut, bgpOK := RunSecurityIntelHTMLMode("bgp_he_html", bgpHuge, "https://bgp.he.net/AS13335")
+	bgpOut, bgpOK := readPageJSON("bgp-asn", bgpHuge, "https://bgp.he.net/AS13335")
 	tElapsed := time.Since(tStart)
 	if !bgpOK || !strings.Contains(bgpOut, "AS13335") || !strings.Contains(bgpOut, "1.1.1.0/24") {
-		t.Fatalf("bgp_he_html >4MiB slice failed: ok=%v", bgpOK)
+		t.Fatalf("bgp-asn >4MiB slice failed: ok=%v", bgpOK)
 	}
 	if tElapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
-		t.Fatalf("bgp_he_html >4MiB slice exceeded 50ms budget: %v", tElapsed)
+		t.Fatalf("bgp-asn >4MiB slice exceeded 50ms budget: %v", tElapsed)
 	}
-	if _, negOK := RunSecurityIntelHTMLMode("bgp_he_html", `<!doctype html><html><head><title>AS999999 - bgp.he.net</title></head><body><div id="content">Invalid AS</div></body></html>`, "https://bgp.he.net/AS999999"); negOK {
-		t.Fatalf("bgp_he_html must reject Invalid AS")
+	if _, negOK := readPageJSON("bgp-asn", `<!doctype html><html><head><title>AS999999 - bgp.he.net</title></head><body><div id="content">Invalid AS</div></body></html>`, "https://bgp.he.net/AS999999"); negOK {
+		t.Fatalf("bgp-asn must reject Invalid AS")
 	}
-	if _, neg180OK := RunSecurityIntelHTMLMode("bgp_he_html", `<h1>Invalid AS</h1><p>Invalid AS specified. Please enter a valid ASN.</p>`, "https://bgp.he.net/AS9999999"); neg180OK {
-		t.Fatalf("bgp_he_html must reject 180B Invalid AS specified")
+	if _, neg180OK := readPageJSON("bgp-asn", `<h1>Invalid AS</h1><p>Invalid AS specified. Please enter a valid ASN.</p>`, "https://bgp.he.net/AS9999999"); neg180OK {
+		t.Fatalf("bgp-asn must reject 180B Invalid AS specified")
 	}
 	bgpPast64KInvalid := `<!doctype html><html><head><title>AS9999999 - bgp.he.net</title></head><body>` + strings.Repeat("<!-- pad-0123456789 -->", 4000) + `<h1>Invalid AS</h1><p>Invalid AS specified. Please enter a valid ASN.</p></body></html>`
-	if _, negPast64OK := RunSecurityIntelHTMLMode("bgp_he_html", bgpPast64KInvalid, "https://bgp.he.net/AS9999999"); negPast64OK {
-		t.Fatalf("bgp_he_html must reject past-64KB Invalid AS")
+	if _, negPast64OK := readPageJSON("bgp-asn", bgpPast64KInvalid, "https://bgp.he.net/AS9999999"); negPast64OK {
+		t.Fatalf("bgp-asn must reject past-64KB Invalid AS")
 	}
 	bgpPast64KNotValidASN := `<!doctype html><html><head><title>AS9999999 - bgp.he.net</title></head><body>` + strings.Repeat("<!-- pad-0123456789 -->", 4000) + `<p>Not a valid ASN</p></body></html>`
-	if _, negASNOK := RunSecurityIntelHTMLMode("bgp_he_html", bgpPast64KNotValidASN, "https://bgp.he.net/AS9999999"); negASNOK {
-		t.Fatalf("bgp_he_html must reject past-64KB Not a valid ASN")
+	if _, negASNOK := readPageJSON("bgp-asn", bgpPast64KNotValidASN, "https://bgp.he.net/AS9999999"); negASNOK {
+		t.Fatalf("bgp-asn must reject past-64KB Not a valid ASN")
 	}
 	bgpValidWordBoundary := `<!doctype html><html><head><title>AS13335 Cloudflare, Inc. - bgp.he.net</title></head><body><main><h1>AS13335 Cloudflare, Inc.</h1><div id="asinfo"><p>Ignore invalid ascii comment in description.</p></div></main></body></html>`
-	if outWB, okWB := RunSecurityIntelHTMLMode("bgp_he_html", bgpValidWordBoundary, "https://bgp.he.net/AS13335"); !okWB || !strings.Contains(outWB, "AS13335") {
-		t.Fatalf("bgp_he_html word boundary check false-positived on invalid ascii: ok=%v", okWB)
+	if outWB, okWB := readPageJSON("bgp-asn", bgpValidWordBoundary, "https://bgp.he.net/AS13335"); !okWB || !strings.Contains(outWB, "AS13335") {
+		t.Fatalf("bgp-asn word boundary check false-positived on invalid ascii: ok=%v", okWB)
 	}
 
 	// Unrelated HTML fast rejection across all 8 HTML modes
 	unrelated := `<!doctype html><html><head><title>Example Blog</title></head><body><main><h1>Hello World</h1><p>Just a post.</p></main></body></html>`
 	for _, m := range htmlModes {
-		if _, ok := RunSecurityIntelHTMLMode(m, unrelated, "https://blog.example.org/post"); ok {
+		if _, ok := readPageJSON(m, unrelated, "https://blog.example.org/post"); ok {
 			t.Fatalf("%s must not match unrelated HTML", m)
 		}
 	}
@@ -521,7 +516,7 @@ func TestSecStreamingAndLatencyFixes(t *testing.T) {
 		mitreTruncPrefix = mitreTruncPrefix[:524288]
 	}
 	startM := time.Now()
-	mitreRaw, okM := FormatSecurityIntelTextMode("mitre_attack_stix_bundle", mitreTruncPrefix, nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json")
+	mitreRaw, okM := formatTwinJSON("mitre-attack#1", mitreTruncPrefix, nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json")
 	elapsedM := time.Since(startM)
 	if !okM {
 		t.Fatalf("mitre_attack_stix_bundle truncated x-mitre-collection fallback failed")
@@ -543,28 +538,28 @@ func TestSecStreamingAndLatencyFixes(t *testing.T) {
 	}
 	rssBuf.WriteString(`</channel></rss>`)
 	startR := time.Now()
-	rssRaw, okR := FormatSecurityIntelTextMode("cisa_advisories_rss", rssBuf.String(), nil, "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml")
+	rssRaw, okR := formatTwinJSON("cisa-advisories-ics", rssBuf.String(), nil, "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml")
 	elapsedR := time.Since(startR)
 	if !okR {
-		t.Fatalf("cisa_advisories_rss 1MB failed")
+		t.Fatalf("cisa-advisories-ics 1MB failed")
 	}
 	rssDoc := secDecodeDoc(t, rssRaw)
 	if len(rssDoc.Records) != 25 || rssDoc.Truncated == nil || !*rssDoc.Truncated {
-		t.Fatalf("unexpected cisa_advisories_rss 1MB doc: recs=%d trunc=%v", len(rssDoc.Records), rssDoc.Truncated)
+		t.Fatalf("unexpected cisa-advisories-ics 1MB doc: recs=%d trunc=%v", len(rssDoc.Records), rssDoc.Truncated)
 	}
 	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedR > budget {
-		t.Fatalf("cisa_advisories_rss 1MB exceeded %v budget: %v", budget, elapsedR)
+		t.Fatalf("cisa-advisories-ics 1MB exceeded %v budget: %v", budget, elapsedR)
 	}
 
 	// 3. cisa-kev HTML: 300 KB HTML with inline scripts/styles < 25ms
 	kevHTML := `<!doctype html><html><head><title>Known Exploited Vulnerabilities Catalog | CISA</title><meta name="description" content="CISA KEV Catalog"><script>` + strings.Repeat("var x=1;", 25000) + `</script><style>` + strings.Repeat(".a{color:#000}", 6000) + `</style></head><body><main><h1>Known Exploited Vulnerabilities Catalog</h1><p>This catalog lists authoritative vulnerabilities exploited in the wild.</p><a href="https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json">JSON Feed</a></main></body></html>`
 	startK := time.Now()
-	kevOut, okK := RunSecurityIntelHTMLMode("cisa_kev_html", kevHTML, "https://www.cisa.gov/known-exploited-vulnerabilities-catalog")
+	kevOut, okK := readPageJSON("cisa-kev", kevHTML, "https://www.cisa.gov/known-exploited-vulnerabilities-catalog")
 	elapsedK := time.Since(startK)
 	if !okK || !strings.Contains(kevOut, "Known Exploited Vulnerabilities Catalog") {
-		t.Fatalf("cisa_kev_html failed: ok=%v", okK)
+		t.Fatalf("cisa-kev failed: ok=%v", okK)
 	}
 	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedK > budget {
-		t.Fatalf("cisa_kev_html exceeded %v budget: %v", budget, elapsedK)
+		t.Fatalf("cisa-kev exceeded %v budget: %v", budget, elapsedK)
 	}
 }

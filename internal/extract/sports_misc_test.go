@@ -56,48 +56,6 @@ func sportsDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostFetchResul
 	return &res
 }
 
-func TestSportsMiscDispatchModePredicates(t *testing.T) {
-	jsonModes := []string{
-		"mlb_statsapi_json",
-		"nhl_api_json",
-		"strava_segments_json",
-		"typeform_json",
-	}
-	for _, m := range jsonModes {
-		if !IsSportsMiscJSONMode(m) {
-			t.Fatalf("IsSportsMiscJSONMode(%q) = false, want true", m)
-		}
-	}
-	if IsSportsMiscJSONMode("unknown_sports_json") {
-		t.Fatalf("IsSportsMiscJSONMode(unknown_sports_json) = true, want false")
-	}
-
-	if !IsSportsMiscTextMode("public_share_csv") {
-		t.Fatalf("IsSportsMiscTextMode(public_share_csv) = false, want true")
-	}
-	if IsSportsMiscTextMode("unknown_sports_text") {
-		t.Fatalf("IsSportsMiscTextMode(unknown_sports_text) = true, want false")
-	}
-
-	htmlModes := []string{
-		"mlb_statsapi_html",
-		"nhl_api_html",
-		"slideshare_html",
-		"speakerdeck_html",
-		"public_share_html",
-		"typeform_html",
-		"jotform_html",
-	}
-	for _, m := range htmlModes {
-		if !IsSportsMiscHTMLMode(m) {
-			t.Fatalf("IsSportsMiscHTMLMode(%q) = false, want true", m)
-		}
-	}
-	if IsSportsMiscHTMLMode("unknown_sports_html") {
-		t.Fatalf("IsSportsMiscHTMLMode(unknown_sports_html) = true, want false")
-	}
-}
-
 func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	slugs := []string{
 		"mlb-statsapi",
@@ -227,15 +185,15 @@ func TestSportsMiscJSONTextCapsAndGuards(t *testing.T) {
 		mlbGames = append(mlbGames, fmt.Sprintf(`{"gamePk":%d,"officialDate":"2024-10-30","status":{"detailedState":"Final"},"teams":{"away":{"score":%d,"team":{"name":"Away %d"}},"home":{"score":%d,"team":{"name":"Home %d"}}},"venue":{"name":"Stadium %d"}}`, 770000+i, i%5, i, (i+1)%5, i, i))
 	}
 	mlbPayload := `{"dates":[{"date":"2024-10-30","games":[` + strings.Join(mlbGames, ",") + `]}]}`
-	rawMLB, okMLB := FormatSportsMiscJSONMode("mlb_statsapi_json", []byte(mlbPayload), nil, "https://statsapi.mlb.com/api/v1/schedule")
+	rawMLB, okMLB := formatTwinJSON("mlb-statsapi", []byte(mlbPayload), nil, "https://statsapi.mlb.com/api/v1/schedule")
 	if !okMLB {
-		t.Fatalf("mlb_statsapi_json failed")
+		t.Fatalf("mlb-statsapi failed")
 	}
 	docMLB := sportsDecodeFormattedDoc(t, rawMLB)
 	if len(docMLB.Records) != 25 || docMLB.Total == nil || *docMLB.Total != 30 || docMLB.Truncated == nil || !*docMLB.Truncated {
-		t.Fatalf("mlb_statsapi_json 25-cap mismatch: len=%d total=%v trunc=%v", len(docMLB.Records), docMLB.Total, docMLB.Truncated)
+		t.Fatalf("mlb-statsapi 25-cap mismatch: len=%d total=%v trunc=%v", len(docMLB.Records), docMLB.Total, docMLB.Truncated)
 	}
-	if _, okErr := FormatSportsMiscJSONMode("mlb_statsapi_json", []byte(`{"messageNumber":10,"message":"Object not found"}`), nil, "https://statsapi.mlb.com/api/v1/teams/99999999"); okErr {
+	if _, okErr := formatTwinJSON("mlb-statsapi", []byte(`{"messageNumber":10,"message":"Object not found"}`), nil, "https://statsapi.mlb.com/api/v1/teams/99999999"); okErr {
 		t.Fatalf("MLB messageNumber error JSON must be rejected")
 	}
 
@@ -245,13 +203,13 @@ func TestSportsMiscJSONTextCapsAndGuards(t *testing.T) {
 		nhlRows = append(nhlRows, fmt.Sprintf(`{"placeName":{"default":"City %d"},"teamName":{"default":"Team %d"},"teamAbbrev":{"default":"T%02d"},"divisionName":"Atlantic","gamesPlayed":20,"wins":%d,"losses":5,"otLosses":1,"points":%d}`, i, i, i, i, i*2))
 	}
 	nhlPayload := `{"standingsDateTimeUtc":"2026-11-28T08:00:00Z","standings":[` + strings.Join(nhlRows, ",") + `]}`
-	rawNHL, okNHL := FormatSportsMiscJSONMode("nhl_api_json", []byte(nhlPayload), nil, "https://api-web.nhle.com/v1/standings/now")
+	rawNHL, okNHL := formatTwinJSON("nhl-api", []byte(nhlPayload), nil, "https://api-web.nhle.com/v1/standings/now")
 	if !okNHL {
-		t.Fatalf("nhl_api_json failed")
+		t.Fatalf("nhl-api failed")
 	}
 	docNHL := sportsDecodeFormattedDoc(t, rawNHL)
 	if len(docNHL.Records) != 25 || docNHL.Total == nil || *docNHL.Total != 28 || docNHL.Truncated == nil || !*docNHL.Truncated {
-		t.Fatalf("nhl_api_json 25-cap mismatch: len=%d total=%v trunc=%v", len(docNHL.Records), docNHL.Total, docNHL.Truncated)
+		t.Fatalf("nhl-api 25-cap mismatch: len=%d total=%v trunc=%v", len(docNHL.Records), docNHL.Total, docNHL.Truncated)
 	}
 
 	// 3. Google Sheets CSV 30 rows -> capped at 25, HTML sign-in rejected
@@ -260,16 +218,16 @@ func TestSportsMiscJSONTextCapsAndGuards(t *testing.T) {
 	for i := 1; i <= 30; i++ {
 		csvLines = append(csvLines, fmt.Sprintf("Person %d,Engineer,City %d", i, i))
 	}
-	rawCSV, okCSV := FormatSportsMiscTextMode("public_share_csv", strings.Join(csvLines, "\n"), map[string]string{"sheetId": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"}, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv")
+	rawCSV, okCSV := formatTwinJSON("public-share-links", strings.Join(csvLines, "\n"), map[string]string{"sheetId": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"}, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv")
 	if !okCSV {
-		t.Fatalf("public_share_csv failed")
+		t.Fatalf("public-share-links failed")
 	}
 	docCSV := sportsDecodeFormattedDoc(t, rawCSV)
 	if len(docCSV.Records) != 25 || docCSV.Total == nil || *docCSV.Total != 30 || docCSV.Truncated == nil || !*docCSV.Truncated {
-		t.Fatalf("public_share_csv 25-cap mismatch: len=%d total=%v trunc=%v", len(docCSV.Records), docCSV.Total, docCSV.Truncated)
+		t.Fatalf("public-share-links 25-cap mismatch: len=%d total=%v trunc=%v", len(docCSV.Records), docCSV.Total, docCSV.Truncated)
 	}
-	if _, okSignIn := FormatSportsMiscTextMode("public_share_csv", "<!doctype html><html><head><title>Sign in - Google Accounts</title></head></html>", nil, "https://docs.google.com/spreadsheets/d/abc/gviz/tq?tqx=out:csv"); okSignIn {
-		t.Fatalf("HTML Sign-in page must be rejected by public_share_csv")
+	if _, okSignIn := formatTwinJSON("public-share-links", "<!doctype html><html><head><title>Sign in - Google Accounts</title></head></html>", nil, "https://docs.google.com/spreadsheets/d/abc/gviz/tq?tqx=out:csv"); okSignIn {
+		t.Fatalf("HTML Sign-in page must be rejected by public-share-links")
 	}
 
 	// 4. Calendly dsl:2 unavailability_reason rejection + 26 event types cap + SpeakerDeck dsl:2 oEmbed
@@ -311,7 +269,7 @@ func TestSportsMiscJSONTextCapsAndGuards(t *testing.T) {
 }
 
 func TestSportsMiscHTMLExtractorsAndRule3Guards(t *testing.T) {
-	// 1. Strava /register/free redirect shell MUST be rejected (migrated to dsl_v2)
+	// 1. Strava /register/free redirect shell MUST be rejected
 	stravaRaw, errStrava := os.ReadFile(resolveManifestPath("strava-segments"))
 	if errStrava != nil {
 		t.Fatalf("read strava-segments.yaml: %v", errStrava)
@@ -325,20 +283,20 @@ func TestSportsMiscHTMLExtractorsAndRule3Guards(t *testing.T) {
 	}
 
 	// 2. Typeform /explore?content=typeform-incorrectURL soft-404 redirect MUST be rejected
-	if _, ok := RunSportsMiscHTMLMode("typeform_html", `<!doctype html><html><head><title>Explore Typeform</title></head><body><h1>Explore Typeform</h1><p>Create beautiful forms and surveys.</p></body></html>`, "https://www.typeform.com/explore?utm_source=typeform.com&content=typeform-incorrectURL"); ok {
+	if _, ok := readPageJSON("public-forms#0", `<!doctype html><html><head><title>Explore Typeform</title></head><body><h1>Explore Typeform</h1><p>Create beautiful forms and surveys.</p></body></html>`, "https://www.typeform.com/explore?utm_source=typeform.com&content=typeform-incorrectURL"); ok {
 		t.Fatalf("Typeform typeform-incorrectURL redirect must be rejected")
 	}
 
 	// 3. OneDrive authkey= URL rejected per robots.txt
-	if _, ok := RunSportsMiscHTMLMode("public_share_html", `<!doctype html><html><head><title>Budget Sheet</title><meta property="og:title" content="Budget Sheet"></head><body><p>Public spreadsheet</p></body></html>`, "https://onedrive.live.com/embed?cid=123&authkey=SECRET"); ok {
+	if _, ok := readPageJSON("public-share-links", `<!doctype html><html><head><title>Budget Sheet</title><meta property="og:title" content="Budget Sheet"></head><body><p>Public spreadsheet</p></body></html>`, "https://onedrive.live.com/embed?cid=123&authkey=SECRET"); ok {
 		t.Fatalf("OneDrive authkey= URL must be rejected per robots.txt")
 	}
 
 	// 4. Dropbox ?dl=0 -> ?dl=1 canonical transform
 	dbHTML := `<!doctype html><html><head><title>Q4 Report.pdf</title><meta property="og:title" content="Q4 Report.pdf"><meta property="og:description" content="Shared financial summary PDF."></head><body><main><p>Shared with Dropbox public link.</p></main></body></html>`
-	rawDB, okDB := RunSportsMiscHTMLMode("public_share_html", dbHTML, "https://www.dropbox.com/scl/fi/abc123/Q4-Report.pdf?rlkey=xyz&dl=0")
+	rawDB, okDB := readPageJSON("public-share-links", dbHTML, "https://www.dropbox.com/scl/fi/abc123/Q4-Report.pdf?rlkey=xyz&dl=0")
 	if !okDB {
-		t.Fatalf("public_share_html Dropbox failed")
+		t.Fatalf("public-share-links Dropbox failed")
 	}
 	resDB := sportsDecodeHTMLResult(t, rawDB)
 	if !strings.Contains(resDB.Markdown, "dl=1") {
@@ -347,20 +305,20 @@ func TestSportsMiscHTMLExtractorsAndRule3Guards(t *testing.T) {
 
 	// 5. Typeform rendererData HTML extraction
 	tfHTML := `<!doctype html><html><head><title>Demo Quiz</title></head><body><script>window.rendererData = {"form":{"id":"PxcVKQGb","type":"quiz","title":"Product Fit Quiz","fields":[{"id":"q1","title":"Team size?","type":"multiple_choice","validations":{"required":true},"properties":{"choices":[{"label":"1-10"},{"label":"11-50"}]}}]}};</script></body></html>`
-	rawTF, okTF := RunSportsMiscHTMLMode("typeform_html", tfHTML, "https://tfsales.typeform.com/to/PxcVKQGb")
+	rawTF, okTF := readPageJSON("public-forms#0", tfHTML, "https://tfsales.typeform.com/to/PxcVKQGb")
 	if !okTF {
-		t.Fatalf("typeform_html failed")
+		t.Fatalf("public-forms failed")
 	}
 	resTF := sportsDecodeHTMLResult(t, rawTF)
 	if resTF.Title != "Product Fit Quiz" || !strings.Contains(resTF.Markdown, "Team size?") {
-		t.Fatalf("typeform_html mismatch: %+v", resTF)
+		t.Fatalf("public-forms mismatch: %+v", resTF)
 	}
 
 	// 6. Jotform HTML extraction
 	jfHTML := `<!doctype html><html><head><title>Contact Us Form</title></head><body><h1 class="form-header">Contact Us Form</h1><form><label class="form-label">Full Name *</label><script>JotForm.paymentExtrasOnTheFly([{"name":"fullName","text":"Full Name","type":"control_fullname","required":"Yes"}]);</script></form></body></html>`
-	rawJF, okJF := RunSportsMiscHTMLMode("jotform_html", jfHTML, "https://form.jotform.com/240912145384959")
+	rawJF, okJF := readPageJSON("public-forms#1", jfHTML, "https://form.jotform.com/240912145384959")
 	if !okJF || !strings.Contains(rawJF, "Full Name") {
-		t.Fatalf("jotform_html failed: ok=%v raw=%s", okJF, rawJF)
+		t.Fatalf("public-forms failed: ok=%v raw=%s", okJF, rawJF)
 	}
 }
 
@@ -450,15 +408,7 @@ func TestSportsMiscFixtures(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && m.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s FetchURL=%q, want %q", slug, m.FetchURL, fx.ExpectedFetchURL)
 			}
-			var doc *DeclarativeFormattedDoc
-			var okDoc bool
-			if m.route.DSLV2 != nil {
-				doc, okDoc = m.Format(fx.MockPayload)
-			} else if m.RouteExtractTextMode() != "" {
-				doc, okDoc = FormatSportsMiscTextDoc(m.RouteExtractTextMode(), fx.MockPayload, m.params, fx.InputURL)
-			} else {
-				doc, okDoc = FormatSportsMiscJSONDoc(m.ExtractMode(), []byte(fx.MockPayload), m.params, fx.InputURL)
-			}
+			doc, okDoc := m.Format(fx.MockPayload)
 			if !okDoc || doc == nil {
 				t.Fatalf("%s positive formatter failed", slug)
 			}
@@ -477,39 +427,18 @@ func TestSportsMiscFixtures(t *testing.T) {
 					}
 					continue
 				}
-				if m.route.DSLV2 != nil {
-					if _, okNeg := m.Format(nc.Payload); okNeg {
-						t.Fatalf("%s:%s negative dsl:2 case returned active output", slug, nc.Name)
-					}
-				} else if m.RouteExtractTextMode() != "" {
-					if _, okNeg := FormatSportsMiscTextDoc(m.RouteExtractTextMode(), nc.Payload, m.params, fx.InputURL); okNeg {
-						t.Fatalf("%s:%s negative text case returned active output", slug, nc.Name)
-					}
-				} else {
-					if _, okNeg := FormatSportsMiscJSONDoc(m.ExtractMode(), []byte(nc.Payload), m.params, fx.InputURL); okNeg {
-						t.Fatalf("%s:%s negative JSON case returned active output", slug, nc.Name)
-					}
+				if _, okNeg := m.Format(nc.Payload); okNeg {
+					t.Fatalf("%s:%s negative twin case returned active output", slug, nc.Name)
 				}
 			}
 
 		case "html":
-			htmlMode, okMode := sportsTestMatchHTMLRoute(t, manifest, fx.InputURL)
-			if !okMode {
+			if _, okMode := sportsTestMatchHTMLRoute(t, manifest, fx.InputURL); !okMode {
 				t.Fatalf("%s failed HTML route match for %s", slug, fx.InputURL)
 			}
-			var res *DeclarativePostFetchResult
-			if htmlMode == "dsl_v2" {
-				gotRes, okD := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
-				if !okD || gotRes == nil {
-					t.Fatalf("%s dsl_v2 HTML extractor failed", slug)
-				}
-				res = gotRes
-			} else {
-				outRaw, okHTML := RunSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-				if !okHTML {
-					t.Fatalf("%s HTML extractor failed", slug)
-				}
-				res = sportsDecodeHTMLResult(t, outRaw)
+			res, okHTML := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
+			if !okHTML || res == nil {
+				t.Fatalf("%s page extraction failed", slug)
 			}
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", slug, res.Title, fx.ExpectTitleIncludes)
@@ -524,15 +453,7 @@ func TestSportsMiscFixtures(t *testing.T) {
 				if !okAPI {
 					t.Fatalf("%s failed API twin resolution for %s", slug, fx.ApiUrl)
 				}
-				var okDoc bool
-				if mAPI.route.DSLV2 != nil {
-					_, okDoc = mAPI.Format(fx.MockApiPayload)
-				} else if IsFinraESPNJSONMode(mAPI.ExtractMode()) {
-					_, okDoc = FormatFinraESPNJSONDoc(mAPI.ExtractMode(), []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
-				} else {
-					_, okDoc = FormatSportsMiscJSONDoc(mAPI.ExtractMode(), []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
-				}
-				if !okDoc {
+				if _, okDoc := mAPI.Format(fx.MockApiPayload); !okDoc {
 					t.Fatalf("%s API JSON formatter failed", slug)
 				}
 			}
@@ -541,14 +462,7 @@ func TestSportsMiscFixtures(t *testing.T) {
 				if nc.FinalURL != "" {
 					targetURL = nc.FinalURL
 				}
-				var okNeg bool
-				if htmlMode == "dsl_v2" {
-					negRes, okD := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil)
-					okNeg = okD && negRes != nil
-				} else {
-					_, okNeg = RunSportsMiscHTMLMode(htmlMode, nc.Payload, targetURL)
-				}
-				if okNeg {
+				if negRes, okNeg := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil); okNeg && negRes != nil {
 					t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
 				}
 			}
@@ -598,7 +512,7 @@ func TestPublicShareLinksGvizCSVAndMainExtraction(t *testing.T) {
 	// News/Sports main-scoped extraction preserves main prose while ignoring nav bloat
 	nav := "<nav>" + strings.Repeat(`<a href="/x">Menu Item</a>`, 50) + "</nav>"
 	mlbHTML := `<!doctype html><html><head><title>Los Angeles Dodgers</title></head><body>` + nav + `<main><h1>Los Angeles Dodgers</h1><p>Official Dodgers club news, roster moves, and game recaps for the current season.</p></main></body></html>`
-	outRaw, okHTML := RunSportsMiscHTMLMode("mlb_statsapi_html", mlbHTML, "https://www.mlb.com/dodgers")
+	outRaw, okHTML := readPageJSON("mlb-statsapi", mlbHTML, "https://www.mlb.com/dodgers")
 	if !okHTML || !strings.Contains(outRaw, "Official Dodgers club news") {
 		t.Fatalf("mlb_html main extraction failed: ok=%v out=%s", okHTML, outRaw)
 	}

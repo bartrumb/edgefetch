@@ -20,65 +20,6 @@ func testResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL str
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, opts)
 }
 
-func TestMediaVideoModePredicates(t *testing.T) {
-	jsonModes := []string{
-		"nyt_api_json",
-		"medium_json",
-		"newsletter_ghost_json",
-		"twitch_kick_json",
-		"rumble_odysee_json",
-	}
-	for _, m := range jsonModes {
-		if !IsMediaVideoJSONMode(m) {
-			t.Fatalf("IsMediaVideoJSONMode(%q) = false, want true", m)
-		}
-	}
-	if IsMediaVideoJSONMode("unknown_json") {
-		t.Fatalf("IsMediaVideoJSONMode(unknown_json) = true, want false")
-	}
-
-	textModes := []string{
-		"npr_pbs_rss_xml",
-		"medium_xssi_json",
-		"medium_rss_xml",
-		"newsletter_rss_xml",
-		"newswire_rss_xml",
-	}
-	for _, m := range textModes {
-		if !IsMediaVideoTextMode(m) {
-			t.Fatalf("IsMediaVideoTextMode(%q) = false, want true", m)
-		}
-	}
-	if IsMediaVideoTextMode("unknown_text") {
-		t.Fatalf("IsMediaVideoTextMode(unknown_text) = true, want false")
-	}
-
-	htmlModes := []string{
-		"brightspot_html",
-		"wp_vip_newspack_html",
-		"nyt_html",
-		"npr_pbs_html",
-		"medium_html",
-		"newsletter_archives_html",
-		"newswire_html",
-		"podcasts_apple_html",
-		"vimeo_html",
-		"wistia_html",
-		"brightcove_html",
-		"jwplayer_html",
-		"twitch_kick_html",
-		"rumble_odysee_html",
-	}
-	for _, m := range htmlModes {
-		if !IsMediaVideoHTMLMode(m) {
-			t.Fatalf("IsMediaVideoHTMLMode(%q) = false, want true", m)
-		}
-	}
-	if IsMediaVideoHTMLMode("unknown_html") {
-		t.Fatalf("IsMediaVideoHTMLMode(unknown_html) = true, want false")
-	}
-}
-
 func TestMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 	slugs := []string{
 		"brightspot",
@@ -193,18 +134,18 @@ func TestMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 func TestMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 	// Medium anti-XSSI linear strip + HTML rejection + textMode alias
 	mediumRaw := "])}while(1);</x>{\"success\":true,\"payload\":{\"value\":{\"id\":\"62edea66ffa4\",\"title\":\"Updating our rules\",\"creatorId\":\"u1\",\"firstPublishedAt\":1687305600000,\"virtuals\":{\"subtitle\":\"June 2023 update\",\"readingTime\":3.5},\"canonicalUrl\":\"https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4\",\"content\":{\"bodyModel\":{\"paragraphs\":[{\"type\":1,\"text\":\"We are updating our Medium rules.\"}]}}},\"references\":{\"User\":{\"u1\":{\"name\":\"Medium Staff\"}}}}}"
-	doc, ok := FormatMediaVideoJSONDoc("medium_json", []byte(mediumRaw), nil, "https://medium.com/p/62edea66ffa4?format=json")
+	doc, ok := formatTwin("medium", []byte(mediumRaw), nil, "https://medium.com/p/62edea66ffa4?format=json")
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "Updating our rules") || !strings.Contains(doc.Markdown, "Medium Staff") {
-		t.Fatalf("medium_json failed: ok=%v doc=%+v", ok, doc)
+		t.Fatalf("medium failed: ok=%v doc=%+v", ok, doc)
 	}
-	if txtDoc, txtOK := FormatMediaVideoTextDoc("medium_xssi_json", "\xEF\xBB\xBF  "+mediumRaw, nil, "https://medium.com/p/62edea66ffa4?format=json"); !txtOK || txtDoc == nil || txtDoc.Title != "Updating our rules" {
-		t.Fatalf("medium_xssi_json failed: ok=%v doc=%+v", txtOK, txtDoc)
+	if txtDoc, txtOK := formatTwin("medium", "\xEF\xBB\xBF  "+mediumRaw, nil, "https://medium.com/p/62edea66ffa4?format=json"); !txtOK || txtDoc == nil || txtDoc.Title != "Updating our rules" {
+		t.Fatalf("medium failed: ok=%v doc=%+v", txtOK, txtDoc)
 	}
-	if _, htmlErr := FormatMediaVideoJSONDoc("medium_json", []byte("<!doctype html><html><title>403 Forbidden</title></html>"), nil, "https://medium.com/p/bad"); htmlErr {
-		t.Fatalf("medium_json must reject HTML payloads")
+	if _, htmlErr := formatTwin("medium", []byte("<!doctype html><html><title>403 Forbidden</title></html>"), nil, "https://medium.com/p/bad"); htmlErr {
+		t.Fatalf("medium must reject HTML payloads")
 	}
-	if _, errEnv := FormatMediaVideoJSONDoc("medium_json", []byte(`])}while(1);</x>{"success":false,"error":"Not found"}`), nil, "https://medium.com/p/bad"); errEnv {
-		t.Fatalf("medium_json must reject success=false error payloads")
+	if _, errEnv := formatTwin("medium", []byte(`])}while(1);</x>{"success":false,"error":"Not found"}`), nil, "https://medium.com/p/bad"); errEnv {
+		t.Fatalf("medium must reject success=false error payloads")
 	}
 
 	loadManifest := func(id string) *DeclarativeAdapterManifest {
@@ -240,16 +181,16 @@ func TestMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 	}
 
 	nytPayload := `{"status":"OK","section":"Home","num_results":1,"results":[{"section":"U.S.","title":"Major Policy Shift","abstract":"Details on the policy announcement.","url":"https://www.nytimes.com/2026/11/28/us/policy.html","byline":"By Alice Smith","published_date":"2026-11-28T06:00:00-05:00"}]}`
-	if d, ok := FormatMediaVideoJSONDoc("nyt_api_json", []byte(nytPayload), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); !ok || !strings.Contains(d.Markdown, "Major Policy Shift") {
-		t.Fatalf("nyt_api_json failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("nyt-api", []byte(nytPayload), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); !ok || !strings.Contains(d.Markdown, "Major Policy Shift") {
+		t.Fatalf("nyt-api failed: ok=%v d=%+v", ok, d)
 	}
-	if _, nytErr := FormatMediaVideoJSONDoc("nyt_api_json", []byte(`{"fault":{"faultstring":"Invalid ApiKey"}}`), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); nytErr {
-		t.Fatalf("nyt_api_json must reject fault envelope")
+	if _, nytErr := formatTwin("nyt-api", []byte(`{"fault":{"faultstring":"Invalid ApiKey"}}`), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); nytErr {
+		t.Fatalf("nyt-api must reject fault envelope")
 	}
 
 	ghostPayload := `{"posts":[{"title":"Ghost Editor Release","slug":"editor-release","published_at":"2026-11-15T10:00:00.000Z","url":"https://ghost.org/changelog/editor-release/","primary_author":{"name":"Ghost Team"},"html":"<p>New visibility controls.</p>"}]}`
-	if d, ok := FormatMediaVideoJSONDoc("newsletter_ghost_json", []byte(ghostPayload), nil, "https://demo.ghost.io/ghost/api/content/posts/"); !ok || !strings.Contains(d.Markdown, "Ghost Editor Release") {
-		t.Fatalf("newsletter_ghost_json failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("newsletter-archives", []byte(ghostPayload), nil, "https://demo.ghost.io/ghost/api/content/posts/"); !ok || !strings.Contains(d.Markdown, "Ghost Editor Release") {
+		t.Fatalf("newsletter-archives failed: ok=%v d=%+v", ok, d)
 	}
 
 	// apple_podcast_lookup_json migrated to dsl: 2 (TestDSLV2MigrationGolden).
@@ -291,54 +232,54 @@ func TestMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 
 	// twitch_kick_json (Kick v2 + Twitch Helix)
 	kickPayload := `{"id":1,"slug":"kick","followers_count":500000,"user":{"username":"Kick"},"livestream":{"session_title":"Featured Stream","viewer_count":1200}}`
-	if d, ok := FormatMediaVideoJSONDoc("twitch_kick_json", []byte(kickPayload), nil, "https://kick.com/api/v2/channels/kick"); !ok || !strings.Contains(d.Markdown, "Featured Stream") {
-		t.Fatalf("twitch_kick_json kick v2 failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("twitch-kick", []byte(kickPayload), nil, "https://kick.com/api/v2/channels/kick"); !ok || !strings.Contains(d.Markdown, "Featured Stream") {
+		t.Fatalf("twitch-kick kick v2 failed: ok=%v d=%+v", ok, d)
 	}
 	twitchPayload := `{"data":[{"id":"12826","login":"twitch","display_name":"Twitch","description":"Official Twitch channel"}]}`
-	if d, ok := FormatMediaVideoJSONDoc("twitch_kick_json", []byte(twitchPayload), nil, "https://api.twitch.tv/helix/users?login=twitch"); !ok || !strings.Contains(d.Markdown, "Twitch") {
-		t.Fatalf("twitch_kick_json helix failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("twitch-kick", []byte(twitchPayload), nil, "https://api.twitch.tv/helix/users?login=twitch"); !ok || !strings.Contains(d.Markdown, "Twitch") {
+		t.Fatalf("twitch-kick helix failed: ok=%v d=%+v", ok, d)
 	}
 
 	// rumble_odysee_json + oEmbed error reject
 	odyseePayload := `{"type":"video","title":"Channel Roundup May 2026","author_name":"Odysee","author_url":"https://odysee.com/@Odysee:8","provider_name":"Odysee"}`
-	if d, ok := FormatMediaVideoJSONDoc("rumble_odysee_json", []byte(odyseePayload), nil, "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e"); !ok || !strings.Contains(d.Markdown, "Channel Roundup May 2026") {
-		t.Fatalf("rumble_odysee_json failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("rumble-odysee", []byte(odyseePayload), nil, "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e"); !ok || !strings.Contains(d.Markdown, "Channel Roundup May 2026") {
+		t.Fatalf("rumble-odysee failed: ok=%v d=%+v", ok, d)
 	}
-	if _, odErr := FormatMediaVideoJSONDoc("rumble_odysee_json", []byte(`{"error":"The URL is not associated with a video claim."}`), nil, "https://odysee.com/@Odysee:8"); odErr {
-		t.Fatalf("rumble_odysee_json must reject oEmbed error")
+	if _, odErr := formatTwin("rumble-odysee", []byte(`{"error":"The URL is not associated with a video claim."}`), nil, "https://odysee.com/@Odysee:8"); odErr {
+		t.Fatalf("rumble-odysee must reject oEmbed error")
 	}
 }
 
 func TestMediaVideoRSSAndHTMLModes(t *testing.T) {
 	rssXML := `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>NPR News</title><link>https://www.npr.org</link><item><title>Morning Edition</title><link>https://www.npr.org/2026/11/28/1</link><pubDate>Sat, 28 Nov 2026 06:00:00 +0000</pubDate><description>Top headlines.</description></item></channel></rss>`
-	for _, tm := range []string{"npr_pbs_rss_xml", "medium_rss_xml", "newsletter_rss_xml", "newswire_rss_xml"} {
-		d, ok := FormatMediaVideoTextDoc(tm, rssXML, nil, "https://feeds.npr.org/1001/rss.xml")
+	for _, tm := range []string{"npr-pbs", "medium#3", "newsletter-archives#1", "newswire-pack"} {
+		d, ok := formatTwin(tm, rssXML, nil, "https://feeds.npr.org/1001/rss.xml")
 		if !ok || d == nil || !strings.Contains(d.Markdown, "Morning Edition") {
 			t.Fatalf("%s failed: ok=%v d=%+v", tm, ok, d)
 		}
-		if _, htmlErr := FormatMediaVideoTextDoc(tm, "<html><body>403 Forbidden</body></html>", nil, "https://feeds.npr.org/1001/rss.xml"); htmlErr {
+		if _, htmlErr := formatTwin(tm, "<html><body>403 Forbidden</body></html>", nil, "https://feeds.npr.org/1001/rss.xml"); htmlErr {
 			t.Fatalf("%s must reject HTML payloads", tm)
 		}
 	}
 
 	// wp_vip_newspack_html must ignore WooCommerce & generic WordPress, accept Newspack
 	wooHTML := `<!doctype html><html><head><title>Woo Product</title></head><body class="woocommerce"><div class="wc-block-grid">Buy widget</div></body></html>`
-	if res := MediaVideoRunHTML("wp_vip_newspack_html", wooHTML, "https://shop.example.com/product/widget", "wordpress-vip-newspack"); res != nil {
-		t.Fatalf("wp_vip_newspack_html must return nil on WooCommerce pages")
+	if res := readPage("wordpress-vip-newspack", wooHTML, "https://shop.example.com/product/widget", "wordpress-vip-newspack"); res != nil {
+		t.Fatalf("wordpress-vip-newspack must return nil on WooCommerce pages")
 	}
 	genericWP := `<!doctype html><html><head><title>Plain Blog</title><meta name="generator" content="WordPress 6.6"></head><body><article><h1>Hello World</h1><p>Just a generic personal WordPress blog post.</p></article></body></html>`
-	if res := MediaVideoRunHTML("wp_vip_newspack_html", genericWP, "https://personalblog.example.com/hello-world", "wordpress-vip-newspack"); res != nil {
-		t.Fatalf("wp_vip_newspack_html must return nil on generic WordPress pages")
+	if res := readPage("wordpress-vip-newspack", genericWP, "https://personalblog.example.com/hello-world", "wordpress-vip-newspack"); res != nil {
+		t.Fatalf("wordpress-vip-newspack must return nil on generic WordPress pages")
 	}
 	newspackHTML := `<!doctype html><html><head><title>CalMatters Story</title><link rel="stylesheet" href="/wp-content/themes/newspack-theme/style.css"><script type="application/ld+json">{"@type":"NewsArticle","headline":"State Budget Update","author":{"name":"Staff Reporter"},"datePublished":"2026-11-27T10:00:00Z","articleBody":"Lawmakers reviewed the budget update on Friday."}</script></head><body><article><h1>State Budget Update</h1></article></body></html>`
-	if res := MediaVideoRunHTML("wp_vip_newspack_html", newspackHTML, "https://calmatters.org/politics/budget-update/", "wordpress-vip-newspack"); res == nil || !strings.Contains(res.Markdown, "State Budget Update") {
-		t.Fatalf("wp_vip_newspack_html failed on Newspack page: %+v", res)
+	if res := readPage("wordpress-vip-newspack", newspackHTML, "https://calmatters.org/politics/budget-update/", "wordpress-vip-newspack"); res == nil || !strings.Contains(res.Markdown, "State Budget Update") {
+		t.Fatalf("wordpress-vip-newspack failed on Newspack page: %+v", res)
 	}
 
 	// podcasts_apple_html schema:show + serialized-server-data
 	appleHTML := `<!doctype html><html><head><title>The Daily</title><script id="schema:show" type="application/ld+json">{"@type":"PodcastSeries","name":"The Daily","author":{"name":"The New York Times"},"genre":"News","description":"Twenty minutes a day.","workExample":[{"name":"Episode One","datePublished":"2026-11-28","url":"https://podcasts.apple.com/us/podcast/episode-one/id1200361736"}]}</script><script id="serialized-server-data" type="application/json">[{"data":{"feedUrl":"https://feeds.simplecast.com/54nAGcIl"}}]</script></head><body><h1>The Daily</h1></body></html>`
-	if res := MediaVideoRunHTML("podcasts_apple_html", appleHTML, "https://podcasts.apple.com/us/podcast/the-daily/id1200361736", "podcasts-apple-lookup"); res == nil || !strings.Contains(res.Markdown, "https://feeds.simplecast.com/54nAGcIl") || !strings.Contains(res.Markdown, "Episode One") {
-		t.Fatalf("podcasts_apple_html failed: %+v", res)
+	if res := readPage("podcasts-apple-lookup", appleHTML, "https://podcasts.apple.com/us/podcast/the-daily/id1200361736", "podcasts-apple-lookup"); res == nil || !strings.Contains(res.Markdown, "https://feeds.simplecast.com/54nAGcIl") || !strings.Contains(res.Markdown, "Episode One") {
+		t.Fatalf("podcasts-apple-lookup failed: %+v", res)
 	}
 
 	loadMediaManifest := func(slug string) *DeclarativeAdapterManifest {
@@ -355,8 +296,8 @@ func TestMediaVideoRSSAndHTMLModes(t *testing.T) {
 	}
 
 	// wistia_html login wall rejection & Access Restricted rejection & Cloudflare rejection
-	if res := MediaVideoRunHTML("wistia_html", `<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>`, "https://fast.wistia.com/medias/29b0fbf547", "wistia"); res != nil {
-		t.Fatalf("wistia_html must reject Wistia login wall")
+	if res := readPage("wistia", `<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>`, "https://fast.wistia.com/medias/29b0fbf547", "wistia"); res != nil {
+		t.Fatalf("wistia must reject Wistia login wall")
 	}
 	if _, ok := ExtractHTMLOnManifest(loadMediaManifest("gannett-usatoday-network"), `<html><head><title>Access Restricted</title></head><body><h1>Access Restricted</h1><p>We're unable to allow access.</p></body></html>`, "https://www.usatoday.com/", "", nil); ok {
 		t.Fatalf("gannett-usatoday-network dsl_v2 must reject HTTP 402 Access Restricted page")
@@ -367,22 +308,22 @@ func TestMediaVideoRSSAndHTMLModes(t *testing.T) {
 
 	// brightcove_html fallback + brightspot_html + newsletter_archives_html
 	bcHTML := `<!doctype html><html><head><title>Tiger Clip</title><meta property="og:title" content="Tiger Clip"><meta property="og:description" content="Sample Brightcove player video."></head><body><video-js data-account="1752604059001" data-video-id="4093643993001"></video-js></body></html>`
-	if res := MediaVideoRunHTML("brightcove_html", bcHTML, "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001", "brightcove"); res == nil || !strings.Contains(res.Markdown, "4093643993001") {
-		t.Fatalf("brightcove_html failed: %+v", res)
+	if res := readPage("brightcove", bcHTML, "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001", "brightcove"); res == nil || !strings.Contains(res.Markdown, "4093643993001") {
+		t.Fatalf("brightcove failed: %+v", res)
 	}
 	bsHTML := `<!doctype html><html><head><title>LA Guides</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Los Angeles Neighborhood Guides","articleBody":"Explore neighborhoods across Los Angeles."}</script></head><body><div class="RichTextArticleBody"><p>Explore neighborhoods across Los Angeles.</p></div></body></html>`
-	if res := MediaVideoRunHTML("brightspot_html", bsHTML, "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides", "brightspot"); res == nil || !strings.Contains(res.Markdown, "Los Angeles Neighborhood Guides") {
-		t.Fatalf("brightspot_html failed: %+v", res)
+	if res := readPage("brightspot", bsHTML, "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides", "brightspot"); res == nil || !strings.Contains(res.Markdown, "Los Angeles Neighborhood Guides") {
+		t.Fatalf("brightspot failed: %+v", res)
 	}
 	// non-newsletter site must return nil
-	if res := MediaVideoRunHTML("newsletter_archives_html", `<!doctype html><html><head><title>Generic Store</title></head><body><article><h1>Widgets</h1><p>Buy widgets online today.</p></article></body></html>`, "https://store.example.com/about", "newsletter-archives"); res != nil {
-		t.Fatalf("newsletter_archives_html must return nil on unrelated site")
+	if res := readPage("newsletter-archives", `<!doctype html><html><head><title>Generic Store</title></head><body><article><h1>Widgets</h1><p>Buy widgets online today.</p></article></body></html>`, "https://store.example.com/about", "newsletter-archives"); res != nil {
+		t.Fatalf("newsletter-archives must return nil on unrelated site")
 	}
 
 	// Verify JSON serialization works cleanly for all structs
-	rawOut, err := json.Marshal(MediaVideoRunHTML("npr_pbs_html", `<!doctype html><html><head><title>NPR Text Story</title></head><body><h1>NPR Text Story</h1><div class="story-text"><p>Clean text story body.</p></div></body></html>`, "https://text.npr.org/nx-s1-6037854", "npr-pbs"))
+	rawOut, err := json.Marshal(readPage("npr-pbs", `<!doctype html><html><head><title>NPR Text Story</title></head><body><h1>NPR Text Story</h1><div class="story-text"><p>Clean text story body.</p></div></body></html>`, "https://text.npr.org/nx-s1-6037854", "npr-pbs"))
 	if err != nil || !strings.Contains(string(rawOut), "Clean text story body.") {
-		t.Fatalf("npr_pbs_html text.npr.org failed: err=%v out=%s", err, string(rawOut))
+		t.Fatalf("npr-pbs text.npr.org failed: err=%v out=%s", err, string(rawOut))
 	}
 
 	if res, ok := ExtractHTMLOnManifest(loadMediaManifest("gannett-usatoday-network"), `<!doctype html><html><head><title>USA TODAY</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Transit Report","articleBody":"Winter transit report details."}</script></head><body><h1>Transit Report</h1></body></html>`, "https://www.usatoday.com/", "", nil); !ok || res == nil || !strings.Contains(res.Markdown, "Winter transit report details.") {
@@ -394,36 +335,36 @@ func TestMediaVideoRSSAndHTMLModes(t *testing.T) {
 
 	// Remaining HTML modes positive & negative checks
 	htmlChecks := []struct {
-		mode     string
+		ref      string
 		url      string
 		id       string
 		html     string
 		contains string
 	}{
-		{"nyt_html", "https://www.nytimes.com/2026/11/28/us/policy.html", "nyt-api", `<!doctype html><html><head><title>NYT Story</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Energy Grid Plan","articleBody":"Regional transmission plan approved."}</script></head><body><h1>Energy Grid Plan</h1></body></html>`, "Regional transmission plan approved."},
-		{"medium_html", "https://custom.blog.com/post", "medium", `<!doctype html><html><head><title>Custom Medium</title><meta property="al:ios:app_name" content="Medium"><script type="application/ld+json">{"@type":"BlogPosting","headline":"Engineering Post","articleBody":"Scaling systems cleanly."}</script></head><body><article><h1>Engineering Post</h1></article></body></html>`, "Scaling systems cleanly."},
-		{"newsletter_archives_html", "https://buttondown.com/hillelwayne/archive/example/", "newsletter-archives", `<!doctype html><html><head><title>Newsletter Issue</title><meta name="generator" content="Buttondown"></head><body><article><h1>Newsletter Issue</h1><p>Deep dive on formal methods.</p></article></body></html>`, "Deep dive on formal methods."},
-		{"newswire_html", "https://www.prnewswire.com/news-releases/sample.html", "newswire-pack", `<!doctype html><html><head><title>Press Release</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Grid Alliance Expansion","articleBody":"New capacity announced."}</script></head><body><section class="release-body"><p>New capacity announced.</p></section></body></html>`, "New capacity announced."},
-		{"vimeo_html", "https://vimeo.com/76979871", "vimeo", `<!doctype html><html><head><title>Vimeo Video</title><script type="application/ld+json">{"@type":"VideoObject","name":"Vimeo Player Clip","description":"Smooth playback demo."}</script></head><body><h1>Vimeo Player Clip</h1></body></html>`, "Smooth playback demo."},
-		{"wistia_html", "https://wistia.com/learn/production/what-is-a-video-podcast", "wistia", `<!doctype html><html><head><title>Video Podcast Guide</title></head><body><article><h1>Video Podcast Guide</h1><p>Studio lighting and audio basics.</p></article></body></html>`, "Studio lighting and audio basics."},
-		{"jwplayer_html", "https://cdn.jwplayer.com/previews/1b02B03R", "jwplayer", `<!doctype html><html><head><title>JW Sample</title><meta property="og:title" content="JW Sample"><meta property="og:description" content="HLS playback demo."></head><body></body></html>`, "HLS playback demo."},
-		{"twitch_kick_html", "https://www.twitch.tv/twitch", "twitch-kick", `<!doctype html><html><head><title>Twitch</title><meta property="og:title" content="Twitch"><meta property="og:description" content="Official Twitch channel stream."></head><body></body></html>`, "Official Twitch channel stream."},
-		{"rumble_odysee_html", "https://odysee.com/@Odysee:8", "rumble-odysee", `<!doctype html><html><head><title>Odysee Channel</title><script type="application/ld+json">{"@type":"VideoObject","name":"Odysee Channel Roundup","description":"Monthly creator roundup."}</script></head><body></body></html>`, "Monthly creator roundup."},
+		{"nyt-api", "https://www.nytimes.com/2026/11/28/us/policy.html", "nyt-api", `<!doctype html><html><head><title>NYT Story</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Energy Grid Plan","articleBody":"Regional transmission plan approved."}</script></head><body><h1>Energy Grid Plan</h1></body></html>`, "Regional transmission plan approved."},
+		{"medium", "https://custom.blog.com/post", "medium", `<!doctype html><html><head><title>Custom Medium</title><meta property="al:ios:app_name" content="Medium"><script type="application/ld+json">{"@type":"BlogPosting","headline":"Engineering Post","articleBody":"Scaling systems cleanly."}</script></head><body><article><h1>Engineering Post</h1></article></body></html>`, "Scaling systems cleanly."},
+		{"newsletter-archives", "https://buttondown.com/hillelwayne/archive/example/", "newsletter-archives", `<!doctype html><html><head><title>Newsletter Issue</title><meta name="generator" content="Buttondown"></head><body><article><h1>Newsletter Issue</h1><p>Deep dive on formal methods.</p></article></body></html>`, "Deep dive on formal methods."},
+		{"newswire-pack", "https://www.prnewswire.com/news-releases/sample.html", "newswire-pack", `<!doctype html><html><head><title>Press Release</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Grid Alliance Expansion","articleBody":"New capacity announced."}</script></head><body><section class="release-body"><p>New capacity announced.</p></section></body></html>`, "New capacity announced."},
+		{"vimeo", "https://vimeo.com/76979871", "vimeo", `<!doctype html><html><head><title>Vimeo Video</title><script type="application/ld+json">{"@type":"VideoObject","name":"Vimeo Player Clip","description":"Smooth playback demo."}</script></head><body><h1>Vimeo Player Clip</h1></body></html>`, "Smooth playback demo."},
+		{"wistia", "https://wistia.com/learn/production/what-is-a-video-podcast", "wistia", `<!doctype html><html><head><title>Video Podcast Guide</title></head><body><article><h1>Video Podcast Guide</h1><p>Studio lighting and audio basics.</p></article></body></html>`, "Studio lighting and audio basics."},
+		{"jwplayer", "https://cdn.jwplayer.com/previews/1b02B03R", "jwplayer", `<!doctype html><html><head><title>JW Sample</title><meta property="og:title" content="JW Sample"><meta property="og:description" content="HLS playback demo."></head><body></body></html>`, "HLS playback demo."},
+		{"twitch-kick", "https://www.twitch.tv/twitch", "twitch-kick", `<!doctype html><html><head><title>Twitch</title><meta property="og:title" content="Twitch"><meta property="og:description" content="Official Twitch channel stream."></head><body></body></html>`, "Official Twitch channel stream."},
+		{"rumble-odysee", "https://odysee.com/@Odysee:8", "rumble-odysee", `<!doctype html><html><head><title>Odysee Channel</title><script type="application/ld+json">{"@type":"VideoObject","name":"Odysee Channel Roundup","description":"Monthly creator roundup."}</script></head><body></body></html>`, "Monthly creator roundup."},
 	}
 	for _, tc := range htmlChecks {
-		res := MediaVideoRunHTML(tc.mode, tc.html, tc.url, tc.id)
+		res := readPage(tc.ref, tc.html, tc.url, tc.id)
 		if res == nil || !strings.Contains(res.Markdown, tc.contains) {
-			t.Fatalf("%s failed: got %+v", tc.mode, res)
+			t.Fatalf("%s failed: got %+v", tc.ref, res)
 		}
 	}
-	if res := MediaVideoRunHTML("medium_html", `<!doctype html><html><head><title>Unrelated</title></head><body><article><h1>Unrelated Blog</h1><p>No medium markers.</p></article></body></html>`, "https://unrelated.example.com/post", "medium"); res != nil {
-		t.Fatalf("medium_html must return nil on unrelated domain without Medium markers")
+	if res := readPage("medium", `<!doctype html><html><head><title>Unrelated</title></head><body><article><h1>Unrelated Blog</h1><p>No medium markers.</p></article></body></html>`, "https://unrelated.example.com/post", "medium"); res != nil {
+		t.Fatalf("medium must return nil on unrelated domain without Medium markers")
 	}
-	if res := MediaVideoRunHTML("twitch_kick_html", `<!doctype html><html><head><title>Twitch</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`, "https://www.twitch.tv/twitch", "twitch-kick"); res != nil {
-		t.Fatalf("twitch_kick_html must reject empty SPA shell")
+	if res := readPage("twitch-kick", `<!doctype html><html><head><title>Twitch</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`, "https://www.twitch.tv/twitch", "twitch-kick"); res != nil {
+		t.Fatalf("twitch-kick must reject empty SPA shell")
 	}
-	if res := MediaVideoRunHTML("rumble_odysee_html", `<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><div>Cloudflare check</div></body></html>`, "https://rumble.com/", "rumble-odysee"); res != nil {
-		t.Fatalf("rumble_odysee_html must reject Cloudflare challenge")
+	if res := readPage("rumble-odysee", `<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><div>Cloudflare check</div></body></html>`, "https://rumble.com/", "rumble-odysee"); res != nil {
+		t.Fatalf("rumble-odysee must reject Cloudflare challenge")
 	}
 }
 
@@ -440,11 +381,11 @@ func TestMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 		<footer><a href="https://medium.com/@calmatters">Follow us on Medium</a><img src="https://miro.medium.com/v2/resize:fit:600/promo.png" alt="promo"></footer>
 	</body></html>`
 
-	if res := MediaVideoRunHTML("medium_html", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "medium"); res != nil {
-		t.Fatalf("medium_html must NOT match non-Medium pages linking to medium.com/, got: %+v", res)
+	if res := readPage("medium", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "medium"); res != nil {
+		t.Fatalf("medium must NOT match non-Medium pages linking to medium.com/, got: %+v", res)
 	}
-	if res := MediaVideoRunHTML("wp_vip_newspack_html", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "wordpress-vip-newspack"); res == nil || res.ExtractorID != "wordpress-vip-newspack" {
-		t.Fatalf("wp_vip_newspack_html must match CalMatters even with jetpack-woocommerce-stats-pkg importmap, got: %+v", res)
+	if res := readPage("wordpress-vip-newspack", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "wordpress-vip-newspack"); res == nil || res.ExtractorID != "wordpress-vip-newspack" {
+		t.Fatalf("wordpress-vip-newspack must match CalMatters even with jetpack-woocommerce-stats-pkg importmap, got: %+v", res)
 	}
 	fullCal, okCal := ApplyDeclarativeHTMLExtractor(calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "", nil)
 	if !okCal || fullCal == nil || fullCal.ExtractorID != "wordpress-vip-newspack" {
@@ -473,15 +414,15 @@ func TestMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 		},
 	}
 	for _, tc := range nonMediumPages {
-		if res := MediaVideoRunHTML("medium_html", tc.html, tc.url, "medium"); res != nil {
-			t.Fatalf("%s must NOT match medium_html, got: %+v", tc.name, res)
+		if res := readPage("medium", tc.html, tc.url, "medium"); res != nil {
+			t.Fatalf("%s must NOT match medium, got: %+v", tc.name, res)
 		}
 	}
 
 	// Custom-domain Medium blog with reversed attribute order MUST still match.
 	customMediumReversed := `<!doctype html><html><head><title>Custom Medium</title><meta content="Medium" property="al:ios:app_name"><script type="application/ld+json">{"@type":"BlogPosting","headline":"Distributed Queues","articleBody":"Designing bounded work queues with clear backpressure guarantees."}</script></head><body><article><h1>Distributed Queues</h1></article></body></html>`
-	if res := MediaVideoRunHTML("medium_html", customMediumReversed, "https://eng.customblog.example/queues", "medium"); res == nil || res.ExtractorID != "medium" {
-		t.Fatalf("custom Medium domain with reversed al:ios:app_name must match medium_html, got: %+v", res)
+	if res := readPage("medium", customMediumReversed, "https://eng.customblog.example/queues", "medium"); res == nil || res.ExtractorID != "medium" {
+		t.Fatalf("custom Medium domain with reversed al:ios:app_name must match medium, got: %+v", res)
 	}
 
 	// 2. The feed reader preserves accurate Total count beyond 25 items while capping Records at 25.
@@ -490,7 +431,7 @@ func TestMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 		fmt.Fprintf(&itemsBuf, "<item><title>Post %d</title><link>https://newsletter.example.com/p/%d</link><description><![CDATA[<p>Summary <b>%d</b> body.</p>]]></description></item>", i, i, i)
 	}
 	largeRSS := `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Big Feed</title><link>https://newsletter.example.com/</link>` + itemsBuf.String() + `</channel></rss>`
-	feedDoc, okFeed := FormatMediaVideoTextDoc("newsletter_rss_xml", largeRSS, nil, "https://newsletter.example.com/rss")
+	feedDoc, okFeed := formatTwin("newsletter-archives#1", largeRSS, nil, "https://newsletter.example.com/rss")
 	if !okFeed || feedDoc == nil || len(feedDoc.Records) != 25 || feedDoc.Total == nil || *feedDoc.Total != 35 || feedDoc.Truncated == nil || !*feedDoc.Truncated {
 		t.Fatalf("large RSS feed cap/total mismatch: ok=%v doc=%+v", okFeed, feedDoc)
 	}
@@ -500,7 +441,7 @@ func TestMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 		`<script id=schema:show type="application/ld+json">{"@type":"PodcastSeries","name":"Tech Show","author":{"name":"Host Org"},"description":"Weekly engineering conversations."}</script>` +
 		`<script id="serialized-server-data" type="application/json">[{"blob":"` + strings.Repeat("x", 250000) + `","data":{"feedUrl":"https://feeds.example.org/tech-show.xml"}}]</script>` +
 		`</head><body><h1>Tech Show</h1></body></html>`
-	podRes := MediaVideoRunHTML("podcasts_apple_html", largeAppleHTML, "https://podcasts.apple.com/us/podcast/tech-show/id999", "podcasts-apple-lookup")
+	podRes := readPage("podcasts-apple-lookup", largeAppleHTML, "https://podcasts.apple.com/us/podcast/tech-show/id999", "podcasts-apple-lookup")
 	if podRes == nil || podRes.Title != "Tech Show" || !strings.Contains(podRes.Markdown, "https://feeds.example.org/tech-show.xml") {
 		t.Fatalf("large Apple Podcasts linear extraction failed: %+v", podRes)
 	}

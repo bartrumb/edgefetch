@@ -596,7 +596,7 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"accept":                    m.Accept,
 			"rawAccept":                 m.RawAccept(),
 			"maxBytes":                  m.EffectiveMaxBytes(),
-			"commerceMode":              m.CommerceMode(),
+			"commerceMode":              "", // callers expect the field; no adapter sets it
 			"requiresPageKeyOptIn":      m.RequiresPageKeyOptIn,
 			"authMode":                  m.AuthMode,
 			"userAgentProfile":          m.UserAgentProfile,

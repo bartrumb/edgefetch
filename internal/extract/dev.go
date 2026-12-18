@@ -1,9 +1,7 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -12,8 +10,6 @@ import (
 const (
 	devMaxRecords   = 25
 	devMaxJSONBytes = maxSiteJSONBytes
-	devMaxXMLBytes  = 4 * 1024 * 1024
-	devMaxHTMLBytes = 1024 * 1024
 )
 
 var (
@@ -28,185 +24,18 @@ var (
 	}
 )
 
-type htmlRouteTarget struct {
-	adapterID string
-	routeIdx  int
-}
-
-// devDSLV2HTMLModes maps every HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute. The names stay valid so
-// packs and older manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
-var devDSLV2HTMLModes = map[string]htmlRouteTarget{
-	"deps_dev_html":             {adapterID: "deps-dev", routeIdx: 0},
-	"cran_html":                 {adapterID: "lang-registry-pack", routeIdx: 0},
-	"cocoapods_html":            {adapterID: "lang-registry-pack", routeIdx: 1},
-	"snapcraft_html":            {adapterID: "os-package-pack", routeIdx: 0},
-	"chocolatey_html":           {adapterID: "os-package-pack", routeIdx: 1},
-	"repology_html":             {adapterID: "repology", routeIdx: 0},
-	"mcp_directory_html":        {adapterID: "mcp-directories", routeIdx: -1},
-	"api_docs_portal_html":      {adapterID: "api-docs-portals", routeIdx: 0},
-	"kaggle_html":               {adapterID: "kaggle", routeIdx: 0},
-	"replicate_html":            {adapterID: "model-hub-pack", routeIdx: 0},
-	"civitai_html":              {adapterID: "model-hub-pack", routeIdx: 1},
-	"edge_cloud_changelog_html": {adapterID: "edge-cloud-changelogs", routeIdx: 0},
-}
-
-// ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
-
-// IsDevJSONMode reports whether mode is handled by M4B Group A (Developer Ecosystem) JSON formatters.
-func IsDevJSONMode(mode string) bool {
-	switch mode {
-	case "deps_dev_json",
-		"libraries_io_json",
-		"anaconda_json", // runs the lang-registry-pack api.anaconda.org dslV2 route
-		"snapcraft_json",
-		"aur_json",    // runs the os-package-pack aur.archlinux.org dslV2 route
-		"winget_json", // runs the os-package-pack api.winget.run dslV2 route
-		"repology_json",
-		"mcp_registry_json",
-		"smithery_registry_json",
-		"openapi_postman_json",
-		"kaggle_json":
-		return true
-	default:
-		return false
-	}
-}
-
-// FormatDevJSONDoc formats an M4B Group A JSON twin payload into a DeclarativeFormattedDoc.
-func FormatDevJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsDevJSONMode(mode) || len(raw) == 0 || len(raw) > devMaxJSONBytes {
+// formatOpenAPIOrPostman formats an OpenAPI document or a Postman collection.
+func formatOpenAPIOrPostman(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	trimmed := trimJSONBody(body, devMaxJSONBytes)
+	if trimmed == "" {
 		return nil, false
 	}
-	payload := bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF"))
-	payload = bytes.TrimSpace(payload)
-	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
-		return nil, false
-	}
-	// Migrated to dslV2 routes (version ordering). The mode names stay so packs and manifests
-	// that still say `uses: legacy/anaconda_json` or `uses: legacy/winget_json` (the frozen pack baseline) validate.
-	switch mode {
-	case "anaconda_json":
-		return formatAdapterDSLV2HostRouteJSON("lang-registry-pack", "api.anaconda.org", payload, origURL)
-	case "winget_json":
-		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "api.winget.run", payload, origURL)
-	case "mcp_registry_json":
-		// `fieldTypes` mirrors the type-aware legacy error keys; section link fan-out.
-		return formatAdapterDSLV2CompanionJSON("mcp-registry", payload, origURL)
-	case "smithery_registry_json":
-		// The three Smithery routes share one spec; records keep untrusted=true and remotes[].
-		return formatAdapterDSLV2CompanionJSON("mcp-directories", payload, origURL)
-	case "aur_json":
-		// `formatDate` layout table (epoch s/ms auto-detect, 2000..2100 window) and `urlEncode` path.
-		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "aur.archlinux.org", payload, origURL)
-	case "libraries_io_json":
-		// `max` / `min` list aggregation (`type: semverCore`) picks the newest stable version.
-		return formatAdapterDSLV2CompanionJSON("libraries-io", payload, origURL)
-	case "deps_dev_json":
-		// `sort` (`type: semverCore`), `reverse`, and `pinFirst` over `versions[]` + single-version variant.
-		return formatAdapterDSLV2CompanionJSON("deps-dev", payload, origURL)
-	case "snapcraft_json":
-		// `sort` (`order` risk table + `type: semverCore`) over `channel-map[]`.
-		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "api.snapcraft.io", payload, origURL)
-	case "repology_json":
-		// `sort` (`order` status table + `type: semverCore`) over root repository array.
-		return formatAdapterDSLV2CompanionJSON("repology", payload, origURL)
-	case "kaggle_json":
-		// Root dataset array table and single dataset detail variants on shared dslV2 spec.
-		return formatAdapterDSLV2CompanionJSON("kaggle", payload, origURL)
-	}
-	parsed, ok := decodeJSONWithNumbers(payload)
+	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
 		return nil, false
 	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "openapi_postman_json":
-		doc, handled = devFormatOpenAPIPostmanJSON(parsed, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return commonFinalizeDoc(doc, devFinalizeOpts), true
-}
-
-// IsDevTextMode reports whether mode is handled by M4B Group A text/XML formatters.
-func IsDevTextMode(mode string) bool {
-	switch mode {
-	case "javadoc_element_list_text",
-		"chocolatey_xml",
-		"edge_cloud_changelog_xml":
-		return true
-	default:
-		return false
-	}
-}
-
-// FormatDevTextDoc formats an M4B Group A text/XML payload into a DeclarativeFormattedDoc.
-func FormatDevTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsDevTextMode(mode) || len(rawBody) == 0 || len(rawBody) > devMaxXMLBytes {
-		return nil, false
-	}
-	switch mode {
-	case "javadoc_element_list_text":
-		// Migrated to the javadoc-dokka adapter's dslV2 spec (line readers). The mode name
-		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
-		return formatAdapterDSLV2CompanionText("javadoc-dokka", "", rawBody, origURL)
-	case "chocolatey_xml":
-		// `source.xml.mode: tree` + `sort` (`when`, `paths`, `pattern`, `type: semverCore`).
-		return formatAdapterDSLV2XMLRoute("os-package-pack", []byte(rawBody), origURL)
-	case "edge_cloud_changelog_xml":
-		// `source.xml.mode: tree` RSS 2.0 / Atom 1.0 feed across all six changelog routes.
-		return formatAdapterDSLV2XMLRoute("edge-cloud-changelogs", []byte(rawBody), origURL)
-	}
-	return nil, false
-}
-
-// IsDevHTMLMode reports whether mode is handled by HTML extractors.
-func IsDevHTMLMode(mode string) bool {
-	_, ok := devDSLV2HTMLModes[mode]
-	return ok
-}
-
-// DevRunHTML executes an M4B Group A post-fetch HTML extractor via its pure-data dslV2 htmlRoute.
-func DevRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	target, ok := devDSLV2HTMLModes[mode]
-	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-	if len(rawHTML) > devMaxHTMLBytes {
-		rawHTML = rawHTML[:devMaxHTMLBytes]
-	}
-	if extractorID == "" {
-		extractorID = target.adapterID
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil
-	}
-	routeIdx := target.routeIdx
-	if mode == "mcp_directory_html" {
-		h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-		switch {
-		case h == "pulsemcp.com" || strings.HasSuffix(h, ".pulsemcp.com"):
-			routeIdx = 1
-		case h == "smithery.ai" || strings.HasSuffix(h, ".smithery.ai"):
-			routeIdx = 2
-		default:
-			routeIdx = 0
-		}
-	}
-	out := dispatchLegacyHTMLModeToDSLV2Route(target.adapterID, routeIdx, rawHTML, trimmedBase, nil, extractorID)
-	if out == nil || strings.TrimSpace(out.Markdown) == "" {
-		return nil
-	}
-	return sanitizePostFetchResultDeclHTML(out)
+	doc, ok := devFormatOpenAPIPostmanJSON(parsed, pageURL)
+	return finishFormattedDoc(doc, ok, devFinalizeOpts)
 }
 
 // ── Shared Helpers ──────────────────────────────────────────────────────────────────────────────

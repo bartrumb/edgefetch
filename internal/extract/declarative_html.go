@@ -2145,10 +2145,6 @@ func runEmbeddedJSONRouteDeclHTML(
 
 // ── Route Dispatcher & Public Post-Fetch / Twin Formatting Entrypoints ──────────────────────────
 
-func sanitizePostFetchResultDeclHTML(out *DeclarativePostFetchResult) *DeclarativePostFetchResult {
-	return sanitizePostFetchResultDeclHTMLWithOpts(out, true)
-}
-
 func sanitizePostFetchResultDeclHTMLWithOpts(out *DeclarativePostFetchResult, sanitizeMarkdown bool) *DeclarativePostFetchResult {
 	if out == nil {
 		return nil
@@ -2180,90 +2176,6 @@ func sanitizePostFetchResultDeclHTMLWithOpts(out *DeclarativePostFetchResult, sa
 	return out
 }
 
-var (
-	externalHTMLModesMu   sync.RWMutex
-	externalHTMLModes     = make(map[string]func(rawHTML, baseURL, currentMD, extractorID string) *DeclarativePostFetchResult)
-	externalHTMLModesLazy = make(map[string]func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult)
-)
-
-// RegisterExternalHTMLModeLazy registers an external HTML extractor mode that receives a lazy
-// getter for currentMD, avoiding generic Readability+Markdown work when currentMD is unused.
-func RegisterExternalHTMLModeLazy(mode string, fn func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult) {
-	ensureBuiltinHTMLModesRegistered()
-	registerExternalHTMLModeLazyBuiltin(mode, fn)
-}
-
-// registerExternalHTMLModeLazyBuiltin stores a lazy HTML mode without triggering built-in registration (used by
-// the built-in registrations themselves, inside ensureBuiltinHTMLModesRegistered's sync.Once).
-func registerExternalHTMLModeLazyBuiltin(mode string, fn func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult) {
-	if mode == "" || fn == nil {
-		return
-	}
-	externalHTMLModesMu.Lock()
-	externalHTMLModesLazy[mode] = fn
-	externalHTMLModesMu.Unlock()
-}
-
-var builtinHTMLModesOnce sync.Once
-
-// ensureBuiltinHTMLModesRegistered registers the built-in HTML extractor modes on first use of the registry instead
-// of in package init(). Registering in init() made every program importing this package keep every HTML extractor
-// (the Go linker cannot drop code an init references), so even a WASM build that only sanitizes Markdown carried
-// ~25 MB of extractors. The calls are written out here, not collected in a package-level slice, because a slice of
-// function values is itself initialized at package load and would retain them again. Every registry entry point
-// calls this first, so built-ins are always present and later registrations still override them.
-func ensureBuiltinHTMLModesRegistered() {
-	builtinHTMLModesOnce.Do(func() {
-		registerBuiltinHTMLModesStorefronts()
-		registerBuiltinHTMLModesCyclingStatusCatalogs()
-		registerBuiltinHTMLModesHelpCentersBigBoxRetail()
-		registerBuiltinHTMLModesForumsNewsCourts()
-		registerBuiltinHTMLModesChangelogSportsJobs()
-		registerBuiltinHTMLModesBoschHelp()
-		registerBuiltinHTMLModesCommunity()
-		registerBuiltinHTMLModesCyclingComponents()
-		registerBuiltinHTMLModesCyclingOems()
-		registerBuiltinHTMLModesDevInfra()
-		registerBuiltinHTMLModesEdu()
-		registerBuiltinHTMLModesFinance()
-		registerBuiltinHTMLModesGov()
-		registerBuiltinHTMLModesGtinIdentity()
-		registerBuiltinHTMLModesJobsPublic()
-		registerBuiltinHTMLModesMediaLyrics()
-		registerBuiltinHTMLModesPropRestIr()
-		registerBuiltinHTMLModesRegulators()
-		registerBuiltinHTMLModesRegulatorsHealth()
-		registerBuiltinHTMLModesResale()
-		registerBuiltinHTMLModesSchema()
-		registerBuiltinHTMLModesScholarly()
-		registerBuiltinHTMLModesSecurityIntel()
-		registerBuiltinHTMLModesSocialCreator()
-		registerBuiltinHTMLModesStoreAddons()
-		registerBuiltinHTMLModesTrade()
-	})
-}
-
-func getExternalHTMLModeLazy(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
-	ensureBuiltinHTMLModesRegistered()
-	externalHTMLModesMu.RLock()
-	lazyFn := externalHTMLModesLazy[mode]
-	fn := externalHTMLModes[mode]
-	externalHTMLModesMu.RUnlock()
-	if lazyFn != nil {
-		return lazyFn
-	}
-	if fn != nil {
-		return func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
-			curMD := ""
-			if getCurrentMD != nil {
-				curMD = getCurrentMD()
-			}
-			return fn(rawHTML, baseURL, curMD, extractorID)
-		}
-	}
-	return nil
-}
-
 func executeDeclarativeHTMLRouteDeclHTML(
 	manifest *DeclarativeAdapterManifest,
 	hr DeclarativeHTMLRouteSpec,
@@ -2290,18 +2202,16 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 	}
 
 	var out *DeclarativePostFetchResult
-	if hr.Mode == "" && hr.Uses != "" {
-		legacyMode, okLeg, err := resolveHTMLUsesToLegacyModeGo(hr.Uses)
-		if err != nil || !okLeg {
+	if hr.Uses != "" {
+		read := goPageReader(strings.TrimPrefix(hr.Uses, goFormatterPrefix))
+		if read == nil {
 			return nil
 		}
-		hr.Mode = legacyMode
+		return sanitizePostFetchResultDeclHTMLWithOpts(read(ctx, extractorID), sanitizeMarkdown)
 	}
 	switch hr.Mode {
 	case "dsl_v2":
 		return executeDSLV2HTMLRouteGo(hr, ctx, params, extractorID, sanitizeMarkdown)
-	case "icims_portal":
-		return dispatchLegacyHTMLModeToDSLV2("icims", ctx.rawHTML, ctx.u.String(), ctx.getCurrentMD, extractorID)
 	case "xml_items_table":
 		if hr.XML == nil {
 			return nil
@@ -2321,56 +2231,12 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 			return nil
 		}
 		out = runMarkdownCleanPresetDeclHTML(hr.CleanPreset, ctx, extractorID)
-	case "ukg_pro_html":
-		out = dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", 0, ctx.rawHTML, ctx.baseURL, nil, extractorID)
-	case "paylocity_html":
-		out = dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", 1, ctx.rawHTML, ctx.baseURL, nil, extractorID)
-	case "dover_html":
-		out = dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", 2, ctx.rawHTML, ctx.baseURL, nil, extractorID)
-	case "sitecore_jss_html":
-		out = runSitecoreJSSHTMLExtractorDeclHTML(ctx, extractorID)
-	case "aem_html", "algolia_html", "bazaarvoice_html", "bloomreach_discovery_html",
-		"constructor_io_html", "coveo_html", "dealer_locator_pack_html", "judgeme_html",
-		"klevu_html", "okendo_html", "powerreviews_html", "searchspring_html",
-		"small_search_html", "stamped_loox_junip_html", "stockist_html", "storemapper_html",
-		"storerocket_html", "yext_locator_html", "yotpo_html":
-		return runCompanionNoOpHTML()
-	case "notion_public_site_html":
-		out = runNotionHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)
 	case "dom":
 		out = runDomRouteDeclHTML(hr, ctx, params, extractorID)
 	default:
-		if IsLawHTMLMode(hr.Mode) {
-			out = lawRunHTMLCtx(hr.Mode, ctx, extractorID)
-		} else if IsMoneyHTMLMode(hr.Mode) {
-			out = moneyRunHTML(hr.Mode, ctx, extractorID)
-		} else if IsEconHTMLMode(hr.Mode) {
-			out = econRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsHealthTransportHTMLMode(hr.Mode) {
-			out = healthTransportRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsScienceHTMLMode(hr.Mode) {
-			out = scienceRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsIpArchivesHTMLMode(hr.Mode) {
-			out = ipArchivesRunHTML(hr.Mode, ctx, extractorID)
-		} else if IsRetailHTMLMode(hr.Mode) {
-			out = RetailRunHTML(hr.Mode, ctx, extractorID)
-		} else if IsMediaVideoHTMLMode(hr.Mode) {
-			out = MediaVideoRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsJobsHTMLMode(hr.Mode) {
-			out = JobsRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsDevHTMLMode(hr.Mode) {
-			out = DevRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsLocalHTMLMode(hr.Mode) {
-			out = LocalRunHTML(hr.Mode, ctx, extractorID)
-		} else if IsSportsMiscHTMLMode(hr.Mode) {
-			out = SportsMiscRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if extFn := getExternalHTMLModeLazy(hr.Mode); extFn != nil {
-			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.getMD, extractorID)
-		} else {
-			return nil
-		}
+		return nil
 	}
 
 	return sanitizePostFetchResultDeclHTMLWithOpts(out, sanitizeMarkdown)

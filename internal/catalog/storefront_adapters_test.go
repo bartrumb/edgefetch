@@ -9,31 +9,31 @@ import (
 
 func TestCommerceModeFormatters(t *testing.T) {
 	// 1. VTEX
-	vtexDoc := FormatCommerceMode("vtex_product", `[{"productId":"1001","productName":"Alpine Carbon Gravel","brand":"AlpineWorks","items":[{"itemId":"VTEX-1","nameComplete":"Alpine Carbon M","sellers":[{"commertialOffer":{"Price":2899.0,"AvailableQuantity":5}}]}]}]`, "https://store.example.com/alpine/p")
+	vtexDoc := FormatStoreTwin("vtex", `[{"productId":"1001","productName":"Alpine Carbon Gravel","brand":"AlpineWorks","items":[{"itemId":"VTEX-1","nameComplete":"Alpine Carbon M","sellers":[{"commertialOffer":{"Price":2899.0,"AvailableQuantity":5}}]}]}]`, "https://store.example.com/alpine/p")
 	if vtexDoc == nil || vtexDoc.Title != "Alpine Carbon Gravel" || len(vtexDoc.Records) != 1 || !strings.Contains(vtexDoc.Markdown, "VTEX-1") {
 		t.Fatalf("vtex_product failed: %+v", vtexDoc)
 	}
 
 	// 2. SAP Commerce OCC
-	sapDoc := FormatCommerceMode("sap_occ_product", `{"code":"SAP-2002","name":"Torque Wrench Pro","manufacturer":"PrecisionMech","price":{"value":349.5,"currencyIso":"USD"},"stock":{"stockLevelStatus":"inStock"}}`, "https://store.example.com/occ/v2/electronics/products/SAP-2002")
+	sapDoc := FormatStoreTwin("sap-commerce-occ", `{"code":"SAP-2002","name":"Torque Wrench Pro","manufacturer":"PrecisionMech","price":{"value":349.5,"currencyIso":"USD"},"stock":{"stockLevelStatus":"inStock"}}`, "https://store.example.com/occ/v2/electronics/products/SAP-2002")
 	if sapDoc == nil || !strings.Contains(sapDoc.Markdown, "SAP-2002") || len(sapDoc.Records) != 1 {
 		t.Fatalf("sap_occ_product failed: %+v", sapDoc)
 	}
 
 	// 3. Oracle Commerce
-	oraDoc := FormatCommerceMode("oracle_commerce_product", `{"id":"OCC-3003","displayName":"Rack Cabinet 42U","brand":"RackVault","listPrice":1240.0}`, "https://store.example.com/ccstore/v1/products/OCC-3003")
+	oraDoc := FormatStoreTwin("oracle-commerce", `{"id":"OCC-3003","displayName":"Rack Cabinet 42U","brand":"RackVault","listPrice":1240.0}`, "https://store.example.com/ccstore/v1/products/OCC-3003")
 	if oraDoc == nil || !strings.Contains(oraDoc.Markdown, "RackVault") || len(oraDoc.Records) != 1 {
 		t.Fatalf("oracle_commerce_product failed: %+v", oraDoc)
 	}
 
 	// 4. HCL WebSphere Commerce
-	hclDoc := FormatCommerceMode("hcl_wcs_product", `{"catalogEntryView":[{"partNumber":"WCS-4004","name":"Hydraulic Floor Jack","manufacturer":"ShopLift","price":[{"usage":"Offer","value":"219.99","currency":"USD"}]}]}`, "https://store.example.com/wcs/resources/store/10151/productview/byPartNumber/WCS-4004")
+	hclDoc := FormatStoreTwin("hcl-websphere-commerce", `{"catalogEntryView":[{"partNumber":"WCS-4004","name":"Hydraulic Floor Jack","manufacturer":"ShopLift","price":[{"usage":"Offer","value":"219.99","currency":"USD"}]}]}`, "https://store.example.com/wcs/resources/store/10151/productview/byPartNumber/WCS-4004")
 	if hclDoc == nil || !strings.Contains(hclDoc.Markdown, "WCS-4004") || len(hclDoc.Records) != 1 {
 		t.Fatalf("hcl_wcs_product failed: %+v", hclDoc)
 	}
 
 	// 5. Lightspeed eCom
-	lsDoc := FormatCommerceMode("lightspeed_ecom_json", `{"product":{"id":5005,"code":"LS-5005","title":"Merino Jersey","brand":{"title":"NorthTrail"},"price":{"price":165.0}}}`, "https://store.example.com/jersey.html?format=json")
+	lsDoc := FormatStoreTwin("lightspeed-ecom", `{"product":{"id":5005,"code":"LS-5005","title":"Merino Jersey","brand":{"title":"NorthTrail"},"price":{"price":165.0}}}`, "https://store.example.com/jersey.html?format=json")
 	if lsDoc == nil || !strings.Contains(lsDoc.Markdown, "NorthTrail") || len(lsDoc.Records) != 1 {
 		t.Fatalf("lightspeed_ecom_json failed: %+v", lsDoc)
 	}
@@ -46,7 +46,7 @@ func TestSmartEtailingHTMLAndNegativeGuard(t *testing.T) {
 
 	res, ok := applySiteAdapters(seHTML, "https://ibd.example.com/product/trek-domane-1.htm", "", nil)
 	if !ok || res == nil || res.ExtractorID != "smartetailing" {
-		t.Fatalf("expected smartetailing_html match, got ok=%v res=%+v", ok, res)
+		t.Fatalf("expected smartetailing match, got ok=%v res=%+v", ok, res)
 	}
 	if !strings.Contains(res.Markdown, "Metro Bike Works") || !strings.Contains(res.Markdown, "Shimano 105 Di2") {
 		t.Fatalf("smartetailing markdown missing dealer/specs: %s", res.Markdown)
@@ -63,7 +63,7 @@ func TestCommerceHTMLFalsePositiveGuards(t *testing.T) {
 	win32HTML := `<!doctype html><html><body><main><h1>Win32 WideCharToMultiByte Flags</h1><p>Use <code>WC_NO_BEST_FIT_CHARS</code> when converting legacy code pages.</p></main></body></html>`
 	win32Doc := extract.ExtractHTMLDocumentFull(win32HTML, extract.FullExtractOptions{BaseURL: "https://devdocs.example.com/win32/wc", OnlyMainContent: true})
 	if win32Doc.ExtractorID == "hcl-websphere-commerce" || !strings.Contains(win32Doc.Markdown, "WC_NO_BEST_FIT_CHARS") {
-		t.Fatalf("hcl_wcs_html falsely matched Win32 WC_NO_BEST_FIT_CHARS: %+v", win32Doc)
+		t.Fatalf("hcl-websphere-commerce falsely matched Win32 WC_NO_BEST_FIT_CHARS: %+v", win32Doc)
 	}
 	if direct := applyAdapterHTML("hcl-websphere-commerce", win32HTML, "https://devdocs.example.com/win32/wc"); direct != nil {
 		t.Fatalf("expected the hcl-websphere-commerce route to give nil for WC_NO_BEST_FIT_CHARS, got %+v", direct)
@@ -78,35 +78,35 @@ func TestCommerceHTMLFalsePositiveGuards(t *testing.T) {
 	wcsBlogHTML := `<!doctype html><html><body><main><h1>Migrating Legacy Assets</h1><p>Old paths like /wcsstore/Aurora/css/style.css were replaced with CDN bundles.</p></main></body></html>`
 	wcsBlogDoc := extract.ExtractHTMLDocumentFull(wcsBlogHTML, extract.FullExtractOptions{BaseURL: "https://engblog.example.com/wcs-migration", OnlyMainContent: true})
 	if wcsBlogDoc.ExtractorID == "hcl-websphere-commerce" || !strings.Contains(wcsBlogDoc.Markdown, "replaced with CDN bundles") {
-		t.Fatalf("hcl_wcs_html wiped non-commerce blog prose: %+v", wcsBlogDoc)
+		t.Fatalf("hcl-websphere-commerce wiped non-commerce blog prose: %+v", wcsBlogDoc)
 	}
 
 	// Positive HCL WCS HTML with /wcsstore/ + Product JSON-LD should still extract cleanly
 	hclProdHTML := `<!doctype html><html><head><link rel="stylesheet" href="/wcsstore/Aurora/css/store.css"><script type="application/ld+json">{"@type":"Product","name":"WCS Hydraulic Jack","sku":"WCS-4004","offers":{"@type":"Offer","price":"219.99","priceCurrency":"USD"}}</script></head><body><h1>WCS Hydraulic Jack</h1></body></html>`
 	hclPos := applyAdapterHTML("hcl-websphere-commerce", hclProdHTML, "https://shop.example.com/wcs-jack")
 	if hclPos == nil || hclPos.ExtractorID != "hcl-websphere-commerce" || len(hclPos.Records) != 1 {
-		t.Fatalf("expected positive hcl_wcs_html extraction, got %+v", hclPos)
+		t.Fatalf("expected positive hcl-websphere-commerce extraction, got %+v", hclPos)
 	}
 
 	// 2. smartetailing_html: blog linking https://www.smartetailing.com must NOT match or wipe prose
 	seBlogHTML := `<!doctype html><html><body><main><h1>Bike Shop Platforms</h1><p>Comparison of Shopify and <a href="https://www.smartetailing.com">SmartEtailing</a> for IBDs.</p><div class="post-body"><p>Detailed 200-word analysis of POS sync and catalog feeds.</p></div></main></body></html>`
 	seBlogDoc := extract.ExtractHTMLDocumentFull(seBlogHTML, extract.FullExtractOptions{BaseURL: "https://bikeblog.example.com/platforms", OnlyMainContent: true})
 	if seBlogDoc.ExtractorID == "smartetailing" || !strings.Contains(seBlogDoc.Markdown, "Detailed 200-word analysis") {
-		t.Fatalf("smartetailing_html falsely matched blog linking smartetailing.com: %+v", seBlogDoc)
+		t.Fatalf("smartetailing falsely matched blog linking smartetailing.com: %+v", seBlogDoc)
 	}
 
 	// 3. sap_occ_html: article mentioning Spartacus must NOT match or wipe prose
 	spartacusHTML := `<!doctype html><html><body><main><h1>Ancient Roman History</h1><p>The revolt led by Spartacus in 73 BC challenged the Roman Republic across southern Italy.</p></main></body></html>`
 	spartacusDoc := extract.ExtractHTMLDocumentFull(spartacusHTML, extract.FullExtractOptions{BaseURL: "https://history.example.com/spartacus", OnlyMainContent: true})
 	if spartacusDoc.ExtractorID == "sap-commerce-occ" || !strings.Contains(spartacusDoc.Markdown, "Roman Republic") {
-		t.Fatalf("sap_occ_html falsely matched history article mentioning Spartacus: %+v", spartacusDoc)
+		t.Fatalf("sap-commerce-occ falsely matched history article mentioning Spartacus: %+v", spartacusDoc)
 	}
 
 	// 4. vtex_html: generic __RUNTIME__ without VTEX markers or Product JSON-LD must NOT match
 	runtimeHTML := `<!doctype html><html><body><script>window.__RUNTIME__ = {"env":"prod"};</script><main><h1>SPA Architecture</h1><p>Full explanation of client-side runtime hydration.</p></main></body></html>`
 	runtimeDoc := extract.ExtractHTMLDocumentFull(runtimeHTML, extract.FullExtractOptions{BaseURL: "https://devblog.example.com/spa", OnlyMainContent: true})
 	if runtimeDoc.ExtractorID == "vtex" || !strings.Contains(runtimeDoc.Markdown, "client-side runtime hydration") {
-		t.Fatalf("vtex_html falsely matched generic __RUNTIME__ page: %+v", runtimeDoc)
+		t.Fatalf("vtex falsely matched generic __RUNTIME__ page: %+v", runtimeDoc)
 	}
 
 	// 5. smartetailing_html: /about page with header .seDealerInfo and <article> prose must NOT wipe prose
@@ -116,7 +116,7 @@ func TestCommerceHTMLFalsePositiveGuards(t *testing.T) {
 	}
 	seAboutDoc := extract.ExtractHTMLDocumentFull(seAboutHTML, extract.FullExtractOptions{BaseURL: "https://ibd-shop.example.com/about", OnlyMainContent: true})
 	if seAboutDoc.ExtractorID == "smartetailing" || !strings.Contains(seAboutDoc.Markdown, "Front Range cyclists since 1998") {
-		t.Fatalf("smartetailing_html wiped /about prose when .seDealerInfo was in header: %+v", seAboutDoc)
+		t.Fatalf("smartetailing wiped /about prose when .seDealerInfo was in header: %+v", seAboutDoc)
 	}
 
 	// 6. Cross-adapter preemption: widget/fallback modes (bazaarvoice, aem) must NOT preempt shopify/woocommerce/vtex
@@ -170,13 +170,13 @@ func TestOracleCommerceAttributesAndPriceFallbacks(t *testing.T) {
 			}
 		}]
 	}`
-	oracleDoc := FormatOracleCommerceProductJSON(oracleNested, "https://www.vermontcountrystore.com/ccstore/v1/products/94693")
+	oracleDoc := FormatStoreTwin("oracle-commerce", oracleNested, "https://www.vermontcountrystore.com/ccstore/v1/products/94693")
 	if oracleDoc == nil || oracleDoc.Title != "Holiday Plaid Cotton Oxford Shirt Dress" || !strings.Contains(oracleDoc.Markdown, "89.95") {
 		t.Fatalf("Oracle nested 1-element []any attributes failed: doc=%+v", oracleDoc)
 	}
 
 	// Oracle empty/malformed payload must NOT emit fabricated "Oracle Commerce Search Results"
-	if emptyDoc := FormatOracleCommerceProductJSON(`{"results":[]}`, "https://www.vermontcountrystore.com/ccstore/v1/products/94693"); emptyDoc != nil && emptyDoc.Title == "Oracle Commerce Search Results" {
+	if emptyDoc := FormatStoreTwin("oracle-commerce", `{"results":[]}`, "https://www.vermontcountrystore.com/ccstore/v1/products/94693"); emptyDoc != nil && emptyDoc.Title == "Oracle Commerce Search Results" {
 		t.Fatalf("Oracle empty results should not fabricate title, got doc=%+v", emptyDoc)
 	}
 
@@ -204,17 +204,17 @@ func TestOracleCommerceAttributesAndPriceFallbacks(t *testing.T) {
 			]
 		}]
 	}]`
-	vtexDoc := FormatVTEXProductJSON(vtexPayload, "https://www.motorola.com.br/api/catalog_system/pub/products/search?fq=productId:488")
+	vtexDoc := FormatStoreTwin("vtex", vtexPayload, "https://www.motorola.com.br/api/catalog_system/pub/products/search?fq=productId:488")
 	if vtexDoc == nil || strings.Contains(vtexDoc.Markdown, "USD") || !strings.Contains(vtexDoc.Markdown, "3599") || !strings.Contains(vtexDoc.Markdown, "7892597452545") {
 		t.Fatalf("VTEX currency/seller selection check failed: doc=%+v", vtexDoc)
 	}
-	if badVTEX := FormatVTEXProductJSON(`[{"productId":"999","items":[{"ean":"not-a-gtin"}]}]`, "https://shop.example.com/api/catalog_system/pub/products/search?fq=productId:999"); badVTEX != nil && strings.HasPrefix(badVTEX.Title, "VTEX Product") {
+	if badVTEX := FormatStoreTwin("vtex", `[{"productId":"999","items":[{"ean":"not-a-gtin"}]}]`, "https://shop.example.com/api/catalog_system/pub/products/search?fq=productId:999"); badVTEX != nil && strings.HasPrefix(badVTEX.Title, "VTEX Product") {
 		t.Fatalf("VTEX should not fabricate 'VTEX Product ...' title when productName is empty, got title=%q", badVTEX.Title)
 	}
 
 	// 4. HCL WCS: prefer "offer" with valid > 0 price over display/0 price, reject bad GTIN/currency
 	hclPayload := `{"catalogEntryView":[{"uniqueID":"1","partNumber":"SKU-99","name":"Pro Laser Printer","manufacturer":"HP","price":[{"usage":"Display","value":"249.00","currency":"USDX"},{"usage":"Offer","value":"199.00","currency":"EUR"}]}]}`
-	hclDoc := FormatHCLWCSProductJSON(hclPayload, "https://www.hp.com/wcs/resources/store/10151/productview/byPartNumber/SKU-99")
+	hclDoc := FormatStoreTwin("hcl-websphere-commerce", hclPayload, "https://www.hp.com/wcs/resources/store/10151/productview/byPartNumber/SKU-99")
 	if hclDoc == nil || !strings.Contains(hclDoc.Markdown, "199") || !strings.Contains(hclDoc.Markdown, "EUR") || strings.Contains(hclDoc.Markdown, "USDX") {
 		t.Fatalf("HCL WCS offer price/currency selection failed: doc=%+v", hclDoc)
 	}
@@ -233,7 +233,7 @@ func TestOracleCommerceAttributesAndPriceFallbacks(t *testing.T) {
 		lsItems.WriteString(`","price":{"price":12.5}}`)
 	}
 	lsItems.WriteString(`]}`)
-	lsDoc := FormatLightspeedEcomJSON(lsItems.String(), "https://www.kayasieraden.nl/nl/catalog.json")
+	lsDoc := FormatStoreTwin("lightspeed-ecom", lsItems.String(), "https://www.kayasieraden.nl/nl/catalog.json")
 	if lsDoc == nil || strings.Contains(lsDoc.Markdown, "USD") || len(lsDoc.Records) > 25 || lsDoc.Truncated == nil || !*lsDoc.Truncated || lsDoc.Total == nil || *lsDoc.Total != 30 || lsDoc.Returned == nil || *lsDoc.Returned != 25 {
 		t.Fatalf("Lightspeed pagination/currency check failed: doc=%+v", lsDoc)
 	}

@@ -114,12 +114,12 @@ func htmlRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeHTMLRou
 
 // isPureDataTwinRouteLikeInventory mirrors the `cmd/adapterinv` pure-data rule for twin routes (DSL v1 or v2).
 func isPureDataTwinRouteLikeInventory(r DeclarativeRouteSpec) bool {
-	return r.Uses == "" && isPureDataTwinExtract(r.Extract)
+	return r.Uses == ""
 }
 
 // isPureDataDSLV2HTMLRoute mirrors the `cmd/adapterinv` pure-data rule for `mode: dsl_v2` HTML routes.
 func isPureDataDSLV2HTMLRoute(hr DeclarativeHTMLRouteSpec) bool {
-	return hr.Uses == "" && hr.Mode == "dsl_v2" && hr.DSLV2 != nil && (hr.Extract == nil || isPureDataTwinExtract(*hr.Extract))
+	return hr.Uses == "" && hr.Mode == "dsl_v2" && hr.DSLV2 != nil
 }
 
 // roundTripDSLSpec serializes a spec the way `compiled.json` (and the WASM / hub path) carries it and decodes it

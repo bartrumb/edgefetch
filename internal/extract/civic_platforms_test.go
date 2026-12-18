@@ -267,7 +267,7 @@ func TestHTMLAdapters(t *testing.T) {
 // schema-localbusiness is exercised at the mode level: its live sample (Chipotle, a Yext page)
 // is owned by yext-locator when routed by host, which correctly takes priority.
 func TestSchemaLocalBusinessMode(t *testing.T) {
-	out := runSchemaHTMLMode(t, "schema_localbusiness_html", civicFixture(t, "schema_localbusiness.html"),
+	out := readPage("schema-localbusiness", civicFixture(t, "schema_localbusiness.html"),
 		"https://locations.chipotle.com/co/boulder/1650-28th-st", "")
 	if out == nil {
 		t.Fatal("expected LocalBusiness result")
@@ -278,7 +278,7 @@ func TestSchemaLocalBusinessMode(t *testing.T) {
 	civicMustContain(t, "localbusiness", out.Markdown, "**Type**: Restaurant", "1650 28th St, Boulder, CO, 80301, US",
 		"**Phone**: +17204060500", "Mo,Tu,We,Th,Fr,Sa,Su 10:45-23:00", "## Amenities", "Free WiFi")
 	// Universal mode on a custom domain also works.
-	if runSchemaHTMLMode(t, "schema_localbusiness_html", civicFixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
+	if readPage("schema-localbusiness", civicFixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
 		t.Fatal("expected universal match on any host")
 	}
 }
@@ -286,12 +286,12 @@ func TestSchemaLocalBusinessMode(t *testing.T) {
 func TestUniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
 	plain := `<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Plain page with a catAgendaRow word and class="courseblock" text but no platform.</p></main></body></html>`
 	article := `<!doctype html><html><head><title>News</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","headline":"Council votes"},{"@type":"LocalBusiness","name":"Cafe","address":{"@type":"PostalAddress","streetAddress":"1 Main St"}}]}</script></head><body><p>x</p></body></html>`
-	for _, mode := range []string{"schema_event_html", "schema_localbusiness_html", "schema_recipe_html", "chambermaster_html", "civicplus_agenda_html", "courseleaf_courses_html", "job_boards_jsonld_html"} {
-		if out := runSchemaHTMLMode(t, mode, plain, "https://example.com/page", ""); out != nil {
+	for _, mode := range []string{"schema-event", "schema-localbusiness", "schema-recipe", "chambermaster-growthzone", "civicplus", "courseleaf", "job-boards-jsonld-pack"} {
+		if out := readPage(mode, plain, "https://example.com/page", ""); out != nil {
 			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
 		}
 	}
-	if out := runSchemaHTMLMode(t, "schema_localbusiness_html", article, "https://example.com/news/1", ""); out != nil {
+	if out := readPage("schema-localbusiness", article, "https://example.com/news/1", ""); out != nil {
 		t.Errorf("schema-localbusiness must not take over article pages: %q", out.Markdown)
 	}
 	// WAF/challenge shells never produce output.
@@ -315,16 +315,14 @@ func TestOMPrefixedBodies(t *testing.T) {
 	if !ok {
 		t.Fatal("expected twin")
 	}
-	body := utf8BOM + civicFixture(t, "opendatasoft_records.json")
+	const bom = "\xef\xbb\xbf"
+	body := bom + civicFixture(t, "opendatasoft_records.json")
 	if doc, ok := m.Format(body); !ok || doc == nil || len(doc.Records) != 3 {
 		t.Fatalf("BOM-prefixed JSON must still format")
 	}
-	html := utf8BOM + civicFixture(t, "schema_recipe.html")
+	html := bom + civicFixture(t, "schema_recipe.html")
 	if out := ApplyAdapterDSLV2HTML("schema-recipe", html, "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/"); out == nil {
 		t.Fatal("BOM-prefixed HTML must still extract")
-	}
-	if utf8BOM != "\xef\xbb\xbf" {
-		t.Fatalf("utf8BOM must be the UTF-8 BOM, got %q", utf8BOM)
 	}
 }
 

@@ -11,9 +11,7 @@ import (
 )
 
 const (
-	financeMaxHTMLBytes = 2 * 1024 * 1024
 	financeMaxJSONBytes = maxSiteJSONBytes
-	financeMaxTextBytes = 2 * 1024 * 1024
 	financeMaxRecords   = 25
 )
 
@@ -27,100 +25,32 @@ var (
 	financeFinalizeOpts = finalizeDocOpts{MaxRecords: financeMaxRecords}
 )
 
-// financeDSLV2HTMLModes maps every Finance & Market Data HTML mode migrated to its adapter's `mode: dsl_v2`
-// htmlRoute.
-var financeDSLV2HTMLModes = map[string]string{
-	"fed_h15_html":   "fed-h15-datadownload",
-	"msrb_emma_html": "msrb-emma",
-	"ffiec_cdr_html": "ffiec-cdr",
-}
-
-// registerBuiltinHTMLModesFinance registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesFinance() {
-	registerFinanceHTMLModes()
-}
-
-func registerFinanceHTMLModes() {
-	registerDSLV2DispatchHTMLModes(financeDSLV2HTMLModes)
-}
-
-// IsFinanceJSONMode reports whether mode is one of the finance JSON formatters.
-func IsFinanceJSONMode(mode string) bool {
-	switch mode {
-	case "nasdaq_data_link_json",
-		"sec_xbrl_frames_json",
-		"ffiec_cdr_json":
-		return true
-	default:
-		return false
-	}
-}
-
-// IsFinanceTextMode reports whether mode is one of the finance text/CSV formatters.
-func IsFinanceTextMode(mode string) bool {
-	return mode == "fed_h15_csv"
-}
-
-// FormatFinanceJSONDoc formats a finance JSON twin payload into DeclarativeFormattedDoc.
-func FormatFinanceJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsFinanceJSONMode(mode) || len(raw) == 0 || len(raw) > financeMaxJSONBytes {
+// formatSECXBRL formats the XBRL figures the SEC publishes: one figure for every company, or every figure of one
+// company.
+func formatSECXBRL(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	trimmed := trimJSONBody(body, financeMaxJSONBytes)
+	if trimmed == "" {
 		return nil, false
 	}
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
-		return nil, false
-	}
-	if mode == "nasdaq_data_link_json" {
-		// finance/nasdaq-data-link is 100% pure-data dslV2 (`tupleRows` dataset & datatable variants).
-		return formatAdapterDSLV2CompanionJSONParams("nasdaq-data-link", trimmed, origURL, params)
-	}
-	if mode == "ffiec_cdr_json" {
-		// finance/ffiec-cdr twin routes share one pure-data dslV2 spec.
-		return formatAdapterDSLV2CompanionJSONParams("ffiec-cdr", trimmed, origURL, params)
-	}
-	if mode == "sec_xbrl_frames_json" && trimmed[0] == '{' && len(trimmed) > 65_536 {
-		headProbe := trimmed
-		if len(headProbe) > 16_384 {
-			headProbe = headProbe[:16_384]
-		}
-		if bytes.Contains(headProbe, []byte(`"facts"`)) && !bytes.Contains(headProbe, []byte(`"data"`)) {
-			if doc, handled := financeFormatSECCompanyFactsStream(trimmed, origURL); handled && doc != nil && strings.TrimSpace(doc.Markdown) != "" {
-				return commonFinalizeDoc(doc, financeFinalizeOpts), true
+	// The facts of a large company run to megabytes, so they are read as a stream instead of decoded whole.
+	if trimmed[0] == '{' && len(trimmed) > 65_536 {
+		head := trimmed[:16_384]
+		if strings.Contains(head, `"facts"`) && !strings.Contains(head, `"data"`) {
+			doc, ok := financeFormatSECCompanyFactsStream([]byte(trimmed), pageURL)
+			if doc, ok = finishFormattedDoc(doc, ok, financeFinalizeOpts); ok {
+				return doc, true
 			}
 		}
 	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
+	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
 		return nil, false
 	}
-	if obj, isObj := parsed.(map[string]any); isObj {
-		if commonIsJSONError(obj, &financeJSONErrorOpts) {
-			return nil, false
-		}
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "sec_xbrl_frames_json":
-		doc, handled = financeFormatSECXBRLFramesJSON(parsed, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+	if obj, isObj := parsed.(map[string]any); isObj && commonIsJSONError(obj, &financeJSONErrorOpts) {
 		return nil, false
 	}
-	return commonFinalizeDoc(doc, financeFinalizeOpts), true
-}
-
-// FormatFinanceTextDoc formats a finance text/CSV twin payload (`fed_h15_csv`).
-func FormatFinanceTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsFinanceTextMode(mode) || len(rawBody) == 0 {
-		return nil, false
-	}
-	if len(rawBody) > financeMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, financeMaxTextBytes)
-	}
-	// finance/fed-h15-datadownload CSV twin route uses pure-data dslV2 (`source.delimited` preamble headers).
-	return formatAdapterDSLV2DelimitedRouteParams("fed-h15-datadownload", rawBody, origURL, params)
+	doc, ok := financeFormatSECXBRLFramesJSON(parsed, pageURL)
+	return finishFormattedDoc(doc, ok, financeFinalizeOpts)
 }
 
 func financeIntPtr(n int) *int    { return &n }

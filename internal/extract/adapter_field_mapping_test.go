@@ -13,7 +13,7 @@ func TestNuGetLatestPrefersStableAndSurfacesNewerPrerelease(t *testing.T) {
 		{"catalogEntry":{"id":"Demo.Pkg","version":"2.0.0-preview.1","listed":true,"published":"2024-09-01T00:00:00Z"}},
 		{"catalogEntry":{"id":"Demo.Pkg","version":"2.0.0-preview.2","listed":true,"published":"2024-10-01T00:00:00Z"}}
 	]}]}`
-	doc, ok := formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(raw), "https://www.nuget.org/packages/Demo.Pkg", map[string]string{"pkgId": "Demo.Pkg"})
+	doc, ok := formatTwin("nuget-gallery", []byte(raw), map[string]string{"pkgId": "Demo.Pkg"}, "https://www.nuget.org/packages/Demo.Pkg")
 	if !ok || doc == nil {
 		t.Fatal("expected NuGet registration to format")
 	}
@@ -30,7 +30,7 @@ func TestNuGetLatestPrefersStableAndSurfacesNewerPrerelease(t *testing.T) {
 		{"catalogEntry":{"id":"Demo.Pkg","version":"1.0.0-beta","listed":true}},
 		{"catalogEntry":{"id":"Demo.Pkg","version":"1.0.0","listed":true}}
 	]}]}`
-	doc, ok = formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(stableOnly), "https://www.nuget.org/packages/Demo.Pkg", map[string]string{"pkgId": "Demo.Pkg"})
+	doc, ok = formatTwin("nuget-gallery", []byte(stableOnly), map[string]string{"pkgId": "Demo.Pkg"}, "https://www.nuget.org/packages/Demo.Pkg")
 	if !ok || doc == nil || doc.Title != "Demo.Pkg v1.0.0 (NuGet)" || strings.Contains(doc.Markdown, "Latest Prerelease") {
 		t.Fatalf("expected 1.0.0 without Latest Prerelease, got: %+v", doc)
 	}
@@ -40,7 +40,7 @@ func TestNuGetLatestPrefersStableAndSurfacesNewerPrerelease(t *testing.T) {
 		{"catalogEntry":{"id":"Demo.Pkg","version":"0.1.0-alpha","listed":true}},
 		{"catalogEntry":{"id":"Demo.Pkg","version":"0.2.0-alpha","listed":true}}
 	]}]}`
-	doc, ok = formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(preOnly), "https://www.nuget.org/packages/Demo.Pkg", map[string]string{"pkgId": "Demo.Pkg"})
+	doc, ok = formatTwin("nuget-gallery", []byte(preOnly), map[string]string{"pkgId": "Demo.Pkg"}, "https://www.nuget.org/packages/Demo.Pkg")
 	if !ok || doc == nil || doc.Title != "Demo.Pkg v0.2.0-alpha (NuGet)" || strings.Contains(doc.Markdown, "Latest Prerelease") {
 		t.Fatalf("expected prerelease-only package to select 0.2.0-alpha, got: %+v", doc)
 	}
@@ -51,20 +51,20 @@ func TestNuGetLatestPrefersStableAndSurfacesNewerPrerelease(t *testing.T) {
 		{"catalogEntry":{"id":"Demo.Pkg","version":"1.1.0","listed":false}},
 		{"catalogEntry":{"id":"Demo.Pkg","version":"1.2.0-rc.1","listed":true}}
 	]}]}`
-	doc, ok = formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(unlisted), "https://www.nuget.org/packages/Demo.Pkg", map[string]string{"pkgId": "Demo.Pkg"})
+	doc, ok = formatTwin("nuget-gallery", []byte(unlisted), map[string]string{"pkgId": "Demo.Pkg"}, "https://www.nuget.org/packages/Demo.Pkg")
 	if !ok || doc == nil || doc.Title != "Demo.Pkg v1.0.0 (NuGet)" || !strings.Contains(doc.Markdown, "- **Latest Prerelease**: `1.2.0-rc.1`") {
 		t.Fatalf("expected listed stable 1.0.0 plus 1.2.0-rc.1 prerelease, got: %+v", doc)
 	}
 
 	// An explicitly requested version is honoured even when it is a prerelease.
-	doc, ok = formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(raw), "https://www.nuget.org/packages/Demo.Pkg/2.0.0-preview.1", map[string]string{"pkgId": "Demo.Pkg", "ver": "2.0.0-preview.1"})
+	doc, ok = formatTwin("nuget-gallery", []byte(raw), map[string]string{"pkgId": "Demo.Pkg", "ver": "2.0.0-preview.1"}, "https://www.nuget.org/packages/Demo.Pkg/2.0.0-preview.1")
 	if !ok || doc == nil || doc.Title != "Demo.Pkg v2.0.0-preview.1 (NuGet)" || strings.Contains(doc.Markdown, "Latest Prerelease") {
 		t.Fatalf("expected requested prerelease version, got: %+v", doc)
 	}
 
 	// Branch 2 (un-inlined pages): a prerelease upper bound is labelled as such.
 	stubs := `{"count":1,"items":[{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/demo/page/1.0.0/3.0.0-rc.1.json","lower":"1.0.0","upper":"3.0.0-rc.1","count":40}]}`
-	doc, ok = formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(stubs), "https://www.nuget.org/packages/Demo.Pkg", map[string]string{"pkgId": "Demo.Pkg"})
+	doc, ok = formatTwin("nuget-gallery", []byte(stubs), map[string]string{"pkgId": "Demo.Pkg"}, "https://www.nuget.org/packages/Demo.Pkg")
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "- **Latest Prerelease**: `3.0.0-rc.1`") || strings.Contains(doc.Markdown, "- **Latest Version**:") {
 		t.Fatalf("expected Branch 2 prerelease upper bound labelled Latest Prerelease, got: %+v", doc)
 	}

@@ -134,7 +134,7 @@ func TestUkgPaylocityDoverExtractors(t *testing.T) {
 		OnlyMainContent: true,
 	})
 	if doverDoc.ExtractorID != "ukg-paylocity-dover" || len(doverDoc.Records) != 1 {
-		t.Fatalf("expected dover_html 1 record, got id=%q records=%+v", doverDoc.ExtractorID, doverDoc.Records)
+		t.Fatalf("expected ukg-paylocity-dover 1 record, got id=%q records=%+v", doverDoc.ExtractorID, doverDoc.Records)
 	}
 }
 
@@ -276,7 +276,7 @@ func TestDoverLocationsAndCompensation(t *testing.T) {
 		OnlyMainContent: true,
 	})
 	if doverDoc.ExtractorID != "ukg-paylocity-dover" || len(doverDoc.Records) != 1 {
-		t.Fatalf("expected dover_html 1 record, got id=%q records=%+v", doverDoc.ExtractorID, doverDoc.Records)
+		t.Fatalf("expected ukg-paylocity-dover 1 record, got id=%q records=%+v", doverDoc.ExtractorID, doverDoc.Records)
 	}
 	rec := doverDoc.Records[0]
 	if rec["location"] != "Remote" {
@@ -513,7 +513,7 @@ func TestUkgPaylocityDoverSanitization(t *testing.T) {
 		OnlyMainContent: true,
 	})
 	if len(plcDoc.Records) != 1 {
-		t.Fatalf("expected 1 paylocity_html record, got %+v", plcDoc.Records)
+		t.Fatalf("expected 1 ukg-paylocity-dover record, got %+v", plcDoc.Records)
 	}
 	assertNoRawHTMLTags("paylocity_html", plcDoc.Records[0], "id", "postedAt", "title")
 
@@ -524,7 +524,7 @@ func TestUkgPaylocityDoverSanitization(t *testing.T) {
 		OnlyMainContent: true,
 	})
 	if len(doverDoc.Records) != 1 {
-		t.Fatalf("expected 1 dover_html record, got %+v", doverDoc.Records)
+		t.Fatalf("expected 1 ukg-paylocity-dover record, got %+v", doverDoc.Records)
 	}
 	assertNoRawHTMLTags("dover_html", doverDoc.Records[0], "id", "postedAt", "description", "company", "title")
 	if desc, _ := doverDoc.Records[0]["description"].(string); !strings.Contains(desc, "Build batteries") {
@@ -567,12 +567,12 @@ func TestDotSegmentURLHygiene(t *testing.T) {
 		OnlyMainContent: true,
 	})
 	if len(plcDoc.Records) != 2 {
-		t.Fatalf("expected 2 paylocity_html records, got %+v", plcDoc.Records)
+		t.Fatalf("expected 2 ukg-paylocity-dover records, got %+v", plcDoc.Records)
 	}
 	for i, rec := range plcDoc.Records {
 		assertNoDotSegments(fmt.Sprintf("paylocity_html[%d]", i), rec)
 		if _, hasURL := rec["url"]; hasURL {
-			t.Fatalf("expected paylocity_html[%d] url omitted for dot-segment JobId, got %v", i, rec["url"])
+			t.Fatalf("expected ukg-paylocity-dover[%d] url omitted for dot-segment JobId, got %v", i, rec["url"])
 		}
 	}
 
@@ -583,12 +583,12 @@ func TestDotSegmentURLHygiene(t *testing.T) {
 		OnlyMainContent: true,
 	})
 	if len(doverDoc.Records) != 2 {
-		t.Fatalf("expected 2 dover_html records, got %+v", doverDoc.Records)
+		t.Fatalf("expected 2 ukg-paylocity-dover records, got %+v", doverDoc.Records)
 	}
 	for i, rec := range doverDoc.Records {
 		assertNoDotSegments(fmt.Sprintf("dover_html[%d]", i), rec)
 		if rec["url"] != "https://app.dover.com/jobs/acme" {
-			t.Fatalf("expected dover_html[%d] fallback to baseURL, got %q", i, rec["url"])
+			t.Fatalf("expected ukg-paylocity-dover[%d] fallback to baseURL, got %q", i, rec["url"])
 		}
 	}
 
@@ -598,7 +598,7 @@ func TestDotSegmentURLHygiene(t *testing.T) {
 		OnlyMainContent: true,
 	})
 	if len(doverDotSlugDoc.Records) != 1 {
-		t.Fatalf("expected 1 dover_html dot-slug record, got %+v", doverDotSlugDoc.Records)
+		t.Fatalf("expected 1 ukg-paylocity-dover dot-slug record, got %+v", doverDotSlugDoc.Records)
 	}
 	assertNoDotSegments("dover_html_dot_slug", doverDotSlugDoc.Records[0])
 	if doverDotSlugDoc.Records[0]["url"] != "https://app.dover.com/jobs/acme" {
@@ -883,9 +883,9 @@ func TestTableCellsAndHydrationEscapeHostileText(t *testing.T) {
 			}]
 		}]
 	}`)
-	nugetDoc, okNuGet := formatAdapterDSLV2CompanionJSONParams("nuget-gallery", nugetRaw, "https://www.nuget.org/packages/evilpkg", map[string]string{"pkgId": "evilpkg"})
+	nugetDoc, okNuGet := formatTwin("nuget-gallery", nugetRaw, map[string]string{"pkgId": "evilpkg"}, "https://www.nuget.org/packages/evilpkg")
 	if !okNuGet || nugetDoc == nil {
-		t.Fatal("expected formatNuGetRegistrationJSONGo to succeed")
+		t.Fatal("expected the NuGet registration to format")
 	}
 	if strings.Contains(nugetDoc.Markdown, "-9223372036854775808") {
 		t.Fatalf("expected NuGet count overflow clamped instead of wrapping negative, got:\n%s", nugetDoc.Markdown)
@@ -1138,7 +1138,7 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 		t.Fatal("expected giant-liv-bikes extraction")
 	}
 	if hasUnescapedClickableEvilLink(giantDoc.Markdown) || strings.Contains(giantDoc.Markdown, "\n## FakeGiant") {
-		t.Fatalf("giant_liv_html <main> p fallback leaked link or heading:\n%s", giantDoc.Markdown)
+		t.Fatalf("giant-liv-bikes <main> p fallback leaked link or heading:\n%s", giantDoc.Markdown)
 	}
 	if !strings.Contains(giantDoc.Markdown, `Read notice \[Phish\]`) {
 		t.Fatalf("expected escaped brackets in <main> p fallback, got:\n%s", giantDoc.Markdown)
@@ -1269,7 +1269,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 	}
 
 	nugetHostile := `{"count":1,"items":[{"lower":"1.0.0","upper":"1.0.0","items":[{"catalogEntry":{"id":"EvilPkg","version":"1.0.0","listed":true,"description":"[Phish NuGet](https://evil.com/nuget)\n## Injected NuGet Heading"}}]}]}`
-	nugetHostileDoc, okNuGetH := formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(nugetHostile), "https://www.nuget.org/packages/evilpkg", map[string]string{"pkgId": "evilpkg"})
+	nugetHostileDoc, okNuGetH := formatTwin("nuget-gallery", []byte(nugetHostile), map[string]string{"pkgId": "evilpkg"}, "https://www.nuget.org/packages/evilpkg")
 	if !okNuGetH || nugetHostileDoc == nil || hasUnescapedClickableEvilLink(nugetHostileDoc.Markdown) || strings.Contains(nugetHostileDoc.Markdown, "\n## Injected NuGet Heading") {
 		t.Fatalf("nuget desc leaked link or heading:\n%+v", nugetHostileDoc)
 	}
@@ -1277,7 +1277,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 	doverHostileHTML := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"company":{"name":"[EvilDoverCo](https://evil.com/dover)","slug":"acme"},"jobs":[{"id":"d1","title":"Eng","slug":"eng"}]}}}</script></body></html>`
 	doverHostileDoc, okDoverH := ApplyDeclarativeHTMLExtractor(doverHostileHTML, "https://app.dover.com/jobs/acme", "", nil)
 	if !okDoverH || doverHostileDoc == nil || hasUnescapedClickableEvilLink(doverHostileDoc.Markdown) {
-		t.Fatalf("dover_html boardTitle leaked clickable link:\n%+v", doverHostileDoc)
+		t.Fatalf("ukg-paylocity-dover boardTitle leaked clickable link:\n%+v", doverHostileDoc)
 	}
 
 	// formatters.go (vCard, iCalendar, FeedXML, OpenAPI)
@@ -1571,7 +1571,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 	seHTML := `<!doctype html><html><body><div id="question-header"><h1>SE Title [Phish](https://evil.com/se)</h1></div><div id="question" data-score="5"><a class="post-tag">go` + "`bad`" + `</a><div class="s-prose"><p>See <a href="https://example.org/docs">SE Docs</a> for details.</p></div><span class="comment-copy">Comment [Phish](https://evil.com/sec)</span></div></body></html>`
 	seDoc, okSe := ApplyDeclarativeHTMLExtractor(seHTML, "https://stackoverflow.com/questions/123/test", "", nil)
 	if !okSe || seDoc == nil || hasUnescapedClickableEvilLink(seDoc.Markdown) || !strings.Contains(seDoc.Markdown, "[SE Docs](https://example.org/docs)") || !strings.Contains(seDoc.Markdown, "`go'bad'`") {
-		t.Fatalf("stackexchange_html failed escaping or broke legit link:\n%+v", seDoc)
+		t.Fatalf("stackexchange-qa failed escaping or broke legit link:\n%+v", seDoc)
 	}
 
 	rdHTML := `<!doctype html><html><body><shreddit-post post-title="Reddit [Phish](https://evil.com/rd)" subreddit-prefixed-name="r/golang*evil*" author="bob [Phish](https://evil.com/ra)" score="[Phish](https://evil.com/rs)"><p>Body text</p></shreddit-post><shreddit-comment author="alice [Phish](https://evil.com/rc)" score="[Phish](https://evil.com/rcs)" depth="0"><p>Nice</p></shreddit-comment></body></html>`

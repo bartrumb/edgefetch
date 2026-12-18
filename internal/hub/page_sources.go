@@ -286,7 +286,7 @@ func (p *pageReading) readPlatform(headers map[string]string) *pageSource {
 		PageURL: p.finalURL, AllowPageKeyTwins: p.run.opts.pageKeyTwins, Headers: headers, ExistingExtractorID: p.doc.ExtractorID,
 	})
 	keysAllowed := p.run.opts.pageKeyTwins == nil || *p.run.opts.pageKeyTwins
-	if !found.Matched || found.AdapterID == "" || found.FormatMode == "" || (found.RequiresPageKeyOptIn && !keysAllowed) {
+	if !found.Matched || found.AdapterID == "" || found.Format == "" || (found.RequiresPageKeyOptIn && !keysAllowed) {
 		return nil
 	}
 	first := crawl.Request{URL: found.FetchURL, Headers: found.Headers}
@@ -314,11 +314,10 @@ func (p *pageReading) platformDocument(found extract.PlatformTwinCandidate, body
 	if body == "" {
 		return nil
 	}
-	format, mode, _ := strings.Cut(found.FormatMode, ":")
-	if format == "commerce" {
-		return shopSource(found.AdapterID, catalog.FormatCommerceMode(mode, body, p.finalURL))
+	if found.Format == extract.PlatformTwinStoreAPI {
+		return shopSource(found.AdapterID, catalog.FormatStoreTwin(found.AdapterID, body, p.finalURL))
 	}
-	doc, ok := extract.FormatSiteToolJSON(mode, []byte(body), p.finalURL, jobs.DefaultHTMLToMD)
+	doc, ok := extract.FormatPlatformTwin(found, body, p.finalURL, jobs.DefaultHTMLToMD)
 	if !ok {
 		return nil
 	}

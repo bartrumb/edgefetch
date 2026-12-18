@@ -188,31 +188,18 @@ func TestDevInfraManifestsAndRouting(t *testing.T) {
 }
 
 func TestDevInfraJSONAndTextFormatters(t *testing.T) {
-	// Verify all registration and dispatch helpers
-	registerDevInfraHTMLModes()
-	RegisterDevInfraHTMLModes()
-	for _, hm := range []string{
-		"bitbucket_html", "sourceforge_launchpad_html", "bugzilla_html",
-		"vscode_marketplace_html", "chrome_web_store_html", "artifact_hub_html",
-		"puppet_forge_html", "apis_guru_html", "bundle_packagephobia_html",
-	} {
-		if getExternalHTMLModeLazy(hm) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
-		}
-	}
-
 	// gerrit XSSI stripping (`)]}'\r\n` array + object)
 	gerritArr := ")]}'\r\n[{\"_number\":1010181,\"project\":\"openstack/nova\",\"branch\":\"master\",\"subject\":\"Fix scheduler\",\"status\":\"MERGED\",\"updated\":\"2026-11-12 08:45:19.000000000\"}]"
-	rawG, ok := FormatDevInfraTextMode("gerrit_json", gerritArr, nil, "https://review.opendev.org/changes/?q=status:merged")
+	rawG, ok := formatTwinJSON("gerrit", gerritArr, nil, "https://review.opendev.org/changes/?q=status:merged")
 	if !ok {
-		t.Fatalf("gerrit_json CRLF XSSI array failed")
+		t.Fatalf("gerrit CRLF XSSI array failed")
 	}
 	gDoc := devInfraDecodeDoc(t, rawG)
 	if len(gDoc.Records) != 1 || !strings.Contains(gDoc.Markdown, "openstack/nova") {
-		t.Fatalf("unexpected gerrit_json output: %+v", gDoc)
+		t.Fatalf("unexpected gerrit output: %+v", gDoc)
 	}
-	if _, negOK := FormatDevInfraTextMode("gerrit_json", "<!doctype html><html><title>Gerrit</title><gr-app></gr-app></html>", nil, "https://review.opendev.org/"); negOK {
-		t.Fatalf("gerrit_json must reject HTML shell")
+	if _, negOK := formatTwinJSON("gerrit", "<!doctype html><html><title>Gerrit</title><gr-app></gr-app></html>", nil, "https://review.opendev.org/"); negOK {
+		t.Fatalf("gerrit must reject HTML shell")
 	}
 
 	// bugzilla (dslV2)
@@ -228,9 +215,9 @@ func TestDevInfraJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("bugzilla dslV2 must reject error=true")
 	}
 
-	wpRaw, ok := FormatDevInfraJSONMode("wordpress_plugin_json", []byte(`{"name":"Akismet","slug":"akismet","version":"5.3.5","author":"Automattic","active_installs":5000000,"last_updated":"2026-11-01 12:00pm GMT","sections":{"description":"<p>Anti-spam protection.</p>"}}`), nil, "https://api.wordpress.org/plugins/info/1.2/")
+	wpRaw, ok := formatTwinJSON("wordpress-org-plugins", []byte(`{"name":"Akismet","slug":"akismet","version":"5.3.5","author":"Automattic","active_installs":5000000,"last_updated":"2026-11-01 12:00pm GMT","sections":{"description":"<p>Anti-spam protection.</p>"}}`), nil, "https://api.wordpress.org/plugins/info/1.2/")
 	if !ok || !strings.Contains(wpRaw, "5.3.5") {
-		t.Fatalf("wordpress_plugin_json failed")
+		t.Fatalf("wordpress-org-plugins failed")
 	}
 
 	// ansible-puppet-forge galaxy (dslV2)
@@ -244,11 +231,11 @@ func TestDevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 
 	// apis_guru_json (metrics + provider) & apis_guru_list_bounded (2 MiB partial JSON)
-	if mRaw, okM := FormatDevInfraJSONMode("apis_guru_json", []byte(`{"numSpecs":4000,"numAPIs":2500,"numEndpoints":90000,"stars":6500}`), nil, "https://api.apis.guru/v2/metrics.json"); !okM || !strings.Contains(mRaw, "4000") {
-		t.Fatalf("apis_guru_json metrics failed")
+	if mRaw, okM := formatTwinJSON("apis-guru#1", []byte(`{"numSpecs":4000,"numAPIs":2500,"numEndpoints":90000,"stars":6500}`), nil, "https://api.apis.guru/v2/metrics.json"); !okM || !strings.Contains(mRaw, "4000") {
+		t.Fatalf("apis-guru metrics failed")
 	}
-	if pRaw, okP := FormatDevInfraJSONMode("apis_guru_json", []byte(`{"apis":{"github.com":{"added":"2016-01-01","info":{"title":"GitHub v3 REST API","version":"1.1.4","x-providerName":"github.com"},"swaggerUrl":"https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json"}}}`), nil, "https://api.apis.guru/v2/github.com.json"); !okP || !strings.Contains(pRaw, "GitHub v3 REST API") {
-		t.Fatalf("apis_guru_json provider failed")
+	if pRaw, okP := formatTwinJSON("apis-guru#1", []byte(`{"apis":{"github.com":{"added":"2016-01-01","info":{"title":"GitHub v3 REST API","version":"1.1.4","x-providerName":"github.com"},"swaggerUrl":"https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json"}}}`), nil, "https://api.apis.guru/v2/github.com.json"); !okP || !strings.Contains(pRaw, "GitHub v3 REST API") {
+		t.Fatalf("apis-guru provider failed")
 	}
 
 	var listBuf strings.Builder
@@ -261,7 +248,7 @@ func TestDevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 	listBuf.WriteString(`,"cut.example.org":{"preferred":"1.0.0","versions":{"1.0.0":{"info":{"title":"TRUNCATED_TAIL`)
 	start := time.Now()
-	agRaw, okAG := FormatDevInfraTextMode("apis_guru_list_bounded", listBuf.String(), nil, "https://api.apis.guru/v2/list.json")
+	agRaw, okAG := formatTwinJSON("apis-guru", listBuf.String(), nil, "https://api.apis.guru/v2/list.json")
 	if time.Since(start) > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("apis_guru_list_bounded exceeded 50ms budget: %v", time.Since(start))
 	}
@@ -274,7 +261,7 @@ func TestDevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 	// apis_guru_list_bounded: clean end with < 25 entries -> Truncated=false, NextCursor=""
 	cleanSmallList := `{"github.com":{"preferred":"1.1.4","versions":{"1.1.4":{"info":{"title":"GitHub v3 REST API"},"swaggerUrl":"https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json"}}}}`
-	agSmallRaw, okAGSmall := FormatDevInfraTextMode("apis_guru_list_bounded", cleanSmallList, nil, "https://api.apis.guru/v2/list.json")
+	agSmallRaw, okAGSmall := formatTwinJSON("apis-guru", cleanSmallList, nil, "https://api.apis.guru/v2/list.json")
 	if !okAGSmall {
 		t.Fatalf("apis_guru_list_bounded clean small list failed")
 	}
@@ -284,7 +271,7 @@ func TestDevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 	// apis_guru_list_bounded: 0-complete-entry truncated prefix -> handled=true with Returned=0 & Truncated=true (not raw fallback)
 	truncZero := `{"onlypartial.com":{"preferred":"1.0.0","versions":{"1.0.0":{"info":{"title":"TRUNCATED`
-	agZeroRaw, okAGZero := FormatDevInfraTextMode("apis_guru_list_bounded", truncZero, nil, "https://api.apis.guru/v2/list.json")
+	agZeroRaw, okAGZero := formatTwinJSON("apis-guru", truncZero, nil, "https://api.apis.guru/v2/list.json")
 	if !okAGZero {
 		t.Fatalf("apis_guru_list_bounded 0-entry truncated prefix must be handled cleanly")
 	}
@@ -292,7 +279,7 @@ func TestDevInfraJSONAndTextFormatters(t *testing.T) {
 	if len(agZeroDoc.Records) != 0 || agZeroDoc.Returned == nil || *agZeroDoc.Returned != 0 || agZeroDoc.Truncated == nil || !*agZeroDoc.Truncated || !strings.Contains(agZeroDoc.Markdown, "No complete API entries fit") {
 		t.Fatalf("unexpected 0-entry truncated apis_guru_list_bounded doc: %+v", agZeroDoc)
 	}
-	if _, negErrOK := FormatDevInfraTextMode("apis_guru_list_bounded", `{"error":"not found"}`, nil, "https://api.apis.guru/v2/list.json"); negErrOK {
+	if _, negErrOK := formatTwinJSON("apis-guru", `{"error":"not found"}`, nil, "https://api.apis.guru/v2/list.json"); negErrOK {
 		t.Fatalf("apis_guru_list_bounded must still reject complete error JSON objects")
 	}
 
@@ -307,22 +294,22 @@ func TestDevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 
 	// web_compat_json (MDN BCD, caniuse JSON, web-features)
-	bcdRaw, okBCD := FormatDevInfraJSONMode("web_compat_json", []byte(`{"api":{"AbortController":{"__compat":{"mdn_url":"https://developer.mozilla.org/docs/Web/API/AbortController","spec_url":"https://dom.spec.whatwg.org/#interface-abortcontroller","support":{"chrome":{"version_added":"66"},"firefox":{"version_added":"57"},"safari":{"version_added":"12.1"}}}}}}`), nil, "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/AbortController.json")
+	bcdRaw, okBCD := formatTwinJSON("web-compat-data", []byte(`{"api":{"AbortController":{"__compat":{"mdn_url":"https://developer.mozilla.org/docs/Web/API/AbortController","spec_url":"https://dom.spec.whatwg.org/#interface-abortcontroller","support":{"chrome":{"version_added":"66"},"firefox":{"version_added":"57"},"safari":{"version_added":"12.1"}}}}}}`), nil, "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/AbortController.json")
 	if !okBCD || !strings.Contains(bcdRaw, "api.AbortController") || !strings.Contains(bcdRaw, "66") {
 		t.Fatalf("web_compat_json BCD failed: %s", bcdRaw)
 	}
-	ciuRaw, okCIU := FormatDevInfraJSONMode("web_compat_json", []byte(`{"title":"CSS Grid Layout","description":"Two-dimensional grid layout","spec":"https://www.w3.org/TR/css-grid-1/","status":"cr","stats":{"chrome":{"57":"y","58":"y"},"firefox":{"52":"y"}}}`), nil, "https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json")
+	ciuRaw, okCIU := formatTwinJSON("web-compat-data", []byte(`{"title":"CSS Grid Layout","description":"Two-dimensional grid layout","spec":"https://www.w3.org/TR/css-grid-1/","status":"cr","stats":{"chrome":{"57":"y","58":"y"},"firefox":{"52":"y"}}}`), nil, "https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json")
 	if !okCIU || !strings.Contains(ciuRaw, "CSS Grid Layout") {
 		t.Fatalf("web_compat_json caniuse failed: %s", ciuRaw)
 	}
-	wfRaw, okWF := FormatDevInfraJSONMode("web_compat_json", []byte(`{"features":{"aborting":{"name":"AbortController","description":"Abort fetch operations","status":{"baseline":"high"}}}}`), nil, "https://cdn.jsdelivr.net/npm/web-features/data.json")
+	wfRaw, okWF := formatTwinJSON("web-compat-data", []byte(`{"features":{"aborting":{"name":"AbortController","description":"Abort fetch operations","status":{"baseline":"high"}}}}`), nil, "https://cdn.jsdelivr.net/npm/web-features/data.json")
 	if !okWF || !strings.Contains(wfRaw, "AbortController") {
 		t.Fatalf("web_compat_json web-features failed: %s", wfRaw)
 	}
 
-	ppRaw, okPP := FormatDevInfraJSONMode("packagephobia_json", []byte(`{"name":"lodash","version":"4.17.21","install":{"bytes":1412345},"publish":{"bytes":1412345}}`), nil, "https://packagephobia.com/v2/api.json?p=lodash")
+	ppRaw, okPP := formatTwinJSON("bundlephobia-packagephobia#2", []byte(`{"name":"lodash","version":"4.17.21","install":{"bytes":1412345},"publish":{"bytes":1412345}}`), nil, "https://packagephobia.com/v2/api.json?p=lodash")
 	if !okPP || !strings.Contains(ppRaw, "lodash@4.17.21") {
-		t.Fatalf("packagephobia_json failed")
+		t.Fatalf("bundlephobia-packagephobia failed")
 	}
 }
 
@@ -336,7 +323,7 @@ func TestDevInfraHTMLAndCWSScan(t *testing.T) {
 		`</head><body><h1>Bitwarden Password Manager</h1><div>4,000,000+ users</div>` +
 		`<div>Version</div><div>2026.11.1</div>` +
 		`<script>AF_initDataCallback({key: 'ds:0'});</script></body></html>`
-	res := DevInfraRunHTML("chrome_web_store_html", cwsHTML, "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb", "browser-addons-amo-cws")
+	res := readPage("browser-addons-amo-cws", cwsHTML, "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb", "browser-addons-amo-cws")
 	if res == nil || !strings.Contains(res.Title, "Bitwarden Password Manager") || !strings.Contains(res.Markdown, "2026.11.1") || !strings.Contains(res.Markdown, "4,000,000+") {
 		t.Fatalf("CWS >262KB HTML scan failed: %+v", res)
 	}
@@ -354,7 +341,7 @@ func TestDevInfraHTMLAndCWSScan(t *testing.T) {
 		t.Fatalf("expected >= 1.55 MB CWS payload, got %d", len(cws163HTML))
 	}
 	tCWS := time.Now()
-	res163 := DevInfraRunHTML("chrome_web_store_html", cws163HTML, "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm", "browser-addons-amo-cws")
+	res163 := readPage("browser-addons-amo-cws", cws163HTML, "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm", "browser-addons-amo-cws")
 	elapsed163 := time.Since(tCWS)
 	if res163 == nil || !strings.Contains(res163.Title, "uBlock Origin") || !strings.Contains(res163.Markdown, "1.61.2") || !strings.Contains(res163.Markdown, "30,000,000+") {
 		t.Fatalf("CWS 1.63 MiB HTML extraction failed: %+v", res163)
@@ -374,7 +361,7 @@ func TestDevInfraHTMLAndCWSScan(t *testing.T) {
 		`</head><body><h1>uBlock Origin</h1><div>30,000,000+ users</div>` +
 		`<div>Version</div><div>1.61.2</div>` +
 		`<script>AF_initDataCallback({key: 'ds:0'});</script></body></html>`
-	resNoiseVer := DevInfraRunHTML("chrome_web_store_html", cwsNoiseVerHTML, "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm", "browser-addons-amo-cws")
+	resNoiseVer := readPage("browser-addons-amo-cws", cwsNoiseVerHTML, "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm", "browser-addons-amo-cws")
 	if resNoiseVer == nil || !strings.Contains(resNoiseVer.Markdown, "1.61.2") {
 		t.Fatalf("CWS version extraction failed with 12+ preceding version comments: %+v", resNoiseVer)
 	}
@@ -384,7 +371,7 @@ func TestDevInfraHTMLAndCWSScan(t *testing.T) {
 
 	// Vercel Security Checkpoint rejection
 	vercelShell := `<!doctype html><html><head><title>Vercel Security Checkpoint</title></head><body><p>Failed to verify your browser</p></body></html>`
-	if vRes := DevInfraRunHTML("bundle_packagephobia_html", vercelShell, "https://packagephobia.com/result?p=lodash", "bundlephobia-packagephobia"); vRes != nil {
+	if vRes := readPage("bundlephobia-packagephobia", vercelShell, "https://packagephobia.com/result?p=lodash", "bundlephobia-packagephobia"); vRes != nil {
 		t.Fatalf("Vercel Security Checkpoint must be rejected, got: %+v", vRes)
 	}
 
@@ -398,12 +385,12 @@ func TestDevInfraHTMLAndCWSScan(t *testing.T) {
 	// Adversarial >100KB HTML latency check (<50ms across remaining HTML modes)
 	adv := `<!doctype html><html><head><title>Home</title></head><body>` + strings.Repeat("<div><span>noise</span></div>", 4500) + `</body></html>`
 	for _, hm := range []string{
-		"bitbucket_html", "sourceforge_launchpad_html", "bugzilla_html",
-		"vscode_marketplace_html", "chrome_web_store_html", "artifact_hub_html",
-		"puppet_forge_html", "apis_guru_html", "bundle_packagephobia_html",
+		"bitbucket-cloud", "sourceforge-launchpad", "bugzilla",
+		"vscode-open-vsx", "browser-addons-amo-cws", "artifact-hub",
+		"ansible-puppet-forge", "apis-guru", "bundlephobia-packagephobia",
 	} {
 		t0 := time.Now()
-		_ = DevInfraRunHTML(hm, adv, "https://example.org/", "")
+		_ = readPage(hm, adv, "https://example.org/", "")
 		if elapsed := time.Since(t0); elapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s adversarial 100KB payload took %v (>50ms)", hm, elapsed)
 		}
@@ -537,16 +524,16 @@ func TestDevInfraStreamingAndLatencyFixes(t *testing.T) {
 	)
 	puppetHTML := `<!doctype html><html><head><title>puppetlabs/stdlib - Puppet Forge</title></head><body><h1>puppetlabs/stdlib</h1><script id="__NEXT_DATA__" type="application/json">` + nextJSON + `</script></body></html>`
 	startPF := time.Now()
-	pfRes := DevInfraRunHTML("puppet_forge_html", puppetHTML, "https://forge.puppet.com/modules/puppetlabs/stdlib/readme", "ansible-puppet-forge")
+	pfRes := readPage("ansible-puppet-forge", puppetHTML, "https://forge.puppet.com/modules/puppetlabs/stdlib/readme", "ansible-puppet-forge")
 	elapsedPF := time.Since(startPF)
 	if pfRes == nil || !strings.Contains(pfRes.Markdown, "puppetlabs-stdlib") || !strings.Contains(pfRes.Markdown, "9.6.0") {
-		t.Fatalf("puppet_forge_html streaming __NEXT_DATA__ failed: %+v", pfRes)
+		t.Fatalf("ansible-puppet-forge streaming __NEXT_DATA__ failed: %+v", pfRes)
 	}
 	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedPF > budget {
-		t.Fatalf("puppet_forge_html exceeded %v latency budget: %v", budget, elapsedPF)
+		t.Fatalf("ansible-puppet-forge exceeded %v latency budget: %v", budget, elapsedPF)
 	}
 
-	// 2. web-compat-data: DevInfraFormatWebCompatText on 524 KiB truncated web-features/data.json prefix < 25ms
+	// 2. web-compat-data on 524 KiB truncated web-features/data.json prefix < 25ms
 	var wfBuf strings.Builder
 	wfBuf.WriteString(`{"browsers":{"chrome":{"name":"Chrome"},"firefox":{"name":"Firefox"}},"groups":{"css":{"name":"CSS"}},"features":{`)
 	for i := 0; i < 400; i++ {
@@ -560,18 +547,15 @@ func TestDevInfraStreamingAndLatencyFixes(t *testing.T) {
 		truncWF = truncWF[:524288]
 	}
 	startWF := time.Now()
-	wfDoc, okWF := DevInfraFormatWebCompatText(truncWF, "https://cdn.jsdelivr.net/npm/web-features/data.json")
+	wfDoc, okWF := formatTwin("web-compat-data#3", truncWF, nil, "https://cdn.jsdelivr.net/npm/web-features/data.json")
 	elapsedWF := time.Since(startWF)
 	if !okWF || wfDoc == nil || len(wfDoc.Records) != 25 || wfDoc.Truncated == nil || !*wfDoc.Truncated {
-		t.Fatalf("DevInfraFormatWebCompatText truncated prefix failed: ok=%v doc=%+v", okWF, wfDoc)
+		t.Fatalf("web-compat-data truncated prefix failed: ok=%v doc=%+v", okWF, wfDoc)
 	}
 	if !strings.Contains(wfDoc.Markdown, "chrome, firefox") || !strings.Contains(wfDoc.Markdown, "feat-000") {
-		t.Fatalf("DevInfraFormatWebCompatText missing metadata/features:\n%s", wfDoc.Markdown)
+		t.Fatalf("web-compat-data missing metadata/features:\n%s", wfDoc.Markdown)
 	}
 	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedWF > budget {
-		t.Fatalf("DevInfraFormatWebCompatText exceeded %v latency budget: %v", budget, elapsedWF)
-	}
-	if rawMode, okMode := FormatDevInfraTextMode("web_compat_json", truncWF, nil, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !okMode || !strings.Contains(rawMode, "feat-000") {
-		t.Fatalf("FormatDevInfraTextMode(web_compat_json) failed")
+		t.Fatalf("web-compat-data exceeded %v latency budget: %v", budget, elapsedWF)
 	}
 }

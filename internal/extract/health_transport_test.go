@@ -54,133 +54,76 @@ func healthTransportDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostF
 	return &res
 }
 
-func TestHealthTransportModePredicates(t *testing.T) {
-	jsonModes := []string{
-		"nppes_npi_json",
-		"cms_data_json",
-		"dailymed_list_json",
-		"rxnorm_json",
-		"medlineplus_connect_json",
-		"cdc_healthdata_json",
-		"fmcsa_safer_json",
-		"bts_transtats_json",
-		"transitland_json",
-		"fueleconomy_json",
-	}
-	for _, m := range jsonModes {
-		if !IsHealthTransportJSONMode(m) {
-			t.Fatalf("IsHealthTransportJSONMode(%q) = false, want true", m)
-		}
-	}
-	if IsHealthTransportJSONMode("unknown_json") {
-		t.Fatalf("IsHealthTransportJSONMode(unknown_json) = true, want false")
-	}
-
-	textModes := []string{
-		"dailymed_spl_xml",
-		"medlineplus_xml",
-	}
-	for _, m := range textModes {
-		if !IsHealthTransportTextMode(m) {
-			t.Fatalf("IsHealthTransportTextMode(%q) = false, want true", m)
-		}
-	}
-	if IsHealthTransportTextMode("unknown_xml") {
-		t.Fatalf("IsHealthTransportTextMode(unknown_xml) = true, want false")
-	}
-
-	htmlModes := []string{
-		"nppes_npi_html",
-		"cms_data_html",
-		"dailymed_html",
-		"medlineplus_html",
-		"cdc_wonder_html",
-		"hrsa_samhsa_html",
-		"fmcsa_safer_html",
-		"bts_transtats_html",
-		"transitland_html",
-		"auto_dealer_html",
-	}
-	for _, m := range htmlModes {
-		if !IsHealthTransportHTMLMode(m) {
-			t.Fatalf("IsHealthTransportHTMLMode(%q) = false, want true", m)
-		}
-	}
-	if IsHealthTransportHTMLMode("unknown_html") {
-		t.Fatalf("IsHealthTransportHTMLMode(unknown_html) = true, want false")
-	}
-}
-
 func TestHealthTransportHealthAdapters(t *testing.T) {
 	// nppes-npi: positive, invalid NPI rejected, SPA shell rejected
 	npiPayload := `{"result_count":1,"results":[{"number":"1003000126","enumeration_type":"NPI-1","basic":{"first_name":"ARDALAN","last_name":"ENKESHAFI","credential":"M.D.","status":"A","enumeration_date":"2007-08-31","last_updated":"2026-11-17"},"addresses":[{"address_purpose":"LOCATION","address_1":"900 23RD ST NW","city":"WASHINGTON","state":"DC","postal_code":"20037"}],"taxonomies":[{"code":"208M00000X","desc":"Hospitalist","primary":true,"state":"DC","license":"MD600003480"}]}]}`
-	npiRaw, npiOK := FormatHealthTransportJSONMode("nppes_npi_json", []byte(npiPayload), nil, "https://npiregistry.cms.hhs.gov/api/?version=2.1&number=1003000126")
+	npiRaw, npiOK := formatTwinJSON("nppes-npi", []byte(npiPayload), nil, "https://npiregistry.cms.hhs.gov/api/?version=2.1&number=1003000126")
 	if !npiOK {
-		t.Fatalf("nppes_npi_json failed")
+		t.Fatalf("nppes-npi failed")
 	}
 	npiDoc := healthTransportDecodeFormattedDoc(t, npiRaw)
 	if !strings.Contains(npiDoc.Title, "1003000126") || !strings.Contains(npiDoc.Markdown, "Hospitalist") {
 		t.Fatalf("unexpected nppes output: %+v", npiDoc)
 	}
-	if _, badNPI := FormatHealthTransportJSONDoc("nppes_npi_json", []byte(`{"result_count":1,"results":[{"number":"BAD123"}]}`), nil, "https://npiregistry.cms.hhs.gov/api/?version=2.1"); badNPI {
+	if _, badNPI := formatTwin("nppes-npi", []byte(`{"result_count":1,"results":[{"number":"BAD123"}]}`), nil, "https://npiregistry.cms.hhs.gov/api/?version=2.1"); badNPI {
 		t.Fatalf("expected invalid NPI to be rejected")
 	}
-	if _, spaNPI := RunHealthTransportHTMLMode("nppes_npi_html", `<!doctype html><html><head><title>NPI Registry</title></head><body><app-root></app-root></body></html>`, "https://npiregistry.cms.hhs.gov/provider-view/1003000126"); spaNPI {
+	if _, spaNPI := readPageJSON("nppes-npi", `<!doctype html><html><head><title>NPI Registry</title></head><body><app-root></app-root></body></html>`, "https://npiregistry.cms.hhs.gov/provider-view/1003000126"); spaNPI {
 		t.Fatalf("expected NPPES Angular SPA shell to be rejected")
 	}
 
 	// cms-data: DKAN metastore + datastore + PQDC shell rejected
 	cmsMeta := `{"identifier":"mj5m-pzi6","title":"National Downloadable File","description":"CMS Physician Compare dataset.","modified":"2026-11-01","publisher":{"name":"CMS"},"distribution":[{"format":"csv","downloadURL":"https://data.cms.gov/provider-data/sites/default/files/resources/file.csv"}]}`
-	cmsDoc, cmsOK := FormatHealthTransportJSONDoc("cms_data_json", []byte(cmsMeta), nil, "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6")
+	cmsDoc, cmsOK := formatTwin("cms-data", []byte(cmsMeta), nil, "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6")
 	if !cmsOK || !strings.Contains(cmsDoc.Markdown, "National Downloadable File") {
-		t.Fatalf("cms_data_json metastore failed: ok=%v doc=%+v", cmsOK, cmsDoc)
+		t.Fatalf("cms-data metastore failed: ok=%v doc=%+v", cmsOK, cmsDoc)
 	}
-	if _, pqdcErr := RunHealthTransportHTMLMode("cms_data_html", `<!doctype html><html><head><title>PQDC</title></head><body><div id="root"></div></body></html>`, "https://data.cms.gov/provider-data/dataset/mj5m-pzi6"); pqdcErr {
+	if _, pqdcErr := readPageJSON("cms-data", `<!doctype html><html><head><title>PQDC</title></head><body><div id="root"></div></body></html>`, "https://data.cms.gov/provider-data/dataset/mj5m-pzi6"); pqdcErr {
 		t.Fatalf("expected CMS PQDC SPA shell to be rejected")
 	}
 
 	// dailymed: list JSON + SPL XML + HTML fallback
 	dmList := `{"data":[{"spl_version":1,"published_date":"Nov 27, 2026","title":"LIPITOR (ATORVASTATIN CALCIUM) TABLET","setid":"0f3234b2-806e-4fab-99f5-b7d15177565b"}],"metadata":{"total_elements":159018}}`
-	dmDoc, dmOK := FormatHealthTransportJSONDoc("dailymed_list_json", []byte(dmList), nil, "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?pagesize=2")
+	dmDoc, dmOK := formatTwin("dailymed#1", []byte(dmList), nil, "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?pagesize=2")
 	if !dmOK || !strings.Contains(dmDoc.Markdown, "2026-11-27") || !strings.Contains(dmDoc.Markdown, "LIPITOR") {
-		t.Fatalf("dailymed_list_json failed: ok=%v doc=%+v", dmOK, dmDoc)
+		t.Fatalf("dailymed failed: ok=%v doc=%+v", dmOK, dmDoc)
 	}
 	splXML := `<?xml version="1.0" encoding="UTF-8"?><document xmlns="urn:hl7-org:v3"><setId root="0f3234b2-806e-4fab-99f5-b7d15177565b"/><versionNumber value="3"/><effectiveTime value="20261125"/><title>ATORVASTATIN CALCIUM TABLET</title><author><assignedEntity><representedOrganization><name>Pfizer Laboratories</name></representedOrganization></assignedEntity></author><component><structuredBody><component><section><title>INDICATIONS AND USAGE</title><text>Indicated as an adjunct to diet.</text></section></structuredBody></component></document>`
-	splDoc, splOK := FormatHealthTransportTextDoc("dailymed_spl_xml", splXML, nil, "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.xml")
+	splDoc, splOK := formatTwin("dailymed", splXML, nil, "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.xml")
 	if !splOK || !strings.Contains(splDoc.Markdown, "Pfizer Laboratories") || splDoc.PublishedTime != "2026-11-25" {
-		t.Fatalf("dailymed_spl_xml failed: ok=%v doc=%+v", splOK, splDoc)
+		t.Fatalf("dailymed failed: ok=%v doc=%+v", splOK, splDoc)
 	}
-	if _, htmlInXML := FormatHealthTransportTextDoc("dailymed_spl_xml", `<html><title>404 Not Found</title></html>`, nil, "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/bad.xml"); htmlInXML {
-		t.Fatalf("expected HTML error body to be rejected by dailymed_spl_xml")
+	if _, htmlInXML := formatTwin("dailymed", `<html><title>404 Not Found</title></html>`, nil, "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/bad.xml"); htmlInXML {
+		t.Fatalf("expected HTML error body to be rejected by dailymed")
 	}
 
 	rxProp := `{"properties":{"rxcui":"153165","name":"Lipitor","tty":"BN","language":"ENG","suppress":"N"}}`
-	rxDoc, rxOK := FormatHealthTransportJSONDoc("rxnorm_json", []byte(rxProp), nil, "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json")
+	rxDoc, rxOK := formatTwin("rxnorm-rxnav", []byte(rxProp), nil, "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json")
 	if !rxOK || !strings.Contains(rxDoc.Markdown, "153165") || !strings.Contains(rxDoc.Markdown, "Lipitor") {
-		t.Fatalf("rxnorm_json failed: ok=%v doc=%+v", rxOK, rxDoc)
+		t.Fatalf("rxnorm-rxnav failed: ok=%v doc=%+v", rxOK, rxDoc)
 	}
-	if _, emptyRx := FormatHealthTransportJSONDoc("rxnorm_json", []byte(`{"idGroup":{}}`), nil, "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=zzzzzz"); emptyRx {
+	if _, emptyRx := formatTwin("rxnorm-rxnav", []byte(`{"idGroup":{}}`), nil, "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=zzzzzz"); emptyRx {
 		t.Fatalf("expected empty rxnorm idGroup to be rejected")
 	}
 
 	// medlineplus XML + Connect JSON + HTML
 	mlpXML := `<?xml version="1.0" encoding="UTF-8"?><nlmSearchResult><term>diabetes</term><count>295</count><list><document rank="0" url="https://medlineplus.gov/diabetes.html"><content name="title">&lt;span class="qt0"&gt;Diabetes&lt;/span&gt;</content><content name="organizationName">National Library of Medicine</content><content name="FullSummary">&lt;p&gt;Diabetes is a disease in which blood glucose levels are too high.&lt;/p&gt;</content></document></list></nlmSearchResult>`
-	mlpDoc, mlpOK := FormatHealthTransportTextDoc("medlineplus_xml", mlpXML, nil, "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2")
+	mlpDoc, mlpOK := formatTwin("medlineplus", mlpXML, nil, "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2")
 	if !mlpOK || !strings.Contains(mlpDoc.Markdown, "Diabetes") || strings.Contains(mlpDoc.Markdown, "<span") {
-		t.Fatalf("medlineplus_xml failed: ok=%v doc=%+v", mlpOK, mlpDoc)
+		t.Fatalf("medlineplus failed: ok=%v doc=%+v", mlpOK, mlpDoc)
 	}
-	if _, sorryMLP := RunHealthTransportHTMLMode("medlineplus_html", `<html><head><title>Page Not Found</title></head><body><h1>Sorry</h1></body></html>`, "https://medlineplus.gov/sorrypages/generic.html"); sorryMLP {
+	if _, sorryMLP := readPageJSON("medlineplus", `<html><head><title>Page Not Found</title></head><body><h1>Sorry</h1></body></html>`, "https://medlineplus.gov/sorrypages/generic.html"); sorryMLP {
 		t.Fatalf("expected medlineplus sorrypage to be rejected")
 	}
 
 	// cdc-wonder-healthdata + hrsa-samhsa-locator
 	cdcView := `{"id":"9bhg-hcku","name":"Provisional COVID-19 Deaths by Sex and Age","attribution":"National Center for Health Statistics","category":"NCHS","rowsUpdatedAt":1700000000,"columns":[{"fieldName":"state","name":"State","dataTypeName":"text"},{"fieldName":":@computed_region","name":"Region","dataTypeName":"number"}]}`
-	cdcDoc, cdcOK := FormatHealthTransportJSONDoc("cdc_healthdata_json", []byte(cdcView), nil, "https://data.cdc.gov/api/views/9bhg-hcku.json")
+	cdcDoc, cdcOK := formatTwin("cdc-wonder-healthdata", []byte(cdcView), nil, "https://data.cdc.gov/api/views/9bhg-hcku.json")
 	if !cdcOK || !strings.Contains(cdcDoc.Markdown, "Provisional COVID-19 Deaths") || strings.Contains(cdcDoc.Markdown, ":@computed_region") {
-		t.Fatalf("cdc_healthdata_json failed: ok=%v doc=%+v", cdcOK, cdcDoc)
+		t.Fatalf("cdc-wonder-healthdata failed: ok=%v doc=%+v", cdcOK, cdcDoc)
 	}
-	if _, wonderErr := RunHealthTransportHTMLMode("cdc_wonder_html", `<html><head><title>CDC WONDER</title></head><body><h1>Results</h1><p>Error</p></body></html>`, "https://wonder.cdc.gov/controller/datarequest"); wonderErr {
-		t.Fatalf("expected /controller/datarequest to be rejected by cdc_wonder_html")
+	if _, wonderErr := readPageJSON("cdc-wonder-healthdata", `<html><head><title>CDC WONDER</title></head><body><h1>Results</h1><p>Error</p></body></html>`, "https://wonder.cdc.gov/controller/datarequest"); wonderErr {
+		t.Fatalf("expected /controller/datarequest to be rejected by cdc-wonder-healthdata")
 	}
 
 	samhsaPayload := `{"page":1,"totalPages":2,"recordCount":3,"rows":[{"name1":"Conifer Park Inc","name2":"Med Sup Withdrawal Inpatient","street1":"79 Glenridge Rd","city":"Schenectady","state":"NY","zip":"12302","phone":"518-399-6446","website":"https://www.coniferpark.com","miles":1.2,"typeFacility":"SA"}]}`
@@ -197,26 +140,26 @@ func TestHealthTransportHealthAdapters(t *testing.T) {
 func TestHealthTransportTransportAdapters(t *testing.T) {
 	// fmcsa-safer JSON + Webkey error rejection + HTML fallback
 	fmcsaOKPayload := `{"content":{"carrier":{"dotNumber":44110,"legalName":"GREYHOUND LINES INC","allowedToOperate":"Y","statusCode":"A","phyStreet":"350 N ST PAUL ST","phyCity":"DALLAS","phyState":"TX","phyZipcode":"75201","totalPowerUnits":1400,"totalDrivers":2100,"safetyRating":"Satisfactory"}}}`
-	fDoc, fOK := FormatHealthTransportJSONDoc("fmcsa_safer_json", []byte(fmcsaOKPayload), nil, "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110")
+	fDoc, fOK := formatTwin("fmcsa-safer", []byte(fmcsaOKPayload), nil, "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110")
 	if !fOK || !strings.Contains(fDoc.Title, "GREYHOUND LINES INC") || !strings.Contains(fDoc.Markdown, "44110") {
-		t.Fatalf("fmcsa_safer_json failed: ok=%v doc=%+v", fOK, fDoc)
+		t.Fatalf("fmcsa-safer failed: ok=%v doc=%+v", fOK, fDoc)
 	}
 	for _, errMsg := range []string{`{"content":"Must provide Webkey"}`, `{"content":"Webkey not found"}`} {
-		if _, errOK := FormatHealthTransportJSONDoc("fmcsa_safer_json", []byte(errMsg), nil, "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110"); errOK {
+		if _, errOK := formatTwin("fmcsa-safer", []byte(errMsg), nil, "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110"); errOK {
 			t.Fatalf("expected FMCSA webkey error %s to be rejected", errMsg)
 		}
 	}
 	saferHTML := `<html><head><title>SAFER Web - Company Snapshot GREYHOUND LINES INC</title></head><body><table><tr><th>Entity Type:</th><td>CARRIER</td></tr><tr><th>USDOT Number:</th><td>44110</td></tr><tr><th>Legal Name:</th><td>GREYHOUND LINES INC</td></tr><tr><th>Power Units:</th><td>1400</td></tr></table></body></html>`
-	shRaw, shOK := RunHealthTransportHTMLMode("fmcsa_safer_html", saferHTML, "https://safer.fmcsa.dot.gov/query.asp?query_param=USDOT&query_string=44110")
+	shRaw, shOK := readPageJSON("fmcsa-safer", saferHTML, "https://safer.fmcsa.dot.gov/query.asp?query_param=USDOT&query_string=44110")
 	if !shOK {
-		t.Fatalf("fmcsa_safer_html failed")
+		t.Fatalf("fmcsa-safer failed")
 	}
 	shRes := healthTransportDecodeHTMLResult(t, shRaw)
 	if shRes.ExtractorID != "fmcsa-safer" || !strings.Contains(shRes.Markdown, "GREYHOUND LINES INC") {
-		t.Fatalf("unexpected fmcsa_safer_html output: %+v", shRes)
+		t.Fatalf("unexpected fmcsa-safer output: %+v", shRes)
 	}
 
-	// faa-registry HTML + Akamai 403 rejection (migrated to dsl_v2)
+	// faa-registry HTML + Akamai 403 rejection
 	faaRawM, errFAAM := os.ReadFile(resolveManifestPath("faa-registry"))
 	if errFAAM != nil {
 		t.Fatalf("read faa-registry manifest: %v", errFAAM)
@@ -239,35 +182,35 @@ func TestHealthTransportTransportAdapters(t *testing.T) {
 
 	// bts-transtats JSON + TranStats error page rejection
 	btsView := `{"id":"crem-w557","name":"Monthly Transportation Statistics","attribution":"Bureau of Transportation Statistics","columns":[{"fieldName":"date","name":"Date","dataTypeName":"calendar_date"}]}`
-	btsDoc, btsOK := FormatHealthTransportJSONDoc("bts_transtats_json", []byte(btsView), nil, "https://data.bts.gov/api/views/crem-w557.json")
+	btsDoc, btsOK := formatTwin("bts-transtats", []byte(btsView), nil, "https://data.bts.gov/api/views/crem-w557.json")
 	if !btsOK || !strings.Contains(btsDoc.Markdown, "Monthly Transportation Statistics") {
-		t.Fatalf("bts_transtats_json failed: ok=%v doc=%+v", btsOK, btsDoc)
+		t.Fatalf("bts-transtats failed: ok=%v doc=%+v", btsOK, btsDoc)
 	}
-	if _, tsErr := RunHealthTransportHTMLMode("bts_transtats_html", `<html><head><title>BTS</title><meta name="description" content="TranStats error page"></head><body><h1>An error has occurred</h1></body></html>`, "https://www.transtats.bts.gov/Tables.asp"); tsErr {
+	if _, tsErr := readPageJSON("bts-transtats", `<html><head><title>BTS</title><meta name="description" content="TranStats error page"></head><body><h1>An error has occurred</h1></body></html>`, "https://www.transtats.bts.gov/Tables.asp"); tsErr {
 		t.Fatalf("expected TranStats error page meta description to be rejected")
 	}
-	if _, hpErr := RunHealthTransportHTMLMode("bts_transtats_html", `<html><head><title>TranStats</title></head><body><h1>Home</h1><p>Redirected</p></body></html>`, "https://www.transtats.bts.gov/Homepage.asp"); hpErr {
+	if _, hpErr := readPageJSON("bts-transtats", `<html><head><title>TranStats</title></head><body><h1>Home</h1><p>Redirected</p></body></html>`, "https://www.transtats.bts.gov/Homepage.asp"); hpErr {
 		t.Fatalf("expected /Homepage.asp redirect to be rejected")
 	}
 
 	// transitland-gtfs JSON + {"error":...} rejection + Feed not found HTML rejection
 	tlJSON := `{"feeds":[{"onestop_id":"f-9q9-bart","name":"Bay Area Rapid Transit (BART)","spec":"gtfs","urls":{"static_current":"https://www.bart.gov/dev/schedules/google_transit.zip"}}]}`
-	tlDoc, tlOK := FormatHealthTransportJSONDoc("transitland_json", []byte(tlJSON), nil, "https://transit.land/api/v2/rest/feeds/f-9q9-bart")
+	tlDoc, tlOK := formatTwin("transitland-gtfs", []byte(tlJSON), nil, "https://transit.land/api/v2/rest/feeds/f-9q9-bart")
 	if !tlOK || !strings.Contains(tlDoc.Markdown, "f-9q9-bart") {
-		t.Fatalf("transitland_json failed: ok=%v doc=%+v", tlOK, tlDoc)
+		t.Fatalf("transitland-gtfs failed: ok=%v doc=%+v", tlOK, tlDoc)
 	}
-	if _, tlErr := FormatHealthTransportJSONDoc("transitland_json", []byte(`{"error":"Unauthorized"}`), nil, "https://transit.land/api/v2/rest/feeds?limit=1"); tlErr {
+	if _, tlErr := formatTwin("transitland-gtfs", []byte(`{"error":"Unauthorized"}`), nil, "https://transit.land/api/v2/rest/feeds?limit=1"); tlErr {
 		t.Fatalf("expected Transitland error JSON to be rejected")
 	}
-	if _, tlNotFound := RunHealthTransportHTMLMode("transitland_html", `<html><head><title>Transitland</title></head><body><h1>Feed not found</h1></body></html>`, "https://www.transit.land/data/feeds/f-missing"); tlNotFound {
+	if _, tlNotFound := readPageJSON("transitland-gtfs", `<html><head><title>Transitland</title></head><body><h1>Feed not found</h1></body></html>`, "https://www.transit.land/data/feeds/f-missing"); tlNotFound {
 		t.Fatalf("expected Transitland Feed not found HTML to be rejected")
 	}
 
 	// epa-fueleconomy JSON + MPG cap check
 	feJSON := `{"id":"41276","make":"Nissan","model":"Leaf (62 kW-hr battery pack)","year":"2019","city08":"118","highway08":"97","comb08":"108","fuelType":"Electricity","drive":"Front-Wheel Drive","range":"226","co2":"0"}`
-	feDoc, feOK := FormatHealthTransportJSONDoc("fueleconomy_json", []byte(feJSON), nil, "https://www.fueleconomy.gov/ws/rest/vehicle/41276")
+	feDoc, feOK := formatTwin("epa-fueleconomy", []byte(feJSON), nil, "https://www.fueleconomy.gov/ws/rest/vehicle/41276")
 	if !feOK || !strings.Contains(feDoc.Title, "2019 Nissan Leaf") || !strings.Contains(feDoc.Markdown, "226 mi") {
-		t.Fatalf("fueleconomy_json failed: ok=%v doc=%+v", feOK, feDoc)
+		t.Fatalf("epa-fueleconomy failed: ok=%v doc=%+v", feOK, feDoc)
 	}
 
 	// auto-dealer-inventory SRP CollectionPage + VIN validation + cap <= 25
@@ -280,13 +223,13 @@ func TestHealthTransportTransportAdapters(t *testing.T) {
 		items = append(items, fmt.Sprintf(`{"@type":["Product","Car"],"name":"2025 Honda CR-V Hybrid #%d","vehicleIdentificationNumber":%q,"sku":"STK%03d","vehicleModelDate":"2025","brand":{"name":"Honda"},"model":"CR-V Hybrid","color":"Platinum White","offers":{"price":%d,"priceCurrency":"USD"}}`, i, vin, i, 35000+i*100))
 	}
 	srpHTML := fmt.Sprintf(`<!doctype html><html><head><title>Used Vehicles | Example Honda</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","about":{"@type":"AutoDealer","name":"Example Honda","offers":{"itemOffered":[%s]}}}</script></head><body><h1>Used Inventory</h1></body></html>`, strings.Join(items, ","))
-	adRaw, adOK := RunHealthTransportHTMLMode("auto_dealer_html", srpHTML, "https://www.johneaglehonda.com/used-inventory/index.htm")
+	adRaw, adOK := readPageJSON("auto-dealer-inventory", srpHTML, "https://www.johneaglehonda.com/used-inventory/index.htm")
 	if !adOK {
-		t.Fatalf("auto_dealer_html failed")
+		t.Fatalf("auto-dealer-inventory failed")
 	}
 	adRes := healthTransportDecodeHTMLResult(t, adRaw)
 	if len(adRes.Records) != 25 {
-		t.Fatalf("auto_dealer_html records cap = %d, want 25", len(adRes.Records))
+		t.Fatalf("auto-dealer-inventory records cap = %d, want 25", len(adRes.Records))
 	}
 	if _, hasInvalidVIN := adRes.Records[1]["vin"]; hasInvalidVIN {
 		t.Fatalf("invalid VIN must be omitted by Rule 4 validation")
@@ -295,8 +238,8 @@ func TestHealthTransportTransportAdapters(t *testing.T) {
 		t.Fatalf("expected valid 17-char VIN on record 0, got %v", adRes.Records[0]["vin"])
 	}
 	// Non-dealer page on /used/ without vehicle data must return false
-	if _, nonDealer := RunHealthTransportHTMLMode("auto_dealer_html", `<html><head><title>Used Books</title></head><body><h1>Used Books</h1><p>No vehicles here.</p></body></html>`, "https://example.com/used/books"); nonDealer {
-		t.Fatalf("non-dealer page without vehicle JSON-LD/cards must not match auto_dealer_html")
+	if _, nonDealer := readPageJSON("auto-dealer-inventory", `<html><head><title>Used Books</title></head><body><h1>Used Books</h1><p>No vehicles here.</p></body></html>`, "https://example.com/used/books"); nonDealer {
+		t.Fatalf("non-dealer page without vehicle JSON-LD/cards must not match auto-dealer-inventory")
 	}
 }
 
@@ -388,33 +331,33 @@ func TestHealthTransportManifestsAndCollisionGuards(t *testing.T) {
 func TestHealthTransportAdversarialXSSAndLatency(t *testing.T) {
 	hostile := `Hostile <script>alert(1)</script> [click](javascript:alert(1))`
 	xssNPI := fmt.Sprintf(`{"result_count":1,"results":[{"number":"1003000126","basic":{"organization_name":%q}}]}`, hostile)
-	rawDoc, ok := FormatHealthTransportJSONMode("nppes_npi_json", []byte(xssNPI), nil, "https://npiregistry.cms.hhs.gov/api/?version=2.1&number=1003000126")
+	rawDoc, ok := formatTwinJSON("nppes-npi", []byte(xssNPI), nil, "https://npiregistry.cms.hhs.gov/api/?version=2.1&number=1003000126")
 	if !ok {
-		t.Fatalf("expected nppes_npi_json to format sanitized hostile string")
+		t.Fatalf("expected nppes-npi to format sanitized hostile string")
 	}
 	if strings.Contains(strings.ToLower(rawDoc), "javascript:") || strings.Contains(strings.ToLower(rawDoc), "<script>") {
-		t.Fatalf("XSS payload survived in nppes_npi_json output: %s", rawDoc)
+		t.Fatalf("XSS payload survived in nppes-npi output: %s", rawDoc)
 	}
 
 	unclosed50k := `<p>ok</p>` + strings.Repeat("<x", 50_000)
 	unclosedComments30k := strings.Repeat("<!--", 30_000)
-	for _, mode := range []string{
-		"nppes_npi_html",
-		"cms_data_html",
-		"dailymed_html",
-		"medlineplus_html",
-		"cdc_wonder_html",
-		"hrsa_samhsa_html",
-		"fmcsa_safer_html",
-		"bts_transtats_html",
-		"transitland_html",
-		"auto_dealer_html",
+	for _, ref := range []string{
+		"nppes-npi",
+		"cms-data",
+		"dailymed",
+		"medlineplus",
+		"cdc-wonder-healthdata",
+		"hrsa-samhsa-locator",
+		"fmcsa-safer",
+		"bts-transtats",
+		"transitland-gtfs",
+		"auto-dealer-inventory",
 	} {
-		if _, ok1 := RunHealthTransportHTMLMode(mode, unclosed50k, "https://example.gov/page"); ok1 {
-			t.Fatalf("%s unexpectedly extracted unclosed-pseudo-tags-50k", mode)
+		if _, ok1 := readPageJSON(ref, unclosed50k, "https://example.gov/page"); ok1 {
+			t.Fatalf("%s unexpectedly extracted unclosed-pseudo-tags-50k", ref)
 		}
-		if _, ok2 := RunHealthTransportHTMLMode(mode, unclosedComments30k, "https://example.gov/page"); ok2 {
-			t.Fatalf("%s unexpectedly extracted unclosed-comments-30k", mode)
+		if _, ok2 := readPageJSON(ref, unclosedComments30k, "https://example.gov/page"); ok2 {
+			t.Fatalf("%s unexpectedly extracted unclosed-comments-30k", ref)
 		}
 	}
 	faaRawM, errFAAM := os.ReadFile(resolveManifestPath("faa-registry"))

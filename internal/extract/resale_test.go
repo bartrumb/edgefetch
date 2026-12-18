@@ -123,14 +123,13 @@ func TestResaleManifestsAndRouting(t *testing.T) {
 		t.Fatalf("used-bikes-shopify flags mismatch: %+v", ubs)
 	}
 	if tmTPC, okTPC := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm"); !okTPC ||
-		tmTPC.FetchURL != "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm.js" ||
-		tmTPC.CommerceMode() != "" {
+		tmTPC.FetchURL != "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm.js" || tmTPC.ExtractMode() != "" {
 		t.Fatalf("TPC product route failed: ok=%v tm=%+v", okTPC, tmTPC)
 	}
-	if tmTPCJson, okTPCJson := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo.json"); !okTPCJson || tmTPCJson.CommerceMode() != "" {
+	if tmTPCJson, okTPCJson := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo.json"); !okTPCJson || tmTPCJson.ExtractMode() != "" {
 		t.Fatalf("TPC .json route failed: ok=%v tm=%+v", okTPCJson, tmTPCJson)
 	}
-	if tmTPCCat, okTPCCat := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products.json?limit=5&page=1"); !okTPCCat || tmTPCCat.CommerceMode() != "" {
+	if tmTPCCat, okTPCCat := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products.json?limit=5&page=1"); !okTPCCat || tmTPCCat.ExtractMode() != "" {
 		t.Fatalf("TPC catalog route failed: ok=%v", okTPCCat)
 	}
 	for _, upwayURL := range []string{
@@ -164,21 +163,6 @@ func TestResaleManifestsAndRouting(t *testing.T) {
 }
 
 func TestResaleJSONAndHTMLModes(t *testing.T) {
-	registerResaleHTMLModes()
-	RegisterResaleHTMLModes()
-
-	expectedHTMLModes := []string{
-		"used_bikes_shopify_html",
-	}
-	for _, hm := range expectedHTMLModes {
-		if getExternalHTMLModeLazy(hm) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
-		}
-		if !IsResaleHTMLMode(hm) {
-			t.Fatalf("IsResaleHTMLMode(%q) = false", hm)
-		}
-	}
-
 	loadResaleManifest := func(slug string) *DeclarativeAdapterManifest {
 		t.Helper()
 		raw, err := os.ReadFile(resolveManifestPath(slug))
@@ -194,54 +178,54 @@ func TestResaleJSONAndHTMLModes(t *testing.T) {
 
 	// Reverb listing + search JSON
 	revListing := []byte(`{"id":36356670,"make":"Fender","model":"Stratocaster Knob Set","finish":"Black","year":"2023","title":"Fender Stratocaster Knob Set - Black","shop_name":"Tone Vault Music","description":"<p>Genuine Fender control knobs.</p>","condition":{"display_name":"Brand New"},"price":{"amount":"14.99","currency":"USD"},"shipping":{"rate":{"amount":"5.00","currency":"USD"}},"categories":[{"full_name":"Parts / Knobs"}],"inventory":8,"state":{"slug":"live","description":"Live"},"upc":"885978102037","location":{"display_location":"Nashville, TN, United States"},"_links":{"web":{"href":"https://reverb.com/item/36356670-fender-stratocaster-knob-set-black"}}}`)
-	revDoc, okRev := FormatResaleJSONDoc("reverb_listing_json", revListing, nil, "https://api.reverb.com/api/listings/36356670")
+	revDoc, okRev := formatTwin("reverb", revListing, nil, "https://api.reverb.com/api/listings/36356670")
 	if !okRev || revDoc == nil || !strings.Contains(revDoc.Markdown, "14.99 USD") || !strings.Contains(revDoc.Markdown, "885978102037") {
 		t.Fatalf("reverb_listing_json failed: ok=%v doc=%+v", okRev, revDoc)
 	}
 	// Invalid UPC (non-8/12/13/14 digit) must be stripped by validation
 	revBadUPC := []byte(`{"id":36356670,"title":"Fender Knob","upc":"ABC-123","price":{"amount":"14.99","currency":"USD"}}`)
-	revBadDoc, okBadUPC := FormatResaleJSONDoc("reverb_listing_json", revBadUPC, nil, "https://api.reverb.com/api/listings/36356670")
+	revBadDoc, okBadUPC := formatTwin("reverb", revBadUPC, nil, "https://api.reverb.com/api/listings/36356670")
 	if !okBadUPC || strings.Contains(revBadDoc.Markdown, "ABC-123") {
 		t.Fatalf("reverb_listing_json must omit invalid UPC ABC-123: %+v", revBadDoc)
 	}
 
 	revSearch := []byte(`{"total":42,"current_page":1,"per_page":2,"total_pages":21,"humanized_params":{"query":"fender stratocaster"},"listings":[{"id":101,"title":"Fender American Pro Strat","shop_name":"Guitar Shop","condition":{"display_name":"Mint"},"price":{"amount":"1299.00","currency":"USD"},"state":{"description":"Live"},"_links":{"web":{"href":"https://reverb.com/item/101-strat"}}}]}`)
-	revSearchRaw, okRS := FormatResaleJSONMode("reverb_search_json", revSearch, nil, "https://api.reverb.com/api/listings?query=fender+stratocaster")
+	revSearchRaw, okRS := formatTwinJSON("reverb#2", revSearch, nil, "https://api.reverb.com/api/listings?query=fender+stratocaster")
 	if !okRS || !strings.Contains(revSearchRaw, "Fender American Pro Strat") || !strings.Contains(revSearchRaw, "1299.00 USD") {
 		t.Fatalf("reverb_search_json failed: ok=%v raw=%s", okRS, revSearchRaw)
 	}
-	if _, negOK := FormatResaleJSONMode("reverb_listing_json", []byte(`{"message":"Accept-Version header is required"}`), nil, "https://api.reverb.com/api/listings/36356670"); negOK {
+	if _, negOK := formatTwinJSON("reverb", []byte(`{"message":"Accept-Version header is required"}`), nil, "https://api.reverb.com/api/listings/36356670"); negOK {
 		t.Fatalf("reverb_listing_json must reject missing Accept-Version error JSON")
 	}
 
 	// Upway Hydrogen + TPC HTML fallback + Upway .js 404 homepage rejection
 	upwayHTML := `<!doctype html><html><head><title>2023 Specialized Turbo Vado 4.0 | Upway</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"2023 Specialized Turbo Vado 4.0","brand":{"@type":"Brand","name":"Specialized"},"sku":"UPW-1001","offers":{"@type":"Offer","price":"2499","priceCurrency":"USD","availability":"https://schema.org/InStock","itemCondition":"https://schema.org/UsedCondition"}}</script></head><body data-upway-hydrogen=""><h1>2023 Specialized Turbo Vado 4.0</h1><dl><dt>Motor</dt><dd>Specialized 2.0 70Nm</dd><dt>Battery</dt><dd>710Wh</dd></dl></body></html>`
-	resUp := ResaleRunHTML("used_bikes_shopify_html", upwayHTML, "https://upway.co/products/specialized-turbo-vado-4", "used-bikes-shopify")
+	resUp := readPage("used-bikes-shopify", upwayHTML, "https://upway.co/products/specialized-turbo-vado-4", "used-bikes-shopify")
 	if resUp == nil || !strings.Contains(resUp.Markdown, "2499.00 USD") || !strings.Contains(resUp.Markdown, "710Wh") {
-		t.Fatalf("used_bikes_shopify_html Upway failed: %+v", resUp)
+		t.Fatalf("used-bikes-shopify Upway failed: %+v", resUp)
 	}
-	if negUpJS := ResaleRunHTML("used_bikes_shopify_html", upwayHTML, "https://upway.co/products/specialized-turbo-vado-4.js", "used-bikes-shopify"); negUpJS != nil {
-		t.Fatalf("used_bikes_shopify_html must reject .js paths")
+	if negUpJS := readPage("used-bikes-shopify", upwayHTML, "https://upway.co/products/specialized-turbo-vado-4.js", "used-bikes-shopify"); negUpJS != nil {
+		t.Fatalf("used-bikes-shopify must reject .js paths")
 	}
-	if negUpHome := ResaleRunHTML("used_bikes_shopify_html", `<html><head><title>Electric Bikes for Sale | Up to 60% Off</title></head><body data-upway-hydrogen=""><h1>Electric Bikes for Sale</h1></body></html>`, "https://upway.co/products/missing", "used-bikes-shopify"); negUpHome != nil {
-		t.Fatalf("used_bikes_shopify_html must reject Upway homepage fallback")
+	if negUpHome := readPage("used-bikes-shopify", `<html><head><title>Electric Bikes for Sale | Up to 60% Off</title></head><body data-upway-hydrogen=""><h1>Electric Bikes for Sale</h1></body></html>`, "https://upway.co/products/missing", "used-bikes-shopify"); negUpHome != nil {
+		t.Fatalf("used-bikes-shopify must reject Upway homepage fallback")
 	}
 
-	// Bicycle Blue Book model list + detail (migrated to dsl_v2)
+	// Bicycle Blue Book model list + detail
 	bbbListHTML := `<!doctype html><html><head><title>All-City Cyclocross Bikes - Bicycle Blue Book</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","name":"2017 All-City Macho King LTD","url":"https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017"}]}</script></head><body><h1>All-City Cyclocross</h1></body></html>`
 	resBBBList, okBBB := ExtractHTMLOnManifest(loadResaleManifest("bicycle-blue-book"), bbbListHTML, "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city", "", nil)
 	if !okBBB || resBBBList == nil || len(resBBBList.Records) != 1 || !strings.Contains(resBBBList.Markdown, "Macho King LTD") {
 		t.Fatalf("bicycle-blue-book model list failed: %+v", resBBBList)
 	}
 
-	// Poshmark category ItemList (migrated to dsl_v2)
+	// Poshmark category ItemList
 	poshCatHTML := `<!doctype html><html><head><title>Women's Fashion | Poshmark</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Product","name":"Patagonia Better Sweater Jacket","url":"https://poshmark.com/listing/patagonia-123","offers":{"@type":"Offer","price":"65","priceCurrency":"USD"}}}]}</script></head><body><h1>Women</h1></body></html>`
 	resPoshCat, okPC := ExtractHTMLOnManifest(loadResaleManifest("peer-resale-fashion"), poshCatHTML, "https://poshmark.com/category/Women", "", nil)
 	if !okPC || resPoshCat == nil || len(resPoshCat.Records) != 1 || !strings.Contains(resPoshCat.Markdown, "Patagonia Better Sweater") {
 		t.Fatalf("peer-resale-fashion category failed: %+v", resPoshCat)
 	}
 
-	// OfferUp ItemList + Facebook login_wall/CSR checks (migrated to dsl_v2)
+	// OfferUp ItemList + Facebook login_wall/CSR checks
 	lcManifest := loadResaleManifest("local-classifieds-marketplaces")
 	offerUpHTML := `<!doctype html><html><head><title>Bikes & Cycling on OfferUp</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Product","name":"2022 Trek Domane AL 3","url":"https://offerup.com/item/detail/123","offers":{"@type":"Offer","price":"750","priceCurrency":"USD"}}}]}</script></head><body><h1>Bikes &amp; Cycling</h1></body></html>`
 	resOfferUp, okOU := ExtractHTMLOnManifest(lcManifest, offerUpHTML, "https://offerup.com/c/bikes-and-cycling", "", nil)
@@ -267,8 +251,6 @@ func TestResaleJSONAndHTMLModes(t *testing.T) {
 }
 
 func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
-	registerResaleHTMLModes()
-
 	type fixtureNeg struct {
 		Name     string `json:"name"`
 		Status   int    `json:"status"`
@@ -328,7 +310,6 @@ func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 
 		start := time.Now()
 		var gotTitle, gotMD string
-		formattedElsewhere := false
 		if fx.Mode == "twin" {
 			tm, ok := resaleResolveManifest(t, m, fx.InputURL)
 			if !ok || tm == nil {
@@ -337,48 +318,29 @@ func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q, want %q", id, tm.FetchURL, fx.ExpectedFetchURL)
 			}
-			if tm.ExtractMode() != "" && IsResaleJSONMode(tm.ExtractMode()) {
-				doc, okDoc := FormatResaleJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
-				if !okDoc || doc == nil {
-					t.Fatalf("%s: FormatResaleJSONDoc(%s) failed", id, tm.ExtractMode())
-				}
-				gotTitle, gotMD = doc.Title, doc.Markdown
-			} else if tm.CommerceMode() != "" {
-				// commerceMode twins format with internal/catalog, which this package cannot import; the formatted
-				// fixture (title and Markdown expectations included) is pinned by TestCommerceTwinAdapterFixtures in
-				// internal/catalog. The negative cases below still run here.
-				formattedElsewhere = true
-			} else {
-				doc, okDoc := tm.Format(fx.MockPayload)
-				if !okDoc || doc == nil {
-					t.Fatalf("%s: tm.Format failed", id)
-				}
-				gotTitle, gotMD = doc.Title, doc.Markdown
+			doc, okDoc := tm.Format(fx.MockPayload)
+			if !okDoc || doc == nil {
+				t.Fatalf("%s: tm.Format failed", id)
 			}
+			gotTitle, gotMD = doc.Title, doc.Markdown
 		} else {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			htmlMode := m.HTMLRoutes[0].EffectiveMode()
-			var res *DeclarativePostFetchResult
-			if htmlMode == "dsl_v2" {
-				res, _ = ExtractHTMLOnManifest(m, fx.MockPayload, fx.InputURL, "", nil)
-			} else {
-				res = ResaleRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
-			}
+			res, _ := ExtractHTMLOnManifest(m, fx.MockPayload, fx.InputURL, "", nil)
 			if res == nil {
-				t.Fatalf("%s: HTML extraction (%s) returned nil on golden payload", id, htmlMode)
+				t.Fatalf("%s: HTML extraction returned nil on golden payload", id)
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
 		if elapsed := time.Since(start); elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s: golden extraction took %v (> 25ms)", id, elapsed)
 		}
-		if !formattedElsewhere && fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {
+		if fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {
 			t.Fatalf("%s: title %q missing %q", id, gotTitle, fx.ExpectTitleIncludes)
 		}
 		for _, sub := range fx.ExpectMarkdownIncludes {
-			if !formattedElsewhere && !strings.Contains(gotMD, sub) {
+			if !strings.Contains(gotMD, sub) {
 				t.Fatalf("%s: markdown missing %q\nmarkdown:\n%s", id, sub, gotMD)
 			}
 		}
@@ -392,21 +354,14 @@ func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 				negURL = nc.InputURL
 			}
 			if len(m.HTMLRoutes) > 0 {
-				htmlMode := m.HTMLRoutes[0].EffectiveMode()
-				var res *DeclarativePostFetchResult
-				if htmlMode == "dsl_v2" {
-					res, _ = ExtractHTMLOnManifest(m, nc.Payload, negURL, "", nil)
-				} else {
-					res = ResaleRunHTML(htmlMode, nc.Payload, negURL, id)
-				}
-				if res != nil {
+				if res, _ := ExtractHTMLOnManifest(m, nc.Payload, negURL, "", nil); res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}
 			if fx.Mode == "twin" {
-				if tm, ok := resaleResolveManifest(t, m, negURL); ok && tm != nil && tm.ExtractMode() != "" && IsResaleJSONMode(tm.ExtractMode()) {
-					if doc, okDoc := FormatResaleJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
-						t.Fatalf("%s:%s: JSON mode unexpectedly formatted negative payload", id, nc.Name)
+				if tm, ok := resaleResolveManifest(t, m, negURL); ok && tm != nil {
+					if doc, okDoc := tm.Format(nc.Payload); okDoc && doc != nil {
+						t.Fatalf("%s:%s: twin route unexpectedly formatted negative payload", id, nc.Name)
 					}
 				}
 			}
@@ -436,8 +391,6 @@ func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 }
 
 func TestResalePassiveCloudflareAndLemmyOfferUp(t *testing.T) {
-	registerResaleHTMLModes()
-
 	// 1. 200 OK full resale product pages with passive /cdn-cgi/challenge-platform/ script + Product JSON-LD extract cleanly as active
 	cfScript := `<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>`
 	for _, tc := range []struct {
@@ -448,7 +401,7 @@ func TestResalePassiveCloudflareAndLemmyOfferUp(t *testing.T) {
 	}{
 		{
 			id:   "used-bikes-shopify",
-			mode: "used_bikes_shopify_html",
+			mode: "used-bikes-shopify",
 			url:  "https://upway.co/products/specialized-turbo-vado-4",
 			html: `<!doctype html><html><head><title>2023 Specialized Turbo Vado 4.0 | Upway</title>` + cfScript + `<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"2023 Specialized Turbo Vado 4.0","brand":{"@type":"Brand","name":"Specialized"},"offers":{"@type":"Offer","price":"2499","priceCurrency":"USD"}}</script></head><body data-upway-hydrogen="1"><h1>2023 Specialized Turbo Vado 4.0</h1><p>Certified pre-owned e-bike.</p></body></html>`,
 		},
@@ -483,7 +436,7 @@ func TestResalePassiveCloudflareAndLemmyOfferUp(t *testing.T) {
 			}
 			res, _ = ExtractHTMLOnManifest(m, tc.html, tc.url, "", nil)
 		} else {
-			res = ResaleRunHTML(tc.mode, tc.html, tc.url, tc.id)
+			res = readPage(tc.mode, tc.html, tc.url, tc.id)
 		}
 		if res == nil || res.ExtractorID != tc.id {
 			t.Fatalf("%s with passive challenge-platform script must extract cleanly, got %+v", tc.id, res)
@@ -512,7 +465,7 @@ func TestResalePassiveCloudflareAndLemmyOfferUp(t *testing.T) {
 		{"attention-required-with-ld", `<html><head><title>Attention Required! | Cloudflare</title><script type="application/ld+json">{"@type":"Product","name":"Fake"}</script></head><body><h1>Sorry, you have been blocked</h1></body></html>`},
 		{"cf-mitigated", `<html><head><title>Swappa</title></head><body><h1>Blocked</h1><p>cf-mitigated challenge</p></body></html>`},
 	} {
-		if r := ResaleRunHTML("used_bikes_shopify_html", neg.html, "https://upway.co/products/test", "used-bikes-shopify"); r != nil {
+		if r := readPage("used-bikes-shopify", neg.html, "https://upway.co/products/test", "used-bikes-shopify"); r != nil {
 			t.Fatalf("%s must still be rejected, got %+v", neg.name, r)
 		}
 	}
@@ -540,7 +493,6 @@ func TestResalePassiveCloudflareAndLemmyOfferUp(t *testing.T) {
 }
 
 func TestResaleRegressionsAndPerfBudget(t *testing.T) {
-	registerResaleHTMLModes()
 	loadM := func(slug string) *DeclarativeAdapterManifest {
 		t.Helper()
 		raw, err := os.ReadFile(resolveManifestPath(slug))
@@ -590,7 +542,7 @@ func TestResaleRegressionsAndPerfBudget(t *testing.T) {
 	// 3. used-bikes-shopify (upway.co): bloated <script>/<style>/<svg> HTML -> < 25ms
 	upwayBloated := `<!doctype html><html><head><title>Gazelle Ultimate C8+ | Upway</title><script type="application/ld+json">{"@type":"Product","name":"Gazelle Ultimate C8+","brand":{"@type":"Brand","name":"Gazelle"},"offers":{"@type":"Offer","price":"2199","priceCurrency":"USD"}}</script><style>` + strings.Repeat(".u{margin:0;}", 15000) + `</style></head><body data-upway-hydrogen=""><svg>` + strings.Repeat(`<circle cx="1" cy="1" r="1"/>`, 15000) + `</svg><script>` + strings.Repeat(`var h={k:"v"};`, 15000) + `</script><main><h1>Gazelle Ultimate C8+</h1><dl><dt>Motor</dt><dd>Bosch Active Line Plus</dd></dl></main></body></html>`
 	t1 := time.Now()
-	resUp := ResaleRunHTML("used_bikes_shopify_html", upwayBloated, "https://upway.co/products/gazelle-ultimate-c8", "used-bikes-shopify")
+	resUp := readPage("used-bikes-shopify", upwayBloated, "https://upway.co/products/gazelle-ultimate-c8", "used-bikes-shopify")
 	upElapsed := time.Since(t1)
 	if resUp == nil || !strings.Contains(resUp.Markdown, "2199.00 USD") || !strings.Contains(resUp.Markdown, "Bosch Active Line Plus") {
 		t.Fatalf("upway bloated HTML extraction failed: %+v", resUp)
@@ -641,7 +593,6 @@ func TestBicycleBlueBookSiblingTagsAndItemList(t *testing.T) {
 }
 
 func TestBentoboxMultiDishPerSectionPreserved(t *testing.T) {
-	registerBuiltinHTMLModesPropRestIr()
 	raw, err := os.ReadFile(resolveManifestPath("bentobox"))
 	if err != nil {
 		t.Fatalf("read bentobox manifest: %v", err)

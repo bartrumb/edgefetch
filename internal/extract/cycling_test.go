@@ -52,9 +52,9 @@ func TestCyclingBikeIndexJSONAndHTML(t *testing.T) {
 		items = append(items, fmt.Sprintf(`{"id":%d,"title":"Bike %d","serial":"SER%03d","manufacturer_name":"Trek","frame_model":"Domane","year":2024,"stolen":true,"date_stolen":1710460800,"stolen_location":"Madison, WI"}`, i, i, i))
 	}
 	searchJSON := `{"bikes":[` + strings.Join(items, ",") + `]}`
-	doc, ok := FormatSiteToolJSON("bike_index_json", []byte(searchJSON), "https://bikeindex.org/api/v3/search?page=1&per_page=30&query=domane", nil)
+	doc, ok := formatTwin("bike-index", []byte(searchJSON), nil, "https://bikeindex.org/api/v3/search?page=1&per_page=30&query=domane")
 	if !ok || doc == nil {
-		t.Fatalf("bike_index_json search failed")
+		t.Fatalf("bike-index search failed")
 	}
 	if len(doc.Records) != 25 || doc.Total == nil || *doc.Total != 30 || doc.Truncated == nil || !*doc.Truncated || doc.NextCursor == "" {
 		t.Fatalf("expected capped 25/30 search records, got len=%d total=%v trunc=%v cursor=%q", len(doc.Records), doc.Total, doc.Truncated, doc.NextCursor)
@@ -64,7 +64,7 @@ func TestCyclingBikeIndexJSONAndHTML(t *testing.T) {
 	}
 
 	// 3. Reject JSON error payloads
-	if _, errOK := FormatSiteToolJSON("bike_index_json", []byte(`{"error":"Not found"}`), "https://bikeindex.org/api/v3/bikes/999", nil); errOK {
+	if _, errOK := formatTwin("bike-index", []byte(`{"error":"Not found"}`), nil, "https://bikeindex.org/api/v3/bikes/999"); errOK {
 		t.Fatalf("expected error payload to be rejected")
 	}
 
@@ -72,7 +72,7 @@ func TestCyclingBikeIndexJSONAndHTML(t *testing.T) {
 	bikeHTML := `<!doctype html><html><body><h1>2023 Specialized Tarmac SL7</h1><dl><dt>Serial</dt><dd>WSBC604123456T</dd><dt>Location</dt><dd>Boulder, CO</dd></dl></body></html>`
 	htmlOut, hOK := ApplyDeclarativeHTMLExtractor(bikeHTML, "https://bikeindex.org/bikes/3550041", "", nil)
 	if !hOK || htmlOut == nil || htmlOut.ExtractorID != "bike-index" || !strings.Contains(htmlOut.Markdown, "WSBC604123456T") {
-		t.Fatalf("bike_index_html failed: ok=%v out=%+v", hOK, htmlOut)
+		t.Fatalf("bike-index failed: ok=%v out=%+v", hOK, htmlOut)
 	}
 }
 
@@ -87,7 +87,7 @@ func TestCyclingSpecializedZeroJsonLdAndNegatives(t *testing.T) {
 	</main></body></html>`
 	out, ok := ApplyDeclarativeHTMLExtractor(specHTML, "https://www.specialized.com/us/en/s-works-tarmac-sl9/p/4293533", "", nil)
 	if !ok || out == nil || out.ExtractorID != "specialized" {
-		t.Fatalf("specialized_html failed: ok=%v out=%+v", ok, out)
+		t.Fatalf("specialized failed: ok=%v out=%+v", ok, out)
 	}
 	if !strings.Contains(out.Markdown, "13999.99 USD") || !strings.Contains(out.Markdown, "Roval Rapide Cockpit") || !strings.Contains(out.Markdown, "## Geometry") {
 		t.Fatalf("unexpected specialized markdown: %s", out.Markdown)
@@ -119,7 +119,7 @@ func TestCyclingSpecializedZeroJsonLdAndNegatives(t *testing.T) {
 	</main></body></html>`
 	liveOut, liveOK := ApplyDeclarativeHTMLExtractor(liveLikeSpecHTML, "https://www.specialized.com/us/en/s-works-tarmac-sl9-sram-red-axs/p/4293533", "", nil)
 	if !liveOK || liveOut == nil || liveOut.ExtractorID != "specialized" {
-		t.Fatalf("live-like specialized_html failed: ok=%v out=%+v", liveOK, liveOut)
+		t.Fatalf("live-like specialized failed: ok=%v out=%+v", liveOK, liveOut)
 	}
 	if strings.Contains(liveOut.Markdown, "Availability") {
 		t.Fatalf("size button text (44/54) must NOT emit Availability in markdown: %s", liveOut.Markdown)
@@ -148,7 +148,7 @@ func TestCyclingOutdoorRetailSpecsAndWAFRejection(t *testing.T) {
 	reiHTML := `<!doctype html><html><head><title>Co-op ADV 2.2</title><script type="application/ld+json">{"@type":"Product","name":"Co-op ADV 2.2","sku":"230456","gtin":"123456789","gtin12":"601479130405","offers":{"price":"1399.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script></head><body><h1>Co-op ADV 2.2</h1><table class="tech-specs"><tr><th>Weight</th><td>23 lbs 6 oz</td></tr></table></body></html>`
 	out, ok := ApplyDeclarativeHTMLExtractor(reiHTML, "https://www.rei.com/product/230456/co-op-adv-22", "", nil)
 	if !ok || out == nil || out.ExtractorID != "outdoor-retail-specs" {
-		t.Fatalf("outdoor_retail_specs_html failed: ok=%v out=%+v", ok, out)
+		t.Fatalf("outdoor-retail-specs failed: ok=%v out=%+v", ok, out)
 	}
 	if out.Records[0]["gtin"] != "601479130405" {
 		t.Fatalf("expected strict 12-digit GTIN fallback (ignoring 9-digit), got %+v", out.Records[0])
@@ -163,13 +163,13 @@ func TestCyclingOutdoorRetailSpecsAndWAFRejection(t *testing.T) {
 
 func TestCyclingTrailforksAndMtbProject(t *testing.T) {
 	// 1. E2E {"return": {...}} payload shape
-	retDoc, retOK := FormatSiteToolJSON("trailforks_api_json", []byte(`{"return":{"trailid":"40401","title":"Betasso Preserve","difficulty":"Blue Square","distance_km":5.15,"status":"Open / Dry"}}`), "https://www.trailforks.com/api/1/trail?id=40401", nil)
+	retDoc, retOK := formatTwin("trailforks-mtb-project", []byte(`{"return":{"trailid":"40401","title":"Betasso Preserve","difficulty":"Blue Square","distance_km":5.15,"status":"Open / Dry"}}`), nil, "https://www.trailforks.com/api/1/trail?id=40401")
 	if !retOK || retDoc == nil || !strings.Contains(retDoc.Markdown, "Betasso Preserve") {
 		t.Fatalf("expected trailforks return payload to parse, got ok=%v doc=%+v", retOK, retDoc)
 	}
 
 	// 2. Trailforks error shape rejected
-	if _, errOK := FormatSiteToolJSON("trailforks_api_json", []byte(`{"error":1,"message":"Invalid API key","data":null}`), "https://www.trailforks.com/api/1/trail?id=40401", nil); errOK {
+	if _, errOK := formatTwin("trailforks-mtb-project", []byte(`{"error":1,"message":"Invalid API key","data":null}`), nil, "https://www.trailforks.com/api/1/trail?id=40401"); errOK {
 		t.Fatalf("expected trailforks error JSON to be rejected")
 	}
 
@@ -180,7 +180,7 @@ func TestCyclingTrailforksAndMtbProject(t *testing.T) {
 	mtbHTML := `<!doctype html><html><head><script type="application/ld+json">[{"@type":"BreadcrumbList","itemListElement":[{"name":"Colorado"},{"name":"Boulder"}]},{"@type":"LocalBusiness","geo":{"latitude":40.0156,"longitude":-105.3352}}]</script></head><body><h1 id="trail-title">Betasso Preserve</h1><div id="trail-stats-bar">Intermediate 3.2 mi</div><div id="trail-text">Fast flowing pine singletrack.</div></body></html>`
 	out, ok := ApplyDeclarativeHTMLExtractor(mtbHTML, "https://www.mtbproject.com/trail/7002153/betasso-preserve", "", nil)
 	if !ok || out == nil || out.ExtractorID != "trailforks-mtb-project" {
-		t.Fatalf("trailforks_mtb_html failed on mtbproject: ok=%v out=%+v", ok, out)
+		t.Fatalf("trailforks-mtb-project failed on mtbproject: ok=%v out=%+v", ok, out)
 	}
 	if out.Records[0]["latitude"] != 40.0156 || !strings.Contains(out.Markdown, "Colorado > Boulder") {
 		t.Fatalf("unexpected mtbproject output: markdown=%s rec=%+v", out.Markdown, out.Records[0])
@@ -206,7 +206,7 @@ func TestCyclingULBatteryAndNoDomainCollision(t *testing.T) {
 	ulHTML := `<!doctype html><html><head><title>E-Bikes Certification: Evaluating and Testing to UL 2849 | UL Solutions</title></head><body><main><article><h1>E-Bikes Certification: Evaluating and Testing to UL 2849</h1><p>ANSI/CAN/UL 2849 tests electrical drive train safety alongside UL 2271 battery packs for e-bikes and micromobility.</p></article></main></body></html>`
 	out, ok := ApplyDeclarativeHTMLExtractor(ulHTML, "https://www.ul.com/services/e-bikes-certificationevaluating-and-testing-ul-2849", "", nil)
 	if !ok || out == nil || out.ExtractorID != "cpsc-ebike-battery" || !strings.Contains(out.Markdown, "UL 2849") {
-		t.Fatalf("cpsc_ebike_battery_html failed: ok=%v out=%+v", ok, out)
+		t.Fatalf("cpsc-ebike-battery failed: ok=%v out=%+v", ok, out)
 	}
 
 	// 2. Third-party domain MUST NEVER be hijacked (universalEngine removed)

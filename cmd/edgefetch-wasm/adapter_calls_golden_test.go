@@ -59,7 +59,10 @@ func runAdapterCall(op string, c adapterCall) (json.RawMessage, error) {
 	var resp any
 	switch op {
 	case "commerce_format_wave2a_mode":
-		resp = map[string]any{"doc": catalog.FormatCommerceMode(a.Mode, raw, a.OrigURL)}
+		if a.Mode != "vtex_product" {
+			return nil, fmt.Errorf("no store adapter for %q", a.Mode)
+		}
+		resp = map[string]any{"doc": catalog.FormatStoreTwin("vtex", raw, a.OrigURL)}
 	case "extract_structured_product":
 		resp = map[string]any{"product": extract.ExtractStructuredProduct(raw, a.FinalURL, a.FallbackTitle, a.FallbackDescription)}
 	case "is_safe_twin_url":

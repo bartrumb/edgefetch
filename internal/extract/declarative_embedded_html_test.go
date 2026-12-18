@@ -19,9 +19,9 @@ func TestEmbeddedHTMLReadmeBadgeRowConvertsToMarkdown(t *testing.T) {
 		"<a href=\"https://chat.qwenlm.ai/\" target=\"_blank\" style=\"margin: 2px;\">\n" +
 		"    <img alt=\"Chat\" src=\"https://img.shields.io/badge/%F0%9F%92%9C%EF%B8%8F%20Qwen%20Chat%20-536af5\" style=\"display: inline-block; vertical-align: middle;\"/>\n" +
 		"</a>\n\n<div align=\"center\">\n<p>A <strong>coder</strong> model. See <a href=\"https://qwenlm.github.io/blog/\">the blog</a>.</p>\n</div>\n\n## Introduction\n"
-	card := formatDeclarativeYAMLFrontmatterCard(readme, "Qwen/Qwen2.5-Coder-32B-Instruct")
-	if card == nil {
-		t.Fatal("nil card")
+	card, ok := formatTwin("huggingface", readme, nil, "https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct")
+	if !ok {
+		t.Fatal("no model card")
 	}
 	md := card.Markdown
 	for _, want := range []string{
@@ -35,6 +35,19 @@ func TestEmbeddedHTMLReadmeBadgeRowConvertsToMarkdown(t *testing.T) {
 	}
 	if strings.Contains(md, "&lt;") || strings.Contains(md, "<a") || strings.Contains(md, "<div") || strings.Contains(md, "style=") {
 		t.Errorf("escaped or raw HTML left in:\n%s", md)
+	}
+}
+
+// A file on the Hub is fenced in its own language; a Markdown file is read as a card.
+func TestHuggingFaceFileIsFencedInItsLanguage(t *testing.T) {
+	page := "https://huggingface.co/acme/demo/blob/main/src/run.py"
+	twin, ok := ResolveDeclarativeTwin(page)
+	if !ok {
+		t.Fatalf("no twin for %s", page)
+	}
+	doc, ok := twin.Format("print('hi')\n")
+	if !ok || doc.Title != "acme/demo/src/run.py" || !strings.Contains(doc.Markdown, "```python") {
+		t.Fatalf("ok=%v doc=%+v", ok, doc)
 	}
 }
 

@@ -562,11 +562,6 @@ type DeclarativeCodeByPathSpec struct {
 
 // DeclarativeExtractSpec defines how a JSON, XML, or text twin payload is converted into Markdown and metadata.
 type DeclarativeExtractSpec struct {
-	CommerceMode            string              `json:"commerceMode,omitempty"`
-	JSONMode                string              `json:"jsonMode,omitempty"`
-	IcimsPortal             bool                `json:"icimsPortal,omitempty"`
-	TextMode                string              `json:"textMode,omitempty"`
-	PathParam               string              `json:"pathParam,omitempty"`
 	XML                     *DeclarativeXMLSpec `json:"xml,omitempty"`
 	JSONSource              string              `json:"jsonSource,omitempty"`
 	WrapRootArrayAs         string              `json:"wrapRootArrayAs,omitempty"`
@@ -860,22 +855,6 @@ type DeclarativeTwinMatch struct {
 	origURL         string
 	domains         []string
 	universalEngine bool
-}
-
-// CommerceMode returns the matched route's commerceMode (if any).
-func (m *DeclarativeTwinMatch) CommerceMode() string {
-	if m == nil {
-		return ""
-	}
-	if m.route.Extract.CommerceMode != "" {
-		return m.route.Extract.CommerceMode
-	}
-	if m.route.Uses != "" {
-		if ext, ok, err := resolveTwinUsesToExtractGo(m.route.Uses, m.route.Twin.Kind); err == nil && ok {
-			return ext.CommerceMode
-		}
-	}
-	return ""
 }
 
 // RawAccept returns the raw un-normalized Accept string declared on the matched twin route.
@@ -1718,7 +1697,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			if hr.DSLV2 != nil || hr.Extract != nil || hr.XML != nil || len(hr.Vars) > 0 || hr.CleanPreset != "" {
 				return fmt.Errorf("manifest %q htmlRoute %d cannot combine uses with pure-data mode/dslV2/vars/extract/xml fields", m.ID, i)
 			}
-			if err := validateRouteUsesFieldsGo(fmt.Sprintf("manifest %q htmlRoute %d", m.ID, i), hr.Uses, hr.Params, hr.Justification, true, ""); err != nil {
+			if err := validateRouteUsesFieldsGo(fmt.Sprintf("manifest %q htmlRoute %d", m.ID, i), hr.Uses, hr.Params, hr.Justification, true); err != nil {
 				return err
 			}
 		} else {
@@ -1751,7 +1730,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			if hasExtract || hasDSLV2 {
 				return fmt.Errorf("manifest %q route %d cannot combine uses with extract or dslV2 (mutual exclusion)", m.ID, i)
 			}
-			if err := validateRouteUsesFieldsGo(fmt.Sprintf("manifest %q route %d", m.ID, i), r.Uses, r.Params, r.Justification, false, r.Twin.Kind); err != nil {
+			if err := validateRouteUsesFieldsGo(fmt.Sprintf("manifest %q route %d", m.ID, i), r.Uses, r.Params, r.Justification, false); err != nil {
 				return err
 			}
 		} else {
@@ -4793,31 +4772,18 @@ func (m *DeclarativeTwinMatch) format(rawBody string) (*DeclarativeFormattedDoc,
 		}
 		return formatDSLV2TwinRouteWithFetchGo(*spec, body, m.origURL, m.FetchURL, m.params)
 	}
-	ext := m.route.Extract
-	if m.route.Uses != "" {
-		resolvedExt, okLeg, err := resolveTwinUsesToExtractGo(m.route.Uses, m.route.Twin.Kind)
-		if err != nil || !okLeg {
-			return nil, false
-		}
-		if len(m.route.Params) > 0 {
-			if v, ok := m.route.Params["titleTemplate"]; ok && resolvedExt.TitleTemplate == "" {
-				resolvedExt.TitleTemplate = v
-			}
-			if v, ok := m.route.Params["pathParam"]; ok && resolvedExt.PathParam == "" {
-				resolvedExt.PathParam = v
-			}
-		}
-		ext = resolvedExt
-	}
 	var doc *DeclarativeFormattedDoc
 	var ok bool
-	if ext.CommerceMode != "" {
-		// Commerce twins (JSON or text, e.g. the bigcommerce_sitemap XML) always format with their registered
-		// internal/catalog formatter, whatever the twin kind.
-		doc, ok = formatCommerceTwinGo([]byte(body), ext.CommerceMode, m.origURL, m.FetchURL)
-	} else if m.route.Twin.Kind == "text" || ext.TextMode != "" || ext.XML != nil || ext.IcimsPortal {
+	switch ext := m.route.Extract; {
+	case m.route.Uses != "":
+		formatter := goTwinFormatter(strings.TrimPrefix(m.route.Uses, goFormatterPrefix))
+		if formatter == nil || body == "" {
+			return nil, false
+		}
+		doc, ok = formatter(body, m.params, m.origURL)
+	case m.route.Twin.Kind == "text" || ext.XML != nil:
 		doc, ok = m.formatTextTwinWithExt(body, ext)
-	} else {
+	default:
 		doc, ok = m.formatJSONTwin(body, ext)
 	}
 	if !ok || doc == nil {
@@ -5613,164 +5579,25 @@ func extractInertiaDataPageBytesGo(rawHTML string) ([]byte, bool) {
 }
 
 func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
-	if ext.IcimsPortal {
-		// jobs/icims twin routes share one pure-data dslV2 spec.
-		return FormatAdapterDSLV2Twin("icims", rawBody, m.origURL)
-	}
 	if ext.XML != nil {
 		return formatXMLTwinGo(rawBody, ext.XML, m.params)
 	}
-	if IsMoneyTextMode(ext.TextMode) {
-		return FormatMoneyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsHealthTransportTextMode(ext.TextMode) {
-		return FormatHealthTransportTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsScienceTextMode(ext.TextMode) {
-		return FormatScienceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsRetailTextMode(ext.TextMode) {
-		return FormatRetailTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsMediaVideoTextMode(ext.TextMode) {
-		return FormatMediaVideoTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsDevTextMode(ext.TextMode) {
-		return FormatDevTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsLocalTextMode(ext.TextMode) {
-		return FormatLocalTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsSportsMiscTextMode(ext.TextMode) {
-		return FormatSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsGovTextMode(ext.TextMode) {
-		return FormatGovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsTradeTextMode(ext.TextMode) {
-		return FormatTradeTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsRegulatorsHealthTextMode(ext.TextMode) {
-		return FormatRegulatorsHealthTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsScholarlyTextMode(ext.TextMode) {
-		return FormatScholarlyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if isSecurityIntelTextMode(ext.TextMode) {
-		return formatSecurityIntelText(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsDevInfraTextMode(ext.TextMode) {
-		return FormatDevInfraTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsGTINIdentityTextMode(ext.TextMode) {
-		return FormatGTINIdentityTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsMediaLyricsTextMode(ext.TextMode) {
-		return FormatMediaLyricsTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
-	if IsFinanceTextMode(ext.TextMode) {
-		return FormatFinanceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
 	if ext.JSONSource == "inertia_data_page" {
-		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
-		if !ok {
-			return nil, false
-		}
-		return m.formatJSONBytesTwin(jsonBytes, ext)
-	}
-	if ext.TextMode == "html_document" {
-		// Migrated to pure-data `source.html.cleanPreset: "html_document"`; legacy mode name kept for packs.
-		return formatDSLV2TwinRouteGo(dsl.Spec{
-			Source: dsl.SourceSpec{
-				Kind: "html",
-				HTML: &dsl.HTMLSourceSpec{CleanPreset: "html_document"},
-			},
-			Emit: dsl.EmitSpec{TitleFallbackTemplate: ext.TitleTemplate},
-		}, rawBody, m.origURL, m.params)
+		return m.formatJSONTwin(rawBody, ext)
 	}
 	if isLikelyHTMLSoft404(rawBody) {
 		return nil, false
 	}
 	fallbackTitle := strings.TrimSpace(expandTemplate(ext.TitleTemplate, func(k string) string { return m.params[k] }))
 	safeHeadingTitle := escapeDeclMarkdownBrackets(SanitizeScrapedMeta(fallbackTitle))
-	cleanRaw := stripInvisibleAndNUL(rawBody)
-
-	switch ext.TextMode {
-	case "kml_placemarks":
-		// Migrated to pure-data `source.xml.mode: tree` (`ancestorFields`) on `google-my-maps-kml`.
-		return formatAdapterDSLV2XMLRouteParams("google-my-maps-kml", []byte(rawBody), m.origURL, m.params)
-	case "yaml_frontmatter_card":
-		card := formatDeclarativeYAMLFrontmatterCard(cleanRaw, fallbackTitle)
-		return card, card != nil && strings.TrimSpace(card.Markdown) != ""
-	case "code_or_markdown_by_path":
-		filePath := m.params[ext.PathParam]
-		lang, isMd := detectDeclarativeFenceLang(filePath)
-		if isMd {
-			card := formatDeclarativeYAMLFrontmatterCard(cleanRaw, fallbackTitle)
-			return card, card != nil && strings.TrimSpace(card.Markdown) != ""
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    fallbackTitle,
-			Markdown: fmt.Sprintf("# %s\n\n%s", safeHeadingTitle, safeDeclarativeFence(cleanRaw, lang)),
-		}, true
-	default:
-		trimmed := strings.TrimSpace(SanitizeScrapedMarkdown(cleanRaw))
-		if trimmed == "" {
-			return nil, false
-		}
-		md := trimmed
-		if safeHeadingTitle != "" && !strings.HasPrefix(trimmed, "# ") {
-			md = "# " + safeHeadingTitle + "\n\n" + trimmed
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    fallbackTitle,
-			Markdown: md,
-		}, true
-	}
-}
-
-// externalCommerceFormatter formats one commerceMode twin body. fetchURL is the resolved twin fetch URL (empty when
-// the caller has none, e.g. FormatJSONWithExtractSpec); catalog formatters read their page / limit query from it.
-type externalCommerceFormatter func(rawBytes []byte, origURL, fetchURL string) (*DeclarativeFormattedDoc, bool)
-
-var (
-	externalCommerceModesMu sync.RWMutex
-	externalCommerceModes   = make(map[string]externalCommerceFormatter)
-)
-
-// RegisterExternalCommerceMode registers the formatter for a declarative commerceMode twin. internal/catalog
-// registers every commerce mode (it imports this package, so it cannot be called directly without an import cycle).
-// internal/catalog is the single canonical implementation: the Go node, the self-hosted Go hub and the Cloudflare
-// Worker (through the WASM manifest_format_twin op) all reach the same registered function.
-func RegisterExternalCommerceMode(mode string, fn func(rawBytes []byte, origURL, fetchURL string) (*DeclarativeFormattedDoc, bool)) {
-	if mode == "" || fn == nil {
-		return
-	}
-	externalCommerceModesMu.Lock()
-	externalCommerceModes[mode] = fn
-	externalCommerceModesMu.Unlock()
-}
-
-func getExternalCommerceMode(mode string) externalCommerceFormatter {
-	externalCommerceModesMu.RLock()
-	fn := externalCommerceModes[mode]
-	externalCommerceModesMu.RUnlock()
-	return fn
-}
-
-// formatCommerceTwinGo dispatches a commerceMode twin to its registered internal/catalog formatter. There is no Go
-// fallback: a binary that does not link internal/catalog cannot format commerce twins (every shipped binary and the
-// WASM module link it).
-func formatCommerceTwinGo(rawBytes []byte, mode, origURL string, fetchURL ...string) (*DeclarativeFormattedDoc, bool) {
-	fn := getExternalCommerceMode(mode)
-	if fn == nil {
+	md := strings.TrimSpace(SanitizeScrapedMarkdown(stripInvisibleAndNUL(rawBody)))
+	if md == "" {
 		return nil, false
 	}
-	twinURL := ""
-	if len(fetchURL) > 0 {
-		twinURL = fetchURL[0]
+	if safeHeadingTitle != "" && !strings.HasPrefix(md, "# ") {
+		md = "# " + safeHeadingTitle + "\n\n" + md
 	}
-	return fn(rawBytes, origURL, twinURL)
+	return &DeclarativeFormattedDoc{Title: fallbackTitle, Markdown: md}, true
 }
 
 func (m *DeclarativeTwinMatch) formatJSONTwin(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
@@ -5785,120 +5612,6 @@ func (m *DeclarativeTwinMatch) formatJSONTwin(rawBody string, ext DeclarativeExt
 }
 
 func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
-	if ext.CommerceMode != "" {
-		return formatCommerceTwinGo(rawBytes, ext.CommerceMode, m.origURL, m.FetchURL)
-	}
-	if ext.JSONMode == "nuget_registration" {
-		// Migrated to pure-data dslV2 (`collections.stopWhere`) on `nuget-gallery`.
-		return formatAdapterDSLV2CompanionJSONParams("nuget-gallery", rawBytes, m.origURL, m.params)
-	}
-	if ext.JSONMode == "paylocity_feed" {
-		// Migrated to the ukg-paylocity-dover adapter's dslV2 feed route.
-		return formatAdapterDSLV2CompanionJSONParams("ukg-paylocity-dover", rawBytes, m.origURL, m.params)
-	}
-	if ext.JSONMode != "" && isSiteToolJSONMode(ext.JSONMode) {
-		return formatSiteToolJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsLawJSONMode(ext.JSONMode) {
-		if len(rawBytes) == 0 || len(rawBytes) > lawMaxJSONBytes {
-			return nil, false
-		}
-		return lawFormatSharedSpecDSL(ext.JSONMode, rawBytes, m.origURL)
-	}
-	if IsMoneyJSONMode(ext.JSONMode) {
-		doc, okMoney := FormatMoneyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-		if !okMoney || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-			return nil, false
-		}
-		return doc, true
-	}
-	if IsEconJSONMode(ext.JSONMode) {
-		return econFormatJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsHealthTransportJSONMode(ext.JSONMode) {
-		return FormatHealthTransportJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsScienceJSONMode(ext.JSONMode) {
-		return FormatScienceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsIpArchivesJSONMode(ext.JSONMode) {
-		return FormatIpArchivesJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsRetailJSONMode(ext.JSONMode) {
-		return FormatRetailJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsMediaVideoJSONMode(ext.JSONMode) {
-		return FormatMediaVideoJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsJobsJSONMode(ext.JSONMode) {
-		return FormatJobsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsDevJSONMode(ext.JSONMode) {
-		return FormatDevJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsLocalJSONMode(ext.JSONMode) {
-		return FormatLocalJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsSportsMiscJSONMode(ext.JSONMode) {
-		return FormatSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsCivicPlatformJSONMode(ext.JSONMode) {
-		return FormatCivicPlatformJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsBoschEbikeErrorCodeJSONMode(ext.JSONMode) {
-		return FormatBoschEbikeErrorCodeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsFinraESPNJSONMode(ext.JSONMode) {
-		return FormatFinraESPNJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsGovJSONMode(ext.JSONMode) {
-		return FormatGovJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsEduJSONMode(ext.JSONMode) {
-		return FormatEduJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsJobsPublicJSONMode(ext.JSONMode) {
-		return FormatJobsPublicJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsCommunityJSONMode(ext.JSONMode) {
-		return FormatCommunityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsStoreAddonsJSONMode(ext.JSONMode) {
-		return FormatStoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsTradeJSONMode(ext.JSONMode) {
-		return FormatTradeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsRegulatorsJSONMode(ext.JSONMode) {
-		return FormatRegulatorsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsRegulatorsHealthJSONMode(ext.JSONMode) {
-		return FormatRegulatorsHealthJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsScholarlyJSONMode(ext.JSONMode) {
-		return FormatScholarlyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if isSecurityIntelJSONMode(ext.JSONMode) {
-		return formatSecurityIntelJSON(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsDevInfraJSONMode(ext.JSONMode) {
-		return FormatDevInfraJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsCyclingComponentsJSONMode(ext.JSONMode) {
-		return FormatCyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsGTINIdentityJSONMode(ext.JSONMode) {
-		return FormatGTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsMediaLyricsJSONMode(ext.JSONMode) {
-		return FormatMediaLyricsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsFinanceJSONMode(ext.JSONMode) {
-		return FormatFinanceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsSocialCreatorJSONMode(ext.JSONMode) {
-		return FormatSocialCreatorJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache
 	unwrappedArray := false
@@ -8162,190 +7875,6 @@ func detectDeclarativeFenceLang(filePath string) (string, bool) {
 		return mapped, false
 	}
 	return ext, false
-}
-
-func firstMarkdownH1(s string) string {
-	pos := 0
-	for pos < len(s) {
-		if pos == 0 {
-			if strings.HasPrefix(s, "# ") {
-				nl := strings.IndexByte(s[2:], '\n')
-				lineRest := s[2:]
-				if nl >= 0 {
-					lineRest = lineRest[:nl]
-				}
-				if h := strings.TrimSpace(lineRest); h != "" {
-					return h
-				}
-			}
-		}
-		rel := strings.Index(s[pos:], "\n# ")
-		if rel < 0 {
-			return ""
-		}
-		start := pos + rel + 3
-		nl := strings.IndexByte(s[start:], '\n')
-		lineRest := s[start:]
-		if nl >= 0 {
-			lineRest = lineRest[:nl]
-		}
-		if h := strings.TrimSpace(lineRest); h != "" {
-			return h
-		}
-		pos = start
-	}
-	return ""
-}
-
-func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *DeclarativeFormattedDoc {
-	norm := strings.ReplaceAll(rawMd, "\r\n", "\n")
-	if !strings.HasPrefix(norm, "---\n") {
-		norm = ConvertEmbeddedHTMLInMarkdownDoc(norm)
-		title := firstMarkdownH1(norm)
-		if title == "" {
-			title = fallbackTitle
-		}
-		trimmed := strings.TrimSpace(norm)
-		md := trimmed
-		if !strings.HasPrefix(trimmed, "# ") {
-			md = "# " + escapeDeclMarkdownBrackets(SanitizeScrapedMeta(title)) + "\n\n" + trimmed
-		}
-		return &DeclarativeFormattedDoc{Title: SanitizeScrapedMetadataField(title, 512), Markdown: md}
-	}
-
-	windowEnd := len(norm)
-	if windowEnd > 8012 {
-		windowEnd = 8012
-	}
-	closeRel := strings.Index(norm[4:windowEnd], "\n---\n")
-	if closeRel < 0 {
-		norm = ConvertEmbeddedHTMLInMarkdownDoc(norm)
-		title := firstMarkdownH1(norm)
-		if title == "" {
-			title = fallbackTitle
-		}
-		trimmed := strings.TrimSpace(norm)
-		md := trimmed
-		if !strings.HasPrefix(trimmed, "# ") {
-			md = "# " + escapeDeclMarkdownBrackets(SanitizeScrapedMeta(title)) + "\n\n" + trimmed
-		}
-		return &DeclarativeFormattedDoc{Title: SanitizeScrapedMetadataField(title, 512), Markdown: md}
-	}
-
-	yamlBlock := norm[4 : 4+closeRel]
-	afterFM := 4 + closeRel + 5
-	for afterFM < len(norm) && norm[afterFM] == '\n' {
-		afterFM++
-	}
-	body := strings.TrimSpace(ConvertEmbeddedHTMLInMarkdownDoc(norm[afterFM:]))
-
-	type kvPair struct{ k, v string }
-	var kvPairs []kvPair
-	currentKey := ""
-	var listItems []string
-	flushList := func() {
-		if currentKey != "" && len(listItems) > 0 {
-			capLen := len(listItems)
-			if capLen > 12 {
-				capLen = 12
-			}
-			kvPairs = append(kvPairs, kvPair{k: currentKey, v: strings.Join(listItems[:capLen], ", ")})
-		}
-		currentKey = ""
-		listItems = nil
-	}
-
-	for _, line := range strings.Split(yamlBlock, "\n") {
-		trimLeft := strings.TrimLeft(line, " \t")
-		if currentKey != "" && strings.HasPrefix(trimLeft, "- ") {
-			item := strings.TrimSpace(trimLeft[2:])
-			item = strings.Trim(item, `"'`)
-			item = strings.TrimSpace(item)
-			if item != "" && !strings.Contains(item, ":") && len(listItems) < 16 {
-				listItems = append(listItems, item)
-			}
-			continue
-		}
-		colonIdx := strings.IndexByte(line, ':')
-		if colonIdx > 0 {
-			keyCand := line[:colonIdx]
-			validKey := true
-			for i := 0; i < len(keyCand); i++ {
-				b := keyCand[i]
-				if !isASCIIAlnum(b) && b != '_' && b != '-' {
-					validKey = false
-					break
-				}
-			}
-			if validKey {
-				flushList()
-				val := strings.TrimSpace(line[colonIdx+1:])
-				val = strings.Trim(val, `"'`)
-				val = strings.TrimSpace(val)
-				if val == "" {
-					currentKey = keyCand
-				} else if len(val) <= 140 && !strings.HasPrefix(val, "{") {
-					kvPairs = append(kvPairs, kvPair{k: keyCand, v: val})
-				}
-			}
-		}
-	}
-	flushList()
-
-	title := firstMarkdownH1(body)
-	if title == "" {
-		for _, kv := range kvPairs {
-			if kv.k == "pretty_name" || kv.k == "title" {
-				title = kv.v
-				break
-			}
-		}
-	}
-	if title == "" {
-		title = fallbackTitle
-	}
-
-	keepKeys := map[string]bool{
-		"license": true, "pipeline_tag": true, "library_name": true, "base_model": true,
-		"language": true, "tags": true, "datasets": true, "sdk": true,
-		"task_categories": true, "size_categories": true,
-	}
-	var rows [][]string
-	for _, kv := range kvPairs {
-		if keepKeys[kv.k] {
-			rows = append(rows, []string{"**" + escapeDeclMarkdownBrackets(kv.k) + "**", escapeDeclMarkdownBrackets(SanitizeScrapedMeta(kv.v))})
-			if len(rows) >= 10 {
-				break
-			}
-		}
-	}
-	tableLines := ""
-	if len(rows) > 0 {
-		tableLines = formatDeclarativeGFMTable([]string{"Property", "Value"}, rows)
-	}
-
-	var parts []string
-	if !strings.HasPrefix(body, "# ") {
-		parts = append(parts, "# "+escapeDeclMarkdownBrackets(SanitizeScrapedMeta(title)))
-	}
-	if tableLines != "" {
-		parts = append(parts, tableLines)
-	}
-	if body != "" {
-		parts = append(parts, body)
-	}
-	var desc string
-	for _, kv := range kvPairs {
-		if kv.k == "description" || kv.k == "summary" {
-			desc = kv.v
-			break
-		}
-	}
-	return &DeclarativeFormattedDoc{
-		Title:       SanitizeScrapedMetadataField(title, 512),
-		Description: SanitizeScrapedMetadataField(desc, 512),
-		Markdown:    strings.TrimSpace(strings.Join(parts, "\n\n")),
-	}
 }
 
 var _ = io.EOF

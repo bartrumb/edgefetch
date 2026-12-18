@@ -151,5 +151,5 @@ func FormatTwinOnManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, or
 
 // ApplyAdapterDSLV2HTML runs the built-in adapter's dslV2 html routes on one page without matching the route's hosts.
 func ApplyAdapterDSLV2HTML(adapterID, rawHTML, pageURL string) *DeclarativePostFetchResult {
-	return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, pageURL, nil, adapterID)
+	return readPage(adapterID, rawHTML, pageURL, adapterID)
 }

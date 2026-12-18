@@ -3478,6 +3478,7 @@
     "ParamTransform": {
       "type": "string",
       "enum": [
+        "after_first_dot",
         "leading_digits",
         "lower",
         "notion_uuid",
@@ -3955,6 +3956,42 @@
         "fetchUrl": {
           "type": "string",
           "minLength": 1
+        },
+        "forwardQueryParams": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "allowValues": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "charset": {
+                "$ref": "#/$defs/Charset"
+              },
+              "maxLen": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minLen": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "transform": {
+                "$ref": "#/$defs/ParamTransform"
+              }
+            }
+          }
         },
         "headers": {
           "type": "object",
@@ -6022,6 +6059,7 @@
                 "jsonLd": {},
                 "jsonLdTypes": {},
                 "nuxtData": {},
+                "reactSuspense": {},
                 "selectAll": {},
                 "tables": {}
               }

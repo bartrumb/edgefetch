@@ -24,7 +24,7 @@ import (
 
 // DefaultEngineVersion is the current EdgeFetch engine semver (kept in lockstep via scripts/release-version.mjs).
 // IMPORTANT: `internal/extract` MUST remain 100% free of `crypto/*` imports for WASM memory budget compliance.
-const DefaultEngineVersion = "2.9.2"
+const DefaultEngineVersion = "2.9.3"
 
 // Hard size, DSL, and template literal bounds for signed adapter packs (`docs/adapters/PACKS-RFC.md`).
 const (
@@ -409,7 +409,7 @@ func compareSemverDetailed(a, b parsedSemver) int {
 			return 1
 		}
 	}
-	// SemVer 2.0.0 §11: a prerelease version (`2.9.2-rc.1`) has lower precedence than normal release (`2.9.2`).
+	// SemVer 2.0.0 §11: a prerelease version (`2.9.3-rc.1`) has lower precedence than normal release (`2.9.3`).
 	if a.prerelease != "" && b.prerelease == "" {
 		return -1
 	}

@@ -17,19 +17,11 @@ import meta0002 from '../migrations/meta/0002_multiuser.sql';
 import meta0003 from '../migrations/meta/0003_round7_multiuser_hardening.sql';
 import meta0005 from '../migrations/meta/0005_round10_vault_and_oauth.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
-import {
-  AdapterNetworkForbiddenError,
-  MAX_ADAPTER_ISOLATE_OUTPUT_BYTES,
-  runAdapterSyncInBulkhead,
-  runUntrustedAdapterInDynamicWorker,
-} from '../src/adapter-sandbox.ts';
+import { AdapterNetworkForbiddenError, runAdapterSyncInBulkhead } from '../src/adapter-sandbox.ts';
+import { MAX_ADAPTER_ISOLATE_OUTPUT_BYTES, runUntrustedAdapterInDynamicWorker } from './support/adapter-sandbox.ts';
 import { handleAdminRoute } from '../src/admin.ts';
-import {
-  findRelevantAdapters,
-  loadAgentRun,
-  startOrExecuteAgentCall,
-  UNTRUSTED_REMOTE_PARAM_PREFIX,
-} from '../src/agent-runner.ts';
+import { findRelevantAdapters, loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
+import { UNTRUSTED_REMOTE_PARAM_PREFIX } from './support/agent-runner.ts';
 import {
   executeCatalogCall,
   getCatalogMemoryUsageForTests,
@@ -53,22 +45,14 @@ import {
   startGitHubOAuthFlow,
 } from '../src/github-auth.ts';
 import hubWorker from './helpers/worker-with-node';
-import {
-  executeJobsCall,
-  matchesAllowedCompanyOrDomain,
-  resetJobsCacheForTests,
-  type StructuredJobRecord,
-} from '../src/jobs.ts';
-import { redactLlmConfigForLog, redactLlmUrlForLog } from '../src/llm.ts';
+import { executeJobsCall, resetJobsCacheForTests, type StructuredJobRecord } from '../src/jobs.ts';
+import { matchesAllowedCompanyOrDomain } from './support/jobs.ts';
+import { redactLlmConfigForLog } from '../src/llm.ts';
+import { redactLlmUrlForLog } from './support/llm.ts';
 import { executeCrawlJob, executeMapCall, getCrawlJobStatus } from '../src/map-crawl.ts';
 import {
   executeFederatedMcpQuery,
   formatFenceSafeUntrustedMcpEnvelope,
-  MAX_MCP_BLOCK_TEXT_CHARS,
-  MAX_MCP_CONTENT_BLOCKS,
-  MAX_MCP_RPC_ERROR_DATA_BYTES,
-  measureJsonSizeCapped,
-  neutralizeUntrustedMcpBoundaryTags,
   sanitizeConnectorStructuredValue,
   sanitizeConnectorText,
   sanitizeRemoteMcpText,
@@ -77,17 +61,21 @@ import {
   tryScrapeViaConnectedMcp,
 } from '../src/mcp-federation.ts';
 import {
+  MAX_MCP_BLOCK_TEXT_CHARS,
+  MAX_MCP_CONTENT_BLOCKS,
+  MAX_MCP_RPC_ERROR_DATA_BYTES,
+  measureJsonSizeCapped,
+  neutralizeUntrustedMcpBoundaryTags,
+} from './support/mcp-federation.ts';
+import {
   discoverMcps,
-  extractRegistrableDomain,
-  inferAssociatedDomains,
   isSafePublicHttpsUrl,
-  isSharedHostingHostname,
   resetMcpRegistryCacheForTests,
   validateConnectorDomains,
 } from '../src/mcp-registry.ts';
+import { extractRegistrableDomain, inferAssociatedDomains, isSharedHostingHostname } from './support/mcp-registry.ts';
 import {
   completeDownstreamMcpOAuthCallback,
-  createMemoryMcpVaultStore,
   createSqliteMcpVaultStore,
   filterSafeCachedMcpTools,
   isSafeMcpIdentifier,
@@ -101,12 +89,12 @@ import {
   unsealVaultCredentials,
   type SqlStorageLike as VaultSqlStorageLike,
 } from '../src/mcp-vault.ts';
+import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import { handleMcpRequest, isMcpRootRequest, type McpServerDeps, truncateResultBodies } from '../src/mcp.ts';
 import {
   ADMIN_COOKIE_NAME,
   ADMIN_COOKIE_NAME_DEV,
   createAdminSessionValue,
-  createMemoryOAuthStore,
   createSqliteOAuthStore,
   handleOAuthRoute,
   type HubUserRecord,
@@ -127,6 +115,7 @@ import {
   type SqlStorageLike,
   verifyAdminSessionCookie,
 } from '../src/oauth.ts';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
   fetchOverflowRobots,
@@ -141,7 +130,8 @@ import {
   sanitizeFullMarkdownDocumentForArtifact,
   sanitizeMarkdownPageSlice,
 } from '../src/scrape-advanced.ts';
-import { collapseAnimatedCounterTickersLinear, executeScrapeCall, finalizeScrapedMarkdown } from '../src/scrape.ts';
+import { executeScrapeCall, finalizeScrapedMarkdown } from '../src/scrape.ts';
+import { collapseAnimatedCounterTickersLinear } from './support/scrape.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import {
   checkAndRecordWikipediaArticleQuota,

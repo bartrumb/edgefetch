@@ -50,8 +50,6 @@ export function isCallerAuthorized(request: Request, token?: string, extraToken?
   return isValidSecretMatch(presented, token, extraToken);
 }
 
-export const isAuthorized = isCallerAuthorized;
-
 /**
  * Why a node was refused. Only logged (behind `EDGEFETCH_AGENT_AUTH_LOG`), never sent back to the node, so a caller
  * cannot use it to learn which site IDs have tokens.

@@ -11,16 +11,17 @@ import collectorWorker, {
 } from '../../telemetry/src/index.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import {
-  createMemoryHubSettingsStore,
   DEV_TELEMETRY_SETTING_KEY,
   flushDevErrorTelemetry,
   resolveDevTelemetryState,
   scrubSpanToDevErrorReport,
   validateDevErrorReport,
 } from '../src/dev-telemetry.ts';
+import { createMemoryHubSettingsStore } from './support/dev-telemetry.ts';
 import hubWorker from '../src/index.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
-import { ADMIN_COOKIE_NAME, createAdminSessionValue, createMemoryOAuthStore, readCookie } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue, readCookie } from '../src/oauth.ts';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import { RequestTracer } from '../src/otel.ts';
 import {
   checkHubUpdateStatus,

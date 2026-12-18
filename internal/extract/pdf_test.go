@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,20 +20,22 @@ func writeExecutableScript(t *testing.T, dir, name, body string) string {
 	return p
 }
 
+// buildMinimalFlatePDF makes a PDF with one page per content stream. Font /F1 is Helvetica.
 func buildMinimalFlatePDF(t *testing.T, streams ...string) []byte {
 	t.Helper()
 	var pdf bytes.Buffer
-	pdf.WriteString("%PDF-1.7\n")
-	for _, content := range streams {
+	pdf.WriteString("%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n")
+	var kids string
+	for i, content := range streams {
 		var zbuf bytes.Buffer
 		zw := zlib.NewWriter(&zbuf)
 		_, _ = zw.Write([]byte(content))
 		_ = zw.Close()
-		pdf.WriteString("1 0 obj << /Filter /FlateDecode >>\nstream\n")
-		pdf.Write(zbuf.Bytes())
-		pdf.WriteString("\nendstream\nendobj\n")
+		kids += fmt.Sprintf("%d 0 R ", 10+2*i)
+		fmt.Fprintf(&pdf, "%d 0 obj << /Type /Page /Contents %d 0 R >> endobj\n", 10+2*i, 11+2*i)
+		fmt.Fprintf(&pdf, "%d 0 obj << /Filter /FlateDecode >>\nstream\n%s\nendstream\nendobj\n", 11+2*i, zbuf.Bytes())
 	}
-	pdf.WriteString("%%EOF")
+	fmt.Fprintf(&pdf, "2 0 obj << /Type /Pages /Kids [%s] /Resources << /Font << /F1 << /Subtype /Type1 /BaseFont /Helvetica >> >> >> >> endobj\ntrailer << /Root 1 0 R >>\n%%%%EOF", kids)
 	return pdf.Bytes()
 }
 
@@ -70,7 +73,7 @@ func TestHasPDFToTextAndPopplerSubprocess(t *testing.T) {
 		t.Fatal("expected HasPDFToText() == true when pdftotext is in PATH")
 	}
 
-	pdfBytes := buildMinimalFlatePDF(t, "BT (Fallback Text) Tj ET")
+	pdfBytes := buildMinimalFlatePDF(t, "BT /F1 10 Tf (Fallback Text) Tj ET")
 	pdfFile := filepath.Join(t.TempDir(), "sample.pdf")
 	if err := os.WriteFile(pdfFile, pdfBytes, 0o644); err != nil {
 		t.Fatal(err)
@@ -150,20 +153,14 @@ func TestPDFPureGoFallbacksAndEdgeCases(t *testing.T) {
 		t.Fatal("expected error for PDF file with no text streams")
 	}
 
-	// Multi-stream PDF: non-text stream + escape sequences (\n \r \t \( \) \\) + non-printable bytes + maxPagesCap break
-	multiPDF := buildMinimalFlatePDF(t,
-		"q 1 0 0 1 0 0 cm Q", // no Tj/TJ runs
-		"BT (Line1\\nLine2\\r\\t\\(\\)\\\\\x01\x80) Tj ET",
-		"BT (Stream2) Tj ET",
-		"BT (Stream3_ShouldStop) Tj ET",
-	)
+	// Only the first maxPages pages are read, and a page may have no text.
 	multiFile := filepath.Join(t.TempDir(), "multi.pdf")
+	multiPDF := buildMinimalFlatePDF(t, "q 1 0 0 1 0 0 cm Q", "BT /F1 10 Tf (Page two) Tj ET", "BT /F1 10 Tf (Page three) Tj ET")
 	if err := os.WriteFile(multiFile, multiPDF, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	gotFile, used, err := ExtractPDFFileText(context.Background(), multiFile, 1) // maxPagesCap(1) == 2 streams
-	if err != nil || used || !strings.Contains(gotFile, "Line1\nLine2\r\t()\\") || !strings.Contains(gotFile, "Stream2") || strings.Contains(gotFile, "Stream3_ShouldStop") {
-		t.Fatalf("unexpected multi-stream fallback: used=%v err=%v text=%q", used, err, gotFile)
+	if got, used, err := ExtractPDFFileText(context.Background(), multiFile, 2); err != nil || used || got != "Page two"+pdfPagesOmittedNote(2) {
+		t.Fatalf("two pages: used=%v err=%v text=%q", used, err, got)
 	}
 
 	// ExtractPDFText error paths & IsPDFBytes > 1024 window
@@ -179,13 +176,20 @@ func TestPDFPureGoFallbacksAndEdgeCases(t *testing.T) {
 	if _, _, err := ExtractPDFText(context.Background(), []byte("%PDF-1.7\n%%EOF"), 5); err == nil {
 		t.Fatal("expected error for in-memory PDF with no text streams")
 	}
+}
 
-	// Direct maxPagesCap(0) via extractPDFTextPureGo
-	if got := extractPDFTextPureGo(multiPDF, 0); got != "" {
-		// maxStreams=0 yields 0 matches because FindAllSubmatch(..., 0) returns nil; verify maxPagesCap(0)==60 directly too.
-		t.Fatalf("expected empty output for maxStreams=0, got %q", got)
+func TestPDFTextSaysWhenPagesAreLeftOut(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	writeExecutableScript(t, dir, "pdftotext", "#!/bin/sh\nprintf 'de\357\254\201ne\\n\\ftwo\\n\\f'\n")
+	pdf := buildMinimalFlatePDF(t, "BT /F1 10 Tf (unused) Tj ET")
+
+	if got, _, err := ExtractPDFText(context.Background(), pdf, 2); err != nil || got != "define\ntwo" {
+		t.Errorf("all pages: %q, %v", got, err)
 	}
-	if maxPagesCap(0) != 60 || maxPagesCap(-3) != 60 || maxPagesCap(5) != 10 {
-		t.Fatal("maxPagesCap boundary mismatch")
+	want := "define\n\n[This PDF continues. Reading stopped after page 1. Set maxPages to read up to 500.]"
+	if got, _, err := ExtractPDFText(context.Background(), pdf, 1); err != nil || got != want {
+		t.Errorf("first page: %q, %v", got, err)
 	}
 }

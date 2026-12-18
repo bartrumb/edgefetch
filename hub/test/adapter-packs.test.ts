@@ -45,7 +45,6 @@ import {
   getActiveAdapterPackSeq,
   loadVerifiedAdapterPackBytes,
   maybeSyncRemoteAdapterPack,
-  queryWasmAdapterPackStatus,
   resetAdapterPackStateForTests,
   setPackExpiredAlertHookForTests,
   sha256HexBytes,
@@ -53,6 +52,7 @@ import {
   type ApprovedHostMatchChange,
   type PackEnvelope,
 } from '../src/pack-verify.ts';
+import { queryWasmAdapterPackStatus } from './support/pack-verify.ts';
 import { countWasmCallsForTests, resetWasmReactor } from '../src/wasm-bridge.ts';
 import { LocalAgentHubCoordinator, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 

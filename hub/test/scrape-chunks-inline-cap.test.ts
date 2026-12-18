@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { handleMcpRequest, type McpServerDeps } from '../src/mcp.ts';
-import { createMemoryOAuthStore } from '../src/oauth.ts';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import { executeScrapeCall } from '../src/scrape.ts';
 import { HUB_VERSION } from '../src/update-check.ts';
 import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';

@@ -2,7 +2,7 @@ import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { compileDeclarativeAdapter } from '../src/extractors/declarative';
+import { compileDeclarativeAdapter } from './support/extractors/declarative.ts';
 import {
   GO_KIND_TEXT_ACCEPT_ALLOWLIST,
   registerTemporarySiteAdapterForTests,

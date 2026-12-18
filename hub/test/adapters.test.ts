@@ -13,23 +13,18 @@ import {
   extractShopifyCurrencyFromHtml,
   getCatalogAdapter,
   getRawRegisteredSiteAdapters,
-  getRegisteredAdapterById,
   GO_KIND_TEXT_ACCEPT_ALLOWLIST,
   hasHtmlSiteAdapterForHost,
   isShopifyHtmlOrHeaders,
   isWooCommerceHtmlOrHeaders,
-  listCatalogAdapters,
   listRegisteredAdapters,
-  normalizeShopifyProductRecord,
-  normalizeWooCommerceProductRecord,
   resolveCustomDomainShopifyProductTwinUrl,
   resolveCustomDomainWooCommerceProductTwinUrl,
   resolveSiteExtractorTwin,
 } from '../src/extractors/registry.ts';
-import {
-  compileDeclarativeAdapter,
-  parseDeclarativeManifest,
-} from '../src/extractors/declarative.ts';
+import { getRegisteredAdapterById, listCatalogAdapters } from './support/extractors/registry.ts';
+import { normalizeShopifyProductRecord, normalizeWooCommerceProductRecord } from './support/extractors/commerce-engine.ts';
+import { compileDeclarativeAdapter, parseDeclarativeManifest } from './support/extractors/declarative.ts';
 import {
   attrHasTokenLinear,
   extractXmlTagTextLinear,
@@ -38,7 +33,7 @@ import {
   findElementInnerLinear,
   findOpenTagLinear,
   getAttrValueLinear,
-} from '../src/extractors/types.ts';
+} from './support/extractors/types.ts';
 import {
   decodeBasicEntities,
   detectFenceLang,
@@ -52,7 +47,7 @@ import {
   parseHtmlDoc,
   safeFence,
   unescapeHrefUrl,
-} from '../src/extractors/utils.ts';
+} from './support/extractors/utils.ts';
 import { isTrustedTwinRedirectUrl } from '../src/scrape.ts';
 
 const hackernewsAdapter = getRegisteredAdapterById('hackernews');
@@ -114,20 +109,22 @@ import {
   executeJobsCall,
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
-  formatNormalizedPay,
-  inferPayBasis,
   inferWorkplaceType,
   isJobLegalBoilerplateChunk,
   isThinScriptedPage,
-  matchesAllowedCompanyOrDomain,
-  normalizePeriod,
   parseAtsPostingIdentity,
   parsePayFromText,
+  resolveAtsPreFetchSpec,
+} from '../src/jobs.ts';
+import {
+  formatNormalizedPay,
+  inferPayBasis,
+  matchesAllowedCompanyOrDomain,
+  normalizePeriod,
   parsePublicJobFeedRecords,
   parseX402PaymentTerms,
-  resolveAtsPreFetchSpec,
   salvageAshbyBoardFromTruncatedJson,
-} from '../src/jobs.ts';
+} from './support/jobs.ts';
 import { getActiveRequestTracer, RequestTracer } from '../src/otel.ts';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import {
@@ -135,12 +132,10 @@ import {
   decodeHtmlEntities,
   decodeMarkdownEntities,
   deriveMarkdownDocument,
-  deriveQuickMarkdownFromRawBytes,
   detectUnsupportedBinaryPayload,
   executeInteractCall,
   executeScrapeCall,
   extractHtmlDocument,
-  extractLargestUrlFromSrcset,
   extractMarkdownLinksAndImages,
   extractPdfTitle,
   extractStructuredJsonFromPage,
@@ -168,11 +163,11 @@ import {
   resetOriginLlmsCacheForTests,
   sanitizeInlineHtmlInMarkdown,
   SCRAPE_PIPELINE_VERSION,
-  splitMarkdownByCodeFences,
   stripInvisibleSmugglingChars,
   touchRevalidatedPage,
   tryParseJsonPayloadForScrape,
 } from '../src/scrape.ts';
+import { deriveQuickMarkdownFromRawBytes, extractLargestUrlFromSrcset, splitMarkdownByCodeFences } from './support/scrape.ts';
 import { executeExtractCall } from '../src/search-index.ts';
 import { sha256HexString } from '../src/ingest.ts';
 import { r2DerivedKey } from '../src/storage.ts';
@@ -817,7 +812,8 @@ test('ADAPTER-7: Podcast & HN Hardening — Fault-isolated adapter bulkhead + In
 });
 
 test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileLinearRegex (re2js) & Shared Go+TS Declarative Manifests', async () => {
-  const { parseHtmlDoc, compileLinearRegex } = await import('../src/extractors/utils.ts');
+  const { parseHtmlDoc } = await import('./support/extractors/utils.ts');
+  const { compileLinearRegex } = await import('./support/safe-input.ts');
   const { getDeclarativeSiteAdapters } = await import('../src/extractors/declarative.ts');
 
   // 1. All 56+ shared Go+TS declarative YAML manifests compiled cleanly and contain zero detect-only manifests
@@ -4734,8 +4730,8 @@ test('ADAPTER-19: M1-C executeScrapeCall & executeInteractCall Pipeline Closure'
 
 test('ADAPTER-20: Round 6 Hardening — 100% YAML Zero-TS Providers, M1 Selector Depth/Colon Bounds, M2 Host-Claim Guards & R6-H5 YAML Safety', async () => {
   const { existsSync } = await import('node:fs');
-  const { parseHtmlDoc } = await import('../src/extractors/utils.ts');
-  const { compileValidatedManifestSet, parseDeclarativeManifest } = await import('../src/extractors/declarative.ts');
+  const { parseHtmlDoc } = await import('./support/extractors/utils.ts');
+  const { compileValidatedManifestSet, parseDeclarativeManifest } = await import('./support/extractors/declarative.ts');
 
   // 1. Zero TypeScript provider files remain under src/extractors/providers
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT ? resolve(process.env.EDGEFETCH_HUB_ROOT) : resolve('.');

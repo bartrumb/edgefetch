@@ -10,15 +10,6 @@ import { callCoreWasm } from './wasm-bridge';
 
 export const DEFAULT_EDGEFETCH_UA = 'EdgeFetch/2.7 (bot@edgefetch.dev)';
 
-export const USER_AGENT_PROFILES: Readonly<Record<string, string>> = {
-  default: DEFAULT_EDGEFETCH_UA,
-  'weather-gov': 'EdgeFetch/2.7 (bot@edgefetch.dev; weather-gov-client)',
-  openstreetmap: 'EdgeFetch/2.7 (bot@edgefetch.dev; osm-polite-client)',
-  'sec-edgar': 'EdgeFetch/2.7 (bot@edgefetch.dev; sec-edgar-client)',
-  usajobs: 'EdgeFetch/2.7 (bot@edgefetch.dev; usajobs-client)',
-  musicbrainz: 'EdgeFetch/2.7 (bot@edgefetch.dev; musicbrainz-client)',
-};
-
 export interface AdapterPolicy {
   adapterId?: string;
   userAgentProfile?: string;

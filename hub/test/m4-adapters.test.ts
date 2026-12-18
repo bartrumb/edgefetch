@@ -10,7 +10,8 @@ import { gzipSync } from 'node:zlib';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
 import { handleAdminRoute } from '../src/admin';
-import { AgentHubEngine, createMemoryCooldownStore, MAX_CALL_UTF8_BYTES, type HubSocketLike } from '../src/agent-hub';
+import { AgentHubEngine, MAX_CALL_UTF8_BYTES, type HubSocketLike } from '../src/agent-hub';
+import { createMemoryCooldownStore } from './support/agent-hub.ts';
 import { startOrExecuteAgentCall } from '../src/agent-runner';
 import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
@@ -28,9 +29,11 @@ import {
   parseSitemapXml,
 } from '../src/map-crawl';
 import { executeFederatedMcpQuery } from '../src/mcp-federation';
-import { createMemoryMcpVaultStore, sealVaultCredentials } from '../src/mcp-vault';
+import { sealVaultCredentials } from '../src/mcp-vault';
+import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import { MCP_TOOL_SCHEMAS } from '../src/mcp';
-import { ADMIN_COOKIE_NAME, createAdminSessionValue, createMemoryOAuthStore } from '../src/oauth';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import { isSafePublicHostname, validatePublicHttpsTargetUrl } from '../src/overflow';
 import { readBodyTextCapped } from '../src/safe-input';
 import {

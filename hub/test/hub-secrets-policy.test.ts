@@ -21,7 +21,6 @@ import {
 import { ACTIVITY_SQLITE_SCHEMA, createSqliteActivityStore } from '../src/activity-log.ts';
 import {
   applyHubSecretOverlay,
-  bootstrapSecretNames,
   buildHubSecretAuditEvent,
   createSqliteHubSecretsStore,
   deleteHubSecret,
@@ -29,13 +28,14 @@ import {
   HUB_SECRETS_SQLITE_SCHEMA,
   invalidateHubSecretsCache,
   listHubSecretStatus,
-  managedSecretNames,
   resetValidatedKeyMemoForTests,
   setHubSecret,
   type HubSecretsStore,
 } from '../src/hub-secrets.ts';
+import { bootstrapSecretNames, managedSecretNames } from './support/hub-secrets.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
-import { createMemoryMcpVaultStore, type McpVaultStore, type StoredMcpServerRow } from '../src/mcp-vault.ts';
+import { type McpVaultStore, type StoredMcpServerRow } from '../src/mcp-vault.ts';
+import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import type { SqlStorageLike } from '../src/oauth.ts';
 
 const KEY = 'ef_test_vault_master_key_for_hub_secrets_0123456789';

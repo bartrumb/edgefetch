@@ -1,5 +1,5 @@
 /** MCP tools that look something up: search, jobs, company, salaries and catalog. */
-import { type CatalogCallPayload, executeCatalogCall } from '../../catalog';
+import { executeCatalogCall } from '../../catalog';
 import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
 import { getActiveCallerAuthContext } from '../../oauth';
@@ -78,7 +78,7 @@ export function catalogTool(c: RouteContext): NonNullable<McpServerDeps['execute
   return async ({ args, principal }) => {
     const effectiveUserId = getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
     return await executeCatalogCall({
-      payload: args as CatalogCallPayload,
+      payload: args,
       env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
       askNode: c.askNode,
       source: `mcp-catalog:${principal ?? 'client'}`,

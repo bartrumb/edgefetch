@@ -173,15 +173,11 @@ type CatalogInitRequest struct {
 	ScopeCollection string `json:"scopeCollection,omitempty"`
 	// Country pins the Shopify market (ISO 3166-1 alpha-2) with `?country=XX`, so prices come in that market's
 	// currency wherever the node's egress is. Ignored for WooCommerce.
-	Country        string `json:"country,omitempty"`
-	Fields         string `json:"fields,omitempty"`
-	MaxPages       *int   `json:"maxPages,omitempty"`
-	PauseMs        *int   `json:"pauseMs,omitempty"`
-	SelfHost       string `json:"selfHost,omitempty"`
-	ShopifyPauseMs int    `json:"shopifyPauseMs,omitempty"`
-	ShopifyPageCap int    `json:"shopifyPageCap,omitempty"`
-	WooPauseMs     int    `json:"wooPauseMs,omitempty"`
-	WooPageCap     int    `json:"wooPageCap,omitempty"`
+	Country  string `json:"country,omitempty"`
+	Fields   string `json:"fields,omitempty"`
+	MaxPages *int   `json:"maxPages,omitempty"`
+	PauseMs  *int   `json:"pauseMs,omitempty"`
+	SelfHost string `json:"selfHost,omitempty"`
 }
 
 // CatalogPullPlan contains validated, normalized parameters for executing a storefront catalog run.
@@ -291,16 +287,6 @@ func InitCatalogPullPlan(req CatalogInitRequest) (*CatalogPullPlan, *CatalogVali
 	}
 
 	activeCfg := StoreConfig(initialPlatform)
-	pause, pageCap := req.ShopifyPauseMs, req.ShopifyPageCap
-	if initialPlatform == "woocommerce" {
-		pause, pageCap = req.WooPauseMs, req.WooPageCap
-	}
-	if pause > 0 {
-		activeCfg.PauseMs = pause
-	}
-	if pageCap > 0 {
-		activeCfg.PageCap = pageCap
-	}
 	pauseMs := computeEffectiveCatalogPauseMs(activeCfg.Platform, activeCfg.PauseMs, req.PauseMs)
 	explicitMax := req.MaxPages != nil && *req.MaxPages >= 1
 	maxPages := activeCfg.PageCap

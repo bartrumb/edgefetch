@@ -18,7 +18,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
-	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/charset"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -213,7 +212,7 @@ type RouteDeps struct {
 	IngestCollectionPage func(ctx context.Context, doc CollectionDocInput) (indexedChunks int, err error)
 	SearchCollection     func(ctx context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error)
 	ExecuteWebSearch     func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error)
-	CatalogStore         *catalog.CatalogStore
+	CatalogStore         *catalogStore
 	// Salaries keeps the pay ranges that jobs searches return. Nil keeps them in memory.
 	Salaries         *hubstore.SalaryLog
 	ListConnectedMcp func(ctx context.Context, ownerID string) ([]ConnectedMcpConfig, error)
@@ -258,7 +257,7 @@ func NewMemoryRouteStore() *MemoryRouteStore {
 type RouteHandler struct {
 	deps   RouteDeps
 	mem    *MemoryRouteStore
-	catSt  *catalog.CatalogStore
+	catSt  *catalogStore
 	opCli  *http.Client
 	pubCli *http.Client
 
@@ -292,7 +291,7 @@ func newPublicEgressClient() *http.Client {
 func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	catSt := deps.CatalogStore
 	if catSt == nil {
-		catSt = catalog.NewCatalogStore()
+		catSt = newCatalogStore()
 	}
 	pubCli := newPublicEgressClient()
 	opCli := deps.OperatorClient
@@ -345,7 +344,7 @@ func NewServerRouteDeps(s *Server) RouteDeps {
 		Getenv:        os.Getenv,
 		SessionSecret: s.cfg.CallerToken,
 		ListAgents:    s.ListAgents,
-		CatalogStore:  catalog.NewCatalogStore(),
+		CatalogStore:  newCatalogStore(),
 	}
 }
 

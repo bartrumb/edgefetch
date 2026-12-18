@@ -2838,6 +2838,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The stored runs cannot be read at the moment (`storage_unavailable`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2986,6 +2996,16 @@
           },
           "404": {
             "description": "Catalog run not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The stored runs (`storage_unavailable`) or the products of this run (`catalog_records_unavailable`) cannot be read.",
             "content": {
               "application/json": {
                 "schema": {

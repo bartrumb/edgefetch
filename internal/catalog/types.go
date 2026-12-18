@@ -6,23 +6,11 @@ const (
 	DefaultMaxImagesPerProduct   = 250
 	DefaultMaxVariantsPerProduct = 250
 
-	MaxCatalogInMemoryBytes          = 16 * 1024 * 1024
-	MaxGlobalCatalogBytes            = 32 * 1024 * 1024
-	MaxPerUserCatalogBytes           = 8 * 1024 * 1024
-	MaxCachedCatalogRuns             = 16
-	MaxCachedCatalogRunsPerUser      = 4
-	MaxConcurrentCatalogPerPrincipal = 2
-	MaxConcurrentCatalogGlobal       = 8
-	MaxConcurrentCatalogNonOwner     = 6
-	MaxConcurrentR2Reloads           = 2
-	MaxCatalogTotalSleepMs           = 120_000
-	MaxCatalogWallMs                 = 120_000
-	MaxR2DecompressedBytes           = 32 * 1024 * 1024
-	MaxR2CacheableArtifactBytes      = 8 * 1024 * 1024
-	MaxVariantsPerCatalogRun         = 50_000
-	MaxRecordSerializedBytes         = 64 * 1024
-	MaxCompactHistoryRuns            = 256
-	MaxCompactHistoryRunsPerUser     = 32
+	MaxCatalogInMemoryBytes  = 16 * 1024 * 1024
+	MaxCatalogTotalSleepMs   = 120_000
+	MaxCatalogWallMs         = 120_000
+	MaxVariantsPerCatalogRun = 50_000
+	MaxRecordSerializedBytes = 64 * 1024
 )
 
 // ValidCatalogPlatforms is the strict allowlist of declarative catalog platforms.

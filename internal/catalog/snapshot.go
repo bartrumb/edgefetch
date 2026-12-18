@@ -1,11 +1,8 @@
 package catalog
 
 import (
-	"bytes"
-	"compress/gzip"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"sort"
 	"strings"
@@ -373,53 +370,18 @@ func SerializeRecordsNDJSON(records []CatalogRecord) string {
 	return sb.String()
 }
 
-// ParseRecordsNDJSON parses newline-delimited JSON CatalogRecord lines, skipping malformed lines
-// and estimating the in-memory LRU cache footprint.
-func ParseRecordsNDJSON(ndjson string) ([]CatalogRecord, int) {
-	records := make([]CatalogRecord, 0)
-	approxBytes := 64
-	for _, line := range strings.Split(ndjson, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
+// ParseRecordsNDJSON reads the lines that SerializeRecordsNDJSON writes.
+func ParseRecordsNDJSON(ndjson string) ([]CatalogRecord, error) {
+	var records []CatalogRecord
+	for line := range strings.Lines(ndjson) {
+		if line = strings.TrimSpace(line); line == "" {
 			continue
 		}
 		var rec CatalogRecord
-		if err := json.Unmarshal([]byte(trimmed), &rec); err != nil {
-			continue
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			return nil, err
 		}
 		records = append(records, rec)
-		vOverhead := 64
-		if len(rec.Variants) > 0 {
-			vOverhead = len(rec.Variants) * 64
-		}
-		approxBytes += len(trimmed) + vOverhead
 	}
-	return records, approxBytes
-}
-
-// DecompressGzipBounded gunzips raw bytes with a hard decompressed ceiling (`maxBytes`),
-// immediately aborting if decompressed output exceeds `maxBytes`.
-func DecompressGzipBounded(raw []byte, maxBytes int) ([]byte, error) {
-	if maxBytes <= 0 {
-		maxBytes = MaxR2DecompressedBytes
-	}
-	if len(raw) >= 2 && raw[0] == 0x1f && raw[1] == 0x8b {
-		gr, err := gzip.NewReader(bytes.NewReader(raw))
-		if err != nil {
-			return nil, err
-		}
-		defer gr.Close()
-		out, err := io.ReadAll(io.LimitReader(gr, int64(maxBytes)+1))
-		if err != nil {
-			return nil, err
-		}
-		if len(out) > maxBytes {
-			return nil, fmt.Errorf("catalog artifact exceeds %d bytes limit", maxBytes)
-		}
-		return out, nil
-	}
-	if len(raw) > maxBytes {
-		return nil, fmt.Errorf("catalog artifact exceeds %d bytes limit", maxBytes)
-	}
-	return raw, nil
+	return records, nil
 }

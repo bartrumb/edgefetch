@@ -18,7 +18,6 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
-	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
@@ -204,7 +203,7 @@ func (s *Server) initSubsystems() {
 	deps.PublicOrigin = pubOrig
 	deps.VaultMasterKey = vaultKey
 	deps.Capabilities = s.capabilitiesPayload
-	deps.CatalogStore = catalog.NewCatalogStore()
+	deps.CatalogStore = newCatalogStore()
 
 	if s.store != nil {
 		deps.Salaries = hubstore.NewSalaryLog(s.store.DataDir())

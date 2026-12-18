@@ -8,11 +8,11 @@ func TestCatalogRecordsDecodeAmpersand(t *testing.T) {
 	sku := "S&amp;S-1"
 	stored := []CatalogRecord{{Title: "Wash &amp; Balm", Vendor: &vendor, Tags: []string{"skin", "bath &amp; body"},
 		Options: []CatalogOption{{Name: "Size &amp; Scent", Values: []string{"M &amp; Fig"}}}, Variants: []CatalogVariantRecord{{SKU: &sku}}}}
-	got := FilterCatalogRecords(stored, CatalogRecordFilter{Vendors: []string{"salt & stone"}}).FullRecords
+	got := CatalogRecordFilter{Vendors: []string{"salt & stone"}}.PageOf(stored, CatalogStatusSummary{}, nil).Records
 	if len(got) != 1 {
 		t.Fatalf("got %d records", len(got))
 	}
-	r := got[0]
+	r := got[0].(CatalogRecord)
 	if r.Title != "Wash & Balm" || *r.Vendor != "Salt & Stone" || r.Tags[1] != "bath & body" || r.Options[0].Name != "Size & Scent" || r.Options[0].Values[0] != "M & Fig" || *r.Variants[0].SKU != "S&S-1" {
 		t.Errorf("not decoded: %+v", r)
 	}

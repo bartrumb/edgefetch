@@ -1,0 +1,3326 @@
+{
+  "about": "Written by cmd/edgefetch/node_answers_test.go from requests.json. Do not edit by hand.",
+  "answers": {
+    "compat firecrawl map": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "entries": [
+          {
+            "source": "homepage",
+            "title": "Doc A",
+            "url": "https://parity.example.com/docs/a"
+          },
+          {
+            "source": "homepage",
+            "title": "Doc B",
+            "url": "https://parity.example.com/docs/b"
+          },
+          {
+            "source": "seed",
+            "title": "Home",
+            "url": "https://parity.example.com/"
+          },
+          {
+            "source": "homepage",
+            "title": "Page",
+            "url": "https://parity.example.com/page"
+          }
+        ],
+        "links": [
+          "https://parity.example.com/docs/a",
+          "https://parity.example.com/docs/b",
+          "https://parity.example.com/",
+          "https://parity.example.com/page"
+        ],
+        "success": true
+      }
+    },
+    "compat firecrawl scrape": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "data": {
+          "cached": false,
+          "contentSha256": "<id>",
+          "contentState": "active",
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "finalUrl": "https://parity.example.com/page",
+          "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
+          "metadata": {
+            "canonicalUrl": "https://parity.example.com/page",
+            "contentType": "text/html; charset=utf-8",
+            "description": "A page for parity.",
+            "favicon": "https://parity.example.com/favicon.ico",
+            "language": "en",
+            "title": "Parity Page",
+            "wordCount": 36
+          },
+          "ok": true,
+          "packSeq": 0,
+          "pipelineVersion": 51,
+          "rendered": false,
+          "status": 200,
+          "title": "Parity Page",
+          "url": "https://parity.example.com/page",
+          "via": "<volatile>",
+          "wordCount": 36
+        },
+        "success": true
+      }
+    },
+    "compat tavily extract": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "failed_results": [],
+        "results": [
+          {
+            "cached": false,
+            "chunks": [
+              {
+                "heading": "Parity Page",
+                "ordinal": 0,
+                "score": 1,
+                "text": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage."
+              },
+              {
+                "heading": "Details",
+                "ordinal": 1,
+                "score": 1,
+                "text": "## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```"
+              }
+            ],
+            "contentState": "active",
+            "status": 200,
+            "title": "Parity Page",
+            "url": "https://parity.example.com/page"
+          }
+        ]
+      }
+    },
+    "compat tavily map": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "base_url": "https://parity.example.com/",
+        "results": [
+          "https://parity.example.com/docs/a",
+          "https://parity.example.com/docs/b",
+          "https://parity.example.com/",
+          "https://parity.example.com/page"
+        ]
+      }
+    },
+    "compat tavily search without providers": {
+      "status": 503,
+      "contentType": "application/json",
+      "body": {
+        "error": "search_backend_unavailable",
+        "message": "Open-web search is not available on this Hub right now. Site-scoped (site:) queries, Wikipedia lookups and indexed collections may still work; retry later or contact the Hub operator.",
+        "ok": false,
+        "retryable": true
+      }
+    },
+    "mcp extract": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "content": [
+          {
+            "failedResults": [],
+            "ok": true,
+            "packSeq": 0,
+            "query": "first paragraph rule",
+            "results": [
+              {
+                "cached": false,
+                "chunks": [
+                  {
+                    "heading": "Doc A",
+                    "ordinal": 0,
+                    "score": 0.863,
+                    "text": "# Doc A\n\nDoc A explains the first paragraph rule for parity checks.\n\n[Next: Doc B](https://parity.example.com/docs/b)"
+                  }
+                ],
+                "contentState": "active",
+                "matchedQueryTerms": 3,
+                "score": 0.863,
+                "status": 200,
+                "title": "Doc A",
+                "url": "https://parity.example.com/docs/a"
+              }
+            ],
+            "via": "<volatile>"
+          }
+        ],
+        "isError": false
+      }
+    },
+    "mcp map": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "content": [
+          {
+            "entries": [
+              {
+                "source": "homepage",
+                "title": "Doc A",
+                "url": "https://parity.example.com/docs/a"
+              },
+              {
+                "source": "homepage",
+                "title": "Doc B",
+                "url": "https://parity.example.com/docs/b"
+              },
+              {
+                "source": "seed",
+                "title": "Home",
+                "url": "https://parity.example.com/"
+              },
+              {
+                "source": "homepage",
+                "title": "Page",
+                "url": "https://parity.example.com/page"
+              }
+            ],
+            "links": [
+              "https://parity.example.com/docs/a",
+              "https://parity.example.com/docs/b",
+              "https://parity.example.com/",
+              "https://parity.example.com/page"
+            ],
+            "ok": true,
+            "packSeq": 0,
+            "sources": [
+              {
+                "outcome": "ok",
+                "source": "homepage",
+                "status": 200,
+                "url": "https://parity.example.com/",
+                "urlsFound": 4
+              },
+              {
+                "cached": true,
+                "outcome": "skip",
+                "source": "llms.txt",
+                "status": 404,
+                "url": "https://parity.example.com/llms.txt",
+                "urlsFound": 0
+              },
+              {
+                "outcome": "ok",
+                "source": "robots.txt",
+                "status": 200,
+                "url": "https://parity.example.com/robots.txt",
+                "urlsFound": 1
+              },
+              {
+                "outcome": "ok",
+                "source": "sitemap",
+                "status": 200,
+                "url": "https://parity.example.com/sitemap.xml",
+                "urlsFound": 4
+              },
+              {
+                "cached": true,
+                "outcome": "skip",
+                "source": "sitemap-index",
+                "status": 404,
+                "url": "https://parity.example.com/sitemap-index.xml",
+                "urlsFound": 0
+              }
+            ],
+            "total": 4,
+            "url": "https://parity.example.com/",
+            "via": "<volatile>"
+          }
+        ],
+        "isError": false
+      }
+    },
+    "mcp scrape": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "content": [
+          {
+            "cached": false,
+            "contentSha256": "<id>",
+            "contentState": "active",
+            "contentType": "text/html; charset=utf-8",
+            "favicon": "https://parity.example.com/favicon.ico",
+            "finalUrl": "https://parity.example.com/page",
+            "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
+            "metadata": {
+              "canonicalUrl": "https://parity.example.com/page",
+              "contentType": "text/html; charset=utf-8",
+              "description": "A page for parity.",
+              "favicon": "https://parity.example.com/favicon.ico",
+              "language": "en",
+              "title": "Parity Page",
+              "wordCount": 36
+            },
+            "ok": true,
+            "packSeq": 0,
+            "pipelineVersion": 51,
+            "rendered": false,
+            "status": 200,
+            "title": "Parity Page",
+            "url": "https://parity.example.com/page",
+            "via": "<volatile>",
+            "wordCount": 36
+          }
+        ],
+        "isError": false
+      }
+    },
+    "mcp tools/list": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": [
+        "agent",
+        "catalog",
+        "company",
+        "crawl",
+        "discover_mcps",
+        "extract",
+        "fetch_batch",
+        "fetch_url",
+        "find_extractors",
+        "interact",
+        "jobs",
+        "list_agents",
+        "map",
+        "query_mcp",
+        "read_artifact",
+        "salaries",
+        "scrape",
+        "search",
+        "search_artifact",
+        "search_collection"
+      ]
+    },
+    "openapi operations": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": [
+        "DELETE /v1/agent/{agentId}",
+        "DELETE /v1/batch/scrape/{batchId}",
+        "DELETE /v1/crawl/{crawlId}",
+        "GET /.well-known/edgefetch-bot.json",
+        "GET /.well-known/http-message-signatures-directory",
+        "GET /.well-known/oauth-authorization-server",
+        "GET /.well-known/oauth-protected-resource",
+        "GET /admin/auth/github",
+        "GET /admin/auth/github/callback",
+        "GET /agents",
+        "GET /health",
+        "GET /openapi.json",
+        "GET /v1/agent/{agentId}",
+        "GET /v1/agent/{agentId}/trace",
+        "GET /v1/artifacts/{blobSha256}",
+        "GET /v1/artifacts/{blobSha256}/search",
+        "GET /v1/batch/scrape/{batchId}",
+        "GET /v1/capabilities",
+        "GET /v1/catalog/{catalogId}",
+        "GET /v1/catalog/{catalogId}/records",
+        "GET /v1/collections/{collectionId}/search",
+        "GET /v1/crawl/{crawlId}",
+        "GET /v1/extractors",
+        "GET /v1/hosts",
+        "GET /v1/hosts/gaps",
+        "GET /v1/mcp/registry",
+        "GET /v1/search/spend",
+        "POST /fetch",
+        "POST /mcp",
+        "POST /v1/agent",
+        "POST /v1/batch/scrape",
+        "POST /v1/catalog",
+        "POST /v1/collections/{collectionId}/search",
+        "POST /v1/company",
+        "POST /v1/crawl",
+        "POST /v1/crawl/params-preview",
+        "POST /v1/extract",
+        "POST /v1/ingest-tab",
+        "POST /v1/interact",
+        "POST /v1/jobs",
+        "POST /v1/map",
+        "POST /v1/mcp/query",
+        "POST /v1/salaries",
+        "POST /v1/scrape",
+        "POST /v1/search",
+        "POST /v2/agent",
+        "POST /v2/crawl",
+        "POST /v2/extract",
+        "POST /v2/map",
+        "POST /v2/scrape",
+        "POST /v2/search"
+      ]
+    },
+    "v1 batch scrape start": {
+      "status": 202,
+      "contentType": "application/json",
+      "body": {
+        "completed": 0,
+        "failed": 0,
+        "id": "<volatile>",
+        "ok": true,
+        "packSeq": 0,
+        "retryable": 0,
+        "status": "scraping",
+        "total": 2,
+        "url": "http://relay.invalid/v1/batch/scrape/bch_<id>"
+      }
+    },
+    "v1 extract": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "failedResults": [],
+        "ok": true,
+        "packSeq": 0,
+        "query": "first paragraph rule",
+        "results": [
+          {
+            "cached": false,
+            "chunks": [
+              {
+                "heading": "Doc A",
+                "ordinal": 0,
+                "score": 0.863,
+                "text": "# Doc A\n\nDoc A explains the first paragraph rule for parity checks.\n\n[Next: Doc B](https://parity.example.com/docs/b)"
+              }
+            ],
+            "contentState": "active",
+            "matchedQueryTerms": 3,
+            "score": 0.863,
+            "status": 200,
+            "title": "Doc A",
+            "url": "https://parity.example.com/docs/a"
+          },
+          {
+            "cached": false,
+            "chunks": [
+              {
+                "heading": "Doc B",
+                "ordinal": 0,
+                "score": 0.5754,
+                "text": "# Doc B\n\nDoc B covers the second rule. Nothing here mentions the first one."
+              }
+            ],
+            "contentState": "active",
+            "matchedQueryTerms": 2,
+            "score": 0.5754,
+            "status": 200,
+            "title": "Doc B",
+            "url": "https://parity.example.com/docs/b"
+          }
+        ]
+      }
+    },
+    "v1 map": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "entries": [
+          {
+            "source": "homepage",
+            "title": "Doc A",
+            "url": "https://parity.example.com/docs/a"
+          },
+          {
+            "source": "homepage",
+            "title": "Doc B",
+            "url": "https://parity.example.com/docs/b"
+          },
+          {
+            "source": "seed",
+            "title": "Home",
+            "url": "https://parity.example.com/"
+          },
+          {
+            "source": "homepage",
+            "title": "Page",
+            "url": "https://parity.example.com/page"
+          }
+        ],
+        "links": [
+          "https://parity.example.com/docs/a",
+          "https://parity.example.com/docs/b",
+          "https://parity.example.com/",
+          "https://parity.example.com/page"
+        ],
+        "ok": true,
+        "packSeq": 0,
+        "sources": [
+          {
+            "outcome": "ok",
+            "source": "homepage",
+            "status": 200,
+            "url": "https://parity.example.com/",
+            "urlsFound": 4
+          },
+          {
+            "outcome": "skip",
+            "source": "llms.txt",
+            "status": 404,
+            "url": "https://parity.example.com/llms.txt",
+            "urlsFound": 0
+          },
+          {
+            "outcome": "ok",
+            "source": "robots.txt",
+            "status": 200,
+            "url": "https://parity.example.com/robots.txt",
+            "urlsFound": 1
+          },
+          {
+            "outcome": "ok",
+            "source": "sitemap",
+            "status": 200,
+            "url": "https://parity.example.com/sitemap.xml",
+            "urlsFound": 4
+          },
+          {
+            "outcome": "skip",
+            "source": "sitemap-index",
+            "status": 404,
+            "url": "https://parity.example.com/sitemap-index.xml",
+            "urlsFound": 0
+          }
+        ],
+        "total": 4,
+        "url": "https://parity.example.com/"
+      }
+    },
+    "v1 scrape 404 page": {
+      "status": 422,
+      "contentType": "application/json",
+      "body": {
+        "ok": false,
+        "outcome": "not_found",
+        "packSeq": 0,
+        "problem": "HTTP 404",
+        "status": 404,
+        "url": "https://parity.example.com/missing",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape 500 without wayback": {
+      "status": 422,
+      "contentType": "application/json",
+      "body": {
+        "ok": false,
+        "outcome": "error",
+        "packSeq": 0,
+        "problem": "HTTP 500",
+        "status": 500,
+        "url": "https://down.example.net/story",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape FAQ page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "schema-faq-howto",
+          "generators": [],
+          "signals": [],
+          "source": "html"
+        },
+        "extractorId": "schema-faq-howto",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/faq",
+        "markdown": "# Questions\n\n- **Schema Type**: FAQPage\n- **Questions**: 3\n\n## Questions & Answers\n\n### Can I borrow tools?\n\nYes, members can borrow tools for a week at no cost.\n\n### When are you open?\n\nWe are open from Tuesday to Saturday, nine to five.\n\n### Do you sell parts?\n\nWe sell used parts that we have tested ourselves.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "Questions",
+          "wordCount": 52
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "records": [
+          {
+            "answer": "Yes, members can borrow tools for a week at no cost.",
+            "kind": "Question",
+            "position": 1,
+            "question": "Can I borrow tools?"
+          },
+          {
+            "answer": "We are open from Tuesday to Saturday, nine to five.",
+            "kind": "Question",
+            "position": 2,
+            "question": "When are you open?"
+          },
+          {
+            "answer": "We sell used parts that we have tested ourselves.",
+            "kind": "Question",
+            "position": 3,
+            "question": "Do you sell parts?"
+          }
+        ],
+        "rendered": false,
+        "returned": 3,
+        "status": 200,
+        "structured": {
+          "questionCount": 3,
+          "schemaType": "FAQPage"
+        },
+        "title": "Questions",
+        "total": 3,
+        "url": "https://sources.example.org/faq",
+        "via": "<volatile>",
+        "wordCount": 52
+      }
+    },
+    "v1 scrape GitHub Markdown file": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "finalUrl": "https://github.com/example/widgets/blob/main/README.md",
+        "markdown": "# Widgets\n\nA small library of widgets, kept here as an example for the tests of the hub.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://raw.githubusercontent.com/example/widgets/main/README.md",
+          "contentType": "text/plain",
+          "title": "example/widgets/README.md"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "status": 200,
+        "text": "# Widgets\n\nA small library of widgets, kept here as an example for the tests of the hub.",
+        "url": "https://github.com/example/widgets/blob/main/README.md",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape GitHub commit": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "finalUrl": "https://github.com/example/widgets/commit/<id>",
+        "markdown": "# Say hello\n\n- **Commit**: `0123456789ab`\n- **Author**: Ada Example &lt;ada@example.com>\n- **Date**: Tue, 3 Feb 2026 04:05:06 +0000\n\n~~~~diff\ndiff --git a/main.go b/main.go\nindex 1111111..2222222 100644\n--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-println(\"hi\")\n+println(\"hello\")\n-- \n2.43.0\n~~~~",
+        "metadata": {
+          "alternateMarkdownUrl": "https://github.com/example/widgets/commit/<id>.patch",
+          "contentType": "text/plain",
+          "title": "Say hello"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "status": 200,
+        "url": "https://github.com/example/widgets/commit/<id>",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape GitHub source file": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "finalUrl": "https://github.com/example/widgets/blob/main/src/main.go",
+        "markdown": "# example/widgets/src/main.go\n\n```go\npackage main\n\nfunc main() {\n\tprintln(\"hello\")\n}\n```",
+        "metadata": {
+          "alternateMarkdownUrl": "https://raw.githubusercontent.com/example/widgets/main/src/main.go",
+          "contentType": "text/plain",
+          "title": "example/widgets/src/main.go"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "status": 200,
+        "url": "https://github.com/example/widgets/blob/main/src/main.go",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape Shopify collection on its own domain": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "shopify",
+          "generators": [],
+          "platform": "shopify",
+          "signals": [
+            "html:shopify"
+          ],
+          "source": "html"
+        },
+        "extractorId": "shopify",
+        "favicon": "https://shop.example.org/favicon.ico",
+        "finalUrl": "https://shop.example.org/collections/bikes",
+        "markdown": "# shop.example.org (bikes) — Shopify Catalog Inventory (Page 1, 1 products)\n\n- **Store Origin**: https://shop.example.org\n- **Page**: 1 (1 products, 2 variants)\n- **Has More Pages**: No\n\n| Product | Vendor | Type | SKU | Variants | Price | Stock | Updated |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| [Cargo Bike](https://shop.example.org/products/cargo-bike) | Example | Bikes | `CB-R`, `CB-B` | 2 | $1200.00–$1250.00 | 1/2 in stock | - |",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://shop.example.org/favicon.ico",
+          "language": "en",
+          "title": "shop.example.org (bikes) — Shopify Catalog Inventory (Page 1, 1 products)",
+          "wordCount": 68
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pagination": {
+          "hasMore": false,
+          "limit": 50,
+          "page": 1,
+          "returned": 1
+        },
+        "pipelineVersion": 51,
+        "records": [
+          {
+            "descriptionText": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+            "handle": "cargo-bike",
+            "images": [
+              "https://cdn.shopify.com/s/files/1/red.jpg"
+            ],
+            "options": [
+              {
+                "name": "Color",
+                "values": [
+                  "Red",
+                  "Blue"
+                ]
+              }
+            ],
+            "origin": "https://shop.example.org",
+            "platform": "shopify",
+            "productId": "1",
+            "productType": "Bikes",
+            "publishedAt": null,
+            "tags": [
+              "bike",
+              "cargo"
+            ],
+            "title": "Cargo Bike",
+            "updatedAt": "<volatile>",
+            "url": "https://shop.example.org/products/cargo-bike",
+            "variants": [
+              {
+                "available": true,
+                "compareAt": 1400,
+                "currency": "USD",
+                "grams": null,
+                "image": null,
+                "options": [
+                  "Red"
+                ],
+                "price": 1200,
+                "sku": "CB-R",
+                "title": "Red",
+                "variantId": "11"
+              },
+              {
+                "available": false,
+                "compareAt": null,
+                "currency": "USD",
+                "grams": null,
+                "image": null,
+                "options": [
+                  "Blue"
+                ],
+                "price": 1250,
+                "sku": "CB-B",
+                "title": "Blue",
+                "variantId": "12"
+              }
+            ],
+            "vendor": "Example"
+          }
+        ],
+        "rendered": false,
+        "status": 200,
+        "title": "shop.example.org (bikes) — Shopify Catalog Inventory (Page 1, 1 products)",
+        "url": "https://shop.example.org/collections/bikes",
+        "via": "<volatile>",
+        "wordCount": 68
+      }
+    },
+    "v1 scrape Shopify product on its own domain": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "shopify",
+          "generators": [],
+          "platform": "shopify",
+          "signals": [
+            "html:shopify"
+          ],
+          "source": "html"
+        },
+        "extractorId": "shopify",
+        "favicon": "https://shop.example.org/favicon.ico",
+        "finalUrl": "https://shop.example.org/products/cargo-bike",
+        "markdown": "# Cargo Bike\n\n- **Brand / Vendor**: Example\n- **Product Type**: Bikes\n- **Tags**: bike, cargo\n- **Currency**: USD\n\n## Variants & Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Red | `CB-R` | $1200.00 | $1400.00 | Available |\n| Blue | `CB-B` | $1250.00 | - | Out of Stock |\n\n## Product Details\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+        "metadata": {
+          "author": "Example",
+          "contentType": "text/html; charset=utf-8",
+          "description": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+          "favicon": "https://shop.example.org/favicon.ico",
+          "language": "en",
+          "title": "Cargo Bike",
+          "wordCount": 72
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "product": {
+          "availability": "InStock",
+          "brand": "Example",
+          "currency": "USD",
+          "description": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+          "images": [
+            "https://cdn.shopify.com/s/files/1/red.jpg"
+          ],
+          "price": 1200,
+          "sku": "CB-R",
+          "title": "Cargo Bike",
+          "url": "https://shop.example.org/products/cargo-bike",
+          "variants": [
+            {
+              "availability": "InStock",
+              "currency": "USD",
+              "name": "Red",
+              "price": 1200,
+              "sku": "CB-R"
+            },
+            {
+              "availability": "OutOfStock",
+              "currency": "USD",
+              "name": "Blue",
+              "price": 1250,
+              "sku": "CB-B"
+            }
+          ]
+        },
+        "records": [
+          {
+            "descriptionText": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+            "handle": "cargo-bike",
+            "images": [
+              "https://cdn.shopify.com/s/files/1/red.jpg"
+            ],
+            "options": [
+              {
+                "name": "Color",
+                "values": [
+                  "Red",
+                  "Blue"
+                ]
+              }
+            ],
+            "origin": "https://shop.example.org",
+            "platform": "shopify",
+            "productId": "1",
+            "productType": "Bikes",
+            "publishedAt": null,
+            "tags": [
+              "bike",
+              "cargo"
+            ],
+            "title": "Cargo Bike",
+            "updatedAt": "<volatile>",
+            "url": "https://shop.example.org/products/cargo-bike",
+            "variants": [
+              {
+                "available": true,
+                "compareAt": 1400,
+                "currency": "USD",
+                "grams": null,
+                "image": null,
+                "options": [
+                  "Red"
+                ],
+                "price": 1200,
+                "sku": "CB-R",
+                "title": "Red",
+                "variantId": "11"
+              },
+              {
+                "available": false,
+                "compareAt": null,
+                "currency": "USD",
+                "grams": null,
+                "image": null,
+                "options": [
+                  "Blue"
+                ],
+                "price": 1250,
+                "sku": "CB-B",
+                "title": "Blue",
+                "variantId": "12"
+              }
+            ],
+            "vendor": "Example"
+          }
+        ],
+        "rendered": false,
+        "status": 200,
+        "title": "Cargo Bike",
+        "url": "https://shop.example.org/products/cargo-bike",
+        "via": "<volatile>",
+        "wordCount": 72
+      }
+    },
+    "v1 scrape WooCommerce product": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "woocommerce",
+          "framework": "wordpress",
+          "generators": [],
+          "platform": "woocommerce",
+          "signals": [
+            "html:woocommerce"
+          ],
+          "source": "html"
+        },
+        "extractorId": "woocommerce",
+        "favicon": "https://woo.example.org/favicon.ico",
+        "finalUrl": "https://woo.example.org/product/tool-kit/",
+        "markdown": "# Tool Kit\n\n- **Category**: Tools\n\n## Variants & Pricing\n\n| Variant | SKU | Price | Compare At | Stock |\n| --- | --- | --- | --- | --- |\n| Tool Kit | `TK-1` | EUR 45.00 | - | In Stock |\n\n## Product Details\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by",
+          "favicon": "https://woo.example.org/favicon.ico",
+          "language": "en",
+          "title": "Tool Kit",
+          "wordCount": 49
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "records": [
+          {
+            "descriptionText": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by",
+            "handle": "tool-kit",
+            "images": [],
+            "options": [],
+            "origin": "https://woo.example.org",
+            "platform": "woocommerce",
+            "productId": "7",
+            "productType": "Tools",
+            "publishedAt": null,
+            "tags": [],
+            "title": "Tool Kit",
+            "updatedAt": "<volatile>",
+            "url": "https://woo.example.org/product/tool-kit/",
+            "variants": [
+              {
+                "available": true,
+                "compareAt": null,
+                "currency": "EUR",
+                "grams": null,
+                "image": null,
+                "options": [],
+                "price": 45,
+                "sku": "TK-1",
+                "title": null,
+                "variantId": "7"
+              }
+            ],
+            "vendor": null
+          }
+        ],
+        "rendered": false,
+        "status": 200,
+        "title": "Tool Kit",
+        "url": "https://woo.example.org/product/tool-kit/",
+        "via": "<volatile>",
+        "wordCount": 49
+      }
+    },
+    "v1 scrape adapter twin": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "twin:npm-registry",
+        "contentState": "active",
+        "detected": {
+          "adapter": "npm-registry",
+          "generators": [],
+          "signals": [],
+          "source": "headers-only"
+        },
+        "extractorId": "npm-registry",
+        "finalUrl": "https://www.npmjs.com/package/parity-widget",
+        "markdown": "# parity-widget@1.2.0\n\nA tiny widget.\n\n- **Install**: `npm install parity-widget`\n- **Latest Version**: `1.2.0`\n- **License**: MIT\n- **Runtime Dependencies**: left-pad\n- **Homepage**: https://parity.example.com/\n\nA tiny widget. Install it and use it.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://registry.npmjs.org/parity-widget",
+          "contentType": "application/json",
+          "description": "A tiny widget.",
+          "sourceURL": "https://www.npmjs.com/package/parity-widget",
+          "title": "parity-widget@1.2.0"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "url": "https://www.npmjs.com/package/parity-widget",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape adapter twin maxChars": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "twin:npm-registry",
+        "contentState": "active",
+        "detected": {
+          "adapter": "npm-registry",
+          "generators": [],
+          "signals": [],
+          "source": "headers-only"
+        },
+        "extractorId": "npm-registry",
+        "finalUrl": "https://www.npmjs.com/package/parity-widget",
+        "markdown": "# parity-widget@1.2.0\n\nA tiny widget.",
+        "markdownArtifactId": "md:<id>",
+        "metadata": {
+          "alternateMarkdownUrl": "https://registry.npmjs.org/parity-widget",
+          "contentType": "application/json",
+          "description": "A tiny widget.",
+          "sourceURL": "https://www.npmjs.com/package/parity-widget",
+          "title": "parity-widget@1.2.0"
+        },
+        "nextOffset": 37,
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "remainingChars": 213,
+        "rendered": false,
+        "status": 200,
+        "totalChars": 250,
+        "truncated": true,
+        "url": "https://www.npmjs.com/package/parity-widget",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape adapter twin query": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "chunks": [
+          {
+            "heading": "parity-widget@1.2.0",
+            "ordinal": 0,
+            "score": 0.4795,
+            "text": "# parity-widget@1.2.0\n\nA tiny widget.\n\n- **Install**: `npm install parity-widget`\n- **Latest Version**: `1.2.0`\n- **License**: MIT\n- **Runtime Dependencies**: left-pad\n- **Homepage**: https://parity.example.com/\n\nA tiny widget. Install it and use it."
+          }
+        ],
+        "contentSource": "twin:npm-registry",
+        "contentState": "active",
+        "detected": {
+          "adapter": "npm-registry",
+          "generators": [],
+          "signals": [],
+          "source": "headers-only"
+        },
+        "extractorId": "npm-registry",
+        "finalUrl": "https://www.npmjs.com/package/parity-widget",
+        "markdown": "# parity-widget@1.2.0\n\nA tiny widget.\n\n- **Install**: `npm install parity-widget`\n- **Latest Version**: `1.2.0`\n- **License**: MIT\n- **Runtime Dependencies**: left-pad\n- **Homepage**: https://parity.example.com/\n\nA tiny widget. Install it and use it.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://registry.npmjs.org/parity-widget",
+          "contentType": "application/json",
+          "description": "A tiny widget.",
+          "sourceURL": "https://www.npmjs.com/package/parity-widget",
+          "title": "parity-widget@1.2.0"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "queryFiltered": true,
+        "rendered": false,
+        "status": 200,
+        "url": "https://www.npmjs.com/package/parity-widget",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape adapter twin rawBase64": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "twin:npm-registry",
+        "contentState": "active",
+        "detected": {
+          "adapter": "npm-registry",
+          "generators": [],
+          "signals": [],
+          "source": "headers-only"
+        },
+        "extractorId": "npm-registry",
+        "finalUrl": "https://www.npmjs.com/package/parity-widget",
+        "metadata": {
+          "alternateMarkdownUrl": "https://registry.npmjs.org/parity-widget",
+          "contentType": "application/json",
+          "description": "A tiny widget.",
+          "sourceURL": "https://www.npmjs.com/package/parity-widget",
+          "title": "parity-widget@1.2.0"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rawBase64": "eyJuYW1lIjoicGFyaXR5LXdpZGdldCIsImRlc2NyaXB0aW9uIjoiQSB0aW55IHdpZGdldC4iLCJkaXN0LXRhZ3MiOnsibGF0ZXN0IjoiMS4yLjAifSwidmVyc2lvbnMiOnsiMS4yLjAiOnsibmFtZSI6InBhcml0eS13aWRnZXQiLCJ2ZXJzaW9uIjoiMS4yLjAiLCJkZXNjcmlwdGlvbiI6IkEgdGlueSB3aWRnZXQuIiwibGljZW5zZSI6Ik1JVCIsImRlcGVuZGVuY2llcyI6eyJsZWZ0LXBhZCI6Il4xLjMuMCJ9fX0sInRpbWUiOnsiY3JlYXRlZCI6IjIwMjYtMDEtMDFUMDA6MDA6MDAuMDAwWiIsIm1vZGlmaWVkIjoiMjAyNi0wMi0wMVQwMDowMDowMC4wMDBaIiwiMS4yLjAiOiIyMDI2LTAyLTAxVDAwOjAwOjAwLjAwMFoifSwibGljZW5zZSI6Ik1JVCIsInJlYWRtZSI6IiMgcGFyaXR5LXdpZGdldFxuXG5BIHRpbnkgd2lkZ2V0LiBJbnN0YWxsIGl0IGFuZCB1c2UgaXQuIiwiaG9tZXBhZ2UiOiJodHRwczovL3Bhcml0eS5leGFtcGxlLmNvbS8iLCJtYWludGFpbmVycyI6W3sibmFtZSI6InNhbSJ9XSwia2V5d29yZHMiOlsid2lkZ2V0Il19",
+        "rendered": false,
+        "status": 200,
+        "url": "https://www.npmjs.com/package/parity-widget",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape adapter twin with derived formats": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "twin:npm-registry",
+        "contentState": "active",
+        "detected": {
+          "adapter": "npm-registry",
+          "generators": [],
+          "signals": [],
+          "source": "headers-only"
+        },
+        "extractorId": "npm-registry",
+        "finalUrl": "https://www.npmjs.com/package/parity-widget",
+        "json": {
+          "title": "parity-widget@1.2.0",
+          "version": "1.2.0"
+        },
+        "jsonExtractionMode": "heuristic",
+        "markdown": "# parity-widget@1.2.0\n\nA tiny widget.\n\n- **Install**: `npm install parity-widget`\n- **Latest Version**: `1.2.0`\n- **License**: MIT\n- **Runtime Dependencies**: left-pad\n- **Homepage**: https://parity.example.com/\n\nA tiny widget. Install it and use it.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://registry.npmjs.org/parity-widget",
+          "contentType": "application/json",
+          "description": "A tiny widget.",
+          "sourceURL": "https://www.npmjs.com/package/parity-widget",
+          "title": "parity-widget@1.2.0"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "summary": "parity-widget@1.2.0\n\n- **Install**: `npm install parity-widget`\n- **Latest Version**: `1.2.0`\n- **Runtime Dependencies**: left-pad\n- **Homepage**: https://parity.example.com/",
+        "url": "https://www.npmjs.com/package/parity-widget",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape allowPageKeyTwins false": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "twin:npm-registry",
+        "contentState": "active",
+        "detected": {
+          "adapter": "npm-registry",
+          "generators": [],
+          "signals": [],
+          "source": "headers-only"
+        },
+        "extractorId": "npm-registry",
+        "finalUrl": "https://www.npmjs.com/package/parity-widget",
+        "markdown": "# parity-widget@1.2.0\n\nA tiny widget.\n\n- **Install**: `npm install parity-widget`\n- **Latest Version**: `1.2.0`\n- **License**: MIT\n- **Runtime Dependencies**: left-pad\n- **Homepage**: https://parity.example.com/\n\nA tiny widget. Install it and use it.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://registry.npmjs.org/parity-widget",
+          "contentType": "application/json",
+          "description": "A tiny widget.",
+          "sourceURL": "https://www.npmjs.com/package/parity-widget",
+          "title": "parity-widget@1.2.0"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "url": "https://www.npmjs.com/package/parity-widget",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape attributes": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "attributes": {
+          "items": [
+            {
+              "attribute": "data-size",
+              "selector": "a.dl",
+              "values": [
+                "12"
+              ]
+            }
+          ]
+        },
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 39
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "wordCount": 39
+      }
+    },
+    "v1 scrape bad scheme": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid_url",
+        "message": "only https:// URLs are permitted",
+        "ok": false,
+        "packSeq": 0,
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape excludeTags": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 34
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "wordCount": 34
+      }
+    },
+    "v1 scrape full page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/page",
+        "markdown": "[Home](https://parity.example.com/)\n\n# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```\n\nfooter text",
+        "metadata": {
+          "canonicalUrl": "https://parity.example.com/page",
+          "contentType": "text/html; charset=utf-8",
+          "description": "A page for parity.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Parity Page",
+          "wordCount": 43
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity Page",
+        "url": "https://parity.example.com/page",
+        "via": "<volatile>",
+        "wordCount": 43
+      }
+    },
+    "v1 scrape headers": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 39
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "visibility": "private",
+        "wordCount": 39
+      }
+    },
+    "v1 scrape html": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/page",
+        "html": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
+        "metadata": {
+          "canonicalUrl": "https://parity.example.com/page",
+          "contentType": "text/html; charset=utf-8",
+          "description": "A page for parity.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Parity Page",
+          "wordCount": 36
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
+        "rendered": false,
+        "status": 200,
+        "title": "Parity Page",
+        "url": "https://parity.example.com/page",
+        "via": "<volatile>",
+        "wordCount": 36
+      }
+    },
+    "v1 scrape images": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/page",
+        "images": [
+          {
+            "alt": "One",
+            "url": "https://parity.example.com/img/one.png"
+          }
+        ],
+        "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
+        "metadata": {
+          "canonicalUrl": "https://parity.example.com/page",
+          "contentType": "text/html; charset=utf-8",
+          "description": "A page for parity.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Parity Page",
+          "wordCount": 36
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity Page",
+        "url": "https://parity.example.com/page",
+        "via": "<volatile>",
+        "wordCount": 36
+      }
+    },
+    "v1 scrape includeTags": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "markdown": "Buy the premium plan today.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 5
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "wordCount": 5
+      }
+    },
+    "v1 scrape job board": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "detected": {
+          "adapter": "greenhouse-board",
+          "generators": []
+        },
+        "extractorId": "greenhouse-board",
+        "finalUrl": "https://boards.greenhouse.io/paritycorp",
+        "jobs": [
+          {
+            "applyUrl": "https://boards.greenhouse.io/paritycorp/jobs/101",
+            "company": "paritycorp",
+            "locations": [
+              "Remote"
+            ],
+            "pay": null,
+            "postedAt": "2026-11-01T10:00:00Z",
+            "snippet": "Build the platform.",
+            "source": "greenhouse",
+            "title": "Platform Engineer",
+            "url": "https://boards.greenhouse.io/paritycorp/jobs/101",
+            "workplaceType": "remote"
+          },
+          {
+            "applyUrl": "https://boards.greenhouse.io/paritycorp/jobs/102",
+            "company": "paritycorp",
+            "locations": [
+              "Paris"
+            ],
+            "pay": null,
+            "postedAt": "2026-11-02T10:00:00Z",
+            "snippet": "Look after customers.",
+            "source": "greenhouse",
+            "title": "Account Manager",
+            "url": "https://boards.greenhouse.io/paritycorp/jobs/102",
+            "workplaceType": "unknown"
+          }
+        ],
+        "markdown": "# paritycorp — Greenhouse Job Board (2 open roles)\n- **[Platform Engineer](https://boards.greenhouse.io/paritycorp/jobs/101)** — Remote · remote\n- **[Account Manager](https://boards.greenhouse.io/paritycorp/jobs/102)** — Paris",
+        "metadata": {
+          "alternateMarkdownUrl": "https://boards-api.greenhouse.io/v1/boards/paritycorp/jobs?content=true",
+          "contentType": "application/json",
+          "title": "paritycorp Jobs (2)",
+          "wordCount": 30
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "returned": 2,
+        "status": 200,
+        "total": 2,
+        "truncated": false,
+        "url": "https://boards.greenhouse.io/paritycorp",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape job board atsLiteBoard": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "detected": {
+          "adapter": "greenhouse-board",
+          "generators": []
+        },
+        "extractorId": "greenhouse-board",
+        "finalUrl": "https://boards.greenhouse.io/paritycorp",
+        "jobs": [
+          {
+            "applyUrl": "https://boards.greenhouse.io/paritycorp/jobs/101",
+            "company": "paritycorp",
+            "locations": [
+              "Remote"
+            ],
+            "pay": null,
+            "postedAt": "2026-11-01T10:00:00Z",
+            "source": "greenhouse",
+            "title": "Platform Engineer",
+            "url": "https://boards.greenhouse.io/paritycorp/jobs/101",
+            "workplaceType": "remote"
+          },
+          {
+            "applyUrl": "https://boards.greenhouse.io/paritycorp/jobs/102",
+            "company": "paritycorp",
+            "locations": [
+              "Paris"
+            ],
+            "pay": null,
+            "postedAt": "2026-11-02T10:00:00Z",
+            "source": "greenhouse",
+            "title": "Account Manager",
+            "url": "https://boards.greenhouse.io/paritycorp/jobs/102",
+            "workplaceType": "unknown"
+          }
+        ],
+        "markdown": "# paritycorp — Greenhouse Job Board (2 open roles)\n- **[Platform Engineer](https://boards.greenhouse.io/paritycorp/jobs/101)** — Remote · remote\n- **[Account Manager](https://boards.greenhouse.io/paritycorp/jobs/102)** — Paris",
+        "metadata": {
+          "alternateMarkdownUrl": "https://boards-api.greenhouse.io/v1/boards/paritycorp/jobs",
+          "contentType": "application/json",
+          "title": "paritycorp Jobs (2)",
+          "wordCount": 30
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "returned": 2,
+        "status": 200,
+        "total": 2,
+        "truncated": false,
+        "url": "https://boards.greenhouse.io/paritycorp",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape job board gone": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "error": "not_found",
+        "extractorId": "greenhouse-board",
+        "finalUrl": "https://boards.greenhouse.io/paritynone",
+        "ok": false,
+        "outcome": "not_found",
+        "packSeq": 0,
+        "problem": "HTTP 404",
+        "retryable": false,
+        "status": 404,
+        "url": "https://boards.greenhouse.io/paritynone",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape job board jsonFilter": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "chunks": [
+          {
+            "heading": "Platform Engineer [101]",
+            "ordinal": 0,
+            "recordId": "101",
+            "text": "## Platform Engineer [101]\n- **location**: Remote\n- **absolute_url**: https://boards.greenhouse.io/paritycorp/jobs/101\n\nBuild the platform."
+          },
+          {
+            "heading": "Account Manager [102]",
+            "ordinal": 1,
+            "recordId": "102",
+            "text": "## Account Manager [102]\n- **location**: Paris\n- **absolute_url**: https://boards.greenhouse.io/paritycorp/jobs/102\n\nLook after customers."
+          }
+        ],
+        "contentState": "active",
+        "detected": {
+          "adapter": "greenhouse-board",
+          "generators": []
+        },
+        "extractorId": "greenhouse-board",
+        "finalUrl": "https://boards.greenhouse.io/paritycorp",
+        "markdown": "## Platform Engineer [101]\n- **location**: Remote\n- **absolute_url**: https://boards.greenhouse.io/paritycorp/jobs/101\n\nBuild the platform.\n\n---\n\n## Account Manager [102]\n- **location**: Paris\n- **absolute_url**: https://boards.greenhouse.io/paritycorp/jobs/102\n\nLook after customers.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://boards-api.greenhouse.io/v1/boards/paritycorp/jobs?content=true",
+          "contentType": "application/json",
+          "title": "JSON Records (2 of 2 records)",
+          "wordCount": 37
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "recordCount": 2,
+        "rendered": false,
+        "status": 200,
+        "totalRecords": 2,
+        "url": "https://boards.greenhouse.io/paritycorp",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape job posting page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/jobs/wheel-builder",
+        "jobPosting": {
+          "applyUrl": "https://sources.example.org/jobs/wheel-builder",
+          "baseSalary": {
+            "basis": "base",
+            "currency": "EUR",
+            "max": 36000,
+            "min": 30000,
+            "period": "year"
+          },
+          "datePosted": "2026-03-01",
+          "employmentType": "FULL_TIME",
+          "hiringOrganization": "Example Workshop",
+          "jobLocation": [
+            "Lyon, FR"
+          ],
+          "pay": {
+            "basis": "base",
+            "currency": "EUR",
+            "max": 36000,
+            "min": 30000,
+            "period": "year"
+          },
+          "source": "json-ld",
+          "title": "Wheel Builder",
+          "url": "https://sources.example.org/jobs/wheel-builder",
+          "workplaceType": "unknown"
+        },
+        "markdown": "# Wheel Builder\n\n- **Company**: Example Workshop\n- **Location**: Lyon, FR\n- **Compensation**: €30,000–€36,000 EUR/year (base)\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-03-01\n- **Apply URL**: https://sources.example.org/jobs/wheel-builder\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "publishedTime": "2026-03-01",
+          "siteName": "Example Workshop",
+          "title": "Wheel Builder",
+          "wordCount": 125
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Wheel Builder",
+        "url": "https://sources.example.org/jobs/wheel-builder",
+        "via": "<volatile>",
+        "wordCount": 125
+      }
+    },
+    "v1 scrape json document": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "application/json",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/data.json",
+        "markdown": "# parity\n\n```json\n{\n  \"items\": [\n    1,\n    2,\n    3\n  ],\n  \"name\": \"parity\",\n  \"nested\": {\n    \"ok\": true\n  }\n}\n```",
+        "metadata": {
+          "contentType": "application/json",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "parity",
+          "wordCount": 11
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "parity",
+        "url": "https://parity.example.com/data.json",
+        "via": "<volatile>",
+        "wordCount": 11
+      }
+    },
+    "v1 scrape json of a document": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "application/json",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/data.json",
+        "jsonText": "{\"name\":\"parity\",\"items\":[1,2,3],\"nested\":{\"ok\":true}}",
+        "metadata": {
+          "contentType": "application/json",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "parity",
+          "wordCount": 11
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "parity",
+        "url": "https://parity.example.com/data.json",
+        "via": "<volatile>",
+        "wordCount": 11
+      }
+    },
+    "v1 scrape json of a list": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "application/json",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/list.json",
+        "jsonText": "[{\"name\": \"alpha\", \"kind\": \"tool\"}, {\"name\": \"beta\", \"kind\": \"toy\"}, {\"name\": \"gamma\", \"kind\": \"tool\"}]",
+        "metadata": {
+          "contentType": "application/json",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "JSON Records (3 of 3 records)",
+          "wordCount": 17
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "recordCount": 3,
+        "rendered": false,
+        "status": 200,
+        "title": "JSON Records (3 of 3 records)",
+        "totalRecords": 3,
+        "url": "https://parity.example.com/list.json",
+        "via": "<volatile>",
+        "wordCount": 17
+      }
+    },
+    "v1 scrape json of a page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 39
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "warnings": [
+          "formats [\"json\"] applies to JSON responses only; this response is not JSON. Use { type: \"json\", schema } to extract JSON from a page."
+        ],
+        "wordCount": 39
+      }
+    },
+    "v1 scrape json with schema": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/product",
+        "json": {
+          "color": null,
+          "price": 19.5,
+          "title": "Blue Widget"
+        },
+        "jsonExtractionMode": "heuristic",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "A small blue widget.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Blue Widget",
+          "wordCount": 13
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Blue Widget",
+        "url": "https://parity.example.com/product",
+        "via": "<volatile>",
+        "warnings": [
+          "Keyless heuristic schema extraction could not match [color] from page structure; use the 'agent' tool (BYO-LLM) or configure an LLM provider for semantic JSON-Schema extraction."
+        ],
+        "wordCount": 13
+      }
+    },
+    "v1 scrape jsonFilter": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "chunks": [
+          {
+            "heading": "alpha [1]",
+            "ordinal": 0,
+            "recordId": "1",
+            "text": "## alpha [1]\n- **kind**: tool"
+          },
+          {
+            "heading": "beta [2]",
+            "ordinal": 1,
+            "recordId": "2",
+            "text": "## beta [2]\n- **kind**: toy"
+          },
+          {
+            "heading": "gamma [3]",
+            "ordinal": 2,
+            "recordId": "3",
+            "text": "## gamma [3]\n- **kind**: tool"
+          }
+        ],
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "application/json",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/list.json",
+        "markdown": "## alpha [1]\n- **kind**: tool\n\n---\n\n## beta [2]\n- **kind**: toy\n\n---\n\n## gamma [3]\n- **kind**: tool",
+        "metadata": {
+          "contentType": "application/json",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "JSON Records (3 of 3 records)",
+          "wordCount": 17
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "recordCount": 3,
+        "rendered": false,
+        "status": 200,
+        "title": "JSON Records (3 of 3 records)",
+        "totalRecords": 3,
+        "url": "https://parity.example.com/list.json",
+        "via": "<volatile>",
+        "wordCount": 17
+      }
+    },
+    "v1 scrape links, images, branding, html": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "branding": {
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "Options"
+        },
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "html": "<!doctype html><html lang=\"en\"><head><title>Options</title></head><body><main><h1>Options</h1><p class=\"intro\">Intro for jane.doe@example.com about the plan.</p><div class=\"promo\"><p>Buy the premium plan today.</p></div><p>The last paragraph explains refunds and returns in detail.</p><a class=\"dl\" href=\"/file.zip\" data-size=\"12\">Download</a><img src=\"/img/one.png\" alt=\"One\"></main></body></html>",
+        "images": [
+          {
+            "alt": "One",
+            "url": "https://parity.example.com/img/one.png"
+          }
+        ],
+        "links": [
+          "https://parity.example.com/file.zip"
+        ],
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 39
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Options</title></head><body><main><h1>Options</h1><p class=\"intro\">Intro for jane.doe@example.com about the plan.</p><div class=\"promo\"><p>Buy the premium plan today.</p></div><p>The last paragraph explains refunds and returns in detail.</p><a class=\"dl\" href=\"/file.zip\" data-size=\"12\">Download</a><img src=\"/img/one.png\" alt=\"One\"></main></body></html>",
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "wordCount": 39
+      }
+    },
+    "v1 scrape llmsTxt": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://docs.parity.example.net/favicon.ico",
+        "finalUrl": "https://docs.parity.example.net/guide",
+        "llms": {
+          "found": true,
+          "llmsTxtUrl": "https://docs.parity.example.net/llms.txt",
+          "matchedEntry": {
+            "notes": "How to start",
+            "section": "Docs",
+            "title": "Guide",
+            "url": "https://docs.parity.example.net/guide"
+          },
+          "siteSummary": "Docs for the parity checks.",
+          "siteTitle": "Parity Docs"
+        },
+        "llmsTxt": {
+          "found": true,
+          "llmsTxtUrl": "https://docs.parity.example.net/llms.txt",
+          "matchedEntry": {
+            "notes": "How to start",
+            "section": "Docs",
+            "title": "Guide",
+            "url": "https://docs.parity.example.net/guide"
+          },
+          "siteSummary": "Docs for the parity checks.",
+          "siteTitle": "Parity Docs"
+        },
+        "markdown": "# Guide\n\nThe guide explains how to start.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://docs.parity.example.net/favicon.ico",
+          "language": "en",
+          "title": "Guide",
+          "wordCount": 7
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Guide",
+        "url": "https://docs.parity.example.net/guide",
+        "via": "<volatile>",
+        "wordCount": 7
+      }
+    },
+    "v1 scrape llmsTxt missing": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "llms": {
+          "found": false
+        },
+        "llmsTxt": {
+          "found": false
+        },
+        "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 39
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "wordCount": 39
+      }
+    },
+    "v1 scrape loopback": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid_url",
+        "message": "only https:// URLs are permitted",
+        "ok": false,
+        "packSeq": 0,
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape markdown": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/page",
+        "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
+        "metadata": {
+          "canonicalUrl": "https://parity.example.com/page",
+          "contentType": "text/html; charset=utf-8",
+          "description": "A page for parity.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Parity Page",
+          "wordCount": 36
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity Page",
+        "url": "https://parity.example.com/page",
+        "via": "<volatile>",
+        "wordCount": 36
+      }
+    },
+    "v1 scrape markdown+links": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/page",
+        "links": [
+          "https://parity.example.com/next"
+        ],
+        "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
+        "metadata": {
+          "canonicalUrl": "https://parity.example.com/page",
+          "contentType": "text/html; charset=utf-8",
+          "description": "A page for parity.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Parity Page",
+          "wordCount": 36
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity Page",
+        "url": "https://parity.example.com/page",
+        "via": "<volatile>",
+        "wordCount": 36
+      }
+    },
+    "v1 scrape maxChars": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/long",
+        "markdown": "# Long\n\nParagraph 1 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 2 tells one more thing about the long page, so that it needs two parts.",
+        "markdownArtifactId": "md:<id>",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Long",
+          "wordCount": 321
+        },
+        "nextOffset": 172,
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "remainingChars": 1505,
+        "rendered": false,
+        "status": 200,
+        "title": "Long",
+        "totalChars": 1677,
+        "truncated": true,
+        "url": "https://parity.example.com/long",
+        "via": "<volatile>",
+        "wordCount": 321
+      }
+    },
+    "v1 scrape missing url": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid_url",
+        "message": "url must be a non-empty https:// string",
+        "ok": false,
+        "packSeq": 0,
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape ocr always": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "finalUrl": "https://parity.example.com/scan.pdf",
+        "markdown": "# Scanned letter\n\nThe OCR service read this letter from the picture of the page, so that the answer has more than one hundred characters of text.",
+        "metadata": {
+          "contentType": "application/pdf"
+        },
+        "ocr": {
+          "mode": "auto",
+          "pages": 1,
+          "pagesOcred": 1
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pdfEngine": "pymupdf-tesseract-ocr",
+        "pipelineVersion": 51,
+        "status": 200,
+        "url": "https://parity.example.com/scan.pdf",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape ocr always on a web page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 39
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "wordCount": 39
+      }
+    },
+    "v1 scrape ocr always without a service": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "application/pdf",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/report.pdf",
+        "markdown": "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.\n\nParity report page two.\nIt explains the second topic and ends the report.",
+        "metadata": {
+          "contentType": "application/pdf",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "Parity report page one.",
+          "wordCount": 44
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pdfEngine": "pure-go",
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity report page one.",
+        "url": "https://parity.example.com/report.pdf",
+        "via": "<volatile>",
+        "wordCount": 44
+      }
+    },
+    "v1 scrape ocr auto": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "application/pdf",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/scan.pdf",
+        "markdown": "# Scanned letter\n\nThe OCR service read this letter from the picture of the page, so that the answer has more than one hundred characters of text.",
+        "metadata": {
+          "contentType": "application/pdf",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "Scanned letter",
+          "wordCount": 26
+        },
+        "ocr": {
+          "mode": "auto",
+          "pages": 1,
+          "pagesOcred": 1
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pdfEngine": "pymupdf-tesseract-ocr",
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Scanned letter",
+        "url": "https://parity.example.com/scan.pdf",
+        "via": "<volatile>",
+        "wordCount": 26
+      }
+    },
+    "v1 scrape ocr auto without a service": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "application/pdf",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/scan.pdf",
+        "markdown": "Scan",
+        "metadata": {
+          "contentType": "application/pdf",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "Scan",
+          "wordCount": 1
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pdfEngine": "pure-go",
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Scan",
+        "url": "https://parity.example.com/scan.pdf",
+        "via": "<volatile>",
+        "wordCount": 1
+      }
+    },
+    "v1 scrape onlyMainContent false": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/page",
+        "markdown": "[Home](https://parity.example.com/)\n\n# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```\n\nfooter text",
+        "metadata": {
+          "canonicalUrl": "https://parity.example.com/page",
+          "contentType": "text/html; charset=utf-8",
+          "description": "A page for parity.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Parity Page",
+          "wordCount": 43
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity Page",
+        "url": "https://parity.example.com/page",
+        "via": "<volatile>",
+        "wordCount": 43
+      }
+    },
+    "v1 scrape page read from its framework state": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentSource": "ssr-hydration",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "framework": "nextjs",
+          "generators": [],
+          "signals": [
+            "html:nextjs"
+          ],
+          "source": "html"
+        },
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/story",
+        "markdown": "# A hydrated story\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how",
+        "metadata": {
+          "contentSource": "ssr-hydration",
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "A hydrated story",
+          "wordCount": 123
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "A hydrated story",
+        "url": "https://sources.example.org/story",
+        "via": "<volatile>",
+        "wordCount": 123
+      }
+    },
+    "v1 scrape page with a Markdown alternate": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/guide",
+        "markdown": "# Guide\n\nThis is the Markdown copy of the guide. The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://sources.example.org/guide.md",
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "Guide",
+          "wordCount": 49
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Guide",
+        "url": "https://sources.example.org/guide",
+        "via": "<volatile>",
+        "wordCount": 49
+      }
+    },
+    "v1 scrape page with author, dates and site name": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/article",
+        "markdown": "# Building a wheel\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends.",
+        "metadata": {
+          "author": "Ada Example",
+          "contentType": "text/html; charset=utf-8",
+          "description": "How the workshop builds wheels.",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "modifiedTime": "2026-02-04T04:05:06Z",
+          "publishedTime": "2026-02-03T04:05:06Z",
+          "siteName": "Example Workshop",
+          "title": "Building a wheel",
+          "wordCount": 163
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "text": "Building a wheel The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and. The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends.",
+        "title": "Building a wheel",
+        "url": "https://sources.example.org/article",
+        "via": "<volatile>",
+        "wordCount": 163
+      }
+    },
+    "v1 scrape page with only a description": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentSource": "meta-description",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/about",
+        "markdown": "# About the workshop\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to.",
+        "metadata": {
+          "contentSource": "meta-description",
+          "contentType": "text/html; charset=utf-8",
+          "description": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to.",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "About the workshop",
+          "wordCount": 37
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "About the workshop",
+        "url": "https://sources.example.org/about",
+        "via": "<volatile>",
+        "wordCount": 37
+      }
+    },
+    "v1 scrape page with relative links and another canonical host": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "canonicalUrl": "https://other.example.org/tools",
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "crossOriginCanonical": true,
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/moved",
+        "markdown": "# Tools\n\nSee [the guide](https://sources.example.org/guide) and [more](https://sources.example.org/more/). The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.",
+        "metadata": {
+          "canonicalUrl": "https://other.example.org/tools",
+          "contentType": "text/html; charset=utf-8",
+          "crossOriginCanonical": true,
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "Café tools",
+          "wordCount": 106
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Café tools",
+        "url": "https://sources.example.org/moved",
+        "via": "<volatile>",
+        "wordCount": 106
+      }
+    },
+    "v1 scrape pdf": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "application/pdf",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/report.pdf",
+        "markdown": "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.\n\nParity report page two.\nIt explains the second topic and ends the report.",
+        "metadata": {
+          "contentType": "application/pdf",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "Parity report page one.",
+          "wordCount": 44
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pdfEngine": "pure-go",
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity report page one.",
+        "url": "https://parity.example.com/report.pdf",
+        "via": "<volatile>",
+        "wordCount": 44
+      }
+    },
+    "v1 scrape pdf maxPages": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "application/pdf",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/report.pdf",
+        "markdown": "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.\n\n[This PDF continues. Reading stopped after page 1. Set maxPages to read up to 500.]",
+        "metadata": {
+          "contentType": "application/pdf",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "Parity report page one.",
+          "wordCount": 46
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pdfEngine": "pure-go",
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity report page one.",
+        "url": "https://parity.example.com/report.pdf",
+        "via": "<volatile>",
+        "wordCount": 46
+      }
+    },
+    "v1 scrape pdf not parsed": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "finalUrl": "https://parity.example.com/unread.pdf",
+        "metadata": {
+          "contentType": "application/pdf"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rawBase64": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUiA2IDAgUl0gL0NvdW50IDIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgMyAwIFIgPj4gPj4gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago0IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNjEyIDc5Ml0gL0NvbnRlbnRzIDUgMCBSID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMjEzID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNzIgNzIwIFRkIChQYXJpdHkgcmVwb3J0IHBhZ2Ugb25lLikgVGogMCAtMTYgVGQgKEl0IGV4cGxhaW5zIHRoZSBmaXJzdCB0b3BpYyB3aXRoIGVub3VnaCB3b3JkcyB0byBiZSByZWFkIGFzIHRleHQuKSBUaiAwIC0xNiBUZCAoQSBzZWNvbmQgbGluZSBtYWtlcyBzdXJlIHRoYXQgdGhpcyBwYWdlIGlzIG5vdCB0YWtlbiBmb3IgYSBzY2FuLikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago2IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNjEyIDc5Ml0gL0NvbnRlbnRzIDcgMCBSID4+CmVuZG9iago3IDAgb2JqCjw8IC9MZW5ndGggMTE4ID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNzIgNzIwIFRkIChQYXJpdHkgcmVwb3J0IHBhZ2UgdHdvLikgVGogMCAtMTYgVGQgKEl0IGV4cGxhaW5zIHRoZSBzZWNvbmQgdG9waWMgYW5kIGVuZHMgdGhlIHJlcG9ydC4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDE2MCAwMDAwMCBuIAowMDAwMDAwMjU3IDAwMDAwIG4gCjAwMDAwMDAzNDQgMDAwMDAgbiAKMDAwMDAwMDYwOCAwMDAwMCBuIAowMDAwMDAwNjk1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgOCAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKODY0CiUlRU9GCg==",
+        "status": 200,
+        "url": "https://parity.example.com/unread.pdf",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape pdf not parsed without rawBase64": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "finalUrl": "https://parity.example.com/unread.pdf",
+        "metadata": {
+          "contentType": "application/pdf"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rawBase64": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUiA2IDAgUl0gL0NvdW50IDIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgMyAwIFIgPj4gPj4gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago0IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNjEyIDc5Ml0gL0NvbnRlbnRzIDUgMCBSID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMjEzID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNzIgNzIwIFRkIChQYXJpdHkgcmVwb3J0IHBhZ2Ugb25lLikgVGogMCAtMTYgVGQgKEl0IGV4cGxhaW5zIHRoZSBmaXJzdCB0b3BpYyB3aXRoIGVub3VnaCB3b3JkcyB0byBiZSByZWFkIGFzIHRleHQuKSBUaiAwIC0xNiBUZCAoQSBzZWNvbmQgbGluZSBtYWtlcyBzdXJlIHRoYXQgdGhpcyBwYWdlIGlzIG5vdCB0YWtlbiBmb3IgYSBzY2FuLikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago2IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNjEyIDc5Ml0gL0NvbnRlbnRzIDcgMCBSID4+CmVuZG9iago3IDAgb2JqCjw8IC9MZW5ndGggMTE4ID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNzIgNzIwIFRkIChQYXJpdHkgcmVwb3J0IHBhZ2UgdHdvLikgVGogMCAtMTYgVGQgKEl0IGV4cGxhaW5zIHRoZSBzZWNvbmQgdG9waWMgYW5kIGVuZHMgdGhlIHJlcG9ydC4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDE2MCAwMDAwMCBuIAowMDAwMDAwMjU3IDAwMDAwIG4gCjAwMDAwMDAzNDQgMDAwMDAgbiAKMDAwMDAwMDYwOCAwMDAwMCBuIAowMDAwMDAwNjk1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgOCAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKODY0CiUlRU9GCg==",
+        "status": 200,
+        "url": "https://parity.example.com/unread.pdf",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape pdf pages and markers": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "application/pdf",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/report.pdf",
+        "markdown": "<!-- page 1 -->\n\nParity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.\n\n<!-- page 2 -->\n\nParity report page two.\nIt explains the second topic and ends the report.",
+        "metadata": {
+          "contentType": "application/pdf",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "Parity report page one.",
+          "wordCount": 44
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pages": [
+          "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.",
+          "Parity report page two.\nIt explains the second topic and ends the report."
+        ],
+        "pdfEngine": "pure-go",
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity report page one.",
+        "url": "https://parity.example.com/report.pdf",
+        "via": "<volatile>",
+        "wordCount": 44
+      }
+    },
+    "v1 scrape plain text": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/plain; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/notes.txt",
+        "markdown": "Plain text notes.\nSecond line.",
+        "metadata": {
+          "contentType": "text/plain; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "wordCount": 5
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "url": "https://parity.example.com/notes.txt",
+        "via": "<volatile>",
+        "wordCount": 5
+      }
+    },
+    "v1 scrape product": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/product",
+        "markdown": "# Blue Widget\n\nA small blue widget for the workshop. It fits every bench.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "A small blue widget.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Blue Widget",
+          "wordCount": 13
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "product": {
+          "availability": "InStock",
+          "brand": "Acme",
+          "currency": "USD",
+          "description": "A small blue widget.",
+          "images": [
+            "https://parity.example.com/img/widget.png"
+          ],
+          "price": 19.5,
+          "sku": "BW-1",
+          "title": "Blue Widget",
+          "url": "https://parity.example.com/product"
+        },
+        "rendered": false,
+        "status": 200,
+        "title": "Blue Widget",
+        "url": "https://parity.example.com/product",
+        "via": "<volatile>",
+        "wordCount": 13
+      }
+    },
+    "v1 scrape query": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "chunks": [
+          {
+            "heading": "Long",
+            "ordinal": 0,
+            "score": 0.4037,
+            "text": "# Long\n\nParagraph 1 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 2 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 3 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 4 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 5 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 6 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 7 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 8 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 9 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 10 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 11 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 12 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 13 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 14 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 15 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 16 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 17 tells one more thing about the long page, so that it needs two parts."
+          },
+          {
+            "heading": "Long",
+            "ordinal": 1,
+            "score": 0.3793,
+            "text": "Paragraph 17 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 18 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 19 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 20 tells one more thing about the long page, so that it needs two parts."
+          }
+        ],
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/long",
+        "markdown": "# Long\n\nParagraph 1 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 2 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 3 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 4 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 5 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 6 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 7 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 8 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 9 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 10 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 11 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 12 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 13 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 14 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 15 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 16 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 17 tells one more thing about the long page, so that it needs two parts.\n\n...\n\n## Long\nParagraph 17 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 18 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 19 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 20 tells one more thing about the long page, so that it needs two parts.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Long",
+          "wordCount": 321
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "queryFiltered": true,
+        "rendered": false,
+        "status": 200,
+        "title": "Long",
+        "url": "https://parity.example.com/long",
+        "via": "<volatile>",
+        "wordCount": 321
+      }
+    },
+    "v1 scrape query on records": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "chunks": [
+          {
+            "heading": "beta [2]",
+            "ordinal": 1,
+            "recordId": "2",
+            "score": 0.9808,
+            "text": "## beta [2]\n- **kind**: toy"
+          },
+          {
+            "heading": "alpha [1]",
+            "ordinal": 0,
+            "recordId": "1",
+            "score": 0,
+            "text": "## alpha [1]\n- **kind**: tool"
+          },
+          {
+            "heading": "gamma [3]",
+            "ordinal": 2,
+            "recordId": "3",
+            "score": 0,
+            "text": "## gamma [3]\n- **kind**: tool"
+          }
+        ],
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "application/json",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/list.json",
+        "markdown": "## alpha [1]\n- **kind**: tool\n\n---\n\n## beta [2]\n- **kind**: toy\n\n---\n\n## gamma [3]\n- **kind**: tool",
+        "metadata": {
+          "contentType": "application/json",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "JSON Records (3 of 3 records)",
+          "wordCount": 17
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "queryFiltered": true,
+        "rendered": false,
+        "status": 200,
+        "title": "JSON Records (3 of 3 records)",
+        "url": "https://parity.example.com/list.json",
+        "via": "<volatile>",
+        "wordCount": 17
+      }
+    },
+    "v1 scrape rawBase64": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 39
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rawBase64": "PCFkb2N0eXBlIGh0bWw+PGh0bWwgbGFuZz0iZW4iPjxoZWFkPjx0aXRsZT5PcHRpb25zPC90aXRsZT48L2hlYWQ+PGJvZHk+PG1haW4+PGgxPk9wdGlvbnM8L2gxPjxwIGNsYXNzPSJpbnRybyI+SW50cm8gZm9yIGphbmUuZG9lQGV4YW1wbGUuY29tIGFib3V0IHRoZSBwbGFuLjwvcD48ZGl2IGNsYXNzPSJwcm9tbyI+PHA+QnV5IHRoZSBwcmVtaXVtIHBsYW4gdG9kYXkuPC9wPjwvZGl2PjxwPlRoZSBsYXN0IHBhcmFncmFwaCBleHBsYWlucyByZWZ1bmRzIGFuZCByZXR1cm5zIGluIGRldGFpbC48L3A+PGEgY2xhc3M9ImRsIiBocmVmPSIvZmlsZS56aXAiIGRhdGEtc2l6ZT0iMTIiPkRvd25sb2FkPC9hPjxpbWcgc3JjPSIvaW1nL29uZS5wbmciIGFsdD0iT25lIj48L21haW4+PC9ib2R5PjwvaHRtbD4=",
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "wordCount": 39
+      }
+    },
+    "v1 scrape rawHtml": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/page",
+        "html": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
+        "metadata": {
+          "canonicalUrl": "https://parity.example.com/page",
+          "contentType": "text/html; charset=utf-8",
+          "description": "A page for parity.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Parity Page",
+          "wordCount": 36
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
+        "rendered": false,
+        "status": 200,
+        "title": "Parity Page",
+        "url": "https://parity.example.com/page",
+        "via": "<volatile>",
+        "wordCount": 36
+      }
+    },
+    "v1 scrape redactPii": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/options",
+        "html": "<!doctype html><html lang=\"en\"><head><title>Options</title></head><body><main><h1>Options</h1><p class=\"intro\">Intro for [REDACTED_EMAIL] about the plan.</p><div class=\"promo\"><p>Buy the premium plan today.</p></div><p>The last paragraph explains refunds and returns in detail.</p><a class=\"dl\" href=\"/file.zip\" data-size=\"12\">Download</a><img src=\"/img/one.png\" alt=\"One\"></main></body></html>",
+        "links": [
+          "https://parity.example.com/file.zip"
+        ],
+        "markdown": "# Options\n\nIntro for [REDACTED_EMAIL] about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Options",
+          "wordCount": 36
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Options</title></head><body><main><h1>Options</h1><p class=\"intro\">Intro for [REDACTED_EMAIL] about the plan.</p><div class=\"promo\"><p>Buy the premium plan today.</p></div><p>The last paragraph explains refunds and returns in detail.</p><a class=\"dl\" href=\"/file.zip\" data-size=\"12\">Download</a><img src=\"/img/one.png\" alt=\"One\"></main></body></html>",
+        "rendered": false,
+        "status": 200,
+        "title": "Options",
+        "url": "https://parity.example.com/options",
+        "via": "<volatile>",
+        "wordCount": 36
+      }
+    },
+    "v1 scrape rss feed": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "application/rss+xml",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/feed.xml",
+        "markdown": "# Parity Feed\n\nFeed for parity.\n\n## [First post](https://parity.example.com/page)\n\n*Mon, 30 Nov 2026 10:00:00 GMT*\n\nThe first post.",
+        "metadata": {
+          "contentType": "application/rss+xml",
+          "description": "Feed for parity.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "title": "Parity Feed",
+          "wordCount": 23
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Parity Feed",
+        "url": "https://parity.example.com/feed.xml",
+        "via": "<volatile>",
+        "wordCount": 23
+      }
+    },
+    "v1 scrape screenshot": {
+      "status": 503,
+      "contentType": "application/json",
+      "body": {
+        "error": "relay_node_busy",
+        "message": "Browser rendering is not enabled on any connected worker node. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled.",
+        "ok": false,
+        "packSeq": 0,
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape screenshot options": {
+      "status": 503,
+      "contentType": "application/json",
+      "body": {
+        "error": "relay_node_busy",
+        "message": "Browser rendering is not enabled on any connected worker node. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled.",
+        "ok": false,
+        "packSeq": 0,
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape short event page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "schema-event",
+          "generators": [],
+          "signals": [],
+          "source": "html"
+        },
+        "extractorId": "schema-event",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/events/open-evening",
+        "markdown": "# Open evening\n\n- **Type**: Event\n- **Start**: 2026-05-06T18:00:00Z\n- **End**: 2026-05-06T21:00:00Z\n- **Venue**: Example Hall\n- **Address**: 1 Example Street\n\nAn open evening.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "An open evening.",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "publishedTime": "2026-05-06T18:00:00Z",
+          "title": "Open evening",
+          "wordCount": 27
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "records": [
+          {
+            "address": "1 Example Street",
+            "description": "An open evening.",
+            "endDate": "2026-05-06T21:00:00Z",
+            "name": "Open evening",
+            "startDate": "2026-05-06T18:00:00Z",
+            "type": "Event",
+            "venue": "Example Hall"
+          }
+        ],
+        "rendered": false,
+        "returned": 1,
+        "status": 200,
+        "structured": {
+          "description": "An open evening.",
+          "endDate": "2026-05-06T21:00:00Z",
+          "location": "Example Hall",
+          "name": "Open evening",
+          "schemaType": "Event",
+          "startDate": "2026-05-06T18:00:00Z"
+        },
+        "title": "Open evening",
+        "total": 1,
+        "url": "https://sources.example.org/events/open-evening",
+        "via": "<volatile>",
+        "wordCount": 27
+      }
+    },
+    "v1 scrape summary": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/long",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Long",
+          "wordCount": 321
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "summary": "Paragraph 1 tells one more thing about the long page, so that it needs two parts.",
+        "title": "Long",
+        "url": "https://parity.example.com/long",
+        "via": "<volatile>",
+        "wordCount": 321
+      }
+    },
+    "v1 scrape summary and markdown": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://parity.example.com/favicon.ico",
+        "finalUrl": "https://parity.example.com/product",
+        "markdown": "# Blue Widget\n\nA small blue widget for the workshop. It fits every bench.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "A small blue widget.",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "language": "en",
+          "title": "Blue Widget",
+          "wordCount": 13
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "summary": "A small blue widget for the workshop. It fits every bench.",
+        "title": "Blue Widget",
+        "url": "https://parity.example.com/product",
+        "via": "<volatile>",
+        "wordCount": 13
+      }
+    },
+    "v1 scrape thin WordPress post": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "wordpress-rest",
+          "generators": [],
+          "signals": [],
+          "source": "html"
+        },
+        "extractorId": "wordpress-rest",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/blog/post",
+        "markdown": "# A post\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://sources.example.org/wp-json/wp/v2/posts/42",
+          "contentType": "text/html; charset=utf-8",
+          "description": "About wheels.",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "modifiedTime": "2026-01-03T03:04:05",
+          "publishedTime": "2026-01-02T03:04:05",
+          "title": "A post",
+          "wordCount": 92
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "structured": {
+          "dateModified": "2026-01-03T03:04:05",
+          "datePublished": "2026-01-02T03:04:05",
+          "id": "<volatile>",
+          "postType": "post",
+          "source": "wordpress-rest",
+          "wordCount": 90
+        },
+        "title": "A post",
+        "url": "https://sources.example.org/blog/post",
+        "via": "<volatile>",
+        "wordCount": 92
+      }
+    },
+    "v1 scrape thin job posting page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSha256": "<id>",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/jobs/thin",
+        "jobPosting": {
+          "applyUrl": "https://sources.example.org/jobs/thin",
+          "baseSalary": {
+            "basis": "base",
+            "currency": "EUR",
+            "max": 36000,
+            "min": 30000,
+            "period": "year"
+          },
+          "datePosted": "2026-03-01",
+          "employmentType": "FULL_TIME",
+          "hiringOrganization": "Example Workshop",
+          "jobLocation": [
+            "Lyon, FR"
+          ],
+          "pay": {
+            "basis": "base",
+            "currency": "EUR",
+            "max": 36000,
+            "min": 30000,
+            "period": "year"
+          },
+          "source": "json-ld",
+          "title": "Wheel Builder",
+          "url": "https://sources.example.org/jobs/thin",
+          "workplaceType": "unknown"
+        },
+        "markdown": "# Wheel Builder\n\n- **Company**: Example Workshop\n- **Location**: Lyon, FR\n- **Compensation**: €30,000–€36,000 EUR/year (base)\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-03-01\n- **Apply URL**: https://sources.example.org/jobs/thin\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "publishedTime": "2026-03-01",
+          "siteName": "Example Workshop",
+          "title": "Wheel Builder",
+          "wordCount": 95
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Wheel Builder",
+        "url": "https://sources.example.org/jobs/thin",
+        "via": "<volatile>",
+        "wordCount": 95
+      }
+    },
+    "v1 scrape wayback after 500": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "wayback",
+        "finalUrl": "https://down.example.net/story",
+        "markdown": "# Saved story\n\nThe archived copy of the story.\n\n[More](https://down.example.net/more)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "A saved story.",
+          "title": "Saved story",
+          "wordCount": 14
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "status": 200,
+        "url": "https://down.example.net/story",
+        "via": "<volatile>",
+        "waybackSnapshotUrl": "https://web.archive.org/web/20260102030405/https://down.example.net/story",
+        "waybackTimestamp": "20260102030405"
+      }
+    },
+    "v1 scrape wayback after dead DNS": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "wayback",
+        "finalUrl": "https://gone.example.net/story",
+        "markdown": "# Saved story\n\nThe archived copy of the story.\n\n[More](https://gone.example.net/more)",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "A saved story.",
+          "title": "Saved story",
+          "wordCount": 14
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "status": 200,
+        "url": "https://gone.example.net/story",
+        "via": "<volatile>",
+        "waybackSnapshotUrl": "https://web.archive.org/web/20260102030405/https://gone.example.net/story",
+        "waybackTimestamp": "20260102030405"
+      }
+    },
+    "v1 scrape wayback not after 403": {
+      "status": 422,
+      "contentType": "application/json",
+      "body": {
+        "ok": false,
+        "outcome": "stop",
+        "packSeq": 0,
+        "problem": "HTTP 403",
+        "status": 403,
+        "url": "https://down.example.net/refused",
+        "via": "<volatile>"
+      }
+    },
+    "v1 search without providers": {
+      "status": 503,
+      "contentType": "application/json",
+      "body": {
+        "error": "search_backend_unavailable",
+        "message": "Open-web search is not available on this Hub right now. Site-scoped (site:) queries, Wikipedia lookups and indexed collections may still work; retry later or contact the Hub operator.",
+        "ok": false,
+        "retryable": true,
+        "via": "<volatile>"
+      }
+    },
+    "v2 extract": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "data": {
+          "failedResults": [],
+          "ok": true,
+          "packSeq": 0,
+          "results": [
+            {
+              "cached": false,
+              "chunks": [
+                {
+                  "heading": "Parity Page",
+                  "ordinal": 0,
+                  "score": 1,
+                  "text": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage."
+                },
+                {
+                  "heading": "Details",
+                  "ordinal": 1,
+                  "score": 1,
+                  "text": "## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```"
+                }
+              ],
+              "contentState": "active",
+              "status": 200,
+              "title": "Parity Page",
+              "url": "https://parity.example.com/page"
+            }
+          ]
+        },
+        "failedResults": [],
+        "ok": true,
+        "packSeq": 0,
+        "results": [
+          {
+            "cached": false,
+            "chunks": [
+              {
+                "heading": "Parity Page",
+                "ordinal": 0,
+                "score": 1,
+                "text": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage."
+              },
+              {
+                "heading": "Details",
+                "ordinal": 1,
+                "score": 1,
+                "text": "## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```"
+              }
+            ],
+            "contentState": "active",
+            "status": 200,
+            "title": "Parity Page",
+            "url": "https://parity.example.com/page"
+          }
+        ],
+        "success": true
+      }
+    },
+    "v2 map": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "entries": [
+          {
+            "source": "homepage",
+            "title": "Doc A",
+            "url": "https://parity.example.com/docs/a"
+          },
+          {
+            "source": "homepage",
+            "title": "Doc B",
+            "url": "https://parity.example.com/docs/b"
+          },
+          {
+            "source": "seed",
+            "title": "Home",
+            "url": "https://parity.example.com/"
+          },
+          {
+            "source": "homepage",
+            "title": "Page",
+            "url": "https://parity.example.com/page"
+          }
+        ],
+        "links": [
+          "https://parity.example.com/docs/a",
+          "https://parity.example.com/docs/b",
+          "https://parity.example.com/",
+          "https://parity.example.com/page"
+        ],
+        "success": true
+      }
+    },
+    "v2 scrape": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "data": {
+          "cached": false,
+          "contentSha256": "<id>",
+          "contentState": "active",
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://parity.example.com/favicon.ico",
+          "finalUrl": "https://parity.example.com/page",
+          "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
+          "metadata": {
+            "canonicalUrl": "https://parity.example.com/page",
+            "contentType": "text/html; charset=utf-8",
+            "description": "A page for parity.",
+            "favicon": "https://parity.example.com/favicon.ico",
+            "language": "en",
+            "title": "Parity Page",
+            "wordCount": 36
+          },
+          "ok": true,
+          "packSeq": 0,
+          "pipelineVersion": 51,
+          "rendered": false,
+          "status": 200,
+          "title": "Parity Page",
+          "url": "https://parity.example.com/page",
+          "via": "<volatile>",
+          "wordCount": 36
+        },
+        "success": true
+      }
+    },
+    "v2 search without providers": {
+      "status": 503,
+      "contentType": "application/json",
+      "body": {
+        "error": "search_backend_unavailable",
+        "message": "Open-web search is not available on this Hub right now. Site-scoped (site:) queries, Wikipedia lookups and indexed collections may still work; retry later or contact the Hub operator.",
+        "ok": false,
+        "retryable": true,
+        "success": false
+      }
+    }
+  }
+}

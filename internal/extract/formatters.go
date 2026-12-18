@@ -93,7 +93,6 @@ var (
 
 	reRichHTMLTagFmtGo           = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|em|a|table|blockquote)\b`)
 	reHTMLDocPrefixFmtGo         = newLazyRegexp(`(?i)^\s*<!doctype\s+html|^\s*<html`)
-	reQuickHTMLDetectFmtGo       = newLazyRegexp(`(?i)^\s*<!doctype\s+html|^\s*<html|<(?:head|body|main|article)\b`)
 	reBeginVCardFmtGo            = newLazyRegexp(`(?im)^BEGIN:VCARD\b`)
 	reBeginVCalendarFmtGo        = newLazyRegexp(`(?im)^BEGIN:VCALENDAR\b`)
 	reIcsDateFmtGo               = newLazyRegexp(`^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$`)
@@ -2569,61 +2568,6 @@ func DetectUnsupportedBinaryPayload(data []byte, contentType, urlStr string) (un
 	}
 
 	return false, "", ""
-}
-
-// DeriveQuickMarkdownFromRawBytes synchronously derives clean Markdown from raw UTF-8 payload bytes
-// (HTML, vCard, iCalendar, RSS/Atom XML, JSON/Jupyter/OpenAPI, CSV/TSV, Git patch, raw source code, or Markdown).
-func DeriveQuickMarkdownFromRawBytes(data []byte, baseURL string) string {
-	if len(data) == 0 || hasPDFMagicHeaderFmtGo(data) || !utf8.Valid(data) {
-		return ""
-	}
-	if unsup, _, _ := DetectUnsupportedBinaryPayload(data, "", baseURL); unsup {
-		return ""
-	}
-	rawText := string(data)
-	if reQuickHTMLDetectFmtGo.MatchString(rawText) {
-		return ExtractHTMLDocumentFull(rawText, FullExtractOptions{
-			BaseURL:         baseURL,
-			OnlyMainContent: true,
-			IncludeImages:   true,
-		}).Markdown
-	}
-	trimmed := strings.TrimSpace(rawText)
-	if reBeginVCardFmtGo.MatchString(trimmed) {
-		if vc := FormatVCardToMarkdown(rawText); vc != nil {
-			return vc.Markdown
-		}
-	}
-	if ics := FormatICalendarToMarkdown(rawText); ics != nil {
-		return ics.Markdown
-	}
-	if feedDoc, _ := FormatFeedXMLToMarkdown(rawText, baseURL); feedDoc != nil {
-		return feedDoc.Markdown
-	}
-	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
-		if jsonDoc := TryParseJSONPayloadForScrape(rawText, baseURL); jsonDoc != nil {
-			return jsonDoc.Markdown
-		}
-	}
-	lowURL := strings.ToLower(strings.Split(baseURL, "?")[0])
-	if strings.HasSuffix(lowURL, ".csv") || strings.HasSuffix(lowURL, ".tsv") {
-		if csvDoc := FormatDelimitedTableToMarkdown(rawText, "", baseURL); csvDoc != nil {
-			return csvDoc.Markdown
-		}
-	}
-	if patchDoc := FormatGitPatchToMarkdown(rawText, baseURL); patchDoc != nil {
-		return patchDoc.Markdown
-	}
-	if strings.Contains(trimmed, "openapi:") || strings.Contains(trimmed, "swagger:") {
-		if oaDoc := FormatOpenAPISpecToMarkdown(rawText, baseURL); oaDoc != nil {
-			return oaDoc.Markdown
-		}
-	}
-	if srcDoc := FormatSourceCodeURLToMarkdown(rawText, baseURL, ""); srcDoc != nil {
-		return srcDoc.Markdown
-	}
-	_, _, fmBody := ParseMarkdownFrontmatter(truncateUTF8SafeFullDocGo(trimmed, maxHTMLScanCharsFullDocGo))
-	return strings.TrimSpace(SanitizeMarkdownWithOptions(fmBody, baseURL, false))
 }
 
 func joinIpynbLinesFmtGo(val any) string {

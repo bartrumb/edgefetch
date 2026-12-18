@@ -17,7 +17,7 @@ import (
 )
 
 // UniversalSchemaOrgResult holds structured metadata, records, and synthesized Markdown
-// extracted from `<script type="application/ld+json">` blocks (`schema-org.ts` parity).
+// extracted from `<script type="application/ld+json">` blocks.
 type UniversalSchemaOrgResult struct {
 	ExtractorID         string           `json:"extractorId,omitempty"`
 	PrimaryType         string           `json:"primaryType,omitempty"`
@@ -771,205 +771,6 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 	}
 	matched.RawJSONLDForPICheck = InspectRawSchemaOrgJSONLD(rawHTML)
 	return matched
-}
-
-// ExtractDetectOnlyProductJSONLD extracts bounded static Schema.org JSON-LD (`@type: Product`)
-// for `detect-only` HTML pages with `allowJsonLdFallback: true` (e.g., `target` product pages).
-func ExtractDetectOnlyProductJSONLD(rawHTML, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
-	if rawHTML == "" || !hasJSONLDScriptToken(rawHTML) {
-		return nil
-	}
-	entities := ExtractJSONLDObjects(rawHTML, 25)
-	if len(entities) == 0 {
-		return nil
-	}
-	var product map[string]any
-	for _, c := range entities {
-		for _, t := range normalizeSchemaTypesSchemaGo(c["@type"]) {
-			lt := strings.ToLower(strings.TrimSpace(t))
-			if lt == "product" || strings.HasSuffix(lt, "/product") {
-				product = c
-				break
-			}
-		}
-		if product != nil {
-			break
-		}
-	}
-	if product == nil {
-		for _, c := range entities {
-			types := normalizeSchemaTypesSchemaGo(c["@type"])
-			if len(types) == 0 {
-				continue
-			}
-			if artType := findMatchingSchemaTypeSchemaGo(types, articleTypesSchemaGo); artType != "" {
-				if art := extractArticleSchemaGo(c, artType, baseURL, htmlToMD); art != nil {
-					if art.Markdown == "" && (art.Title != "" || art.Description != "") {
-						var parts []string
-						if art.Title != "" {
-							parts = append(parts, "# "+escapeUnescapedMarkdownBracketsGo(art.Title))
-						}
-						if art.HeaderMarkdown != "" {
-							parts = append(parts, art.HeaderMarkdown)
-						}
-						if art.Description != "" {
-							parts = append(parts, escapeUnescapedMarkdownBracketsGo(art.Description))
-						}
-						art.Markdown = strings.Join(parts, "\n\n")
-					}
-					if art.Markdown != "" {
-						art.RawJSONLDForPICheck = InspectRawSchemaOrgJSONLD(rawHTML)
-						return art
-					}
-				}
-			}
-			if evType := findMatchingSchemaTypeSchemaGo(types, eventTypesSchemaGo); evType != "" {
-				if ev := extractDomainEntitySchemaGo(c, evType, "event", baseURL); ev != nil && ev.Markdown != "" {
-					ev.RawJSONLDForPICheck = InspectRawSchemaOrgJSONLD(rawHTML)
-					return ev
-				}
-			}
-		}
-		return nil
-	}
-	name := SanitizeSchemaPlainField(product["name"], 256)
-	description := SanitizeSchemaRichMarkdown(product["description"], baseURL, htmlToMD, 8192)
-	if name == "" && description == "" {
-		return nil
-	}
-
-	brand := ""
-	switch bv := product["brand"].(type) {
-	case string:
-		brand = SanitizeSchemaPlainField(bv, 128)
-	case map[string]any:
-		brand = SanitizeSchemaPlainField(bv["name"], 128)
-	}
-	if brand == "" {
-		switch bv := product["Brand"].(type) {
-		case string:
-			brand = SanitizeSchemaPlainField(bv, 128)
-		case map[string]any:
-			brand = SanitizeSchemaPlainField(bv["name"], 128)
-		}
-	}
-
-	sku := SanitizeSchemaPlainField(product["sku"], 64)
-	if sku == "" {
-		for _, gk := range []string{"gtin13", "gtin14", "gtin12", "gtin8", "gtin"} {
-			if g := NormalizeStrictGTIN(jsonScalarToString(product[gk])); g != "" {
-				sku = g
-				break
-			}
-		}
-	}
-	if sku == "" {
-		sku = SanitizeSchemaPlainField(product["productID"], 64)
-	}
-	canonicalURL := SanitizeSchemaHTTPSURL(product["url"], baseURL)
-
-	var rawOffer map[string]any
-	switch ov := product["offers"].(type) {
-	case []any:
-		for _, item := range ov {
-			if m, ok := item.(map[string]any); ok {
-				rawOffer = m
-				break
-			}
-		}
-	case map[string]any:
-		rawOffer = ov
-	}
-	priceText := ""
-	availability := ""
-	if rawOffer != nil {
-		priceRaw := rawOffer["price"]
-		if priceRaw == nil {
-			priceRaw = rawOffer["lowPrice"]
-		}
-		priceStr := SanitizeSchemaPlainField(priceRaw, 32)
-		if priceStr != "" {
-			if pv, errP := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(priceStr), ",", ""), 64); errP != nil || math.IsNaN(pv) || math.IsInf(pv, 0) || pv < 0 {
-				priceStr = ""
-			}
-		}
-		currency := strings.ToUpper(SanitizeSchemaPlainField(rawOffer["priceCurrency"], 12))
-		if len(currency) != 3 || currency[0] < 'A' || currency[0] > 'Z' || currency[1] < 'A' || currency[1] > 'Z' || currency[2] < 'A' || currency[2] > 'Z' {
-			currency = ""
-		}
-		if priceStr != "" {
-			if currency != "" {
-				priceText = priceStr + " " + currency
-			} else {
-				priceText = priceStr
-			}
-		}
-		availRaw := SanitizeSchemaPlainField(rawOffer["availability"], 80)
-		if availRaw != "" {
-			availability = reSchemaOrgPrefixSliceGo.ReplaceAllString(availRaw, "")
-		}
-	}
-
-	var lines []string
-	if name != "" {
-		lines = append(lines, "# "+name)
-	}
-	var metaParts []string
-	if brand != "" {
-		metaParts = append(metaParts, "Brand: "+brand)
-	}
-	if sku != "" {
-		metaParts = append(metaParts, "SKU: "+sku)
-	}
-	if priceText != "" {
-		metaParts = append(metaParts, "Price: "+priceText)
-	}
-	if availability != "" {
-		metaParts = append(metaParts, "Availability: "+availability)
-	}
-	if len(metaParts) > 0 {
-		lines = append(lines, strings.Join(metaParts, " | "))
-	}
-	if description != "" {
-		lines = append(lines, description)
-	}
-	if canonicalURL != "" {
-		lines = append(lines, "URL: "+canonicalURL)
-	}
-
-	structured := map[string]any{"@type": "Product"}
-	if name != "" {
-		structured["name"] = name
-	}
-	if brand != "" {
-		structured["brand"] = brand
-	}
-	if sku != "" {
-		structured["sku"] = sku
-	}
-	if priceText != "" {
-		structured["price"] = priceText
-	}
-	if availability != "" {
-		structured["availability"] = availability
-	}
-	if canonicalURL != "" {
-		structured["url"] = canonicalURL
-	}
-
-	descShort := ""
-	if description != "" {
-		descShort = SanitizeSchemaPlainField(description, 512)
-	}
-	return &UniversalSchemaOrgResult{
-		PrimaryType:         "Product",
-		SchemaType:          "Product",
-		Title:               name,
-		Description:         descShort,
-		Markdown:            strings.Join(lines, "\n\n"),
-		Structured:          structured,
-		RawJSONLDForPICheck: InspectRawSchemaOrgJSONLD(rawHTML),
-	}
 }
 
 // InspectRawSchemaOrgJSONLD walks all `<script type="application/ld+json">` string leaves up to depth 20 and 1.5 MiB
@@ -2461,7 +2262,7 @@ func escapeDangerousAngleBracketsSchemaGo(s string) string {
 	return sb.String()
 }
 
-// decodeBasicEntitiesSchemaGo matches `decodeBasicEntities` in `hub/src/extractors/utils.ts` 1:1.
+// decodeBasicEntitiesSchemaGo decodes the few HTML entities that JSON-LD text holds in practice.
 func decodeBasicEntitiesSchemaGo(s string) string {
 	if strings.IndexByte(s, '&') < 0 {
 		return s

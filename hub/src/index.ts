@@ -18,7 +18,7 @@ import { isCallerAuthorized } from './auth';
 import type { Env } from './env';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { IngestWorkflow } from './ingest';
-import { CrawlWorkflow } from './map-crawl';
+import { CrawlWorkflow } from './crawl-job';
 import { annotateCallerAuthFailure, runWithCallerAuthContext } from './oauth';
 import { injectTraceHeaders } from './otel';
 import { AccessPolicyDeniedSignal } from './routes/access';

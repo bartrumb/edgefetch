@@ -1160,8 +1160,7 @@ type fenceStepResultGo struct {
 	lengthenedEffectiveLen int
 }
 
-// stepCanonicalMarkdownFenceLineGo mirrors `stepCanonicalMarkdownFenceLine` in `hub/src/scrape-advanced.ts` 100%
-// byte-for-byte:
+// stepCanonicalMarkdownFenceLineGo reads one line and decides whether it opens, continues or closes a fenced code block:
 //   - ONLY top-level fences (`0..3` spaces, zero tabs, zero open blockquote or list containers) preceded by a strict
 //     ASCII blank line (`^[ \t]*$`) or start of document open a trusted raw fenced code block.
 //   - Every fence opened while ANY container (list item or blockquote) is open, tab-indented, `>= 4`-col indented,

@@ -9,8 +9,6 @@ import type { TrackerBucketLike } from './tracker-list';
 export interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHubAuthEnv {
   AGENT_HUB: DurableObjectNamespace<AgentHubDO>;
   HUB_SHARDS?: string;
-  /** `on`: hand processing to connected nodes (docs/HUB-NODE-PROCESSING-PLAN.md). Off by default. */
-  NODE_PROCESSING?: string;
   /** Startup switch: `1` logs why the hub refused a node (`edgefetch.agent_auth_rejected`). Off by default. */
   EDGEFETCH_AGENT_AUTH_LOG?: string;
   SAFE_FETCH?: typeof fetch;
@@ -53,10 +51,6 @@ export interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv,
   /** `1` logs adapter outcomes worth looking at (see adapter-diagnostics.ts). Off by default. */
   EDGEFETCH_ADAPTER_DIAGNOSTICS?: string;
   TRACKER_BUCKET?: TrackerBucketLike;
-  EDGEFETCH_ENABLE_REMOTE_PACKS?: string;
-  EDGEFETCH_DISABLE_REMOTE_PACKS?: string;
-  EDGEFETCH_REMOTE_PACK_POINTER_URL?: string;
-  PACKS_BUCKET?: TrackerBucketLike;
   EDGEFETCH_DEV_TELEMETRY?: string;
   EDGEFETCH_DEV_TELEMETRY_ENDPOINT?: string;
   EDGEFETCH_DEV_TELEMETRY_URL?: string;

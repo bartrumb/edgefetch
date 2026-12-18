@@ -4,9 +4,8 @@
  *
  * Fetches the canonical Public Suffix List from `https://publicsuffix.org/list/public_suffix_list.dat`
  * (or reads `--input <path>`), normalizes all IDN rules to ASCII/punycode (`xn--...`) via `node:url`
- * `domainToASCII` while preserving ICANN and PRIVATE DOMAINS section markers, and writes:
- *  1. `internal/extract/manifests/public_suffix_list.dat` (embedded in Go via `//go:embed manifests/*`)
- *  2. `hub/src/psl-data.ts` (zero-loader TypeScript module identical to `public_suffix_list.dat`)
+ * `domainToASCII` while preserving ICANN and PRIVATE DOMAINS section markers, and writes
+ * `internal/extract/manifests/public_suffix_list.dat`, which is embedded in Go.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +17,6 @@ export const PSL_SOURCE_URL = 'https://publicsuffix.org/list/public_suffix_list.
 const hubRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(hubRoot, '..');
 const datOutPath = join(repoRoot, 'internal', 'extract', 'manifests', 'public_suffix_list.dat');
-const tsOutPath = join(hubRoot, 'src', 'psl-data.ts');
 
 export function compileCompactPslDat(rawText) {
   const icannRules = [];
@@ -84,17 +82,6 @@ export function compileCompactPslDat(rawText) {
     '// ===BEGIN PRIVATE DOMAINS===',
     ...privateRules,
     '// ===END PRIVATE DOMAINS===',
-    '',
-  ].join('\n');
-}
-
-export function renderPslDataTsModule(compactDat) {
-  return [
-    '/**',
-    ' * Auto-generated from `internal/extract/manifests/public_suffix_list.dat` by `node hub/scripts/update-psl.mjs`.',
-    ' * Do not edit manually.',
-    ' */',
-    `export const PUBLIC_SUFFIX_LIST_DAT = ${JSON.stringify(compactDat)};`,
     '',
   ].join('\n');
 }

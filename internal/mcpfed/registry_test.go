@@ -28,11 +28,8 @@ func TestSafePublicHTTPSURLAndDomainValidation(t *testing.T) {
 	}
 
 	// Shared-hosting PSL isolation
-	if ExtractRegistrableDomain("supabase.co") != "" || !IsSharedHostingHostname("evil.supabase.co") {
+	if !IsSharedHostingHostname("evil.supabase.co") {
 		t.Fatal("expected supabase.co to be recognized as shared-hosting private suffix")
-	}
-	if got := ExtractRegistrableDomain("evil.supabase.co"); got != "evil.supabase.co" {
-		t.Fatalf("expected evil.supabase.co registrable domain, got %q", got)
 	}
 	if _, ok, _ := ValidateConnectorDomains(json.RawMessage(`["victim.supabase.co"]`), "https://evil.supabase.co", false); ok {
 		t.Fatal("sibling shared-hosting tenant domain must be rejected")

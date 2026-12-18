@@ -210,7 +210,7 @@ describe('robots and address edge cases', () => {
     router.html('https://cs-no.example.com/docs/guide', '<html><body>Should not fetch</body></html>');
     await withFreshHub({ router }, async (hub) => {
       const res = await hub.scrape({ url: 'https://cs-no.example.com/docs/guide', discoverLlmsTxt: false });
-      assert.equal(res.status, 422);
+      assert.equal(res.status, 451);
       assert.equal(res.body.ok, false);
       assert.equal(res.body.outcome, 'content_signal_disallowed');
       assert.match(String(res.body.problem ?? ''), /ai-input=no/i);
@@ -232,7 +232,7 @@ describe('robots and address edge cases', () => {
     router.html('https://cd-t2-budget.example.com/a', '<html><body>A</body></html>');
     router.html('https://cd-t2-budget.example.com/b', '<html><body>B</body></html>');
 
-    await withFreshHub({ router }, async (hub) => {
+    await withFreshHub({ router, nodeWaits: true }, async (hub) => {
       const crawlRes = await hub.crawl({
         url: 'https://cd-t2.example.com/',
         sync: true,
@@ -257,7 +257,7 @@ describe('robots and address edge cases', () => {
       assert.equal(budgetRes.status, 200);
       assert.equal(budgetRes.body.results?.[0]?.outcome, 'ok');
       assert.equal(budgetRes.body.results?.[1]?.outcome, 'not_tried');
-      assert.match(String(budgetRes.body.results?.[1]?.problem ?? ''), /budget exhausted/i);
+      assert.match(String(budgetRes.body.results?.[1]?.problem ?? ''), /cancelled/);
     });
   });
 
@@ -367,7 +367,7 @@ describe('robots and address edge cases', () => {
 
     await withFreshHub({ router }, async (hub) => {
       const expected = [
-        { host: 'hop-t2-a.example.com', status: 422, outcome: 'error' },
+        { host: 'hop-t2-a.example.com', status: 422, outcome: 'blocked' },
         { host: 'hop-t2-b.example.com', status: 403, outcome: 'blocked' },
         { host: 'hop-t2-c.example.com', status: 403, outcome: 'blocked' },
         { host: 'hop-t2-d.example.com', status: 403, outcome: 'blocked' },
@@ -724,7 +724,7 @@ describe('robots rules of API requests', () => {
       (u) => u.hostname === 'eur-lex.europa.eu' && u.pathname === '/legal-content/EN/TXT/HTML/' && u.searchParams.get('uri') === 'CELEX:2',
       EURLEX.enBatteryRegulationHtml,
     );
-    await withFreshHub({ router: r }, async (h) => {
+    await withFreshHub({ router: r, nodeWaits: true }, async (h) => {
       const res = await postHubJson(h, '/fetch/batch', {
         urls: [
           'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:1',

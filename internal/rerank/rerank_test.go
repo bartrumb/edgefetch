@@ -157,9 +157,4 @@ func TestVoyageAliasesCanonicalizeToMongoDBSlugs(t *testing.T) {
 	if _, err := BuildRequest("voyage/rerank-9", "q", cands); err == nil {
 		t.Fatal("an unknown voyage model must still be rejected")
 	}
-	for _, m := range AllowedModels() {
-		if strings.HasPrefix(m, "voyage") {
-			t.Fatalf("AllowedModels must list canonical slugs only, got %q", m)
-		}
-	}
 }

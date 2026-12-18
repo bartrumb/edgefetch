@@ -1,19 +1,15 @@
 /** `POST /v1/jobs`. */
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
-import { executeJobsCall, type JobsToolPayload } from '../jobs';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
-import { executeScrapeCall, type ScrapeRequestPayload } from '../scrape';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
   hasInboundHttpCookieHeader,
   isPrivateRequestPayload,
-  type OptionalStorageBindings,
   sanitizeStorageUserId,
 } from '../storage';
-import { executeSearchCall, type SearchRequestPayload } from '../web-search';
 import type { RouteContext } from './context';
 import {
   inFlightScrapesByUser,
@@ -24,7 +20,7 @@ import {
 
 export async function handleJobs(c: RouteContext): Promise<Response | null> {
   const {
-    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, apiKeyVaultStore, vaultStore,
+    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, askNode,
   } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/jobs') {
@@ -55,7 +51,7 @@ export async function handleJobs(c: RouteContext): Promise<Response | null> {
           { status: cappedJobs.error === 'too_large' ? 413 : 400, headers: callerHdrs },
         );
       }
-      let payload: JobsToolPayload;
+      let payload: Record<string, unknown>;
       try {
         const parsed = JSON.parse(cappedJobs.text);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -64,7 +60,7 @@ export async function handleJobs(c: RouteContext): Promise<Response | null> {
             { status: 400, headers: callerHdrs },
           );
         }
-        payload = parsed as JobsToolPayload;
+        payload = parsed as Record<string, unknown>;
       } catch {
         return Response.json(
           { error: 'bad_json', ...(isCallerPrivate ? { visibility: 'private' as const } : {}) },
@@ -78,7 +74,6 @@ export async function handleJobs(c: RouteContext): Promise<Response | null> {
           headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
         });
       }
-      const callerAuthTier = auth.role ?? (callerUserId === 'owner' ? 'owner' : 'member');
       const releaseScrapeSlot = tryAcquireUserConcurrencySlot(
         inFlightScrapesByUser,
         callerUserId,
@@ -91,37 +86,7 @@ export async function handleJobs(c: RouteContext): Promise<Response | null> {
         );
       }
       try {
-        const out = await executeJobsCall({
-          payload,
-          env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
-          userId: callerUserId,
-          authTier: callerAuthTier,
-          askNode: executeHubFetch.askNode,
-          selfHost: url.hostname,
-          executeSearch: async (sArgs) => {
-            const sOut = await executeSearchCall({
-              payload: sArgs as SearchRequestPayload,
-              env,
-              executeHubFetch,
-              source: `jobs-search:${auth.principal}`,
-              userId: callerUserId,
-            });
-            return { status: sOut.status, body: sOut.body };
-          },
-          executeScrape: async (scArgs) => {
-            const scOut = await executeScrapeCall({
-              payload: scArgs as ScrapeRequestPayload,
-              env,
-              executeHubFetch,
-              selfHost: url.hostname,
-              source: `jobs-scrape:${auth.principal}`,
-              userId: callerUserId,
-              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-              mcpVaultStore: vaultStore,
-            });
-            return { status: scOut.status, body: scOut.body };
-          },
-        });
+        const out = await askNode({ path: '/v1/jobs', payload, userId: callerUserId, source: `jobs:${auth.principal}` });
         const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
         return Response.json(
           { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
@@ -129,7 +94,7 @@ export async function handleJobs(c: RouteContext): Promise<Response | null> {
             status: out.status,
             headers: {
               'cache-control': isPrivOut ? 'private, no-store' : 'no-store',
-              ...(out.status === 429 ? { 'retry-after': '2' } : {}),
+              ...(out.retryAfter ? { 'retry-after': out.retryAfter } : out.status === 429 ? { 'retry-after': '2' } : {}),
             },
           },
         );

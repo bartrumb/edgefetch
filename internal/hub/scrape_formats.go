@@ -105,6 +105,12 @@ func addJSONText(out map[string]any, rawBody, contentType string, isJSON bool, o
 	}
 }
 
+// addSourceCut tells the caller that only the start of a page was read.
+func addSourceCut(out map[string]any, size int) {
+	out["sourceTruncated"] = true
+	addScrapeWarnings(out, fmt.Sprintf("The page has %.1f MiB, and only its first 2 MiB were read. The format rawBase64 returns larger pages whole.", float64(size)/(1<<20)))
+}
+
 // addRawBase64 answers the format "rawBase64".
 func addRawBase64(out map[string]any, res crawl.Result, relayed bool) {
 	if raw := replyRawBase64(res, relayed); raw != "" {

@@ -103,7 +103,7 @@ The admin page is at `http://127.0.0.1:8787/admin`; sign in with `$CALLER_TOKEN`
 - `search` needs a search engine you choose: Serper, Brave, Tavily, your own SearXNG and others. Without one, only
   searches within one site, Wikipedia and your saved collections work.
 - A site with a long `Crawl-delay` is slow to read, because the delay is respected.
-- Scanned PDFs have no text to read. There is no built-in OCR; the Cloudflare hub can use an OCR service you run
+- Scanned PDFs have no text to read. There is no built-in OCR, but EdgeFetch can use an OCR service you run
   (`PDF_OCR_URL`).
 
 ## How it was built
@@ -127,7 +127,7 @@ explains why.
 
 ## License & Trademarks
 
-The command line, nodes, SDKs and adapters are [MIT](LICENSE). The hub (`hub/`, except `hub/src/extractors/`) is
+The command line, nodes, SDKs and adapters are [MIT](LICENSE). The hub (`hub/`) is
 [FSL-1.1-MIT](hub/LICENSE): you can read, change and run it yourself or inside your organization, but not sell it as a
 competing service. Each release becomes MIT two years after it ships.
 

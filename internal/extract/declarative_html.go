@@ -2376,14 +2376,6 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 	return sanitizePostFetchResultDeclHTMLWithOpts(out, sanitizeMarkdown)
 }
 
-// ApplyDeclarativeHTMLExtractor runs matching post-fetch declarative htmlRoutes for baseURL across all embedded manifests.
-func ApplyDeclarativeHTMLExtractor(
-	rawHTML, baseURL, currentMD string,
-	htmlToMD func(frag, base string) (string, []string),
-) (*DeclarativePostFetchResult, bool) {
-	return applyDeclarativeHTMLExtractorLazy(rawHTML, baseURL, currentMD, nil, false, htmlToMD)
-}
-
 func firstNonWhitespaceByteDeclHTML(s string) byte {
 	i := 0
 	for i+3 <= len(s) && s[i] == 0xef && s[i+1] == 0xbb && s[i+2] == 0xbf {
@@ -2631,7 +2623,9 @@ func trimBgpHeNetTruncatedHTMLGo(rawHTML string) string {
 	return sliced
 }
 
-func applyDeclarativeHTMLExtractorLazy(
+// ApplyDeclarativeHTMLExtractorLazy runs the first built-in adapter that recognizes the page. getCurrentMD is called only
+// when an adapter wants the page's generic Markdown and currentMD is empty.
+func ApplyDeclarativeHTMLExtractorLazy(
 	rawHTML, baseURL, currentMD string,
 	getCurrentMD func() string,
 	skipFinalMDSanitize bool,
@@ -2868,26 +2862,6 @@ func FormatDeclarativeTwinByURLWithOptions(requestURL, rawBody, origURL string, 
 	return m.WithResponseHeaders(opts.ResponseHeaders).Format(rawBody)
 }
 
-// FormatYAMLFrontmatterCard parses YAML model/dataset card frontmatter (e.g. Hugging Face README.md) into a sanitized GFM metadata table + Markdown body.
-func FormatYAMLFrontmatterCard(rawMD, fallbackTitle string) *DeclarativeFormattedDoc {
-	bounded := rawMD
-	if len(bounded) > 2*1024*1024 {
-		cut := 2 * 1024 * 1024
-		for cut > 0 && (bounded[cut]&0xC0) == 0x80 {
-			cut--
-		}
-		bounded = bounded[:cut]
-	}
-	card := formatDeclarativeYAMLFrontmatterCard(stripInvisibleAndNUL(bounded), fallbackTitle)
-	if card == nil {
-		return nil
-	}
-	card.Title = SanitizeScrapedMeta(card.Title)
-	card.Description = SanitizeScrapedMeta(card.Description)
-	card.Markdown = escapeDangerousRawHTMLOutsideFencesDeclGo(card.Markdown)
-	return card
-}
-
 // LookupBuiltInManifest returns the pre-validated built-in DeclarativeAdapterManifest by exact id in O(1) time.
 func LookupBuiltInManifest(id string) *DeclarativeAdapterManifest {
 	reg := loadRegistry()
@@ -2895,18 +2869,6 @@ func LookupBuiltInManifest(id string) *DeclarativeAdapterManifest {
 		return nil
 	}
 	return reg.byID[id]
-}
-
-// ResolveTwinOnManifestWithOptions evaluates twin resolution against an explicit DeclarativeAdapterManifest under the given options.
-func ResolveTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
-	if m == nil {
-		return nil, false
-	}
-	cp := *m
-	if err := validateManifestRulesGo(&cp); err != nil {
-		return nil, false
-	}
-	return ResolveTwinOnValidatedManifestWithOptions(&cp, rawURL, opts)
 }
 
 // ResolveTwinOnValidatedManifestWithOptions evaluates twin resolution against an already-validated DeclarativeAdapterManifest under the given options.
@@ -2950,30 +2912,6 @@ func FormatTwinOnValidatedManifestWithOptions(m *DeclarativeAdapterManifest, req
 		tm.origURL = strings.TrimSpace(origURL)
 	}
 	return tm.WithResponseHeaders(opts.ResponseHeaders).Format(rawBody)
-}
-
-// FormatTwinOnManifestWithOptions resolves and formats a twin body against an explicit DeclarativeAdapterManifest under the given options.
-func FormatTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string, opts DeclarativeResolveOptions) (*DeclarativeFormattedDoc, bool) {
-	tm, ok := ResolveTwinOnManifestWithOptions(m, requestURL, opts)
-	if !ok || tm == nil {
-		return nil, false
-	}
-	if strings.TrimSpace(origURL) != "" {
-		tm.origURL = strings.TrimSpace(origURL)
-	}
-	return tm.WithResponseHeaders(opts.ResponseHeaders).Format(rawBody)
-}
-
-// ExtractHTMLOnManifest executes HTMLRoutes against an explicit DeclarativeAdapterManifest.
-func ExtractHTMLOnManifest(m *DeclarativeAdapterManifest, rawHTML, baseURL, currentMD string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativePostFetchResult, bool) {
-	if m == nil {
-		return nil, false
-	}
-	cp := *m
-	if err := validateManifestRulesGo(&cp); err != nil || len(cp.HTMLRoutes) == 0 {
-		return nil, false
-	}
-	return ExtractHTMLOnValidatedManifest(&cp, rawHTML, baseURL, currentMD, htmlToMD)
 }
 
 // ExtractHTMLOnValidatedManifest executes HTMLRoutes against an already-validated DeclarativeAdapterManifest.

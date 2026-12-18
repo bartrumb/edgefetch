@@ -1,10 +1,7 @@
 package extract
 
 import (
-	"bufio"
-	"encoding/json"
 	"html"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -171,17 +168,23 @@ func assertSanitizedMarkdownSafeAndIdempotent(t *testing.T, name, input string) 
 		t.Fatalf("NON-IDEMPOTENT SanitizeScrapedMarkdown on %s:\n  in  =%q\n  out1=%q\n  out2=%q", name, input, out, out2)
 	}
 
+	assertMarkdownSafe(t, name, input, out)
+}
+
+// assertMarkdownSafe fails when out, outside code, has active HTML, a checkbox or a link that runs code.
+func assertMarkdownSafe(t *testing.T, name, input, out string) {
+	t.Helper()
 	// Strip only legitimate CommonMark 0..3-space fenced code blocks and valid inline code spans before scanning prose for active HTML/URLs.
 	prose := stripValidCommonMarkCodeForAudit(out)
 
 	if m := reTestRawDangerTag.FindString(prose); m != "" {
-		t.Fatalf("SECURITY (R7 Sanitizer %s): active HTML tag %q survived outside code!\n  in =%q\n  out=%q\n  prose=%q", name, m, input, out, prose)
+		t.Fatalf("SECURITY (%s): active HTML tag %q survived outside code!\n  in =%q\n  out=%q\n  prose=%q", name, m, input, out, prose)
 	}
 	if m := reTestOnEventTag.FindString(prose); m != "" {
-		t.Fatalf("SECURITY (R7 Sanitizer %s): event-handler tag %q survived outside code!\n  in =%q\n  out=%q", name, m, input, out)
+		t.Fatalf("SECURITY (%s): event-handler tag %q survived outside code!\n  in =%q\n  out=%q", name, m, input, out)
 	}
 	if regexp.MustCompile(`(?m)^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+`).MatchString(prose) {
-		t.Fatalf("SECURITY (R7 Sanitizer %s): unescaped GFM task-list checkbox survived (renders <input> in marked)!\n  out=%q", name, out)
+		t.Fatalf("SECURITY (%s): unescaped GFM task-list checkbox survived (renders <input> in marked)!\n  out=%q", name, out)
 	}
 
 	checkDest := func(rawDest string) {
@@ -196,7 +199,7 @@ func assertSanitizedMarkdownSafeAndIdempotent(t *testing.T, name, input string) 
 		low := strings.ToLower(u)
 		for _, scheme := range []string{"javascript:", "vbscript:", "data:", "file:", "blob:"} {
 			if strings.HasPrefix(low, scheme) {
-				t.Fatalf("SECURITY (R7 Sanitizer %s): dangerous destination %q survived!\n  in =%q\n  out=%q", name, rawDest, input, out)
+				t.Fatalf("SECURITY (%s): dangerous destination %q survived!\n  in =%q\n  out=%q", name, rawDest, input, out)
 			}
 		}
 	}
@@ -387,34 +390,6 @@ func TestSanitizeScrapedMarkdownAllCorpusVectorsAndIdempotency(t *testing.T) {
 	if got := SanitizeScrapedMarkdown("| Col | Type |\n|---|---|\n| ret | `Promise<void>` |"); !strings.Contains(got, "`Promise&lt;void>`") {
 		t.Fatalf("expected single-cell table code span `Promise&lt;void>` escaped fail-closed, got %q", got)
 	}
-
-	if inPath := os.Getenv("EDGEFETCH_R7_SAN_IN"); inPath != "" {
-		f, err := os.Open(inPath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		outFile, err := os.Create(os.Getenv("EDGEFETCH_R7_SAN_OUT"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer outFile.Close()
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 0, 64<<10), 16<<20)
-		enc := json.NewEncoder(outFile)
-		enc.SetEscapeHTML(false)
-		idx := 0
-		for sc.Scan() {
-			var raw string
-			if err := json.Unmarshal(sc.Bytes(), &raw); err != nil {
-				t.Fatal(err)
-			}
-			md := SanitizeScrapedMarkdown(raw)
-			md2 := SanitizeScrapedMarkdown(md)
-			_ = enc.Encode(map[string]any{"md": md, "idempotent": md == md2})
-			idx++
-		}
-	}
 }
 
 func TestFailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
@@ -547,53 +522,6 @@ func TestLinearCPUBudgetsUnder40ms(t *testing.T) {
 		if elapsed > antiQuadraticGuard {
 			t.Fatalf("[H8 anti-quadratic guard] %s exceeded %v: %v", tc.name, antiQuadraticGuard, elapsed)
 		}
-	}
-}
-
-func TestRound8GoTSParityBatchRunner(t *testing.T) {
-	inPath := os.Getenv("EDGEFETCH_R8_SAN_IN")
-	outPath := os.Getenv("EDGEFETCH_R8_SAN_OUT")
-	if inPath == "" || outPath == "" {
-		return
-	}
-	inFile, err := os.Open(inPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer inFile.Close()
-
-	outFile, err := os.Create(outPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer outFile.Close()
-
-	type reqItem struct {
-		ID      string `json:"id"`
-		MD      string `json:"md"`
-		BaseURL string `json:"baseUrl"`
-	}
-	type respItem struct {
-		ID  string `json:"id"`
-		Out string `json:"out"`
-	}
-
-	sc := bufio.NewScanner(inFile)
-	sc.Buffer(make([]byte, 0, 64<<10), 16<<20)
-	enc := json.NewEncoder(outFile)
-	enc.SetEscapeHTML(false)
-	for sc.Scan() {
-		var req reqItem
-		if err := json.Unmarshal(sc.Bytes(), &req); err != nil {
-			t.Fatal(err)
-		}
-		got := SanitizeMarkdown(req.MD, req.BaseURL)
-		if err := enc.Encode(respItem{ID: req.ID, Out: got}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := sc.Err(); err != nil {
-		t.Fatal(err)
 	}
 }
 

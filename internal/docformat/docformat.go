@@ -3,9 +3,7 @@
 // patches and source files.
 //
 // The formatters live in internal/extract; this package owns the choice between them, so every caller picks the
-// same formatter for the same body. The order and the checks follow the Cloudflare hub's scrape path
-// (hub/src/scrape.ts), which the hub parity test (cmd/edgefetch/hub_parity_test.go) holds the node to until the
-// hub stops processing pages (docs/HUB-NODE-PROCESSING-PLAN.md).
+// same formatter for the same body.
 package docformat
 
 import (

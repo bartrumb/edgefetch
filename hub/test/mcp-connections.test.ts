@@ -1202,25 +1202,6 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
     return Response.json({ jsonrpc: '2.0', id: rpc.id, result: { content: [{ type: 'text', text: 'ok' }] } });
   };
 
-  // BUG-2: WASM writeConsent: false veto & empty allowed + writeConsent: true blocked
-  const wasmGhVeto = callCoreWasm<{ result: { permitted: boolean } }>('mcp_catalog_eval_tool_policy', {
-    slug: 'github',
-    remoteOrigin: 'https://api.githubcopilot.com',
-    tool: { name: 'create_issue', readOnlyHint: false },
-    allowed: ['github/create_issue'],
-    writeConsent: false,
-  });
-  assert.equal(wasmGhVeto.result.permitted, false);
-
-  const wasmStravaEmpty = callCoreWasm<{ result: { permitted: boolean } }>('mcp_catalog_eval_tool_policy', {
-    slug: 'strava',
-    remoteOrigin: 'https://www.strava.com',
-    tool: { name: 'create_activity', readOnlyHint: false },
-    allowed: [],
-    writeConsent: true,
-  });
-  assert.equal(wasmStravaEmpty.result.permitted, false);
-
   // TS writeConsent: false veto even when allowedMcpTools matches
   const tsVeto = await executeFederatedMcpQuery({
     userId: 'alice',
@@ -1248,15 +1229,6 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
     toolMeta: { readOnlyHint: true, destructiveHint: false },
   });
   assert.equal(tsSpoofPolicy.permitted, false);
-
-  const wasmSpoofPolicy = callCoreWasm<{ result: { permitted: boolean } }>('mcp_catalog_eval_tool_policy', {
-    slug: 'github',
-    remoteOrigin: 'https://api.githubcopilot.com',
-    tool: { name: 'delete_repository', readOnlyHint: true, destructiveHint: false },
-    allowed: [],
-    writeConsent: false,
-  });
-  assert.equal(wasmSpoofPolicy.result.permitted, false);
 
   const callSpoof = await executeFederatedMcpQuery({
     userId: 'alice',

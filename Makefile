@@ -30,7 +30,7 @@ bench:
 	go test -bench=. -benchmem ./...
 
 bench-extract:
-	node bench/run-bench.mjs
+	go test ./internal/hub -run TestPageKindsKeepTheirContent
 
 doctor: build
 	./edgefetch doctor

@@ -85,41 +85,6 @@ var categoryIntentKeywords = map[string][]string{
 	},
 }
 
-var builtInATSCoreCatalog = []AdapterCatalogItem{
-	{
-		ID:          "ashby",
-		Name:        "Ashby ATS Job Boards & Compensation API",
-		Category:    "jobs",
-		Description: "Upgrades jobs.ashbyhq.com/<org> boards and postings to api.ashbyhq.com/posting-api/job-board/<org>?includeCompensation=true.",
-		Domains:     []string{"jobs.ashbyhq.com"},
-		ExampleURLs: []string{"https://jobs.ashbyhq.com/linear"},
-	},
-	{
-		ID:          "workday-cxs",
-		Name:        "Workday CXS Career Portals",
-		Category:    "jobs",
-		Description: "Upgrades <tenant>.wd<N>.myworkdayjobs.com career boards and job postings to Workday /wday/cxs JSON endpoints.",
-		Domains:     []string{"*.myworkdayjobs.com", "*.myworkdaysite.com"},
-		ExampleURLs: []string{"https://cloudflare.wd1.myworkdayjobs.com/External"},
-	},
-	{
-		ID:          "greenhouse-job",
-		Name:        "Greenhouse Single-Job Postings (US & EU)",
-		Category:    "jobs",
-		Description: "Upgrades Greenhouse job URLs to boards-api.[eu.]greenhouse.io/v1/boards/<org>/jobs/<id>?content=true with normalized pay_input_ranges.",
-		Domains:     []string{"boards.greenhouse.io", "job-boards.greenhouse.io", "eu-boards.greenhouse.io", "job-boards.eu.greenhouse.io"},
-		ExampleURLs: []string{"https://job-boards.greenhouse.io/cloudflare/jobs/6123456"},
-	},
-	{
-		ID:          "lever-job",
-		Name:        "Lever Single-Job Postings (US & EU)",
-		Category:    "jobs",
-		Description: "Upgrades jobs.[eu.]lever.co/<org>/<id> postings to api.[eu.]lever.co/v0/postings/<org>/<id> with salaryRange normalization.",
-		Domains:     []string{"jobs.lever.co", "jobs.eu.lever.co"},
-		ExampleURLs: []string{"https://jobs.lever.co/mistral/01234567-89ab-cdef-0123-456789abcdef"},
-	},
-}
-
 // RoutingMinKeywordScore is the minimum score a keyword-only (no seed-URL host match) adapter needs to be routed in
 // Routing mode: roughly an adapter id phrase in the prompt, or two id/name tokens.
 const RoutingMinKeywordScore = 12
@@ -194,11 +159,9 @@ func buildIndexedEntry(a AdapterCatalogItem) indexedAdapterEntry {
 
 func loadDefaultIndexedCatalog() []indexedAdapterEntry {
 	defaultCatalogOnce.Do(func() {
-		decl := extract.ListDeclarativeAdapters()
-		seen := make(map[string]bool, len(decl)+len(builtInATSCoreCatalog))
-		entries := make([]indexedAdapterEntry, 0, len(decl)+len(builtInATSCoreCatalog))
-		for _, d := range decl {
-			seen[d.ID] = true
+		all := extract.ListAdapters("")
+		entries := make([]indexedAdapterEntry, 0, len(all))
+		for _, d := range all {
 			entries = append(entries, buildIndexedEntry(AdapterCatalogItem{
 				ID:          d.ID,
 				Name:        d.Name,
@@ -207,19 +170,6 @@ func loadDefaultIndexedCatalog() []indexedAdapterEntry {
 				Domains:     append([]string(nil), d.Domains...),
 				ExampleURLs: append([]string(nil), d.ExampleURLs...),
 			}))
-		}
-		for _, ats := range builtInATSCoreCatalog {
-			if !seen[ats.ID] {
-				seen[ats.ID] = true
-				entries = append(entries, buildIndexedEntry(AdapterCatalogItem{
-					ID:          ats.ID,
-					Name:        ats.Name,
-					Category:    ats.Category,
-					Description: ats.Description,
-					Domains:     append([]string(nil), ats.Domains...),
-					ExampleURLs: append([]string(nil), ats.ExampleURLs...),
-				}))
-			}
 		}
 		cachedIndexedCatalog = entries
 	})

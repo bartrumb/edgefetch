@@ -1,5 +1,5 @@
 /** Read-only information about the hub: capabilities, extractors, host health and search spend. */
-import { listRegisteredAdapters } from '../extractors/registry';
+import { listAdapters } from '../adapters';
 import { queryHostGapRadar } from '../gap-radar';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
@@ -57,7 +57,7 @@ export async function handleExtractors(c: RouteContext): Promise<Response | null
         );
       }
       const category = url.searchParams.get('category') ?? undefined;
-      const extractors = listRegisteredAdapters(category);
+      const extractors = listAdapters(category);
       const categories: Record<string, number> = {};
       for (const ex of extractors) {
         categories[ex.category] = (categories[ex.category] ?? 0) + 1;

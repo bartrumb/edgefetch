@@ -2,32 +2,28 @@ package main
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"regexp"
 	"runtime"
 	"runtime/debug"
-	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 	"unsafe"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 const (
-	maxWasmInputBytes     = (4 << 20) + (64 << 10)  // 4 MiB raw payload ceiling + 64 KiB RPC metadata allowance
-	maxWasmPackInputBytes = (8 << 20) + (128 << 10) // 8 MiB verified adapter pack JSON ceiling + 128 KiB envelope allowance
-	shrinkBufCapBytes     = 8 << 20                 // Release >8 MiB transient output buffers (matches WASM_EVICT_IO_BYTES)
-	baseBufCapBytes       = 64 << 10
-	re2RingCapacity       = 1024
-	domRingCapacity       = 32
-	wasmRawStrUnchanged   = ^uint32(0)
+	maxWasmInputBytes   = (4 << 20) + (64 << 10) // 4 MiB raw payload ceiling + 64 KiB RPC metadata allowance
+	shrinkBufCapBytes   = 8 << 20                // Release >8 MiB transient output buffers (matches WASM_EVICT_IO_BYTES)
+	baseBufCapBytes     = 64 << 10
+	re2RingCapacity     = 1024
+	wasmRawStrUnchanged = ^uint32(0)
 )
 
 var initMemStats runtime.MemStats
@@ -39,7 +35,6 @@ func init() {
 	debug.SetMemoryLimit(48 << 20)
 	// The hub reads the manifest registry view once per isolate; keep it so it is never re-derived after the
 	// registry load (which decompresses the same bundle) has grown linear memory.
-	extract.RetainBuiltinManifestRegistryView()
 	runtime.ReadMemStats(&initMemStats)
 }
 
@@ -71,21 +66,12 @@ type re2Slot struct {
 	re *regexp.Regexp
 }
 
-type domDocSlot struct {
-	id    int32
-	doc   *extract.HTMLDoc
-	nodes []*extract.HTMLNode
-}
-
 var (
 	wasmInBuf  []byte
 	wasmOutBuf []byte
 
 	re2Table  [re2RingCapacity]re2Slot
 	re2NextID int32 = 1
-
-	domTable  [domRingCapacity]domDocSlot
-	domNextID int32 = 1
 
 	jobsRPC       func(op string, payload json.RawMessage) (any, bool, error)
 	jobsRawRPC    func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
@@ -98,17 +84,6 @@ var (
 	companyRPC    func(op string, payload json.RawMessage) (any, bool, error)
 	salaryRPC     func(op string, payload json.RawMessage) (any, bool, error)
 )
-
-func lookupDomNode(docID int32, nodeID int) *extract.HTMLNode {
-	if docID <= 0 || domNextID-docID > domRingCapacity {
-		return nil
-	}
-	slot := &domTable[int((docID-1)%domRingCapacity)]
-	if slot.id != docID || nodeID < 0 || nodeID >= len(slot.nodes) {
-		return nil
-	}
-	return slot.nodes[nodeID]
-}
 
 //go:wasmexport ef_in_ptr
 func efInPtr(size uint32) uint32 {
@@ -126,27 +101,6 @@ func efInPtr(size uint32) uint32 {
 		allocCap := max(need, baseBufCapBytes)
 		wasmInBuf = make([]byte, need, allocCap)
 	} else if cap(wasmInBuf) > shrinkBufCapBytes && need <= shrinkBufCapBytes {
-		allocCap := max(need, baseBufCapBytes)
-		wasmInBuf = make([]byte, need, allocCap)
-	} else {
-		wasmInBuf = wasmInBuf[:need]
-	}
-	return uint32(uintptr(unsafe.Pointer(&wasmInBuf[0])))
-}
-
-//go:wasmexport ef_pack_in_ptr
-func efPackInPtr(size uint32) uint32 {
-	if size > maxWasmPackInputBytes {
-		return 0
-	}
-	need := int(size)
-	if need <= 0 {
-		need = 1
-	}
-	if cap(wasmOutBuf) > shrinkBufCapBytes {
-		wasmOutBuf = make([]byte, 0, baseBufCapBytes)
-	}
-	if cap(wasmInBuf) < need {
 		allocCap := max(need, baseBufCapBytes)
 		wasmInBuf = make([]byte, need, allocCap)
 	} else {
@@ -396,98 +350,10 @@ func dispatchWasmRawStrRPC(metaBytes []byte, rawStr string) (string, bool, error
 		return "", false, err
 	}
 	switch env.Op {
-	case "sanitize_markdown":
-		var m struct {
-			BaseURL             string `json:"baseUrl"`
-			AllowPdfPageMarkers bool   `json:"allowPdfPageMarkers"`
-		}
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &m); err != nil {
-				return "", false, err
-			}
-		}
-		return extract.SanitizeMarkdownWithOptions(rawStr, m.BaseURL, m.AllowPdfPageMarkers), true, nil
 	case "full_artifact_markdown":
 		return extract.SanitizeFullMarkdownDocumentForArtifact(rawStr), true, nil
-	case "neutralize_unsafe_links":
-		return extract.NeutralizeAllUnsafeMarkdownLinks(rawStr), true, nil
-	case "decode_html_entities":
-		return extract.DecodeHTMLEntities(rawStr), true, nil
-	case "decode_markdown_entities":
-		return extract.DecodeMarkdownEntities(rawStr), true, nil
-	case "clean_pdf_markdown":
-		return extract.CleanPDFMarkdown(rawStr), true, nil
-	case "redact_pii":
-		return extract.RedactPIIMarkdownSafe(rawStr), true, nil
-	case "format_yaml_card":
-		var m struct {
-			FallbackTitle string `json:"fallbackTitle"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		card := extract.FormatYAMLFrontmatterCard(rawStr, m.FallbackTitle)
-		if card == nil {
-			return "", false, nil
-		}
-		return card.Title + "\x00" + card.Description + "\x00" + card.Markdown, false, nil
-	case "recognize_fences":
-		var p struct {
-			Harden                        bool                                  `json:"harden"`
-			PreserveCrLf                  bool                                  `json:"preserveCrLf"`
-			InitialReopenedFence          *extract.ReopenedMarkdownFence        `json:"initialReopenedFence"`
-			InitialState                  *extract.MarkdownFenceRecognizerState `json:"initialState"`
-			SkipLeadingSeparatorEmptyLine bool                                  `json:"skipLeadingSeparatorEmptyLine"`
-		}
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &p); err != nil {
-				return "", false, err
-			}
-		}
-		hardened, segs := extract.RecognizeAndHardenMarkdownFences(rawStr, extract.RecognizeMarkdownFencesOptions{
-			Harden:                        p.Harden,
-			PreserveCrLf:                  p.PreserveCrLf,
-			InitialReopenedFence:          p.InitialReopenedFence,
-			InitialState:                  p.InitialState,
-			SkipLeadingSeparatorEmptyLine: p.SkipLeadingSeparatorEmptyLine,
-		})
-		if len(segs) == 1 && segs[0] == hardened {
-			return "\x00" + hardened, false, nil
-		}
-		pos := 0
-		contiguous := len(segs) > 0
-		for _, s := range segs {
-			if pos+len(s) > len(hardened) || hardened[pos:pos+len(s)] != s {
-				contiguous = false
-				break
-			}
-			pos += len(s)
-		}
-		if contiguous && pos != len(hardened) {
-			contiguous = false
-		}
-		if contiguous {
-			var sb strings.Builder
-			sb.Grow(len(segs)*10 + 1 + len(hardened))
-			for i, s := range segs {
-				if i > 0 {
-					sb.WriteByte(',')
-				}
-				sb.WriteString(strconv.Itoa(extract.UTF16Len(s)))
-			}
-			sb.WriteByte(0)
-			sb.WriteString(hardened)
-			return sb.String(), false, nil
-		}
-		jb, err := json.Marshal(map[string]any{"hardened": hardened, "segments": segs})
-		if err != nil {
-			return "", false, err
-		}
-		return "J\x00" + string(jb), false, nil
 	case "strip_invisible":
 		return extract.StripInvisibleSmugglingChars(rawStr), true, nil
-	case "strip_table_dividers":
-		return extract.StripMarkdownTableDividerLinesLinear(rawStr), true, nil
 	case "redact_secrets_in_body":
 		var p struct {
 			Secrets []string `json:"secrets"`
@@ -543,264 +409,12 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			"checkpoints": extract.ComputeMarkdownSliceCheckpoints(rawStr, p.StepChars),
 		}, nil
 
-	case "extract_html_attributes":
-		var p struct {
-			Selectors []extract.AttrSelectorSpec `json:"selectors"`
-		}
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &p); err != nil {
-				return nil, err
-			}
-		}
-		return map[string]any{"items": extract.ExtractHTMLAttributesBySelectors(rawStr, p.Selectors)}, nil
-
-	case "extract_structured_product":
-		var p struct {
-			FinalURL            string `json:"finalUrl"`
-			FallbackTitle       string `json:"fallbackTitle"`
-			FallbackDescription string `json:"fallbackDescription"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &p)
-		}
-		return map[string]any{
-			"product": extract.ExtractStructuredProduct(rawStr, p.FinalURL, p.FallbackTitle, p.FallbackDescription),
-		}, nil
-
-	case "extract_list_records":
-		var p struct {
-			BaseURL string `json:"baseUrl"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &p)
-		}
-		return map[string]any{"records": extract.ExtractListRecords(rawStr, p.BaseURL)}, nil
-
-	case "format_payload":
-		var p struct {
-			Kind        string `json:"kind"`
-			URL         string `json:"url"`
-			ContentType string `json:"contentType"`
-			Sep         string `json:"sep"`
-			TitleHint   string `json:"titleHint"`
-		}
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &p); err != nil {
-				return nil, err
-			}
-		}
-		switch p.Kind {
-		case "ipynb":
-			return map[string]any{"doc": extract.FormatJupyterNotebookToMarkdown(rawStr, p.URL)}, nil
-		case "openapi":
-			return map[string]any{"doc": extract.FormatOpenAPISpecToMarkdown(rawStr, p.URL)}, nil
-		case "vcard":
-			return map[string]any{"doc": extract.FormatVCardToMarkdown(rawStr)}, nil
-		case "icalendar":
-			return map[string]any{"doc": extract.FormatICalendarToMarkdown(rawStr)}, nil
-		case "git_patch":
-			return map[string]any{"doc": extract.FormatGitPatchToMarkdown(rawStr, p.URL)}, nil
-		case "source_code":
-			return map[string]any{"doc": extract.FormatSourceCodeURLToMarkdown(rawStr, p.URL, p.ContentType)}, nil
-		case "feed_xml":
-			doc, links := extract.FormatFeedXMLToMarkdown(rawStr, p.URL)
-			return map[string]any{"doc": doc, "links": links}, nil
-		case "delimited":
-			return map[string]any{"doc": extract.FormatDelimitedTableToMarkdown(rawStr, p.Sep, p.TitleHint)}, nil
-		case "json_scrape":
-			return map[string]any{"doc": extract.TryParseJSONPayloadForScrape(rawStr, p.URL)}, nil
-		default:
-			return nil, fmt.Errorf("unknown raw format_payload kind %q", p.Kind)
-		}
-
-	case "extract_html_full":
-		var opts extract.FullExtractOptions
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &opts); err != nil {
-				return nil, err
-			}
-		}
-		return map[string]any{"doc": extract.ExtractHTMLDocumentFull(rawStr, opts)}, nil
-
-	case "recover_ssr_hydration":
-		var m struct {
-			BaseURL string `json:"baseUrl"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"result": extract.RecoverSSRHydrationContent(rawStr, m.BaseURL, defaultHTMLToMD)}, nil
-
-	case "extract_next_rsc":
-		var m struct {
-			BaseURL string `json:"baseUrl"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"result": extract.ExtractNextRSCFlight(rawStr, m.BaseURL, defaultHTMLToMD)}, nil
-
-	case "extract_schema_org":
-		var m struct {
-			BaseURL string `json:"baseUrl"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"result": extract.ExtractUniversalSchemaOrg(rawStr, m.BaseURL, defaultHTMLToMD)}, nil
-
-	case "extract_detect_only_jsonld":
-		var m struct {
-			BaseURL string `json:"baseUrl"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"result": extract.ExtractDetectOnlyProductJSONLD(rawStr, m.BaseURL, defaultHTMLToMD)}, nil
-
-	case "inspect_raw_schema_org":
-		return map[string]any{"out": extract.InspectRawSchemaOrgJSONLD(rawStr)}, nil
-
-	case "extract_jsonld_objects":
-		var m struct {
-			MaxEntities int `json:"maxEntities"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"objects": extract.ExtractJSONLDObjects(rawStr, m.MaxEntities)}, nil
-
-	case "cms_discover_wp":
-		var m struct {
-			PageFinalURL string `json:"pageFinalUrl"`
-			SelfHost     string `json:"selfHost"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"url": extract.DiscoverWordPressRestTwinURL(rawStr, m.PageFinalURL, m.SelfHost)}, nil
-
-	case "cms_resolve_gatsby":
-		var m struct {
-			PageFinalURL string `json:"pageFinalUrl"`
-			SelfHost     string `json:"selfHost"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"url": extract.ResolveGatsbyPageDataTwinURL(rawStr, m.PageFinalURL, m.SelfHost)}, nil
-
-	case "cms_format_wp":
-		var m struct {
-			BaseURL string `json:"baseUrl"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"result": extract.FormatWordPressRestPostJSON(rawStr, m.BaseURL, defaultHTMLToMD)}, nil
-
-	case "cms_format_gatsby":
-		var m struct {
-			BaseURL string `json:"baseUrl"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"result": extract.FormatGatsbyPageDataJSON(rawStr, m.BaseURL, defaultHTMLToMD)}, nil
-
-	case "scan_iframes":
-		var m struct {
-			PageURL string `json:"pageUrl"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		return map[string]any{"result": classify.HasExternalOrWidgetIframe(rawStr, m.PageURL)}, nil
-
-	case "extract_md_links_images":
-		var m struct {
-			BaseURL       string `json:"baseUrl"`
-			IncludeImages *bool  `json:"includeImages"`
-		}
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &m)
-		}
-		incImg := true
-		if m.IncludeImages != nil {
-			incImg = *m.IncludeImages
-		}
-		links, images, title, desc := extract.ExtractMarkdownLinksImagesAndMeta(rawStr, m.BaseURL, incImg)
-		return map[string]any{"links": links, "images": images, "title": title, "description": desc}, nil
-
-	case "manifest_format_twin":
-		var p struct {
-			AdapterID         string                              `json:"adapterId"`
-			Manifest          *extract.DeclarativeAdapterManifest `json:"manifest"`
-			URL               string                              `json:"url"`
-			OrigURL           string                              `json:"origUrl"`
-			AllowPageKeyTwins *bool                               `json:"allowPageKeyTwins"`
-			ResponseHeaders   map[string]string                   `json:"responseHeaders"`
-		}
-		if err := json.Unmarshal(env.Meta, &p); err != nil {
+	case "render_stored_page":
+		in := docformat.StoredInput{Body: rawStr}
+		if err := json.Unmarshal(env.Meta, &in); err != nil {
 			return nil, err
 		}
-		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
-			return nil, err
-		}
-		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins, ResponseHeaders: p.ResponseHeaders}
-		var doc *extract.DeclarativeFormattedDoc
-		var ok bool
-		if p.AdapterID != "" {
-			if bm := extract.LookupBuiltInManifest(p.AdapterID); bm != nil {
-				doc, ok = extract.FormatTwinOnValidatedManifestWithOptions(bm, p.URL, rawStr, p.OrigURL, opts)
-			}
-		} else if p.Manifest != nil {
-			doc, ok = extract.FormatTwinOnManifestWithOptions(p.Manifest, p.URL, rawStr, p.OrigURL, opts)
-		}
-		if !ok || doc == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "doc": doc}, nil
-
-	case "manifest_extract_html":
-		var p struct {
-			AdapterID   string                              `json:"adapterId"`
-			Manifest    *extract.DeclarativeAdapterManifest `json:"manifest"`
-			BaseURL     string                              `json:"baseUrl"`
-			HTMLByteLen *int                                `json:"htmlByteLen"`
-			CurrentMD   string                              `json:"currentMd"`
-		}
-		if err := json.Unmarshal(env.Meta, &p); err != nil {
-			return nil, err
-		}
-		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
-			return nil, err
-		}
-		rawHTML := rawStr
-		curMD := p.CurrentMD
-		if p.HTMLByteLen != nil {
-			sp := *p.HTMLByteLen
-			if sp < 0 {
-				sp = 0
-			} else if sp > len(rawStr) {
-				sp = len(rawStr)
-			}
-			rawHTML = rawStr[:sp]
-			curMD = rawStr[sp:]
-		}
-		var res *extract.DeclarativePostFetchResult
-		var ok bool
-		if p.AdapterID != "" {
-			if bm := extract.LookupBuiltInManifest(p.AdapterID); bm != nil {
-				res, ok = extract.ExtractHTMLOnValidatedManifest(bm, rawHTML, p.BaseURL, curMD, defaultHTMLToMD)
-			}
-		} else if p.Manifest != nil {
-			res, ok = extract.ExtractHTMLOnManifest(p.Manifest, rawHTML, p.BaseURL, curMD, defaultHTMLToMD)
-		}
-		if !ok || res == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "result": res}, nil
+		return map[string]any{"page": docformat.RenderStored(in)}, nil
 
 	case "eval_adapter_fixture":
 		var p adapterFixtureEvalInput
@@ -809,68 +423,6 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		}
 		p.Body = rawStr
 		return evalAdapterFixture(p, defaultHTMLToMD), nil
-
-	case "post_extract_html":
-		// Raw-pair twin of the JSON `post_extract_html` RPC: `rawStr` is `rawHtml || currentMd`, split at `htmlByteLen`, so
-		// large fetched pages skip JSON string escaping. Same Go host/wildcard/universal candidate selection as production.
-		var p struct {
-			BaseURL     string `json:"baseUrl"`
-			HTMLByteLen *int   `json:"htmlByteLen"`
-		}
-		if err := json.Unmarshal(env.Meta, &p); err != nil {
-			return nil, err
-		}
-		rawHTML := rawStr
-		curMD := ""
-		if p.HTMLByteLen != nil {
-			sp := *p.HTMLByteLen
-			if sp < 0 {
-				sp = 0
-			} else if sp > len(rawStr) {
-				sp = len(rawStr)
-			}
-			rawHTML = rawStr[:sp]
-			curMD = rawStr[sp:]
-		}
-		res, ok := extract.ApplyDeclarativeHTMLExtractor(rawHTML, p.BaseURL, curMD, defaultHTMLToMD)
-		if !ok || res == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "result": res}, nil
-
-	case "format_json_extract_spec":
-		var p struct {
-			Extract extract.DeclarativeExtractSpec `json:"extract"`
-			Params  map[string]string              `json:"params"`
-			OrigURL string                         `json:"origUrl"`
-		}
-		if err := json.Unmarshal(env.Meta, &p); err != nil {
-			return nil, err
-		}
-		doc, ok := extract.FormatJSONWithExtractSpec(rawStr, p.Extract, p.Params, p.OrigURL)
-		return map[string]any{"ok": ok, "doc": doc}, nil
-
-	case "discover_platform_twin":
-		var p extract.PlatformTwinDiscoveryInput
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &p); err != nil {
-				return nil, err
-			}
-		}
-		return extract.DiscoverPlatformCompanionTwin(rawStr, p), nil
-
-	case "format_wave2a_json":
-		var p struct {
-			Mode    string `json:"mode"`
-			OrigURL string `json:"origUrl"`
-		}
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &p); err != nil {
-				return nil, err
-			}
-		}
-		doc, ok := extract.FormatSiteToolJSON(p.Mode, []byte(rawStr), p.OrigURL, defaultHTMLToMD)
-		return map[string]any{"ok": ok, "doc": doc}, nil
 
 	case "validate_easyprivacy":
 		var p struct {
@@ -912,86 +464,6 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		}
 		p.RawHTML = rawStr
 		return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
-
-	case "classify_content_state":
-		var p classify.ContentStateInput
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &p)
-		}
-		p.RawHTML = rawStr
-		return map[string]any{"result": classify.ClassifyContentStateFull(p)}, nil
-
-	case "has_unicode_tag":
-		return map[string]any{"hit": extract.HasRawOrEncodedUnicodeTag(rawStr)}, nil
-
-	case "finalize_markdown":
-		var p struct {
-			BaseURL string                     `json:"baseUrl"`
-			Options extract.FullExtractOptions `json:"options"`
-		}
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &p); err != nil {
-				return nil, err
-			}
-		}
-		finalMD, totalChars, returnedChars, truncated, nextOffset := extract.FinalizeScrapedMarkdown(rawStr, p.BaseURL, p.Options)
-		return map[string]any{
-			"markdown":      finalMD,
-			"totalChars":    totalChars,
-			"returnedChars": returnedChars,
-			"truncated":     truncated,
-			"nextOffset":    nextOffset,
-		}, nil
-
-	case "load_adapter_pack":
-		var p struct {
-			Envelope           extract.PackEnvelope `json:"envelope"`
-			NowRFC3339         string               `json:"nowRFC3339"`
-			EngineVersion      string               `json:"engineVersion"`
-			DisableRemotePacks string               `json:"disableRemotePacks"`
-			EnableRemotePacks  string               `json:"enableRemotePacks"`
-			HasEnvOverrides    bool                 `json:"hasEnvOverrides"`
-			// TestNarrowingBaselineManifests swaps the narrow-only/match-capture baseline for this call only, so the
-			// hub runs the frozen pack_vectors.json against the same frozen baseline as Go (test-only).
-			TestNarrowingBaselineManifests []extract.DeclarativeAdapterManifest `json:"testNarrowingBaselineManifests"`
-		}
-		if err := json.Unmarshal(env.Meta, &p); err != nil {
-			return nil, err
-		}
-		if err := materializeManifestSetDSLV2(p.TestNarrowingBaselineManifests); err != nil {
-			return nil, err
-		}
-		if len(p.TestNarrowingBaselineManifests) > 0 {
-			restoreBase, bErr := extract.SetPackNarrowingBaselineForTests(p.TestNarrowingBaselineManifests)
-			if bErr != nil {
-				return nil, bErr
-			}
-			defer restoreBase()
-		}
-		now := time.Now().UTC()
-		if strings.TrimSpace(p.NowRFC3339) != "" {
-			if parsedNow, nErr := time.Parse(time.RFC3339, strings.TrimSpace(p.NowRFC3339)); nErr == nil {
-				now = parsedNow.UTC()
-			}
-		}
-		if strings.TrimSpace(p.EngineVersion) != "" {
-			restoreVer := extract.SetEngineVersionForTests(p.EngineVersion)
-			defer restoreVer()
-		}
-		if p.HasEnvOverrides {
-			restoreEnv := extract.SetPackEnvLookupForTests(func(key string) string {
-				switch key {
-				case "EDGEFETCH_DISABLE_REMOTE_PACKS":
-					return p.DisableRemotePacks
-				case "EDGEFETCH_ENABLE_REMOTE_PACKS":
-					return p.EnableRemotePacks
-				default:
-					return ""
-				}
-			})
-			defer restoreEnv()
-		}
-		return extract.LoadVerifiedAdapterPackJSON([]byte(rawStr), p.Envelope, now), nil
 
 	default:
 		for _, fn := range []func(string, json.RawMessage, string) (any, bool, error){
@@ -1044,40 +516,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"isKnown":           isKnown,
 		}, nil
 
-	case "sanitize_markdown":
-		var p struct {
-			MD                  string `json:"md"`
-			BaseURL             string `json:"baseUrl"`
-			AllowPdfPageMarkers bool   `json:"allowPdfPageMarkers"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"out": extract.SanitizeMarkdownWithOptions(p.MD, p.BaseURL, p.AllowPdfPageMarkers),
-		}, nil
-
-	case "recognize_fences":
-		var p struct {
-			MD                            string                                `json:"md"`
-			Harden                        bool                                  `json:"harden"`
-			PreserveCrLf                  bool                                  `json:"preserveCrLf"`
-			InitialReopenedFence          *extract.ReopenedMarkdownFence        `json:"initialReopenedFence"`
-			InitialState                  *extract.MarkdownFenceRecognizerState `json:"initialState"`
-			SkipLeadingSeparatorEmptyLine bool                                  `json:"skipLeadingSeparatorEmptyLine"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		hardened, segs := extract.RecognizeAndHardenMarkdownFences(p.MD, extract.RecognizeMarkdownFencesOptions{
-			Harden:                        p.Harden,
-			PreserveCrLf:                  p.PreserveCrLf,
-			InitialReopenedFence:          p.InitialReopenedFence,
-			InitialState:                  p.InitialState,
-			SkipLeadingSeparatorEmptyLine: p.SkipLeadingSeparatorEmptyLine,
-		})
-		return map[string]any{"hardened": hardened, "segments": segs}, nil
-
 	case "slice_checkpoints":
 		var p struct {
 			FullMD    string `json:"fullMd"`
@@ -1116,24 +554,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"out": extract.SanitizeFullMarkdownDocumentForArtifact(p.FullMD),
 		}, nil
 
-	case "neutralize_unsafe_links":
-		var p struct {
-			Prose string `json:"prose"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.NeutralizeAllUnsafeMarkdownLinks(p.Prose)}, nil
-
-	case "is_disallowed_link":
-		var p struct {
-			Href string `json:"href"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"disallowed": extract.IsDisallowedMarkdownLinkDestination(p.Href)}, nil
-
 	case "strip_invisible":
 		var p struct {
 			Text string `json:"text"`
@@ -1142,15 +562,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"out": extract.StripInvisibleSmugglingChars(p.Text)}, nil
-
-	case "strip_table_dividers":
-		var p struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.StripMarkdownTableDividerLinesLinear(p.Text)}, nil
 
 	case "detect_prompt_injection":
 		var p struct {
@@ -1161,30 +572,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return extract.DetectPromptInjection(p.Markdown, p.RawHTML), nil
-
-	case "extract_html_attributes":
-		var p struct {
-			RawHTML   string                     `json:"rawHtml"`
-			Selectors []extract.AttrSelectorSpec `json:"selectors"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"items": extract.ExtractHTMLAttributesBySelectors(p.RawHTML, p.Selectors)}, nil
-
-	case "extract_structured_product":
-		var p struct {
-			RawBody             string `json:"rawBody"`
-			FinalURL            string `json:"finalUrl"`
-			FallbackTitle       string `json:"fallbackTitle"`
-			FallbackDescription string `json:"fallbackDescription"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"product": extract.ExtractStructuredProduct(p.RawBody, p.FinalURL, p.FallbackTitle, p.FallbackDescription),
-		}, nil
 
 	case "resolve_twin":
 		var p struct {
@@ -1425,344 +812,12 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return rerank.Choose(p.Option, p.OperatorDefault), nil
 
-	case "rerank_models":
-		return map[string]any{"models": rerank.AllowedModels(), "default": rerank.DefaultModel}, nil
-
-	case "twin_needs_companion":
-		var p struct {
-			Body  string `json:"body"`
-			Field string `json:"field"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"needed": extract.TwinNeedsCompanion(p.Body, p.Field)}, nil
-
-	case "twin_not_found_answer":
-		var p struct {
-			Status       int    `json:"status"`
-			Body         string `json:"body"`
-			NotFoundText string `json:"notFoundText"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if !extract.IsTwinNotFoundAnswer(p.Status, p.Body, p.NotFoundText) {
-			return map[string]any{"final": false}, nil
-		}
-		// A 200 error document is reported like the 404 it stands for.
-		return map[string]any{"final": true, "status": 404, "outcome": "not_found"}, nil
-
-	case "twin_gunzip_text":
-		// body is the node's base64 wire body: a gzip stream, often a Range prefix with no end.
-		var p struct {
-			Body     string `json:"body"`
-			MaxBytes int    `json:"maxBytes"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		raw, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(p.Body), ""))
-		if err != nil {
-			return map[string]any{"ok": false}, nil
-		}
-		text, ok := extract.DecodeBoundedGzipText(raw, p.MaxBytes)
-		if !ok {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "text": text}, nil
-
-	case "merge_twin_companion":
-		var p struct {
-			Body      string `json:"body"`
-			Field     string `json:"field"`
-			Companion string `json:"companion"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		merged, ok := extract.MergeTwinCompanion(p.Body, p.Field, p.Companion)
-		if !ok {
-			return map[string]any{"merged": false}, nil
-		}
-		return map[string]any{"merged": true, "body": merged}, nil
-
-	case "validate_twin_redirect":
-		var p struct {
-			URL               string `json:"url"`
-			TwinID            string `json:"twinId"`
-			InitialFetchURL   string `json:"initialFetchUrl"`
-			FinalURL          string `json:"finalUrl"`
-			SelfHost          string `json:"selfHost"`
-			AllowPageKeyTwins *bool  `json:"allowPageKeyTwins"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if p.InitialFetchURL != "" {
-			trusted, errPage := extract.ValidateTwinRedirectFull(p.TwinID, p.InitialFetchURL, p.FinalURL, p.SelfHost)
-			return map[string]any{"valid": trusted, "trusted": trusted, "errorPage": errPage}, nil
-		}
-		m, ok := extract.ResolveDeclarativeTwinWithOptions(p.URL, extract.DeclarativeResolveOptions{
-			AllowPageKeyTwins: p.AllowPageKeyTwins,
-		})
-		if !ok || m == nil {
-			return map[string]any{"valid": false}, nil
-		}
-		return map[string]any{"valid": m.ValidateRedirectTarget(p.FinalURL)}, nil
-
-	case "post_extract_html":
-		var p struct {
-			RawHTML   string `json:"rawHtml"`
-			BaseURL   string `json:"baseUrl"`
-			CurrentMD string `json:"currentMd"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		res, ok := extract.ApplyDeclarativeHTMLExtractor(p.RawHTML, p.BaseURL, p.CurrentMD, defaultHTMLToMD)
-		if !ok || res == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "result": res}, nil
-
-	case "format_yaml_card":
-		var p struct {
-			RawMD         string `json:"rawMd"`
-			FallbackTitle string `json:"fallbackTitle"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		card := extract.FormatYAMLFrontmatterCard(p.RawMD, p.FallbackTitle)
-		return card, nil
-
-	case "validate_manifest":
-		var p struct {
-			Raw    string `json:"raw"`
-			IsJSON bool   `json:"isJson"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		var m *extract.DeclarativeAdapterManifest
-		var err error
-		if p.IsJSON {
-			m, err = extract.ParseDeclarativeManifest([]byte(p.Raw))
-		} else {
-			m, err = extract.ParseDeclarativeYAMLManifest([]byte(p.Raw))
-		}
-		if err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, nil
-		}
-		if err := extract.CheckApprovedWildcardDomains(m); err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, nil
-		}
-		// hand back inheriting routes without their resolved copy of the shared spec.
-		return map[string]any{"ok": true, "manifest": extract.SharedRouteDSLV2AsAuthored(m)}, nil
-
-	case "validate_manifest_set":
-		var p struct {
-			ClaimsOnly bool                                 `json:"claimsOnly"`
-			Manifests  []extract.DeclarativeAdapterManifest `json:"manifests"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, nil
-		}
-		if p.ClaimsOnly {
-			if err := extract.ValidateDeclarativeManifestSetClaims(p.Manifests); err != nil {
-				return map[string]any{"ok": false, "error": err.Error()}, nil
-			}
-			return map[string]any{"ok": true}, nil
-		}
-		if err := materializeManifestSetDSLV2(p.Manifests); err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, nil
-		}
-		if err := extract.ValidateDeclarativeManifests(p.Manifests); err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, nil
-		}
-		return map[string]any{"ok": true}, nil
-
-	case "matches_approved_wildcard":
-		var p struct {
-			Wildcard  string `json:"wildcard"`
-			Candidate string `json:"candidate"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"ok": extract.MatchesApprovedWildcard(p.Wildcard, p.Candidate)}, nil
-
-	case "manifest_resolve_twin":
-		var p struct {
-			AdapterID         string                              `json:"adapterId"`
-			Manifest          *extract.DeclarativeAdapterManifest `json:"manifest"`
-			URL               string                              `json:"url"`
-			AllowPageKeyTwins *bool                               `json:"allowPageKeyTwins"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
-			return nil, err
-		}
-		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
-		var m *extract.DeclarativeTwinMatch
-		var ok bool
-		if p.AdapterID != "" {
-			if bm := extract.LookupBuiltInManifest(p.AdapterID); bm != nil {
-				m, ok = extract.ResolveTwinOnValidatedManifestWithOptions(bm, p.URL, opts)
-			}
-		} else if p.Manifest != nil {
-			m, ok = extract.ResolveTwinOnManifestWithOptions(p.Manifest, p.URL, opts)
-		}
-		if !ok || m == nil {
-			return map[string]any{"matched": false}, nil
-		}
-		out := map[string]any{
-			"matched":                   true,
-			"id":                        m.ID,
-			"adapterId":                 m.AdapterID,
-			"fetchUrl":                  m.FetchURL,
-			"kind":                      string(m.Kind),
-			"accept":                    m.Accept,
-			"rawAccept":                 m.RawAccept(),
-			"maxBytes":                  m.EffectiveMaxBytes(),
-			"commerceMode":              m.CommerceMode(),
-			"requiresPageKeyOptIn":      m.RequiresPageKeyOptIn,
-			"authMode":                  m.AuthMode,
-			"userAgentProfile":          m.UserAgentProfile,
-			"minIntervalMs":             m.MinIntervalMs,
-			"maxCacheTtlMs":             m.MaxCacheTtlMs,
-			"maxConcurrent":             m.MaxConcurrent,
-			"strictRobots":              m.StrictRobots,
-			"allowCrossOriginRedirects": m.AllowCrossOriginRedirects(),
-			"allowTruncatedStream":      m.AllowTruncatedStream(),
-		}
-		if m.FallbackFetchURL != "" {
-			out["fallbackFetchUrl"] = m.FallbackFetchURL
-		}
-		if t := m.NotFoundText(); t != "" {
-			out["notFoundText"] = t
-		}
-		if m.CompanionURL != "" {
-			out["companion"] = map[string]any{
-				"fetchUrl":  m.CompanionURL,
-				"intoField": m.CompanionField,
-				"accept":    m.CompanionAccept,
-				"maxBytes":  m.CompanionMaxBytes,
-			}
-		}
-		if m.Method != "" {
-			out["method"] = m.Method
-		}
-		if m.RequestBody != "" {
-			out["requestBody"] = m.RequestBody
-		}
-		if m.ContentType != "" {
-			out["contentType"] = m.ContentType
-		}
-		if len(m.Headers) > 0 {
-			out["headers"] = m.Headers
-		}
-		return out, nil
-
-	case "manifest_format_twin":
-		var p struct {
-			AdapterID         string                              `json:"adapterId"`
-			Manifest          *extract.DeclarativeAdapterManifest `json:"manifest"`
-			URL               string                              `json:"url"`
-			RawBody           string                              `json:"rawBody"`
-			OrigURL           string                              `json:"origUrl"`
-			AllowPageKeyTwins *bool                               `json:"allowPageKeyTwins"`
-			ResponseHeaders   map[string]string                   `json:"responseHeaders"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
-			return nil, err
-		}
-		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins, ResponseHeaders: p.ResponseHeaders}
-		var doc *extract.DeclarativeFormattedDoc
-		var ok bool
-		if p.AdapterID != "" {
-			if bm := extract.LookupBuiltInManifest(p.AdapterID); bm != nil {
-				doc, ok = extract.FormatTwinOnValidatedManifestWithOptions(bm, p.URL, p.RawBody, p.OrigURL, opts)
-			}
-		} else if p.Manifest != nil {
-			doc, ok = extract.FormatTwinOnManifestWithOptions(p.Manifest, p.URL, p.RawBody, p.OrigURL, opts)
-		}
-		if !ok || doc == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "doc": doc}, nil
-
-	case "manifest_extract_html":
-		var p struct {
-			AdapterID string                              `json:"adapterId"`
-			Manifest  *extract.DeclarativeAdapterManifest `json:"manifest"`
-			RawHTML   string                              `json:"rawHtml"`
-			BaseURL   string                              `json:"baseUrl"`
-			CurrentMD string                              `json:"currentMd"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
-			return nil, err
-		}
-		var res *extract.DeclarativePostFetchResult
-		var ok bool
-		if p.AdapterID != "" {
-			if bm := extract.LookupBuiltInManifest(p.AdapterID); bm != nil {
-				res, ok = extract.ExtractHTMLOnValidatedManifest(bm, p.RawHTML, p.BaseURL, p.CurrentMD, defaultHTMLToMD)
-			}
-		} else if p.Manifest != nil {
-			res, ok = extract.ExtractHTMLOnManifest(p.Manifest, p.RawHTML, p.BaseURL, p.CurrentMD, defaultHTMLToMD)
-		}
-		if !ok || res == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "result": res}, nil
-
 	case "eval_adapter_fixture":
 		var p adapterFixtureEvalInput
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
 		return evalAdapterFixture(p, defaultHTMLToMD), nil
-
-	case "is_safe_twin_url":
-		var p struct {
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"ok": extract.IsSafeDeclarativeTwinURL(p.URL)}, nil
-
-	case "format_json_extract_spec":
-		var p struct {
-			RawBody string                         `json:"rawBody"`
-			Extract extract.DeclarativeExtractSpec `json:"extract"`
-			Params  map[string]string              `json:"params"`
-			OrigURL string                         `json:"origUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		doc, ok := extract.FormatJSONWithExtractSpec(p.RawBody, p.Extract, p.Params, p.OrigURL)
-		return map[string]any{"ok": ok, "doc": doc}, nil
-
-	case "manifest_registry_view":
-		// The hub's per-isolate memo of embedded-bundle adapter metadata (hub/src/manifest-view.ts). Built from the
-		// embedded baseline on first use (or retained from the baseline registry load), see RetainBuiltinManifestRegistryView.
-		view, err := extract.BuiltinManifestRegistryViewJSON()
-		if err != nil {
-			return nil, err
-		}
-		return json.RawMessage(view), nil
 
 	case "wasm_mem_stats":
 		var cur runtime.MemStats
@@ -1771,280 +826,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"init":    memStatsSnapshot(&initMemStats),
 			"current": memStatsSnapshot(&cur),
 		}, nil
-
-	case "dom_parse":
-		var p struct {
-			RawHTML  string `json:"rawHtml"`
-			MaxChars int    `json:"maxChars"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		doc := extract.ParseHTMLDoc(p.RawHTML, p.MaxChars)
-		id := domNextID
-		domNextID++
-		if domNextID <= 0 {
-			domNextID = 1
-		}
-		slotIdx := int((id - 1) % domRingCapacity)
-		domTable[slotIdx] = domDocSlot{
-			id:    id,
-			doc:   doc,
-			nodes: []*extract.HTMLNode{&doc.HTMLNode},
-		}
-		return map[string]any{"docId": id, "rootNodeId": 0}, nil
-
-	case "dom_select":
-		var p struct {
-			DocID    int32  `json:"docId"`
-			NodeID   int    `json:"nodeId"`
-			Selector string `json:"selector"`
-			Limit    *int   `json:"limit"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if p.Limit != nil && *p.Limit <= 0 {
-			return map[string]any{"items": []any{}}, nil
-		}
-		n := lookupDomNode(p.DocID, p.NodeID)
-		if n == nil {
-			return map[string]any{"items": []any{}}, nil
-		}
-		lim := 500
-		if p.Limit != nil {
-			lim = *p.Limit
-		}
-		hits := n.Select(p.Selector, lim)
-		slot := &domTable[int((p.DocID-1)%domRingCapacity)]
-		type selRef struct {
-			NodeID int    `json:"nodeId"`
-			Tag    string `json:"tag"`
-		}
-		out := make([]selRef, len(hits))
-		for i, h := range hits {
-			nid := len(slot.nodes)
-			slot.nodes = append(slot.nodes, h)
-			out[i] = selRef{NodeID: nid, Tag: h.Tag()}
-		}
-		return map[string]any{"items": out}, nil
-
-	case "dom_node_op":
-		var p struct {
-			DocID       int32   `json:"docId"`
-			NodeID      int     `json:"nodeId"`
-			Op          string  `json:"op"`
-			SubSelector *string `json:"subSelector"`
-			AttrName    string  `json:"attrName"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		n := lookupDomNode(p.DocID, p.NodeID)
-		if n == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		switch p.Op {
-		case "text":
-			if p.SubSelector != nil {
-				return map[string]any{"val": n.Text(*p.SubSelector)}, nil
-			}
-			return map[string]any{"val": n.Text()}, nil
-		case "html":
-			if p.SubSelector != nil {
-				return map[string]any{"val": n.HTML(*p.SubSelector)}, nil
-			}
-			return map[string]any{"val": n.HTML()}, nil
-		case "outerHtml":
-			return map[string]any{"val": n.OuterHTML()}, nil
-		case "attr":
-			v, ok := n.Attr(p.AttrName)
-			return map[string]any{"ok": ok, "val": v}, nil
-		case "attrOf":
-			sub := ""
-			if p.SubSelector != nil {
-				sub = *p.SubSelector
-			}
-			return map[string]any{"val": n.AttrOf(sub, p.AttrName)}, nil
-		case "dlMap":
-			if p.SubSelector != nil {
-				return map[string]any{"val": n.DLMap(*p.SubSelector)}, nil
-			}
-			return map[string]any{"val": n.DLMap()}, nil
-		case "tableRows":
-			if p.SubSelector != nil {
-				return map[string]any{"val": n.TableRows(*p.SubSelector)}, nil
-			}
-			return map[string]any{"val": n.TableRows()}, nil
-		default:
-			return nil, fmt.Errorf("unknown dom_node_op %q", p.Op)
-		}
-
-	case "extract_schema_org":
-		var p struct {
-			RawHTML string `json:"rawHtml"`
-			BaseURL string `json:"baseUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": extract.ExtractUniversalSchemaOrg(p.RawHTML, p.BaseURL, defaultHTMLToMD)}, nil
-
-	case "missing_schema_header_md":
-		var p struct {
-			Header   string `json:"header"`
-			Markdown string `json:"markdown"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"markdown": extract.MissingSchemaHeaderMarkdown(p.Header, p.Markdown)}, nil
-
-	case "inspect_raw_schema_org":
-		var p struct {
-			RawHTML string `json:"rawHtml"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.InspectRawSchemaOrgJSONLD(p.RawHTML)}, nil
-
-	case "sanitize_schema_url":
-		var p struct {
-			Raw     any    `json:"raw"`
-			BaseURL string `json:"baseUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.SanitizeSchemaHTTPSURL(p.Raw, p.BaseURL)}, nil
-
-	case "extract_jsonld_objects":
-		var p struct {
-			RawHTML     string `json:"rawHtml"`
-			MaxEntities int    `json:"maxEntities"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"objects": extract.ExtractJSONLDObjects(p.RawHTML, p.MaxEntities)}, nil
-
-	case "has_unicode_tag":
-		var p struct {
-			Raw string `json:"raw"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"hit": extract.HasRawOrEncodedUnicodeTag(p.Raw)}, nil
-
-	case "decode_basic_entities":
-		var p struct {
-			Input string `json:"input"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.DecodeBasicEntities(p.Input)}, nil
-
-	case "recover_ssr_hydration":
-		var p struct {
-			RawHTML string `json:"rawHtml"`
-			BaseURL string `json:"baseUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": extract.RecoverSSRHydrationContent(p.RawHTML, p.BaseURL, defaultHTMLToMD)}, nil
-
-	case "distill_captured_json":
-		var p struct {
-			Inputs  []extract.CapturedJSONPayloadInput `json:"inputs"`
-			BaseURL string                             `json:"baseUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": extract.DistillCapturedJSONResponses(p.Inputs, p.BaseURL, defaultHTMLToMD)}, nil
-
-	case "extract_next_rsc":
-		var p struct {
-			RawHTML string `json:"rawHtml"`
-			BaseURL string `json:"baseUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": extract.ExtractNextRSCFlight(p.RawHTML, p.BaseURL, defaultHTMLToMD)}, nil
-
-	case "deref_nuxt_devalue":
-		var p struct {
-			Flat     []any `json:"flat"`
-			MaxNodes int   `json:"maxNodes"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if !extract.IsNuxtDevalueFlatArray(p.Flat) {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{
-			"ok":    true,
-			"value": extract.DereferenceNuxtDevaluePayload(p.Flat, p.MaxNodes),
-		}, nil
-
-	case "distill_json_records":
-		var p struct {
-			Root       any    `json:"root"`
-			BaseURL    string `json:"baseUrl"`
-			MaxRecords int    `json:"maxRecords"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": extract.DistillStructuredRecordsFull(p.Root, p.BaseURL, p.MaxRecords)}, nil
-
-	case "cms_discover_wp":
-		var p struct {
-			RawHTML      string `json:"rawHtml"`
-			PageFinalURL string `json:"pageFinalUrl"`
-			SelfHost     string `json:"selfHost"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"url": extract.DiscoverWordPressRestTwinURL(p.RawHTML, p.PageFinalURL, p.SelfHost)}, nil
-
-	case "cms_resolve_gatsby":
-		var p struct {
-			RawHTML      string `json:"rawHtml"`
-			PageFinalURL string `json:"pageFinalUrl"`
-			SelfHost     string `json:"selfHost"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"url": extract.ResolveGatsbyPageDataTwinURL(p.RawHTML, p.PageFinalURL, p.SelfHost)}, nil
-
-	case "cms_format_wp":
-		var p struct {
-			RawJSON string `json:"rawJson"`
-			BaseURL string `json:"baseUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": extract.FormatWordPressRestPostJSON(p.RawJSON, p.BaseURL, defaultHTMLToMD)}, nil
-
-	case "cms_format_gatsby":
-		var p struct {
-			RawJSON string `json:"rawJson"`
-			BaseURL string `json:"baseUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": extract.FormatGatsbyPageDataJSON(p.RawJSON, p.BaseURL, defaultHTMLToMD)}, nil
 
 	case "wiki_parse_url":
 		var p struct {
@@ -2055,129 +836,12 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"article": extract.ParseWikipediaArticleURL(p.URL)}, nil
 
-	case "wayback_raw_snapshot_url":
-		var p struct {
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		raw, ok := extract.WaybackRawSnapshotURL(p.URL)
-		return map[string]any{"url": raw, "rewritten": ok}, nil
-
-	case "wiki_canonical_final":
-		var p struct {
-			RequestedURL     string `json:"requestedUrl"`
-			StoredFinalURL   string `json:"storedFinalUrl"`
-			ResponseFinalURL string `json:"responseFinalUrl"`
-			Title            string `json:"title"`
-			Markdown         string `json:"markdown"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		fin := p.StoredFinalURL
-		if fin == "" {
-			fin = p.ResponseFinalURL
-		}
-		return map[string]any{"url": extract.ResolveWikipediaCanonicalFinalURLFull(p.RequestedURL, fin, p.Title, p.Markdown)}, nil
-
-	case "wiki_clean_markdown":
-		var p struct {
-			MD string `json:"md"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.CleanMediaWikiMarkdown(p.MD)}, nil
-
-	case "wiki_host_info":
-		var p struct {
-			Host     string `json:"host"`
-			Fallback string `json:"fallback"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"isWikipedia": extract.IsWikipediaHost(p.Host),
-			"isWikimedia": extract.IsWikimediaHost(p.Host),
-			"lang":        extract.ExtractWikipediaLangFromHost(p.Host),
-		}, nil
-
-	case "detect_framework":
-		var p extract.DetectSiteFrameworkParams
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": extract.DetectSiteFramework(p)}, nil
-
-	case "scan_generator_metas":
-		var p struct {
-			HTML     string `json:"html"`
-			MaxChars int    `json:"maxChars"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"generators": extract.ScanGeneratorMetaTags(p.HTML, p.MaxChars)}, nil
-
-	case "extract_inertia_props":
-		var p struct {
-			RawHTML      string `json:"rawHtml"`
-			MaxScanChars int    `json:"maxScanChars"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"props": extract.ExtractInertiaPageProps(p.RawHTML, p.MaxScanChars)}, nil
-
 	case "classify_waf":
 		var p classify.WAFChallengeInput
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
 		return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
-
-	case "classify_content_state":
-		var p classify.ContentStateInput
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"result": classify.ClassifyContentStateFull(p),
-		}, nil
-
-	case "scan_iframes":
-		var p struct {
-			RawHTML string `json:"rawHtml"`
-			PageURL string `json:"pageUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": classify.HasExternalOrWidgetIframe(p.RawHTML, p.PageURL)}, nil
-
-	case "eligible_wayback":
-		var p struct {
-			Status         int    `json:"status"`
-			Outcome        string `json:"outcome"`
-			Problem        string `json:"problem"`
-			WAFCategory    string `json:"wafCategory"`
-			URL            string `json:"url"`
-			Method         string `json:"method"`
-			HasAuthHeaders bool   `json:"hasAuthHeaders"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		diagOutcome := p.Outcome
-		if p.Problem != "" {
-			diagOutcome = p.Outcome + " " + p.Problem
-		}
-		return map[string]any{
-			"eligible": classify.IsEligibleForWaybackFallback(p.Status, diagOutcome, p.WAFCategory, p.URL, p.Method, p.HasAuthHeaders),
-		}, nil
 
 	case "classify_detect_only":
 		var p struct {
@@ -2221,257 +885,12 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return extract.ResolveAdapterPolicyByID(p.AdapterID), nil
 
-	case "scrub_twin_url_secrets":
-		var p struct {
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"url": extract.ScrubTwinURLSecrets(p.URL)}, nil
-
-	case "check_unbounded_twin_guard":
-		var p struct {
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		blocked, msg := extract.CheckUnboundedTwinEndpointGuard(p.URL)
-		if !blocked {
-			return map[string]any{"blocked": false}, nil
-		}
-		return map[string]any{"blocked": true, "message": msg}, nil
-
-	case "nostr_prepare_nip01":
-		var p struct {
-			URL       string `json:"url"`
-			SelfHost  string `json:"selfHost"`
-			SubID     string `json:"subId"`
-			MaxEvents int    `json:"maxEvents"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return extract.PrepareNostrNIP01(p.URL, p.SelfHost, p.SubID, p.MaxEvents), nil
-
-	case "nostr_format_nip01":
-		var p struct {
-			OrigURL   string   `json:"origUrl"`
-			RelayURL  string   `json:"relayUrl"`
-			SubID     string   `json:"subId"`
-			NIP11Raw  string   `json:"nip11Raw"`
-			Frames    []string `json:"frames"`
-			MaxEvents int      `json:"maxEvents"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if p.Frames != nil && len(p.NIP11Raw) == 0 && p.RelayURL == "" {
-			return map[string]any{"events": extract.ParseNostrNIP01Frames(p.SubID, p.Frames, p.MaxEvents)}, nil
-		}
-		doc, ok := extract.FormatNostrNIP01Frames(p.OrigURL, p.RelayURL, p.SubID, p.NIP11Raw, p.Frames, p.MaxEvents)
-		if !ok || doc == nil {
-			return map[string]any{"ok": false}, nil
-		}
-		return map[string]any{"ok": true, "doc": doc}, nil
-
 	case "refine_blocked_map":
 		var p classify.RefineBlockedMapInput
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
 		return map[string]any{"result": classify.RefineBlockedInfoMap(p)}, nil
-
-	case "extract_html_full":
-		var p struct {
-			RawHTML string                     `json:"rawHtml"`
-			Options extract.FullExtractOptions `json:"options"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"doc": extract.ExtractHTMLDocumentFull(p.RawHTML, p.Options)}, nil
-
-	case "finalize_markdown":
-		var p struct {
-			MD      string                     `json:"md"`
-			BaseURL string                     `json:"baseUrl"`
-			Options extract.FullExtractOptions `json:"options"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		finalMD, totalChars, returnedChars, truncated, nextOffset := extract.FinalizeScrapedMarkdown(p.MD, p.BaseURL, p.Options)
-		return map[string]any{
-			"markdown":      finalMD,
-			"totalChars":    totalChars,
-			"returnedChars": returnedChars,
-			"truncated":     truncated,
-			"nextOffset":    nextOffset,
-		}, nil
-
-	case "parse_llms_txt":
-		var p struct {
-			Raw       string `json:"raw"`
-			SourceURL string `json:"sourceUrl"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		doc, ok := extract.ParseLlmsTxt(p.Raw, p.SourceURL)
-		return map[string]any{"ok": ok, "doc": doc}, nil
-
-	case "redact_pii":
-		var p struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.RedactPIIMarkdownSafe(p.Text)}, nil
-
-	case "clean_pdf_markdown":
-		var p struct {
-			MD string `json:"md"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.CleanPDFMarkdown(p.MD)}, nil
-
-	case "extract_pdf_title":
-		var p struct {
-			MD  string `json:"md"`
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"title": extract.ExtractPDFTitle(p.MD, p.URL)}, nil
-
-	case "parse_frontmatter":
-		var p struct {
-			MD string `json:"md"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		title, desc, body := extract.ParseMarkdownFrontmatter(p.MD)
-		return map[string]any{"title": title, "description": desc, "body": body}, nil
-
-	case "extract_md_links_images":
-		var p struct {
-			MD            string `json:"md"`
-			BaseURL       string `json:"baseUrl"`
-			IncludeImages *bool  `json:"includeImages"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		incImg := true
-		if p.IncludeImages != nil {
-			incImg = *p.IncludeImages
-		}
-		links, images, title, desc := extract.ExtractMarkdownLinksImagesAndMeta(p.MD, p.BaseURL, incImg)
-		return map[string]any{"links": links, "images": images, "title": title, "description": desc}, nil
-
-	case "sanitize_scraped_meta":
-		var p struct {
-			Raw    string `json:"raw"`
-			MaxLen int    `json:"maxLen"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.SanitizeScrapedMetadataField(p.Raw, p.MaxLen)}, nil
-
-	case "sanitize_scraped_ts":
-		var p struct {
-			Raw    string `json:"raw"`
-			MaxLen int    `json:"maxLen"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.SanitizeScrapedTimestampField(p.Raw, p.MaxLen)}, nil
-
-	case "extract_largest_srcset":
-		var p struct {
-			Srcset string `json:"srcset"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"url": extract.ExtractLargestURLFromSrcset(p.Srcset)}, nil
-
-	case "collapse_tickers":
-		var p struct {
-			Prose string `json:"prose"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.CollapseAnimatedCounterTickers(p.Prose)}, nil
-
-	case "format_payload":
-		var p struct {
-			Kind        string         `json:"kind"`
-			Raw         string         `json:"raw"`
-			URL         string         `json:"url"`
-			ContentType string         `json:"contentType"`
-			Sep         string         `json:"sep"`
-			TitleHint   string         `json:"titleHint"`
-			Props       map[string]any `json:"props"`
-			DataBase64  string         `json:"dataBase64"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		switch p.Kind {
-		case "ipynb":
-			return map[string]any{"doc": extract.FormatJupyterNotebookToMarkdown(p.Raw, p.URL)}, nil
-		case "openapi":
-			return map[string]any{"doc": extract.FormatOpenAPISpecToMarkdown(p.Raw, p.URL)}, nil
-		case "vcard":
-			return map[string]any{"doc": extract.FormatVCardToMarkdown(p.Raw)}, nil
-		case "icalendar":
-			return map[string]any{"doc": extract.FormatICalendarToMarkdown(p.Raw)}, nil
-		case "git_patch":
-			return map[string]any{"doc": extract.FormatGitPatchToMarkdown(p.Raw, p.URL)}, nil
-		case "source_code":
-			return map[string]any{"doc": extract.FormatSourceCodeURLToMarkdown(p.Raw, p.URL, p.ContentType)}, nil
-		case "feed_xml":
-			doc, links := extract.FormatFeedXMLToMarkdown(p.Raw, p.URL)
-			return map[string]any{"doc": doc, "links": links}, nil
-		case "delimited":
-			return map[string]any{"doc": extract.FormatDelimitedTableToMarkdown(p.Raw, p.Sep, p.TitleHint)}, nil
-		case "json_scrape":
-			return map[string]any{"doc": extract.TryParseJSONPayloadForScrape(p.Raw, p.URL)}, nil
-		case "inertia_props":
-			return map[string]any{"doc": extract.FormatInertiaPagePropsToMarkdown(p.Props, p.URL)}, nil
-		case "quick_bytes":
-			rawBytes, err := base64.StdEncoding.DecodeString(p.DataBase64)
-			if err != nil {
-				return map[string]any{"out": ""}, nil
-			}
-			return map[string]any{"out": extract.DeriveQuickMarkdownFromRawBytes(rawBytes, p.URL)}, nil
-		default:
-			return nil, fmt.Errorf("unknown format_payload kind %q", p.Kind)
-		}
-
-	case "detect_binary":
-		var p struct {
-			DataBase64  string `json:"dataBase64"`
-			ContentType string `json:"contentType"`
-			URL         string `json:"url"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		rawBytes, _ := base64.StdEncoding.DecodeString(p.DataBase64)
-		unsup, mime, reason := extract.DetectUnsupportedBinaryPayload(rawBytes, p.ContentType, p.URL)
-		return map[string]any{"unsupported": unsup, "mimeLabel": mime, "reason": reason}, nil
 
 	case "extract_structured_json":
 		var p struct {
@@ -2489,63 +908,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"matchedFields":  matched,
 			"unfilledFields": unfilled,
 		}, nil
-
-	case "budget_records":
-		var p struct {
-			Records     []json.RawMessage `json:"records"`
-			MaxChars    int               `json:"maxChars"`
-			MarkdownLen int               `json:"markdownLen"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return extract.BudgetRecordsForMaxChars(p.Records, p.MaxChars, p.MarkdownLen), nil
-
-	case "extract_youtube":
-		var p struct {
-			RawHTML           string `json:"rawHtml"`
-			URL               string `json:"url"`
-			IncludeTranscript bool   `json:"includeTranscript"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		out := map[string]any{
-			"meta": extract.ExtractYouTubeWatchMetadataFromHTML(p.RawHTML, p.URL),
-		}
-		if p.IncludeTranscript {
-			out["transcript"] = extract.ExtractYouTubeTranscriptFromHTML(p.RawHTML)
-		}
-		return out, nil
-
-	case "decode_html_entities":
-		var p struct {
-			Input string `json:"input"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.DecodeHTMLEntities(p.Input)}, nil
-
-	case "decode_markdown_entities":
-		var p struct {
-			MD string `json:"md"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.DecodeMarkdownEntities(p.MD)}, nil
-
-	case "make_safe_fence":
-		var p struct {
-			Code        string `json:"code"`
-			Lang        string `json:"lang"`
-			PreferTilde bool   `json:"preferTilde"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.MakeSafeCodeFence(p.Code, p.Lang, p.PreferTilde)}, nil
 
 	case "adapter_where":
 		var p struct {
@@ -2653,59 +1015,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, fmt.Errorf("unknown official_api_helper kind %q", p.Kind)
 		}
 
-	case "adapter_pack_status":
-		var p struct {
-			NowRFC3339         string `json:"nowRFC3339"`
-			DisableRemotePacks string `json:"disableRemotePacks"`
-			EnableRemotePacks  string `json:"enableRemotePacks"`
-			HasEnvOverrides    bool   `json:"hasEnvOverrides"`
-		}
-		if len(env.Payload) > 0 {
-			if err := json.Unmarshal(env.Payload, &p); err != nil {
-				return nil, err
-			}
-		}
-		now := time.Now().UTC()
-		if strings.TrimSpace(p.NowRFC3339) != "" {
-			if parsedNow, nErr := time.Parse(time.RFC3339, strings.TrimSpace(p.NowRFC3339)); nErr == nil {
-				now = parsedNow.UTC()
-			}
-		}
-		if p.HasEnvOverrides {
-			restoreEnv := extract.SetPackEnvLookupForTests(func(key string) string {
-				switch key {
-				case "EDGEFETCH_DISABLE_REMOTE_PACKS":
-					return p.DisableRemotePacks
-				case "EDGEFETCH_ENABLE_REMOTE_PACKS":
-					return p.EnableRemotePacks
-				default:
-					return ""
-				}
-			})
-			defer restoreEnv()
-		}
-		return extract.ActiveAdapterPackStatusWithHooks(now, nil, nil), nil
-
-	case "reset_adapter_pack":
-		var p struct {
-			ResetHighestSeq bool    `json:"resetHighestSeq"`
-			SetHighestSeq   *uint64 `json:"setHighestSeq"`
-		}
-		if len(env.Payload) > 0 {
-			if err := json.Unmarshal(env.Payload, &p); err != nil {
-				return nil, err
-			}
-		}
-		if p.ResetHighestSeq {
-			extract.ResetAdapterPackStateForTests()
-		} else {
-			extract.ResetActiveAdapterPackToBaseline()
-		}
-		if p.SetHighestSeq != nil {
-			extract.SetHighestSeenPackSeqForTests(*p.SetHighestSeq)
-		}
-		return extract.ActiveAdapterPackStatusWithHooks(time.Now().UTC(), nil, nil), nil
-
 	default:
 		for _, fn := range []func(string, json.RawMessage) (any, bool, error){
 			jobsRPC,
@@ -2723,15 +1032,4 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return nil, fmt.Errorf("unknown wasm op %q", env.Op)
 	}
-}
-
-// materializeManifestSetDSLV2 decodes every lazily held `dslV2` spec of manifests decoded from RPC JSON, so a
-// malformed spec still fails the call with the decode error rather than surfacing later as a non-matching route.
-func materializeManifestSetDSLV2(ms []extract.DeclarativeAdapterManifest) error {
-	for i := range ms {
-		if err := extract.MaterializeDSLV2Specs(&ms[i]); err != nil {
-			return err
-		}
-	}
-	return nil
 }

@@ -529,6 +529,12 @@ func runSession(
 						return searchOnHub(ctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, q)
 					}
 				}
+				if r := relayMsg.Relay; r != nil && r.LargeFiles != nil {
+					r.SetStore = &setUploader{
+						client: replyClient, cfg: cfg, jobID: relayMsg.JobID, jobNonce: relayMsg.JobNonce,
+						retention: "transient", maxBytes: r.LargeFiles.MaxBytes, log: log,
+					}
+				}
 				rctx, cancel := context.WithTimeout(ctx, relayTimeout)
 				defer cancel()
 				select {

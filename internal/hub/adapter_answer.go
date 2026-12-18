@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -36,6 +37,9 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	fetch := func(fctx context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
 		if c, _ := relayCallerOf(fctx); len(call.Requests) == 1 {
 			if res, ok := c.OfficialAPIs[call.Requests[0].URL]; ok {
+				if res.Status >= http.StatusBadRequest {
+					res.Outcome = classify.OutcomeError // an error reply is never content, whatever that hub says
+				}
 				return crawl.FetchReply{Results: []crawl.Result{res}}, "hub:official-api", nil
 			}
 		}
@@ -45,8 +49,7 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	doc, ok := resolvePreFetchTwin(ctx, r.u, r.opts.pageKeyTwins, h.allowURL, fetch, h.deps.OtelExporter)
 	if !ok {
 		if doc != nil && doc.SourceFailed {
-			r.failed.adapterID, r.failed.outcome = doc.AdapterID, string(doc.Result.Outcome)
-			return nil
+			return h.failedTwinAnswer(r, doc)
 		}
 		if doc == nil || (doc.Result.Outcome != classify.OutcomeChallenge && doc.Result.Outcome != classify.OutcomeNotFound) {
 			return nil
@@ -98,12 +101,36 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 		Title: doc.Title, Description: doc.Description, Markdown: doc.Markdown, Text: doc.Markdown, CanonicalURL: r.u, Records: doc.Doc.Records,
 		Links: doc.Links, Branding: extract.BrandingProfile{Title: doc.Title, Description: doc.Description, CanonicalURL: r.u},
 	}}, r.opts)
+	if len(doc.Body) > extract.MaxHTMLBytes && strings.Contains(strings.ToLower(doc.Result.ContentType), "html") {
+		addSourceCut(out, len(doc.Body))
+	}
 	if r.opts.wants("rawBase64") {
 		_, relayed := relayCallerOf(ctx)
 		addRawBase64(out, doc.Result, relayed)
 	}
 	etag := firstNonEmpty(doc.Result.ETag, lowerHeadersMap(doc.Result.ResponseHeaders)["etag"])
 	return finishedAnswer(h.finishScrape(ctx, out, answerSource{}, r.req, r.opts, r.u, r.ownerID, etag), doc.Via, doc.AdapterID)
+}
+
+// failedTwinAnswer answers for an adapter whose source failed. It returns nil when the page itself can still answer: when
+// its address is the source's own, asking again would only repeat the request or read a file nobody vouches for.
+func (h *RouteHandler) failedTwinAnswer(r scrapeRun, doc *PreFetchTwinDoc) *scrapeAnswer {
+	asksSource := doc.FetchURL == r.u && len(r.opts.headers) == 0
+	switch {
+	case asksSource && doc.Untrusted:
+		out := map[string]any{
+			"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u, "status": doc.Result.Status,
+			"via": doc.Via, "extractorId": doc.AdapterID, "rendered": false, "contentState": "soft_404",
+			"contentStateReason": "The site's API redirected to another host or to an error page.",
+			"markdown":           "", "metadata": map[string]any{"contentType": doc.Result.ContentType},
+		}
+		return &scrapeAnswer{body: out, via: doc.Via, status: http.StatusOK, outcome: "soft_404", adapterID: doc.AdapterID}
+	case asksSource && doc.Result.Status >= http.StatusBadRequest:
+		r.failed.reply, r.failed.via = &doc.Result, doc.Via
+	case !doc.Untrusted:
+		r.failed.adapterID, r.failed.outcome = doc.AdapterID, string(doc.Result.Outcome)
+	}
+	return nil
 }
 
 func addPaging(out map[string]any, total, returned *int, truncated *bool, next string) {
@@ -176,7 +203,7 @@ func (h *RouteHandler) fetchATS(ctx context.Context, r scrapeRun, spec *jobs.ATS
 		return crawl.Result{}, "", false
 	}
 	req := crawl.Request{
-		ID: "ats-" + spec.ID, URL: spec.FetchURL, Method: spec.Method, RequestBody: spec.RequestBody, ContentType: spec.ContentType,
+		ID: "ats-" + spec.ID, URL: spec.FetchURL, RedirectsTo: spec.ID, Method: spec.Method, RequestBody: spec.RequestBody, ContentType: spec.ContentType,
 		Kind: classify.Kind(spec.Kind), Accept: spec.Accept,
 	}
 	maxBytes := maxAdapterBytes
@@ -210,9 +237,10 @@ func mayRetryLiteBoard(res crawl.Result) bool {
 
 func usableATSReply(spec *jobs.ATSPreFetchSpec, res crawl.Result) bool {
 	trusted, _ := extract.ValidateTwinRedirectFull(spec.ID, spec.FetchURL, res.FinalURL, "")
+	body := decodeReplyBodyString(res)
 	return trusted && !hasContentSignalDisallowed(res) &&
 		(res.Outcome == classify.OutcomeOK || (res.Truncated && res.Status == http.StatusOK)) &&
-		(len(res.SiteDoc) > 0 || (res.BodyEncoding != "base64" && strings.TrimSpace(decodeReplyBodyString(res)) != ""))
+		(len(res.SiteDoc) > 0 || (utf8.ValidString(body) && strings.TrimSpace(body) != ""))
 }
 
 func (h *RouteHandler) atsDocumentAnswer(ctx context.Context, r scrapeRun, spec *jobs.ATSPreFetchSpec, res crawl.Result, via string) *scrapeAnswer {

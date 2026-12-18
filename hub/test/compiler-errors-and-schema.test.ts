@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 
-import { extractHtmlDocument } from '../src/scrape';
+
 import { callCoreWasm } from '../src/wasm-bridge';
 import {
   getCanonicalAdapterSchemaJson,
@@ -13,17 +13,8 @@ import {
   validateManifest,
   validateManifestSet,
 } from '../scripts/compile-manifests.mjs';
-import { compileDeclarativeAdapter } from './support/extractors/declarative';
 
 const repoRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || '.', '..');
-
-const simpleHtmlToMd = (frag: string, base?: string) => {
-  const doc = extractHtmlDocument(`<!doctype html><html><body>${frag}</body></html>`, {
-    baseUrl: base ?? 'https://example.com',
-    onlyMainContent: false,
-  });
-  return { markdown: doc.markdown, links: doc.links };
-};
 
 test('the adapter schema is valid, stable and up to date', () => {
   const schemaPath = join(repoRoot, 'docs', 'adapters', 'adapter.schema.json');
@@ -327,108 +318,6 @@ test('adapter READMEs link to the code', () => {
 });
 
 test('adapters written in the current format run in the Worker, and adapter_where explains them', () => {
-  const dslV2Adapter = compileDeclarativeAdapter(`
-id: ts-wasm-v2
-name: TS WASM DSL v2
-category: developer
-dsl: 2
-description: Executes bounded 3-stage DSL v2 twin and HTML routes via edgefetch-core.wasm.
-domains:
-  - ts-v2.example.com
-exampleUrls:
-  - https://ts-v2.example.com/pkg/edgefetch
-  - https://ts-v2.example.com/guide/intro
-routes:
-  - match:
-      exactSegments: true
-      pathSegments:
-        - pkg
-        - param: slug
-          charset: slug
-    twin:
-      id: ts-wasm-v2-pkg
-      fetchUrl: https://ts-v2.example.com/api/pkg/{slug}.json
-      kind: json
-      accept: application/json
-    dslV2:
-      guard:
-        rejectJsonError: true
-        requireFields: [name]
-      source:
-        kind: json
-      vars:
-        name:
-          paths: [name]
-        downloads:
-          paths: [downloads]
-          steps:
-            - op: formatNumber
-              number:
-                compact: true
-                decimals: 1
-      emit:
-        titleTemplate: "{name}"
-        bullets:
-          - label: Downloads
-            template: "{downloads}"
-            whenVar: downloads
-htmlRoutes:
-  - id: ts-wasm-v2-html
-    match:
-      pathPrefix: /guide/
-    mode: dsl_v2
-    dslV2:
-      guard:
-        rejectNegativeShell: true
-        requireVars: [heading]
-      source:
-        kind: html
-        html:
-          tables:
-            specs:
-              css: "table.specs"
-              mode: kv
-      vars:
-        heading:
-          cssText: [h1]
-          trim: true
-      emit:
-        titleTemplate: "{heading}"
-        kvTables:
-          - heading: Specs
-            path: specs
-            includeRest: true
-`);
-
-  const uTwin = new URL('https://ts-v2.example.com/pkg/edgefetch');
-  const twin = dslV2Adapter.resolveTwin!({
-    url: uTwin,
-    urlStr: uTwin.toString(),
-    host: uTwin.hostname,
-    path: uTwin.pathname,
-    parts: ['pkg', 'edgefetch'],
-  });
-  assert.ok(twin, 'expected dsl: 2 twin route to resolve');
-  assert.equal(twin.fetchUrl, 'https://ts-v2.example.com/api/pkg/edgefetch.json');
-  const twinDoc = twin.formatTwin('{"name":"edgefetch","downloads":1250000}', uTwin.toString(), simpleHtmlToMd);
-  assert.ok(twinDoc, 'expected dsl: 2 formatTwin to succeed');
-  assert.equal(twinDoc.title, 'edgefetch');
-  assert.match(twinDoc.markdown, /\*\*Downloads\*\*: 1\.3M|\*\*Downloads\*\*: 1\.2M/);
-
-  const uHtml = new URL('https://ts-v2.example.com/guide/intro');
-  const htmlDoc = dslV2Adapter.extractHtml!({
-    url: uHtml,
-    baseUrl: uHtml.toString(),
-    host: uHtml.hostname,
-    path: uHtml.pathname,
-    parts: ['guide', 'intro'],
-    rawHtml: '<!doctype html><html><body><h1>Intro Guide</h1><table class="specs"><tr><th>Engine</th><td>WASM</td></tr></table></body></html>',
-    currentMd: '',
-    htmlToMd: simpleHtmlToMd,
-  });
-  assert.ok(htmlDoc, 'expected dsl: 2 HTML route to succeed');
-  assert.equal(htmlDoc.title, 'Intro Guide');
-  assert.match(htmlDoc.markdown, /\| Engine \| WASM \|/);
 
   // Verify WASM `adapter_where` op
   const whereRuby = callCoreWasm<{ ok: boolean; report?: any; text?: string }>('adapter_where', {
@@ -514,48 +403,25 @@ test('the compiler checks key modes, User-Agents, pacing and cache limits', () =
       ),
     /unknown or case-mismatched schema key/,
   );
+});
 
-  const compiled = compileDeclarativeAdapter(
-    pageKeyManifest as unknown as Parameters<typeof compileDeclarativeAdapter>[0],
+test('a trailing dot does not hide a duplicate or shared-hosting domain', () => {
+  const manifest = (id: string, domains: string[]) => ({
+    id,
+    name: `Test ${id}`,
+    category: 'developer',
+    description: 'Declarative test manifest for domain checks.',
+    domains,
+    exampleUrls: ['https://rubygems.org/gems/rack'],
+    match: { pathSegments: ['gems', { param: 'gem' }] },
+    twin: { fetchUrl: 'https://rubygems.org/api/v1/gems/{gem}.json', kind: 'json' },
+    extract: { titleTemplate: '{gem}', vars: { gem: { paths: ['name'] } } },
+  });
+  const duplicate = /duplicate domain "rubygems\.org"/i;
+  assert.throws(
+    () => validateManifestSet([{ obj: manifest('a', ['rubygems.org']), label: 'a.yaml' }, { obj: manifest('b', ['rubygems.org.']), label: 'b.yaml' }]),
+    duplicate,
   );
-  assert.equal(compiled.authMode, 'page-key');
-  assert.equal(compiled.requiresPageKeyOptIn, true);
-  assert.equal(compiled.userAgentProfile, 'openstreetmap');
-  assert.equal(compiled.minIntervalMs, 1000);
-  assert.equal(compiled.maxCacheTtlMs, 86400000);
-
-  const parsedUrl = new URL('https://shop.example.com/search?q=bikes');
-  const defaultOnRes = compiled.resolveTwin!({
-    url: parsedUrl,
-    urlStr: parsedUrl.toString(),
-    host: 'shop.example.com',
-    path: '/search',
-    parts: ['search'],
-  });
-  assert.ok(defaultOnRes, 'page-key twin must resolve by default when allowPageKeyTwins is omitted');
-
-  const offRes = compiled.resolveTwin!({
-    url: parsedUrl,
-    urlStr: parsedUrl.toString(),
-    host: 'shop.example.com',
-    path: '/search',
-    parts: ['search'],
-    allowPageKeyTwins: false,
-  });
-  assert.equal(offRes, null, 'page-key twin must return null when allowPageKeyTwins=false');
-
-  const onRes = compiled.resolveTwin!({
-    url: parsedUrl,
-    urlStr: parsedUrl.toString(),
-    host: 'shop.example.com',
-    path: '/search',
-    parts: ['search'],
-    allowPageKeyTwins: true,
-  });
-  assert.ok(onRes);
-  assert.equal(onRes.requiresPageKeyOptIn, true);
-  assert.equal(onRes.authMode, 'page-key');
-  assert.equal(onRes.userAgentProfile, 'openstreetmap');
-  assert.equal(onRes.minIntervalMs, 1000);
-  assert.equal(onRes.maxCacheTtlMs, 86400000);
+  assert.throws(() => validateManifestSet([{ obj: manifest('a', ['rubygems.org', 'rubygems.org.']), label: 'a.yaml' }]), duplicate);
+  assert.throws(() => validateManifestSet([{ obj: manifest('a', ['github.io.']), label: 'a.yaml' }]), /public or private shared-hosting suffix/i);
 });

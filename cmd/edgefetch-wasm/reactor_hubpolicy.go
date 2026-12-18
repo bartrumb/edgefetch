@@ -222,7 +222,7 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return mcpfed.CheckCallRobotsBypassPolicy(p.RawBody, p.Allowlist), true, nil
 
 	case "mcp_clamp_inline_chars":
-		// K1: the MCP inline output cap (scrape maxChars, read_artifact limit, fetch body previews) for hub/src/mcp.ts.
+		// the MCP inline output cap (scrape maxChars, read_artifact limit, fetch body previews) for hub/src/mcp.ts.
 		var p struct {
 			Requested  int  `json:"requested"`
 			Fallback   int  `json:"fallback"`
@@ -235,19 +235,10 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		chars, clamped := extract.ClampMCPInlineChars(p.Requested, p.Fallback, p.HardMax, p.AllowLarge)
 		return map[string]any{"chars": chars, "clamped": clamped, "safeCap": extract.MCPSafeInlineChars}, true, nil
 
-	case "mcp_cap_inline_chunks":
-		// K1 follow-up: the scrape `chunks` array gets the same inline budget as the Markdown (hub/src/scrape.ts).
-		var p struct {
-			Lengths []int `json:"lengths"`
-			Budget  int   `json:"budget"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		keep, truncated := extract.CapInlineChunks(p.Lengths, p.Budget)
-		return map[string]any{"keep": keep, "truncated": truncated}, true, nil
-
 	default:
+		if out, ok, err := handleAdapterRPC(op, payload); ok {
+			return out, ok, err
+		}
 		return handleArtifactSearchRPC(op, payload)
 	}
 }

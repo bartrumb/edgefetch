@@ -6321,8 +6321,7 @@
           }
         },
         "required": [
-          "ok",
-          "packSeq"
+          "ok"
         ]
       },
       "BotManifestResponse": {
@@ -6898,6 +6897,10 @@
           },
           "truncated": {
             "type": "boolean"
+          },
+          "sourceTruncated": {
+            "type": "boolean",
+            "description": "The page is larger than the 2 MiB that are read of it. A warning gives its size."
           },
           "offset": {
             "type": "integer"

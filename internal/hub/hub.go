@@ -1449,6 +1449,7 @@ func (s *Server) DispatchOrFallback(
 				s.hydrateArtifacts(&rep)
 			}
 			markChallengeResults(&rep)
+			dropUnsafeAddresses(&rep, s.allow)
 			if replyMayMoveOn(rep) && preferredSite == "" {
 				if next, nextSlot := s.pickAgent(job, primaryHost, "", needsBrowser, triedSites); next != nil {
 					next.release(nextSlot)
@@ -1611,6 +1612,7 @@ func (s *Server) tryPeerHandoff(ctx context.Context, call crawl.FetchCall, prima
 			continue
 		}
 		markChallengeResults(&peerReply)
+		dropUnsafeAddresses(&peerReply, s.allow)
 		if replyMayMoveOn(peerReply) {
 			cd := defaultCooldownDur
 			for _, r := range peerReply.Results {

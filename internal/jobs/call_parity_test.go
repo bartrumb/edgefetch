@@ -15,7 +15,7 @@ import (
 )
 
 // Jobs parity, Go side: every case of hub/test/fixtures/jobs-parity/corpus.json must give the answer, the page requests
-// and the searches that hub/test/jobs-parity.test.ts recorded from the Cloudflare hub in golden.json.
+// and the searches in golden.json, which the Cloudflare hub's former jobs code recorded.
 
 type parityAnswer struct {
 	Query   *string        `json:"query"`

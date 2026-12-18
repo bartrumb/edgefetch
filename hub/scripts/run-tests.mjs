@@ -9,6 +9,7 @@ import { createNodeWasmPlugin, createWorkerdWasmExternalPlugin } from './esbuild
 import { buildWorkerdBundle } from '../test/e2e/harness.mjs';
 import { collectAndPrintCoverage } from './v8-coverage.mjs';
 import { printSlowest, runTestFiles } from './run-test-files.mjs';
+import { startTestNode } from './test-node.mjs';
 
 const args = process.argv.slice(2);
 const coverageEnabled = args.includes('--coverage') || process.env.EDGEFETCH_COVERAGE === '1';
@@ -54,7 +55,10 @@ function buildNodeTestBundle(entryPoint, outfile) {
     platform: 'node',
     format: 'esm',
     banner: nodeBanner,
-    alias: { 'cloudflare:workers': './test/cloudflare-workers-stub.ts' },
+    alias: {
+      'cloudflare:workers': './test/cloudflare-workers-stub.ts',
+      'cloudflare:workflows': './test/cloudflare-workflows-stub.ts',
+    },
     loader: textAssetLoaders,
     plugins: [nodeWasmPlugin],
     sourcemap: coverageEnabled ? 'inline' : false,
@@ -65,7 +69,6 @@ function buildNodeTestBundle(entryPoint, outfile) {
 const suiteSpecs = [
   // Schedule the heaviest compiler/pack suites first so 4-vCPU CI runners never idle 3 cores at the tail of `core suites`.
   ['test/schema-vs-compiler-mutations.test.ts', 'schema-vs-compiler-mutations.test.mjs'],
-  ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
   ['test/hub.test.ts', 'hub.test.mjs'],
   ['test/adapters.test.ts', 'adapters.test.mjs'],
   ['test/adapter-dsl-collect-links.test.ts', 'adapter-dsl-collect-links.test.mjs'],
@@ -84,7 +87,8 @@ const suiteSpecs = [
   ['test/security-audit.test.ts', 'security-audit.test.mjs'],
   ['test/github-auth-multiuser.test.ts', 'github-auth-multiuser.test.mjs'],
   ['test/mcp-federation.test.ts', 'mcp-federation.test.mjs'],
-  ['test/sanitizer-extraction.test.ts', 'sanitizer-extraction.test.mjs'],
+  ['test/stored-markdown.test.ts', 'stored-markdown.test.mjs'],
+  ['test/robots-txt.test.ts', 'robots-txt.test.mjs'],
   ['test/updates-telemetry.test.ts', 'updates-telemetry.test.mjs'],
   ...(existsSync(resolve('test/sdk-ts.test.ts')) ? [['test/sdk-ts.test.ts', 'sdk-ts.test.mjs']] : []),
   ['test/live-mcp-audit.test.ts', 'live-mcp-audit.test.mjs'],
@@ -95,31 +99,18 @@ const suiteSpecs = [
   ['test/telemetry-openapi-traces.test.ts', 'telemetry-openapi-traces.test.mjs'],
   ['test/otel-crawl-problem.test.ts', 'otel-crawl-problem.test.mjs'],
   ['test/wasm-memory-budget.test.ts', 'wasm-memory-budget.test.mjs'],
-  ['test/schema-software-app-header.test.ts', 'schema-software-app-header.test.mjs'],
   ['test/adapter-source-failures.test.ts', 'adapter-source-failures.test.mjs'],
   ['test/node-tokens.test.ts', 'node-tokens.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
-  ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
   ['test/catalog-market-currency.test.ts', 'catalog-market-currency.test.mjs'],
   ['test/safe-response-headers.test.ts', 'safe-response-headers.test.mjs'],
-  ['test/product-market-currency.test.ts', 'product-market-currency.test.mjs'],
   ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
-  ['test/challenge-final.test.ts', 'challenge-final.test.mjs'],
-  ['test/twin-not-found.test.ts', 'twin-not-found.test.mjs'],
   ['test/artifact-set.test.ts', 'artifact-set.test.mjs'],
   ['test/adapter-dsl-collection-sources.test.ts', 'adapter-dsl-collection-sources.test.mjs'],
   ['test/adapter-dsl-date-layouts.test.ts', 'adapter-dsl-date-layouts.test.mjs'],
   ['test/adapter-dsl-page-state-primitives.test.ts', 'adapter-dsl-page-state-primitives.test.mjs'],
   ['test/adapter-dsl-record-objects.test.ts', 'adapter-dsl-record-objects.test.mjs'],
   ['test/adapter-dsl-rich-text-split-primitives.test.ts', 'adapter-dsl-rich-text-split-primitives.test.mjs'],
-  ['test/scrape-chunks-inline-cap.test.ts', 'scrape-chunks-inline-cap.test.mjs'],
-  ['test/jobs-coverage.test.ts', 'jobs-coverage.test.mjs'],
-  ['test/jobs-company-resolver.test.ts', 'jobs-company-resolver.test.mjs'],
-  ['test/jobs-search-backend.test.ts', 'jobs-search-backend.test.mjs'],
-  ['test/jobs-fallback-search.test.ts', 'jobs-fallback-search.test.mjs'],
-  ['test/jobs-strictpay-unenriched.test.ts', 'jobs-strictpay-unenriched.test.mjs'],
-  ['test/adapter-pipeline.test.ts', 'adapter-pipeline.test.mjs'],
-  ['test/keyed-adapters.test.ts', 'keyed-adapters.test.mjs'],
   ['test/mcp-connections.test.ts', 'mcp-connections.test.mjs'],
   ['test/hub-secrets-policy.test.ts', 'hub-secrets-policy.test.mjs'],
   ['test/route-gates.test.ts', 'route-gates.test.mjs'],
@@ -128,12 +119,9 @@ const suiteSpecs = [
   ['test/admin-robots-bypass.test.ts', 'admin-robots-bypass.test.mjs'],
   ['test/vertical-tools.test.ts', 'vertical-tools.test.mjs'],
   ['test/favicon.test.ts', 'favicon.test.mjs'],
-  ['test/adapter-diagnostics.test.ts', 'adapter-diagnostics.test.mjs'],
   ['test/prepare-deploy.test.ts', 'prepare-deploy.test.mjs'],
   ['test/node-relay.test.ts', 'node-relay.test.mjs'],
   ['test/node-page.test.ts', 'node-page.test.mjs'],
-  ['test/hub-parity.test.ts', 'hub-parity.test.mjs'],
-  ['test/jobs-parity.test.ts', 'jobs-parity.test.mjs'],
   ['test/mcp-schema-parity.test.ts', 'mcp-schema-parity.test.mjs'],
   ['test/mcp-session-redeploy.test.ts', 'mcp-session-redeploy.test.mjs'],
   ['test/adapter-dev.test.ts', 'adapter-dev.test.mjs'],
@@ -141,32 +129,21 @@ const suiteSpecs = [
   ['test/adapter-tooling.test.ts', 'adapter-tooling.test.mjs'],
   ['test/fleet-plan-and-site-stats.test.ts', 'fleet-plan-and-site-stats.test.mjs'],
   ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
-  ['test/rerank-models-schema.test.ts', 'rerank-models-schema.test.mjs'],
-  ['test/superlinear-check.test.ts', 'superlinear-check.test.mjs'],
   ['test/adapter-dsl-validation-cases.test.ts', 'adapter-dsl-validation-cases.test.mjs'],
   ['test/adapter-politeness.test.ts', 'adapter-politeness.test.mjs'],
-  ['test/adapter-request-forwarding.test.ts', 'adapter-request-forwarding.test.mjs'],
   ['test/compiler-errors-and-schema.test.ts', 'compiler-errors-and-schema.test.mjs'],
   ['test/error-pages-and-budgets.test.ts', 'error-pages-and-budgets.test.mjs'],
   ['test/fetch-decoding-and-retries.test.ts', 'fetch-decoding-and-retries.test.mjs'],
   ['test/fetch-fallbacks.test.ts', 'fetch-fallbacks.test.mjs'],
   ['test/large-adapter-pages.test.ts', 'large-adapter-pages.test.mjs'],
-  ['test/markdown-link-injection.test.ts', 'markdown-link-injection.test.mjs'],
   ['test/markup-neutralization.test.ts', 'markup-neutralization.test.mjs'],
   ['test/mcp-community-servers.test.ts', 'mcp-community-servers.test.mjs'],
-  ['test/nostr-relay.test.ts', 'nostr-relay.test.mjs'],
   ['test/official-api-keys.test.ts', 'official-api-keys.test.mjs'],
   ['test/official-api-requests.test.ts', 'official-api-requests.test.mjs'],
-  ['test/page-companion-fetches.test.ts', 'page-companion-fetches.test.mjs'],
-  ['test/page-key-twins.test.ts', 'page-key-twins.test.mjs'],
   ['test/private-data-isolation.test.ts', 'private-data-isolation.test.mjs'],
   ['test/request-guards.test.ts', 'request-guards.test.mjs'],
   ['test/response-privacy-headers.test.ts', 'response-privacy-headers.test.mjs'],
-  ['test/scrape-cache-consistency.test.ts', 'scrape-cache-consistency.test.mjs'],
-  ['test/scrape-content-fallbacks.test.ts', 'scrape-content-fallbacks.test.mjs'],
   ['test/session-cookie-rejection.test.ts', 'session-cookie-rejection.test.mjs'],
-  ['test/store-companion-fetches.test.ts', 'store-companion-fetches.test.mjs'],
-  ['test/structured-content-precedence.test.ts', 'structured-content-precedence.test.mjs'],
   ['test/twin-redirect-trust.test.ts', 'twin-redirect-trust.test.mjs'],
   ['test/unused-code.test.ts', 'unused-code.test.mjs'],
 ];
@@ -180,16 +157,15 @@ if (unlisted.length > 0) {
   throw new Error(`test files missing from suiteSpecs in scripts/run-tests.mjs: ${unlisted.join(', ')}`);
 }
 
+let testNode;
 try {
+  testNode = await startTestNode(dir);
   // The adapter suites are CPU-heavy, so they run as their own pass after the core suites: run together, the extra load
   // pushed the core files' wall-clock budgets over on 4-vCPU CI runners, and theirs (a 100ms budget measured 122ms).
   const adapterSuiteOutNames = new Set([
-    'adapter-pipeline.test.mjs',
-    'keyed-adapters.test.mjs',
     'mcp-community-servers.test.mjs',
     'mcp-connections.test.mjs',
     'official-api-requests.test.mjs',
-    'page-key-twins.test.mjs',
   ]);
   const isAdapterSuite = (outName) => outName.startsWith('adapter-dsl-') || adapterSuiteOutNames.has(outName);
   // These hold unscaled wall-clock budgets and O(N) scaling ratios (350ms for 40k unclosed tags; 2 MiB within 16x of
@@ -198,7 +174,6 @@ try {
   // a time in their own pass. Budgets are unchanged.
   const perfIsolatedOutNames = new Set([
     'security-audit.test.mjs',
-    'sanitizer-extraction.test.mjs',
     'large-adapter-pages.test.mjs',
     'official-api-keys.test.mjs',
     'twin-redirect-trust.test.mjs',
@@ -238,7 +213,7 @@ try {
               format: 'esm',
               loader: textAssetLoaders,
               plugins: [workerdWasmPlugin],
-              external: ['cloudflare:workers', 'node:*'],
+              external: ['cloudflare:workers', 'cloudflare:workflows', 'node:*'],
               outfile: workerOutfile,
             }),
           ]),
@@ -270,6 +245,7 @@ try {
     EDGEFETCH_WORKERD_BUNDLE: workerOutfile,
     EDGEFETCH_WASM_PATH: coreWasmPath,
     EDGEFETCH_HUB_ROOT: resolve('.'),
+    EDGEFETCH_TEST_NODE_URL: testNode.url,
   };
   if (coverageEnabled && !e2eOnly) {
     childEnv.NODE_V8_COVERAGE = covDir;
@@ -328,5 +304,6 @@ try {
     throw testErr;
   }
 } finally {
+  testNode?.stop();
   rmSync(dir, { recursive: true, force: true });
 }

@@ -6,7 +6,6 @@
  */
 
 import { MAX_CALL_UTF8_BYTES } from './agent-hub';
-import type { ApiKeyVaultStore } from './api-keys';
 import {
   cancelAgentRun,
   formatPublicAgentResponse,
@@ -14,32 +13,24 @@ import {
   startOrExecuteAgentCall,
 } from './agent-runner';
 import { isValidSecretMatch } from './auth';
-import { resolveSessionSecret, type GitHubAuthEnv } from './github-auth';
+import type { GitHubAuthEnv } from './github-auth';
 import type { LlmEnvBindings } from './llm';
 import type { McpVaultStore } from './mcp-vault';
+import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from './batch-scrape';
 import {
-  cancelBatchScrape,
-  cancelCrawlJob,
   countExtractPayloadUrls,
-  createCrawlJob,
-  executeCrawlJob,
-  executeMapCall,
-  getBatchScrapeStatus,
-  getCrawlJobStatus,
   MAX_CONCURRENT_EXTRACT_URLS_PER_USER,
   MAX_CONCURRENT_EXTRACTS_PER_USER,
   MAX_CONCURRENT_MAPS_PER_USER,
-  previewCrawlParams,
-  startOrExecuteBatchScrape,
   tryAcquireUserExtractSlots,
   tryAcquireUserMapSlot,
-  type HubFetchExecutor,
-} from './map-crawl';
+} from './caller-limits';
+import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from './crawl-job';
+import type { AskNode } from './node-processing';
 import { authorizeMcpRequest, type OAuthStore } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { readBodyTextCapped, safeDecodeURIComponent } from './safe-input';
-import { executeScrapeCall } from './scrape';
-import { executeExtractCall, resolveUserCollectionId } from './search-index';
+import { resolveUserCollectionId } from './search-index';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -65,13 +56,12 @@ export async function handleCompatRoutes(params: {
     };
   oauthStore: OAuthStore;
   vaultStore?: McpVaultStore;
-  apiKeyVaultStore?: ApiKeyVaultStore;
-  executeHubFetch: HubFetchExecutor;
+  askNode: AskNode;
   waitUntil?: (p: Promise<unknown>) => void;
   tracer?: RequestTracer | TraceContext;
   preReadBody?: { ok: true; text: string; byteLength: number } | { ok: false; error: 'too_large' | 'read_error' };
 }): Promise<Response | null> {
-  const { request, url, env, oauthStore, vaultStore, apiKeyVaultStore, executeHubFetch, waitUntil } = params;
+  const { request, url, env, oauthStore, vaultStore, askNode, waitUntil } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runCompat = async (): Promise<Response | null> => {
   const p = url.pathname;
@@ -82,7 +72,7 @@ export async function handleCompatRoutes(params: {
     return null;
   }
 
-  // M6 Security Invariant: Authenticate header-based callers BEFORE buffering POST request bodies!
+  // Authenticate header-based callers BEFORE buffering POST request bodies!
   // Only Tavily SDKs pass `{ api_key: "tvly-..." }` inside the JSON body; for Tavily without header auth, cap pre-auth body at 64 KiB.
   let authorized = false;
   const auth = await authorizeMcpRequest({
@@ -178,7 +168,6 @@ export async function handleCompatRoutes(params: {
     return Response.json({ success: false, error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } });
   }
   const callerUserId = auth.ok ? auth.userId : 'owner';
-  const sessionSigningSecret = resolveSessionSecret(env);
 
   // Normalize `/v2/<subpath>` and `/compat/firecrawl/v2/<subpath>` into one canonical subpath
   const fcPrefix = isDirectFirecrawlV2 ? '/v2' : '/compat/firecrawl/v2';
@@ -193,19 +182,14 @@ export async function handleCompatRoutes(params: {
         { status: 400, headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' } },
       );
     }
-    const out = await executeScrapeCall({
+    const out = await askNode({
+      path: '/v1/scrape',
       payload: {
         ...bodyObj,
         maxAgeMs: typeof bodyObj.maxAge === 'number' ? bodyObj.maxAge : bodyObj.maxAgeMs,
       },
-      env,
-      executeHubFetch,
-      selfHost: url.hostname,
       userId: callerUserId,
       source: 'compat:firecrawl:scrape',
-      ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-      ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
-      ...(activeTracer ? { tracer: activeTracer } : {}),
     });
     const isPrivateScrape =
       (out.body as { visibility?: string }).visibility === 'private' ||
@@ -240,13 +224,11 @@ export async function handleCompatRoutes(params: {
       );
     }
     try {
-      const out = await executeMapCall({
+      const out = await askNode({
+        path: '/v1/map',
         payload: bodyObj,
-        executeHubFetch,
-        selfHost: url.hostname,
         source: 'compat:firecrawl:map',
         userId: callerUserId,
-        ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       return Response.json(
         out.status === 200
@@ -325,23 +307,7 @@ export async function handleCompatRoutes(params: {
         },
       );
     }
-    const jobPromise = executeCrawlJob({
-      crawlId: created.crawlId,
-      rootUrl: created.rootUrl,
-      options: created.options,
-      env,
-      executeHubFetch,
-      selfHost: url.hostname,
-      waitUntilBounded: Boolean(waitUntil) && bodyObj.sync !== true,
-      ...(activeTracer ? { tracer: activeTracer } : {}),
-    });
-    if (bodyObj.sync === true) {
-      await jobPromise;
-    } else if (waitUntil) {
-      waitUntil(jobPromise);
-    } else {
-      await jobPromise;
-    }
+    await startCrawl({ crawl: created, userId: callerUserId, env, askNode, selfHost: url.hostname, sync: bodyObj.sync === true, waitUntil });
     return Response.json(
       {
         success: true,
@@ -424,16 +390,11 @@ export async function handleCompatRoutes(params: {
       selfHost: url.hostname,
       userId: callerUserId,
       executeScrape: async (scArgs) => {
-        const res = await executeScrapeCall({
+        const res = await askNode({
+          path: '/v1/scrape',
           payload: scArgs,
-          env,
-          executeHubFetch,
-          selfHost: url.hostname,
           userId: callerUserId,
           source: 'compat:firecrawl:batch-scrape',
-          ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-          ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
-          ...(activeTracer ? { tracer: activeTracer } : {}),
         });
         return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };
       },
@@ -537,7 +498,7 @@ export async function handleCompatRoutes(params: {
     const out = await executeSearchCall({
       payload: bodyObj,
       env,
-      executeHubFetch,
+      askNode,
       userId: callerUserId,
       source: 'compat:firecrawl:search',
       defaultMode: 'rrf',
@@ -581,19 +542,14 @@ export async function handleCompatRoutes(params: {
       );
     }
     try {
-      const out = await executeExtractCall({
+      const out = await askNode({
+        path: '/v1/extract',
         payload: {
           ...bodyObj,
           ...(typeof bodyObj.query !== 'string' && typeof bodyObj.prompt === 'string' ? { query: bodyObj.prompt } : {}),
         },
-        env,
-        executeHubFetch,
-        selfHost: url.hostname,
         userId: callerUserId,
         source: 'compat:firecrawl:extract',
-        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-        ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
-        ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       const isPrivateExtract =
         (out.body as { visibility?: string }).visibility === 'private' || isPrivateExtractReq;
@@ -630,11 +586,10 @@ export async function handleCompatRoutes(params: {
     const out = await startOrExecuteAgentCall({
       payload: effectivePayload,
       env,
-      executeHubFetch,
+      askNode,
       selfHost: url.hostname,
       principal: auth.ok ? auth.principal : 'compat',
       userId: callerUserId,
-      ...(sessionSigningSecret ? { sessionSigningSecret } : {}),
       ...(vaultStore ? { vaultStore } : {}),
       wantSseStream: wantSse,
       ...(waitUntil ? { waitUntil } : {}),
@@ -758,7 +713,7 @@ export async function handleCompatRoutes(params: {
     const out = await executeSearchCall({
       payload: bodyObj,
       env,
-      executeHubFetch,
+      askNode,
       userId: callerUserId,
       source: 'compat:tavily:search',
       defaultMode: 'rrf',
@@ -798,16 +753,11 @@ export async function handleCompatRoutes(params: {
       );
     }
     try {
-      const out = await executeExtractCall({
+      const out = await askNode({
+        path: '/v1/extract',
         payload: bodyObj,
-        env,
-        executeHubFetch,
-        selfHost: url.hostname,
         userId: callerUserId,
         source: 'compat:tavily:extract',
-        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-        ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
-        ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       const isPrivOut = isPrivateTavily || (out.body as { visibility?: string }).visibility === 'private';
       return Response.json(
@@ -857,13 +807,11 @@ export async function handleCompatRoutes(params: {
       );
     }
     try {
-      const out = await executeMapCall({
+      const out = await askNode({
+        path: '/v1/map',
         payload: bodyObj,
-        executeHubFetch,
-        selfHost: url.hostname,
         source: 'compat:tavily:map',
         userId: callerUserId,
-        ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       return Response.json(
         out.status === 200

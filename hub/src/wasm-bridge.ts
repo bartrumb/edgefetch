@@ -14,7 +14,6 @@ interface CoreReactorExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
   _initialize: () => void;
   ef_in_ptr: (size: number) => number;
-  ef_pack_in_ptr: (size: number) => number;
   ef_out_ptr: () => number;
   ef_out_len: () => number;
   ef_call: (inLen: number) => number;
@@ -29,20 +28,13 @@ const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder();
 const EMPTY_BYTES = new Uint8Array(0);
 
-// Shared edge WASM input & isolate concurrency budgets (`PR #73` + `PR #74`):
-//   - Fresh reactor baseline (after build-tagging `crypto/*` out of `wasip1` to eliminate Go 1.26's 32 MiB
-//     `fips140/drbg.memory` BSS + lazy-compiling 641 package-level regexes via `sync.Once`):
-//     `initialMemoryBytes ≈ 7.25 MiB` (`initial_pages = 92`, `initHeapAlloc ≈ 141 KiB`, down `-43.75 MiB` from `51.00 MiB`).
-//   - `MAX_WASM_INPUT_BYTES = 4 MiB` enforced in every shared writer below so all ~30 raw/JSON/RE2 ops are bounded in one place.
+// Limits for the Go engine in a Worker isolate, which has 128 MiB:
+//   - A fresh engine takes about 7.25 MiB: it has no crypto packages and compiles its regexes on first use.
+//   - `MAX_WASM_INPUT_BYTES = 4 MiB` enforced in every shared writer below, so every op is bounded in one place.
 //   - `MAX_ISOLATE_IN_FLIGHT_BYTES = 12 MiB` semaphore caps concurrent multi-MiB requests sharing one 128 MiB Worker isolate.
 //   - Evict `cachedReactor` only when I/O exceeds `8 MiB` (`WASM_EVICT_IO_BYTES`) or total linear memory exceeds `64 MiB`
-//     (`WASM_MAX_TOTAL_MEMORY_BYTES`). Measured with the 7.25 MiB baseline: repeated `2M` `<` sanitizes (`8.00 MB` out)
-//     step 34 -> 42 -> 50 MiB and plateau at `50 MiB` (30-call run, 0 rebuilds). With the old 51 MiB baseline the same
-//     workload plateaued at 93.5 MiB, which is why the ceiling was 96 MiB before this cut. At 64 MiB the worst
-//     old+new instance overlap during an eviction is ~64 + 7.25 MiB, far below the 128 MiB isolate limit.
+//     (`WASM_MAX_TOTAL_MEMORY_BYTES`). Repeated 2 MiB sanitizes level off at 50 MiB, so ordinary work never reaches it.
 export const MAX_WASM_INPUT_BYTES = 4 * 1024 * 1024;
-export const MAX_WASM_PACK_INPUT_BYTES = 8 * 1024 * 1024;
-export const MAX_ISOLATE_IN_FLIGHT_BYTES = 12 * 1024 * 1024;
 export const WASM_EVICT_IN_BYTES = 8 * 1024 * 1024;
 export const WASM_EVICT_OUT_BYTES = 8 * 1024 * 1024;
 export const WASM_MAX_TOTAL_MEMORY_BYTES = 64 * 1024 * 1024;
@@ -66,91 +58,6 @@ export function isWasmInputBudgetExceededError(err: unknown): err is WasmInputBu
     err instanceof WasmInputBudgetExceededError ||
     (Boolean(err) && typeof err === 'object' && (err as { code?: unknown }).code === 'wasm_input_budget_exceeded')
   );
-}
-
-export interface IsolateBudgetLease {
-  readonly bytes: number;
-  release(): void;
-}
-
-interface IsolateBudgetWaiter {
-  bytes: number;
-  timer: ReturnType<typeof setTimeout>;
-  resolve: (lease: IsolateBudgetLease | null) => void;
-}
-
-let isolateBytesInFlight = 0;
-const isolateWaitQueue: IsolateBudgetWaiter[] = [];
-
-function createLease(cost: number): IsolateBudgetLease {
-  let released = false;
-  return {
-    bytes: cost,
-    release(): void {
-      if (released) return;
-      released = true;
-      isolateBytesInFlight = Math.max(0, isolateBytesInFlight - cost);
-      drainIsolateWaitQueue();
-    },
-  };
-}
-
-function drainIsolateWaitQueue(): void {
-  while (isolateWaitQueue.length > 0) {
-    const head = isolateWaitQueue[0]!;
-    if (isolateBytesInFlight + head.bytes > MAX_ISOLATE_IN_FLIGHT_BYTES) {
-      break;
-    }
-    isolateWaitQueue.shift();
-    clearTimeout(head.timer);
-    isolateBytesInFlight += head.bytes;
-    head.resolve(createLease(head.bytes));
-  }
-}
-
-export function acquireIsolateByteBudget(
-  requestedBytes: number,
-  waitTimeoutMs = 200,
-): Promise<IsolateBudgetLease | null> {
-  const cost = Math.max(1, Math.min(MAX_ISOLATE_IN_FLIGHT_BYTES, Math.ceil(Number.isFinite(requestedBytes) ? requestedBytes : 1)));
-  if (isolateWaitQueue.length === 0 && isolateBytesInFlight + cost <= MAX_ISOLATE_IN_FLIGHT_BYTES) {
-    isolateBytesInFlight += cost;
-    return Promise.resolve(createLease(cost));
-  }
-  if (waitTimeoutMs <= 0) {
-    return Promise.resolve(null);
-  }
-  return new Promise<IsolateBudgetLease | null>((resolve) => {
-    const waiter: IsolateBudgetWaiter = {
-      bytes: cost,
-      timer: setTimeout(() => {
-        const idx = isolateWaitQueue.indexOf(waiter);
-        if (idx >= 0) isolateWaitQueue.splice(idx, 1);
-        resolve(null);
-        // A timed-out head waiter may have been the only thing blocking smaller waiters that already fit.
-        if (idx === 0) drainIsolateWaitQueue();
-      }, waitTimeoutMs),
-      resolve,
-    };
-    isolateWaitQueue.push(waiter);
-  });
-}
-
-export function getIsolateBudgetStatsForTests(): { inFlightBytes: number; maxBytes: number; queuedWaiters: number } {
-  return {
-    inFlightBytes: isolateBytesInFlight,
-    maxBytes: MAX_ISOLATE_IN_FLIGHT_BYTES,
-    queuedWaiters: isolateWaitQueue.length,
-  };
-}
-
-export function resetIsolateBudgetForTests(): void {
-  while (isolateWaitQueue.length > 0) {
-    const w = isolateWaitQueue.shift()!;
-    clearTimeout(w.timer);
-    w.resolve(null);
-  }
-  isolateBytesInFlight = 0;
 }
 
 export let cachedReactor: CoreReactorExports | null = null;
@@ -178,30 +85,17 @@ export function resetWasmReactor(): void {
   cachedReactorInitMemBytes = 0;
 }
 
-let forcedEvictionOpForTests: string | null = null;
-let forcedEvictionsForTests = 0;
-
-/**
- * Test seam: evicts the reactor right after the next `times` `callCoreWasm(op)` calls, simulating an eviction that
- * lands mid-operation (e.g. between `dom_parse` and the caller reading the new doc's generation). `null` / `0` clears it.
- */
-export function setWasmForcedEvictionForTests(op: string | null, times = 1): void {
-  forcedEvictionOpForTests = op;
-  forcedEvictionsForTests = op ? Math.max(0, Math.floor(times)) : 0;
-}
-
 function maybeEvictOversizedReactor(
   reactor: CoreReactorExports,
   inBytes: number,
   outBytes: number,
-  skipTotalCeiling = false,
 ): void {
   if (cachedReactor !== reactor) return;
   const memBytes = reactor.memory.buffer.byteLength;
   if (
     inBytes > WASM_EVICT_IN_BYTES ||
     outBytes > WASM_EVICT_OUT_BYTES ||
-    (!skipTotalCeiling && memBytes > WASM_MAX_TOTAL_MEMORY_BYTES)
+    memBytes > WASM_MAX_TOTAL_MEMORY_BYTES
   ) {
     cachedReactor = null;
     cachedReactorInitMemBytes = 0;
@@ -319,13 +213,6 @@ export function setAdapterDiagnosticsSink(fn: ((entries: AdapterDiagnostic[]) =>
   adapterDiagnosticsSink = fn;
 }
 
-let onReactorInitHook: (() => void) | null = null;
-let inReactorInitHook = false;
-
-export function setWasmReactorInitHook(fn: (() => void) | null): void {
-  onReactorInitHook = fn;
-}
-
 function getReactor(): CoreReactorExports {
   if (cachedReactor) return cachedReactor;
   let instanceRef: WebAssembly.Instance | null = null;
@@ -336,14 +223,6 @@ function getReactor(): CoreReactorExports {
   cachedReactor = exports;
   cachedReactorInitMemBytes = exports.memory.buffer.byteLength;
   reactorGeneration++;
-  if (onReactorInitHook && !inReactorInitHook) {
-    inReactorInitHook = true;
-    try {
-      onReactorInitHook();
-    } finally {
-      inReactorInitHook = false;
-    }
-  }
   return exports;
 }
 
@@ -375,29 +254,8 @@ function writeInputBytes(reactor: CoreReactorExports, bytes: Uint8Array): number
   return bytes.byteLength;
 }
 
-export interface WasmGoMemStatsSnapshot {
-  alloc: number;
-  totalAlloc: number;
-  sys: number;
-  heapAlloc: number;
-  heapSys: number;
-  heapIdle: number;
-  heapInuse: number;
-  heapReleased: number;
-  heapObjects: number;
-  stackInuse: number;
-  stackSys: number;
-  mSpanSys: number;
-  mCacheSys: number;
-  buckHashSys: number;
-  gcSys: number;
-  otherSys: number;
-  nextGC: number;
-  numGC: number;
-}
-
-export function getWasmMemStatsForTests(): { init: WasmGoMemStatsSnapshot; current: WasmGoMemStatsSnapshot } {
-  return callCoreWasm<{ init: WasmGoMemStatsSnapshot; current: WasmGoMemStatsSnapshot }>('wasm_mem_stats', {});
+export function getWasmMemStatsForTests(): { init: Record<string, number>; current: Record<string, number> } {
+  return callCoreWasm<{ init: Record<string, number>; current: Record<string, number> }>('wasm_mem_stats', {});
 }
 
 // Off unless a test turns it on: counts engine calls per op, so tests can prove a hot path makes none.
@@ -446,14 +304,7 @@ export function callCoreWasm<T = Record<string, unknown>>(op: string, payload: u
       jsonText = utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, outPtr, outLen));
     }
   } finally {
-    // `dom_parse` skips the total-memory ceiling because evicting right after a parse orphans the new doc handle.
-    // The I/O ceiling cannot fire for it either: the request is capped at `MAX_WASM_INPUT_BYTES` (4 MiB) above and the
-    // reply is a tiny `{docId, rootNodeId}` object, both far below `WASM_EVICT_IN_BYTES` / `WASM_EVICT_OUT_BYTES`.
-    maybeEvictOversizedReactor(reactor, inLen, outLen, op === 'dom_parse');
-    if (forcedEvictionsForTests > 0 && forcedEvictionOpForTests === op && cachedReactor === reactor) {
-      forcedEvictionsForTests--;
-      resetWasmReactor();
-    }
+    maybeEvictOversizedReactor(reactor, inLen, outLen);
   }
   const parsed = JSON.parse(jsonText) as T & { error?: string };
   if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {
@@ -465,7 +316,7 @@ export function callCoreWasm<T = Record<string, unknown>>(op: string, payload: u
 function writeMetaAndRawStrings(
   reactor: CoreReactorExports,
   metaBytes: Uint8Array,
-  rawA: string,
+  rawA: string | Uint8Array,
   rawB = '',
 ): { metaLen: number; firstRawBytes: number; totalLen: number } {
   // Global WASM input byte budget (`MAX_WASM_INPUT_BYTES` = 4 MiB) enforced in the shared writer
@@ -473,6 +324,15 @@ function writeMetaAndRawStrings(
   const totalChars = rawA.length + rawB.length;
   if (totalChars > MAX_WASM_INPUT_BYTES) {
     throw new WasmInputBudgetExceededError(totalChars);
+  }
+  if (typeof rawA !== 'string') {
+    const totalLen = metaBytes.byteLength + rawA.byteLength;
+    const ptr = reactor.ef_in_ptr(totalLen) >>> 0;
+    if (ptr === 0) throw new Error(`WASM input buffer allocation failed (${totalLen} bytes)`);
+    const mem = new Uint8Array(reactor.memory.buffer);
+    mem.set(metaBytes, ptr);
+    mem.set(rawA, ptr + metaBytes.byteLength);
+    return { metaLen: metaBytes.byteLength, firstRawBytes: rawA.byteLength, totalLen };
   }
   if (totalChars > EXACT_UTF8_ENCODE_THRESHOLD_CHARS) {
     const slack = Math.min(262_144, (totalChars >>> 4) + 4_096);
@@ -569,7 +429,7 @@ function writeMetaAndRawStrings(
  * Zero-JSON-escape WASI RPC for multi-MiB HTML/JSON/Markdown inputs with small metadata.
  * Encodes UTF-8 directly into WASM linear memory via `TextEncoder.encodeInto` (no quote/backslash JSON escaping).
  */
-export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: unknown, rawStr: string): T {
+export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: unknown, rawStr: string | Uint8Array): T {
   noteWasmCallForTests(op);
   let reactor = getReactor();
   const sink = adapterDiagnosticsSink;
@@ -605,116 +465,6 @@ export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: u
   const found = sink ? (parsed as { adapterDiagnostics?: AdapterDiagnostic[] }).adapterDiagnostics : undefined;
   if (sink && Array.isArray(found) && found.length > 0) sink(found);
   return parsed;
-}
-
-/**
- * Loads a cryptographically verified adapter pack JSON payload (`<= 8 MiB`) into WASM via `ef_pack_in_ptr` + `ef_call_raw`.
- * Never relaxes `MAX_WASM_INPUT_BYTES` (`4 MiB`) for untrusted scrape documents.
- */
-export function callCoreWasmPackLoad<T = Record<string, unknown>>(meta: unknown, verifiedPackJsonBytes: Uint8Array): T {
-  noteWasmCallForTests('load_adapter_pack');
-  if (verifiedPackJsonBytes.byteLength > MAX_WASM_PACK_INPUT_BYTES) {
-    throw new WasmInputBudgetExceededError(verifiedPackJsonBytes.byteLength, MAX_WASM_PACK_INPUT_BYTES);
-  }
-  let reactor = getReactor();
-  const metaBytes = utf8Encoder.encode(JSON.stringify({ op: 'load_adapter_pack', meta }));
-  const allocLen = metaBytes.byteLength + verifiedPackJsonBytes.byteLength;
-  const run = (r: CoreReactorExports): number => {
-    const ptr = r.ef_pack_in_ptr(allocLen) >>> 0;
-    if (ptr === 0 && allocLen > 0) {
-      throw new Error(`WASM adapter pack input buffer allocation failed (${allocLen} bytes)`);
-    }
-    const mem = new Uint8Array(r.memory.buffer);
-    mem.set(metaBytes, ptr);
-    if (verifiedPackJsonBytes.byteLength > 0) {
-      mem.set(verifiedPackJsonBytes, ptr + metaBytes.byteLength);
-    }
-    return r.ef_call_raw(metaBytes.byteLength, allocLen) >>> 0;
-  };
-  let outLen = 0;
-  let jsonText = '{}';
-  try {
-    try {
-      outLen = run(reactor);
-    } catch (err) {
-      if (isWasmInputBudgetExceededError(err)) throw err;
-      resetWasmReactor();
-      reactor = getReactor();
-      outLen = run(reactor);
-      void err;
-    }
-    const outPtr = reactor.ef_out_ptr() >>> 0;
-    if (outLen > 0) {
-      jsonText = utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, outPtr, outLen));
-    }
-  } finally {
-    // Do not evict `cachedReactor` via `WASM_EVICT_IN_BYTES` right after loading the pack into it;
-    // Go's `releaseOversizedWasmInBuf()` already shrinks `wasmInBuf` back to 64 KiB after `ef_call_raw`.
-    maybeEvictOversizedReactor(reactor, 0, outLen, true);
-  }
-  const parsed = JSON.parse(jsonText) as T & { error?: string };
-  if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {
-    throw new Error(parsed.error);
-  }
-  return parsed;
-}
-
-export function callCoreWasmRawMetaPair<T = Record<string, unknown>>(
-  op: string,
-  metaObj: Record<string, unknown>,
-  rawA: string,
-  rawB: string,
-): T {
-  noteWasmCallForTests(op);
-  if (rawA.length + rawB.length > MAX_WASM_INPUT_BYTES) {
-    throw new WasmInputBudgetExceededError(rawA.length + rawB.length);
-  }
-  let reactor = getReactor();
-  const encA = rawA.length > 0 ? utf8Encoder.encode(rawA) : EMPTY_BYTES;
-  const encB = rawB.length > 0 ? utf8Encoder.encode(rawB) : EMPTY_BYTES;
-  if (encA.byteLength + encB.byteLength > MAX_WASM_INPUT_BYTES) {
-    throw new WasmInputBudgetExceededError(encA.byteLength + encB.byteLength);
-  }
-  const metaBytes = utf8Encoder.encode(JSON.stringify({ op, meta: { ...metaObj, htmlByteLen: encA.byteLength } }));
-  const allocLen = metaBytes.byteLength + encA.byteLength + encB.byteLength;
-  const run = (r: CoreReactorExports): number => {
-    const ptr = r.ef_in_ptr(allocLen) >>> 0;
-    if (ptr === 0 && allocLen > 0) {
-      throw new Error(`WASM input buffer allocation failed (${allocLen} bytes)`);
-    }
-    const mem = new Uint8Array(r.memory.buffer);
-    mem.set(metaBytes, ptr);
-    let offset = ptr + metaBytes.byteLength;
-    if (encA.byteLength > 0) {
-      mem.set(encA, offset);
-      offset += encA.byteLength;
-    }
-    if (encB.byteLength > 0) {
-      mem.set(encB, offset);
-      offset += encB.byteLength;
-    }
-    return r.ef_call_raw(metaBytes.byteLength, offset - ptr) >>> 0;
-  };
-  let outLen = 0;
-  let jsonText = '{}';
-  try {
-    try {
-      outLen = run(reactor);
-    } catch (err) {
-      if (isWasmInputBudgetExceededError(err)) throw err;
-      resetWasmReactor();
-      reactor = getReactor();
-      outLen = run(reactor);
-      void err;
-    }
-    const outPtr = reactor.ef_out_ptr() >>> 0;
-    if (outLen > 0) {
-      jsonText = utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, outPtr, outLen));
-    }
-  } finally {
-    maybeEvictOversizedReactor(reactor, allocLen, outLen);
-  }
-  return JSON.parse(jsonText) as T;
 }
 
 export function callCoreWasmRawPair<T = Record<string, unknown>>(op: string, rawA: string, rawB: string): T {
@@ -771,7 +521,7 @@ export function callCoreWasmRawPair<T = Record<string, unknown>>(op: string, raw
 }
 
 /**
- * Zero-JSON-escape WASI RPC for string -> string transforms (`sanitize_markdown`, `full_artifact_markdown`).
+ * Zero-JSON-escape WASI RPC for string -> string transforms such as `full_artifact_markdown`.
  * Neither the input nor the output goes through `JSON.stringify` / `JSON.parse`.
  */
 export function callCoreWasmRawString(op: string, meta: unknown, rawStr: string): string {

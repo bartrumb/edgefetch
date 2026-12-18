@@ -2,11 +2,11 @@
 import {
   cancelCrawlJob,
   createCrawlJob,
-  executeCrawlJob,
   getCrawlJobStatus,
   SMALL_CRAWL_SYNC_LIMIT,
+  startCrawl,
   waitForSmallCrawl,
-} from '../../map-crawl';
+} from '../../crawl-job';
 import type { McpServerDeps } from '../../mcp';
 import { resolveCallerUserId } from '../../mcp-vault';
 import { resolveUserCollectionId } from '../../search-index';
@@ -14,7 +14,7 @@ import { isPrivateRequestPayload, sanitizeStorageUserId } from '../../storage';
 import type { RouteContext } from '../context';
 
 export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCrawl']> {
-  const { env, url, resolveEffectiveBypassAllowlist, executeHubFetch, trackedCtx } = c;
+  const { env, url, resolveEffectiveBypassAllowlist, askNode, trackedCtx } = c;
 
   return async ({ args, principal, userId }) => {
     const effectiveUserId = userId ?? resolveCallerUserId({ principal });
@@ -74,41 +74,14 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
     const resolvedCollectionId = displayCollectionId ?? created.options.collectionId;
     const pollHint = 'Call crawl with { crawlId } to poll progress';
 
-    let dispatchedViaWorkflow = false;
-    if (env.CRAWL) {
-      try {
-        await env.CRAWL.create({
-          id: created.crawlId,
-          params: {
-            crawlId: created.crawlId,
-            rootUrl: created.rootUrl,
-            userId: effectiveUserId,
-            options: created.options,
-            selfHost: url.hostname,
-          },
-        });
-        dispatchedViaWorkflow = true;
-      } catch {
-        dispatchedViaWorkflow = false;
-      }
-    }
-    if (!dispatchedViaWorkflow) {
-      const jobPromise = executeCrawlJob({
-        crawlId: created.crawlId,
-        rootUrl: created.rootUrl,
-        userId: effectiveUserId,
-        options: created.options,
-        env,
-        executeHubFetch,
-        selfHost: url.hostname,
-        waitUntilBounded: Boolean(trackedCtx?.waitUntil),
-      });
-      if (trackedCtx?.waitUntil) {
-        trackedCtx.waitUntil(jobPromise);
-      } else {
-        await jobPromise;
-      }
-    }
+    await startCrawl({
+      crawl: created,
+      userId: effectiveUserId,
+      env,
+      askNode,
+      selfHost: url.hostname,
+      waitUntil: trackedCtx?.waitUntil ? (p) => trackedCtx.waitUntil(p) : undefined,
+    });
     // Small crawls (the tool's documented contract): wait for the pages instead of returning a crawlId,
     // unless the caller asked for `async: true`. Past the wait, fall through to the usual queued response.
     if (crawlArgs.async !== true && created.options.limit <= SMALL_CRAWL_SYNC_LIMIT) {

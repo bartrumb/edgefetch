@@ -855,7 +855,7 @@ Include a not-found answer, an empty result and an error page with status 200. R
 
 ```bash
 npm run adapter:dev -- <id>                     # re-run the fixtures on every save
-npm run adapter:test -- <id>                    # validate, run the fixtures, fuzz
+npm run adapter:test -- <id>                    # validate, then run recorded, damaged and hostile pages
 npm run adapter:test -- <id> <url> --record     # fetch a live page politely and write a fixture
 npm run adapter:check                           # check the compiled file and scan fixtures for secrets
 ```

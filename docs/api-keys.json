@@ -110,51 +110,6 @@
       "kind": "config"
     },
     {
-      "name": "FIRECRAWL_API_URL",
-      "what": "Firecrawl endpoint for the heavy-SPA scrape fallback (defaults to Firecrawl's cloud API when a key is set).",
-      "benefit": "Lets a self-hosted Firecrawl handle JavaScript-heavy pages when no browser node is available.",
-      "obtain": "Plain config: the base URL of your self-hosted Firecrawl, or leave unset for the cloud API.",
-      "url": "https://docs.firecrawl.dev",
-      "kind": "config"
-    },
-    {
-      "name": "FIRECRAWL_API_KEY",
-      "what": "Firecrawl API key for the heavy-SPA scrape fallback.",
-      "benefit": "Rescues JavaScript-only pages that return empty HTML. Never used on robots.txt blocks, 403/429 responses or challenges.",
-      "obtain": "Create an API key in the Firecrawl dashboard.",
-      "url": "https://www.firecrawl.dev/app/api-keys",
-      "kind": "secret"
-    },
-    {
-      "name": "CRAWL4AI_API_URL",
-      "what": "URL of a self-hosted Crawl4AI server used as a rendering fallback.",
-      "benefit": "Adds a self-hosted browser renderer for JavaScript-heavy pages.",
-      "obtain": "Plain config: deploy Crawl4AI and enter its base URL.",
-      "url": "https://docs.crawl4ai.com",
-      "kind": "config"
-    },
-    {
-      "name": "CRAWL4AI_API_TOKEN",
-      "what": "Bearer token for an authenticated Crawl4AI instance.",
-      "benefit": "Lets EdgeFetch call a Crawl4AI server that requires authentication.",
-      "obtain": "The API token configured on your Crawl4AI deployment.",
-      "kind": "secret"
-    },
-    {
-      "name": "PDF_OCR_URL",
-      "what": "Endpoint of an OCR service for scanned PDFs (used together with PDF_OCR_TOKEN).",
-      "benefit": "Turns image-only PDF pages into text instead of returning them empty.",
-      "obtain": "Plain config: the base URL of your OCR service.",
-      "kind": "config"
-    },
-    {
-      "name": "PDF_OCR_TOKEN",
-      "what": "Bearer token for the PDF OCR service at PDF_OCR_URL.",
-      "benefit": "Authenticates OCR requests so scanned PDFs can be read.",
-      "obtain": "The token issued by your OCR service.",
-      "kind": "secret"
-    },
-    {
       "name": "OTEL_EXPORTER_OTLP_HEADERS",
       "what": "Headers (for example an API key) sent with OpenTelemetry traces to your OTLP collector.",
       "benefit": "Ships request traces to your own observability backend (Honeycomb, Grafana, etc.).",

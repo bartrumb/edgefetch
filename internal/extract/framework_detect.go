@@ -1,18 +1,13 @@
 package extract
 
 import (
-	"encoding/json"
 	"net/url"
 	"strings"
-	"unicode/utf8"
 )
 
 const (
 	// FrameworkDetectWindowChars bounds framework/platform detection to the first 64 KiB (65,536 UTF-16 code units).
 	FrameworkDetectWindowChars = 65_536
-
-	defaultInertiaMaxScanCharsFWGo = 524_288
-	maxInertiaPayloadCharsFWGo     = 262_144
 )
 
 // SafeResponseHeaderAllowlist lists response headers safe for framework/platform detection without leaking secrets like set-cookie.
@@ -827,58 +822,4 @@ func DetectSiteFramework(p DetectSiteFrameworkParams) DetectedSiteStack {
 		Signals:      signals,
 		ContentFlags: contentFlags,
 	}
-}
-
-func capBytesValidUTF8FWGo(s string, maxChars int) string {
-	if len(s) <= maxChars {
-		return s
-	}
-	end := maxChars
-	for end > 0 && !utf8.RuneStart(s[end]) {
-		end--
-	}
-	return s[:end]
-}
-
-// ExtractInertiaPageProps linearly extracts Inertia.js `data-page="{&quot;component&quot;:...}"` serialized page props
-// within maxScanChars (default 512 KiB), returning nil when absent, malformed, or missing a string `component`.
-func ExtractInertiaPageProps(rawHTML string, maxScanChars int) map[string]any {
-	if maxScanChars <= 0 {
-		maxScanChars = defaultInertiaMaxScanCharsFWGo
-	}
-	slice := sliceUTF16WindowFWGo(capBytesValidUTF8FWGo(rawHTML, maxScanChars*4), maxScanChars)
-	dqIdx := strings.Index(slice, `data-page="{&quot;component&quot;`)
-	sqIdx := -1
-	if dqIdx < 0 {
-		sqIdx = strings.Index(slice, `data-page='{"component"`)
-	}
-	if dqIdx < 0 && sqIdx < 0 {
-		return nil
-	}
-
-	isDouble := dqIdx >= 0
-	baseIdx := sqIdx
-	quoteByte := byte('\'')
-	if isDouble {
-		baseIdx = dqIdx
-		quoteByte = '"'
-	}
-	startVal := baseIdx + len("data-page=") + 1
-	if startVal >= len(slice) {
-		return nil
-	}
-	relClose := strings.IndexByte(slice[startVal:], quoteByte)
-	if relClose < 0 || relClose > maxInertiaPayloadCharsFWGo {
-		return nil
-	}
-
-	decoded := decodeBasicHTMLEntitiesFWGo(slice[startVal : startVal+relClose])
-	var parsed map[string]any
-	if err := json.Unmarshal([]byte(decoded), &parsed); err != nil || parsed == nil {
-		return nil
-	}
-	if _, ok := parsed["component"].(string); !ok {
-		return nil
-	}
-	return parsed
 }

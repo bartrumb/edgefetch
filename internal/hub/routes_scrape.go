@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -129,7 +130,16 @@ func (h *RouteHandler) HandleScrape(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
+	passOnRetryAfter(w, status, body)
 	writeJSON(w, status, body)
+}
+
+// passOnRetryAfter tells the caller how long a site that answered 429 asked to wait.
+func passOnRetryAfter(w http.ResponseWriter, status int, body map[string]any) {
+	blocked, _ := body["blocked"].(map[string]any)
+	if ms, ok := blocked["retryAfterMs"].(int64); ok && status == http.StatusTooManyRequests {
+		w.Header().Set("Retry-After", strconv.FormatInt((ms+999)/1000, 10))
+	}
 }
 
 // scrapeRun is one scrape: what was asked, for which caller.
@@ -144,7 +154,11 @@ type scrapeRun struct {
 }
 
 // failedSource names an adapter whose source could not be fetched, and what happened.
-type failedSource struct{ adapterID, outcome string }
+// reply is the source's refusal when its address is also the page's, so that it is not asked twice.
+type failedSource struct {
+	adapterID, outcome, via string
+	reply                   *crawl.Result
+}
 
 // scrapeAnswer is the end of a scrape. problem, outcome and adapterID go to the trace.
 type scrapeAnswer struct {
@@ -200,11 +214,13 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		if span == nil {
 			return
 		}
+		found := map[string]any{}
 		for name, v := range map[string]string{"edgefetch.adapter_id": ans.adapterID, "crawler.outcome": ans.outcome} {
 			if v != "" {
-				span.SetAttribute(name, v)
+				found[name] = v
 			}
 		}
+		describeAnswer(ctx, span, found)
 		span.SetAttribute("edgefetch.pack_seq", int64(extract.ActiveAdapterPackSeq()))
 		span.SetAttribute("http.response.status_code", ans.status)
 		span.End(ans.status >= 200 && ans.status < 400, ans.problem)
@@ -264,6 +280,18 @@ func (h *RouteHandler) scrapeRequestRefusal(ctx context.Context, r scrapeRun) *s
 	if len(r.req.Actions) > browser.MaxInteractActions || (spec != nil && len(spec.Actions) > browser.MaxInteractActions) {
 		return refuse("too_many_actions", "too_many_actions", fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions))
 	}
+	actions := r.req.Actions
+	if spec != nil {
+		actions = spec.Actions
+	}
+	for _, a := range actions {
+		if !strings.EqualFold(strings.TrimSpace(a.Type), "navigate") {
+			continue
+		}
+		if reason, msg := validateTargetURL(a.URL, h.allowURL); reason != "" {
+			return refuse(reason, "invalid_action", msg)
+		}
+	}
 	if r.u == "" && spec != nil && strings.TrimSpace(spec.SessionID) != "" { // an interact call that goes on with its session
 		if !r.respectRobots {
 			return refuse("robots_required", "robots_required", "request 0: disabling robots.txt is not permitted on interact sessions")
@@ -300,6 +328,9 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 	if r.req.MaxAgeMs != nil {
 		maxAgeMs = *r.req.MaxAgeMs
 	}
+	if limit := int64(extract.ResolveAdapterPolicyForURL(r.u).MaxCacheTtlMs); limit > 0 {
+		maxAgeMs = min(maxAgeMs, limit) // the site's terms say how long its data may be kept
+	}
 	var known map[string]any // an older answer, which the site may say is still right
 	var knownETag string
 	switch {
@@ -322,6 +353,10 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 		if fromAdapterAPI(known) { // its ETag belongs to the API, not to the page
 			known, knownETag = nil, ""
 		}
+	}
+
+	if caller, _ := relayCallerOf(ctx); caller.OnlyCached {
+		return &scrapeAnswer{body: map[string]any{"ok": false, "error": "not_cached"}, via: "hub", status: http.StatusNotFound, problem: "not_cached"}
 	}
 
 	// Text and data files over the byte cap are kept as artifact sets, except for a private scrape, which stores nothing.
@@ -380,6 +415,14 @@ func (h *RouteHandler) fetchForScrape(ctx context.Context, r scrapeRun, call cra
 	return res, via, res.Outcome == classify.OutcomeOK && !hasContentSignalDisallowed(res)
 }
 
+// fetchPage fetches the page, unless an adapter already asked its address and was refused.
+func (h *RouteHandler) fetchPage(ctx context.Context, r scrapeRun, call crawl.FetchCall) (crawl.FetchReply, string, int, error) {
+	if r.failed != nil && r.failed.reply != nil {
+		return crawl.FetchReply{Results: []crawl.Result{*r.failed.reply}}, r.failed.via, http.StatusOK, nil
+	}
+	return h.deps.DispatchFetch(ctx, call, r.req.Target, r.req.Site, r.hdr)
+}
+
 // scrapePage fetches the page itself and reads it.
 func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[string]any, knownETag string, span *otel.ActiveSpan) *scrapeAnswer {
 	started := time.Now()
@@ -395,7 +438,10 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 		}},
 	}
 	r.opts.applyTo(&call, r.req)
-	reply, via, dStatus, err := h.deps.DispatchFetch(ctx, call, r.req.Target, r.req.Site, r.hdr)
+	if _, relayed := relayCallerOf(ctx); relayed && r.opts.wantsRawBytes() {
+		call.Options.MaxTotalBytes = maxRelayedRawBytes
+	}
+	reply, via, dStatus, err := h.fetchPage(ctx, r, call)
 	if err != nil {
 		return &scrapeAnswer{
 			body: map[string]any{"ok": false, "error": "hub_unavailable", "message": err.Error()}, via: via,
@@ -521,7 +567,8 @@ func termsRefusal(u string, res crawl.Result, rawBody, via string) *scrapeAnswer
 	switch {
 	case hasContentSignalDisallowed(res):
 		status, outcome = http.StatusUnavailableForLegalReasons, "content_signal_disallowed"
-		out = map[string]any{"blockedReason": "content-signal", "blocked": map[string]any{"reason": "content-signal", "retryable": false}}
+		problem := firstNonEmpty(res.Problem, "the site's Content-Signal says ai-input=no")
+		out = map[string]any{"problem": problem, "blockedReason": "content-signal", "blocked": map[string]any{"reason": "content-signal", "retryable": false}}
 	case res.Status == http.StatusPaymentRequired || res.Outcome == "payment_required":
 		status, outcome = http.StatusPaymentRequired, "payment_required"
 		blocked := map[string]any{"reason": "payment_required", "retryable": false, "terms": map[string]any{}}
@@ -654,6 +701,9 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 	if page != nil {
 		page.addFields(out)
+	}
+	if len(rawBody) > extract.MaxHTMLBytes && in.Markdown != "" && (isHTML || dataDoc == nil && strings.Contains(strings.ToLower(res.ContentType), "xml")) {
+		addSourceCut(out, len(rawBody))
 	}
 	if len(records) > 0 {
 		out["records"] = extract.EncodeRecordURLs(records)

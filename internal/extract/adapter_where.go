@@ -996,7 +996,7 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 		}
 	}
 
-	// 3. Evaluate post-fetch HTML candidate chain in exact runtime order (`applyDeclarativeHTMLExtractorLazy`).
+	// 3. Evaluate post-fetch HTML candidate chain in exact runtime order (`ApplyDeclarativeHTMLExtractorLazy`).
 	explicitOwnerHost := false
 	seenHTMLAdapters := make(map[*DeclarativeAdapterManifest]bool)
 	for _, adapter := range orderedHostAdapters {

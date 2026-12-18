@@ -1,6 +1,7 @@
 // Artifact sets on the Worker: a node stores a large download as blocks plus an index, and read_artifact and
 // search_artifact open it by its `set:` ID. The format and the search itself are tested in Go (internal/artifactset,
 // internal/artifactsearch); here it is upload checks, access rules, R2 reads and the reply shapes.
+import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -12,9 +13,10 @@ import { gzipSync } from 'node:zlib';
 import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import { loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import { AgentHubEngine, createMemoryHostWindowStore, type ArtifactDispatchPolicy, type HubSocketLike } from '../src/agent-hub.ts';
-import hubWorker from '../src/index.ts';
+import type { RelayOptions, RelayRequestBody } from '../src/node-relay.ts';
+import hubWorker from './helpers/worker-with-node';
 import { truncateResultBodies } from '../src/mcp.ts';
-import { executeScrapeCall } from '../src/scrape.ts';
+
 import { handleAgentArtifactUpload, readArtifactPage, searchArtifact, writeArtifactToR2, type ArtifactRetention } from '../src/storage.ts';
 
 const SITE = 'node-1';
@@ -94,12 +96,13 @@ async function withBucket(fn: (bucket: CountingBucket & R2Bucket) => Promise<voi
 type Frame = { jobId: string; jobNonce: string; call: { requests: Array<Record<string, unknown>> }; artifacts?: Record<string, unknown> };
 
 /** An engine with one node; `onJob` gets each dispatch and answers with results (or never does). */
-function engineWithNode(capabilities: string[], onJob: (f: Frame, engine: AgentHubEngine) => Promise<unknown[] | null>): AgentHubEngine {
+function engineWithNode(capabilities: string[], onJob: (f: Frame, engine: AgentHubEngine) => Promise<unknown[] | null>, onRelay?: (f: { jobId: string; jobNonce: string; relay: RelayRequestBody }) => Promise<void>): AgentHubEngine {
   let attachment: unknown;
   const sock = {
     readyState: 1,
     send(raw: string) {
       const f = JSON.parse(raw) as Frame & { type?: string };
+      if (f.type === 'relay') void onRelay?.(f as never);
       if (f.type !== 'dispatch') return;
       void onJob(f, engine).then((results) => {
         if (results) engine.completeJob(f.jobId, f.jobNonce, SITE, JSON.stringify({ results }));
@@ -116,7 +119,7 @@ function engineWithNode(capabilities: string[], onJob: (f: Frame, engine: AgentH
     cooldowns: { isCooledDown: () => false, setCooldown() {}, clearSite() {} },
     hostWindows: createMemoryHostWindowStore(),
   } as unknown as ConstructorParameters<typeof AgentHubEngine>[0]);
-  engine.registerAgent(sock, SITE, 'amd64', { version: '2.9.0', publicIp: '203.0.113.9', capabilities });
+  engine.registerAgent(sock, SITE, 'amd64', { version: '2.9.4', publicIp: '203.0.113.9', capabilities });
   return engine;
 }
 
@@ -164,6 +167,7 @@ function workerEnv(engine: AgentHubEngine, bucket?: R2Bucket): { call: (req: Req
       dispatchFetch: (body: string, trace: Record<string, string>, site?: string, policy?: ArtifactDispatchPolicy) =>
         engine.dispatchFetch(body, trace, { ...(site ? { preferredSite: site } : {}), ...(policy ? { artifactPolicy: policy } : {}) } as never),
       authorizeArtifactUpload: async (p: never) => engine.authorizeArtifactUpload(p),
+      relayToNode: (relay: RelayRequestBody, opts?: RelayOptions) => engine.relayToNode(relay, opts),
       vaultListServers: async () => [],
       listMcpServerShares: async () => [],
       listAccessPolicyRules: async () => [],
@@ -503,85 +507,38 @@ test('256 MiB of compressible text fits the job quotas, and more does not', asyn
   assert.ok(results[0]! >= 275 && results[0]! <= 400, String(results[0]));
 });
 
-test('scrape answers a large data file with its start and the set ID', async () => {
-  const body = rows(3000);
-  const artifactSet = { id: `set:${'c'.repeat(64)}`, contentSha256: 'd'.repeat(64), bytes: 9e6, chars: 8e6, lines: 9, blocks: 9, retention: 'stored' };
-  const run = async (payload: Record<string, unknown>, env: Record<string, unknown>) => {
-    let request: Record<string, unknown> = {};
-    const reply = await executeScrapeCall({
-      payload: { url: 'https://data.example.com/rows.ndjson', formats: ['markdown'], noCache: true, ...payload },
-      env,
-      executeHubFetch: async (_t: unknown, raw: string) => {
-        request = (JSON.parse(raw) as { requests: Array<Record<string, unknown>> }).requests[0]!;
-        const result = request.storeLarge
-          ? { outcome: 'ok', truncated: true, body, bodyEncoding: 'utf-8', artifactSet }
-          : { outcome: 'too_large', truncated: true, problem: 'body over 16777216 bytes' };
-        return { status: 200, via: 'agent:a', bodyText: JSON.stringify({ results: [{ id: request.id, url: request.url, status: 200, contentType: 'application/x-ndjson', ...result }] }) };
-      },
-    } as unknown as Parameters<typeof executeScrapeCall>[0]);
-    return { status: reply.status, body: reply.body as Record<string, unknown>, request };
-  };
+test('a node keeps the large file of a relayed scrape for its caller only, and of an ephemeral one not at all', async () => {
   await withBucket(async (bucket) => {
-    const got = await run({ maxChars: 5000 }, { ARTIFACTS: bucket });
-    assert.equal(got.status, 200);
-    assert.equal(got.body.artifactId, artifactSet.id);
-    assert.equal(got.body.truncated, true);
-    assert.equal(got.body.totalChars, 8e6);
-    assert.equal(got.body.nextOffset, 5000);
-    assert.equal(got.body.remainingChars, 8e6 - 5000);
-    assert.match(String(got.body.markdown), /"id":0/);
-    assert.match(String((got.body.warnings as string[])[0]), /search_artifact/);
-    // Ephemeral scrapes, whole-body checks and hubs without storage keep the old answer.
-    for (const [payload, env] of [
-      [{ redactPii: true }, { ARTIFACTS: bucket }],
-      [{ checkPromptInjection: true }, { ARTIFACTS: bucket }],
-      [{ ephemeral: true }, { ARTIFACTS: bucket }],
-      [{}, {}],
-    ] as const) {
-      const old = await run(payload, env);
-      assert.equal(old.request.storeLarge, undefined, JSON.stringify(payload));
-      assert.equal(old.status, 413, JSON.stringify(payload));
-    }
-  });
-});
-
-test('a private scrape keeps a large file for its caller only, an ephemeral one keeps nothing', async () => {
-  await withBucket(async (bucket) => {
-    const text = rows(30_000);
-    const set = makeSet(text);
-    const frames: Frame[] = [];
-    const engine = engineWithNode(CAPS, async (f) => {
-      frames.push(f);
-      const stores = f.call.requests[0]!.storeLarge === true && f.artifacts?.sets !== undefined;
-      for (const p of stores ? [...set.blocks, set.index] : []) {
-        const res = await worker.call(putRequest(p, f, {}, String(f.call.requests[0]!.id)));
-        assert.equal(res.status, 200, await res.text());
-      }
-      const item = { id: f.call.requests[0]!.id, url: f.call.requests[0]!.url, outcome: 'ok', status: 200, contentType: 'application/x-ndjson' };
-      return [stores
-        ? { ...item, truncated: true, body: text.slice(0, 1000), bodyEncoding: 'utf-8', artifactSet: { id: set.id } }
-        : { ...item, bodyOmitted: true }];
+    const set = makeSet(rows(30_000));
+    const relays: Array<{ jobId: string; jobNonce: string; relay: RelayRequestBody }> = [];
+    const uploads: number[] = [];
+    const engine = engineWithNode(CAPS, async () => null, async (f) => {
+      relays.push(f);
+      for (const p of [...set.blocks, set.index]) uploads.push((await worker.call(putRequest(p, f, {}, 'scrape'))).status);
+      engine.deliverRelayReply(f.jobId, f.jobNonce, SITE, { status: 200, bodyB64: btoa(JSON.stringify({ ok: true, artifactId: set.id })) });
     });
     const worker = workerEnv(engine, bucket);
     const scrape = async (over: Record<string, unknown>) =>
-      (await (await worker.call(authed('/v1/scrape', { url: 'https://data.example.com/rows.ndjson', discoverLlmsTxt: false, ...over }))).json()) as Record<string, unknown>;
+      (await worker.call(authed('/v1/scrape', { url: 'https://data.example.com/rows.ndjson', ...over }))).json() as Promise<Record<string, unknown>>;
 
-    const kept = await scrape({ visibility: 'private' });
-    assert.deepEqual([kept.artifactId, kept.visibility, (kept.artifactSet as { visibility?: string })?.visibility], [set.id, 'private', 'private'], JSON.stringify(kept));
-    assert.ok(String(kept.markdown).startsWith('{"id":0'));
-    const { setUserId, mode } = frames[0]!.artifacts as { setUserId?: string; mode?: string };
-    assert.deepEqual([setUserId, mode], [undefined, 'sets'], 'the node gets no user and may not store ordinary artifacts');
+    const gone = await scrape({ visibility: 'private', ephemeral: true });
+    assert.equal(gone.ok, true);
+    assert.equal(relays[0]!.relay.largeFiles, undefined);
+    assert.ok(uploads.length > 0 && uploads.every((status) => status === 400), uploads.join());
+    assert.deepEqual(bucket.puts, []);
+
+    uploads.length = 0;
+    assert.equal((await scrape({ visibility: 'private' })).artifactId, set.id);
+    assert.deepEqual(relays[1]!.relay.largeFiles, { maxBytes: 256 << 20 });
+    assert.equal(JSON.stringify(relays[1]).includes('largeFilesOf'), false, 'the node does not choose whose file it is');
+    assert.ok(uploads.every((status) => status === 200), uploads.join());
     assert.ok(bucket.puts.length > 0 && bucket.puts.every((k) => k.startsWith('tmp/private/')), bucket.puts.join());
     const read = (userId: string) => readArtifactPage({ bucket, blobSha256: set.id, userId, offset: 0, limit: 10 } as never) as Promise<{ ok: boolean }>;
     assert.equal((await read('owner')).ok, true);
     assert.equal((await read('someone-else')).ok, false);
 
-    const stored = bucket.puts.length;
-    const gone = await scrape({ visibility: 'private', ephemeral: true });
-    assert.equal(frames.at(-1)!.call.requests[0]!.storeLarge, undefined);
-    assert.equal(frames.at(-1)!.artifacts, undefined);
-    assert.equal(gone.artifactId, undefined);
-    assert.equal(bucket.puts.length, stored);
+    // After the reply, the relay takes nothing more.
+    assert.equal((await worker.call(putRequest(set.index, relays[1]!, {}, 'scrape'))).status, 404);
   });
 });
 
@@ -610,10 +567,10 @@ async function ask(
       ...(bucket ? { ARTIFACTS: bucket } : {}),
       ...(opts.noLlm ? {} : { EDGEFETCH_LLM_PROVIDER: 'ollama', EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1', EDGEFETCH_LLM_MODEL: 'fake' }),
     } as never,
-    executeHubFetch: (async () => {
+    askNode: nodeReading((async () => {
       fetches++;
       return { status: 502, body: { results: [] } };
-    }) as never,
+    }) as never),
     selfHost: '127.0.0.1',
     userId: opts.userId ?? 'owner',
     wantSseStream: opts.sse ?? false,
@@ -741,23 +698,5 @@ test('maxCredits and maxSteps end a question with one final call and partial: tr
       );
       assert.deepEqual([bodies.length, body.pagesRead, body.partial, body.stopReason], [calls, pages, true, 'budget_reached']);
     }
-  });
-});
-
-test('scrape of an over-budget file never claims a stored copy it does not have', async () => {
-  await withBucket(async (bucket) => {
-    const reply = await executeScrapeCall({
-      payload: { url: 'https://data.example.com/index.xml', formats: ['markdown'], visibility: 'private', noCache: true },
-      env: { ARTIFACTS: bucket },
-      executeHubFetch: async (_t: unknown, raw: string) => {
-        const request = (JSON.parse(raw) as { requests: Array<Record<string, unknown>> }).requests[0]!;
-        const result = { outcome: 'ok', status: 200, contentType: 'application/xml', bytes: 13e6, bodyOmitted: true };
-        return { status: 200, via: 'agent:a', bodyText: JSON.stringify({ results: [{ id: request.id, url: request.url, ...result }] }) };
-      },
-    } as unknown as Parameters<typeof executeScrapeCall>[0]);
-    const body = reply.body as Record<string, unknown>;
-    assert.equal(body.edgeBudgetExceeded, true);
-    assert.equal(body.artifactId, undefined);
-    assert.match(String((body.warnings as string[])[0]), /no copy was stored/);
   });
 });

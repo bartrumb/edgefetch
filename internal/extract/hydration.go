@@ -12,7 +12,7 @@ import (
 )
 
 // HydratedFrameworkStateResult holds rich prose and/or homogeneous structured records
-// extracted from SSR hydration containers (`framework-hydration.ts` parity).
+// extracted from SSR hydration containers.
 type HydratedFrameworkStateResult struct {
 	Title                       string           `json:"title,omitempty"`
 	Description                 string           `json:"description,omitempty"`
@@ -488,27 +488,6 @@ type DistilledRecordsResult struct {
 	Total      *int             `json:"total,omitempty"`
 	Truncated  bool             `json:"truncated,omitempty"`
 	NextCursor string           `json:"nextCursor,omitempty"`
-}
-
-// DistillStructuredRecordsFull walks an arbitrary JSON state or XHR payload tree (`maxVisited = 2_500`, `maxDepth = 12`)
-// and returns the full DistilledRecordsResult (records + GFM Markdown + pagination metadata), or nil when none matches.
-func DistillStructuredRecordsFull(root any, baseURL string, maxRecords int) *DistilledRecordsResult {
-	res := distillRecordsWithMetaHydrateGo(root, baseURL, maxRecords)
-	if res == nil || len(res.records) == 0 {
-		return nil
-	}
-	out := &DistilledRecordsResult{
-		Records:    res.records,
-		Markdown:   res.markdown,
-		Returned:   res.returned,
-		Truncated:  res.truncated,
-		NextCursor: res.nextCursor,
-	}
-	if res.hasTotal {
-		t := res.total
-		out.Total = &t
-	}
-	return out
 }
 
 // ExtractNextRSCFlight extracts prose and structured records from Next.js App Router RSC Flight streams
@@ -2592,7 +2571,7 @@ func extractInertiaHydrationHydrateGo(boundedHTML, baseURL string, htmlToMD func
 		return stateRes
 	}
 
-	// 2. Otherwise render structured Inertia `{ component, props }` summary (`formatInertiaPagePropsToMarkdown` parity).
+	// 2. Otherwise render structured Inertia `{ component, props }` summary.
 	return formatInertiaPagePropsHydrateGo(inertiaObj, baseURL, htmlToMD, rawHasUnicodeTag)
 }
 

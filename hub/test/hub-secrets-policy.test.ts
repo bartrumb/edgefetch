@@ -36,7 +36,7 @@ import { bootstrapSecretNames, managedSecretNames } from './support/hub-secrets.
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { type McpVaultStore, type StoredMcpServerRow } from '../src/mcp-vault.ts';
 import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
-import type { SqlStorageLike } from '../src/oauth.ts';
+import type { SqlStorageLike } from '../src/oauth/types.ts';
 
 const KEY = 'ef_test_vault_master_key_for_hub_secrets_0123456789';
 
@@ -91,8 +91,6 @@ test('hub secrets: catalog comes from Go and covers the provider + Cloudflare we
     'OPENAI_API_KEY',
     'ANTHROPIC_API_KEY',
     'OLLAMA_HOST',
-    'FIRECRAWL_API_KEY',
-    'PDF_OCR_TOKEN',
     'OTEL_EXPORTER_OTLP_HEADERS',
     'WEBHOOK_SECRET',
     'GOOGLE_MAPS_API_KEY',
@@ -104,6 +102,9 @@ test('hub secrets: catalog comes from Go and covers the provider + Cloudflare we
     'CLOUDFLARE_WEBSEARCH_BYOK_ALIAS',
   ]) {
     assert.ok(managed.has(n), `${n} must be managed`);
+  }
+  for (const n of ['FIRECRAWL_API_KEY', 'CRAWL4AI_API_TOKEN', 'PDF_OCR_TOKEN']) {
+    assert.ok(!managed.has(n), `${n} is a setting of the nodes`);
   }
   for (const n of bootstrapSecretNames()) assert.ok(!managed.has(n), `${n} must not be managed`);
   assert.ok(bootstrapSecretNames().includes('VAULT_MASTER_KEY'));

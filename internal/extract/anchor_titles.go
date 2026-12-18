@@ -20,7 +20,7 @@ var (
 // ExtractAnchorTitlesFromHTML maps every resolved http(s) `<a href>` of rawHTML (fragment removed) to the anchor's
 // visible label, keeping the first usable label per URL. Labels shorter than 3 or longer than 140 characters, bare
 // URLs and generic labels ("read more", "next", digits) are skipped. It is the label source for `POST /v1/map`
-// homepage entries (extractAnchorTitlesFromHtml in hub/src/map-crawl.ts).
+// homepage entries.
 func ExtractAnchorTitlesFromHTML(rawHTML, baseURL string) map[string]string {
 	titles := map[string]string{}
 	cleaned := stripHTMLTagsLinearFullDocGo(

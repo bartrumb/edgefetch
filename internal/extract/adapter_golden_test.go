@@ -53,6 +53,9 @@ type adapterFixture struct {
 	ExpectedFetchURL  string               `json:"expectedFetchUrl"`
 	MockPayload       string               `json:"mockPayload"`
 	NegativeCases     []adapterFixtureCase `json:"negativeCases"`
+	// The title and Markdown must hold these.
+	ExpectTitleIncludes    string   `json:"expectTitleIncludes"`
+	ExpectMarkdownIncludes []string `json:"expectMarkdownIncludes"`
 	// FormatterOnlyNegativeCases are pages the adapter must refuse although they look like live content. The hub's fixture
 	// test needs every 2xx negative case to look inactive, so these are kept apart from NegativeCases.
 	FormatterOnlyNegativeCases []adapterFixtureCase `json:"formatterOnlyNegativeCases"`
@@ -179,6 +182,16 @@ func adapterGoldenCases(t *testing.T, dir string) []adapterGoldenCase {
 			out = append(out, c)
 		}
 		add("positive", fx.InputURL, fx.MockPayload)
+		if doc := out[len(out)-1].Doc; doc != nil {
+			if !strings.Contains(doc.Title, fx.ExpectTitleIncludes) {
+				t.Errorf("%s: title %q, want %q", file, doc.Title, fx.ExpectTitleIncludes)
+			}
+			for _, want := range fx.ExpectMarkdownIncludes {
+				if !strings.Contains(doc.Markdown, want) {
+					t.Errorf("%s: Markdown lacks %q", file, want)
+				}
+			}
+		}
 		for _, nc := range append(append([]adapterFixtureCase(nil), fx.NegativeCases...), fx.FormatterOnlyNegativeCases...) {
 			pageURL := nc.InputURL
 			if pageURL == "" {

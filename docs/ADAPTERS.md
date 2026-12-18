@@ -57,7 +57,8 @@ coding agent write an adapter, give it [ADAPTER-AGENT-PROMPT.md](ADAPTER-AGENT-P
    npm run adapter:check
    ```
 
-6. Commit `adapter.yaml` and the fixtures, and nothing else. See [Generated files](#generated-files).
+6. Commit `adapter.yaml`, the fixtures and the adapter's file in `internal/extract/testdata/adapter_goldens`, and nothing
+   else. See [Generated files](#generated-files).
 
 Adapter requests and reports of broken adapters are welcome as GitHub issues. Code pull requests need an invitation
 (`.github/VOUCHED.td`) and a sign-off (`git commit -s`); see [CONTRIBUTING.md](../CONTRIBUTING.md).
@@ -112,7 +113,7 @@ maintainer, and CI checks that regenerating changes nothing.
 ```bash
 npm --prefix hub run adapter:compile       # validate all adapters and write the generated files
 npm --prefix hub run adapter:check         # check that they are current, and scan fixtures for secrets
-npm --prefix hub run adapter:test          # fixtures and a fuzzer that looks for slow inputs, for every adapter
+npm --prefix hub run adapter:test          # recorded, damaged and hostile pages, for every adapter
 go run ./cmd/adapterinv                    # write the inventory of Go-backed routes
 go run ./cmd/adapterinv --check            # check it
 ```

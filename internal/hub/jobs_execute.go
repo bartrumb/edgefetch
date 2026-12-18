@@ -96,12 +96,15 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	}
 	res := jobs.ExecuteCall(ctx, opts)
 	status = res.Status
-	span.SetAttribute("edgefetch.jobs.mode", res.Mode)
-	span.SetAttribute("edgefetch.jobs.boards_discovered", res.BoardsDiscovered)
-	span.SetAttribute("edgefetch.jobs.jobs_returned", res.JobsReturned)
-	if len(res.AdapterIDs) > 0 {
-		span.SetAttribute("edgefetch.adapter_id", strings.Join(res.AdapterIDs, ","))
+	found := map[string]any{
+		"edgefetch.jobs.mode":              res.Mode,
+		"edgefetch.jobs.boards_discovered": res.BoardsDiscovered,
+		"edgefetch.jobs.jobs_returned":     res.JobsReturned,
 	}
+	if len(res.AdapterIDs) > 0 {
+		found["edgefetch.adapter_id"] = strings.Join(res.AdapterIDs, ",")
+	}
+	describeAnswer(ctx, span, found)
 	h.recordSalaries(ctx, res.Postings)
 	return res.Body, status
 }

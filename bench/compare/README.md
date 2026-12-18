@@ -1,7 +1,6 @@
 # EdgeFetch vs Tavily, Firecrawl and TinyFish
 
-Two live benchmarks that put EdgeFetch next to hosted web-data APIs. Both need API keys and make real requests; the
-offline extraction benchmark is still `node bench/run-bench.mjs`.
+Two live benchmarks that put EdgeFetch next to hosted web-data APIs. Both need API keys and make real requests.
 
 | Track | Question it answers | Providers |
 |---|---|---|

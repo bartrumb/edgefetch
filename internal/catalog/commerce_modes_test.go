@@ -44,7 +44,7 @@ func TestSmartEtailingHTMLAndNegativeGuard(t *testing.T) {
 		<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Trek Domane SL 6","sku":"SE-419112","brand":{"@type":"Brand","name":"Trek"},"offers":{"@type":"Offer","price":"4699.99","priceCurrency":"USD"}}</script>
 	</head><body><section class="seProductDetail"><div class="seDealerInfo">Metro Bike Works</div><table class="seSpecTable"><tr><th>Drivetrain</th><td>Shimano 105 Di2</td></tr></table></section></body></html>`
 
-	res, ok := extract.ApplyDeclarativeHTMLExtractor(seHTML, "https://ibd.example.com/product/trek-domane-1.htm", "", nil)
+	res, ok := applySiteAdapters(seHTML, "https://ibd.example.com/product/trek-domane-1.htm", "", nil)
 	if !ok || res == nil || res.ExtractorID != "smartetailing" {
 		t.Fatalf("expected smartetailing_html match, got ok=%v res=%+v", ok, res)
 	}

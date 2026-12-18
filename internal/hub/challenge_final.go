@@ -31,7 +31,10 @@ func markChallengeResults(rep *crawl.FetchReply) {
 			for k, v := range res.ResponseHeaders {
 				hdrs.Set(k, v)
 			}
-			waf = classify.ClassifyWAF(res.Status, hdrs, []byte(decodeReplyBodyString(*res)))
+			body := decodeReplyBodyString(*res)
+			if waf = classify.ClassifyWAF(res.Status, hdrs, []byte(body)); waf == nil {
+				waf = classify.ClassifyWAFAndChallengeFull(classify.WAFChallengeInput{Status: res.Status, Headers: res.ResponseHeaders, RawHTML: truncateUTF8(body, maxWAFScanBytes)})
+			}
 		}
 		if waf != nil {
 			res.Outcome, res.Problem, res.WAF = classify.OutcomeChallenge, waf.Summary, waf

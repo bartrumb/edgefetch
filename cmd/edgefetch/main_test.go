@@ -402,7 +402,7 @@ func TestBugReportUnreachableURLScrubsEmbeddedQueryAndFragment(t *testing.T) {
 		}
 		combined := out.String() + "\n" + errBuf.String()
 		if strings.Contains(combined, "TOP_SECRET_12345") || strings.Contains(combined, "frag") {
-			t.Fatalf("SECURITY (M11): bug-report leaked embedded error URL query/fragment for %v:\n%s", args, combined)
+			t.Fatalf("SECURITY: bug-report leaked embedded error URL query/fragment for %v:\n%s", args, combined)
 		}
 		if !strings.Contains(out.String(), "https://unreachable.example.com/api/v1/items") {
 			t.Fatalf("expected scrubbed origin+path preserved in bug-report output:\n%s", out.String())

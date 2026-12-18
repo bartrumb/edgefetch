@@ -1114,7 +1114,7 @@ export async function handleGitHubOAuthCallback(params: {
   const allowlist = parseGitHubAllowlist(env.GITHUB_ALLOWED_USERS);
   const isPinnedFounder = Boolean(rawConfiguredOwnerId && ghIdStr === rawConfiguredOwnerId);
 
-  // H6: Reconcile upgraded databases — demote any `role = 'owner'` row not explicitly promoted by `GITHUB_OWNER_ID`,
+  // Reconcile upgraded databases — demote any `role = 'owner'` row not explicitly promoted by `GITHUB_OWNER_ID`,
   // AND demote any legacy non-founder `role = 'owner'` row missing `github_id` or no longer admitted by `GITHUB_ALLOWED_USERS`.
   await reconcileUpgradedFounderOwners({ store: oauthStore, env, metaDb });
 
@@ -1147,7 +1147,7 @@ export async function handleGitHubOAuthCallback(params: {
   let orgVerifiedAt: number | undefined;
 
   if (isPinnedFounder) {
-    // H6: Evaluate `GITHUB_OWNER_ID` FIRST before disabled/login-collision checks!
+    // Evaluate `GITHUB_OWNER_ID` FIRST before disabled/login-collision checks!
     // Evict & rename any squatter row holding the founder's `github_login` under a different `github_id`.
     for (const sq of activeUsers) {
       if (sq.userId !== userId && (sq.githubLogin ?? '').toLowerCase() === loginLower) {
@@ -1299,7 +1299,7 @@ export async function handleGitHubOAuthCallback(params: {
       }
     }
 
-    // H6: NO `existingUser?.role === 'owner'` bypass! Promoted secondary owners MUST pass `GITHUB_ALLOWED_USERS` / `@org` / `open`.
+    // NO `existingUser?.role === 'owner'` bypass! Promoted secondary owners MUST pass `GITHUB_ALLOWED_USERS` / `@org` / `open`.
     if (!allowed && signupMode === 'open') {
       allowed = true;
       admittedVia = 'open';
@@ -1324,7 +1324,7 @@ export async function handleGitHubOAuthCallback(params: {
 
   await oauthStore.clearAuthFailures(`gh_cb:${clientIp}`);
 
-  // H5: Re-read current live row AFTER all awaits right before writing so a concurrent DELETE, `disabled = 1`,
+  // Re-read current live row AFTER all awaits right before writing so a concurrent DELETE, `disabled = 1`,
   // `role` demotion, or `session_epoch` bump can NEVER be overwritten!
   const latestUser = (await oauthStore.getUser?.(userId)) ?? null;
   if (!isPinnedFounder) {

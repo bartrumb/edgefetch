@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -119,7 +120,7 @@ func (p *pageReading) fetchSource(adapterID string, req crawl.Request) (string, 
 	ctx, span, _ := otel.StartChildSpan(p.ctx, p.h.deps.OtelExporter, "edgefetch.hub.twin", 1, map[string]any{
 		"edgefetch.twin.candidate": adapterID, "url.full": otel.SanitizeURL(req.URL),
 	})
-	req.ID = "source-1"
+	req.ID, req.RedirectsTo = "source-1", firstNonEmpty(adapterID, crawl.SameHost)
 	if req.Kind == "" {
 		req.Kind, req.Accept = classify.KindJSON, "application/json"
 	}
@@ -129,7 +130,7 @@ func (p *pageReading) fetchSource(adapterID string, req crawl.Request) (string, 
 	})
 	trusted, _ := extract.ValidateTwinRedirectFull(adapterID, req.URL, res.FinalURL, "")
 	body := decodeReplyBodyString(res)
-	if !ok || !trusted || res.BodyEncoding == "base64" || strings.TrimSpace(body) == "" {
+	if !ok || !trusted || !utf8.ValidString(body) || strings.TrimSpace(body) == "" {
 		span.SetAttribute("edgefetch.twin.hit", false)
 		span.End(false, "source_unavailable")
 		return "", res

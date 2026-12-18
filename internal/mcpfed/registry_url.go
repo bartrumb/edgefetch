@@ -464,15 +464,6 @@ func IsSharedHostingHostname(hostname string) bool {
 	return extract.HasPrivateSharedHostingSuffix(clean)
 }
 
-// ExtractRegistrableDomain returns the eTLD+1 registrable domain (or "" when unregistrable / bare suffix / IP).
-func ExtractRegistrableDomain(hostname string) string {
-	clean := strings.TrimRight(strings.ToLower(strings.TrimSpace(hostname)), ".")
-	if clean == "" || !strictConnectorDomainRe.MatchString(clean) || dottedIPv4DigitsRe.MatchString(clean) {
-		return ""
-	}
-	return extract.GetRegistrableDomain(clean)
-}
-
 // ValidateConnectorDomains validates operator-supplied connector domains against PSL suffixes, shared-hosting sibling tenants, and origin matching.
 func ValidateConnectorDomains(rawDomains json.RawMessage, remoteOrigin string, allowUnrelatedDomains bool) ([]string, bool, string) {
 	trimmedRaw := strings.TrimSpace(string(rawDomains))

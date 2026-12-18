@@ -1,25 +1,16 @@
 /** MCP tools that fetch and read pages. */
 import {
   countExtractPayloadUrls,
-  executeMapCall,
-  type MapRequestPayload,
   MAX_CONCURRENT_EXTRACT_URLS_PER_USER,
   MAX_CONCURRENT_EXTRACTS_PER_USER,
   MAX_CONCURRENT_MAPS_PER_USER,
   tryAcquireUserExtractSlots,
   tryAcquireUserMapSlot,
-} from '../../map-crawl';
+} from '../../caller-limits';
 import type { McpServerDeps } from '../../mcp';
 import { tryScrapeViaConnectedMcp } from '../../mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from '../../mcp-vault';
 import { getActiveCallerAuthContext } from '../../oauth';
-import {
-  executeInteractCall,
-  executeScrapeCall,
-  type InteractRequestPayload,
-  type ScrapeRequestPayload,
-} from '../../scrape';
-import { executeExtractCall, type ExtractRequestPayload } from '../../search-index';
 import { buildSessionCookieRejectedBody, findCallerCookieRejection, isPrivateRequestPayload } from '../../storage';
 import type { RouteContext } from '../context';
 import {
@@ -71,7 +62,7 @@ export function fetchTool(c: RouteContext): NonNullable<McpServerDeps['executeFe
 }
 
 export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeScrape']> {
-  const { vaultStore, federationPolicyOpts, env, safePublicFetch, url, executeHubFetch, apiKeyVaultStore } = c;
+  const { vaultStore, federationPolicyOpts, env, safePublicFetch, url, askNode } = c;
 
   return async ({ args, principal, userId }) => {
     const activeAuth = getActiveCallerAuthContext();
@@ -157,16 +148,7 @@ export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeS
         });
         if (mcpOut) return { status: mcpOut.status, body: mcpOut.body };
       }
-      const out = await executeScrapeCall({
-        payload: cleanArgs as ScrapeRequestPayload,
-        env,
-        executeHubFetch,
-        selfHost: url.hostname,
-        source: `mcp-scrape:${principal ?? 'client'}`,
-        userId: effectiveUserId,
-        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-        mcpVaultStore: vaultStore,
-      });
+      const out = await askNode({ path: '/v1/scrape', payload: cleanArgs, userId: effectiveUserId, source: `mcp-scrape:${principal ?? 'client'}` });
       return { status: out.status, body: { via: out.via, ...out.body } };
     } finally {
       releaseScrapeSlot();
@@ -175,7 +157,7 @@ export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeS
 }
 
 export function extractTool(c: RouteContext): NonNullable<McpServerDeps['executeExtract']> {
-  const { env, executeHubFetch, url, apiKeyVaultStore, vaultStore } = c;
+  const { askNode } = c;
 
   return async ({ args, principal, userId }) => {
     const effectiveUserId = userId ?? getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
@@ -196,16 +178,7 @@ export function extractTool(c: RouteContext): NonNullable<McpServerDeps['execute
       };
     }
     try {
-      const out = await executeExtractCall({
-        payload: args as ExtractRequestPayload,
-        env,
-        executeHubFetch,
-        selfHost: url.hostname,
-        source: `mcp-extract:${principal ?? 'client'}`,
-        userId: effectiveUserId,
-        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-        mcpVaultStore: vaultStore,
-      });
+      const out = await askNode({ path: '/v1/extract', payload: args, userId: effectiveUserId, source: `mcp-extract:${principal ?? 'client'}` });
       return { status: out.status, body: { via: out.via, ...out.body } };
     } finally {
       releaseExtractSlots();
@@ -214,7 +187,7 @@ export function extractTool(c: RouteContext): NonNullable<McpServerDeps['execute
 }
 
 export function interactTool(c: RouteContext): NonNullable<McpServerDeps['executeInteract']> {
-  const { env, executeHubFetch, url, sessionSecret } = c;
+  const { askNode } = c;
 
   return async ({ args, principal, userId }) => {
     const effectiveUserId = userId ?? getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
@@ -234,16 +207,7 @@ export function interactTool(c: RouteContext): NonNullable<McpServerDeps['execut
       };
     }
     try {
-      const out = await executeInteractCall({
-        payload: args as InteractRequestPayload,
-        env,
-        executeHubFetch,
-        selfHost: url.hostname,
-        source: `mcp-interact:${principal ?? 'client'}`,
-        principal: principal ?? 'client',
-        userId: effectiveUserId,
-        sessionSigningSecret: sessionSecret,
-      });
+      const out = await askNode({ path: '/v1/interact', payload: args, userId: effectiveUserId, source: `mcp-interact:${principal ?? 'client'}`, principal: principal ?? 'client' });
       return { status: out.status, body: { via: out.via, ...out.body } };
     } finally {
       releaseInteractSlot();
@@ -252,7 +216,7 @@ export function interactTool(c: RouteContext): NonNullable<McpServerDeps['execut
 }
 
 export function mapTool(c: RouteContext): NonNullable<McpServerDeps['executeMap']> {
-  const { executeHubFetch, url, env } = c;
+  const { askNode } = c;
 
   return async ({ args, principal, userId }) => {
     const effectiveUserId = userId ?? getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
@@ -268,14 +232,7 @@ export function mapTool(c: RouteContext): NonNullable<McpServerDeps['executeMap'
       };
     }
     try {
-      const out = await executeMapCall({
-        payload: args as MapRequestPayload,
-        executeHubFetch,
-        selfHost: url.hostname,
-        source: `mcp-map:${principal ?? 'client'}`,
-        userId: effectiveUserId,
-        env,
-      });
+      const out = await askNode({ path: '/v1/map', payload: args, userId: effectiveUserId, source: `mcp-map:${principal ?? 'client'}` });
       return { status: out.status, body: { via: out.via, ...out.body } };
     } finally {
       releaseMapSlot();

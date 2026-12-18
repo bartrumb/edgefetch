@@ -9,15 +9,18 @@
  */
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { deriveMarkdownDocument, sanitizeInlineHtmlInMarkdown, SCRAPE_PIPELINE_VERSION } from './scrape';
-import { D1FtsSearchIndex, INTERNAL_COLLECTION_ID_RE, sanitizeExtractedTitle } from './search-index';
-import { classifyContentState } from './waf';
+import { NOT_A_PAGE } from './node-page';
+import { D1FtsSearchIndex, INTERNAL_COLLECTION_ID_RE } from './search-index';
+import { deriveMarkdownDocument } from './stored-pages';
 import {
   MAX_ARTIFACT_CONTENT_BYTES,
   isValidRetention,
   isValidSha256Hex,
   r2ArtifactKey,
   r2ManifestKey,
+  bytesToHex,
+  sha256HexBytes,
+  sha256HexString,
   type ArtifactRetention,
   type IngestWorkflowParams,
   type OptionalStorageBindings,
@@ -60,23 +63,6 @@ export interface JobManifest {
   collectionId?: string;
   fetchedAt: number;
   results: ManifestResultItem[];
-}
-
-function bytesToHex(buf: ArrayBuffer | Uint8Array): string {
-  const view = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  let out = '';
-  for (let i = 0; i < view.length; i++) out += view[i]!.toString(16).padStart(2, '0');
-  return out;
-}
-
-export async function sha256HexString(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return bytesToHex(digest);
-}
-
-export async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as unknown as BufferSource);
-  return bytesToHex(digest);
 }
 
 function classifyRobotsDecision(outcome?: string, problem?: string): 'allowed' | 'disallowed' | 'unreachable' | 'not_checked' {
@@ -547,7 +533,7 @@ export async function verifyStoredArtifact(params: {
         };
       }
     } else {
-      // H6 Security Invariant: NEVER delete an already-verified blob when another agent/caller submits a false
+      // NEVER delete an already-verified blob when another agent/caller submits a false
       // `expectedContentSha256` claim against that blob's content-addressed key!
       return { status: 'rejected', blobSha256, reason: 'content_hash_mismatch' };
     }
@@ -645,7 +631,7 @@ export async function verifyStoredArtifact(params: {
 
   const actualSha256 = bytesToHex(await digestStream.digest);
   if (actualSha256 !== expectedContentSha256) {
-    // H6: If the stored object's decompressed SHA-256 matches its recorded `existingRow.content_sha256`, the stored
+    // If the stored object's decompressed SHA-256 matches its recorded `existingRow.content_sha256`, the stored
     // object itself is genuine — only the caller's `expectedContentSha256` claim was false. Stamp `verified_at` and
     // preserve the genuine object instead of letting a bogus claim delete it!
     if (existingRow && existingRow.content_sha256 === actualSha256) {
@@ -870,7 +856,6 @@ export async function executeIngestPipeline(
               contentSha256: verifyRes.contentSha256,
               ...(art.contentType ? { contentType: art.contentType } : {}),
               ...(art.url ? { baseUrl: art.url } : {}),
-              pipelineVersion: SCRAPE_PIPELINE_VERSION,
               alreadyVerified: true,
               ...(verifyRes.uncompressedBytes ? { preloadedBytes: verifyRes.uncompressedBytes } : {}),
               includeMarkdown: needMdForSearch,
@@ -881,41 +866,23 @@ export async function executeIngestPipeline(
               seenDerivedShas.add(verifyRes.contentSha256);
               derivedShas.push(verifyRes.contentSha256);
               if (needMdForSearch && searchIndex) {
-                let mdText = deriveRes.markdown;
-                if (mdText === undefined) {
-                  const mdObj = await env.ARTIFACTS!.get(deriveRes.r2Key);
-                  if (mdObj) mdText = await mdObj.text();
-                }
-                if (mdText !== undefined) {
-                  // R4: Never pollute SEARCH D1 FTS5 collections with soft-404 ("Page Not Found"), sign-in login-wall, or
-                  // transient temporarily-unavailable (maintenance / "try again later") pages!
-                  const stateCheck = classifyContentState({ status: 200, title: deriveRes.title ?? '', markdown: mdText });
-                  if (
-                    stateCheck.state !== 'soft_404' &&
-                    stateCheck.state !== 'login_wall' &&
-                    stateCheck.state !== 'temporarily_unavailable'
-                  ) {
-                    for (const pg of pagesForSha) {
-                      const safeMdText = sanitizeInlineHtmlInMarkdown(mdText, pg.url).trim();
-                      if (!safeMdText) continue;
-                      const safeDeriveTitle = deriveRes.title
-                        ? (sanitizeExtractedTitle(deriveRes.title, pg.url, false) ?? '')
-                        : '';
-                      const idxRes = await searchIndex.replacePageChunks({
-                        collectionId: activeCollection!,
-                        documentId: deriveRes.documentId,
-                        pageId: pg.pageId,
-                        url: pg.url,
-                        title: safeDeriveTitle,
-                        markdown: safeMdText,
-                        fetchedAt: pg.fetchedAt,
-                      });
-                      if (idxRes.status === 'indexed') {
-                        bIndexed++;
-                      } else if (idxRes.status === 'capacity_reached') {
-                        bCapStopped++;
-                        break;
-                      }
+                const markdown = deriveRes.markdown?.trim();
+                if (markdown && !NOT_A_PAGE.has(deriveRes.state ?? '')) {
+                  for (const pg of pagesForSha) {
+                    const idxRes = await searchIndex.replacePageChunks({
+                      collectionId: activeCollection!,
+                      documentId: deriveRes.documentId,
+                      pageId: pg.pageId,
+                      url: pg.url,
+                      title: deriveRes.title ?? '',
+                      markdown,
+                      fetchedAt: pg.fetchedAt,
+                    });
+                    if (idxRes.status === 'indexed') {
+                      bIndexed++;
+                    } else if (idxRes.status === 'capacity_reached') {
+                      bCapStopped++;
+                      break;
                     }
                   }
                 }

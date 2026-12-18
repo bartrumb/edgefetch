@@ -1,6 +1,6 @@
-// Relay envelope helpers for node processing (NODE_PROCESSING=on): the Cloudflare hub hands a whole API request to a
-// connected node as a `relay` message, and the node answers it with its built-in Go hub (internal/agent/relay.go).
-// These only move bytes; all request handling stays in Go on the node.
+// The envelope in which this hub hands an API request to a node, and the one that the answer comes back in
+// (internal/agent/relay.go). These only move bytes; the request is handled in Go on the node.
+import type { NodeFetch } from './node-fetch-log';
 
 /** Matches the node's limits (internal/agent/relay.go). */
 export const MAX_RELAY_REQUEST_BYTES = 4 << 20;
@@ -36,8 +36,14 @@ export interface RelayRequestBody {
   company?: { places?: string; secContact?: string };
   /** What official APIs that need a key answered this hub. `url` is the one the site's adapter asks, without the key. */
   officialApis?: Array<{ url: string; status: number; contentType?: string; body: string; truncated?: boolean }>;
+  /** Answer only from the node's cache, or with the error `not_cached`. */
+  onlyCached?: boolean;
+  /** One part of a crawl. `state` is what the part before returned, and absent for the first. */
+  crawl?: { state?: unknown; seconds: number };
   /** The sites whose robots.txt the owner lets this request ignore. Set only when the request asks to ignore it. */
   robotsBypassHosts?: string[];
+  /** The node may keep text files over its byte cap on this hub, each up to this size. */
+  largeFiles?: { maxBytes: number };
 }
 
 /** Which nodes may answer a relayed request. */
@@ -47,6 +53,8 @@ export interface RelayOptions {
   site?: string;
   /** The web searches this request needs are private to its caller. */
   privateSearches?: boolean;
+  /** Whose private files `largeFiles` are. Absent for a public request of the owner. */
+  largeFilesOf?: string;
 }
 
 export interface RelayReplyBody {
@@ -61,6 +69,10 @@ export interface RelayReplyBody {
   salaries?: unknown;
   /** What a catalog request read: the products as NDJSON, and their hashes. */
   catalog?: RelayCatalog;
+  /** How each request to a site went. */
+  fetches?: NodeFetch[];
+  /** Which adapter answered and what it found, for this hub's trace. */
+  trace?: Record<string, unknown>;
 }
 
 /** A page as a node read it: after redaction, before the query and maxChars. `url` is the one that was asked for. */

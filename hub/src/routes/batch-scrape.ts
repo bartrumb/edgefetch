@@ -1,11 +1,9 @@
 /** Batch scrape jobs: start, status and cancel. */
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
-import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../map-crawl';
+import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../batch-scrape';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
-import { appendAdapterPackTrace, getActiveAdapterPackSeq } from '../pack-verify';
 import { readBodyTextCapped, safeDecodeURIComponent } from '../safe-input';
-import { executeScrapeCall, type ScrapeRequestPayload } from '../scrape';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -23,7 +21,7 @@ import {
 
 export async function handleBatchScrapeStart(c: RouteContext): Promise<Response | null> {
   const {
-    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, apiKeyVaultStore, vaultStore,
+    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, askNode,
     trackedCtx,
   } = c;
 
@@ -107,16 +105,7 @@ export async function handleBatchScrapeStart(c: RouteContext): Promise<Response 
             };
           }
           try {
-            const res = await executeScrapeCall({
-              payload: scArgs as ScrapeRequestPayload,
-              env,
-              executeHubFetch,
-              selfHost: url.hostname,
-              source: `batch-scrape:${auth.principal}`,
-              userId: auth.userId,
-              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-              mcpVaultStore: vaultStore,
-            });
+            const res = await askNode({ path: '/v1/scrape', payload: scArgs, userId: auth.userId, source: `batch-scrape:${auth.principal}` });
             return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };
           } finally {
             releaseBatchItemSlot();
@@ -138,11 +127,9 @@ export async function handleBatchScrapeStart(c: RouteContext): Promise<Response 
           },
         );
       }
-      const batchPackSeq = getActiveAdapterPackSeq(env);
       return Response.json(
         {
           ok: true,
-          packSeq: batchPackSeq,
           ...(isPrivateReq ? { visibility: 'private' as const } : {}),
           id: batchOut.job.id,
           status: batchOut.job.status,
@@ -152,7 +139,6 @@ export async function handleBatchScrapeStart(c: RouteContext): Promise<Response 
           retryable: batchOut.job.retryable,
           url: `${url.origin}/v1/batch/scrape/${batchOut.job.id}`,
           ...(payload.sync === true ? { data: batchOut.job.data, errors: batchOut.job.errors } : {}),
-          ...(batchPackSeq > 0 ? { trace: appendAdapterPackTrace(undefined, batchPackSeq) } : {}),
         },
         { status: batchOut.status, headers: batchHdrs },
       );
@@ -208,14 +194,11 @@ export async function handleBatchScrapeJob(c: RouteContext): Promise<Response | 
         }
         const isPrivBatch = isCallerPrivate || job.visibility === 'private';
         const { visibility: _jobVis, ...restJob } = job;
-        const batchGetPackSeq = getActiveAdapterPackSeq(env);
         return Response.json(
           {
             ok: true,
-            packSeq: batchGetPackSeq,
             ...(isPrivBatch ? { visibility: 'private' as const } : {}),
             ...restJob,
-            ...(batchGetPackSeq > 0 ? { trace: appendAdapterPackTrace(undefined, batchGetPackSeq) } : {}),
           },
           { status: 200, headers: { 'cache-control': isPrivBatch ? 'private, no-store' : 'no-store' } },
         );

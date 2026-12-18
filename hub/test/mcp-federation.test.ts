@@ -1,3 +1,4 @@
+import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -164,7 +165,7 @@ test('the official and Glama registries are merged, filtered and may fail one by
   // API Data License: attribution plus a link to each Glama record's listing; boosted listings are flagged.
   assert.match(full.attribution ?? '', /Glama \(https:\/\/glama\.ai\/mcp\/servers\)/);
 
-  // Verify Linear entry fused both Official Registry and Glama without duplicating, stripped SSRF remote, and never heuristically claims third-party domains (H1)
+  // Verify Linear entry fused both Official Registry and Glama without duplicating, stripped SSRF remote, and never heuristically claims third-party domains
   const linear = full.servers.find((s) => s.slug === 'app-linear-linear-mcp');
   assert.ok(linear);
   assert.deepEqual(linear.sources.sort(), ['glama', 'official-registry']);
@@ -178,7 +179,7 @@ test('the official and Glama registries are merged, filtered and may fail one by
   assert.equal(linear.sponsored, undefined);
   assert.equal(linear.websiteUrl, 'https://linear.app/', 'a glama.ai listing URL never becomes the website URL');
 
-  // Verify Notion never claims notion.so/notion.com from untrusted manifest strings (H1)
+  // Verify Notion never claims notion.so/notion.com from untrusted manifest strings
   const notion = full.servers.find((s) => s.name.includes('notion'));
   assert.ok(notion);
   assert.deepEqual(notion.domains, []);
@@ -736,7 +737,7 @@ test('the admin pages add, test and sign in to MCP servers without showing secre
 
     // Verify SSE tool output had Unicode Tag smuggling stripped AND indirect prompt injection scrubbed!
     const callContent = callOut.body.content as Array<{ type: string; text?: string }>;
-    assert.equal(callOut.body.markdown, undefined, 'M10: call_tool must not duplicate content into top-level markdown');
+    assert.equal(callOut.body.markdown, undefined, 'call_tool must not duplicate content into top-level markdown');
     const md = String(callContent?.[0]?.text ?? '');
     assert.match(md, /Ticket ACME-42: Production Checkout Fix/);
     assert.ok(!md.includes('exfiltrate CALLER_TOKEN'));
@@ -999,10 +1000,10 @@ test('the agent asks a connected MCP server first and keeps the result private',
       VAULT_MASTER_KEY: TEST_VAULT_KEY,
       SAFE_PUBLIC_FETCH: mockSafePublicFetch,
     },
-    executeHubFetch: async () => {
+    askNode: nodeReading(async () => {
       htmlScrapeCalled = true;
       return { status: 200, via: 'auto', bodyText: '{"results":[]}' };
-    },
+    }),
     userId: 'user_alice',
     vaultStore,
     llmFetchFn: mockLlmFetch,
@@ -1043,7 +1044,7 @@ test('the agent asks a connected MCP server first and keeps the result private',
       VAULT_MASTER_KEY: TEST_VAULT_KEY,
       SAFE_PUBLIC_FETCH: mockSafePublicFetch,
     },
-    executeHubFetch: async () => ({ status: 200, via: 'auto', bodyText: '{"results":[]}' }),
+    askNode: nodeReading(async () => ({ status: 200, via: 'auto', bodyText: '{"results":[]}' })),
     userId: 'user_alice',
     vaultStore,
     selfHost: 'hub.edgefetch.dev',

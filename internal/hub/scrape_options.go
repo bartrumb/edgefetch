@@ -18,6 +18,8 @@ const (
 	maxScrapeTags        = 25
 	defaultScrapeSeconds = 45
 	maxRawBodyBytes      = 16 << 20
+	// maxRelayedRawBytes limits the base64 of a page for another hub, whose whole answer may have agent.MaxRelayResponseBytes.
+	maxRelayedRawBytes = 13 << 20
 )
 
 var (
@@ -386,6 +388,11 @@ func redactScrape(out map[string]any) {
 	for k, v := range out {
 		if !notRedacted[k] {
 			out[k] = redactValue(v)
+		}
+	}
+	for _, k := range []string{"records", "structured", "product", "json", "jobPosting", "jobs"} {
+		if v, ok := out[k]; ok {
+			out[k] = extract.EncodeRecordURLs(v) // the mark that redaction leaves has brackets
 		}
 	}
 }

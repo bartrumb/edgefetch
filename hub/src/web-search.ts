@@ -10,8 +10,8 @@
  * title-guess fetch, the optional rerank call and `include_raw_content` enrichment.
  */
 
-import { sha256HexString } from './ingest';
-import { executeMapCall, type HubFetchExecutor } from './map-crawl';
+import { sha256HexString } from './storage';
+import type { AskNode } from './node-processing';
 import {
   getActiveRequestTracer,
   sanitizeErrorMessageForSpan,
@@ -22,7 +22,7 @@ import {
   type TraceContext,
 } from './otel';
 import { detectPromptInjection } from './scrape-advanced';
-import { D1FtsSearchIndex, executeExtractCall, resolveUserCollectionId } from './search-index';
+import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
 import { callCoreWasm } from './wasm-bridge';
 import {
   buildSessionCookieRejectedBody,
@@ -676,18 +676,16 @@ export const SEARCH_ENRICH_MAX_FETCH_PER_HOST = 2;
 export async function executeSearchCall(params: {
   payload: SearchRequestPayload;
   env: SearchBindings;
-  executeHubFetch: HubFetchExecutor;
+  /**
+   * Reads sites for the search: the `site:`/include_domains map, the Wikipedia title guess and include_raw_content.
+   * Leave it out for a token that holds crawl:read but not crawl:fetch. The search then answers from stored collections
+   * and search providers only, and names the skipped options in `unhonoredOptions`.
+   */
+  askNode?: AskNode | undefined;
   providerFetchFn?: typeof fetch;
   source?: string;
   userId?: string;
   tracer?: RequestTracer | TraceContext;
-  /**
-   * Whether this caller may make the hub fetch caller-chosen sites: the `site:`/include_domains edge-map crawl, the
-   * Wikipedia direct-title guess and include_raw_content extraction. Pass false for a token holding crawl:read but
-   * not crawl:fetch; search then answers from stored collections and external SERP providers only, and names the
-   * skipped options in `unhonoredOptions`. Default true (callers already behind crawl:fetch).
-   */
-  allowLiveFetch?: boolean;
   /**
    * Strategy when the payload names no `mode`, `federate` or `providers`. Direct search surfaces (MCP `search`,
    * `/v1/search`, compat search) pass `'rrf'`: Serper and Brave in parallel, fused. Internal fan-out (agent loop, jobs)
@@ -698,12 +696,11 @@ export async function executeSearchCall(params: {
 }): Promise<{ status: number; via: string; body: Record<string, unknown> }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runSearchCall = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
-  const { payload, env, executeHubFetch, source = 'search', userId = 'owner' } = params;
+  const { payload, env, askNode, source = 'search', userId = 'owner' } = params;
   const isPrivateSearch = isPrivateRequestPayload(payload as Record<string, unknown>, userId);
   if (findCallerCookieRejection(payload).rejected) {
     return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateSearch) };
   }
-  const allowLiveFetch = params.allowLiveFetch !== false;
   const providerFetchFn = params.providerFetchFn ?? fetch;
   const enforcePacing = params.providerFetchFn === undefined;
   const includeRawContent = Boolean(payload.include_raw_content ?? payload.includeRawContent);
@@ -763,7 +760,7 @@ export async function executeSearchCall(params: {
     envDefaultMode: env.SEARCH_DEFAULT_MODE ?? '',
     braveDisabled: braveFlag === 'true' || braveFlag === '1',
     defaultMode: params.defaultMode ?? '',
-    allowLiveFetch,
+    allowLiveFetch: askNode !== undefined,
     collectionsRequested: hasD1Search ? requestedCollections.length : 0,
     hasCollectionSearch: hasD1Search,
   });
@@ -844,7 +841,7 @@ export async function executeSearchCall(params: {
 
   // Tier 0b ($0): the target site's /llms.txt + sitemap when 1-2 domains are targeted.
   const runEdgeMapSearch = async () => {
-    if (!plan.canEdgeMap) return;
+    if (!plan.canEdgeMap || !askNode) return;
     const mapTracer = getActiveRequestTracer() ?? activeTracer;
     const mapTargets = plan.edgeMap.siteUrls.length > 0 ? plan.edgeMap.siteUrls : plan.edgeMap.domains.map((d) => `https://${d}/`);
     await Promise.all(
@@ -857,7 +854,8 @@ export async function executeSearchCall(params: {
             // keep the raw target
           }
           try {
-            const mapOut = await executeMapCall({
+            const mapOut = await askNode({
+              path: '/v1/map',
               payload: {
                 url: targetMapUrl,
                 ...(plan.edgeMap.filterTerms ? { search: plan.edgeMap.filterTerms } : {}),
@@ -866,10 +864,8 @@ export async function executeSearchCall(params: {
                 target: payload.target ?? 'auto',
                 ...(payload.site !== undefined ? { site: payload.site } : {}),
               },
-              executeHubFetch,
               source: `${source}:edge-map`,
               userId,
-              ...(mapTracer ? { tracer: mapTracer } : {}),
             });
             if (mapOut.status === 200 && Array.isArray(mapOut.body.entries) && mapOut.body.entries.length > 0) {
               const items = callCoreWasm<{ items: SearchItem[] }>('search_shape_edgemap', {
@@ -1028,7 +1024,7 @@ export async function executeSearchCall(params: {
 
   // Wikipedia: when no source returned an article, try the one /wiki/<Title> page Go derived from the query (never
   // Special:, /w/ or /api/).
-  if (plan.wikipedia.resolver && allowLiveFetch && plan.wikipedia.guessUrl) {
+  if (plan.wikipedia.resolver && askNode && plan.wikipedia.guessUrl) {
     const preWiki = callCoreWasm<{ wikipediaArticles: number }>('search_count', {
       lists: [...externalLists, ...collectionLists],
       filters: { includeDomains: [], excludeDomains: [], sitePrefixes: [] },
@@ -1036,38 +1032,32 @@ export async function executeSearchCall(params: {
     if (preWiki === 0) {
       const guessUrl = plan.wikipedia.guessUrl;
       try {
-        const guessRes = await executeHubFetch(
-          payload.target === 'agent' ? 'agent' : 'auto',
-          JSON.stringify({
-            maxSeconds: 20,
-            options: { includeBody: true, respectRobots: true },
-            requests: [{ id: 'wiki-guess-1', url: guessUrl, kind: 'page' }],
-          }),
-          typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim() : undefined,
-          `${source}:wiki-direct`,
-          'off',
-          false,
-        );
-        if (guessRes.status === 200) {
-          const parsedGuess = JSON.parse(guessRes.bodyText) as { results?: Array<Record<string, unknown>> };
-          const gItem = parsedGuess.results?.[0];
-          if (gItem?.outcome === 'ok' && (typeof gItem.status !== 'number' || (gItem.status >= 200 && gItem.status < 300))) {
-            const finalStr = typeof gItem.finalUrl === 'string' && gItem.finalUrl ? gItem.finalUrl : guessUrl;
-            const parsedArt = parseWikipediaArticleUrl(finalStr);
-            if (parsedArt) {
-              providerLists.push({
-                provider: `wikipedia-direct:${guessRes.via}`,
-                items: [
-                  {
-                    url: parsedArt.canonicalUrl,
-                    title: `${parsedArt.canonicalTitle} — Wikipedia`,
-                    snippet: `Wikipedia (${parsedArt.lang}) article: ${parsedArt.canonicalTitle}`,
-                  },
-                ],
-              });
-              viaParts.push(`wikipedia-direct:${guessRes.via}`);
-            }
-          }
+        const guess = await askNode({
+          path: '/v1/scrape',
+          payload: {
+            url: guessUrl,
+            ephemeral: true,
+            target: payload.target ?? 'auto',
+            ...(isPrivateSearch ? { visibility: 'private' as const } : {}),
+            ...(payload.site !== undefined ? { site: payload.site } : {}),
+          },
+          source: `${source}:wiki-direct`,
+          userId,
+        });
+        const article = guess.status === 200 ? parseWikipediaArticleUrl(String(guess.body.finalUrl ?? guessUrl)) : null;
+        if (article) {
+          const provider = `wikipedia-direct:${guess.via}`;
+          providerLists.push({
+            provider,
+            items: [
+              {
+                url: article.canonicalUrl,
+                title: `${article.canonicalTitle} — Wikipedia`,
+                snippet: `Wikipedia (${article.lang}) article: ${article.canonicalTitle}`,
+              },
+            ],
+          });
+          viaParts.push(provider);
         }
       } catch {
         // Non-fatal fallback
@@ -1164,8 +1154,9 @@ export async function executeSearchCall(params: {
   let via = viaParts.join('+') || providerLists.map((p) => p.provider).join('+') || 'search';
 
   // Optional live page fetch + BM25 chunk reranking — ALWAYS prioritizing HAOS EdgeFetch nodes (`target: "auto"` -> `agent:site-*` first!).
-  if (includeRawContent && allowLiveFetch && results.length > 0) {
-    const extractOut = await executeExtractCall({
+  if (includeRawContent && askNode && results.length > 0) {
+    const extractOut = await askNode({
+      path: '/v1/extract',
       payload: {
         urls: results.map((r) => r.url),
         query,
@@ -1176,14 +1167,11 @@ export async function executeSearchCall(params: {
         ...(isPrivateSearch ? { visibility: 'private' as const } : {}),
         target: payload.target ?? 'auto',
         site: payload.site,
+        budgetMs: SEARCH_ENRICH_BUDGET_MS,
+        maxPerHost: SEARCH_ENRICH_MAX_FETCH_PER_HOST,
       },
-      env,
-      executeHubFetch,
       source: `${source}:enrich`,
-      budgetMs: SEARCH_ENRICH_BUDGET_MS,
-      maxFetchPerHost: SEARCH_ENRICH_MAX_FETCH_PER_HOST,
       userId,
-      ...(activeTracer ? { tracer: activeTracer } : {}),
     });
     if (extractOut.status === 200 && Array.isArray(extractOut.body.results)) {
       via = `${via}+${extractOut.via}`;

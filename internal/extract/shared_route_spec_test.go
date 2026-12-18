@@ -1,12 +1,10 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 )
@@ -126,105 +124,6 @@ func TestSharedRouteSpecRunsOnEveryInheritingRoute(t *testing.T) {
 	}
 	if n := resolveSharedRouteDSLV2(&cp); n != 1 {
 		t.Fatalf("resolve is not idempotent: n=%d", n)
-	}
-}
-
-// TestSharedRouteDSLV2AsAuthoredRoundTrips pins the WASM validate_manifest hand-back: a validated shared-spec
-// manifest marshals with one copy of the spec (not one per route), and the result parses, validates and
-// resolves to the same inheriting routes again. The validated manifest itself is left resolved.
-func TestSharedRouteDSLV2AsAuthoredRoundTrips(t *testing.T) {
-	m, err := ParseDeclarativeManifest(sharedSpecCapManifest(9, 4, "Label", "Branch", true))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolved, err := json.Marshal(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := SharedRouteDSLV2AsAuthored(m)
-	authored, err := json.Marshal(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(authored)*3 > len(resolved) {
-		t.Fatalf("authored hand-back is %d bytes, resolved %d: inheriting routes still carry the spec", len(authored), len(resolved))
-	}
-	for i, r := range m.Routes {
-		if r.DSLV2 != m.DSLV2 {
-			t.Fatalf("route %d of the validated manifest lost its resolved spec", i)
-		}
-	}
-	again, err := ParseDeclarativeManifest(authored)
-	if err != nil {
-		t.Fatalf("hand-back does not validate: %v", err)
-	}
-	for i, r := range again.Routes {
-		if r.DSLV2 != again.DSLV2 {
-			t.Fatalf("route %d does not inherit after the round trip", i)
-		}
-	}
-	if SharedRouteDSLV2AsAuthored(nil) != nil {
-		t.Fatal("nil manifest must stay nil")
-	}
-
-	// Single-route shorthand manifests must not emit a duplicate synthesized `routes` slice in the hand-back.
-	singleRaw := []byte(`{"id":"single-authored-test","name":"Single","category":"developer","description":"Single route shorthand","domains":["single.example.com"],"exampleUrls":["https://single.example.com/items/1"],"dsl":2,"match":{"pathSegments":["items",{"param":"id","charset":"slug"}]},"twin":{"fetchUrl":"https://single.example.com/api/items/{id}.json","kind":"json","accept":"application/json"},"dslV2":{"source":{"kind":"json"},"vars":{"t":{"paths":["title"]}},"emit":{"titleTemplate":"{t}","bodyVar":"t"}}}`)
-	singleM, err := ParseDeclarativeManifest(singleRaw)
-	if err != nil {
-		t.Fatalf("ParseDeclarativeManifest(single): %v", err)
-	}
-	singleAuthored, err := json.Marshal(SharedRouteDSLV2AsAuthored(singleM))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(singleAuthored, []byte(`"routes"`)) {
-		t.Fatalf("expected single-route shorthand hand-back to omit synthesized routes, got %s", singleAuthored)
-	}
-	if _, err := ParseDeclarativeManifest(singleAuthored); err != nil {
-		t.Fatalf("single-route hand-back failed re-validation: %v", err)
-	}
-}
-
-// TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults pins the hand-back for route-level specs: `defaults` stay one
-// block instead of one merged copy per variant, the hand-back re-parses to the same resolved spec on every route, and
-// the validated manifest keeps marshalling the decoded (merged) form that pack signing relies on.
-func TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults(t *testing.T) {
-	m, err := ParseDeclarativeManifest(sharedSpecCapManifest(2, 6, strings.Repeat("Label", 40), "B", false))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolved, err := json.Marshal(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	authored, err := json.Marshal(SharedRouteDSLV2AsAuthored(m))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(authored)*2 > len(resolved) {
-		t.Fatalf("route-level hand-back is %d bytes, resolved %d: defaults are still merged into every variant", len(authored), len(resolved))
-	}
-	if !bytes.Contains(authored, []byte(`"defaults"`)) || bytes.Contains(resolved, []byte(`"defaults"`)) {
-		t.Fatal("the hand-back must keep `defaults` as authored, and the validated manifest must keep the merged form")
-	}
-	again, err := ParseDeclarativeManifest(authored)
-	if err != nil {
-		t.Fatalf("hand-back does not validate: %v", err)
-	}
-	if len(again.Routes) != len(m.Routes) {
-		t.Fatalf("route count %d != %d", len(again.Routes), len(m.Routes))
-	}
-	for i := range m.Routes {
-		if !reflect.DeepEqual(again.Routes[i].DSLV2.Spec(), m.Routes[i].DSLV2.Spec()) {
-			t.Fatalf("route %d resolves to a different spec after the round trip", i)
-		}
-	}
-	reencoded, err := json.Marshal(again)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(reencoded, resolved) {
-		t.Fatal("re-parsing the hand-back must marshal back to the validated manifest's decoded form")
 	}
 }
 

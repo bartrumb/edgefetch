@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
+	"github.com/bartrumb/edgefetch/v2/internal/charset"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -177,14 +178,14 @@ func shouldDiscoverLlms(r Request, opts Options) bool {
 // runAuxiliaryFetch executes a polite secondary GET (`/llms.txt` or `<url>.md`) through `runRequestWithRedirects` so
 // URL policy (`c.allow`), per-host locks, per-host pacing, `robots.txt`, and manual redirect hops are strictly enforced.
 func (c *Crawler) runAuxiliaryFetch(ctx context.Context, targetURL, accept string, maxBytes int, opts Options) (Result, []byte, bool) {
-	return c.runAuxiliaryFetchProbe(ctx, targetURL, accept, maxBytes, opts, false)
+	return c.runAuxiliaryFetchProbe(ctx, targetURL, accept, maxBytes, opts, false, SameHost)
 }
 
 // runAuxiliaryFetchProbe is runAuxiliaryFetch with metadataProbe set for small discovery files (`/llms.txt`): such a
 // probe skips the between-requests pause (as the `/robots.txt` check does) and does not extend it for the next
 // request, so a first-visit scrape no longer waits ~1 s before and after each probe. Origin-requested penalties,
 // robots.txt, the circuit breaker and a declared Crawl-delay still apply.
-func (c *Crawler) runAuxiliaryFetchProbe(ctx context.Context, targetURL, accept string, maxBytes int, opts Options, metadataProbe bool) (Result, []byte, bool) {
+func (c *Crawler) runAuxiliaryFetchProbe(ctx context.Context, targetURL, accept string, maxBytes int, opts Options, metadataProbe bool, redirectsTo string) (Result, []byte, bool) {
 	parsed, err := url.Parse(targetURL)
 	if err != nil {
 		return Result{}, nil, false
@@ -230,6 +231,7 @@ func (c *Crawler) runAuxiliaryFetchProbe(ctx context.Context, targetURL, accept 
 			DiscoverLlms:  Bool(false),
 			metadataProbe: metadataProbe,
 			auxiliary:     true,
+			RedirectsTo:   redirectsTo,
 		},
 		auxOpts,
 		true,
@@ -297,7 +299,7 @@ func (c *Crawler) discoverHostLlms(ctx context.Context, pageURL string, opts Opt
 func (c *Crawler) fetchLlmsIndex(ctx context.Context, target *url.URL, opts Options) *extract.LlmsDocument {
 	for _, candidatePath := range []string{"/llms.txt", "/.well-known/llms.txt"} {
 		llmsURL := (&url.URL{Scheme: target.Scheme, Host: target.Host, Path: candidatePath}).String()
-		_, raw, ok := c.runAuxiliaryFetchProbe(ctx, llmsURL, "text/markdown", llmsMaxBytes, opts, true)
+		_, raw, ok := c.runAuxiliaryFetchProbe(ctx, llmsURL, "text/markdown", llmsMaxBytes, opts, true, "")
 		if !ok {
 			continue
 		}
@@ -421,6 +423,10 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			res.BodyEncoding = ""
 		}
 		return
+	}
+
+	if !utf8.Valid(rawBody) {
+		rawBody = []byte(charset.Text(rawBody, res.ContentType))
 	}
 
 	if isOriginMarkdown {

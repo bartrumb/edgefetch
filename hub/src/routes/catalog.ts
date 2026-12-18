@@ -12,7 +12,6 @@ import {
   type OptionalStorageBindings,
   sanitizeStorageUserId,
 } from '../storage';
-import { makeCatalogHubFetch } from './catalog-fetch';
 import type { RouteContext } from './context';
 
 export async function handleCatalogStart(c: RouteContext): Promise<Response | null> {
@@ -74,8 +73,8 @@ export async function handleCatalogStart(c: RouteContext): Promise<Response | nu
       const out = await executeCatalogCall({
         payload,
         env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
-        executeHubFetch: makeCatalogHubFetch(c, `catalog:${auth.principal}`),
-        askNode: c.executeHubFetch.askNode,
+        askNode: c.askNode,
+        source: `catalog:${auth.principal}`,
         selfHost: url.hostname,
         principal: auth.principal,
         userId: auth.userId,
@@ -155,7 +154,6 @@ export async function handleCatalogRecords(c: RouteContext): Promise<Response | 
         ...(query ? { query } : {}),
         userId: auth.userId,
         env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
-        ...(auth.scopes.includes('crawl:fetch') ? { executeHubFetch: makeCatalogHubFetch(c, 'catalog_records') } : {}),
       });
       const isPrivOut = isCallerPrivate || (out.body as { visibility?: string }).visibility === 'private';
       return Response.json(

@@ -357,7 +357,7 @@ func IsCachedMCPToolPermitted(serverSlug string, tool CachedMCPToolSchema, allow
 	return EvaluateMCPToolPermission(serverSlug, "", tool, allowedSet, len(allowedSet) > 0, false).Permitted
 }
 
-// ResolveCallerUserID resolves the isolated tenant user_id per the Pillar 1 shared interface contract.
+// ResolveCallerUserID resolves the isolated tenant user_id.
 func ResolveCallerUserID(userID, principal string) string {
 	trimmedUID := strings.TrimSpace(userID)
 	if trimmedUID != "" {

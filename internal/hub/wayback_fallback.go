@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -85,11 +86,11 @@ func (h *RouteHandler) findWaybackSnapshot(ctx context.Context, r scrapeRun) *wa
 		MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true)},
 		Requests: []crawl.Request{{ID: "wb-snap-1", URL: pageURL, Kind: classify.KindScrape, Formats: []string{"markdown"}}},
 	})
-	if !ok || !isArchiveURL(page.FinalURL) || page.BodyEncoding == "base64" {
+	if !ok || !isArchiveURL(page.FinalURL) {
 		return nil
 	}
 	body := decodeReplyBodyString(page)
-	if strings.TrimSpace(body) == "" {
+	if strings.TrimSpace(body) == "" || !utf8.ValidString(body) {
 		return nil
 	}
 	return &waybackSnapshot{url: saved, timestamp: closest.Timestamp, via: via, body: body, contentType: firstNonEmpty(page.ContentType, "text/html")}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -40,8 +41,8 @@ func (h *RouteHandler) workdayPostingAnswer(ctx context.Context, r scrapeRun, ta
 	asked := r.u
 	r.u = target
 	ans := h.atsAnswer(ctx, r)
-	if ans == nil || ans.status != http.StatusOK {
-		return nil
+	if ans == nil || (ans.status != http.StatusOK && ans.status != http.StatusForbidden) {
+		return nil // a refusal is final; anything else leaves the browser a chance
 	}
 	ans.body["url"], ans.body["finalUrl"] = asked, target
 	addRedirect(ans.body, asked, target)
@@ -56,7 +57,7 @@ func (h *RouteHandler) renderWorkdayPage(ctx context.Context, r scrapeRun, targe
 	call := r.browserCall("workday-1", target, workdaySettleMs)
 	call.Requests[0].WaitSelector = workdayReady
 	res, via, ok := h.fetchForScrape(ctx, r, call)
-	if !ok || res.BodyEncoding == "base64" || decodeReplyBodyString(res) == "" {
+	if body := decodeReplyBodyString(res); !ok || body == "" || !utf8.ValidString(body) {
 		return crawl.Result{}, "", false
 	}
 	res.ContentType, res.Rendered = renderedContentType, true

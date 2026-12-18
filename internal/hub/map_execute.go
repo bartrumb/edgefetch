@@ -86,7 +86,7 @@ var (
 	reMapIndexMd         = regexp.MustCompile(`(?i)/index\.md$`)
 )
 
-// mapValidateRootURL validates the map's `url` like validatePublicHttpsUrl in hub/src/map-crawl.ts.
+// mapValidateRootURL validates the map's `url`.
 func (h *RouteHandler) mapValidateRootURL(raw any) (*url.URL, string) {
 	s, isStr := raw.(string)
 	if !isStr || strings.TrimSpace(s) == "" {
@@ -116,7 +116,7 @@ func mapSeedRequest(id, rawURL, kind, accept string) crawl.Request {
 
 // ExecuteMap serves `POST /v1/map` and the map tools: it discovers a site's URLs from `/robots.txt` `Sitemap:` lines,
 // `/sitemap.xml` (including `<sitemapindex>` children and `.xml.gz`), `/llms.txt`, a subpath `llms.txt`, and the
-// homepage's links, like executeMapCall in hub/src/map-crawl.ts.
+// homepage's links.
 func (h *RouteHandler) ExecuteMap(ctx context.Context, payload map[string]any, hdr http.Header) (map[string]any, string, int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.map", 1, map[string]any{"url.full": otel.SanitizeURL(strings.TrimSpace(strField(payload["url"])))})
 	statusOut := http.StatusOK

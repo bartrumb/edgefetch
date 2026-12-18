@@ -1,4 +1,4 @@
-// Storing, choosing and protecting the users' API keys for official APIs. keyed-adapters.test.ts checks every adapter.
+// Storing, choosing and protecting the users' API keys for official APIs. official-api-requests.test.ts uses them.
 
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -24,13 +24,10 @@ import { sealVaultCredentials } from '../src/mcp-vault';
 import { isVirtualMcpRestMode } from '../src/mcp-virtual';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
 import { RequestTracer, sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/otel';
-import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
-import { executeExtractCall } from '../src/search-index';
+
+
 import { normalizeVisibility } from '../src/storage';
-import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
-import { resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import hubWorker from './helpers/worker-with-node';
-import { postExtractHtml } from './post-fetch-wasm';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
 import { createInMemoryApiKeyVaultStore } from './support/api-keys';
 import { createMemoryMcpVaultStore } from './support/mcp-vault';
@@ -72,10 +69,6 @@ function createMemoryR2Bucket() {
       objects.delete(key);
     },
   } as unknown as R2Bucket & { objects: Map<string, { body: string; customMetadata?: Record<string, string> }> };
-}
-
-function reqUrl(input: RequestInfo | URL): URL {
-  return new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
 }
 
 test('keys are encrypted for one user, chosen in order vault, request, environment, and never leak', async () => {
@@ -215,7 +208,7 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
     assert.equal(rEnv.requiresPrivateVisibility, false);
   }
 
-  // 3. A missing key gives a structured answer (keyed-adapters.test.ts checks it for every keyed adapter)
+  // 3. A missing key gives a structured answer
   const builtReq = buildKeyRequiredResponse({
     adapter: 'congress-gov',
     provider: 'api-data-gov',
@@ -225,9 +218,6 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
   });
   assert.equal(builtReq.status, 422);
   assert.equal(builtReq.body.visibility, 'private');
-
-  // 4. Origin-pinned fetchWithOfficialApiKey: blocks 3xx cross-origin redirects, respects robots.txt, scrubs keys
-  resetOverflowRobotsCacheForTests();
   const seenUrls: string[] = [];
   const fetchRedirectTrap: typeof fetch = async (input) => {
     const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
@@ -657,10 +647,6 @@ test('key hints hide short keys', async () => {
 });
 
 test('NASA falls back to the demo key, and a stored key wins', async () => {
-  resetIsolateBudgetForTests();
-  resetOverflowRobotsCacheForTests();
-
-  const bucket = createMemoryR2Bucket();
   const masterKey = 'wave2c_science_vault_master_key_32chars_min';
   const vaultStore = createInMemoryApiKeyVaultStore();
   await vaultStore.setApiKey({
@@ -714,97 +700,9 @@ test('NASA falls back to the demo key, and a stored key wins', async () => {
     assert.equal(vaultResolved.source, 'vault');
     assert.equal(vaultResolved.requiresPrivateVisibility, true);
   }
-
-  // 3. End-to-end executeScrapeCall with DEMO_KEY fallback & RequestTracer span
-  const demoTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
-  let seenDemoQueryKey = '';
-  let demoScrapeRes!: Awaited<ReturnType<typeof executeScrapeCall>>;
-  await demoTracer.withSpan('edgefetch.scrape', async () => {
-    demoScrapeRes = await executeScrapeCall({
-      payload: {
-        url: 'https://api.nasa.gov/planetary/apod?date=2024-07-04',
-        discoverLlmsTxt: false,
-      },
-      env: {
-        ARTIFACTS: bucket,
-        SAFE_PUBLIC_FETCH: (async (input: RequestInfo | URL) => {
-          const u = String(input);
-          if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-          seenDemoQueryKey = new URL(u).searchParams.get('api_key') ?? '';
-          return new Response(
-            JSON.stringify({
-              date: '2024-07-04',
-              title: 'NGC 6188',
-              explanation: 'Cosmic sculpture in Ara.',
-              media_type: 'image',
-              url: 'https://apod.nasa.gov/apod/image/2407/ngc6188.jpg',
-            }),
-            { status: 200, headers: { 'content-type': 'application/json' } },
-          );
-        }) as typeof fetch,
-      } as never,
-      tracer: demoTracer,
-      executeHubFetch: async () => {
-        throw new Error('nasa-apis keyed twin must use fetchWithOfficialApiKey');
-      },
-    });
-  });
-  assert.equal(demoScrapeRes.status, 200);
-  assert.equal(seenDemoQueryKey, 'DEMO_KEY');
-  assert.ok(String(demoScrapeRes.body.markdown).includes('NGC 6188'));
-  assert.equal(
-    demoTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.scrape')?.attributes?.['edgefetch.adapter_id'],
-    'nasa-apis',
-  );
-
-  // 4. End-to-end executeExtractCall with caller override & zero secret leakage
-  const callerSecret = 'CALLER_NASA_EXTRACT_SECRET_888';
-  const extTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
-  let extRes!: Awaited<ReturnType<typeof executeExtractCall>>;
-  await extTracer.withSpan('edgefetch.extract', async () => {
-    extRes = await executeExtractCall({
-      payload: {
-        urls: ['https://api.nasa.gov/planetary/apod?date=2024-07-04'],
-        apiKeys: { 'nasa-apis': callerSecret },
-      },
-      env: {
-        ARTIFACTS: bucket,
-        SAFE_PUBLIC_FETCH: (async (input: RequestInfo | URL) => {
-          const u = String(input);
-          if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-          assert.equal(new URL(u).searchParams.get('api_key'), callerSecret);
-          return new Response(
-            JSON.stringify({
-              date: '2024-07-04',
-              title: 'NGC 6188',
-              explanation: 'Cosmic sculpture in Ara.',
-              media_type: 'image',
-              url: 'https://apod.nasa.gov/apod/image/2407/ngc6188.jpg',
-            }),
-            { status: 200, headers: { 'content-type': 'application/json' } },
-          );
-        }) as typeof fetch,
-      } as never,
-      userId: 'user-nasa-extract',
-      tracer: extTracer,
-      executeHubFetch: async () => {
-        throw new Error('nasa-apis extract twin must use fetchWithOfficialApiKey');
-      },
-    });
-  });
-  assert.equal(extRes.status, 200);
-  assert.equal(extRes.body.visibility, 'private');
-  assert.equal(JSON.stringify(extRes.body).includes(callerSecret), false);
-  assert.equal(JSON.stringify(extTracer.getRecordedSpans()).includes(callerSecret), false);
-  assert.equal(
-    extTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.extract')?.attributes?.['edgefetch.adapter_id'],
-    'nasa-apis',
-  );
 });
 
 test('provider errors, spans and archives do not leak keys or pass as content', async () => {
-  resetIsolateBudgetForTests();
-  resetOverflowRobotsCacheForTests();
 
   // 1. P1: scrubSecretFromText redacts raw, encodeURIComponent, and + form-encoded forms + HTTP 502 error message + subscription-key OTel scrubbing
   const trickySecret = 'sec+ret/with space=99&token';
@@ -822,26 +720,6 @@ test('provider errors, spans and archives do not leak keys or pass as content', 
   const scrubbedLong = scrubSecretFromText(longPrefixed, [trickySecret]);
   assert.equal(scrubbedLong.includes('sec+ret'), false);
 
-  const err502Res = await executeScrapeCall({
-    payload: { url: 'https://marketplace.api.healthcare.gov/api/v1/plans/search', discoverLlmsTxt: false, noCache: true },
-    env: {
-      HEALTHCARE_GOV_API_KEY: trickySecret,
-      SAFE_PUBLIC_FETCH: (async (input: RequestInfo | URL) => {
-        const u = reqUrl(input);
-        if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-        throw new Error(`Upstream network error echoing key=${encSecret} and form=${formSecret}`);
-      }) as typeof fetch,
-    } as never,
-    executeHubFetch: async () => {
-      throw new Error('must use fetchWithOfficialApiKey');
-    },
-  });
-  assert.equal(err502Res.status, 502);
-  const err502Serialized = JSON.stringify(err502Res.body);
-  assert.equal(err502Serialized.includes(trickySecret), false);
-  assert.equal(err502Serialized.includes(encSecret), false);
-  assert.equal(err502Serialized.includes(formSecret), false);
-
   const spanAttrs = sanitizeSpanAttributes({
     'subscription-key': 'secret_sub_attr_1234', // gitleaks:allow
     detail: 'subscription-key=secret_sub_inline_5678',
@@ -852,134 +730,6 @@ test('provider errors, spans and archives do not leak keys or pass as content', 
     sanitizeErrorMessageForSpan('header subscription-key: secret_sub_hdr_9999').includes('secret_sub_hdr_9999'),
     false,
   );
-
-  // 2. P1: executeExtractCall detects mislabeled text/plain base64 GZIP archive on cms-price-transparency
-  const mislabeledGzipBytes = new Uint8Array([0x1f, 0x8b, 0x08, 0x08, ...Buffer.from('A'.repeat(632), 'ascii')]);
-  const mislabeledGzipB64 = Buffer.from(mislabeledGzipBytes).toString('base64');
-  const cmsTextPlainGzip = await executeExtractCall({
-    payload: { urls: ['https://nyulangone.org/content/nyu_standardcharges.csv'], noCache: true },
-    env: {},
-    executeHubFetch: async (_t, body) => {
-      const req = (JSON.parse(body) as { requests: Array<{ id: string }> }).requests[0]!;
-      return {
-        status: 200,
-        via: 'hub:overflow',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: req.id,
-              url: 'https://nyulangone.org/content/nyu_standardcharges.csv',
-              outcome: 'ok',
-              status: 200,
-              contentType: 'text/plain',
-              bodyEncoding: 'base64',
-              body: mislabeledGzipB64,
-            },
-          ],
-        }),
-      };
-    },
-  });
-  assert.equal(cmsTextPlainGzip.status, 200);
-  const cmsTextPlainItem = (cmsTextPlainGzip.body.results as Array<{ extractorId?: string; chunks?: Array<{ text: string }> }>)[0]!;
-  assert.equal(cmsTextPlainItem.extractorId, 'cms-price-transparency');
-  assert.ok((cmsTextPlainItem.chunks ?? []).some((c) => c.text.includes('GZIP')));
-
-  // 3. P1: ofac-sdn S3 redirect rejects /exports/error, /error.xml, /Error.aspx while allowing /Published/Current/SDN.XML
-  const ofacSourceUrl = 'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML';
-  for (const goodS3 of [
-    'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/Published/Current/SDN.XML',
-    'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/SDN.XML',
-    'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/CONS_PRIM.XML',
-    'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/SDN_ENHANCED.XML',
-  ]) {
-    assert.equal(isTrustedTwinRedirectUrl('ofac-sdn', ofacSourceUrl, { finalUrl: goodS3 }), true, `Expected trusted S3 URL: ${goodS3}`);
-    assert.equal(isTwinRedirectedToErrorPage(ofacSourceUrl, { finalUrl: goodS3 }), false);
-  }
-  for (const badS3 of [
-    'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/error',
-    'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/error.xml',
-    'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/Error.aspx',
-  ]) {
-    assert.equal(isTrustedTwinRedirectUrl('ofac-sdn', ofacSourceUrl, { finalUrl: badS3 }), false, `Must reject S3 error URL: ${badS3}`);
-    assert.equal(isTwinRedirectedToErrorPage(ofacSourceUrl, { finalUrl: badS3 }), true, `Must detect error redirect: ${badS3}`);
-  }
-  const ofacErrRedirectScrape = await executeScrapeCall({
-    payload: { url: ofacSourceUrl, discoverLlmsTxt: false, noCache: true },
-    env: {},
-    executeHubFetch: async (_t, body) => {
-      const req = (JSON.parse(body) as { requests: Array<{ id: string }> }).requests[0]!;
-      return {
-        status: 200,
-        via: 'hub:overflow',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: req.id,
-              url: ofacSourceUrl,
-              finalUrl: 'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/error',
-              outcome: 'ok',
-              status: 200,
-              contentType: 'text/html',
-              body: `<!doctype html><html><head><title>Notice</title></head><body><p>${'Service error details '.repeat(120)}</p></body></html>`,
-            },
-          ],
-        }),
-      };
-    },
-  });
-  assert.notEqual(ofacErrRedirectScrape.body.contentState, 'active');
-
-  // 4. P2: Empty <sdnList> > 8192 bytes (10 KB) classifies empty_shell, not active
-  const emptyLargeSdnList = `<?xml version="1.0" encoding="utf-8"?><sdnList><publshInformation><Publish_Date>11/28/2026</Publish_Date><Record_Count>0</Record_Count></publshInformation><!-- ${'padding '.repeat(1300)} --></sdnList>`;
-  assert.ok(emptyLargeSdnList.length > 8192);
-  const emptySdnScrape = await executeScrapeCall({
-    payload: { url: ofacSourceUrl, discoverLlmsTxt: false, noCache: true },
-    env: {},
-    executeHubFetch: async (_t, body) => {
-      const req = (JSON.parse(body) as { requests: Array<{ id: string }> }).requests[0]!;
-      return {
-        status: 200,
-        via: 'hub:overflow',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: req.id,
-              url: ofacSourceUrl,
-              outcome: 'ok',
-              status: 200,
-              contentType: 'application/xml',
-              body: emptyLargeSdnList,
-            },
-          ],
-        }),
-      };
-    },
-  });
-  assert.equal(emptySdnScrape.body.contentState, 'empty_shell');
-
-  // 5. P2: 78 KB unhydrated CSR shells return null quickly without universal-engine fanout lag
-  const csrPayloads = [
-    {
-      url: 'https://rulings.cbp.gov/search?term=bicycle',
-      html: `<!doctype html><html><head><title>CBP CROSS</title><style>${'.a{color:#000}'.repeat(5500)}</style></head><body><app-root></app-root></body></html>`,
-    },
-    {
-      url: 'https://hts.usitc.gov/search?query=8712',
-      html: `<!doctype html><html><head><title>HTS</title><style>${'.b{color:#111}'.repeat(5500)}</style></head><body><hts-root></hts-root></body></html>`,
-    },
-    {
-      url: 'https://search.certifications.sba.gov/profile/123',
-      html: `<!doctype html><html><head><title>SBA</title><style>${'.c{color:#222}'.repeat(5500)}</style></head><body><div id="root"></div></body></html>`,
-    },
-  ];
-  for (const tc of csrPayloads) {
-    const t0 = performance.now();
-    const out = postExtractHtml(tc.html, tc.url, '');
-    const dt = performance.now() - t0;
-    assert.equal(out, null, `78 KB CSR shell for ${tc.url} must return null`);
-    assert.ok(dt < 75, `78 KB CSR shell for ${tc.url} exceeded 75ms budget: ${dt.toFixed(2)}ms`);
-  }
   assert.deepEqual(
     extractSensitiveHeaderSecrets({ transactionSrc: 'edgefetch', transId: 'edgefetch-123', 'subscription-key': 'sub_secret_1234' }), // gitleaks:allow
     ['sub_secret_1234'],

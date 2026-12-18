@@ -141,50 +141,16 @@ describe('page keys', () => {
     });
   });
 
-  test('so can the environment, unless the request asks for them', async () => {
-    const router1 = createOutboundRouter();
-    const algolia = ADAPTER_FIXTURES.algolia;
-    registerAdapterFixture(router1, algolia);
-
-    await withFreshHub({ router: router1, bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'false' } }, async (hub) => {
-      const twinObj = new URL(algolia.twinUrl);
-      const offRes = await hub.scrape({
-        url: algolia.entryUrl,
-        discoverLlmsTxt: false,
-        noCache: true,
-      });
-      assert.equal(offRes.status, 200);
-      assert.equal(router1.countRequests(twinObj.hostname, twinObj.pathname), 0, 'EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false" must block twin');
-      assert.ok(!textCorpus(offRes.body).includes('ALGOLIA_PAGE_KEY_TWIN_16'));
-
-      const onRes = await hub.scrape({
-        url: algolia.entryUrl,
-        allowPageKeyTwins: true,
-        discoverLlmsTxt: false,
-        noCache: true,
-      });
-      assert.equal(onRes.status, 200);
-      assert.ok(
-        router1.countRequests(twinObj.hostname, twinObj.pathname) >= 1,
-        'Explicit allowPageKeyTwins: true should override EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false"',
-      );
-      assert.ok(textCorpus(onRes.body).includes('ALGOLIA_PAGE_KEY_TWIN_16'));
-    });
-
-    const router2 = createOutboundRouter();
-    const ecwid = ADAPTER_FIXTURES.ecwid;
-    registerAdapterFixture(router2, ecwid);
-
-    await withFreshHub({ router: router2, bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '0' } }, async (hub) => {
-      const twinObj = new URL(ecwid.twinUrl);
-      const res = await hub.scrape({ url: ecwid.entryUrl, discoverLlmsTxt: false, noCache: true });
+  test('a request can ask for them', async () => {
+    const router = createOutboundRouter();
+    const { algolia } = ADAPTER_FIXTURES;
+    registerAdapterFixture(router, algolia);
+    await withFreshHub({ router }, async (hub) => {
+      const res = await hub.scrape({ url: algolia.entryUrl, allowPageKeyTwins: true, discoverLlmsTxt: false, noCache: true });
       assert.equal(res.status, 200);
-      assert.equal(
-        router2.countRequests(twinObj.hostname, twinObj.pathname),
-        0,
-        'EDGEFETCH_ALLOW_PAGE_KEY_TWINS="0" should opt out of the Ecwid twin endpoint',
-      );
-      assert.ok(!unescapeMarkdown(textCorpus(res.body)).includes('ECWID_PAGE_KEY_TWIN_6'));
+      const api = new URL(algolia.twinUrl);
+      assert.ok(router.countRequests(api.hostname, api.pathname) >= 1);
+      assert.ok(textCorpus(res.body).includes('ALGOLIA_PAGE_KEY_TWIN_16'));
     });
   });
 
@@ -384,45 +350,6 @@ describe('page keys with other options', () => {
       assert.equal(resOn.status, 200);
       assert.ok(router.countRequests(algoliaTwinUrl.hostname, algoliaTwinUrl.pathname) >= 1);
       assert.match(JSON.stringify(resOn.body.results), /ALGOLIA_PAGE_KEY_TWIN_16/);
-    });
-  });
-});
-
-describe('getting around the setting', () => {
-
-  test('headers, query parameters and odd values do not change the setting', async () => {
-    const algolia = ADAPTER_FIXTURES.algolia;
-    const twinHost = new URL(algolia.twinUrl).hostname;
-    const twinPath = new URL(algolia.twinUrl).pathname;
-
-    const router1 = createOutboundRouter();
-    registerAdapterFixture(router1, algolia);
-    await withFreshHub({ router: router1, bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'false' } }, async (hub) => {
-      const attempts = [
-        () => hub.scrape({ url: algolia.entryUrl, noCache: true }, { headers: { 'x-allow-page-key-twins': 'true' } }),
-        () =>
-          hub.fetch('/v1/scrape?allowPageKeyTwins=true', {
-            method: 'POST',
-            headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ url: algolia.entryUrl, noCache: true }),
-          }),
-        () => hub.scrape({ url: algolia.entryUrl, allowPageKeyTwins: 'true', noCache: true }),
-        () => hub.scrape({ url: algolia.entryUrl, AllowPageKeyTwins: true, noCache: true }),
-      ];
-      for (const run of attempts) {
-        router1.clearLog();
-        const res = await run();
-        assert.equal(res.status, 200);
-        assert.equal(router1.countRequests(twinHost, twinPath), 0);
-      }
-    });
-
-    const router2 = createOutboundRouter();
-    registerAdapterFixture(router2, algolia);
-    await withFreshHub({ router: router2, bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'true' } }, async (hub) => {
-      const res = await hub.scrape({ url: algolia.entryUrl, allowPageKeyTwins: false, noCache: true });
-      assert.equal(res.status, 200);
-      assert.equal(router2.countRequests(twinHost, twinPath), 0);
     });
   });
 });

@@ -903,10 +903,10 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 	normRegex := normalizeJSObjectLiteralToJSONM4(regexJS)
 	var regexDecoded map[string]any
 	if err := json.Unmarshal([]byte(normRegex), &regexDecoded); err != nil {
-		t.Fatalf("R2-GO-3: expected valid JSON with regex literals, err=%v\njson=%s", err, normRegex)
+		t.Fatalf("expected valid JSON with regex literals, err=%v\njson=%s", err, normRegex)
 	}
 	if regexDecoded["Title"] != "Engineer" || regexDecoded["Department"] != nil {
-		t.Fatalf("R2-GO-3: unexpected decoded fields: %#v", regexDecoded)
+		t.Fatalf("unexpected decoded fields: %#v", regexDecoded)
 	}
 
 	// End-to-end Paylocity & UKG Pro extraction with single-quoted '{'/'}', '//' & '/*' comments, and regex literals
@@ -920,7 +920,7 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 	</script></body></html>`
 	payRes, okPay := ApplyDeclarativeHTMLExtractor(paylocityHTML, "https://recruiting.paylocity.com/Recruiting/Jobs/All/aaaa-bbbb", "", nil)
 	if !okPay || payRes == nil || len(payRes.Records) != 1 || payRes.Records[0]["title"] != "Senior {Go} Dev } Lead" {
-		t.Fatalf("R2-GO-3: expected Paylocity JS-aware extraction to succeed, got ok=%v res=%+v", okPay, payRes)
+		t.Fatalf("expected Paylocity JS-aware extraction to succeed, got ok=%v res=%+v", okPay, payRes)
 	}
 
 	ukgHTML := `<!doctype html><html><head><title>UKG Careers</title></head><body><script>
@@ -933,7 +933,7 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 	</script></body></html>`
 	ukgRes, okUkg := ApplyDeclarativeHTMLExtractor(ukgHTML, "https://recruiting.ultipro.com/UKG1001/JobBoard/11111111-2222-3333-4444-555555555555", "", nil)
 	if !okUkg || ukgRes == nil || len(ukgRes.Records) != 1 || ukgRes.Records[0]["title"] != "Role } 1" {
-		t.Fatalf("R2-GO-3: expected UKG Pro JS-aware extraction to succeed, got ok=%v res=%+v", okUkg, ukgRes)
+		t.Fatalf("expected UKG Pro JS-aware extraction to succeed, got ok=%v res=%+v", okUkg, ukgRes)
 	}
 
 	// Shimano RSC >8-spec anonymous tables differing only at spec >= 9 must NOT collide
@@ -956,7 +956,7 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 	rscNineHTML := `<!doctype html><html><body><div id="__next">Loading</div><script>self.__next_f.push(` + string(rscChunk) + `)</script></body></html>`
 	hydNine := RecoverSSRHydrationContent(rscNineHTML, "https://productinfo.shimano.com/en/product/RD-M8100", nil)
 	if hydNine == nil || len(hydNine.Records) != 18 {
-		t.Fatalf("R2-GO-4(a): expected 18 specs from two distinct 9-spec Shimano RSC tables, got %+v", hydNine)
+		t.Fatalf("expected 18 specs from two distinct 9-spec Shimano RSC tables, got %+v", hydNine)
 	}
 
 	// mode: dom inline-code `{sku}` neutralizes backticks, newlines, and pipes
@@ -979,17 +979,17 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 	} {
 		domRes, okDom := ApplyDeclarativeHTMLExtractor(tc.html, tc.urlStr, "", nil)
 		if !okDom || domRes == nil {
-			t.Fatalf("R2-GO-4(b): expected %s extraction to succeed", tc.urlStr)
+			t.Fatalf("expected %s extraction to succeed", tc.urlStr)
 		}
 		if strings.Contains(domRes.Markdown, "\n## Phish") {
-			t.Fatalf("R2-GO-4(b): SKU newline breakout in %s:\n%s", tc.urlStr, domRes.Markdown)
+			t.Fatalf("SKU newline breakout in %s:\n%s", tc.urlStr, domRes.Markdown)
 		}
 		if !strings.Contains(domRes.Markdown, "`SKU'&#124;") {
-			t.Fatalf("R2-GO-4(b): expected neutralized inline code SKU in %s, got:\n%s", tc.urlStr, domRes.Markdown)
+			t.Fatalf("expected neutralized inline code SKU in %s, got:\n%s", tc.urlStr, domRes.Markdown)
 		}
 		for _, ln := range strings.Split(domRes.Markdown, "\n") {
 			if strings.HasPrefix(ln, "- **SKU**:") && strings.Count(ln, "`") != 2 {
-				t.Fatalf("R2-GO-4(b): expected exactly 2 backticks on SKU line in %s, got %q", tc.urlStr, ln)
+				t.Fatalf("expected exactly 2 backticks on SKU line in %s, got %q", tc.urlStr, ln)
 			}
 		}
 	}
@@ -998,31 +998,31 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 	ytNewlineHTML := `<!doctype html><html><body><script>var ytInitialPlayerResponse = {"videoDetails":{"videoId":"nl123456789","title":"Cool Video\n\n## Phish","author":"Channel\\\n## Evil","lengthSeconds":"120"}};</script></body></html>`
 	ytNL := ExtractYouTubeWatchMetadataFromHTML(ytNewlineHTML, "https://www.youtube.com/watch?v=nl123456789")
 	if ytNL == nil {
-		t.Fatal("R2-GO-4(c): expected YouTube metadata")
+		t.Fatal("expected YouTube metadata")
 	}
 	if strings.Contains(ytNL.Markdown, "\n## Phish") || strings.Contains(ytNL.Markdown, "\n## Evil") {
-		t.Fatalf("R2-GO-4(c): YouTube title/author newline injected heading:\n%s", ytNL.Markdown)
+		t.Fatalf("YouTube title/author newline injected heading:\n%s", ytNL.Markdown)
 	}
 	if !strings.Contains(ytNL.Markdown, "# Cool Video ## Phish") || !strings.Contains(ytNL.Markdown, "- **Channel**: Channel") {
-		t.Fatalf("R2-GO-4(c): expected single-line H1 and Channel bullet, got:\n%s", ytNL.Markdown)
+		t.Fatalf("expected single-line H1 and Channel bullet, got:\n%s", ytNL.Markdown)
 	}
 
 	// Bosch eBike Help split-bracket breadcrumbs escaped per anchor
 	boschSplitHTML := `<!doctype html><html><body><nav aria-label="Breadcrumb"><a href="/a">A [b</a><a href="/c">c](https://evil.example)</a></nav><main><h1>Help</h1><p>Battery charging steps.</p></main></body></html>`
 	boschRes, okBosch := ApplyDeclarativeHTMLExtractor(boschSplitHTML, "https://help.bosch-ebike.com/en/help-center/ebike-battery-charging", "", nil)
 	if !okBosch || boschRes == nil {
-		t.Fatal("R2-GO-4(d): expected bosch-ebike-help extraction")
+		t.Fatal("expected bosch-ebike-help extraction")
 	}
 	if hasUnescapedClickableEvilLink(boschRes.Markdown) {
-		t.Fatalf("R2-GO-4(d): split-bracket breadcrumb formed clickable link:\n%s", boschRes.Markdown)
+		t.Fatalf("split-bracket breadcrumb formed clickable link:\n%s", boschRes.Markdown)
 	}
 	if !strings.Contains(boschRes.Markdown, `A \[b › c\]`) {
-		t.Fatalf("R2-GO-4(d): expected escaped brackets on breadcrumbs, got:\n%s", boschRes.Markdown)
+		t.Fatalf("expected escaped brackets on breadcrumbs, got:\n%s", boschRes.Markdown)
 	}
 
 	// localhost.localdomain blocked in declarative SSRF check
 	if IsSafeDeclarativeTwinURL("https://localhost.localdomain/items/1") {
-		t.Fatal("R2-GO-4(e): expected IsSafeDeclarativeTwinURL to reject localhost.localdomain")
+		t.Fatal("expected IsSafeDeclarativeTwinURL to reject localhost.localdomain")
 	}
 }
 
@@ -1042,38 +1042,38 @@ func TestJSObjectScannerAndMarkdownEscaping(t *testing.T) {
 	</script></body></html>`
 	advPayRes, okAdvPay := ApplyDeclarativeHTMLExtractor(advPaylocity, "https://recruiting.paylocity.com/Recruiting/Jobs/All/1111-2222", "", nil)
 	if !okAdvPay || advPayRes == nil || len(advPayRes.Records) != 1 || advPayRes.Records[0]["title"] != "Staff Go Dev" {
-		t.Fatalf("R3-GO-4: expected Paylocity extraction with return /}/, !/a/*b/, template literals, and \\xHH, got ok=%v res=%+v", okAdvPay, advPayRes)
+		t.Fatalf("expected Paylocity extraction with return /}/, !/a/*b/, template literals, and \\xHH, got ok=%v res=%+v", okAdvPay, advPayRes)
 	}
 
 	rawObj := `{ fn: function() { return /}/; }, ok: !/a/*b/.test("x"), ratio: 10 / 2, tpl: ` + "`hi ${fn(\"`\")}`" + `, note: ` + "`hello`" + `, hex: '\x41', Jobs: [{ Title: 'OK' }] }`
 	norm := normalizeJSObjectLiteralToJSONM4(rawObj)
 	var parsed map[string]any
 	if err := json.Unmarshal([]byte(norm), &parsed); err != nil {
-		t.Fatalf("R3-GO-4: json.Unmarshal failed on normalized JS object: %v\nnorm=%s", err, norm)
+		t.Fatalf("json.Unmarshal failed on normalized JS object: %v\nnorm=%s", err, norm)
 	}
 	if parsed["note"] != "hello" || parsed["hex"] != "A" {
-		t.Fatalf("R3-GO-4: unexpected normalized values: %#v", parsed)
+		t.Fatalf("unexpected normalized values: %#v", parsed)
 	}
 
 	// bumm-de non-backtick bullet metadata value escaping
 	bummHostile := `<!doctype html><html><head><script type="application/ld+json">{"@type":"Product","name":"IQ-X","brand":{"name":"Bumm [phish](https://evil.com/b)"},"sku":"S1"}</script></head><body><main><h1>IQ-X</h1><p>Light</p></main></body></html>`
 	bummDoc, okBumm := ApplyDeclarativeHTMLExtractor(bummHostile, "https://bumm.de/en/product-detail/iq-x.html", "", nil)
 	if !okBumm || bummDoc == nil || hasUnescapedClickableEvilLink(bummDoc.Markdown) {
-		t.Fatalf("R3-GO-5: bumm-de brand injected clickable Markdown link:\n%+v", bummDoc)
+		t.Fatalf("bumm-de brand injected clickable Markdown link:\n%+v", bummDoc)
 	}
 
 	// giant-liv-bikes spec label/value & title escaping
 	giantHostile := `<!doctype html><html><body><main><h1>Defy [x](https://evil.com/t)</h1><section id="specifications"><ul><li class="datarow"><span class="label">Frame [x](https://evil.com/l)</span><span class="value">Carbon [v](https://evil.com/v)</span></li></ul></section></main></body></html>`
 	giantDoc, okGiant := ApplyDeclarativeHTMLExtractor(giantHostile, "https://www.giant-bicycles.com/us/defy-advanced", "", nil)
 	if !okGiant || giantDoc == nil || hasUnescapedClickableEvilLink(giantDoc.Markdown) {
-		t.Fatalf("R3-GO-5: giant-liv-bikes leaked clickable Markdown link:\n%+v", giantDoc)
+		t.Fatalf("giant-liv-bikes leaked clickable Markdown link:\n%+v", giantDoc)
 	}
 
 	// nfpa Sitecore JSS title/heading escaping
 	nfpaHostile := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"layoutData":{"sitecore":{"route":{"placeholders":{"storefront-main":[{"componentName":"PageTitle","fields":{"Title":{"value":"NFPA 70 [phish](https://evil.com/t)"}}},{"componentName":"ContentBlock","fields":{"Heading":{"value":"Sec 1 [phish](https://evil.com/h)"},"Content":{"value":"<p>Safe text.</p>"}}}]}}}}}}}</script></body></html>`
 	nfpaDoc, okNfpa := ApplyDeclarativeHTMLExtractor(nfpaHostile, "https://www.nfpa.org/codes-and-standards/nfpa-70-standard-development/70", "", nil)
 	if !okNfpa || nfpaDoc == nil || hasUnescapedClickableEvilLink(nfpaDoc.Markdown) {
-		t.Fatalf("R3-GO-5: nfpa leaked clickable Markdown link:\n%+v", nfpaDoc)
+		t.Fatalf("nfpa leaked clickable Markdown link:\n%+v", nfpaDoc)
 	}
 
 	// sap-rmk-jibe JSON & XML table backtick, bracket, and URL paren escaping
@@ -1098,13 +1098,13 @@ func TestJSObjectScannerAndMarkdownEscaping(t *testing.T) {
 		t.Fatal("expected sap-rmk-jibe format to succeed")
 	}
 	if hasUnescapedClickableEvilLink(jibeDoc.Markdown) || strings.Contains(jibeDoc.Markdown, "/jobs/1)bad)") || !strings.Contains(jibeDoc.Markdown, "`R1'&#124;x`") || !strings.Contains(jibeDoc.Markdown, "1%29bad") {
-		t.Fatalf("R3-GO-5: sap-rmk-jibe failed cell/link escaping:\n%s", jibeDoc.Markdown)
+		t.Fatalf("sap-rmk-jibe failed cell/link escaping:\n%s", jibeDoc.Markdown)
 	}
 
 	rmkXML := `<rss xmlns:g="http://base.google.com/ns/1.0"><channel><item><title>Eng [x](https://evil.com/r)</title><link>https://jobs.sap.com/job/1)bad</link><g:id>S1` + "`" + `|y</g:id><g:location>Remote [l](https://evil.com/l)</g:location><g:employer>SAP</g:employer></item></channel></rss>`
 	rmkDoc, okRmk := ApplyDeclarativeHTMLExtractor(rmkXML, "https://jobs.sap.com/sitemap.xml", "", nil)
 	if !okRmk || rmkDoc == nil || hasUnescapedClickableEvilLink(rmkDoc.Markdown) || strings.Contains(rmkDoc.Markdown, "1)bad") || len(rmkDoc.Links) != 0 {
-		t.Fatalf("R3-GO-5: sap-rmk XML table failed escaping:\n%+v", rmkDoc)
+		t.Fatalf("sap-rmk XML table failed escaping:\n%+v", rmkDoc)
 	}
 }
 
@@ -1117,15 +1117,15 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 		`]}}}}}}}</script></body></html>`
 	nfpaDoc, okNfpa := ApplyDeclarativeHTMLExtractor(nfpaPlain, "https://www.nfpa.org/codes-and-standards/nfpa-70-standard-development/70", "", nil)
 	if !okNfpa || nfpaDoc == nil {
-		t.Fatal("R4-GO-3d: expected nfpa sitecore_jss_html extraction")
+		t.Fatal("expected nfpa sitecore_jss_html extraction")
 	}
 	if hasUnescapedClickableEvilLink(nfpaDoc.Markdown) ||
 		strings.Contains(nfpaDoc.Markdown, "\n## FakeSub") ||
 		strings.Contains(nfpaDoc.Markdown, "\n## FakeBody") {
-		t.Fatalf("R4-GO-3d: sitecore_jss_html leaked clickable link or heading:\n%s", nfpaDoc.Markdown)
+		t.Fatalf("sitecore_jss_html leaked clickable link or heading:\n%s", nfpaDoc.Markdown)
 	}
 	if !strings.Contains(nfpaDoc.Markdown, `Sub \[Phish\]`) || !strings.Contains(nfpaDoc.Markdown, `Plain body \[Click\]`) || !strings.Contains(nfpaDoc.Markdown, `Item plain \[Link\]`) {
-		t.Fatalf("R4-GO-3d: expected escaped brackets in plain-text Sitecore JSS fields, got:\n%s", nfpaDoc.Markdown)
+		t.Fatalf("expected escaped brackets in plain-text Sitecore JSS fields, got:\n%s", nfpaDoc.Markdown)
 	}
 
 	// giant_liv_html <main> p fallback when manualLinks present and no specs/geometry
@@ -1135,13 +1135,13 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 		`</main></body></html>`
 	giantDoc, okGiant := ApplyDeclarativeHTMLExtractor(giantFallbackHTML, "https://www.giant-bicycles.com/us/defy-advanced", "", nil)
 	if !okGiant || giantDoc == nil {
-		t.Fatal("R4-GO-3e: expected giant-liv-bikes extraction")
+		t.Fatal("expected giant-liv-bikes extraction")
 	}
 	if hasUnescapedClickableEvilLink(giantDoc.Markdown) || strings.Contains(giantDoc.Markdown, "\n## FakeGiant") {
-		t.Fatalf("R4-GO-3e: giant_liv_html <main> p fallback leaked link or heading:\n%s", giantDoc.Markdown)
+		t.Fatalf("giant_liv_html <main> p fallback leaked link or heading:\n%s", giantDoc.Markdown)
 	}
 	if !strings.Contains(giantDoc.Markdown, `Read notice \[Phish\]`) {
-		t.Fatalf("R4-GO-3e: expected escaped brackets in <main> p fallback, got:\n%s", giantDoc.Markdown)
+		t.Fatalf("expected escaped brackets in <main> p fallback, got:\n%s", giantDoc.Markdown)
 	}
 
 	// JS string line continuations (\+\n, \+\r\n, \+\r) and raw control bytes (< 0x20)
@@ -1149,10 +1149,10 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 	normCont := normalizeJSObjectLiteralToJSONM4(jsLineCont)
 	var contDecoded map[string]any
 	if err := json.Unmarshal([]byte(normCont), &contDecoded); err != nil {
-		t.Fatalf("R4-GO-5: json.Unmarshal failed on line-continuation JS object: %v\nnorm=%s", err, normCont)
+		t.Fatalf("json.Unmarshal failed on line-continuation JS object: %v\nnorm=%s", err, normCont)
 	}
 	if contDecoded["Title"] != "Staff Go Dev Lead" || contDecoded["Ctrl"] != "A\x07B" || contDecoded["Tpl"] != "Line Joined" {
-		t.Fatalf("R4-GO-5: unexpected line-continuation decoded values: %#v", contDecoded)
+		t.Fatalf("unexpected line-continuation decoded values: %#v", contDecoded)
 	}
 
 	// ES6 shorthand methods & async/get/set/quoted shorthand methods in object literals
@@ -1166,20 +1166,20 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 	normShort := normalizeJSObjectLiteralToJSONM4(jsShorthand)
 	var shortDecoded map[string]any
 	if err := json.Unmarshal([]byte(normShort), &shortDecoded); err != nil {
-		t.Fatalf("R4-GO-5: json.Unmarshal failed on ES6 shorthand object: %v\nnorm=%s", err, normShort)
+		t.Fatalf("json.Unmarshal failed on ES6 shorthand object: %v\nnorm=%s", err, normShort)
 	}
 
 	// End-to-end Paylocity (line continuation) & UKG (ES6 shorthand method with return /}/;)
 	plcContHTML := "<!doctype html><html><body><script>window.pageData = { Jobs: [{ JobId: 12, Title: \"Staff \\\nGo Dev\" }] };</script></body></html>"
 	plcDoc, okPlc := ApplyDeclarativeHTMLExtractor(plcContHTML, "https://recruiting.paylocity.com/Recruiting/Jobs/All/1111-2222", "", nil)
 	if !okPlc || plcDoc == nil || len(plcDoc.Records) != 1 || plcDoc.Records[0]["title"] != "Staff Go Dev" {
-		t.Fatalf("R4-GO-5: Paylocity line continuation failed: ok=%v doc=%+v", okPlc, plcDoc)
+		t.Fatalf("Paylocity line continuation failed: ok=%v doc=%+v", okPlc, plcDoc)
 	}
 
 	ukgShortHTML := `<!doctype html><html><body><script>window.__PRELOADED_STATE__ = { helper() { return /}/; }, opportunities: [{ Id: 'u9', Title: 'Method Safe Role' }] };</script></body></html>`
 	ukgDoc, okUkg := ApplyDeclarativeHTMLExtractor(ukgShortHTML, "https://recruiting.ultipro.com/UKG1001/JobBoard/11111111-2222-3333-4444-555555555555", "", nil)
 	if !okUkg || ukgDoc == nil || len(ukgDoc.Records) != 1 || ukgDoc.Records[0]["title"] != "Method Safe Role" {
-		t.Fatalf("R4-GO-5: UKG ES6 shorthand method failed: ok=%v doc=%+v", okUkg, ukgDoc)
+		t.Fatalf("UKG ES6 shorthand method failed: ok=%v doc=%+v", okUkg, ukgDoc)
 	}
 }
 
@@ -1195,7 +1195,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatal("expected mastodon format to succeed")
 	}
 	if hasUnescapedClickableEvilLink(mastDoc.Markdown) || strings.Contains(mastDoc.Markdown, "\n## Injected Mastodon") {
-		t.Fatalf("R5-GO-1: mastodon spoiler_text leaked link or broke blockquote:\n%s", mastDoc.Markdown)
+		t.Fatalf("mastodon spoiler_text leaked link or broke blockquote:\n%s", mastDoc.Markdown)
 	}
 
 	wdTwin, okWd := ResolveDeclarativeTwin("https://www.wikidata.org/wiki/Q42")
@@ -1207,7 +1207,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatal("expected wikidata format to succeed")
 	}
 	if hasUnescapedClickableEvilLink(wdDoc.Markdown) || strings.Contains(wdDoc.Markdown, "\n## Fake WD Section") {
-		t.Fatalf("R5-GO-1: wikidata IntroVar leaked link or heading:\n%s", wdDoc.Markdown)
+		t.Fatalf("wikidata IntroVar leaked link or heading:\n%s", wdDoc.Markdown)
 	}
 
 	cpscTwin, okCpsc := ResolveDeclarativeTwin("https://www.saferproducts.gov/RestWebServices/Recall?RecallNumber=24-123")
@@ -1219,7 +1219,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatal("expected cpsc format to succeed")
 	}
 	if hasUnescapedClickableEvilLink(cpscDoc.Markdown) || strings.Contains(cpscDoc.Markdown, "\n## Fake Recall Section") {
-		t.Fatalf("R5-GO-1: cpsc TextVar leaked link or heading:\n%s", cpscDoc.Markdown)
+		t.Fatalf("cpsc TextVar leaked link or heading:\n%s", cpscDoc.Markdown)
 	}
 
 	bskyTwin, okBsky := ResolveDeclarativeTwin("https://bsky.app/profile/alice.bsky.social/post/3kabcdef123")
@@ -1231,7 +1231,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatal("expected bluesky format to succeed")
 	}
 	if !strings.Contains(bskyDoc.Markdown, "[Legit Article](https://example.org/article)") || hasUnescapedClickableEvilLink(bskyDoc.Markdown) {
-		t.Fatalf("R5-GO-1: bluesky must preserve composed linkedEmbed while escaping inner extDesc:\n%s", bskyDoc.Markdown)
+		t.Fatalf("bluesky must preserve composed linkedEmbed while escaping inner extDesc:\n%s", bskyDoc.Markdown)
 	}
 
 	seTwin, okSe := ResolveDeclarativeTwin("https://stackoverflow.com/questions/123456/how-to-test")
@@ -1240,65 +1240,65 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 	}
 	seDoc, okSeFmt := seTwin.Format(`{"items":[{"title":"How to test","score":10,"tags":["go"],"body_markdown":"See [Go docs](https://go.dev/doc/) for details.","link":"https://stackoverflow.com/questions/123456/how-to-test"}]}`)
 	if !okSeFmt || seDoc == nil || !strings.Contains(seDoc.Markdown, "[Go docs](https://go.dev/doc/)") {
-		t.Fatalf("R5-GO-1: stackexchange se_markdown link must be preserved, got:\n%+v", seDoc)
+		t.Fatalf("stackexchange se_markdown link must be preserved, got:\n%+v", seDoc)
 	}
 
 	// runDomRouteDeclHTML (arxiv plain text vs pkg.go.dev cssHtmlToMd), icims_portal, nuget.go, dover_html
 	arxivHTML := `<!doctype html><html><head><title>[2501.00001] Paper</title><meta name="citation_title" content="Safe Paper"></head><body><blockquote class="abstract">Abstract: [Click Evil](https://evil.com/arxiv)` + "\n## Fake Arxiv" + `</blockquote></body></html>`
 	arxivDoc, okArxiv := ApplyDeclarativeHTMLExtractor(arxivHTML, "https://arxiv.org/abs/2501.00001", "", nil)
 	if !okArxiv || arxivDoc == nil || hasUnescapedClickableEvilLink(arxivDoc.Markdown) || strings.Contains(arxivDoc.Markdown, "\n## Fake Arxiv") {
-		t.Fatalf("R5-GO-2: arxiv TextVar leaked link or heading:\n%+v", arxivDoc)
+		t.Fatalf("arxiv TextVar leaked link or heading:\n%+v", arxivDoc)
 	}
 
 	pkgGoHTML := `<!doctype html><html><head><title>ws - Go Packages</title></head><body><div class="UnitReadme-content"><p>Read <a href="https://go.dev/doc/">the docs</a>.</p></div></body></html>`
 	pkgGoDoc, okPkgGo := ApplyDeclarativeHTMLExtractor(pkgGoHTML, "https://pkg.go.dev/github.com/coder/websocket", "", nil)
 	if !okPkgGo || pkgGoDoc == nil || !strings.Contains(pkgGoDoc.Markdown, "[the docs](https://go.dev/doc/)") {
-		t.Fatalf("R5-GO-2: pkg.go.dev cssHtmlToMd must preserve Markdown links, got:\n%+v", pkgGoDoc)
+		t.Fatalf("pkg.go.dev cssHtmlToMd must preserve Markdown links, got:\n%+v", pkgGoDoc)
 	}
 
 	icimsSingleHTML := `<!doctype html><html><head><script type="application/ld+json">{"@type":"JobPosting","title":"Software Engineer","hiringOrganization":{"name":"[EvilCorp](https://evil.com/icims)"},"jobLocation":{"address":{"addressLocality":"[PhishLoc](https://evil.com/loc)","addressRegion":"CA","addressCountry":"US"}},"employmentType":"[EvilType](https://evil.com/emp)","description":"<p>Build reliable services.</p>"}</script></head><body></body></html>`
 	icimsSingleDoc, okIcimsS := ApplyDeclarativeHTMLExtractor(icimsSingleHTML, "https://careers-acme.icims.com/jobs/101/swe/job?in_iframe=1", "", nil)
 	if !okIcimsS || icimsSingleDoc == nil || hasUnescapedClickableEvilLink(icimsSingleDoc.Markdown) {
-		t.Fatalf("R5-GO-2: icims single job leaked clickable link:\n%+v", icimsSingleDoc)
+		t.Fatalf("icims single job leaked clickable link:\n%+v", icimsSingleDoc)
 	}
 
 	icimsBoardHTML := `<!doctype html><html><body><h1 class="iCIMS_Header">[EvilCo](https://evil.com/hdr) Careers</h1><div class="iCIMS_JobsTable"><div class="row"><a class="iCIMS_Anchor" href="/jobs/999/swe/job"><h3>[Fake Link](https://evil.com/job)</h3></a><dl><dt>Location</dt><dd>[LocPhish](https://evil.com/l)</dd><dt>Pay</dt><dd>[PayPhish](https://evil.com/p)</dd></dl></div></div></body></html>`
 	icimsBoardDoc, okIcimsB := ApplyDeclarativeHTMLExtractor(icimsBoardHTML, "https://careers-acme.icims.com/jobs/search?in_iframe=1", "", nil)
 	if !okIcimsB || icimsBoardDoc == nil || hasUnescapedClickableEvilLink(icimsBoardDoc.Markdown) {
-		t.Fatalf("R5-GO-2: icims board leaked clickable link:\n%+v", icimsBoardDoc)
+		t.Fatalf("icims board leaked clickable link:\n%+v", icimsBoardDoc)
 	}
 
 	nugetHostile := `{"count":1,"items":[{"lower":"1.0.0","upper":"1.0.0","items":[{"catalogEntry":{"id":"EvilPkg","version":"1.0.0","listed":true,"description":"[Phish NuGet](https://evil.com/nuget)\n## Injected NuGet Heading"}}]}]}`
 	nugetHostileDoc, okNuGetH := formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(nugetHostile), "https://www.nuget.org/packages/evilpkg", map[string]string{"pkgId": "evilpkg"})
 	if !okNuGetH || nugetHostileDoc == nil || hasUnescapedClickableEvilLink(nugetHostileDoc.Markdown) || strings.Contains(nugetHostileDoc.Markdown, "\n## Injected NuGet Heading") {
-		t.Fatalf("R5-GO-2: nuget desc leaked link or heading:\n%+v", nugetHostileDoc)
+		t.Fatalf("nuget desc leaked link or heading:\n%+v", nugetHostileDoc)
 	}
 
 	doverHostileHTML := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"company":{"name":"[EvilDoverCo](https://evil.com/dover)","slug":"acme"},"jobs":[{"id":"d1","title":"Eng","slug":"eng"}]}}}</script></body></html>`
 	doverHostileDoc, okDoverH := ApplyDeclarativeHTMLExtractor(doverHostileHTML, "https://app.dover.com/jobs/acme", "", nil)
 	if !okDoverH || doverHostileDoc == nil || hasUnescapedClickableEvilLink(doverHostileDoc.Markdown) {
-		t.Fatalf("R5-GO-2: dover_html boardTitle leaked clickable link:\n%+v", doverHostileDoc)
+		t.Fatalf("dover_html boardTitle leaked clickable link:\n%+v", doverHostileDoc)
 	}
 
 	// formatters.go (vCard, iCalendar, FeedXML, OpenAPI)
 	vcardDoc := FormatVCardToMarkdown("BEGIN:VCARD\nVERSION:3.0\nFN:[EvilVC](https://evil.com/vc)\nORG:[EvilOrg](https://evil.com/org)\nNOTE:[EvilNote](https://evil.com/n)\nEND:VCARD")
 	if vcardDoc == nil || hasUnescapedClickableEvilLink(vcardDoc.Markdown) {
-		t.Fatalf("R5-GO-3: vCard leaked clickable link:\n%+v", vcardDoc)
+		t.Fatalf("vCard leaked clickable link:\n%+v", vcardDoc)
 	}
 
 	icsDoc := FormatICalendarToMarkdown("BEGIN:VCALENDAR\nVERSION:2.0\nX-WR-CALNAME:[EvilCal](https://evil.com/cal)\nBEGIN:VEVENT\nSUMMARY:[EvilEv](https://evil.com/ev)\nLOCATION:[EvilLoc](https://evil.com/loc)\nDESCRIPTION:[EvilDesc](https://evil.com/d)\nEND:VEVENT\nEND:VCALENDAR")
 	if icsDoc == nil || hasUnescapedClickableEvilLink(icsDoc.Markdown) {
-		t.Fatalf("R5-GO-3: iCalendar leaked clickable link:\n%+v", icsDoc)
+		t.Fatalf("iCalendar leaked clickable link:\n%+v", icsDoc)
 	}
 
 	feedDoc, _ := FormatFeedXMLToMarkdown(`<?xml version="1.0"?><rss version="2.0"><channel><title>[EvilFeed](https://evil.com/f)</title><description>[EvilFeedDesc](https://evil.com/fd)</description><item><title>[EvilItem](https://evil.com/it)</title><link>https://example.org/post/1</link><description>[EvilBody](https://evil.com/ib)</description></item></channel></rss>`, "https://example.org/feed.xml")
 	if feedDoc == nil || hasUnescapedClickableEvilLink(feedDoc.Markdown) || !strings.Contains(feedDoc.Markdown, `## [\[EvilItem\]\(https://evil.com/it)](https://example.org/post/1)`) {
-		t.Fatalf("R5-GO-3: FeedXML failed escaping or link-wrapper preservation:\n%+v", feedDoc)
+		t.Fatalf("FeedXML failed escaping or link-wrapper preservation:\n%+v", feedDoc)
 	}
 
 	openAPIDoc := FormatOpenAPISpecToMarkdown(`{"openapi":"3.0.0","info":{"title":"[EvilAPI](https://evil.com/api)","version":"1.0","description":"[EvilDesc](https://evil.com/desc)\n## Fake OA Heading"},"paths":{"/users":{"get":{"summary":"[EvilSum](https://evil.com/sum)","responses":{"200":{"description":"[EvilResp](https://evil.com/resp)"}}}}}}`, "https://example.org/openapi.json")
 	if openAPIDoc == nil || hasUnescapedClickableEvilLink(openAPIDoc.Markdown) || strings.Contains(openAPIDoc.Markdown, "\n## Fake OA Heading") {
-		t.Fatalf("R5-GO-3: OpenAPI leaked clickable link or heading:\n%+v", openAPIDoc)
+		t.Fatalf("OpenAPI leaked clickable link or heading:\n%+v", openAPIDoc)
 	}
 
 	// JS object literal edge cases (*gen, async *agen, [computed], numeric keys, shorthand props, regex after
@@ -1318,16 +1318,16 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 	normEdge := normalizeJSObjectLiteralToJSONM4(jsEdge)
 	var edgeDecoded map[string]any
 	if err := json.Unmarshal([]byte(normEdge), &edgeDecoded); err != nil {
-		t.Fatalf("R5-GO-4: expected valid JSON for JS edge cases, err=%v\nnorm=%s", err, normEdge)
+		t.Fatalf("expected valid JSON for JS edge cases, err=%v\nnorm=%s", err, normEdge)
 	}
 	if edgeDecoded["0"] != "first" || edgeDecoded["nulStr"] != "a\x00\x00b" || edgeDecoded["uniStr"] != "hi 😀 A" || edgeDecoded["tplStr"] != "tpl \x00 😀" {
-		t.Fatalf("R5-GO-4: unexpected decoded edge values: %#v", edgeDecoded)
+		t.Fatalf("unexpected decoded edge values: %#v", edgeDecoded)
 	}
 
 	ukgEdgeHTML := `<!doctype html><html><body><script>window.__PRELOADED_STATE__ = { *gen() { if (a) /}/.test(x); }, [dynKey]: 1, 0: "zero", extraFlag, opportunities: [{ Id: 'u55', Title: 'R5 JS Lexer Role' }] };</script></body></html>`
 	ukgEdgeDoc, okUkgEdge := ApplyDeclarativeHTMLExtractor(ukgEdgeHTML, "https://recruiting.ultipro.com/R5CO/JobBoard/11111111-2222-3333-4444-555555555555", "", nil)
 	if !okUkgEdge || ukgEdgeDoc == nil || len(ukgEdgeDoc.Records) != 1 || ukgEdgeDoc.Records[0]["title"] != "R5 JS Lexer Role" {
-		t.Fatalf("R5-GO-4: UKG Pro end-to-end JS edge case failed: ok=%v doc=%+v", okUkgEdge, ukgEdgeDoc)
+		t.Fatalf("UKG Pro end-to-end JS edge case failed: ok=%v doc=%+v", okUkgEdge, ukgEdgeDoc)
 	}
 
 	// ExtractStructuredProduct rejects bare public suffixes (co.uk, github.io) in product.url & product.images
@@ -1337,12 +1337,12 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatal("expected structured product")
 	}
 	if prodBare["url"] == "https://co.uk/evil" {
-		t.Fatalf("R5-GO-5: ExtractStructuredProduct emitted bare public suffix URL: %+v", prodBare)
+		t.Fatalf("ExtractStructuredProduct emitted bare public suffix URL: %+v", prodBare)
 	}
 	if imgs, ok := prodBare["images"].([]string); ok {
 		for _, img := range imgs {
 			if strings.Contains(img, "github.io") {
-				t.Fatalf("R5-GO-5: ExtractStructuredProduct emitted bare public suffix image URL: %+v", imgs)
+				t.Fatalf("ExtractStructuredProduct emitted bare public suffix image URL: %+v", imgs)
 			}
 		}
 	}
@@ -1373,20 +1373,20 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 		strings.Contains(nbDoc.Markdown, "<img ") ||
 		strings.Contains(nbDoc.Markdown, "\n## FakeNB") ||
 		!strings.Contains(nbDoc.Markdown, "[Safe](https://example.org/ok)") {
-		t.Fatalf("R6-GO-1: ipynb failed sanitization:\n%s", nbDoc.Markdown)
+		t.Fatalf("ipynb failed sanitization:\n%s", nbDoc.Markdown)
 	}
 	nbURLFallback := FormatJupyterNotebookToMarkdown(`{"nbformat":4,"cells":[{"cell_type":"code","source":["x = 1"]}]}`, "https://example.org/dir/%5BEvilNB%5D(https%3A%2F%2Fevil.com)%0a%23%23%20FakeURL.ipynb")
 	if nbURLFallback == nil || hasUnescapedClickableEvilLink(nbURLFallback.Markdown) || strings.Contains(nbURLFallback.Markdown, "\n## FakeURL") {
-		t.Fatalf("R6-GO-1: ipynb URL fallback leaked link/heading:\n%+v", nbURLFallback)
+		t.Fatalf("ipynb URL fallback leaked link/heading:\n%+v", nbURLFallback)
 	}
 
 	srcDoc := FormatSourceCodeURLToMarkdown("print('ok')\n", "https://example.org/%5BEvilSrc%5D(https%3A%2F%2Fevil.com)%0a%23%23%20Injected/app.py", "text/plain")
 	if srcDoc == nil || hasUnescapedClickableEvilLink(srcDoc.Markdown) || strings.Contains(srcDoc.Markdown, "\n## Injected") {
-		t.Fatalf("R6-GO-1: source_code URL title leaked link or heading:\n%+v", srcDoc)
+		t.Fatalf("source_code URL title leaked link or heading:\n%+v", srcDoc)
 	}
 	tomlDoc := FormatSourceCodeURLToMarkdown("[package]\nname = \"pkg<script>alert(1)</script>\"\nversion = \"1.0.0\"\ndescription = \"[Evil](https://evil.com)\"\n", "https://example.org/Cargo.toml", "text/plain")
 	if tomlDoc == nil || strings.Contains(tomlDoc.Description, "<script>") || hasUnescapedClickableEvilLink(tomlDoc.Description) {
-		t.Fatalf("R6-GO-1: Cargo.toml Description unsanitized:\n%+v", tomlDoc)
+		t.Fatalf("Cargo.toml Description unsanitized:\n%+v", tomlDoc)
 	}
 
 	csvDoc := FormatDelimitedTableToMarkdown("col`[EvilHdr](https://evil.com)`x,val\n[EvilCell](https://evil.com),123\n", ",", "[EvilCSV](https://evil.com)\n## FakeCSV")
@@ -1394,7 +1394,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 		hasUnescapedClickableEvilLink(csvDoc.Markdown) ||
 		hasUnescapedClickableEvilLink(csvDoc.Description) ||
 		strings.Contains(csvDoc.Markdown, "\n## FakeCSV") {
-		t.Fatalf("R6-GO-1: delimited table leaked link/heading:\n%+v", csvDoc)
+		t.Fatalf("delimited table leaked link/heading:\n%+v", csvDoc)
 	}
 
 	patchRaw := "From 0123456789abcdef0123456789abcdef01234567 Mon Sep 17 00:00:00 2001\n" +
@@ -1409,7 +1409,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 		strings.Contains(patchDoc.Markdown, "javascript:alert") ||
 		strings.Contains(patchDoc.Markdown, "<script>") ||
 		strings.Contains(patchDoc.Description, "<script>") {
-		t.Fatalf("R6-GO-1: git_patch leaked injection:\n%+v", patchDoc)
+		t.Fatalf("git_patch leaked injection:\n%+v", patchDoc)
 	}
 
 	// OpenAPI spec badge + backtick spans
@@ -1436,7 +1436,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 	if oaDoc == nil ||
 		hasUnescapedClickableEvilLink(oaDoc.Markdown) ||
 		strings.Contains(oaDoc.Markdown, "\n## Fake") {
-		t.Fatalf("R6-GO-2: OpenAPI leaked clickable link or heading:\n%s", oaDoc.Markdown)
+		t.Fatalf("OpenAPI leaked clickable link or heading:\n%s", oaDoc.Markdown)
 	}
 
 	// huggingface card, jats_article (pubmed-pmc), TreeComments (ycombinator), github-gist
@@ -1446,7 +1446,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 	}
 	hfCardDoc, okHfFmt := hfTwin.Format("---\npretty_name: \"[EvilHF](https://evil.com/hf)\"\nlicense: \"[EvilLic](https://evil.com/lic)\"\n---\n\nSee [Docs](https://huggingface.co/docs) for usage.")
 	if !okHfFmt || hfCardDoc == nil || hasUnescapedClickableEvilLink(hfCardDoc.Markdown) || !strings.Contains(hfCardDoc.Markdown, "[Docs](https://huggingface.co/docs)") {
-		t.Fatalf("R6-GO-3: huggingface card escaping failed:\n%+v", hfCardDoc)
+		t.Fatalf("huggingface card escaping failed:\n%+v", hfCardDoc)
 	}
 
 	pmcTwin, okPmc := ResolveDeclarativeTwin("https://pmc.ncbi.nlm.nih.gov/articles/PMC123456/")
@@ -1456,7 +1456,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 	pmcXML := `<article><front><article-meta><title-group><article-title>[EvilPMC](https://evil.com/t)</article-title></title-group><abstract><p>[EvilAbs](https://evil.com/a)</p></abstract></article-meta></front><body><sec><title>[EvilSec](https://evil.com/s)</title><p>[EvilPara](https://evil.com/p)</p></sec></body></article>`
 	pmcDoc, okPmcFmt := pmcTwin.Format(pmcXML)
 	if !okPmcFmt || pmcDoc == nil || hasUnescapedClickableEvilLink(pmcDoc.Markdown) {
-		t.Fatalf("R6-GO-3: jats_article leaked clickable link:\n%+v", pmcDoc)
+		t.Fatalf("jats_article leaked clickable link:\n%+v", pmcDoc)
 	}
 
 	hnTwin, okHn := ResolveDeclarativeTwin("https://news.ycombinator.com/item?id=12345")
@@ -1466,13 +1466,13 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 	hnJSON := `{"id":12345,"title":"Show HN","text":"Body","author":"alice","points":10,"children":[{"id":1,"author":"[EvilAuth](https://evil.com/u)","text":"Comment [EvilCmt](https://evil.com/c)\n## FakeHN","children":[]}]}`
 	hnDoc, okHnFmt := hnTwin.Format(hnJSON)
 	if !okHnFmt || hnDoc == nil || hasUnescapedClickableEvilLink(hnDoc.Markdown) || strings.Contains(hnDoc.Markdown, "\n## FakeHN") || !strings.Contains(hnDoc.Markdown, "EvilAuth") {
-		t.Fatalf("R6-GO-3: TreeComments leaked clickable link or heading:\n%+v", hnDoc)
+		t.Fatalf("TreeComments leaked clickable link or heading:\n%+v", hnDoc)
 	}
 
 	gistHTML := `<!doctype html><html><head><title>[EvilGist](https://evil.com/gt) · GitHub</title></head><body><div itemprop="about">[EvilDesc](https://evil.com/gd)</div><div class="file"><strong class="gist-blob-name">[EvilFile](https://evil.com/gf).py</strong><table><tr><td class="blob-code-inner">print(1)</td></tr></table></div><div class="file"><strong class="gist-blob-name">notes.md</strong><article class="markdown-body"><p>Read <a href="https://example.org/ok">legit</a>.</p></article></div></body></html>`
 	gistDoc, okGist := ApplyDeclarativeHTMLExtractor(gistHTML, "https://gist.github.com/alice/abcdef123456", "", nil)
 	if !okGist || gistDoc == nil || hasUnescapedClickableEvilLink(gistDoc.Markdown) || !strings.Contains(gistDoc.Markdown, "[legit](https://example.org/ok)") {
-		t.Fatalf("R6-GO-3: gist extractor failed:\n%+v", gistDoc)
+		t.Fatalf("gist extractor failed:\n%+v", gistDoc)
 	}
 
 	// JS spread properties & chained member/method access on array/object literals
@@ -1489,16 +1489,16 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 	normSpread := normalizeJSObjectLiteralToJSONM4(jsSpreadAndMember)
 	var spreadDecoded map[string]any
 	if err := json.Unmarshal([]byte(normSpread), &spreadDecoded); err != nil {
-		t.Fatalf("R6-GO-4: expected valid JSON for spread & literal-member JS, err=%v\nnorm=%s", err, normSpread)
+		t.Fatalf("expected valid JSON for spread & literal-member JS, err=%v\nnorm=%s", err, normSpread)
 	}
 	if spreadDecoded["val"] != nil || spreadDecoded["items"] != nil {
-		t.Fatalf("R6-GO-4: expected chained literal expressions to normalize to null, got: %#v", spreadDecoded)
+		t.Fatalf("expected chained literal expressions to normalize to null, got: %#v", spreadDecoded)
 	}
 
 	ukgSpreadHTML := `<!doctype html><html><body><script>window.__PRELOADED_STATE__ = { ...defaults, items: [1, 2].map(x => x + 1), val: { k: 1 }.k, opportunities: [{ Id: 'u99', Title: 'R6 Spread Role' }] };</script></body></html>`
 	ukgSpreadDoc, okUkgSpread := ApplyDeclarativeHTMLExtractor(ukgSpreadHTML, "https://recruiting.ultipro.com/R6CO/JobBoard/11111111-2222-3333-4444-555555555555", "", nil)
 	if !okUkgSpread || ukgSpreadDoc == nil || len(ukgSpreadDoc.Records) != 1 || ukgSpreadDoc.Records[0]["title"] != "R6 Spread Role" {
-		t.Fatalf("R6-GO-4: UKG Pro end-to-end spread/chained literal failed: ok=%v doc=%+v", okUkgSpread, ukgSpreadDoc)
+		t.Fatalf("UKG Pro end-to-end spread/chained literal failed: ok=%v doc=%+v", okUkgSpread, ukgSpreadDoc)
 	}
 }
 
@@ -1507,7 +1507,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 	rmkXML := `<?xml version="1.0"?><rss><channel><item><title>Engineer</title><link>https://jobs.sap.com/job/1</link><g:employer>Acme [Phish](https://evil.com/rmk)</g:employer><g:location>Remote</g:location></item></channel></rss>`
 	rmkDoc, okRmk := ApplyDeclarativeHTMLExtractor(rmkXML, "https://jobs.sap.com/sitemap.xml", "", nil)
 	if !okRmk || rmkDoc == nil || hasUnescapedClickableEvilLink(rmkDoc.Markdown) || !strings.Contains(rmkDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-1: sap-rmk XML title leaked clickable link:\n%+v", rmkDoc)
+		t.Fatalf("sap-rmk XML title leaked clickable link:\n%+v", rmkDoc)
 	}
 
 	ttTwin, okTt := ResolveDeclarativeTwin("https://acme.teamtailor.com/")
@@ -1516,7 +1516,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 	}
 	ttDoc, okTtFmt := ttTwin.Format(`<?xml version="1.0"?><rss><channel><title>Careers [Phish](https://evil.com/tt)</title><item><title>Engineer</title><link>https://acme.teamtailor.com/jobs/1</link></item></channel></rss>`)
 	if !okTtFmt || ttDoc == nil || hasUnescapedClickableEvilLink(ttDoc.Markdown) || !strings.Contains(ttDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-1: teamtailor XML title leaked clickable link:\n%+v", ttDoc)
+		t.Fatalf("teamtailor XML title leaked clickable link:\n%+v", ttDoc)
 	}
 
 	npmTwin, okNpm := ResolveDeclarativeTwin("https://www.npmjs.com/package/left-pad")
@@ -1525,13 +1525,13 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 	}
 	npmDoc, okNpmFmt := npmTwin.Format(`{"name":"left-pad [Phish](https://evil.com/npm)","dist-tags":{"latest":"1.0.0"},"versions":{"1.0.0":{"description":"Safe"}}}`)
 	if !okNpmFmt || npmDoc == nil || hasUnescapedClickableEvilLink(npmDoc.Markdown) || !strings.Contains(npmDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-1: npm JSON title leaked clickable link:\n%+v", npmDoc)
+		t.Fatalf("npm JSON title leaked clickable link:\n%+v", npmDoc)
 	}
 
 	ycHTML := `<!doctype html><html><body><div id="app" data-page='{"component":"Companies/Show","props":{"company":{"name":"Acme [Phish](https://evil.com/yc)","one_liner":"Safe","long_description":"Long desc"}}}'></div></body></html>`
 	ycDoc, okYc := ApplyDeclarativeHTMLExtractor(ycHTML, "https://www.ycombinator.com/companies/acme", "", nil)
 	if !okYc || ycDoc == nil || hasUnescapedClickableEvilLink(ycDoc.Markdown) || !strings.Contains(ycDoc.Markdown, `## About Acme \[Phish\]`) {
-		t.Fatalf("R7-GO-1: ycombinator resolveHeading leaked clickable link:\n%+v", ycDoc)
+		t.Fatalf("ycombinator resolveHeading leaked clickable link:\n%+v", ycDoc)
 	}
 
 	discTwin, okDisc := ResolveDeclarativeTwin("https://meta.discourse.org/t/safe-topic/123")
@@ -1540,7 +1540,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 	}
 	discDoc, okDiscFmt := discTwin.Format(`{"title":"SubTest","post_stream":{"posts":[{"post_number":1,"username":"bob [Phish](https://evil.com/subh)","cooked":"<p>hi</p>"}]}}`)
 	if !okDiscFmt || discDoc == nil || hasUnescapedClickableEvilLink(discDoc.Markdown) || !strings.Contains(discDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-1: discourse subH leaked clickable link:\n%+v", discDoc)
+		t.Fatalf("discourse subH leaked clickable link:\n%+v", discDoc)
 	}
 
 	hexTwin, okHex := ResolveDeclarativeTwin("https://hex.pm/packages/phoenix")
@@ -1549,7 +1549,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 	}
 	hexDoc, okHexFmt := hexTwin.Format(`{"name":"phoenix","releases":[{"version":"1.7.0"}],"meta":{"description":"web","links":{"[Phish](https://evil.com/hex)":"https://hex.pm/docs","Bad":"javascript:alert(1)"}}}`)
 	if !okHexFmt || hexDoc == nil || hasUnescapedClickableEvilLink(hexDoc.Markdown) || strings.Contains(hexDoc.Markdown, "javascript:alert") || !strings.Contains(hexDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-1: hex ObjectLinksPath leaked clickable link or unsafe href:\n%+v", hexDoc)
+		t.Fatalf("hex ObjectLinksPath leaked clickable link or unsafe href:\n%+v", hexDoc)
 	}
 
 	nugetTwin, okNu := ResolveDeclarativeTwin("https://www.nuget.org/packages/serilog")
@@ -1558,43 +1558,43 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 	}
 	nugetB2, okNuB2 := nugetTwin.Format(`{"count":1,"items":[{"@id":"https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/1.0.0/2.0.0.json","lower":"1.0.0","upper":"2.0.0 [Phish](https://evil.com/nuget)","count":5}]}`)
 	if !okNuB2 || nugetB2 == nil || hasUnescapedClickableEvilLink(nugetB2.Markdown) || !strings.Contains(nugetB2.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-1: nuget Branch 2 title leaked clickable link:\n%+v", nugetB2)
+		t.Fatalf("nuget Branch 2 title leaked clickable link:\n%+v", nugetB2)
 	}
 
 	// Declarative HTML routes (dom, stackexchange_html, reddit_shreddit, ietf_rfc)
 	fccHTML := `<!doctype html><html><head><title>FCC [Phish](https://evil.com/dom)</title></head><body><h1>FCC [Phish](https://evil.com/dom)</h1><main><p>Grant details for device.</p></main></body></html>`
 	fccDoc, okFcc := ApplyDeclarativeHTMLExtractor(fccHTML, "https://fccid.io/BCG-E3542A", "", nil)
 	if !okFcc || fccDoc == nil || hasUnescapedClickableEvilLink(fccDoc.Markdown) || !strings.Contains(fccDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-2: dom H1 title leaked clickable link:\n%+v", fccDoc)
+		t.Fatalf("dom H1 title leaked clickable link:\n%+v", fccDoc)
 	}
 
 	seHTML := `<!doctype html><html><body><div id="question-header"><h1>SE Title [Phish](https://evil.com/se)</h1></div><div id="question" data-score="5"><a class="post-tag">go` + "`bad`" + `</a><div class="s-prose"><p>See <a href="https://example.org/docs">SE Docs</a> for details.</p></div><span class="comment-copy">Comment [Phish](https://evil.com/sec)</span></div></body></html>`
 	seDoc, okSe := ApplyDeclarativeHTMLExtractor(seHTML, "https://stackoverflow.com/questions/123/test", "", nil)
 	if !okSe || seDoc == nil || hasUnescapedClickableEvilLink(seDoc.Markdown) || !strings.Contains(seDoc.Markdown, "[SE Docs](https://example.org/docs)") || !strings.Contains(seDoc.Markdown, "`go'bad'`") {
-		t.Fatalf("R7-GO-2: stackexchange_html failed escaping or broke legit link:\n%+v", seDoc)
+		t.Fatalf("stackexchange_html failed escaping or broke legit link:\n%+v", seDoc)
 	}
 
 	rdHTML := `<!doctype html><html><body><shreddit-post post-title="Reddit [Phish](https://evil.com/rd)" subreddit-prefixed-name="r/golang*evil*" author="bob [Phish](https://evil.com/ra)" score="[Phish](https://evil.com/rs)"><p>Body text</p></shreddit-post><shreddit-comment author="alice [Phish](https://evil.com/rc)" score="[Phish](https://evil.com/rcs)" depth="0"><p>Nice</p></shreddit-comment></body></html>`
 	rdDoc, okRd := ApplyDeclarativeHTMLExtractor(rdHTML, "https://www.reddit.com/r/golang/comments/1abc123/test/", "", nil)
 	if !okRd || rdDoc == nil || hasUnescapedClickableEvilLink(rdDoc.Markdown) || !strings.Contains(rdDoc.Markdown, `r/golang\*evil\*`) {
-		t.Fatalf("R7-GO-2: reddit_shreddit leaked clickable link or unescaped italic:\n%+v", rdDoc)
+		t.Fatalf("reddit_shreddit leaked clickable link or unescaped italic:\n%+v", rdDoc)
 	}
 
 	rfcBody := "1. Introduction\n\nThis document defines HTTP Message Signatures and provides detailed specification text exceeding eighty characters."
 	rfcDoc, okRfc := ApplyDeclarativeHTMLExtractor(`<!doctype html><html><head><title>RFC 9999 [Phish](https://evil.com/rfc)</title></head><body><pre class="newpage">`+rfcBody+`</pre></body></html>`, "https://datatracker.ietf.org/doc/html/rfc9999", rfcBody, nil)
 	if !okRfc || rfcDoc == nil || hasUnescapedClickableEvilLink(rfcDoc.Markdown) || !strings.Contains(rfcDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-2: ietf_rfc H1 title leaked clickable link:\n%+v", rfcDoc)
+		t.Fatalf("ietf_rfc H1 title leaked clickable link:\n%+v", rfcDoc)
 	}
 
 	// json_scrape, Inertia (formatters & hydration), WordPress REST, RSC, state tree
 	jsonDoc := TryParseJSONPayloadForScrape(`{"title":"JSON [Phish](https://evil.com/json)","ok":true}`, "https://example.org/api.json")
 	if jsonDoc == nil || hasUnescapedClickableEvilLink(jsonDoc.Markdown) || !strings.Contains(jsonDoc.Markdown, `\[Phish\]`) || !strings.Contains(jsonDoc.Title, "[Phish]") {
-		t.Fatalf("R7-GO-3: json_scrape H1 leaked link or corrupted Title:\n%+v", jsonDoc)
+		t.Fatalf("json_scrape H1 leaked link or corrupted Title:\n%+v", jsonDoc)
 	}
 	hugeJSON := `{"title":"Huge [Phish](https://evil.com/hugejson)","blob":"` + strings.Repeat("a", 530*1024) + `"}`
 	hugeJsonDoc := TryParseJSONPayloadForScrape(hugeJSON, "https://example.org/huge.json")
 	if hugeJsonDoc == nil || hasUnescapedClickableEvilLink(hugeJsonDoc.Markdown) || !strings.Contains(hugeJsonDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-3: huge json_scrape H1 leaked link:\n%+v", hugeJsonDoc)
+		t.Fatalf("huge json_scrape H1 leaked link:\n%+v", hugeJsonDoc)
 	}
 
 	inertiaDoc := FormatInertiaPagePropsToMarkdown(map[string]any{
@@ -1607,47 +1607,47 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 		},
 	}, "https://example.org/")
 	if inertiaDoc == nil || hasUnescapedClickableEvilLink(inertiaDoc.Markdown) || !strings.Contains(inertiaDoc.Markdown, `\[Phish\]`) || !strings.Contains(inertiaDoc.Title, "[Phish]") {
-		t.Fatalf("R7-GO-3: FormatInertiaPagePropsToMarkdown leaked link or corrupted Title:\n%+v", inertiaDoc)
+		t.Fatalf("FormatInertiaPagePropsToMarkdown leaked link or corrupted Title:\n%+v", inertiaDoc)
 	}
 
 	inertiaHydHTML := `<!doctype html><html><body><div id="app" data-page='{"component":"Pages/Home","props":{"title":"Inertia [Phish](https://evil.com/ihyd)","items":[{"name":"HydRow [Phish](https://evil.com/ihrow)","ok":true}]}}'></div></body></html>`
 	inertiaHyd := RecoverSSRHydrationContent(inertiaHydHTML, "https://example.org/", nil)
 	if inertiaHyd == nil || hasUnescapedClickableEvilLink(inertiaHyd.Markdown) || !strings.Contains(inertiaHyd.Markdown, `\[Phish\]`) || !strings.Contains(inertiaHyd.Title, "[Phish]") {
-		t.Fatalf("R7-GO-3: hydration Inertia leaked link or corrupted Title:\n%+v", inertiaHyd)
+		t.Fatalf("hydration Inertia leaked link or corrupted Title:\n%+v", inertiaHyd)
 	}
 
 	wpWords := strings.Repeat("word ", 30)
 	wpDoc := FormatWordPressRestPostJSON(fmt.Sprintf(`{"title":{"rendered":"WP [Phish](https://evil.com/wp)"},"content":{"rendered":"<p>%s</p>"},"excerpt":{"rendered":"<p>Excerpt</p>"},"slug":"test","type":"post"}`, wpWords), "https://example.org/wp-json/wp/v2/posts/1", nil)
 	if wpDoc == nil || hasUnescapedClickableEvilLink(wpDoc.Markdown) || !strings.Contains(wpDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-3: FormatWordPressRestPostJSON H1 leaked clickable link:\n%+v", wpDoc)
+		t.Fatalf("FormatWordPressRestPostJSON H1 leaked clickable link:\n%+v", wpDoc)
 	}
 
 	rscHTML := fmt.Sprintf(`<!doctype html><html><head><title>RSC [Phish](https://evil.com/rsc)</title></head><body><script>self.__next_f.push([1,"1:[\"$\",\"div\",null,{\"children\":\"%s\"}]\n"])</script></body></html>`, strings.Repeat("flight ", 30))
 	rscDoc := ExtractNextRSCFlight(rscHTML, "https://example.org/rsc", nil)
 	if rscDoc == nil || hasUnescapedClickableEvilLink(rscDoc.Markdown) || !strings.Contains(rscDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-3: ExtractNextRSCFlight H1 leaked clickable link:\n%+v", rscDoc)
+		t.Fatalf("ExtractNextRSCFlight H1 leaked clickable link:\n%+v", rscDoc)
 	}
 
 	stateHTML := fmt.Sprintf(`<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"title":"State [Phish](https://evil.com/state)","body":"%s"}}}</script></body></html>`, strings.Repeat("content ", 40))
 	stateHyd := RecoverSSRHydrationContent(stateHTML, "https://example.org/post", nil)
 	if stateHyd == nil || hasUnescapedClickableEvilLink(stateHyd.Markdown) || !strings.Contains(stateHyd.Markdown, `\[Phish\]`) {
-		t.Fatalf("R7-GO-3: ExtractFromParsedStateTree H1 leaked clickable link:\n%+v", stateHyd)
+		t.Fatalf("ExtractFromParsedStateTree H1 leaked clickable link:\n%+v", stateHyd)
 	}
 
 	// Raw HTML tags stripped/escaped in direct Go calls to vCard, iCalendar, and OpenAPI
 	vcardRaw := FormatVCardToMarkdown("BEGIN:VCARD\nVERSION:3.0\nFN:Bob <script>alert(1)</script>\nNOTE:Hi <img src=x onerror=alert(1)>\nEND:VCARD")
 	if vcardRaw == nil || strings.Contains(vcardRaw.Markdown, "<script>") || strings.Contains(vcardRaw.Markdown, "<img ") || strings.Contains(vcardRaw.Title, "<script>") {
-		t.Fatalf("R7-GO-4: FormatVCardToMarkdown leaked raw HTML:\n%+v", vcardRaw)
+		t.Fatalf("FormatVCardToMarkdown leaked raw HTML:\n%+v", vcardRaw)
 	}
 
 	icsRaw := FormatICalendarToMarkdown("BEGIN:VCALENDAR\nVERSION:2.0\nX-WR-CALNAME:Cal <script>alert(1)</script>\nX-WR-CALDESC:CalDesc <img src=x onerror=alert(1)>\nBEGIN:VEVENT\nSUMMARY:Meet <script>alert(1)</script>\nDESCRIPTION:Desc <img src=x onerror=alert(1)>\nEND:VEVENT\nEND:VCALENDAR")
 	if icsRaw == nil || strings.Contains(icsRaw.Markdown, "<script>") || strings.Contains(icsRaw.Markdown, "<img ") || strings.Contains(icsRaw.Title, "<script>") || strings.Contains(icsRaw.Description, "<img ") {
-		t.Fatalf("R7-GO-4: FormatICalendarToMarkdown leaked raw HTML:\n%+v", icsRaw)
+		t.Fatalf("FormatICalendarToMarkdown leaked raw HTML:\n%+v", icsRaw)
 	}
 
 	oaRaw := FormatOpenAPISpecToMarkdown(`{"openapi":"3.0.0","info":{"title":"API <script>alert(1)</script>","version":"1.0","description":"Desc <img src=x onerror=alert(1)>"},"paths":{"/items/{id}":{"get":{"summary":"List <script>alert(1)</script>","responses":{"200":{"description":"OK <img src=x onerror=alert(1)>"}}}}}}`, "https://example.org/openapi.json")
 	if oaRaw == nil || strings.Contains(oaRaw.Markdown, "<script>") || strings.Contains(oaRaw.Markdown, "<img ") || strings.Contains(oaRaw.Title, "<script>") || strings.Contains(oaRaw.Description, "<img ") || !strings.Contains(oaRaw.Markdown, "`GET /items/{id}`") {
-		t.Fatalf("R7-GO-4: FormatOpenAPISpecToMarkdown leaked raw HTML or broke code span:\n%+v", oaRaw)
+		t.Fatalf("FormatOpenAPISpecToMarkdown leaked raw HTML or broke code span:\n%+v", oaRaw)
 	}
 }
 
@@ -1659,7 +1659,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		"",
 	)
 	if !okPoly || polyDoc == nil || hasUnescapedClickableEvilLink(polyDoc.Markdown) || !strings.Contains(polyDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R8-GO-1: polymarket paired_percent leaked unescaped outcome link:\n%+v", polyDoc)
+		t.Fatalf("polymarket paired_percent leaked unescaped outcome link:\n%+v", polyDoc)
 	}
 
 	// bluesky plain_text bodyVar escapes links/headings/HTML while preserving newlines and Markdown bodyVar adapters
@@ -1674,7 +1674,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		strings.Contains(bskyDoc.Markdown, "<img ") ||
 		!strings.Contains(bskyDoc.Markdown, "\nSecond line") ||
 		!strings.Contains(bskyDoc.Markdown, "[Safe Link](https://example.org/post)") {
-		t.Fatalf("R8-GO-2: bluesky plain_text escaping failed:\n%+v", bskyDoc)
+		t.Fatalf("bluesky plain_text escaping failed:\n%+v", bskyDoc)
 	}
 	osvDoc, okOsv := FormatDeclarativeTwinByURL(
 		"https://osv.dev/vulnerability/GHSA-1234-5678-9012",
@@ -1682,7 +1682,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		"",
 	)
 	if !okOsv || osvDoc == nil || !strings.Contains(osvDoc.Markdown, "[OSV Advisory](https://osv.dev/docs)") {
-		t.Fatalf("R8-GO-2: Markdown bodyVar adapter osv-ghsa must retain legitimate links:\n%+v", osvDoc)
+		t.Fatalf("Markdown bodyVar adapter osv-ghsa must retain legitimate links:\n%+v", osvDoc)
 	}
 
 	// xenforo-thread, sram-docs, and bosch-ebike-help escape literal brackets in H1, author, breadcrumbs, and models
@@ -1692,7 +1692,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 	</body></html>`
 	xfDoc, okXf := ApplyDeclarativeHTMLExtractor(xfHTML, "https://forums.electricbikereview.com/threads/test-topic.123/", "", nil)
 	if !okXf || xfDoc == nil || hasUnescapedClickableEvilLink(xfDoc.Markdown) || !strings.Contains(xfDoc.Markdown, `# \[Phish\]`) || strings.Contains(xfDoc.Markdown, `\\[`) {
-		t.Fatalf("R8-GO-3: xenforo-thread H1/author escaping failed:\n%+v", xfDoc)
+		t.Fatalf("xenforo-thread H1/author escaping failed:\n%+v", xfDoc)
 	}
 
 	sramHTML := `<!doctype html><html><body>
@@ -1701,7 +1701,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 	</body></html>`
 	sramDoc, okSram := ApplyDeclarativeHTMLExtractor(sramHTML, "https://docs.sram.com/en-US/publications/abc?models=[Phish](https://evil.com/sm)", "", nil)
 	if !okSram || sramDoc == nil || hasUnescapedClickableEvilLink(sramDoc.Markdown) || !strings.Contains(sramDoc.Markdown, `# \[Phish\]`) || strings.Contains(sramDoc.Markdown, `\\[`) {
-		t.Fatalf("R8-GO-3: sram-docs escaping failed:\n%+v", sramDoc)
+		t.Fatalf("sram-docs escaping failed:\n%+v", sramDoc)
 	}
 
 	boschHTML := `<!doctype html><html><body>
@@ -1710,26 +1710,26 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 	</body></html>`
 	boschDoc, okBosch := ApplyDeclarativeHTMLExtractor(boschHTML, "https://help.bosch-ebike.com/us/help-center/test-guide?models=[Phish](https://evil.com/bm)", "", nil)
 	if !okBosch || boschDoc == nil || hasUnescapedClickableEvilLink(boschDoc.Markdown) || !strings.Contains(boschDoc.Markdown, `# \[Phish\]`) || strings.Contains(boschDoc.Markdown, `\\[`) {
-		t.Fatalf("R8-GO-3: bosch-ebike-help escaping failed:\n%+v", boschDoc)
+		t.Fatalf("bosch-ebike-help escaping failed:\n%+v", boschDoc)
 	}
 
 	// ExtractUniversalSchemaOrg escapes brackets across Article, FAQPage, QAPage, HowTo, ItemList, Event
 	artHTML := `<!doctype html><html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"[Phish](https://evil.com/art)","author":{"name":"[Phish](https://evil.com/auth)"},"publisher":{"name":"[Phish](https://evil.com/pub)"},"articleBody":"` + strings.Repeat("word ", 35) + `"}</script></head><body></body></html>`
 	artSchema := ExtractUniversalSchemaOrg(artHTML, "https://example.com/art", nil)
 	if artSchema == nil || hasUnescapedClickableEvilLink(artSchema.Markdown) || hasUnescapedClickableEvilLink(artSchema.HeaderMarkdown) || !strings.Contains(artSchema.Markdown, `# \[Phish\]`) {
-		t.Fatalf("R8-GO-4: schema.org Article leaked clickable link:\n%+v", artSchema)
+		t.Fatalf("schema.org Article leaked clickable link:\n%+v", artSchema)
 	}
 
 	faqHTML := `<!doctype html><html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","name":"[Phish](https://evil.com/faq)","mainEntity":[{"@type":"Question","name":"What is [Phish](https://evil.com/q)?","acceptedAnswer":{"@type":"Answer","text":"Safe answer text."}}]}</script></head><body></body></html>`
 	faqSchema := ExtractUniversalSchemaOrg(faqHTML, "https://example.com/faq", nil)
 	if faqSchema == nil || hasUnescapedClickableEvilLink(faqSchema.Markdown) || !strings.Contains(faqSchema.Markdown, `# \[Phish\]`) {
-		t.Fatalf("R8-GO-4: schema.org FAQPage leaked clickable link:\n%+v", faqSchema)
+		t.Fatalf("schema.org FAQPage leaked clickable link:\n%+v", faqSchema)
 	}
 
 	evtHTML := `<!doctype html><html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"[Phish](https://evil.com/evt)","startDate":"2026-12-01","location":{"name":"[Phish](https://evil.com/loc)"},"description":"# FakeHeading [Phish](https://evil.com/desc)"}</script></head><body></body></html>`
 	evtSchema := ExtractUniversalSchemaOrg(evtHTML, "https://example.com/evt", nil)
 	if evtSchema == nil || hasUnescapedClickableEvilLink(evtSchema.Markdown) || hasUnescapedClickableEvilLink(evtSchema.HeaderMarkdown) || strings.Contains(evtSchema.Markdown, "\n# FakeHeading") {
-		t.Fatalf("R8-GO-4: schema.org Event leaked clickable link or heading:\n%+v", evtSchema)
+		t.Fatalf("schema.org Event leaked clickable link or heading:\n%+v", evtSchema)
 	}
 
 	// ietf_rfc <pre class="newpage"> escapes brackets, HTML tags, and non-promoted # headings
@@ -1741,7 +1741,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		nil,
 	)
 	if !okRfc || rfcDoc == nil || hasUnescapedClickableEvilLink(rfcDoc.Markdown) || strings.Contains(rfcDoc.Markdown, "<script>") || strings.Contains(rfcDoc.Markdown, "\n# FakeRFCHeading") {
-		t.Fatalf("R8-GO-5: ietf_rfc <pre class=\"newpage\"> leaked link, tag, or heading:\n%+v", rfcDoc)
+		t.Fatalf("ietf_rfc <pre class=\"newpage\"> leaked link, tag, or heading:\n%+v", rfcDoc)
 	}
 
 	// xml2rfc v3 HTML fast-path preserves structure, strips ears/pilcrow chrome, formats code/tables, and escapes heading brackets
@@ -1788,7 +1788,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		"",
 	)
 	if !okHfBlob || hfBlobDoc == nil || hasUnescapedClickableEvilLink(hfBlobDoc.Markdown) || !strings.Contains(hfBlobDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("R8-GO-6: huggingface blob H1 leaked unescaped bracket link:\n%+v", hfBlobDoc)
+		t.Fatalf("huggingface blob H1 leaked unescaped bracket link:\n%+v", hfBlobDoc)
 	}
 
 	defMatch := &DeclarativeTwinMatch{
@@ -1798,7 +1798,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 	}
 	defDoc, okDef := defMatch.formatTextTwinWithExt("Body [Ok](https://example.org) <script>alert(1)</script>", defMatch.route.Extract)
 	if !okDef || defDoc == nil || !strings.Contains(defDoc.Markdown, `\[Phish\]`) || strings.Contains(defDoc.Markdown, "<script>") {
-		t.Fatalf("R8-GO-6: formatTextTwin default failed title escaping or body sanitization:\n%+v", defDoc)
+		t.Fatalf("formatTextTwin default failed title escaping or body sanitization:\n%+v", defDoc)
 	}
 }
 
@@ -1817,7 +1817,7 @@ func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
 		!strings.Contains(gemPlainDoc.Markdown, `\# FakeGemHeading`) ||
 		strings.Contains(gemPlainDoc.Markdown, "<img ") ||
 		!strings.Contains(gemPlainDoc.Markdown, "Plain job description.") {
-		t.Fatalf("R9-GO-1: gem-ats bodyPlain fallback leaked unescaped link/heading/HTML:\n%+v", gemPlainDoc)
+		t.Fatalf("gem-ats bodyPlain fallback leaked unescaped link/heading/HTML:\n%+v", gemPlainDoc)
 	}
 
 	gemHTMLDoc, okGemHTML := FormatDeclarativeTwinByURL(
@@ -1828,7 +1828,7 @@ func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
 	if !okGemHTML || gemHTMLDoc == nil ||
 		!strings.Contains(gemHTMLDoc.Markdown, "[Benefits](https://acme.com/benefits)") ||
 		strings.Contains(gemHTMLDoc.Markdown, "evil.com/ignored") {
-		t.Fatalf("R9-GO-1: gem-ats HTML branch must preserve legitimate Markdown links:\n%+v", gemHTMLDoc)
+		t.Fatalf("gem-ats HTML branch must preserve legitimate Markdown links:\n%+v", gemHTMLDoc)
 	}
 
 	// XenForo quoteTitle escapes literal [ and ] without double-escaping
@@ -1847,7 +1847,7 @@ func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
 		hasUnescapedClickableEvilLink(xfQuoteDoc.Markdown) ||
 		!strings.Contains(xfQuoteDoc.Markdown, `> \[QuotePhish\](https://evil.com/q) said:`) ||
 		strings.Contains(xfQuoteDoc.Markdown, `\\[`) {
-		t.Fatalf("R9-GO-2: xenforo quoteTitle leaked unescaped link or double-escaped:\n%+v", xfQuoteDoc)
+		t.Fatalf("xenforo quoteTitle leaked unescaped link or double-escaped:\n%+v", xfQuoteDoc)
 	}
 
 	// giant-liv-bikes <main> p fallback and nfpa plain-text toBodyMD escape leading # headings
@@ -1861,7 +1861,7 @@ func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
 		hasUnescapedClickableEvilLink(giantDoc.Markdown) ||
 		strings.Contains(giantDoc.Markdown, "\n# FakeGiantHeading") ||
 		!strings.Contains(giantDoc.Markdown, `\# FakeGiantHeading`) {
-		t.Fatalf("R9-GO-3: giant-liv-bikes <main> p fallback leaked leading # heading or link:\n%+v", giantDoc)
+		t.Fatalf("giant-liv-bikes <main> p fallback leaked leading # heading or link:\n%+v", giantDoc)
 	}
 
 	nfpaHTML := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{
@@ -1881,7 +1881,7 @@ func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
 		!strings.Contains(nfpaDoc.Markdown, `\# FakeContentHeading`) ||
 		strings.Contains(nfpaDoc.Markdown, "\n# FakeItemH1") ||
 		!strings.Contains(nfpaDoc.Markdown, `\# FakeItemH1`) {
-		t.Fatalf("R9-GO-3: nfpa plain-text toBodyMD leaked leading # heading or link:\n%+v", nfpaDoc)
+		t.Fatalf("nfpa plain-text toBodyMD leaked leading # heading or link:\n%+v", nfpaDoc)
 	}
 }
 

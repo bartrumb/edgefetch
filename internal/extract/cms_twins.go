@@ -8,7 +8,7 @@ import (
 )
 
 // CMSAutoTwinFormatted holds formatted Markdown, structured metadata, optional records,
-// and prompt-injection screening text from WordPress REST or Gatsby `page-data.json` twins (`cms-twins.ts` parity).
+// and prompt-injection screening text from WordPress REST or Gatsby `page-data.json` twins.
 type CMSAutoTwinFormatted struct {
 	ExtractorID                 string           `json:"extractorId,omitempty"`
 	TwinURL                     string           `json:"twinUrl,omitempty"`

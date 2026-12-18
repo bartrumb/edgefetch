@@ -41,13 +41,12 @@ export async function handleCompany(c: RouteContext): Promise<Response | null> {
       } catch {
         return Response.json({ error: 'invalid_json' }, { status: 400, headers: callerHdrs });
       }
-      const tier = (auth as { role?: string }).role ?? (callerUserId === 'owner' ? 'owner' : 'member');
       const releaseSlot = tryAcquireUserConcurrencySlot(inFlightScrapesByUser, callerUserId, MAX_CONCURRENT_SCRAPES_PER_USER);
       if (!releaseSlot) {
         return Response.json({ ok: false, error: 'user_quota_exceeded' }, { status: 429, headers: callerHdrs });
       }
       try {
-        const ex = makeVerticalExecutors(c, 'api:company', callerUserId, tier);
+        const ex = makeVerticalExecutors(c, 'api:company', callerUserId);
         const out = await ex.company(args);
         return Response.json(out.body, { status: out.status, headers: callerHdrs });
       } finally {
@@ -92,13 +91,12 @@ export async function handleSalaries(c: RouteContext): Promise<Response | null> 
       } catch {
         return Response.json({ error: 'invalid_json' }, { status: 400, headers: callerHdrs });
       }
-      const tier = (auth as { role?: string }).role ?? (callerUserId === 'owner' ? 'owner' : 'member');
       const releaseSlot = tryAcquireUserConcurrencySlot(inFlightScrapesByUser, callerUserId, MAX_CONCURRENT_SCRAPES_PER_USER);
       if (!releaseSlot) {
         return Response.json({ ok: false, error: 'user_quota_exceeded' }, { status: 429, headers: callerHdrs });
       }
       try {
-        const ex = makeVerticalExecutors(c, 'api:salaries', callerUserId, tier);
+        const ex = makeVerticalExecutors(c, 'api:salaries', callerUserId);
         const out = await ex.salaries(args);
         return Response.json(out.body, { status: out.status, headers: callerHdrs });
       } finally {

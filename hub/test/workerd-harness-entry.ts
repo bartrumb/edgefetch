@@ -1,10 +1,10 @@
 import prodWorker, { AgentHubDO as ProdAgentHubDO, CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
-import { envWithNode } from './helpers/worker-with-node.ts';
+import { envWithNode } from './helpers/workerd-node.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, pruneExpiredFetchHistory, writeJobManifestToR2 } from '../src/ingest.ts';
-import { deliverSignedWebhook, signWebhookPayload } from '../src/map-crawl.ts';
-import { deriveMarkdownDocument } from '../src/scrape.ts';
+import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import { r2ArtifactKey, sanitizeFtsQuery, type OptionalStorageBindings } from '../src/storage.ts';
+import { deriveMarkdownDocument } from '../src/stored-pages.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 
 export { CrawlWorkflow, IngestWorkflow };
@@ -262,7 +262,7 @@ export default {
       const bombRowCount =
         (await meta.prepare('SELECT COUNT(*) AS c FROM artifacts WHERE blob_sha256 = ?').bind(bombBlobSha).first<{ c: number }>())?.c ?? 0;
 
-      // S6: Verify `derive-<contentSha>-v1` recorded `pipeline_version = 1` + derived Markdown in R2 ONLY for the verified artifact!
+      // Verify `derive-<contentSha>-v1` recorded `pipeline_version = 1` + derived Markdown in R2 ONLY for the verified artifact!
       const derivedDocRow = await meta
         .prepare('SELECT pipeline_version, r2_key, bytes FROM documents WHERE content_sha256 = ? LIMIT 1')
         .bind(goodContentSha)
@@ -275,7 +275,7 @@ export default {
         contentSha256: expiredContentSha,
       });
 
-      // S7: Verify 9 GB capacity ceiling halts new FTS5 indexing cleanly with `search_capacity_reached`!
+      // Verify 9 GB capacity ceiling halts new FTS5 indexing cleanly with `search_capacity_reached`!
       const cappedIdx = new D1FtsSearchIndex(env.SEARCH as D1Database, {
         warnBytes: 512,
         maxBytes: 1024,
@@ -353,7 +353,6 @@ export default {
           BRAVE_API_KEY: 'brave_mock_key',
           SEARXNG_URL: 'https://searx.example.org',
         },
-        executeHubFetch: async () => ({ status: 200, via: 'noop', bodyText: '{"results":[]}' }),
         providerFetchFn: async (reqUrl) => {
           const u = String(reqUrl);
           if (u.includes('api.search.brave.com')) {

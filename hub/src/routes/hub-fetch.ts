@@ -13,7 +13,6 @@ import {
 } from '../agent-hub';
 import { MAX_ARTIFACT_SET_BYTES } from '../artifact-set';
 import type { Env } from '../env';
-import type { AskNode } from '../node-processing';
 import { getActiveCallerAuthContext } from '../oauth';
 import { type ActiveSpanHandle, getActiveRequestTracer, RequestTracer } from '../otel';
 import { validateCallRobotsPolicy } from '../overflow';
@@ -37,7 +36,6 @@ export interface HubFetchDeps {
   ctx: ExecutionContext | undefined;
   hub: Shards['hub'];
   dispatchAcrossShards: Shards['dispatchAcrossShards'];
-  askNode: AskNode;
   trackedCtx: RequestTelemetry['trackedCtx'];
   flushTracerWithTelemetry: RequestTelemetry['flushTracerWithTelemetry'];
   resolveEffectiveBypassAllowlist: () => Promise<string[]>;
@@ -155,7 +153,7 @@ export function createHubFetch(d: HubFetchDeps) {
         return dispatchResult;
       },
     );
-  return Object.assign(executeHubFetch, { askNode: d.askNode });
+  return executeHubFetch;
 }
 
 /** The parts of the call body that the hub acts on itself. */
@@ -336,8 +334,8 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   const rawCompletedBody = await res.text();
   const shaped = await shapeReplyBody(env, call, res.status, rawCompletedBody);
   const { hydrateR2Ms } = shaped;
-  const { bodyText, effectivePackSeq, recordedBypassHostsSet } = annotateReply(env, call, res.status, shaped.bodyText);
-  recordReplyAttributes(call, spans, effectivePackSeq, [...recordedBypassHostsSet]);
+  const { bodyText, recordedBypassHostsSet } = annotateReply(call, res.status, shaped.bodyText);
+  recordReplyAttributes(call, spans, [...recordedBypassHostsSet]);
 
   // Move R2 manifest write + Cloudflare Workflows `INGEST.create(...)` + activity-log RPC off the
   // synchronous HTTP response path into `ctx.waitUntil(...)` whenever `env.INGEST` and `ctx.waitUntil` are bound!

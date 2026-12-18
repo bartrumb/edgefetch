@@ -3,8 +3,6 @@ package catalog
 import (
 	"strings"
 	"testing"
-
-	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func TestOpenSourceCommerceFormatters(t *testing.T) {
@@ -105,14 +103,14 @@ func TestOpenSourceCommerceHTMLAndGuards(t *testing.T) {
 	wixHTML := `<!doctype html><html><head><title>Linen Napkin</title>
 		<script id="wix-warmup-data" type="application/json">{"appsWarmupData":{"1380b703-ce81-ff05-f115-39571d94dfcd":{"productPage_USD_napkin":{"catalog":{"product":{"id":"w1","name":"Bon Appetit Linen Napkin","sku":"NAP-01","price":24,"discountedPrice":12,"currency":"USD","isInStock":false,"description":"<p>French linen</p>","media":[{"fullUrl":"https://static.wixstatic.com/media/napkin.jpg"}]}}}}}}</script>
 	</head><body><div id="SITE_CONTAINER"></div></body></html>`
-	wixRes, okWix := extract.ApplyDeclarativeHTMLExtractor(wixHTML, "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu", "", nil)
+	wixRes, okWix := applySiteAdapters(wixHTML, "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu", "", nil)
 	if !okWix || wixRes == nil || wixRes.ExtractorID != "wix-stores" || !strings.Contains(wixRes.Markdown, "12.00") || !strings.Contains(wixRes.Markdown, "24.00") {
 		t.Fatalf("wix-stores HTML failed: ok=%v res=%+v", okWix, wixRes)
 	}
 
 	// square-online: __BOOTSTRAP_STATE__ + empty SPA shell rejection
 	sqHTML := `<!doctype html><html><head><title>Ice Cream Gelato</title><meta property="og:title" content="Ice Cream Gelato"><meta property="og:site_name" content="Pesso's Ices"></head><body><!--square-online-featureflags--><div id="app"></div><script>window.__BOOTSTRAP_STATE__ = {"storeInfo":{"merchant_id":"M123","currency":"USD","store_mode":"pickup","accepting_orders":true},"commerceLinks":{"categories":{"1":{"name":"Gelato","site_link":"https://www.pessosices.com/shop/gelato/2"}}}};</script></body></html>`
-	sqRes, okSq := extract.ApplyDeclarativeHTMLExtractor(sqHTML, "https://www.pessosices.com/product/ice-cream-gelato/92", "", nil)
+	sqRes, okSq := applySiteAdapters(sqHTML, "https://www.pessosices.com/product/ice-cream-gelato/92", "", nil)
 	if !okSq || sqRes == nil || sqRes.ExtractorID != "square-online" || !strings.Contains(sqRes.Markdown, "Pesso's Ices") {
 		t.Fatalf("square-online HTML failed: ok=%v res=%+v", okSq, sqRes)
 	}
@@ -127,14 +125,14 @@ func TestOpenSourceCommerceHTMLAndGuards(t *testing.T) {
 
 	// legacy-cart: nopCommerce microdata + Kendo template noise filter
 	nopHTML := `<!doctype html><html><head><title>Oakley Polo</title></head><body class="nopCommerce"><div itemscope itemtype="http://schema.org/Product"><meta itemprop="name" content="Oakley Standard Polo Shirt"><meta itemprop="brand" content="Oakley"><div itemprop="offers" itemscope itemtype="http://schema.org/Offer"><meta itemprop="priceCurrency" content="GBP"><span itemprop="price" content="27.99">27.99</span></div><div class="sku"># var sku = ""; if (data.CustomProperties.Sku != null) { sku = data.CustomProperties.Sku; } #</div></div></body></html>`
-	nopRes, okNop := extract.ApplyDeclarativeHTMLExtractor(nopHTML, "https://www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue", "", nil)
+	nopRes, okNop := applySiteAdapters(nopHTML, "https://www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue", "", nil)
 	if !okNop || nopRes == nil || nopRes.ExtractorID != "legacy-cart" || strings.Contains(nopRes.Markdown, "# var sku") {
 		t.Fatalf("legacy-cart nopCommerce failed or leaked Kendo template: ok=%v res=%+v", okNop, nopRes)
 	}
 
 	// headless-commerce: JSON-LD with additionalProperty specs
 	headlessHTML := `<!doctype html><html><head><title>Keystone Detergent</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Keystone Liquid Laundry Detergent","sku":"0078423","brand":{"@type":"Brand","name":"Keystone"},"additionalProperty":[{"@type":"PropertyValue","name":"Container Size","value":"5 Gallon"}],"offers":{"@type":"Offer","price":"89.50","priceCurrency":"USD"}}</script></head><body data-test-selector="page_ProductDetailsPage"><h1>Keystone Liquid Laundry Detergent</h1></body></html>`
-	hlRes, okHL := extract.ApplyDeclarativeHTMLExtractor(headlessHTML, "https://www.guestsupply.com/product/0078423-Keystone-Liquid-Laundry-Built-Detergent-5-Gallon-1602538", "", nil)
+	hlRes, okHL := applySiteAdapters(headlessHTML, "https://www.guestsupply.com/product/0078423-Keystone-Liquid-Laundry-Built-Detergent-5-Gallon-1602538", "", nil)
 	if !okHL || hlRes == nil || hlRes.ExtractorID != "headless-commerce" || !strings.Contains(hlRes.Markdown, "5 Gallon") {
 		t.Fatalf("headless-commerce HTML failed: ok=%v res=%+v", okHL, hlRes)
 	}
@@ -147,7 +145,7 @@ func TestOpenSourceCommerceHTMLAndGuards(t *testing.T) {
 
 	// medusa RSC mixed amount (minor) + calculated_amount (major) must emit USD 62.30, NOT 6230.00
 	medMixedRSC := `<!doctype html><html><head><title>Medusa Mug</title></head><body><h1 data-testid="product-title">Medusa Mug</h1><script>self.__next_f.push([1,"{\"id\":\"prod_01ABC\",\"variant_id\":\"variant_01ABC\",\"handle\":\"mug\",\"amount\":6230,\"calculated_amount\":62.3,\"currency_code\":\"usd\"}"])</script></body></html>`
-	medMixedRes, okMedMixed := extract.ApplyDeclarativeHTMLExtractor(medMixedRSC, "https://shop-med.example.com/us/products/mug", "", nil)
+	medMixedRes, okMedMixed := applySiteAdapters(medMixedRSC, "https://shop-med.example.com/us/products/mug", "", nil)
 	if !okMedMixed || medMixedRes == nil || medMixedRes.ExtractorID != "medusa" || !strings.Contains(medMixedRes.Markdown, "USD 62.30") || strings.Contains(medMixedRes.Markdown, "6230.00") {
 		t.Fatalf("medusa mixed RSC amount/calculated_amount failed: ok=%v res=%+v", okMedMixed, medMixedRes)
 	}
@@ -160,7 +158,7 @@ func TestOpenSourceCommerceHTMLAndGuards(t *testing.T) {
 	if len(wixLargeHTML) <= 165_000 {
 		t.Fatalf("expected wixLargeHTML > 165KB, got %d", len(wixLargeHTML))
 	}
-	wixLargeRes, okWixLarge := extract.ApplyDeclarativeHTMLExtractor(wixLargeHTML, "https://www.examplewix.com/product-page/waxed-canvas-pack", "", nil)
+	wixLargeRes, okWixLarge := applySiteAdapters(wixLargeHTML, "https://www.examplewix.com/product-page/waxed-canvas-pack", "", nil)
 	if !okWixLarge || wixLargeRes == nil || wixLargeRes.ExtractorID != "wix-stores" || !strings.Contains(wixLargeRes.Markdown, "USD 49.99") || strings.Contains(wixLargeRes.Markdown, "0.00") {
 		t.Fatalf("wix-stores >165KB style or discountedPrice=0 regression failed: ok=%v res=%+v", okWixLarge, wixLargeRes)
 	}

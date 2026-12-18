@@ -3,7 +3,6 @@ import { cloudflareNativeSpanSink } from '../cf-native-spans';
 import { DEV_TELEMETRY_SETTING_KEY, isTruthyTelemetryFlag } from '../dev-telemetry';
 import type { Env } from '../env';
 import { getActiveRequestTracer, type RequestTracer } from '../otel';
-import { getActiveAdapterPackSeq } from '../pack-verify';
 import { AccessPolicyDeniedSignal } from './access';
 import type { Shards } from './shards';
 
@@ -68,24 +67,13 @@ export function createRequestTelemetry({ env, ctx, rootTracer, hub }: TelemetryP
     attrs: Record<string, string | number | boolean | undefined>,
     fn: () => Promise<Response>,
   ): Promise<Response> => {
-    const packSeqSpanNames =
-      name === 'edgefetch.fetch' ||
-      name === 'edgefetch.scrape' ||
-      name === 'edgefetch.extract' ||
-      name === 'edgefetch.crawl' ||
-      name === 'edgefetch.map' ||
-      name === 'edgefetch.batch_scrape';
-    const initialAttrs = packSeqSpanNames ? { 'edgefetch.pack_seq': getActiveAdapterPackSeq(env), ...attrs } : attrs;
-    return (getActiveRequestTracer() ?? rootTracer).withSpan(name, { kind: 1, attributes: initialAttrs }, async (routeSpan) => {
+    return (getActiveRequestTracer() ?? rootTracer).withSpan(name, { kind: 1, attributes: attrs }, async (routeSpan) => {
       let res: Response;
       try {
         res = await fn();
       } catch (err) {
         if (!(err instanceof AccessPolicyDeniedSignal)) throw err;
         res = err.response;
-      }
-      if (packSeqSpanNames) {
-        routeSpan.setAttribute('edgefetch.pack_seq', getActiveAdapterPackSeq(env));
       }
       routeSpan.setAttribute('http.response.status_code', res.status);
       routeSpan.setStatus(res.status < 500);

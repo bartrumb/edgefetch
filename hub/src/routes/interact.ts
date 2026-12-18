@@ -3,7 +3,6 @@ import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
-import { executeInteractCall, type InteractRequestPayload } from '../scrape';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -11,7 +10,6 @@ import {
   isPrivateRequestPayload,
   sanitizeStorageUserId,
 } from '../storage';
-import { processingHeader } from '../node-processing';
 import type { RouteContext } from './context';
 import {
   inFlightInteractsByUser,
@@ -21,7 +19,7 @@ import {
 } from './quotas';
 
 export async function handleInteract(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, sessionSecret } = c;
+  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, askNode } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/interact') {
     return withRouteSpan('edgefetch.interact', {}, async () => {
@@ -51,7 +49,7 @@ export async function handleInteract(c: RouteContext): Promise<Response | null> 
           { status: cappedInteract.error === 'too_large' ? 413 : 400, headers: callerHdrs },
         );
       }
-      let payload: InteractRequestPayload;
+      let payload: Record<string, unknown>;
       try {
         const parsed = JSON.parse(cappedInteract.text);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -60,7 +58,7 @@ export async function handleInteract(c: RouteContext): Promise<Response | null> 
             { status: 400, headers: callerHdrs },
           );
         }
-        payload = parsed as InteractRequestPayload;
+        payload = parsed as Record<string, unknown>;
       } catch {
         return Response.json(
           { error: 'bad_json', ...(isCallerPrivate ? { visibility: 'private' as const } : {}) },
@@ -86,22 +84,13 @@ export async function handleInteract(c: RouteContext): Promise<Response | null> 
         );
       }
       try {
-        const out = await executeInteractCall({
-          payload,
-          env,
-          executeHubFetch,
-          selfHost: url.hostname,
-          source: `interact:${auth.principal}`,
-          principal: auth.principal,
-          userId: callerUserId,
-          sessionSigningSecret: sessionSecret,
-        });
+        const out = await askNode({ path: '/v1/interact', payload, userId: callerUserId, source: `interact:${auth.principal}`, principal: auth.principal });
         const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
         return Response.json(
           { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
           {
             status: out.status,
-            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via, ...processingHeader(out) },
+            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via, ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}) },
           },
         );
       } finally {

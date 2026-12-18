@@ -11,10 +11,11 @@ import metaSchema0001 from '../migrations/meta/0001_tracking.sql';
 import metaSchema0002 from '../migrations/meta/0002_multiuser.sql';
 import searchSchemaSql from '../migrations/search/0001_fts.sql';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
-import workerEntry from '../src/index.ts';
+import type { TestBrowser } from './helpers/test-browser';
+import workerEntry from './helpers/worker-with-node';
 import { mintSessionJwt, verifySessionJwt } from '../src/github-auth.ts';
 import { createSqliteOAuthStore, isAdminSessionRevoked, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
-import type { SqlStorageLike } from '../src/oauth.ts';
+import type { SqlStorageLike } from '../src/oauth/types.ts';
 
 function createNodeSqlStorage(db: DatabaseSync): SqlStorageLike {
   return {
@@ -186,73 +187,6 @@ function createInProcessHubHarness(overrides: Record<string, unknown> = {}) {
     },
     recordMcpCall: async () => undefined,
     waitForHostWindow: async () => ({ ok: true as const }),
-    dispatchFetch: async (rawCallBody: string, _trace: Record<string, string>, preferredSite?: string) => {
-      const parsed = JSON.parse(rawCallBody) as {
-        requests?: Array<{
-          id?: string;
-          url?: string;
-          interact?: { sessionId?: string; keepSession?: boolean; closeSession?: boolean; actions?: unknown[] };
-        }>;
-      };
-      const firstReq = parsed.requests?.[0] ?? {};
-      const interact = firstReq.interact;
-      const siteId = preferredSite || 'site-alpha';
-      if (interact?.closeSession) {
-        return {
-          ok: true as const,
-          siteId,
-          bodyText: JSON.stringify({
-            results: [{ id: firstReq.id ?? '1', status: 200, outcome: 'ok', headers: {}, body: '' }],
-          }),
-        };
-      }
-      if (interact && (interact.keepSession || interact.sessionId || interact.actions)) {
-        const sid = interact.sessionId || `efsess_${randomBytes(8).toString('hex')}`;
-        return {
-          ok: true as const,
-          siteId,
-          bodyText: JSON.stringify({
-            results: [
-              {
-                id: firstReq.id ?? '1',
-                status: 200,
-                outcome: 'ok',
-                finalUrl: firstReq.url || 'https://app.example.com/dashboard',
-                sessionId: sid,
-                headers: { 'content-type': 'text/html; charset=utf-8' },
-                body: `<html><head><title>Interactive Session</title></head><body><main><h1>Dashboard</h1><p>Active browser session ${sid}</p></main></body></html>`,
-              },
-            ],
-          }),
-        };
-      }
-      const targetUrl = String(firstReq.url ?? 'https://docs.example.com/');
-      if (targetUrl.endsWith('/robots.txt')) {
-        return {
-          ok: true as const,
-          siteId: 'site-alpha',
-          bodyText: JSON.stringify({
-            results: [{ id: firstReq.id ?? '1', status: 200, outcome: 'ok', headers: { 'content-type': 'text/plain' }, body: 'User-agent: *\nAllow: /\n' }],
-          }),
-        };
-      }
-      return {
-        ok: true as const,
-        siteId: 'site-alpha',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: firstReq.id ?? '1',
-              status: 200,
-              outcome: 'ok',
-              finalUrl: targetUrl,
-              headers: { 'content-type': 'text/html; charset=utf-8' },
-              body: `<html><head><title>Doc for ${targetUrl}</title></head><body><main><h1>Private Knowledge</h1><p>Fetched content for ${targetUrl} at ${Date.now()}</p></main></body></html>`,
-            },
-          ],
-        }),
-      };
-    },
     oauthPutClient: (c: Parameters<typeof oauthStore.putClient>[0]) => oauthStore.putClient(c),
     oauthGetClient: (id: string) => oauthStore.getClient(id),
     oauthPutCode: (c: Parameters<typeof oauthStore.putCode>[0]) => oauthStore.putCode(c),
@@ -451,7 +385,7 @@ async function issueUserOAuthToken(
   };
 }
 
-test('Pillar 1A: GitHub OAuth PKCE S256 login, SIGNUP_MODE=invite_only, @org membership, bootstrap_first & open-redirect defense', async () => {
+test('GitHub OAuth PKCE S256 login, SIGNUP_MODE=invite_only, @org membership, bootstrap_first & open-redirect defense', async () => {
   const outboundCalls: Array<{ url: string; method: string; authHeader: string | null; bodyText: string }> = [];
   const safeFetch = createMockGitHubSafeFetch({
     expectedClientId: 'Iv23liMockGitHubClientId01',
@@ -467,7 +401,7 @@ test('Pillar 1A: GitHub OAuth PKCE S256 login, SIGNUP_MODE=invite_only, @org mem
 
   const h = createInProcessHubHarness({ SAFE_PUBLIC_FETCH: safeFetch });
   try {
-    // 1. /admin and /oauth/authorize both render "Sign in with GitHub" with strict Round 6 CSP/nosniff/XFO headers
+    // 1. /admin and /oauth/authorize both render "Sign in with GitHub" with strict CSP/nosniff/XFO headers
     const adminLoginPage = await h.dispatch('/admin');
     assert.equal(adminLoginPage.status, 200);
     assert.equal(adminLoginPage.headers.get('x-content-type-options'), 'nosniff');
@@ -587,7 +521,7 @@ test('Pillar 1A: GitHub OAuth PKCE S256 login, SIGNUP_MODE=invite_only, @org mem
   }
 });
 
-test('Pillar 1B: jose HS256 JWT tamper/alg=none/expiry rejection, jti logout revocation & legacy SQLite ALTER TABLE safety', async () => {
+test('jose HS256 JWT tamper/alg=none/expiry rejection, jti logout revocation & legacy SQLite ALTER TABLE safety', async () => {
   const secret = 'jwt_unit_signing_secret_0123456789abcdef';
   const minted = await mintSessionJwt({
     secret,
@@ -692,6 +626,11 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
     },
     extraHandler: async (req) => {
       const u = new URL(req.url);
+      if (u.pathname === '/confidential-roadmap') {
+        originScrapeCount++;
+        const page = `<html><head><title>Roadmap</title></head><body><main><h1>Private Knowledge</h1><p>${'What we build next year. '.repeat(40)}</p></main></body></html>`;
+        return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+      }
       if (u.origin === 'https://llm.example.com' && u.pathname === '/v1/chat/completions') {
         const body = JSON.parse(await req.text()) as { messages?: Array<{ role: string; content?: string }> };
         const allText = JSON.stringify(body.messages ?? []);
@@ -714,24 +653,25 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
     },
   });
 
+  // Like a node, this browser gives a session only to the principal that opened it (Go: interactPrincipalKey).
+  const sessionOwners = new Map<string, string>();
+  const browser: TestBrowser = async (payload, relay) => {
+    const principal = `${relay.userId}|${relay.principal}`;
+    const asked = payload.sessionId as string | undefined;
+    if (asked && sessionOwners.get(asked) !== principal) return { status: 403, body: { ok: false, error: 'invalid_session' } };
+    const sessionId = asked ?? `efi_${sessionOwners.size}`;
+    sessionOwners.set(sessionId, principal);
+    return { body: { ok: true, sessionId } };
+  };
   const h = createInProcessHubHarness({
     SAFE_PUBLIC_FETCH: safeFetch,
     SAFE_FETCH: safeFetch,
+    TEST_BROWSER: browser,
     EDGEFETCH_LLM_PROVIDER: 'openai',
     EDGEFETCH_LLM_BASE_URL: 'https://llm.example.com/v1',
     EDGEFETCH_LLM_API_KEY: 'sk_mock_llm_key_0123456789abcdef',
     EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
   });
-  // Count actual upstream hub dispatches for private cache hit/miss verification
-  const origDispatchFetch = h.env.AGENT_HUB.get().dispatchFetch;
-  h.env.AGENT_HUB.get().dispatchFetch = async (...args: Parameters<typeof origDispatchFetch>) => {
-    const parsed = JSON.parse(args[0]) as { requests?: Array<{ url?: string }> };
-    if (!String(parsed.requests?.[0]?.url ?? '').endsWith('/robots.txt')) {
-      originScrapeCount++;
-    }
-    return await origDispatchFetch(...args);
-  };
-
   try {
     const loginA = await loginViaGitHub(h.dispatch, 'code_user_a');
     const loginB = await loginViaGitHub(h.dispatch, 'code_user_b');
@@ -841,7 +781,7 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
     });
     assert.equal(interactResumeA.status, 200);
 
-    // Bob attempting to hijack or close Alice's sessionId gets 403 session_principal_mismatch!
+    // Bob attempting to hijack or close Alice's sessionId gets 403
     for (const payload of [
       { sessionId: interactJsonA.sessionId, actions: [{ type: 'wait', milliseconds: 10 }] },
       { sessionId: interactJsonA.sessionId, closeSession: true },
@@ -853,7 +793,7 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
       });
       assert.equal(hijackRes.status, 403);
       const hijackBody = (await hijackRes.json()) as { error: string };
-      assert.equal(hijackBody.error, 'session_principal_mismatch');
+      assert.equal(hijackBody.error, 'invalid_session');
     }
 
     // --- 3. /v1/agent Run Ownership, Cancel Protection & Thread Memory Isolation ---
@@ -909,7 +849,7 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
       body: JSON.stringify({
         url: 'https://docs.example.com/confidential-roadmap',
         visibility: 'private',
-        storeArtifact: true,
+        maxChars: 200, // the rest of the page is stored
         collectionId: 'notes',
         maxAgeMs: 60_000,
       }),
@@ -919,16 +859,15 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
     const scrapeBodyA1 = (await scrapeA1.json()) as {
       cached: boolean;
       visibility: string;
-      artifactId?: string;
-      markdown?: string;
-      contentSha256: string;
+      markdownArtifactId?: string;
     };
     assert.equal(scrapeBodyA1.cached, false);
     assert.equal(scrapeBodyA1.visibility, 'private');
-    assert.ok(scrapeBodyA1.artifactId);
+    const mdRef = scrapeBodyA1.markdownArtifactId ?? '';
+    assert.match(mdRef, /^md:/);
     assert.equal(originScrapeCount, beforeCount + 1);
 
-    // Alice repeating her private scrape hits her own `cache:private-r2` without re-scraping upstream
+    // Alice repeating her private scrape hits her own cache without re-scraping upstream
     const scrapeA2 = await h.dispatch('/v1/scrape', {
       method: 'POST',
       headers: { authorization: aliceBearer, 'content-type': 'application/json' },
@@ -939,7 +878,7 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
       }),
     });
     assert.equal(scrapeA2.status, 200);
-    assert.equal(scrapeA2.headers.get('x-crawler-via'), 'cache:private-r2');
+    assert.match(scrapeA2.headers.get('x-crawler-via') ?? '', /^cache:/);
     assert.equal(((await scrapeA2.json()) as { cached: boolean }).cached, true);
     assert.equal(originScrapeCount, beforeCount + 1);
 
@@ -958,8 +897,6 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
     assert.equal(originScrapeCount, beforeCount + 2);
 
     // Alice can read her private Markdown / raw artifact via GET /v1/artifacts/..., while Bob gets 404!
-    const mdShaA1 = createHash('sha256').update(scrapeBodyA1.markdown ?? '').digest('hex');
-    const mdRef = `md:${mdShaA1}`;
     const artAlice = await h.dispatch(`/v1/artifacts/${mdRef}?visibility=private`, {
       headers: { authorization: aliceBearer },
     });
@@ -970,15 +907,6 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
       headers: { authorization: bobBearer },
     });
     assert.equal(artBob.status, 404);
-
-    assert.equal(
-      (await h.dispatch(`/v1/artifacts/${scrapeBodyA1.artifactId}?visibility=private`, { headers: { authorization: aliceBearer } })).status,
-      200,
-    );
-    assert.equal(
-      (await h.dispatch(`/v1/artifacts/${scrapeBodyA1.artifactId}?visibility=private`, { headers: { authorization: bobBearer } })).status,
-      404,
-    );
 
     // FTS5 collection isolation: Alice clips a private note into "notes" via /v1/ingest-tab
     const clipAlice = await h.dispatch('/v1/ingest-tab', {
@@ -1035,7 +963,7 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
   }
 });
 
-test('Pillar 1D: OTLP span hygiene & real Cloudflare workerd (Miniflare) E2E for oauth4webapi + jose + AgentHubDO multi-user', async () => {
+test('OTLP span hygiene & real Cloudflare workerd (Miniflare) E2E for oauth4webapi + jose + AgentHubDO multi-user', async () => {
   const workerBundlePath = process.env.EDGEFETCH_WORKERD_BUNDLE;
   assert.ok(workerBundlePath, 'EDGEFETCH_WORKERD_BUNDLE must be provided by scripts/run-tests.mjs');
   const hubRootRequire = createRequire(join(resolve(process.env.EDGEFETCH_HUB_ROOT ?? '.'), 'package.json'));

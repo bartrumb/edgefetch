@@ -2,9 +2,7 @@
  * Web Framework & Platform Detector Bridge (`hub/src/framework-detect.ts`) — delegates to Go `internal/extract/framework_detect.go` via `edgefetch-core.wasm`.
  */
 
-import { callCoreWasm } from './wasm-bridge';
 
-export const FRAMEWORK_DETECT_WINDOW_CHARS = 65_536;
 
 /** Go's `SafeResponseHeaderAllowlist` plus `CartCurrencyHeader`; test/safe-response-headers.test.ts keeps them equal. */
 export const SAFE_RESPONSE_HEADER_ALLOWLIST: readonly string[] = [
@@ -39,31 +37,6 @@ export const SAFE_RESPONSE_HEADER_ALLOWLIST: readonly string[] = [
   'x-edgefetch-cart-currency',
 ] as const;
 
-export interface BrowserFrameworkGlobals {
-  next?: boolean;
-  nuxt?: boolean;
-  remix?: boolean;
-  reactRouter?: boolean;
-  sveltekit?: boolean;
-  angular?: boolean;
-  qwik?: boolean;
-  solid?: boolean;
-  shopify?: boolean;
-  wp?: boolean;
-  webflow?: boolean;
-  squarespace?: boolean;
-  wix?: boolean;
-}
-
-export interface DetectedSiteStack {
-  source: 'html' | 'origin-markdown' | 'headers-only';
-  platform?: string;
-  framework?: string;
-  generators: string[];
-  signals: string[];
-  contentFlags?: string[];
-}
-
 export function filterSafeResponseHeaders(
   rawHeaders: Record<string, string | undefined> | Headers | undefined,
 ): Record<string, string> | undefined {
@@ -82,36 +55,4 @@ export function filterSafeResponseHeaders(
     }
   }
   return count > 0 ? out : undefined;
-}
-
-export function detectSiteFrameworkLinear(params: {
-  url?: string;
-  body?: string;
-  contentSource?: 'html' | 'origin-markdown';
-  headers?: Record<string, string | undefined> | Headers;
-  globals?: BrowserFrameworkGlobals;
-}): DetectedSiteStack {
-  const safeHeaders = filterSafeResponseHeaders(params.headers);
-  const res = callCoreWasm<{ result: DetectedSiteStack }>('detect_framework', {
-    url: params.url ?? '',
-    body: params.body !== undefined ? params.body.slice(0, FRAMEWORK_DETECT_WINDOW_CHARS) : '',
-    contentSource: params.contentSource ?? '',
-    ...(safeHeaders ? { headers: safeHeaders } : {}),
-    ...(params.globals ? { globals: params.globals } : {}),
-  }).result;
-  return {
-    ...res,
-    generators: res.generators ?? [],
-    signals: res.signals ?? [],
-  };
-}
-
-export function extractInertiaPagePropsLinear(rawHtml: string, maxScanChars = 524_288): Record<string, unknown> | null {
-  const s = String(rawHtml ?? '');
-  if (!s || !/data-page/i.test(s)) return null;
-  const cap = Math.max(0, maxScanChars);
-  return callCoreWasm<{ props: Record<string, unknown> | null }>('extract_inertia_props', {
-    rawHtml: s.length > cap ? s.slice(0, cap) : s,
-    maxScanChars,
-  }).props;
 }

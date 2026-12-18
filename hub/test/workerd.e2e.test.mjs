@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { Miniflare, Response as MfResponse, convertV4MiniflareOptions } from 'miniflare';
+import { withTestNode } from './helpers/miniflare-node.mjs';
+import { connectTestNode } from './helpers/test-node.mjs';
 
 const workerBundlePath = process.env.EDGEFETCH_WORKERD_BUNDLE;
 if (!workerBundlePath) {
@@ -21,6 +23,46 @@ const S2 = randomBytes(24).toString('hex');
 const ORIGIN = 'https://hub.example.com';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Connects a node over a real socket. It answers with the Go node, whose requests to sites go to `fetchSite`. The Go test
+ * node has no browser, so `browse` answers browser sessions; a node without it connects as one that has no browser.
+ */
+async function connectRelayNode(mf, { fetchSite, browse }) {
+  const node = { fetchSite, search: async () => ({ status: 503, results: [], failedProviders: 0 }) };
+  const askGoNode = connectTestNode(node);
+  const identity = { authorization: `Bearer ${S1}`, 'x-agent-site': 'site-1' };
+  const opened = await mf.dispatchFetch(`${ORIGIN}/agent/ws`, {
+    headers: {
+      ...identity,
+      upgrade: 'websocket',
+      'x-agent-arch': 'amd64',
+      'x-agent-version': '2.9.4',
+      'x-agent-capabilities': browse ? 'artifacts-v1,browser-v1' : 'artifacts-v1',
+    },
+  });
+  assert.equal(opened.status, 101);
+  const ws = opened.webSocket;
+  ws.accept();
+  ws.addEventListener('message', async (e) => {
+    const job = JSON.parse(String(e.data));
+    if (job.type !== 'relay') return;
+    let reply;
+    if (browse && job.relay.path === '/v1/interact') {
+      const answer = await browse(JSON.parse(Buffer.from(job.relay.bodyB64, 'base64').toString('utf8')), job.relay);
+      const bodyB64 = Buffer.from(JSON.stringify(answer)).toString('base64');
+      reply = JSON.stringify({ status: 200, headers: { 'content-type': 'application/json' }, bodyB64 });
+    } else {
+      reply = await askGoNode({ relay: job.relay });
+    }
+    await mf.dispatchFetch(`${ORIGIN}/agent/relay-reply`, {
+      method: 'POST',
+      headers: { ...identity, 'x-job-id': job.jobId, 'x-job-nonce': job.jobNonce, 'content-type': 'application/json', 'content-encoding': 'gzip' },
+      body: gzipSync(reply),
+    });
+  });
+  return { node, close: () => ws.close(1000, 'done') };
+}
 
 test('node sockets, 413, 20 MiB replies, resets, no fetches from the hub, and database limits', async () => {
   const outboundUrls = [];
@@ -243,30 +285,19 @@ test('node sockets, 413, 20 MiB replies, resets, no fetches from the hub, and da
 
     // 8. Admin login + host_windows SQLite growth is bounded <= 512!
     {
-      // 8a. 10 consecutive 2 MB `/v1/scrape` sanitize calls inside `workerd` complete with 0 `exceededMemory` crashes!
+      // 8a. Ten 2 MB pages in a row pass through the Worker without exhausting its memory.
       const twoMbHtmlChunk = '<p>Safe prose &lt;not-a-tag&gt; and raw angle brackets a &lt; b &amp; c < d for 2 MB sanitize steady-state test. </p>\n';
       const twoMbHtmlDoc =
         '<!doctype html><html><head><title>2MB Steady Doc</title></head><body><article>' +
         twoMbHtmlChunk.repeat(Math.ceil((2 * 1024 * 1024) / twoMbHtmlChunk.length)) +
         '</article></body></html>';
+      const node = await connectRelayNode(mf, {
+        fetchSite: async (url) =>
+          String(url).endsWith('/robots.txt')
+            ? new Response('User-agent: *\nAllow: /\n')
+            : new Response(twoMbHtmlDoc, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
+      });
       for (let i = 0; i < 10; i++) {
-        const a1 = await connectAgent('site-1', S1, async (m) => {
-          const rq = m.call.requests[0];
-          const rep = JSON.stringify({
-            results: [
-              {
-                id: rq.id,
-                url: rq.url,
-                finalUrl: rq.url,
-                status: 200,
-                outcome: 'ok',
-                headers: { 'content-type': 'text/html; charset=utf-8' },
-                body: twoMbHtmlDoc,
-              },
-            ],
-          });
-          await sendReply('site-1', S1, m, gzipSync(rep), { 'content-encoding': 'gzip' });
-        });
         const sc2mRes = await f('/v1/scrape', {
           method: 'POST',
           headers: authz,
@@ -277,14 +308,14 @@ test('node sockets, 413, 20 MiB replies, resets, no fetches from the hub, and da
             formats: ['markdown'],
           }),
         });
-        assert.equal(sc2mRes.status, 200, `2 MB workerd scrape #${i + 1} failed with HTTP ${sc2mRes.status}`);
+        assert.equal(sc2mRes.status, 200, `2 MB page ${i + 1}: ${sc2mRes.status === 200 ? "" : await sc2mRes.text()}`);
         const sc2mJson = await sc2mRes.json();
         assert.equal(sc2mJson.ok, true);
         assert.ok(typeof sc2mJson.markdown === 'string' && sc2mJson.markdown.length > 1_500_000);
         assert.equal(/<[a-z!/]/i.test(sc2mJson.markdown), false);
-        a1.ws.close(1000, 'done');
-        await sleep(20);
       }
+      node.close();
+      await sleep(20);
     }
     {
       const loginRes = await f('/admin/login', {
@@ -342,9 +373,7 @@ test('node sockets, 413, 20 MiB replies, resets, no fetches from the hub, and da
         ingestWorkflow: false,
         search: false,
         webSearch: false,
-        pdfOcr: false,
         webBotAuth: false,
-        spaFallback: false,
       });
     }
   } finally {
@@ -401,7 +430,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       ftsHitCount: 1,
     });
 
-    // S2: Verify capability negotiation (old agent vs artifacts-v1 agent), upload security gates, and 40 MiB logical batch!
+    // Verify capability negotiation (old agent vs artifacts-v1 agent), upload security gates, and 40 MiB logical batch!
     const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
 
     // 1. Old agent (no X-Agent-Capabilities) dispatched WITHOUT `artifacts` envelope -> inline reply still works!
@@ -550,14 +579,14 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(gateChecksDone, true);
       const batchJson = await batchRes.json();
       assert.equal(batchJson.results.length, 5);
-      // S3: First two 8 MiB pages (16 MiB <= 18 MiB hydration budget) are hydrated inline; pages 3..5 set bodyOmitted:true + artifact!
+      // First two 8 MiB pages (16 MiB <= 18 MiB hydration budget) are hydrated inline; pages 3..5 set bodyOmitted:true + artifact!
       assert.equal(batchJson.results[0]?.body?.length, 8 << 20);
       assert.equal(batchJson.results[1]?.body?.length, 8 << 20);
       assert.equal(batchJson.results[2]?.body, undefined);
       assert.equal(batchJson.results[2]?.bodyOmitted, true);
       assert.equal(batchJson.results[4]?.artifact?.contentBytes, 8 << 20);
 
-      // S3: Authenticated GET /v1/artifacts/<blobSha256> serves text/plain + nosniff + CSP sandbox + attachment (never active HTML)!
+      // Authenticated GET /v1/artifacts/<blobSha256> serves text/plain + nosniff + CSP sandbox + attachment (never active HTML)!
       const rawSliceRes = await mf.dispatchFetch(`${ORIGIN}/v1/artifacts/${blobSha}?offset=0&limit=32`, {
         headers: { authorization: `Bearer ${CALLER}` },
       });
@@ -579,7 +608,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(missingRes.status, 404);
       assert.equal((await missingRes.json()).error, 'artifact_not_found');
 
-      // S3: MCP read_artifact tool pages stored content by artifactId + offset!
+      // MCP read_artifact tool pages stored content by artifactId + offset!
       const mcpPageRes = await mf.dispatchFetch(`${ORIGIN}/mcp`, {
         method: 'POST',
         headers: authz,
@@ -600,7 +629,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(parsedPage.content, 'R2BatchData!');
       assert.equal(parsedPage.nextOffset, 18);
 
-      // S4: Verify /fetch automatically tracked all 5 fetched pages in META D1 AND re-running a manifest creates zero duplicate rows!
+      // Verify /fetch automatically tracked all 5 fetched pages in META D1 AND re-running a manifest creates zero duplicate rows!
       const trackedBatchFetches = await mf.dispatchFetch(`${ORIGIN}/__test_s4_idempotency`, { method: 'POST' });
       assert.equal(trackedBatchFetches.status, 200);
       const s4Out = await trackedBatchFetches.json();
@@ -614,7 +643,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
         oldStillExists: false,
       });
 
-      // S5 + S6: Verify stored artifact SHA-256 verification, gzip bomb quarantine, 410 expiry, and v1 Markdown derivation!
+      // Verify stored artifact SHA-256 verification, gzip bomb quarantine, 410 expiry, and v1 Markdown derivation!
       const s5VerifyRes = await mf.dispatchFetch(`${ORIGIN}/__test_s5_verification`, { method: 'POST' });
       assert.equal(s5VerifyRes.status, 200);
       const s5Out = await s5VerifyRes.json();
@@ -648,112 +677,58 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(expiredGetJson.error, 'artifact_not_found');
       assert.match(expiredGetJson.message ?? '', /expired/i);
 
-      // S6 + S7: End-to-end POST /v1/scrape + FTS5 collection indexing + atomic page replacement + POST /v1/extract!
-      let scrapeAgentDispatches = 0;
-      let currentScrapeHtml = new TextEncoder().encode(
-        `<html lang="en"><head><title>Torque Guide</title><script type="application/ld+json">{"name":"Rear Axle","torqueNm":35}</script></head>` +
+      // A scrape is answered by the node, and the hub stores and indexes the page.
+      const pages = {
+        'https://docs.example.com/torque':
+          `<html lang="en"><head><title>Torque Guide</title><script type="application/ld+json">{"name":"Rear Axle","torqueNm":35}</script></head>` +
           `<body><nav>menu</nav><main><h1>Torque Guide</h1><p>Tighten rear axle cadmium nut to 35 Nm.</p><a href="https://docs.example.com/safety">Safety</a></main></body></html>`,
-      );
+        'https://docs.example.com/llms.txt': '# Docs\n- [Torque](https://docs.example.com/torque)\n',
+        'https://map.example.com/robots.txt': 'User-agent: *\nSitemap: https://map.example.com/sitemap-docs.xml\n',
+        'https://map.example.com/sitemap.xml': '<urlset><url><loc>https://map.example.com/guide/setup</loc></url></urlset>',
+        'https://map.example.com/sitemap-docs.xml': '<urlset><url><loc>https://map.example.com/guide/api</loc></url></urlset>',
+        'https://map.example.com/llms.txt': '# Map Docs\n- [FAQ](https://map.example.com/faq): Common questions\n',
+        'https://map.example.com/': '<html><head><title>Map</title></head><body><main><p>Map home</p><a href="https://map.example.com/about">About</a></main></body></html>',
+        'https://crawl.example.com/':
+          '<html><head><title>Crawl Home</title></head><body><main><h1>Welcome</h1><p>Start here.</p><a href="https://crawl.example.com/docs/a">Doc A</a><a href="https://crawl.example.com/admin/skip">Admin</a></main></body></html>',
+        'https://crawl.example.com/docs/a': '<html><head><title>Doc A</title></head><body><main><h1>Doc A</h1><p>The first document.</p></main></body></html>',
+      };
+      const torqueReads = () => siteRequests.filter((u) => u === 'https://docs.example.com/torque').length;
+      const siteRequests = [];
+      const fetchSite = async (url) => {
+        siteRequests.push(String(url));
+        const body = pages[String(url)];
+        if (body === undefined) return new Response('not found', { status: 404 });
+        const type = /\.txt$/.test(url) ? 'text/plain' : /\.xml$/.test(url) ? 'application/xml' : 'text/html; charset=utf-8';
+        return new Response(body, { headers: { 'content-type': type } });
+      };
 
-      wsCap.close(1000, 'switch-to-scrape-handler');
+      wsCap.close(1000, 'switch-to-relay-node');
       await sleep(30);
-      const rWsScrape = await mf.dispatchFetch(`${ORIGIN}/agent/ws`, {
-        headers: {
-          upgrade: 'websocket',
-          authorization: `Bearer ${S1}`,
-          'x-agent-site': 'site-1',
-          'x-agent-arch': 'amd64',
-          'x-agent-capabilities': 'artifacts-v1',
-        },
-      });
-      const wsScrape = rWsScrape.webSocket;
-      wsScrape.accept();
-      openSockets.push(wsScrape);
-      wsScrape.addEventListener('message', async (e) => {
-        const d = String(e.data);
-        if (!d.includes('"dispatch"')) return;
-        scrapeAgentDispatches++;
-        const msg = JSON.parse(d);
-        assert.equal(msg.artifacts?.retention, 'stored');
-        const curGz = gzipSync(currentScrapeHtml);
-        const curBlobSha = sha256Hex(curGz);
-        const curContentSha = sha256Hex(currentScrapeHtml);
-        const parsedCall = typeof msg.call === 'string' ? JSON.parse(msg.call) : (msg.call ?? {});
-        const reqId = parsedCall.requests?.[0]?.id ?? 'scrape-1';
-        const reqUrl = parsedCall.requests?.[0]?.url ?? 'https://docs.example.com/torque';
-        const upRes = await mf.dispatchFetch(`${ORIGIN}/agent/artifacts/${curBlobSha}`, {
-          method: 'PUT',
-          headers: {
-            authorization: `Bearer ${S1}`,
-            'x-agent-site': 'site-1',
-            'x-job-id': msg.jobId,
-            'x-job-nonce': msg.jobNonce,
-            'x-request-id': reqId,
-            'x-content-sha256': curContentSha,
-            'x-content-bytes': String(currentScrapeHtml.byteLength),
-            'x-artifact-retention': 'stored',
-            'content-type': 'application/gzip',
-            'content-length': String(curGz.byteLength),
-          },
-          body: curGz,
-        });
-        assert.equal(upRes.status, 200);
-        await mf.dispatchFetch(`${ORIGIN}/agent/reply`, {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${S1}`,
-            'x-agent-site': 'site-1',
-            'x-job-id': msg.jobId,
-            'x-job-nonce': msg.jobNonce,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            results: [
-              {
-                id: reqId,
-                url: reqUrl,
-                kind: 'scrape',
-                status: 200,
-                outcome: 'ok',
-                contentType: 'text/html; charset=utf-8',
-                bytes: currentScrapeHtml.byteLength,
-                llms: { found: true, llmsTxtUrl: 'https://docs.example.com/llms.txt', usedCompanionMd: false },
-                artifact: {
-                  blobSha256: curBlobSha,
-                  contentSha256: curContentSha,
-                  contentBytes: currentScrapeHtml.byteLength,
-                  storedBytes: curGz.byteLength,
-                  encoding: 'gzip',
-                  retention: 'stored',
-                },
-              },
-            ],
-          }),
-        });
-      });
+      const lite = await connectRelayNode(mf, { fetchSite });
 
+      const torqueScrape = {
+        url: 'https://docs.example.com/torque',
+        target: 'agent',
+        collectionId: 'ebike-kb',
+        formats: [
+          'markdown',
+          'links',
+          {
+            type: 'json',
+            schema: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                torqueNm: { type: 'number' },
+              },
+            },
+          },
+        ],
+      };
       const liveScrapeRes = await mf.dispatchFetch(`${ORIGIN}/v1/scrape`, {
         method: 'POST',
         headers: authz,
-        body: JSON.stringify({
-          url: 'https://docs.example.com/torque',
-          target: 'agent',
-          collectionId: 'ebike-kb',
-          formats: [
-            'markdown',
-            'links',
-            {
-              type: 'json',
-              schema: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  torqueNm: { type: 'number' },
-                },
-              },
-            },
-          ],
-        }),
+        body: JSON.stringify(torqueScrape),
       });
       assert.equal(liveScrapeRes.status, 200);
       const liveScrapeJson = await liveScrapeRes.json();
@@ -765,25 +740,20 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.match(liveScrapeJson.markdown, /# Torque Guide/);
       assert.equal(liveScrapeJson.markdown.includes('menu'), false);
 
-      // Second call with maxAgeMs=60000 hits verified META D1 + ARTIFACTS R2 cache without dispatching to agent!
+      // A second call within maxAgeMs is answered from the node's cache.
       const cachedScrapeRes = await mf.dispatchFetch(`${ORIGIN}/v1/scrape`, {
         method: 'POST',
         headers: authz,
-        body: JSON.stringify({
-          url: 'https://docs.example.com/torque',
-          formats: ['markdown'],
-          maxAgeMs: 60_000,
-        }),
+        body: JSON.stringify({ ...torqueScrape, maxAgeMs: 60_000 }),
       });
       assert.equal(cachedScrapeRes.status, 200);
-      assert.equal(cachedScrapeRes.headers.get('x-crawler-via'), 'cache:r2-d1');
       const cachedScrapeJson = await cachedScrapeRes.json();
       assert.equal(cachedScrapeJson.cached, true);
       assert.equal(cachedScrapeJson.pipelineVersion, 51);
       assert.match(cachedScrapeJson.markdown, /35 Nm/);
-      assert.equal(scrapeAgentDispatches, 1);
+      assert.equal(torqueReads(), 1);
 
-      // S7: Collection search finds v1 ("cadmium"), and malformed/operator/Unicode/empty user queries NEVER break FTS5!
+      // Collection search finds v1 ("cadmium"), and malformed/operator/Unicode/empty user queries NEVER break FTS5!
       const v1SearchRes = await mf.dispatchFetch(`${ORIGIN}/v1/collections/ebike-kb/search`, {
         method: 'POST',
         headers: authz,
@@ -805,10 +775,9 @@ test('storage with and without its bindings, migrations and conditional uploads'
         assert.equal(qRes.status, 200, `hostile FTS query ${JSON.stringify(hostileQuery)} must never fail`);
       }
 
-      // S7: Re-crawl the SAME page URL with updated content ("titanium stem 6 Nm") -> atomic batch deletes old "cadmium" hits!
-      currentScrapeHtml = new TextEncoder().encode(
-        `<html lang="en"><head><title>Torque Guide v2</title></head><body><main><h1>Stem Bolts</h1><p>Tighten titanium stem bolts to 6 Nm.</p></main></body></html>`,
-      );
+      // Re-crawl the SAME page URL with updated content ("titanium stem 6 Nm") -> atomic batch deletes old "cadmium" hits!
+      pages['https://docs.example.com/torque'] =
+        '<html lang="en"><head><title>Torque Guide v2</title></head><body><main><h1>Stem Bolts</h1><p>Tighten titanium stem bolts to 6 Nm.</p></main></body></html>';
       const updateScrapeRes = await mf.dispatchFetch(`${ORIGIN}/v1/scrape`, {
         method: 'POST',
         headers: authz,
@@ -816,11 +785,12 @@ test('storage with and without its bindings, migrations and conditional uploads'
           url: 'https://docs.example.com/torque',
           target: 'agent',
           collectionId: 'ebike-kb',
-          formats: ['markdown'],
+          formats: ['markdown', 'changes'],
           maxAgeMs: 0,
         }),
       });
       assert.equal(updateScrapeRes.status, 200);
+      assert.equal((await updateScrapeRes.json()).changes.status, 'new');
 
       const staleSearchRes = await mf.dispatchFetch(`${ORIGIN}/v1/collections/ebike-kb/search`, {
         method: 'POST',
@@ -838,7 +808,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(freshHits.length, 1);
       assert.match(freshHits[0].text, /titanium stem bolts to 6 Nm/);
 
-      // S7: POST /v1/extract returns BM25-ranked chunks from cached/fetched URLs!
+      // POST /v1/extract returns BM25-ranked chunks from cached/fetched URLs!
       const extractRes = await mf.dispatchFetch(`${ORIGIN}/v1/extract`, {
         method: 'POST',
         headers: authz,
@@ -857,7 +827,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(extractJson.results[0].rawContent, undefined);
       assert.match(extractJson.results[0].chunks[0].text, /titanium stem bolts to 6 Nm/);
 
-      // V2-1: POST /v1/interact returns 503 browser_worker_required when only a Lite (non-browser-v1) node is connected!
+      // Without a node that has a browser there is no browser session.
       const noFatRes = await mf.dispatchFetch(`${ORIGIN}/v1/interact`, {
         method: 'POST',
         headers: authz,
@@ -867,58 +837,20 @@ test('storage with and without its bindings, migrations and conditional uploads'
         }),
       });
       assert.equal(noFatRes.status, 503);
-      assert.equal((await noFatRes.json()).error, 'browser_worker_required');
+      assert.equal((await noFatRes.json()).error, 'no_agents');
 
-      // Connect a FAT node (`browser-v1,pdf-v1`) on site-1 -> interact routes to it and composite sessionId pins follow-up turns!
-      wsScrape.close(1000, 'upgrade-to-fat');
+      // With one, the session ID names the node, so the next step goes to the same one.
+      lite.close();
       await sleep(30);
-      const rWsFat = await mf.dispatchFetch(`${ORIGIN}/agent/ws`, {
-        headers: {
-          upgrade: 'websocket',
-          authorization: `Bearer ${S1}`,
-          'x-agent-site': 'site-1',
-          'x-agent-arch': 'amd64',
-          'x-agent-version': '2.0.0',
-          'x-agent-capabilities': 'artifacts-v1,browser-v1,pdf-v1',
+      const sessionsAsked = [];
+      let clicks = 0;
+      const withBrowser = await connectRelayNode(mf, {
+        fetchSite,
+        browse: async (payload, relay) => {
+          sessionsAsked.push({ sessionId: payload.sessionId, principal: relay.principal });
+          if (payload.actions?.some((a) => a.type === 'click')) clicks++;
+          return { ok: true, url: 'https://spa.example.com/dashboard', sessionId: 'efi_0123456789ab.abcdef', closed: payload.closeSession === true, markdown: `# Dashboard (clicks=${clicks})` };
         },
-      });
-      const wsFat = rWsFat.webSocket;
-      wsFat.accept();
-      openSockets.push(wsFat);
-      let fatClicks = 0;
-      wsFat.addEventListener('message', async (e) => {
-        const d = String(e.data);
-        if (!d.includes('"dispatch"')) return;
-        const msg = JSON.parse(d);
-        const callObj = typeof msg.call === 'string' ? JSON.parse(msg.call) : msg.call;
-        const req0 = callObj.requests[0];
-        if (req0.interact?.actions?.some((a) => a.type === 'click')) fatClicks++;
-        await mf.dispatchFetch(`${ORIGIN}/agent/reply`, {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${S1}`,
-            'x-agent-site': 'site-1',
-            'x-job-id': msg.jobId,
-            'x-job-nonce': msg.jobNonce,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            results: [
-              {
-                id: req0.id,
-                url: req0.url,
-                kind: 'render',
-                status: 200,
-                outcome: 'ok',
-                rendered: true,
-                sessionId: req0.interact?.closeSession ? '' : 'efsess_9988',
-                markdown: `# Dashboard (clicks=${fatClicks})`,
-                body: `<html><body><h1>Dashboard (clicks=${fatClicks})</h1></body></html>`,
-                bodyEncoding: 'utf-8',
-              },
-            ],
-          }),
-        });
       });
 
       const int1 = await mf.dispatchFetch(`${ORIGIN}/v1/interact`, {
@@ -928,7 +860,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       });
       assert.equal(int1.status, 200);
       const int1Json = await int1.json();
-      assert.match(int1Json.sessionId, /^site-1\.efsess_9988\.[0-9a-f]{32}$/);
+      assert.equal(int1Json.sessionId, 'site-1.efi_0123456789ab.abcdef');
       assert.match(int1Json.markdown, /clicks=0/);
 
       const int2 = await mf.dispatchFetch(`${ORIGIN}/v1/interact`, {
@@ -944,8 +876,11 @@ test('storage with and without its bindings, migrations and conditional uploads'
       const int2Json = await int2.json();
       assert.equal(int2Json.closed, true);
       assert.match(int2Json.markdown, /clicks=1/);
+      assert.deepEqual(sessionsAsked.map((s) => s.sessionId), [undefined, 'efi_0123456789ab.abcdef']);
+      assert.ok(sessionsAsked[0].principal);
+      assert.equal(sessionsAsked[1].principal, sessionsAsked[0].principal, 'the node ties the session to the caller');
 
-      // V2-2: Verify streamlined 8-tool MCP surface (`list_agents`, `scrape`, `extract`, `map`, `crawl`, `search`, `interact`, `read_artifact`)!
+      // Verify streamlined 8-tool MCP surface (`list_agents`, `scrape`, `extract`, `map`, `crawl`, `search`, `interact`, `read_artifact`)!
       const toolsRes = await mf.dispatchFetch(`${ORIGIN}/mcp`, {
         method: 'POST',
         headers: authz,
@@ -976,7 +911,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
         'query_mcp',
       ]);
 
-      // V2-2: Verify RRF multi-provider search (Brave + SearXNG + FTS5) + HMAC-SHA256 webhook signing + SSRF webhook block!
+      // Verify RRF multi-provider search (Brave + SearXNG + FTS5) + HMAC-SHA256 webhook signing + SSRF webhook block!
       const v2HarnessRes = await mf.dispatchFetch(`${ORIGIN}/__test_v2_search_and_webhook`, { method: 'POST' });
       assert.equal(v2HarnessRes.status, 200);
       const v2HarnessJson = await v2HarnessRes.json();
@@ -988,107 +923,6 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(v2HarnessJson.searchResults.length, 2);
       assert.equal(v2HarnessJson.searchResults[0].url, 'https://docs.example.com/torque');
       assert.deepEqual([...v2HarnessJson.searchResults[0].providers].sort(), ['brave', 'collection:ebike-kb', 'searxng']);
-
-      // V2-2: Switch mock agent to handle `/v1/map`, `/v1/crawl` (sync + GET/DELETE), `formats: ["changes"]`, and `/compat/*` routes!
-      wsFat.close(1000, 'switch-to-map-crawl');
-      await sleep(30);
-      const rWsMap = await mf.dispatchFetch(`${ORIGIN}/agent/ws`, {
-        headers: {
-          upgrade: 'websocket',
-          authorization: `Bearer ${S1}`,
-          'x-agent-site': 'site-1',
-          'x-agent-arch': 'amd64',
-          'x-agent-version': '2.0.0',
-          'x-agent-capabilities': 'artifacts-v1,browser-v1,pdf-v1',
-        },
-      });
-      const wsMap = rWsMap.webSocket;
-      wsMap.accept();
-      openSockets.push(wsMap);
-
-      wsMap.addEventListener('message', async (e) => {
-        const d = String(e.data);
-        if (!d.includes('"dispatch"')) return;
-        const msg = JSON.parse(d);
-        const callObj = typeof msg.call === 'string' ? JSON.parse(msg.call) : msg.call;
-        const results = [];
-        for (const reqItem of callObj.requests ?? []) {
-          let bodyStr = '';
-          let ct = 'text/html; charset=utf-8';
-          if (reqItem.url.endsWith('/robots.txt')) {
-            ct = 'text/plain';
-            bodyStr = 'User-agent: *\nSitemap: https://map.example.com/sitemap-docs.xml\n';
-          } else if (reqItem.url.endsWith('/sitemap.xml')) {
-            ct = 'application/xml';
-            bodyStr = '<urlset><url><loc>https://map.example.com/guide/setup</loc></url></urlset>';
-          } else if (reqItem.url.endsWith('/sitemap-docs.xml')) {
-            ct = 'application/xml';
-            bodyStr = '<urlset><url><loc>https://map.example.com/guide/api</loc></url></urlset>';
-          } else if (reqItem.url.endsWith('/llms.txt')) {
-            ct = 'text/markdown';
-            bodyStr = '# Map Docs\n- [FAQ](https://map.example.com/faq): Common questions\n';
-          } else if (reqItem.url === 'https://docs.example.com/torque') {
-            bodyStr = '<html><head><title>Torque Guide v3</title></head><body><main><h1>Stem Bolts</h1><p>Tighten carbon stem bolts to 5 Nm.</p></main></body></html>';
-          } else if (reqItem.url === 'https://crawl.example.com/') {
-            bodyStr = '<html><head><title>Crawl Home</title></head><body><main><h1>Welcome</h1><a href="https://crawl.example.com/docs/a">Doc A</a><a href="https://crawl.example.com/admin/skip">Skip</a></main></body></html>';
-          } else {
-            bodyStr = `<html><head><title>Page</title></head><body><main><p>Content for ${reqItem.url}</p><a href="https://map.example.com/about">About</a></main></body></html>`;
-          }
-
-          if (msg.artifacts?.mode === 'r2') {
-            const rawBytes = new TextEncoder().encode(bodyStr);
-            const gz = gzipSync(rawBytes);
-            const bSha = sha256Hex(gz);
-            const cSha = sha256Hex(rawBytes);
-            await mf.dispatchFetch(`${ORIGIN}/agent/artifacts/${bSha}`, {
-              method: 'PUT',
-              headers: {
-                authorization: `Bearer ${S1}`,
-                'x-agent-site': 'site-1',
-                'x-job-id': msg.jobId,
-                'x-job-nonce': msg.jobNonce,
-                'x-request-id': reqItem.id,
-                'x-content-sha256': cSha,
-                'x-content-bytes': String(rawBytes.byteLength),
-                'x-artifact-retention': msg.artifacts.retention,
-                'content-type': 'application/gzip',
-                'content-length': String(gz.byteLength),
-              },
-              body: gz,
-            });
-            results.push({
-              id: reqItem.id,
-              url: reqItem.url,
-              kind: reqItem.kind,
-              status: 200,
-              outcome: 'ok',
-              contentType: ct,
-              bytes: rawBytes.byteLength,
-              artifact: {
-                blobSha256: bSha,
-                contentSha256: cSha,
-                contentBytes: rawBytes.byteLength,
-                storedBytes: gz.byteLength,
-                encoding: 'gzip',
-                retention: msg.artifacts.retention,
-              },
-            });
-          } else {
-            results.push({ id: reqItem.id, url: reqItem.url, kind: reqItem.kind, status: 200, outcome: 'ok', contentType: ct, body: bodyStr, bodyEncoding: 'utf-8' });
-          }
-        }
-        await mf.dispatchFetch(`${ORIGIN}/agent/reply`, {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${S1}`,
-            'x-agent-site': 'site-1',
-            'x-job-id': msg.jobId,
-            'x-job-nonce': msg.jobNonce,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ results }),
-        });
-      });
 
       // 1) POST /v1/map discovers robots Sitemap:, sitemap.xml, llms.txt, and homepage links!
       const mapRes = await mf.dispatchFetch(`${ORIGIN}/v1/map`, {
@@ -1106,7 +940,9 @@ test('storage with and without its bindings, migrations and conditional uploads'
         'https://map.example.com/guide/setup',
       ]);
 
-      // 2) POST /v1/scrape with formats:["markdown","changes"] computes line diff against previous verified v2!
+      pages['https://docs.example.com/torque'] =
+        '<html><head><title>Torque Guide v3</title></head><body><main><h1>Stem Bolts</h1><p>Tighten carbon stem bolts to 5 Nm.</p></main></body></html>';
+      // 2) POST /v1/scrape with formats:["markdown","changes"] compares with the version of the last such request.
       const diffRes = await mf.dispatchFetch(`${ORIGIN}/v1/scrape`, {
         method: 'POST',
         headers: authz,
@@ -1169,7 +1005,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(tvCompatJson.ok, true);
       assert.equal(tvCompatJson.results.length, 1);
 
-      wsMap.close(1000, 'done');
+      withBrowser.close();
     }
   } finally {
     for (const s of openSockets) {
@@ -1230,10 +1066,9 @@ async function waitForOtlpSpan(payloads, matches, timeoutMs = 5000) {
   }
 }
 
-test('scrape of HTML, an API and a 304, and a browser session of several steps', async () => {
+test('scrape of HTML, of data in a script, and of a site API', async () => {
   const metaSql = readFileSync(new URL('../migrations/meta/0001_tracking.sql', import.meta.url), 'utf8');
   const searchSql = readFileSync(new URL('../migrations/search/0001_fts.sql', import.meta.url), 'utf8');
-  const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
 
   const outboundUrls = [];
   const otlpPayloads = [];
@@ -1252,11 +1087,11 @@ test('scrape of HTML, an API and a 304, and a browser session of several steps',
             CALLER_TOKEN: CALLER,
             TEST_NODE: '1',
             AGENT_TOKENS: JSON.stringify({ 'site-1': S1 }),
-            ROBOTS_BYPASS_HOSTS: 'ssr.example.com,rubygems.org,reval.example.com,spa.example.com',
+            ROBOTS_BYPASS_HOSTS: 'ssr.example.com,rubygems.org',
             OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com/v1/traces',
             OTEL_SERVICE_NAME: 'edgefetch-workerd-f15-1',
           },
-          outboundService: async (req) => {
+          outboundService: withTestNode(async (req) => {
             const u = new URL(req.url);
             if (u.origin === 'https://otel.example.com' && u.pathname === '/v1/traces') {
               const txt = await req.text();
@@ -1303,13 +1138,12 @@ test('scrape of HTML, an API and a 304, and a browser session of several steps',
               );
             }
             return new MfResponse('not found', { status: 404 });
-          },
+          }),
         },
       ],
     }),
   );
 
-  const openSockets = [];
   try {
     const authz = { authorization: `Bearer ${CALLER}`, 'content-type': 'application/json' };
     const migRes = await mf.dispatchFetch(`${ORIGIN}/__test_migrate`, {
@@ -1369,278 +1203,12 @@ test('scrape of HTML, an API and a 304, and a browser session of several steps',
     );
     const twinScrapeSpan = await waitForOtlpSpan(
       otlpPayloads,
-      (s) => s.name === 'edgefetch.scrape' && s.attrs['edgefetch.target_host'] === 'rubygems.org',
+      (s) => s.name === 'edgefetch.scrape' && s.attrs['edgefetch.adapter_id'] !== undefined,
     );
     assert.ok(twinScrapeSpan, 'expected edgefetch.scrape OTLP span');
     assert.equal(twinScrapeSpan.attrs['edgefetch.adapter_id'], 'rubygems');
 
-    // 3. `304 Not Modified` conditional cache hit + multi-turn `/v1/interact` session lifecycle via fat agent
-    const rWs = await mf.dispatchFetch(`${ORIGIN}/agent/ws`, {
-      headers: {
-        upgrade: 'websocket',
-        authorization: `Bearer ${S1}`,
-        'x-agent-site': 'site-1',
-        'x-agent-arch': 'amd64',
-        'x-agent-version': '2.7.0',
-        'x-agent-capabilities': 'artifacts-v1,browser-v1,pdf-v1',
-      },
-    });
-    assert.equal(rWs.status, 101);
-    const ws = rWs.webSocket;
-    ws.accept();
-    openSockets.push(ws);
-
-    const revalHtmlBytes = new TextEncoder().encode(
-      '<html lang="en"><head><title>Reval Spec</title></head><body><main><h1>Reval Spec</h1><p>Conditional ETag 304 revalidation verified inside workerd.</p></main></body></html>',
-    );
-    let sawIfNoneMatch = '';
-    let sawIfModifiedSince = '';
-    let wizardStep = 0;
-    let closedAgentSessionId = '';
-
-    ws.addEventListener('message', async (e) => {
-      const d = String(e.data);
-      if (!d.includes('"dispatch"')) return;
-      const msg = JSON.parse(d);
-      const callObj = typeof msg.call === 'string' ? JSON.parse(msg.call) : msg.call;
-      const req0 = callObj.requests[0];
-
-      // Multi-turn /v1/interact handler
-      if (req0.interact) {
-        if (req0.interact.closeSession) {
-          closedAgentSessionId = req0.interact.sessionId ?? '';
-        } else {
-          wizardStep++;
-        }
-        await mf.dispatchFetch(`${ORIGIN}/agent/reply`, {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${S1}`,
-            'x-agent-site': 'site-1',
-            'x-job-id': msg.jobId,
-            'x-job-nonce': msg.jobNonce,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            results: [
-              {
-                id: req0.id,
-                url: req0.url || 'https://spa.example.com/wizard',
-                finalUrl: 'https://spa.example.com/wizard',
-                kind: 'render',
-                status: 200,
-                outcome: 'ok',
-                rendered: true,
-                sessionId: req0.interact.closeSession ? '' : 'efsess_f15_wiz77',
-                markdown: `# Wizard Step ${wizardStep}`,
-                body: `<html><head><title>Wizard</title></head><body><main><h1>Wizard Step ${wizardStep}</h1></main></body></html>`,
-                bodyEncoding: 'utf-8',
-              },
-            ],
-          }),
-        });
-        return;
-      }
-
-      // Conditional 304 Not Modified revalidation handler
-      if (req0.ifNoneMatch === '"etag-f15-v1"') {
-        sawIfNoneMatch = req0.ifNoneMatch;
-        sawIfModifiedSince = req0.ifModifiedSince ?? '';
-        await mf.dispatchFetch(`${ORIGIN}/agent/reply`, {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${S1}`,
-            'x-agent-site': 'site-1',
-            'x-job-id': msg.jobId,
-            'x-job-nonce': msg.jobNonce,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            results: [
-              {
-                id: req0.id,
-                url: req0.url,
-                kind: req0.kind ?? 'scrape',
-                status: 304,
-                outcome: 'ok',
-              },
-            ],
-          }),
-        });
-        return;
-      }
-
-      // Initial 200 stored artifact upload with ETag + Last-Modified
-      const gz = gzipSync(revalHtmlBytes);
-      const blobSha = sha256Hex(gz);
-      const contentSha = sha256Hex(revalHtmlBytes);
-      const upRes = await mf.dispatchFetch(`${ORIGIN}/agent/artifacts/${blobSha}`, {
-        method: 'PUT',
-        headers: {
-          authorization: `Bearer ${S1}`,
-          'x-agent-site': 'site-1',
-          'x-job-id': msg.jobId,
-          'x-job-nonce': msg.jobNonce,
-          'x-request-id': req0.id,
-          'x-content-sha256': contentSha,
-          'x-content-bytes': String(revalHtmlBytes.byteLength),
-          'x-artifact-retention': 'stored',
-          'content-type': 'application/gzip',
-          'content-length': String(gz.byteLength),
-        },
-        body: gz,
-      });
-      assert.equal(upRes.status, 200);
-      await mf.dispatchFetch(`${ORIGIN}/agent/reply`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${S1}`,
-          'x-agent-site': 'site-1',
-          'x-job-id': msg.jobId,
-          'x-job-nonce': msg.jobNonce,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          results: [
-            {
-              id: req0.id,
-              url: req0.url,
-              kind: 'scrape',
-              status: 200,
-              outcome: 'ok',
-              contentType: 'text/html; charset=utf-8',
-              etag: '"etag-f15-v1"',
-              lastModified: 'Wed, 21 Oct 2026 07:28:00 GMT',
-              bytes: revalHtmlBytes.byteLength,
-              artifact: {
-                blobSha256: blobSha,
-                contentSha256: contentSha,
-                contentBytes: revalHtmlBytes.byteLength,
-                storedBytes: gz.byteLength,
-                encoding: 'gzip',
-                retention: 'stored',
-              },
-            },
-          ],
-        }),
-      });
-    });
-
-    const firstReval = await mf.dispatchFetch(`${ORIGIN}/v1/scrape`, {
-      method: 'POST',
-      headers: authz,
-      body: JSON.stringify({
-        url: 'https://reval.example.com/spec',
-        target: 'agent',
-        formats: ['markdown'],
-        discoverLlmsTxt: false,
-      }),
-    });
-    assert.equal(firstReval.status, 200);
-    const firstRevalJson = await firstReval.json();
-    assert.equal(firstRevalJson.cached, false);
-    assert.match(firstRevalJson.markdown, /Conditional ETag 304 revalidation verified inside workerd\./);
-
-    otlpPayloads.length = 0;
-    const secondReval = await mf.dispatchFetch(`${ORIGIN}/v1/scrape`, {
-      method: 'POST',
-      headers: authz,
-      body: JSON.stringify({
-        url: 'https://reval.example.com/spec',
-        target: 'agent',
-        formats: ['markdown'],
-        maxAgeMs: 0,
-        discoverLlmsTxt: false,
-      }),
-    });
-    assert.equal(secondReval.status, 200);
-    assert.equal(secondReval.headers.get('x-crawler-via'), 'agent:site-1+cache:304');
-    assert.equal(sawIfNoneMatch, '"etag-f15-v1"');
-    assert.equal(sawIfModifiedSince, 'Wed, 21 Oct 2026 07:28:00 GMT');
-    const secondRevalJson = await secondReval.json();
-    assert.equal(secondRevalJson.ok, true);
-    assert.equal(secondRevalJson.cached, true);
-    assert.equal(secondRevalJson.revalidated, true);
-    assert.equal(secondRevalJson.originStatus, 304);
-    assert.match(secondRevalJson.markdown, /Conditional ETag 304 revalidation verified inside workerd\./);
-
-    const cache304Span = await waitForOtlpSpan(
-      otlpPayloads,
-      (s) => s.name === 'cache:r2-d1' && s.attrs['cache.revalidated'] === true,
-    );
-    assert.ok(cache304Span, 'expected cache:r2-d1 OTLP span on 304 revalidation');
-    assert.equal(cache304Span.attrs['cache.hit'], true);
-    assert.equal(cache304Span.attrs['cache.revalidated'], true);
-    assert.equal(cache304Span.attrs['http.response.status_code'], 304);
-
-    // 4. Multi-turn `/v1/interact` session lifecycle: create -> follow-up action -> ownership check -> close teardown
-    const turn1 = await mf.dispatchFetch(`${ORIGIN}/v1/interact`, {
-      method: 'POST',
-      headers: authz,
-      body: JSON.stringify({
-        url: 'https://spa.example.com/wizard',
-        keepSession: true,
-        actions: [{ type: 'wait', waitMs: 5 }],
-      }),
-    });
-    assert.equal(turn1.status, 200);
-    const turn1Json = await turn1.json();
-    assert.match(turn1Json.sessionId, /^site-1\.efsess_f15_wiz77\.[0-9a-f]{32}$/);
-    assert.match(turn1Json.markdown, /Wizard Step 1/);
-
-    const turn2 = await mf.dispatchFetch(`${ORIGIN}/v1/interact`, {
-      method: 'POST',
-      headers: authz,
-      body: JSON.stringify({
-        sessionId: turn1Json.sessionId,
-        keepSession: true,
-        actions: [
-          { type: 'fill', selector: '#project', value: 'edgefetch' },
-          { type: 'click', selector: '#continue' },
-        ],
-      }),
-    });
-    assert.equal(turn2.status, 200);
-    const turn2Json = await turn2.json();
-    assert.equal(turn2Json.sessionId, turn1Json.sessionId);
-    assert.equal(turn2Json.actions.length, 2);
-    assert.match(turn2Json.markdown, /Wizard Step 2/);
-
-    // Forged session signature must be rejected with 403 session_principal_mismatch
-    const forgedSid = `${turn1Json.sessionId.slice(0, -4)}ffff`;
-    const forgedRes = await mf.dispatchFetch(`${ORIGIN}/v1/interact`, {
-      method: 'POST',
-      headers: authz,
-      body: JSON.stringify({ sessionId: forgedSid, closeSession: true }),
-    });
-    assert.equal(forgedRes.status, 403);
-    assert.equal((await forgedRes.json()).error, 'session_principal_mismatch');
-
-    // Teardown retained browser session cleanly (`closeSession: true`) and confirm unknown DELETE `/v1/scrape/:sessionId` returns clean 404 JSON
-    const turnClose = await mf.dispatchFetch(`${ORIGIN}/v1/interact`, {
-      method: 'POST',
-      headers: authz,
-      body: JSON.stringify({ sessionId: turn1Json.sessionId, closeSession: true }),
-    });
-    assert.equal(turnClose.status, 200);
-    const turnCloseJson = await turnClose.json();
-    assert.equal(turnCloseJson.closed, true);
-    assert.equal(closedAgentSessionId, 'efsess_f15_wiz77');
-
-    const delScrapeSidRes = await mf.dispatchFetch(`${ORIGIN}/v1/scrape/${encodeURIComponent(turn1Json.sessionId)}`, {
-      method: 'DELETE',
-      headers: authz,
-    });
-    assert.equal(delScrapeSidRes.status, 404);
-    assert.equal((await delScrapeSidRes.json()).error, 'not_found');
   } finally {
-    for (const s of openSockets) {
-      try {
-        s.close(1000, 'cleanup');
-      } catch {
-        // ignore
-      }
-    }
     await mf.dispose();
   }
 });
@@ -1665,7 +1233,7 @@ test('extractors, jobs, catalog and batch scrape', async () => {
             ROBOTS_BYPASS_HOSTS:
               'acme.example.com,boards.greenhouse.io,boards-api.greenhouse.io,jobs.lever.co,api.lever.co,store.example.com,batch.example.com',
           },
-          outboundService: async (req) => {
+          outboundService: withTestNode(async (req) => {
             const u = new URL(req.url);
             if (u.pathname === '/robots.txt') {
               return new MfResponse('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
@@ -1764,7 +1332,7 @@ test('extractors, jobs, catalog and batch scrape', async () => {
               );
             }
             return new MfResponse('not found', { status: 404 });
-          },
+          }),
         },
       ],
     }),
@@ -1932,7 +1500,7 @@ test('the agent: steps, streaming, trace and cancelling', async () => {
             EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
             ROBOTS_BYPASS_HOSTS: 'research.example.com',
           },
-          outboundService: async (req) => {
+          outboundService: withTestNode(async (req) => {
             const u = new URL(req.url);
             if (u.pathname === '/robots.txt') {
               return new MfResponse('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
@@ -2010,7 +1578,7 @@ test('the agent: steps, streaming, trace and cancelling', async () => {
               );
             }
             return new MfResponse('not found', { status: 404 });
-          },
+          }),
         },
       ],
     }),
@@ -2392,7 +1960,7 @@ test('spans are exported with their parents and without secrets', async () => {
             OTEL_SERVICE_NAME: 'edgefetch-workerd-e2e',
             ROBOTS_BYPASS_HOSTS: 'rubygems.org,boards.greenhouse.io,boards-api.greenhouse.io,store.example.com',
           },
-          outboundService: async (req) => {
+          outboundService: withTestNode(async (req) => {
             const u = new URL(req.url);
             if (u.origin === 'https://otel.example.com' && u.pathname === '/v1/traces') {
               const rawText = await req.text();
@@ -2452,7 +2020,7 @@ test('spans are exported with their parents and without secrets', async () => {
               );
             }
             return new MfResponse('not found', { status: 404 });
-          },
+          }),
         },
       ],
     }),

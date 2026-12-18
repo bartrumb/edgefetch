@@ -27,20 +27,6 @@ func handleCompanyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return out, true, nil
 
-	case "company_followups":
-		var p company.FollowupsInput
-		if err := unmarshalCompanyPayload(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return company.Followups(p), true, nil
-
-	case "company_pick_wikidata":
-		var p company.PickInput
-		if err := unmarshalCompanyPayload(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return company.PickWikidataEntity(p), true, nil
-
 	case "company_places_query":
 		var p company.PlacesQueryInput
 		if err := unmarshalCompanyPayload(payload, &p); err != nil {
@@ -48,12 +34,6 @@ func handleCompanyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"query": company.PlacesQuery(p)}, true, nil
 
-	case "company_merge":
-		var p company.MergeInput
-		if err := unmarshalCompanyPayload(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return company.Merge(p), true, nil
 	}
 	return nil, false, nil
 }

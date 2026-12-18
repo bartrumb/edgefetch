@@ -18,6 +18,7 @@
  */
 import type { EventDetailMap, HubEventInput } from './activity-log';
 import { sanitizeDetails } from './activity-log';
+import { hubShardNames } from './hub-shards';
 import { openWithVaultKeyAead, resetVaultMemosForTests, sealWithVaultKeyAead, validateVaultMasterKey } from './mcp-vault';
 import type { SqlStorageLike } from './oauth';
 import { callCoreWasm } from './wasm-bridge';
@@ -289,11 +290,7 @@ interface HubBindingEnv {
 export function hubSecretsStoreFromBinding(env: object): HubSecretsStore | null {
   const e = env as HubBindingEnv;
   if (!e.AGENT_HUB || typeof e.AGENT_HUB.idFromName !== 'function' || typeof e.AGENT_HUB.get !== 'function') return null;
-  const shard =
-    String(e.HUB_SHARDS ?? 'global')
-      .split(',')
-      .map((s) => s.trim())
-      .find((s) => /^[a-z0-9_-]{1,32}$/i.test(s)) ?? 'global';
+  const [shard] = hubShardNames(e.HUB_SHARDS);
   return e.AGENT_HUB.get(e.AGENT_HUB.idFromName(shard)) as HubSecretsStore;
 }
 

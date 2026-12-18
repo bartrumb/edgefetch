@@ -68,7 +68,7 @@ func TestSeccompProfileForbids32BitArchitecturesAndSocketcallBypass(t *testing.T
 	}
 	for _, a := range profile.Architectures {
 		if !allowed64[a] {
-			t.Fatalf("SECURITY (S6): forbidden non-64-bit architecture %q in top-level architectures", a)
+			t.Fatalf("SECURITY: forbidden non-64-bit architecture %q in top-level architectures", a)
 		}
 	}
 	if len(profile.ArchMap) != 2 {
@@ -77,10 +77,10 @@ func TestSeccompProfileForbids32BitArchitecturesAndSocketcallBypass(t *testing.T
 	seenArch := make(map[string]bool)
 	for _, entry := range profile.ArchMap {
 		if !allowed64[entry.Architecture] {
-			t.Fatalf("SECURITY (S6): forbidden architecture %q in archMap (only 64-bit SCMP_ARCH_X86_64 and SCMP_ARCH_AARCH64 allowed)", entry.Architecture)
+			t.Fatalf("SECURITY: forbidden architecture %q in archMap (only 64-bit SCMP_ARCH_X86_64 and SCMP_ARCH_AARCH64 allowed)", entry.Architecture)
 		}
 		if len(entry.SubArchitectures) != 0 {
-			t.Fatalf("SECURITY (S6): archMap[%s].subArchitectures MUST be empty (found %v — 32-bit int $0x80 / compat syscalls allow socketcall bypass!)", entry.Architecture, entry.SubArchitectures)
+			t.Fatalf("SECURITY: archMap[%s].subArchitectures MUST be empty (found %v — 32-bit int $0x80 / compat syscalls allow socketcall bypass!)", entry.Architecture, entry.SubArchitectures)
 		}
 		seenArch[entry.Architecture] = true
 	}
@@ -94,28 +94,28 @@ func TestSeccompProfileForbids32BitArchitecturesAndSocketcallBypass(t *testing.T
 		if rule.Includes != nil {
 			for _, arch := range rule.Includes.Arches {
 				if !allowedOCIArches[arch] {
-					t.Fatalf("SECURITY (S6): syscall rule #%d includes non-64-bit OCI arch %q", idx, arch)
+					t.Fatalf("SECURITY: syscall rule #%d includes non-64-bit OCI arch %q", idx, arch)
 				}
 			}
 		}
 		if rule.Excludes != nil {
 			for _, arch := range rule.Excludes.Arches {
 				if !allowedOCIArches[arch] {
-					t.Fatalf("SECURITY (S6): syscall rule #%d excludes non-64-bit OCI arch %q", idx, arch)
+					t.Fatalf("SECURITY: syscall rule #%d excludes non-64-bit OCI arch %q", idx, arch)
 				}
 			}
 		}
 		if rule.Action == "SCMP_ACT_ALLOW" {
 			for _, name := range rule.Names {
 				if name == "socketcall" || name == "ia32_syscall" {
-					t.Fatalf("SECURITY (S6): %q must NEVER appear in SCMP_ACT_ALLOW", name)
+					t.Fatalf("SECURITY: %q must NEVER appear in SCMP_ACT_ALLOW", name)
 				}
 			}
 		}
 	}
 	for _, forbiddenArchToken := range []string{"SCMP_ARCH_X86\"", "SCMP_ARCH_X32", "SCMP_ARCH_ARM\"", "SCMP_ARCH_386"} {
 		if strings.Contains(string(raw), forbiddenArchToken) {
-			t.Fatalf("SECURITY (S6): forbidden 32-bit architecture token %s still present in chromium-sandbox.json", forbiddenArchToken)
+			t.Fatalf("SECURITY: forbidden 32-bit architecture token %s still present in chromium-sandbox.json", forbiddenArchToken)
 		}
 	}
 

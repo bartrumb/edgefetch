@@ -66,6 +66,7 @@ func (h *RouteHandler) handleFirecrawlV2Compat(w http.ResponseWriter, r *http.Re
 		}
 		delete(out, "_etag")
 		if okVal, _ := out["ok"].(bool); status != http.StatusOK || !okVal {
+			passOnRetryAfter(w, status, out)
 			writeJSON(w, status, map[string]any{
 				"success": false,
 				"error":   firstNonEmpty(strField(out["problem"]), strField(out["error"]), "scrape_failed"),

@@ -1,15 +1,10 @@
 /**
- * Polite Full-Store Catalog Coordinator (`hub/src/catalog.ts`).
- *
- * Thin Cloudflare R2/D1/semaphore/cooldown/LRU async coordinator delegating all pure-CPU storefront URL
- * validation, page evaluation (WAF/non-storefront/redirect/cooldown), record clamping, FNV-1a snapshot
- * hashing, `>50%` shrink-guard diffing, UCP discovery, NDJSON parsing, lean projection, and multi-attribute
- * record filtering to Go WASM (`internal/catalog/`).
+ * Full-store catalogs. A node reads the store (internal/catalog); this hub keeps the runs, compares each with the one before
+ * and answers queries about the products.
  */
 
 import { cloudflareNativeSpanSink } from './cf-native-spans';
-import { getCatalogAdapter, type CatalogRecord, type CatalogSpec } from './extractors/registry';
-import { buildBlockedInfo, type BlockedSuggestion } from './jobs';
+import type { BlockedSuggestion } from './blocked';
 import type { AskNode, NodeAnswer } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type OtelEnvConfig, type RequestTracer, type TraceContext } from './otel';
@@ -22,12 +17,43 @@ import {
   type OptionalStorageBindings,
 } from './storage';
 import {
-  acquireIsolateByteBudget,
   callCoreWasm,
   callCoreWasmRaw,
-  isWasmInputBudgetExceededError,
-  MAX_WASM_INPUT_BYTES,
 } from './wasm-bridge';
+
+export interface CatalogVariantRecord {
+  variantId: string;
+  sku: string | null;
+  barcode?: string | null;
+  title: string | null;
+  options: string[];
+  price: number | null;
+  compareAt: number | null;
+  currency: string | null;
+  available: boolean | null;
+  inventoryPolicy?: 'deny' | 'continue' | null;
+  inventoryQuantity?: number | null;
+  grams: number | null;
+  image: string | null;
+}
+
+export interface CatalogRecord {
+  platform: string;
+  origin: string;
+  productId: string;
+  handle: string;
+  url: string;
+  title: string;
+  vendor: string | null;
+  productType: string | null;
+  tags: string[];
+  descriptionText?: string;
+  publishedAt: string | null;
+  updatedAt: string | null;
+  images?: string[];
+  options: Array<{ name: string; values: string[] }>;
+  variants: CatalogVariantRecord[];
+}
 
 export type CatalogRunStatus = 'running' | 'cooling_down' | 'complete' | 'partial' | 'challenged';
 
@@ -130,31 +156,6 @@ export interface CatalogCallPayload {
   auth?: unknown;
 }
 
-export interface NormalizedHubPageResponse {
-  status: number;
-  outcome?: string;
-  problem?: string;
-  headers: Record<string, string>;
-  body: string;
-  finalUrl?: string;
-  retryAfterMs?: number;
-  /** The hub/Go fetch dropped the body (over `maxInlineBodyBytes` / inline budget): NOT an empty page. */
-  bodyOmitted?: boolean;
-}
-
-export interface CatalogHubFetchParams {
-  url: string;
-  kind?: 'json' | 'text';
-  accept?: string;
-  maxBytes?: number;
-  timeoutMs?: number;
-  target?: unknown;
-  site?: unknown;
-  tracer?: RequestTracer | TraceContext;
-}
-
-export type CatalogHubFetchFn = (args: CatalogHubFetchParams) => Promise<unknown>;
-
 interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike;
   run(): Promise<unknown>;
@@ -186,8 +187,6 @@ interface StoredCatalogRun {
   records: CatalogRecord[] | null;
   retainedBytes: number;
 }
-
-export const MAX_CATALOG_IN_MEMORY_BYTES = 16 * 1024 * 1024;
 export const MAX_GLOBAL_CATALOG_BYTES = 32 * 1024 * 1024;
 export const MAX_PER_USER_CATALOG_BYTES = 8 * 1024 * 1024;
 export const MAX_CACHED_CATALOG_RUNS = 16;
@@ -196,12 +195,9 @@ export const MAX_CONCURRENT_CATALOG_PER_PRINCIPAL = 2;
 export const MAX_CONCURRENT_CATALOG_GLOBAL = 8;
 export const MAX_CONCURRENT_CATALOG_NON_OWNER_GLOBAL = 6;
 export const MAX_CONCURRENT_R2_RELOADS = 2;
-export const MAX_CATALOG_TOTAL_SLEEP_MS = 120_000;
-export const MAX_CATALOG_WALL_MS = 120_000;
 
 const MAX_R2_DECOMPRESSED_BYTES = 32 * 1024 * 1024;
 const MAX_R2_CACHEABLE_ARTIFACT_BYTES = 8 * 1024 * 1024;
-const MAX_VARIANTS_PER_CATALOG_RUN = 50_000;
 const MAX_COMPACT_HISTORY_RUNS = 256;
 const MAX_COMPACT_HISTORY_RUNS_PER_USER = 32;
 const VALID_CATALOG_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -209,10 +205,6 @@ const VALID_CATALOG_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const MEMORY_CATALOG_RUNS = new Map<string, StoredCatalogRun>();
 const R2_RELOAD_LRU_CACHE = new Map<string, { records: CatalogRecord[]; bytes: number }>();
 const INFLIGHT_R2_RELOADS = new Map<string, Promise<unknown>>();
-const SHOPIFY_ORIGIN_CURRENCY_CACHE = new Map<string, { currency: string | null; expiresAt: number }>();
-const SHOPIFY_ORIGIN_CURRENCY_TTL_MS = 30 * 60_000;
-const ORIGIN_UCP_CACHE = new Map<string, { ucp: CatalogUcpMetadata | null; expiresAt: number }>();
-const ORIGIN_UCP_TTL_MS = 30 * 60_000;
 
 let activeR2Reloads = 0;
 let peakR2ReloadsSeen = 0;
@@ -255,39 +247,11 @@ export function computeCatalogSnapshotDiff(prev: SnapshotHashBundle, curr: Snaps
   return callCoreWasm<{ diff: CatalogSnapshotDiff }>('catalog_snapshot_diff', { prev, curr }).diff;
 }
 
-export function discoverUcpEndpointFromRobots(originStr: string, robotsText: string): CatalogUcpMetadata | null {
-  if (!robotsText) return null;
-  return callCoreWasmRaw<{ ucp: CatalogUcpMetadata | null }>('catalog_discover_ucp', { origin: String(originStr ?? '') }, String(robotsText)).ucp ?? null;
-}
-
-export function getCatalogMemoryUsageForTests() {
-  let recordsBytes = 0;
-  let hashesBytes = 0;
-  for (const v of MEMORY_CATALOG_RUNS.values()) {
-    if (v.records !== null) recordsBytes += v.retainedBytes;
-    if (v.hashes !== null) hashesBytes += v.hashesBytes;
-  }
-  let reloadCacheBytes = 0;
-  for (const c of R2_RELOAD_LRU_CACHE.values()) reloadCacheBytes += c.bytes;
-  return {
-    runsCount: MEMORY_CATALOG_RUNS.size,
-    recordsBytes,
-    hashesBytes,
-    reloadCacheBytes,
-    totalBytes: recordsBytes + hashesBytes + reloadCacheBytes,
-    maxBytes: MAX_GLOBAL_CATALOG_BYTES,
-    activeR2Reloads,
-    peakR2ReloadsSeen,
-  };
-}
-
 export function resetCatalogStateForTests(): void {
   MEMORY_CATALOG_RUNS.clear();
   R2_RELOAD_LRU_CACHE.clear();
   INFLIGHT_R2_RELOADS.clear();
   ACTIVE_CATALOG_BY_PRINCIPAL.clear();
-  SHOPIFY_ORIGIN_CURRENCY_CACHE.clear();
-  ORIGIN_UCP_CACHE.clear();
   activeCatalogGlobal = 0;
   activeCatalogNonOwnerGlobal = 0;
   peakR2ReloadsSeen = 0;
@@ -670,69 +634,6 @@ async function findPreviousCompleteCatalogRun(
   return null;
 }
 
-function decodeBase64Utf8(b64: string): string {
-  try {
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-  } catch {
-    return '';
-  }
-}
-
-function normalizeHubPageResponse(raw: unknown): NormalizedHubPageResponse | null {
-  try {
-    if (!raw || typeof raw !== 'object') return null;
-    const obj = raw as Record<string, unknown>;
-    const nestedBody = obj.body && typeof obj.body === 'object' && !Array.isArray(obj.body) ? (obj.body as Record<string, unknown>) : null;
-    const firstResult =
-      nestedBody && Array.isArray(nestedBody.results) && nestedBody.results[0] && typeof nestedBody.results[0] === 'object'
-        ? (nestedBody.results[0] as Record<string, unknown>)
-        : Array.isArray(obj.results) && obj.results[0] && typeof obj.results[0] === 'object'
-          ? (obj.results[0] as Record<string, unknown>)
-          : null;
-    const target = firstResult ?? (nestedBody && typeof nestedBody.status === 'number' ? nestedBody : obj);
-    const status = typeof target.status === 'number' ? target.status : typeof obj.status === 'number' ? obj.status : 0;
-    const outcome = typeof target.outcome === 'string' ? target.outcome : typeof obj.outcome === 'string' ? obj.outcome : undefined;
-    const problem = typeof target.problem === 'string' ? target.problem : typeof obj.problem === 'string' ? obj.problem : undefined;
-    const rawHeaders = target.headers ?? obj.headers;
-    const headers: Record<string, string> = {};
-    if (rawHeaders && typeof (rawHeaders as Headers).forEach === 'function') {
-      (rawHeaders as Headers).forEach((v, k) => {
-        headers[k.toLowerCase()] = v;
-      });
-    } else if (rawHeaders && typeof rawHeaders === 'object' && !Array.isArray(rawHeaders)) {
-      for (const [k, v] of Object.entries(rawHeaders as Record<string, unknown>)) {
-        if (typeof v === 'string') headers[k.toLowerCase()] = v;
-      }
-    }
-    let bodyStr = '';
-    if (typeof target.body === 'string') {
-      bodyStr = target.bodyEncoding === 'base64' ? decodeBase64Utf8(target.body) : target.body;
-    } else if (typeof target.rawBody === 'string') {
-      bodyStr = target.rawBody;
-    } else if (target.body && typeof target.body === 'object') {
-      bodyStr = JSON.stringify(target.body);
-    }
-    const retryAfterMs = typeof target.retryAfterMs === 'number' && Number.isFinite(target.retryAfterMs) ? target.retryAfterMs : undefined;
-    const finalUrl = typeof target.finalUrl === 'string' ? target.finalUrl : undefined;
-    const bodyOmitted = bodyStr === '' && (target.bodyOmitted === true || target.bodyBase64Omitted === true);
-    return {
-      status,
-      ...(outcome ? { outcome } : {}),
-      ...(problem ? { problem } : {}),
-      headers,
-      body: bodyStr,
-      ...(finalUrl ? { finalUrl } : {}),
-      ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
-      ...(bodyOmitted ? { bodyOmitted: true } : {}),
-    };
-  } catch {
-    return null;
-  }
-}
-
 function generateCatalogId(): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -740,8 +641,6 @@ function generateCatalogId(): string {
       : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
   return `cat_${rand}`;
 }
-
-const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function readStreamUtf8Bounded(stream: ReadableStream<Uint8Array>, maxBytes: number): Promise<string> {
   const reader = stream.getReader();
@@ -855,40 +754,6 @@ async function reloadHashBundleFromR2(r2: R2BucketLike, hashesArtifactId: string
   });
 }
 
-function awaitWithDeadline<T>(promise: Promise<T>, deadlineAt: number): Promise<{ timedOut: true } | { timedOut: false; value: T }> {
-  const rem = deadlineAt - Date.now();
-  if (rem <= 0) {
-    promise.catch(() => undefined);
-    return Promise.resolve({ timedOut: true });
-  }
-  return new Promise((resolveRace, rejectRace) => {
-    let done = false;
-    const timer = setTimeout(() => {
-      if (!done) {
-        done = true;
-        resolveRace({ timedOut: true });
-      }
-    }, rem);
-    (timer as unknown as { unref?: () => void }).unref?.();
-    promise.then(
-      (value) => {
-        if (!done) {
-          done = true;
-          clearTimeout(timer);
-          resolveRace({ timedOut: false, value });
-        }
-      },
-      (err) => {
-        if (!done) {
-          done = true;
-          clearTimeout(timer);
-          rejectRace(err);
-        }
-      },
-    );
-  });
-}
-
 export async function getCatalogStatus(params: {
   catalogId: string;
   userId?: string;
@@ -927,129 +792,6 @@ export async function getCatalogStatus(params: {
   return notFound;
 }
 
-function rememberShopifyOriginCurrency(origin: string, currency: string | null, ttlMs: number, now = Date.now()): void {
-  const cleanOrigin = origin.replace(/\/+$/, '');
-  if (!SHOPIFY_ORIGIN_CURRENCY_CACHE.has(cleanOrigin) && SHOPIFY_ORIGIN_CURRENCY_CACHE.size >= 256) {
-    const oldestKey = SHOPIFY_ORIGIN_CURRENCY_CACHE.keys().next().value;
-    if (oldestKey !== undefined) SHOPIFY_ORIGIN_CURRENCY_CACHE.delete(oldestKey);
-  }
-  SHOPIFY_ORIGIN_CURRENCY_CACHE.set(cleanOrigin, { currency, expiresAt: now + ttlMs });
-}
-
-async function resolveShopifyOriginCurrency(
-  origin: string,
-  executeHubFetch: CatalogHubFetchFn,
-  timeoutMs = 3_500,
-  options?: {
-    cacheNegative?: boolean;
-    deadlineAt?: number;
-    country?: string;
-    target?: unknown;
-    site?: unknown;
-    tracer?: RequestTracer | TraceContext;
-  },
-): Promise<string | null> {
-  const cleanOrigin = origin.replace(/\/+$/, '');
-  const country = /^[A-Za-z]{2}$/.test(options?.country ?? '') ? options!.country!.toUpperCase() : '';
-  const cacheKey = country ? `${cleanOrigin}#${country}` : cleanOrigin;
-  const now = Date.now();
-  const cached = SHOPIFY_ORIGIN_CURRENCY_CACHE.get(cacheKey);
-  if (cached && now < cached.expiresAt) return cached.currency;
-
-  const activeTracer = getActiveRequestTracer(options?.tracer);
-  for (const probePath of ['/meta.json', '/cart.js']) {
-    const probeNow = Date.now();
-    const remGlobalMs = options?.deadlineAt !== undefined ? options.deadlineAt - probeNow : timeoutMs;
-    if (remGlobalMs < 250) break;
-    const perProbeMs = Math.max(250, Math.min(timeoutMs, remGlobalMs));
-    try {
-      const callProbe = () =>
-        executeHubFetch({
-          url: `${cleanOrigin}${probePath}${country ? `?country=${country}` : ''}`,
-          kind: 'json',
-          accept: 'application/json',
-          maxBytes: 65_536,
-          timeoutMs: perProbeMs,
-          ...(options?.target !== undefined ? { target: options.target } : {}),
-          ...(options?.site !== undefined ? { site: options.site } : {}),
-          ...(activeTracer ? { tracer: activeTracer } : {}),
-        });
-      const probeRace = await awaitWithDeadline(
-        Promise.resolve().then(() => (activeTracer ? activeTracer.run(callProbe) : callProbe())),
-        probeNow + perProbeMs,
-      );
-      if (probeRace.timedOut) continue;
-      const normCurr = normalizeHubPageResponse(probeRace.value);
-      if (normCurr && normCurr.status === 200 && normCurr.body) {
-        const cand = callCoreWasmRaw<{ currency: string | null }>('catalog_parse_currency_probe', null, normCurr.body).currency ?? null;
-        if (cand) {
-          rememberShopifyOriginCurrency(cacheKey, cand, SHOPIFY_ORIGIN_CURRENCY_TTL_MS);
-          return cand;
-        }
-      }
-    } catch {
-      // ignore failed probe
-    }
-  }
-  if (options?.cacheNegative !== false) {
-    rememberShopifyOriginCurrency(cacheKey, null, 5 * 60_000);
-  }
-  return null;
-}
-
-async function resolveOriginUcpFromRobots(
-  origin: string,
-  executeHubFetch: CatalogHubFetchFn,
-  timeoutMs = 4_000,
-  options?: {
-    deadlineAt?: number;
-    target?: unknown;
-    site?: unknown;
-    tracer?: RequestTracer | TraceContext;
-  },
-): Promise<CatalogUcpMetadata | undefined> {
-  const cleanOrigin = origin.replace(/\/+$/, '');
-  const now = Date.now();
-  const cached = ORIGIN_UCP_CACHE.get(cleanOrigin);
-  if (cached && now < cached.expiresAt) return cached.ucp ?? undefined;
-
-  const remGlobalMs = options?.deadlineAt !== undefined ? options.deadlineAt - now : timeoutMs;
-  if (remGlobalMs < 250) return undefined;
-  const perProbeMs = Math.max(250, Math.min(timeoutMs, remGlobalMs));
-  const activeTracer = getActiveRequestTracer(options?.tracer);
-  try {
-    const callRobotsCheck = () =>
-      executeHubFetch({
-        url: `${cleanOrigin}/robots.txt`,
-        kind: 'text',
-        accept: 'text/plain',
-        timeoutMs: perProbeMs,
-        ...(options?.target !== undefined ? { target: options.target } : {}),
-        ...(options?.site !== undefined ? { site: options.site } : {}),
-        ...(activeTracer ? { tracer: activeTracer } : {}),
-      });
-    const ucpRace = await awaitWithDeadline(
-      Promise.resolve().then(() => (activeTracer ? activeTracer.run(callRobotsCheck) : callRobotsCheck())),
-      now + perProbeMs,
-    );
-    if (!ucpRace.timedOut) {
-      const normRobots = normalizeHubPageResponse(ucpRace.value);
-      if (normRobots && normRobots.status === 200) {
-        const found = normRobots.body ? discoverUcpEndpointFromRobots(cleanOrigin, normRobots.body) : null;
-        if (!ORIGIN_UCP_CACHE.has(cleanOrigin) && ORIGIN_UCP_CACHE.size >= 256) {
-          const oldestKey = ORIGIN_UCP_CACHE.keys().next().value;
-          if (oldestKey !== undefined) ORIGIN_UCP_CACHE.delete(oldestKey);
-        }
-        ORIGIN_UCP_CACHE.set(cleanOrigin, { ucp: found, expiresAt: Date.now() + ORIGIN_UCP_TTL_MS });
-        return found ?? undefined;
-      }
-    }
-  } catch {
-    // ignore failed UCP probe
-  }
-  return undefined;
-}
-
 function toStringArrayFilter(v?: string | string[]): string[] {
   if (Array.isArray(v)) return v.filter((s): s is string => typeof s === 'string');
   return typeof v === 'string' && v.trim() ? [v] : [];
@@ -1072,7 +814,6 @@ export async function getCatalogRecords(params: {
   query?: string;
   fields?: 'full' | 'lean';
   env?: OptionalStorageBindings & Record<string, unknown>;
-  executeHubFetch?: CatalogHubFetchFn;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
   const catalogId = params.catalogId.trim();
   if (!catalogId) return { status: 400, body: { ok: false, error: 'missing_catalog_id', message: 'Provide `catalogId`.' } };
@@ -1194,12 +935,9 @@ export async function getCatalogRecords(params: {
   };
 
   let filteredOut = runCatalogFilterBounded(baseFilter);
-  if (filteredOut.needsShopifyCurrency && summary.origin && params.executeHubFetch) {
-    const fallbackCurrency =
-      summary.currency ||
-      (await resolveShopifyOriginCurrency(summary.origin, params.executeHubFetch, 3_500, summary.country ? { country: summary.country } : undefined));
-    if (fallbackCurrency) {
-      filteredOut = runCatalogFilterBounded({ ...baseFilter, fallbackCurrency });
+  if (filteredOut.needsShopifyCurrency) {
+    if (summary.currency) {
+      filteredOut = runCatalogFilterBounded({ ...baseFilter, fallbackCurrency: summary.currency });
     } else if (effectiveFields === 'lean' && filteredOut.fullRecords) {
       filteredOut.leanRecords = filteredOut.fullRecords.map(projectLeanCatalogRecord);
     }
@@ -1285,20 +1023,18 @@ async function keepNodeRun(
 export async function executeCatalogCall(params: {
   payload: CatalogCallPayload;
   env?: OptionalStorageBindings & Record<string, unknown>;
-  executeHubFetch: CatalogHubFetchFn;
+  askNode: AskNode;
+  /** What the activity log calls the request. */
+  source?: string;
   selfHost?: string;
   principal?: string;
   userId?: string;
   devTelemetrySetting?: string | boolean | null | (() => Promise<string | boolean | null>);
   ctx?: { waitUntil?: (promise: Promise<unknown>) => void };
-  sleepFn?: (ms: number) => Promise<void>;
   tracer?: RequestTracer | TraceContext;
-  maxWallMs?: number;
-  askNode?: AskNode | undefined;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
-  const { payload, env, executeHubFetch } = params;
+  const { payload, env, askNode } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
-  const sleep = params.sleepFn ?? defaultSleep;
 
   const cookieReject = findCallerCookieRejection(payload);
   if (cookieReject.rejected) {
@@ -1348,14 +1084,11 @@ export async function executeCatalogCall(params: {
         query: typeof payload.query === 'string' ? payload.query : undefined,
         fields: payload.fields === 'lean' ? 'lean' : payload.fields === 'full' ? 'full' : undefined,
         env,
-        executeHubFetch,
       });
     }
     return getCatalogStatus({ catalogId: existingId, userId: params.userId, principal: params.principal, env });
   }
 
-  const shopAdapter = getCatalogAdapter('shopify');
-  const wcAdapter = getCatalogAdapter('woocommerce');
   const scopeObj = payload.scope && typeof payload.scope === 'object' ? (payload.scope as Record<string, unknown>) : undefined;
   const reqPause = typeof payload.pauseMs === 'number' && Number.isFinite(payload.pauseMs) ? Math.floor(payload.pauseMs) : undefined;
   const reqMaxPages = typeof payload.maxPages === 'number' && Number.isFinite(payload.maxPages) ? Math.floor(payload.maxPages) : undefined;
@@ -1387,20 +1120,12 @@ export async function executeCatalogCall(params: {
     ...(reqMaxPages !== undefined ? { maxPages: reqMaxPages } : {}),
     ...(reqPause !== undefined ? { pauseMs: reqPause } : {}),
     selfHost: params.selfHost ?? '',
-    shopifyPauseMs: shopAdapter?.catalog?.pauseMs ?? 1000,
-    shopifyPageCap: shopAdapter?.catalog?.pageCap ?? 200,
-    wooPauseMs: wcAdapter?.catalog?.pauseMs ?? 1000,
-    wooPageCap: wcAdapter?.catalog?.pageCap ?? 200,
   });
 
   if (!initRes.ok || !initRes.plan) {
     return { status: 400, body: { ok: false, error: initRes.error || 'invalid_url', message: initRes.message || 'Invalid catalog request.' } };
   }
   const plan = initRes.plan;
-  const initialAdapter = getCatalogAdapter(plan.initialPlatform);
-  if (!initialAdapter?.catalog) {
-    return { status: 500, body: { ok: false, error: 'missing_catalog_adapter', message: `Catalog adapter "${plan.initialPlatform}" is not registered.` } };
-  }
 
   const { ownerKey, concurrencyBucketKey, isOwner } = resolveCatalogTenantKey({ userId: params.userId, principal: params.principal });
   const isPrivateCatalog = isPrivateRequestPayload(payload, ownerKey);
@@ -1427,22 +1152,14 @@ export async function executeCatalogCall(params: {
   };
 
   const wantAsync = payload.sync === false && typeof params.ctx?.waitUntil === 'function';
-  let activeSpec: CatalogSpec = initialAdapter.catalog;
   if (!wantAsync || plan.rawPlatform !== 'auto' || plan.initialPlatform === 'woocommerce') {
-    activeTracer?.setAttribute('edgefetch.adapter_id', activeSpec.platform);
+    activeTracer?.setAttribute('edgefetch.adapter_id', plan.initialPlatform);
   }
   activeTracer?.setAttribute('edgefetch.catalog.sync', payload.sync !== false);
 
-  let effectivePauseMs = plan.effectivePauseMs;
-  const maxPages = plan.maxPages;
   const collection = plan.collection ?? '';
   const catalogId = generateCatalogId();
   const startedAtMs = Date.now();
-  const effectiveMaxWallMs =
-    typeof params.maxWallMs === 'number' && Number.isFinite(params.maxWallMs) && params.maxWallMs > 0
-      ? Math.min(MAX_CATALOG_WALL_MS, Math.floor(params.maxWallMs))
-      : MAX_CATALOG_WALL_MS;
-  const syncDeadlineAt = startedAtMs + effectiveMaxWallMs;
   const createdAt = new Date(startedAtMs).toISOString();
 
   const currentEntry: StoredCatalogRun = {
@@ -1452,7 +1169,7 @@ export async function executeCatalogCall(params: {
       ...(isPrivateCatalog ? { visibility: 'private' as const } : {}),
       catalogId,
       status: 'running',
-      platform: activeSpec.platform,
+      platform: plan.initialPlatform,
       origin: plan.origin,
       ...(collection ? { collection } : {}),
       ...(plan.country ? { country: plan.country } : {}),
@@ -1461,7 +1178,7 @@ export async function executeCatalogCall(params: {
       variants: 0,
       pages: 0,
       pagesRead: 0,
-      pauseMs: effectivePauseMs,
+      pauseMs: plan.effectivePauseMs,
       durationMs: 0,
       createdAt,
       updatedAt: createdAt,
@@ -1477,435 +1194,14 @@ export async function executeCatalogCall(params: {
     const resolvedPullTracer = getActiveRequestTracer(pullTracer);
     try {
       const { sync: _sync, catalogId: _id, catalogJobId: _jobId, ...forNode } = payload; // a node answers once, when done
-      const answer = await params.askNode?.({ path: '/v1/catalog', payload: forNode, userId: ownerKey, selfHost: params.selfHost, env: env ?? {} });
-      if (answer) {
-        await keepNodeRun(env, currentEntry, answer, isPrivateCatalog);
-        resolvedPullTracer?.setAttribute('edgefetch.adapter_id', currentEntry.summary.platform);
-        resolvedPullTracer?.setAttribute('edgefetch.catalog.status', currentEntry.summary.status);
-        resolvedPullTracer?.setAttribute('edgefetch.catalog.pages_read', currentEntry.summary.pagesRead);
-        resolvedPullTracer?.setAttribute('edgefetch.catalog.products', currentEntry.summary.products);
-        return currentEntry.summary;
-      }
-      const byProductId = new Map<string, CatalogRecord>();
-      const bytesByProductId = new Map<string, number>();
-      let accumulatedBytes = 0;
-      let totalVariantsCount = 0;
-      let totalSleptMs = 0;
-      let truncatedByBudget = false;
-      let pagesRead = 0;
-      let naturalCompletion = false;
-      let finalStatus: CatalogRunStatus = 'partial';
-      let stopReason: string | undefined;
-      let blockedInfo: BlockedSuggestion | undefined;
-      let currentUrl: string | null = plan.firstPageUrl;
-      let triedAutoFallbackToWc = plan.rawPlatform !== 'auto' || activeSpec.platform === 'woocommerce';
-      let autoFallbackFromShopify = false;
-      let resolvedPlatformOut: string = activeSpec.platform;
-      // The currency the node saw on the first priced page; later pages must match it (checked in Go).
-      let runCurrency = '';
-
-      while (currentUrl && pagesRead < maxPages) {
-        if (Date.now() >= syncDeadlineAt) {
-          stopReason = 'time_budget_exceeded';
-          truncatedByBudget = true;
-          break;
-        }
-        if (pagesRead > 0) {
-          if (totalSleptMs + effectivePauseMs > MAX_CATALOG_TOTAL_SLEEP_MS) {
-            stopReason = 'sleep_budget_exceeded';
-            truncatedByBudget = true;
-            break;
-          }
-          if (Date.now() + effectivePauseMs >= syncDeadlineAt) {
-            stopReason = 'time_budget_exceeded';
-            truncatedByBudget = true;
-            break;
-          }
-          totalSleptMs += effectivePauseMs;
-          const sleepOut = await awaitWithDeadline(sleep(effectivePauseMs), syncDeadlineAt);
-          if (sleepOut.timedOut || Date.now() >= syncDeadlineAt) {
-            stopReason = 'time_budget_exceeded';
-            truncatedByBudget = true;
-            break;
-          }
-        }
-
-        type CatalogPageEvalResult = {
-          action: 'parsed' | 'cooldown' | 'fallback_wc' | 'halt';
-          stopReason?: string;
-          blockKind?: string;
-          challenged?: boolean;
-          unsupportedStore?: boolean;
-          waitMs?: number;
-          newPauseMs?: number;
-          nextUrl?: string;
-          done?: boolean;
-          items?: Array<{ key: string; record: CatalogRecord; footprintBytes: number }>;
-          currency?: string;
-        };
-        let strikes = 0;
-        let evalOut: CatalogPageEvalResult | null = null;
-
-        while (true) {
-          const remBeforeFetchMs = syncDeadlineAt - Date.now();
-          if (remBeforeFetchMs <= 0) {
-            stopReason = 'time_budget_exceeded';
-            truncatedByBudget = true;
-            evalOut = null;
-            break;
-          }
-          const callFetchPage = () =>
-            executeHubFetch({
-              url: currentUrl!,
-              kind: 'json',
-              accept: 'application/json',
-              maxBytes: MAX_WASM_INPUT_BYTES,
-              timeoutMs: Math.min(30_000, remBeforeFetchMs),
-              ...(payload.target !== undefined ? { target: payload.target } : {}),
-              ...(payload.site !== undefined ? { site: payload.site } : {}),
-              ...(resolvedPullTracer ? { tracer: resolvedPullTracer } : {}),
-            });
-          const fetchPromise = Promise.resolve()
-            .then(() => (resolvedPullTracer ? resolvedPullTracer.run(callFetchPage) : callFetchPage()))
-            .catch((err: unknown) => ({
-              status: 0,
-              outcome: 'network_error',
-              problem: err instanceof Error ? err.message : String(err),
-              headers: {},
-              body: '',
-            }));
-          const fetchRace = await awaitWithDeadline(fetchPromise, syncDeadlineAt);
-          if (fetchRace.timedOut) {
-            stopReason = 'time_budget_exceeded';
-            truncatedByBudget = true;
-            evalOut = null;
-            break;
-          }
-          const pageResp = normalizeHubPageResponse(fetchRace.value);
-          if (!pageResp) {
-            stopReason = strikes > 0 ? 'rate_limited' : 'empty_response';
-            evalOut = null;
-            break;
-          }
-          if (pageResp.bodyOmitted) {
-            // Body too large for the inline/WASM budget: stop visibly (partial + truncated + reason) instead of
-            // evaluating '' as an empty page, which would read as a natural end of the catalog.
-            stopReason = 'page_too_large_for_edge';
-            truncatedByBudget = true;
-            evalOut = null;
-            break;
-          }
-
-          const pageBudgetLease = await acquireIsolateByteBudget(
-            Math.min(MAX_WASM_INPUT_BYTES, Math.max(262_144, pageResp.body.length)),
-            200,
-          );
-          if (!pageBudgetLease) {
-            stopReason = 'isolate_memory_busy';
-            truncatedByBudget = true;
-            evalOut = null;
-            break;
-          }
-          try {
-            evalOut = callCoreWasmRaw<CatalogPageEvalResult>(
-              'catalog_evaluate_page',
-              {
-                currentUrl,
-                originWithCollection: plan.originWithCollection,
-                collection,
-                selfHost: params.selfHost ?? '',
-                platform: activeSpec.platform,
-                fields: plan.fields,
-                pagesRead,
-                triedAutoFallbackToWc,
-                autoFallbackFromShopify,
-                ...(reqPause !== undefined ? { reqPauseMs: reqPause } : {}),
-                catalogCfg: { platform: activeSpec.platform, pauseMs: activeSpec.pauseMs, pageCap: activeSpec.pageCap },
-                wooCatalogCfg: { platform: 'woocommerce', pauseMs: wcAdapter?.catalog?.pauseMs ?? 1000, pageCap: wcAdapter?.catalog?.pageCap ?? 200 },
-                status: pageResp.status,
-                outcome: pageResp.outcome ?? '',
-                problem: pageResp.problem ?? '',
-                headers: pageResp.headers,
-                finalUrl: pageResp.finalUrl ?? '',
-                ...(pageResp.retryAfterMs !== undefined ? { retryAfterMs: pageResp.retryAfterMs } : {}),
-                nowMs: Date.now(),
-                ...(runCurrency ? { expectedCurrency: runCurrency } : {}),
-              },
-              pageResp.body,
-            );
-          } catch (catWasmErr) {
-            if (isWasmInputBudgetExceededError(catWasmErr)) {
-              stopReason = 'page_too_large_for_edge';
-              truncatedByBudget = true;
-              evalOut = null;
-              break;
-            }
-            throw catWasmErr;
-          } finally {
-            pageBudgetLease.release();
-          }
-
-          if (evalOut.action === 'cooldown') {
-            if (++strikes > 3) {
-              stopReason = 'rate_limited';
-              evalOut = null;
-              break;
-            }
-            const waitMs = evalOut.waitMs ?? 30_000;
-            if (totalSleptMs + waitMs > MAX_CATALOG_TOTAL_SLEEP_MS) {
-              stopReason = 'sleep_budget_exceeded';
-              truncatedByBudget = true;
-              evalOut = null;
-              break;
-            }
-            if (Date.now() + waitMs >= syncDeadlineAt) {
-              stopReason = waitMs > MAX_CATALOG_TOTAL_SLEEP_MS ? 'sleep_budget_exceeded' : 'time_budget_exceeded';
-              truncatedByBudget = true;
-              evalOut = null;
-              break;
-            }
-            totalSleptMs += waitMs;
-            currentEntry.summary = {
-              ...currentEntry.summary,
-              status: 'cooling_down',
-              resumeAt: new Date(Date.now() + waitMs).toISOString(),
-              pages: pagesRead,
-              pagesRead,
-              durationMs: Date.now() - startedAtMs,
-              updatedAt: new Date().toISOString(),
-            };
-            await persistCatalogRun(env, currentEntry);
-            const coolSleep = await awaitWithDeadline(sleep(waitMs), syncDeadlineAt);
-            if (coolSleep.timedOut || Date.now() >= syncDeadlineAt) {
-              stopReason = 'time_budget_exceeded';
-              truncatedByBudget = true;
-              evalOut = null;
-              break;
-            }
-            const { resumeAt: _cleared, ...restSummary } = currentEntry.summary;
-            currentEntry.summary = { ...restSummary, status: 'running', updatedAt: new Date().toISOString() };
-            await persistCatalogRun(env, currentEntry);
-            continue;
-          }
-
-          if (evalOut.action === 'halt') {
-            stopReason = evalOut.stopReason;
-            if (evalOut.blockKind) {
-              blockedInfo = buildBlockedInfo(currentUrl, pageResp.outcome ?? evalOut.blockKind, pageResp.problem, pageResp.status) ?? undefined;
-            } else if (evalOut.challenged) {
-              finalStatus = 'challenged';
-              if (evalOut.stopReason === 'challenge') {
-                blockedInfo = buildBlockedInfo(currentUrl, 'challenge', pageResp.problem || 'anti-bot challenge', pageResp.status) ?? undefined;
-              }
-            }
-            if (evalOut.unsupportedStore) {
-              resolvedPlatformOut = 'unknown';
-              currentEntry.summary.platform = 'unknown';
-              resolvedPullTracer?.setAttribute('edgefetch.adapter_id', 'unknown');
-            }
-            evalOut = null;
-          }
-          break;
-        }
-
-        if (!evalOut) break;
-        if (evalOut.action === 'fallback_wc' && wcAdapter?.catalog && evalOut.nextUrl) {
-          triedAutoFallbackToWc = true;
-          autoFallbackFromShopify = true;
-          activeSpec = wcAdapter.catalog;
-          resolvedPlatformOut = activeSpec.platform;
-          resolvedPullTracer?.setAttribute('edgefetch.adapter_id', activeSpec.platform);
-          effectivePauseMs = evalOut.newPauseMs ?? effectivePauseMs;
-          currentEntry.summary.platform = activeSpec.platform;
-          currentEntry.summary.pauseMs = effectivePauseMs;
-          currentUrl = evalOut.nextUrl;
-          continue;
-        }
-
-        pagesRead++;
-        if (!runCurrency && evalOut.currency) runCurrency = evalOut.currency;
-        let hitByteBudget = false;
-        for (const item of evalOut.items ?? []) {
-          const prevRec = byProductId.get(item.key);
-          const prevVariants = prevRec ? prevRec.variants.length : 0;
-          const prevBytes = bytesByProductId.get(item.key) ?? 0;
-          if (
-            accumulatedBytes - prevBytes + item.footprintBytes > MAX_CATALOG_IN_MEMORY_BYTES ||
-            totalVariantsCount - prevVariants + item.record.variants.length > MAX_VARIANTS_PER_CATALOG_RUN
-          ) {
-            hitByteBudget = true;
-            truncatedByBudget = true;
-            stopReason = 'byte_budget';
-            break;
-          }
-          accumulatedBytes = accumulatedBytes - prevBytes + item.footprintBytes;
-          totalVariantsCount = totalVariantsCount - prevVariants + item.record.variants.length;
-          bytesByProductId.set(item.key, item.footprintBytes);
-          byProductId.set(item.key, item.record);
-        }
-
-        const currentRecords = [...byProductId.values()];
-        currentEntry.records = currentRecords;
-        currentEntry.retainedBytes = accumulatedBytes;
-        currentEntry.summary = {
-          ...currentEntry.summary,
-          products: currentRecords.length,
-          variants: totalVariantsCount,
-          pages: pagesRead,
-          pagesRead,
-          durationMs: Date.now() - startedAtMs,
-          updatedAt: new Date().toISOString(),
-        };
-        await persistCatalogRun(env, currentEntry);
-
-        if (hitByteBudget) break;
-        if (Date.now() >= syncDeadlineAt) {
-          stopReason = 'time_budget_exceeded';
-          truncatedByBudget = true;
-          break;
-        }
-        if (evalOut.done || !evalOut.nextUrl) {
-          naturalCompletion = true;
-          break;
-        }
-        if (pagesRead >= maxPages) {
-          stopReason = 'max_pages_reached';
-          break;
-        }
-        currentUrl = evalOut.nextUrl;
-      }
-
-      if (finalStatus !== 'challenged') {
-        if (naturalCompletion) finalStatus = 'complete';
-        else {
-          finalStatus = 'partial';
-          if (!stopReason) stopReason = 'incomplete_pagination';
-        }
-      }
-
-      const rawFinalRecords = [...byProductId.values()];
-      const hasNullShopifyVariantCurrency =
-        activeSpec.platform === 'shopify' && rawFinalRecords.some((rec) => rec.variants.some((v) => !v.currency));
-      const wantCurrencyProbe = hasNullShopifyVariantCurrency && !truncatedByBudget && syncDeadlineAt - Date.now() >= 1_500;
-      const wantUcpProbe = (finalStatus === 'complete' || pagesRead > 0) && !truncatedByBudget && syncDeadlineAt - Date.now() >= 1_000;
-
-      const [resolvedCurr, ucpMeta] = await Promise.all([
-        wantCurrencyProbe
-          ? resolveShopifyOriginCurrency(plan.origin, executeHubFetch, 3_500, {
-              cacheNegative: false,
-              ...(plan.country ? { country: plan.country } : {}),
-              deadlineAt: syncDeadlineAt,
-              ...(payload.target !== undefined ? { target: payload.target } : {}),
-              ...(payload.site !== undefined ? { site: payload.site } : {}),
-              ...(resolvedPullTracer ? { tracer: resolvedPullTracer } : {}),
-            })
-          : Promise.resolve<string | null>(null),
-        wantUcpProbe
-          ? resolveOriginUcpFromRobots(plan.origin, executeHubFetch, 4_000, {
-              deadlineAt: syncDeadlineAt,
-              ...(payload.target !== undefined ? { target: payload.target } : {}),
-              ...(payload.site !== undefined ? { site: payload.site } : {}),
-              ...(resolvedPullTracer ? { tracer: resolvedPullTracer } : {}),
-            })
-          : Promise.resolve<CatalogUcpMetadata | undefined>(undefined),
-      ]);
-      const detectedCurrency = resolvedCurr ?? '';
-      const runCurrencyOut = runCurrency || detectedCurrency;
-
-      const prevRun = await findPreviousCompleteCatalogRun(env, ownerKey, plan.origin, collection, catalogId, isPrivateCatalog);
-      const r2 = getArtifactsR2(env);
-      const wantNdjson = Boolean(r2 && rawFinalRecords.length > 0);
-      type FinalizeOut = {
-        records: CatalogRecord[];
-        totalVariants: number;
-        hashes: SnapshotHashBundle;
-        hashesBytes: number;
-        diff: CatalogSnapshotDiff | null;
-        ndjson: string;
-        warning?: 'shrink';
-        previousProducts?: number;
-      };
-      const recordBatches = splitCatalogRecordsForWasm(rawFinalRecords);
-      let finalized: FinalizeOut;
-      if (recordBatches.length <= 1) {
-        finalized = callCoreWasm<FinalizeOut>('catalog_finalize_pull', {
-          records: rawFinalRecords,
-          detectedCurrency,
-          ...(prevRun ? { prevProducts: prevRun.productsCount, prevHashes: prevRun.hashes } : {}),
-          isComplete: finalStatus === 'complete',
-          buildNdjson: wantNdjson,
-        });
-      } else {
-        const mergedRecords: CatalogRecord[] = [];
-        let mergedTotalVariants = 0;
-        const mergedHashes: SnapshotHashBundle = { products: {}, variants: {} };
-        const ndjsonParts: string[] = [];
-        for (const batch of recordBatches) {
-          const part = callCoreWasm<FinalizeOut>('catalog_finalize_pull', {
-            records: batch,
-            detectedCurrency,
-            isComplete: false,
-            buildNdjson: wantNdjson,
-          });
-          mergedRecords.push(...part.records);
-          mergedTotalVariants += part.totalVariants;
-          Object.assign(mergedHashes.products, part.hashes.products);
-          Object.assign(mergedHashes.variants, part.hashes.variants);
-          if (part.ndjson) ndjsonParts.push(part.ndjson);
-        }
-        const mergedHashesBytes = approxHashBundleBytes(mergedHashes);
-        const mergedDiff =
-          prevRun?.hashes && finalStatus === 'complete' ? computeCatalogSnapshotDiff(prevRun.hashes, mergedHashes) : null;
-        const shrunk = prevRun && prevRun.productsCount > 0 && mergedRecords.length * 2 < prevRun.productsCount;
-        finalized = {
-          records: mergedRecords,
-          totalVariants: mergedTotalVariants,
-          hashes: mergedHashes,
-          hashesBytes: mergedHashesBytes,
-          diff: mergedDiff,
-          ndjson: ndjsonParts.join(''),
-          ...(shrunk ? { warning: 'shrink', previousProducts: prevRun!.productsCount } : {}),
-        };
-      }
-
-      const { artifactId, hashesArtifactId } = await storeCatalogFiles(env, currentEntry, finalized.ndjson, finalized.hashes, isPrivateCatalog);
-
-      const finishedNow = new Date().toISOString();
-      const { resumeAt: _dropResume, ...cleanBase } = currentEntry.summary;
-      const callerCappedSuccess = plan.callerExplicitMaxPages && stopReason === 'max_pages_reached' && finalized.records.length > 0;
-      const finalSummary: CatalogStatusSummary = {
-        ...cleanBase,
-        ok: finalStatus === 'complete' || callerCappedSuccess,
-        status: finalStatus,
-        platform: resolvedPlatformOut,
-        products: finalized.records.length,
-        variants: finalized.totalVariants,
-        pages: pagesRead,
-        pagesRead,
-        pauseMs: effectivePauseMs,
-        durationMs: Date.now() - startedAtMs,
-        ...(truncatedByBudget || stopReason === 'max_pages_reached' ? { truncated: true } : {}),
-        ...(stopReason ? { reason: stopReason } : {}),
-        ...(finalized.warning ? { warning: finalized.warning, previousProducts: finalized.previousProducts } : {}),
-        ...(artifactId ? { artifactId } : {}),
-        ...(runCurrencyOut ? { currency: runCurrencyOut } : {}),
-        diff: finalized.diff ?? null,
-        ...(ucpMeta ? { ucp: ucpMeta } : {}),
-        ...(blockedInfo ? { blocked: blockedInfo } : {}),
-        updatedAt: finishedNow,
-      };
-
-      currentEntry.summary = finalSummary;
-      currentEntry.hashes = finalized.hashes;
-      currentEntry.hashesBytes = finalized.hashesBytes;
-      if (hashesArtifactId) currentEntry.hashesArtifactId = hashesArtifactId;
-      currentEntry.records = artifactId ? null : finalized.records;
-      currentEntry.retainedBytes = artifactId ? 0 : accumulatedBytes;
-      await persistCatalogRun(env, currentEntry);
-      resolvedPullTracer?.setAttribute('edgefetch.catalog.status', finalStatus);
-      resolvedPullTracer?.setAttribute('edgefetch.catalog.pages_read', pagesRead);
-      resolvedPullTracer?.setAttribute('edgefetch.catalog.products', finalized.records.length);
-      return finalSummary;
+      const answer = await askNode({ path: '/v1/catalog', payload: forNode, userId: ownerKey, source: params.source ?? 'catalog' });
+      await keepNodeRun(env, currentEntry, answer, isPrivateCatalog);
+      const { summary } = currentEntry;
+      resolvedPullTracer?.setAttribute('edgefetch.adapter_id', summary.platform);
+      resolvedPullTracer?.setAttribute('edgefetch.catalog.status', summary.status);
+      resolvedPullTracer?.setAttribute('edgefetch.catalog.pages_read', summary.pagesRead);
+      resolvedPullTracer?.setAttribute('edgefetch.catalog.products', summary.products);
+      return summary;
     } finally {
       releaseConcurrencySlot();
     }
@@ -1917,7 +1213,7 @@ export async function executeCatalogCall(params: {
         activeTracer
           ? activeTracer.withSpan(
               'edgefetch.catalog.run',
-              { kind: 1, attributes: { 'edgefetch.adapter_id': activeSpec.platform, 'edgefetch.catalog.sync': false } },
+              { kind: 1, attributes: { 'edgefetch.adapter_id': plan.initialPlatform, 'edgefetch.catalog.sync': false } },
               (_runSpan, runTracer) => runPull(runTracer),
             )
           : runPull();

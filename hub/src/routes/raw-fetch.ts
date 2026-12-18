@@ -131,6 +131,7 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
               requests: (parsedReq.urls as unknown[]).map((u, idx) => ({
                 id: `b-${idx + 1}`,
                 url: String(u),
+                kind: 'page',
               })),
             });
           }

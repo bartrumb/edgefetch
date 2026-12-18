@@ -839,7 +839,7 @@ func TestClassifyB4EmptyShellsAndSoft404s(t *testing.T) {
 			}
 		})
 	}
-	// Also verify text/plain scrape.ts path where RawHTML is omitted and text is in Markdown, plus CISA KEV 0-match & APIs.guru bounded notice.
+	// Also text/plain, where RawHTML is omitted and text is in Markdown, plus CISA KEV 0-match & APIs.guru bounded notice.
 	mdCases := []struct {
 		name      string
 		url       string

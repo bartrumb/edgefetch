@@ -11,11 +11,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-// The successful scrape answer follows the Cloudflare hub's (hub/src/scrape.ts), which the hub parity test
-// (cmd/edgefetch/hub_parity_test.go) holds the node to.
-
-// scrapePipelineVersion must equal SCRAPE_PIPELINE_VERSION in hub/src/storage.ts. The parity test compares the two
-// on every run.
+// scrapePipelineVersion must equal SCRAPE_PIPELINE_VERSION in hub/src/storage.ts
+// (TestPipelineVersionIsTheHubs).
 const scrapePipelineVersion = 51
 
 var reWord = regexp.MustCompile(`[\p{L}\p{N}_'-]+`)
@@ -165,6 +162,16 @@ func rawBodyForContentState(raw, contentType string) string {
 	return ""
 }
 
+// A "<" that a browser could read as the start of a tag, or of an address that runs code.
+var reOpensMarkup = regexp.MustCompile(`(?i)<([a-z!/?]|[ \t]*(?:javascript|vbscript|data|file|blob):)`)
+
+// plainText makes the text format of a page from its Markdown: entities are decoded, so that "5 < 10" reads as such,
+// and whatever that turns back into a tag or an unsafe link is escaped again.
+func plainText(md string) string {
+	decoded := extract.StripInvisibleSmugglingChars(extract.DecodeHTMLEntities(md))
+	return reOpensMarkup.ReplaceAllString(extract.NeutralizeAllUnsafeMarkdownLinks(decoded), "&lt;$1")
+}
+
 // projectScrapeFormats keeps only the content the caller asked for, as the hub does: markdown, text, links, images
 // and branding each need their format, and html or rawHtml returns both.
 func projectScrapeFormats(out map[string]any, formats []string) {
@@ -179,6 +186,9 @@ func projectScrapeFormats(out map[string]any, formats []string) {
 		if !want[k] {
 			delete(out, k)
 		}
+	}
+	if text, ok := out["text"].(string); ok {
+		out["text"] = plainText(text)
 	}
 	if !want["html"] && !want["rawHtml"] {
 		delete(out, "html")

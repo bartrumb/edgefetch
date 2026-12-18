@@ -2,11 +2,11 @@
  * Telemetry-Driven Adapter Gap Radar (`GET /v1/hosts/gaps` & `/admin` Gap Radar panel).
  *
  * Queries `META` D1 (`fetches` indexed by `fetches_time_idx`) to rank origin hosts burning headless browser time
- * (`request_id = 'auto-render-1'` / `ext-auto-*`) or experiencing elevated non-OK fetch rates, cross-referenced
- * against `listRegisteredAdapters()` so operators and contributors can target the highest-ROI domains first.
+ * (`request_id` starts with `render-`, see `node-fetch-log.ts`) or experiencing elevated non-OK fetch rates, cross-referenced
+ * against `listAdapters()` so operators and contributors can target the highest-ROI domains first.
  */
 
-import { listRegisteredAdapters, type AdapterCatalogEntry } from './extractors/registry';
+import { type Adapter, listAdapters } from './adapters';
 
 export interface HostGapCandidate {
   host: string;
@@ -56,11 +56,11 @@ function matchesCatalogPattern(hostLower: string, rawPattern: string): boolean {
 
 export function matchHostAgainstRegisteredAdapters(
   rawHost: string,
-  catalog?: readonly AdapterCatalogEntry[],
+  catalog?: readonly Adapter[],
 ): { hasAdapter: boolean; matchedAdapterId?: string } {
   const host = rawHost.trim().toLowerCase().replace(/\.+$/, '');
   if (!host) return { hasAdapter: false };
-  const entries = catalog ?? listRegisteredAdapters();
+  const entries = catalog ?? listAdapters();
   // Prefer exact-domain matches first, then wildcard matches.
   for (const entry of entries) {
     for (const dom of entry.domains) {
@@ -112,8 +112,8 @@ export async function queryHostGapRadar(params: {
         `SELECT
            final_host,
            COUNT(*) AS total_fetches,
-           SUM(CASE WHEN request_id = 'auto-render-1' OR request_id LIKE 'ext-auto-%' THEN 1 ELSE 0 END) AS browser_fallbacks,
-           SUM(CASE WHEN request_id = 'auto-render-1' OR request_id LIKE 'ext-auto-%' THEN COALESCE(duration_ms, 0) ELSE 0 END) AS browser_ms_total,
+           SUM(CASE WHEN request_id LIKE 'render-%' THEN 1 ELSE 0 END) AS browser_fallbacks,
+           SUM(CASE WHEN request_id LIKE 'render-%' THEN COALESCE(duration_ms, 0) ELSE 0 END) AS browser_ms_total,
            SUM(CASE WHEN outcome != 'ok' AND status NOT IN (404, 410) THEN 1 ELSE 0 END) AS non_ok_count,
            AVG(COALESCE(duration_ms, 0)) AS avg_duration_ms,
            MAX(fetched_at) AS last_seen_at
@@ -138,7 +138,7 @@ export async function queryHostGapRadar(params: {
     };
   }
 
-  const catalog = listRegisteredAdapters();
+  const catalog = listAdapters();
   const candidates: HostGapCandidate[] = [];
 
   for (const row of rows) {

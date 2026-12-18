@@ -30,7 +30,6 @@ import {
   stripInvisibleSmugglingChars,
   type MarkdownSliceCheckpoint,
 } from './scrape-advanced';
-import { listConfiguredSpaFallbacks, type SpaFallbackEnv, type SpaFallbackProvider } from './spa-fallback';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export type ArtifactRetention = 'transient' | 'stored';
@@ -44,57 +43,10 @@ export interface IngestWorkflowParams {
   via: string;
 }
 
-export interface Wave2EnvBindings {
-  EDGEFETCH_ALLOW_PAGE_KEY_TWINS?: string;
-  EDGEFETCH_ADAPTER_DIAGNOSTICS?: string;
-  DATA_GOV_API_KEY?: string;
-  COURTLISTENER_API_KEY?: string;
-  SAM_GOV_API_KEY?: string;
-  SENATE_LDA_API_KEY?: string;
-  OPENSTATES_API_KEY?: string;
-  LEGISCAN_API_KEY?: string;
-  OPENCORPORATES_API_KEY?: string;
-  FRED_API_KEY?: string;
-  BLS_API_KEY?: string;
-  BEA_API_KEY?: string;
-  CENSUS_API_KEY?: string;
-  EIA_API_KEY?: string;
-  USDA_NASS_API_KEY?: string;
-  USDA_FDC_API_KEY?: string;
-  NOAA_NCEI_TOKEN?: string;
-  NASA_API_KEY?: string;
-  AIRNOW_API_KEY?: string;
-  RECREATION_GOV_API_KEY?: string;
-  FMCSA_WEB_KEY?: string;
-  TRANSITLAND_API_KEY?: string;
-  USPTO_API_KEY?: string;
-  NARA_API_KEY?: string;
-  DPLA_API_KEY?: string;
-  BESTBUY_API_KEY?: string;
-  WALMART_API_KEY?: string;
-  EBAY_API_KEY?: string;
-  ETSY_API_KEY?: string;
-  KROGER_API_KEY?: string;
-  NYT_API_KEY?: string;
-  TWITCH_API_TOKEN?: string;
-  USAJOBS_API_KEY?: string;
-  USAJOBS_USER_AGENT?: string;
-  LIBRARIES_IO_API_KEY?: string;
-  KAGGLE_API_KEY?: string;
-  YELP_API_KEY?: string;
-  GOOGLE_PLACES_API_KEY?: string;
-  FOURSQUARE_API_KEY?: string;
-  EVENTBRITE_API_KEY?: string;
-  TICKETMASTER_API_KEY?: string;
-  HUD_API_KEY?: string;
-  TRAILFORKS_API_KEY?: string;
-  STRAVA_ACCESS_TOKEN?: string;
+export interface OptionalStorageBindings extends LlmEnvBindings {
   VAULT_MASTER_KEY?: string;
   SAFE_PUBLIC_FETCH?: typeof fetch;
   SAFE_FETCH?: typeof fetch;
-}
-
-export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings, Wave2EnvBindings {
   ARTIFACTS?: R2Bucket;
   META?: D1Database;
   SEARCH?: D1Database;
@@ -104,16 +56,10 @@ export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings,
   CRAWL?: {
     create(options?: { id?: string; params?: unknown }): Promise<{ id: string }>;
   };
-  /** Optional Service Binding (`PdfOcrService` for optional external worker) for PyMuPDF + Tesseract 5.5.0 PDF OCR. */
-  PDF_OCR?: {
-    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
-  };
-  /** Optional HTTP URL + token fallback for PDF OCR when running outside Service Bindings. */
-  PDF_OCR_URL?: string;
-  PDF_OCR_TOKEN?: string;
 }
 
-// The Go hub mirrors this as scrapePipelineVersion (internal/hub/scrape_envelope.go); the hub parity test fails if they differ.
+// Equal to scrapePipelineVersion in internal/hub/scrape_envelope.go, which a Go test checks. Raise both when the same page gives
+// other Markdown.
 export const SCRAPE_PIPELINE_VERSION = 51;
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 export const TRANSIENT_RETENTION_MS = 24 * 60 * 60_000; // 1 day (`tmp/` prefix lifecycle)
@@ -125,13 +71,21 @@ export const DEFAULT_ARTIFACT_PAGE_LIMIT = 65_536;
 export const MAX_ARTIFACT_PAGE_LIMIT = 1 << 20; // 1 MiB per paged read
 const UPLOAD_ID_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
 
-function bytesToHex(buf: ArrayBuffer | Uint8Array): string {
+export function bytesToHex(buf: ArrayBuffer | Uint8Array): string {
   const view = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let out = '';
-  for (let i = 0; i < view.length; i++) {
-    out += view[i]!.toString(16).padStart(2, '0');
-  }
+  for (let i = 0; i < view.length; i++) out += view[i]!.toString(16).padStart(2, '0');
   return out;
+}
+
+export async function sha256HexString(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return bytesToHex(digest);
+}
+
+export async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes as unknown as BufferSource);
+  return bytesToHex(digest);
 }
 
 export function isValidSha256Hex(raw: unknown): raw is string {
@@ -190,22 +144,6 @@ export interface NormalizeVisibilityOptions {
   hasAuthContext?: boolean;
   hasApiKeys?: boolean;
   userId?: string;
-}
-
-export function isFalsyEnvFlag(raw: unknown): boolean {
-  if (typeof raw !== 'string') return false;
-  const v = raw.trim().toLowerCase();
-  return v === 'false' || v === '0';
-}
-
-export function resolveAllowPageKeyTwins(
-  payload?: { allowPageKeyTwins?: unknown } | null,
-  env?: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS?: string } | null,
-): boolean {
-  if (typeof payload?.allowPageKeyTwins === 'boolean') {
-    return payload.allowPageKeyTwins;
-  }
-  return !isFalsyEnvFlag(env?.EDGEFETCH_ALLOW_PAGE_KEY_TWINS);
 }
 
 const CALLER_HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -332,7 +270,7 @@ export function buildSessionCookieRejectedBody(isPrivate = false): Record<string
 
 /**
  * Determines storage/cache visibility (`'public' | 'private'`).
- * Security Invariant (H4): ANY caller-supplied request header, custom cookie, `preferMcp`, explicit auth context,
+ * Security Invariant: ANY caller-supplied request header, custom cookie, `preferMcp`, explicit auth context,
  * caller-supplied API keys, or non-owner multi-user tenant (`userId !== 'owner'`) ALWAYS forces `'private'`, even if `raw === 'public'`.
  */
 export function normalizeVisibility(
@@ -409,17 +347,6 @@ export function r2PrivateDerivedKey(
   }
   const safeUser = sanitizeStorageUserId(userId);
   return `private/${safeUser}/derived/${pipelineVersion}/${format}/${contentSha256}`;
-}
-
-export function r2PrivateScrapeCacheKey(userId: string, pipelineVersion: number, urlSha256: string): string {
-  if (!Number.isInteger(pipelineVersion) || pipelineVersion < 1) {
-    throw new Error('invalid pipelineVersion');
-  }
-  if (!isValidSha256Hex(urlSha256)) {
-    throw new Error('invalid urlSha256');
-  }
-  const safeUser = sanitizeStorageUserId(userId);
-  return `private/${safeUser}/cache/${pipelineVersion}/${urlSha256}.json`;
 }
 
 export async function writePrivateArtifactToR2(params: {
@@ -537,12 +464,9 @@ export interface HubCapabilities {
     ingestWorkflow: boolean;
     search: boolean;
     webSearch: boolean;
-    pdfOcr: boolean;
     webBotAuth: boolean;
-    spaFallback: boolean;
   };
   searchProviders: string[];
-  spaFallbacks: SpaFallbackProvider[];
 }
 
 export function buildCapabilities(
@@ -572,7 +496,6 @@ export function buildCapabilities(
     searchProviders.push('cloudflare');
   }
   if (env.CERAMIC_API_KEY?.trim()) searchProviders.push('ceramic');
-  const spaFallbacks = listConfiguredSpaFallbacks(env);
 
   const hasWebProvider = Boolean(
     env.SERPER_API_KEY?.trim() ||
@@ -598,12 +521,9 @@ export function buildCapabilities(
       ingestWorkflow: Boolean(env.INGEST),
       search: Boolean(env.SEARCH || hasWebProvider),
       webSearch: hasWebProvider,
-      pdfOcr: Boolean(env.PDF_OCR || (env.PDF_OCR_URL?.trim() && env.PDF_OCR_TOKEN?.trim())),
       webBotAuth: Boolean(env.BOT_SIGNING_PRIVATE_KEY?.trim() || env.BOT_SIGNING_PUBLIC_KEY?.trim()),
-      spaFallback: spaFallbacks.length > 0,
     },
     searchProviders,
-    spaFallbacks,
   };
 }
 
@@ -1593,8 +1513,8 @@ async function getOrSanitizeCachedMarkdownForBytes(
 }
 
 /**
- * Primes the per-`sha` sanitized Markdown cache when `scrape.ts` / `deriveMarkdownDocument` writes an already-sanitized
- * `SCRAPE_PIPELINE_VERSION` (`33`) Markdown artifact to `derived/${SCRAPE_PIPELINE_VERSION}/markdown/${sha}` so subsequent
+ * Primes the per-`sha` sanitized Markdown cache when a caller writes an already-sanitized
+ * `SCRAPE_PIPELINE_VERSION` Markdown artifact to `derived/${SCRAPE_PIPELINE_VERSION}/markdown/${sha}` so subsequent
  * `read_artifact` page calls slice directly in `O(window)` (`< 2 ms` per page on `1 MiB` docs) with zero full-doc re-sanitization.
  */
 export async function primeSanitizedMarkdownCache(
@@ -1715,7 +1635,7 @@ async function loadArtifactDocument(
 
   const wantsMarkdown = isMdPrefixed || params.format === 'markdown';
   if (wantsMarkdown) {
-    // Clamp any caller-supplied `pipelineVersion < SCRAPE_PIPELINE_VERSION` (`33`) so callers can NEVER read stale derived objects!
+    // Clamp any caller-supplied `pipelineVersion < SCRAPE_PIPELINE_VERSION` so callers can NEVER read stale derived objects!
     const callerVer =
       typeof params.pipelineVersion === 'number' && Number.isInteger(params.pipelineVersion)
         ? params.pipelineVersion

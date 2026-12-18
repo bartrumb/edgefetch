@@ -934,7 +934,6 @@ var wrapperAdapterFuncs = map[string]bool{
 	"extract.commonFinalizeDoc":                       true,
 	"extract.commonFormatJSONBytesMode":               true,
 	"extract.commonFormatTextMode":                    true,
-	"extract.FormatYAMLFrontmatterCard":               true,
 	"catalog.postFetchResultToExtract":                true,
 	"catalog.twinDocToExtract":                        true,
 }

@@ -521,28 +521,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"ok": true, "key": key}, true, nil
 
-	case "mcp_catalog_eval_tool_policy":
-		var p struct {
-			Slug         string                     `json:"slug"`
-			RemoteOrigin string                     `json:"remoteOrigin"`
-			Tool         mcpfed.CachedMCPToolSchema `json:"tool"`
-			Allowed      []string                   `json:"allowed"`
-			WriteConsent *bool                      `json:"writeConsent"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		allowedSet := make(map[string]bool, len(p.Allowed))
-		for _, a := range p.Allowed {
-			allowedSet[a] = true
-		}
-		wc := len(allowedSet) > 0
-		if p.WriteConsent != nil {
-			wc = *p.WriteConsent
-		}
-		res := mcpfed.EvaluateMCPToolPermission(p.Slug, p.RemoteOrigin, p.Tool, allowedSet, wc, false)
-		return map[string]any{"result": res}, true, nil
-
 	case "mcp_reg_strip_smuggling":
 		var p struct {
 			Text string `json:"text"`
@@ -572,24 +550,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"out": mcpfed.SanitizeManifestString(p.Raw, p.MaxLen)}, true, nil
 
-	case "mcp_reg_is_shared_hosting":
-		var p struct {
-			Hostname string `json:"hostname"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"shared": mcpfed.IsSharedHostingHostname(p.Hostname)}, true, nil
-
-	case "mcp_reg_registrable_domain":
-		var p struct {
-			Hostname string `json:"hostname"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"domain": mcpfed.ExtractRegistrableDomain(p.Hostname)}, true, nil
-
 	case "mcp_reg_validate_domains":
 		var p struct {
 			RawDomains            json.RawMessage `json:"rawDomains"`
@@ -604,9 +564,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return map[string]any{"ok": false, "error": errMsg}, true, nil
 		}
 		return map[string]any{"ok": true, "domains": doms}, true, nil
-
-	case "mcp_reg_infer_domains":
-		return map[string]any{"domains": mcpfed.InferAssociatedDomains()}, true, nil
 
 	case "mcp_reg_fuse":
 		var p struct {

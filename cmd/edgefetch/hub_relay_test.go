@@ -10,11 +10,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
@@ -61,6 +63,18 @@ func TestLocalHubRelayServesAPIThroughInProcessGoHub(t *testing.T) {
 	}
 }
 
+// relayLargeFile is over the byte cap of a scrape.
+var relayLargeFile = strings.Repeat(`{"id":1,"name":"a row of a large export"}`+"\n", 300_000)
+
+// relayFileStore stands in for the hub's upload route.
+type relayFileStore struct{ bytes int }
+
+func (s *relayFileStore) StoreSet(_ context.Context, _, _ string, body io.Reader) (*artifactset.Summary, string, error) {
+	text, err := io.ReadAll(body)
+	s.bytes = len(text)
+	return &artifactset.Summary{ID: "set:made-up", Bytes: len(text)}, string(text[:min(len(text), 1000)]), err
+}
+
 // relayPageTransport answers every request with one page long enough to be cut.
 type relayPageTransport struct{}
 
@@ -68,6 +82,9 @@ func (relayPageTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	status, body := http.StatusNotFound, ""
 	if r.URL.Path == "/guide" {
 		status, body = http.StatusOK, "<html><body><main><h1>Guide</h1><p>"+strings.Repeat("Useful text about the product. ", 40)+"</p></main></body></html>"
+	}
+	if r.URL.Path == "/rows.ndjson" {
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/x-ndjson"}}, Body: io.NopCloser(strings.NewReader(relayLargeFile)), Request: r}, nil
 	}
 	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 }
@@ -99,6 +116,15 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 		t.Fatalf("a member's page must come back as one private page: %+v %+v", res.Artifacts, out)
 	}
 	sum := sha256.Sum256([]byte(res.Artifacts[0].Markdown))
+	// The hub learns how the page was fetched, for its activity log.
+	if res.Trace["crawler.outcome"] != "ok" {
+		t.Errorf("the reply's trace = %v, want the page's outcome", res.Trace)
+	}
+	if i := slices.IndexFunc(res.Fetches, func(f crawl.FetchReport) bool { return f.URL == "https://docs.example.com/guide" }); i < 0 {
+		t.Fatalf("the fetch of the page is not reported: %+v", res.Fetches)
+	} else if f := res.Fetches[i]; f.Status != 200 || f.Outcome != "ok" || f.Bytes == 0 || len(f.ContentSHA256) != 64 {
+		t.Fatalf("fetch report: %+v", f)
+	}
 	if id := "md:" + hex.EncodeToString(sum[:]); out["markdownArtifactId"] != id || out["totalChars"] != float64(len(res.Artifacts[0].Markdown)) {
 		t.Fatalf("the body names %v, the page is %s", out["markdownArtifactId"], id)
 	}
@@ -110,8 +136,20 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 	}
 	// From the cache, the page is sent again: the hub may no longer have it.
 	out, res = scrape("owner", `{"url":"https://docs.example.com/guide","maxAge":60000,"maxChars":50}`)
-	if out["cached"] != true || len(res.Artifacts) != 1 || res.Artifacts[0].Private {
+	if out["cached"] != true || len(res.Artifacts) != 1 || res.Artifacts[0].Private || len(res.Fetches) != 0 {
 		t.Fatalf("cached: %+v %+v", out, res.Artifacts)
+	}
+
+	// A hub that takes large files gets the whole file, and the answer names it.
+	files := &relayFileStore{}
+	res = relay(context.Background(), agent.RelayRequest{
+		Method: "POST", Path: "/v1/scrape", UserID: "gh_7", SetStore: files,
+		Headers: map[string]string{"content-type": "application/json"},
+		BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://docs.example.com/rows.ndjson"}`)),
+	})
+	raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+	if files.bytes != len(relayLargeFile) || !strings.Contains(string(raw), `"artifactId":"set:made-up"`) {
+		t.Fatalf("kept %d of %d bytes: %.300s", files.bytes, len(relayLargeFile), raw)
 	}
 
 	// A hub that keeps nothing gets no page, and no ID that it could not serve.
@@ -120,7 +158,7 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 		Headers: map[string]string{"content-type": "application/json"},
 		BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://docs.example.com/guide","maxChars":50}`)),
 	})
-	raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+	raw, _ = base64.StdEncoding.DecodeString(res.BodyB64)
 	if res.Status != http.StatusOK || len(res.Artifacts) != 0 || strings.Contains(string(raw), "md:") {
 		t.Fatalf("status %d, %d pages: %.300s", res.Status, len(res.Artifacts), raw)
 	}

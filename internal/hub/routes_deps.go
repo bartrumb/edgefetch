@@ -19,6 +19,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
+	"github.com/bartrumb/edgefetch/v2/internal/charset"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -302,10 +303,12 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	if salaries == nil {
 		salaries = hubstore.NewSalaryLog("")
 	}
-	return &RouteHandler{
+	h := &RouteHandler{
 		deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs(),
 		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(),
 	}
+	h.deps.DispatchFetch = h.withSafeAddresses(deps.DispatchFetch)
+	return h
 }
 
 func (h *RouteHandler) safeOutboundClientFor(u *url.URL) *http.Client {
@@ -778,9 +781,10 @@ func (h *RouteHandler) TryServeRoute(w http.ResponseWriter, r *http.Request) boo
 	return true
 }
 
+// decodeReplyBodyString returns the body as text in UTF-8, or its bytes when it is not text.
 func decodeReplyBodyString(res crawl.Result) string {
 	if b, err := res.DecodeBody(); err == nil && len(b) > 0 {
-		return string(b)
+		return charset.Text(b, res.ContentType)
 	}
 	return res.Body
 }

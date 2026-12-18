@@ -120,11 +120,11 @@ import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
   fetchOverflowRobots,
   isRobotsAllowed,
-  normalizeRobotsURI,
   parseOverflowRobotsTxt,
   ROBOTS_UNREACHABLE_CACHE_MAX_MS,
   validatePublicHttpsTargetUrl,
 } from '../src/overflow.ts';
+import { normalizeRobotsURI } from './support/overflow.ts';
 import {
   detectPromptInjection,
   sanitizeFullMarkdownDocumentForArtifact,
@@ -1047,7 +1047,7 @@ await t.test('R6-STREAM-B-7 (cs5.mjs & pct.mjs): overflow.ts achieves 153/153 Go
     const ts = parseOverflowRobotsTxt(decoded, UA);
     const tsDis = Boolean(ts.disallowAiInput);
     const tsRules = ts.rules.map((r) => `${r.allow ? 'A:' : 'D:'}${r.pattern}`).join(' ');
-    const tsAllowed = paths.map((p) => isRobotsAllowed({ ...ts, disallowAiInput: false, contentSignals: undefined }, p));
+    const tsAllowed = paths.map((p) => isRobotsAllowed({ ...ts, disallowAiInput: false }, p));
     const go = goEval(bytes, UA, paths);
 
     // Note: on `b: invalid byte` cases (`0xa0` vs `U+FFFD`), rule byte-encoding differs only if non-ASCII invalid bytes appear inside a pattern; check dis, delayMs, and path verdicts!

@@ -18,7 +18,6 @@ import {
   SCHEME_DOWNGRADE_BLOCKED_INFO,
   SSRF_BLOCKED_INFO,
   acquireOverflowHostLock,
-  canonicalProductToken,
   encodeBodyForWire,
   fetchOverflowRobots,
   getProcessHostLastFetchAt,
@@ -48,6 +47,8 @@ const ROBOTS_CACHE_MIN_MS = 60_000;
 const ROBOTS_CACHE_MAX_MS = 86_400_000;
 const ROBOTS_CACHE_DEFAULT_MS = 3_600_000;
 const PER_REQ_TIMEOUT_MS = 30_000;
+
+const robotsCacheToken = (userAgent: string): string => userAgent.trim().toLowerCase().split(/[/ \t]/)[0]!;
 
 const MAX_ROBOTS_CACHE_ENTRIES = 512;
 
@@ -266,7 +267,7 @@ export async function fakeNodeFetch(
   const pauseMs = Math.min(30_000, Math.max(0, Math.floor(call.options?.pauseMs ?? 2000)));
   const callerWantsRobots = call.options?.respectRobots ?? call.options?.robots ?? true;
   const canonicalSelf = selfHost.toLowerCase().replace(/\.+$/, '');
-  const uaCacheToken = canonicalProductToken(userAgent);
+  const uaCacheToken = robotsCacheToken(userAgent);
 
   const results: CrawlResultItem[] = [];
   const hostLastDone = new Map<string, number>();
@@ -339,7 +340,7 @@ export async function fakeNodeFetch(
         (hop === 0 ? r.userAgentProfile : undefined) ?? hostPolicy.userAgentProfile,
         userAgent,
       );
-      const effectiveUaToken = canonicalProductToken(effectiveUa) || uaCacheToken;
+      const effectiveUaToken = robotsCacheToken(effectiveUa) || uaCacheToken;
       const reqMinIntervalMs =
         hop === 0 && typeof r.minIntervalMs === 'number' && Number.isFinite(r.minIntervalMs)
           ? Math.max(0, Math.floor(r.minIntervalMs))

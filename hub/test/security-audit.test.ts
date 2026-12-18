@@ -127,7 +127,6 @@ import {
   isRobotsAllowed,
   isSafePublicHostname,
   MARKDOWN_FOR_AGENTS_ACCEPT,
-  normalizeRobotsURI,
   parseHostAllowlist,
   parseOverflowRobotsTxt,
   parseRobotsCacheControlTtlMs,
@@ -135,7 +134,7 @@ import {
   validateCallRobotsPolicy,
   validatePublicHttpsTargetUrl,
 } from '../src/overflow.ts';
-import { matchRobotsPattern, validateCallTargetUrls } from './support/overflow.ts';
+import { matchRobotsPattern, normalizeRobotsURI, validateCallTargetUrls } from './support/overflow.ts';
 import {
   asciiLower,
   compileSafeUserRegex,
@@ -6749,7 +6748,6 @@ test('SEC-R3-B5: overflow.ts URI normalization, robots parser/signals/allowlist/
   ].join('\n');
   const parsedRob = parseOverflowRobotsTxt(robotsTxt, '');
   assert.equal(parsedRob.disallowAiInput, true);
-  assert.equal(parsedRob.contentSignals?.aiTrain, true);
 
   assert.equal(
     isRobotsAllowed(

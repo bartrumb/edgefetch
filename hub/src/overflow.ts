@@ -1,9 +1,8 @@
 /**
- * Public-target URL guards & RFC 9309 `robots.txt` evaluator (`H-S4`, `A4`, `A5`).
+ * Public-target URL guards & `robots.txt` fetching (`H-S4`, `A4`, `A5`).
  *
  * Security & Politeness Invariants:
- *  - `RobotsMaxBytes = 524_288` (`512 KiB`, >= RFC 9309 §2.5 500 KiB minimum) with UTF-8 BOM stripping,
- *    RFC 9309 §2.2.2 percent-encoding normalization, exact product-token matching, and iterative O(P*T) wildcard matching.
+ *  - robots.txt is parsed and matched by the Go engine (`internal/politeness`); an engine failure disallows the fetch.
  *  - `redirect: 'manual'` up to 5 hops: EVERY hop re-validates `https://` on port `443`, blocks credentials / IP literals /
  *    recursive self-hub hostnames, enforces per-host `pauseMs` / `Crawl-delay`, and re-checks `/robots.txt` BEFORE fetching.
  *  - Per-request (`30s`) AND total-call (`maxSeconds`) `AbortSignal` deadlines prevent hung streams from ignoring budgets.
@@ -11,7 +10,7 @@
  *    (empty/off by default) and emits a security event when used.
  */
 import { isPublicOrPrivateSuffix } from './psl';
-import { callCoreWasm } from './wasm-bridge';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export const ROBOTS_MAX_BYTES = 1024 * 1024; // 1 MiB >= RFC 9309 500 KiB minimum
 const ROBOTS_TIMEOUT_MS = 10_000;
@@ -25,19 +24,12 @@ export const HTML_PAGE_ACCEPT = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8
 export const MARKDOWN_FOR_AGENTS_ACCEPT =
   'text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.8, */*;q=0.7';
 
-export interface ContentSignals {
-  search?: boolean;
-  aiInput?: boolean;
-  aiTrain?: boolean;
-}
-
 export interface ParsedRobots {
   unreachable: boolean;
   dnsNotFound?: boolean;
   reason?: string;
   crawlDelayMs: number;
   rules: Array<{ pattern: string; allow: boolean }>;
-  contentSignals?: ContentSignals;
   disallowAiInput?: boolean;
   cacheTtlMs?: number;
   doNotCacheShared?: boolean;
@@ -113,172 +105,6 @@ export function isSsrfBlockedError(outcome: unknown, problem: unknown, blockedRe
   );
 }
 
-function isUnreservedAsciiByte(b: number): boolean {
-  return (
-    (b >= 0x41 && b <= 0x5a) || // A-Z
-    (b >= 0x61 && b <= 0x7a) || // a-z
-    (b >= 0x30 && b <= 0x39) || // 0-9
-    b === 0x2d || // -
-    b === 0x2e || // .
-    b === 0x5f || // _
-    b === 0x7e // ~
-  );
-}
-
-/** Normalizes percent-encoding in `/robots.txt` rules and target paths per RFC 9309 §2.2.2. */
-export function normalizeRobotsURI(raw: string): string {
-  const bytes = new TextEncoder().encode(raw);
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i]!;
-    if (b === 0x25 && i + 2 < bytes.length) {
-      const hex = String.fromCharCode(bytes[i + 1]!, bytes[i + 2]!);
-      if (/^[0-9a-fA-F]{2}$/.test(hex)) {
-        const decoded = parseInt(hex, 16);
-        if (isUnreservedAsciiByte(decoded)) {
-          out += String.fromCharCode(decoded);
-        } else {
-          out += `%${hex.toUpperCase()}`;
-        }
-        i += 2;
-        continue;
-      }
-    }
-    if (b >= 0x80) {
-      out += `%${b.toString(16).toUpperCase().padStart(2, '0')}`;
-    } else {
-      out += String.fromCharCode(b);
-    }
-  }
-  return out;
-}
-
-function asciiLowerRobotsString(raw: string): string {
-  let hasUpper = false;
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw.charCodeAt(i);
-    if (c >= 0x41 && c <= 0x5a) {
-      hasUpper = true;
-      break;
-    }
-  }
-  if (!hasUpper) return raw;
-  return raw.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) | 32));
-}
-
-export function canonicalProductToken(raw: string): string {
-  let tok = asciiLowerRobotsString(trimAsciiSpaceTab(raw));
-  if (!tok) return '';
-  if (tok === '*') return '*';
-  const slash = tok.indexOf('/');
-  if (slash >= 0) {
-    tok = trimAsciiSpaceTab(tok.slice(0, slash));
-  }
-  const sp = tok.search(/[ \t]/);
-  if (sp >= 0) {
-    tok = trimAsciiSpaceTab(tok.slice(0, sp));
-  }
-  return tok;
-}
-
-const MAX_ROBOTS_MATCH_SCAN_BYTES = 4 * 1024 * 1024; // 4 MiB complexity ceiling matching `politeness.go`
-
-export function matchRobotsPatternWithWork(rawPattern: string, target: string): { matched: boolean; work: number } {
-  const anchoredEnd = rawPattern.endsWith('$');
-  let pattern = anchoredEnd ? rawPattern.slice(0, -1) : rawPattern;
-  if (pattern.includes('**')) {
-    pattern = pattern.replace(/\*{2,}/g, '*');
-  }
-  if (!pattern.includes('*')) {
-    return {
-      matched: anchoredEnd ? target === pattern : target.startsWith(pattern),
-      work: pattern.length,
-    };
-  }
-  const trailingStar = pattern.endsWith('*');
-  const parts = pattern.split('*');
-  let minLen = 0;
-  let lastNonEmpty = '';
-  for (const p of parts) {
-    if (p) {
-      minLen += p.length;
-      lastNonEmpty = p;
-    }
-  }
-  if (target.length < minLen) {
-    return { matched: false, work: 0 };
-  }
-  const firstLit = parts[0]!;
-  if (firstLit && !target.startsWith(firstLit)) {
-    return { matched: false, work: firstLit.length };
-  }
-  if (anchoredEnd && !trailingStar && lastNonEmpty && !target.endsWith(lastNonEmpty)) {
-    return { matched: false, work: lastNonEmpty.length };
-  }
-  let pos = firstLit.length;
-  let work = pos;
-  let remLit = minLen - pos;
-  for (let i = 1; i < parts.length; i++) {
-    if (target.length - pos < remLit) {
-      return { matched: false, work };
-    }
-    const part = parts[i]!;
-    if (!part) continue;
-    const idx = target.indexOf(part, pos);
-    if (idx < 0) {
-      return { matched: false, work: work + (target.length - pos) };
-    }
-    const step = idx - pos + part.length;
-    pos = idx + part.length;
-    work += step;
-    remLit -= part.length;
-  }
-  return { matched: true, work };
-}
-
-function trimAsciiSpaceTab(s: string): string {
-  let start = 0;
-  let end = s.length;
-  while (start < end && (s.charCodeAt(start) === 32 || s.charCodeAt(start) === 9)) start++;
-  while (end > start && (s.charCodeAt(end - 1) === 32 || s.charCodeAt(end - 1) === 9)) end--;
-  return start === 0 && end === s.length ? s : s.slice(start, end);
-}
-
-function applySingleContentSignalPair(rawKey: string, rawValue: string, target: ContentSignals): boolean {
-  const k = asciiLowerRobotsString(trimAsciiSpaceTab(rawKey));
-  if (k !== 'search' && k !== 'ai-input' && k !== 'ai-train') return false;
-  let v = trimAsciiSpaceTab(rawValue);
-  if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) {
-    v = trimAsciiSpaceTab(v.slice(1, -1));
-  }
-  v = asciiLowerRobotsString(v);
-  if (v !== 'yes' && v !== 'no') return false;
-  const allowed = v === 'yes';
-  if (k === 'search') target.search = allowed;
-  else if (k === 'ai-input') target.aiInput = allowed;
-  else if (k === 'ai-train') target.aiTrain = allowed;
-  return true;
-}
-
-function parseContentSignalLine(rawVal: string, target: ContentSignals): void {
-  const bounded = rawVal.length > 524_288 ? rawVal.slice(0, 524_288) : rawVal;
-  for (const seg of bounded.split(/[,;]/)) {
-    if (!seg || seg.includes('\0')) continue;
-    const eq = seg.indexOf('=');
-    if (eq <= 0) continue;
-    applySingleContentSignalPair(seg.slice(0, eq), seg.slice(eq + 1), target);
-  }
-}
-
-function mergeGroupSignals(into: ContentSignals, from: ContentSignals): void {
-  for (const key of ['search', 'aiInput', 'aiTrain'] as const) {
-    if (from[key] !== undefined) {
-      // Across multiple combined groups of the same specificity, explicit `no` (`false`) takes restrictive precedence.
-      into[key] = into[key] === false ? false : from[key];
-    }
-  }
-}
-
 export function parseRobotsCacheControlTtlMs(cacheControlHeader: string | null | undefined, defaultMs = ROBOTS_CACHE_DEFAULT_MS): number {
   if (typeof cacheControlHeader === 'string' && cacheControlHeader.trim()) {
     const m = /(?:^|[,\s])max-age\s*=\s*"?(\d+)"?/i.exec(cacheControlHeader);
@@ -292,257 +118,33 @@ export function parseRobotsCacheControlTtlMs(cacheControlHeader: string | null |
   return Math.min(ROBOTS_CACHE_MAX_MS, Math.max(ROBOTS_CACHE_MIN_MS, defaultMs));
 }
 
-function trimRobotsWSAndZeroWidth(s: string): string {
-  return s.replace(/^[ \t\uFEFF\u200B\u200C\u200D\u2060]+|[ \t\uFEFF\u200B\u200C\u200D\u2060]+$/g, '');
-}
-
-function trimLeftRobotsWSAndZeroWidthRightAsciiWS(s: string): string {
-  const leftTrimmed = s.replace(/^[ \t\uFEFF\u200B\u200C\u200D\u2060]+/, '');
-  return trimAsciiSpaceTab(leftTrimmed);
-}
-
-function canonicalizeNormalizedRobotsTarget(norm: string): string {
-  const qIdx = norm.indexOf('?');
-  const pathPart = qIdx >= 0 ? norm.slice(0, qIdx) : norm;
-  const queryPart = qIdx >= 0 ? norm.slice(qIdx) : '';
-  if (
-    pathPart.startsWith('/') &&
-    !pathPart.includes('//') &&
-    !pathPart.includes('/.') &&
-    !pathPart.includes(';')
-  ) {
-    return norm;
-  }
-  const trailingSlash =
-    pathPart.endsWith('/') || pathPart.endsWith('/.') || pathPart.endsWith('/..');
-  const rawSegs = pathPart.split('/');
-  const segs: string[] = [];
-  for (let seg of rawSegs) {
-    const semi = seg.indexOf(';');
-    if (semi >= 0) seg = seg.slice(0, semi);
-    if (seg === '' || seg === '.') continue;
-    if (seg === '..') {
-      if (segs.length > 0) segs.pop();
-      continue;
-    }
-    segs.push(seg);
-  }
-  const builtPath = `/${segs.join('/')}${trailingSlash && segs.length > 0 ? '/' : ''}`;
-  return `${builtPath}${queryPart}`;
-}
-
-function truncateRobotsBodyAtMaxBytes(rawBody: string): string {
-  // Fast skip when UTF-16 code unit count guarantees `<= 1 MiB` UTF-8 (`max 3 bytes/unit` for non-surrogate, `4 bytes/pair` -> `2 bytes/unit`).
-  if (rawBody.length <= 340_000) {
-    return rawBody;
-  }
-  const utf8 = new TextEncoder().encode(rawBody);
-  if (utf8.byteLength <= ROBOTS_MAX_BYTES) {
-    return rawBody;
-  }
-  const sliced = new TextDecoder('utf-8', { fatal: false }).decode(utf8.subarray(0, ROBOTS_MAX_BYTES));
-  let lastNl = -1;
-  for (let i = sliced.length - 1; i >= 0; i--) {
-    const c = sliced.charCodeAt(i);
-    if (c === 10 || c === 13 || c === 0x0085 || c === 0x2028 || c === 0x2029) {
-      lastNl = i;
-      break;
-    }
-  }
-  return lastNl >= 0 ? sliced.slice(0, lastNl) : '';
-}
-
-function deduplicateParsedRules(rules: Array<{ pattern: string; allow: boolean }>): Array<{ pattern: string; allow: boolean }> {
-  if (rules.length <= 1) return rules;
-  const seen = new Set<string>();
-  const out: Array<{ pattern: string; allow: boolean }> = [];
-  for (const r of rules) {
-    if (!r.pattern) continue;
-    const key = `${r.allow ? '1' : '0'}:${r.pattern}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(r);
-  }
-  return out;
-}
-
-const STRICT_CRAWL_DELAY_DECIMAL_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-
+/** Parses robots.txt with the Go parser. Throws when the engine fails; callers treat that as unreachable. */
 export function parseOverflowRobotsTxt(rawBody: string, userAgent = 'EdgeFetch/2.6.0'): ParsedRobots {
-  const cappedBody = truncateRobotsBodyAtMaxBytes(rawBody);
-  // Match Go `politeness.ParseRobotsTxt`: strip leading zero-width/BOM runes (`\uFEFF`, `\u200B`..`\u200D`, `\u2060`) and normalize line breaks.
-  const body = cappedBody
-    .replace(/^[\uFEFF\u200B\u200C\u200D\u2060]+/, '')
-    .replace(/\r\n|\r|\u0085|\u2028|\u2029/g, '\n');
-  const uaToken = canonicalProductToken(userAgent);
-  const preGroupSignals: ContentSignals = {};
-  const groups: Array<{
-    agents: string[];
-    rules: Array<{ pattern: string; allow: boolean }>;
-    crawlDelayMs: number;
-    signals: ContentSignals;
-  }> = [];
-  let cur = {
-    agents: [] as string[],
-    rules: [] as Array<{ pattern: string; allow: boolean }>,
-    crawlDelayMs: 0,
-    signals: {} as ContentSignals,
-  };
-  let seenDirective = false;
-  let seenAnyUserAgent = false;
-
-  for (const rawLine of body.split('\n')) {
-    const hashIdx = rawLine.indexOf('#');
-    const noComment = hashIdx >= 0 ? rawLine.slice(0, hashIdx) : rawLine;
-    // Match Go `politeness.ParseRobotsTxt`: left-trim zero-width + ASCII space/tab; right-trim ASCII space/tab only!
-    const line = trimLeftRobotsWSAndZeroWidthRightAsciiWS(noComment);
-    if (!line) {
-      // RFC 9309 §2.2.1: blank lines inside a group do NOT close the current User-agent group.
-      continue;
-    }
-    const colon = line.indexOf(':');
-    if (colon <= 0) continue;
-    const rawField = line.slice(0, colon);
-    if (rawField.includes('\0')) continue;
-    const field = asciiLowerRobotsString(trimRobotsWSAndZeroWidth(rawField));
-    const rawVal = trimAsciiSpaceTab(line.slice(colon + 1));
-    const nulIdx = rawVal.indexOf('\0');
-    const val = nulIdx >= 0 ? trimAsciiSpaceTab(rawVal.slice(0, nulIdx)) : rawVal;
-    if (field === 'user-agent') {
-      seenAnyUserAgent = true;
-      if (seenDirective && cur.agents.length > 0) {
-        groups.push(cur);
-        cur = { agents: [], rules: [], crawlDelayMs: 0, signals: {} };
-        seenDirective = false;
-      }
-      const parsedUa = canonicalProductToken(val);
-      if (!parsedUa) {
-        continue;
-      }
-      cur.agents.push(parsedUa);
-    } else if (field === 'allow' && cur.agents.length > 0) {
-      seenDirective = true;
-      if (val !== '') {
-        const norm = normalizeRobotsURI(val);
-        if (norm.startsWith('/') || norm.startsWith('*')) {
-          cur.rules.push({ pattern: norm, allow: true });
-        }
-      }
-    } else if (field === 'disallow' && cur.agents.length > 0) {
-      seenDirective = true;
-      if (val !== '') {
-        const norm = normalizeRobotsURI(val);
-        if (norm.startsWith('/') || norm.startsWith('*')) {
-          cur.rules.push({ pattern: norm, allow: false });
-        }
-      }
-    } else if (field === 'crawl-delay' && cur.agents.length > 0) {
-      seenDirective = true;
-      if (STRICT_CRAWL_DELAY_DECIMAL_RE.test(val)) {
-        const secs = Number(val);
-        if (Number.isFinite(secs) && secs > 0) {
-          cur.crawlDelayMs = secs >= 30 ? 30_000 : Math.floor((secs * 1e9) / 1e6);
-        }
-      }
-    } else if (field === 'content-signal') {
-      if (cur.agents.length > 0) {
-        seenDirective = true;
-        if (rawVal) parseContentSignalLine(rawVal, cur.signals);
-      } else if (!seenAnyUserAgent && rawVal) {
-        parseContentSignalLine(rawVal, preGroupSignals);
-      }
-    }
-  }
-  if (cur.agents.length > 0) groups.push(cur);
-
-  const specific: Array<{ pattern: string; allow: boolean }> = [];
-  const wildcard: Array<{ pattern: string; allow: boolean }> = [];
-  const specificSignals: ContentSignals = {};
-  const wildcardSignals: ContentSignals = {};
-  let specificDelay = 0;
-  let wildcardDelay = 0;
-  let hasSpecific = false;
-
-  for (const g of groups) {
-    const matchesSpecific = Boolean(uaToken && g.agents.includes(uaToken));
-    const matchesWildcard = g.agents.includes('*');
-    if (matchesSpecific) {
-      hasSpecific = true;
-      specific.push(...g.rules);
-      specificDelay = Math.max(specificDelay, g.crawlDelayMs);
-      mergeGroupSignals(specificSignals, g.signals);
-    }
-    if (matchesWildcard) {
-      wildcard.push(...g.rules);
-      wildcardDelay = Math.max(wildcardDelay, g.crawlDelayMs);
-      mergeGroupSignals(wildcardSignals, g.signals);
-    }
-  }
-
-  // Inherit unset Content-Signal keys from `*` groups, and fall back to pre-group `Content-Signal:` lines.
-  const winningSignals: ContentSignals = {};
-  for (const key of ['search', 'aiInput', 'aiTrain'] as const) {
-    const resolved =
-      hasSpecific && specificSignals[key] !== undefined
-        ? specificSignals[key]
-        : wildcardSignals[key] !== undefined
-          ? wildcardSignals[key]
-          : preGroupSignals[key];
-    if (resolved !== undefined) {
-      winningSignals[key] = resolved;
-    }
-  }
-
-  const hasAnySignal =
-    winningSignals.search !== undefined || winningSignals.aiInput !== undefined || winningSignals.aiTrain !== undefined;
-  const disallowAiInput = winningSignals.aiInput === false;
-  const chosenRules = deduplicateParsedRules(hasSpecific ? specific : wildcard);
-
+  const parsed = callCoreWasmRaw<{ rules: string; crawlDelayMs: number; disallowAiInput: boolean }>(
+    'robots_parse',
+    { userAgent },
+    rawBody,
+  );
   return {
     unreachable: false,
-    ...(disallowAiInput ? { reason: 'content-signal: ai-input=no in robots.txt', disallowAiInput: true } : {}),
-    ...(hasAnySignal ? { contentSignals: winningSignals } : {}),
-    crawlDelayMs: hasSpecific ? specificDelay : wildcardDelay,
-    rules: chosenRules,
+    ...(parsed.disallowAiInput ? { reason: 'content-signal: ai-input=no in robots.txt', disallowAiInput: true } : {}),
+    crawlDelayMs: parsed.crawlDelayMs,
+    rules: parsed.rules
+      ? parsed.rules.split('\n').map((line) => ({ pattern: line.slice(1), allow: line.startsWith('+') }))
+      : [],
   };
 }
 
-function isSingleNormalizedTargetAllowed(rules: Array<{ pattern: string; allow: boolean }>, target: string): boolean {
-  const ordered = [...rules]
-    .filter((r) => Boolean(r.pattern))
-    .sort((a, b) => {
-      if (a.pattern.length !== b.pattern.length) return b.pattern.length - a.pattern.length;
-      if (a.allow !== b.allow) return a.allow ? -1 : 1;
-      return 0;
-    });
-  let scanned = 0;
-  for (const r of ordered) {
-    const { matched, work } = matchRobotsPatternWithWork(r.pattern, target);
-    scanned += work;
-    if (matched) return r.allow;
-    if (scanned > MAX_ROBOTS_MATCH_SCAN_BYTES) {
-      return false;
-    }
-  }
-  return true;
-}
-
+/** Evaluates a path against parsed rules with the Go matcher. Any engine failure means "not allowed". */
 export function isRobotsAllowed(entry: ParsedRobots, rawPathAndQuery: string): boolean {
   if (entry.unreachable || entry.dnsNotFound || entry.disallowAiInput) return false;
   if (entry.rules.length === 0) return true;
-  let pathOnly = rawPathAndQuery || '/';
-  const hashIdx = pathOnly.indexOf('#');
-  if (hashIdx >= 0) pathOnly = pathOnly.slice(0, hashIdx);
-  if (!pathOnly) pathOnly = '/';
-  const normRaw = normalizeRobotsURI(pathOnly);
-  if (!isSingleNormalizedTargetAllowed(entry.rules, normRaw)) {
+  try {
+    const rules = entry.rules.map((r) => (r.allow ? '+' : '-') + r.pattern).join('\n');
+    return callCoreWasmRaw<{ allowed: boolean }>('robots_allowed', { path: rawPathAndQuery }, rules).allowed === true;
+  } catch {
     return false;
   }
-  const normCanon = canonicalizeNormalizedRobotsTarget(normRaw);
-  if (normCanon !== normRaw && !isSingleNormalizedTargetAllowed(entry.rules, normCanon)) {
-    return false;
-  }
-  return true;
 }
 
 export function parseHostAllowlist(raw?: string): string[] {

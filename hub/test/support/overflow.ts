@@ -1,9 +1,15 @@
 // Test support: not part of the Worker.
-import { matchRobotsPatternWithWork, validatePublicHttpsTargetUrl } from '../../src/overflow.ts';
+import { isRobotsAllowed, parseOverflowRobotsTxt, validatePublicHttpsTargetUrl } from '../../src/overflow.ts';
 
-/** Iterative O(P*T) wildcard matcher (`*` and trailing `$`) with zero ReDoS surface. */
+/** Whether one robots.txt pattern matches a path, read from the engine's verdict for a single Disallow rule. */
 export function matchRobotsPattern(rawPattern: string, target: string): boolean {
-  return matchRobotsPatternWithWork(rawPattern, target).matched;
+  const entry = { unreachable: false, crawlDelayMs: 0, rules: [{ pattern: rawPattern, allow: false }] };
+  return !isRobotsAllowed(entry, target);
+}
+
+/** The engine's RFC 9309 normal form of a pattern. */
+export function normalizeRobotsURI(raw: string): string {
+  return parseOverflowRobotsTxt(`User-agent: *\nDisallow: ${raw}`).rules[0]?.pattern ?? '';
 }
 
 /** Validates all target URLs inside a serialized Hub fetch call payload before dispatching to any node. */

@@ -1118,6 +1118,11 @@ test('Round 8 [Robots Parity + Redirect-to-NXDOMAIN Low]: /robots.txt redirect t
   assert.equal(scrapeOut.status, 503);
 });
 
+test('robots.txt checks refuse the fetch when the engine cannot answer', () => {
+  const tooLargeForOneCall = Array.from({ length: 5 }, (_, i) => ({ pattern: `/${i}${'a'.repeat(1 << 20)}`, allow: true }));
+  assert.equal(isRobotsAllowed({ unreachable: false, crawlDelayMs: 0, rules: tooLargeForOneCall }, '/'), false);
+});
+
 // ── Real Mutation-Verified OpenAPI 3.1.0 Contract Validator ──────────────────────────────────────────────────────────
 
 interface ExtractedSourceRoute {

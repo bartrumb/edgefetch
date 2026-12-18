@@ -1,0 +1,393 @@
+package browser
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// CloseSession terminates a retained `interact` browser session immediately (`interact_stop`).
+func (r *Renderer) CloseSession(ctx context.Context, sessionID string) bool {
+	sessionID = strings.TrimSpace(sessionID)
+	if sessionID == "" {
+		return false
+	}
+	r.mu.Lock()
+	sess, ok := r.sessions[sessionID]
+	if ok {
+		sess.closed = true
+		delete(r.sessions, sessionID)
+	}
+	cdp := r.cdp
+	r.mu.Unlock()
+	if !ok {
+		return false
+	}
+	sess.stopFetch()
+	if cdp != nil && !cdp.isClosed() {
+		cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		closeTab(cctx, cdp, sess.targetID, sess.browserContextID)
+		cancel()
+	}
+	r.mu.Lock()
+	if r.taintedByHeaders && r.activeRuns == 0 && len(r.sessions) == 0 {
+		r.shutdownLocked()
+	}
+	r.mu.Unlock()
+	return true
+}
+
+func (r *Renderer) reapExpiredSessions(ctx context.Context, cdp *cdpConn) {
+	now := time.Now()
+	var expired []*retainedSession
+	r.mu.Lock()
+	for id, s := range r.sessions {
+		if now.Sub(s.lastUsed) > sessionIdleTTL {
+			s.closed = true
+			expired = append(expired, s)
+			delete(r.sessions, id)
+		}
+	}
+	r.mu.Unlock()
+	for _, s := range expired {
+		s.stopFetch()
+		cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		closeTab(cctx, cdp, s.targetID, s.browserContextID)
+		cancel()
+	}
+}
+
+func (r *Renderer) evictOldestSessionLocked(cdp *cdpConn) {
+	var oldest *retainedSession
+	for _, s := range r.sessions {
+		if oldest == nil || s.lastUsed.Before(oldest.lastUsed) {
+			oldest = s
+		}
+	}
+	if oldest != nil {
+		oldest.closed = true
+		oldest.stopFetch()
+		delete(r.sessions, oldest.id)
+		go func(s *retainedSession) {
+			cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			closeTab(cctx, cdp, s.targetID, s.browserContextID)
+			cancel()
+		}(oldest)
+	}
+}
+
+func randomSessionID() string {
+	var b [12]byte
+	_, _ = rand.Read(b[:])
+	return "efsess_" + hex.EncodeToString(b[:])
+}
+
+// wantsTrackerBlocking reports whether third-party trackers are blocked for this task.
+func (r *Renderer) wantsTrackerBlocking(task Task) bool {
+	return r.hasTrackerList() && (task.BlockTrackers == nil || *task.BlockTrackers)
+}
+
+// firstNavigateURL returns the URL of the first navigate action.
+func firstNavigateURL(actions []InteractAction) string {
+	for _, a := range actions {
+		if strings.EqualFold(strings.TrimSpace(a.Type), "navigate") {
+			return strings.TrimSpace(a.URL)
+		}
+	}
+	return ""
+}
+
+// resumeSession prepares the kept session that the task names for another turn.
+func (r *Renderer) resumeSession(ctx context.Context, cdp *cdpConn, task Task) (*retainedSession, error) {
+	r.mu.Lock()
+	sess, ok := r.sessions[task.SessionID]
+	if ok {
+		sess.lastUsed = time.Now()
+	}
+	r.mu.Unlock()
+	// Reject unknown caller-supplied session IDs rather than accepting attacker-chosen handles.
+	if !ok {
+		return nil, fmt.Errorf("unknown or expired browser session %q", task.SessionID)
+	}
+	// Always inspect live Page.getFrameTree on session resume so in-document pushState/replaceState or frame mutations
+	// since the previous step are reconciled (failing closed if Page.getFrameTree errors or frame state drifted).
+	sess.seedFrameTree(ctx, cdp, true)
+	navTarget := strings.TrimSpace(task.URL)
+	if navTarget == "" {
+		navTarget = firstNavigateURL(task.Actions)
+	}
+	blockTrackers := r.wantsTrackerBlocking(task)
+
+	sess.mu.Lock()
+	if sess.lastCheckedURL != "" || sess.committedDocURL != "" {
+		sess.hasCommittedDoc = true
+	}
+	sess.renderer = r
+	sess.blockTrackersStep = blockTrackers
+	if navTarget != "" {
+		sess.stepTargetURL = navTarget
+	} else {
+		sess.stepTargetURL = sess.lastCheckedURL
+	}
+	sess.stepBlockedTrackers = 0
+	sess.mu.Unlock()
+
+	if headers := cloneTrimmedHeaders(task.Headers); len(headers) > 0 {
+		if err := sess.scopeHeadersToStep(navTarget, headers); err != nil {
+			return nil, err
+		}
+		if err := sess.enableOriginScopedHeaders(ctx, cdp, headers, navTarget != ""); err != nil {
+			return nil, err
+		}
+	} else if navTarget != "" {
+		sess.dropHeadersForNavigation(canonicalURLOrigin(navTarget))
+	}
+	if blockTrackers && !sess.isFetchEnabled() {
+		if err := sess.ensureFetchInterceptionEnabled(ctx, cdp); err != nil {
+			return nil, err
+		}
+	}
+	return sess, nil
+}
+
+// scopeHeadersToStep binds the session to the origin that a resumed step's caller headers may go to: that of its
+// navigation target, or without one the origin that already has the same headers.
+func (s *retainedSession) scopeHeadersToStep(navTarget string, headers map[string]string) error {
+	if navTarget == "" {
+		s.mu.Lock()
+		hasInit := s.initialOrigin != ""
+		s.mu.Unlock()
+		if !hasInit {
+			return errors.New("cannot scope request headers: session has no canonical http(s) origin")
+		}
+		if !s.canReuseActiveHeadersWithoutNavigation(headers) {
+			return errors.New("cannot attach custom headers to resumed session without an explicit navigation target")
+		}
+		return nil
+	}
+	origin := canonicalURLOrigin(navTarget)
+	if origin == "" {
+		return errors.New("cannot scope request headers: navigation target has no canonical http(s) origin")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prevOrigin := s.initialOrigin
+	s.initialOrigin = origin
+	s.everHadExtraHeaders = true
+	if prevOrigin == origin {
+		return nil
+	}
+	s.injectedReqs = nil
+	s.injectedOrder = nil
+	s.navChainReqID = ""
+	if prevOrigin != "" {
+		// Mark the currently loaded previous-origin document tainted until the new navigation commits.
+		s.redirectedCrossOrigin = true
+		if s.mainFrameID != "" {
+			s.setFrameTaintedLocked(s.mainFrameID, true)
+		}
+	}
+	return nil
+}
+
+// dropHeadersForNavigation prepares a resumed step that navigates to navOrigin without caller headers.
+func (s *retainedSession) dropHeadersForNavigation(navOrigin string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.everHadExtraHeaders && !s.hasExtraHeaders {
+		if navOrigin != "" {
+			s.initialOrigin = navOrigin
+			s.redirectedCrossOrigin = false
+		}
+		return
+	}
+	s.extraHeaders = nil
+	s.pendingStepHeaders = nil
+	s.hasExtraHeaders = false
+	s.headersBoundOnHarnessCommit = false
+	if s.initialOrigin != "" && navOrigin != s.initialOrigin {
+		s.redirectedCrossOrigin = true
+	}
+}
+
+// viewport returns the window size and pixel ratio for a new tab.
+func (t Task) viewport() (width, height int, pixelRatio float64) {
+	defaultWidth, defaultHeight, pixelRatio := 1366, 900, 1.0
+	if t.Mobile {
+		defaultWidth, defaultHeight, pixelRatio = 390, 844, 2.0
+	}
+	width, height = t.ViewportWidth, t.ViewportHeight
+	if width <= 0 {
+		width = defaultWidth
+	}
+	if height <= 0 {
+		height = defaultHeight
+	}
+	return min(width, maxScreenshotWidth), min(height, maxScreenshotHeight), pixelRatio
+}
+
+// closeTab closes a tab and its browser context.
+func closeTab(ctx context.Context, cdp *cdpConn, targetID, browserContextID string) {
+	_ = cdp.call(ctx, "", "Target.closeTarget", map[string]any{"targetId": targetID}, nil)
+	disposeBrowserContext(ctx, cdp, browserContextID)
+}
+
+func disposeBrowserContext(ctx context.Context, cdp *cdpConn, browserContextID string) {
+	_ = cdp.call(ctx, "", "Target.disposeBrowserContext", map[string]any{"browserContextId": browserContextID}, nil)
+}
+
+// openTab creates an empty tab in a browser context of its own and attaches to it.
+func openTab(ctx context.Context, cdp *cdpConn, width, height int, keep bool) (contextID, targetID, cdpSessionID string, err error) {
+	var bcOut struct {
+		BrowserContextID string `json:"browserContextId"`
+	}
+	if err := cdp.call(ctx, "", "Target.createBrowserContext", map[string]any{"disposeOnDetach": !keep}, &bcOut); err != nil {
+		return "", "", "", fmt.Errorf("create browser context: %w", err)
+	}
+	var tgtOut struct {
+		TargetID string `json:"targetId"`
+	}
+	if err := cdp.call(ctx, "", "Target.createTarget", map[string]any{
+		"url":              "about:blank",
+		"browserContextId": bcOut.BrowserContextID,
+		"width":            width,
+		"height":           height,
+	}, &tgtOut); err != nil {
+		disposeBrowserContext(context.Background(), cdp, bcOut.BrowserContextID)
+		return "", "", "", fmt.Errorf("create target: %w", err)
+	}
+	var attOut struct {
+		SessionID string `json:"sessionId"`
+	}
+	if err := cdp.call(ctx, "", "Target.attachToTarget", map[string]any{
+		"targetId": tgtOut.TargetID,
+		"flatten":  true,
+	}, &attOut); err != nil {
+		closeTab(context.Background(), cdp, tgtOut.TargetID, bcOut.BrowserContextID)
+		return "", "", "", fmt.Errorf("attach target: %w", err)
+	}
+	return bcOut.BrowserContextID, tgtOut.TargetID, attOut.SessionID, nil
+}
+
+// openSession opens a tab for a task that does not resume one, and sets up its viewport, user agent, caller headers
+// and tracker blocking.
+func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*retainedSession, error) {
+	width, height, pixelRatio := task.viewport()
+	contextID, targetID, cdpSessionID, err := openTab(ctx, cdp, width, height, task.KeepSession)
+	if err != nil {
+		return nil, err
+	}
+
+	targetURL := task.URL
+	if targetURL == "" {
+		targetURL = firstNavigateURL(task.Actions)
+	}
+	origin := canonicalURLOrigin(targetURL)
+	headers := cloneTrimmedHeaders(task.Headers)
+	if len(headers) > 0 && origin == "" {
+		closeTab(context.Background(), cdp, targetID, contextID)
+		return nil, errors.New("cannot scope request headers: navigation target has no canonical http(s) origin")
+	}
+	blockTrackers := r.wantsTrackerBlocking(task)
+	sess := &retainedSession{
+		id:                  randomSessionID(),
+		browserContextID:    contextID,
+		targetID:            targetID,
+		cdpSessionID:        cdpSessionID,
+		viewportWidth:       width,
+		viewportHeight:      height,
+		deviceScaleFactor:   pixelRatio,
+		initialOrigin:       origin,
+		hasExtraHeaders:     len(headers) > 0,
+		everHadExtraHeaders: len(headers) > 0,
+		renderer:            r,
+		blockTrackersStep:   blockTrackers,
+		stepTargetURL:       targetURL,
+		lastUsed:            time.Now(),
+		lastHeaders:         make(http.Header),
+	}
+
+	_ = cdp.call(ctx, cdpSessionID, "Page.enable", nil, nil)
+	_ = cdp.call(ctx, cdpSessionID, "Network.enable", nil, nil)
+	_ = cdp.call(ctx, cdpSessionID, "Runtime.enable", nil, nil)
+	sess.startEventObserver(cdp)
+	_ = cdp.call(ctx, cdpSessionID, "Target.setAutoAttach", map[string]any{
+		"autoAttach":             true,
+		"waitForDebuggerOnStart": false,
+		"flatten":                true,
+	}, nil)
+	sess.seedFrameTree(ctx, cdp)
+
+	if task.Mobile || task.ViewportWidth > 0 || task.ViewportHeight > 0 {
+		_ = cdp.call(ctx, cdpSessionID, "Emulation.setDeviceMetricsOverride", map[string]any{
+			"width":             width,
+			"height":            height,
+			"deviceScaleFactor": pixelRatio,
+			"mobile":            task.Mobile,
+		}, nil)
+	}
+	r.overrideUserAgent(ctx, cdp, cdpSessionID, task)
+
+	if len(headers) > 0 {
+		if err := sess.enableOriginScopedHeaders(ctx, cdp, headers); err != nil {
+			sess.stopFetch()
+			closeTab(context.Background(), cdp, targetID, contextID)
+			return nil, err
+		}
+	} else if blockTrackers {
+		if err := sess.ensureFetchInterceptionEnabled(ctx, cdp); err != nil {
+			closeTab(context.Background(), cdp, targetID, contextID)
+			return nil, err
+		}
+	}
+	return sess, nil
+}
+
+func (r *Renderer) overrideUserAgent(ctx context.Context, cdp *cdpConn, cdpSessionID string, task Task) {
+	ua := strings.TrimSpace(task.UserAgent)
+	if ua == "" {
+		ua = r.userAgent
+	}
+	if ua == "" {
+		return
+	}
+	acceptLang := strings.TrimSpace(task.AcceptLanguage)
+	if acceptLang == "" {
+		acceptLang = "en-US,en;q=0.9"
+	}
+	_ = cdp.call(ctx, cdpSessionID, "Network.setUserAgentOverride", map[string]any{
+		"userAgent":      ua,
+		"acceptLanguage": acceptLang,
+	}, nil)
+}
+
+// leaveSession closes the session's tab at the end of a turn, or keeps it for the next one.
+func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt bool) {
+	sess.clearUncommittedStepHeaders()
+	if closeIt {
+		sess.stopFetch()
+		r.mu.Lock()
+		sess.closed = true
+		delete(r.sessions, sess.id)
+		r.mu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		closeTab(ctx, cdp, sess.targetID, sess.browserContextID)
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if sess.closed {
+		return
+	}
+	if _, alreadyPresent := r.sessions[sess.id]; !alreadyPresent && len(r.sessions) >= maxActiveSessions {
+		r.evictOldestSessionLocked(cdp)
+	}
+	sess.lastUsed = time.Now()
+	r.sessions[sess.id] = sess
+}

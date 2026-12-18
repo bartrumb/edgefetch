@@ -150,384 +150,363 @@ func regulatorsHealthFormatCMSArchiveDoc(formatName string, sampleBytes int, ori
 	}
 }
 
+// regulatorsHealthFormatCMSMRFJSON formats a machine-readable price file: a hospital's standard charges, an insurer's
+// table of contents, or the file index UnitedHealthcare publishes. These files run to gigabytes and usually arrive cut
+// off, so it reads them key by key, keeps a sample, and uses what it has when the input ends.
 func regulatorsHealthFormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, false
 	}
+	f := &priceFileJSON{
+		dec:       json.NewDecoder(bytes.NewReader(trimmed)),
+		origURL:   origURL,
+		seenLinks: make(map[string]bool),
+	}
+	f.dec.UseNumber()
+	if tok, err := f.dec.Token(); err != nil || tok != json.Delim('{') {
+		return nil, false
+	}
+	for f.dec.More() {
+		tok, err := f.dec.Token()
+		if err != nil {
+			break
+		}
+		key, isKey := tok.(string)
+		if !isKey || !f.readKey(key) {
+			break
+		}
+	}
 
-	dec := json.NewDecoder(bytes.NewReader(trimmed))
-	dec.UseNumber()
+	switch {
+	case !f.recognized:
+		return nil, false
+	case len(f.files.records) > 0:
+		return f.fileIndexDoc(), true
+	case f.entityName != "" || len(f.planGroups.records) > 0:
+		return f.insurerDoc(), true
+	}
+	return f.hospitalDoc(), true
+}
 
-	tok, err := dec.Token()
+// priceFileJSON is what has been read so far from one JSON price file.
+type priceFileJSON struct {
+	dec     *json.Decoder
+	origURL string
+
+	// recognized is set by the first key that only a price file has.
+	recognized bool
+
+	hospitalName, entityName, entityType string
+	lastUpdated, version                 string
+	locationNames, addresses, npis       []string
+
+	charges    priceFileSample
+	planGroups priceFileSample
+	files      priceFileSample
+
+	links     []string
+	seenLinks map[string]bool
+}
+
+// priceFileSample holds the first entries of one array, as table rows and as records.
+type priceFileSample struct {
+	rows    [][]string
+	records []map[string]any
+}
+
+func (s *priceFileSample) add(row []string, record map[string]any) {
+	s.rows = append(s.rows, row)
+	s.records = append(s.records, record)
+}
+
+func (s *priceFileSample) full() bool { return len(s.records) >= regulatorsHealthMaxRecords }
+
+// readKey reads the value of one top-level key. It returns false when reading should stop.
+func (f *priceFileJSON) readKey(key string) bool {
+	switch key {
+	case "hospital_name":
+		return f.readName(&f.hospitalName)
+	case "reporting_entity_name":
+		return f.readName(&f.entityName)
+	case "reporting_entity_type":
+		return f.readText(&f.entityType, 120)
+	case "last_updated_on":
+		return f.readText(&f.lastUpdated, 64)
+	case "version":
+		return f.readText(&f.version, 32)
+	case "location_name":
+		return f.readTextList(&f.locationNames, 160, false)
+	case "hospital_address":
+		return f.readTextList(&f.addresses, 200, false)
+	case "type_2_npi":
+		return f.readTextList(&f.npis, 32, true)
+	case "standard_charge_information":
+		return f.readSample(&f.charges, f.addCharge)
+	case "reporting_structure":
+		return f.readSample(&f.planGroups, f.addPlanGroup)
+	case "blobs":
+		return f.readSample(&f.files, f.addFile)
+	}
+	return skipJSONValue(f.dec) == nil
+}
+
+func (f *priceFileJSON) readText(dst *string, maxLen int) bool {
+	var v any
+	if f.dec.Decode(&v) != nil {
+		return false
+	}
+	*dst = regulatorsHealthPlain(v, maxLen)
+	return true
+}
+
+func (f *priceFileJSON) readName(dst *string) bool {
+	if !f.readText(dst, 200) {
+		return false
+	}
+	if *dst != "" {
+		f.recognized = true
+	}
+	return true
+}
+
+// readTextList appends a value that may be one string or a list of them. Numbers outside a list count only when
+// allowNumber is set.
+func (f *priceFileJSON) readTextList(dst *[]string, maxLen int, allowNumber bool) bool {
+	const maxListed = 10
+	var v any
+	if f.dec.Decode(&v) != nil {
+		return false
+	}
+	add := func(el any) {
+		if s := regulatorsHealthPlain(el, maxLen); s != "" {
+			*dst = append(*dst, s)
+		}
+	}
+	switch tv := v.(type) {
+	case string:
+		add(tv)
+	case json.Number:
+		if allowNumber {
+			add(tv)
+		}
+	case []any:
+		for _, el := range tv {
+			if len(*dst) >= maxListed {
+				break
+			}
+			add(el)
+		}
+	}
+	return true
+}
+
+// readSample hands the objects of an array to add until the sample is full. A full sample ends the read: the rest of a
+// large file would cost time and change nothing.
+func (f *priceFileJSON) readSample(sample *priceFileSample, add func(item map[string]any)) bool {
+	f.recognized = true
+	tok, err := f.dec.Token()
 	if err != nil {
-		return nil, false
+		return false
 	}
-	delim, ok := tok.(json.Delim)
-	if !ok || delim != '{' {
-		return nil, false
+	if tok != json.Delim('[') {
+		return true
 	}
+	for f.dec.More() && !sample.full() {
+		var item map[string]any
+		if f.dec.Decode(&item) != nil {
+			return false
+		}
+		add(item)
+	}
+	return !sample.full()
+}
 
-	var hospitalName, lastUpdated, version, entityName, entityType string
-	var locationNames, addresses, npis []string
-	var chargeRows [][]string
-	var chargeRecords []map[string]any
-	var ticRows [][]string
-	var ticRecords []map[string]any
-	var blobRows [][]string
-	var blobRecords []map[string]any
-	var links []string
-	seenLinks := make(map[string]bool)
-	hasMRFSignal := false
-
-	for dec.More() {
-		kt, kErr := dec.Token()
-		if kErr != nil {
+func (f *priceFileJSON) addCharge(item map[string]any) {
+	desc := regulatorsHealthPlain(item["description"], 200)
+	code, codeType := "", ""
+	for _, entry := range regulatorsHealthSlice(item["code_information"]) {
+		info := commonAsMap(entry)
+		if info == nil {
+			continue
+		}
+		code = regulatorsHealthPlain(info["code"], 40)
+		codeType = regulatorsHealthPlain(info["type"], 32)
+		if code != "" {
 			break
 		}
-		key, isKey := kt.(string)
-		if !isKey {
-			break
+	}
+	gross, cash, lowest, highest := "", "", "", ""
+	for _, entry := range regulatorsHealthSlice(item["standard_charges"]) {
+		charge := commonAsMap(entry)
+		if charge == nil {
+			continue
 		}
-		switch key {
-		case "hospital_name":
-			var v any
-			if dec.Decode(&v) != nil {
-				goto doneStream
-			}
-			hospitalName = regulatorsHealthPlain(v, 200)
-			if hospitalName != "" {
-				hasMRFSignal = true
-			}
-		case "reporting_entity_name":
-			var v any
-			if dec.Decode(&v) != nil {
-				goto doneStream
-			}
-			entityName = regulatorsHealthPlain(v, 200)
-			if entityName != "" {
-				hasMRFSignal = true
-			}
-		case "reporting_entity_type":
-			var v any
-			if dec.Decode(&v) != nil {
-				goto doneStream
-			}
-			entityType = regulatorsHealthPlain(v, 120)
-		case "last_updated_on":
-			var v any
-			if dec.Decode(&v) != nil {
-				goto doneStream
-			}
-			lastUpdated = regulatorsHealthPlain(v, 64)
-		case "version":
-			var v any
-			if dec.Decode(&v) != nil {
-				goto doneStream
-			}
-			version = regulatorsHealthPlain(v, 32)
-		case "location_name":
-			var v any
-			if dec.Decode(&v) != nil {
-				goto doneStream
-			}
-			switch tv := v.(type) {
-			case string:
-				if s := regulatorsHealthPlain(tv, 160); s != "" {
-					locationNames = append(locationNames, s)
-				}
-			case []any:
-				for _, el := range tv {
-					if len(locationNames) >= 10 {
-						break
-					}
-					if s := regulatorsHealthPlain(el, 160); s != "" {
-						locationNames = append(locationNames, s)
-					}
-				}
-			}
-		case "hospital_address":
-			var v any
-			if dec.Decode(&v) != nil {
-				goto doneStream
-			}
-			switch tv := v.(type) {
-			case string:
-				if s := regulatorsHealthPlain(tv, 200); s != "" {
-					addresses = append(addresses, s)
-				}
-			case []any:
-				for _, el := range tv {
-					if len(addresses) >= 10 {
-						break
-					}
-					if s := regulatorsHealthPlain(el, 200); s != "" {
-						addresses = append(addresses, s)
-					}
-				}
-			}
-		case "type_2_npi":
-			var v any
-			if dec.Decode(&v) != nil {
-				goto doneStream
-			}
-			switch tv := v.(type) {
-			case string, json.Number:
-				if s := regulatorsHealthPlain(tv, 32); s != "" {
-					npis = append(npis, s)
-				}
-			case []any:
-				for _, el := range tv {
-					if len(npis) >= 10 {
-						break
-					}
-					if s := regulatorsHealthPlain(el, 32); s != "" {
-						npis = append(npis, s)
-					}
-				}
-			}
-		case "standard_charge_information":
-			hasMRFSignal = true
-			arrTok, aErr := dec.Token()
-			if aErr != nil {
-				goto doneStream
-			}
-			if arrDelim, isArr := arrTok.(json.Delim); isArr && arrDelim == '[' {
-				for dec.More() && len(chargeRecords) < regulatorsHealthMaxRecords {
-					var item map[string]any
-					if iErr := dec.Decode(&item); iErr != nil {
-						goto doneStream
-					}
-					desc := regulatorsHealthPlain(item["description"], 200)
-					codeStr, codeType := "", ""
-					for _, ci := range regulatorsHealthSlice(item["code_information"]) {
-						cm := commonAsMap(ci)
-						if cm == nil {
-							continue
-						}
-						codeStr = regulatorsHealthPlain(cm["code"], 40)
-						codeType = regulatorsHealthPlain(cm["type"], 32)
-						if codeStr != "" {
-							break
-						}
-					}
-					gross, cash, minChg, maxChg := "", "", "", ""
-					for _, sc := range regulatorsHealthSlice(item["standard_charges"]) {
-						sm := commonAsMap(sc)
-						if sm == nil {
-							continue
-						}
-						gross = regulatorsHealthFirstNonEmpty(gross, regulatorsHealthPlain(sm["gross_charge"], 24))
-						cash = regulatorsHealthFirstNonEmpty(cash, regulatorsHealthPlain(sm["discounted_cash"], 24))
-						minChg = regulatorsHealthFirstNonEmpty(minChg, regulatorsHealthPlain(sm["minimum"], 24))
-						maxChg = regulatorsHealthFirstNonEmpty(maxChg, regulatorsHealthPlain(sm["maximum"], 24))
-					}
-					chargeRecords = append(chargeRecords, map[string]any{
-						"description":    desc,
-						"code":           codeStr,
-						"codeType":       codeType,
-						"grossCharge":    gross,
-						"discountedCash": cash,
-						"minimumCharge":  minChg,
-						"maximumCharge":  maxChg,
-					})
-					chargeRows = append(chargeRows, []string{
-						escapeDeclMarkdownBrackets(desc),
-						regulatorsHealthFirstNonEmpty(codeType+" "+codeStr, "-"),
-						gross,
-						cash,
-					})
-				}
-				// Stop scanning once bounded sample is collected to keep bounded 2 MiB parsing fast.
-				if len(chargeRecords) >= regulatorsHealthMaxRecords {
-					goto doneStream
-				}
-			}
-		case "reporting_structure":
-			hasMRFSignal = true
-			arrTok, aErr := dec.Token()
-			if aErr != nil {
-				goto doneStream
-			}
-			if arrDelim, isArr := arrTok.(json.Delim); isArr && arrDelim == '[' {
-				for dec.More() && len(ticRecords) < regulatorsHealthMaxRecords {
-					var entry map[string]any
-					if iErr := dec.Decode(&entry); iErr != nil {
-						goto doneStream
-					}
-					var planNames []string
-					for _, rp := range regulatorsHealthSlice(entry["reporting_plans"]) {
-						pm := commonAsMap(rp)
-						if pm == nil {
-							continue
-						}
-						if pn := regulatorsHealthPlain(pm["plan_name"], 120); pn != "" && len(planNames) < 3 {
-							planNames = append(planNames, pn)
-						}
-					}
-					var fileURLs []string
-					for _, inf := range regulatorsHealthSlice(entry["in_network_files"]) {
-						fm := commonAsMap(inf)
-						if fm == nil {
-							continue
-						}
-						if loc := SanitizeSchemaHTTPSURL(fm["location"], origURL); loc != "" {
-							regulatorsHealthAddLink(&links, seenLinks, loc, origURL)
-							if len(fileURLs) < 2 {
-								fileURLs = append(fileURLs, loc)
-							}
-						}
-					}
-					if aa := commonAsMap(entry["allowed_amount_file"]); aa != nil {
-						if loc := SanitizeSchemaHTTPSURL(aa["location"], origURL); loc != "" {
-							regulatorsHealthAddLink(&links, seenLinks, loc, origURL)
-						}
-					}
-					plansJoined := strings.Join(planNames, "; ")
-					fileCell := "-"
-					if len(fileURLs) > 0 {
-						fileCell = "[MRF](" + fileURLs[0] + ")"
-					}
-					ticRecords = append(ticRecords, map[string]any{
-						"plans":          plansJoined,
-						"inNetworkFiles": len(regulatorsHealthSlice(entry["in_network_files"])),
-						"sampleFileUrl":  regulatorsHealthFirstNonEmpty(append(fileURLs, "")[0]),
-					})
-					ticRows = append(ticRows, []string{
-						escapeDeclMarkdownBrackets(regulatorsHealthFirstNonEmpty(plansJoined, "Plan Group")),
-						strconv.Itoa(len(regulatorsHealthSlice(entry["in_network_files"]))),
-						fileCell,
-					})
-				}
-				if len(ticRecords) >= regulatorsHealthMaxRecords {
-					goto doneStream
-				}
-			}
-		case "blobs":
-			hasMRFSignal = true
-			arrTok, aErr := dec.Token()
-			if aErr != nil {
-				goto doneStream
-			}
-			if arrDelim, isArr := arrTok.(json.Delim); isArr && arrDelim == '[' {
-				for dec.More() && len(blobRecords) < regulatorsHealthMaxRecords {
-					var b map[string]any
-					if iErr := dec.Decode(&b); iErr != nil {
-						goto doneStream
-					}
-					bName := regulatorsHealthPlain(b["name"], 180)
-					dl := SanitizeSchemaHTTPSURL(b["downloadUrl"], origURL)
-					sz := regulatorsHealthPlain(b["size"], 32)
-					if dl != "" {
-						regulatorsHealthAddLink(&links, seenLinks, dl, origURL)
-					}
-					if bName == "" && dl == "" {
-						continue
-					}
-					blobRecords = append(blobRecords, map[string]any{
-						"name":        bName,
-						"downloadUrl": dl,
-						"size":        sz,
-					})
-					nameCell := escapeDeclMarkdownBrackets(bName)
-					if dl != "" {
-						nameCell = "[" + nameCell + "](" + dl + ")"
-					}
-					blobRows = append(blobRows, []string{nameCell, sz})
-				}
-				if len(blobRecords) >= regulatorsHealthMaxRecords {
-					goto doneStream
-				}
-			}
-		default:
-			if skipJSONValue(dec) != nil {
-				goto doneStream
-			}
+		gross = regulatorsHealthFirstNonEmpty(gross, regulatorsHealthPlain(charge["gross_charge"], 24))
+		cash = regulatorsHealthFirstNonEmpty(cash, regulatorsHealthPlain(charge["discounted_cash"], 24))
+		lowest = regulatorsHealthFirstNonEmpty(lowest, regulatorsHealthPlain(charge["minimum"], 24))
+		highest = regulatorsHealthFirstNonEmpty(highest, regulatorsHealthPlain(charge["maximum"], 24))
+	}
+	f.charges.add([]string{
+		escapeDeclMarkdownBrackets(desc),
+		regulatorsHealthFirstNonEmpty(codeType+" "+code, "-"),
+		gross,
+		cash,
+	}, map[string]any{
+		"description":    desc,
+		"code":           code,
+		"codeType":       codeType,
+		"grossCharge":    gross,
+		"discountedCash": cash,
+		"minimumCharge":  lowest,
+		"maximumCharge":  highest,
+	})
+}
+
+func (f *priceFileJSON) addPlanGroup(item map[string]any) {
+	var planNames []string
+	for _, entry := range regulatorsHealthSlice(item["reporting_plans"]) {
+		plan := commonAsMap(entry)
+		if plan == nil {
+			continue
+		}
+		if name := regulatorsHealthPlain(plan["plan_name"], 120); name != "" && len(planNames) < 3 {
+			planNames = append(planNames, name)
 		}
 	}
-
-doneStream:
-	if !hasMRFSignal {
-		return nil, false
+	inNetworkFiles := regulatorsHealthSlice(item["in_network_files"])
+	sampleURL := ""
+	for _, entry := range inNetworkFiles {
+		if loc := f.addFileLink(entry); sampleURL == "" {
+			sampleURL = loc
+		}
 	}
+	f.addFileLink(item["allowed_amount_file"])
 
-	if len(blobRecords) > 0 {
-		title := "UHC Transparency in Coverage Index"
-		return &DeclarativeFormattedDoc{
-			Title:     title,
-			Markdown:  "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"File", "Size (Bytes)"}, blobRows),
-			Links:     links,
-			Records:   blobRecords,
-			Returned:  regulatorsHealthIntPtr(len(blobRecords)),
-			Truncated: regulatorsHealthBoolPtr(len(blobRecords) >= regulatorsHealthMaxRecords),
-		}, true
+	plans := strings.Join(planNames, "; ")
+	sampleCell := "-"
+	if sampleURL != "" {
+		sampleCell = "[MRF](" + sampleURL + ")"
 	}
+	f.planGroups.add([]string{
+		escapeDeclMarkdownBrackets(regulatorsHealthFirstNonEmpty(plans, "Plan Group")),
+		strconv.Itoa(len(inNetworkFiles)),
+		sampleCell,
+	}, map[string]any{
+		"plans":          plans,
+		"inNetworkFiles": len(inNetworkFiles),
+		"sampleFileUrl":  sampleURL,
+	})
+}
 
-	if entityName != "" || len(ticRecords) > 0 {
-		title := regulatorsHealthFirstNonEmpty(entityName, "CMS Transparency in Coverage Table of Contents")
-		var bullets []string
-		if entityType != "" {
-			bullets = append(bullets, "- **Reporting Entity Type**: "+escapeDeclMarkdownBrackets(entityType))
-		}
-		if lastUpdated != "" {
-			bullets = append(bullets, "- **Last Updated**: "+escapeDeclMarkdownBrackets(lastUpdated))
-		}
-		if version != "" {
-			bullets = append(bullets, "- **Schema Version**: `"+sanitizeDeclInlineCodeVal(version)+"`")
-		}
-		var md []string
-		md = append(md, "# "+escapeDeclMarkdownBrackets(title))
-		if len(bullets) > 0 {
-			md = append(md, regulatorsHealthJoinBullets(bullets))
-		}
-		if len(ticRows) > 0 {
-			md = append(md, formatDeclarativeGFMTable([]string{"Reporting Plans", "In-Network Files", "Sample File"}, ticRows))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			PublishedTime: lastUpdated,
-			Markdown:      strings.Join(md, "\n\n"),
-			Links:         links,
-			Records:       ticRecords,
-			Returned:      regulatorsHealthIntPtr(len(ticRecords)),
-			Truncated:     regulatorsHealthBoolPtr(len(ticRecords) >= regulatorsHealthMaxRecords),
-		}, true
+// addFileLink records the location of a file entry and returns it, or "" when the entry has no usable one.
+func (f *priceFileJSON) addFileLink(entry any) string {
+	file := commonAsMap(entry)
+	if file == nil {
+		return ""
 	}
+	loc := SanitizeSchemaHTTPSURL(file["location"], f.origURL)
+	if loc != "" {
+		regulatorsHealthAddLink(&f.links, f.seenLinks, loc, f.origURL)
+	}
+	return loc
+}
 
-	title := regulatorsHealthFirstNonEmpty(hospitalName, "Hospital Standard Charges MRF")
+func (f *priceFileJSON) addFile(item map[string]any) {
+	name := regulatorsHealthPlain(item["name"], 180)
+	size := regulatorsHealthPlain(item["size"], 32)
+	downloadURL := SanitizeSchemaHTTPSURL(item["downloadUrl"], f.origURL)
+	if name == "" && downloadURL == "" {
+		return
+	}
+	nameCell := escapeDeclMarkdownBrackets(name)
+	if downloadURL != "" {
+		regulatorsHealthAddLink(&f.links, f.seenLinks, downloadURL, f.origURL)
+		nameCell = "[" + nameCell + "](" + downloadURL + ")"
+	}
+	f.files.add([]string{nameCell, size}, map[string]any{
+		"name":        name,
+		"downloadUrl": downloadURL,
+		"size":        size,
+	})
+}
+
+func (f *priceFileJSON) fileIndexDoc() *DeclarativeFormattedDoc {
+	title := "UHC Transparency in Coverage Index"
+	return &DeclarativeFormattedDoc{
+		Title:     title,
+		Markdown:  "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"File", "Size (Bytes)"}, f.files.rows),
+		Links:     f.links,
+		Records:   f.files.records,
+		Returned:  regulatorsHealthIntPtr(len(f.files.records)),
+		Truncated: regulatorsHealthBoolPtr(f.files.full()),
+	}
+}
+
+func (f *priceFileJSON) insurerDoc() *DeclarativeFormattedDoc {
+	title := regulatorsHealthFirstNonEmpty(f.entityName, "CMS Transparency in Coverage Table of Contents")
 	var bullets []string
-	if lastUpdated != "" {
-		bullets = append(bullets, "- **Last Updated**: "+escapeDeclMarkdownBrackets(lastUpdated))
+	if f.entityType != "" {
+		bullets = append(bullets, "- **Reporting Entity Type**: "+escapeDeclMarkdownBrackets(f.entityType))
 	}
-	if version != "" {
-		bullets = append(bullets, "- **CMS Version**: `"+sanitizeDeclInlineCodeVal(version)+"`")
+	if f.lastUpdated != "" {
+		bullets = append(bullets, "- **Last Updated**: "+escapeDeclMarkdownBrackets(f.lastUpdated))
 	}
-	if len(locationNames) > 0 {
-		bullets = append(bullets, "- **Locations**: "+escapeDeclMarkdownBrackets(strings.Join(locationNames, ", ")))
+	if f.version != "" {
+		bullets = append(bullets, "- **Schema Version**: `"+sanitizeDeclInlineCodeVal(f.version)+"`")
 	}
-	if len(addresses) > 0 {
-		bullets = append(bullets, "- **Address**: "+escapeDeclMarkdownBrackets(strings.Join(addresses, "; ")))
+	table := ""
+	if len(f.planGroups.rows) > 0 {
+		table = formatDeclarativeGFMTable([]string{"Reporting Plans", "In-Network Files", "Sample File"}, f.planGroups.rows)
 	}
-	if len(npis) > 0 {
-		bullets = append(bullets, "- **Type 2 NPI**: `"+sanitizeDeclInlineCodeVal(strings.Join(npis, ", "))+"`")
-	}
+	doc := f.sampleDoc(title, bullets, table, &f.planGroups)
+	doc.Links = f.links
+	return doc
+}
 
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBrackets(title))
+func (f *priceFileJSON) hospitalDoc() *DeclarativeFormattedDoc {
+	title := regulatorsHealthFirstNonEmpty(f.hospitalName, "Hospital Standard Charges MRF")
+	var bullets []string
+	if f.lastUpdated != "" {
+		bullets = append(bullets, "- **Last Updated**: "+escapeDeclMarkdownBrackets(f.lastUpdated))
+	}
+	if f.version != "" {
+		bullets = append(bullets, "- **CMS Version**: `"+sanitizeDeclInlineCodeVal(f.version)+"`")
+	}
+	if len(f.locationNames) > 0 {
+		bullets = append(bullets, "- **Locations**: "+escapeDeclMarkdownBrackets(strings.Join(f.locationNames, ", ")))
+	}
+	if len(f.addresses) > 0 {
+		bullets = append(bullets, "- **Address**: "+escapeDeclMarkdownBrackets(strings.Join(f.addresses, "; ")))
+	}
+	if len(f.npis) > 0 {
+		bullets = append(bullets, "- **Type 2 NPI**: `"+sanitizeDeclInlineCodeVal(strings.Join(f.npis, ", "))+"`")
+	}
+	table := ""
+	if len(f.charges.rows) > 0 {
+		table = "## Sample Standard Charges\n\n" +
+			formatDeclarativeGFMTable([]string{"Description", "Code", "Gross Charge", "Discounted Cash"}, f.charges.rows)
+	}
+	return f.sampleDoc(title, bullets, table, &f.charges)
+}
+
+// sampleDoc builds a page from a title, its facts and the table of a sample.
+func (f *priceFileJSON) sampleDoc(title string, bullets []string, table string, sample *priceFileSample) *DeclarativeFormattedDoc {
+	md := []string{"# " + escapeDeclMarkdownBrackets(title)}
 	if len(bullets) > 0 {
 		md = append(md, regulatorsHealthJoinBullets(bullets))
 	}
-	if len(chargeRows) > 0 {
-		md = append(md, "## Sample Standard Charges\n\n"+formatDeclarativeGFMTable([]string{"Description", "Code", "Gross Charge", "Discounted Cash"}, chargeRows))
+	if table != "" {
+		md = append(md, table)
 	}
 	return &DeclarativeFormattedDoc{
 		Title:         title,
-		PublishedTime: lastUpdated,
+		PublishedTime: f.lastUpdated,
 		Markdown:      strings.Join(md, "\n\n"),
-		Records:       chargeRecords,
-		Returned:      regulatorsHealthIntPtr(len(chargeRecords)),
-		Truncated:     regulatorsHealthBoolPtr(len(chargeRecords) >= regulatorsHealthMaxRecords),
-	}, true
+		Records:       sample.records,
+		Returned:      regulatorsHealthIntPtr(len(sample.records)),
+		Truncated:     regulatorsHealthBoolPtr(sample.full()),
+	}
 }
 
 func regulatorsHealthFormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {

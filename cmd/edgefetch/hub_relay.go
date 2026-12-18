@@ -15,6 +15,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 // newLocalHubRelay answers requests relayed by the hub with a full Go hub running in-process on this node, using the node's
@@ -57,6 +58,16 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 		if req.WantPage {
 			caller.KeepPage = pages.keep
 		}
+		if req.SearchHub != nil {
+			caller.Search = func(ctx context.Context, q jobs.WebSearchRequest) (jobs.WebSearchReply, error) {
+				return searchForRelay(ctx, req.SearchHub, q)
+			}
+			if req.Search == "serper" {
+				caller.SearchMode = req.Search
+			}
+		}
+		var salaries any
+		caller.KeepSalaries = func(seen []jobs.SalaryObservation) { salaries = seen }
 		ctx = hub.WithRelayCaller(ctx, caller)
 		hr, err := http.NewRequestWithContext(ctx, req.Method, target, bytes.NewReader(body))
 		if err != nil {
@@ -83,8 +94,23 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			BodyB64:   base64.StdEncoding.EncodeToString(rec.buf.Bytes()),
 			Artifacts: pages.list(),
 			Page:      pages.whole,
+			Salaries:  salaries,
 		}
 	}
+}
+
+func searchForRelay(
+	ctx context.Context, searchHub func(context.Context, agent.RelaySearch) (agent.RelaySearchReply, error), q jobs.WebSearchRequest,
+) (jobs.WebSearchReply, error) {
+	res, err := searchHub(ctx, agent.RelaySearch{Query: q.Query, MaxResults: q.MaxResults, Mode: q.Mode})
+	if err != nil {
+		return jobs.WebSearchReply{}, err
+	}
+	out := jobs.WebSearchReply{Status: res.Status, ProviderErrors: res.FailedProviders}
+	for _, r := range res.Results {
+		out.Hits = append(out.Hits, jobs.FallbackSearchHit{Title: r.Title, URL: r.URL, Description: r.Description, Snippet: r.Snippet})
+	}
+	return out, nil
 }
 
 // relayPages collects the pages one relayed request stores.

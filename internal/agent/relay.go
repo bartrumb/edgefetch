@@ -32,6 +32,8 @@ const (
 	// maxConcurrentRelays bounds in-flight relayed requests per node.
 	maxConcurrentRelays = 4
 	relayTimeout        = 120 * time.Second
+	relaySearchTimeout  = 20 * time.Second
+	maxRelaySearchReply = 1 << 20
 )
 
 // RelayRequest is one hub HTTP request forwarded to this node.
@@ -47,6 +49,34 @@ type RelayRequest struct {
 	KeepNothing bool `json:"keepNothing,omitempty"`
 	// WantPage asks for the whole page a scrape read, for what only the hub can do with it.
 	WantPage bool `json:"wantPage,omitempty"`
+	// Search says that the hub runs web searches for this request, with its own provider keys: "serper" when it has
+	// that provider, else "any".
+	Search string `json:"search,omitempty"`
+	// SearchHub runs one of those searches. It is set on this node, and only when Search is.
+	SearchHub func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) `json:"-"`
+}
+
+// RelaySearch is a web search that a node asks the hub to run while it answers a request.
+type RelaySearch struct {
+	Query      string `json:"query"`
+	MaxResults int    `json:"maxResults,omitempty"`
+	Mode       string `json:"mode,omitempty"`
+}
+
+// RelaySearchReply is the hub's answer to a RelaySearch.
+type RelaySearchReply struct {
+	// Status is what the search itself answered; 503 means that no provider could.
+	Status  int              `json:"status"`
+	Results []RelaySearchHit `json:"results"`
+	// FailedProviders counts the providers that were asked and failed.
+	FailedProviders int `json:"failedProviders"`
+}
+
+type RelaySearchHit struct {
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	Description string `json:"description,omitempty"`
+	Snippet     string `json:"snippet,omitempty"`
 }
 
 // RelayResponse is the node's answer to a RelayRequest.
@@ -58,6 +88,8 @@ type RelayResponse struct {
 	Artifacts []RelayArtifact `json:"artifacts,omitempty"`
 	// Page is the whole page, when the request asked for it and it fits.
 	Page *RelayPage `json:"page,omitempty"`
+	// Salaries are the pay ranges a jobs search read, for the hub's salaries tool.
+	Salaries any `json:"salaries,omitempty"`
 }
 
 // RelayPage is the page a scrape read: after redaction, before the query and maxChars.
@@ -206,17 +238,11 @@ func uploadRelayReply(ctx context.Context, client *http.Client, cfg Config, jobI
 				return err
 			}
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+		req, err := newRelayPost(ctx, cfg, endpoint, jobID, jobNonce, payload)
 		if err != nil {
 			return err
 		}
-		req.Header.Set("Authorization", "Bearer "+cfg.AgentToken)
-		req.Header.Set("User-Agent", cfg.UserAgent)
-		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Content-Encoding", "gzip")
-		req.Header.Set("X-Agent-Site", cfg.SiteID)
-		req.Header.Set("X-Job-Id", jobID)
-		req.Header.Set("X-Job-Nonce", jobNonce)
 		res, err := client.Do(req)
 		if err != nil {
 			lastErr = err
@@ -233,4 +259,46 @@ func uploadRelayReply(ctx context.Context, client *http.Client, cfg Config, jobI
 		}
 	}
 	return lastErr
+}
+
+// newRelayPost is a request about one relayed job: this node's token says who asks, the nonce says for which job.
+func newRelayPost(ctx context.Context, cfg Config, endpoint, jobID, jobNonce string, payload []byte) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+cfg.AgentToken)
+	req.Header.Set("User-Agent", cfg.UserAgent)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Agent-Site", cfg.SiteID)
+	req.Header.Set("X-Job-Id", jobID)
+	req.Header.Set("X-Job-Nonce", jobNonce)
+	return req, nil
+}
+
+// searchOnHub asks the hub to run a web search for the job this node is answering. The provider keys stay on the hub.
+func searchOnHub(ctx context.Context, client *http.Client, cfg Config, jobID, jobNonce string, q RelaySearch) (RelaySearchReply, error) {
+	ctx, cancel := context.WithTimeout(ctx, relaySearchTimeout)
+	defer cancel()
+	payload, err := json.Marshal(q)
+	if err != nil {
+		return RelaySearchReply{}, err
+	}
+	req, err := newRelayPost(ctx, cfg, cfg.HubURL+"/agent/relay-search", jobID, jobNonce, payload)
+	if err != nil {
+		return RelaySearchReply{}, err
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return RelaySearchReply{}, err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return RelaySearchReply{}, fmt.Errorf("the hub answered a search with HTTP %d", res.StatusCode)
+	}
+	var out RelaySearchReply
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxRelaySearchReply)).Decode(&out); err != nil {
+		return RelaySearchReply{}, fmt.Errorf("read the hub's search reply: %w", err)
+	}
+	return out, nil
 }

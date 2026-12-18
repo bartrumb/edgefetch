@@ -91,6 +91,9 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	if h.getenv("SERPER_API_KEY") != "" {
 		opts.SearchMode = "serper"
 	}
+	if c, _ := relayCallerOf(ctx); c.Search != nil {
+		opts.Search, opts.SearchConfigured, opts.SearchMode = c.Search, true, c.SearchMode
+	}
 	res := jobs.ExecuteCall(ctx, opts)
 	status = res.Status
 	span.SetAttribute("edgefetch.jobs.mode", res.Mode)
@@ -99,7 +102,7 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	if len(res.AdapterIDs) > 0 {
 		span.SetAttribute("edgefetch.adapter_id", strings.Join(res.AdapterIDs, ","))
 	}
-	h.recordSalaries(res.Postings)
+	h.recordSalaries(ctx, res.Postings)
 	return res.Body, status
 }
 

@@ -242,8 +242,14 @@ func summarizeHiring(jobsOut map[string]any) *company.ATSSummary {
 }
 
 // recordSalaries remembers the pay ranges of a jobs answer for the salaries tool.
-func (h *RouteHandler) recordSalaries(found []jobs.StructuredJobRecord) {
+func (h *RouteHandler) recordSalaries(ctx context.Context, found []jobs.StructuredJobRecord) {
 	observations, _ := jobs.SalaryObservationsFromJobs(found, time.Now().UnixMilli())
+	if c, relayed := relayCallerOf(ctx); relayed {
+		if c.KeepSalaries != nil && len(observations) > 0 {
+			c.KeepSalaries(observations)
+		}
+		return
+	}
 	if err := h.salaries.Record(observations); err != nil {
 		slog.Default().Warn("salary_log_write_failed", slog.String("error", err.Error()))
 	}

@@ -7,6 +7,9 @@ export const MAX_RELAY_REQUEST_BYTES = 4 << 20;
 export const MAX_RELAY_REPLY_BYTES = 24 << 20; // gzip JSON envelope of a <= 16 MiB response, base64-encoded
 export const RELAY_TIMEOUT_MS = 130_000; // node allows 120 s per request, plus the reply upload
 
+/** Web searches a node may ask for while it answers one request. */
+export const MAX_RELAY_SEARCHES = 40;
+
 /** Request headers forwarded to the node (the node re-filters; Authorization is never forwarded). */
 const FORWARD_HEADERS = ['accept', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'traceparent', 'tracestate'];
 
@@ -22,6 +25,8 @@ export interface RelayRequestBody {
   keepNothing?: boolean;
   /** Send back the whole page a scrape read, for what only this hub can do with it. */
   wantPage?: boolean;
+  /** This hub runs web searches for the request (`/agent/relay-search`): "serper" when it has that provider, else "any". */
+  search?: 'serper' | 'any';
 }
 
 /** Which nodes may answer a relayed request. */
@@ -39,6 +44,8 @@ export interface RelayReplyBody {
   artifacts?: Array<{ markdown: string; private?: boolean }>;
   /** The whole page, when the request asked for it and it fits. */
   page?: { title?: string; markdown: string };
+  /** Pay ranges a jobs search read. */
+  salaries?: unknown;
 }
 
 function bytesToB64(bytes: Uint8Array): string {

@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 // RelayCaller is the person whose request another hub handed to this one. The other hub has checked who they are and
@@ -18,6 +19,12 @@ type RelayCaller struct {
 	StoreArtifact func(markdown, visibility string) string
 	// KeepPage receives the whole page a scrape read, before the query and maxChars. Nil when that hub has no use for it.
 	KeepPage func(title, markdown string)
+	// Search runs a web search on that hub, which has the provider keys. Nil when it offers none. SearchMode is the mode
+	// to ask for, or "".
+	Search     func(ctx context.Context, req jobs.WebSearchRequest) (jobs.WebSearchReply, error)
+	SearchMode string
+	// KeepSalaries receives the pay ranges a jobs search read, for that hub's salaries tool.
+	KeepSalaries func([]jobs.SalaryObservation)
 }
 
 type relayCallerKey struct{}

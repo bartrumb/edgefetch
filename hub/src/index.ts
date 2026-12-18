@@ -39,7 +39,7 @@ import { handleJobs } from './routes/jobs';
 import { handleMap } from './routes/map';
 import { handleMcp } from './routes/mcp';
 import { handleMcpCatalog, handleMcpQuery, handleMcpRegistry, handleMcpShared } from './routes/mcp-connectors';
-import { handleNodeArtifactUpload, handleNodeRelayReply, handleNodeReply, handleNodeSocket } from './routes/node';
+import { handleNodeArtifactUpload, handleNodeRelayReply, handleNodeRelaySearch, handleNodeReply, handleNodeSocket } from './routes/node';
 import { handlePublicRoutes } from './routes/public';
 import { handleAgentList, handleRawFetch } from './routes/raw-fetch';
 import { handleCapabilities, handleExtractors, handleHostGaps, handleHosts, handleSearchSpend } from './routes/reads';
@@ -56,6 +56,7 @@ const NODE_ROUTES: ReadonlyArray<(c: HubContext) => Promise<Response | null>> = 
   handleNodeSocket,
   handleNodeArtifactUpload,
   handleNodeRelayReply,
+  handleNodeRelaySearch,
   handleNodeReply,
 ];
 

@@ -7,13 +7,14 @@
  * What needs this hub's storage or keys is added to a scrape's answer here (node-page.ts). A request that needs more than
  * that from this hub, and every request while no node can take it, is processed here.
  *
- * The shared scrape, extract, map and interact functions ask a node themselves, so every route and tool that reads a
+ * The shared scrape, extract, map, interact and jobs functions ask a node themselves, so every route and tool that reads a
  * page goes the same way.
  */
 import { hasExplicitCallerApiKeys } from './api-keys';
 import { addHubPart, splitScrapePayload } from './node-page';
 import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { getActiveRequestTracer, type RequestTracer, setActiveSpanAttribute } from './otel';
+import { type SalaryObservation, storeSalaryObservations } from './salaries';
 import {
   findCallerCookieRejection,
   isPrivateRequestPayload,
@@ -100,14 +101,16 @@ async function storePages(bucket: R2Bucket, userId: string, privateOnly: boolean
   );
 }
 
-/** One call of a shared scrape, extract, map or interact function, after its caller was authenticated. */
+/** One call of a shared scrape, extract, map, interact or jobs function, after its caller was authenticated. */
 export interface NodeCall {
-  path: '/v1/scrape' | '/v1/extract' | '/v1/map' | '/v1/interact';
+  path: '/v1/scrape' | '/v1/extract' | '/v1/map' | '/v1/interact' | '/v1/jobs';
   payload: object;
   userId: string | undefined;
   selfHost: string | undefined;
   /** The storage and language model the call may use. Without a bucket no page is kept, and the answer names none. */
   env: OptionalStorageBindings;
+  /** Set when this hub runs the web searches the call needs (`RelayRequestBody.search`). */
+  search?: RelayRequestBody['search'];
 }
 
 export interface NodeAnswer {
@@ -158,7 +161,7 @@ export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url
       }),
     );
     if (!envelope) return null; // over the relay's 4 MiB request cap
-    Object.assign(envelope, { userId, ...(callEnv.ARTIFACTS ? {} : { keepNothing: true }), ...(part ? { wantPage: true } : {}) });
+    Object.assign(envelope, { userId, ...(callEnv.ARTIFACTS ? {} : { keepNothing: true }), ...(part ? { wantPage: true } : {}), ...(call.search ? { search: call.search } : {}) });
     for (const shard of shardsFor(payload.url)) {
       const result = await shard
         .relayToNode(envelope, { needsBrowser: isInteract || asksForBrowser(payload), ...(onlySite ? { site: onlySite } : {}) })
@@ -172,6 +175,7 @@ export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url
         const page = result.reply.page;
         await addHubPart({ part, payload, body: body as Record<string, unknown>, page, env: callEnv, userId, isPrivate });
       }
+      if (Array.isArray(result.reply.salaries)) await storeSalaryObservations(callEnv.META, result.reply.salaries as SalaryObservation[]);
       setActiveSpanAttribute('edgefetch.processing', 'node');
       const retryAfter = res.headers.get('retry-after');
       return {

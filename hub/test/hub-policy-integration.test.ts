@@ -895,6 +895,79 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
   }
 });
 
+test('node processing: a node answers jobs, and this hub runs its web searches without handing over a key', async () => {
+  const h = await setup();
+  const realFetch = globalThis.fetch;
+  const searched: Array<{ url: string; key: string | null; q: string }> = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init);
+    if (!req.url.startsWith('https://google.serper.dev/')) return realFetch(req);
+    const { q } = (await req.json()) as { q: string };
+    searched.push({ url: req.url, key: req.headers.get('x-api-key'), q });
+    return Response.json({ organic: [{ title: 'Engineer', link: 'https://jobs.lever.co/example/1', snippet: 'An opening.' }] });
+  }) as typeof fetch;
+  try {
+    const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
+    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
+    const raw: string[] = [];
+    const replies: Array<{ status: number; body: Record<string, unknown> }> = [];
+    let done: Promise<unknown> = Promise.resolve();
+    h.coordinator.connectMockAgent({
+      siteId: 'site-node',
+      version: '2.9.4',
+      onServerMessage: (text) => {
+        const m = JSON.parse(text) as { type: string; jobId: string; jobNonce: string };
+        if (m.type !== 'relay') return;
+        raw.push(text);
+        const headers = { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' };
+        const search = async (body: unknown, extra: Record<string, string> = {}) => {
+          const res = await h.call('/agent/relay-search', { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
+          replies.push({ status: res.status, body: (await res.json()) as Record<string, unknown> });
+        };
+        done = (async () => {
+          await search({ query: 'example engineer jobs', maxResults: 5, mode: 'serper', include_raw_content: true });
+          await search({ query: 'x' }, { 'x-job-nonce': 'not-the-nonce' });
+          await search({ query: 'x' }, { 'x-agent-site': 'site-other' });
+          await search({ query: 'x' }, { authorization: 'Bearer wrong' });
+          await search({ query: '' });
+          await h.call('/agent/relay-reply', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":true,"jobs":[]}') }),
+          });
+          await search({ query: 'after the answer' });
+        })();
+      },
+    });
+    const out = await h.call('/v1/jobs', {
+      method: 'POST',
+      headers: { ...h.bearer('gh_101'), 'content-type': 'application/json' },
+      body: JSON.stringify({ query: 'engineer', company: 'Example' }),
+    });
+    await done;
+    assert.equal(out.status, 200);
+    assert.deepEqual(((await out.json()) as { jobs: unknown }).jobs, []);
+    assert.equal(raw.length, 1);
+    const { relay } = JSON.parse(raw[0]!) as { relay: { path: string; search: string; userId: string } };
+    assert.deepEqual([relay.path, relay.search, relay.userId], ['/v1/jobs', 'serper', 'gh_101']);
+    assert.ok(!raw[0]!.includes(h.env.SERPER_API_KEY), 'the key stays on the hub');
+
+    assert.equal(replies[0]!.status, 200, JSON.stringify(replies[0]));
+    assert.equal(replies[0]!.body.status, 200);
+    assert.deepEqual((replies[0]!.body.results as Array<{ url: string }>).map((r) => r.url), ['https://jobs.lever.co/example/1']);
+    assert.deepEqual(
+      replies.slice(1).map((r) => r.status),
+      [404, 404, 401, 400, 404],
+      'wrong nonce, another node, wrong token, empty query, and a request that is already answered',
+    );
+    assert.deepEqual(searched.map((s) => [s.key, s.q]), [[h.env.SERPER_API_KEY, 'example engineer jobs']], 'only the valid search is paid for');
+    assert.ok(!JSON.stringify(replies).includes(h.env.SERPER_API_KEY));
+  } finally {
+    globalThis.fetch = realFetch;
+    h.coordinator.close();
+  }
+});
+
 // Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms
 // (docs/HUB-NODE-PROCESSING-PLAN.md). So the control-plane routes the hub keeps must not call the engine on a warm
 // isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin

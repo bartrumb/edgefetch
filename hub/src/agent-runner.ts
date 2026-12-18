@@ -1083,6 +1083,8 @@ export async function startOrExecuteAgentCall(params: {
               payload: args as JobsToolPayload,
               env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
               ...(jTracer ? { tracer: jTracer } : {}),
+              // A node would not know that this run keeps nothing, or keeps it private.
+              ...(zeroDataRetention || record.visibility === 'private' ? {} : { askNode: executeHubFetch.askNode, userId, selfHost }),
               executeSearch: async (sArgs) => {
                 const sRes = await executeSearchCall({
                   payload: {

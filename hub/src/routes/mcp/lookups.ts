@@ -59,6 +59,8 @@ export function jobsTool(c: RouteContext): NonNullable<McpServerDeps['executeJob
         env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
         userId: effectiveUserId,
         authTier: effectiveTier,
+        askNode: executeHubFetch.askNode,
+        selfHost: url.hostname,
         executeSearch: async (sArgs) => {
           const sOut = await executeSearchCall({
             payload: sArgs as SearchRequestPayload,

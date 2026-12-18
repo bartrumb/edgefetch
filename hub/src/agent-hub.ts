@@ -26,7 +26,7 @@
  */
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
-import { relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
 import { isChallengeWireItem } from './twin-transport';
 import type { ArtifactSetSummary } from './artifact-set';
@@ -746,7 +746,10 @@ export class AgentHubEngine {
   private readonly nodeClaims = new Map<string, NodeJob[]>();
   private activeTrackerListVersion: string | null = null;
   private activeTrackerListFrames: string[] = [];
-  private readonly pendingRelays = new Map<string, { nonce: string; siteId: string; resolve: (r: RelayReplyBody) => void }>();
+  private readonly pendingRelays = new Map<
+    string,
+    { nonce: string; siteId: string; userId: string; searchesLeft: number; resolve: (r: RelayReplyBody) => void }
+  >();
   private lastIssuedJobStamp = 0;
 
   constructor(deps: AgentHubDeps) {
@@ -1450,6 +1453,8 @@ export class AgentHubEngine {
       this.pendingRelays.set(jobId, {
         nonce,
         siteId,
+        userId: envelope.userId ?? 'owner',
+        searchesLeft: envelope.search ? MAX_RELAY_SEARCHES : 0,
         resolve: (r) => {
           clearTimeout(timer);
           this.pendingRelays.delete(jobId);
@@ -1468,6 +1473,17 @@ export class AgentHubEngine {
   hasPendingRelay(jobId: string, nonce: string, siteId: string): boolean {
     const p = this.pendingRelays.get(jobId);
     return Boolean(p && p.siteId === siteId && sameBytes(p.nonce, nonce));
+  }
+
+  /**
+   * Lets a node run one web search for the request it is answering, and returns whose request that is. Null when the
+   * node is not answering it, or has used up the request's searches.
+   */
+  takeRelaySearch(jobId: string, nonce: string, siteId: string): string | null {
+    const p = this.hasPendingRelay(jobId, nonce, siteId) ? this.pendingRelays.get(jobId)! : null;
+    if (!p || p.searchesLeft <= 0) return null;
+    p.searchesLeft--;
+    return p.userId;
   }
 
   /** Delivers a node's relay reply; only the node the job was sent to, with the job's nonce, can complete it. */

@@ -9,6 +9,7 @@
  * `edgefetch-core.wasm` (`cmd/edgefetch-wasm/reactor_jobs.go`).
  */
 
+import type { AskNode } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { compileSafeUserRegex } from './safe-input';
@@ -1466,6 +1467,10 @@ async function recordKnownJobsBoards(
   await metaDb.batch(stmts).catch(() => undefined);
 }
 
+function hasSearchProvider(env: Record<string, unknown> | undefined): boolean {
+  return Boolean(env?.SERPER_API_KEY || env?.BRAVE_API_KEY || env?.TAVILY_API_KEY || env?.SEARXNG_URL || env?.SEARCH);
+}
+
 export async function executeJobsCall(params: {
   payload: JobsToolPayload;
   env: OptionalStorageBindings & Record<string, unknown>;
@@ -1476,9 +1481,17 @@ export async function executeJobsCall(params: {
   tracer?: RequestTracer | TraceContext;
   /** Overrides `JOBS_WALL_BUDGET_MS` (tests). */
   wallBudgetMs?: number;
+  /** Has a node answer the whole call. */
+  askNode?: AskNode;
+  selfHost?: string;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const activeCallerCtx = getActiveCallerAuthContext();
+  const onNode = await params.askNode?.({
+    path: '/v1/jobs', payload: params.payload, userId: params.userId ?? activeCallerCtx?.userId, selfHost: params.selfHost, env: params.env,
+    ...(hasSearchProvider(params.env) ? { search: params.env.SERPER_API_KEY ? ('serper' as const) : ('any' as const) } : {}),
+  });
+  if (onNode) return onNode;
   const resolvedCallerId = (params.userId ?? activeCallerCtx?.userId ?? '').trim() || 'public';
   const resolvedAuthTier = (
     params.authTier ??
@@ -3300,13 +3313,10 @@ export async function executeJobsCall(params: {
     }
     if (candidateUrls.size === 0 && collected.length === 0 && domainsInput.length === 0) {
       // Only blame configuration when no search provider is configured; otherwise the search ran and matched nothing.
-      const hasSearchProvider = Boolean(
-        env?.SERPER_API_KEY || env?.BRAVE_API_KEY || env?.TAVILY_API_KEY || env?.SEARXNG_URL || env?.SEARCH,
-      );
       // When the search answered but found no board, the coverage reason (Go `atsDiscoveryReason`) says how many web
       // results came back; this note only adds what to do next.
       notes.push(
-        hasSearchProvider
+        hasSearchProvider(env)
           ? timeBudgetExhausted
             ? 'No ATS job boards were found within the time budget. Add `company` or `domains` to narrow the search.'
             : 'Try a broader or differently worded query, or add `company` or `domains` to check known boards directly.'

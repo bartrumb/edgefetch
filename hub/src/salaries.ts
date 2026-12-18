@@ -67,7 +67,13 @@ export async function recordSalaryObservations(
   } catch {
     return 0;
   }
-  if (observations.length === 0 || !(await ensureSalaryTables(metaDb))) return 0;
+  return storeSalaryObservations(metaDb, observations);
+}
+
+/** Stores observations, made here or by the node that ran the search. Best-effort. */
+export async function storeSalaryObservations(metaDb: D1Database | undefined, seen: readonly SalaryObservation[]): Promise<number> {
+  const observations = seen.slice(0, MAX_SALARY_OBSERVATIONS_WRITE);
+  if (!metaDb || observations.length === 0 || !(await ensureSalaryTables(metaDb))) return 0;
   const stmts = observations.map((o) =>
     metaDb
       .prepare(

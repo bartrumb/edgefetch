@@ -21,6 +21,8 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
       env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
       userId: callerUserId,
       authTier: callerTier,
+      askNode: executeHubFetch.askNode,
+      selfHost: url.hostname,
       executeSearch: async (sArgs) => {
         const sOut = await executeSearchCall({
           payload: sArgs as SearchRequestPayload,

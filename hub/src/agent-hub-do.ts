@@ -323,6 +323,10 @@ export class AgentHubDO extends DurableObject<Env> {
     return this.engine.hasPendingRelay(jobId, nonce, siteId);
   }
 
+  async takeRelaySearch(jobId: string, nonce: string, siteId: string): Promise<string | null> {
+    return this.engine.takeRelaySearch(jobId, nonce, siteId);
+  }
+
   async deliverRelayReply(jobId: string, nonce: string, siteId: string, reply: RelayReplyBody): Promise<boolean> {
     return this.engine.deliverRelayReply(jobId, nonce, siteId, reply);
   }

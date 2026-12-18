@@ -96,6 +96,8 @@ export async function handleJobs(c: RouteContext): Promise<Response | null> {
           env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
           userId: callerUserId,
           authTier: callerAuthTier,
+          askNode: executeHubFetch.askNode,
+          selfHost: url.hostname,
           executeSearch: async (sArgs) => {
             const sOut = await executeSearchCall({
               payload: sArgs as SearchRequestPayload,

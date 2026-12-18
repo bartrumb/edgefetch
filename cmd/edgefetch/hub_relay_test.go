@@ -11,10 +11,12 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 func TestLocalHubRelayServesAPIThroughInProcessGoHub(t *testing.T) {
@@ -134,4 +136,63 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 			t.Fatalf("%s: page %+v", opts, res.Page)
 		}
 	}
+}
+
+// A jobs request searches the web through the hub that forwarded it, and returns the pay ranges it read to that hub.
+func TestLocalHubRelaySearchesThroughTheHub(t *testing.T) {
+	for _, key := range []string{"SERPER_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY", "SEARXNG_URL", "CERAMIC_API_KEY", "CLOUDFLARE_WEBSEARCH_API_TOKEN"} {
+		t.Setenv(key, "")
+	}
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(relayBoardTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	relay := newLocalHubRelay(crawler, allow, log)
+
+	var mu sync.Mutex
+	var asked []agent.RelaySearch
+	res := relay(context.Background(), agent.RelayRequest{
+		Method: "POST", Path: "/v1/jobs", Headers: map[string]string{"content-type": "application/json"},
+		BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"query":"software engineer","limit":5}`)),
+		Search:  "serper",
+		SearchHub: func(_ context.Context, q agent.RelaySearch) (agent.RelaySearchReply, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			asked = append(asked, q)
+			return agent.RelaySearchReply{Status: http.StatusOK, Results: []agent.RelaySearchHit{{Title: "Software Engineer", URL: "https://jobs.lever.co/example/" + relayPostingID}}}, nil
+		},
+	})
+	body, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+	if res.Status != http.StatusOK || len(asked) == 0 || asked[0].Mode != "serper" {
+		t.Fatalf("status %d, searches %+v, body %.600s", res.Status, asked, body)
+	}
+	if !strings.Contains(string(body), relayPostingID) {
+		t.Fatalf("the posting the search found is missing: %.900s", body)
+	}
+	seen, _ := res.Salaries.([]jobs.SalaryObservation)
+	if len(seen) != 1 || seen[0].URL == "" {
+		t.Fatalf("salaries %+v, body %.900s", res.Salaries, body)
+	}
+}
+
+const relayPostingID = "11111111-2222-4333-8444-555555555555"
+
+// relayBoardTransport is a Lever board with one posting.
+type relayBoardTransport struct{}
+
+func (relayBoardTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	status, body := http.StatusNotFound, "{}"
+	if r.URL.Host == "api.lever.co" {
+		posting := `{"id":"` + relayPostingID + `","text":"Software Engineer","hostedUrl":"https://jobs.lever.co/example/` + relayPostingID + `",` +
+			`"applyUrl":"https://jobs.lever.co/example/` + relayPostingID + `/apply","createdAt":1700000000000,"descriptionPlain":"Build things.",` +
+			`"categories":{"location":"Denver, CO","team":"Engineering","commitment":"Full-time"},"country":"US","workplaceType":"onsite",` +
+			`"salaryRange":{"min":150000,"max":190000,"currency":"USD","interval":"per-year-salary"}}`
+		switch {
+		case strings.HasSuffix(r.URL.Path, relayPostingID):
+			status, body = http.StatusOK, posting
+		case strings.HasSuffix(r.URL.Path, "/example"):
+			status, body = http.StatusOK, "["+posting+"]"
+		}
+	}
+	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 }

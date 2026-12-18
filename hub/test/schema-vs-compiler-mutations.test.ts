@@ -47,7 +47,7 @@ const TEN_MUTATIONS: readonly MutationSpec[] = [
       } else if (Array.isArray(clone.htmlRoutes) && clone.htmlRoutes.length > 0 && clone.htmlRoutes[0].match) {
         clone.htmlRoutes[0].match.unknownMatchField = 'bad';
       } else {
-        clone.detect_only = { ...(clone.detect_only ?? {}), unknownDetectField: 'bad' };
+        clone.catalog = { ...(clone.catalog ?? {}), unknownCatalogField: 'bad' };
       }
       return clone;
     },

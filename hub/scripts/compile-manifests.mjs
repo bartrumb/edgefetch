@@ -82,7 +82,7 @@ const VALID_CATEGORIES = new Set([
   'research-health',
   'commerce-social',
 ]);
-export const VALID_AUTH_MODES = new Set(['pub', 'page-key', 'key', 'html', 'detect-only']);
+export const VALID_AUTH_MODES = new Set(['pub', 'page-key', 'key', 'html']);
 export const VALID_CATALOG_PLATFORMS = new Set(['shopify', 'woocommerce']);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -391,7 +391,7 @@ export function htmlRouteInheritsSharedDslV2(hr) {
 const SCHEMA_KEYS = {
   manifest: new Set([
     'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'hashRoutes', 'completeOutput', 'exampleUrls',
-    'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'max_concurrent', 'strict_robots', 'detect_only',
+    'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'max_concurrent', 'strict_robots',
     'dsl', 'dslV2', 'uses', 'params', 'justification',
     'match', 'twin', 'extract', 'routes', 'htmlRoutes', 'catalog',
   ]),
@@ -424,9 +424,6 @@ const SCHEMA_KEYS = {
     'kind', 'accept',
     'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl', 'notFoundText', 'companion',
     'requires_page_key_opt_in', 'auth_mode',
-  ]),
-  detectOnly: new Set([
-    'official_api', 'recommended_mcp', 'handoff_adapter', 'allow_json_ld_fallback', 'reason', 'guidance',
   ]),
   overridePathIf: new Set(['matchPaths', 'newPath']),
   forwardQueryParam: new Set(['name', 'charset', 'allowValues', 'minLen', 'maxLen', 'transform']),
@@ -1018,24 +1015,6 @@ function validateManifestInner(m, fileLabel, meta) {
   if (m.strict_robots !== undefined && typeof m.strict_robots !== 'boolean') {
     throw new Error(`${fileLabel}.strict_robots: must be boolean`);
   }
-  if (m.detect_only !== undefined) {
-    assertAllowedKeys(m.detect_only, SCHEMA_KEYS.detectOnly, `${fileLabel}.detect_only`);
-    for (const sField of ['official_api', 'recommended_mcp', 'handoff_adapter', 'reason', 'guidance']) {
-      if (m.detect_only[sField] !== undefined && typeof m.detect_only[sField] !== 'string') {
-        throw new Error(`${fileLabel}.detect_only.${sField}: must be string`);
-      }
-    }
-    if (
-      m.detect_only.handoff_adapter !== undefined &&
-      m.detect_only.handoff_adapter !== '' &&
-      !VALID_ID_RE.test(m.detect_only.handoff_adapter)
-    ) {
-      throw new Error(`${fileLabel}.detect_only.handoff_adapter: invalid adapter id "${m.detect_only.handoff_adapter}"`);
-    }
-    if (m.detect_only.allow_json_ld_fallback !== undefined && typeof m.detect_only.allow_json_ld_fallback !== 'boolean') {
-      throw new Error(`${fileLabel}.detect_only.allow_json_ld_fallback: must be boolean`);
-    }
-  }
 
   // A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec,
   // not the single-route shorthand. Go: manifestSharesRouteDSLV2.
@@ -1257,10 +1236,9 @@ function validateManifestInner(m, fileLabel, meta) {
     (hasSingle ? 1 : 0) +
     (m.routes?.length ?? 0) +
     (m.htmlRoutes?.length ?? 0) +
-    (m.catalog ? 1 : 0) +
-    (m.detect_only ? 1 : 0);
+    (m.catalog ? 1 : 0);
   if (totalRoutes === 0) {
-    throw new Error(`${fileLabel}: manifest defines no routes, htmlRoutes, catalog, or detect_only`);
+    throw new Error(`${fileLabel}: manifest defines no routes, htmlRoutes, or catalog`);
   }
   validateManifestTemplateLiteralsJs(m, fileLabel);
 }
@@ -1448,11 +1426,6 @@ if (isMainModule) {
   );
 
   validateManifestSet(parsedEntries);
-  for (const { obj, label } of parsedEntries) {
-    if (obj.auth_mode === 'detect-only' || obj.detect_only !== undefined) {
-      throw new Error(`${label}: detect-only manifests are not supported`);
-    }
-  }
   const manifests = parsedEntries.map((e) => e.obj);
   const canonicalJson = `${JSON.stringify({ version: 2, manifests })}\n`;
   const canonicalGzip = deterministicGzip(canonicalJson);

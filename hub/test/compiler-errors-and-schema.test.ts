@@ -303,28 +303,6 @@ test('the compiler checks key modes, User-Agents, pacing and cache limits', () =
   };
   validateManifest(pageKeyManifest, 'test-pagekey.yaml');
 
-  const detectOnlyManifest = {
-    id: 'test-detect-only-compiler',
-    name: 'Test DetectOnly Stub',
-    category: 'public-records',
-    description: 'Verifies detect_only manifests pass route-count and schema checks without twin routes.',
-    domains: ['blocked-portal.example.gov'],
-    exampleUrls: ['https://blocked-portal.example.gov/records'],
-    auth_mode: 'detect-only',
-    detect_only: {
-      official_api: 'Official Portal API',
-      recommended_mcp: 'portal-mcp',
-      handoff_adapter: 'courtlistener',
-      allow_json_ld_fallback: false,
-      reason: 'Disallows automated scraping.',
-      guidance: 'Use the official API or user-authorized MCP.',
-    },
-  };
-  validateManifestSet([
-    { obj: pageKeyManifest, label: 'test-pagekey.yaml' },
-    { obj: detectOnlyManifest, label: 'test-detect-only.yaml' },
-  ]);
-
   assert.throws(
     () =>
       validateManifest(
@@ -335,18 +313,6 @@ test('the compiler checks key modes, User-Agents, pacing and cache limits', () =
         'bad-auth-mode.yaml',
       ),
     /auth_mode/,
-  );
-
-  assert.throws(
-    () =>
-      validateManifest(
-        {
-          ...detectOnlyManifest,
-          detect_only: { ...detectOnlyManifest.detect_only, unknown_key: true },
-        },
-        'bad-detect-only.yaml',
-      ),
-    /unknown or case-mismatched schema key/,
   );
 });
 

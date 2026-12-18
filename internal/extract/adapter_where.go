@@ -803,7 +803,7 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, symbols map[stri
 	explicitOwnerHost := false
 	seenHTMLAdapters := make(map[*DeclarativeAdapterManifest]bool)
 	for _, adapter := range orderedHostAdapters {
-		if !adapter.UniversalEngine || adapter.AuthMode == "detect-only" {
+		if !adapter.UniversalEngine {
 			explicitOwnerHost = true
 		}
 		if len(adapter.HTMLRoutes) == 0 || seenHTMLAdapters[adapter] {

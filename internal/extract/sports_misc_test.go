@@ -7,8 +7,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
 func sportsTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
@@ -113,9 +111,6 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	}
 	if m, ok := sportsTestResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("ncaa-espn sports.core.api.espn.com route mismatch: ok=%v m=%+v", ok, m)
-	}
-	if res := classify.ClassifyDetectOnly("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard", ""); res.Matched {
-		t.Fatalf("expected retired ClassifyDetectOnly to return Matched=false, got %+v", res)
 	}
 
 	strava := parsed["strava-segments"]
@@ -329,7 +324,6 @@ func TestSportsMiscFixtures(t *testing.T) {
 		InputURL               string   `json:"inputUrl"`
 		ExpectedFetchURL       string   `json:"expectedFetchUrl"`
 		MockPayload            string   `json:"mockPayload"`
-		MockJsonLdHtml         string   `json:"mockJsonLdHtml"`
 		ApiUrl                 string   `json:"apiUrl"`
 		MockApiPayload         string   `json:"mockApiPayload"`
 		SlideshareUrl          string   `json:"slideshareUrl"`
@@ -383,23 +377,6 @@ func TestSportsMiscFixtures(t *testing.T) {
 		}
 
 		switch fx.Mode {
-		case "detect-only":
-			if manifest.DetectOnly == nil || !manifest.DetectOnly.AllowJSONLDFallback {
-				t.Fatalf("%s must define detect_only with allow_json_ld_fallback: true", slug)
-			}
-			if fx.MockJsonLdHtml == "" {
-				t.Fatalf("%s missing mockJsonLdHtml", slug)
-			}
-			lds := commonExtractJSONLDObjects(fx.MockJsonLdHtml, 40, nil, false)
-			if len(lds) == 0 {
-				t.Fatalf("%s failed to extract JSON-LD from mockJsonLdHtml", slug)
-			}
-			for _, nc := range fx.NegativeCases {
-				if !commonHasNegativeShell("", nc.Payload, "", nc.FinalURL, nil) && len(commonExtractJSONLDObjects(nc.Payload, 40, nil, false)) > 0 {
-					t.Fatalf("%s:%s negative case unexpectedly produced JSON-LD", slug, nc.Name)
-				}
-			}
-
 		case "twin":
 			m, ok := sportsTestResolveManifest(t, manifest, fx.InputURL)
 			if !ok {

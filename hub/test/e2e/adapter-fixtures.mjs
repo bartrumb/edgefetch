@@ -929,7 +929,7 @@ function makeLargeSite({
       title: `${id} Forbidden Origin Decoy`,
       description: 'Must not be fetched.',
       url: entryUrl,
-      bodyHtml: `<p data-detect-only="${id}">Must not be fetched or scraped.</p>`,
+      bodyHtml: `<p>Must not be fetched or scraped.</p>`,
     }),
     robotsTxt: buildRobotsTxt(),
     bannedEndpoints: [],

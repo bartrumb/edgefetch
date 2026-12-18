@@ -58,9 +58,6 @@ func TestRegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		if m.ID != id {
 			t.Fatalf("%s.yaml has mismatched id=%q", id, m.ID)
 		}
-		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s.yaml uses retired detect-only", id)
-		}
 		for _, hr := range m.HTMLRoutes {
 			for _, b := range hr.Bullets {
 				if strings.ContainsAny(b.Label, "{}") {

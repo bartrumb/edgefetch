@@ -52,9 +52,6 @@ func TestFinanceManifestsAndRouting(t *testing.T) {
 		if m.Category != "finance" {
 			t.Fatalf("%s.yaml must use category finance, got %q", id, m.Category)
 		}
-		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s.yaml uses retired detect-only", id)
-		}
 		for _, d := range m.Domains {
 			ld := strings.ToLower(strings.TrimSpace(d))
 			if prev, exists := claimedDomains[ld]; exists {

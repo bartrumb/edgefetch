@@ -59,9 +59,6 @@ func TestGTINManifestsAndRouting(t *testing.T) {
 		if m.Category != expectedCats[id] {
 			t.Fatalf("%s.yaml category mismatch: got %q want %q", id, m.Category, expectedCats[id])
 		}
-		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s.yaml uses retired detect-only", id)
-		}
 		for _, d := range m.Domains {
 			ld := strings.ToLower(strings.TrimSpace(d))
 			if prev, exists := claimedDomains[ld]; exists {

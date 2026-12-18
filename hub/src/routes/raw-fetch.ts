@@ -1,6 +1,5 @@
 /** The raw owner routes: `/fetch`, `/fetch/batch` and the node list at `/agents`. */
 import { MAX_CALL_UTF8_BYTES, parseFetchTarget } from '../agent-hub';
-import { buildDetectOnlyResponseBody, classifyDetectOnly } from '../detect-only';
 import { authorizeRawCallerRequest } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
 import {
@@ -58,13 +57,6 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
         }
         if (url.pathname === '/fetch') {
           if (typeof parsedReq.url === 'string') {
-            const detectOnlyHit = classifyDetectOnly(parsedReq.url);
-            if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
-              return Response.json(buildDetectOnlyResponseBody(detectOnlyHit), {
-                status: 422,
-                headers: { 'cache-control': 'no-store' },
-              });
-            }
             const wikiArt = parseWikipediaArticleUrl(parsedReq.url);
             if (wikiArt) {
               const q = checkAndRecordWikipediaArticleQuota({ callerKey: 'owner', host: wikiArt.host });
@@ -100,13 +92,6 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
                 ? (item as Record<string, unknown>).url
                 : item;
             if (typeof rawItemUrl === 'string') {
-              const detectOnlyHit = classifyDetectOnly(rawItemUrl);
-              if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
-                return Response.json(buildDetectOnlyResponseBody(detectOnlyHit), {
-                  status: 422,
-                  headers: { 'cache-control': 'no-store' },
-                });
-              }
               const wikiArt = parseWikipediaArticleUrl(rawItemUrl);
               if (wikiArt) {
                 const q = checkAndRecordWikipediaArticleQuota({ callerKey: 'owner', host: wikiArt.host });

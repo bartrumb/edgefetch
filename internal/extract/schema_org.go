@@ -461,15 +461,7 @@ func SanitizeSchemaRichMarkdown(raw any, baseURL string, htmlToMD func(frag, bas
 	hasHTML := strings.IndexByte(pre, '<') >= 0 && reRichHTMLTagProbeSchemaGo.MatchString(pre)
 	var md string
 	if hasHTML {
-		if htmlToMD != nil {
-			md, _ = htmlToMD(pre, baseURL)
-		} else {
-			var baseU *url.URL
-			if baseURL != "" {
-				baseU, _ = url.Parse(baseURL)
-			}
-			md = htmlFragmentToMarkdown(pre, baseU)
-		}
+		md, _ = convertHTMLFragment(pre, baseURL, htmlToMD)
 	} else {
 		md = decodeBasicEntitiesSchemaGo(stripHTMLTagsQuoteAwareSchemaGo(pre, " ", maxHTMLScanBytesSchemaGo))
 	}

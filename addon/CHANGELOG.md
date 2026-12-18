@@ -66,6 +66,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **Rich text in dataset and changelog pages keeps all of its text.** A `<` in it used to swallow the words up to the next
+  tag, nested lists lost their levels, and scripts could leave their code behind.
 - **`edgefetch <url>` says when a page has no text without JavaScript.** It printed nothing and reported success. It now
   suggests `--render`.
 - **Price files keep what follows their price list.** A hospital or insurer file that listed fewer than 25 prices or plans

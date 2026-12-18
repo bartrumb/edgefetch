@@ -394,8 +394,8 @@ export async function writeArtifactToR2(params: {
   return { blobSha256, contentSha256, key };
 }
 
-/** Stores a page's Markdown for `read_artifact`, under the ID `md:<sha256 of the Markdown>`. */
-export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; privateOnly: boolean; markdown: string }): Promise<void> {
+/** Stores a page's Markdown for `read_artifact` and returns its ID, `md:<sha256 of the Markdown>`. */
+export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; privateOnly: boolean; markdown: string }): Promise<string> {
   const { bucket, userId, markdown } = params;
   const isPrivate = params.privateOnly || sanitizeStorageUserId(userId) !== 'owner';
   const bytes = new TextEncoder().encode(markdown);
@@ -410,6 +410,7 @@ export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; 
       ...(isPrivate ? { userId: sanitizeStorageUserId(userId), visibility: 'private' } : {}),
     },
   });
+  return `md:${sha}`;
 }
 
 /**
@@ -1501,29 +1502,6 @@ async function getOrSanitizeCachedMarkdownForBytes(
   const cleanByteLen =
     alreadySanitized && cleanMd === rawMd ? rawBytes.byteLength : SHARED_UTF8_ENCODER.encode(cleanMd).byteLength;
   return upsertSanitizedMarkdownCache(scope, docKey, rawSha256, cleanMd, cleanByteLen);
-}
-
-/**
- * Primes the per-`sha` sanitized Markdown cache when a caller writes an already-sanitized
- * `SCRAPE_PIPELINE_VERSION` Markdown artifact to `derived/${SCRAPE_PIPELINE_VERSION}/markdown/${sha}` so subsequent
- * `read_artifact` page calls slice directly in `O(window)` (`< 2 ms` per page on `1 MiB` docs) with zero full-doc re-sanitization.
- */
-export async function primeSanitizedMarkdownCache(
-  sha: string,
-  cleanMd: string,
-  opts?: { userId?: string; privateOnly?: boolean; pipelineVersion?: number; rawSha256?: string },
-): Promise<void> {
-  if (!isValidSha256Hex(sha) || !cleanMd) return;
-  const scope = resolveSanitizedMdCacheScope(opts?.userId, Boolean(opts?.privateOnly));
-  if (!scope) return;
-  const ver = Math.max(SCRAPE_PIPELINE_VERSION, opts?.pipelineVersion ?? SCRAPE_PIPELINE_VERSION);
-  const docKey = `${sha}:${ver}`;
-  const rawBytes = SHARED_UTF8_ENCODER.encode(cleanMd);
-  const rawSha256 =
-    opts?.rawSha256 && isValidSha256Hex(opts.rawSha256)
-      ? opts.rawSha256
-      : await sha256BytesHexNative(rawBytes);
-  upsertSanitizedMarkdownCache(scope, docKey, rawSha256, cleanMd, rawBytes.byteLength);
 }
 
 interface ArtifactLookupParams {

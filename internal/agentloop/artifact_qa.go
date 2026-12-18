@@ -53,14 +53,14 @@ type AgentCitation struct {
 	Line   int    `json:"line,omitempty"`
 }
 
-// ArtifactQAError is a refusal before the first LLM call.
-type ArtifactQAError struct {
+// AgentRefusal says why a run was not started: nothing was requested, spent or stored.
+type AgentRefusal struct {
 	Status  int    `json:"status"`
 	Code    string `json:"error"`
 	Message string `json:"message"`
 }
 
-func (e *ArtifactQAError) Error() string { return e.Code + ": " + e.Message }
+func (e *AgentRefusal) Error() string { return e.Code + ": " + e.Message }
 
 // ArtifactQAInput is one question about one stored artifact. UTF16 selects the Worker's offset unit (UTF-16 code
 // units) over the Go hub's (bytes).
@@ -169,7 +169,7 @@ type ArtifactQAAction struct {
 	Calls   []ArtifactQACall    `json:"calls,omitempty"`
 	LLM     *ArtifactQATurn     `json:"llm,omitempty"`
 	Result  *ArtifactQAResult   `json:"result,omitempty"`
-	Error   *ArtifactQAError    `json:"error,omitempty"`
+	Error   *AgentRefusal       `json:"error,omitempty"`
 	Refused []ArtifactQARefusal `json:"refused,omitempty"`
 }
 
@@ -273,7 +273,7 @@ func normalizeArtifactID(raw string) (id string, ok bool) {
 // the caller's access rules before anything is spent.
 func StartArtifactQA(in ArtifactQAInput) (*ArtifactQA, ArtifactQAAction) {
 	fail := func(status int, code, msg string) (*ArtifactQA, ArtifactQAAction) {
-		return nil, ArtifactQAAction{Error: &ArtifactQAError{Status: status, Code: code, Message: msg}}
+		return nil, ArtifactQAAction{Error: &AgentRefusal{Status: status, Code: code, Message: msg}}
 	}
 	id, ok := normalizeArtifactID(in.ArtifactID)
 	if !ok {
@@ -336,7 +336,7 @@ func (q *ArtifactQA) fail(msg string) ArtifactQAAction {
 
 func (q *ArtifactQA) afterProbe(replies []ArtifactQAReply) ArtifactQAAction {
 	refuse := func(status int, code, msg string) ArtifactQAAction {
-		return ArtifactQAAction{Error: &ArtifactQAError{Status: status, Code: code, Message: msg}}
+		return ArtifactQAAction{Error: &AgentRefusal{Status: status, Code: code, Message: msg}}
 	}
 	var r ArtifactQAReply
 	if len(replies) == 1 {

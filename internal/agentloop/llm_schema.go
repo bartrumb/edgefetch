@@ -1,12 +1,10 @@
 package agentloop
 
 import (
-	"context"
 	"fmt"
 	"math"
 	"reflect"
 	"strings"
-	"time"
 )
 
 var (
@@ -234,65 +232,6 @@ func BuildExtractJSONMessages(urlStr, title, prompt string, schema map[string]an
 		{Role: "system", Content: strings.Join(sysLines, "\n\n")},
 		{Role: "user", Content: strings.Join(userLines, "\n")},
 	}
-}
-
-// SummarizeMarkdownWithOptionalLLM summarizes Markdown via an optional BYO-LLM config, falling back deterministically.
-func SummarizeMarkdownWithOptionalLLM(
-	ctx context.Context,
-	markdown, title string,
-	llmConfig *ResolvedLLMConfig,
-	transport LLMTransportFunc,
-) (summary string, viaLLM bool) {
-	if llmConfig != nil && transport != nil && strings.TrimSpace(markdown) != "" {
-		maxTok := 380
-		temp := 0.1
-		res := CompleteLLMTurn(ctx, LLMProviderTurnParams{
-			Config:      *llmConfig,
-			Messages:    BuildSummarizeMessages(markdown, title),
-			MaxTokens:   &maxTok,
-			Temperature: &temp,
-		}, 25*time.Second, transport)
-		if res.OK && len(strings.TrimSpace(res.Content)) >= 20 {
-			return strings.TrimSpace(res.Content), true
-		}
-	}
-	return BuildDeterministicSummary(markdown, title), false
-}
-
-// ExtractJSONWithOptionalLLM extracts structured JSON via an optional BYO-LLM config, merging over heuristicFallback.
-func ExtractJSONWithOptionalLLM(
-	ctx context.Context,
-	markdown, title, urlStr, prompt string,
-	schema map[string]any,
-	heuristicFallback map[string]any,
-	llmConfig *ResolvedLLMConfig,
-	transport LLMTransportFunc,
-) (data map[string]any, viaLLM bool) {
-	fallbackCopy := make(map[string]any, len(heuristicFallback))
-	for k, v := range heuristicFallback {
-		fallbackCopy[k] = v
-	}
-	if llmConfig == nil || transport == nil || strings.TrimSpace(markdown) == "" {
-		return fallbackCopy, false
-	}
-	maxTok := 1800
-	temp := 0.0
-	res := CompleteLLMTurn(ctx, LLMProviderTurnParams{
-		Config:      *llmConfig,
-		Messages:    BuildExtractJSONMessages(urlStr, title, prompt, schema, markdown),
-		JSONMode:    true,
-		MaxTokens:   &maxTok,
-		Temperature: &temp,
-	}, 30*time.Second, transport)
-	if res.OK {
-		if parsed := ParseLooseJSONObject(res.Content); len(parsed) > 0 {
-			for k, v := range parsed {
-				fallbackCopy[k] = v
-			}
-			return fallbackCopy, true
-		}
-	}
-	return fallbackCopy, false
 }
 
 // ValidateDataAgainstJSONSchema validates data against a JSON Schema subset (type, required, properties, items, enum),

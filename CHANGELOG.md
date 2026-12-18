@@ -38,6 +38,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **Plain output starts with the page title** when the page has no main heading of its own.
 - **Both hubs check `includePaths` and `excludePaths` with the same code.** The Cloudflare hub used to refuse some valid
   patterns, such as `(a|b)+`, because it judged how long they could take. Every pattern now runs in linear time.
+- **`agent` runs the same code on both hubs.** The self-hosted hub now reads several pages at once, uses the `threadId` of an
+  earlier run, shows the model the parts of a page that matter for the question, ends with an answer when a run reaches
+  its limits, and sends the same progress events. It keeps no pages of private runs.
 - **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and
   `POST /v1/batch/scrape` answer at once with a status address, as on the Cloudflare hub; `"sync": true` waits for the
   result. A crawl now starts from the sitemap, follows `excludePaths`, `allowExternalLinks`, `sitemap` and `delay`, and
@@ -51,6 +54,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **`POST /fetch/batch` with `urls` works.** The hub left out a field that every node requires, so nodes refused the batch.
 - **Nodes and the self-hosted hub read pages in old encodings**, such as Latin-1, Windows-1251, Shift_JIS, GBK, Big5 and
   EUC-KR. Their accents and characters used to come out broken. `fetch_url` still returns the original bytes.
+- **A cancelled `agent` run stays cancelled on the self-hosted hub.** The run could finish later and overwrite that, and
+  without a data directory it could not be cancelled at all.
 - **Titles of links survive broken markup**, such as a missing end tag.
 - **A `robots.txt` that does not arrive no longer blocks the page.** A timeout or a failed connection used to count as
   "everything disallowed" for a minute. Now the page is read, and only rules that did arrive count. A server that answers

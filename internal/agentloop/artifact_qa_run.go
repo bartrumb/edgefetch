@@ -27,7 +27,7 @@ type ArtifactQACallbacks struct {
 }
 
 // RunArtifactQA drives ArtifactQA. The error is a refusal before the first LLM call: nothing was spent or persisted.
-func RunArtifactQA(ctx context.Context, in RunArtifactQAInput, cb ArtifactQACallbacks) (*AgentRunRecord, *ArtifactQAError) {
+func RunArtifactQA(ctx context.Context, in RunArtifactQAInput, cb ArtifactQACallbacks) (*AgentRunRecord, *AgentRefusal) {
 	in.HasLLM = in.LLMConfig != nil
 	access := func(calls []ArtifactQACall, done func(ArtifactQACall, ArtifactQAReply, int64)) ArtifactQAEvent {
 		var ev ArtifactQAEvent
@@ -74,7 +74,7 @@ func RunArtifactQA(ctx context.Context, in RunArtifactQAInput, cb ArtifactQACall
 	span := func(kind, name string, ok bool, t0 int64, input map[string]any, out any) {
 		sp := AgentTraceSpan{
 			Sequence: len(rec.Trace) + 1, Kind: kind, Name: name, Status: "ok", StartedAt: t0,
-			DurationMs: max64(0, time.Now().UnixMilli()-t0), Input: input, OutputPreview: out,
+			DurationMs: max(0, time.Now().UnixMilli()-t0), Input: input, OutputPreview: out,
 		}
 		sp.SpanID = "sp_" + strconv.Itoa(sp.Sequence)
 		if !ok {

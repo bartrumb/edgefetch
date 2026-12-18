@@ -20,17 +20,11 @@ func (h *RouteHandler) executeArtifactQuestion(
 	if !p.IsTrueOwner() && ownerID != "owner" {
 		req.Visibility = "private"
 	}
-	num := func(k string) *float64 {
-		if f, ok := payload[k].(float64); ok {
-			return &f
-		}
-		return nil
-	}
 	schema, _ := payload["schema"].(map[string]any)
 	in := agentloop.RunArtifactQAInput{
 		ArtifactQAInput: agentloop.ArtifactQAInput{
 			ArtifactID: req.ArtifactID, Question: strField(payload["prompt"]), Schema: schema, Effort: strField(payload["effort"]),
-			MaxSteps: num("maxSteps"), MaxPages: num("maxPages"), MaxCredits: num("maxCredits"),
+			MaxSteps: optionalNumber(payload["maxSteps"]), MaxPages: optionalNumber(payload["maxPages"]), MaxCredits: optionalNumber(payload["maxCredits"]),
 			ZeroDataRetention: boolField(payload["zeroDataRetention"]), Request: payload,
 		},
 		AgentID: agentID, UserID: ownerID, Visibility: req.Visibility, LLMConfig: cfg,
@@ -39,27 +33,12 @@ func (h *RouteHandler) executeArtifactQuestion(
 		Access: func(ctx context.Context, call agentloop.ArtifactQACall) agentloop.ArtifactQAReply {
 			return h.accessQuestionedArtifact(ctx, req, call)
 		},
-		IsCancelled: func() bool {
-			j, ok := h.getJob(ctx, "agent", agentID, ownerID)
-			return ok && j.Status == string(agentloop.StatusCancelled)
-		},
+		IsCancelled: h.agentCancelled(ctx, agentID, ownerID),
 		OnPersist: func(rec *agentloop.AgentRunRecord) error {
-			h.putJob(ctx, AsyncJobRecord{
-				Kind: "agent", ID: rec.ID, OwnerID: ownerID, Status: string(rec.Status),
-				Total: rec.MaxSteps, Completed: rec.StepsUsed, Payload: structToMap(rec),
-				CreatedAtMs: rec.CreatedAt, UpdatedAtMs: rec.UpdatedAt,
-			})
+			h.storeAgentRun(ctx, rec, ownerID)
 			return nil
 		},
-		OnEvent: func(ev string, data map[string]any) {
-			if onSSE == nil {
-				return
-			}
-			if ev != "agent.started" {
-				ev = "agent.step"
-			}
-			onSSE(ev, data)
-		},
+		OnEvent: onSSE,
 	}
 	if cfg != nil {
 		cb.LLMTransport = h.llmTransportFor(ctx, *cfg)

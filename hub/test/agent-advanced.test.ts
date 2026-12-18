@@ -7,12 +7,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-import { primeSanitizedMarkdownCache, r2DerivedKey, readArtifactPage, SCRAPE_PIPELINE_VERSION } from '../src/storage';
+import { r2DerivedKey, readArtifactPage, SCRAPE_PIPELINE_VERSION } from '../src/storage';
 import {
   cancelAgentRun,
-  buildAgentFocusQuery,
   findRelevantAdapters,
-  focusPageForAgent,
   formatPublicAgentResponse,
   loadAgentRun,
   startOrExecuteAgentCall,
@@ -29,7 +27,6 @@ import {
   redactLlmConfigForLog,
   resolveLlmConfig,
   summarizeMarkdownWithOptionalLlm,
-  validateDataAgainstJsonSchema,
 } from '../src/llm';
 
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../src/batch-scrape';
@@ -401,14 +398,6 @@ test('the agent runs several steps, streams, stops at its budget and obeys stric
   );
   assert.ok(finalReq.messages.some((m) => m.role === 'tool'), 'and the tool results read so far');
   assert.ok(Array.isArray(finalReq.tools) && finalReq.tools.length > 0, 'tool definitions stay attached to the history');
-
-  const schemaCheck = validateDataAgainstJsonSchema({ title: 'Only One Field' }, {
-    type: 'object',
-    required: ['title', 'missingField'],
-    properties: { title: { type: 'string' }, missingField: { type: 'string' } },
-  });
-  assert.equal(schemaCheck.valid, false);
-  assert.equal(schemaCheck.partialValid, true);
 });
 
 test('scrape formats, prompt injection, batch scrape and the /v2 routes', async () => {
@@ -736,17 +725,6 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
   }
   assert.ok(buildDeterministicSummary('## Heading\nFirst sentence here. Second sentence follows. Third sentence ends.', 'Doc').includes('First sentence'));
   assert.equal(parseLooseJsonObject('prefix {"a":1,"b":"ok"} trailing')?.a, 1);
-  assert.equal(validateDataAgainstJsonSchema({ a: 'x', n: 5, arr: ['a'], flag: true, nested: { k: 1 } }, {
-    type: 'object',
-    required: ['a', 'n'],
-    properties: {
-      a: { type: 'string', enum: ['x', 'y'] },
-      n: { type: 'integer', minimum: 1, maximum: 10 },
-      arr: { type: 'array', items: { type: 'string' } },
-      flag: { type: 'boolean' },
-      nested: { type: 'object', properties: { k: { type: 'number' } } },
-    },
-  }).valid, true);
   assert.equal(computeMarkdownChanges('line1\nline2', 'line1\nline2\nline3').status, 'changed');
   assert.equal(computeMarkdownChanges(null, 'new').status, 'new');
 
@@ -877,14 +855,6 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
     });
     assert.equal(waiTurn.ok, true);
   }
-  assert.equal(
-    validateDataAgainstJsonSchema(
-      { n: 'wrong', arr: 'not-arr' },
-      { type: 'object', required: ['n', 'missing'], properties: { n: { type: 'number' }, arr: { type: 'array' } } },
-    ).valid,
-    false,
-  );
-
   // 8. startOrExecuteAgentCall multi-turn tool calls (search -> map -> scrape -> complete) + cancel
   let turnNum = 0;
   const multiTurnAgent = await startOrExecuteAgentCall({
@@ -1280,8 +1250,6 @@ test('language models: base URLs, key isolation, provider errors, redirects, too
     assert.equal((await summarizeMarkdownWithOptionalLlm({ markdown: 'short', llmConfig: oaiCfg.config, fetchFn: async () => new Response('err', { status: 500 }) })).viaLlm, false);
     assert.equal((await extractJsonWithOptionalLlm({ markdown: '   ', url: 'https://e.com', heuristicFallback: { a: 1 }, llmConfig: oaiCfg.config })).viaLlm, false);
   }
-  assert.equal(validateDataAgainstJsonSchema({ a: 1 }).valid, true);
-  assert.equal(validateDataAgainstJsonSchema('x', { type: 'string', enum: ['y'] }).valid, false);
 });
 
 test('web search: providers, cache, cooldown, time range, locales and the local index', async (t) => {
@@ -1429,12 +1397,11 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
     '~~~python',
     'print("unclosed fence")',
   ].join('\n');
-  const { passages, ranked } = splitPassages(richMd, 'row_15');
+  const passages = splitPassages(richMd);
   assert.ok(passages.length >= 2);
   assert.ok(passages.some((c) => c.text.includes('| ColA | ColB |')));
   assert.ok(passages.some((c) => c.text.includes('```ts')));
-  assert.ok(ranked[0]?.text.includes('row_15'));
-  assert.equal(splitPassages('   ').passages.length, 0);
+  assert.equal(splitPassages('   ').length, 0);
 
   // 2. D1FtsSearchIndex: multi-batch (>40 chunks), capacity warning callback, capacity_reached initial & mid-loop
   let warnedSize = 0;
@@ -2747,15 +2714,6 @@ test('language models: rare paths', async () => {
     });
     assert.equal(gThrow.ok, false);
   }
-
-  // validateDataAgainstJsonSchema edge branches
-  assert.equal(validateDataAgainstJsonSchema(null).valid, false);
-  assert.equal(validateDataAgainstJsonSchema({}).valid, false);
-  assert.equal(validateDataAgainstJsonSchema(42, { type: ['integer', 'null'] }).valid, true);
-  assert.equal(validateDataAgainstJsonSchema(null, { type: ['string', 'null'] }).valid, true);
-  assert.equal(validateDataAgainstJsonSchema(['a'], { type: 'array', items: { type: 'string' } }).valid, true);
-  assert.equal(validateDataAgainstJsonSchema([], { type: 'array', items: { type: 'string' } }).partialValid, true);
-  assert.equal(validateDataAgainstJsonSchema({ a: undefined }, { type: 'object', required: ['a'], properties: { a: null as unknown as Record<string, unknown> } }).valid, false);
 });
 
 test('catalog: rare paths', async () => {
@@ -4227,109 +4185,6 @@ test('a job whose deadline passes in the queue gets 504 and leaves the queue', a
   assert.ok((await next).ok);
 });
 
-test('the agent sees the start of a long page and the passages that matter', () => {
-  const short = '# Short\n\nAll of it fits.';
-  assert.deepEqual(focusPageForAgent(short, 'anything', 6_500), { text: short, focused: false });
-
-  const filler = (n: number) =>
-    Array.from({ length: n }, (_, i) => `## Section ${i}\n\nRoutine compiler and runtime notes paragraph ${i}. `.repeat(4)).join('\n\n');
-  const long = [
-    '# Go 1.27 Release Notes\n\nIntroduction to Go 1.27.',
-    filler(40),
-    '## New uuid package\n\nThe new uuid package generates and parses UUIDs.',
-    filler(40),
-  ].join('\n\n');
-  assert.ok(long.length > 20_000);
-  const view = focusPageForAgent(long, 'What new packages does Go 1.27 add, such as uuid?', 6_500);
-  assert.equal(view.focused, true);
-  assert.ok(view.text.length <= 6_500, `within budget (${view.text.length})`);
-  assert.match(view.text, /^# Go 1\.27 Release Notes/, 'the opening is kept');
-  assert.match(view.text, /The new uuid package generates and parses UUIDs\./, 'the deep relevant section is included');
-  assert.match(view.text, /\[Long page: showing its opening and the passages most relevant to the request\.\]$/);
-  // Nothing relevant: plain head truncation, as before.
-  assert.equal(focusPageForAgent(long, 'zzzz qqqq', 6_500).focused, false);
-});
-
-test('the agent sees every new-package section of long release notes', () => {
-  const request = 'What new packages does Go 1.27 add? Answer in two sentences with a source.';
-  assert.equal(buildAgentFocusQuery(undefined, request), 'new packages package go 27');
-  // The model's own query comes first; duplicates and filler are dropped; -ies plurals map to -y.
-  assert.equal(buildAgentFocusQuery('Go 1.27 libraries', request), 'go 27 libraries library new packages package');
-
-  const minor = (name: string) =>
-    `#### \`${name}\`\n\nThe new [\`${name}.Thing\`](https://go.dev/pkg/${name}#Thing) function in Go 1.27 ` +
-    `simplifies common uses of the existing API. See the Go 1.27 documentation for the new behaviour and details.`;
-  const longSection = (title: string, n: number) =>
-    `## ${title}\n\n` +
-    Array.from({ length: n }, (_, i) => `Go 1.27 changes paragraph ${i} for ${title.toLowerCase()} with routine details.`).join('\n\n');
-  const page = [
-    '# Go 1.27 Release Notes\n\n## Introduction to Go 1.27\n\nThe latest Go release, version 1.27, arrives six months after Go 1.26.',
-    longSection('Tools', 70),
-    longSection('Runtime', 60),
-    longSection('Compiler', 40),
-    '## Standard library',
-    '### New encoding/json/v2 and encoding/json/jsontext packages\n\nTwo new packages are now available: encoding/json/v2 and encoding/json/jsontext.\n\n' +
-      Array.from({ length: 12 }, (_, i) => `The v2 package detail ${i}: stricter defaults and new options.`).join('\n\n'),
-    '### New crypto/mldsa package\n\nThe new crypto/mldsa package implements the post-quantum ML-DSA signature scheme.',
-    '### New uuid package\n\nThe new uuid package generates and parses UUIDs.',
-    '### New experimental simd package\n\nGo 1.27 introduces a new experimental simd package for portable SIMD.',
-    '### Minor changes to the library',
-    ...['bytes', 'strings', 'crypto', 'database/sql', 'go/constant', 'go/scanner', 'go/token', 'math/big', 'net/url', 'testing/synctest',
-      'hash/maphash', 'net/http', 'net/http/httptest', 'crypto/tls', 'crypto/x509', 'go/types'].map(minor),
-    longSection('Ports', 50),
-  ].join('\n\n');
-  assert.ok(page.length > 15_000, `fixture is a long page (${page.length})`);
-
-  for (const modelQuery of [undefined, 'Go 1.27 new packages']) {
-    const view = focusPageForAgent(page, buildAgentFocusQuery(modelQuery, request), 6_500);
-    assert.equal(view.focused, true);
-    assert.ok(view.text.length <= 6_500);
-    for (const pkg of ['encoding/json/v2', 'crypto/mldsa', 'New uuid package', 'New experimental simd package']) {
-      assert.ok(view.text.includes(pkg), `${pkg} is in the agent's view (model query: ${modelQuery ?? 'none'})`);
-    }
-  }
-});
-
-test('a short section of links still reaches the agent through its heading', () => {
-  const request = 'What new packages does Go 1.27 add? Answer in two sentences with a source.';
-  const focus = buildAgentFocusQuery('new packages standard library', request);
-  const link = (pkg: string, sym: string) => `[\`${sym}\`](https://go.dev/pkg/${pkg}#${sym})`;
-  const filler = (title: string, n: number) =>
-    `## ${title}\n\n` +
-    Array.from({ length: n }, (_, i) => `Go 1.27 ${title.toLowerCase()} note ${i}: the new behaviour applies to package builds.`).join('\n\n');
-  // Mirrors the real go1.27 notes: the mldsa section is mostly links, never says "go"/"27", and is down-weighted as
-  // boilerplate by the shared ranker, so score ranking alone leaves it out of a 6,500-char view.
-  const mldsa =
-    '### New crypto/mldsa package\n\nThe new [`crypto/mldsa`](https://go.dev/pkg/crypto/mldsa) package implements the ML-DSA signature scheme.\n\n' +
-    `[\`crypto/x509\`](https://go.dev/pkg/crypto/x509) supports ${link('crypto/x509', 'ParsePKCS8PrivateKey')}, ${link('crypto/x509', 'MarshalPKIXPublicKey')}.\n\n` +
-    `[\`crypto/tls\`](https://go.dev/pkg/crypto/tls) adds ${['MLDSA44', 'MLDSA65', 'MLDSA87', 'SignatureScheme'].map((x) => link('crypto/tls', x)).join(', ')}.`;
-  const page = [
-    '# Go 1.27 Release Notes\n\n## Introduction to Go 1.27\n\nThe latest Go release, version 1.27.',
-    filler('Tools', 60),
-    filler('Runtime', 50),
-    '## Standard library',
-    '### New encoding/json/v2 and encoding/json/jsontext packages\n\nTwo new packages are now available in Go 1.27.\n\n' +
-      Array.from({ length: 30 }, (_, i) => `Go 1.27 json v2 package detail ${i}: new options and new defaults for the package.`).join('\n\n'),
-    mldsa,
-    '### New uuid package\n\nThe new uuid package generates and parses UUIDs.',
-    '### New experimental simd package\n\nGo 1.27 introduces a new experimental simd package.',
-    '### Minor changes to the library',
-    ...Array.from({ length: 20 }, (_, i) => `#### \`pkg${i}\`\n\nThe new Thing${i} function in Go 1.27 simplifies the package API.`),
-    filler('Ports', 40),
-  ].join('\n\n');
-  assert.ok(page.length > 15_000, `fixture is a long page (${page.length})`);
-
-  const view = focusPageForAgent(page, focus, 6_500);
-  assert.equal(view.focused, true);
-  assert.ok(view.text.length <= 6_500, `within budget (${view.text.length})`);
-  for (const pkg of ['encoding/json/v2', 'crypto/mldsa', 'New uuid package', 'New experimental simd package']) {
-    assert.ok(view.text.includes(pkg), `${pkg} is in the agent's view`);
-  }
-  // The long json section is clipped to a fair share, not allowed to fill the view.
-  const jsonDetails = (view.text.match(/json v2 package detail/g) ?? []).length;
-  assert.ok(jsonDetails < 30, `json section clipped (${jsonDetails} details shown)`);
-});
-
 test('Search snippets: Brave extra_snippets and dates, merged excerpts across engines, and prompt-injection flags', async () => {
   const env = { SERPER_API_KEY: 'serper-1', BRAVE_API_KEY: 'brave-1' } as never;
   const execHub = async () => ({ status: 200, via: 'cf', bodyText: JSON.stringify({ results: [] }) });
@@ -4891,7 +4746,6 @@ test('artifact pages never split a character, and strictConstrainToUrls holds fo
     const r2 = new NodeFsR2Bucket(join(tmpDir, 'r2'));
     const emojiDoc = 'A🚀🌍世界'.repeat(200);
     const sha = createHash('sha256').update(emojiDoc, 'utf8').digest('hex');
-    await primeSanitizedMarkdownCache(sha, emojiDoc, { userId: 'owner', privateOnly: false, pipelineVersion: SCRAPE_PIPELINE_VERSION, rawSha256: sha });
     await r2.put(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', sha), emojiDoc);
 
     // 1. Offset landing on low surrogate (index 2 inside 'A🚀' where '🚀' is at indices 1..2) snaps cleanly without lone surrogates!

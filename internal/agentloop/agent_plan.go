@@ -256,7 +256,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID, md:<sha256> markdownArtifactId, or set:<sha256> large download."},
 					"format":     map[string]any{"type": "string", "enum": []string{"raw", "markdown"}, "description": "Optional output format (\"raw\" or \"markdown\")."},
 					"offset":     map[string]any{"type": "integer", "minimum": 0, "description": "Character/byte offset to start reading from (default 0)."},
-					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": 262144, "description": "Maximum characters to return in this page."},
+					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": artifactReadChars, "description": "Maximum characters to return in this page."},
 				},
 				"required": []string{"artifactId"},
 			},
@@ -367,8 +367,6 @@ type AgentInitialMessagesInput struct {
 	ReplayedPriorThreadEnvelope string               `json:"replayedPriorThreadEnvelope,omitempty"`
 }
 
-// BuildAgentInitialMessages builds the initial system and user messages for the autonomous BYO-LLM agent loop.
-// NEVER interpolates remote MCP tool names or property names into the system prompt.
 // BudgetFinalAnswerPrompt is appended as a final user turn when an agent run exhausts its step or page budget
 // before the model produced a final answer, so the answer is written from the full conversation (question plus
 // everything read) instead of a generic page summary.
@@ -381,6 +379,8 @@ func BuildBudgetFinalAnswerMessage() LLMMessage {
 	return LLMMessage{Role: "user", Content: BudgetFinalAnswerPrompt}
 }
 
+// BuildAgentInitialMessages builds the system and user messages a run starts with. It never puts tool or property names
+// of remote MCP servers into the system prompt.
 func BuildAgentInitialMessages(in AgentInitialMessagesInput) []LLMMessage {
 	rule4 := "4. You can call multiple tools in parallel per step to gather sources rapidly, and use find_extractors(query) to discover specialized keyless adapters across 400+ providers."
 	if in.StrictConstrainToURLs && len(in.SeedURLs) > 0 {

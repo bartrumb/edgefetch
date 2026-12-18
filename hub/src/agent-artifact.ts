@@ -4,8 +4,8 @@
  * quotes. This file only performs those actions, always on the one artifact and with the caller's own rights.
  */
 
-import type { AgentRunRecord, AgentTraceSpan } from './agent-runner';
-import { completeLlmTurn, type LlmMessage, type LlmToolDefinition, type ResolvedLlmConfig } from './llm';
+import { type AgentRunRecord, type AgentTraceSpan, isAgentRunStopped } from './agent-store';
+import { completeLlmTurn, type LlmMessage, type LlmToolDefinition, redactLlmConfigForLog, type ResolvedLlmConfig } from './llm';
 import type { RequestTracer } from './otel';
 import { readArtifactPage, searchArtifact } from './storage';
 import { callCoreWasm } from './wasm-bridge';
@@ -51,7 +51,9 @@ async function* access(lookup: ArtifactLookup, calls: ArtifactCall[] = []) {
   }
 }
 
-export const progressOf = (s: RunProgress): RunProgress => ({
+const AGENT_RUN_TTL_MS = 24 * 60 * 60_000;
+
+const progressOf = (s: RunProgress): RunProgress => ({
   artifactId: s.artifactId,
   effort: s.effort,
   maxSteps: s.maxSteps,
@@ -103,26 +105,73 @@ export async function startArtifactQuestion(params: {
   return first.action.error ? { error: first.action.error } : { ...first, lookup };
 }
 
-/** Runs the question to its end and writes the outcome to `record`. */
-export async function runArtifactQuestion(params: {
+export function artifactRunRecord(p: {
+  id: string;
+  userId: string;
+  payload: Record<string, unknown>;
+  isPrivate: boolean;
+  question: ArtifactQuestion;
+  llmConfig: ResolvedLlmConfig;
+}): AgentRunRecord {
+  const now = Date.now();
+  return {
+    ...progressOf(p.question.state),
+    id: p.id,
+    userId: p.userId,
+    threadId: p.id,
+    status: 'processing',
+    prompt: String(p.payload.prompt).trim(),
+    urls: [],
+    strictConstrainToURLs: false,
+    zeroDataRetention: Boolean(p.payload.zeroDataRetention),
+    ...(p.isPrivate ? { visibility: 'private' as const } : {}),
+    llmUsed: true,
+    llmInfo: redactLlmConfigForLog(p.llmConfig),
+    routedAdapters: [],
+    sources: [{ url: `artifact://${p.question.state.artifactId}` }],
+    createdAt: now,
+    updatedAt: now,
+    expiresAt: now + AGENT_RUN_TTL_MS,
+    trace: [],
+  };
+}
+
+interface ArtifactRun {
   question: ArtifactQuestion;
   record: AgentRunRecord;
   llmConfig: ResolvedLlmConfig;
   llmFetchFn?: typeof fetch;
   tracer?: RequestTracer;
-  isCancelled: () => boolean;
-  pushSpan: (span: Omit<AgentTraceSpan, 'sequence' | 'spanId'>) => unknown;
+  emit?: (event: string, data: Record<string, unknown>) => void;
   persist: () => Promise<unknown>;
-}): Promise<void> {
-  const { record, llmConfig, pushSpan } = params;
+}
+
+/** Runs the question to its end, writes the outcome to `record` and stores it. */
+export async function runArtifactQuestion(params: ArtifactRun): Promise<void> {
+  const { record } = params;
+  try {
+    Object.assign(record, await answerQuestion(params));
+  } catch (err) {
+    Object.assign(record, { status: 'failed', stopReason: 'failed', error: err instanceof Error ? err.message : String(err) });
+  }
+  record.finishedAt = record.updatedAt = Date.now();
+  await params.persist();
+}
+
+async function answerQuestion(params: ArtifactRun): Promise<Partial<AgentRunRecord>> {
+  const { record, llmConfig, emit } = params;
+  const pushSpan = (span: Omit<AgentTraceSpan, 'sequence' | 'spanId'>) => {
+    const sequence = record.trace.length + 1;
+    const full: AgentTraceSpan = { sequence, spanId: `sp_${sequence}`, ...span };
+    record.trace.push(full);
+    emit?.('agent.trace', { ...full });
+  };
+  const { id, threadId, effort, maxSteps, maxPages, llmUsed } = record;
+  emit?.('agent.started', { id, threadId, effort, maxSteps, maxPages, routedAdapters: [], llmUsed });
   const { lookup } = params.question;
   let { state, action } = params.question;
   while (!action.result) {
-    if (params.isCancelled()) {
-      record.status = 'cancelled';
-      record.stopReason = 'cancelled';
-      return;
-    }
+    if (isAgentRunStopped(record)) return { status: 'cancelled', stopReason: 'cancelled' };
     const startedAt = Date.now();
     for (const r of action.refused ?? []) {
       pushSpan({ kind: 'tool_call', name: r.tool, status: 'error', startedAt, durationMs: 0, outputPreview: { error: r.error } });
@@ -171,5 +220,5 @@ export async function runArtifactQuestion(params: {
     Object.assign(record, progressOf(state));
     await params.persist();
   }
-  Object.assign(record, action.result);
+  return action.result;
 }

@@ -8,7 +8,5 @@
     "Add device",
     "Kiox 300"
   ],
-  "expectTitleIncludes": [
-    "heart rate or cadence sensor"
-  ]
+  "expectTitleIncludes": "heart rate or cadence sensor"
 }

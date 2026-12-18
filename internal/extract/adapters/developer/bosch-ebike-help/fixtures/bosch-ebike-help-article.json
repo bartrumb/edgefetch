@@ -7,7 +7,5 @@
     "PowerTube 625: 2.1 hours and 4.9 hours",
     "Fast Charger"
   ],
-  "expectTitleIncludes": [
-    "How long does it take to charge"
-  ]
+  "expectTitleIncludes": "How long does it take to charge"
 }

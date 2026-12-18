@@ -11,7 +11,5 @@
     "BDU374Y",
     "Kiox 300"
   ],
-  "expectTitleIncludes": [
-    "Drive unit manuals"
-  ]
+  "expectTitleIncludes": "Drive unit manuals"
 }

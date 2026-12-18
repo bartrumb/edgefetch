@@ -78,8 +78,9 @@ step that fails, saying why.
    npm run adapter:test -- <id> <url> --record     for 3 or more URLs, including an edge case and a URL that does not
                                                    exist (the adapter must fail open, not return an error page).
                                                    Keep the "--": without it npm swallows --record.
-   The recorder keeps only the first 64 KiB of a page and writes co-located fixtures under
-   `internal/extract/adapters/<category>/<id>/fixtures/default.json`. When the content sits deeper in the page, or the
+   The recorder keeps only the first 64 KiB of a page. It writes `default.json`, then one file named after each further
+   page, under `internal/extract/adapters/<category>/<id>/fixtures/`, and records what the adapter printed in
+   `internal/extract/testdata/adapter_goldens/<id>.golden.json`. When the content sits deeper in the page, or the
    site rate-limits the recorder's robots.txt + page requests, build the fixture JSON files under
    `internal/extract/adapters/<category>/<id>/fixtures/` from the live page trimmed to the parts the manifest reads,
    and include `negativeCases` for not-found / empty shells. Say so in the PR.
@@ -93,7 +94,7 @@ step that fails, saying why.
 
 5. Deliver a pull request; never merge it.
    - Branch adapter/<id>. Stage only `adapter.yaml` and `fixtures/` under `internal/extract/adapters/<category>/<id>/`,
-     and the allowlist files if you changed them. Do not commit generated files (`compiled.json`, the schema, the
+     the adapter's golden file, and the allowlist files if you changed them. Do not commit generated files (`compiled.json`, the schema, the
      inventory, adapter READMEs): a CI check refuses them. `bash scripts/generate.sh --list` names them.
    - git commit -s.
    - Pull request body: the source and why; the robots.txt result; a before/after sample (HTML extraction vs adapter);

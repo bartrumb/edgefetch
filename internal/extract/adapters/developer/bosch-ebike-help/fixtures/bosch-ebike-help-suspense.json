@@ -9,7 +9,5 @@
     "speed-sensor-guide.pdf",
     "Performance Line"
   ],
-  "expectTitleIncludes": [
-    "Bosch eBike Help Center"
-  ]
+  "expectTitleIncludes": "Bosch eBike Help Center"
 }

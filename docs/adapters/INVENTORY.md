@@ -18,7 +18,7 @@
 | Unique Go Extractor/Formatter Functions | 35 | Deduplicated across multi-mode entry points |
 | `wave*` Guard/Regex Copies Audited | 12 | across 15 guard & regex roles |
 | Duplicate Clusters Detected | 1 | 0 removable functions (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 1658 | 1664 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 1659 | 1665 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -73,7 +73,7 @@
 | 1 | `jsonMode:notion_public_site` | `formatNotionPublicSiteJSON` | jsonMode | 2 | 1 | `collections[].objectEntries`, `emit.kvTables`, `emit.sections[].dedupeBy.keyPaths`, `emit.sections[].dedupeBy.mergeTextPaths`, `op:case`, `op:lookup`, `op:slugToTitle`, `op:when` |
 | 2 | `htmlMode:bigcommerce_html` | `catalog.ExtractBigCommerceHTML` | htmlMode | 1 | 1 | `collections[].filter`, `emit.sections[].dedupeBy.keyPaths`, `emit.sections[].dedupeBy.mergeTextPaths`, `emit.sections[].filter`, `fallback`, `op:formatCurrency`, `op:lookup`, `op:when`, `source.html.dlKv`, `source.html.embeddedBalancedKey`, `source.html.selectAll`, `source.html.tables`, `source.hydration.assignPrefixes`, `source.hydration.balancedKey`, `variants[].when`, `vars[].cssAllText` |
 | 3 | `htmlMode:shopware_magento_html` | `catalog.ExtractShopwareOrMagentoHTML` | htmlMode | 1 | 1 | `emit.sections[].dedupeBy.keyPaths`, `emit.sections[].dedupeBy.mergeTextPaths`, `emit.sections[].groupBy.field`, `fallback`, `op:count`, `op:formatCurrency`, `op:join`, `op:split`, `source.html.dlKv`, `source.html.embeddedBalancedKey`, `source.html.selectAll`, `source.html.tables`, `source.hydration.assignPrefixes`, `source.hydration.balancedKey`, `variants[].when`, `vars[].cssAllText` |
-| 4 | `htmlMode:taleo_full_html` | `Wave3JobsPublicRunHTML` | htmlMode | 1 | 1 | `emit.sections[].dedupeBy.keyPaths`, `emit.sections[].dedupeBy.mergeTextPaths`, `fallback`, `guard.extraNotFoundSubstrings`, `guard.genericTitles`, `guard.rejectNegativeShell`, `op:formatDate`, `op:join`, `op:lookup`, `op:split`, `op:when`, `source.html.dlKv`, `source.html.selectAll`, `source.html.tables`, `variants[].when`, `vars[].cssAllText` |
+| 4 | `htmlMode:taleo_full_html` | `JobsPublicRunHTML` | htmlMode | 1 | 1 | `emit.sections[].dedupeBy.keyPaths`, `emit.sections[].dedupeBy.mergeTextPaths`, `fallback`, `guard.extraNotFoundSubstrings`, `guard.genericTitles`, `guard.rejectNegativeShell`, `op:formatDate`, `op:join`, `op:lookup`, `op:split`, `op:when`, `source.html.dlKv`, `source.html.selectAll`, `source.html.tables`, `variants[].when`, `vars[].cssAllText` |
 | 5 | `universalEngine:universal_gatsby_pagedata_twin` | `FormatGatsbyPageDataJSON` | universalEngine | 0 | 0 | `op:formatBytes`, `op:formatDuration`, `op:formatUnit` |
 | 6 | `universalEngine:universal_hackernews_html` | `extractHackerNewsMarkdownFullDocGo` | universalEngine | 0 | 0 | `collections[].objectEntries`, `emit.kvTables`, `emit.sections[].dedupeBy.keyPaths`, `emit.sections[].dedupeBy.mergeTextPaths`, `fallback`, `op:formatBytes`, `op:formatDuration`, `op:formatUnit`, `op:join`, `op:lookup`, `op:split`, `op:when`, `source.html.dlKv`, `source.html.tables`, `variants[].when` |
 | 7 | `universalEngine:universal_substack_preload_html` | `extractSubstackPreloadDataFullDocGo` | universalEngine | 0 | 0 | `collections[].objectEntries`, `emit.kvTables`, `fallback`, `op:lookup`, `op:parseJson`, `op:trimPrefix`, `op:when`, `source.html.dlKv`, `source.html.tables`, `variants[].when` |
@@ -132,7 +132,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `not_found_title_regex#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonRxNotFoundTitle) |
+| `not_found_title_regex#v1` | 1 | - | - | internal/extract/page_guards.go (commonRxNotFoundTitle) |
 
 ### `maintenance_title_regex` (1 copies, 1 variants)
 
@@ -142,7 +142,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `maintenance_title_regex#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonRxMaintTitle) |
+| `maintenance_title_regex#v1` | 1 | - | - | internal/extract/page_guards.go (commonRxMaintTitle) |
 
 ### `error_title_regex` (1 copies, 1 variants)
 
@@ -152,7 +152,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `error_title_regex#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonRxErrorTitle) |
+| `error_title_regex#v1` | 1 | - | - | internal/extract/page_guards.go (commonRxErrorTitle) |
 
 ### `generic_title_regex` (1 copies, 1 variants)
 
@@ -163,7 +163,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `generic_title_regex#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonRxGenericTitle) |
+| `generic_title_regex#v1` | 1 | - | - | internal/extract/page_guards.go (commonRxGenericTitle) |
 
 ### `login_title_regex` (1 copies, 1 variants)
 
@@ -173,7 +173,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `login_title_regex#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonRxLoginTitle) |
+| `login_title_regex#v1` | 1 | - | - | internal/extract/page_guards.go (commonRxLoginTitle) |
 
 ### `iso_and_slash_date_regex` (2 copies, 2 variants)
 
@@ -182,8 +182,8 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `iso_and_slash_date_regex#v1` | 1 | `(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2}))?` | `(\d{4}-(?:0[1-9]\|1[0-2])-(?:0[1-9]\|[12]\d\|3[01]))(?:$\|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z\|[+-]\d{2}:?\d{2})?$\| \d{2}:\d{2}(?::\d{2})?)` | internal/extract/wave_common_guards.go (waveCommonRxSlashDate) |
-| `iso_and_slash_date_regex#v2` | 1 | `(\d{4}-(?:0[1-9]\|1[0-2])-(?:0[1-9]\|[12]\d\|3[01]))(?:$\|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z\|[+-]\d{2}:?\d{2})?$\| \d{2}:\d{2}(?::\d{2})?)` | `(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2}))?` | internal/extract/wave_common_guards.go (waveCommonRxISODate) |
+| `iso_and_slash_date_regex#v1` | 1 | `(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2}))?` | `(\d{4}-(?:0[1-9]\|1[0-2])-(?:0[1-9]\|[12]\d\|3[01]))(?:$\|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z\|[+-]\d{2}:?\d{2})?$\| \d{2}:\d{2}(?::\d{2})?)` | internal/extract/page_guards.go (commonRxSlashDate) |
+| `iso_and_slash_date_regex#v2` | 1 | `(\d{4}-(?:0[1-9]\|1[0-2])-(?:0[1-9]\|[12]\d\|3[01]))(?:$\|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z\|[+-]\d{2}:?\d{2})?$\| \d{2}:\d{2}(?::\d{2})?)` | `(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2}))?` | internal/extract/page_guards.go (commonRxISODate) |
 
 ### `negative_shell_guard_func` (1 copies, 1 variants)
 
@@ -193,7 +193,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `negative_shell_guard_func#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonHasNegativeShell) |
+| `negative_shell_guard_func#v1` | 1 | - | - | internal/extract/page_guards.go (commonHasNegativeShell) |
 
 ### `negative_url_guard_func` (1 copies, 1 variants)
 
@@ -203,7 +203,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `negative_url_guard_func#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonIsNegativeURL) |
+| `negative_url_guard_func#v1` | 1 | - | - | internal/extract/page_guards.go (commonIsNegativeURL) |
 
 ### `negative_title_guard_func` (1 copies, 1 variants)
 
@@ -213,7 +213,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `negative_title_guard_func#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonIsNegativeTitle) |
+| `negative_title_guard_func#v1` | 1 | - | - | internal/extract/page_guards.go (commonIsNegativeTitle) |
 
 ### `json_error_envelope_guard_func` (1 copies, 1 variants)
 
@@ -223,7 +223,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `json_error_envelope_guard_func#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonIsJSONError) |
+| `json_error_envelope_guard_func#v1` | 1 | - | - | internal/extract/page_guards.go (commonIsJSONError) |
 
 ### `clean_text_helper_func` (1 copies, 1 variants)
 
@@ -232,7 +232,7 @@
 
 | Variant | Copies | Added vs Common Core | Missing vs Safe Universal Union | Sample Occurrences |
 | --- | ---: | --- | --- | --- |
-| `clean_text_helper_func#v1` | 1 | - | - | internal/extract/wave_common_guards.go (waveCommonCleanText) |
+| `clean_text_helper_func#v1` | 1 | - | - | internal/extract/page_guards.go (commonCleanText) |
 
 ## 5. Classifier Manual Audit (20 Stratified Seeded Random Samples)
 
@@ -241,24 +241,24 @@
 
 | # | Entry Point | Function | File | Emitted Label | Missing Primitives | Manual Verdict | Match | Manual Code Inspection Notes |
 | ---: | --- | --- | --- | --- | --- | --- | :---: | --- |
-| 1 | `htmlMode:sitecore_jss_html` | `runSitecoreJSSHTMLExtractorDeclHTML` | `internal/extract/m4_extractors.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 1 | `htmlMode:sitecore_jss_html` | `runSitecoreJSSHTMLExtractorDeclHTML` | `internal/extract/js_literals.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
 | 2 | `htmlMode:bigcommerce_html` | `catalog.ExtractBigCommerceHTML` | `internal/catalog/bigcommerce.go` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-filter`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `lookup-switch`, `multi-shape-dispatch` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
-| 3 | `htmlMode:notion_public_site_html` | `runNotionPublicSiteHTML` | `internal/extract/wave2b_help_centers.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 4 | `htmlMode:taleo_full_html` | `Wave3JobsPublicRunHTML` | `internal/extract/wave3_jobs_public.go` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `date-format`, `html-select-all`, `html-table-kv`, `lookup-switch`, `multi-shape-dispatch`, `negative-shell-guard`, `string-split-join` | `needs-primitive:html-table-kv` | YES | Pending manual inspection |
+| 3 | `htmlMode:notion_public_site_html` | `runNotionPublicSiteHTML` | `internal/extract/help_centers.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 4 | `htmlMode:taleo_full_html` | `JobsPublicRunHTML` | `internal/extract/jobs_public.go` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `date-format`, `html-select-all`, `html-table-kv`, `lookup-switch`, `multi-shape-dispatch`, `negative-shell-guard`, `string-split-join` | `needs-primitive:html-table-kv` | YES | Pending manual inspection |
 | 5 | `htmlMode:shopware_magento_html` | `catalog.ExtractShopwareOrMagentoHTML` | `internal/catalog/shopware_magento.go` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-group-by`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `multi-shape-dispatch`, `string-split-join` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
-| 6 | `jsonMode:cms_mrf_json` | `FormatWave3RegulatorsHealthJSONDoc` | `internal/extract/wave3_regulators_health.go` | `needs-code:streaming-partial-json` | - | `needs-code:streaming-partial-json` | YES | Pending manual inspection |
-| 7 | `jsonMode:notion_public_site` | `formatNotionPublicSiteJSON` | `internal/extract/wave2b_help_centers.go` | `needs-primitive:kv-object-table` | `array-dedupe-merge`, `kv-object-table`, `lookup-switch`, `slug-case-format` | `needs-primitive:kv-object-table` | YES | Pending manual inspection |
-| 8 | `jsonMode:openapi_postman_json` | `wave2dDevFormatOpenAPIPostmanJSON` | `internal/extract/wave2d_dev.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 9 | `jsonMode:sec_xbrl_frames_json` | `wave3FinFormatSECCompanyFactsStream` | `internal/extract/wave3_finance.go` | `needs-code:streaming-partial-json` | - | `needs-code:streaming-partial-json` | YES | Pending manual inspection |
-| 10 | `textMode:mitre_attack_stix_bundle` | `wave3SecFormatMitreAttackSTIXBundle` | `internal/extract/wave3_security_intel.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 11 | `textMode:cms_mrf_csv` | `wave3K2FormatCMSArchiveDoc` | `internal/extract/wave3_regulators_health.go` | `needs-primitive:csv-tsv-table` | `csv-tsv-table` | `needs-primitive:csv-tsv-table` | YES | Pending manual inspection |
+| 6 | `jsonMode:cms_mrf_json` | `FormatRegulatorsHealthJSONDoc` | `internal/extract/regulators_health.go` | `needs-code:streaming-partial-json` | - | `needs-code:streaming-partial-json` | YES | Pending manual inspection |
+| 7 | `jsonMode:notion_public_site` | `formatNotionPublicSiteJSON` | `internal/extract/help_centers.go` | `needs-primitive:kv-object-table` | `array-dedupe-merge`, `kv-object-table`, `lookup-switch`, `slug-case-format` | `needs-primitive:kv-object-table` | YES | Pending manual inspection |
+| 8 | `jsonMode:openapi_postman_json` | `devFormatOpenAPIPostmanJSON` | `internal/extract/dev.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 9 | `jsonMode:sec_xbrl_frames_json` | `financeFormatSECCompanyFactsStream` | `internal/extract/finance.go` | `needs-code:streaming-partial-json` | - | `needs-code:streaming-partial-json` | YES | Pending manual inspection |
+| 10 | `textMode:mitre_attack_stix_bundle` | `secFormatMitreAttackSTIXBundle` | `internal/extract/security_intel.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 11 | `textMode:cms_mrf_csv` | `regulatorsHealthFormatCMSArchiveDoc` | `internal/extract/regulators_health.go` | `needs-primitive:csv-tsv-table` | `csv-tsv-table` | `needs-primitive:csv-tsv-table` | YES | Pending manual inspection |
 | 12 | `universalEngine:universal_delimited_csv_tsv` | `FormatDelimitedTableToMarkdown` | `internal/extract/formatters.go` | `needs-code:custom-markup-parser` | - | `needs-code:custom-markup-parser` | YES | Verified FormatDelimitedTableToMarkdown (L2215-2437): universal RFC 4180 quote-aware delimiter auto-detection & streaming row state machine backing CSV/TSV extraction. |
 | 13 | `universalEngine:universal_schema_org_jsonld` | `ExtractUniversalSchemaOrg` | `internal/extract/schema_org.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
 | 14 | `universalEngine:universal_pdf_text` | `ExtractPDFText` | `internal/extract/pdf.go` | `needs-code:binary-or-pdf` | - | `needs-code:binary-or-pdf` | YES | Pending manual inspection |
 | 15 | `universalEngine:universal_youtube_watch_html` | `ExtractYouTubeWatchMetadataFromHTML` | `internal/extract/formatters.go` | `needs-primitive:hydration-balanced-json` | `hydration-balanced-json`, `unit-bytes-duration` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
 | 16 | `universalEngine:universal_substack_preload_html` | `extractSubstackPreloadDataFullDocGo` | `internal/extract/html_doc_extract.go` | `needs-primitive:parse-json-in-string` | `html-table-kv`, `kv-object-table`, `lookup-switch`, `multi-shape-dispatch`, `parse-json-in-string` | `needs-primitive:parse-json-in-string` | YES | Pending manual inspection |
 | 17 | `universalEngine:universal_hackernews_html` | `extractHackerNewsMarkdownFullDocGo` | `internal/extract/html_doc_extract.go` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `html-table-kv`, `kv-object-table`, `lookup-switch`, `multi-shape-dispatch`, `string-split-join`, `unit-bytes-duration` | `needs-primitive:html-table-kv` | YES | Pending manual inspection |
-| 18 | `textMode:ofac_sdn_xml` | `wave3TradeFormatOFACSDNXML` | `internal/extract/wave3_trade.go` | `needs-primitive:xml-feed-namespaces` | `array-dedupe-merge`, `date-format`, `xml-feed-namespaces` | `needs-primitive:xml-feed-namespaces` | YES | Pending manual inspection |
+| 18 | `textMode:ofac_sdn_xml` | `tradeFormatOFACSDNXML` | `internal/extract/trade.go` | `needs-primitive:xml-feed-namespaces` | `array-dedupe-merge`, `date-format`, `xml-feed-namespaces` | `needs-primitive:xml-feed-namespaces` | YES | Pending manual inspection |
 | 19 | `universalEngine:universal_jupyter_notebook` | `FormatJupyterNotebookToMarkdown` | `internal/extract/formatters.go` | `needs-code:custom-markup-parser` | - | `needs-code:custom-markup-parser` | YES | Pending manual inspection |
 | 20 | `universalEngine:universal_microdata_product` | `ExtractMicrodataProduct` | `internal/extract/structured_product_html.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
 
@@ -281,7 +281,7 @@
 | --- | --- | ---: | ---: | --- | --- |
 | `duplicate-helper-island-01` | `duplicate-helper-island` | 6 | 0 | `shared_wave_guard_regex_bank(extraNotFoundPatterns, extraGenericTitles)` | 7 duplicated wave* newLazyRegexp package vars across 10 guard/utility regex roles; consolidating to shared compiled regexes + linear scanners removes 1 LOC and ~-1 redundant regexp automata |
 
-## 7. `wave*.go` & `round2_*.go` File Footprint
+## 7. Mode File Footprint
 
 Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVENTORY.full.md` (run `go run ./cmd/adapterinv`).
 
@@ -772,19 +772,19 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | Entry Point ID | Go Function | File | Adapters / Routes | Fixtures | Behavioral Shape | Expressibility | Missing Primitives |
 | --- | --- | --- | ---: | ---: | --- | --- | --- |
 | `htmlMode:bigcommerce_html` | `catalog.ExtractBigCommerceHTML` | `internal/catalog/bigcommerce.go` | 1 / 1 | 1 | `htmlMode:html[jsonld+hydration+dom]->title+meta+bullets+table+sections+links+records` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-filter`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `lookup-switch`, `multi-shape-dispatch` |
-| `htmlMode:notion_public_site_html` | `runNotionPublicSiteHTML` | `internal/extract/wave2b_help_centers.go` | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+links` | `needs-code:complex-graph-or-state-machine` | - |
+| `htmlMode:notion_public_site_html` | `runNotionPublicSiteHTML` | `internal/extract/help_centers.go` | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+links` | `needs-code:complex-graph-or-state-machine` | - |
 | `htmlMode:shopware_magento_html` | `catalog.ExtractShopwareOrMagentoHTML` | `internal/catalog/shopware_magento.go` | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+bullets+table+sections+links+records` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-group-by`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `multi-shape-dispatch`, `string-split-join` |
-| `htmlMode:sitecore_jss_html` | `runSitecoreJSSHTMLExtractorDeclHTML` | `internal/extract/m4_extractors.go` | 1 / 1 | 1 | `htmlMode:html[hydration+dom]->title+bullets+sections+links` | `needs-code:complex-graph-or-state-machine` | - |
-| `htmlMode:taleo_full_html` | `Wave3JobsPublicRunHTML` | `internal/extract/wave3_jobs_public.go` | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+meta+bullets+table+sections+links+records` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `date-format`, `html-select-all`, `html-table-kv`, `lookup-switch`, `multi-shape-dispatch`, `negative-shell-guard`, `string-split-join` |
-| `jsonMode:cms_mrf_json` | `FormatWave3RegulatorsHealthJSONDoc` | `internal/extract/wave3_regulators_health.go` | 1 / 3 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-code:streaming-partial-json` | - |
-| `jsonMode:notion_public_site` | `formatNotionPublicSiteJSON` | `internal/extract/wave2b_help_centers.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+sections+links+records` | `needs-primitive:kv-object-table` | `array-dedupe-merge`, `kv-object-table`, `lookup-switch`, `slug-case-format` |
-| `jsonMode:openapi_postman_json` | `wave2dDevFormatOpenAPIPostmanJSON` | `internal/extract/wave2d_dev.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-code:complex-graph-or-state-machine` | - |
-| `jsonMode:sec_xbrl_frames_json` | `wave3FinFormatSECCompanyFactsStream` | `internal/extract/wave3_finance.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-code:streaming-partial-json` | - |
-| `textMode:apis_guru_list_bounded` | `wave3DevFormatAPIsGuruListBounded` | `internal/extract/wave3_dev_infra.go` | 1 / 1 | 1 | `textMode:text->title+bullets+table+links+records` | `needs-code:streaming-partial-json` | - |
-| `textMode:cms_mrf_csv` | `wave3K2FormatCMSArchiveDoc` | `internal/extract/wave3_regulators_health.go` | 1 / 1 | 0 | `textMode:csv->title+bullets+records` | `needs-primitive:csv-tsv-table` | `csv-tsv-table` |
-| `textMode:mitre_attack_stix_bundle` | `wave3SecFormatMitreAttackSTIXBundle` | `internal/extract/wave3_security_intel.go` | 1 / 1 | 1 | `textMode:json->title+meta+bullets+table+links+records` | `needs-code:complex-graph-or-state-machine` | - |
-| `textMode:ofac_sdn_xml` | `wave3TradeFormatOFACSDNXML` | `internal/extract/wave3_trade.go` | 1 / 1 | 1 | `textMode:xml->title+bullets+table+sections+links+records` | `needs-primitive:xml-feed-namespaces` | `array-dedupe-merge`, `date-format`, `xml-feed-namespaces` |
-| `textMode:web_compat_json` | `wave3DevFormatWebCompatText` | `internal/extract/wave3_dev_infra.go` | 1 / 1 | 0 | `textMode:json->title+bullets+table+records` | `needs-code:streaming-partial-json` | - |
+| `htmlMode:sitecore_jss_html` | `runSitecoreJSSHTMLExtractorDeclHTML` | `internal/extract/js_literals.go` | 1 / 1 | 1 | `htmlMode:html[hydration+dom]->title+bullets+sections+links` | `needs-code:complex-graph-or-state-machine` | - |
+| `htmlMode:taleo_full_html` | `JobsPublicRunHTML` | `internal/extract/jobs_public.go` | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+meta+bullets+table+sections+links+records` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `date-format`, `html-select-all`, `html-table-kv`, `lookup-switch`, `multi-shape-dispatch`, `negative-shell-guard`, `string-split-join` |
+| `jsonMode:cms_mrf_json` | `FormatRegulatorsHealthJSONDoc` | `internal/extract/regulators_health.go` | 1 / 3 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-code:streaming-partial-json` | - |
+| `jsonMode:notion_public_site` | `formatNotionPublicSiteJSON` | `internal/extract/help_centers.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+sections+links+records` | `needs-primitive:kv-object-table` | `array-dedupe-merge`, `kv-object-table`, `lookup-switch`, `slug-case-format` |
+| `jsonMode:openapi_postman_json` | `devFormatOpenAPIPostmanJSON` | `internal/extract/dev.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-code:complex-graph-or-state-machine` | - |
+| `jsonMode:sec_xbrl_frames_json` | `financeFormatSECCompanyFactsStream` | `internal/extract/finance.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-code:streaming-partial-json` | - |
+| `textMode:apis_guru_list_bounded` | `devInfraFormatAPIsGuruListBounded` | `internal/extract/dev_infra.go` | 1 / 1 | 1 | `textMode:text->title+bullets+table+links+records` | `needs-code:streaming-partial-json` | - |
+| `textMode:cms_mrf_csv` | `regulatorsHealthFormatCMSArchiveDoc` | `internal/extract/regulators_health.go` | 1 / 1 | 0 | `textMode:csv->title+bullets+records` | `needs-primitive:csv-tsv-table` | `csv-tsv-table` |
+| `textMode:mitre_attack_stix_bundle` | `secFormatMitreAttackSTIXBundle` | `internal/extract/security_intel.go` | 1 / 1 | 1 | `textMode:json->title+meta+bullets+table+links+records` | `needs-code:complex-graph-or-state-machine` | - |
+| `textMode:ofac_sdn_xml` | `tradeFormatOFACSDNXML` | `internal/extract/trade.go` | 1 / 1 | 1 | `textMode:xml->title+bullets+table+sections+links+records` | `needs-primitive:xml-feed-namespaces` | `array-dedupe-merge`, `date-format`, `xml-feed-namespaces` |
+| `textMode:web_compat_json` | `devInfraFormatWebCompatText` | `internal/extract/dev_infra.go` | 1 / 1 | 0 | `textMode:json->title+bullets+table+records` | `needs-code:streaming-partial-json` | - |
 | `universalEngine:universal_delimited_csv_tsv` | `FormatDelimitedTableToMarkdown` | `internal/extract/formatters.go` | 0 / 0 | 0 | `universalEngine:csv->title+meta` | `needs-code:custom-markup-parser` | - |
 | `universalEngine:universal_gatsby_pagedata_twin` | `FormatGatsbyPageDataJSON` | `internal/extract/cms_twins.go` | 0 / 0 | 0 | `universalEngine:json->title+meta+records` | `needs-primitive:unit-bytes-duration` | `unit-bytes-duration` |
 | `universalEngine:universal_git_patch` | `FormatGitPatchToMarkdown` | `internal/extract/formatters.go` | 0 / 0 | 0 | `universalEngine:text->title+meta+bullets` | `needs-code:custom-markup-parser` | - |

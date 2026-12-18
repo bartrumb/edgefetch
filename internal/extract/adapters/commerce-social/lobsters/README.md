@@ -21,7 +21,7 @@ Upgrades lobste.rs/s/<id> story pages to their .json feed with nested plain-text
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- lobsters

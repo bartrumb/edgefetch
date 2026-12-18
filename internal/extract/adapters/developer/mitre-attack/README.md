@@ -21,7 +21,7 @@ Range-bounded linear STIX 2.1 bundle prefix scanner on GitHub raw attack-stix-da
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `mitre-attack#twin-0` | hosts: `raw.githubusercontent.com`, equals: `/mitre-attack/attack-stix-data/master/index.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `mitre-attack#twin-1` | hosts: `raw.githubusercontent.com`, prefix: `/mitre-attack/attack-stix-data/` | `legacy/mitre_attack_stix_bundle` ([wave3SecFormatMitreAttackSTIXBundle](../../../wave3_security_intel.go#L485-L734)) | `needs-code:complex-graph-or-state-machine` — Streams Range-truncated STIX 2.1 bundle prefix under 25ms and emits platforms: []string records. |
+| `twin` | `mitre-attack#twin-1` | hosts: `raw.githubusercontent.com`, prefix: `/mitre-attack/attack-stix-data/` | `legacy/mitre_attack_stix_bundle` ([secFormatMitreAttackSTIXBundle](../../../security_intel.go#L370-L619)) | `needs-code:complex-graph-or-state-machine` — Streams Range-truncated STIX 2.1 bundle prefix under 25ms and emits platforms: []string records. |
 | `html` | `mitre-attack` | hosts: `attack.mitre.org, www.attack.mitre.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

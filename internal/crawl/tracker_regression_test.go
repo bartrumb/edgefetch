@@ -25,7 +25,7 @@ type heldOutRenderPage struct {
 }
 
 // 20 held-out pages drawn directly from EdgeFetch's existing render and HTML extraction tests
-// (`bench/run-bench.mjs`, `internal/extract/extract_test.go`, `internal/browser/browser_test.go`,
+// (`internal/hub/testdata/page_kinds.json`, `internal/extract/extract_test.go`, `internal/browser/browser_test.go`,
 // `internal/browser/renderer_test.go`, and `internal/browser/universal_harvest_test.go`), each rendered
 // with third-party tracking subresources alongside legitimate first-party scripts/styles.
 func twentyHeldOutRenderPages() []heldOutRenderPage {

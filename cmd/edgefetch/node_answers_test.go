@@ -1,17 +1,15 @@
 package main
 
-// Hub parity, node side (docs/HUB-NODE-PROCESSING-PLAN.md).
+// What a node answers when the Cloudflare hub sends it a request. Each request in testdata/node_answers/requests.json
+// goes through newLocalHubRelay, the code a node runs for it, against the pages in the same file. The answers must be
+// those in answers.json. After an intended change, rewrite them with
 //
-// With NODE_PROCESSING=on the Cloudflare hub forwards a request to a node, and the node answers it with
-// newLocalHubRelay: the full Go hub, in-process. This test sends every case of the shared corpus
-// (hub/test/fixtures/hub-parity/corpus.json) through newLocalHubRelay against the corpus's fixture sites and compares
-// each answer with golden.json, which hub/test/hub-parity.test.ts records from the Cloudflare hub.
+//	EDGEFETCH_UPDATE_GOLDEN=1 go test ./cmd/edgefetch/ -run TestNodeAnswers
 //
-// Every difference is pinned in gaps.json. The test fails when a new difference appears, and also when a pinned one
-// disappears, so the list only ever shrinks on purpose. Parity is complete when gaps.json is empty.
-// Refresh gaps.json with EDGEFETCH_PARITY_UPDATE=1 after reviewing the differences.
+// and review the difference: callers see these answers.
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -34,44 +32,44 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
 
-type parityCase struct {
+type nodeRequest struct {
 	Name   string          `json:"name"`
 	Method string          `json:"method"`
 	Path   string          `json:"path"`
 	Body   json.RawMessage `json:"body,omitempty"`
 	View   string          `json:"view,omitempty"`
-	// OCRReply is what the PDF OCR service answers. Without it, the hub has no such service.
+	// OCRReply is what the PDF OCR service answers. Without it, the node has no such service.
 	OCRReply json.RawMessage `json:"ocrReply,omitempty"`
 }
 
-type paritySite struct {
+type recordedSite struct {
 	Status      int    `json:"status,omitempty"`
 	ContentType string `json:"contentType"`
 	Body        string `json:"body"`
 	NoDNS       bool   `json:"noDNS,omitempty"` // the host name does not exist
 }
 
-type parityCorpus struct {
-	VolatileKeys []string              `json:"volatileKeys"`
-	Sites        map[string]paritySite `json:"sites"`
-	Cases        []parityCase          `json:"cases"`
+type answerCorpus struct {
+	VolatileKeys []string                `json:"volatileKeys"`
+	Sites        map[string]recordedSite `json:"sites"`
+	Cases        []nodeRequest           `json:"cases"`
 }
 
-type parityRecord struct {
+type nodeAnswer struct {
 	Status      int    `json:"status"`
 	ContentType string `json:"contentType"`
 	Body        any    `json:"body"`
 }
 
-type parityRoundTrip func(*http.Request) (*http.Response, error)
+type siteTransport func(*http.Request) (*http.Response, error)
 
-func (f parityRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+func (f siteTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-var parityDir = filepath.Join("..", "..", "hub", "test", "fixtures", "hub-parity")
+var answersDir = filepath.Join("testdata", "node_answers")
 
-func readParityJSON(t *testing.T, name string, v any) {
+func readAnswersJSON(t *testing.T, name string, v any) {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(parityDir, name))
+	raw, err := os.ReadFile(filepath.Join(answersDir, name))
 	if err != nil {
 		t.Fatalf("read %s: %v", name, err)
 	}
@@ -80,15 +78,18 @@ func readParityJSON(t *testing.T, name string, v any) {
 	}
 }
 
-func TestHubParityWithCloudflareHub(t *testing.T) {
-	var corpus parityCorpus
-	readParityJSON(t, "corpus.json", &corpus)
-	var golden struct {
-		Cases map[string]parityRecord `json:"cases"`
+func TestNodeAnswers(t *testing.T) {
+	var corpus answerCorpus
+	readAnswersJSON(t, "requests.json", &corpus)
+	update := os.Getenv("EDGEFETCH_UPDATE_GOLDEN") == "1"
+	var recorded struct {
+		Answers map[string]nodeAnswer `json:"answers"`
 	}
-	readParityJSON(t, "golden.json", &golden)
+	if !update {
+		readAnswersJSON(t, "answers.json", &recorded)
+	}
 
-	tr := parityRoundTrip(func(r *http.Request) (*http.Response, error) {
+	tr := siteTransport(func(r *http.Request) (*http.Response, error) {
 		site, ok := corpus.Sites[r.URL.String()]
 		if !ok {
 			return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{"Content-Type": {"text/plain"}}, Body: io.NopCloser(strings.NewReader("not found")), Request: r}, nil
@@ -108,76 +109,46 @@ func TestHubParityWithCloudflareHub(t *testing.T) {
 		volatile[k] = true
 	}
 
-	gaps := map[string][]string{}
-	answers := map[string]parityRecord{}
+	answers := map[string]nodeAnswer{}
 	for _, c := range corpus.Cases {
-		want, ok := golden.Cases[c.Name]
-		if !ok {
-			t.Fatalf("%s: not in golden.json; regenerate it with hub/test/hub-parity.test.ts", c.Name)
+		if _, twice := answers[c.Name]; twice {
+			t.Fatalf("%s: two requests have this name", c.Name)
 		}
-		got := runParityCase(t, tr, log, c, volatile)
+		got := askTestNode(t, tr, log, c, volatile)
 		answers[c.Name] = got
-		want.Body, got.Body = withoutBodyHash(want.Body), withoutBodyHash(got.Body)
-		if diffs := diffParityRecord(want, got); len(diffs) > 0 {
-			gaps[c.Name] = diffs
+		if update {
+			continue
+		}
+		want, ok := recorded.Answers[c.Name]
+		if !ok {
+			t.Errorf("%s: no answer is recorded", c.Name)
+			continue
+		}
+		if diffs := diffAnswers(want, got); len(diffs) > 0 {
+			t.Errorf("%s:\n  %s", c.Name, strings.Join(diffs, "\n  "))
 		}
 	}
-	// EDGEFETCH_PARITY_DUMP=<file> writes the node's full answers in golden.json's shape, to compare by eye.
-	if dump := os.Getenv("EDGEFETCH_PARITY_DUMP"); dump != "" {
-		out, _ := json.MarshalIndent(map[string]any{"cases": answers}, "", "  ")
-		if err := os.WriteFile(dump, append(out, '\n'), 0o644); err != nil {
+	if update {
+		var out bytes.Buffer
+		enc := json.NewEncoder(&out)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(map[string]any{"about": "Written by cmd/edgefetch/node_answers_test.go from requests.json. Do not edit by hand.", "answers": answers}); err != nil {
 			t.Fatal(err)
 		}
-	}
-
-	var pinned struct {
-		Gaps    map[string][]string `json:"gaps"`
-		Reasons map[string]string   `json:"reasons"`
-	}
-	readParityJSON(t, "gaps.json", &pinned)
-
-	if os.Getenv("EDGEFETCH_PARITY_UPDATE") == "1" {
-		reasons := map[string]string{}
-		for name := range gaps {
-			reasons[name] = pinned.Reasons[name]
-		}
-		out, _ := json.MarshalIndent(map[string]any{
-			"about": "Differences between the node's answers (cmd/edgefetch/hub_parity_test.go) and the Cloudflare hub's (golden.json). The gaps are generated. Write by hand only why each case differs, in reasons. Phase 2 is done when this is empty.",
-			"gaps":  gaps, "reasons": reasons,
-		}, "", "  ")
-		if err := os.WriteFile(filepath.Join(parityDir, "gaps.json"), append(out, '\n'), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(answersDir, "answers.json"), out.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return
 	}
-
-	for name := range pinned.Gaps {
-		if strings.TrimSpace(pinned.Reasons[name]) == "" {
-			t.Errorf("%s: say in gaps.json (reasons) why the answers differ", name)
+	for name := range recorded.Answers {
+		if _, ok := answers[name]; !ok {
+			t.Errorf("%s: an answer is recorded, but requests.json has no such request", name)
 		}
-	}
-	names := map[string]bool{}
-	for k := range gaps {
-		names[k] = true
-	}
-	for k := range pinned.Gaps {
-		names[k] = true
-	}
-	keys := make([]string, 0, len(names))
-	for k := range names {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, name := range keys {
-		if reflect.DeepEqual(gaps[name], pinned.Gaps[name]) {
-			continue
-		}
-		added, removed := setDifference(gaps[name], pinned.Gaps[name]), setDifference(pinned.Gaps[name], gaps[name])
-		t.Errorf("%s: parity changed.\n  new differences: %q\n  no longer different: %q\nReview, then refresh with EDGEFETCH_PARITY_UPDATE=1.", name, added, removed)
 	}
 }
 
-func runParityCase(t *testing.T, tr http.RoundTripper, log *slog.Logger, c parityCase, volatile map[string]bool) parityRecord {
+func askTestNode(t *testing.T, tr http.RoundTripper, log *slog.Logger, c nodeRequest, volatile map[string]bool) nodeAnswer {
 	t.Helper()
 	ocrURL, ocrToken := "", ""
 	if len(c.OCRReply) > 0 {
@@ -186,7 +157,7 @@ func runParityCase(t *testing.T, tr http.RoundTripper, log *slog.Logger, c parit
 			_, _ = w.Write(c.OCRReply)
 		}))
 		defer ocr.Close()
-		ocrURL, ocrToken = ocr.URL, "parity-ocr-token"
+		ocrURL, ocrToken = ocr.URL, "test-ocr-token"
 	}
 	t.Setenv("PDF_OCR_URL", ocrURL)
 	t.Setenv("PDF_OCR_TOKEN", ocrToken)
@@ -204,23 +175,22 @@ func runParityCase(t *testing.T, tr http.RoundTripper, log *slog.Logger, c parit
 	}
 	// The node validates a relayed request exactly like this before answering it (internal/agent).
 	if status, code := agent.ValidateRelayRequest(&req); status != 0 {
-		return parityRecord{Status: status, ContentType: "application/json", Body: maskParity(map[string]any{"ok": false, "error": code}, volatile)}
+		return nodeAnswer{Status: status, ContentType: "application/json", Body: maskVolatile(map[string]any{"ok": false, "error": code}, volatile)}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	res := relay(ctx, req)
 	raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
 	ct := strings.ToLower(strings.TrimSpace(strings.SplitN(res.Headers["content-type"], ";", 2)[0]))
-	return parityRecord{Status: res.Status, ContentType: ct, Body: maskParity(applyParityView(c.View, parseParityBody(string(raw), ct)), volatile)}
+	return nodeAnswer{Status: res.Status, ContentType: ct, Body: maskVolatile(answerView(c.View, parseAnswerBody(string(raw), ct)), volatile)}
 }
 
-// parseParityBody, applyParityView and maskParity mirror the normalization in hub/test/hub-parity.test.ts.
-func parseParityBody(text, contentType string) any {
+func parseAnswerBody(text, contentType string) any {
 	trimmed := strings.TrimSpace(text)
 	if strings.HasPrefix(trimmed, "event:") || strings.HasPrefix(trimmed, "data:") {
 		for _, line := range strings.Split(trimmed, "\n") {
 			if strings.HasPrefix(line, "data:") {
-				return parseParityBody(line[5:], "application/json")
+				return parseAnswerBody(line[5:], "application/json")
 			}
 		}
 	}
@@ -233,7 +203,7 @@ func parseParityBody(text, contentType string) any {
 	return text
 }
 
-func applyParityView(view string, body any) any {
+func answerView(view string, body any) any {
 	obj, _ := body.(map[string]any)
 	result, _ := obj["result"].(map[string]any)
 	switch view {
@@ -257,7 +227,7 @@ func applyParityView(view string, body any) any {
 			m, _ := it.(map[string]any)
 			if m["type"] == "text" {
 				s, _ := m["text"].(string)
-				content = append(content, parseParityBody(s, ""))
+				content = append(content, parseAnswerBody(s, ""))
 			} else {
 				content = append(content, map[string]any{"type": m["type"]})
 			}
@@ -281,16 +251,16 @@ func applyParityView(view string, body any) any {
 	return body
 }
 
-var parityIDPattern = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,}`)
+var answerIDPattern = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,}`)
 
-func maskParity(v any, volatile map[string]bool) any {
+func maskVolatile(v any, volatile map[string]bool) any {
 	switch x := v.(type) {
 	case string:
-		return parityIDPattern.ReplaceAllString(x, "<id>")
+		return answerIDPattern.ReplaceAllString(x, "<id>")
 	case []any:
 		out := make([]any, len(x))
 		for i, e := range x {
-			out[i] = maskParity(e, volatile)
+			out[i] = maskVolatile(e, volatile)
 		}
 		return out
 	case map[string]any:
@@ -299,7 +269,7 @@ func maskParity(v any, volatile map[string]bool) any {
 			if volatile[k] {
 				out[k] = "<volatile>"
 			} else {
-				out[k] = maskParity(e, volatile)
+				out[k] = maskVolatile(e, volatile)
 			}
 		}
 		return out
@@ -307,25 +277,8 @@ func maskParity(v any, volatile map[string]bool) any {
 	return v
 }
 
-// withoutBodyHash drops contentSha256, the hash of the page as it was fetched. A node always sends it. The Cloudflare hub
-// sends it only when it has a bucket, and the recording has none.
-func withoutBodyHash(v any) any {
-	switch x := v.(type) {
-	case []any:
-		for i := range x {
-			x[i] = withoutBodyHash(x[i])
-		}
-	case map[string]any:
-		delete(x, "contentSha256")
-		for k := range x {
-			x[k] = withoutBodyHash(x[k])
-		}
-	}
-	return v
-}
-
-// diffParityRecord lists how got differs from want, as stable one-line strings sorted for pinning.
-func diffParityRecord(want, got parityRecord) []string {
+// diffAnswers lists how got differs from want, one line for each difference.
+func diffAnswers(want, got nodeAnswer) []string {
 	var out []string
 	if want.Status != got.Status {
 		out = append(out, fmt.Sprintf("status: want %d, got %d", want.Status, got.Status))
@@ -333,12 +286,12 @@ func diffParityRecord(want, got parityRecord) []string {
 	if want.ContentType != got.ContentType {
 		out = append(out, fmt.Sprintf("content-type: want %q, got %q", want.ContentType, got.ContentType))
 	}
-	diffParityValue("$", want.Body, got.Body, &out)
+	diffAnswerValue("$", want.Body, got.Body, &out)
 	sort.Strings(out)
 	return out
 }
 
-func parityKind(v any) string {
+func jsonKind(v any) string {
 	switch v.(type) {
 	case nil:
 		return "null"
@@ -356,7 +309,7 @@ func parityKind(v any) string {
 	return fmt.Sprintf("%T", v)
 }
 
-func parityShort(v any) string {
+func jsonShort(v any) string {
 	b, _ := json.Marshal(v)
 	s := string(b)
 	if len(s) > 80 {
@@ -365,8 +318,8 @@ func parityShort(v any) string {
 	return s
 }
 
-func diffParityValue(path string, want, got any, out *[]string) {
-	wk, gk := parityKind(want), parityKind(got)
+func diffAnswerValue(path string, want, got any, out *[]string) {
+	wk, gk := jsonKind(want), jsonKind(got)
 	if wk != gk {
 		*out = append(*out, fmt.Sprintf("type %s: want %s, got %s", path, wk, gk))
 		return
@@ -380,7 +333,7 @@ func diffParityValue(path string, want, got any, out *[]string) {
 				*out = append(*out, fmt.Sprintf("missing %s.%s", path, k))
 				continue
 			}
-			diffParityValue(path+"."+k, wv, gv, out)
+			diffAnswerValue(path+"."+k, wv, gv, out)
 		}
 		for k := range g {
 			if _, ok := w[k]; !ok {
@@ -389,9 +342,9 @@ func diffParityValue(path string, want, got any, out *[]string) {
 		}
 	case []any:
 		g := got.([]any)
-		if allParityScalars(w) && allParityScalars(g) {
+		if allScalars(w) && allScalars(g) {
 			// Lists of strings or numbers (links, tool names, operations) compare as sets, then by order.
-			ws, gs := parityScalarStrings(w), parityScalarStrings(g)
+			ws, gs := scalarStrings(w), scalarStrings(g)
 			for _, m := range setDifference(ws, gs) {
 				*out = append(*out, fmt.Sprintf("missing %s[] %s", path, m))
 			}
@@ -407,16 +360,16 @@ func diffParityValue(path string, want, got any, out *[]string) {
 			*out = append(*out, fmt.Sprintf("length %s: want %d, got %d", path, len(w), len(g)))
 		}
 		for i := 0; i < len(w) && i < len(g); i++ {
-			diffParityValue(fmt.Sprintf("%s[%d]", path, i), w[i], g[i], out)
+			diffAnswerValue(fmt.Sprintf("%s[%d]", path, i), w[i], g[i], out)
 		}
 	default:
 		if !reflect.DeepEqual(want, got) {
-			*out = append(*out, fmt.Sprintf("value %s: want %s, got %s", path, parityShort(want), parityShort(got)))
+			*out = append(*out, fmt.Sprintf("value %s: want %s, got %s", path, jsonShort(want), jsonShort(got)))
 		}
 	}
 }
 
-func allParityScalars(xs []any) bool {
+func allScalars(xs []any) bool {
 	for _, x := range xs {
 		switch x.(type) {
 		case string, float64, bool, nil:
@@ -427,10 +380,10 @@ func allParityScalars(xs []any) bool {
 	return true
 }
 
-func parityScalarStrings(xs []any) []string {
+func scalarStrings(xs []any) []string {
 	out := make([]string, len(xs))
 	for i, x := range xs {
-		out[i] = parityShort(x)
+		out[i] = jsonShort(x)
 	}
 	return out
 }

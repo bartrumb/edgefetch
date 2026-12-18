@@ -225,7 +225,7 @@ func TestOriginScopedExtraHeadersViaCDPFetchAndWarmBrowserRecycle(t *testing.T) 
 	}
 
 	if setExtraHeadersCalls.Load() != 0 {
-		t.Fatalf("R3-M6: Network.setExtraHTTPHeaders must never be called, got %d", setExtraHeadersCalls.Load())
+		t.Fatalf("Network.setExtraHTTPHeaders must never be called, got %d", setExtraHeadersCalls.Load())
 	}
 	if fetchEnableCalls.Load() != 1 {
 		t.Fatalf("expected 1 Fetch.enable call, got %d", fetchEnableCalls.Load())
@@ -254,7 +254,7 @@ func TestOriginScopedExtraHeadersViaCDPFetchAndWarmBrowserRecycle(t *testing.T) 
 		t.Fatalf("expected same-origin XHR to retain X-Tenant-ID + Accept, got %+v", xhrHdrs)
 	}
 	if cdnOverridden || crossOverridden {
-		t.Fatalf("R3-M6: cross-host requests must NOT receive extra headers (cdn=%v, cross=%v)", cdnOverridden, crossOverridden)
+		t.Fatalf("cross-host requests must NOT receive extra headers (cdn=%v, cross=%v)", cdnOverridden, crossOverridden)
 	}
 
 	// Job 2 & Job 3 (no custom Headers): Job 2 must dial a fresh CDP connection (wsConns == 2),
@@ -896,7 +896,7 @@ func TestRemoteDebuggingPipeExposesZeroListeningTCPPortsIfChromeInstalled(t *tes
 				continue
 			}
 			if localHex, listening := listenInodes[target]; listening {
-				t.Fatalf("SECURITY (R5-M6): Chromium pid %d opened listening TCP socket %s (%s) under --remote-debugging-pipe!", checkPID, target, localHex)
+				t.Fatalf("SECURITY: Chromium pid %d opened listening TCP socket %s (%s) under --remote-debugging-pipe!", checkPID, target, localHex)
 			}
 		}
 	}
@@ -1321,7 +1321,7 @@ func TestInitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) {
 	}
 	for _, mustDeny := range []string{"noref-from-foreign-iframe", "noref-from-committed-bound-frame", "3p-img-hop0", "3p-img-hop1-back-to-victim", "renderer-top-nav-no-referer"} {
 		if hasOverride[mustDeny] {
-			t.Fatalf("SECURITY (M4/R9-H8): %q must NOT receive bound headers! got %+v", mustDeny, hasOverride)
+			t.Fatalf("SECURITY: %q must NOT receive bound headers! got %+v", mustDeny, hasOverride)
 		}
 	}
 }
@@ -1670,7 +1670,7 @@ func TestNestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 		"post-detach-subresource",
 	} {
 		if hasOverride[wantFalse] {
-			t.Fatalf("SECURITY (R7/R9-H8): %q leaked caller headers! got %+v", wantFalse, hasOverride)
+			t.Fatalf("SECURITY: %q leaked caller headers! got %+v", wantFalse, hasOverride)
 		}
 	}
 }
@@ -1884,7 +1884,7 @@ document.body.appendChild(gc2);
 		}
 		for _, hr := range recs {
 			if hr.Auth != "" || hr.Cookie != "" || hr.APIKey != "" {
-				t.Fatalf("SECURITY (R7/R9-H8 LIVE): caller secret header leaked on %s (host=%s): %+v", forbiddenPath, hr.Host, hr)
+				t.Fatalf("SECURITY: caller secret header leaked on %s (host=%s): %+v", forbiddenPath, hr.Host, hr)
 			}
 		}
 	}

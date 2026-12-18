@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -78,15 +79,17 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		statusOut = http.StatusBadRequest
 		return map[string]any{"ok": false, "error": "invalid_urls", "message": "urls must be an array of 1..20 public https:// URLs"}, "hub", statusOut
 	}
+	for _, rawU := range urls {
+		if reason, msg := validateTargetURL(rawU, h.allowURL); reason != "" {
+			statusOut = http.StatusBadRequest
+			return map[string]any{"ok": false, "error": "invalid_urls", "message": msg}, "hub", statusOut
+		}
+	}
 	pageReq := extractPageRequest(payload)
 	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
 	if !respectRobots {
 		effBypass := h.effectiveRobotsBypassHosts(ctx)
 		for i, rawU := range urls {
-			if reason, msg := validateTargetURL(rawU, h.allowURL); reason != "" {
-				statusOut = http.StatusBadRequest
-				return map[string]any{"ok": false, "error": "invalid_urls", "message": msg}, "hub", statusOut
-			}
 			if !IsRobotBypassedHost(rawU, effBypass) {
 				statusOut = http.StatusBadRequest
 				host := hostOfURL(rawU)
@@ -111,8 +114,12 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 	failed := []map[string]any{}
 	var allTrace []crawl.TraceStep
 	via := ""
+	var adapters []string
 	for i, page := range h.readPages(ctx, urls, pageReq, hdr, ownerID, payload) {
 		rawU := urls[i]
+		if id := strField(page.out["extractorId"]); id != "" && !slices.Contains(adapters, id) {
+			adapters = append(adapters, id)
+		}
 		if trace, ok := page.out["trace"].([]crawl.TraceStep); ok {
 			allTrace = append(allTrace, trace...)
 		}
@@ -133,6 +140,9 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		item := extractedPage(rawU, page)
 		addPassages(item, md, query, chunksPerSource, wantRaw)
 		results = append(results, item)
+	}
+	if len(adapters) > 0 {
+		describeAnswer(ctx, span, map[string]any{"edgefetch.adapter_id": strings.Join(adapters, ",")})
 	}
 	out := map[string]any{"ok": true, "results": results, "failedResults": failed}
 	if len(allTrace) > 0 {

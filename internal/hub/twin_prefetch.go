@@ -61,7 +61,9 @@ type twinCandidate struct {
 	allowPrefix bool
 	// notFoundText marks a 404 that says the entry does not exist (DeclarativeTwinMatch.NotFoundText).
 	notFoundText string
-	// trustsFinalURL checks a redirected feed URL for a document the node already formatted.
+	// needsKey: the API refuses a request without a key.
+	needsKey bool
+	// trustsFinalURL checks the address a redirect led to.
 	trustsFinalURL func(finalURL string) bool
 	// format formats a twin body; headers are the response's (a storefront's priced currency, see
 	// extract.DeclarativeTwinMatch.WithResponseHeaders).
@@ -74,6 +76,7 @@ func resolveTwinCandidate(u string, pageKeyTwins *bool) (twinCandidate, bool) {
 			pageKeyTwins:   pageKeyTwins,
 			allowPrefix:    twin.AllowTruncatedStream(),
 			notFoundText:   twin.NotFoundText(),
+			needsKey:       twin.AuthMode == "key",
 			trustsFinalURL: twin.ValidateRedirectTarget,
 			id:             firstNonEmpty(twin.ID, twin.AdapterID),
 			fetchURL:       twin.FetchURL,
@@ -186,6 +189,11 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	if tu, err := url.Parse(fetchURL); err != nil || allow(tu) != nil {
 		return nil, false
 	}
+	if cand.needsKey && fetchURL == cand.fetchURL {
+		if caller, _ := relayCallerOf(ctx); caller.OfficialAPIs[fetchURL].Status == 0 {
+			return nil, false // no one with a key has asked it
+		}
+	}
 	twinCtx, twinSpan, _ := otel.StartChildSpan(ctx, exp, "edgefetch.hub.twin", 1, map[string]any{
 		"edgefetch.twin.candidate": cand.id,
 		"url.full":                 otel.SanitizeURL(fetchURL),
@@ -195,6 +203,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	if fetchURL != cand.fetchURL { // the fallback URL is a plain GET of another document
 		req = crawl.Request{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept, UserAgentProfile: cand.request.UserAgentProfile, MinIntervalMs: cand.request.MinIntervalMs}
 	}
+	req.RedirectsTo = cand.id
 	if cand.companionURL == "" { // a companion fills a gap in the raw feed, so the node must not finish without it
 		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL, AllowPageKeyTwins: cand.pageKeyTwins}
 		req.StoreLarge = true
@@ -211,6 +220,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	markChallengeResults(&rep)
 	tRes := rep.Results[0]
 	finalURL := firstNonEmpty(tRes.FinalURL, fetchURL)
+	untrusted := cand.trustsFinalURL != nil && !cand.trustsFinalURL(finalURL)
 	if tRes.Outcome == classify.OutcomeChallenge {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_challenge")
@@ -223,13 +233,14 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		tRes.Status = http.StatusNotFound // a 200 error document stands for a 404
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
 	}
+	refusedRedirect := untrusted && tRes.Status >= 300 && tRes.Status < 400
 	usablePrefix := cand.allowPrefix && tRes.Truncated && tRes.Outcome == classify.OutcomeTooLarge
-	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || !twinStatusOK(tRes.Status, req.Headers) || (tRes.Outcome != classify.OutcomeOK && !usablePrefix) {
+	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || (!refusedRedirect && (!twinStatusOK(tRes.Status, req.Headers) || (tRes.Outcome != classify.OutcomeOK && !usablePrefix))) {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_non_200")
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes, SourceFailed: true}, false
 	}
-	if cand.trustsFinalURL != nil && !cand.trustsFinalURL(finalURL) {
+	if untrusted {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_untrusted_redirect")
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes, SourceFailed: true, Untrusted: true}, false
@@ -332,7 +343,7 @@ func fetchTwinCompanion(ctx context.Context, cand twinCandidate, allow func(*url
 	}
 	rep, _, err := fetch(ctx, crawl.FetchCall{
 		MaxSeconds: 20, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: cand.companionMaxBytes, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{{ID: "twin-companion-1", URL: cand.companionURL, Kind: classify.KindText, Accept: cand.companionAccept}},
+		Requests: []crawl.Request{{ID: "twin-companion-1", URL: cand.companionURL, Kind: classify.KindText, Accept: cand.companionAccept, RedirectsTo: crawl.SameHost}},
 	})
 	if err != nil || len(rep.Results) == 0 {
 		return "", false

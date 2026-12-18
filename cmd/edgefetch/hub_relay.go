@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -55,7 +56,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			target += "?" + req.RawQuery
 		}
 		var pages relayPages
-		caller := hub.RelayCaller{UserID: req.UserID, Principal: req.Principal, OfficialAPIs: officialAPIResults(req.OfficialAPIs)}
+		caller := hub.RelayCaller{UserID: req.UserID, Principal: req.Principal, OfficialAPIs: officialAPIResults(req.OfficialAPIs), OnlyCached: req.OnlyCached}
 		if !req.KeepNothing {
 			caller.StoreArtifact = pages.add
 		}
@@ -70,7 +71,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 				caller.SearchMode = req.Search
 			}
 		}
-		caller.KeepSalaries, caller.KeepCatalog = pages.keepSalaries, pages.keepCatalog
+		caller.KeepSalaries, caller.KeepCatalog, caller.Describe = pages.keepSalaries, pages.keepCatalog, pages.describe
 		if req.Company != nil {
 			caller.MapsPlaces, caller.SECContact = req.Company.Places, req.Company.SECContact
 		}
@@ -81,6 +82,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			caller.RobotsBypassHosts = mcpfed.SanitizeDispatchedRobotsBypassHosts(req.RobotsBypassHosts, false)
 			ctx = crawl.WithJobRobotsBypassHosts(ctx, caller.RobotsBypassHosts)
 		}
+		ctx = crawl.WithSetStore(ctx, req.SetStore)
 		ctx = crawl.WithReporter(hub.WithRelayCaller(ctx, caller), pages.report)
 		hr, err := http.NewRequestWithContext(ctx, req.Method, target, bytes.NewReader(body))
 		if err != nil {
@@ -113,6 +115,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			Salaries:  pages.salaries,
 			Catalog:   pages.catalog,
 			Fetches:   slices.Clone(pages.fetches),
+			Trace:     maps.Clone(pages.trace),
 		}
 	}
 }
@@ -154,6 +157,16 @@ type relayPages struct {
 	salaries any
 	catalog  *agent.RelayCatalog
 	fetches  []crawl.FetchReport
+	trace    map[string]any
+}
+
+func (p *relayPages) describe(attributes map[string]any) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.trace == nil {
+		p.trace = map[string]any{}
+	}
+	maps.Copy(p.trace, attributes)
 }
 
 func (p *relayPages) report(f crawl.FetchReport) {

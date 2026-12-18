@@ -15,9 +15,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
 
-// Hub relay: with node processing on (NODE_PROCESSING=on), the Cloudflare hub forwards whole API requests to a
-// connected node, which answers them with the full Go hub running in-process. All request handling stays in Go; the
-// hub only authenticates callers and moves bytes.
+// Hub relay: the Cloudflare hub forwards whole API requests to a connected node, which answers them with the full Go hub
+// running in-process. That hub checks the caller, keeps the results and never reads a page itself.
 
 const (
 	// MaxRelayRequestBytes caps a relayed request body (decoded).
@@ -62,11 +61,18 @@ type RelayRequest struct {
 	Company *RelayCompany `json:"company,omitempty"`
 	// OfficialAPIs are the answers of site APIs that need a key. The hub asked them, so no key leaves it.
 	OfficialAPIs []RelayOfficialAPI `json:"officialApis,omitempty"`
+	// OnlyCached asks for an answer this node has kept, and for the error `not_cached` when it has none. The hub asks before
+	// it spends a call to an API with a key.
+	OnlyCached bool `json:"onlyCached,omitempty"`
 	// Crawl asks for one part of a crawl that the hub runs and stores.
 	Crawl *RelayCrawl `json:"crawl,omitempty"`
 	// RobotsBypassHosts are the sites whose robots.txt the hub's owner lets this request ignore. Set only when the request
 	// asks to ignore it.
 	RobotsBypassHosts []string `json:"robotsBypassHosts,omitempty"`
+	// LargeFiles allows the node to keep text files over its byte cap on the hub.
+	LargeFiles *artifactSetPolicy `json:"largeFiles,omitempty"`
+	// SetStore uploads such a file. It is set on this node, and only when LargeFiles is.
+	SetStore crawl.SetStore `json:"-"`
 	// SearchHub runs one of those searches. It is set on this node, and only when Search is.
 	SearchHub func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) `json:"-"`
 }
@@ -132,6 +138,8 @@ type RelayResponse struct {
 	Catalog *RelayCatalog `json:"catalog,omitempty"`
 	// Fetches say how each request to a site went, for the hub's activity log and traces.
 	Fetches []crawl.FetchReport `json:"fetches,omitempty"`
+	// Trace says which adapter answered and what it found, for the hub's own trace of the request.
+	Trace map[string]any `json:"trace,omitempty"`
 }
 
 // RelayCatalog holds a shop's products, one JSON object on each line, and the hashes that tell the next run what changed.

@@ -12,7 +12,10 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
-const maxHTMLScanCharsFullDocGo = 2 * 1024 * 1024 // 2 MiB linear HTML scan ceiling (matches TS MAX_HTML_SCAN_CHARS)
+// MaxHTMLBytes is how much of an HTML or XML page is read. The rest is ignored, so that a huge page costs a bounded time.
+const MaxHTMLBytes = 2 * 1024 * 1024
+
+const maxHTMLScanCharsFullDocGo = MaxHTMLBytes
 
 // FullExtractOptions configures full-fidelity HTML document extraction and Markdown finalization.
 type FullExtractOptions struct {
@@ -2205,7 +2208,7 @@ func hasASCIIPrefixFoldExtractGo(s, lowerPrefix string) bool {
 	return true
 }
 
-// escapeUnsafeTextOpenersGo mirrors scrape.ts's post-entity-decode guard:
+// escapeUnsafeTextOpenersGo escapes what decoding entities may have turned into a tag or a script link:
 // `/<(?=[a-zA-Z!/\?]|[ \t]*(?:javascript|vbscript|data|file|blob):)/gi` -> `&lt;`,
 // preserving benign math/prose such as `5 < 10`.
 func escapeUnsafeTextOpenersGo(s string) string {
@@ -3881,7 +3884,7 @@ func extractHackerNewsMarkdownFullDocGo(rawHTML, baseURL string) *hnExtractedRes
 			return true
 		}, maxHTMLScanCharsFullDocGo, false)
 
-		// Check single submission + comment tree layout (e.g. `bench/run-bench.mjs` HN fixture)
+		// Check single submission + comment tree layout (Hacker News)
 		if strings.Contains(boundedHTML, "comtr") && len(trList) >= 2 &&
 			hasClassTokenFullDocGo(trList[0].attrs, "athing") && !hasClassTokenFullDocGo(trList[0].attrs, "comtr") &&
 			!hasClassTokenFullDocGo(trList[1].attrs, "athing") {

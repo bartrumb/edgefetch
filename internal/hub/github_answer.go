@@ -117,7 +117,7 @@ func (g gitHubSource) document(text, pageURL string) *extract.FormattedPayloadDo
 func (h *RouteHandler) fetchGitHubText(ctx context.Context, r scrapeRun, g *gitHubSource) (string, crawl.Result, string) {
 	res, via, ok := h.fetchForScrape(ctx, r, crawl.FetchCall{
 		MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true), MaxBytes: maxAdapterBytes},
-		Requests: []crawl.Request{{ID: "github-1", URL: g.url, Kind: classify.KindText, Accept: "text/plain"}},
+		Requests: []crawl.Request{{ID: "github-1", URL: g.url, Kind: classify.KindText, Accept: "text/plain", RedirectsTo: crawl.SameHost}},
 	})
 	trusted, _ := extract.ValidateTwinRedirectFull("", g.url, res.FinalURL, "")
 	text := decodeReplyBodyString(res)

@@ -83,7 +83,7 @@ func fetchTwinJSON(ctx context.Context, adapterID, u string, allow func(*url.URL
 	}
 	rep, _, err := fetch(ctx, crawl.FetchCall{
 		MaxSeconds: 25, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: maxAdapterBytes, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{{ID: "twin-section-1", URL: u, Kind: classify.KindJSON, Accept: "application/json"}},
+		Requests: []crawl.Request{{ID: "twin-section-1", URL: u, Kind: classify.KindJSON, Accept: "application/json", RedirectsTo: firstNonEmpty(adapterID, crawl.SameHost)}},
 	})
 	if err != nil || len(rep.Results) == 0 || rep.Results[0].Outcome != classify.OutcomeOK {
 		return "", false

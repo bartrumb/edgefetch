@@ -88,12 +88,6 @@ func TestRunWasmCLIExtractsMarkdownAndJSON(t *testing.T) {
 }
 
 func TestWasmReactorExportsRoundTrip(t *testing.T) {
-	if efPackInPtr(maxWasmPackInputBytes+1) != 0 {
-		t.Fatal("expected efPackInPtr to reject payload exceeding maxWasmPackInputBytes")
-	}
-	if efPackInPtr(1024) == 0 {
-		t.Fatal("expected non-zero efPackInPtr buffer pointer")
-	}
 	_ = efInPtr(1024)
 
 	pat := `(?i)(?P<word>[a-z]+)-\d+`
@@ -129,7 +123,7 @@ func TestWasmReactorExportsRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected efCallRaw output: %q", string(wasmOutBuf[:rawLen]))
 	}
 
-	strMeta := `{"op":"sanitize_markdown","meta":{"baseUrl":"https://example.com/"}}`
+	strMeta := `{"op":"full_artifact_markdown","meta":null}`
 	strBody := "Hi <script>alert(1)</script>"
 	copy(wasmInBuf, strMeta)
 	copy(wasmInBuf[len(strMeta):], strBody)

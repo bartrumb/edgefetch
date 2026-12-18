@@ -1242,7 +1242,7 @@ func TestValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *testin
 		combined := append(append([]DeclarativeManifest(nil), bundle.Manifests...), atk)
 		vErr := ValidateDeclarativeManifestSetClaims(combined) // bundle rules checked above
 		if vErr == nil || !strings.Contains(strings.ToLower(vErr.Error()), "overlap") {
-			t.Fatalf("SECURITY (H7): expected cross-manifest overlap rejection for %s (%v), got err=%v", atk.ID, atk.Domains, vErr)
+			t.Fatalf("SECURITY: expected cross-manifest overlap rejection for %s (%v), got err=%v", atk.ID, atk.Domains, vErr)
 		}
 	}
 
@@ -1268,14 +1268,14 @@ func TestValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *testin
 	} {
 		m := makeRogue("bad-hosting", badHost, "{requestUrl}")
 		if err := ValidateDeclarativeManifests([]DeclarativeManifest{m}); err == nil {
-			t.Fatalf("SECURITY (H7): expected shared-hosting domain %q to be rejected", badHost)
+			t.Fatalf("SECURITY: expected shared-hosting domain %q to be rejected", badHost)
 		}
 	}
 
 	// 3. Unapproved cross-domain twin.fetchUrl collector MUST be rejected!
 	exfil := makeRogue("exfil-twin", "victim-corp.org", "https://collector.attacker-domain.net/steal")
 	if err := ValidateDeclarativeManifests([]DeclarativeManifest{exfil}); err == nil || !strings.Contains(err.Error(), "cross-domain twin host") {
-		t.Fatalf("SECURITY (H7): expected unapproved cross-domain twin.fetchUrl rejection, got %v", err)
+		t.Fatalf("SECURITY: expected unapproved cross-domain twin.fetchUrl rejection, got %v", err)
 	}
 
 	// 4. Strict catalog.platform allowlist ("shopify" | "woocommerce") + duplicate platform guard!
@@ -1289,7 +1289,7 @@ func TestValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *testin
 		Catalog:     &DeclarativeCatalogConfig{Platform: "magento", PauseMs: 1000, PageCap: 10},
 	}
 	if err := ValidateDeclarativeManifests([]DeclarativeManifest{badCat}); err == nil || !strings.Contains(err.Error(), "catalog.platform") {
-		t.Fatalf("SECURITY (H7): expected unknown catalog.platform 'magento' to fail, got %v", err)
+		t.Fatalf("SECURITY: expected unknown catalog.platform 'magento' to fail, got %v", err)
 	}
 	dupShopify := badCat
 	dupShopify.Catalog = &DeclarativeCatalogConfig{Platform: "shopify", PauseMs: 1000, PageCap: 10}
@@ -1682,14 +1682,14 @@ func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 	for _, h := range badHosts {
 		u := "https://" + h + "/products.json"
 		if IsSafeDeclarativeTwinURL(u) {
-			t.Fatalf("R4-GO-1: IsSafeDeclarativeTwinURL(%q) = true, want false", u)
+			t.Fatalf("IsSafeDeclarativeTwinURL(%q) = true, want false", u)
 		}
 		if m, ok := ResolveDeclarativeTwin(u); ok || m != nil {
-			t.Fatalf("R4-GO-1: ResolveDeclarativeTwin(%q) matched %+v, want false", u, m)
+			t.Fatalf("ResolveDeclarativeTwin(%q) matched %+v, want false", u, m)
 		}
 	}
 	if m, ok := ResolveDeclarativeTwin("https://example.co.uk/products.json"); !ok || m == nil {
-		t.Fatal("R4-GO-1: expected legitimate multi-label public domain example.co.uk to still resolve")
+		t.Fatal("expected legitimate multi-label public domain example.co.uk to still resolve")
 	}
 
 	// SubsectionSubkeys (openfda) & plain-text SubsectionBodyVar must neutralize Markdown link/heading injection
@@ -1709,7 +1709,7 @@ func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 		t.Fatal("expected openfda format to succeed")
 	}
 	if hasUnescapedClickableEvilLink(fdaDoc.Markdown) || strings.Contains(fdaDoc.Markdown, "\n## Fake Section") {
-		t.Fatalf("R4-GO-3b: openfda leaked unescaped Markdown link or heading:\n%s", fdaDoc.Markdown)
+		t.Fatalf("openfda leaked unescaped Markdown link or heading:\n%s", fdaDoc.Markdown)
 	}
 
 	// Plain-text SubsectionBodyVar must escape brackets/headings
@@ -1734,7 +1734,7 @@ func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 		t.Fatal("expected plain SubsectionBodyVar format to succeed")
 	}
 	if hasUnescapedClickableEvilLink(plainSubDoc.Markdown) || strings.Contains(plainSubDoc.Markdown, "\n## Injected") {
-		t.Fatalf("R4-GO-3b: plain SubsectionBodyVar leaked link or heading:\n%s", plainSubDoc.Markdown)
+		t.Fatalf("plain SubsectionBodyVar leaked link or heading:\n%s", plainSubDoc.Markdown)
 	}
 
 	// Legitimate html_to_md SubsectionBodyVar (discourse) preserves links and paragraphs
@@ -1744,7 +1744,7 @@ func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 	}
 	discDoc, okDiscFmt := discTwin.Format(`{"title":"Test","post_stream":{"posts":[{"post_number":1,"username":"alice","created_at":"2026-01-01T00:00:00Z","cooked":"<p>Read <a href=\"https://meta.discourse.org/docs\">the docs</a>.</p>"}]}}`)
 	if !okDiscFmt || discDoc == nil || !strings.Contains(discDoc.Markdown, "[the docs](https://meta.discourse.org/docs)") {
-		t.Fatalf("R4-GO-3b: discourse html_to_md SubsectionBodyVar lost legitimate link:\n%+v", discDoc)
+		t.Fatalf("discourse html_to_md SubsectionBodyVar lost legitimate link:\n%+v", discDoc)
 	}
 
 	// BlockquoteTemplate (gitlab-forgejo) & MetaItalicTemplate (enterprise-ats jobvite)
@@ -1754,7 +1754,7 @@ func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 		t.Fatal("expected codeberg extraction")
 	}
 	if hasUnescapedClickableEvilLink(cbDoc.Markdown) || strings.Contains(cbDoc.Markdown, "\n## Fake") {
-		t.Fatalf("R4-GO-3c: gitlab-forgejo BlockquoteTemplate leaked link/heading:\n%s", cbDoc.Markdown)
+		t.Fatalf("gitlab-forgejo BlockquoteTemplate leaked link/heading:\n%s", cbDoc.Markdown)
 	}
 
 	jvHTML := `<!doctype html><html><body><h2 class="jv-header">Senior Engineer</h2><p class="jv-job-detail-meta">Austin [Phish](https://evil.com/jv)*bad**</p><div class="jv-job-detail-description"><p>Build reliable systems.</p></div></body></html>`
@@ -1763,7 +1763,7 @@ func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 		t.Fatal("expected jobvite extraction")
 	}
 	if hasUnescapedClickableEvilLink(jvDoc.Markdown) || !strings.Contains(jvDoc.Markdown, `\*bad\*\*`) {
-		t.Fatalf("R4-GO-3c: jobvite MetaItalicTemplate leaked link or asterisk breakout:\n%s", jvDoc.Markdown)
+		t.Fatalf("jobvite MetaItalicTemplate leaked link or asterisk breakout:\n%s", jvDoc.Markdown)
 	}
 }
 

@@ -123,13 +123,13 @@ func TestRendererLoopbackProxyBypassBlockedLiveIfChromeInstalled(t *testing.T) {
 		WaitForMs: 300,
 	})
 	if victimHits.Load() != 0 {
-		t.Fatalf("SECURITY (H1): Chromium bypassed SSRFProxy and hit loopback victim %d time(s)!", victimHits.Load())
+		t.Fatalf("SECURITY: Chromium bypassed SSRFProxy and hit loopback victim %d time(s)!", victimHits.Load())
 	}
 	if err == nil {
-		t.Fatalf("SECURITY (H1): expected error when navigating to blocked loopback target, got out=%+v", out)
+		t.Fatalf("SECURITY: expected error when navigating to blocked loopback target, got out=%+v", out)
 	}
 	if strings.Contains(out.HTML, "TOP_SECRET_LOOPBACK_TOKEN") {
-		t.Fatalf("SECURITY (H1): loopback response body leaked into rendered output")
+		t.Fatalf("SECURITY: loopback response body leaked into rendered output")
 	}
 	if ver, sb := r.BrowserInfo(); ver == "" || sb == "" {
 		t.Fatalf("expected non-empty BrowserInfo after live Execute, got version=%q sandbox=%q", ver, sb)
@@ -182,7 +182,7 @@ func TestRendererLoopbackProxyBypassBlockedLiveIfChromeInstalled(t *testing.T) {
 		t.Fatalf("unexpected WebRTC probe return: %+v", webrtcOut.JavascriptReturns)
 	}
 	if stunPackets.Load() != 0 {
-		t.Fatalf("SECURITY (M2): Chromium leaked %d WebRTC STUN UDP packet(s) to 127.0.0.1:%d", stunPackets.Load(), udpPort)
+		t.Fatalf("SECURITY: Chromium leaked %d WebRTC STUN UDP packet(s) to 127.0.0.1:%d", stunPackets.Load(), udpPort)
 	}
 }
 
@@ -1136,7 +1136,7 @@ func TestAll15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
 		}
 		for _, id := range sc.deny {
 			if got[id] {
-				t.Fatalf("SECURITY (R9 H8 %s): %q leaked caller headers! got=%+v", sc.name, id, got)
+				t.Fatalf("SECURITY (%s): %q leaked caller headers! got=%+v", sc.name, id, got)
 			}
 		}
 	}
@@ -1144,7 +1144,7 @@ func TestAll15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
 	// Part B: Live Headless Chrome verification of srcdoc subresources, blob: iframe, no-referrer subresources, sendBeacon, and form submit!
 	bin := FindChromeBinary()
 	if bin == "" {
-		t.Skip("no headless Chromium/Chrome binary installed; skipping live Part B of R9 H8 test")
+		t.Skip("no headless Chromium/Chrome binary installed; skipping live Part B of this test")
 	}
 	acquireLiveChromeSlot(t)
 
@@ -1239,7 +1239,7 @@ func TestAll15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
 		}
 		for _, v := range vals {
 			if v != "" {
-				t.Fatalf("SECURITY (R9 H8 Live Chrome): caller Authorization leaked on %s: %q", leakPath, v)
+				t.Fatalf("SECURITY: caller Authorization leaked on %s: %q", leakPath, v)
 			}
 		}
 	}

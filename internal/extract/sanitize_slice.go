@@ -2696,7 +2696,7 @@ func jsNumberOrRawSliceGo(v any) any {
 }
 
 // ExtractStructuredProduct extracts normalized e-commerce product metadata across Schema.org JSON-LD `Product`,
-// OpenGraph `product:*` / `og:*` meta tags, and barcode / H1 fallbacks (`scrape-advanced.ts:3089-3244`).
+// OpenGraph `product:*` / `og:*` meta tags, and barcode / H1 fallbacks.
 func ExtractStructuredProduct(rawBody, finalURL, fallbackTitle, fallbackDescription string) map[string]any {
 	if rawBody == "" {
 		return nil

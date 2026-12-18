@@ -302,10 +302,12 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	if salaries == nil {
 		salaries = hubstore.NewSalaryLog("")
 	}
-	return &RouteHandler{
+	h := &RouteHandler{
 		deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs(),
 		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(),
 	}
+	h.deps.DispatchFetch = h.withSafeAddresses(deps.DispatchFetch)
+	return h
 }
 
 func (h *RouteHandler) safeOutboundClientFor(u *url.URL) *http.Client {

@@ -39,7 +39,7 @@ func (p AuthPrincipal) HasScope(want string) bool {
 		if s == want || s == "*" {
 			return true
 		}
-		// crawl:fetch implies crawl:read parity with hub/src/oauth.ts
+		// crawl:fetch implies crawl:read, as in hub/src/oauth.ts
 		if want == "crawl:read" && s == "crawl:fetch" {
 			return true
 		}

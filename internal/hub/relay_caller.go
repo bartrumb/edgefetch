@@ -9,6 +9,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
+	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
 // RelayCaller is the person whose request another hub handed to this one. The other hub has checked who they are and
@@ -25,6 +26,8 @@ type RelayCaller struct {
 	KeepPage func(ReadPage)
 	// OfficialAPIs are the answers of site APIs that only that hub has a key for, by the URL the site's adapter asks.
 	OfficialAPIs map[string]crawl.Result
+	// OnlyCached refuses a scrape that the cache does not answer, with the error `not_cached`.
+	OnlyCached bool
 	// Search runs a web search on that hub, which has the provider keys. Nil when it offers none. SearchMode is the mode
 	// to ask for, or "".
 	Search     func(ctx context.Context, req jobs.WebSearchRequest) (jobs.WebSearchReply, error)
@@ -38,6 +41,8 @@ type RelayCaller struct {
 	// KeepCatalog receives the products of a shop, one JSON object on each line, and their hashes. That hub keeps them and
 	// compares them with the caller's earlier runs.
 	KeepCatalog func(products string, hashes catalog.SnapshotHashBundle)
+	// Describe receives what this hub's trace says about the answer, for that hub's trace.
+	Describe func(attributes map[string]any)
 	// CrawlStep asks for one part of a crawl, which that hub runs and stores. Nil for any other request.
 	CrawlStep *CrawlStep
 	// RobotsBypassHosts are the sites whose robots.txt that hub's owner lets this request ignore. This hub's own list does
@@ -59,6 +64,16 @@ func WithRelayCaller(ctx context.Context, c RelayCaller) context.Context {
 func relayCallerOf(ctx context.Context) (RelayCaller, bool) {
 	c, ok := ctx.Value(relayCallerKey{}).(RelayCaller)
 	return c, ok
+}
+
+// describeAnswer puts what is known about an answer on the request's trace, here and on the hub that forwarded it.
+func describeAnswer(ctx context.Context, span *otel.ActiveSpan, attributes map[string]any) {
+	for name, v := range attributes {
+		span.SetAttribute(name, v)
+	}
+	if c, _ := relayCallerOf(ctx); c.Describe != nil {
+		c.Describe(attributes)
+	}
 }
 
 // relayPrincipal is the principal a relayed request runs as: the owner stays the owner, anyone else is a member who can

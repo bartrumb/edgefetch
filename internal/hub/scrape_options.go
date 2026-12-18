@@ -18,6 +18,8 @@ const (
 	maxScrapeTags        = 25
 	defaultScrapeSeconds = 45
 	maxRawBodyBytes      = 16 << 20
+	// maxRelayedRawBytes limits the base64 of a page for another hub, whose whole answer may have agent.MaxRelayResponseBytes.
+	maxRelayedRawBytes = 13 << 20
 )
 
 var (

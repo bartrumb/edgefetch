@@ -91,7 +91,7 @@ func TestWorkdayATSRejectsDoubleEncodedTraversal(t *testing.T) {
 	}
 	for _, rawURL := range doubleEncoded {
 		if spec := ResolveATSPreFetchSpec(rawURL); spec != nil {
-			t.Fatalf("R2-GO-2: expected ResolveATSPreFetchSpec(%q) to reject double-encoded traversal, got %+v", rawURL, spec)
+			t.Fatalf("expected ResolveATSPreFetchSpec(%q) to reject double-encoded traversal, got %+v", rawURL, spec)
 		}
 	}
 
@@ -276,17 +276,17 @@ func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 	})
 	ashRes := FormatATSResponse("https://jobs.ashbyhq.com/acme", string(ashbyBoard), "https://jobs.ashbyhq.com/acme", nil, now)
 	if ashRes == nil {
-		t.Fatal("R3-GO-1: expected Ashby board result")
+		t.Fatal("expected Ashby board result")
 	}
 	if strings.Contains(ashRes.Markdown, ")[phish](") {
-		t.Fatalf("R3-GO-1: Ashby board leaked Markdown link breakout:\n%s", ashRes.Markdown)
+		t.Fatalf("Ashby board leaked Markdown link breakout:\n%s", ashRes.Markdown)
 	}
 	if strings.Contains(ashRes.Markdown, "localhost.localdomain") {
-		t.Fatalf("R3-GO-1: Ashby board leaked localhost.localdomain:\n%s", ashRes.Markdown)
+		t.Fatalf("Ashby board leaked localhost.localdomain:\n%s", ashRes.Markdown)
 	}
 	for _, lk := range ashRes.Links {
 		if strings.Contains(lk, "localhost.localdomain") || strings.Contains(lk, "user:pass") || strings.Contains(lk, ")") {
-			t.Fatalf("R3-GO-1: unsafe Ashby link leaked into Links[]: %q", lk)
+			t.Fatalf("unsafe Ashby link leaked into Links[]: %q", lk)
 		}
 	}
 
@@ -301,7 +301,7 @@ func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 	})
 	ashJobRes := FormatATSResponse("https://jobs.ashbyhq.com/acme/j9", string(ashJob), "https://jobs.ashbyhq.com/acme/j9", nil, now)
 	if ashJobRes == nil || strings.Contains(ashJobRes.Markdown, "sub.localhost.localdomain") || strings.Contains(ashJobRes.Markdown, ")[phish](") {
-		t.Fatalf("R3-GO-1: Ashby single job leaked unsafe URL:\n%+v", ashJobRes)
+		t.Fatalf("Ashby single job leaked unsafe URL:\n%+v", ashJobRes)
 	}
 
 	// sanitizeATSHttpsURL parity with IsSafePublicHostname + port 443
@@ -317,11 +317,11 @@ func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 		"https://user:pass@evil.com/jobs/1",
 	} {
 		if got := sanitizeATSHttpsURL(bad, ""); got != "" {
-			t.Fatalf("R3-GO-2: sanitizeATSHttpsURL(%q) = %q, want empty", bad, got)
+			t.Fatalf("sanitizeATSHttpsURL(%q) = %q, want empty", bad, got)
 		}
 	}
 	if got := sanitizeATSHttpsURL("https://jobs.lever.co/acme/1", ""); got != "https://jobs.lever.co/acme/1" {
-		t.Fatalf("R3-GO-2: valid URL altered: %q", got)
+		t.Fatalf("valid URL altered: %q", got)
 	}
 
 	// Workday title/heading/locationsText/bullets Markdown sanitization & %00 segment guard
@@ -334,7 +334,7 @@ func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 	})
 	wdJobRes := FormatATSResponse("https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Austin/Eng_1", string(wdJobJSON), "https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Austin/Eng_1", nil, now)
 	if wdJobRes == nil || strings.Contains(wdJobRes.Markdown, "](https://evil.com/phish)") || strings.Contains(wdJobRes.Markdown, "\n## Injected") {
-		t.Fatalf("R3-GO-3: Workday job failed Markdown sanitization:\n%+v", wdJobRes)
+		t.Fatalf("Workday job failed Markdown sanitization:\n%+v", wdJobRes)
 	}
 
 	wdBoardJSON, _ := json.Marshal(map[string]any{
@@ -348,15 +348,15 @@ func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 	})
 	wdBoardRes := FormatATSResponse("https://acme.wd5.myworkdayjobs.com/en-US/Careers", string(wdBoardJSON), "https://acme.wd5.myworkdayjobs.com/en-US/Careers", nil, now)
 	if wdBoardRes == nil || strings.Contains(wdBoardRes.Markdown, "](https://evil.com/") || strings.Contains(wdBoardRes.Markdown, "\n## Fake") || strings.Contains(wdBoardRes.Markdown, "\n## Evil") {
-		t.Fatalf("R3-GO-3: Workday board failed Markdown sanitization:\n%+v", wdBoardRes)
+		t.Fatalf("Workday board failed Markdown sanitization:\n%+v", wdBoardRes)
 	}
 
 	for _, badSeg := range []string{"%00admin", "Eng_%00", "%1Ftest", "%7Fdel", "%2500"} {
 		if isSafeWorkdayPathSegment(badSeg) {
-			t.Fatalf("R3-GO-3: isSafeWorkdayPathSegment(%q) = true, want false", badSeg)
+			t.Fatalf("isSafeWorkdayPathSegment(%q) = true, want false", badSeg)
 		}
 		if spec := ResolveATSPreFetchSpec("https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Remote/" + badSeg); spec != nil {
-			t.Fatalf("R3-GO-3: ResolveATSPreFetchSpec accepted control byte segment %q: %+v", badSeg, spec)
+			t.Fatalf("ResolveATSPreFetchSpec accepted control byte segment %q: %+v", badSeg, spec)
 		}
 	}
 }
@@ -382,10 +382,10 @@ func TestJSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
 		})
 		jp := ExtractJobPostingJSONLD(`<script type="application/ld+json">`+string(payload)+`</script>`, baseURL, "")
 		if jp == nil {
-			t.Fatalf("R4-GO-2: expected JobPosting for %q", badURL)
+			t.Fatalf("expected JobPosting for %q", badURL)
 		}
 		if jp.ApplyURL != baseURL {
-			t.Fatalf("R4-GO-2: unsafe jp[url]=%q leaked into ApplyURL=%q, want fallback %q", badURL, jp.ApplyURL, baseURL)
+			t.Fatalf("unsafe jp[url]=%q leaked into ApplyURL=%q, want fallback %q", badURL, jp.ApplyURL, baseURL)
 		}
 	}
 	bracketedPayload, _ := json.Marshal(map[string]any{
@@ -396,7 +396,7 @@ func TestJSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
 	})
 	jpBr := ExtractJobPostingJSONLD(`<script type="application/ld+json">`+string(bracketedPayload)+`</script>`, baseURL, "")
 	if jpBr == nil || strings.ContainsAny(jpBr.ApplyURL, "[]") {
-		t.Fatalf("R4-GO-2: expected brackets in ApplyURL to be percent-encoded, got %+v", jpBr)
+		t.Fatalf("expected brackets in ApplyURL to be percent-encoded, got %+v", jpBr)
 	}
 
 	// formatAshby ATSFormattedResult.Title uses cleanOrgTitle
@@ -411,10 +411,10 @@ func TestJSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
 	})
 	ashRes := FormatATSResponse("https://jobs.ashbyhq.com/acme", string(ashBoard), "https://jobs.ashbyhq.com/acme", nil, now)
 	if ashRes == nil {
-		t.Fatal("R4-GO-3a: expected Ashby board result")
+		t.Fatal("expected Ashby board result")
 	}
 	if strings.Contains(ashRes.Title, "\n") || strings.Contains(ashRes.Title, "<script") {
-		t.Fatalf("R4-GO-3a: Ashby Title leaked newline or HTML tag: %q", ashRes.Title)
+		t.Fatalf("Ashby Title leaked newline or HTML tag: %q", ashRes.Title)
 	}
 
 	// Workday board externalPath rejects percent-encoded control characters (%00..%1F, %7F)
@@ -433,17 +433,17 @@ func TestJSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
 	})
 	wdCtrlRes := FormatATSResponse("https://acme.wd5.myworkdayjobs.com/en-US/Careers", string(wdCtrlBoard), "https://acme.wd5.myworkdayjobs.com/en-US/Careers", nil, now)
 	if wdCtrlRes == nil {
-		t.Fatal("R4-GO-4: expected Workday board result")
+		t.Fatal("expected Workday board result")
 	}
 	if strings.Contains(wdCtrlRes.Markdown, "%00") || strings.Contains(wdCtrlRes.Markdown, "%0A") {
-		t.Fatalf("R4-GO-4: Workday board leaked control-char externalPath in Markdown:\n%s", wdCtrlRes.Markdown)
+		t.Fatalf("Workday board leaked control-char externalPath in Markdown:\n%s", wdCtrlRes.Markdown)
 	}
 	for _, lk := range wdCtrlRes.Links {
 		if strings.Contains(lk, "%00") || strings.Contains(lk, "%0A") {
-			t.Fatalf("R4-GO-4: Workday board leaked control-char externalPath in Links[]: %q", lk)
+			t.Fatalf("Workday board leaked control-char externalPath in Links[]: %q", lk)
 		}
 	}
 	if !strings.Contains(wdCtrlRes.Markdown, "https://acme.wd5.myworkdayjobs.com/Careers/job/Remote/Dev_Safe_2") {
-		t.Fatalf("R4-GO-4: expected valid Workday externalPath to remain intact:\n%s", wdCtrlRes.Markdown)
+		t.Fatalf("expected valid Workday externalPath to remain intact:\n%s", wdCtrlRes.Markdown)
 	}
 }

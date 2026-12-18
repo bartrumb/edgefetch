@@ -1,10 +1,8 @@
 // Package passages splits extracted Markdown into heading-aware chunks and ranks them against a query with BM25.
 // It backs `POST /v1/extract` ("BM25-ranked passages across 1..20 URLs").
 //
-// This is the Go home of the Cloudflare hub's chunker and ranker (chunkMarkdownForSearch and rankChunksInMemory in
-// hub/src/search-index.ts). The hub parity test (cmd/edgefetch/hub_parity_test.go) holds the two to the same answers
-// until the hub stops processing pages (docs/HUB-NODE-PROCESSING-PLAN.md). Lengths count runes, which matches the
-// hub's UTF-16 lengths for all text outside the astral planes.
+// The Cloudflare hub splits the pages of a collection in the same way (hub/src/search-index.ts). Lengths count runes,
+// which matches its UTF-16 lengths for all text outside the astral planes.
 package passages
 
 import (

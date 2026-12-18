@@ -100,11 +100,27 @@ type Request struct {
 	UserAgentProfile   string            `json:"userAgentProfile,omitempty"`
 	MinIntervalMs      int               `json:"minIntervalMs,omitempty"`
 	Interact           *InteractSpec     `json:"interact,omitempty"`
+	// RedirectsTo limits redirects to another host, which are otherwise followed: to the hosts of the adapter with this
+	// ID, or to none with SameHost. A refused redirect is an error with the redirect's status and its target as FinalURL.
+	RedirectsTo string `json:"redirectsTo,omitempty"`
 	// SiteDoc lets the node finish an adapter feed that is over MaxBytes (see SiteDocSpec).
 	SiteDoc *SiteDocSpec `json:"siteDoc,omitempty"`
 	// StoreLarge keeps a text body over MaxBytes as an artifact set when the hub allows it (see SetStore). Without
 	// SiteDoc the result is then ok and truncated, with the start of the text as Body, instead of too_large.
 	StoreLarge bool `json:"storeLarge,omitempty"`
+}
+
+// SameHost is the Request.RedirectsTo of a document that only its own host may send.
+const SameHost = "same-host"
+
+// mayRedirectTo applies RedirectsTo to the next address of a redirect.
+func (r Request) mayRedirectTo(next *url.URL) bool {
+	from, err := url.Parse(r.URL)
+	if r.RedirectsTo == "" || (err == nil && strings.EqualFold(from.Hostname(), next.Hostname())) {
+		return true
+	}
+	trusted, _ := extract.ValidateTwinRedirectFull(r.RedirectsTo, r.URL, next.String(), "")
+	return trusted
 }
 
 func (r Request) pdfReadOptions() extract.PDFReadOptions {
@@ -1443,7 +1459,17 @@ func (c *Crawler) runRequestWithRedirects(
 				c.logResult(ctx, log, origReq, res)
 				return res, false
 			}
-			nextURLStr := parsedCur.ResolveReference(locURL).String()
+			nextURL := parsedCur.ResolveReference(locURL)
+			nextURLStr := nextURL.String()
+			if !origReq.mayRedirectTo(nextURL) {
+				res.Outcome = classify.OutcomeError
+				res.Problem = "redirect to another host refused"
+				res.FinalURL, res.Body = nextURLStr, ""
+				res.DurationMs = c.Now().Sub(started).Milliseconds()
+				res = withTrace(res)
+				c.logResult(ctx, log, origReq, res)
+				return res, false
+			}
 			if visitedHops[nextURLStr] {
 				res.Outcome = classify.OutcomeError
 				res.Problem = "redirect loop: " + RedactEmbeddedURLs(nextURLStr) + " was already requested in this chain"

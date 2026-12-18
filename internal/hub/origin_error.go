@@ -14,8 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
-// The answers for a scrape whose origin fetch failed follow the Cloudflare hub's (hub/src/scrape.ts), which the hub
-// parity test (cmd/edgefetch/hub_parity_test.go) holds the node to:
+// The answers for a scrape whose origin fetch failed:
 //   - DNS failure: 422 dns_not_found (the caller's URL is unresolvable: a client-side problem, not a hub fault);
 //   - SSRF block: 403 blocked;
 //   - rate limit: 429;

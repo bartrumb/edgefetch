@@ -7,8 +7,9 @@
  * is added to the answer (node-page.ts).
  */
 import type { HubEventInput } from './activity-log';
+import { MAX_ARTIFACT_SET_BYTES } from './artifact-set';
 import { recordNodeFetches } from './node-fetch-log';
-import { askOfficialApis, type KeyStores, type RefusedPage, withoutCallerKeys } from './node-official-api';
+import { findOfficialApis, type KeyStores, type RefusedPage, withoutCallerKeys } from './node-official-api';
 import { addHubPart, splitPayload } from './node-page';
 import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayCatalog, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { storeNodeScreenshots } from './node-screenshots';
@@ -39,6 +40,11 @@ function asksForBrowser(payload: Record<string, unknown>): boolean {
     (Array.isArray(payload.actions) && payload.actions.length > 0) ||
     (Array.isArray(payload.formats) && payload.formats.some((f) => (typeof f === 'string' ? f : (f as { type?: unknown } | null)?.type) === 'screenshot'))
   );
+}
+
+/** Whether the caller takes an answer that was kept for a while. */
+function acceptsCachedAnswer(payload: Record<string, unknown>): boolean {
+  return payload.noCache !== true && Number(payload.maxAgeMs ?? payload.maxAge) > 0;
 }
 
 /**
@@ -126,6 +132,39 @@ function refusal(status: number, error: string, message: string): NodeAnswer {
   return { status, via: 'hub', body: { ok: false, error, message } };
 }
 
+/** What a node may say on this hub's trace about the answer it gave. */
+const NODE_TRACE_ATTRIBUTES = [
+  'edgefetch.adapter_id',
+  'crawler.outcome',
+  'edgefetch.jobs.mode',
+  'edgefetch.jobs.boards_discovered',
+  'edgefetch.jobs.jobs_returned',
+];
+
+/** Times one node's work in the trace, and lets the node's own spans hang below it. */
+async function relayTraced(shard: NodeRelayStub, envelope: RelayRequestBody, options: RelayOptions, source: string | undefined) {
+  const tracer = getActiveRequestTracer();
+  if (!tracer) return shard.relayToNode(envelope, options);
+  return tracer.withSpan('edgefetch.dispatch', { kind: 2, attributes: { 'crawler.source': source ?? '', 'url.path': envelope.path } }, async (span, child) => {
+    const { traceparent } = child.getTraceHeaders();
+    const result = await shard.relayToNode({ ...envelope, headers: { ...envelope.headers, ...(traceparent ? { traceparent } : {}) } }, options);
+    if (result) {
+      span.setAttribute('crawler.via', `agent:${result.siteId}`);
+      span.setAttribute('http.response.status_code', result.reply.status);
+    }
+    span.setStatus(result !== null && result.reply.status < 500);
+    return result;
+  });
+}
+
+function traceAnswer(trace: RelayReplyBody['trace']): void {
+  const tracer = getActiveRequestTracer();
+  for (const name of NODE_TRACE_ATTRIBUTES) {
+    const value = trace?.[name];
+    if (typeof value === 'string' || typeof value === 'number') tracer?.setAttribute(name, value);
+  }
+}
+
 export function createAskNode(deps: NodeDeps): AskNode {
   const { selfHost } = deps;
   return async (call) => {
@@ -145,8 +184,9 @@ export function createAskNode(deps: NodeDeps): AskNode {
     if (!split.ok) return refusal(split.status, split.error, 'Invalid or unauthorized collectionId');
     const { part } = split;
 
-    // The hub picks the node and has tried the caller's connected servers, so the node need not know about either.
-    const { site, auth: _auth, preferMcp: _prefer, useConnectedMcp: _connected, allowedMcpTools: _tools, ...rest } = split.forNode;
+    // The hub picks the node and has tried the caller's connected servers, so the node need not know about either. With
+    // `target` "agent" the node would look for nodes of its own.
+    const { site, target: _target, auth: _auth, preferMcp: _prefer, useConnectedMcp: _connected, allowedMcpTools: _tools, ...rest } = split.forNode;
     const forNode = withoutCallerKeys(rest);
     let onlySite = typeof site === 'string' ? site.trim().toLowerCase() : '';
     const session = path === '/v1/interact' ? sessionOf(payload) : null;
@@ -158,91 +198,119 @@ export function createAskNode(deps: NodeDeps): AskNode {
     }
 
     const refused: RefusedPage[] = [];
-    let officialApis: RelayRequestBody['officialApis'];
-    if (readsPages) {
-      const urls = path === '/v1/extract' && Array.isArray(payload.urls) ? payload.urls.slice(0, MAX_EXTRACT_URLS) : [payload.url];
-      const apis = await askOfficialApis(urls, payload, { env, userId, isPrivate, selfHost, keys: deps.keys ?? {} });
-      isPrivate = apis.isPrivate;
-      if (urls.length > 0 && apis.refused.length === urls.length) {
-        const { status, body } = apis.refused[0]!;
-        return { status, via: 'hub', body: { ...body, ...(isPrivate ? { visibility: 'private' } : {}) } };
-      }
-      refused.push(...apis.refused);
-      if (refused.length > 0) forNode.urls = (payload.urls as unknown[]).filter((u) => !refused.some((r) => r.url === u));
-      if (apis.answers.length > 0) officialApis = apis.answers;
-      if (isPrivate) forNode.visibility = 'private';
+    const pageUrls = path === '/v1/extract' && Array.isArray(payload.urls) ? payload.urls.slice(0, MAX_EXTRACT_URLS) : [payload.url];
+    const apis = readsPages ? await findOfficialApis(pageUrls, payload, { env, userId, isPrivate, selfHost, keys: deps.keys ?? {} }) : null;
+    if (apis?.isPrivate) {
+      isPrivate = true;
+      forNode.visibility = 'private';
     }
 
-    const envelope = await buildRelayRequest(
-      new Request(`https://node.invalid${path}`, {
-        method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json', ...getActiveRequestTracer()?.getTraceHeaders() },
-        body: JSON.stringify(forNode),
-      }),
-    );
+    const requestForNode = () =>
+      buildRelayRequest(
+        new Request(`https://node.invalid${path}`, {
+          method: 'POST',
+          headers: { accept: 'application/json', 'content-type': 'application/json' },
+          body: JSON.stringify(forNode),
+        }),
+      );
+    const envelope = await requestForNode();
     if (!envelope) return refusal(413, 'payload_too_large', 'The request is over 4 MiB.');
     envelope.userId = userId;
     if (path === '/v1/interact') envelope.principal = call.principal?.trim() || 'default';
     if (!bucket) envelope.keepNothing = true;
     if (part) envelope.wantPages = true;
-    if (officialApis) envelope.officialApis = officialApis;
     const search = path === '/v1/jobs' || path === '/v1/company' ? searchForNode(env) : undefined;
     if (search) envelope.search = search;
     if (call.crawl) envelope.crawl = call.crawl;
     if (forNode.respectRobots === false || forNode.robots === false) envelope.robotsBypassHosts = await deps.robotsBypassHosts();
     if (call.company) envelope.company = await call.company();
+    const keepsLargeFiles = path === '/v1/scrape' && bucket !== undefined && payload.ephemeral !== true;
+    if (keepsLargeFiles) envelope.largeFiles = { maxBytes: MAX_ARTIFACT_SET_BYTES };
     const options: RelayOptions = {
       needsBrowser: path === '/v1/interact' || asksForBrowser(payload),
       ...(search && isPrivate ? { privateSearches: true } : {}),
       ...(onlySite ? { site: onlySite } : {}),
+      ...(keepsLargeFiles && (isPrivate || userId !== 'owner') ? { largeFilesOf: userId } : {}),
     };
 
     let problem = '';
-    for (const shard of deps.shardsFor(payload.url)) {
-      const result = await shard.relayToNode(envelope, options).catch((err: unknown) => {
-        problem = err instanceof Error ? err.message : String(err);
-        return null;
-      });
-      if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
-      const { reply, siteId } = result;
-      const res = relayReplyToResponse(reply);
-      const parsed = (await res.json().catch(() => null)) as unknown;
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
-      const body = parsed as Record<string, unknown>;
-      if (bucket) {
-        await storePages(bucket, userId, isPrivate, reply);
-        if (payload.ephemeral !== true) {
-          // What a browser session shows belongs to its caller.
-          await storeNodeScreenshots(body, { bucket, userId, isPrivate: isPrivate || path === '/v1/interact' });
+    const relay = async (): Promise<NodeAnswer | 'not_cached' | null> => {
+      for (const shard of deps.shardsFor(payload.url)) {
+        const result = await relayTraced(shard, envelope, options, call.source).catch((err: unknown) => {
+          problem = err instanceof Error ? err.message : String(err);
+          return null;
+        });
+        if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
+        const { reply, siteId } = result;
+        const res = relayReplyToResponse(reply);
+        const parsed = (await res.json().catch(() => null)) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+        const body = parsed as Record<string, unknown>;
+        if (envelope.onlyCached && body.error === 'not_cached') return 'not_cached';
+        traceAnswer(reply.trace);
+        if (bucket) {
+          await storePages(bucket, userId, isPrivate, reply);
+          if (payload.ephemeral !== true) {
+            // What a browser session shows belongs to its caller.
+            await storeNodeScreenshots(body, { bucket, userId, isPrivate: isPrivate || path === '/v1/interact' });
+          }
+        }
+        if (part) await addHubPart({ part, payload, body, pages: reply.pages ?? [], env, userId, isPrivate });
+        if (Array.isArray(reply.salaries)) await storeSalaryObservations(env.META, reply.salaries as SalaryObservation[]);
+        if (refused.length > 0 && Array.isArray(body.failedResults)) {
+          body.failedResults.push(...refused.map((r) => ({ url: r.url, status: r.status, error: r.body.error, message: r.body.message, retryable: false })));
+        }
+        if (path === '/v1/interact') {
+          if (typeof body.sessionId === 'string' && (payload.keepSession || session)) body.sessionId = `${siteId}.${body.sessionId}`;
+          else delete body.sessionId; // the node has closed it
+        }
+        // A node's own hub calls the node "local-hub". Callers know it by its name.
+        const named = res.headers.get('x-crawler-via');
+        const via = named && named !== 'local-hub' ? named : `agent:${siteId}`;
+        if (body.via === 'local-hub') body.via = via;
+        if (!call.keepNothing && Array.isArray(reply.fetches)) {
+          const logged = recordNodeFetches(
+            { env, recordEvents: deps.recordEvents },
+            { fetches: reply.fetches, via: `agent:${siteId}`, siteId, source: call.source, isPrivate: isPrivate || payload.ephemeral === true },
+          );
+          if (deps.waitUntil) deps.waitUntil(logged);
+          else await logged;
+        }
+        const retryAfter = res.headers.get('retry-after');
+        return {
+          status: res.status,
+          via,
+          body,
+          ...(retryAfter ? { retryAfter } : {}),
+          ...(reply.catalog ? { catalog: reply.catalog } : {}),
+        };
+      }
+      return null;
+    };
+
+    let answer: Awaited<ReturnType<typeof relay>> = 'not_cached';
+    if (apis?.hasRequests && path === '/v1/scrape' && acceptsCachedAnswer(payload)) {
+      envelope.onlyCached = true;
+      answer = await relay();
+      delete envelope.onlyCached;
+    }
+    if (answer === 'not_cached') {
+      if (apis) {
+        const asked = await apis.ask();
+        if (pageUrls.length > 0 && asked.refused.length === pageUrls.length) {
+          const { status, body } = asked.refused[0]!;
+          return { status, via: 'hub', body: { ...body, ...(isPrivate ? { visibility: 'private' } : {}) } };
+        }
+        if (asked.answers.length > 0) envelope.officialApis = asked.answers;
+        if (asked.refused.length > 0) {
+          refused.push(...asked.refused);
+          forNode.urls = (payload.urls as unknown[]).filter((u) => !refused.some((r) => r.url === u));
+          Object.assign(envelope, await requestForNode());
         }
       }
-      if (part) await addHubPart({ part, payload, body, pages: reply.pages ?? [], env, userId, isPrivate });
-      if (Array.isArray(reply.salaries)) await storeSalaryObservations(env.META, reply.salaries as SalaryObservation[]);
-      if (refused.length > 0 && Array.isArray(body.failedResults)) {
-        body.failedResults.push(...refused.map((r) => ({ url: r.url, status: r.status, error: r.body.error, message: r.body.message, retryable: false })));
-      }
-      if (path === '/v1/interact') {
-        if (typeof body.sessionId === 'string' && (payload.keepSession || session)) body.sessionId = `${siteId}.${body.sessionId}`;
-        else delete body.sessionId; // the node has closed it
-      }
-      const via = res.headers.get('x-crawler-via') ?? `agent:${siteId}`;
-      if (!call.keepNothing && Array.isArray(reply.fetches)) {
-        const logged = recordNodeFetches(
-          { env, recordEvents: deps.recordEvents },
-          { fetches: reply.fetches, via: `agent:${siteId}`, siteId, source: call.source, isPrivate },
-        );
-        if (deps.waitUntil) deps.waitUntil(logged);
-        else await logged;
-      }
-      const retryAfter = res.headers.get('retry-after');
-      return {
-        status: res.status,
-        via,
-        body,
-        ...(retryAfter ? { retryAfter } : {}),
-        ...(reply.catalog ? { catalog: reply.catalog } : {}),
-      };
+      answer = await relay();
     }
+    if (answer && answer !== 'not_cached') return answer;
     if (problem) console.warn(JSON.stringify({ msg: 'edgefetch.relay_failed', path, error: problem }));
     if (session) return refusal(503, 'session_node_unavailable', 'The node that holds this browser session is busy or not connected.');
     const what = options.needsBrowser ? 'a browser' : 'room for this request';

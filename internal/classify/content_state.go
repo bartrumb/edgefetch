@@ -3953,7 +3953,7 @@ func robotsUnreachableSuggestion(labelHost, diag string) string {
 	return labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly."
 }
 
-// RefineBlockedMapInput mirrors `waf.ts:refineBlockedInfo` parameters for exact Hub parity.
+// RefineBlockedMapInput is what RefineBlockedMap reads of a fetch.
 type RefineBlockedMapInput struct {
 	URL         string         `json:"url"`
 	Outcome     string         `json:"outcome,omitempty"`

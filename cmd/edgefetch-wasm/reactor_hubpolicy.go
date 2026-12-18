@@ -222,7 +222,7 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return mcpfed.CheckCallRobotsBypassPolicy(p.RawBody, p.Allowlist), true, nil
 
 	case "mcp_clamp_inline_chars":
-		// K1: the MCP inline output cap (scrape maxChars, read_artifact limit, fetch body previews) for hub/src/mcp.ts.
+		// the MCP inline output cap (scrape maxChars, read_artifact limit, fetch body previews) for hub/src/mcp.ts.
 		var p struct {
 			Requested  int  `json:"requested"`
 			Fallback   int  `json:"fallback"`

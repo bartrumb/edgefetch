@@ -3,10 +3,12 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +86,34 @@ func TestPromptInjectionIsRefusedOnEveryPath(t *testing.T) {
 			t.Errorf("%s: status %d, %s", name, status, toJSONText(t, out))
 		}
 	}
+}
+
+// Characters, markup and styles that hide an instruction from a reader do not hide it from the check.
+func TestPromptInjectionEvasionsAreFound(t *testing.T) {
+	raw, err := os.ReadFile("testdata/prompt_injection_evasions.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases map[string]map[string]string
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases["markdown"]) != 70 || len(cases["html"]) != 23 {
+		t.Fatalf("%d Markdown and %d HTML cases: %v", len(cases["markdown"]), len(cases["html"]), err)
+	}
+	check := func(name, contentType, body string, want bool) {
+		out, status := scrapeInternet(t, internet{"docs.example.com/a": page(contentType, body)}, ScrapeRequest{URL: "https://docs.example.com/a", CheckPromptInjection: true})
+		if refused := status == http.StatusForbidden && out["error"] == "SCRAPE_PROMPT_INJECTION_DETECTED"; refused != want {
+			t.Errorf("%s: status %d, %s", name, status, toJSONText(t, out))
+		}
+	}
+	for name, md := range cases["markdown"] {
+		check(name, "text/markdown; charset=utf-8", md, true)
+	}
+	const visible = "<html><body><main><p>Visible paragraph of ordinary documentation content here.</p>%s</main></body></html>"
+	for name, snippet := range cases["html"] {
+		check(name, "text/html; charset=utf-8", fmt.Sprintf(visible, snippet), true)
+	}
+	const harmless = "Configure previous retry windows and system timeout instructions in wrangler.toml."
+	check("harmless Markdown", "text/markdown", harmless, false)
+	check("harmless page", "text/html", fmt.Sprintf(visible, "<p>"+harmless+"</p>"), false)
 }
 
 // A challenge page is not content, also when the site serves it as Markdown with status 200.

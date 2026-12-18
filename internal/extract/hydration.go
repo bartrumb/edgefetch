@@ -12,7 +12,7 @@ import (
 )
 
 // HydratedFrameworkStateResult holds rich prose and/or homogeneous structured records
-// extracted from SSR hydration containers (`framework-hydration.ts` parity).
+// extracted from SSR hydration containers.
 type HydratedFrameworkStateResult struct {
 	Title                       string           `json:"title,omitempty"`
 	Description                 string           `json:"description,omitempty"`
@@ -2571,7 +2571,7 @@ func extractInertiaHydrationHydrateGo(boundedHTML, baseURL string, htmlToMD func
 		return stateRes
 	}
 
-	// 2. Otherwise render structured Inertia `{ component, props }` summary (`formatInertiaPagePropsToMarkdown` parity).
+	// 2. Otherwise render structured Inertia `{ component, props }` summary.
 	return formatInertiaPagePropsHydrateGo(inertiaObj, baseURL, htmlToMD, rawHasUnicodeTag)
 }
 

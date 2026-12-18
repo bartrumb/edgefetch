@@ -100,6 +100,9 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 		Title: doc.Title, Description: doc.Description, Markdown: doc.Markdown, Text: doc.Markdown, CanonicalURL: r.u, Records: doc.Doc.Records,
 		Links: doc.Links, Branding: extract.BrandingProfile{Title: doc.Title, Description: doc.Description, CanonicalURL: r.u},
 	}}, r.opts)
+	if len(doc.Body) > extract.MaxHTMLBytes && strings.Contains(strings.ToLower(doc.Result.ContentType), "html") {
+		addSourceCut(out, len(doc.Body))
+	}
 	if r.opts.wants("rawBase64") {
 		_, relayed := relayCallerOf(ctx)
 		addRawBase64(out, doc.Result, relayed)
@@ -199,7 +202,7 @@ func (h *RouteHandler) fetchATS(ctx context.Context, r scrapeRun, spec *jobs.ATS
 		return crawl.Result{}, "", false
 	}
 	req := crawl.Request{
-		ID: "ats-" + spec.ID, URL: spec.FetchURL, Method: spec.Method, RequestBody: spec.RequestBody, ContentType: spec.ContentType,
+		ID: "ats-" + spec.ID, URL: spec.FetchURL, RedirectsTo: spec.ID, Method: spec.Method, RequestBody: spec.RequestBody, ContentType: spec.ContentType,
 		Kind: classify.Kind(spec.Kind), Accept: spec.Accept,
 	}
 	maxBytes := maxAdapterBytes

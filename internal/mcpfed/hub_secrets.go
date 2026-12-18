@@ -63,12 +63,6 @@ var hubManagedSecretNames = []string{
 	"ANTHROPIC_API_KEY",
 	"GEMINI_API_KEY",
 	"OLLAMA_HOST",
-	"FIRECRAWL_API_URL",
-	"FIRECRAWL_API_KEY",
-	"CRAWL4AI_API_URL",
-	"CRAWL4AI_API_TOKEN",
-	"PDF_OCR_URL",
-	"PDF_OCR_TOKEN",
 	"OTEL_EXPORTER_OTLP_HEADERS",
 	"WEBHOOK_SECRET",
 	"GOOGLE_MAPS_API_KEY",
@@ -88,9 +82,6 @@ var hubPlainConfigNames = map[string]bool{
 	"EDGEFETCH_LLM_BASE_URL":          true,
 	"EDGEFETCH_LLM_MODEL":             true,
 	"OLLAMA_HOST":                     true,
-	"FIRECRAWL_API_URL":               true,
-	"CRAWL4AI_API_URL":                true,
-	"PDF_OCR_URL":                     true,
 	"CLOUDFLARE_AI_GATEWAY_ID":        true,
 	"CLOUDFLARE_WEBSEARCH_PROVIDER":   true,
 	"CLOUDFLARE_WEBSEARCH_BYOK_ALIAS": true,
@@ -150,9 +141,6 @@ var hubSecretURLNames = map[string]bool{
 	"SEARXNG_URL":            true,
 	"EDGEFETCH_LLM_BASE_URL": true,
 	"OLLAMA_HOST":            true,
-	"FIRECRAWL_API_URL":      true,
-	"CRAWL4AI_API_URL":       true,
-	"PDF_OCR_URL":            true,
 }
 
 // hubSecretLoopbackHTTPNames may additionally use plain http when the host is localhost / 127.0.0.1.

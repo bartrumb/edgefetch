@@ -47,11 +47,22 @@ export function withoutCallerKeys(payload: Record<string, unknown>): Record<stri
   return rest;
 }
 
-async function askApi(
-  rawUrl: unknown,
-  payload: Record<string, unknown>,
-  caller: { env: OptionalStorageBindings; userId: string; isPrivate: boolean; selfHost: string | undefined; keys: KeyStores },
-): Promise<{ answer?: OfficialApis[number]; refused?: RefusedPage; usedOwnKey?: boolean }> {
+interface Caller {
+  env: OptionalStorageBindings;
+  userId: string;
+  isPrivate: boolean;
+  selfHost: string | undefined;
+  keys: KeyStores;
+}
+
+/** A page of a site with a keyed API: the key is at hand (`ask`), or the page is refused, or neither and the page is read. */
+interface KeyedPage {
+  ask?: () => Promise<{ answer?: OfficialApis[number]; refused?: RefusedPage }>;
+  refused?: RefusedPage;
+  usesOwnKey?: boolean;
+}
+
+async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller: Caller): Promise<KeyedPage> {
   const { env, userId, isPrivate, selfHost, keys } = caller;
   const url = validatePublicHttpsTargetUrl(rawUrl, selfHost);
   const api = url.ok ? keyedApiForPage(url.normalized) : null;
@@ -81,23 +92,17 @@ async function askApi(
     return hasNoPage ? { refused: { url: rawUrl, ...buildKeyRequiredResponse({ ...key, isPrivate }) } } : {};
   }
 
-  const answer = await sendWithKey(api, key.apiKey, payload, env, selfHost);
-  const usedOwnKey = key.requiresPrivateVisibility;
-  if (answer.ok) {
-    return {
-      usedOwnKey,
-      answer: {
-        url: api.fetchUrl,
-        status: answer.status,
-        contentType: answer.contentType,
-        body: answer.body,
-        ...(answer.truncated ? { truncated: true } : {}),
-      },
-    };
-  }
-  if (!hasNoPage) return { usedOwnKey };
-  const { status, error, message } = answer;
-  return { refused: { url: rawUrl, status, body: { ok: false, success: false, error, adapter: api.id, message } } };
+  const ask = async () => {
+    const answer = await sendWithKey(api, key.apiKey, payload, env, selfHost);
+    if (answer.ok) {
+      const { status, contentType, body, truncated } = answer;
+      return { answer: { url: api.fetchUrl, status, contentType, body, ...(truncated ? { truncated: true } : {}) } };
+    }
+    if (!hasNoPage) return {};
+    const { status, error, message } = answer;
+    return { refused: { url: rawUrl, status, body: { ok: false, success: false, error, adapter: api.id, message } } };
+  };
+  return { ask, usesOwnKey: key.requiresPrivateVisibility };
 }
 
 /** Sends the API request. An error message never holds the key. */
@@ -133,16 +138,21 @@ async function sendWithKey(api: KeyedApi, apiKey: string, payload: Record<string
   };
 }
 
-/** Asks the official API of each page that needs one. An answer read with a user's own key is private to that user. */
-export async function askOfficialApis(
-  urls: unknown[],
-  payload: Record<string, unknown>,
-  caller: Parameters<typeof askApi>[2],
-): Promise<{ answers: OfficialApis; refused: RefusedPage[]; isPrivate: boolean }> {
-  const asked = await Promise.all(urls.map((u) => askApi(u, payload, caller)));
+/**
+ * Finds the pages whose site has an official API, and the key for each. `ask` sends the requests. An answer read with a
+ * user's own key is private to that user.
+ */
+export async function findOfficialApis(urls: unknown[], payload: Record<string, unknown>, caller: Caller) {
+  const pages = await Promise.all(urls.map((u) => findKey(u, payload, caller)));
   return {
-    answers: asked.flatMap((a) => a.answer ?? []),
-    refused: asked.flatMap((a) => a.refused ?? []),
-    isPrivate: caller.isPrivate || asked.some((a) => a.usedOwnKey),
+    isPrivate: caller.isPrivate || pages.some((p) => p.usesOwnKey),
+    hasRequests: pages.some((p) => p.ask),
+    ask: async (): Promise<{ answers: OfficialApis; refused: RefusedPage[] }> => {
+      const asked = await Promise.all(pages.map((p) => p.ask?.() ?? p));
+      return {
+        answers: asked.flatMap((a) => ('answer' in a && a.answer) || []),
+        refused: asked.flatMap((a) => a.refused ?? []),
+      };
+    },
   };
 }

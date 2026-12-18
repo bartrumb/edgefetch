@@ -740,7 +740,7 @@ func TestLiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *testin
 	defer srv.Close()
 	srvAddr := srv.Listener.Addr().String()
 
-	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetch-R10-Live/1.0", 1, nil)
+	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetch-Live/1.0", 1, nil)
 	enableNoSandboxOnRestrictedLinuxHost(r)
 	r.extraFlags = []string{"--ignore-certificate-errors"}
 	r.proxyDial = func(ctx context.Context, network, _ string) (net.Conn, error) {
@@ -1219,10 +1219,10 @@ func TestResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
 		Actions:     []InteractAction{{Type: "wait", WaitMs: 30}},
 	})
 	if err == nil || !strings.Contains(err.Error(), "without an explicit navigation target") {
-		t.Fatalf("SECURITY (S4): expected resumed session with Headers and no navigation target to fail closed, got err=%v out=%+v", err, out2a)
+		t.Fatalf("SECURITY: expected resumed session with Headers and no navigation target to fail closed, got err=%v out=%+v", err, out2a)
 	}
 	if len(out2a.CapturedJSON) != 0 {
-		t.Fatalf("SECURITY (S4): expected zero CapturedJSON on rejected step, got %+v", out2a.CapturedJSON)
+		t.Fatalf("SECURITY: expected zero CapturedJSON on rejected step, got %+v", out2a.CapturedJSON)
 	}
 
 	// Step 2b (Uncommitted pendingStepHeaders cleanup): Pre-navigate action aborts BEFORE navigate runs;
@@ -1250,7 +1250,7 @@ func TestResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
 	leakedAborted := hasOverride["headerless-next-doc"] || gotAPIKey["headerless-next-doc"] != ""
 	mu.Unlock()
 	if leakedAborted {
-		t.Fatalf("SECURITY (S4): aborted step's pendingStepHeaders leaked onto subsequent headerless navigation: %+v", gotAPIKey)
+		t.Fatalf("SECURITY: aborted step's pendingStepHeaders leaked onto subsequent headerless navigation: %+v", gotAPIKey)
 	}
 
 	// Step 2c: Resuming session with [click("#trigger-pre-nav-xhr"), navigate("/authed")] + Headers:
@@ -1274,7 +1274,7 @@ func TestResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
 	authedAPIKey := gotAPIKey["authed-api"]
 	mu.Unlock()
 	if unchosenOverridden {
-		t.Fatalf("SECURITY (S4): pre-navigate XHR on unchosen page leaked caller headers! got=%+v", gotAPIKey)
+		t.Fatalf("SECURITY: pre-navigate XHR on unchosen page leaked caller headers! got=%+v", gotAPIKey)
 	}
 	if authedDocKey != "R11_STEP_SECRET" || authedAPIKey != "R11_STEP_SECRET" {
 		t.Fatalf("expected /authed Document and post-commit API to receive R11_STEP_SECRET, got doc=%q api=%q", authedDocKey, authedAPIKey)
@@ -1298,7 +1298,7 @@ func TestResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
 		Headers:   map[string]string{"X-Api-Key": "DIFFERENT_SECRET_NO_NAV"},
 		Actions:   []InteractAction{{Type: "wait", WaitMs: 5}},
 	}); err == nil || !strings.Contains(err.Error(), "without an explicit navigation target") {
-		t.Fatalf("SECURITY (S4): expected changing headers on resumed session without nav target to fail closed, got %v", err)
+		t.Fatalf("SECURITY: expected changing headers on resumed session without nav target to fail closed, got %v", err)
 	}
 }
 
@@ -1361,7 +1361,7 @@ func TestLiveChromiumResumedSessionHeaderIsolationIfInstalled(t *testing.T) {
 	defer srv.Close()
 	srvAddr := srv.Listener.Addr().String()
 
-	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetch-R11-Live/1.0", 1, nil)
+	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetch-Live/1.0", 1, nil)
 	enableNoSandboxOnRestrictedLinuxHost(r)
 	r.extraFlags = []string{"--ignore-certificate-errors"}
 	r.proxyDial = func(ctx context.Context, network, _ string) (net.Conn, error) {
@@ -1791,7 +1791,7 @@ func TestLiveChromium100kTallFullPageScreenshotClampedIfInstalled(t *testing.T) 
 	defer srv.Close()
 	srvAddr := srv.Listener.Addr().String()
 
-	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetch-R11-M4/1.0", 2, nil)
+	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetch-Live/1.0", 2, nil)
 	enableNoSandboxOnRestrictedLinuxHost(r)
 	r.extraFlags = []string{"--ignore-certificate-errors"}
 	r.proxyDial = func(ctx context.Context, network, _ string) (net.Conn, error) {

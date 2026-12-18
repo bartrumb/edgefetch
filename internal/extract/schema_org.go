@@ -17,7 +17,7 @@ import (
 )
 
 // UniversalSchemaOrgResult holds structured metadata, records, and synthesized Markdown
-// extracted from `<script type="application/ld+json">` blocks (`schema-org.ts` parity).
+// extracted from `<script type="application/ld+json">` blocks.
 type UniversalSchemaOrgResult struct {
 	ExtractorID         string           `json:"extractorId,omitempty"`
 	PrimaryType         string           `json:"primaryType,omitempty"`
@@ -2262,7 +2262,7 @@ func escapeDangerousAngleBracketsSchemaGo(s string) string {
 	return sb.String()
 }
 
-// decodeBasicEntitiesSchemaGo matches `decodeBasicEntities` in `hub/src/extractors/utils.ts` 1:1.
+// decodeBasicEntitiesSchemaGo decodes the few HTML entities that JSON-LD text holds in practice.
 func decodeBasicEntitiesSchemaGo(s string) string {
 	if strings.IndexByte(s, '&') < 0 {
 		return s

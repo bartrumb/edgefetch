@@ -1537,7 +1537,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	for _, rawDom := range m.Domains {
 		pat := strings.ToLower(strings.TrimSpace(rawDom))
 		if pat == "" || pat == "*" || pat == "*.*" || strings.ContainsAny(pat, " \t\r\n/\\:?#@") {
-			return fmt.Errorf("manifest %q domain %q is forbidden (M2)", m.ID, rawDom)
+			return fmt.Errorf("manifest %q domain %q is forbidden", m.ID, rawDom)
 		}
 		for idx := 0; idx < len(pat); idx++ {
 			if pat[idx] < 0x20 || pat[idx] > 0x7e {
@@ -1545,24 +1545,24 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			}
 		}
 		if reservedCoreATSDomainsGo[pat] {
-			return fmt.Errorf("manifest %q domain %q is reserved by a built-in core ATS adapter and is forbidden (M2)", m.ID, rawDom)
+			return fmt.Errorf("manifest %q domain %q is reserved by a built-in core ATS adapter and is forbidden", m.ID, rawDom)
 		}
 		if strings.Contains(pat, "*") {
 			if strings.HasPrefix(pat, "*.") && !strings.Contains(pat[2:], "*") {
 				rest := pat[2:]
 				isBuiltInShopify := m.ID == "shopify" && pat == "*.myshopify.com"
 				if !isBuiltInShopify && (IsPublicOrPrivateSuffix(rest) || HasPrivateSharedHostingSuffix(rest)) {
-					return fmt.Errorf("manifest %q overly broad TLD/eTLD/hosting wildcard %q is forbidden (M2)", m.ID, rawDom)
+					return fmt.Errorf("manifest %q overly broad TLD/eTLD/hosting wildcard %q is forbidden", m.ID, rawDom)
 				}
 			}
 			if strings.HasSuffix(pat, ".*") {
 				pre := pat[:len(pat)-2]
 				if len(pre) < 3 || strings.Contains(pre, "*") {
-					return fmt.Errorf("manifest %q invalid prefix wildcard %q is forbidden (M2)", m.ID, rawDom)
+					return fmt.Errorf("manifest %q invalid prefix wildcard %q is forbidden", m.ID, rawDom)
 				}
 			}
 		} else if IsPublicOrPrivateSuffix(pat) || HasPrivateSharedHostingSuffix(pat) {
-			return fmt.Errorf("manifest %q claims forbidden public or private shared-hosting suffix in domain %q (H7)", m.ID, rawDom)
+			return fmt.Errorf("manifest %q claims forbidden public or private shared-hosting suffix in domain %q", m.ID, rawDom)
 		}
 	}
 	for _, ex := range m.ExampleURLs {
@@ -1697,14 +1697,14 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			if strings.Contains(fu, "{host}") || strings.Contains(fu, "{origin}") {
 				if (!strings.HasPrefix(fu, "https://{host}/") && !strings.HasPrefix(fu, "{origin}/")) ||
 					strings.HasPrefix(fu, "https://{host}//") || strings.HasPrefix(fu, "{origin}//") {
-					return fmt.Errorf("manifest %q route %d cannot interpolate {host}/{origin} into non-origin URL %q (M2)", m.ID, i, fu)
+					return fmt.Errorf("manifest %q route %d cannot interpolate {host}/{origin} into non-origin URL %q", m.ID, i, fu)
 				}
 				restAfterOrigin := strings.TrimPrefix(fu, "https://{host}/")
 				if strings.HasPrefix(fu, "{origin}/") {
 					restAfterOrigin = strings.TrimPrefix(fu, "{origin}/")
 				}
 				if strings.Contains(restAfterOrigin, "{origin}") {
-					return fmt.Errorf("manifest %q route %d cannot repeat {origin} in fetchUrl %q (M2)", m.ID, i, fu)
+					return fmt.Errorf("manifest %q route %d cannot repeat {origin} in fetchUrl %q", m.ID, i, fu)
 				}
 				dynSample := expandTemplate(fu, func(k string) string {
 					switch k {
@@ -1816,7 +1816,7 @@ func CheckApprovedWildcardDomains(m *DeclarativeAdapterManifest) error {
 	for _, rawDom := range m.Domains {
 		normDom := strings.ToLower(strings.TrimSpace(rawDom))
 		if strings.Contains(normDom, "*") && !approvedWildcardDomainPatternsGo[normDom] {
-			return fmt.Errorf("[%s] Unapproved wildcard domain pattern %q is forbidden — must be allowlisted in APPROVED_WILDCARD_DOMAIN_PATTERNS (M2)", m.ID, rawDom)
+			return fmt.Errorf("[%s] Unapproved wildcard domain pattern %q is forbidden — must be allowlisted in APPROVED_WILDCARD_DOMAIN_PATTERNS", m.ID, rawDom)
 		}
 	}
 	return nil
@@ -1891,17 +1891,17 @@ func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest
 			}}
 		}
 		if seenIDs[m.ID] {
-			return fmt.Errorf("duplicate declarative adapter manifest id %q (M2)", m.ID)
+			return fmt.Errorf("duplicate declarative adapter manifest id %q", m.ID)
 		}
 		seenIDs[m.ID] = true
 
 		if m.Catalog != nil {
 			plat := strings.ToLower(strings.TrimSpace(m.Catalog.Platform))
 			if plat != "shopify" && plat != "woocommerce" {
-				return fmt.Errorf("manifest %q has unsupported catalog.platform %q (H7)", m.ID, m.Catalog.Platform)
+				return fmt.Errorf("manifest %q has unsupported catalog.platform %q", m.ID, m.Catalog.Platform)
 			}
 			if prev, exists := catalogOwners[plat]; exists && prev != m.ID {
-				return fmt.Errorf("duplicate catalog platform %q claimed by both %q and %q (H7)", plat, prev, m.ID)
+				return fmt.Errorf("duplicate catalog platform %q claimed by both %q and %q", plat, prev, m.ID)
 			}
 			catalogOwners[plat] = m.ID
 		}
@@ -1912,7 +1912,7 @@ func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest
 				tid = m.ID
 			}
 			if prev, exists := twinOwners[tid]; exists && prev != m.ID {
-				return fmt.Errorf("duplicate twin id %q claimed by both %q and %q (M2)", tid, prev, m.ID)
+				return fmt.Errorf("duplicate twin id %q claimed by both %q and %q", tid, prev, m.ID)
 			}
 			twinOwners[tid] = m.ID
 		}
@@ -1921,21 +1921,21 @@ func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest
 		for _, rawDom := range m.Domains {
 			normDom := strings.ToLower(strings.TrimSpace(rawDom))
 			if reservedCoreATSDomainsGo[normDom] {
-				return fmt.Errorf("manifest %q claims reserved core ATS domain %q (M2)", m.ID, rawDom)
+				return fmt.Errorf("manifest %q claims reserved core ATS domain %q", m.ID, rawDom)
 			}
 			if strings.Contains(normDom, "*") {
 				if !approvedWildcardDomainPatternsGo[normDom] {
-					return fmt.Errorf("manifest %q claims unapproved wildcard domain %q (H7)", m.ID, rawDom)
+					return fmt.Errorf("manifest %q claims unapproved wildcard domain %q", m.ID, rawDom)
 				}
 				if prev, exists := wildcardOwners[normDom]; exists && prev != m.ID {
-					return fmt.Errorf("manifest %q duplicate domain %q overlaps %q already claimed by %q (H7)", m.ID, normDom, normDom, prev)
+					return fmt.Errorf("manifest %q duplicate domain %q overlaps %q already claimed by %q", m.ID, normDom, normDom, prev)
 				}
 				for prevExact, prevOwner := range exactOwners {
 					if prevOwner == m.ID {
 						continue
 					}
 					if MatchesApprovedWildcard(normDom, prevExact) && !isExemptSAPATSExactClaimGo(m.ID, normDom, prevOwner, prevExact) {
-						return fmt.Errorf("manifest %q domain %q overlaps %q already claimed by %q (H7)", m.ID, normDom, prevExact, prevOwner)
+						return fmt.Errorf("manifest %q domain %q overlaps %q already claimed by %q", m.ID, normDom, prevExact, prevOwner)
 					}
 				}
 				for _, prevWild := range wildcardClaims {
@@ -1943,21 +1943,21 @@ func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest
 						continue
 					}
 					if MatchesApprovedWildcard(normDom, prevWild.pattern) || MatchesApprovedWildcard(prevWild.pattern, normDom) {
-						return fmt.Errorf("manifest %q domain %q overlaps %q already claimed by %q (H7)", m.ID, normDom, prevWild.pattern, prevWild.id)
+						return fmt.Errorf("manifest %q domain %q overlaps %q already claimed by %q", m.ID, normDom, prevWild.pattern, prevWild.id)
 					}
 				}
 				wildcardOwners[normDom] = m.ID
 				wildcardClaims = append(wildcardClaims, domainClaim{id: m.ID, pattern: normDom})
 			} else {
 				if prev, exists := exactOwners[normDom]; exists && prev != m.ID && !isExemptPathDisjointExactClaimGo(prev, m.ID, normDom) {
-					return fmt.Errorf("manifest %q duplicate domain %q overlaps claim by %q (H7)", m.ID, normDom, prev)
+					return fmt.Errorf("manifest %q duplicate domain %q overlaps claim by %q", m.ID, normDom, prev)
 				}
 				for _, prevWild := range wildcardClaims {
 					if prevWild.id == m.ID {
 						continue
 					}
 					if MatchesApprovedWildcard(prevWild.pattern, normDom) && !isExemptSAPATSExactClaimGo(prevWild.id, prevWild.pattern, m.ID, normDom) {
-						return fmt.Errorf("manifest %q domain %q overlaps %q already claimed by %q (H7)", m.ID, normDom, prevWild.pattern, prevWild.id)
+						return fmt.Errorf("manifest %q domain %q overlaps %q already claimed by %q", m.ID, normDom, prevWild.pattern, prevWild.id)
 					}
 				}
 				exactOwners[normDom] = m.ID
@@ -1982,7 +1982,7 @@ func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest
 				targetReg := GetRegistrableDomain(targetHost)
 				approvedCross := approvedCrossDomainTwinHostsGo[m.ID]
 				if (targetReg == "" || !manifestRegs[targetReg]) && (approvedCross == nil || !approvedCross[targetHost]) {
-					return fmt.Errorf("manifest %q route %d cross-domain twin host %q does not match manifest registrable domains and is not allowlisted (H7)", m.ID, rIdx, targetHost)
+					return fmt.Errorf("manifest %q route %d cross-domain twin host %q does not match manifest registrable domains and is not allowlisted", m.ID, rIdx, targetHost)
 				}
 			}
 		}
@@ -2129,7 +2129,7 @@ func indexUniversalRouteInRegistry(reg *declarativeRegistry, entry *universalRou
 
 func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterManifest, seenIDs map[string]bool, twinOwners map[string]string) error {
 	if seenIDs[m.ID] {
-		return fmt.Errorf("duplicate declarative manifest id %q (M2)", m.ID)
+		return fmt.Errorf("duplicate declarative manifest id %q", m.ID)
 	}
 	seenIDs[m.ID] = true
 
@@ -2163,7 +2163,7 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 			tid = m.ID
 		}
 		if prev, exists := twinOwners[tid]; exists && prev != m.ID {
-			return fmt.Errorf("duplicate twin id %q claimed by both %q and %q (M2)", tid, prev, m.ID)
+			return fmt.Errorf("duplicate twin id %q claimed by both %q and %q", tid, prev, m.ID)
 		}
 		twinOwners[tid] = m.ID
 	}

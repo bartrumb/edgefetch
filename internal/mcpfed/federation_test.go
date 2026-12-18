@@ -208,9 +208,9 @@ func TestAdversarial240KBPerformanceBudget(t *testing.T) {
 	if utf16Len(t0) > MaxMCPBlockTextChars {
 		t.Fatalf("block 0 exceeded 64 KiB cap: %d", utf16Len(t0))
 	}
-	t.Logf("R9-H3 adversarial 240 KB latency: best %v of %d run(s) (race=%v, budget=%v)", elapsed, runs, raceDetectorEnabled, budget)
+	t.Logf("Adversarial 240 KB latency: best %v of %d run(s) (race=%v, budget=%v)", elapsed, runs, raceDetectorEnabled, budget)
 	if elapsed > budget {
-		t.Fatalf("R9-H3 adversarial 240 KB response: best of %d run(s) took %v (exceeded %v ceiling)", runs, elapsed, budget)
+		t.Fatalf("Adversarial 240 KB response: best of %d run(s) took %v (exceeded %v ceiling)", runs, elapsed, budget)
 	}
 }
 

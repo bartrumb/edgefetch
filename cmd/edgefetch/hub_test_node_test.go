@@ -22,7 +22,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
-// The node that the Cloudflare hub's tests run against (hub/test/helpers/test-node.ts). It answers as a connected node
+// The node that the Cloudflare hub's tests run against (hub/test/helpers/test-node.mjs). It answers as a connected node
 // does, with this package's own code, but every request to a site goes to the test instead, which plays the internet.
 //
 // hub/scripts/run-tests.mjs builds this package with `go test -c` and runs this one test with EDGEFETCH_TEST_NODE=1. It
@@ -34,6 +34,8 @@ type testNodeJob struct {
 	// Network answers requests to sites.
 	Network   string `json:"network"`
 	UserAgent string `json:"userAgent"`
+	// Waits keeps the pauses between requests, for a test that measures them.
+	Waits bool `json:"waits,omitempty"`
 
 	Relay *agent.RelayRequest `json:"relay,omitempty"`
 
@@ -133,7 +135,9 @@ func (n *testNodes) get(job testNodeJob, log *slog.Logger) *testNode {
 	}
 	crawler := crawl.NewCrawler(testNetwork{url: job.Network}, crawl.PublicHTTPS, ua, log)
 	crawler.SetRenderer(nil) // the answers must not depend on a browser on this machine
-	crawler.Sleep = func(context.Context, time.Duration) error { return nil }
+	if !job.Waits {
+		crawler.Sleep = func(context.Context, time.Duration) error { return nil }
+	}
 	node := &testNode{crawler: crawler, relay: newLocalHubRelay(crawler, crawl.PublicHTTPS, log)}
 	n.byKey[job.Key], n.order = node, append(n.order, job.Key)
 	return node

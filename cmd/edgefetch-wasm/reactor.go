@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
-	"time"
 	"unicode/utf8"
 	"unsafe"
 
@@ -20,12 +19,11 @@ import (
 )
 
 const (
-	maxWasmInputBytes     = (4 << 20) + (64 << 10)  // 4 MiB raw payload ceiling + 64 KiB RPC metadata allowance
-	maxWasmPackInputBytes = (8 << 20) + (128 << 10) // 8 MiB verified adapter pack JSON ceiling + 128 KiB envelope allowance
-	shrinkBufCapBytes     = 8 << 20                 // Release >8 MiB transient output buffers (matches WASM_EVICT_IO_BYTES)
-	baseBufCapBytes       = 64 << 10
-	re2RingCapacity       = 1024
-	wasmRawStrUnchanged   = ^uint32(0)
+	maxWasmInputBytes   = (4 << 20) + (64 << 10) // 4 MiB raw payload ceiling + 64 KiB RPC metadata allowance
+	shrinkBufCapBytes   = 8 << 20                // Release >8 MiB transient output buffers (matches WASM_EVICT_IO_BYTES)
+	baseBufCapBytes     = 64 << 10
+	re2RingCapacity     = 1024
+	wasmRawStrUnchanged = ^uint32(0)
 )
 
 var initMemStats runtime.MemStats
@@ -103,27 +101,6 @@ func efInPtr(size uint32) uint32 {
 		allocCap := max(need, baseBufCapBytes)
 		wasmInBuf = make([]byte, need, allocCap)
 	} else if cap(wasmInBuf) > shrinkBufCapBytes && need <= shrinkBufCapBytes {
-		allocCap := max(need, baseBufCapBytes)
-		wasmInBuf = make([]byte, need, allocCap)
-	} else {
-		wasmInBuf = wasmInBuf[:need]
-	}
-	return uint32(uintptr(unsafe.Pointer(&wasmInBuf[0])))
-}
-
-//go:wasmexport ef_pack_in_ptr
-func efPackInPtr(size uint32) uint32 {
-	if size > maxWasmPackInputBytes {
-		return 0
-	}
-	need := int(size)
-	if need <= 0 {
-		need = 1
-	}
-	if cap(wasmOutBuf) > shrinkBufCapBytes {
-		wasmOutBuf = make([]byte, 0, baseBufCapBytes)
-	}
-	if cap(wasmInBuf) < need {
 		allocCap := max(need, baseBufCapBytes)
 		wasmInBuf = make([]byte, need, allocCap)
 	} else {
@@ -373,17 +350,6 @@ func dispatchWasmRawStrRPC(metaBytes []byte, rawStr string) (string, bool, error
 		return "", false, err
 	}
 	switch env.Op {
-	case "sanitize_markdown":
-		var m struct {
-			BaseURL             string `json:"baseUrl"`
-			AllowPdfPageMarkers bool   `json:"allowPdfPageMarkers"`
-		}
-		if len(env.Meta) > 0 {
-			if err := json.Unmarshal(env.Meta, &m); err != nil {
-				return "", false, err
-			}
-		}
-		return extract.SanitizeMarkdownWithOptions(rawStr, m.BaseURL, m.AllowPdfPageMarkers), true, nil
 	case "full_artifact_markdown":
 		return extract.SanitizeFullMarkdownDocumentForArtifact(rawStr), true, nil
 	case "strip_invisible":
@@ -499,56 +465,6 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		p.RawHTML = rawStr
 		return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
 
-	case "load_adapter_pack":
-		var p struct {
-			Envelope           extract.PackEnvelope `json:"envelope"`
-			NowRFC3339         string               `json:"nowRFC3339"`
-			EngineVersion      string               `json:"engineVersion"`
-			DisableRemotePacks string               `json:"disableRemotePacks"`
-			EnableRemotePacks  string               `json:"enableRemotePacks"`
-			HasEnvOverrides    bool                 `json:"hasEnvOverrides"`
-			// TestNarrowingBaselineManifests swaps the narrow-only/match-capture baseline for this call only, so the
-			// hub runs the frozen pack_vectors.json against the same frozen baseline as Go (test-only).
-			TestNarrowingBaselineManifests []extract.DeclarativeAdapterManifest `json:"testNarrowingBaselineManifests"`
-		}
-		if err := json.Unmarshal(env.Meta, &p); err != nil {
-			return nil, err
-		}
-		if err := materializeManifestSetDSLV2(p.TestNarrowingBaselineManifests); err != nil {
-			return nil, err
-		}
-		if len(p.TestNarrowingBaselineManifests) > 0 {
-			restoreBase, bErr := extract.SetPackNarrowingBaselineForTests(p.TestNarrowingBaselineManifests)
-			if bErr != nil {
-				return nil, bErr
-			}
-			defer restoreBase()
-		}
-		now := time.Now().UTC()
-		if strings.TrimSpace(p.NowRFC3339) != "" {
-			if parsedNow, nErr := time.Parse(time.RFC3339, strings.TrimSpace(p.NowRFC3339)); nErr == nil {
-				now = parsedNow.UTC()
-			}
-		}
-		if strings.TrimSpace(p.EngineVersion) != "" {
-			restoreVer := extract.SetEngineVersionForTests(p.EngineVersion)
-			defer restoreVer()
-		}
-		if p.HasEnvOverrides {
-			restoreEnv := extract.SetPackEnvLookupForTests(func(key string) string {
-				switch key {
-				case "EDGEFETCH_DISABLE_REMOTE_PACKS":
-					return p.DisableRemotePacks
-				case "EDGEFETCH_ENABLE_REMOTE_PACKS":
-					return p.EnableRemotePacks
-				default:
-					return ""
-				}
-			})
-			defer restoreEnv()
-		}
-		return extract.LoadVerifiedAdapterPackJSON([]byte(rawStr), p.Envelope, now), nil
-
 	default:
 		for _, fn := range []func(string, json.RawMessage, string) (any, bool, error){
 			jobsRawRPC,
@@ -598,19 +514,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"isPrivateShared":   extract.HasPrivateSharedHostingSuffix(p.Host),
 			"knownRegistrable":  known,
 			"isKnown":           isKnown,
-		}, nil
-
-	case "sanitize_markdown":
-		var p struct {
-			MD                  string `json:"md"`
-			BaseURL             string `json:"baseUrl"`
-			AllowPdfPageMarkers bool   `json:"allowPdfPageMarkers"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"out": extract.SanitizeMarkdownWithOptions(p.MD, p.BaseURL, p.AllowPdfPageMarkers),
 		}, nil
 
 	case "slice_checkpoints":
@@ -1112,59 +1015,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, fmt.Errorf("unknown official_api_helper kind %q", p.Kind)
 		}
 
-	case "adapter_pack_status":
-		var p struct {
-			NowRFC3339         string `json:"nowRFC3339"`
-			DisableRemotePacks string `json:"disableRemotePacks"`
-			EnableRemotePacks  string `json:"enableRemotePacks"`
-			HasEnvOverrides    bool   `json:"hasEnvOverrides"`
-		}
-		if len(env.Payload) > 0 {
-			if err := json.Unmarshal(env.Payload, &p); err != nil {
-				return nil, err
-			}
-		}
-		now := time.Now().UTC()
-		if strings.TrimSpace(p.NowRFC3339) != "" {
-			if parsedNow, nErr := time.Parse(time.RFC3339, strings.TrimSpace(p.NowRFC3339)); nErr == nil {
-				now = parsedNow.UTC()
-			}
-		}
-		if p.HasEnvOverrides {
-			restoreEnv := extract.SetPackEnvLookupForTests(func(key string) string {
-				switch key {
-				case "EDGEFETCH_DISABLE_REMOTE_PACKS":
-					return p.DisableRemotePacks
-				case "EDGEFETCH_ENABLE_REMOTE_PACKS":
-					return p.EnableRemotePacks
-				default:
-					return ""
-				}
-			})
-			defer restoreEnv()
-		}
-		return extract.ActiveAdapterPackStatusWithHooks(now, nil, nil), nil
-
-	case "reset_adapter_pack":
-		var p struct {
-			ResetHighestSeq bool    `json:"resetHighestSeq"`
-			SetHighestSeq   *uint64 `json:"setHighestSeq"`
-		}
-		if len(env.Payload) > 0 {
-			if err := json.Unmarshal(env.Payload, &p); err != nil {
-				return nil, err
-			}
-		}
-		if p.ResetHighestSeq {
-			extract.ResetAdapterPackStateForTests()
-		} else {
-			extract.ResetActiveAdapterPackToBaseline()
-		}
-		if p.SetHighestSeq != nil {
-			extract.SetHighestSeenPackSeqForTests(*p.SetHighestSeq)
-		}
-		return extract.ActiveAdapterPackStatusWithHooks(time.Now().UTC(), nil, nil), nil
-
 	default:
 		for _, fn := range []func(string, json.RawMessage) (any, bool, error){
 			jobsRPC,
@@ -1182,15 +1032,4 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return nil, fmt.Errorf("unknown wasm op %q", env.Op)
 	}
-}
-
-// materializeManifestSetDSLV2 decodes every lazily held `dslV2` spec of manifests decoded from RPC JSON, so a
-// malformed spec still fails the call with the decode error rather than surfacing later as a non-matching route.
-func materializeManifestSetDSLV2(ms []extract.DeclarativeAdapterManifest) error {
-	for i := range ms {
-		if err := extract.MaterializeDSLV2Specs(&ms[i]); err != nil {
-			return err
-		}
-	}
-	return nil
 }

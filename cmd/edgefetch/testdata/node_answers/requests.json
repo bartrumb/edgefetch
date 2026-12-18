@@ -1,5 +1,5 @@
 {
-  "about": "Hub parity corpus (docs/HUB-NODE-PROCESSING-PLAN.md, phase 2). hub/test/hub-parity.test.ts sends every case to the Cloudflare hub with node processing off and records the answers in golden.json. cmd/edgefetch/hub_parity_test.go sends the same cases through newLocalHubRelay, the code a node runs when the hub forwards a request with NODE_PROCESSING=on, and compares its answers with golden.json. Every difference is pinned in gaps.json. Regenerate both with EDGEFETCH_PARITY_UPDATE=1.",
+  "about": "Pages of made-up sites, and the requests that cmd/edgefetch/node_answers_test.go sends to a node about them. volatileKeys names the fields that differ on every run.",
   "volatileKeys": ["id", "jobId", "requestId", "traceId", "sessionId", "createdAt", "updatedAt", "startedAt", "completedAt", "expiresAt", "fetchedAt", "timestamp", "durationMs", "elapsedMs", "tookMs", "responseTime", "timing", "via"],
   "sites": {
     "https://parity.example.com/robots.txt": { "contentType": "text/plain", "body": "User-agent: *\nAllow: /\nSitemap: https://parity.example.com/sitemap.xml\n" },

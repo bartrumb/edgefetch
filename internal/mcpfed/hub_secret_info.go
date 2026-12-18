@@ -96,39 +96,6 @@ var hubSecretInfo = map[string]HubSecretInfo{
 		Obtain:  "Install Ollama and enter its URL (default http://127.0.0.1:11434).",
 		URL:     "https://ollama.com",
 	},
-	"FIRECRAWL_API_URL": {
-		What:    "Firecrawl endpoint for the heavy-SPA scrape fallback (defaults to Firecrawl's cloud API when a key is set).",
-		Benefit: "Lets a self-hosted Firecrawl handle JavaScript-heavy pages when no browser node is available.",
-		Obtain:  "Plain config: the base URL of your self-hosted Firecrawl, or leave unset for the cloud API.",
-		URL:     "https://docs.firecrawl.dev",
-	},
-	"FIRECRAWL_API_KEY": {
-		What:    "Firecrawl API key for the heavy-SPA scrape fallback.",
-		Benefit: "Rescues JavaScript-only pages that return empty HTML. Never used on robots.txt blocks, 403/429 responses or challenges.",
-		Obtain:  "Create an API key in the Firecrawl dashboard.",
-		URL:     "https://www.firecrawl.dev/app/api-keys",
-	},
-	"CRAWL4AI_API_URL": {
-		What:    "URL of a self-hosted Crawl4AI server used as a rendering fallback.",
-		Benefit: "Adds a self-hosted browser renderer for JavaScript-heavy pages.",
-		Obtain:  "Plain config: deploy Crawl4AI and enter its base URL.",
-		URL:     "https://docs.crawl4ai.com",
-	},
-	"CRAWL4AI_API_TOKEN": {
-		What:    "Bearer token for an authenticated Crawl4AI instance.",
-		Benefit: "Lets EdgeFetch call a Crawl4AI server that requires authentication.",
-		Obtain:  "The API token configured on your Crawl4AI deployment.",
-	},
-	"PDF_OCR_URL": {
-		What:    "Endpoint of an OCR service for scanned PDFs (used together with PDF_OCR_TOKEN).",
-		Benefit: "Turns image-only PDF pages into text instead of returning them empty.",
-		Obtain:  "Plain config: the base URL of your OCR service.",
-	},
-	"PDF_OCR_TOKEN": {
-		What:    "Bearer token for the PDF OCR service at PDF_OCR_URL.",
-		Benefit: "Authenticates OCR requests so scanned PDFs can be read.",
-		Obtain:  "The token issued by your OCR service.",
-	},
 	"OTEL_EXPORTER_OTLP_HEADERS": {
 		What:    "Headers (for example an API key) sent with OpenTelemetry traces to your OTLP collector.",
 		Benefit: "Ships request traces to your own observability backend (Honeycomb, Grafana, etc.).",

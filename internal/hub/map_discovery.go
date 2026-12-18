@@ -1,8 +1,8 @@
 package hub
 
-// Pure helpers behind `POST /v1/map` (ExecuteMap): URL handling with the Cloudflare hub's (WHATWG `new URL`)
-// conventions, robots/sitemap parsing, includePaths/excludePaths patterns, host scoping, tracking-parameter
-// stripping, search scoring, and the per-process discovery caches. Ported from hub/src/map-crawl.ts.
+// Pure helpers behind `POST /v1/map` (ExecuteMap): URL handling with the conventions of WHATWG
+// `new URL`, robots/sitemap parsing, includePaths/excludePaths patterns, host scoping, tracking-parameter
+// stripping, search scoring, and the per-process discovery caches.
 
 import (
 	"bytes"

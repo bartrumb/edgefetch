@@ -1,4 +1,5 @@
 /** Keeps the answers of read-only tool calls for a minute, per user and connected server. */
+import { sha256Hex } from './bytes';
 import type { QueryMcpCallOutput } from './mcp-sanitize';
 import type { McpVaultStore } from './mcp-vault';
 import { callCoreWasm } from './wasm-bridge';
@@ -35,8 +36,7 @@ async function cacheKey(req: ReadCacheRequest): Promise<string | null> {
     arguments: req.arguments,
   });
   if (!canonical.ok || !canonical.key) return null;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical.key.preimage));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return sha256Hex(canonical.key.preimage);
 }
 
 export async function throughMcpReadCache(

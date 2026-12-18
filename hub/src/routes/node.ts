@@ -1,4 +1,5 @@
 /** Routes that only connected nodes call. Each checks the node token first, then that the job belongs to that node. */
+import { TooLarge } from '../bytes';
 import { type AuthorizeArtifactUploadResult, readAgentReplyBody } from '../agent-hub';
 import type { AgentHubDO } from '../agent-hub-do';
 import { type AgentAuthResult, agentTokenHint, extractAgentCredentials } from '../auth';
@@ -124,7 +125,7 @@ export async function handleNodeRelayReply(c: HubContext): Promise<Response | nu
     try {
       parsed = await readGzipJson(request, MAX_RELAY_REPLY_BYTES);
     } catch (e) {
-      return Response.json({ error: e instanceof Error ? e.message : 'bad_reply' }, { status: 400 });
+      return Response.json({ error: e instanceof TooLarge ? 'reply_too_large' : 'bad_reply' }, { status: 400 });
     }
     const reply = parsed as RelayReplyBody;
     if (!reply || typeof reply !== 'object' || typeof reply.status !== 'number') {

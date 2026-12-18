@@ -1,6 +1,7 @@
 /** The consent page and the sealed state it posts back. */
+import { base64ToBytes, bytesToBase64Url } from '../bytes';
 import { sameBytes } from '../auth';
-import { base64UrlEncode, escapeHtml, hmacSha256Base64Url } from './encoding';
+import { escapeHtml, hmacSha256Base64Url } from './encoding';
 
 export const CONSENT_CSRF_COOKIE = 'ef_oauth_csrf';
 
@@ -145,7 +146,7 @@ interface SealedConsentPayload {
 }
 
 export async function sealConsent(secret: string, payload: SealedConsentPayload): Promise<string> {
-  const jsonB64 = base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
+  const jsonB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
   const sig = await hmacSha256Base64Url(`oauth-consent:${secret}`, jsonB64);
   return `${jsonB64}.${sig}`;
 }
@@ -158,10 +159,7 @@ export async function unsealConsent(secret: string, token: string, now: number):
   const expected = await hmacSha256Base64Url(`oauth-consent:${secret}`, jsonB64);
   if (!sameBytes(sig, expected)) return null;
   try {
-    const raw = atob(jsonB64.replace(/-/g, '+').replace(/_/g, '/'));
-    const bytes = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as SealedConsentPayload;
+    const parsed = JSON.parse(new TextDecoder().decode(base64ToBytes(jsonB64))) as SealedConsentPayload;
     if (!parsed || typeof parsed.exp !== 'number' || parsed.exp <= now) return null;
     return parsed;
   } catch {

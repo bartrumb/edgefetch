@@ -9,6 +9,7 @@
  *  4. PulseMCP Directory (`https://api.pulsemcp.com/v0/servers` with fallback to `https://www.pulsemcp.com/servers`, trustTier: "community", untrusted: true)
  */
 
+import { readTextCapped } from './bytes';
 import { classifyClosedApiMcpTarget, searchVendorDirectory, type VendorDirectoryEntry } from './mcp-catalog';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
@@ -262,41 +263,7 @@ export function fuseRegistryEntries(
 }
 
 async function readRegistryTextBounded(resp: Response, maxBytes: number, allowHtml = false): Promise<string> {
-  const cl = resp.headers.get('content-length');
-  if (cl !== null && cl.trim() !== '') {
-    const n = Number(cl);
-    if (!Number.isFinite(n) || n < 0 || n > maxBytes) {
-      await resp.body?.cancel().catch(() => undefined);
-      throw new Error(`Registry response exceeded ${maxBytes} bytes`);
-    }
-  }
-  if (!resp.body) return allowHtml ? '' : 'null';
-  const reader = resp.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value && value.byteLength > 0) {
-        total += value.byteLength;
-        if (total > maxBytes) {
-          await reader.cancel('exceeded maxBytes').catch(() => undefined);
-          throw new Error(`Registry response exceeded ${maxBytes} bytes`);
-        }
-        chunks.push(value);
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const merged = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    merged.set(c, off);
-    off += c.byteLength;
-  }
-  const trimmed = new TextDecoder('utf-8', { fatal: false }).decode(merged).trim();
+  const trimmed = (await readTextCapped(resp, maxBytes)).trim();
   if (!trimmed) return allowHtml ? '' : 'null';
   if (!allowHtml || trimmed.startsWith('{') || trimmed.startsWith('[')) {
     if (!isJsonDepthWithinLimit(trimmed, 32)) {

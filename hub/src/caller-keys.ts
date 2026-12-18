@@ -12,6 +12,7 @@
  *
  * Nothing here ever logs or returns a full key; only the public prefix leaves this module.
  */
+import { bytesToBase64Url, sha256Base64Url } from './bytes';
 import { sameBytes } from './auth';
 import type { SqlStorageLike } from './oauth';
 
@@ -128,24 +129,13 @@ function randomAlnum(len: number): string {
   return out;
 }
 
-function base64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export async function sha256Base64UrlOf(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return base64Url(new Uint8Array(digest));
-}
-
 /** Generates a named caller key `ef_<prefix>_<secret>`, shown to the owner once. */
 export async function generateCallerKey(): Promise<{ id: string; prefix: string; key: string; keyHash: string }> {
   const prefix = randomAlnum(CALLER_KEY_PREFIX_LEN);
   const secret = new Uint8Array(32);
   crypto.getRandomValues(secret);
-  const key = `ef_${prefix}_${base64Url(secret)}`;
-  return { id: randomAlnum(10), prefix, key, keyHash: await sha256Base64UrlOf(key) };
+  const key = `ef_${prefix}_${bytesToBase64Url(secret)}`;
+  return { id: randomAlnum(10), prefix, key, keyHash: await sha256Base64Url(key) };
 }
 
 const CALLER_KEY_RE = new RegExp(`^ef_([A-Za-z0-9]{${CALLER_KEY_PREFIX_LEN}})_([A-Za-z0-9_-]{43,128})$`);

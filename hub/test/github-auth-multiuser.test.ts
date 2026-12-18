@@ -1,3 +1,4 @@
+import { sha256Base64Url } from '../src/bytes.ts';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from '
 import type { TestBrowser } from './helpers/test-browser';
 import workerEntry from './helpers/worker-with-node';
 import { mintSessionJwt, verifySessionJwt } from '../src/github-auth.ts';
-import { createSqliteOAuthStore, isAdminSessionRevoked, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
+import { createSqliteOAuthStore, isAdminSessionRevoked, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { sqlStorage } from './support/stores.ts';
 
 function makePkcePair(): { verifier: string; challenge: string } {

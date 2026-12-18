@@ -1,5 +1,5 @@
 import { type OAuthEndpointContext, oauthJson, parseFormOrJson, withOAuthAuditSpan } from './context';
-import { sha256Base64Url } from './encoding';
+import { sha256Base64Url } from '../bytes';
 
 /** `POST /oauth/revoke`: RFC 7009 token revocation. */
 export async function handleRevoke(c: OAuthEndpointContext): Promise<Response> {

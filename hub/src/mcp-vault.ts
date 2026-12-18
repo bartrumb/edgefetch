@@ -5,6 +5,7 @@
  * v2 5-field AAD binding, P6/M8 downgrade prevention, PKCE state sealing, and RFC 9728/8414 validation to Go WASM (`internal/mcpfed`).
  */
 
+import { base64ToBytes, bytesToBase64Url, readTextCapped, sha256Base64Url } from './bytes';
 import { classifyClosedApiMcpTarget } from './mcp-catalog';
 import {
   isCommunityMcpBlocked,
@@ -322,25 +323,6 @@ export function resetVaultMemosForTests(): void {
 const vaultTextEncoder = new TextEncoder();
 const vaultTextDecoder = new TextDecoder();
 
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    bin += String.fromCharCode(bytes[i]!);
-  }
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function base64UrlToBytes(raw: string): Uint8Array {
-  const b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
-  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
-  const bin = atob(padded);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
-
 async function deriveVaultAesGcmKey(cleanMasterKey: string, salt: Uint8Array, hkdfInfo: string): Promise<CryptoKey> {
   const baseKey = await crypto.subtle.importKey(
     'raw',
@@ -361,11 +343,6 @@ async function deriveVaultAesGcmKey(cleanMasterKey: string, salt: Uint8Array, hk
     false,
     ['encrypt', 'decrypt'],
   );
-}
-
-async function sha256Base64UrlHost(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', vaultTextEncoder.encode(input));
-  return bytesToBase64Url(new Uint8Array(digest));
 }
 
 async function computeOAuthBindHmacHost(cleanMasterKey: string, userId: string, state: string, sessionCsrf: string): Promise<string> {
@@ -407,7 +384,7 @@ async function verifyOAuthBindHmacHost(
     false,
     ['verify'],
   );
-  const sigBytes = base64UrlToBytes(presented);
+  const sigBytes = base64ToBytes(presented);
   return crypto.subtle.verify('HMAC', key, sigBytes as BufferSource, vaultTextEncoder.encode(macMessage));
 }
 
@@ -520,9 +497,9 @@ export async function unsealVaultCredentials(params: {
       message: prep.message ?? 'Vault decryption failed',
     };
   }
-  const salt = base64UrlToBytes(prep.saltB64);
-  const iv = base64UrlToBytes(prep.ivB64);
-  const ct = base64UrlToBytes(prep.ctB64);
+  const salt = base64ToBytes(prep.saltB64);
+  const iv = base64ToBytes(prep.ivB64);
+  const ct = base64ToBytes(prep.ctB64);
 
   let plainText: string | null = null;
   let shouldReseal = false;
@@ -1000,41 +977,7 @@ async function fetchJsonSafeBounded(
     await resp.body?.cancel().catch(() => undefined);
     throw new Error(`Disallowed redirect HTTP ${resp.status} from ${check.url.hostname}`);
   }
-  const cl = resp.headers.get('content-length');
-  if (cl !== null && cl.trim() !== '') {
-    const n = Number(cl);
-    if (!Number.isFinite(n) || n < 0 || n > MAX_OAUTH_META_BYTES) {
-      await resp.body?.cancel().catch(() => undefined);
-      throw new Error('OAuth metadata response exceeded 256 KiB');
-    }
-  }
-  if (!resp.body) return { status: resp.status, headers: resp.headers, json: null };
-  const reader = resp.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value && value.byteLength > 0) {
-        total += value.byteLength;
-        if (total > MAX_OAUTH_META_BYTES) {
-          await reader.cancel().catch(() => undefined);
-          throw new Error('OAuth metadata response exceeded 256 KiB');
-        }
-        chunks.push(value);
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const merged = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    merged.set(c, off);
-    off += c.byteLength;
-  }
-  const trimmed = new TextDecoder('utf-8', { fatal: false }).decode(merged).trim();
+  const trimmed = (await readTextCapped(resp, MAX_OAUTH_META_BYTES)).trim();
   let json: Record<string, unknown> | null = null;
   try {
     const parsed = trimmed && isJsonDepthWithinLimit(trimmed, 32) ? JSON.parse(trimmed) : null;
@@ -1537,9 +1480,9 @@ export async function startDownstreamMcpOAuth(params: {
   const canonicalResource = meta.resource ?? urlCheck.normalized;
 
   const codeVerifier = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-  const codeChallenge = await sha256Base64UrlHost(codeVerifier);
+  const codeChallenge = await sha256Base64Url(codeVerifier);
   const state = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-  const stateHash = await sha256Base64UrlHost(state);
+  const stateHash = await sha256Base64Url(state);
   const bindCookieValue = await computeOAuthBindHmacHost(keyCheck.key, params.userId, state, params.sessionCsrf);
 
   const pkcePrep = callCoreWasm<{
@@ -1657,7 +1600,7 @@ export async function completeDownstreamMcpOAuthCallback(params: {
     return { ok: false, status: 403, error: 'invalid_oauth_state_binding', message: 'OAuth state cookie binding mismatch.' };
   }
 
-  const stateHash = await sha256Base64UrlHost(params.state);
+  const stateHash = await sha256Base64Url(params.state);
   const now = params.now ?? Date.now();
   const pending = await params.vaultStore.consumeOAuthState(stateHash, params.userId, now);
   if (!pending) {
@@ -1703,15 +1646,15 @@ export async function completeDownstreamMcpOAuthCallback(params: {
   let pkce: Record<string, unknown> | undefined;
   if (pkceUnsealPrep.ok && pkceUnsealPrep.hkdfInfo && pkceUnsealPrep.aad && pkceUnsealPrep.saltB64 && pkceUnsealPrep.ivB64 && pkceUnsealPrep.ctB64) {
     try {
-      const pKey = await deriveVaultAesGcmKey(keyCheck.key, base64UrlToBytes(pkceUnsealPrep.saltB64), pkceUnsealPrep.hkdfInfo);
+      const pKey = await deriveVaultAesGcmKey(keyCheck.key, base64ToBytes(pkceUnsealPrep.saltB64), pkceUnsealPrep.hkdfInfo);
       const pPlainBuf = await crypto.subtle.decrypt(
         {
           name: 'AES-GCM',
-          iv: base64UrlToBytes(pkceUnsealPrep.ivB64) as BufferSource,
+          iv: base64ToBytes(pkceUnsealPrep.ivB64) as BufferSource,
           additionalData: vaultTextEncoder.encode(pkceUnsealPrep.aad),
         },
         pKey,
-        base64UrlToBytes(pkceUnsealPrep.ctB64) as BufferSource,
+        base64ToBytes(pkceUnsealPrep.ctB64) as BufferSource,
       );
       const pPlainStr = vaultTextDecoder.decode(pPlainBuf);
       const vPkce = callCoreWasm<{ ok: boolean; blob?: Record<string, unknown> }>('mcp_vault_verify_pkce_unseal', {
@@ -1948,15 +1891,15 @@ export async function openWithVaultKeyAead(params: {
   ctB64: string;
 }): Promise<string | null> {
   try {
-    const aesKey = await deriveVaultAesGcmKey(params.cleanKey, base64UrlToBytes(params.saltB64), params.hkdfInfo);
+    const aesKey = await deriveVaultAesGcmKey(params.cleanKey, base64ToBytes(params.saltB64), params.hkdfInfo);
     const plainBuf = await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
-        iv: base64UrlToBytes(params.ivB64) as BufferSource,
+        iv: base64ToBytes(params.ivB64) as BufferSource,
         additionalData: vaultTextEncoder.encode(params.aad),
       },
       aesKey,
-      base64UrlToBytes(params.ctB64) as BufferSource,
+      base64ToBytes(params.ctB64) as BufferSource,
     );
     return new TextDecoder('utf-8', { fatal: true }).decode(plainBuf);
   } catch {

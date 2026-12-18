@@ -13,6 +13,7 @@
  *    revoke clear the cache in their own isolate and close the site's live socket; other isolates converge within
  *    the TTL.
  */
+import { bytesToBase64Url, sha256Base64Url } from './bytes';
 import { authorizeAgent, extractAgentCredentials, MIN_TOKEN_LENGTH, SITE_ID_PATTERN, type AgentAuthResult } from './auth';
 import type { SqlStorageLike } from './oauth';
 
@@ -114,20 +115,13 @@ export function normalizeNodeSiteId(raw: unknown): string | null {
   return SITE_ID_PATTERN.test(s) ? s : null;
 }
 
-function base64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 export async function hashNodeToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-  return base64Url(new Uint8Array(digest));
+  return sha256Base64Url(token);
 }
 
 /** A new token: `efn_` + 32 random bytes in base64url (47 characters, well over MIN_TOKEN_LENGTH). */
 export async function generateNodeToken(): Promise<{ token: string; tokenHash: string; prefix: string }> {
-  const token = NODE_TOKEN_PREFIX + base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const token = NODE_TOKEN_PREFIX + bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   if (token.length < MIN_TOKEN_LENGTH) throw new Error('node token too short');
   return { token, tokenHash: await hashNodeToken(token), prefix: token.slice(0, NODE_TOKEN_PREFIX.length + 6) };
 }

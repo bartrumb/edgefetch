@@ -1,3 +1,4 @@
+import { sha256Base64Url } from '../src/bytes.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -10,7 +11,7 @@ import { mintSessionJwt } from '../src/github-auth.ts';
 import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache, resetValidatedKeyMemoForTests } from '../src/hub-secrets.ts';
 import hubWorker from './helpers/worker-with-node';
 import { sanitizeSecretHeadersInput } from '../src/mcp-vault.ts';
-import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import prodWorker from '../src/index.ts';
 

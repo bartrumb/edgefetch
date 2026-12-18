@@ -1,4 +1,5 @@
 /** Google Places, which the `company` tool asks for headquarters details. */
+import { readTextCapped } from './bytes';
 import { callCoreWasm } from './wasm-bridge';
 
 /** The Google Maps search for a company, or '' when the input names none. */
@@ -24,35 +25,6 @@ const PLACES_FIELD_MASK = [
   'places.websiteUri',
   'places.types',
 ].join(',');
-
-async function readTextBounded(resp: Response, maxBytes: number): Promise<string> {
-  const len = Number(resp.headers.get('content-length') ?? '0');
-  if (len > maxBytes) {
-    await resp.body?.cancel().catch(() => undefined);
-    throw new Error('response_too_large');
-  }
-  const reader = resp.body?.getReader();
-  if (!reader) return '';
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      throw new Error('response_too_large');
-    }
-    chunks.push(value);
-  }
-  const buf = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    buf.set(c, off);
-    off += c.byteLength;
-  }
-  return new TextDecoder().decode(buf);
-}
 
 /**
  * Google Places API (New) Text Search with the hub's own `GOOGLE_MAPS_API_KEY` (admin-managed secret). Used by the
@@ -82,7 +54,7 @@ export async function searchPlacesWithApiKey(params: {
       await resp.body?.cancel().catch(() => undefined);
       return null;
     }
-    const text = await readTextBounded(resp, 2 * 1024 * 1024);
+    const text = await readTextCapped(resp, 2 * 1024 * 1024);
     return text || null;
   } catch {
     return null;

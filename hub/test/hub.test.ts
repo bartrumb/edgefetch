@@ -1,4 +1,5 @@
 
+import { sha256Base64Url } from '../src/bytes.ts';
 import { nodeReading, siteFrom } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -44,12 +45,12 @@ import {
   verifyDirectoryResponseSignature,
 } from './support/bot-auth.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, loadManifestFromR2, pruneExpiredFetchHistory, trackManifestChunkInMetaD1, verifyStoredArtifact, writeJobManifestToR2 } from '../src/ingest.ts';
-import { sha256HexString } from '../src/storage.ts';
+import { sha256Hex } from '../src/bytes.ts';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS, sanitizeFleetForMcp } from '../src/mcp-tools.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
-import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, isValidRedirectUri, matchesRegisteredRedirectUri, oauthCorsHeaders, parseRequestedScopes, readCookie, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, isValidRedirectUri, matchesRegisteredRedirectUri, oauthCorsHeaders, parseRequestedScopes, readCookie, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import {
   RequestTracer,
@@ -1721,7 +1722,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
       await new Response(new Blob([soft404Bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(),
     );
     const soft404BlobSha = await sha256BytesHex(soft404Gz);
-    const soft404ContentSha = await sha256HexString(soft404Html);
+    const soft404ContentSha = await sha256Hex(soft404Html);
     await r2Bucket.put(r2ArtifactKey('stored', soft404BlobSha), soft404Gz);
     const softManifest = await writeJobManifestToR2({
       bucket: r2Bucket as unknown as R2Bucket,
@@ -2286,7 +2287,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     await r2Bucket.put(r2ArtifactKey('transient', sampleSha), sampleGz, {
       httpMetadata: { contentType: 'application/gzip' },
       customMetadata: {
-        contentSha256: await sha256HexString('artifact hello world'),
+        contentSha256: await sha256Hex('artifact hello world'),
         retention: 'transient',
       },
     });

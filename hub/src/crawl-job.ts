@@ -2,6 +2,7 @@
  * Crawls. This hub keeps the record of a crawl, its pages and its webhooks; nodes read the pages and decide which links to
  * follow (internal/hub/crawl_run.go), in steps of under a minute.
  */
+import { sha256Hex } from './bytes';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import type { HubEventInput } from './activity-log';
@@ -25,7 +26,6 @@ import {
   r2PrivateDerivedKey,
   sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
-  sha256HexString,
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import { deliverSignedWebhook, type WebhookConfig, type WebhookEventType } from './webhook';
@@ -413,7 +413,7 @@ async function storeCrawledPage(run: CrawlRun, userId: string, page: NodeCrawlPa
   let r2Key: string | undefined;
   let sha: string | undefined;
   if (markdown) {
-    sha = await sha256HexString(markdown);
+    sha = await sha256Hex(markdown);
     if (env.ARTIFACTS) {
       const key = isPrivate
         ? r2PrivateDerivedKey(userId, SCRAPE_PIPELINE_VERSION, 'markdown', sha)

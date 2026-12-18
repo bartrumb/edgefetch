@@ -24,6 +24,7 @@
  *    pause when `Retry-After` is absent). If `Retry-After` exceeds the caller's remaining `maxSeconds` budget, the `429`
  *    is returned directly to the caller without failing over to another IP.
  */
+import { gunzip, readCapped, TooLarge } from './bytes';
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './public-url';
 import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
@@ -2293,36 +2294,15 @@ export async function readAgentReplyBody(
   const encoding = (request.headers.get('content-encoding') ?? '').trim().toLowerCase();
   let stream: ReadableStream<Uint8Array> = request.body;
   if (encoding === 'gzip') {
-    stream = request.body.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
+    stream = gunzip(request.body);
   } else if (encoding !== '' && encoding !== 'identity') {
     return { ok: false, status: 415, error: 'unsupported_encoding' };
   }
-
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        total += value.byteLength;
-        if (total > maxBytes) {
-          await reader.cancel('reply exceeded maxBytes').catch(() => undefined);
-          return { ok: false, status: 413, error: 'too_large' };
-        }
-        chunks.push(value);
-      }
-    }
-  } catch {
-    return { ok: false, status: 400, error: 'invalid_compressed_body' };
+    return { ok: true, text: new TextDecoder().decode(await readCapped(stream, maxBytes)) };
+  } catch (err) {
+    return err instanceof TooLarge
+      ? { ok: false, status: 413, error: 'too_large' }
+      : { ok: false, status: 400, error: 'invalid_compressed_body' };
   }
-
-  const joined = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    joined.set(c, offset);
-    offset += c.byteLength;
-  }
-  return { ok: true, text: new TextDecoder().decode(joined) };
 }

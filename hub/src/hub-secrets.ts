@@ -16,6 +16,7 @@
  *  - The overlay cache lives for HUB_SECRETS_CACHE_TTL_MS per isolate and is cleared by set/delete in this isolate;
  *    other isolates converge within the TTL.
  */
+import { sha256Hex } from './bytes';
 import type { EventDetailMap, HubEventInput } from './activity-log';
 import { sanitizeDetails } from './activity-log';
 import { hubShardNames } from './hub-shards';
@@ -137,15 +138,6 @@ export function createSqliteHubSecretsStore(sql: SqlStorageLike): HubSecretsStor
       return Number(existed?.n ?? 0) > 0;
     },
   };
-}
-
-const hubTextEncoder = new TextEncoder();
-
-async function sha256Fingerprint(value: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', hubTextEncoder.encode(value)));
-  let hex = '';
-  for (let i = 0; i < 4; i++) hex += digest[i]!.toString(16).padStart(2, '0');
-  return hex;
 }
 
 // The overlay runs on every request (index.ts default.fetch), so it must not call the engine there. The key check is
@@ -360,7 +352,7 @@ export async function setHubSecret(params: {
     aad: prep.aad,
     plaintext: prep.plaintext,
   });
-  const fingerprint = await sha256Fingerprint(prep.normalizedValue);
+  const fingerprint = (await sha256Hex(prep.normalizedValue)).slice(0, 8);
   const updatedAt = params.now ?? Date.now();
   const updatedBy = String(params.actorUserId ?? '').slice(0, 128) || 'owner';
   await params.store.putHubSecretRow({
@@ -417,7 +409,7 @@ export async function listHubSecretStatus(
     const trimmed = raw.trim();
     envProbes.push({
       name,
-      fingerprint: await sha256Fingerprint(trimmed),
+      fingerprint: (await sha256Hex(trimmed)).slice(0, 8),
       ...(plain.has(name) ? { plainValue: trimmed } : {}),
     });
   }

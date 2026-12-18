@@ -3,6 +3,7 @@
  * person is still in the organization that let them in. The sign-in itself is in `github-sign-in.ts`.
  */
 
+import { base64ToBytes, bytesToBase64Url } from './bytes';
 import { SignJWT, jwtVerify } from 'jose';
 import { MIN_TOKEN_LENGTH } from './auth';
 import { randomUrlToken, type HubUserRecord, type OAuthStore, type UserRole } from './oauth';
@@ -329,27 +330,8 @@ export async function verifySessionJwt(
   }
 }
 
-export function base64UrlBytes(bytes: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 export function resolveGitHubSafeFetch(env: Pick<GitHubAuthEnv, 'SAFE_PUBLIC_FETCH' | 'SAFE_FETCH'>): typeof fetch {
   return env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch;
-}
-
-function base64UrlDecodeBytes(raw: string): Uint8Array | null {
-  if (!raw || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
-  try {
-    const padded = raw.replace(/-/g, '+').replace(/_/g, '/');
-    const bin = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  } catch {
-    return null;
-  }
 }
 
 function resolveGhTokenSecrets(env?: GitHubAuthEnv, sessionSecret?: string): string[] {
@@ -401,7 +383,7 @@ export async function sealGitHubUserAccessToken(params: {
     aesKey,
     new TextEncoder().encode(params.accessToken),
   );
-  return `ght1.${base64UrlBytes(salt)}.${base64UrlBytes(iv)}.${base64UrlBytes(new Uint8Array(ct))}`;
+  return `ght1.${bytesToBase64Url(salt)}.${bytesToBase64Url(iv)}.${bytesToBase64Url(new Uint8Array(ct))}`;
 }
 
 export async function unsealGitHubUserAccessToken(params: {
@@ -411,10 +393,15 @@ export async function unsealGitHubUserAccessToken(params: {
 }): Promise<string | null> {
   const parts = params.ciphertext.split('.');
   if (parts.length !== 4 || parts[0] !== 'ght1') return null;
-  const salt = base64UrlDecodeBytes(parts[1]!);
-  const iv = base64UrlDecodeBytes(parts[2]!);
-  const ct = base64UrlDecodeBytes(parts[3]!);
-  if (!salt || salt.byteLength !== 16 || !iv || iv.byteLength !== 12 || !ct || ct.byteLength < 17) return null;
+  let salt: Uint8Array;
+  let iv: Uint8Array;
+  let ct: Uint8Array;
+  try {
+    [salt, iv, ct] = [base64ToBytes(parts[1]!), base64ToBytes(parts[2]!), base64ToBytes(parts[3]!)];
+  } catch {
+    return null;
+  }
+  if (salt.byteLength !== 16 || iv.byteLength !== 12 || ct.byteLength < 17) return null;
   const aad = new TextEncoder().encode(`gh-org-token:${params.userId.length}:${params.userId}`);
   for (const secret of params.secrets) {
     try {

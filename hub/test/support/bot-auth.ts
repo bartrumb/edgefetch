@@ -1,10 +1,8 @@
 // Test support: not part of the Worker.
+import { base64ToBytes, bytesToBase64, bytesToBase64Url } from '../../src/bytes.ts';
 import {
   type PublicEd25519Jwk,
-  fromFlexibleBase64,
   computeEd25519JwkThumbprint,
-  toBase64Url,
-  toBase64Std,
   importEd25519Seed,
   newNonce,
 } from '../../src/bot-auth.ts';
@@ -18,9 +16,9 @@ export async function generateBotAuthKeyPair(nowMs = Date.now()): Promise<{
 }> {
   const kp = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair;
   const privJwk = (await crypto.subtle.exportKey('jwk', kp.privateKey)) as { d?: string; x?: string };
-  const pubBytes = fromFlexibleBase64(privJwk.x!);
+  const pubBytes = base64ToBytes(privJwk.x!);
   const kid = await computeEd25519JwkThumbprint(pubBytes);
-  const x = toBase64Url(pubBytes);
+  const x = bytesToBase64Url(pubBytes);
   const nbf = Math.floor(nowMs / 1_000);
   return {
     privateKeySeed: privJwk.d!,
@@ -92,7 +90,7 @@ export async function verifyDirectoryResponseSignature(params: {
   if (digestHdr) {
     const bodyBytes = new Uint8Array(await params.response.clone().arrayBuffer());
     const shaBuf = await crypto.subtle.digest('SHA-256', bodyBytes);
-    const expectedDigest = `sha-256=:${toBase64Std(new Uint8Array(shaBuf))}:`;
+    const expectedDigest = `sha-256=:${bytesToBase64(new Uint8Array(shaBuf))}:`;
     if (digestHdr !== expectedDigest) {
       return { ok: false, reason: 'content_digest_mismatch' };
     }
@@ -106,9 +104,9 @@ export async function verifyDirectoryResponseSignature(params: {
   ].join('\n');
 
   try {
-    const pubBytes = fromFlexibleBase64(params.publicKeyB64Url);
+    const pubBytes = base64ToBytes(params.publicKeyB64Url);
     const cryptoPub = await crypto.subtle.importKey('raw', pubBytes, { name: 'Ed25519' }, false, ['verify']);
-    const sigBytes = fromFlexibleBase64(sm[1]!);
+    const sigBytes = base64ToBytes(sm[1]!);
     const valid = await crypto.subtle.verify({ name: 'Ed25519' }, cryptoPub, sigBytes, new TextEncoder().encode(sigBase));
     if (!valid) return { ok: false, reason: 'ed25519_verification_failed' };
     const kidMatch = /;keyid="([^"]+)"/.exec(sigParams);
@@ -130,7 +128,7 @@ export async function signOutboundBotHeaders(params: {
   nowMs?: number;
   ttlSeconds?: number;
 }): Promise<Record<string, string>> {
-  const raw = fromFlexibleBase64(params.privateKeyEncoded);
+  const raw = base64ToBytes(params.privateKeyEncoded);
   const seed = raw.byteLength === 64 ? raw.subarray(0, 32) : raw;
   if (seed.byteLength !== 32) {
     throw new Error(`Invalid Ed25519 private key length: ${raw.byteLength}`);
@@ -165,7 +163,7 @@ export async function signOutboundBotHeaders(params: {
 
   const sigBuf = await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new TextEncoder().encode(sigBase));
   outHeaders['signature-input'] = `sig1=${sigParams}`;
-  outHeaders['signature'] = `sig1=:${toBase64Std(new Uint8Array(sigBuf))}:`;
+  outHeaders['signature'] = `sig1=:${bytesToBase64(new Uint8Array(sigBuf))}:`;
   return outHeaders;
 }
 
@@ -213,9 +211,9 @@ export async function verifyBotRequestSignature(
   const sigBase = baseLines.join('\n');
 
   try {
-    const pubBytes = fromFlexibleBase64(publicKeyB64Url);
+    const pubBytes = base64ToBytes(publicKeyB64Url);
     const cryptoPub = await crypto.subtle.importKey('raw', pubBytes, { name: 'Ed25519' }, false, ['verify']);
-    const sigBytes = fromFlexibleBase64(sm[1]!);
+    const sigBytes = base64ToBytes(sm[1]!);
     const valid = await crypto.subtle.verify({ name: 'Ed25519' }, cryptoPub, sigBytes, new TextEncoder().encode(sigBase));
     if (!valid) return { ok: false, reason: 'ed25519_verification_failed' };
     return { ok: true, ...(kidMatch?.[1] ? { kid: kidMatch[1] } : {}) };

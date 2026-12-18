@@ -6,12 +6,13 @@
  * never reach a log or a trace.
  */
 
+import { sha256Base64Url } from './bytes';
+import { base64ToBytes, bytesToBase64Url } from './bytes';
 import * as oauth from 'oauth4webapi';
 import { sameBytes } from './auth';
 import { ensureD1ColumnsIfMissing } from './d1-schema';
 import { ICON_LINK_TAGS } from './favicon';
 import {
-  base64UrlBytes,
   GITHUB_LOGIN_RE,
   isGitHubAuthConfigured,
   isGitHubOwnerConfigMissingRequiredId,
@@ -35,7 +36,6 @@ import {
   randomUrlToken,
   readCookie,
   resolveAdminCookieAttrs,
-  sha256Base64Url,
   type HubUserRecord,
   type OAuthStore,
   type UserAdmissionMethod,
@@ -90,11 +90,11 @@ async function hmacSignState(secret: string, message: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(`gh-oauth-state:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
-  return base64UrlBytes(new Uint8Array(sig));
+  return bytesToBase64Url(new Uint8Array(sig));
 }
 
 async function sealGitHubState(secret: string, data: SealedGitHubState): Promise<string> {
-  const payloadB64 = base64UrlBytes(new TextEncoder().encode(JSON.stringify(data)));
+  const payloadB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(data)));
   const sig = await hmacSignState(secret, payloadB64);
   return `${payloadB64}.${sig}`;
 }
@@ -107,11 +107,7 @@ async function unsealGitHubState(secret: string, raw: string, now: number): Prom
   const expected = await hmacSignState(secret, payloadB64);
   if (!sameBytes(sig, expected)) return null;
   try {
-    const padded = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
-    const bin = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as SealedGitHubState;
+    const parsed = JSON.parse(new TextDecoder().decode(base64ToBytes(payloadB64))) as SealedGitHubState;
     if (
       !parsed ||
       typeof parsed.state !== 'string' ||

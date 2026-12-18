@@ -1,5 +1,6 @@
 // The envelope in which this hub hands an API request to a node, and the one that the answer comes back in
 // (internal/agent/relay.go). These only move bytes; the request is handled in Go on the node.
+import { base64ToBytes, bytesToBase64, gunzip, readCapped } from './bytes';
 import type { NodeFetch } from './node-fetch-log';
 
 /** Matches the node's limits (internal/agent/relay.go). */
@@ -88,20 +89,6 @@ export interface RelayCatalog {
   hashes: { products: Record<string, string>; variants: Record<string, string> };
 }
 
-function bytesToB64(bytes: Uint8Array): string {
-  let bin = '';
-  const step = 0x8000;
-  for (let i = 0; i < bytes.length; i += step) bin += String.fromCharCode(...bytes.subarray(i, i + step));
-  return btoa(bin);
-}
-
-function b64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
-  const bin = atob(b64);
-  const out = new Uint8Array(new ArrayBuffer(bin.length));
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 /** Builds the relay envelope for a caller request; null when the body exceeds the relay limit. */
 export async function buildRelayRequest(request: Request): Promise<RelayRequestBody | null> {
   const url = new URL(request.url);
@@ -114,7 +101,7 @@ export async function buildRelayRequest(request: Request): Promise<RelayRequestB
   if (request.method !== 'GET' && request.method !== 'HEAD' && request.body) {
     const buf = new Uint8Array(await request.arrayBuffer());
     if (buf.byteLength > MAX_RELAY_REQUEST_BYTES) return null;
-    if (buf.byteLength > 0) bodyB64 = bytesToB64(buf);
+    if (buf.byteLength > 0) bodyB64 = bytesToBase64(buf);
   }
   return {
     method: request.method,
@@ -143,32 +130,12 @@ export function relayReplyToResponse(reply: RelayReplyBody): Response {
     if (typeof v === 'string' && !/[\r\n]/.test(v)) headers.set(k, v);
   }
   headers.set('x-edgefetch-relay', '1');
-  const body = reply.bodyB64 ? b64ToBytes(reply.bodyB64) : null;
+  const body = reply.bodyB64 ? base64ToBytes(reply.bodyB64) : null;
   return new Response(status === 204 || status === 304 ? null : body, { status, headers });
 }
 
 export async function readGzipJson(request: Request, limit: number): Promise<unknown> {
   if (!request.body) throw new Error('empty_body');
-  const enc = (request.headers.get('content-encoding') ?? '').toLowerCase();
-  const stream = enc === 'gzip' ? request.body.pipeThrough(new DecompressionStream('gzip')) : request.body;
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limit) {
-      await reader.cancel();
-      throw new Error('reply_too_large');
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    all.set(c, off);
-    off += c.byteLength;
-  }
-  return JSON.parse(new TextDecoder().decode(all));
+  const packed = request.headers.get('content-encoding')?.toLowerCase() === 'gzip';
+  return JSON.parse(new TextDecoder().decode(await readCapped(packed ? gunzip(request.body) : request.body, limit)));
 }

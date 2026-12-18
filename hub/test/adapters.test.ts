@@ -1,4 +1,5 @@
 
+import { sha256Hex } from '../src/bytes.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,7 @@ import test from 'node:test';
 import worker from './helpers/worker-with-node';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import { deriveMarkdownDocument } from '../src/stored-pages.ts';
-import { r2DerivedKey, SCRAPE_PIPELINE_VERSION, sha256HexString } from '../src/storage.ts';
+import { r2DerivedKey, SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 
 test('GET /v1/extractors needs authentication and lists the adapters', async () => {
   const token = 'test-caller-secret-token-1234567890';
@@ -47,7 +48,7 @@ test('the Markdown of a stored page is made once, and only from checked content'
 
     const htmlText = '<html><head><title>Derived HTML</title></head><body><main><p>Derived paragraph content for R2 and D1 verification.</p></main></body></html>';
     const htmlBytes = new TextEncoder().encode(htmlText);
-    const htmlSha = await sha256HexString(htmlText);
+    const htmlSha = await sha256Hex(htmlText);
     await r2.put(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'raw', htmlSha), htmlBytes);
     await d1
       .prepare(

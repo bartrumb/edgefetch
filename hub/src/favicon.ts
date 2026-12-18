@@ -1,3 +1,4 @@
+import { base64ToBytes } from './bytes';
 import { APPLE_TOUCH_ICON_PNG_BASE64, FAVICON_PNG_BASE64 } from './favicon-assets';
 
 /**
@@ -19,9 +20,7 @@ const decoded = new Map<string, Uint8Array<ArrayBuffer>>();
 function pngBytes(b64: string): Uint8Array<ArrayBuffer> {
   let bytes = decoded.get(b64);
   if (!bytes) {
-    const bin = atob(b64);
-    bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    bytes = base64ToBytes(b64);
     decoded.set(b64, bytes);
   }
   return bytes;

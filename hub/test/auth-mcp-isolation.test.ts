@@ -1,4 +1,5 @@
 
+import { sha256Base64Url } from '../src/bytes.ts';
 import { nodeReading } from './helpers/ask-node';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -72,7 +73,7 @@ import {
 } from '../src/mcp-vault.ts';
 import { handleMcpRequest, isMcpRootRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
-import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, MAX_OAUTH_GRANTS_PER_OPEN_USER, MAX_OAUTH_GRANTS_PER_USER, MAX_OAUTH_TOKENS_GLOBAL, MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_PER_USER, MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, REFRESH_RATE_LIMIT_WINDOW_MS, RESERVED_VETTED_OAUTH_TOKEN_POOL, runWithCallerAuthContext, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, MAX_OAUTH_GRANTS_PER_OPEN_USER, MAX_OAUTH_GRANTS_PER_USER, MAX_OAUTH_TOKENS_GLOBAL, MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_PER_USER, MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, REFRESH_RATE_LIMIT_WINDOW_MS, RESERVED_VETTED_OAUTH_TOKEN_POOL, runWithCallerAuthContext, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type HubUserRecord, type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {

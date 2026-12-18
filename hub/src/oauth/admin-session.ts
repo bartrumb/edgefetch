@@ -1,4 +1,5 @@
 /** The `/admin` browser session: its cookie, its signature, and the live checks against revocations and the user row. */
+import { sha256Base64Url } from '../bytes';
 import { MIN_TOKEN_LENGTH, sameBytes } from '../auth';
 import {
   GITHUB_ORG_REVERIFY_TTL_MS,
@@ -10,7 +11,7 @@ import {
   reverifyGitHubOrgAdmission,
   verifySessionJwt,
 } from '../github-auth';
-import { hmacSha256Base64Url, randomUrlToken, readCookie, sha256Base64Url } from './encoding';
+import { hmacSha256Base64Url, randomUrlToken, readCookie } from './encoding';
 import { ADMIN_SESSION_TTL_MS } from './limits';
 import { isLoopbackHost } from './redirects';
 import type { AdminPrincipal, OAuthStore } from './types';

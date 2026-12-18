@@ -2,6 +2,7 @@
  * Speaks JSON-RPC with a remote MCP server: over Streamable HTTP, or over the older HTTP+SSE transport when that is all
  * a server has. Requests stay on the server's pinned origin and within one time and byte budget.
  */
+import { readResponseCapped, TooLarge } from './bytes';
 import { isSafePublicHttpsUrl } from './mcp-registry';
 import {
   callReplyMeta,
@@ -150,30 +151,11 @@ export async function readBoundedText(
   response: Response,
   maxBytes: number,
 ): Promise<{ ok: true; text: string; byteLength: number } | { ok: false; error: 'too_large' | 'read_error' }> {
-  const declared = Number(response.headers.get('content-length')?.trim() || 0);
-  if (!(declared >= 0 && declared <= maxBytes)) {
-    await discard(response);
-    return { ok: false, error: 'too_large' };
-  }
-  if (!response.body) return { ok: true, text: '', byteLength: 0 };
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let text = '';
-  let byteLength = 0;
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return { ok: true, text: text + decoder.decode(), byteLength };
-      byteLength += value.byteLength;
-      if (byteLength > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        return { ok: false, error: 'too_large' };
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-  } catch {
-    await reader.cancel().catch(() => undefined);
-    return { ok: false, error: 'read_error' };
+    const bytes = await readResponseCapped(response, maxBytes);
+    return { ok: true, text: new TextDecoder().decode(bytes), byteLength: bytes.byteLength };
+  } catch (err) {
+    return { ok: false, error: err instanceof TooLarge ? 'too_large' : 'read_error' };
   }
 }
 

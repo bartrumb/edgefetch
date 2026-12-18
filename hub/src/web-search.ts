@@ -7,6 +7,7 @@
  * one Wikipedia page, the optional rerank model, and the nodes for page text.
  */
 
+import { sha256Hex } from './bytes';
 import type { AskNode } from './node-processing';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { detectPromptInjection } from './scrape-advanced';
@@ -29,7 +30,6 @@ import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
   isPrivateRequestPayload,
-  sha256HexString,
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import { parseWikipediaArticleUrl } from './wikipedia';
@@ -537,7 +537,7 @@ async function searchProviders(run: SearchRun): Promise<Gathered> {
 async function askProvider(run: SearchRun, id: string, isCaching: boolean): Promise<ProviderAnswer> {
   const { env, plan } = run;
   const material = isCaching ? plan.cacheKeys?.[id] : undefined;
-  const cacheKey = material ? await sha256HexString(material) : '';
+  const cacheKey = material ? await sha256Hex(material) : '';
   const stored = cacheKey ? await readCachedList(env.META!, cacheKey, Date.now(), plan.cacheMaxAgeMs) : null;
   if (stored) {
     run.calls.push({ provider: id, ms: 0, hits: stored.length, cached: true });
@@ -762,7 +762,7 @@ async function summarize(run: SearchRun, cache: string, reranked: RerankInfo | u
     resultCount,
   });
   if (env.META && !run.isPrivate) {
-    await writeSearchTelemetry(env.META, await sha256HexString(plan.query.toLowerCase()), summary);
+    await writeSearchTelemetry(env.META, await sha256Hex(plan.query.toLowerCase()), summary);
   }
   return summary;
 }

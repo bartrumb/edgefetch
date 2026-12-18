@@ -12,6 +12,7 @@
  */
 
 // @ts-ignore: `hub/tsconfig.json` uses `@cloudflare/workers-types` without `@types/node`
+import { bytesToHex } from './bytes';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { flushDevErrorTelemetry, type DevTelemetryEnvConfig } from './dev-telemetry';
 
@@ -163,13 +164,7 @@ function consumeSecurityAuditOtlpBudget(nowMs = Date.now()): boolean {
 }
 
 export function randomHex(byteLength: number): string {
-  const bytes = new Uint8Array(byteLength);
-  crypto.getRandomValues(bytes);
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) {
-    out += (bytes[i] as number).toString(16).padStart(2, '0');
-  }
-  return out;
+  return bytesToHex(crypto.getRandomValues(new Uint8Array(byteLength)));
 }
 
 /** Parses an incoming W3C `traceparent` header (`00-<traceId>-<spanId>-<flags>`). */

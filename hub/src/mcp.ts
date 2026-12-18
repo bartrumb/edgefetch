@@ -9,6 +9,7 @@
  * - Enforces `Origin` validation against DNS-rebinding / cross-origin attacks and per-tool OAuth scopes
  *   (`crawl:read` vs `crawl:fetch`).
  */
+import { base64ToBytes } from './bytes';
 import { evaluateToolAccess, filterToolDefinitions, type AccessCallerContext } from './access-policy';
 import { redactUrlForLog, sanitizeDetails, type HubEventInput } from './activity-log';
 import { mcpServerIcons } from './favicon';
@@ -102,10 +103,7 @@ function decodeMcpHeaderValue(raw: string): { ok: true; value: string } | { ok: 
   if (raw.startsWith('=?base64?') && raw.endsWith('?=')) {
     const b64 = raw.slice('=?base64?'.length, -2);
     try {
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return { ok: true, value: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
+      return { ok: true, value: new TextDecoder('utf-8', { fatal: true }).decode(base64ToBytes(b64)) };
     } catch {
       return { ok: false };
     }

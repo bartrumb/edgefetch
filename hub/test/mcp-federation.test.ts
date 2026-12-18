@@ -1,3 +1,4 @@
+import { sha256Base64Url } from '../src/bytes.ts';
 import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -25,7 +26,7 @@ import {
   startDownstreamMcpOAuth,
   unsealVaultCredentials,
 } from '../src/mcp-vault.ts';
-import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA, sha256Base64Url } from '../src/oauth.ts';
+import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
 import { detectPromptInjection } from '../src/scrape-advanced.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { createMemoryMcpVaultStore } from './support/stores.ts';

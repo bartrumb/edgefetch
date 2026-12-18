@@ -8,6 +8,7 @@
  * Both gates fail closed: an unset or short secret (< 24 chars) lets nobody in, comparisons run in length-independent
  * constant time (`sameBytes`), and shared `AGENT_TOKEN` cannot impersonate any site declared in `AGENT_TOKENS`.
  */
+import { base64ToBytes } from './bytes';
 export const MIN_TOKEN_LENGTH = 24;
 export const SITE_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
@@ -66,12 +67,7 @@ export type AgentAuthResult = { ok: true; siteId: string } | { ok: false; reason
 function decodeBase64UrlUtf8(raw: string): string | null {
   if (!raw || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
   try {
-    const b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
-    const bin = atob(padded);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return new TextDecoder('utf-8', { fatal: true }).decode(base64ToBytes(raw));
   } catch {
     return null;
   }

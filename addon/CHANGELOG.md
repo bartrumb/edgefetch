@@ -4,6 +4,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Changed
+- **The command line works the way you first try it.** `edgefetch example.com` reads the page, a mistyped command names the
+  one you probably meant, and `edgefetch` with no arguments or settings shows the help. These used to end in a JSON error
+  about server security. When a site refuses a page, the message now says why and what to try.
+
 ### Fixed
 - **`fetch_url` and `fetch_batch` show the market currency and language again.** Nodes have reported the currency a
   Shopify store priced a response in (`x-edgefetch-cart-currency`) and `content-language` since 2.9.2, but the hub

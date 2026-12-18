@@ -1,0 +1,381 @@
+package pdftext
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"errors"
+	"math"
+	"slices"
+	"strings"
+)
+
+var (
+	// ErrEncrypted means that the file is protected, even if it opens without a password.
+	ErrEncrypted = errors.New("the PDF is encrypted")
+	// ErrNoText means that the pages hold no text, as in a scan.
+	ErrNoText = errors.New("the PDF has no text, it may be a scan")
+)
+
+const maxTextSize = 8 << 20
+
+// Text returns the text of the first maxPages pages. Lines end where they do on the page, and an empty line separates
+// paragraphs. Columns come out one after the other, in the order the file draws them.
+func Text(ctx context.Context, b []byte, maxPages int) (string, error) {
+	f := parse(b)
+	if f.locked {
+		return "", ErrEncrypted
+	}
+	r := &reader{file: f, ctx: ctx, fonts: map[any]*font{}}
+	for i, p := range f.pages(maxPages) {
+		if i > 0 {
+			r.out.WriteString("\n\n")
+		}
+		r.line = line{}
+		r.run(f.content(p.dict["Contents"]), p.resources, state{ctm: identity, scale: 1}, 0)
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+	}
+	if strings.TrimSpace(r.out.String()) == "" {
+		return "", ErrNoText
+	}
+	return r.out.String(), nil
+}
+
+type page struct {
+	dict      dict
+	resources dict
+}
+
+func (f *file) pages(limit int) []page {
+	var out []page
+	seen := map[ref]bool{}
+	var walk func(v any, res dict, depth int)
+	walk = func(v any, res dict, depth int) {
+		if r, ok := v.(ref); ok {
+			if seen[r] {
+				return
+			}
+			seen[r] = true
+		}
+		d := f.dict(v)
+		if d == nil || depth > maxDepth || len(out) >= limit {
+			return
+		}
+		if own := f.dict(d["Resources"]); own != nil {
+			res = own
+		}
+		if kids := f.arr(d["Kids"]); kids != nil {
+			for _, k := range kids {
+				walk(k, res, depth+1)
+			}
+			return
+		}
+		out = append(out, page{d, res})
+	}
+	if pages := f.dict(f.root)["Pages"]; pages != nil {
+		walk(pages, nil, 0)
+	}
+	if len(out) > 0 {
+		return out
+	}
+	// The page tree is damaged: take the pages in the order of their numbers.
+	var nums []int
+	for n, v := range f.objs {
+		if d, ok := v.(dict); ok && d["Type"] == name("Page") {
+			nums = append(nums, n)
+		}
+	}
+	slices.Sort(nums)
+	for _, n := range nums {
+		walk(ref(n), nil, 0)
+	}
+	return out
+}
+
+func (f *file) content(v any) []byte {
+	switch v := f.get(v).(type) {
+	case stream:
+		return f.data(v)
+	case []any:
+		var buf bytes.Buffer
+		for _, part := range v {
+			if s, ok := f.get(part).(stream); ok {
+				buf.Write(f.data(s))
+				buf.WriteByte('\n')
+			}
+		}
+		return buf.Bytes()
+	}
+	return nil
+}
+
+// matrix is [a b c d e f] as PDF writes it.
+type matrix [6]float64
+
+var identity = matrix{1, 0, 0, 1, 0, 0}
+
+// mul applies m before n.
+func (m matrix) mul(n matrix) matrix {
+	return matrix{
+		m[0]*n[0] + m[1]*n[2], m[0]*n[1] + m[1]*n[3],
+		m[2]*n[0] + m[3]*n[2], m[2]*n[1] + m[3]*n[3],
+		m[4]*n[0] + m[5]*n[2] + n[4], m[4]*n[1] + m[5]*n[3] + n[5],
+	}
+}
+
+type state struct {
+	ctm                        matrix
+	font                       *font
+	size, charSpace, wordSpace float64
+	scale, leading, rise       float64
+}
+
+// line is the place where the last glyph ended.
+type line struct {
+	started bool
+	x, y    float64 // end of the last glyph
+	cos     float64 // direction of the text
+	sin     float64
+	size    float64
+	space   bool // the text ends with a space
+}
+
+type reader struct {
+	file  *file
+	ctx   context.Context
+	fonts map[any]*font
+	out   strings.Builder
+	line  line
+	ops   int
+}
+
+const maxOps = 20_000_000
+
+func (r *reader) run(content []byte, res dict, st state, depth int) {
+	if depth > 8 {
+		return
+	}
+	var (
+		l       = &lexer{b: content}
+		args    []any
+		stack   []state
+		tm, tlm = identity, identity
+	)
+	num := func(i int) float64 {
+		if i < len(args) {
+			n, _ := args[i].(float64)
+			return n
+		}
+		return 0
+	}
+	mat := func() matrix { return matrix{num(0), num(1), num(2), num(3), num(4), num(5)} }
+	str := func(i int) []byte {
+		if i >= 0 && i < len(args) {
+			s, _ := args[i].([]byte)
+			return s
+		}
+		return nil
+	}
+	move := func(x, y float64) { tlm = matrix{1, 0, 0, 1, x, y}.mul(tlm); tm = tlm }
+	for r.out.Len() < maxTextSize {
+		v, err := l.next(0)
+		if err != nil {
+			return
+		}
+		o, ok := v.(op)
+		if !ok {
+			if len(args) < 64 {
+				args = append(args, v)
+			}
+			continue
+		}
+		if r.ops++; r.ops > maxOps || r.ops%4096 == 0 && r.ctx.Err() != nil {
+			return
+		}
+		switch o {
+		case "q":
+			if len(stack) < 256 {
+				stack = append(stack, st)
+			}
+		case "Q":
+			if n := len(stack); n > 0 {
+				st, stack = stack[n-1], stack[:n-1]
+			}
+		case "cm":
+			st.ctm = mat().mul(st.ctm)
+		case "BT":
+			tm, tlm = identity, identity
+		case "Tf":
+			if len(args) >= 2 {
+				if n, ok := args[0].(name); ok {
+					st.font, st.size = r.font(r.file.dict(res["Font"])[string(n)]), num(1)
+				}
+			}
+		case "Tc":
+			st.charSpace = num(0)
+		case "Tw":
+			st.wordSpace = num(0)
+		case "Tz":
+			st.scale = num(0) / 100
+		case "TL":
+			st.leading = num(0)
+		case "Ts":
+			st.rise = num(0)
+		case "Td":
+			move(num(0), num(1))
+		case "TD":
+			st.leading = -num(1)
+			move(num(0), num(1))
+		case "Tm":
+			tlm = mat()
+			tm = tlm
+		case "T*":
+			move(0, -st.leading)
+		case "Tj":
+			tm = r.show(st, tm, str(0))
+		case "'":
+			move(0, -st.leading)
+			tm = r.show(st, tm, str(0))
+		case "\"":
+			st.wordSpace, st.charSpace = num(0), num(1)
+			move(0, -st.leading)
+			tm = r.show(st, tm, str(2))
+		case "TJ":
+			if len(args) > 0 {
+				arr, _ := args[0].([]any)
+				for _, v := range arr {
+					switch v := v.(type) {
+					case []byte:
+						tm = r.show(st, tm, v)
+					case float64:
+						tm = matrix{1, 0, 0, 1, -v / 1000 * st.size * st.scale, 0}.mul(tm)
+					}
+				}
+			}
+		case "Do":
+			if len(args) > 0 {
+				n, _ := args[0].(name)
+				x, ok := r.file.get(r.file.dict(res["XObject"])[string(n)]).(stream)
+				if ok && x.dict["Subtype"] == name("Form") {
+					inner := st
+					if m := r.file.arr(x.dict["Matrix"]); len(m) == 6 {
+						var fm matrix
+						for i := range fm {
+							fm[i] = r.file.num(m[i])
+						}
+						inner.ctm = fm.mul(st.ctm)
+					}
+					formRes := r.file.dict(x.dict["Resources"])
+					if formRes == nil {
+						formRes = res
+					}
+					r.run(r.file.data(x), formRes, inner, depth+1)
+				}
+			}
+		case "ID": // the bytes of an inline picture follow
+			if j := bytes.Index(l.b[l.i:], []byte("EI")); j >= 0 {
+				l.i += j + 2
+				for l.i < len(l.b) && (!isSpace(l.b[l.i]) || !isSpace(l.b[l.i-3])) {
+					if j = bytes.Index(l.b[l.i:], []byte("EI")); j < 0 {
+						return
+					}
+					l.i += j + 2
+				}
+			}
+		}
+		args = args[:0]
+	}
+}
+
+func (r *reader) font(v any) *font {
+	key, ok := v.(ref)
+	if !ok {
+		return r.file.font(v)
+	}
+	if r.fonts[key] == nil {
+		r.fonts[key] = r.file.font(v)
+	}
+	return r.fonts[key]
+}
+
+// show writes a string and returns the text matrix after it.
+func (r *reader) show(st state, tm matrix, s []byte) matrix {
+	if st.font == nil {
+		return tm
+	}
+	for _, g := range st.font.glyphs(s) {
+		m := matrix{st.size * st.scale, 0, 0, st.size, 0, st.rise}.mul(tm).mul(st.ctm)
+		advance := g.width*st.size + st.charSpace
+		if g.space {
+			advance += st.wordSpace
+		}
+		if g.text != "" {
+			r.glyph(g, m)
+		}
+		tm = matrix{1, 0, 0, 1, advance * st.scale, 0}.mul(tm)
+	}
+	return tm
+}
+
+// glyph writes one glyph, after the space or line break that its place on the page calls for. The horizontal axis of m
+// has the length of the font size.
+func (r *reader) glyph(g glyph, m matrix) {
+	along := math.Hypot(m[0], m[1])
+	size := math.Hypot(m[2], m[3])
+	if along == 0 || size == 0 || math.IsNaN(along+size+m[4]+m[5]) || math.IsInf(along+size+m[4]+m[5], 0) {
+		return
+	}
+	cos, sin := m[0]/along, m[1]/along
+	ln := &r.line
+	blank := strings.TrimSpace(g.text) == ""
+	switch {
+	case !ln.started:
+		if blank {
+			return
+		}
+	case cos*ln.cos+sin*ln.sin < 0.9: // the text turns
+		r.newline(2)
+	default:
+		dx, dy := m[4]-ln.x, m[5]-ln.y
+		gap, drop := dx*cos+dy*sin, dx*sin-dy*cos
+		big, small := max(size, ln.size), min(size, ln.size)
+		switch {
+		case math.Abs(drop) > 0.5*big || math.Abs(drop) > 0.7*small && gap < -big || gap < -3*big:
+			if blank {
+				return
+			}
+			if drop > 1.7*big || drop < -0.5*big {
+				r.newline(2)
+			} else {
+				r.newline(1)
+			}
+		case gap > 2.5*big && !blank:
+			r.pad("  ")
+		case gap > 0.16*small && !blank:
+			r.pad(" ")
+		}
+	}
+	if blank {
+		r.pad(" ")
+	} else {
+		r.out.WriteString(g.text)
+		ln.space = false
+	}
+	ln.started = true
+	ln.x, ln.y = m[4]+g.width*m[0], m[5]+g.width*m[1]
+	ln.cos, ln.sin, ln.size = cos, sin, cmp.Or(size, 1)
+}
+
+func (r *reader) pad(s string) {
+	if !r.line.space {
+		r.out.WriteString(s)
+		r.line.space = true
+	}
+}
+
+func (r *reader) newline(n int) {
+	r.out.WriteString("\n\n"[:n])
+	r.line.space = true
+}

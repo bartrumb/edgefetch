@@ -1,8 +1,6 @@
 package extract
 
 import (
-	"bytes"
-	"compress/zlib"
 	"context"
 	"fmt"
 	"net/url"
@@ -117,17 +115,8 @@ func TestNeedsBrowserRenderAndChallengeDetection(t *testing.T) {
 }
 
 func TestPureGoCompressedPDFExtraction(t *testing.T) {
-	var zbuf bytes.Buffer
-	zw := zlib.NewWriter(&zbuf)
-	_, _ = zw.Write([]byte("BT /F1 12 Tf 72 712 Td (Shimano EP801 Torque Table: 50 Nm) Tj ET"))
-	_ = zw.Close()
-
-	var pdf bytes.Buffer
-	pdf.WriteString("%PDF-1.7\n1 0 obj << /Length 100 /Filter /FlateDecode >>\nstream\n")
-	pdf.Write(zbuf.Bytes())
-	pdf.WriteString("\nendstream\nendobj\n%%EOF")
-
-	text, _, err := ExtractPDFText(context.Background(), pdf.Bytes(), 10)
+	pdf := buildMinimalFlatePDF(t, "BT /F1 12 Tf 72 712 Td (Shimano EP801 Torque Table: 50 Nm) Tj ET")
+	text, _, err := ExtractPDFText(context.Background(), pdf, 10)
 	if err != nil {
 		t.Fatalf("ExtractPDFText failed: %v", err)
 	}

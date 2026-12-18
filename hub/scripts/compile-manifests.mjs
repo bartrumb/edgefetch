@@ -25,10 +25,7 @@ import {
   renderAdapterReadme,
   scopeDisplayName,
   VALID_CHARSETS,
-  VALID_COMMERCE_MODES,
-  VALID_JSON_MODES,
   VALID_PARAM_TRANSFORMS,
-  VALID_TEXT_MODES,
   VALID_UNIVERSAL_ENGINES,
   VALID_V1_FORMATS,
   validateDslV2Spec,
@@ -43,9 +40,6 @@ export {
   generateAdapterSchemaObject,
   PURE_DATA_HTML_MODES,
   renderAdapterReadme,
-  VALID_COMMERCE_MODES,
-  VALID_JSON_MODES,
-  VALID_TEXT_MODES,
   VALID_UNIVERSAL_ENGINES,
 };
 
@@ -90,390 +84,6 @@ const VALID_CATEGORIES = new Set([
 ]);
 export const VALID_AUTH_MODES = new Set(['pub', 'page-key', 'key', 'html', 'detect-only']);
 export const VALID_CATALOG_PLATFORMS = new Set(['shopify', 'woocommerce']);
-export const VALID_HTML_MODES = new Set([
-  'dsl_v2',
-  'dom',
-  'embedded_json',
-  'xml_items_table',
-  'markdown_clean',
-  'gist_files',
-  'stackexchange_html',
-  'reddit_shreddit',
-  'icims_portal',
-  'shopify_html',
-  'woocommerce_html',
-  'xenforo_html',
-  'squarespace_html',
-  'bigcommerce_html',
-  'sfcc_html',
-  'shopware_magento_html',
-  'sram_docs_html',
-  'bosch_help_html',
-  'ukg_pro_html',
-  'paylocity_html',
-  'dover_html',
-  'sitecore_jss_html',
-  'giant_liv_html',
-  'vtex_html',
-  'sap_occ_html',
-  'oracle_commerce_html',
-  'hcl_wcs_html',
-  'lightspeed_ecom_html',
-  'algolia_html',
-  'searchspring_html',
-  'bazaarvoice_html',
-  'powerreviews_html',
-  'yotpo_html',
-  'stockist_html',
-  'storemapper_html',
-  'storerocket_html',
-  'yext_locator_html',
-  'smartetailing_html',
-  'khoros_html',
-  'statuspage_html',
-  'aem_html',
-  'arc_xp_html',
-  'townnews_blox_html',
-  'ecwid_html',
-  'big_cartel_html',
-  'wix_stores_html',
-  'square_online_html',
-  'spree_solidus_html',
-  'medusa_html',
-  'saleor_html',
-  'prestashop_html',
-  'legacy_cart_html',
-  'headless_commerce_html',
-  'constructor_io_html',
-  'bloomreach_discovery_html',
-  'klevu_html',
-  'coveo_html',
-  'small_search_html',
-  'okendo_html',
-  'judgeme_html',
-  'stamped_loox_junip_html',
-  'dealer_locator_pack_html',
-  'bike_index_html',
-  'specialized_html',
-  'outdoor_retail_specs_html',
-  'trailforks_mtb_html',
-  'ebike_state_laws_html',
-  'cpsc_ebike_battery_html',
-  'freshdesk_portal_html',
-  'intercom_help_html',
-  'helpscout_docs_html',
-  'kb_platform_pack_html',
-  'servicenow_kb_html',
-  'salesforce_knowledge_html',
-  'confluence_public_html',
-  'notion_public_site_html',
-  'vanilla_forums_html',
-  'classic_forum_pack_html',
-  'modern_community_pack_html',
-  'status_page_pack_html',
-  'changelog_roadmap_html',
-  'headless_cms_html',
-  'hubspot_cms_html',
-  'congress_gov_html',
-  'regulations_gov_html',
-  'courtlistener_html',
-  'supremecourt_html',
-  'uscode_house_html',
-  'state_legislatures_html',
-  'municode_html',
-  'ecode360_html',
-  'amlegal_html',
-  'fec_html',
-  'senate_lda_html',
-  'sam_gov_html',
-  'grants_gov_html',
-  'fpds_sam_awards_html',
-  'treasury_fiscal_html',
-  'propublica_nonprofit_html',
-  'irs_teos_html',
-  'fdic_bankfind_html',
-  'ncua_html',
-  'cfpb_complaints_html',
-  'opencorporates_html',
-  'state_sos_html',
-  'fred_html',
-  'bls_html',
-  'bea_html',
-  'census_html',
-  'eia_html',
-  'usda_fdc_html',
-  'college_scorecard_html',
-  'nces_ipeds_html',
-  'nppes_npi_html',
-  'cms_data_html',
-  'dailymed_html',
-  'medlineplus_html',
-  'cdc_wonder_html',
-  'hrsa_samhsa_html',
-  'fmcsa_safer_html',
-  'bts_transtats_html',
-  'transitland_html',
-  'auto_dealer_html',
-  'weather_gov_html',
-  'noaa_ncei_html',
-  'noaa_tides_html',
-  'epa_echo_html',
-  'airnow_html',
-  'nps_html',
-  'recreation_gov_html',
-  'openstreetmap_html',
-  'uspto_patentsview_html',
-  'uspto_tsdr_html',
-  'uspto_ppubs_html',
-  'copyright_office_html',
-  'loc_gov_html',
-  'chronicling_america_html',
-  'national_archives_html',
-  'dpla_html',
-  'smithsonian_open_access_html',
-  'home_depot_lowes_html',
-  'electronics_retail_specs_html',
-  'home_goods_jsonld_html',
-  'auto_parts_fitment_html',
-  'hardware_farm_specs_html',
-  'brightspot_html',
-  'wp_vip_newspack_html',
-  'nyt_html',
-  'npr_pbs_html',
-  'medium_html',
-  'newsletter_archives_html',
-  'newswire_html',
-  'podcasts_apple_html',
-  'vimeo_html',
-  'wistia_html',
-  'brightcove_html',
-  'jwplayer_html',
-  'twitch_kick_html',
-  'rumble_odysee_html',
-  'usajobs_html',
-  'midmarket_career_html',
-  'hourly_smb_ats_html',
-  'enterprise_ats_full_html',
-  'tech_job_boards_jsonld_html',
-  'state_workforce_boards_html',
-  'deps_dev_html',
-  'docs_rs_html',
-  'readthedocs_sphinx_html',
-  'javadoc_dokka_html',
-  'cran_html',
-  'cocoapods_html',
-  'chocolatey_html',
-  'snapcraft_html',
-  'repology_html',
-  'mcp_directory_html',
-  'api_docs_portal_html',
-  'kaggle_html',
-  'replicate_html',
-  'civitai_html',
-  'edge_cloud_changelog_html',
-  'ticketmaster_html',
-  'county_assessor_html',
-  'hud_fhfa_html',
-  'mlb_statsapi_html',
-  'nhl_api_html',
-  'slideshare_html',
-  'speakerdeck_html',
-  'public_share_html',
-  'typeform_html',
-  'jotform_html',
-  'civicplus_agenda_html',
-  'courseleaf_courses_html',
-  'chambermaster_html',
-  'schema_recipe_html',
-  'schema_event_html',
-  'schema_localbusiness_html',
-  'job_boards_jsonld_html',
-  'laserfiche_missing_repo_html',
-  'costco_sams_club_html',
-  'target_html',
-  'ncaa_espn_html',
-  'pacer_case_locator_html',
-  'state_court_portals_html',
-  // Wave 3 B1 Category A (Local Gov #202-#216, deduplicated with #140)
-  'govdelivery_html',
-  'municipal_cms_html',
-  'boarddocs_html',
-  'civicclerk_html',
-  'primegov_html',
-  'agenda_portal_html',
-  'accela_html',
-  'tyler_energov_html',
-  'opengov_html',
-  'public_bid_html',
-  'arcgis_hub_html',
-  'junar_tyler_html',
-  // Wave 3 B1 Category B (Education #217-#225, deduplicated with #140)
-  'finalsite_html',
-  'blackboard_wcm_html',
-  'edlio_thrillshare_html',
-  'acalog_html',
-  'coursedog_html',
-  'canvas_public_html',
-  'edx_coursera_html',
-  'schema_course_html',
-  // Wave 3 B1 Category C (Public/Staffing Jobs #226-#233)
-  'neogov_html',
-  'bullhorn_portal_html',
-  'taleo_full_html',
-  'paradox_olivia_html',
-  'staffing_ats_pack_html',
-  'smb_ats_full_html',
-  'edu_job_boards_html',
-  'healthcare_careers_html',
-  // Wave 3 B2 Category D (Universal Schema.org #237-#241, deduplicated with #140)
-  'schema_vehicle_html',
-  'schema_faq_howto_html',
-  'schema_dataset_html',
-  'schema_software_app_html',
-  'schema_medical_html',
-  // Wave 3 B2 Category E (Community #243-#250, deduplicated with #140)
-  'wild_apricot_html',
-  'association_ams_html',
-  'bikereg_usacycling_html',
-  'lemmy_html',
-  'fediverse_pack_html',
-  // Wave 3 B2 Categories F/G/H (Property, Restaurant & IR/Newsrooms #251-#261)
-  'multifamily_portals_html',
-  'idx_broker_showcase_html',
-  'bentobox_html',
-  'square_toast_menu_html',
-  'schema_menu_html',
-  'q4_ir_html',
-  'ir_portal_pack_html',
-  'company_newsrooms_html',
-  // Wave 3 B2 Category I (Store Add-Ons #263-#270, deduplicated with #140)
-  'shopify_hydrogen_html',
-  'recharge_bold_subscriptions_html',
-  'shopify_filter_apps_html',
-  'rebuy_searchanise_html',
-  'aftership_tracking_html',
-  'branded_tracking_pack_html',
-  'gorgias_reamaze_html',
-  'klaviyo_attentive_forms_html',
-  // Wave 3 B3 Category J (Trade, Tariffs & Sanctions #271-#278)
-  'usitc_hts_html',
-  'cbp_cross_html',
-  'census_foreign_trade_html',
-  'ustr_301_html',
-  'trade_gov_csl_html',
-  'ofac_html',
-  'bis_entity_list_html',
-  'import_alerts_fda_aphis_html',
-  // Wave 3 B3 Category K1 (Regulators & Enforcement #279-#288)
-  'dol_enforcement_html',
-  'osha_establishment_html',
-  'nlrb_cases_html',
-  'eeoc_litigation_html',
-  'ftc_cases_html',
-  'fcc_ecfs_html',
-  'fcc_uls_html',
-  'ferc_nrc_dockets_html',
-  'financial_regulators_html',
-  'oversight_gov_html',
-  // Wave 3 B3 Category K2 (Reports, Health, Price Transparency & Tracking #289-#300)
-  'gao_reports_html',
-  'cbo_html',
-  'everycrs_html',
-  'gov_wp_newsroom_html',
-  'gsa_site_scanning_html',
-  'va_facilities_html',
-  'healthcare_gov_html',
-  'cms_price_transparency_html',
-  'medicaid_nadac_html',
-  'usps_docs_html',
-  'sba_dsbs_loans_html',
-  // Wave 3 B4 Category L (Research & Scholarly #301-#314)
-  'semantic_scholar_html',
-  'unpaywall_html',
-  'core_ac_html',
-  'orcid_html',
-  'ror_html',
-  'dblp_html',
-  'biorxiv_medrxiv_html',
-  'nasa_ads_html',
-  'nih_reporter_html',
-  'nsf_awards_html',
-  'doe_osti_html',
-  'research_repo_pack_html',
-  'datacite_html',
-  // Wave 3 B4 Category M (Security & Vulnerability Intelligence #315-#326)
-  'cisa_kev_html',
-  'mitre_attack_html',
-  'mitre_cwe_capec_html',
-  'cve_org_html',
-  'cisa_advisories_html',
-  'exploit_db_html',
-  'cert_transparency_html',
-  'bgp_he_html',
-  // Wave 3 B4 Category N (Developer Infrastructure #327-#340)
-  'bitbucket_html',
-  'sourceforge_launchpad_html',
-  'bugzilla_html',
-  'jira_public_html',
-  'wordpress_plugin_html',
-  'vscode_marketplace_html',
-  'chrome_web_store_html',
-  'artifact_hub_html',
-  'puppet_forge_html',
-  'apis_guru_html',
-  'endoflife_html',
-  'caniuse_html',
-  'bundle_packagephobia_html',
-  // Wave 3 B5 Category O1 (Bike Components & Help #341-#349)
-  'fox_ridefox_html',
-  'park_tool_html',
-  'ifixit_html',
-  'ebike_drive_systems_html',
-  'specialized_turbo_support_html',
-  'bicycle_tire_specs_html',
-  'wheel_hub_specs_html',
-  'bicycle_brake_docs_html',
-  'suspension_cockpit_compat_html',
-  // Wave 3 B5 Category O2 (Bike & E-Bike OEMs, Geometry & Compliance #350-#358)
-  'qbp_frame_brands_html',
-  'mtb_geometry_brands_html',
-  'geometrygeeks_99spokes_html',
-  'sheldon_brown_html',
-  'ul_product_iq_html',
-  'e_bike_state_laws_html',
-  'cpsc_ebike_incidents_html',
-  // Wave 3 B5 Category P (Resale & Marketplaces #359-#367)
-  'used_bikes_shopify_html',
-  // Wave 3 B6 Category Q (Product Identity & GTIN #368-#374 + fcc-id enrichment)
-  'gs1_us_html',
-  'open_icecat_html',
-  'upcitemdb_barcodelookup_html',
-  'open_product_wikidata_html',
-  'energy_star_html',
-  'fcc_test_report_html',
-  'fcc_id_html',
-  'prop65_warnings_html',
-  // Wave 3 B6 Category R (Media, Entertainment & Lyrics #375-#386)
-  'tmdb_html',
-  'imdb_datasets_html',
-  'musicbrainz_html',
-  'discogs_html',
-  'podcast_index_html',
-  'spotify_html',
-  'setlist_lastfm_html',
-  'igdb_html',
-  'bandcamp_html',
-  'genius_lyrics_html',
-  // Wave 3 B6 Category S (Finance & Market Data #387-#392)
-  'fed_h15_html',
-  'msrb_emma_html',
-  'ffiec_cdr_html',
-  // Wave 3 B6 Category T (Open Social & Creator #393-#400)
-  'threads_html',
-  'farcaster_html',
-  'product_hunt_html',
-  'patreon_public_html',
-]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
 const pslExact = new Map();
@@ -821,7 +431,7 @@ const SCHEMA_KEYS = {
   overridePathIf: new Set(['matchPaths', 'newPath']),
   forwardQueryParam: new Set(['name', 'charset', 'allowValues', 'minLen', 'maxLen', 'transform']),
   extract: new Set([
-    'commerceMode', 'jsonMode', 'icimsPortal', 'textMode', 'pathParam', 'xml', 'jsonSource',
+    'xml', 'jsonSource',
     'wrapRootArrayAs', 'unwrapFirstArrayElement', 'rootPath', 'rejectIfFieldTruthy',
     'requireFieldEquals', 'requireArrayItemField', 'findInArray', 'fallbackExtract',
     'requireFields', 'requireAnyFields', 'requireVars', 'vars', 'codeByPath',
@@ -1009,9 +619,6 @@ function validateMatch(match, ctxPath) {
 
 function validateExtract(ext, ctxPath) {
   assertAllowedKeys(ext, SCHEMA_KEYS.extract, ctxPath);
-  assertOptionalEnum(ext.commerceMode, VALID_COMMERCE_MODES, ctxPath, 'commerceMode');
-  assertOptionalEnum(ext.jsonMode, VALID_JSON_MODES, ctxPath, 'jsonMode');
-  assertOptionalEnum(ext.textMode, VALID_TEXT_MODES, ctxPath, 'textMode');
   if (ext.fallbackExtract) {
     validateExtract(ext.fallbackExtract, `${ctxPath}.fallbackExtract`);
   }
@@ -1303,10 +910,6 @@ export function validateManifest(m, fileLabel, options = {}) {
   }
 }
 
-function hasLegacyExtractGoMode(ext) {
-  return Boolean(ext && (ext.commerceMode || ext.jsonMode || ext.textMode || ext.icimsPortal));
-}
-
 function validateManifestInner(m, fileLabel, meta) {
   const assertStringArray = (val, fieldPath) => {
     if (!Array.isArray(val) || !val.every((x) => typeof x === 'string')) {
@@ -1455,11 +1058,6 @@ function validateManifestInner(m, fileLabel, meta) {
     validateMatch(m.match, `${fileLabel}.match`);
     validateTwin(m, m.twin, `${fileLabel}.twin`);
     if (m.extract !== undefined) {
-      if (meta.layout === 'new' && hasLegacyExtractGoMode(m.extract)) {
-        throw new Error(
-          `${fileLabel}: adapters/<category>/<id>/adapter.yaml routes must declare Go formatters via uses: rather than legacy extract modes`,
-        );
-      }
       validateExtract(m.extract, `${fileLabel}.extract`);
     } else if (m.dslV2 !== undefined) {
       validateDslV2Spec(m.dslV2, `${fileLabel}.dslV2`, assertAllowedKeys, 0, meta);
@@ -1469,9 +1067,7 @@ function validateManifestInner(m, fileLabel, meta) {
         params: m.params,
         justification: m.justification,
         isHtml: false,
-        twinKind: m.twin.kind,
         ctxPath: fileLabel,
-        validHtmlModes: VALID_HTML_MODES,
         repoRoot: meta.repoRoot,
         manifestCategory: m.category,
         manifestId: m.id,
@@ -1513,11 +1109,6 @@ function validateManifestInner(m, fileLabel, meta) {
     validateMatch(r.match, `${rPath}.match`);
     validateTwin(m, r.twin, `${rPath}.twin`);
     if (r.extract !== undefined) {
-      if (meta.layout === 'new' && hasLegacyExtractGoMode(r.extract)) {
-        throw new Error(
-          `${rPath}: adapters/<category>/<id>/adapter.yaml routes must declare Go formatters via uses: rather than legacy extract modes`,
-        );
-      }
       validateExtract(r.extract, `${rPath}.extract`);
     } else if (r.dslV2 !== undefined) {
       validateDslV2Spec(r.dslV2, `${rPath}.dslV2`, assertAllowedKeys, 0, meta);
@@ -1527,9 +1118,7 @@ function validateManifestInner(m, fileLabel, meta) {
         params: r.params,
         justification: r.justification,
         isHtml: false,
-        twinKind: r.twin.kind,
         ctxPath: rPath,
-        validHtmlModes: VALID_HTML_MODES,
         repoRoot: meta.repoRoot,
         manifestCategory: m.category,
         manifestId: m.id,
@@ -1558,19 +1147,17 @@ function validateManifestInner(m, fileLabel, meta) {
         params: hr.params,
         justification: hr.justification,
         isHtml: true,
-        twinKind: '',
         ctxPath: hrPath,
-        validHtmlModes: VALID_HTML_MODES,
         repoRoot: meta.repoRoot,
         manifestCategory: m.category,
         manifestId: m.id,
         meta,
       });
     } else {
-      if (typeof hr.mode !== 'string' || !VALID_HTML_MODES.has(hr.mode)) {
+      if (typeof hr.mode !== 'string' || !PURE_DATA_HTML_MODES.has(hr.mode)) {
         const loc = formatLocPrefix(fileLabel, hrPath, meta.locIndex, 'mode', true);
         throw new Error(
-          `${loc} (${hrPath}.mode): must be one of [${[...VALID_HTML_MODES].join(', ')}] (got "${String(hr.mode)}")${formatDidYouMean(hr.mode, VALID_HTML_MODES)}`,
+          `${loc} (${hrPath}.mode): must be one of [${[...PURE_DATA_HTML_MODES].join(', ')}] (got "${String(hr.mode)}")${formatDidYouMean(hr.mode, PURE_DATA_HTML_MODES)}`,
         );
       }
       if (hr.mode === 'dsl_v2') {
@@ -1586,14 +1173,6 @@ function validateManifestInner(m, fileLabel, meta) {
         }
       } else if (hr.dslV2 !== undefined) {
         throw new Error(`${hrPath}.dslV2: requires mode: "dsl_v2"`);
-      }
-      if (
-        meta.layout === 'new' &&
-        (!PURE_DATA_HTML_MODES.has(hr.mode) || (hr.mode === 'embedded_json' && hasLegacyExtractGoMode(hr.extract)))
-      ) {
-        throw new Error(
-          `${hrPath}: adapters/<category>/<id>/adapter.yaml Go-backed HTML routes must set uses: (e.g. "legacy/${hr.mode}") and omit mode`,
-        );
       }
     }
     for (const arrField of ['jsonLdTypes', 'requireVars', 'requireBulletsOrVars', 'linkTemplates']) {
@@ -1716,7 +1295,6 @@ export function getCanonicalAdapterSchemaJson() {
     validCategories: VALID_CATEGORIES,
     validAuthModes: VALID_AUTH_MODES,
     validCatalogPlatforms: VALID_CATALOG_PLATFORMS,
-    validHtmlModes: VALID_HTML_MODES,
     schemaKeys: SCHEMA_KEYS,
     repoRoot,
   });

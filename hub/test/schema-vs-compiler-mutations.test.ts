@@ -95,7 +95,7 @@ const TEN_MUTATIONS: readonly MutationSpec[] = [
     },
   },
   {
-    name: '9_bad_uses_unknown_legacy_mode',
+    name: '9_bad_uses_unknown_formatter',
     mutate: (doc) => {
       const clone = structuredClone(doc);
       delete clone.match;
@@ -104,7 +104,7 @@ const TEN_MUTATIONS: readonly MutationSpec[] = [
       delete clone.dslV2;
       delete clone.uses;
       delete clone.justification;
-      clone.routes = [makeCleanTwinRouteWithUses('legacy/nonexistent_formatter_mode_xyz')];
+      clone.routes = [makeCleanTwinRouteWithUses('legacy/nonexistent_formatter_xyz')];
       return clone;
     },
   },

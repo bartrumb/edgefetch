@@ -24,20 +24,12 @@ function isPureDataTwinManifestRoute(m: Record<string, any>, r: Record<string, a
   if (r.dslV2) return true;
   // A route without extract / dslV2 / uses inherits the manifest's shared top-level dslV2.
   if (manifestSharesRouteDslV2(m) && routeInheritsSharedDslV2(r)) return true;
-  const ext = r.extract;
-  if (!ext) return false;
-  if (ext.commerceMode || ext.jsonMode || ext.textMode || ext.icimsPortal) return false;
-  return true;
+  return Boolean(r.extract);
 }
 
 function isPureDataHtmlManifestRoute(hr: Record<string, any>): boolean {
   if (hr.uses) return false;
-  if (typeof hr.mode !== 'string' || !PURE_DATA_HTML_MODES.has(hr.mode)) return false;
-  if (hr.mode === 'embedded_json' && hr.extract) {
-    const ext = hr.extract;
-    if (ext.commerceMode || ext.jsonMode || ext.textMode || ext.icimsPortal) return false;
-  }
-  return true;
+  return typeof hr.mode === 'string' && PURE_DATA_HTML_MODES.has(hr.mode);
 }
 
 test('compiling the adapters twice gives identical files', () => {

@@ -1,0 +1,240 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Avocados, raw, all commercial varieties",
+      "publishedTime": "2019-04-01",
+      "markdown": "# Avocados, raw, all commercial varieties\n\n- **FDC ID**: `171705`\n- **Data Type**: SR Legacy\n- **Published**: 2019-04-01\n\n## Nutrients\n\n| Nutrient | Amount | Unit |\n| --- | --- | --- |\n| Energy | 160 | kcal |\n| Protein | 2 | g |",
+      "links": [
+        "https://fdc.nal.usda.gov/food-details/171705/nutrients"
+      ],
+      "records": [
+        {
+          "amount": "160",
+          "fdcId": "171705",
+          "nutrient": "Energy",
+          "source": "usda-fdc",
+          "unit": "kcal"
+        },
+        {
+          "amount": "2",
+          "fdcId": "171705",
+          "nutrient": "Protein",
+          "source": "usda-fdc",
+          "unit": "g"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "01032e1124fe2eb4"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-api-key-invalid",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "fdc-list-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDA FoodData Central Search",
+      "markdown": "# USDA FoodData Central Search\n\n- **Returned**: 2 of 2 foods\n\n## Foods\n\n| FDC ID | Description | Data Type | Brand | Published |\n| --- | --- | --- | --- | --- |\n| 167512 | Pillsbury Golden Layer Buttermilk Biscuits | SR Legacy | - | 2019-04-01 |\n| 173410 | Butter, salted | Foundation | - | 2020-10-30 |",
+      "links": [
+        "https://fdc.nal.usda.gov/food-details/167512/nutrients",
+        "https://fdc.nal.usda.gov/food-details/173410/nutrients"
+      ],
+      "records": [
+        {
+          "dataType": "SR Legacy",
+          "description": "Pillsbury Golden Layer Buttermilk Biscuits",
+          "fdcId": "167512",
+          "publicationDate": "2019-04-01",
+          "source": "usda-fdc",
+          "url": "https://fdc.nal.usda.gov/food-details/167512/nutrients"
+        },
+        {
+          "dataType": "Foundation",
+          "description": "Butter, salted",
+          "fdcId": "173410",
+          "publicationDate": "2020-10-30",
+          "source": "usda-fdc",
+          "url": "https://fdc.nal.usda.gov/food-details/173410/nutrients"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "db0c64a1347cbf27"
+  },
+  {
+    "fixture": "fdc-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDA FoodData Central: avocado",
+      "markdown": "# USDA FoodData Central: avocado\n\n- **Returned**: 2 of 148 foods\n\n## Foods\n\n| FDC ID | Description | Data Type | Brand | Published |\n| --- | --- | --- | --- | --- |\n| 171705 | Avocados, raw, all commercial varieties | SR Legacy | - | 2019-04-01 |\n| 2344719 | AVOCADO OIL | Branded | Chosen Foods | 2022-10-28 |",
+      "links": [
+        "https://fdc.nal.usda.gov/food-details/171705/nutrients",
+        "https://fdc.nal.usda.gov/food-details/2344719/nutrients"
+      ],
+      "records": [
+        {
+          "dataType": "SR Legacy",
+          "description": "Avocados, raw, all commercial varieties",
+          "fdcId": "171705",
+          "publicationDate": "2019-04-01",
+          "source": "usda-fdc",
+          "url": "https://fdc.nal.usda.gov/food-details/171705/nutrients"
+        },
+        {
+          "brand": "Chosen Foods",
+          "dataType": "Branded",
+          "description": "AVOCADO OIL",
+          "fdcId": "2344719",
+          "publicationDate": "2022-10-28",
+          "source": "usda-fdc",
+          "url": "https://fdc.nal.usda.gov/food-details/2344719/nutrients"
+        }
+      ],
+      "total": 148,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    },
+    "damaged": "c3fc9c81338e9b74"
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cheese, cheddar",
+      "description": "Nutrient profile for a sample cheddar cheese entry.",
+      "markdown": "# Cheese, cheddar\n\nNutrient profile for a sample cheddar cheese entry.\n\n| Nutrient | Amount | Unit |\n| --- | --- | --- |\n| Protein | 23.3 | g |\n| Total lipid (fat) | 34.0 | g |\n\nFoundation food entry with analytically derived nutrient values per 100 grams.",
+      "links": [
+        "https://fdc.nal.usda.gov/food-details/2345678/nutrients"
+      ],
+      "records": [
+        {
+          "source": "usda-fdc",
+          "title": "Cheese, cheddar",
+          "url": "https://fdc.nal.usda.gov/food-details/2345678/nutrients"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "b0df43b436580502"
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "nass-no-commodity.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDA NASS QuickStats",
+      "markdown": "# USDA NASS QuickStats\n\n- **Returned**: 1 of 1 records\n\n## Statistics\n\n| Commodity | Statistic | State | Year | Value | Unit |\n| --- | --- | --- | --- | --- | --- |\n| SOYBEANS | AREA PLANTED | US TOTAL | 2022 | 87,450,000 | ACRES |",
+      "records": [
+        {
+          "commodity": "SOYBEANS",
+          "source": "usda-nass",
+          "stat": "AREA PLANTED",
+          "state": "US TOTAL",
+          "unit": "ACRES",
+          "value": "87,450,000",
+          "year": "2022"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "783e153b8be24d5d"
+  },
+  {
+    "fixture": "nass-quickstats.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDA NASS QuickStats: CORN",
+      "markdown": "# USDA NASS QuickStats: CORN\n\n- **Returned**: 2 of 3 records\n\n## Statistics\n\n| Commodity | Statistic | State | Year | Value | Unit |\n| --- | --- | --- | --- | --- | --- |\n| CORN | PRODUCTION | IA | 2023 | 2,530,000,000 | BU |\n| CORN | AREA HARVESTED | IOWA | 2023 | 12,400,000 | ACRES |",
+      "records": [
+        {
+          "commodity": "CORN",
+          "shortDesc": "CORN, GRAIN - PRODUCTION, MEASURED IN BU",
+          "source": "usda-nass",
+          "stat": "PRODUCTION",
+          "state": "IA",
+          "unit": "BU",
+          "value": "2,530,000,000",
+          "year": "2023"
+        },
+        {
+          "commodity": "CORN",
+          "source": "usda-nass",
+          "stat": "AREA HARVESTED",
+          "state": "IOWA",
+          "unit": "ACRES",
+          "value": "12,400,000",
+          "year": "2023"
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    },
+    "damaged": "dafcafee3d446ca7"
+  },
+  {
+    "fixture": "nass-quickstats.json",
+    "case": "negative:api-key-error",
+    "ok": false
+  },
+  {
+    "fixture": "nass-quickstats.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

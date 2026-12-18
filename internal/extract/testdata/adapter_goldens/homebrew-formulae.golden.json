@@ -1,0 +1,16 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "jq (Homebrew Formula)",
+      "description": "Lightweight and flexible command-line JSON processor",
+      "markdown": "# jq (Homebrew Formula)\n\nLightweight and flexible command-line JSON processor\n\n- **Install**: `brew install jq`\n- **Stable Version**: `1.7.1`\n- **License**: MIT\n- **30d Installs**: 95,400\n- **Homepage**: https://jqlang.github.io/jq/\n- **Dependencies**: `oniguruma`",
+      "links": [
+        "https://jqlang.github.io/jq/"
+      ]
+    },
+    "damaged": "2ef232a60b40c9e3"
+  }
+]

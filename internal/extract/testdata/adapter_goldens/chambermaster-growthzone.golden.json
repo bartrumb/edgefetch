@@ -1,0 +1,129 @@
+[
+  {
+    "fixture": "category-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bakers - Lumotown Chamber",
+      "markdown": "# Bakers - Lumotown Chamber\n\n- **Directory**: ChamberMaster / GrowthZone (`business.lumotownchamber.example`)\n- **Members**: 2 (showing 2)\n\n| Member | Address | Phone | Website |\n| --- | --- | --- | --- |\n| [North Street Bread](https://business.lumotownchamber.example/list/member/north-street-bread-501) | 14 North Street, Lumotown TX 76001 | (555) 010-4410 | [Website](https://northstreetbread.example/) |\n| [Oat \u0026 Rye](https://business.lumotownchamber.example/list/member/oat-rye-502) | 2 Mill Lane, Lumotown TX 76002 | (555) 010-4411 | [Website](https://oatrye.example/shop) |",
+      "links": [
+        "https://business.lumotownchamber.example/list/member/north-street-bread-501",
+        "https://business.lumotownchamber.example/list/member/oat-rye-502"
+      ],
+      "records": [
+        {
+          "address": "14 North Street, Lumotown TX 76001",
+          "memberId": "501",
+          "membershipLevel": "30",
+          "name": "North Street Bread",
+          "phone": "(555) 010-4410",
+          "url": "https://business.lumotownchamber.example/list/member/north-street-bread-501",
+          "website": "https://northstreetbread.example/"
+        },
+        {
+          "address": "2 Mill Lane, Lumotown TX 76002",
+          "memberId": "502",
+          "membershipLevel": "30",
+          "name": "Oat \u0026 Rye",
+          "phone": "(555) 010-4411",
+          "url": "https://business.lumotownchamber.example/list/member/oat-rye-502",
+          "website": "https://oatrye.example/shop"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "a327e57dcd21bbfd"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Apartments - Fort Worth Chamber",
+      "markdown": "# Apartments - Fort Worth Chamber\n\n- **Directory**: ChamberMaster / GrowthZone (`business.fortworthchamber.com`)\n- **Members**: 2 (showing 2)\n\n| Member | Address | Phone | Website |\n| --- | --- | --- | --- |\n| [The Harden at Public Market](https://business.fortworthchamber.com/list/member/the-harden-at-public-market-50786) | 1440 Henderson St., Fort Worth TX 76102 | (817) 953-3224 | - |\n| [Alta River Park](https://business.fortworthchamber.com/list/member/alta-river-park-51433) | 3224 Trinity View Drive, Fort Worth | (817) 693-2800 | - |",
+      "links": [
+        "https://business.fortworthchamber.com/list/member/the-harden-at-public-market-50786",
+        "https://business.fortworthchamber.com/list/member/alta-river-park-51433"
+      ],
+      "records": [
+        {
+          "address": "1440 Henderson St., Fort Worth TX 76102",
+          "memberId": "50786",
+          "membershipLevel": "Gold",
+          "name": "The Harden at Public Market",
+          "phone": "(817) 953-3224",
+          "url": "https://business.fortworthchamber.com/list/member/the-harden-at-public-market-50786"
+        },
+        {
+          "address": "3224 Trinity View Drive, Fort Worth",
+          "memberId": "51433",
+          "membershipLevel": "Gold",
+          "name": "Alta River Park",
+          "phone": "(817) 693-2800",
+          "url": "https://business.fortworthchamber.com/list/member/alta-river-park-51433"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "3ffab6ca40b14ead"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-directory-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:member-login-gate",
+    "ok": false
+  },
+  {
+    "fixture": "member-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "North Street Bread",
+      "description": "Sourdough since 1998.",
+      "markdown": "# North Street Bread\n\n- **Categories**: Bakers, Cafes\n- **Address**: 14 North Street, Lumotown TX 76001\n- **Phone**: (555) 010-4410\n- **Website**: [https://northstreetbread.example/](https://northstreetbread.example/)\n- **Hours**: Monday to Friday 7 to 15\n- **Directory**: ChamberMaster / GrowthZone (`business.lumotownchamber.example`)\n\n## About\n\nSourdough since 1998.\n\nWe bake on site.",
+      "links": [
+        "https://northstreetbread.example/",
+        "https://social.example/northstreetbread"
+      ],
+      "records": [
+        {
+          "about": "Sourdough since 1998.",
+          "address": "14 North Street, Lumotown TX 76001",
+          "categories": [
+            "Bakers",
+            "Cafes"
+          ],
+          "hours": "Monday to Friday 7 to 15",
+          "name": "North Street Bread",
+          "phone": "(555) 010-4410",
+          "social": [
+            "https://social.example/northstreetbread"
+          ],
+          "website": "https://northstreetbread.example/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "755fa33550376066"
+  }
+]

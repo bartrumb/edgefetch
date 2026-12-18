@@ -1,0 +1,120 @@
+[
+  {
+    "fixture": "blog-post.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sync without waiting",
+      "description": "Why our sync is fast.",
+      "author": "Ines Moor",
+      "publishedTime": "2026-02-03T09:00:00.000Z",
+      "markdown": "# Sync without waiting\n\n- **Author**: Ines Moor\n- **Published**: 2026-02-03T09:00:00.000Z\n\nWe send only what changed.\n\n## How it works\n\nEach note has a version. [Read more](https://blog.lumo-apps.example/versions).",
+      "links": [
+        "https://blog.lumo-apps.example/versions"
+      ]
+    },
+    "damaged": "998ea6effa2f7e48"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Content Hub CMS",
+      "description": "Build and manage content pages with HubSpot CMS and HubDB.",
+      "markdown": "# Content Hub CMS\n\nCreate dynamic data-driven pages powered by HubDB tables and serverless functions."
+    },
+    "damaged": "1e0f192b22f5a870"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-page-id-zero",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "hubdb-rows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HubSpot HubDB Table",
+      "markdown": "# HubSpot HubDB Table\n\n| ID | Name | Values | Updated |\n| --- | --- | --- | --- |\n| 101 | Starter Plan | active: true; price: $20/mo; tier: Starter | 2024-11-29T00:00:00Z |\n| 102 | enterprise-plan | seats: 50; tier: enterprise | 2025-11-15T10:00:00Z |",
+      "records": [
+        {
+          "id": "101",
+          "name": "Starter Plan",
+          "path": "starter-plan",
+          "updatedAt": "2024-11-29T00:00:00Z",
+          "values": {
+            "active": "true",
+            "price": "$20/mo",
+            "tier": "Starter"
+          }
+        },
+        {
+          "id": "102",
+          "name": "enterprise-plan",
+          "path": "enterprise-plan",
+          "updatedAt": "2025-11-15T10:00:00Z",
+          "values": {
+            "seats": "50",
+            "tier": "enterprise"
+          }
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "d5613d6191ef11f9"
+  },
+  {
+    "fixture": "hubdb-rows.json",
+    "case": "negative:status-error",
+    "ok": false
+  },
+  {
+    "fixture": "hubdb-rows.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "hubdb-v2-rows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HubSpot HubDB Table",
+      "markdown": "# HubSpot HubDB Table\n\n| ID | Name | Values | Updated |\n| --- | --- | --- | --- |\n| 101 | Starter Plan | price: $20/mo; tier: Starter | 2024-11-29T00:00:00Z |",
+      "records": [
+        {
+          "id": "101",
+          "name": "Starter Plan",
+          "path": "starter-plan",
+          "updatedAt": "2024-11-29T00:00:00Z",
+          "values": {
+            "price": "$20/mo",
+            "tier": "Starter"
+          }
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "3381436400719d04"
+  }
+]

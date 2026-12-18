@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hugging Face — Open Roles (1)",
+      "markdown": "# Hugging Face — Open Roles (1)\n\n| Role | Department | Locations | Workplace | Published |\n| --- | --- | --- | --- | --- |\n| [Open-Source Machine Learning Engineer - EMEA Remote](https://apply.workable.com/j/81B46579FE) | Open-Source | London, England, United Kingdom; Paris, Ile-de-France, France | Remote | 2026-11-18 |",
+      "links": [
+        "https://apply.workable.com/j/81B46579FE"
+      ]
+    },
+    "damaged": "13573c282a013f24"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-object-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:non-json-html-404",
+    "ok": false
+  }
+]

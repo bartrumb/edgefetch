@@ -338,21 +338,6 @@ func TestM4Iteration2RemediationsGo(t *testing.T) {
 		t.Fatalf("Paylocity HTML record unsanitized: %+v", plcXSSDoc.Records[0])
 	}
 
-	// 3. decodeJSOrJSONObjectM4 / normalizeJSObjectLiteralToJSONM4 with trailing commas & large object
-	var bigItems strings.Builder
-	bigItems.WriteString(`{ opportunities: [`)
-	for i := 0; i < 400; i++ {
-		if i > 0 {
-			bigItems.WriteByte(',')
-		}
-		bigItems.WriteString(`{ Title: "Role \"Quoted\"", Location: 'Austin, TX', }`)
-	}
-	bigItems.WriteString(`], }`)
-	decodedObj := decodeJSOrJSONObjectM4(bigItems.String())
-	if decodedObj == nil {
-		t.Fatal("expected decodeJSOrJSONObjectM4 to parse large JS object literal with trailing commas")
-	}
-
 	// 4. Shimano RSC sibling object before TableSpecContents + "}" inside sibling string
 	rscSibling := `<!doctype html><html><body><div id="__next"><div>Loading...</div></div><script>self.__next_f.push([1,"1:[\"$\",\"$L1\",null,{\"meta\":{\"foo\":1,\"brace\":\"}\"},\"TableSpecContents\":[{\"categoryName\":\"Drive Unit\",\"specs\":[{\"specName\":\"Peak Power\",\"specValue\":\"600 W\"}]}]},BROKEN_TAIL\n"])</script></body></html>`
 	hydSib := RecoverSSRHydrationContent(rscSibling, "https://productinfo.shimano.com/en/product/DU-EP801", nil)

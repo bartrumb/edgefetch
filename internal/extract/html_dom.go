@@ -1774,14 +1774,6 @@ func (n *HTMLNode) NodeKey() any {
 	return n.node
 }
 
-// SameNode reports whether n and other wrap the same underlying DOM node.
-func (n *HTMLNode) SameNode(other *HTMLNode) bool {
-	if n == nil || other == nil || n.node == nil || other.node == nil {
-		return false
-	}
-	return n.node == other.node
-}
-
 // Select returns up to limit matching descendant HTMLNodes in DOM document order (capped at 5,000).
 func (n *HTMLNode) Select(selector string, limit int) []*HTMLNode {
 	if n == nil || n.node == nil || limit <= 0 || n.budget == nil || n.budget.remaining <= 0 {

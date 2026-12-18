@@ -1,0 +1,127 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Precaliber 16",
+      "description": "A fun, durable kids bike designed for confident first rides.",
+      "author": "Trek",
+      "markdown": "# Precaliber 16\n\n- **Brand**: Trek\n- **SKU**: `556127-1`\n- **GTIN**: `601479130405`\n- **Price**: USD 319.99\n- **Availability**: In Stock\n\n## Description\n\nA fun, durable kids bike designed for confident first rides.",
+      "records": [
+        {
+          "descriptionText": "A fun, durable kids bike designed for confident first rides.",
+          "handle": "556127-1",
+          "images": null,
+          "options": [],
+          "origin": "https://www.trekchicago.com",
+          "platform": "smartetailing",
+          "productId": "556127-1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Precaliber 16",
+          "updatedAt": null,
+          "url": "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "601479130405",
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 319.99,
+              "sku": "556127-1",
+              "title": "Precaliber 16",
+              "variantId": "556127-1"
+            }
+          ],
+          "vendor": "Trek"
+        }
+      ]
+    },
+    "damaged": "24e523c5e246351b"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-spec-tables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trek Precaliber 16",
+      "description": "Learning to ride is a breeze with the coaster brake.",
+      "author": "Trek",
+      "markdown": "# Trek Precaliber 16\n\n- **Brand**: Trek\n- **GTIN**: `601479130405`\n- **Price**: USD 319.99\n- **Availability**: Out of Stock\n- **Category**: Bikes / Kids'\n\n## Description\n\nLearning to ride is a breeze with the coaster brake.\n\n## Specifications\n\n| Specification | Value |\n| --- | --- |\n| Frame | Alpha Silver Aluminum |\n| Stem | Alloy, 50mm |\n\n## Part Numbers\n\n| Option | UPC | Part Number |\n| --- | --- | --- |\n| Pink Frosting / 16-inch | 601479130405 | PRE28465334G |",
+      "records": [
+        {
+          "descriptionText": "Learning to ride is a breeze with the coaster brake.",
+          "handle": "",
+          "images": null,
+          "options": [],
+          "origin": "https://www.trekchicago.com",
+          "platform": "smartetailing",
+          "productId": "Trek Precaliber 16",
+          "productType": "Bikes / Kids'",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Trek Precaliber 16",
+          "updatedAt": null,
+          "url": "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm",
+          "variants": [
+            {
+              "available": false,
+              "barcode": "601479130405",
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 319.99,
+              "sku": null,
+              "title": "Trek Precaliber 16",
+              "variantId": ""
+            }
+          ],
+          "vendor": "Trek"
+        }
+      ]
+    },
+    "damaged": "a1c9e99070c1c5eb"
+  },
+  {
+    "fixture": "product-page-spec-tables.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-spec-tables.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-spec-tables.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

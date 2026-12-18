@@ -1,0 +1,40 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dinner Menu",
+      "markdown": "# Dinner Menu\n\n- **Restaurant**: Sample Bistro\n\n## Menu\n\n- **Wood-Fired Margherita Pizza** ($18.50) — San Marzano tomatoes, fresh mozzarella, basil.",
+      "records": [
+        {
+          "description": "San Marzano tomatoes, fresh mozzarella, basil.",
+          "name": "Wood-Fired Margherita Pizza",
+          "price": "$18.50",
+          "source": "popmenu-dom"
+        }
+      ]
+    },
+    "damaged": "91c9e1db8f9ed283"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

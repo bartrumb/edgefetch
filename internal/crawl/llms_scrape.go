@@ -395,7 +395,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 
 	isPDF := r.Kind == classify.KindPDF || strings.Contains(ct, "application/pdf") || extract.IsPDFBytes(rawBody)
 	if isPDF && (wantMarkdown || wantText) {
-		pdfTxt, usedPoppler, err := extract.ExtractPDFText(ctx, rawBody, r.MaxPages)
+		pdfTxt, usedPoppler, err := extract.ReadPDF(ctx, rawBody, r.pdfReadOptions())
 		if err == nil {
 			if r.Query != "" {
 				pdfTxt = extract.RerankPassages(pdfTxt, r.Query, 24_000)

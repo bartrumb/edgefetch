@@ -94,6 +94,7 @@ type Request struct {
 	WaitForMs          int               `json:"waitForMs,omitempty"`
 	WaitSelector       string            `json:"waitSelector,omitempty"`
 	MaxPages           int               `json:"maxPages,omitempty"`
+	PDFPageBreaks      bool              `json:"pdfPageBreaks,omitempty"` // put a form feed between the pages of a PDF
 	MaxBytes           int               `json:"maxBytes,omitempty"`
 	BlockTrackers      *bool             `json:"blockTrackers,omitempty"`
 	UserAgentProfile   string            `json:"userAgentProfile,omitempty"`
@@ -104,6 +105,10 @@ type Request struct {
 	// StoreLarge keeps a text body over MaxBytes as an artifact set when the hub allows it (see SetStore). Without
 	// SiteDoc the result is then ok and truncated, with the start of the text as Body, instead of too_large.
 	StoreLarge bool `json:"storeLarge,omitempty"`
+}
+
+func (r Request) pdfReadOptions() extract.PDFReadOptions {
+	return extract.PDFReadOptions{MaxPages: r.MaxPages, PageBreaks: r.PDFPageBreaks}
 }
 
 // Timing records where a single HTTP attempt spent wall-clock milliseconds via Go's `net/http/httptrace` hooks.
@@ -2128,7 +2133,7 @@ func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept 
 				}
 				_ = tmpFile.Close()
 				sum := hasher.Sum(nil)
-				txt, usedPoppler, extErr := extract.ExtractPDFFileText(actx, tmpPath, r.MaxPages)
+				txt, usedPoppler, extErr := extract.ReadPDFFile(actx, tmpPath, r.pdfReadOptions())
 				return resp.StatusCode, resp.Header, nil, false, pdfMax, &streamedPDFResult{
 					rawBytes:    int(totalWritten),
 					sha256Hex:   hex.EncodeToString(sum),

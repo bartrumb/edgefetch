@@ -8992,6 +8992,12 @@ func SliceMarkdown(fullMD string, offset, maxChars int) (page string, next *int)
 	return page, next
 }
 
+// SliceMarkedPDF is SliceMarkdown for the text of a PDF with `<!-- page N -->` markers, which it keeps.
+func SliceMarkedPDF(fullMD string, offset, maxChars int) (page string, next *int) {
+	page, _, _, _, next = sliceMarkdownWithOffsetAndMaxCharsFullDocGo(fullMD, offset, maxChars, true)
+	return page, next
+}
+
 // FinalizeScrapedMarkdown strips frontmatter, sanitizes inline HTML and unsafe Markdown links, collapses animated
 // counter tickers, optionally normalizes PDF layout whitespace, and applies offset/maxChars pagination with
 // automatic code-fence / code-span closure.

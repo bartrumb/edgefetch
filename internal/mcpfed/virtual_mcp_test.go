@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-func TestListAndLookupVirtualMCPFacadesPublicVsInternal(t *testing.T) {
-	pub := ListVirtualMCPFacades(false)
+func TestListAndLookupVirtualMCPFacades(t *testing.T) {
+	pub := ListVirtualMCPFacades()
 	if len(pub) != 3 {
 		t.Fatalf("expected exactly 3 public virtual MCP facades, got %d", len(pub))
 	}
@@ -40,12 +40,6 @@ func TestListAndLookupVirtualMCPFacadesPublicVsInternal(t *testing.T) {
 	seen := make(map[string]bool, len(pub))
 	for _, f := range pub {
 		seen[f.ServerID] = true
-		if f.InternalOnly || !f.ExposedPublicly {
-			t.Fatalf("public facade %q must not be internalOnly or non-public: %+v", f.ServerID, f)
-		}
-		if IsInternalOnlyDealerPortalTarget(f.ServerID) {
-			t.Fatalf("public list must never contain internal dealer target %q", f.ServerID)
-		}
 		want, ok := expected[f.ServerID]
 		if !ok {
 			t.Fatalf("unexpected public virtual MCP facade %q", f.ServerID)
@@ -69,7 +63,7 @@ func TestListAndLookupVirtualMCPFacadesPublicVsInternal(t *testing.T) {
 
 	// Mutating returned slice must not mutate internal catalog state.
 	pub[0].ReadOnlyTools[0] = "mutated_tool"
-	pubAgain := ListVirtualMCPFacades(false)
+	pubAgain := ListVirtualMCPFacades()
 	if pubAgain[0].ReadOnlyTools[0] == "mutated_tool" {
 		t.Fatal("ListVirtualMCPFacades must return deep-cloned specs")
 	}
@@ -91,16 +85,16 @@ func TestListAndLookupVirtualMCPFacadesPublicVsInternal(t *testing.T) {
 		{"https://apis.garmin.com/wellness-api/rest", "garmin-connect"},
 		{"https://connect.garmin.com/modern/home", "garmin-connect"},
 	} {
-		got, ok := LookupVirtualMCPFacade(probe.input, false)
+		got, ok := LookupVirtualMCPFacade(probe.input)
 		if !ok || got.ServerID != probe.want {
-			t.Fatalf("LookupVirtualMCPFacade(%q, false) = (%q, %v), want (%q, true)", probe.input, got.ServerID, ok, probe.want)
+			t.Fatalf("LookupVirtualMCPFacade(%q) = (%q, %v), want (%q, true)", probe.input, got.ServerID, ok, probe.want)
 		}
 	}
 
 	// Closed APIs and empty inputs must never resolve.
 	for _, miss := range []string{"", "linkedin", "https://www.linkedin.com/mcp", "indeed", "glassdoor", "zillow"} {
-		if _, ok := LookupVirtualMCPFacade(miss, false); ok {
-			t.Fatalf("LookupVirtualMCPFacade(%q, false) should not match", miss)
+		if _, ok := LookupVirtualMCPFacade(miss); ok {
+			t.Fatalf("LookupVirtualMCPFacade(%q) should not match", miss)
 		}
 	}
 }
@@ -125,7 +119,7 @@ func TestVirtualMCPToolPolicy(t *testing.T) {
 		{"https://apis.garmin.com/wellness-api/rest", "get_wellness_summary"},
 		{"garmin-connect", "get_route"},
 	} {
-		pol := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, nil, false, false)
+		pol := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, nil, false)
 		if !pol.Permitted || !pol.IsReadOnly {
 			t.Fatalf("expected read-only virtual tool %s/%s permitted, got %+v", tc.target, tc.tool, pol)
 		}
@@ -141,98 +135,48 @@ func TestVirtualMCPToolPolicy(t *testing.T) {
 		{"trailforks", "submit_trail_report"},
 		{"garmin-connect", "upload_course"},
 	} {
-		blocked := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, nil, false, false)
+		blocked := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, nil, false)
 		if blocked.Permitted || !blocked.RequiresWriteConsent || blocked.ErrorCode != "mcp_tool_not_permitted" {
 			t.Fatalf("expected write tool %s/%s blocked without consent, got %+v", tc.target, tc.tool, blocked)
 		}
 
 		// Mismatched allowlist must also be blocked even if writeConsent=true.
-		wrongConsent := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, map[string]bool{tc.target + "/other_tool": true}, true, false)
+		wrongConsent := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, map[string]bool{tc.target + "/other_tool": true}, true)
 		if wrongConsent.Permitted || wrongConsent.ErrorCode != "mcp_tool_not_permitted" {
 			t.Fatalf("expected mismatched consent for %s/%s blocked, got %+v", tc.target, tc.tool, wrongConsent)
 		}
 
 		// Explicit writeConsent=false vetoes even when exact allowlist is present.
-		vetoed := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, map[string]bool{tc.target + "/" + tc.tool: true}, false, false)
+		vetoed := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, map[string]bool{tc.target + "/" + tc.tool: true}, false)
 		if vetoed.Permitted || vetoed.ErrorCode != "mcp_tool_not_permitted" {
 			t.Fatalf("expected writeConsent=false to veto %s/%s, got %+v", tc.target, tc.tool, vetoed)
 		}
 
 		// Exact "<slug>/<tool>" consent + writeConsent=true permits the call.
-		allowed := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, map[string]bool{tc.target + "/" + tc.tool: true}, true, false)
+		allowed := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, map[string]bool{tc.target + "/" + tc.tool: true}, true)
 		if !allowed.Permitted || allowed.IsReadOnly {
 			t.Fatalf("expected exact consent for %s/%s to permit call, got %+v", tc.target, tc.tool, allowed)
 		}
 
 		// Explicit writeConsent=true with empty allowlist MUST NOT bypass per-tool consent.
-		consentFlag := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, nil, true, false)
+		consentFlag := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, nil, true)
 		if consentFlag.Permitted || consentFlag.ErrorCode != "mcp_tool_not_permitted" {
 			t.Fatalf("expected writeConsent=true with empty allowlist for %s/%s to be denied, got %+v", tc.target, tc.tool, consentFlag)
 		}
 
 		// EvaluateMCPToolPermission parity: empty allowlist + writeConsent=true denied even with destructiveHint=true.
-		evalEmpty := EvaluateMCPToolPermission(tc.target, "", CachedMCPToolSchema{Name: tc.tool, DestructiveHint: boolPtr(true)}, nil, true, false)
+		evalEmpty := EvaluateMCPToolPermission(tc.target, "", CachedMCPToolSchema{Name: tc.tool, DestructiveHint: boolPtr(true)}, nil, true)
 		if evalEmpty.Permitted || evalEmpty.ErrorCode != "mcp_tool_not_permitted" {
 			t.Fatalf("expected EvaluateMCPToolPermission empty allowlist + writeConsent=true for %s/%s to be denied, got %+v", tc.target, tc.tool, evalEmpty)
 		}
 	}
 
 	// Unknown and unsafe tool identifiers must be rejected.
-	if res := EvaluateVirtualMCPToolPolicy("strava", "nonexistent_tool", map[string]bool{"strava/nonexistent_tool": true}, true, false); res.Permitted {
+	if res := EvaluateVirtualMCPToolPolicy("strava", "nonexistent_tool", map[string]bool{"strava/nonexistent_tool": true}, true); res.Permitted {
 		t.Fatalf("uncurated virtual tool must never be permitted: %+v", res)
 	}
-	if res := EvaluateVirtualMCPToolPolicy("strava", "__proto__", map[string]bool{"strava/__proto__": true}, true, false); res.Permitted || res.ErrorCode != "invalid_tool_identifier" {
+	if res := EvaluateVirtualMCPToolPolicy("strava", "__proto__", map[string]bool{"strava/__proto__": true}, true); res.Permitted || res.ErrorCode != "invalid_tool_identifier" {
 		t.Fatalf("unsafe tool identifier must be rejected: %+v", res)
-	}
-}
-
-func TestInternalDealerPortalHookNeverExposedPublicly(t *testing.T) {
-	internalTargets := []string{
-		"dealer-portal-internal",
-		"qbp",
-		"jbi",
-		"hlc",
-		"qbp.com",
-		"b2b.qbp.com",
-		"https://b2b.qbp.com/api/inventory",
-		"jbi.bike",
-		"https://www.jbi.bike/catalog",
-		"hlc.bike",
-		"https://hlc.bike/portal",
-		"query qbp sku CR1234",
-	}
-	for _, target := range internalTargets {
-		if !IsInternalOnlyDealerPortalTarget(target) {
-			t.Fatalf("expected IsInternalOnlyDealerPortalTarget(%q) == true", target)
-		}
-		if _, ok := LookupVirtualMCPFacade(target, false); ok {
-			t.Fatalf("LookupVirtualMCPFacade(%q, false) MUST NOT expose internal dealer portal", target)
-		}
-		pol := EvaluateVirtualMCPToolPolicy(target, "lookup_sku", nil, false, false)
-		if pol.Permitted || !pol.InternalOnlyBlocked {
-			t.Fatalf("public policy check for %q must block internal-only target, got %+v", target, pol)
-		}
-	}
-
-	for _, publicTarget := range []string{"strava", "trailforks", "garmin-connect", "https://www.strava.com/mcp", "github"} {
-		if IsInternalOnlyDealerPortalTarget(publicTarget) {
-			t.Fatalf("public target %q must not match IsInternalOnlyDealerPortalTarget", publicTarget)
-		}
-	}
-
-	// Internal lookup with includeInternal=true succeeds, while public list never includes it.
-	if withInternal := ListVirtualMCPFacades(true); len(withInternal) != 4 {
-		t.Fatalf("expected 4 facades when includeInternal=true, got %d", len(withInternal))
-	}
-	internalSpec, ok := LookupVirtualMCPFacade("dealer-portal-internal", true)
-	if !ok || internalSpec.ServerID != "dealer-portal-internal" || !internalSpec.InternalOnly || internalSpec.ExposedPublicly {
-		t.Fatalf("unexpected internal spec: (%+v, %v)", internalSpec, ok)
-	}
-
-	for _, f := range ListVirtualMCPFacades(false) {
-		if IsInternalOnlyDealerPortalTarget(f.ServerID) {
-			t.Fatalf("public facade list leaked internal target %q", f.ServerID)
-		}
 	}
 }
 

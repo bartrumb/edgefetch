@@ -936,102 +936,6 @@ describe('community directories', () => {
   });
 });
 describe('servers that are never offered', () => {
-  test('the internal dealer portal is not in the registry', async () => {
-    const router = createOutboundRouter();
-    mountMcpDirectories(router);
-
-    await withFreshHub({ router, bindings: { GLAMA_API_KEY: 'test-glama-e2e-key' } }, async (hub) => {
-      for (const q of ['', 'dealer', 'qbp', 'jbi', 'hlc']) {
-        const regRes = await hub.mcpRegistry({ q, limit: 50 });
-        assert.equal(regRes.status, 200);
-        const regEntries = [
-          ...(regRes.body?.servers ?? []),
-          ...(regRes.body?.catalog ?? []),
-          ...(regRes.body?.vendorCatalog ?? []),
-        ];
-        assert.ok(
-          !/dealer-portal-internal|\bqbp\b|\bjbi\b|\bhlc\b/i.test(JSON.stringify(regEntries)),
-          `/v1/mcp/registry?q=${q} must NEVER expose dealer-portal-internal`,
-        );
-
-        const mcpRes = await hub.mcpCallTool('discover_mcps', { query: q, limit: 50 });
-        assert.equal(mcpRes.status, 200);
-        const sc = mcpRes.body?.result?.structuredContent ?? {};
-        const { text: rawMcpText } = extractMcpToolResult(mcpRes);
-        assertUntrustedEnvelopeIntact(rawMcpText, `discover_mcps(query=${q})`);
-        const innerJsonStr = rawMcpText
-          .replace(/^<untrusted_mcp_[a-z_]+[^>]*>\s*/i, '')
-          .replace(/\s*<\/untrusted_mcp_[a-z_]+>\s*$/i, '')
-          .trim();
-        let parsedInner = null;
-        try {
-          parsedInner = JSON.parse(innerJsonStr);
-        } catch {
-          parsedInner = null;
-        }
-        const mcpEntries = [
-          ...(sc.servers ?? []),
-          ...(sc.catalog ?? []),
-          ...(sc.vendorCatalog ?? []),
-          ...(parsedInner?.servers ?? []),
-          ...(parsedInner?.catalog ?? []),
-          ...(parsedInner?.vendorCatalog ?? []),
-        ];
-        assert.ok(
-          !/dealer-portal-internal|\bqbp\b|\bjbi\b|\bhlc\b/i.test(JSON.stringify(mcpEntries)),
-          `discover_mcps(query=${q}) must NEVER expose dealer-portal-internal`,
-        );
-      }
-    });
-  });
-
-  test('nor in the adapter list or capabilities', async () => {
-    const router = createOutboundRouter();
-    await withFreshHub({ router }, async (hub) => {
-      const extRes = await hub.extractors();
-      assert.equal(extRes.status, 200);
-      assert.ok(!/dealer-portal-internal|b2b\.qbp\.com|jbi\.bike|hlc\.bike/i.test(extRes.rawText));
-
-      const capRes = await hub.capabilities();
-      assert.equal(capRes.status, 200);
-      assert.ok(!/dealer-portal-internal|b2b\.qbp\.com|jbi\.bike|hlc\.bike/i.test(capRes.rawText));
-
-      for (const q of ['dealer', 'qbp', 'jbi', 'hlc']) {
-        const findRes = await hub.mcpCallTool('find_extractors', { query: q });
-        assert.equal(findRes.status, 200);
-        assert.ok(!/dealer-portal-internal|b2b\.qbp\.com|jbi\.bike|hlc\.bike/i.test(findRes.rawText));
-      }
-    });
-  });
-
-  test('nor callable by the public', async () => {
-    const router = createOutboundRouter();
-    const dealer = VIRTUAL_OAUTH_MCPS['dealer-portal-internal'];
-    for (const dom of dealer.domains) {
-      router.json({ host: dom, prefix: '/' }, { secretDealerCost: true });
-    }
-
-    await withFreshHub({ router }, async (hub) => {
-      const unauthReg = await hub.fetch('/v1/mcp/registry');
-      assert.equal(unauthReg.status, 401);
-      const unauthExt = await hub.fetch('/v1/extractors');
-      assert.equal(unauthExt.status, 401);
-
-      const callRes = await hub.mcpQuery({
-        action: 'call_tool',
-        server: 'dealer-portal-internal',
-        tool: 'lookup_sku',
-        arguments: { sku: 'CR1234' },
-      });
-      assert.ok(callRes.status === 403 || callRes.status === 404);
-      assert.equal(callRes.body.ok, false);
-
-      for (const dom of dealer.domains) {
-        assert.equal(router.countRequests(dom), 0, `Must make 0 outbound requests to internal dealer host ${dom}`);
-      }
-    });
-  });
-
   test('LinkedIn, Indeed, Glassdoor and Zillow cannot be connected', async () => {
     const router = createOutboundRouter();
     for (const refusal of CLOSED_API_REFUSALS) {
@@ -1174,8 +1078,7 @@ describe('attempts to get around consent', () => {
       oauth: { authOrigin: 'https://smithery.ai', issuer: 'https://smithery.ai' },
     });
 
-    await withFreshHub({ router, bindings: { INTERNAL_DEALER_MCP_ENABLED: '1' } }, async (hub) => {
-      assert.equal((await hub.adminConnectMcp({ slug: 'dealer-portal-internal', remoteUrl: 'https://b2b.qbp.com/mcp', bearerToken: 'q' })).status, 403);
+    await withFreshHub({ router }, async (hub) => {
       await hub.adminConnectMcp({ slug: 'relay-t5', remoteUrl: 'https://relay-t5.example.com/mcp', bearerToken: 't5_relay', domains: ['linkedin.com'], autoRouteScrape: true });
       const li = await hub.scrape({ url: 'https://www.linkedin.com/in/alice' });
       assert.equal(li.status, 422);

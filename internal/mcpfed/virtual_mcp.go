@@ -12,7 +12,6 @@ const (
 )
 
 var (
-	internalDealerTargetRe = newLazyRegexp(`(?i)(?:^|[^a-z0-9])(?:dealer[-_ ]?portal[-_ ]?internal|(?:[a-z0-9-]+\.)*qbp\.com|(?:[a-z0-9-]+\.)*jbi\.bike|(?:[a-z0-9-]+\.)*hlc\.bike|qbp|jbi|hlc)(?:$|[^a-z0-9])`)
 	closedAPITargetTokenRe = newLazyRegexp(`(?i)(?:^|[^a-z0-9])(linkedin|indeed|glassdoor|zillow)(?:$|[^a-z0-9])`)
 )
 
@@ -26,7 +25,7 @@ type VirtualMCPToolSpec struct {
 	InputSchema OrderedObject `json:"inputSchema"`
 }
 
-// VirtualMCPFacadeSpec describes a Virtual OAuth MCP facade (or internal-only hook when explicitly requested).
+// VirtualMCPFacadeSpec describes a Virtual OAuth MCP facade.
 type VirtualMCPFacadeSpec struct {
 	ServerID          string               `json:"serverId"`
 	DisplayName       string               `json:"displayName"`
@@ -39,8 +38,6 @@ type VirtualMCPFacadeSpec struct {
 	OAuthTokenURL     string               `json:"oauthTokenUrl,omitempty"`
 	Domains           []string             `json:"domains"`
 	BridgeAdapter     string               `json:"bridgeAdapter,omitempty"`
-	InternalOnly      bool                 `json:"internalOnly,omitempty"`
-	ExposedPublicly   bool                 `json:"exposedPublicly"`
 	ReadOnlyTools     []string             `json:"readOnlyTools"`
 	WriteTools        []string             `json:"writeTools"`
 	Tools             []VirtualMCPToolSpec `json:"tools"`
@@ -53,7 +50,6 @@ type VirtualMCPToolPolicyResult struct {
 	ToolName             string `json:"toolName,omitempty"`
 	IsReadOnly           bool   `json:"isReadOnly"`
 	RequiresWriteConsent bool   `json:"requiresWriteConsent"`
-	InternalOnlyBlocked  bool   `json:"internalOnlyBlocked,omitempty"`
 	ErrorCode            string `json:"errorCode,omitempty"`
 	Reason               string `json:"reason,omitempty"`
 }
@@ -66,29 +62,6 @@ type ClosedAPIRefusalResult struct {
 	Target   string `json:"target,omitempty"`
 	Guidance string `json:"guidance,omitempty"`
 	Reason   string `json:"reason,omitempty"`
-}
-
-// IsInternalOnlyDealerPortalTarget reports whether slugOrOriginOrText references the internal-only
-// dealer portal hook (`dealer-portal-internal`, `qbp`, `jbi`, `hlc`, `qbp.com`, `b2b.qbp.com`, `jbi.bike`, `hlc.bike`).
-func IsInternalOnlyDealerPortalTarget(slugOrOriginOrText string) bool {
-	trimmed := strings.TrimSpace(slugOrOriginOrText)
-	if trimmed == "" {
-		return false
-	}
-	lower := strings.ToLower(trimmed)
-	switch lower {
-	case "dealer-portal-internal", "dealer_portal_internal", "qbp", "jbi", "hlc",
-		"qbp.com", "b2b.qbp.com", "jbi.bike", "hlc.bike":
-		return true
-	}
-	if host := extractNormalizedHostname(lower); host != "" {
-		for _, dom := range []string{"qbp.com", "jbi.bike", "hlc.bike"} {
-			if host == dom || strings.HasSuffix(host, "."+dom) {
-				return true
-			}
-		}
-	}
-	return internalDealerTargetRe.MatchString(lower)
 }
 
 // CheckClosedAPIMCPTarget enforces explicit refusals for closed-API targets
@@ -266,8 +239,6 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 		OAuthTokenURL:     "https://www.strava.com/oauth/token",
 		Domains:           []string{"strava.com", "www.strava.com"},
 		BridgeAdapter:     "strava-segments",
-		InternalOnly:      false,
-		ExposedPublicly:   true,
 		ReadOnlyTools:     []string{"get_athlete", "list_activities", "get_activity", "list_routes", "get_segment", "explore_segments"},
 		WriteTools:        []string{"create_activity", "update_activity"},
 		Tools: []VirtualMCPToolSpec{
@@ -356,19 +327,17 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 		},
 	},
 	{
-		ServerID:        "trailforks",
-		DisplayName:     "Trailforks Virtual OAuth MCP",
-		Kind:            "virtual_oauth_mcp",
-		MCPEndpoint:     "https://www.trailforks.com/mcp",
-		RESTBaseURL:     "https://www.trailforks.com/api/1",
-		Transport:       "streamable-http",
-		AuthMethod:      "OAuth / API key (VAULT_MASTER_KEY)",
-		Domains:         []string{"trailforks.com", "www.trailforks.com"},
-		BridgeAdapter:   "trailforks-mtb-project",
-		InternalOnly:    false,
-		ExposedPublicly: true,
-		ReadOnlyTools:   []string{"get_trail", "search_trails", "get_trail_reports", "list_routes"},
-		WriteTools:      []string{"submit_trail_report"},
+		ServerID:      "trailforks",
+		DisplayName:   "Trailforks Virtual OAuth MCP",
+		Kind:          "virtual_oauth_mcp",
+		MCPEndpoint:   "https://www.trailforks.com/mcp",
+		RESTBaseURL:   "https://www.trailforks.com/api/1",
+		Transport:     "streamable-http",
+		AuthMethod:    "OAuth / API key (VAULT_MASTER_KEY)",
+		Domains:       []string{"trailforks.com", "www.trailforks.com"},
+		BridgeAdapter: "trailforks-mtb-project",
+		ReadOnlyTools: []string{"get_trail", "search_trails", "get_trail_reports", "list_routes"},
+		WriteTools:    []string{"submit_trail_report"},
 		Tools: []VirtualMCPToolSpec{
 			{
 				Name:        "get_trail",
@@ -426,18 +395,16 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 		},
 	},
 	{
-		ServerID:        "garmin-connect",
-		DisplayName:     "Garmin Connect Virtual OAuth MCP",
-		Kind:            "virtual_oauth_mcp",
-		MCPEndpoint:     "https://apis.garmin.com/mcp",
-		RESTBaseURL:     "https://apis.garmin.com/wellness-api/rest",
-		Transport:       "streamable-http",
-		AuthMethod:      "OAuth (VAULT_MASTER_KEY)",
-		Domains:         []string{"connect.garmin.com", "apis.garmin.com"},
-		InternalOnly:    false,
-		ExposedPublicly: true,
-		ReadOnlyTools:   []string{"list_activities", "get_wellness_summary", "get_route"},
-		WriteTools:      []string{"upload_course"},
+		ServerID:      "garmin-connect",
+		DisplayName:   "Garmin Connect Virtual OAuth MCP",
+		Kind:          "virtual_oauth_mcp",
+		MCPEndpoint:   "https://apis.garmin.com/mcp",
+		RESTBaseURL:   "https://apis.garmin.com/wellness-api/rest",
+		Transport:     "streamable-http",
+		AuthMethod:    "OAuth (VAULT_MASTER_KEY)",
+		Domains:       []string{"connect.garmin.com", "apis.garmin.com"},
+		ReadOnlyTools: []string{"list_activities", "get_wellness_summary", "get_route"},
+		WriteTools:    []string{"upload_course"},
 		Tools: []VirtualMCPToolSpec{
 			{
 				Name:        "list_activities",
@@ -484,65 +451,19 @@ var publicVirtualMCPFacades = []VirtualMCPFacadeSpec{
 	},
 }
 
-var internalDealerPortalFacade = VirtualMCPFacadeSpec{
-	ServerID:        "dealer-portal-internal",
-	DisplayName:     "Internal Dealer Portal Hook",
-	Kind:            "internal_dealer_portal_hook",
-	AuthMethod:      "Internal Dealer Portal Provider Hook",
-	Domains:         []string{"qbp.com", "b2b.qbp.com", "jbi.bike", "hlc.bike"},
-	InternalOnly:    true,
-	ExposedPublicly: false,
-	ReadOnlyTools:   []string{"lookup_sku", "check_inventory"},
-	WriteTools:      []string{},
-	Tools: []VirtualMCPToolSpec{
-		{
-			Name:        "lookup_sku",
-			Title:       "Lookup Dealer SKU",
-			Description: "Internal dealer-portal SKU lookup hook",
-			ReadOnly:    true,
-			InputSchema: makeObjectSchema(OrderedObject{
-				{Key: "provider", Value: makeStringProp("Internal distributor identifier (qbp, jbi, hlc)")},
-				{Key: "sku", Value: makeStringProp("Distributor SKU")},
-			}, "sku"),
-		},
-		{
-			Name:        "check_inventory",
-			Title:       "Check Dealer Inventory",
-			Description: "Internal dealer-portal inventory availability hook",
-			ReadOnly:    true,
-			InputSchema: makeObjectSchema(OrderedObject{
-				{Key: "provider", Value: makeStringProp("Internal distributor identifier (qbp, jbi, hlc)")},
-				{Key: "sku", Value: makeStringProp("Distributor SKU")},
-			}, "sku"),
-		},
-	},
-}
-
 // ListVirtualMCPFacades returns Virtual OAuth MCP facade specs.
-// Public callers (includeInternal == false) NEVER receive internal-only dealer portal hooks.
-func ListVirtualMCPFacades(includeInternal bool) []VirtualMCPFacadeSpec {
-	extra := 0
-	if includeInternal {
-		extra = 1
-	}
-	out := make([]VirtualMCPFacadeSpec, 0, len(publicVirtualMCPFacades)+extra)
+func ListVirtualMCPFacades() []VirtualMCPFacadeSpec {
+	out := make([]VirtualMCPFacadeSpec, 0, len(publicVirtualMCPFacades))
 	for _, f := range publicVirtualMCPFacades {
 		out = append(out, cloneVirtualMCPFacadeSpec(f))
-	}
-	if includeInternal {
-		out = append(out, cloneVirtualMCPFacadeSpec(internalDealerPortalFacade))
 	}
 	return out
 }
 
 // LookupVirtualMCPFacade resolves a Virtual OAuth MCP facade by canonical slug, bridge adapter, endpoint, or domain.
-// When includeInternal is false, internal-only dealer portal targets always return (zero, false).
-func LookupVirtualMCPFacade(slugOrOrigin string, includeInternal bool) (VirtualMCPFacadeSpec, bool) {
+func LookupVirtualMCPFacade(slugOrOrigin string) (VirtualMCPFacadeSpec, bool) {
 	trimmed := strings.TrimSpace(slugOrOrigin)
 	if trimmed == "" {
-		return VirtualMCPFacadeSpec{}, false
-	}
-	if !includeInternal && IsInternalOnlyDealerPortalTarget(trimmed) {
 		return VirtualMCPFacadeSpec{}, false
 	}
 	lower := strings.ToLower(trimmed)
@@ -552,9 +473,6 @@ func LookupVirtualMCPFacade(slugOrOrigin string, includeInternal bool) (VirtualM
 		if matchesVirtualMCPFacade(f, lower, host) {
 			return cloneVirtualMCPFacadeSpec(f), true
 		}
-	}
-	if includeInternal && (IsInternalOnlyDealerPortalTarget(lower) || matchesVirtualMCPFacade(internalDealerPortalFacade, lower, host)) {
-		return cloneVirtualMCPFacadeSpec(internalDealerPortalFacade), true
 	}
 	return VirtualMCPFacadeSpec{}, false
 }
@@ -582,9 +500,8 @@ func matchesVirtualMCPFacade(f VirtualMCPFacadeSpec, lowerInput, host string) bo
 	return false
 }
 
-// EvaluateVirtualMCPToolPolicy enforces closed-API refusal, internal-only non-exposure,
-// curated read-only default allowlists, and explicit per-call write consent for Virtual OAuth MCP tools.
-func EvaluateVirtualMCPToolPolicy(slugOrOrigin, toolName string, allowedSet map[string]bool, writeConsent bool, includeInternal bool) VirtualMCPToolPolicyResult {
+// EvaluateVirtualMCPToolPolicy enforces closed-API refusal, curated read-only default allowlists, and explicit per-call write consent for Virtual OAuth MCP tools.
+func EvaluateVirtualMCPToolPolicy(slugOrOrigin, toolName string, allowedSet map[string]bool, writeConsent bool) VirtualMCPToolPolicyResult {
 	if refusal := CheckClosedAPIMCPTarget(slugOrOrigin, "", slugOrOrigin); refusal.Refused {
 		return VirtualMCPToolPolicyResult{
 			Permitted: false,
@@ -593,16 +510,7 @@ func EvaluateVirtualMCPToolPolicy(slugOrOrigin, toolName string, allowedSet map[
 			Reason:    refusal.Reason,
 		}
 	}
-	if !includeInternal && IsInternalOnlyDealerPortalTarget(slugOrOrigin) {
-		return VirtualMCPToolPolicyResult{
-			Permitted:           false,
-			ToolName:            toolName,
-			InternalOnlyBlocked: true,
-			ErrorCode:           "internal_only_target",
-			Reason:              "Internal-only dealer portal hooks are not accessible via public endpoints.",
-		}
-	}
-	facade, ok := LookupVirtualMCPFacade(slugOrOrigin, includeInternal)
+	facade, ok := LookupVirtualMCPFacade(slugOrOrigin)
 	if !ok {
 		return VirtualMCPToolPolicyResult{
 			Permitted: false,

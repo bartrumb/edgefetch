@@ -282,7 +282,7 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 			if p.WriteConsent != nil {
 				wc = *p.WriteConsent
 			}
-			res := mcpfed.EvaluateMCPToolPermission(p.ServerSlug, p.RemoteOrigin, p.Tool, allowedSet, wc, false)
+			res := mcpfed.EvaluateMCPToolPermission(p.ServerSlug, p.RemoteOrigin, p.Tool, allowedSet, wc)
 			return map[string]any{"permitted": res.Permitted, "result": res}, true, nil
 		}
 		return map[string]any{"permitted": mcpfed.IsCachedMCPToolPermitted(p.ServerSlug, p.Tool, allowedSet)}, true, nil

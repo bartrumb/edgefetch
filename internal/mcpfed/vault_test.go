@@ -329,7 +329,6 @@ func TestPKCEBlobHMACAndValidationHelpers(t *testing.T) {
 		CachedMCPToolSchema{Name: "create_refund", ReadOnlyHint: boolPtr(true)},
 		map[string]bool{"stripe/create_refund": true},
 		true,
-		false,
 	)
 	if stripeWrite.Permitted || !stripeWrite.ReadOnlyOnlyBlocked || stripeWrite.ErrorCode != "mcp_tool_not_permitted" {
 		t.Fatalf("expected stripe write to be unconditionally blocked, got %+v", stripeWrite)
@@ -337,21 +336,17 @@ func TestPKCEBlobHMACAndValidationHelpers(t *testing.T) {
 	if IsCachedMCPToolPermitted("stripe", CachedMCPToolSchema{Name: "create_refund", ReadOnlyHint: boolPtr(true)}, map[string]bool{"stripe/create_refund": true}) {
 		t.Fatal("IsCachedMCPToolPermitted must block stripe write tools even with readOnlyHint=true and allowlist")
 	}
-	stravaRO := EvaluateMCPToolPermission("strava", "https://www.strava.com/mcp", CachedMCPToolSchema{Name: "list_activities", ReadOnlyHint: boolPtr(true)}, nil, false, false)
+	stravaRO := EvaluateMCPToolPermission("strava", "https://www.strava.com/mcp", CachedMCPToolSchema{Name: "list_activities", ReadOnlyHint: boolPtr(true)}, nil, false)
 	if !stravaRO.Permitted {
 		t.Fatalf("expected strava/list_activities to be permitted, got %+v", stravaRO)
 	}
-	stravaWriteDenied := EvaluateMCPToolPermission("strava", "https://www.strava.com/mcp", CachedMCPToolSchema{Name: "create_activity", ReadOnlyHint: boolPtr(false)}, nil, false, false)
+	stravaWriteDenied := EvaluateMCPToolPermission("strava", "https://www.strava.com/mcp", CachedMCPToolSchema{Name: "create_activity", ReadOnlyHint: boolPtr(false)}, nil, false)
 	if stravaWriteDenied.Permitted || !stravaWriteDenied.RequiresWriteConsent {
 		t.Fatalf("expected strava/create_activity without consent to be denied, got %+v", stravaWriteDenied)
 	}
-	linkedinRefused := EvaluateMCPToolPermission("linkedin", "https://www.linkedin.com/mcp", CachedMCPToolSchema{Name: "get_profile", ReadOnlyHint: boolPtr(true)}, nil, false, false)
+	linkedinRefused := EvaluateMCPToolPermission("linkedin", "https://www.linkedin.com/mcp", CachedMCPToolSchema{Name: "get_profile", ReadOnlyHint: boolPtr(true)}, nil, false)
 	if linkedinRefused.Permitted || linkedinRefused.ErrorCode != "closed_api_refusal" {
 		t.Fatalf("expected linkedin closed_api_refusal, got %+v", linkedinRefused)
-	}
-	dealerBlocked := EvaluateMCPToolPermission("dealer-portal-internal", "https://b2b.qbp.com/mcp", CachedMCPToolSchema{Name: "lookup_sku", ReadOnlyHint: boolPtr(true)}, nil, false, false)
-	if dealerBlocked.Permitted || dealerBlocked.ErrorCode != "internal_dealer_portal_forbidden" {
-		t.Fatalf("expected dealer-portal-internal to be blocked publicly, got %+v", dealerBlocked)
 	}
 	linearFED5 := IsCachedMCPToolPermitted("linear", CachedMCPToolSchema{Name: "list_my_issues", ReadOnlyHint: boolPtr(true)}, nil)
 	if !linearFED5 {

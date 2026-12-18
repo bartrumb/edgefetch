@@ -280,13 +280,12 @@ func ParseAllowedMCPTools(raw json.RawMessage) (allowed []string, ok bool, errCo
 }
 
 // EvaluateMCPToolPermission combines Official Vendor Catalog policy (incl. stripe/mapbox ReadOnlyOnly lock),
-// Virtual OAuth MCP facade policy, closed-API/internal-dealer guards, and the custom connector fallback.
+// Virtual OAuth MCP facade policy, the closed-API guard, and the custom connector fallback.
 func EvaluateMCPToolPermission(
 	slug, remoteOrigin string,
 	tool CachedMCPToolSchema,
 	allowedSet map[string]bool,
 	writeConsent bool,
-	includeInternal bool,
 ) VendorToolPolicyResult {
 	cleanSlug := strings.ToLower(strings.TrimSpace(slug))
 	if refusal := CheckClosedAPIMCPTarget(cleanSlug, "", remoteOrigin); refusal.Refused {
@@ -294,13 +293,6 @@ func EvaluateMCPToolPermission(
 			Permitted: false,
 			ErrorCode: refusal.Error,
 			Reason:    refusal.Reason,
-		}
-	}
-	if !includeInternal && (IsInternalOnlyDealerPortalTarget(cleanSlug) || IsInternalOnlyDealerPortalTarget(remoteOrigin)) {
-		return VendorToolPolicyResult{
-			Permitted: false,
-			ErrorCode: "internal_dealer_portal_forbidden",
-			Reason:    "Internal dealer portal targets are not permitted on public MCP endpoints.",
 		}
 	}
 	for k, v := range allowedSet {
@@ -313,9 +305,9 @@ func EvaluateMCPToolPermission(
 		}
 	}
 
-	facade, isVirtual := LookupVirtualMCPFacade(cleanSlug, includeInternal)
+	facade, isVirtual := LookupVirtualMCPFacade(cleanSlug)
 	if !isVirtual && strings.TrimSpace(remoteOrigin) != "" {
-		facade, isVirtual = LookupVirtualMCPFacade(remoteOrigin, includeInternal)
+		facade, isVirtual = LookupVirtualMCPFacade(remoteOrigin)
 	}
 	if isVirtual {
 		effectiveAllowed := make(map[string]bool, len(allowedSet)+1)
@@ -327,7 +319,7 @@ func EvaluateMCPToolPermission(
 		if cleanSlug != "" && effectiveAllowed[cleanSlug+"/"+tool.Name] {
 			effectiveAllowed[facade.ServerID+"/"+tool.Name] = true
 		}
-		vres := EvaluateVirtualMCPToolPolicy(facade.ServerID, tool.Name, effectiveAllowed, writeConsent, includeInternal)
+		vres := EvaluateVirtualMCPToolPolicy(facade.ServerID, tool.Name, effectiveAllowed, writeConsent)
 		if vres.Permitted && tool.DestructiveHint != nil && *tool.DestructiveHint {
 			hasConsent := effectiveAllowed[facade.ServerID+"/"+tool.Name] && writeConsent
 			if !hasConsent {
@@ -354,7 +346,7 @@ func EvaluateMCPToolPermission(
 
 // IsCachedMCPToolPermitted enforces catalog/virtual/custom readOnlyHint/destructiveHint gating unless explicitly allowlisted as "<slug>/<tool>".
 func IsCachedMCPToolPermitted(serverSlug string, tool CachedMCPToolSchema, allowedSet map[string]bool) bool {
-	return EvaluateMCPToolPermission(serverSlug, "", tool, allowedSet, len(allowedSet) > 0, false).Permitted
+	return EvaluateMCPToolPermission(serverSlug, "", tool, allowedSet, len(allowedSet) > 0).Permitted
 }
 
 // ResolveCallerUserID resolves the isolated tenant user_id.

@@ -14,7 +14,6 @@ import {
   tryScrapeViaConnectedMcp,
 } from '../src/mcp-federation.ts';
 import {
-  discoverMcps,
   isCommunityMcpBlocked,
   resetMcpRegistryCacheForTests,
 } from '../src/mcp-registry.ts';
@@ -22,7 +21,6 @@ import {
   OFFICIAL_VENDOR_REMOTE_MCPS,
   evaluateVendorMcpToolPolicy,
   classifyClosedApiMcpTarget,
-  isInternalOnlyDealerPortalTarget,
 } from '../src/mcp-catalog.ts';
 import {
   VIRTUAL_OAUTH_MCPS,
@@ -153,7 +151,6 @@ test('W2E-1: 26 Official Vendor Remote MCP catalog, /v1/mcp/catalog, /v1/mcp/reg
     assert.equal(catBody.ok, true);
     assert.equal(catBody.count, 26);
     assert.ok(catBody.catalog.some((e) => e.slug === 'stripe'));
-    assert.ok(!catBody.catalog.some((e) => e.slug.includes('dealer-portal')));
 
     const regRes = await hubWorker.fetch(
       new Request('https://hub.example.test/v1/mcp/registry?q=stripe&limit=25', {
@@ -467,7 +464,7 @@ test('connecting checks the remote origin, blocks community servers and refuses 
     assert.ok(nameBlockRes);
     assert.equal(nameBlockRes.status, 403);
 
-    // OAuth start blocks run.tools / mcp.run / smithery / closed-API / internal-dealer
+    // OAuth start blocks run.tools / mcp.run / smithery / closed-API
     const oauthBlocked = await startDownstreamMcpOAuth({
       userId: 'owner',
       slug: 'my-connector',
@@ -908,7 +905,7 @@ test('W2E-7: Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base m
   assert.equal(writeDenied.body.error, 'mcp_tool_not_permitted');
 });
 
-test('W2E-8: Closed-API refusal (403 closed_api_refusal) & internal dealer portal non-exposure', async () => {
+test('W2E-8: Closed-API refusal (403 closed_api_refusal)', async () => {
   const vault = createMemoryMcpVaultStore();
   for (const target of ['linkedin', 'indeed', 'glassdoor', 'zillow']) {
     const c = classifyClosedApiMcpTarget({ slug: target });
@@ -921,30 +918,6 @@ test('W2E-8: Closed-API refusal (403 closed_api_refusal) & internal dealer porta
     });
     assert.equal(qRes.status, 403);
     assert.equal(qRes.body.error, 'closed_api_refusal');
-  }
-
-  for (const internalId of ['dealer-portal-internal', 'qbp', 'jbi', 'hlc']) {
-    assert.equal(isInternalOnlyDealerPortalTarget({ slug: internalId }), true);
-    const intRes = await executeFederatedMcpQuery({
-      userId: 'alice',
-      input: { action: 'list_tools', server: internalId },
-      vaultStore: vault,
-      vaultMasterKey: VAULT_MASTER_KEY,
-    });
-    assert.equal(intRes.status, 403);
-    assert.equal(intRes.body.error, 'mcp_internal_only_connector');
-  }
-
-  const { env, cleanup } = createHubEnv();
-  try {
-    const capsRes = await hubWorker.fetch(new Request('https://hub.example.test/v1/capabilities'), env);
-    const capsText = await capsRes.text();
-    assert.ok(!/dealer-portal-internal/i.test(capsText));
-
-    const discRes = await discoverMcps({ query: 'dealer-portal-internal', limit: 20 });
-    assert.ok(!discRes.servers.some((s) => s.slug.includes('dealer-portal')));
-  } finally {
-    cleanup();
   }
 });
 

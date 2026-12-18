@@ -5,7 +5,7 @@
  * v2 5-field AAD binding, P6/M8 downgrade prevention, PKCE state sealing, and RFC 9728/8414 validation to Go WASM (`internal/mcpfed`).
  */
 
-import { classifyClosedApiMcpTarget, isInternalOnlyDealerPortalTarget } from './mcp-catalog';
+import { classifyClosedApiMcpTarget } from './mcp-catalog';
 import {
   isCommunityMcpBlocked,
   isJsonDepthWithinLimit,
@@ -1353,20 +1353,6 @@ export async function startDownstreamMcpOAuth(params: {
     };
   }
   if (
-    isInternalOnlyDealerPortalTarget({
-      slug: params.slug,
-      name: params.name,
-      remoteUrl: params.remoteUrl,
-    })
-  ) {
-    return {
-      ok: false,
-      status: 403,
-      error: 'internal_dealer_portal_forbidden',
-      message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.',
-    };
-  }
-  if (
     isCommunityMcpBlocked({
       slug: params.slug,
       name: params.name,
@@ -1399,21 +1385,6 @@ export async function startDownstreamMcpOAuth(params: {
   });
   if (closedNorm.refused) {
     return { ok: false, status: closedNorm.status, error: closedNorm.error, message: closedNorm.guidance };
-  }
-  if (
-    isInternalOnlyDealerPortalTarget({
-      slug: params.slug,
-      name: params.name,
-      remoteUrl: urlCheck.normalized,
-      remoteOrigin: urlCheck.origin,
-    })
-  ) {
-    return {
-      ok: false,
-      status: 403,
-      error: 'internal_dealer_portal_forbidden',
-      message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.',
-    };
   }
   if (
     isCommunityMcpBlocked({
@@ -1700,21 +1671,6 @@ export async function completeDownstreamMcpOAuthCallback(params: {
   });
   if (closedPending.refused) {
     return { ok: false, status: closedPending.status, error: closedPending.error, message: closedPending.guidance };
-  }
-  if (
-    isInternalOnlyDealerPortalTarget({
-      slug: pending.slug,
-      name: pending.name,
-      remoteUrl: pending.remoteUrl,
-      remoteOrigin: pending.remoteOrigin,
-    })
-  ) {
-    return {
-      ok: false,
-      status: 403,
-      error: 'internal_dealer_portal_forbidden',
-      message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.',
-    };
   }
   if (
     isCommunityMcpBlocked({

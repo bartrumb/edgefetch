@@ -1,6 +1,6 @@
 /** OAuth 2.1 (PKCE) connection to a downstream MCP server: start (link or dashboard button) and callback. */
 import { sameBytes } from '../auth';
-import { classifyClosedApiMcpTarget, isInternalOnlyDealerPortalTarget } from '../mcp-catalog';
+import { classifyClosedApiMcpTarget } from '../mcp-catalog';
 import { testAndListRemoteMcpTools } from '../mcp-federation';
 import { isCommunityMcpBlocked } from '../mcp-registry';
 import {
@@ -36,12 +36,6 @@ export async function handleConnectorOAuthStartLink(c: AdminSessionContext): Pro
         return adminJson(
           { ok: false, status: 'closed_api_refusal', error: closedGet.error, target: closedGet.target, guidance: closedGet.guidance, message: closedGet.guidance },
           closedGet.status,
-        );
-      }
-      if (isInternalOnlyDealerPortalTarget({ slug: qSlug, name: qName, remoteUrl: qRemoteUrl })) {
-        return adminJson(
-          { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
-          403,
         );
       }
       if (
@@ -227,18 +221,6 @@ export async function handleConnectorOAuthStart(c: AdminSessionContext): Promise
         return adminJson(
           { ok: false, status: 'closed_api_refusal', error: closedStart.error, target: closedStart.target, guidance: closedStart.guidance, message: closedStart.guidance },
           closedStart.status,
-        );
-      }
-      if (
-        isInternalOnlyDealerPortalTarget({
-          slug: body.slug,
-          name: body.name,
-          remoteUrl: body.remoteUrl,
-        })
-      ) {
-        return adminJson(
-          { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
-          403,
         );
       }
       if (

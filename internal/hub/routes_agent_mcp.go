@@ -336,13 +336,6 @@ func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query str
 	filtered := make([]mcpfed.NormalizedMCPRegistryEntry, 0, len(fused))
 	qLow := strings.ToLower(query)
 	for _, e := range fused {
-		firstRemote := ""
-		if len(e.Remotes) > 0 {
-			firstRemote = e.Remotes[0].URL
-		}
-		if mcpfed.IsInternalOnlyDealerPortalTarget(e.Slug) || mcpfed.IsInternalOnlyDealerPortalTarget(e.Name) || mcpfed.IsInternalOnlyDealerPortalTarget(firstRemote) {
-			continue
-		}
 		if remoteOnly && !e.HasRemote {
 			continue
 		}
@@ -356,9 +349,6 @@ func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query str
 	}
 	vendorCatalog := make([]map[string]any, 0, 32)
 	for _, vc := range mcpfed.OfficialVendorMCPCatalog() {
-		if mcpfed.IsInternalOnlyDealerPortalTarget(vc.ServerID) || mcpfed.IsInternalOnlyDealerPortalTarget(vc.Endpoint) {
-			continue
-		}
 		hay := strings.ToLower(vc.ServerID + " " + vc.DisplayName + " " + vc.Category + " " + strings.Join(vc.Aliases, " ") + " " + strings.Join(vc.Domains, " "))
 		if qLow != "" && !strings.Contains(hay, qLow) {
 			continue
@@ -375,10 +365,7 @@ func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query str
 		}
 	}
 	if len(vendorCatalog) < limit {
-		for _, vf := range mcpfed.ListVirtualMCPFacades(false) {
-			if mcpfed.IsInternalOnlyDealerPortalTarget(vf.ServerID) {
-				continue
-			}
+		for _, vf := range mcpfed.ListVirtualMCPFacades() {
 			hay := strings.ToLower(vf.ServerID + " " + vf.DisplayName + " " + strings.Join(vf.Domains, " "))
 			if qLow != "" && !strings.Contains(hay, qLow) {
 				continue
@@ -453,14 +440,6 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 				"sanitized": true, "fullySanitized": true,
 			}, statusOut
 		}
-		if mcpfed.IsInternalOnlyDealerPortalTarget(targetSrv) {
-			statusOut = http.StatusForbidden
-			return map[string]any{
-				"ok": false, "visibility": "private", "error": "internal_dealer_portal_forbidden",
-				"message":   "Internal dealer portal targets are not permitted on public MCP endpoints.",
-				"sanitized": true, "fullySanitized": true,
-			}, statusOut
-		}
 		if mcpfed.IsCommunityDirectoryMcpOriginOrSlug(targetSrv, "") {
 			statusOut = http.StatusForbidden
 			return map[string]any{
@@ -510,14 +489,6 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 			"sanitized": true, "fullySanitized": true,
 		}, statusOut
 	}
-	if mcpfed.IsInternalOnlyDealerPortalTarget(foundSlug) || mcpfed.IsInternalOnlyDealerPortalTarget(found.Name) || mcpfed.IsInternalOnlyDealerPortalTarget(found.EndpointURL) {
-		statusOut = http.StatusForbidden
-		return map[string]any{
-			"ok": false, "visibility": "private", "error": "internal_dealer_portal_forbidden",
-			"message":   "Internal dealer portal targets are not permitted on public MCP endpoints.",
-			"sanitized": true, "fullySanitized": true,
-		}, statusOut
-	}
 	if mcpfed.IsCommunityDirectoryMcpBlocked(foundSlug, found.Name, found.EndpointURL, remoteOrigin, found.TrustTier, found.Untrusted, found.Source) {
 		statusOut = http.StatusForbidden
 		return map[string]any{
@@ -553,9 +524,9 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 		if !isCatalog {
 			_, isCatalog = mcpfed.LookupOfficialVendorMCP(remoteOrigin)
 		}
-		_, isVirtual := mcpfed.LookupVirtualMCPFacade(foundSlug, false)
+		_, isVirtual := mcpfed.LookupVirtualMCPFacade(foundSlug)
 		if !isVirtual {
-			_, isVirtual = mcpfed.LookupVirtualMCPFacade(remoteOrigin, false)
+			_, isVirtual = mcpfed.LookupVirtualMCPFacade(remoteOrigin)
 		}
 		// A custom connector's tools are known only from its own list, so a tool that was never listed cannot be checked
 		// against the allowlist or the write consent and is refused.
@@ -579,7 +550,7 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 		if payload["writeConsent"] != nil {
 			writeConsent = boolField(payload["writeConsent"])
 		}
-		perm := mcpfed.EvaluateMCPToolPermission(foundSlug, remoteOrigin, toolSchema, allowedSet, writeConsent, false)
+		perm := mcpfed.EvaluateMCPToolPermission(foundSlug, remoteOrigin, toolSchema, allowedSet, writeConsent)
 		if !perm.Permitted {
 			statusOut = http.StatusForbidden
 			return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": firstNonEmpty(perm.ErrorCode, "mcp_tool_not_permitted"), "message": perm.Reason, "sanitized": true, "fullySanitized": true}, statusOut

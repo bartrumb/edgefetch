@@ -3,7 +3,7 @@
  * them. What a server answers reaches the run only as fenced, untrusted text.
  */
 import { listCallableServersForCaller, type AccessPolicyStore } from './access-policy';
-import { classifyClosedApiMcpTarget, filterVendorListedTools, isInternalOnlyDealerPortalTarget } from './mcp-catalog';
+import { classifyClosedApiMcpTarget, filterVendorListedTools } from './mcp-catalog';
 import {
   executeFederatedMcpQuery,
   extractMarkdownFromQueryMcpBody,
@@ -92,8 +92,7 @@ function isUsable(row: StoredMcpServerRow): boolean {
     row.enabled &&
     isValidMcpConnectorSlug(row.slug) &&
     !isCommunityMcpBlocked({ ...target, trustTier, untrusted, source }) &&
-    !classifyClosedApiMcpTarget(target).refused &&
-    !isInternalOnlyDealerPortalTarget(target)
+    !classifyClosedApiMcpTarget(target).refused
   );
 }
 

@@ -1,5 +1,5 @@
 /** `POST /admin/api/mcp/test`: `initialize` + `tools/list` against a stored or an unsaved connector. */
-import { classifyClosedApiMcpTarget, isInternalOnlyDealerPortalTarget } from '../mcp-catalog';
+import { classifyClosedApiMcpTarget } from '../mcp-catalog';
 import { testAndListRemoteMcpTools } from '../mcp-federation';
 import { isCommunityMcpBlocked, isSafePublicHttpsUrl } from '../mcp-registry';
 import {
@@ -66,19 +66,6 @@ async function retestStoredConnector(
     return adminJson(
       { ok: false, status: 'closed_api_refusal', error: closedExisting.error, target: closedExisting.target, guidance: closedExisting.guidance, message: closedExisting.guidance },
       closedExisting.status,
-    );
-  }
-  if (
-    isInternalOnlyDealerPortalTarget({
-      slug: existing.slug,
-      name: existing.name,
-      remoteUrl: existing.remoteUrl,
-      remoteOrigin: existing.remoteOrigin,
-    })
-  ) {
-    return adminJson(
-      { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
-      403,
     );
   }
   if (
@@ -189,19 +176,6 @@ async function testUnsavedConnector(c: AdminSessionContext, body: Record<string,
     return adminJson(
       { ok: false, status: 'closed_api_refusal', error: closedTest.error, target: closedTest.target, guidance: closedTest.guidance, message: closedTest.guidance },
       closedTest.status,
-    );
-  }
-  if (
-    isInternalOnlyDealerPortalTarget({
-      slug: body.slug,
-      name: body.name,
-      remoteUrl: urlCheck.normalized,
-      remoteOrigin: urlCheck.origin,
-    })
-  ) {
-    return adminJson(
-      { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
-      403,
     );
   }
   if (

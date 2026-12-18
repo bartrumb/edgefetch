@@ -10,7 +10,6 @@
  */
 
 import {
-  isInternalOnlyDealerPortalTarget,
   listPublicVirtualMcpCatalogEntries,
   OFFICIAL_VENDOR_REMOTE_MCPS,
   toOfficialVendorCatalogDiscoveryEntry,
@@ -364,15 +363,6 @@ function buildFilteredVendorCatalogEntries(
   ];
   const filtered: OfficialVendorDiscoveryEntry[] = [];
   for (const item of combined) {
-    if (
-      isInternalOnlyDealerPortalTarget({
-        slug: item.slug,
-        name: item.name,
-        remoteUrl: item.remotes[0]?.url,
-      })
-    ) {
-      continue;
-    }
     if (remoteOnly && !item.hasRemote) continue;
     if (!matchesVendorCatalogQuery(item, q)) continue;
     const safeRemotes = item.remotes.filter((r) => isSafePublicHttpsUrl(r.url, selfHost).ok);
@@ -605,14 +595,6 @@ export async function discoverMcps(params: {
   }
 
   let fused = fuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemcpEntries, q)
-    .filter(
-      (s) =>
-        !isInternalOnlyDealerPortalTarget({
-          slug: s.slug,
-          name: s.name,
-          remoteUrl: s.remotes[0]?.url,
-        }),
-    )
     .map((s) => sanitizeDiscoveredRegistryEntry(s, params.selfHost));
   if (remoteOnly) {
     fused = fused.filter((s) => s.hasRemote);

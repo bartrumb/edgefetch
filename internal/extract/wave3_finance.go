@@ -73,23 +73,6 @@ func IsWave3FinanceTextMode(mode string) bool {
 	return mode == "fed_h15_csv"
 }
 
-func wave3FinDefaultExtractorID(mode string) string {
-	switch mode {
-	case "fed_h15_csv", "fed_h15_html":
-		return "fed-h15-datadownload"
-	case "nasdaq_data_link_json":
-		return "nasdaq-data-link"
-	case "sec_xbrl_frames_json":
-		return "sec-xbrl-frames"
-	case "msrb_emma_html":
-		return "msrb-emma"
-	case "ffiec_cdr_html", "ffiec_cdr_json":
-		return "ffiec-cdr"
-	default:
-		return ""
-	}
-}
-
 // Wave3FinanceRunHTML executes a Category S HTML extractor via its pure-data dslV2 htmlRoute.
 func Wave3FinanceRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := wave3FinanceDSLV2HTMLModes[mode]
@@ -282,34 +265,6 @@ func wave3FinSortedStringKeys(m map[string]any) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-func wave3FinIsValidDateToken(s string) bool {
-	t := strings.TrimSpace(s)
-	isDigits := func(p string) bool {
-		for i := 0; i < len(p); i++ {
-			if p[i] < '0' || p[i] > '9' {
-				return false
-			}
-		}
-		return len(p) > 0
-	}
-	switch len(t) {
-	case 4:
-		if isDigits(t) {
-			return true
-		}
-	case 7:
-		if t[4] == '-' && isDigits(t[:4]) && isDigits(t[5:]) {
-			return true
-		}
-	case 10:
-		if t[4] == '-' && t[7] == '-' && isDigits(t[:4]) && isDigits(t[5:7]) && isDigits(t[8:]) {
-			return true
-		}
-	}
-	_, _, _, _, ok := waveCommonParseUSSlashDate(t, false)
-	return ok
 }
 
 func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {

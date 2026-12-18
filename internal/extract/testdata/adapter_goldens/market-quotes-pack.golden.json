@@ -1,0 +1,55 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "IBM Global Quote — Alpha Vantage",
+      "description": "Alpha Vantage global quote for IBM: 223.4500",
+      "markdown": "# IBM Global Quote — Alpha Vantage\n\n- **Symbol:** `IBM`\n- **Price:** 223.4500\n- **Latest Trading Day:** 2026-11-27\n- **Change:** 2.3500 (1.0629%)\n\n| Symbol | Open | High | Low | Price | Prev Close | Volume | Date |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| IBM | 221.5000 | 224.1000 | 220.8000 | 223.4500 | 221.1000 | 3412500 | 2026-11-27 |",
+      "records": [
+        {
+          "change": "2.3500",
+          "changePercent": "1.0629%",
+          "high": "224.1000",
+          "latestTradingDay": "2026-11-27",
+          "low": "220.8000",
+          "open": "221.5000",
+          "previousClose": "221.1000",
+          "price": "223.4500",
+          "provider": "alphavantage",
+          "symbol": "IBM",
+          "volume": "3412500"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    },
+    "damaged": "1d026df13c1346ad"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:alphavantage-rate-limit-note",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-error-message",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json",
+    "ok": false
+  }
+]

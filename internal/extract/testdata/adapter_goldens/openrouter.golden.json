@@ -1,0 +1,13 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Anthropic: Claude Sonnet 5.5",
+      "description": "Claude Sonnet 5.5 is Anthropic's Sonnet-class model for well-scoped everyday work, succeeding Claude Sonnet 5 as a direct upgrade. It is especially strong at building features, fixing bugs, and producing...",
+      "markdown": "# Anthropic: Claude Sonnet 5.5\n\n- **Model ID**: `anthropic/claude-sonnet-5.5`\n- **Context Window**: 1,000,000 tokens\n- **Max Output**: 128,000 tokens\n- **Input Pricing**: $2.00 / 1M tokens\n- **Output Pricing**: $10.00 / 1M tokens\n- **Modality**: `text+image+file-\u003etext`\n- **Supported Parameters**: `include_reasoning`, `max_completion_tokens`, `max_tokens`, `reasoning`, `reasoning_effort`, `response_format`, `stop`, `structured_outputs`, `tool_choice`, `tools`, `verbosity`\n\n## Description\n\nClaude Sonnet 5.5 is Anthropic's Sonnet-class model for well-scoped everyday work, succeeding Claude Sonnet 5 as a direct upgrade. It is especially strong at building features, fixing bugs, and producing..."
+    },
+    "damaged": "f84d1be9f01c8133"
+  }
+]

@@ -305,7 +305,10 @@ async function importStrippedTs(absPath) {
 
 async function bundleTypeScriptDeps() {
   const sdkMod = await importStrippedTs(path.join(REPO_ROOT, 'sdk', 'ts', 'edgefetch-client.ts'));
-  const botAuthMod = await importStrippedTs(path.join(REPO_ROOT, 'hub', 'src', 'bot-auth.ts'));
+  const botAuthMod = {
+    ...(await import(pathToFileURL(path.join(REPO_ROOT, 'hub', 'src', 'bot-auth.ts')).href)),
+    ...(await import(pathToFileURL(path.join(REPO_ROOT, 'hub', 'test', 'support', 'bot-auth.ts')).href)),
+  };
 
   const startPortableHub = async ({ port = 0, host = '127.0.0.1', dataDir = '', envOverrides = {} } = {}) => {
     const chosenPort = port > 0 ? port : await allocPort();

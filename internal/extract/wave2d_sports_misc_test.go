@@ -440,7 +440,7 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 				t.Fatalf("%s failed to extract JSON-LD from mockJsonLdHtml", slug)
 			}
 			for _, nc := range fx.NegativeCases {
-				if !waveCommonHasNegativeShell("", nc.Payload, "", nc.FinalURL, &wave2dSportsNegShellOpts) && len(waveCommonExtractJSONLDObjects(nc.Payload, 40, nil, false)) > 0 {
+				if !waveCommonHasNegativeShell("", nc.Payload, "", nc.FinalURL, nil) && len(waveCommonExtractJSONLDObjects(nc.Payload, 40, nil, false)) > 0 {
 					t.Fatalf("%s:%s negative case unexpectedly produced JSON-LD", slug, nc.Name)
 				}
 			}

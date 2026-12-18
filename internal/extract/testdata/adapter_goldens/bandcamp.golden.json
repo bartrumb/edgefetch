@@ -1,0 +1,73 @@
+[
+  {
+    "fixture": "album-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Quiet Harbour",
+      "description": "Recorded on a boat. Mixed at home.",
+      "author": "Vera Lindqvist",
+      "publishedTime": "14 Nov 2026 00:00:00 GMT",
+      "markdown": "# Quiet Harbour\n\n- **Artist**: Vera Lindqvist\n- **Release Date**: 14 Nov 2026 00:00:00 GMT\n- **Price**: 7.50\n- **Tags**: ambient, Stockholm\n\n## About\n\nRecorded on a boat. Mixed at home.\n\n## Tracklist\n\n| # | Track | Duration |\n| --- | --- | --- |\n| 1 | First Light | 3:12 |\n| 2 | Rope and Salt | - |",
+      "records": [
+        {
+          "artist": "Vera Lindqvist",
+          "price": "7.50",
+          "releaseDate": "14 Nov 2026 00:00:00 GMT",
+          "title": "Quiet Harbour",
+          "tracks": [
+            "First Light",
+            "Rope and Salt"
+          ]
+        }
+      ]
+    },
+    "damaged": "daafe8d25326c34f"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Minecraft - Volume Alpha",
+      "description": "Official Minecraft soundtrack volume alpha.",
+      "author": "C418",
+      "publishedTime": "04 Mar 2011 00:00:00 GMT",
+      "markdown": "# Minecraft - Volume Alpha\n\n- **Artist**: C418\n- **Release Date**: 04 Mar 2011 00:00:00 GMT\n- **Price**: 7.00 USD\n- **Tags**: ambient, electronic, soundtrack\n\n## About\n\nOfficial Minecraft soundtrack volume alpha.\n\n## Tracklist\n\n| # | Track | Duration |\n| --- | --- | --- |\n| 1 | Key | 1:05 |\n| 2 | Door | 1:51 |\n| 18 | Sweden | 3:35 |",
+      "records": [
+        {
+          "artist": "C418",
+          "price": "7.00 USD",
+          "releaseDate": "04 Mar 2011 00:00:00 GMT",
+          "title": "Minecraft - Volume Alpha",
+          "tracks": [
+            "Key",
+            "Door",
+            "Sweden"
+          ]
+        }
+      ]
+    },
+    "damaged": "529f8aa647195d95"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

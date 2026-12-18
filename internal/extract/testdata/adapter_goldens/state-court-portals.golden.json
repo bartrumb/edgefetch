@@ -1,0 +1,59 @@
+[
+  {
+    "fixture": "court-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Practice before the Court",
+      "description": "Filing rules and forms of the Supreme Court.",
+      "markdown": "# Practice before the Court\n\nFiling rules and forms of the Supreme Court.\n\nFilings are made electronically.\n\n| Form | Fee |\n| --- | --- |\n| Petition | $155 |\n\n[Rules of procedure](https://www.txcourts.gov/media/rules.pdf)",
+      "links": [
+        "https://www.txcourts.gov/media/rules.pdf"
+      ],
+      "records": [
+        {
+          "title": "Practice before the Court",
+          "url": "https://www.txcourts.gov/supreme/practice"
+        }
+      ]
+    },
+    "damaged": "d7847379a6835e46"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Supreme Court of Texas — Orders \u0026 Opinions",
+      "description": "Supreme Court of Texas orders and opinions archive.",
+      "markdown": "# Supreme Court of Texas — Orders \u0026 Opinions\n\nSupreme Court of Texas orders and opinions archive.\n\nPublished opinions, weekly orders, and court announcements from the Supreme Court of Texas.",
+      "records": [
+        {
+          "title": "Supreme Court of Texas — Orders \u0026 Opinions",
+          "url": "https://www.txcourts.gov/supreme/orders-opinions/"
+        }
+      ]
+    },
+    "damaged": "b702e951bf9edf35"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:waf-403-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

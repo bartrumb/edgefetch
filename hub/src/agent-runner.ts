@@ -155,7 +155,6 @@ export interface RankedAdapterMatch {
 }
 
 export const MAX_CONCURRENT_AGENTS_PER_USER = 4;
-export const UNTRUSTED_REMOTE_PARAM_PREFIX = '[UNTRUSTED_REMOTE_PARAM] ';
 
 const MAX_IN_MEMORY_AGENT_RUNS = 256;
 const AGENT_RUN_TTL_MS = 24 * 60 * 60_000;

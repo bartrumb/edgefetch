@@ -1234,19 +1234,6 @@ export async function readVerifiedObject(
 }
 
 /**
- * Whether a finished fetch goes to the ingest pipeline. `off` is the caller saying this response is throwaway, so it
- * writes no manifest and starts no Workflow.
- */
-export function shouldIngestFetchReply(params: {
-  status: number;
-  retention: ArtifactRetention | 'off' | undefined;
-  hasArtifacts: boolean;
-  hasMeta: boolean;
-}): boolean {
-  return params.status === 200 && params.hasArtifacts && params.hasMeta && params.retention !== 'off';
-}
-
-/**
  * Hydrates inline `body` + `bodyEncoding` fields on a `FetchReply` JSON string from R2 up to `budgetBytes` (default
  * 18 MiB so total serialized JSON stays under the 20 MiB caller contract). Beyond the budget, sets `bodyOmitted: true`
  * while keeping `artifact` so callers can page remaining bodies via `GET /v1/artifacts/<blobSha256>`.

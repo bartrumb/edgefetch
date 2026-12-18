@@ -1,0 +1,91 @@
+[
+  {
+    "fixture": "costco-offers.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Trail Cooler, 45 qt",
+      "description": "Keeps ice for five days.",
+      "markdown": "# Lumo Trail Cooler, 45 qt\n\n- **Brand**: Lumo\n- **SKU**: 100987654\n- **GTIN**: 012345678905\n- **Price**: 129.99 USD\n- **Availability**: InStock\n- **Category**: Outdoor \u003e Coolers\n\n## Description\n\nKeeps ice for five days.",
+      "records": [
+        {
+          "availability": "InStock",
+          "brand": "Lumo",
+          "currency": "USD",
+          "gtin": "012345678905",
+          "price": "129.99",
+          "sku": "100987654",
+          "title": "Lumo Trail Cooler, 45 qt",
+          "url": "https://www.costco.com/lumo-trail-cooler.product.100987654.html"
+        }
+      ]
+    },
+    "damaged": "0b53a3647f1b5d7f"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Costco Shop Card",
+      "description": "Redeemable toward merchandise at Costco warehouses and online.",
+      "markdown": "# Costco Shop Card\n\n- **Brand**: Costco\n- **SKU**: 1695786\n- **Price**: 25.00 USD\n- **Availability**: OutOfStock\n- **Rating**: 4.06 (2072 reviews)\n\n## Description\n\nRedeemable toward merchandise at Costco warehouses and online.",
+      "records": [
+        {
+          "availability": "OutOfStock",
+          "brand": "Costco",
+          "currency": "USD",
+          "price": "25.00",
+          "rating": "4.06",
+          "sku": "1695786",
+          "title": "Costco Shop Card",
+          "url": "https://www.costco.com/p/-/costco-shop-card/10024438"
+        }
+      ]
+    },
+    "damaged": "f83e837b380e6dc7"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:kasada-429-bot-gate",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "samsclub-state.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Camp Chair",
+      "description": "Folds flat in its own bag.",
+      "markdown": "# Lumo Camp Chair\n\n- **Brand**: Lumo\n- **SKU**: 20020700393\n- **GTIN**: 012345678905\n- **Price**: 39.98 USD\n- **Availability**: InStock\n\n## Description\n\nFolds flat in its own bag.",
+      "records": [
+        {
+          "availability": "InStock",
+          "brand": "Lumo",
+          "currency": "USD",
+          "gtin": "012345678905",
+          "price": "39.98",
+          "sku": "20020700393",
+          "title": "Lumo Camp Chair",
+          "url": "https://www.samsclub.com/ip/lumo-camp-chair/20020700393"
+        }
+      ]
+    },
+    "damaged": "f4e7e6797d400117"
+  }
+]

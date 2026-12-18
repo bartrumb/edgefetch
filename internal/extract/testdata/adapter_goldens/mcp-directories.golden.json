@@ -1,0 +1,308 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GitHub MCP",
+      "markdown": "# GitHub MCP\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| GitHub MCP | smithery-ai/github | community (untrusted) | https://smithery.ai/server/smithery-ai/github |",
+      "links": [
+        "https://smithery.ai/server/smithery-ai/github"
+      ],
+      "records": [
+        {
+          "description": "Community GitHub MCP server from Smithery directory.",
+          "directory": "smithery",
+          "homepage": "https://smithery.ai/server/smithery-ai/github",
+          "qualifiedName": "smithery-ai/github",
+          "source": "mcp-directories",
+          "title": "GitHub MCP",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "4bbc14e1f596abd0"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-500-smithery-q-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-410-api-sunset",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-servers-list",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MCP Servers Directory",
+      "description": "Browse community Model Context Protocol servers and integrations.",
+      "markdown": "# MCP Servers Directory\n\n- **Directory**: glama\n- **Trust Tier**: `community` (`untrusted: true`)\n\nBrowse community Model Context Protocol servers and integrations.\n\n| Server | Directory | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Postgres Explorer | glama | community (untrusted) | https://glama.ai/mcp/servers/postgres-explorer |\n| SQLite Inspector | glama | community (untrusted) | https://glama.ai/mcp/servers/sqlite-inspector |",
+      "links": [
+        "https://glama.ai/mcp/servers/postgres-explorer",
+        "https://glama.ai/mcp/servers/sqlite-inspector"
+      ],
+      "records": [
+        {
+          "directory": "glama",
+          "source": "mcp-directories",
+          "title": "Postgres Explorer",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://glama.ai/mcp/servers/postgres-explorer"
+        },
+        {
+          "directory": "glama",
+          "source": "mcp-directories",
+          "title": "SQLite Inspector",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://glama.ai/mcp/servers/sqlite-inspector"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "89a5925291069e55"
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "pulsemcp-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PulseMCP Server Directory",
+      "description": "Discover community Model Context Protocol servers on PulseMCP.",
+      "markdown": "# PulseMCP Server Directory\n\n- **Directory**: pulsemcp\n- **Trust Tier**: `community` (`untrusted: true`)\n\nDiscover community Model Context Protocol servers on PulseMCP.\n\n| Server | Directory | Trust Tier | URL |\n| --- | --- | --- | --- |\n| GitHub MCP Server | pulsemcp | community (untrusted) | https://www.pulsemcp.com/servers/github-mcp |\n| Brave Search MCP | pulsemcp | community (untrusted) | https://www.pulsemcp.com/servers/brave-search |",
+      "links": [
+        "https://www.pulsemcp.com/servers/github-mcp",
+        "https://www.pulsemcp.com/servers/brave-search"
+      ],
+      "records": [
+        {
+          "directory": "pulsemcp",
+          "source": "mcp-directories",
+          "title": "GitHub MCP Server",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://www.pulsemcp.com/servers/github-mcp"
+        },
+        {
+          "directory": "pulsemcp",
+          "source": "mcp-directories",
+          "title": "Brave Search MCP",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://www.pulsemcp.com/servers/brave-search"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "3de9e67e6617c771"
+  },
+  {
+    "fixture": "pulsemcp-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "server-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Calendar MCP",
+      "markdown": "# Calendar MCP\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Calendar MCP | example/calendar | community (untrusted) | https://calendar.example.com |",
+      "links": [
+        "https://calendar.example.com/",
+        "https://server.example.com/calendar/mcp"
+      ],
+      "records": [
+        {
+          "description": "Synthetic calendar server.",
+          "directory": "smithery",
+          "homepage": "https://calendar.example.com",
+          "qualifiedName": "example/calendar",
+          "remotes": [
+            "https://server.example.com/calendar/mcp"
+          ],
+          "source": "mcp-directories",
+          "title": "Calendar MCP",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "e51feab19c3df9aa"
+  },
+  {
+    "fixture": "server-detail.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "server-slug.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Notes MCP",
+      "markdown": "# Notes MCP\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Notes MCP | example-notes | community (untrusted) | https://notes.example.com |",
+      "links": [
+        "https://notes.example.com/",
+        "https://server.example.com/notes/mcp"
+      ],
+      "records": [
+        {
+          "description": "Synthetic notes server.",
+          "directory": "smithery",
+          "homepage": "https://notes.example.com",
+          "qualifiedName": "example-notes",
+          "remotes": [
+            "https://server.example.com/notes/mcp"
+          ],
+          "source": "mcp-directories",
+          "title": "Notes MCP",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "f256a95cc58a2398"
+  },
+  {
+    "fixture": "server-slug.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "servers-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Community MCP Directory — Smithery",
+      "markdown": "# Community MCP Directory — Smithery\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Weather MCP | @example/weather | community (untrusted) | https://smithery.ai/server/@example/weather |\n| example-notes | example-notes | community (untrusted) | - |",
+      "links": [
+        "https://smithery.ai/server/@example/weather",
+        "https://server.example.com/weather/mcp"
+      ],
+      "records": [
+        {
+          "description": "Synthetic weather lookups.",
+          "directory": "smithery",
+          "homepage": "https://smithery.ai/server/@example/weather",
+          "qualifiedName": "@example/weather",
+          "remotes": [
+            "https://server.example.com/weather/mcp"
+          ],
+          "source": "mcp-directories",
+          "title": "Weather MCP",
+          "trustTier": "community",
+          "untrusted": true
+        },
+        {
+          "description": "Notes server without a display name.",
+          "directory": "smithery",
+          "qualifiedName": "example-notes",
+          "source": "mcp-directories",
+          "title": "example-notes",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 8,
+      "returned": 2,
+      "truncated": true
+    },
+    "damaged": "7f085c91836b02d0"
+  },
+  {
+    "fixture": "servers-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "smithery-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Explore MCP Servers",
+      "description": "Browse Model Context Protocol servers and tools on Smithery.",
+      "markdown": "# Explore MCP Servers\n\n- **Directory**: smithery\n- **Trust Tier**: `community` (`untrusted: true`)\n\nBrowse Model Context Protocol servers and tools on Smithery.\n\n| Server | Directory | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Filesystem MCP Server | smithery | community (untrusted) | https://smithery.ai/server/@modelcontextprotocol/filesystem |\n| Fetch MCP Server | smithery | community (untrusted) | https://smithery.ai/server/@modelcontextprotocol/fetch |",
+      "links": [
+        "https://smithery.ai/server/@modelcontextprotocol/filesystem",
+        "https://smithery.ai/server/@modelcontextprotocol/fetch"
+      ],
+      "records": [
+        {
+          "directory": "smithery",
+          "source": "mcp-directories",
+          "title": "Filesystem MCP Server",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://smithery.ai/server/@modelcontextprotocol/filesystem"
+        },
+        {
+          "directory": "smithery",
+          "source": "mcp-directories",
+          "title": "Fetch MCP Server",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://smithery.ai/server/@modelcontextprotocol/fetch"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    },
+    "damaged": "41db2786a500260e"
+  },
+  {
+    "fixture": "smithery-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

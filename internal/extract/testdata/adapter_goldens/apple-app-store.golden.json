@@ -1,0 +1,26 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cloudflare One Agent",
+      "description": "Cloudflare Zero Trust Client – the Enterprise-supported application that makes your Internet more private and secure. The Cloudflare Zero Trust Client allows you to protect corporate devices by securely and privately sending traffic from your device to Cloudf",
+      "author": "Cloudflare",
+      "markdown": "# Cloudflare One Agent\n\n- **Developer**: Cloudflare\n- **Category**: UtilitiesApplication\n- **Rating**: 3.7 / 5 (108 ratings)\n- **Price**: Free\n- **Platform**: Requires iOS 13.0 or later. Compatible with iPhone, iPad, and iPod touch.\n\n## Description\n\nCloudflare Zero Trust Client – the Enterprise-supported application that makes your Internet more private and secure.  The Cloudflare Zero Trust Client allows you to protect corporate devices by securely and privately sending traffic from your device to Cloudflare’s global network, where Cloudflare Gateway can apply advanced web filtering. Cloudflare Zero Trust Client makes it possible to apply Zero Trust policies that check for a device’s health before being able to access corporate applications.   • A better way to connect Cloudflare Zero Trust Client replaces the connection between your phone and the Internet with a modern, optimized, protocol that protects your device and access to corporate resources.   • Stronger privacy Cloudflare Zero Trust Client prevents third-party surveillance by encrypting more of the traffic leaving your phone. We believe privacy is a right. We won't sell your data.  • Increased security Cloudflare Zero Trust Client protects your device from security threats like malware, phishing, crypto-mining and other security threats.  • Easy to use One-touch setup for a safer and more private Internet. Install it today and experience increased privacy in seconds."
+    },
+    "damaged": "dbd360b0341e96f5"
+  },
+  {
+    "fixture": "version-after-release-notes.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Agent",
+      "description": "An example client for secure network access.",
+      "author": "Example Inc.",
+      "markdown": "# Example Agent\n\n- **Developer**: Example Inc.\n- **Category**: UtilitiesApplication\n- **Price**: Free\n- **Platform**: Requires iOS 13.0 or later.\n- **Latest Version**: `1.12.7`\n\n## Description\n\nAn example client for secure network access."
+    },
+    "damaged": "4143505937cf7651"
+  }
+]

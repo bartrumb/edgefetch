@@ -14,15 +14,16 @@ import { gzipSync } from 'node:zlib';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
-import { formatYamlFrontmatterCard, resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
+import { formatYamlFrontmatterCard } from './support/extractors/utils.ts';
 import {
   ACTIVITY_SQLITE_SCHEMA,
   buildCrawlActivityEvents,
-  createMemoryActivityStore,
   createSqliteActivityStore,
   redactUrlForLog,
   sanitizeDetails,
 } from '../src/activity-log.ts';
+import { createMemoryActivityStore } from './support/activity-log.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import { handleCompatRoutes } from '../src/compat.ts';
 import hubWorker, { AgentHubDO, CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
@@ -31,7 +32,6 @@ import {
   AgentHubEngine,
   DEFAULT_429_NO_HEADER_WAIT_MS,
   createMemoryAffinityStore,
-  createMemoryCooldownStore,
   createMemoryHostHealthStore,
   createMemoryHostWindowStore,
   createMemorySiteStatsStore,
@@ -41,15 +41,15 @@ import {
   type CooldownStore,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
+import { createMemoryCooldownStore } from './support/agent-hub.ts';
 import { authorizeAgent } from '../src/auth.ts';
+import { computeEd25519JwkThumbprint, handleBotTransparencyRoutes } from '../src/bot-auth.ts';
 import {
-  computeEd25519JwkThumbprint,
   generateBotAuthKeyPair,
-  handleBotTransparencyRoutes,
   signOutboundBotHeaders,
   verifyBotRequestSignature,
   verifyDirectoryResponseSignature,
-} from '../src/bot-auth.ts';
+} from './support/bot-auth.ts';
 import {
   executeIngestPipeline,
   isContentVerifiedInMetaD1,
@@ -77,13 +77,11 @@ import {
   OAUTH_SQLITE_SCHEMA,
   authorizeMcpRequest,
   createAdminSessionValue,
-  createMemoryOAuthStore,
   createSqliteOAuthStore,
   handleOAuthRoute,
   isTrustedMcpBrowserOrigin,
   isValidRedirectUri,
   matchesRegisteredRedirectUri,
-  normalizeScopes,
   oauthCorsHeaders,
   parseRequestedScopes,
   readCookie,
@@ -92,6 +90,7 @@ import {
   type OAuthStore,
   type SqlStorageLike,
 } from '../src/oauth.ts';
+import { createMemoryOAuthStore, normalizeScopes } from './support/oauth.ts';
 import {
   RequestTracer,
   buildCrawlChildSpans,
@@ -118,12 +117,10 @@ import {
   decodeHtmlEntities,
   decodeMarkdownEntities,
   deriveMarkdownDocument,
-  deriveQuickMarkdownFromRawBytes,
   detectUnsupportedBinaryPayload,
   executeInteractCall,
   executeScrapeCall,
   extractHtmlDocument,
-  extractLargestUrlFromSrcset,
   extractMarkdownLinksAndImages,
   extractPdfTitle,
   extractStructuredJsonFromPage,
@@ -151,20 +148,19 @@ import {
   resetOriginLlmsCacheForTests,
   sanitizeInlineHtmlInMarkdown,
   SCRAPE_PIPELINE_VERSION,
-  splitMarkdownByCodeFences,
   stripInvisibleSmugglingChars,
   touchRevalidatedPage,
   tryParseJsonPayloadForScrape,
 } from '../src/scrape.ts';
+import { deriveQuickMarkdownFromRawBytes, extractLargestUrlFromSrcset, splitMarkdownByCodeFences } from './support/scrape.ts';
 import {
   asciiLower,
   compileSafeUserRegex,
-  escapeRegexLiteral,
-  replaceHtmlOpenTagsLinear,
   replaceHtmlTagBlocksLinear,
   replacePairedHtmlElementsLinear,
   stripHtmlCommentsLinear,
 } from '../src/safe-input.ts';
+import { escapeRegexLiteral, replaceHtmlOpenTagsLinear } from './support/safe-input.ts';
 import { executeJobsCall } from '../src/jobs.ts';
 import { executeCatalogCall } from '../src/catalog.ts';
 import { createCrawlJob, executeCrawlJob, executeMapCall, getCrawlJobStatus } from '../src/map-crawl.ts';
@@ -181,11 +177,11 @@ import {
   readArtifactPage,
   readVerifiedArtifactFromR2,
   sanitizeFtsQuery,
-  shouldIngestFetchReply,
   shouldRefreshDedupedObject,
   STORED_RETENTION_MS,
   TRANSIENT_RETENTION_MS,
 } from '../src/storage.ts';
+import { shouldIngestFetchReply } from './support/storage.ts';
 import {
   executeSearchCall,
   resetSearchProviderPacingForTests,

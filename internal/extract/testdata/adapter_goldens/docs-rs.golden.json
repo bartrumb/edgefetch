@@ -1,0 +1,40 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "serde 1.0.229",
+      "description": "A generic serialization/deserialization framework",
+      "markdown": "# serde 1.0.229\n\n- **Format**: docs.rs crate overview\n- **URL**: https://docs.rs/crate/serde/latest\n\nA generic serialization/deserialization framework\n\nserde 1.0.229 A generic serialization/deserialization framework Documentation coverage: 98.4%. Feature flags: derive, std, alloc.",
+      "records": [
+        {
+          "source": "docs-rs",
+          "title": "serde 1.0.229",
+          "url": "https://docs.rs/crate/serde/latest"
+        }
+      ]
+    },
+    "damaged": "dbd1362b53387b9b"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

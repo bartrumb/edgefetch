@@ -249,32 +249,10 @@ export function isAsciiWhitespaceCode(c: number): boolean {
   return c === 32 || c === 9 || c === 10 || c === 13;
 }
 
-export function isAsciiSpaceOrTabOnly(s: string, start = 0, end = s.length): boolean {
-  for (let i = start; i < end; i++) {
-    const c = s.charCodeAt(i);
-    if (c !== 32 && c !== 9) return false;
-  }
-  return true;
-}
-
-export function trimAsciiWhitespaceLinear(s: string): string {
-  let start = 0;
-  let end = s.length;
-  while (start < end && isAsciiWhitespaceCode(s.charCodeAt(start))) start++;
-  while (end > start && isAsciiWhitespaceCode(s.charCodeAt(end - 1))) end--;
-  return start === 0 && end === s.length ? s : s.slice(start, end);
-}
-
 export function trimTrailingAsciiWhitespaceLinear(s: string): string {
   let end = s.length;
   while (end > 0 && isAsciiWhitespaceCode(s.charCodeAt(end - 1))) end--;
   return end === s.length ? s : s.slice(0, end);
-}
-
-export function isDisallowedMarkdownLinkDestination(rawHref: string): boolean {
-  if (!rawHref) return false;
-  if (rawHref.length > 8_192) return true;
-  return callCoreWasm<{ disallowed: boolean }>('is_disallowed_link', { href: String(rawHref) }).disallowed;
 }
 
 export function neutralizeAllUnsafeMarkdownLinksLinear(prose: string): string {
@@ -465,11 +443,6 @@ export function sanitizeFullMarkdownDocumentForArtifact(fullMd: string): string 
   } catch {
     return escapeMarkdownFallbackLinear(boundedMd);
   }
-}
-
-export function stripMarkdownTableDividerLinesLinear(s: string): string {
-  if (!s || !s.includes('-')) return s;
-  return callCoreWasmRawString('strip_table_dividers', null, s);
 }
 
 /** UTF-8 byte length of `s`, counting stops early once it exceeds `cap` (returns a value > cap). */

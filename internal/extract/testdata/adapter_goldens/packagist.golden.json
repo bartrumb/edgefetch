@@ -1,0 +1,13 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "psr/log 3.0.2 (Composer)",
+      "description": "Common interface for logging libraries",
+      "markdown": "# psr/log 3.0.2 (Composer)\n\nCommon interface for logging libraries\n\n- **Install**: `composer require psr/log`\n- **Latest Version**: `3.0.2`\n- **License**: MIT\n- **Repository**: https://github.com/php-fig/log"
+    },
+    "damaged": "4e38f1d5de40ca52"
+  }
+]

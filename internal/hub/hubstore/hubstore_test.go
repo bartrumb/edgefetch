@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/trackerlist"
 )
 
 func TestStoreDiskPersistenceReloadAndMemoryRing(t *testing.T) {
@@ -390,7 +391,7 @@ func buildValidEasyPrivacyFixture(version string, count int) string {
 	for i := 0; i < count; i++ {
 		sb.WriteString(fmt.Sprintf("||trk-%05d-analytics-telemetry-pixel.example.com^\n", i))
 	}
-	for sb.Len() < MinTrackerListBytes+4096 {
+	for sb.Len() < trackerlist.MinBytes+4096 {
 		sb.WriteString("! padding comment line for realistic EasyPrivacy minimum byte floor validation\n")
 	}
 	return sb.String()
@@ -471,9 +472,6 @@ func TestTrackerManagerZeroStartupFetchValidationAndDelayedRefresh(t *testing.T)
 	ver, hosts := tm.CurrentList()
 	if ver != "2026112501" || len(hosts) != 5500 {
 		t.Fatalf("expected 5500 validated hosts, got ver=%q len=%d", ver, len(hosts))
-	}
-	if _, _, _, _, err := ValidateEasyPrivacyList([]byte(buildValidEasyPrivacyFixture("2026112502", 4000)), 5500, nil); err == nil {
-		t.Fatal("expected >20% count-drop guard to reject 5500 -> 4000 drop")
 	}
 
 	// Reload from disk in new Store + TrackerManager with ZERO network requests.

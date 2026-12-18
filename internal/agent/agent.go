@@ -100,7 +100,6 @@ type controlMessage struct {
 	ChunkIndex        int                     `json:"chunkIndex,omitempty"`
 	TotalChunks       int                     `json:"totalChunks,omitempty"`
 	ChunkData         string                  `json:"data,omitempty"`
-	NeverBlockHosts   []string                `json:"neverBlockHosts,omitempty"`
 	// Relay is set on "relay" messages: a whole hub API request for this node's in-process Go hub (relay.go).
 	Relay *RelayRequest `json:"relay,omitempty"`
 }
@@ -127,7 +126,7 @@ func isValidHexSHA256(s string) bool {
 	return true
 }
 
-func applyGzippedTrackerList(crawler *crawl.Crawler, version, expectedSHA256, b64Payload string, neverBlockHosts []string) error {
+func applyGzippedTrackerList(crawler *crawl.Crawler, version, expectedSHA256, b64Payload string) error {
 	ver := strings.TrimSpace(version)
 	wantSHA := strings.ToLower(strings.TrimSpace(expectedSHA256))
 	trimmedB64 := strings.TrimSpace(b64Payload)
@@ -176,7 +175,7 @@ func applyGzippedTrackerList(crawler *crawl.Crawler, version, expectedSHA256, b6
 	if err := scanner.Err(); err != nil {
 		return fmt.Errorf("scan tracker_list: %w", err)
 	}
-	crawler.SetTrackerList(ver, hosts, neverBlockHosts...)
+	crawler.SetTrackerList(ver, hosts)
 	return nil
 }
 
@@ -409,7 +408,6 @@ func runSession(
 		chunkVer       string
 		chunkSHA       string
 		chunkTotal     int
-		chunkAllow     []string
 		chunkParts     []string
 		chunkStartedAt time.Time
 	)
@@ -417,7 +415,6 @@ func runSession(
 		chunkVer = ""
 		chunkSHA = ""
 		chunkTotal = 0
-		chunkAllow = nil
 		chunkParts = nil
 		chunkStartedAt = time.Time{}
 	}
@@ -448,7 +445,7 @@ func runSession(
 			continue
 		case "tracker_list":
 			resetChunks()
-			if err := applyGzippedTrackerList(crawler, msg.Version, msg.SHA256, msg.HostsGzipB64, msg.NeverBlockHosts); err != nil {
+			if err := applyGzippedTrackerList(crawler, msg.Version, msg.SHA256, msg.HostsGzipB64); err != nil {
 				log.Warn("agent_tracker_list_invalid", slog.String("error", err.Error()))
 				continue
 			}
@@ -476,12 +473,8 @@ func runSession(
 				chunkVer = cleanMsgVer
 				chunkSHA = cleanMsgSHA
 				chunkTotal = msg.TotalChunks
-				chunkAllow = nil
 				chunkParts = make([]string, msg.TotalChunks)
 				chunkStartedAt = time.Now()
-			}
-			if len(msg.NeverBlockHosts) > 0 {
-				chunkAllow = append([]string(nil), msg.NeverBlockHosts...)
 			}
 			chunkParts[msg.ChunkIndex] = msg.ChunkData
 			complete := true
@@ -502,9 +495,8 @@ func runSession(
 				joinedB64 := strings.Join(chunkParts, "")
 				verDone := chunkVer
 				shaDone := chunkSHA
-				allowDone := chunkAllow
 				resetChunks()
-				if err := applyGzippedTrackerList(crawler, verDone, shaDone, joinedB64, allowDone); err != nil {
+				if err := applyGzippedTrackerList(crawler, verDone, shaDone, joinedB64); err != nil {
 					log.Warn("agent_tracker_list_invalid", slog.String("error", err.Error()))
 					continue
 				}

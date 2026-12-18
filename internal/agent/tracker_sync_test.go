@@ -223,7 +223,7 @@ func TestTrackerListChunkOutOfOrderReassemblyAndSHA256Enforcement(t *testing.T) 
 			"sha256":       strings.Repeat("0", 64),
 			"hostsGzipB64": b64Full,
 		})
-		// 3. Out-of-order multi-chunk delivery (chunk 1 BEFORE chunk 0, with neverBlockHosts on chunk 0) MUST reassemble & ACK!
+		// 3. Out-of-order multi-chunk delivery (chunk 1 BEFORE chunk 0) MUST reassemble & ACK!
 		sendJSON(map[string]any{
 			"type":        "tracker_list_chunk",
 			"version":     "2026112601",
@@ -233,13 +233,12 @@ func TestTrackerListChunkOutOfOrderReassemblyAndSHA256Enforcement(t *testing.T) 
 			"data":        part1,
 		})
 		sendJSON(map[string]any{
-			"type":            "tracker_list_chunk",
-			"version":         "2026112601",
-			"sha256":          validSHA,
-			"chunkIndex":      0,
-			"totalChunks":     2,
-			"data":            part0,
-			"neverBlockHosts": []string{"custom-protected.example.org"},
+			"type":        "tracker_list_chunk",
+			"version":     "2026112601",
+			"sha256":      validSHA,
+			"chunkIndex":  0,
+			"totalChunks": 2,
+			"data":        part0,
 		})
 
 		for {

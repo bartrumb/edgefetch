@@ -98,7 +98,6 @@ import {
   isTrackerListDisabled,
   loadStoredTrackerList,
   refreshHubTrackerList,
-  resolveExtraNeverBlockHosts,
 } from './tracker-list';
 
 const DAILY_CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
@@ -194,11 +193,7 @@ export class AgentHubDO extends DurableObject<Env> {
             publicOrigin: this.env.EDGEFETCH_PUBLIC_ORIGIN,
           }).catch(() => null);
           if (refreshed?.current) {
-            const extraAllow = resolveExtraNeverBlockHosts({ publicOrigin: this.env.EDGEFETCH_PUBLIC_ORIGIN });
-            await this.syncTrackerList(
-              refreshed.current.meta.version,
-              buildTrackerListWsFrames(refreshed.current, extraAllow),
-            );
+            await this.syncTrackerList(refreshed.current.meta.version, buildTrackerListWsFrames(refreshed.current));
             await Promise.resolve(
               this.activity.recordEvent({
                 level: 'info',
@@ -243,8 +238,7 @@ export class AgentHubDO extends DurableObject<Env> {
       return;
     }
     this.trackerHydrated = true;
-    const extraAllow = resolveExtraNeverBlockHosts({ publicOrigin: this.env.EDGEFETCH_PUBLIC_ORIGIN });
-    this.engine.setTrackerListBroadcast(stored.meta.version, buildTrackerListWsFrames(stored, extraAllow));
+    this.engine.setTrackerListBroadcast(stored.meta.version, buildTrackerListWsFrames(stored));
   }
 
   async syncTrackerList(version: string | null, frames: string[]): Promise<void> {

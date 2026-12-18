@@ -7,6 +7,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/trackerlist"
 )
 
 func (s *retainedSession) snapshotBlockedTrackers() int {
@@ -19,58 +20,8 @@ func (s *retainedSession) snapshotBlockedTrackers() int {
 }
 
 type trackerSnapshot struct {
-	version    string
-	hosts      map[string]struct{}
-	extraAllow map[string]struct{}
-}
-
-// hardcodedNeverBlockHostSuffixes holds bot-challenge/WAF providers and feature-flag/A-B SDK domains
-// that must never be blocked during headless Chromium rendering even if present in an upstream filter list.
-var hardcodedNeverBlockHostSuffixes = map[string]struct{}{
-	// Bot-challenge & WAF hosts
-	"challenges.cloudflare.com": {},
-	"datadome.co":               {},
-	"captcha-delivery.com":      {},
-	"perimeterx.net":            {},
-	"px-cdn.net":                {},
-	"px-cloud.net":              {},
-	"pxchk.net":                 {},
-	"humansecurity.com":         {},
-	"hsprotect.net":             {},
-	"akamaihd.net":              {},
-	"akamaized.net":             {},
-	"akstat.io":                 {},
-	"go-mpulse.net":             {},
-	"arkoselabs.com":            {},
-	"funcaptcha.com":            {},
-	"recaptcha.net":             {},
-	"google.com":                {},
-	"gstatic.com":               {},
-	"hcaptcha.com":              {},
-	// Feature-flag / A-B SDKs
-	"launchdarkly.com":  {},
-	"optimizely.com":    {},
-	"statsig.com":       {},
-	"statsigapi.net":    {},
-	"featureassets.org": {},
-	"split.io":          {},
-	"growthbook.io":     {},
-}
-
-func hostMatchesSetLinear(host string, set map[string]struct{}) bool {
-	if len(set) == 0 || host == "" {
-		return false
-	}
-	for cur := host; ; {
-		if _, ok := set[cur]; ok {
-			return true
-		}
-		dot := strings.IndexByte(cur, '.')
-		if dot < 0 {
-			return false
-		}
-		cur = cur[dot+1:]
-	}
+	version string
+	hosts   map[string]bool
 }
 
 func isSameOrSubdomainOrParentHost(a, b string) bool {
@@ -166,7 +117,7 @@ func hostFromHTTPURL(rawURL string) string {
 
 // SetTrackerList atomically updates the in-memory EasyPrivacy host set on Renderer.
 // Hosts are kept strictly in memory; passing an empty version or empty host list disables blocking.
-func (r *Renderer) SetTrackerList(version string, hosts []string, extraNeverBlockHosts ...string) {
+func (r *Renderer) SetTrackerList(version string, hosts []string) {
 	if r == nil {
 		return
 	}
@@ -175,38 +126,25 @@ func (r *Renderer) SetTrackerList(version string, hosts []string, extraNeverBloc
 		r.trackerSnap.Store(nil)
 		return
 	}
-	var extraAllow map[string]struct{}
-	for _, rawAllow := range extraNeverBlockHosts {
-		if h := canonicalNonIPDotHost(rawAllow); h != "" {
-			if extraAllow == nil {
-				extraAllow = make(map[string]struct{}, len(extraNeverBlockHosts))
-			}
-			extraAllow[h] = struct{}{}
-		}
-	}
-	set := make(map[string]struct{}, len(hosts))
+	set := make(map[string]bool, len(hosts))
 	for _, rawH := range hosts {
 		h := canonicalNonIPDotHost(rawH)
 		if h == "" {
 			continue
 		}
-		if hostMatchesSetLinear(h, hardcodedNeverBlockHostSuffixes) || hostMatchesSetLinear(h, extraAllow) {
+		if trackerlist.NeverBlocked(h) {
 			continue
 		}
 		if extract.IsPublicOrPrivateSuffix(h) {
 			continue
 		}
-		set[h] = struct{}{}
+		set[h] = true
 	}
 	if len(set) == 0 {
 		r.trackerSnap.Store(nil)
 		return
 	}
-	r.trackerSnap.Store(&trackerSnapshot{
-		version:    ver,
-		hosts:      set,
-		extraAllow: extraAllow,
-	})
+	r.trackerSnap.Store(&trackerSnapshot{version: ver, hosts: set})
 }
 
 // TrackerListVersion returns the currently loaded in-memory tracker list version (or "" if none is loaded).
@@ -241,10 +179,10 @@ func (r *Renderer) shouldBlockTrackerSubresource(rawReqURL, pageDocURL, targetUR
 	if reqHost == "" {
 		return false
 	}
-	if hostMatchesSetLinear(reqHost, hardcodedNeverBlockHostSuffixes) || hostMatchesSetLinear(reqHost, snap.extraAllow) {
+	if trackerlist.NeverBlocked(reqHost) {
 		return false
 	}
-	if !hostMatchesSetLinear(reqHost, snap.hosts) {
+	if !trackerlist.Matches(reqHost, snap.hosts) {
 		return false
 	}
 	pageHost := hostFromHTTPURL(pageDocURL)

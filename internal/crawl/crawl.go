@@ -577,11 +577,11 @@ func (c *Crawler) SetRenderer(r *browser.Renderer) {
 }
 
 // SetTrackerList updates the in-memory EasyPrivacy tracker host set on the Crawler's headless browser renderer.
-func (c *Crawler) SetTrackerList(version string, hosts []string, extraNeverBlock ...string) {
+func (c *Crawler) SetTrackerList(version string, hosts []string) {
 	if c == nil || c.renderer == nil {
 		return
 	}
-	c.renderer.SetTrackerList(version, hosts, extraNeverBlock...)
+	c.renderer.SetTrackerList(version, hosts)
 }
 
 // TrackerListVersion returns the currently loaded in-memory tracker list version on the Crawler's renderer.

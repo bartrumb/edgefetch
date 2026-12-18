@@ -1,31 +1,22 @@
 /**
- * Runtime EasyPrivacy third-party tracker list fetcher, validator, storage adapter, and WebSocket distributor.
+ * The hub's copy of EasyPrivacy, the list of tracker hosts that nodes leave out when they render a page.
  *
- * Architecture & Safety Invariants:
- *  - Hub fetches at runtime (daily Cloudflare cron or delayed Portable/Deno timer); agents NEVER fetch filter lists.
- *  - Never bundled or committed to the repository.
- *  - Source: `https://easylist.to/easylist/easyprivacy.txt`
- *  - Licence: `https://easylist.to/pages/licence.html`
- *  - Conditional `If-None-Match` / `If-Modified-Since` requests (`304 Not Modified` makes zero state changes).
- *  - Hard `6-hour` minimum poll interval (`MIN_TRACKER_POLL_INTERVAL_MS`), enforced even across retries and errors.
- *  - Strict validation before activation (`200..10_240 KiB`, `text/plain`, `! Title: EasyPrivacy`, `! Version:`,
- *    `5,000..200,000` plain `||host^` rules, `<= 20%` delta from last good list); keeps previous good list on failure.
- *  - Hardcoded never-block allow-list for bot-challenge/WAF hosts, feature-flag/A-B SDKs, `selfHost`, and `EDGEFETCH_PUBLIC_ORIGIN`.
+ * The hub downloads the list (daily cron, the Durable Object's alarm, or /admin), keeps the last good copy in R2 and
+ * sends it to the nodes, which never download it themselves. Go (`internal/trackerlist`) checks and reads it. A list
+ * that fails a check changes nothing. The list is never part of this repository.
  */
 
 import { bytesToBase64, gunzip, gzip, readCapped, sha256Hex } from './bytes';
-import { callCoreWasmRaw } from './wasm-bridge';
+import { MAX_WASM_INPUT_BYTES, callCoreWasmRaw } from './wasm-bridge';
 
 export const EASYPRIVACY_SOURCE_URL = 'https://easylist.to/easylist/easyprivacy.txt';
 export const EASYPRIVACY_LICENCE_URL = 'https://easylist.to/pages/licence.html';
 const TRACKER_LIST_USER_AGENT = 'EdgeFetch';
 
-export const MIN_TRACKER_POLL_INTERVAL_MS = 6 * 60 * 60_000; // 3 minutes after portable/Deno start (never during startup)
-
-export const MIN_TRACKER_LIST_BYTES = 200 * 1024; // 200 KiB minimum raw list size
-export const MAX_TRACKER_LIST_BYTES = 10 * 1024 * 1024; // 10 MiB maximum raw list size
-export const MIN_TRACKER_HOST_COUNT = 5_000;
-export const MAX_TRACKER_HOST_COUNT = 200_000; // Reject > 20% jump or drop vs last good list
+/** The least time between two downloads, also after a failed one. */
+const MIN_TRACKER_POLL_INTERVAL_MS = 6 * 60 * 60_000;
+const MIN_TRACKER_HOST_COUNT = 5_000;
+const MAX_TRACKER_HOST_COUNT = 200_000;
 
 const R2_TRACKER_META_KEY = 'system/tracker-list/meta.json';
 const R2_TRACKER_ATTEMPT_KEY = 'system/tracker-list/attempt.json';
@@ -47,7 +38,6 @@ export interface TrackerListMetadata {
 
 export interface StoredTrackerList {
   meta: TrackerListMetadata;
-  hosts: string[];
   hostsGzipB64: string;
 }
 
@@ -90,130 +80,6 @@ export function isTrackerListDisabled(
   return false;
 }
 
-export function normalizeDomainHostCandidate(raw: string): string | null {
-  let clean = raw.trim().toLowerCase();
-  if (!clean) return null;
-  if (clean.endsWith('.')) {
-    clean = clean.slice(0, -1);
-  }
-  if (!clean || clean.length > 253 || clean.startsWith('.') || clean.endsWith('.') || !clean.includes('.')) {
-    return null;
-  }
-  const labels = clean.split('.');
-  if (labels.length < 2) return null;
-  for (const label of labels) {
-    if (label.length < 1 || label.length > 63 || label.startsWith('-') || label.endsWith('-')) {
-      return null;
-    }
-    for (let i = 0; i < label.length; i++) {
-      const code = label.charCodeAt(i);
-      const isAlphaNum = (code >= 0x61 && code <= 0x7a) || (code >= 0x30 && code <= 0x39);
-      if (!isAlphaNum && code !== 0x2d) {
-        return null;
-      }
-    }
-  }
-  // Reject IPv4 literals and numeric-only TLDs per RFC 1123
-  const tld = labels[labels.length - 1]!;
-  let allDigits = true;
-  for (let i = 0; i < tld.length; i++) {
-    const code = tld.charCodeAt(i);
-    if (code < 0x30 || code > 0x39) {
-      allDigits = false;
-      break;
-    }
-  }
-  if (allDigits) return null;
-  return clean;
-}
-
-export function resolveExtraNeverBlockHosts(params?: {
-  selfHost?: string;
-  publicOrigin?: string;
-}): string[] {
-  const out = new Set<string>();
-  if (params?.selfHost) {
-    const cleanSelf = normalizeDomainHostCandidate(params.selfHost.split(':')[0] ?? '');
-    if (cleanSelf) out.add(cleanSelf);
-  }
-  if (params?.publicOrigin) {
-    for (const part of params.publicOrigin.split(',')) {
-      const trimmed = part.trim();
-      if (!trimmed) continue;
-      try {
-        const u = new URL(trimmed);
-        const h = normalizeDomainHostCandidate(u.hostname);
-        if (h) out.add(h);
-      } catch {
-        const h = normalizeDomainHostCandidate(trimmed.split(':')[0] ?? '');
-        if (h) out.add(h);
-      }
-    }
-  }
-  return [...out];
-}
-
-export type ParsedTrackerListResult =
-  | {
-      ok: true;
-      version: string;
-      headerLastModified: string | null;
-      rawParsedHostCount: number;
-      hosts: string[];
-    }
-  | {
-      ok: false;
-      reason: string;
-    };
-
-export function parseAndValidateEasyPrivacyList(
-  rawText: string,
-  byteLength: number,
-  options?: {
-    previousHostCount?: number;
-    extraNeverBlockHosts?: string[];
-  },
-): ParsedTrackerListResult {
-  if (byteLength < MIN_TRACKER_LIST_BYTES) {
-    return { ok: false, reason: `list too small (${byteLength} < ${MIN_TRACKER_LIST_BYTES} bytes)` };
-  }
-  if (byteLength > MAX_TRACKER_LIST_BYTES) {
-    return { ok: false, reason: `list exceeds maximum size (${byteLength} > ${MAX_TRACKER_LIST_BYTES} bytes)` };
-  }
-
-  // Single Go WASM pass (`internal/extract/tracker_validate.go`): parses all ~58k EasyPrivacy lines + ~44k PSL checks
-  // in 1 boundary crossing (~8ms CPU) instead of 44,000 per-host JS<->WASM crossings.
-  const out = callCoreWasmRaw<{
-    ok: boolean;
-    reason?: string;
-    version?: string;
-    headerLastModified?: string | null;
-    rawParsedHostCount?: number;
-    joinedHosts?: string;
-  }>(
-    'validate_easyprivacy',
-    {
-      byteLength,
-      ...(typeof options?.previousHostCount === 'number' ? { previousHostCount: options.previousHostCount } : {}),
-      ...(options?.extraNeverBlockHosts && options.extraNeverBlockHosts.length > 0
-        ? { extraNeverBlockHosts: options.extraNeverBlockHosts }
-        : {}),
-    },
-    rawText,
-  );
-  if (!out.ok || !out.version) {
-    return { ok: false, reason: out.reason ?? 'invalid EasyPrivacy list' };
-  }
-  const hosts = out.joinedHosts ? out.joinedHosts.split('\n') : [];
-  return {
-    ok: true,
-    version: out.version,
-    headerLastModified: out.headerLastModified ?? null,
-    rawParsedHostCount: out.rawParsedHostCount ?? hosts.length,
-    hosts,
-  };
-}
-
 function countNonEmptyNewlineLines(bytes: Uint8Array): number {
   let count = 0;
   let lineLen = 0;
@@ -230,11 +96,7 @@ function countNonEmptyNewlineLines(bytes: Uint8Array): number {
   return count;
 }
 
-export function buildTrackerListWsFrames(
-  stored: StoredTrackerList,
-  extraNeverBlockHosts?: string[],
-): string[] {
-  const allowExtra = extraNeverBlockHosts && extraNeverBlockHosts.length > 0 ? extraNeverBlockHosts : undefined;
+export function buildTrackerListWsFrames(stored: StoredTrackerList): string[] {
   if (stored.hostsGzipB64.length <= MAX_SINGLE_WS_GZIP_B64_CHARS) {
     return [
       JSON.stringify({
@@ -244,7 +106,6 @@ export function buildTrackerListWsFrames(
         hostCount: stored.meta.hostCount,
         fetchedAt: stored.meta.fetchedAt,
         hostsGzipB64: stored.hostsGzipB64,
-        ...(allowExtra ? { neverBlockHosts: allowExtra } : {}),
       }),
     ];
   }
@@ -261,7 +122,6 @@ export function buildTrackerListWsFrames(
         chunkIndex: idx,
         totalChunks,
         data: stored.hostsGzipB64.slice(idx * WS_CHUNK_B64_CHARS, (idx + 1) * WS_CHUNK_B64_CHARS),
-        ...(idx === 0 && allowExtra ? { neverBlockHosts: allowExtra } : {}),
       }),
     );
   }
@@ -305,7 +165,6 @@ export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): 
         sourceUrl: EASYPRIVACY_SOURCE_URL,
         licenseUrl: EASYPRIVACY_LICENCE_URL,
       },
-      hosts: [],
       hostsGzipB64: bytesToBase64(gzBytes),
     };
     memoryCacheByBucket.set(bucket, loaded);
@@ -359,7 +218,6 @@ export interface RefreshTrackerListParams {
   publicOrigin?: string;
   now?: number;
   fetchTimeoutMs?: number;
-  forceAfter6hOverrideForTest?: boolean;
 }
 
 export interface RefreshTrackerListOutcome {
@@ -375,183 +233,144 @@ export interface RefreshTrackerListOutcome {
 const DEFAULT_TRACKER_FETCH_TIMEOUT_MS = 20_000;
 const MAX_TRACKER_REDIRECT_HOPS = 2;
 
+/** What the download gave: the list, the news that it has not changed, or why there is none. */
+type TrackerDownload =
+  | { bytes: Uint8Array; etag: string | null; lastModified: string | null }
+  | { notModified: true }
+  | { reason: string };
+
+/** Fetches the list, following redirects only within easylist.to. */
+async function fetchFromEasyList(fetchFn: typeof fetch, headers: Headers, signal: AbortSignal): Promise<Response | string> {
+  let url = EASYPRIVACY_SOURCE_URL;
+  for (let hop = 0; ; hop++) {
+    const res = await fetchFn(url, { method: 'GET', headers, redirect: 'manual', signal });
+    if (![301, 302, 303, 307, 308].includes(res.status)) return res;
+
+    const location = res.headers.get('location')?.trim() ?? '';
+    await res.body?.cancel().catch(() => undefined);
+    if (!location) return `redirect HTTP ${res.status} missing location`;
+    if (hop >= MAX_TRACKER_REDIRECT_HOPS) return 'too many redirects';
+    if (!URL.canParse(location, url)) return 'invalid redirect location URL';
+    const next = new URL(location, url);
+    if (next.protocol !== 'https:' || next.hostname !== 'easylist.to') {
+      return `disallowed redirect host or scheme (${next.protocol}//${next.hostname})`;
+    }
+    url = next.toString();
+  }
+}
+
+async function downloadTrackerList(params: RefreshTrackerListParams, existing: StoredTrackerList | null): Promise<TrackerDownload> {
+  const headers = new Headers({ 'user-agent': TRACKER_LIST_USER_AGENT, accept: 'text/plain' });
+  if (existing?.meta.etag) headers.set('if-none-match', existing.meta.etag);
+  if (existing?.meta.lastModified) headers.set('if-modified-since', existing.meta.lastModified);
+
+  const abort = new AbortController();
+  const timer = setTimeout(
+    () => abort.abort(new Error('tracker_list_fetch_timeout')),
+    params.fetchTimeoutMs ?? DEFAULT_TRACKER_FETCH_TIMEOUT_MS,
+  );
+  try {
+    const res = await fetchFromEasyList(params.fetchFn, headers, abort.signal);
+    if (typeof res === 'string') return { reason: res };
+    if (res.status === 304) return existing ? { notModified: true } : { reason: 'unexpected_304_without_cached_list' };
+
+    const contentType = (res.headers.get('content-type') ?? '').trim().toLowerCase();
+    if (res.status !== 200 || !contentType.startsWith('text/plain')) {
+      await res.body?.cancel().catch(() => undefined);
+      return {
+        reason:
+          res.status !== 200
+            ? `unexpected HTTP status ${res.status}`
+            : `invalid content-type "${contentType}" (expected text/plain)`,
+      };
+    }
+    const body = await readCappedBodyBytes(res, MAX_WASM_INPUT_BYTES);
+    if (!body.ok) return { reason: body.reason };
+    return {
+      bytes: body.bytes,
+      etag: res.headers.get('etag')?.trim() || null,
+      lastModified: res.headers.get('last-modified')?.trim() || null,
+    };
+  } catch (err) {
+    return { reason: err instanceof Error ? err.message : String(err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+type ParsedTrackerList =
+  | { ok: true; version: string; lastModified: string; hostCount: number; parsedHostCount: number; hosts: string }
+  | { ok: false; reason: string };
+
+async function storeTrackerList(
+  bucket: TrackerBucketLike,
+  list: Extract<ParsedTrackerList, { ok: true }>,
+  source: Pick<TrackerListMetadata, 'etag' | 'lastModified' | 'fetchedAt'>,
+): Promise<StoredTrackerList> {
+  const hosts = new TextEncoder().encode(list.hosts);
+  const gzBytes = await gzip(hosts);
+  const meta: TrackerListMetadata = {
+    version: list.version,
+    ...source,
+    hostCount: list.hostCount,
+    rawParsedHostCount: list.parsedHostCount,
+    sha256: await sha256Hex(hosts),
+    sourceUrl: EASYPRIVACY_SOURCE_URL,
+    licenseUrl: EASYPRIVACY_LICENCE_URL,
+  };
+  await Promise.all([
+    bucket.put(R2_TRACKER_HOSTS_GZ_KEY, gzBytes),
+    bucket.put(R2_TRACKER_META_KEY, JSON.stringify(meta)),
+  ]);
+  const stored = { meta, hostsGzipB64: bytesToBase64(gzBytes) };
+  memoryCacheByBucket.set(bucket, stored);
+  return stored;
+}
+
+/** Downloads the list if it is due. A list that cannot be used leaves the last good one in place. */
 export async function refreshHubTrackerList(params: RefreshTrackerListParams): Promise<RefreshTrackerListOutcome> {
+  const { bucket } = params;
   const now = params.now ?? Date.now();
   if (isTrackerListDisabled(params.env, params.hubSettingValue)) {
     return { ok: true, disabled: true, updated: false, current: null };
   }
-  if (!params.bucket) {
+  if (!bucket) {
     return { ok: false, updated: false, reason: 'storage_bucket_unconfigured', current: null };
   }
 
-  const existing = await loadStoredTrackerList(params.bucket);
-  const lastAttempt = await readLastAttemptAt(params.bucket);
-  if (!params.forceAfter6hOverrideForTest && lastAttempt > 0 && now - lastAttempt < MIN_TRACKER_POLL_INTERVAL_MS) {
+  const existing = await loadStoredTrackerList(bucket);
+  const lastAttempt = await readLastAttemptAt(bucket);
+  if (lastAttempt > 0 && now - lastAttempt < MIN_TRACKER_POLL_INTERVAL_MS) {
     return { ok: true, rateLimited: true, updated: false, current: existing };
   }
+  // Written before the download, so that a failed one counts too.
+  await writeLastAttemptAt(bucket, now);
 
-  // Record attempt timestamp BEFORE issuing network fetch so retries after errors also respect the 6-hour floor!
-  await writeLastAttemptAt(params.bucket, now);
+  const reject = (reason: string): RefreshTrackerListOutcome => {
+    console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason }));
+    return { ok: false, updated: false, reason, current: existing };
+  };
+  const download = await downloadTrackerList(params, existing);
+  if ('reason' in download) return reject(download.reason);
+  if ('notModified' in download) return { ok: true, notModified: true, updated: false, current: existing };
 
-  const reqHeaders = new Headers({
-    'user-agent': TRACKER_LIST_USER_AGENT,
-    accept: 'text/plain',
-  });
-  if (existing?.meta.etag) {
-    reqHeaders.set('if-none-match', existing.meta.etag);
-  }
-  if (existing?.meta.lastModified) {
-    reqHeaders.set('if-modified-since', existing.meta.lastModified);
-  }
+  const list = callCoreWasmRaw<ParsedTrackerList>(
+    'parse_tracker_list',
+    {
+      previousHostCount: existing?.meta.hostCount ?? 0,
+      ownOrigins: [params.selfHost ?? '', params.publicOrigin ?? ''],
+    },
+    download.bytes,
+  );
+  if (!list.ok) return reject(list.reason);
 
-  const timeoutMs =
-    typeof params.fetchTimeoutMs === 'number' && params.fetchTimeoutMs > 0
-      ? Math.floor(params.fetchTimeoutMs)
-      : DEFAULT_TRACKER_FETCH_TIMEOUT_MS;
-  const ac = new AbortController();
-  const fetchTimer = setTimeout(() => ac.abort(new Error('tracker_list_fetch_timeout')), timeoutMs);
-
-  let res: Response;
-  let readRes: { ok: true; bytes: Uint8Array } | { ok: false; reason: string };
-  const fetchFn = params.fetchFn;
-  try {
-    let currentUrl = EASYPRIVACY_SOURCE_URL;
-    let hop = 0;
-    while (true) {
-      try {
-        res = await fetchFn(currentUrl, {
-          method: 'GET',
-          headers: reqHeaders,
-          redirect: 'manual',
-          signal: ac.signal,
-        });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.warn(JSON.stringify({ event: 'tracker_list_fetch_failed', reason: msg }));
-        return { ok: false, updated: false, reason: msg, current: existing };
-      }
-
-      if (res.status === 301 || res.status === 302 || res.status === 303 || res.status === 307 || res.status === 308) {
-        const loc = res.headers.get('location')?.trim() ?? '';
-        await res.body?.cancel().catch(() => undefined);
-        if (!loc || hop >= MAX_TRACKER_REDIRECT_HOPS) {
-          const reason = !loc ? `redirect HTTP ${res.status} missing location` : 'too many redirects';
-          console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason }));
-          return { ok: false, updated: false, reason, current: existing };
-        }
-        let nextUrl: URL;
-        try {
-          nextUrl = new URL(loc, currentUrl);
-        } catch {
-          const reason = 'invalid redirect location URL';
-          console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason }));
-          return { ok: false, updated: false, reason, current: existing };
-        }
-        if (nextUrl.protocol !== 'https:' || nextUrl.hostname.toLowerCase() !== 'easylist.to') {
-          const reason = `disallowed redirect host or scheme (${nextUrl.protocol}//${nextUrl.hostname})`;
-          console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason }));
-          return { ok: false, updated: false, reason, current: existing };
-        }
-        currentUrl = nextUrl.toString();
-        hop++;
-        continue;
-      }
-      break;
-    }
-
-    if (res.status === 304) {
-      if (!existing) {
-        console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason: 'unexpected_304_without_cached_list' }));
-        return { ok: false, updated: false, reason: 'unexpected_304_without_cached_list', current: null };
-      }
-      return { ok: true, notModified: true, updated: false, current: existing };
-    }
-
-    if (res.status !== 200) {
-      await res.body?.cancel().catch(() => undefined);
-      const reason = `unexpected HTTP status ${res.status}`;
-      console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason }));
-      return { ok: false, updated: false, reason, current: existing };
-    }
-
-    const ct = (res.headers.get('content-type') ?? '').trim().toLowerCase();
-    if (!ct.startsWith('text/plain')) {
-      await res.body?.cancel().catch(() => undefined);
-      const reason = `invalid content-type "${ct}" (expected text/plain)`;
-      console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason }));
-      return { ok: false, updated: false, reason, current: existing };
-    }
-
-    readRes = await readCappedBodyBytes(res, MAX_TRACKER_LIST_BYTES);
-  } finally {
-    clearTimeout(fetchTimer);
-  }
-
-  if (!readRes.ok) {
-    console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason: readRes.reason }));
-    return { ok: false, updated: false, reason: readRes.reason, current: existing };
-  }
-
-  const rawText = new TextDecoder('utf-8', { fatal: false }).decode(readRes.bytes);
-  const extraNeverBlockHosts = resolveExtraNeverBlockHosts({
-    selfHost: params.selfHost,
-    publicOrigin: params.publicOrigin,
-  });
-
-  const validated = parseAndValidateEasyPrivacyList(rawText, readRes.bytes.byteLength, {
-    ...(existing ? { previousHostCount: existing.meta.hostCount } : {}),
-    extraNeverBlockHosts,
-  });
-  if (!validated.ok) {
-    console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason: validated.reason }));
-    return { ok: false, updated: false, reason: validated.reason, current: existing };
-  }
-
-  const joined = validated.hosts.join('\n');
-  const joinedBytes = new TextEncoder().encode(joined);
-  const sha256 = await sha256Hex(joinedBytes);
-  const gzBytes = await gzip(joinedBytes);
-  const hostsGzipB64 = bytesToBase64(gzBytes);
-
-  const respLastMod = res.headers.get('last-modified')?.trim() || validated.headerLastModified || null;
-  const respEtag = res.headers.get('etag')?.trim() || null;
-
-  const meta: TrackerListMetadata = {
-    version: validated.version,
-    lastModified: respLastMod,
-    etag: respEtag,
+  const current = await storeTrackerList(bucket, list, {
+    etag: download.etag,
+    lastModified: download.lastModified || list.lastModified || null,
     fetchedAt: now,
-    hostCount: validated.hosts.length,
-    rawParsedHostCount: validated.rawParsedHostCount,
-    sha256,
-    sourceUrl: EASYPRIVACY_SOURCE_URL,
-    licenseUrl: EASYPRIVACY_LICENCE_URL,
-  };
-
-  await Promise.all([
-    params.bucket.put(R2_TRACKER_HOSTS_GZ_KEY, gzBytes),
-    params.bucket.put(R2_TRACKER_META_KEY, JSON.stringify(meta)),
-  ]);
-
-  memoryCacheByBucket.set(params.bucket, {
-    meta,
-    hosts: [],
-    hostsGzipB64,
   });
-
-  const nextStored: StoredTrackerList = {
-    meta,
-    hosts: validated.hosts,
-    hostsGzipB64,
-  };
-
-  const changed = !existing || existing.meta.version !== meta.version || existing.meta.sha256 !== meta.sha256;
-  return {
-    ok: true,
-    updated: changed,
-    notModified: false,
-    current: nextStored,
-  };
+  const updated = existing?.meta.version !== current.meta.version || existing.meta.sha256 !== current.meta.sha256;
+  return { ok: true, updated, notModified: false, current };
 }
 
 export async function getTrackerListAdminStatus(params: {

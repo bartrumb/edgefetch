@@ -55,7 +55,7 @@ func TestArtifactQAOffsets(t *testing.T) {
 	text := "Intro 😀 line\nRule 14. The daily limit is 500 EUR.\nOutro 😀 line\n"
 	for _, utf := range []bool{false, true} {
 		at := textUnits(text[:strings.Index(text, "The daily")], utf)
-		for _, offset := range []any{at, 0, -5, float64(at) + 0.7, fmt.Sprint(at), 1 << 40, nil, "x"} {
+		for _, offset := range []any{at, 0, -5, float64(at) + 0.7, fmt.Sprint(at), float64(1 << 40), nil, "x"} {
 			h := &qaHost{t: t, text: text, utf16: utf}
 			b, _ := json.Marshal(map[string]any{"answer": "500 EUR.", "citations": []any{map[string]any{"quote": "The daily limit is 500 EUR.", "offset": offset}}})
 			r := h.run(ArtifactQAInput{}, func(turn int, _ []LLMMessage) LLMChatCompletionResult {

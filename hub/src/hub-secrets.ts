@@ -148,17 +148,6 @@ export function createSqliteHubSecretsStore(sql: SqlStorageLike): HubSecretsStor
   };
 }
 
-export function createMemoryHubSecretsStore(): HubSecretsStore {
-  const rows = new Map<string, HubSecretRow>();
-  return {
-    listHubSecretRows: () => [...rows.values()].sort((a, b) => a.name.localeCompare(b.name)).map((r) => ({ ...r })),
-    putHubSecretRow: (row) => {
-      rows.set(row.name, { ...row });
-    },
-    deleteHubSecretRow: (name) => rows.delete(name),
-  };
-}
-
 const hubTextEncoder = new TextEncoder();
 
 async function sha256Fingerprint(value: string): Promise<string> {

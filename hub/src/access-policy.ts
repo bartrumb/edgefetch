@@ -163,25 +163,6 @@ export function createSqliteAccessPolicyStore(sql: SqlStorageLike): AccessPolicy
   };
 }
 
-export function createMemoryAccessPolicyStore(): AccessPolicyStore {
-  const rules = new Map<string, AccessPolicyRuleRow>();
-  const shares = new Map<string, McpServerShareRow>();
-  const rk = (s: string, r: string) => `${s}\u0000${r}`;
-  const sk = (o: string, s: string, sub: string) => `${o}\u0000${s}\u0000${sub}`;
-  return {
-    listAccessPolicyRules: () => [...rules.values()].map((r) => ({ ...r })),
-    putAccessPolicyRule: (row) => {
-      rules.set(rk(row.subject, row.resource), { ...row });
-    },
-    deleteAccessPolicyRule: (subject, resource) => rules.delete(rk(subject, resource)),
-    listMcpServerShares: () => [...shares.values()].map((s) => ({ ...s })),
-    putMcpServerShare: (row) => {
-      shares.set(sk(row.ownerUserId, row.slug, row.subject), { ...row });
-    },
-    deleteMcpServerShare: (o, s, sub) => shares.delete(sk(o, s, sub)),
-  };
-}
-
 interface PolicySnapshot {
   expiresAt: number;
   rules: Array<{ subject: string; resource: string; effect: AccessEffect }>;

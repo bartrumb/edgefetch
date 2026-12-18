@@ -163,15 +163,6 @@ export const INTERNAL_COLLECTION_ID_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 export { ensureD1ColumnIfMissing } from './d1-schema';
 
-const searchDbSchemaVerified = new WeakSet<object>();
-
-export function markSearchDbSchemaVerified(searchDb: D1Database): boolean {
-  const key = searchDb as unknown as object;
-  const already = searchDbSchemaVerified.has(key);
-  searchDbSchemaVerified.add(key);
-  return already;
-}
-
 /**
  * Resolves a caller-supplied collection name into a tenant-isolated FTS5 `collection_id`:
  *  - Explicit `private:<targetUserId>:<name>` is allowed ONLY when `<targetUserId>` matches `userId` (`403` otherwise).

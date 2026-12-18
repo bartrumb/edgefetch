@@ -184,8 +184,6 @@ export function inferKindForUrl(url: string): 'page' | 'text' | 'json' {
   return 'page';
 }
 
-export const inferRequestKind = inferKindForUrl;
-
 /** The Accept to send with one request, or an error for one the crawlers would refuse. */
 export function textAcceptFor(kind: string, url: string, requested: unknown): { ok: true; accept?: string } | { ok: false; error: string } {
   if (kind === 'text') {
@@ -357,8 +355,6 @@ function mcpServerInfo(deps: McpServerDeps, withIcons: boolean): Record<string, 
   if (withIcons && deps.publicOrigin) info.icons = mcpServerIcons(deps.publicOrigin);
   return info;
 }
-
-export type McpHandlerOptions = McpServerDeps;
 
 function isAllowedMcpOrigin(
   originHeader: string | null,

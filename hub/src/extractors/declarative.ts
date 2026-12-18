@@ -1205,17 +1205,6 @@ export function matchesApprovedWildcard(rawWildcard: string, rawCandidate: strin
   }).ok;
 }
 
-export function matchDeclarativeRoute(
-  match: DeclarativeMatchSpec,
-  ctx: TwinMatchContext | { url: URL; host: string; path: string; parts: string[] },
-): Record<string, string> | null {
-  const res = callCoreWasm<{ ok: boolean; params?: Record<string, string> }>('match_declarative_route', {
-    match,
-    url: ctx.url.toString(),
-  });
-  return res.ok && res.params ? res.params : null;
-}
-
 export function isSafeDeclarativeTwinUrl(fetchUrl: string): boolean {
   if (typeof fetchUrl !== 'string' || !fetchUrl) return false;
   return callCoreWasm<{ ok: boolean }>('is_safe_twin_url', { url: fetchUrl }).ok;

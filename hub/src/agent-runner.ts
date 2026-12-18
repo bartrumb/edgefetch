@@ -323,16 +323,6 @@ export function doesMcpServerSelectorMatchRow(rawSelector: string, row: StoredMc
   }).matched;
 }
 
-export function sanitizeRemoteToolSchemaForLlm(rawNode: unknown, depth = 0): Record<string, unknown> {
-  if (!rawNode || typeof rawNode !== 'object' || Array.isArray(rawNode) || depth > 5) {
-    return depth === 0 ? { type: 'object', properties: {} } : {};
-  }
-  return callCoreWasm<{ schema: Record<string, unknown> }>('agent_sanitize_tool_schema', {
-    node: rawNode,
-    depth,
-  }).schema;
-}
-
 /** Characters of one scraped page the agent model sees in its tool result. */
 const AGENT_PAGE_VIEW_CHARS = 6_500;
 /** Characters of one page kept as evidence for synthesis. */

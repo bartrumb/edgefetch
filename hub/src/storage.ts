@@ -192,12 +192,6 @@ export interface NormalizeVisibilityOptions {
   userId?: string;
 }
 
-export function isTruthyEnvFlag(raw: unknown): boolean {
-  if (typeof raw !== 'string') return false;
-  const v = raw.trim().toLowerCase();
-  return v === 'true' || v === '1';
-}
-
 export function isFalsyEnvFlag(raw: unknown): boolean {
   if (typeof raw !== 'string') return false;
   const v = raw.trim().toLowerCase();

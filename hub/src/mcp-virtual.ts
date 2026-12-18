@@ -22,12 +22,10 @@ import {
   classifyClosedApiMcpTarget,
   CLOSED_API_MCP_TARGETS,
   isInternalOnlyDealerPortalTarget,
-  listPublicVirtualMcpCatalogEntries,
   PUBLIC_VIRTUAL_OAUTH_MCP_DESCRIPTORS,
   type ClosedApiMcpClassification,
   type ClosedApiMcpTarget,
   type McpTargetMatchInput,
-  type OfficialVendorDiscoveryEntry,
 } from './mcp-catalog';
 import { isCommunityMcpBlocked, isJsonDepthWithinLimit, isSafePublicHttpsUrl } from './mcp-registry';
 import {
@@ -109,14 +107,6 @@ export const VIRTUAL_OAUTH_MCPS: Readonly<Record<'strava' | 'trailforks' | 'garm
     ),
   },
 };
-
-/**
- * Returns public Virtual OAuth MCP discovery descriptors (`strava`, `trailforks`, `garmin-connect`).
- * NEVER includes `dealer-portal-internal` (`qbp`/`jbi`/`hlc`).
- */
-export function listPublicVirtualMcpEntries(): OfficialVendorDiscoveryEntry[] {
-  return listPublicVirtualMcpCatalogEntries();
-}
 
 export function lookupVirtualOAuthMcp(slugOrOriginOrUrl: unknown): VirtualOAuthMcpSpec | null {
   if (typeof slugOrOriginOrUrl !== 'string') return null;
@@ -862,95 +852,4 @@ export async function executeVirtualMcpRestCall(
     sanitizedOut.body.visibility = 'private';
   }
   return sanitizedOut;
-}
-
-// ============================================================================
-// Internal-Only Dealer Portal Hook (`qbp`, `jbi`, `hlc`)
-// Strictly gated by `env.INTERNAL_DEALER_MCP_ENABLED === '1'`; NEVER exposed publicly.
-// ============================================================================
-
-export type DealerPortalProviderId = 'qbp' | 'jbi' | 'hlc';
-
-export interface DealerPortalQueryRequest {
-  provider: DealerPortalProviderId;
-  operation: string;
-  sku?: string;
-  params?: Record<string, unknown>;
-}
-
-export interface DealerPortalQueryResult {
-  ok: boolean;
-  provider: DealerPortalProviderId;
-  visibility: 'private';
-  data?: unknown;
-  error?: string;
-}
-
-export interface DealerPortalProvider {
-  readonly id: DealerPortalProviderId;
-  readonly baseUrl: string;
-  query(
-    req: DealerPortalQueryRequest,
-    ctx: { userId: string; credentials: Record<string, string>; fetchFn?: typeof fetch },
-  ): Promise<DealerPortalQueryResult>;
-}
-
-const internalDealerPortalRegistry = new Map<DealerPortalProviderId, DealerPortalProvider>();
-
-export function registerInternalDealerPortalProvider(provider: DealerPortalProvider): void {
-  internalDealerPortalRegistry.set(provider.id, provider);
-}
-
-export function getInternalDealerPortalProvider(
-  env: Record<string, unknown> | undefined,
-  providerId: DealerPortalProviderId,
-): DealerPortalProvider | null {
-  if (env?.INTERNAL_DEALER_MCP_ENABLED !== '1') {
-    return null;
-  }
-  return internalDealerPortalRegistry.get(providerId) ?? null;
-}
-
-export async function executeInternalDealerPortalHook(params: {
-  env: Record<string, unknown> | undefined;
-  userId: string;
-  request: DealerPortalQueryRequest;
-  credentials: Record<string, string>;
-  fetchFn?: typeof fetch;
-}): Promise<{ status: number; body: Record<string, unknown> }> {
-  if (params.env?.INTERNAL_DEALER_MCP_ENABLED !== '1') {
-    return {
-      status: 403,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'internal_dealer_mcp_disabled',
-        message: 'Internal dealer portal hook is disabled.',
-      },
-    };
-  }
-  const provider = internalDealerPortalRegistry.get(params.request.provider);
-  if (!provider) {
-    return {
-      status: 404,
-      body: {
-        ok: false,
-        visibility: 'private',
-        error: 'internal_dealer_provider_not_registered',
-        message: `Internal dealer provider "${params.request.provider}" is not registered.`,
-      },
-    };
-  }
-  const res = await provider.query(params.request, {
-    userId: params.userId,
-    credentials: params.credentials,
-    fetchFn: params.fetchFn,
-  });
-  return {
-    status: res.ok ? 200 : 502,
-    body: {
-      ...res,
-      visibility: 'private',
-    },
-  };
 }

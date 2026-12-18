@@ -1471,6 +1471,11 @@ function hasSearchProvider(env: Record<string, unknown> | undefined): boolean {
   return Boolean(env?.SERPER_API_KEY || env?.BRAVE_API_KEY || env?.TAVILY_API_KEY || env?.SEARXNG_URL || env?.SEARCH);
 }
 
+/** The web search this hub runs for a node that answers a jobs or company call (`NodeCall.search`). */
+export function searchForNode(env: Record<string, unknown> | undefined): { search?: 'serper' | 'any' } {
+  return hasSearchProvider(env) ? { search: env?.SERPER_API_KEY ? 'serper' : 'any' } : {};
+}
+
 export async function executeJobsCall(params: {
   payload: JobsToolPayload;
   env: OptionalStorageBindings & Record<string, unknown>;
@@ -1489,7 +1494,7 @@ export async function executeJobsCall(params: {
   const activeCallerCtx = getActiveCallerAuthContext();
   const onNode = await params.askNode?.({
     path: '/v1/jobs', payload: params.payload, userId: params.userId ?? activeCallerCtx?.userId, selfHost: params.selfHost, env: params.env,
-    ...(hasSearchProvider(params.env) ? { search: params.env.SERPER_API_KEY ? ('serper' as const) : ('any' as const) } : {}),
+    ...searchForNode(params.env),
   });
   if (onNode) return onNode;
   const resolvedCallerId = (params.userId ?? activeCallerCtx?.userId ?? '').trim() || 'public';

@@ -82,7 +82,11 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 			return summarizeHiring(out)
 		},
 	}
-	if key := strings.TrimSpace(h.getenv("GOOGLE_MAPS_API_KEY")); key != "" {
+	if c, relayed := relayCallerOf(ctx); relayed {
+		if c.MapsPlaces != nil {
+			fetch.Places = func(context.Context, string) string { return *c.MapsPlaces }
+		}
+	} else if key := strings.TrimSpace(h.getenv("GOOGLE_MAPS_API_KEY")); key != "" {
 		fetch.Places = func(ctx context.Context, query string) string { return h.searchPlaces(ctx, key, query) }
 	}
 	profile, err := company.Build(ctx, company.Request{
@@ -145,7 +149,8 @@ func (h *RouteHandler) companyAPI(ctx context.Context, apiURL string) string {
 	}
 	agentName := "EdgeFetch-Company-Profile/2.8 (+https://github.com/bartrumb/edgefetch)"
 	// SEC EDGAR asks every client to name a contact.
-	if contact := strings.Join(strings.Fields(h.getenv("SEC_CONTACT")), " "); contact != "" {
+	c, _ := relayCallerOf(ctx)
+	if contact := strings.Join(strings.Fields(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))), " "); contact != "" {
 		agentName += " " + contact[:min(len(contact), 200)]
 	}
 	req.Header.Set("User-Agent", agentName)

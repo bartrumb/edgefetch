@@ -27,6 +27,11 @@ export interface RelayRequestBody {
   wantPage?: boolean;
   /** This hub runs web searches for the request (`/agent/relay-search`): "serper" when it has that provider, else "any". */
   search?: 'serper' | 'any';
+  /**
+   * For a company profile. `places` is the Google Maps answer, which needs a key or connection only this hub has: absent
+   * without Maps access, '' when nothing was found. `secContact` is the operator's contact for SEC EDGAR.
+   */
+  company?: { places?: string; secContact?: string };
 }
 
 /** Which nodes may answer a relayed request. */

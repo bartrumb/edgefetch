@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
@@ -66,8 +67,10 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 				caller.SearchMode = req.Search
 			}
 		}
-		var salaries any
-		caller.KeepSalaries = func(seen []jobs.SalaryObservation) { salaries = seen }
+		caller.KeepSalaries = pages.keepSalaries
+		if req.Company != nil {
+			caller.MapsPlaces, caller.SECContact = req.Company.Places, req.Company.SECContact
+		}
 		ctx = hub.WithRelayCaller(ctx, caller)
 		hr, err := http.NewRequestWithContext(ctx, req.Method, target, bytes.NewReader(body))
 		if err != nil {
@@ -88,13 +91,16 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 		if status == 0 {
 			status = http.StatusOK
 		}
+		// A company's jobs search can outlive its answer, so read everything it may still add to under the lock.
+		pages.mu.Lock()
+		defer pages.mu.Unlock()
 		return agent.RelayResponse{
 			Status:    status,
 			Headers:   agent.FilterRelayResponseHeaders(rec.header),
 			BodyB64:   base64.StdEncoding.EncodeToString(rec.buf.Bytes()),
-			Artifacts: pages.list(),
+			Artifacts: slices.Clone(pages.pages),
 			Page:      pages.whole,
-			Salaries:  salaries,
+			Salaries:  pages.salaries,
 		}
 	}
 }
@@ -113,13 +119,15 @@ func searchForRelay(
 	return out, nil
 }
 
-// relayPages collects the pages one relayed request stores.
+// relayPages collects what one relayed request leaves for the forwarding hub to store.
 type relayPages struct {
 	mu    sync.Mutex
 	pages []agent.RelayArtifact
 	seen  map[string]int
 	size  int
 	whole *agent.RelayPage
+	// salaries holds []jobs.SalaryObservation, or nil so that the reply leaves it out.
+	salaries any
 }
 
 // add keeps a page and returns its ID on the forwarding hub, or "" when the reply has no room for it.
@@ -154,10 +162,10 @@ func (p *relayPages) keep(title, markdown string) {
 	}
 }
 
-func (p *relayPages) list() []agent.RelayArtifact {
+func (p *relayPages) keepSalaries(seen []jobs.SalaryObservation) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.pages
+	p.salaries = seen
 }
 
 func relayJSONError(status int, code string) agent.RelayResponse {

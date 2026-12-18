@@ -451,6 +451,42 @@ test('policy integration: members share their own MCP server; shared calls unsea
     assert.ok(h.mapsCalls.some((c) => c.method === 'tools/call' && c.key === ALICE_MAPS_KEY));
     assert.ok(!JSON.stringify(companyJson).includes(ALICE_MAPS_KEY));
 
+    // A node that builds the profile gets the Maps answer, never the key or the server.
+    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN: 'agent-token-for-node-processing-0123456789', SEC_CONTACT: 'ops@example.com' });
+    const relayed: string[] = [];
+    const node = h.coordinator.connectMockAgent({
+      siteId: 'site-node',
+      version: '2.9.4',
+      onServerMessage: (raw) => {
+        const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string };
+        if (m.type !== 'relay') return;
+        relayed.push(raw);
+        void h.call('/agent/relay-reply', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${h.env.AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
+          body: JSON.stringify({ status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":true,"name":"from the node"}') }),
+        });
+      },
+    });
+    const profile = async (extra: object = {}) => {
+      const res = await h.call('/v1/company', {
+        method: 'POST',
+        headers: { ...h.bearer('gh_202'), 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Acme Widgets', domain: 'acmewidgets.com', ...extra }),
+      });
+      assert.equal(((await res.json()) as { name?: string }).name, 'from the node');
+      return (JSON.parse(relayed.at(-1)!) as { relay: { path: string; search?: string; company?: { places?: string; secContact?: string } } }).relay;
+    };
+    const asked = await profile();
+    assert.deepEqual([asked.path, asked.search, asked.company?.secContact], ['/v1/company', 'serper', 'ops@example.com']);
+    assert.match(asked.company?.places ?? '', /Acme Widgets HQ/);
+    for (const leaked of ['mapstools.example.com', ALICE_MAPS_KEY, h.env.SERPER_API_KEY]) assert.ok(!relayed[0]!.includes(leaked));
+    h.mapsCalls.length = 0;
+    assert.equal((await profile({ includePlaces: false })).company?.places, '');
+    assert.deepEqual(h.mapsCalls, [], 'includePlaces: false asks no map');
+    node.close();
+    Object.assign(h.env, { NODE_PROCESSING: 'off' });
+
     // Unshare revokes access.
     const unshare = await h.admin('/admin/api/mcp/shares', alice, 'DELETE', { slug: 'google-maps', subject: 'gh_202' }, true);
     assert.equal(unshare.status, 200);

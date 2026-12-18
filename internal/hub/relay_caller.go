@@ -25,6 +25,10 @@ type RelayCaller struct {
 	SearchMode string
 	// KeepSalaries receives the pay ranges a jobs search read, for that hub's salaries tool.
 	KeepSalaries func([]jobs.SalaryObservation)
+	// MapsPlaces is that hub's Google Maps answer for a company profile: nil when the caller has no Maps access, "" when
+	// it found nothing. SECContact is its operator's contact for SEC EDGAR.
+	MapsPlaces *string
+	SECContact string
 }
 
 type relayCallerKey struct{}

@@ -105,6 +105,29 @@ func TestExecuteCompanyUsesThePlacesKeyOnlyAtGoogle(t *testing.T) {
 	}
 }
 
+// For a relayed request the forwarding hub has already asked Google Maps, so this node's own key stays unused.
+func TestRelayedCompanyUsesTheHubsMapsAnswer(t *testing.T) {
+	found := `{"places":[{"displayName":{"text":"Examplecorp"},"formattedAddress":"1 Example St, Austin, TX","websiteUri":"https://examplecorp.com/"}]}`
+	none := ""
+	for want, places := range map[string]*string{"used": &found, "no_result": &none, "not_connected": nil} {
+		var calls [][]crawl.Request
+		h := mapTestSite{}.handler(t, &calls)
+		apis := &fakeAPIs{}
+		h.pubCli = &http.Client{Transport: apis}
+		h.deps.Getenv = func(k string) string { return map[string]string{"GOOGLE_MAPS_API_KEY": "node-key"}[k] }
+		ctx := WithRelayCaller(context.Background(), RelayCaller{UserID: "gh_7", MapsPlaces: places, SECContact: "ops@example.com"})
+		out, status := h.ExecuteCompany(ctx, map[string]any{"domain": "examplecorp.com", "includeHiring": false}, http.Header{}, "gh_7")
+		if status != http.StatusOK || out["googleMaps"] != want {
+			t.Errorf("status=%d googleMaps=%v, want %s", status, out["googleMaps"], want)
+		}
+		for _, r := range apis.asked {
+			if r.URL.Host == "places.googleapis.com" || !strings.Contains(r.Header.Get("User-Agent"), "ops@example.com") {
+				t.Errorf("asked %s as %q", r.URL.Host, r.Header.Get("User-Agent"))
+			}
+		}
+	}
+}
+
 func TestExecuteCompanyRefusesBadInput(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{}.handler(t, &calls)

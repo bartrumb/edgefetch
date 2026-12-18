@@ -52,8 +52,18 @@ type RelayRequest struct {
 	// Search says that the hub runs web searches for this request, with its own provider keys: "serper" when it has
 	// that provider, else "any".
 	Search string `json:"search,omitempty"`
+	// Company is what the hub adds to a company request.
+	Company *RelayCompany `json:"company,omitempty"`
 	// SearchHub runs one of those searches. It is set on this node, and only when Search is.
 	SearchHub func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) `json:"-"`
+}
+
+// RelayCompany is what a company profile needs from the hub, which has the Google Maps access and the operator's details.
+type RelayCompany struct {
+	// Places is the Google Maps answer: nil when the caller has no Maps access, "" when the search found nothing.
+	Places *string `json:"places,omitempty"`
+	// SECContact is the contact that SEC EDGAR asks every client to name.
+	SECContact string `json:"secContact,omitempty"`
 }
 
 // RelaySearch is a web search that a node asks the hub to run while it answers a request.

@@ -2,17 +2,21 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 func TestLocalHubRelayServesAPIThroughInProcessGoHub(t *testing.T) {
@@ -54,5 +58,207 @@ func TestLocalHubRelayServesAPIThroughInProcessGoHub(t *testing.T) {
 	}
 	if res.Headers["set-cookie"] != "" || res.Headers["www-authenticate"] != "" {
 		t.Fatalf("response headers not filtered: %v", res.Headers)
+	}
+}
+
+// relayPageTransport answers every request with one page long enough to be cut.
+type relayPageTransport struct{}
+
+func (relayPageTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	status, body := http.StatusNotFound, ""
+	if r.URL.Path == "/guide" {
+		status, body = http.StatusOK, "<html><body><main><h1>Guide</h1><p>"+strings.Repeat("Useful text about the product. ", 40)+"</p></main></body></html>"
+	}
+	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+}
+
+func TestLocalHubRelayActsForTheCaller(t *testing.T) {
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(relayPageTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	relay := newLocalHubRelay(crawler, allow, log)
+	scrape := func(userID, body string) (map[string]any, agent.RelayResponse) {
+		t.Helper()
+		res := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", UserID: userID,
+			// A request cannot name its own caller.
+			Headers: map[string]string{"content-type": "application/json", "x-user-id": "owner"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(body)),
+		})
+		raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil || res.Status != http.StatusOK {
+			t.Fatalf("status %d: %.300s", res.Status, raw)
+		}
+		return out, res
+	}
+
+	out, res := scrape("gh_7", `{"url":"https://docs.example.com/guide","maxChars":50}`)
+	if len(res.Artifacts) != 1 || !res.Artifacts[0].Private || out["visibility"] != "private" {
+		t.Fatalf("a member's page must come back as one private page: %+v %+v", res.Artifacts, out)
+	}
+	sum := sha256.Sum256([]byte(res.Artifacts[0].Markdown))
+	if id := "md:" + hex.EncodeToString(sum[:]); out["markdownArtifactId"] != id || out["totalChars"] != float64(len(res.Artifacts[0].Markdown)) {
+		t.Fatalf("the body names %v, the page is %s", out["markdownArtifactId"], id)
+	}
+
+	// The owner does not get the member's cached answer, and a page that is not cut is not sent twice.
+	out, res = scrape("", `{"url":"https://docs.example.com/guide","maxAge":60000}`)
+	if out["cached"] == true || out["visibility"] != nil || len(res.Artifacts) != 0 {
+		t.Fatalf("owner: %+v %+v", out, res.Artifacts)
+	}
+	// From the cache, the page is sent again: the hub may no longer have it.
+	out, res = scrape("owner", `{"url":"https://docs.example.com/guide","maxAge":60000,"maxChars":50}`)
+	if out["cached"] != true || len(res.Artifacts) != 1 || res.Artifacts[0].Private {
+		t.Fatalf("cached: %+v %+v", out, res.Artifacts)
+	}
+
+	// A hub that keeps nothing gets no page, and no ID that it could not serve.
+	res = relay(context.Background(), agent.RelayRequest{
+		Method: "POST", Path: "/v1/scrape", KeepNothing: true,
+		Headers: map[string]string{"content-type": "application/json"},
+		BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://docs.example.com/guide","maxChars":50}`)),
+	})
+	raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+	if res.Status != http.StatusOK || len(res.Artifacts) != 0 || strings.Contains(string(raw), "md:") {
+		t.Fatalf("status %d, %d pages: %.300s", res.Status, len(res.Artifacts), raw)
+	}
+
+	// A hub that indexes the page gets all of it, whatever part the caller asked for, from the site and from the cache.
+	for _, opts := range []string{`"noCache":true,"maxChars":50`, `"maxAge":60000,"maxChars":50`, `"query":"nothing here"`} {
+		res = relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", WantPages: true,
+			Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://docs.example.com/guide",` + opts + `}`)),
+		})
+		if len(res.Pages) != 1 || len(res.Pages[0].Markdown) < 200 || res.Pages[0].URL != "https://docs.example.com/guide" {
+			t.Fatalf("%s: pages %+v", opts, res.Pages)
+		}
+	}
+}
+
+// A jobs request searches the web through the hub that forwarded it, and returns the pay ranges it read to that hub.
+func TestLocalHubRelaySearchesThroughTheHub(t *testing.T) {
+	for _, key := range []string{"SERPER_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY", "SEARXNG_URL", "CERAMIC_API_KEY", "CLOUDFLARE_WEBSEARCH_API_TOKEN"} {
+		t.Setenv(key, "")
+	}
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(relayBoardTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	relay := newLocalHubRelay(crawler, allow, log)
+
+	var mu sync.Mutex
+	var asked []agent.RelaySearch
+	res := relay(context.Background(), agent.RelayRequest{
+		Method: "POST", Path: "/v1/jobs", Headers: map[string]string{"content-type": "application/json"},
+		BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"query":"software engineer","limit":5}`)),
+		Search:  "serper",
+		SearchHub: func(_ context.Context, q agent.RelaySearch) (agent.RelaySearchReply, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			asked = append(asked, q)
+			return agent.RelaySearchReply{Status: http.StatusOK, Results: []agent.RelaySearchHit{{Title: "Software Engineer", URL: "https://jobs.lever.co/example/" + relayPostingID}}}, nil
+		},
+	})
+	body, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+	if res.Status != http.StatusOK || len(asked) == 0 || asked[0].Mode != "serper" {
+		t.Fatalf("status %d, searches %+v, body %.600s", res.Status, asked, body)
+	}
+	if !strings.Contains(string(body), relayPostingID) {
+		t.Fatalf("the posting the search found is missing: %.900s", body)
+	}
+	seen, _ := res.Salaries.([]jobs.SalaryObservation)
+	if len(seen) != 1 || seen[0].URL == "" {
+		t.Fatalf("salaries %+v, body %.900s", res.Salaries, body)
+	}
+}
+
+const relayPostingID = "11111111-2222-4333-8444-555555555555"
+
+// relayBoardTransport is a Lever board with one posting.
+type relayBoardTransport struct{}
+
+func (relayBoardTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	status, body := http.StatusNotFound, "{}"
+	if r.URL.Host == "api.lever.co" {
+		posting := `{"id":"` + relayPostingID + `","text":"Software Engineer","hostedUrl":"https://jobs.lever.co/example/` + relayPostingID + `",` +
+			`"applyUrl":"https://jobs.lever.co/example/` + relayPostingID + `/apply","createdAt":1700000000000,"descriptionPlain":"Build things.",` +
+			`"categories":{"location":"Denver, CO","team":"Engineering","commitment":"Full-time"},"country":"US","workplaceType":"onsite",` +
+			`"salaryRange":{"min":150000,"max":190000,"currency":"USD","interval":"per-year-salary"}}`
+		switch {
+		case strings.HasSuffix(r.URL.Path, relayPostingID):
+			status, body = http.StatusOK, posting
+		case strings.HasSuffix(r.URL.Path, "/example"):
+			status, body = http.StatusOK, "["+posting+"]"
+		}
+	}
+	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+}
+
+// closedTransport is a site whose robots.txt lets nobody in.
+type closedTransport struct{}
+
+func (closedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path != "/robots.txt" {
+		return relayPageTransport{}.RoundTrip(r)
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/plain"}},
+		Body: io.NopCloser(strings.NewReader("User-agent: *\nDisallow: /\n")), Request: r,
+	}, nil
+}
+
+func TestLocalHubRelayIgnoresRobotsOnlyWhereTheHubsOwnerSaysSo(t *testing.T) {
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(closedTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	crawler.SetRobotsBypassHosts([]string{"node-owner.com"}) // this node's own list, which is not the hub's
+	relay := newLocalHubRelay(crawler, allow, log)
+	for _, tc := range []struct {
+		name, host, robots string
+		hosts              []string
+		ok                 bool
+	}{
+		{"listed, and asked for", "listed-shop.com", `,"respectRobots":false`, []string{"listed-shop.com"}, true},
+		{"listed, not asked for", "listed-shop.com", ``, []string{"listed-shop.com"}, false},
+		{"not listed", "other-shop.com", `,"respectRobots":false`, []string{"listed-shop.com"}, false},
+		{"nothing listed", "other-shop.com", `,"respectRobots":false`, nil, false},
+		{"listed on the node only", "node-owner.com", `,"respectRobots":false`, nil, false},
+	} {
+		res := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", RobotsBypassHosts: tc.hosts, Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://` + tc.host + `/guide","renderMode":"off"` + tc.robots + `}`)),
+		})
+		raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+		if read := strings.Contains(string(raw), "Useful text about the product."); read != tc.ok {
+			t.Errorf("%s: read %v: %.300s", tc.name, read, raw)
+		}
+	}
+}
+
+// An API that needs a key was asked by the hub. The node formats the answer and does not ask the API again.
+func TestLocalHubRelayFormatsTheOfficialAPIAnswerOfTheHub(t *testing.T) {
+	const apod = "https://api.nasa.gov/planetary/apod?date=2024-07-04"
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(relayPageTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	relay := newLocalHubRelay(crawler, allow, log)
+	for path, payload := range map[string]string{"/v1/scrape": `{"url":"` + apod + `"}`, "/v1/extract": `{"urls":["` + apod + `"]}`} {
+		res := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: path, Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(payload)),
+			OfficialAPIs: []agent.RelayOfficialAPI{{
+				URL: apod, Status: http.StatusOK, ContentType: "application/json",
+				Body: `{"date":"2024-07-04","title":"NGC 6188","explanation":"Cosmic sculpture in Ara.","media_type":"image","url":"https://apod.nasa.gov/a.jpg"}`,
+			}},
+		})
+		body, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+		if res.Status != http.StatusOK || !strings.Contains(string(body), "Cosmic sculpture") || !strings.Contains(string(body), "nasa-apis") {
+			t.Fatalf("%s: status %d, body %.500s", path, res.Status, body)
+		}
 	}
 }

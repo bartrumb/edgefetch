@@ -59,6 +59,8 @@ export function jobsTool(c: RouteContext): NonNullable<McpServerDeps['executeJob
         env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
         userId: effectiveUserId,
         authTier: effectiveTier,
+        askNode: executeHubFetch.askNode,
+        selfHost: url.hostname,
         executeSearch: async (sArgs) => {
           const sOut = await executeSearchCall({
             payload: sArgs as SearchRequestPayload,
@@ -116,6 +118,7 @@ export function catalogTool(c: RouteContext): NonNullable<McpServerDeps['execute
       payload: args as CatalogCallPayload,
       env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
       executeHubFetch: makeCatalogHubFetch(c, `mcp-catalog:${principal ?? 'client'}`),
+      askNode: c.executeHubFetch.askNode,
       selfHost: url.hostname,
       principal: principal ?? 'mcp',
       userId: effectiveUserId,

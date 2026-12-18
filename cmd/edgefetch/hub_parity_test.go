@@ -18,7 +18,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -38,12 +40,15 @@ type parityCase struct {
 	Path   string          `json:"path"`
 	Body   json.RawMessage `json:"body,omitempty"`
 	View   string          `json:"view,omitempty"`
+	// OCRReply is what the PDF OCR service answers. Without it, the hub has no such service.
+	OCRReply json.RawMessage `json:"ocrReply,omitempty"`
 }
 
 type paritySite struct {
 	Status      int    `json:"status,omitempty"`
 	ContentType string `json:"contentType"`
 	Body        string `json:"body"`
+	NoDNS       bool   `json:"noDNS,omitempty"` // the host name does not exist
 }
 
 type parityCorpus struct {
@@ -88,6 +93,9 @@ func TestHubParityWithCloudflareHub(t *testing.T) {
 		if !ok {
 			return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{"Content-Type": {"text/plain"}}, Body: io.NopCloser(strings.NewReader("not found")), Request: r}, nil
 		}
+		if site.NoDNS {
+			return nil, &net.DNSError{Err: "no such host", Name: r.URL.Hostname(), IsNotFound: true}
+		}
 		status := site.Status
 		if status == 0 {
 			status = http.StatusOK
@@ -109,6 +117,7 @@ func TestHubParityWithCloudflareHub(t *testing.T) {
 		}
 		got := runParityCase(t, tr, log, c, volatile)
 		answers[c.Name] = got
+		want.Body, got.Body = withoutBodyHash(want.Body), withoutBodyHash(got.Body)
 		if diffs := diffParityRecord(want, got); len(diffs) > 0 {
 			gaps[c.Name] = diffs
 		}
@@ -121,10 +130,20 @@ func TestHubParityWithCloudflareHub(t *testing.T) {
 		}
 	}
 
+	var pinned struct {
+		Gaps    map[string][]string `json:"gaps"`
+		Reasons map[string]string   `json:"reasons"`
+	}
+	readParityJSON(t, "gaps.json", &pinned)
+
 	if os.Getenv("EDGEFETCH_PARITY_UPDATE") == "1" {
+		reasons := map[string]string{}
+		for name := range gaps {
+			reasons[name] = pinned.Reasons[name]
+		}
 		out, _ := json.MarshalIndent(map[string]any{
-			"about": "Differences between the node's answers (cmd/edgefetch/hub_parity_test.go) and the Cloudflare hub's (golden.json). Generated; do not edit by hand. Phase 2 is done when this is empty.",
-			"gaps":  gaps,
+			"about": "Differences between the node's answers (cmd/edgefetch/hub_parity_test.go) and the Cloudflare hub's (golden.json). The gaps are generated. Write by hand only why each case differs, in reasons. Phase 2 is done when this is empty.",
+			"gaps":  gaps, "reasons": reasons,
 		}, "", "  ")
 		if err := os.WriteFile(filepath.Join(parityDir, "gaps.json"), append(out, '\n'), 0o644); err != nil {
 			t.Fatal(err)
@@ -132,10 +151,11 @@ func TestHubParityWithCloudflareHub(t *testing.T) {
 		return
 	}
 
-	var pinned struct {
-		Gaps map[string][]string `json:"gaps"`
+	for name := range pinned.Gaps {
+		if strings.TrimSpace(pinned.Reasons[name]) == "" {
+			t.Errorf("%s: say in gaps.json (reasons) why the answers differ", name)
+		}
 	}
-	readParityJSON(t, "gaps.json", &pinned)
 	names := map[string]bool{}
 	for k := range gaps {
 		names[k] = true
@@ -159,8 +179,20 @@ func TestHubParityWithCloudflareHub(t *testing.T) {
 
 func runParityCase(t *testing.T, tr http.RoundTripper, log *slog.Logger, c parityCase, volatile map[string]bool) parityRecord {
 	t.Helper()
+	ocrURL, ocrToken := "", ""
+	if len(c.OCRReply) > 0 {
+		ocr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(c.OCRReply)
+		}))
+		defer ocr.Close()
+		ocrURL, ocrToken = ocr.URL, "parity-ocr-token"
+	}
+	t.Setenv("PDF_OCR_URL", ocrURL)
+	t.Setenv("PDF_OCR_TOKEN", ocrToken)
 	// A fresh node per case, so caches from one case never answer another.
 	crawler := crawl.NewCrawler(tr, crawl.PublicHTTPS, crawl.DefaultUserAgent, log)
+	crawler.SetRenderer(nil) // the answers must not depend on a browser on this machine
 	crawler.Sleep = func(context.Context, time.Duration) error { return nil }
 	defer func() { _ = crawler.Close() }()
 	relay := newLocalHubRelay(crawler, crawl.PublicHTTPS, log)
@@ -271,6 +303,23 @@ func maskParity(v any, volatile map[string]bool) any {
 			}
 		}
 		return out
+	}
+	return v
+}
+
+// withoutBodyHash drops contentSha256, the hash of the page as it was fetched. A node always sends it. The Cloudflare hub
+// sends it only when it has a bucket, and the recording has none.
+func withoutBodyHash(v any) any {
+	switch x := v.(type) {
+	case []any:
+		for i := range x {
+			x[i] = withoutBodyHash(x[i])
+		}
+	case map[string]any:
+		delete(x, "contentSha256")
+		for k := range x {
+			x[k] = withoutBodyHash(x[k])
+		}
 	}
 	return v
 }

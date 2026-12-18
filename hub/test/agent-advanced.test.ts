@@ -7048,6 +7048,27 @@ test('crawl workflows fetch through nodes and fail without one', async () => {
   assert.match(out.via, /site-a/);
   assert.deepEqual(dispatched, [{ shard: 'global', site: 'site-a' }]);
 
+  // With node processing on, a crawl hands whole requests, such as its sitemap search, to a node too.
+  const relayed: string[] = [];
+  const relayHub = makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'not used' }));
+  const processing = buildCrawlWorkflowFetchExecutor({
+    nodeProcessing: 'on',
+    agentHub: {
+      idFromName: relayHub.idFromName,
+      get: (id) => ({
+        ...relayHub.get(id),
+        relayToNode: async (envelope) => {
+          relayed.push(envelope.path);
+          return { siteId: 'site-a', reply: { status: 200, bodyB64: btoa('{"ok":true,"links":[]}') } };
+        },
+      }),
+    },
+  });
+  const call = { path: '/v1/map' as const, payload: { url: 'https://docs.example.com/' }, userId: 'owner', selfHost: undefined, env: {} };
+  assert.deepEqual((await processing.askNode!(call))?.body, { ok: true, links: [] });
+  assert.equal(await viaNodes.askNode!(call), null, 'off by default');
+  assert.deepEqual(relayed, ['/v1/map']);
+
   // No node connected, or no coordinator binding at all: the fetch fails. The hub never requests the site itself.
   const realFetch = globalThis.fetch;
   let hubFetches = 0;

@@ -10,6 +10,7 @@
 import { cloudflareNativeSpanSink } from './cf-native-spans';
 import { getCatalogAdapter, type CatalogRecord, type CatalogSpec } from './extractors/registry';
 import { buildBlockedInfo, type BlockedSuggestion } from './jobs';
+import type { AskNode, NodeAnswer } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type OtelEnvConfig, type RequestTracer, type TraceContext } from './otel';
 import { ensureD1ColumnIfMissing } from './search-index';
@@ -790,6 +791,26 @@ async function readR2ObjectTextBounded(obj: R2ObjectBodyLike, key: string): Prom
   return txt;
 }
 
+/** Reads stored products, in pieces that fit the WASM input limit. */
+function parseCatalogNdjson(ndjson: string): { records: CatalogRecord[]; bytes: number } {
+  const records: CatalogRecord[] = [];
+  let bytes = 64;
+  for (let start = 0; start < ndjson.length; ) {
+    let end = Math.min(ndjson.length, start + 2 * 1024 * 1024);
+    if (end < ndjson.length) {
+      const lineEnd = ndjson.lastIndexOf('\n', end - 1);
+      if (lineEnd >= start) end = lineEnd + 1;
+    }
+    const piece = ndjson.slice(start, end);
+    start = end;
+    if (!piece.trim()) continue;
+    const parsed = callCoreWasmRaw<{ records: CatalogRecord[]; bytes: number }>('catalog_parse_ndjson', null, piece);
+    for (const record of parsed.records ?? []) records.push(record);
+    bytes += Math.max(0, (parsed.bytes ?? 64) - 64);
+  }
+  return { records, bytes };
+}
+
 async function reloadCatalogRecordsFromR2(r2: R2BucketLike, artifactId: string): Promise<CatalogRecord[]> {
   const cached = R2_RELOAD_LRU_CACHE.get(artifactId);
   if (cached) {
@@ -806,28 +827,7 @@ async function reloadCatalogRecordsFromR2(r2: R2BucketLike, artifactId: string):
       const obj = await r2.get(artifactId);
       if (obj) {
         const ndjson = await readR2ObjectTextBounded(obj, artifactId);
-        if (ndjson.length <= 2 * 1024 * 1024) {
-          const parsed = callCoreWasmRaw<{ records: CatalogRecord[]; bytes: number }>('catalog_parse_ndjson', null, ndjson);
-          loaded = parsed.records ?? [];
-          approxBytes = parsed.bytes ?? 64;
-        } else {
-          let cursor = 0;
-          let totalParsedBytes = 0;
-          while (cursor < ndjson.length) {
-            let end = Math.min(ndjson.length, cursor + 2 * 1024 * 1024);
-            if (end < ndjson.length) {
-              const nl = ndjson.lastIndexOf('\n', end - 1);
-              if (nl >= cursor) end = nl + 1;
-            }
-            const chunk = ndjson.slice(cursor, end);
-            cursor = end;
-            if (!chunk.trim()) continue;
-            const parsedChunk = callCoreWasmRaw<{ records: CatalogRecord[]; bytes: number }>('catalog_parse_ndjson', null, chunk);
-            if (parsedChunk.records?.length) loaded.push(...parsedChunk.records);
-            totalParsedBytes += Math.max(0, (parsedChunk.bytes ?? 64) - 64);
-          }
-          approxBytes = 64 + totalParsedBytes;
-        }
+        ({ records: loaded, bytes: approxBytes } = parseCatalogNdjson(ndjson));
       }
     } catch {
       // ignore R2 read/decompression errors -> return partial/empty cleanly
@@ -1224,6 +1224,64 @@ export async function getCatalogRecords(params: {
   return { status: 200, body: result as unknown as Record<string, unknown> };
 }
 
+/** Stores a run's products and hashes as files. Without a bucket, or when a write fails, the IDs are missing. */
+async function storeCatalogFiles(
+  env: (OptionalStorageBindings & Record<string, unknown>) | undefined,
+  entry: StoredCatalogRun,
+  ndjson: string,
+  hashes: SnapshotHashBundle,
+  isPrivate: boolean,
+): Promise<{ artifactId?: string; hashesArtifactId?: string }> {
+  const r2 = getArtifactsR2(env);
+  if (!r2 || !ndjson) return {};
+  const { userId } = entry;
+  const prefix = isPrivate || (userId !== 'owner' && userId !== 'anonymous') ? `private/${sanitizeStorageUserId(userId)}/catalog` : 'catalog';
+  const put = async (name: string, text: string, contentType: string): Promise<string | undefined> => {
+    const key = `${prefix}/${entry.summary.catalogId}.${name}`;
+    return r2.put(key, text, { httpMetadata: { contentType: `${contentType}; charset=utf-8` } }).then(
+      () => key,
+      () => undefined,
+    );
+  };
+  const artifactId = await put('ndjson', ndjson, 'application/x-ndjson');
+  const hashesArtifactId = await put('hashes.json', JSON.stringify(hashes), 'application/json');
+  return { ...(artifactId ? { artifactId } : {}), ...(hashesArtifactId ? { hashesArtifactId } : {}) };
+}
+
+/** Keeps the run a node made, and compares it with the caller's last complete run. */
+async function keepNodeRun(
+  env: (OptionalStorageBindings & Record<string, unknown>) | undefined,
+  entry: StoredCatalogRun,
+  answer: NodeAnswer,
+  isPrivate: boolean,
+): Promise<void> {
+  const { catalogId, createdAt, origin, collection = '' } = entry.summary;
+  // What was asked for, and the run's name, are this hub's to say.
+  const asked = { catalogId, createdAt, origin, ...(collection ? { collection } : {}), ...(isPrivate ? { visibility: 'private' as const } : {}) };
+  if (answer.status !== 200 || !answer.catalog) {
+    const reason = typeof answer.body.error === 'string' ? answer.body.error : `http_${answer.status}`;
+    entry.summary = { ...entry.summary, ok: false, status: 'partial', reason, updatedAt: new Date().toISOString() };
+    return persistCatalogRun(env, entry);
+  }
+  const { products, hashes } = answer.catalog;
+  const summary = { ...(answer.body as unknown as CatalogStatusSummary), ...asked };
+  const before = await findPreviousCompleteCatalogRun(env, entry.userId, origin, collection, catalogId, isPrivate);
+  if (before && summary.products * 2 < before.productsCount) {
+    summary.warning = 'shrink';
+    summary.previousProducts = before.productsCount;
+  }
+  summary.diff = before?.hashes && summary.status === 'complete' ? computeCatalogSnapshotDiff(before.hashes, hashes) : null;
+  const { artifactId, hashesArtifactId } = await storeCatalogFiles(env, entry, products, hashes, isPrivate);
+  if (artifactId) summary.artifactId = artifactId;
+  if (hashesArtifactId) entry.hashesArtifactId = hashesArtifactId;
+  entry.summary = summary;
+  entry.hashes = hashes;
+  const kept = artifactId ? { records: null, bytes: 0 } : parseCatalogNdjson(products);
+  entry.records = kept.records;
+  entry.retainedBytes = kept.bytes;
+  await persistCatalogRun(env, entry);
+}
+
 export async function executeCatalogCall(params: {
   payload: CatalogCallPayload;
   env?: OptionalStorageBindings & Record<string, unknown>;
@@ -1236,6 +1294,7 @@ export async function executeCatalogCall(params: {
   sleepFn?: (ms: number) => Promise<void>;
   tracer?: RequestTracer | TraceContext;
   maxWallMs?: number;
+  askNode?: AskNode | undefined;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
   const { payload, env, executeHubFetch } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
@@ -1417,6 +1476,16 @@ export async function executeCatalogCall(params: {
   const runPull = async (pullTracer?: RequestTracer | TraceContext): Promise<CatalogStatusSummary> => {
     const resolvedPullTracer = getActiveRequestTracer(pullTracer);
     try {
+      const { sync: _sync, catalogId: _id, catalogJobId: _jobId, ...forNode } = payload; // a node answers once, when done
+      const answer = await params.askNode?.({ path: '/v1/catalog', payload: forNode, userId: ownerKey, selfHost: params.selfHost, env: env ?? {} });
+      if (answer) {
+        await keepNodeRun(env, currentEntry, answer, isPrivateCatalog);
+        resolvedPullTracer?.setAttribute('edgefetch.adapter_id', currentEntry.summary.platform);
+        resolvedPullTracer?.setAttribute('edgefetch.catalog.status', currentEntry.summary.status);
+        resolvedPullTracer?.setAttribute('edgefetch.catalog.pages_read', currentEntry.summary.pagesRead);
+        resolvedPullTracer?.setAttribute('edgefetch.catalog.products', currentEntry.summary.products);
+        return currentEntry.summary;
+      }
       const byProductId = new Map<string, CatalogRecord>();
       const bytesByProductId = new Map<string, number>();
       let accumulatedBytes = 0;
@@ -1799,26 +1868,7 @@ export async function executeCatalogCall(params: {
         };
       }
 
-      let artifactId: string | undefined;
-      let hashesArtifactId: string | undefined;
-      const isCatalogArtifactPrivate = isPrivateCatalog || (ownerKey !== 'owner' && ownerKey !== 'anonymous');
-      const r2Prefix = isCatalogArtifactPrivate ? `private/${sanitizeStorageUserId(ownerKey)}/catalog` : 'catalog';
-      if (r2 && finalized.records.length > 0) {
-        const key = `${r2Prefix}/${catalogId}.ndjson`;
-        await r2
-          .put(key, finalized.ndjson, { httpMetadata: { contentType: 'application/x-ndjson; charset=utf-8' } })
-          .then(() => {
-            artifactId = key;
-          })
-          .catch(() => undefined);
-        const hashesKey = `${r2Prefix}/${catalogId}.hashes.json`;
-        await r2
-          .put(hashesKey, JSON.stringify(finalized.hashes), { httpMetadata: { contentType: 'application/json; charset=utf-8' } })
-          .then(() => {
-            hashesArtifactId = hashesKey;
-          })
-          .catch(() => undefined);
-      }
+      const { artifactId, hashesArtifactId } = await storeCatalogFiles(env, currentEntry, finalized.ndjson, finalized.hashes, isPrivateCatalog);
 
       const finishedNow = new Date().toISOString();
       const { resumeAt: _dropResume, ...cleanBase } = currentEntry.summary;

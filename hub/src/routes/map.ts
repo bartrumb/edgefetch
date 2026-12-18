@@ -8,6 +8,7 @@ import {
 } from '../map-crawl';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
+import { processingHeader } from '../node-processing';
 import { readBodyTextCapped } from '../safe-input';
 import {
   buildSessionCookieRejectedBody,
@@ -86,6 +87,7 @@ export async function handleMap(c: RouteContext): Promise<Response | null> {
           executeHubFetch,
           selfHost: url.hostname,
           source: `map:${auth.principal}`,
+          userId: callerUserId,
           env,
         });
         const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
@@ -93,7 +95,7 @@ export async function handleMap(c: RouteContext): Promise<Response | null> {
           { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
           {
             status: out.status,
-            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via },
+            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via, ...processingHeader(out) },
           },
         );
       } finally {

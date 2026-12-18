@@ -1,5 +1,5 @@
 {
-  "about": "Differences between the node's answers (cmd/edgefetch/hub_parity_test.go) and the Cloudflare hub's (golden.json). Generated; do not edit by hand. Phase 2 is done when this is empty.",
+  "about": "Differences between the node's answers (cmd/edgefetch/hub_parity_test.go) and the Cloudflare hub's (golden.json). The gaps are generated. Write by hand only why each case differs, in reasons. Phase 2 is done when this is empty.",
   "gaps": {
     "mcp tools/list": [
       "extra $[] \"read_artifact\"",
@@ -11,14 +11,7 @@
       "missing $[] \"GET /v1/mcp/shared\""
     ],
     "v1 batch scrape start": [
-      "extra $.data",
-      "extra $.errors",
-      "missing $.failed",
-      "missing $.retryable",
-      "status: want 202, got 200",
-      "value $.completed: want 0, got 2",
-      "value $.status: want \"scraping\", got \"completed\"",
-      "value $.url: want \"https://hub.example.com/v1/batch/scrape/bch_\\u003cid\\u003e\", got \"http://relay.invalid/v1/batch/scrape/batch_\\u003cid\\u003e\""
+      "value $.url: want \"https://hub.example.com/v1/batch/scrape/bch_\\u003cid\\u003e\", got \"http://relay.invalid/v1/batch/scrape/bch_\\u003cid\\u003e\""
     ],
     "v1 map": [
       "value $.sources[1].outcome: want \"not_found\", got \"skip\"",
@@ -26,6 +19,114 @@
     ],
     "v1 scrape 404 page": [
       "value $.problem: want \"Origin scrape did not return HTTP 2xx\", got \"HTTP 404\""
+    ],
+    "v1 scrape 500 without wayback": [
+      "value $.problem: want \"Origin scrape did not return HTTP 2xx\", got \"HTTP 500\""
+    ],
+    "v1 scrape GitHub Markdown file": [
+      "value $.text: want \"# Widgets\\n\\nA small library of widgets, kept here as an example for the tes..., got \"# Widgets\\n\\nA small library of widgets, kept here as an example for the tes..."
+    ],
+    "v1 scrape adapter twin": [
+      "extra $.contentSource",
+      "extra $.metadata.sourceURL"
+    ],
+    "v1 scrape adapter twin maxChars": [
+      "extra $.contentSource",
+      "extra $.markdownArtifactId",
+      "extra $.metadata.sourceURL"
+    ],
+    "v1 scrape adapter twin query": [
+      "extra $.contentSource",
+      "extra $.metadata.sourceURL"
+    ],
+    "v1 scrape adapter twin rawBase64": [
+      "extra $.contentSource",
+      "extra $.metadata.sourceURL"
+    ],
+    "v1 scrape adapter twin with derived formats": [
+      "extra $.contentSource",
+      "extra $.metadata.sourceURL"
+    ],
+    "v1 scrape allowPageKeyTwins false": [
+      "extra $.contentSource",
+      "extra $.metadata.sourceURL"
+    ],
+    "v1 scrape llmsTxt": [
+      "extra $.llms.matchedEntry",
+      "extra $.llms.siteSummary",
+      "extra $.llmsTxt.matchedEntry",
+      "extra $.llmsTxt.siteSummary",
+      "missing $.llms.relatedLinks",
+      "missing $.llms.summary",
+      "missing $.llmsTxt.relatedLinks",
+      "missing $.llmsTxt.summary"
+    ],
+    "v1 scrape llmsTxt missing": [
+      "extra $.llms",
+      "extra $.llmsTxt"
+    ],
+    "v1 scrape maxChars": [
+      "extra $.markdownArtifactId"
+    ],
+    "v1 scrape ocr always without a service": [
+      "extra $.pdfEngine"
+    ],
+    "v1 scrape ocr auto without a service": [
+      "extra $.pdfEngine"
+    ],
+    "v1 scrape pdf": [
+      "extra $.pdfEngine"
+    ],
+    "v1 scrape pdf maxPages": [
+      "extra $.pdfEngine",
+      "value $.markdown: want \"Parity report page one.\\nIt explains the first topic with enough words to be..., got \"Parity report page one.\\nIt explains the first topic with enough words to be...",
+      "value $.metadata.wordCount: want 44, got 46",
+      "value $.wordCount: want 44, got 46"
+    ],
+    "v1 scrape pdf pages and markers": [
+      "extra $.pages[] \"Parity report page two.\\nIt explains the second topic and ends the report.\"",
+      "extra $.pdfEngine",
+      "value $.markdown: want \"\\u003c!-- page 1 --\\u003e\\n\\nParity report page one.\\nIt explains the first ..., got \"\\u003c!-- page 1 --\\u003e\\n\\nParity report page one.\\nIt explains the first ..."
+    ],
+    "v1 scrape redactPii": [
+      "value $.html: want \"\\u003c!doctype html\\u003e\\u003chtml lang=\\\"en\\\"\\u003e\\u003chead\\u003e\\u003ct..., got \"\\u003c!doctype html\\u003e\\u003chtml lang=\\\"en\\\"\\u003e\\u003chead\\u003e\\u003ct...",
+      "value $.rawHtml: want \"\\u003c!doctype html\\u003e\\u003chtml lang=\\\"en\\\"\\u003e\\u003chead\\u003e\\u003ct..., got \"\\u003c!doctype html\\u003e\\u003chtml lang=\\\"en\\\"\\u003e\\u003chead\\u003e\\u003ct..."
+    ],
+    "v1 scrape screenshot": [
+      "value $.error: want \"browser_worker_required\", got \"relay_node_busy\""
+    ],
+    "v1 scrape screenshot options": [
+      "value $.error: want \"browser_worker_required\", got \"relay_node_busy\""
+    ],
+    "v1 scrape wayback not after 403": [
+      "value $.problem: want \"Origin scrape did not return HTTP 2xx\", got \"HTTP 403\""
     ]
+  },
+  "reasons": {
+    "mcp tools/list": "The node lists its own tools for stored pages. The Cloudflare hub shows them only when it has a bucket, and the recording has none.",
+    "openapi operations": "The MCP vault and its catalog live on the Cloudflare hub, so a node has no routes for them.",
+    "v1 batch scrape start": "The job address is built from the host of the request, and a node sees the relay's host.",
+    "v1 map": "A real node reports a missing sitemap as skip. The stand-in node of the recording says not_found.",
+    "v1 scrape 404 page": "A real node says why a page failed. The stand-in node does not, so the Cloudflare hub uses its general sentence.",
+    "v1 scrape 500 without wayback": "A real node says why a page failed. The stand-in node does not, so the Cloudflare hub uses its general sentence.",
+    "v1 scrape GitHub Markdown file": "The node's text format has no newline at the end of the file. The rest is the same.",
+    "v1 scrape adapter twin": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them.",
+    "v1 scrape adapter twin maxChars": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them. It also returns the ID of the whole page, which the forwarding hub stores. The recording has no bucket to store it in.",
+    "v1 scrape adapter twin query": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them.",
+    "v1 scrape adapter twin rawBase64": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them.",
+    "v1 scrape adapter twin with derived formats": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them.",
+    "v1 scrape allowPageKeyTwins false": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them.",
+    "v1 scrape llmsTxt": "A real node reads /llms.txt while it fetches the page, and reports the entry for that page and siteSummary. The stand-in node does not, so the Cloudflare hub fetched the file itself.",
+    "v1 scrape llmsTxt missing": "A real node says that it found no /llms.txt. The stand-in node does not look.",
+    "v1 scrape maxChars": "The node returns the ID of the whole page, which the forwarding hub stores. The recording has no bucket to store it in.",
+    "v1 scrape ocr always without a service": "Only a real node reports pdfEngine; the stand-in node of the recording does not.",
+    "v1 scrape ocr auto without a service": "Only a real node reports pdfEngine; the stand-in node of the recording does not.",
+    "v1 scrape pdf": "Only a real node reports pdfEngine; the stand-in node of the recording does not.",
+    "v1 scrape pdf maxPages": "Only a real node reports pdfEngine; the stand-in node of the recording does not. The stand-in node also ignores maxPages, so it returns both pages.",
+    "v1 scrape pdf pages and markers": "Only a real node reports pdfEngine; the stand-in node of the recording does not. The Cloudflare hub loses the page breaks when it cleans the text, so it sees one page. The node keeps them.",
+    "v1 scrape redactPii": "The Cloudflare hub leaves addresses in the html and rawHtml formats. The node redacts every field, which is what the option promises.",
+    "v1 scrape screenshot": "A node without a browser answers relay_node_busy, so that the forwarding hub asks another node. That hub then says browser_worker_required when no node has a browser.",
+    "v1 scrape screenshot options": "A node without a browser answers relay_node_busy, so that the forwarding hub asks another node. That hub then says browser_worker_required when no node has a browser.",
+    "v1 scrape wayback not after 403": "A real node says why a page failed. The stand-in node does not, so the Cloudflare hub uses its general sentence."
   }
 }

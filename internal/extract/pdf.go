@@ -45,12 +45,18 @@ func HasPDFToText() bool {
 	return err == nil
 }
 
-// ExtractPDFFileText returns the text of the first maxPages pages of a PDF file (60 when maxPages is 0, 500 at most). It
-// uses `pdftotext` (poppler-utils) when that is installed, and the built-in reader (package pdftext) otherwise. Poppler
-// can seek in a file, so it does not hold a large manual in memory.
-func ExtractPDFFileText(ctx context.Context, pdfPath string, maxPages int) (text string, usedPoppler bool, err error) {
-	maxPages = pdfPageLimit(maxPages)
-	if text, ok := runPDFToText(ctx, 45*time.Second, pdfPath, nil, maxPages); ok {
+// PDFReadOptions choose how much of a PDF is read, and how.
+type PDFReadOptions struct {
+	MaxPages   int  // 60 when 0, 500 at most
+	PageBreaks bool // put a form feed between the pages, for SplitPDFPagesAndMarkers
+}
+
+// ReadPDFFile returns the text of the first pages of a PDF file. It uses `pdftotext` (poppler-utils) when that is
+// installed, and the built-in reader (package pdftext) otherwise. Poppler can seek in a file, so it does not hold a large
+// manual in memory.
+func ReadPDFFile(ctx context.Context, pdfPath string, opts PDFReadOptions) (text string, usedPoppler bool, err error) {
+	opts.MaxPages = pdfPageLimit(opts.MaxPages)
+	if text, ok := runPDFToText(ctx, 45*time.Second, pdfPath, nil, opts); ok {
 		if text == "" {
 			return "", true, errors.New("PDF contains no extractable text (scanned image PDF)")
 		}
@@ -66,20 +72,20 @@ func ExtractPDFFileText(ctx context.Context, pdfPath string, maxPages int) (text
 	if readErr != nil {
 		return "", false, readErr
 	}
-	text, err = extractPDFTextPureGo(ctx, buf, maxPages)
+	text, err = extractPDFTextPureGo(ctx, buf, opts)
 	return text, false, err
 }
 
-// ExtractPDFText is ExtractPDFFileText for a PDF in memory. It writes no temporary files.
-func ExtractPDFText(ctx context.Context, pdfBytes []byte, maxPages int) (text string, usedPoppler bool, err error) {
+// ReadPDF is ReadPDFFile for a PDF in memory. It writes no temporary files.
+func ReadPDF(ctx context.Context, pdfBytes []byte, opts PDFReadOptions) (text string, usedPoppler bool, err error) {
 	if !IsPDFBytes(pdfBytes) {
 		return "", false, errors.New("payload does not start with %PDF- magic header")
 	}
-	maxPages = pdfPageLimit(maxPages)
-	if text, ok := runPDFToText(ctx, 25*time.Second, "-", bytes.NewReader(pdfBytes), maxPages); ok {
+	opts.MaxPages = pdfPageLimit(opts.MaxPages)
+	if text, ok := runPDFToText(ctx, 25*time.Second, "-", bytes.NewReader(pdfBytes), opts); ok {
 		return text, true, nil
 	}
-	text, err = extractPDFTextPureGo(ctx, pdfBytes, maxPages)
+	text, err = extractPDFTextPureGo(ctx, pdfBytes, opts)
 	return text, false, err
 }
 
@@ -101,7 +107,7 @@ func pdfPagesOmittedNote(maxPages int) string {
 }
 
 // runPDFToText reads source (a path, or "-" for stdin) with pdftotext. ok is false when pdftotext is missing or fails.
-func runPDFToText(ctx context.Context, timeout time.Duration, source string, stdin io.Reader, maxPages int) (text string, ok bool) {
+func runPDFToText(ctx context.Context, timeout time.Duration, source string, stdin io.Reader, opts PDFReadOptions) (text string, ok bool) {
 	bin, err := exec.LookPath("pdftotext")
 	if err != nil {
 		return "", false
@@ -110,7 +116,7 @@ func runPDFToText(ctx context.Context, timeout time.Duration, source string, std
 	defer cancel()
 
 	// pdftotext ends each page with a form feed. One page more than the limit shows whether there are any.
-	cmd := exec.CommandContext(ctx, bin, "-layout", "-enc", "UTF-8", "-l", strconv.Itoa(maxPages+1), source, "-")
+	cmd := exec.CommandContext(ctx, bin, "-layout", "-enc", "UTF-8", "-l", strconv.Itoa(opts.MaxPages+1), source, "-")
 	cmd.Env = sanitizedPopplerEnv()
 	cmd.Stdin = stdin
 	cmd.Stderr = io.Discard
@@ -128,13 +134,18 @@ func runPDFToText(ctx context.Context, timeout time.Duration, source string, std
 	if waitErr := cmd.Wait(); readErr != nil || (waitErr != nil && !capped) {
 		return "", false
 	}
-	return joinPDFPages(strings.SplitAfterN(string(out), "\f", maxPages+1), maxPages), true
+	return joinPDFPages(strings.SplitAfterN(string(out), "\f", opts.MaxPages+1), opts), true
 }
 
 // joinPDFPages cleans the text of at most maxPages pages, and says so when there are more.
-func joinPDFPages(pages []string, maxPages int) string {
+func joinPDFPages(pages []string, opts PDFReadOptions) string {
+	maxPages := opts.MaxPages
 	more := len(pages) > maxPages && pages[maxPages] != ""
-	text := cleanPDFText(strings.ReplaceAll(strings.Join(pages[:min(len(pages), maxPages)], ""), "\f", ""))
+	text := strings.Join(pages[:min(len(pages), maxPages)], "")
+	if !opts.PageBreaks {
+		text = strings.ReplaceAll(text, "\f", "")
+	}
+	text = cleanPDFText(text)
 	if more && text != "" {
 		text += pdfPagesOmittedNote(maxPages)
 	}
@@ -152,7 +163,7 @@ func IsPDFBytes(data []byte) bool {
 
 // extractPDFTextPureGo reads the text without pdftotext. A PDF from the web may be made to trouble a reader, so a panic
 // counts as a file without text.
-func extractPDFTextPureGo(ctx context.Context, pdfBytes []byte, maxPages int) (text string, err error) {
+func extractPDFTextPureGo(ctx context.Context, pdfBytes []byte, opts PDFReadOptions) (text string, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			text, err = "", errors.New("the PDF is damaged")
@@ -160,12 +171,16 @@ func extractPDFTextPureGo(ctx context.Context, pdfBytes []byte, maxPages int) (t
 	}()
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
-	text, more, err := pdftext.Text(ctx, pdfBytes, maxPages)
+	read := pdftext.Text
+	if opts.PageBreaks {
+		read = pdftext.PagedText
+	}
+	text, more, err := read(ctx, pdfBytes, opts.MaxPages)
 	if text = cleanPDFText(text); err == nil && text == "" {
 		err = pdftext.ErrNoText
 	}
 	if more && err == nil {
-		text += pdfPagesOmittedNote(maxPages)
+		text += pdfPagesOmittedNote(opts.MaxPages)
 	}
 	return text, err
 }
@@ -190,4 +205,22 @@ func cleanPDFText(s string) string {
 		out = append(out, trimmed)
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+// SplitPDFPagesAndMarkers splits the text of a PDF read with PageBreaks into its pages, without the empty ones. It also
+// returns the whole text with a `<!-- page N -->` line above each page.
+func SplitPDFPagesAndMarkers(text string) (pages []string, marked string) {
+	pages = []string{}
+	var sb strings.Builder
+	for _, p := range strings.Split(text, "\f") {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		pages = append(pages, p)
+		if sb.Len() > 0 {
+			sb.WriteString("\n\n")
+		}
+		fmt.Fprintf(&sb, "<!-- page %d -->\n\n%s", len(pages), p)
+	}
+	return pages, sb.String()
 }

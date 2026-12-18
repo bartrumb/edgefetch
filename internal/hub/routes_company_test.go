@@ -41,8 +41,11 @@ func TestExecuteCompanyMergesItsSources(t *testing.T) {
 			`{"@context":"https://schema.org","@type":"Organization","name":"Examplecorp","url":"https://examplecorp.com","foundingDate":"2009-07-01"}` +
 			`</script></head><body><main><h1>Examplecorp</h1><p>We build example infrastructure for everyone.</p></main></body></html>`},
 		"https://examplecorp.com/careers": {Body: `<html><body><a href="https://boards.greenhouse.io/examplecorp">Open roles</a></body></html>`},
-		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs?content=true": {
-			Body: `{"jobs":[{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"},"content":""}]}`,
+		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs": {
+			Body: `{"jobs":[{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"}}]}`,
+		},
+		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs/7?content=true": {
+			Body: `{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"},"content":"Build things."}`,
 		},
 	}.handler(t, &calls)
 	apis := &fakeAPIs{replies: map[string]string{
@@ -102,6 +105,29 @@ func TestExecuteCompanyUsesThePlacesKeyOnlyAtGoogle(t *testing.T) {
 	}
 }
 
+// For a relayed request the forwarding hub has already asked Google Maps, so this node's own key stays unused.
+func TestRelayedCompanyUsesTheHubsMapsAnswer(t *testing.T) {
+	found := `{"places":[{"displayName":{"text":"Examplecorp"},"formattedAddress":"1 Example St, Austin, TX","websiteUri":"https://examplecorp.com/"}]}`
+	none := ""
+	for want, places := range map[string]*string{"used": &found, "no_result": &none, "not_connected": nil} {
+		var calls [][]crawl.Request
+		h := mapTestSite{}.handler(t, &calls)
+		apis := &fakeAPIs{}
+		h.pubCli = &http.Client{Transport: apis}
+		h.deps.Getenv = func(k string) string { return map[string]string{"GOOGLE_MAPS_API_KEY": "node-key"}[k] }
+		ctx := WithRelayCaller(context.Background(), RelayCaller{UserID: "gh_7", MapsPlaces: places, SECContact: "ops@example.com"})
+		out, status := h.ExecuteCompany(ctx, map[string]any{"domain": "examplecorp.com", "includeHiring": false}, http.Header{}, "gh_7")
+		if status != http.StatusOK || out["googleMaps"] != want {
+			t.Errorf("status=%d googleMaps=%v, want %s", status, out["googleMaps"], want)
+		}
+		for _, r := range apis.asked {
+			if r.URL.Host == "places.googleapis.com" || !strings.Contains(r.Header.Get("User-Agent"), "ops@example.com") {
+				t.Errorf("asked %s as %q", r.URL.Host, r.Header.Get("User-Agent"))
+			}
+		}
+	}
+}
+
 func TestExecuteCompanyRefusesBadInput(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{}.handler(t, &calls)
@@ -153,7 +179,7 @@ func TestSummarizeHiring(t *testing.T) {
 			{Title: "A", URL: "https://jobs.example.com/acme/1", Source: "ashby", Locations: []string{"Remote", "London"}},
 			{Title: "B", URL: "https://jobs.example.com/acme/2", Source: "ashby", Locations: []string{"London"}},
 		},
-		"boards": []jobs.DiscoveredATSBoard{{Total: &total}}, "postingsEvaluated": 2,
+		"discoveredBoards": []jobs.DiscoveredATSBoard{{Total: &total}}, "postingsEvaluated": 2,
 	})
 	if got.OpenRoles != 40 || got.Platform != "ashby" || strings.Join(got.BoardURLs, " ") != "https://jobs.example.com/acme" ||
 		strings.Join(got.Locations, ",") != "London,Remote" || strings.Join(got.SampleRoles, ",") != "A,B" {

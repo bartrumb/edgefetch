@@ -241,6 +241,14 @@ func (h *RouteHandler) handleFirecrawlV2Compat(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// firecrawlJobStatus names a running job the way Firecrawl's API does.
+func firecrawlJobStatus(status string) string {
+	if jobIsActive(status) {
+		return jobScraping
+	}
+	return status
+}
+
 func (h *RouteHandler) handleFirecrawlAsyncJob(w http.ResponseWriter, r *http.Request, kind, id string) {
 	if r.Method == http.MethodGet {
 		pr, ok := h.requireScope(w, r, "crawl:read")
@@ -255,7 +263,7 @@ func (h *RouteHandler) handleFirecrawlAsyncJob(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusOK, map[string]any{
 			"success":   true,
 			"id":        rec.ID,
-			"status":    rec.Status,
+			"status":    firecrawlJobStatus(rec.Status),
 			"total":     rec.Total,
 			"completed": rec.Completed,
 			"data":      rec.Data,

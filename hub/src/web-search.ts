@@ -868,6 +868,7 @@ export async function executeSearchCall(params: {
               },
               executeHubFetch,
               source: `${source}:edge-map`,
+              userId,
               ...(mapTracer ? { tracer: mapTracer } : {}),
             });
             if (mapOut.status === 200 && Array.isArray(mapOut.body.entries) && mapOut.body.entries.length > 0) {

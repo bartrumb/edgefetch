@@ -11,6 +11,7 @@ import {
   isPrivateRequestPayload,
   sanitizeStorageUserId,
 } from '../storage';
+import { processingHeader } from '../node-processing';
 import type { RouteContext } from './context';
 import {
   inFlightInteractsByUser,
@@ -100,7 +101,7 @@ export async function handleInteract(c: RouteContext): Promise<Response | null> 
           { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
           {
             status: out.status,
-            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via },
+            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via, ...processingHeader(out) },
           },
         );
       } finally {

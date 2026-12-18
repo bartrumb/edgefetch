@@ -75,6 +75,7 @@ export async function handleCatalogStart(c: RouteContext): Promise<Response | nu
         payload,
         env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
         executeHubFetch: makeCatalogHubFetch(c, `catalog:${auth.principal}`),
+        askNode: c.executeHubFetch.askNode,
         selfHost: url.hostname,
         principal: auth.principal,
         userId: auth.userId,

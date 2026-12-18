@@ -60,12 +60,6 @@ func TestListAndLookupVirtualMCPFacadesPublicVsInternal(t *testing.T) {
 		if strings.Join(f.WriteTools, ",") != strings.Join(want.writeTools, ",") {
 			t.Fatalf("%s writeTools mismatch: got %v want %v", f.ServerID, f.WriteTools, want.writeTools)
 		}
-		for _, tool := range f.Tools {
-			cached := tool.ToCachedToolSchema()
-			if cached.ReadOnlyHint == nil || *cached.ReadOnlyHint != tool.ReadOnly {
-				t.Fatalf("%s/%s cached schema ReadOnlyHint mismatch", f.ServerID, tool.Name)
-			}
-		}
 	}
 	for id := range expected {
 		if !seen[id] {

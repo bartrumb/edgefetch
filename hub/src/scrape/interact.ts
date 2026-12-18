@@ -12,6 +12,7 @@ import {
 import {
   buildInteractCall,
   parseInteractRequest,
+  normalizeInteractPrincipal,
   signReturnedSession,
   type InteractCallParams,
 } from './interact-request';
@@ -24,6 +25,11 @@ import type { ScrapeReply } from './types';
  */
 export async function executeInteractCall(params: InteractCallParams): Promise<ScrapeReply> {
   const activeTracer = getActiveRequestTracer(params.tracer);
+  const onNode = await params.executeHubFetch.askNode?.({
+    path: '/v1/interact', payload: params.payload, userId: params.userId, selfHost: params.selfHost, env: params.env,
+    principal: normalizeInteractPrincipal(params.principal, params.source),
+  });
+  if (onNode) return onNode;
   const runInteract = () => interactSteps(params, activeTracer);
   return activeTracer ? activeTracer.run(runInteract) : runInteract();
 }

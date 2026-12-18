@@ -26,7 +26,7 @@
  */
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
-import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
 import { isChallengeWireItem } from './twin-transport';
 import type { ArtifactSetSummary } from './artifact-set';
@@ -486,8 +486,8 @@ function isAttachment(v: unknown): v is AgentAttachment {
   return typeof a.siteId === 'string' && typeof a.connectedAt === 'number' && a.replaced !== true;
 }
 
-/** Nodes answer `relay` messages with their built-in Go hub from this version on (internal/agent/relay.go). */
-export const MIN_RELAY_NODE_VERSION = '2.8.37';
+/** From this version on, a node's built-in Go hub follows every scrape option that `requestNeedsHub` lets through. */
+export const MIN_RELAY_NODE_VERSION = '2.9.4';
 /** The node allows 120 s per relayed request, plus the reply upload. */
 export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
 
@@ -515,16 +515,6 @@ function nodeSupportsRelay(version: string | undefined): boolean {
 
 function relayErrorReply(status: number, code: string): RelayReplyBody {
   return { status, headers: { 'content-type': 'application/json' }, bodyB64: btoa(JSON.stringify({ ok: false, error: code })) };
-}
-
-function relayReplyError(reply: RelayReplyBody): string | null {
-  if (!reply.bodyB64 || reply.bodyB64.length > 4096) return null;
-  try {
-    const parsed = JSON.parse(atob(reply.bodyB64)) as { error?: unknown };
-    return typeof parsed.error === 'string' ? parsed.error : null;
-  } catch {
-    return null;
-  }
 }
 
 function isOpenSocket(ws: HubSocketLike): boolean {
@@ -756,7 +746,10 @@ export class AgentHubEngine {
   private readonly nodeClaims = new Map<string, NodeJob[]>();
   private activeTrackerListVersion: string | null = null;
   private activeTrackerListFrames: string[] = [];
-  private readonly pendingRelays = new Map<string, { nonce: string; siteId: string; resolve: (r: RelayReplyBody) => void }>();
+  private readonly pendingRelays = new Map<
+    string,
+    { nonce: string; siteId: string; userId: string; searchesLeft: number; privateSearches: boolean; resolve: (r: RelayReplyBody) => void }
+  >();
   private lastIssuedJobStamp = 0;
 
   constructor(deps: AgentHubDeps) {
@@ -1402,12 +1395,18 @@ export class AgentHubEngine {
 
   /**
    * Node processing (NODE_PROCESSING=on): sends one whole hub API request to a connected node, which answers it with
-   * the Go hub built into every node since v2.8.37 (`internal/agent/relay.go`), and waits for the reply the node posts
+   * its built-in Go hub (`internal/agent/relay.go`), and waits for the reply the node posts
    * to `/agent/relay-reply`. Returns null when no node can take it, so the caller can process on the hub instead.
    * Delegates candidate ordering to Go `internal/fleet` (`fleet_plan` WASM op) and records Fleet job counters.
    */
-  async relayToNode(envelope: RelayRequestBody, opts: { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
-    const eligible = this.activeSocketsBySite().filter(({ att }) => !att.replaced && nodeSupportsRelay(att.version));
+  async relayToNode(envelope: RelayRequestBody, opts: RelayOptions & { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
+    const eligible = this.activeSocketsBySite().filter(
+      ({ att }) =>
+        !att.replaced &&
+        nodeSupportsRelay(att.version) &&
+        (!opts.needsBrowser || att.capabilities?.includes('browser-v1')) &&
+        (!opts.site || att.siteId === opts.site),
+    );
     if (eligible.length === 0) return null;
     const bySite = new Map(eligible.map((e) => [e.att.siteId, e]));
     const busy = new Set<string>();
@@ -1429,7 +1428,7 @@ export class AgentHubEngine {
 
     for (let attempt = 0; attempt < order.length; attempt++) {
       const { ws, att } = bySite.get(order[attempt]!)!;
-      const reply = await this.sendRelay(ws, att.siteId, envelope, opts.timeoutMs ?? NODE_RELAY_TIMEOUT_MS);
+      const reply = await this.sendRelay(ws, att.siteId, envelope, opts);
       const errCode = relayReplyError(reply);
       if (reply.status === 503 && errCode === 'relay_node_busy' && attempt + 1 < order.length) continue;
       if (errCode === 'relay_node_unreachable' || errCode === 'relay_timeout') {
@@ -1443,17 +1442,20 @@ export class AgentHubEngine {
     return null;
   }
 
-  private sendRelay(ws: HubSocketLike, siteId: string, envelope: RelayRequestBody, timeoutMs: number): Promise<RelayReplyBody> {
+  private sendRelay(ws: HubSocketLike, siteId: string, envelope: RelayRequestBody, opts: RelayOptions & { timeoutMs?: number }): Promise<RelayReplyBody> {
     const jobId = `rly_${this.uuid().replace(/-/g, '')}`;
     const nonce = this.uuid().replace(/-/g, '');
     return new Promise<RelayReplyBody>((resolve) => {
       const timer = setTimeout(() => {
         this.pendingRelays.delete(jobId);
         resolve(relayErrorReply(504, 'relay_timeout'));
-      }, timeoutMs);
+      }, opts.timeoutMs ?? NODE_RELAY_TIMEOUT_MS);
       this.pendingRelays.set(jobId, {
         nonce,
         siteId,
+        userId: envelope.userId ?? 'owner',
+        searchesLeft: envelope.search ? MAX_RELAY_SEARCHES : 0,
+        privateSearches: opts.privateSearches === true,
         resolve: (r) => {
           clearTimeout(timer);
           this.pendingRelays.delete(jobId);
@@ -1472,6 +1474,17 @@ export class AgentHubEngine {
   hasPendingRelay(jobId: string, nonce: string, siteId: string): boolean {
     const p = this.pendingRelays.get(jobId);
     return Boolean(p && p.siteId === siteId && sameBytes(p.nonce, nonce));
+  }
+
+  /**
+   * Lets a node run one web search for the request it is answering, and returns whose request that is. Null when the
+   * node is not answering it, or has used up the request's searches.
+   */
+  takeRelaySearch(jobId: string, nonce: string, siteId: string): { userId: string; isPrivate: boolean } | null {
+    const p = this.hasPendingRelay(jobId, nonce, siteId) ? this.pendingRelays.get(jobId)! : null;
+    if (!p || p.searchesLeft <= 0) return null;
+    p.searchesLeft--;
+    return { userId: p.userId, isPrivate: p.privateSearches };
   }
 
   /** Delivers a node's relay reply; only the node the job was sent to, with the job's nonce, can complete it. */

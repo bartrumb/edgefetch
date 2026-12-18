@@ -190,6 +190,9 @@ type TwinFormattedDoc struct {
 	NextCursor    string          `json:"nextCursor,omitempty"`
 }
 
+// RecordMaps returns the records as plain JSON objects.
+func (d *TwinFormattedDoc) RecordMaps() []map[string]any { return catalogRecordsToMaps(d.Records) }
+
 // PostFetchSiteResult holds structured post-fetch HTML commerce extraction output.
 type PostFetchSiteResult struct {
 	ExtractorID   string          `json:"extractorId"`
@@ -243,6 +246,7 @@ type SnapshotHashBundle struct {
 // CatalogStatusSummary summarizes the status, counts, and diff of a catalog run.
 type CatalogStatusSummary struct {
 	OK               bool                 `json:"ok"`
+	Visibility       string               `json:"visibility,omitempty"`
 	CatalogID        string               `json:"catalogId"`
 	Status           CatalogRunStatus     `json:"status"`
 	Platform         string               `json:"platform"`

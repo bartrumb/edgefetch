@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -145,11 +146,11 @@ func TestScrapeHTMLFallbackContentSignalX402TwinT2C6SpaAndPaging(t *testing.T) {
 	if recOK.Code != 200 || bOK["title"] != "Widget Article" || bOK["truncated"] != true || strField(bOK["markdownArtifactId"]) == "" {
 		t.Fatalf("raw HTML fallback or paging failed: %d %+v", recOK.Code, bOK)
 	}
-	if bOK["hydration"] == nil || bOK["schemaOrg"] == nil {
-		t.Fatalf("expected hydration and schemaOrg from raw HTML fallback: %+v", bOK)
+	if structured, _ := bOK["structured"].(map[string]any); len(structured) == 0 {
+		t.Fatalf("expected the page's structured data: %+v", bOK)
 	}
 	// Like the Cloudflare hub's answer: no framework detection, and content fields only for the formats asked for.
-	for _, k := range []string{"framework", "description", "outcome", "problem", "timing", "links", "text", "images"} {
+	for _, k := range []string{"framework", "hydration", "schemaOrg", "description", "outcome", "problem", "timing", "links", "text", "images"} {
 		if _, has := bOK[k]; has {
 			t.Fatalf("scrape answer has %q, which the hub's does not: %+v", k, bOK)
 		}
@@ -354,7 +355,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 		return crawl.Result{URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, Body: `<html><body><main><h1>About Example Corp</h1></main></body></html>`}
 	}
 	recJobs, bJobs := doJSONReq(t, rte.handler, "POST", "/v1/jobs", map[string]any{"url": "https://boards.greenhouse.io/acme", "query": "Go Engineer"}, nil, nil)
-	if recJobs.Code != 200 || bJobs["adapterId"] != "greenhouse" || len(bJobs["jobs"].([]any)) != 1 {
+	if recJobs.Code != 200 || !slices.Contains(bJobs["sourcesUsed"].([]any), any("ats:greenhouse")) || len(bJobs["jobs"].([]any)) != 1 {
 		t.Fatalf("jobs Greenhouse failed: %d %+v", recJobs.Code, bJobs)
 	}
 
@@ -362,6 +363,9 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 	catRun := 0
 	rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
 		if strings.Contains(rq.URL, "/products.json") {
+			if !strings.Contains(rq.URL, "page=1") {
+				return crawl.Result{URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, Body: `{"products":[]}`}
+			}
 			catRun++
 			price := "29.00"
 			if catRun > 1 {
@@ -374,7 +378,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 		}
 		return crawl.Result{URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, Body: `<html><body><main><h1>About</h1></main></body></html>`}
 	}
-	recCat1, bCat1 := doJSONReq(t, rte.handler, "POST", "/v1/catalog", map[string]any{"url": "https://shop.example.com", "maxPages": 1}, nil, nil)
+	recCat1, bCat1 := doJSONReq(t, rte.handler, "POST", "/v1/catalog", map[string]any{"url": "https://shop.example.com"}, nil, nil)
 	catID := strField(bCat1["catalogId"])
 	if recCat1.Code != 200 || catID == "" || bCat1["platform"] != "shopify" {
 		t.Fatalf("catalog run 1 failed: %d %+v", recCat1.Code, bCat1)
@@ -384,7 +388,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 	if recCatSt.Code != 200 || recCatRecs.Code != 200 || bCatRecs["matchedProducts"] != float64(1) {
 		t.Fatalf("catalog status/records failed: %d %d %+v", recCatSt.Code, recCatRecs.Code, bCatRecs)
 	}
-	recCat2, bCat2 := doJSONReq(t, rte.handler, "POST", "/v1/catalog", map[string]any{"url": "https://shop.example.com", "maxPages": 1}, nil, nil)
+	recCat2, bCat2 := doJSONReq(t, rte.handler, "POST", "/v1/catalog", map[string]any{"url": "https://shop.example.com"}, nil, nil)
 	diffMap, _ := bCat2["diff"].(map[string]any)
 	if recCat2.Code != 200 || diffMap == nil || diffMap["changed"] != float64(1) {
 		t.Fatalf("expected catalog snapshot diff changed=1 on 2nd pull: %+v", bCat2)
@@ -433,7 +437,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 	}
 	sawJobsAdapter, sawLLMTurn := false, false
 	for _, sp := range spans {
-		if sp.Name == "edgefetch.jobs" && sp.Attributes["edgefetch.adapter_id"] == "greenhouse" {
+		if sp.Name == "edgefetch.jobs" && sp.Attributes["edgefetch.adapter_id"] == "greenhouse-board,greenhouse" {
 			sawJobsAdapter = true
 		}
 		if sp.Name == "edgefetch.llm.turn" && sp.Attributes["gen_ai.system"] == "openai" && sp.Attributes["gen_ai.request.model"] == "gpt-4o-mini" {

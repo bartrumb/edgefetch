@@ -16,9 +16,11 @@ import (
 
 // scrapePipelineVersion must equal SCRAPE_PIPELINE_VERSION in hub/src/storage.ts. The parity test compares the two
 // on every run.
-const scrapePipelineVersion = 50
+const scrapePipelineVersion = 51
 
 var reWord = regexp.MustCompile(`[\p{L}\p{N}_'-]+`)
+
+func countWords(s string) int { return len(reWord.FindAllStringIndex(s, -1)) }
 
 type scrapeEnvelopeInput struct {
 	URL, FinalURL, Via         string
@@ -30,6 +32,10 @@ type scrapeEnvelopeInput struct {
 	CanonicalURL               string
 	ContentSource, RenderedVia string
 	Rendered, IncludeHTML      bool
+	Author, SiteName           string
+	PublishedTime              string
+	ModifiedTime, ValidThrough string
+	AlternateURL               string // where the content was read, when that was not the page
 	Links                      []string
 	Images                     []extract.ImageInfo
 }
@@ -45,6 +51,8 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 	if strings.Contains(strings.ToLower(ct), "application/pdf") {
 		ct = "application/pdf"
 	}
+	in.Title = extract.SanitizeScrapedMetadataField(in.Title, maxTitleChars)
+	in.Description = extract.SanitizeScrapedMetadataField(in.Description, maxDescriptionChars)
 	meta := map[string]any{}
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion,
@@ -59,10 +67,20 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 	if in.Description != "" {
 		meta["description"] = in.Description
 	}
+	for name, text := range map[string]string{
+		"author": extract.SanitizeScrapedMetadataField(in.Author, 256), "siteName": extract.SanitizeScrapedMetadataField(in.SiteName, 256),
+		"publishedTime": extract.SanitizeScrapedTimestampField(in.PublishedTime, 128), "modifiedTime": extract.SanitizeScrapedTimestampField(in.ModifiedTime, 128),
+		"alternateMarkdownUrl": in.AlternateURL,
+	} {
+		if text != "" {
+			meta[name] = text
+		}
+	}
+	addRedirect(out, in.URL, in.FinalURL)
 	state := classify.ClassifyContentStateFull(classify.ContentStateInput{
 		Status: status, URL: in.URL, FinalURL: in.FinalURL, Title: in.Title, Markdown: in.Markdown,
 		RawHTML: rawBodyForContentState(in.RawBody, in.ContentType), Rendered: in.Rendered || in.RenderedVia != "",
-		NowMs: time.Now().UnixMilli(),
+		ValidThrough: in.ValidThrough, NowMs: time.Now().UnixMilli(),
 	})
 	out["contentState"] = state.State
 	if state.Reason != "" {
@@ -72,7 +90,7 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 		out["renderedVia"] = in.RenderedVia
 	}
 	if strings.TrimSpace(in.Markdown) != "" {
-		wc := len(reWord.FindAllStringIndex(in.Markdown, -1))
+		wc := countWords(in.Markdown)
 		out["wordCount"] = wc
 		meta["wordCount"] = wc
 	}

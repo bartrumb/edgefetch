@@ -1,8 +1,8 @@
 /** `POST /v1/scrape`. */
-import { extractPrimaryHost, MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
 import { tryScrapeViaConnectedMcp } from '../mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from '../mcp-vault';
-import { nodeProcessingEnabled, processOnNode, scrapeNeedsHub } from '../node-processing';
+import { processingHeader } from '../node-processing';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
 import { executeScrapeCall, type ScrapeRequestPayload } from '../scrape';
@@ -23,7 +23,7 @@ import {
 
 export async function handleScrape(c: RouteContext): Promise<Response | null> {
   const {
-    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, rotatedShardNames, hubShard, vaultStore,
+    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, vaultStore,
     federationPolicyOpts, safePublicFetch, executeHubFetch, apiKeyVaultStore,
   } = c;
 
@@ -100,23 +100,6 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
           },
           { status: 403, headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' } },
         );
-      }
-      // Node processing: an owner-level scrape that needs nothing hub-only is answered by a node's
-      // built-in Go hub. With no eligible node, or the switch off, it is processed here.
-      if (nodeProcessingEnabled(env) && scrapeNeedsHub(cleanScrapeObj, callerUserId) === null) {
-        const fwdHeaders = new Headers({ 'content-type': 'application/json' });
-        for (const h of ['accept', 'traceparent', 'tracestate']) {
-          const v = request.headers.get(h);
-          if (v) fwdHeaders.set(h, v);
-        }
-        const onNode = await processOnNode({
-          shards: rotatedShardNames(extractPrimaryHost(cleanScrapeObj.url) ?? undefined).map((n) => hubShard(n)),
-          url,
-          method: 'POST',
-          headers: fwdHeaders,
-          bodyText: JSON.stringify(cleanScrapeObj),
-        });
-        if (onNode) return onNode;
       }
       if (hasScrapeAllowedMcpTools) {
         const parsedAllowed = parseAllowedMcpTools(cleanScrapeObj.allowedMcpTools);
@@ -204,7 +187,7 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
           status: out.status,
           headers: {
             'cache-control': isPrivateScrape ? 'private, no-store' : 'no-store',
-            'x-crawler-via': out.via,
+            'x-crawler-via': out.via, ...processingHeader(out),
             ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}),
           },
         });

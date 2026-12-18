@@ -119,7 +119,7 @@ func TestBuildExtractedScrapeOutputRecordsFormatAndAdapterPreservation(t *testin
 
 	// 1. Generic list records are computed only when formats includes "records".
 	mdOnly, _ := h.buildExtractedScrapeOutput(
-		context.Background(), "https://jobs.example/openings", res, listHTML, "node-1", true,
+		context.Background(), "https://jobs.example/openings", res, listHTML, "node-1", ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}.options(),
 		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}, http.Header{}, "owner",
 	)
 	projectScrapeFormats(mdOnly, []string{"markdown"})
@@ -128,7 +128,7 @@ func TestBuildExtractedScrapeOutputRecordsFormatAndAdapterPreservation(t *testin
 	}
 
 	withRecs, _ := h.buildExtractedScrapeOutput(
-		context.Background(), "https://jobs.example/openings", res, listHTML, "node-1", true,
+		context.Background(), "https://jobs.example/openings", res, listHTML, "node-1", ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown", "records"}}.options(),
 		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown", "records"}}, http.Header{}, "owner",
 	)
 	projectScrapeFormats(withRecs, []string{"markdown", "records"})
@@ -144,7 +144,7 @@ func TestBuildExtractedScrapeOutputRecordsFormatAndAdapterPreservation(t *testin
 	adapterRes := res
 	adapterRes.Records = []map[string]any{{"title": "Adapter Job", "url": "https://jobs.example/jobs/99"}}
 	adapterOut, _ := h.buildExtractedScrapeOutput(
-		context.Background(), "https://jobs.example/openings", adapterRes, listHTML, "node-1", true,
+		context.Background(), "https://jobs.example/openings", adapterRes, listHTML, "node-1", ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}.options(),
 		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}, http.Header{}, "owner",
 	)
 	projectScrapeFormats(adapterOut, []string{"markdown"})

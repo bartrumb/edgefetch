@@ -253,7 +253,7 @@ func TestGoHubPackSeqHealthOpenAPIAndScrapeTraces(t *testing.T) {
 		{"fetch", "/fetch", map[string]any{"requests": []map[string]any{{"id": "1", "url": "https://packgo.example.com/guide", "kind": "page"}}}},
 		{"scrape", "/v1/scrape", map[string]any{"url": "https://packgo.example.com/guide"}},
 		{"extract", "/v1/extract", map[string]any{"urls": []string{"https://packgo.example.com/guide"}, "query": "provenance"}},
-		{"crawl", "/v1/crawl", map[string]any{"url": "https://packgo.example.com/", "limit": 2}},
+		{"crawl", "/v1/crawl", map[string]any{"url": "https://packgo.example.com/", "limit": 2, "sync": true}},
 		{"map", "/v1/map", map[string]any{"url": "https://packgo.example.com/"}},
 	} {
 		st, out := doJSON(http.MethodPost, tc.path, tc.body)

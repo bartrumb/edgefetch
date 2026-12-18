@@ -1,5 +1,6 @@
 /** Reads and checks an `interact` request, and signs the session ids it hands out. */
 
+import type { HubFetchExecutor } from '../map-crawl';
 import { sha256HexString } from '../ingest';
 import { sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer, type TraceContext } from '../otel';
 import { validatePublicHttpsTargetUrl } from '../overflow';
@@ -13,12 +14,12 @@ import {
   type ArtifactRetention,
   type OptionalStorageBindings,
 } from '../storage';
-import type { ExecuteHubFetch, HubFetchReply, StepOutcome } from './types';
+import type { HubFetchReply, StepOutcome } from './types';
 
 export interface InteractCallParams {
   payload: InteractRequestPayload;
   env: OptionalStorageBindings;
-  executeHubFetch: ExecuteHubFetch;
+  executeHubFetch: HubFetchExecutor;
   source?: string;
   selfHost?: string;
   principal?: string;
@@ -74,7 +75,7 @@ function splitCompositeSessionId(raw: unknown): { siteId?: string; agentSessionI
   return { malformed: true };
 }
 
-function normalizeInteractPrincipal(principal?: string, source?: string): string {
+export function normalizeInteractPrincipal(principal?: string, source?: string): string {
   if (typeof principal === 'string' && principal.trim()) {
     return principal.trim();
   }
@@ -123,7 +124,7 @@ export interface InteractRequest {
   includeScreenshots: boolean;
   /** The actions sent to the node: `actions` plus the trailing settle wait. */
   agentActions: Array<Record<string, unknown>>;
-  executeHubFetch: ExecuteHubFetch;
+  executeHubFetch: HubFetchExecutor;
   /** The node that holds the tab. */
   pinnedSite: string | undefined;
   source: string;

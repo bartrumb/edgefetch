@@ -395,7 +395,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 
 	isPDF := r.Kind == classify.KindPDF || strings.Contains(ct, "application/pdf") || extract.IsPDFBytes(rawBody)
 	if isPDF && (wantMarkdown || wantText) {
-		pdfTxt, usedPoppler, err := extract.ExtractPDFText(ctx, rawBody, r.MaxPages)
+		pdfTxt, usedPoppler, err := extract.ReadPDF(ctx, rawBody, r.pdfReadOptions())
 		if err == nil {
 			if r.Query != "" {
 				pdfTxt = extract.RerankPassages(pdfTxt, r.Query, 24_000)
@@ -491,7 +491,10 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			OnlyMainContent: onlyMain,
 			IncludeImages:   inlineImages,
 			RedactPII:       r.RedactPII,
+			IncludeTags:     r.IncludeTags,
+			ExcludeTags:     r.ExcludeTags,
 		})
+		res.ContentScopingApplied = len(r.IncludeTags) > 0 || len(r.ExcludeTags) > 0
 		md, text := ext.Markdown, ext.Text
 		if strings.TrimSpace(r.Query) != "" {
 			md = extract.RerankPassages(md, r.Query, 16_000)
@@ -506,6 +509,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 		res.Favicon = ext.Favicon
 		res.Language = ext.Language
 		res.CanonicalURL = ext.CanonicalURL
+		res.Author, res.PublishedTime, res.ModifiedTime, res.SiteName = ext.Author, ext.PublishedTime, ext.ModifiedTime, ext.SiteName
 		if len(ext.Records) > 0 && len(res.Records) == 0 {
 			res.Records = ext.Records
 		}
@@ -664,6 +668,7 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 		res.Favicon = full.Favicon
 		res.Language = full.Language
 		res.CanonicalURL = full.CanonicalURL
+		res.Author, res.PublishedTime, res.ModifiedTime, res.SiteName = full.Author, full.PublishedTime, full.ModifiedTime, full.SiteName
 		res.ExtractorID = full.ExtractorID
 		if len(full.Records) > 0 {
 			res.Records = full.Records

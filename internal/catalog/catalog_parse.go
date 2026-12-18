@@ -225,6 +225,14 @@ func computeEffectiveCatalogPauseMs(platform string, specPauseMs int, reqPause *
 	return req
 }
 
+// StoreConfig is how a catalog of a platform is read: the pause between pages and the most pages.
+func StoreConfig(platform string) DeclarativeCatalogConfig {
+	if platform == "woocommerce" {
+		return DeclarativeCatalogConfig{Platform: platform, PauseMs: 2000, PageCap: 200}
+	}
+	return DeclarativeCatalogConfig{Platform: "shopify", PauseMs: 1000, PageCap: 200}
+}
+
 // InitCatalogPullPlan validates the requested storefront URL and platform and computes the initial pagination plan.
 func InitCatalogPullPlan(req CatalogInitRequest) (*CatalogPullPlan, *CatalogValidationError) {
 	parsedURL, ok := IsSafeHTTPSStoreURL(req.URL, req.SelfHost)
@@ -282,32 +290,16 @@ func InitCatalogPullPlan(req CatalogInitRequest) (*CatalogPullPlan, *CatalogVali
 		}
 	}
 
-	shopCfg := DeclarativeCatalogConfig{
-		Platform: "shopify",
-		PauseMs:  req.ShopifyPauseMs,
-		PageCap:  req.ShopifyPageCap,
-	}
-	if shopCfg.PauseMs <= 0 {
-		shopCfg.PauseMs = 1000
-	}
-	if shopCfg.PageCap <= 0 {
-		shopCfg.PageCap = 200
-	}
-	wooCfg := DeclarativeCatalogConfig{
-		Platform: "woocommerce",
-		PauseMs:  req.WooPauseMs,
-		PageCap:  req.WooPageCap,
-	}
-	if wooCfg.PauseMs <= 0 {
-		wooCfg.PauseMs = 1000
-	}
-	if wooCfg.PageCap <= 0 {
-		wooCfg.PageCap = 200
-	}
-
-	activeCfg := shopCfg
+	activeCfg := StoreConfig(initialPlatform)
+	pause, pageCap := req.ShopifyPauseMs, req.ShopifyPageCap
 	if initialPlatform == "woocommerce" {
-		activeCfg = wooCfg
+		pause, pageCap = req.WooPauseMs, req.WooPageCap
+	}
+	if pause > 0 {
+		activeCfg.PauseMs = pause
+	}
+	if pageCap > 0 {
+		activeCfg.PageCap = pageCap
 	}
 	pauseMs := computeEffectiveCatalogPauseMs(activeCfg.Platform, activeCfg.PauseMs, req.PauseMs)
 	explicitMax := req.MaxPages != nil && *req.MaxPages >= 1

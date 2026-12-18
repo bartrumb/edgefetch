@@ -1,0 +1,238 @@
+package hub
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+)
+
+const (
+	jobRunning   = "running"
+	jobScraping  = "scraping"
+	jobQueued    = "queued"
+	jobCompleted = "completed"
+	jobCancelled = "cancelled"
+	jobFailed    = "failed"
+
+	maxJobRuntime           = 30 * time.Minute
+	maxMemberJobsPerMinute  = 20
+	maxMemberJobsAtOnce     = 4
+	maxJobsInMemory         = 128
+	interruptedJobErrorText = "The hub restarted before this job finished. Start it again."
+)
+
+func jobIsActive(status string) bool {
+	return status == jobQueued || status == jobRunning || status == jobScraping
+}
+
+// liveJob is a job this process is working on. The stored record is written when it starts and when it ends, so
+// progress is read from here.
+type liveJob struct {
+	mu     sync.Mutex
+	rec    AsyncJobRecord
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// update changes the record unless the job was cancelled, and reports whether it may go on.
+func (j *liveJob) update(change func(*AsyncJobRecord)) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.rec.Status == jobCancelled {
+		return false
+	}
+	if change != nil {
+		change(&j.rec)
+		j.rec.UpdatedAtMs = time.Now().UnixMilli()
+	}
+	return true
+}
+
+func (j *liveJob) snapshot() AsyncJobRecord {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	rec := j.rec
+	rec.Data, rec.Errors, rec.Trace = slices.Clone(rec.Data), slices.Clone(rec.Errors), slices.Clone(rec.Trace)
+	return rec
+}
+
+type backgroundJobs struct {
+	mu     sync.Mutex
+	live   map[string]*liveJob
+	starts map[string][]time.Time
+	ctx    context.Context
+	stop   context.CancelFunc
+	wg     sync.WaitGroup
+}
+
+func newBackgroundJobs() *backgroundJobs {
+	ctx, stop := context.WithCancel(context.Background())
+	return &backgroundJobs{live: map[string]*liveJob{}, starts: map[string][]time.Time{}, ctx: ctx, stop: stop}
+}
+
+// admit applies the per-member limits; the owner has none. It returns the 429 message when the job may not start.
+func (b *backgroundJobs) admit(kind, ownerID string, now time.Time) string {
+	if ownerID == "" || ownerID == "owner" {
+		return ""
+	}
+	for key, at := range b.starts {
+		at = slices.DeleteFunc(at, func(t time.Time) bool { return now.Sub(t) >= time.Minute })
+		if len(at) == 0 {
+			delete(b.starts, key)
+		} else {
+			b.starts[key] = at
+		}
+	}
+	key := kind + ":" + ownerID
+	if len(b.starts[key]) >= maxMemberJobsPerMinute {
+		return "Too many " + kind + " jobs started in the last minute. Please wait before starting more."
+	}
+	active := 0
+	for _, j := range b.live {
+		if rec := j.snapshot(); rec.Kind == kind && rec.OwnerID == ownerID && jobIsActive(rec.Status) {
+			active++
+		}
+	}
+	if active >= maxMemberJobsAtOnce {
+		return "This user already has the maximum number of " + kind + " jobs running."
+	}
+	b.starts[key] = append(b.starts[key], now)
+	return ""
+}
+
+// runJob runs work as a job and returns it at once, or when it is done if wait is set. A background job outlives the
+// request that started it, and ends when it is cancelled, when it runs out of time or when the hub shuts down.
+func (h *RouteHandler) runJob(ctx context.Context, rec AsyncJobRecord, wait bool, work func(context.Context, *liveJob)) (*liveJob, map[string]any, int) {
+	now := time.Now()
+	rec.CreatedAtMs, rec.UpdatedAtMs = now.UnixMilli(), now.UnixMilli()
+	b := h.jobs
+	b.mu.Lock()
+	if b.ctx.Err() != nil {
+		b.mu.Unlock()
+		return nil, map[string]any{"ok": false, "error": "hub_unavailable"}, http.StatusServiceUnavailable
+	}
+	if msg := b.admit(rec.Kind, rec.OwnerID, now); msg != "" {
+		b.mu.Unlock()
+		return nil, map[string]any{"ok": false, "error": "rate_limited", "message": msg}, http.StatusTooManyRequests
+	}
+	base := ctx
+	if !wait {
+		base = context.WithoutCancel(ctx)
+	}
+	jobCtx, cancel := context.WithTimeout(base, maxJobRuntime)
+	stopWatch := context.AfterFunc(b.ctx, cancel)
+	job := &liveJob{rec: rec, cancel: cancel, done: make(chan struct{})}
+	key := rec.Kind + ":" + rec.ID
+	b.live[key] = job
+	b.wg.Add(1)
+	b.mu.Unlock()
+	h.putJob(ctx, rec)
+
+	run := func() {
+		defer b.wg.Done()
+		defer close(job.done)
+		defer func() {
+			timedOut := jobCtx.Err() != nil
+			job.update(func(r *AsyncJobRecord) {
+				if jobIsActive(r.Status) {
+					r.Status = jobCompleted
+					if timedOut {
+						r.Status = jobFailed
+					}
+				}
+			})
+			h.putJob(context.WithoutCancel(ctx), job.snapshot())
+			b.mu.Lock()
+			delete(b.live, key)
+			b.mu.Unlock()
+			stopWatch()
+			cancel()
+		}()
+		work(jobCtx, job)
+	}
+	if wait {
+		run()
+	} else {
+		go run()
+	}
+	return job, nil, http.StatusOK
+}
+
+func (b *backgroundJobs) find(kind, id, ownerID string) *liveJob {
+	b.mu.Lock()
+	j := b.live[kind+":"+id]
+	b.mu.Unlock()
+	if j == nil {
+		return nil
+	}
+	if owner := j.snapshot().OwnerID; owner != ownerID && ownerID != "" && ownerID != "owner" {
+		return nil
+	}
+	return j
+}
+
+// Close stops running jobs and waits for them to save their last state.
+func (h *RouteHandler) Close() {
+	h.jobs.mu.Lock()
+	h.jobs.stop()
+	h.jobs.mu.Unlock()
+	done := make(chan struct{})
+	go func() { h.jobs.wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+	}
+}
+
+func (h *RouteHandler) getJob(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool) {
+	if j := h.jobs.find(kind, id, ownerID); j != nil {
+		rec := j.snapshot()
+		return &rec, true
+	}
+	rec, ok := h.storedJob(ctx, kind, id, ownerID)
+	if ok && (kind == "crawl" || kind == "batch") && jobIsActive(rec.Status) {
+		rec.Status = jobFailed
+		rec.Errors = append(rec.Errors, map[string]any{"error": interruptedJobErrorText})
+	}
+	return rec, ok
+}
+
+func (h *RouteHandler) cancelJob(ctx context.Context, kind, id, ownerID string) bool {
+	if j := h.jobs.find(kind, id, ownerID); j != nil {
+		j.update(func(r *AsyncJobRecord) {
+			if jobIsActive(r.Status) {
+				r.Status = jobCancelled
+			}
+		})
+		j.cancel()
+		return true
+	}
+	return h.cancelStoredJob(ctx, kind, id, ownerID)
+}
+
+// dropOldJobs removes the oldest jobs above the limit from a hub that has no data folder.
+func dropOldJobs(jobs map[string]AsyncJobRecord) {
+	for len(jobs) > maxJobsInMemory {
+		oldest := ""
+		for key, rec := range jobs {
+			if oldest == "" || rec.UpdatedAtMs < jobs[oldest].UpdatedAtMs {
+				oldest = key
+			}
+		}
+		delete(jobs, oldest)
+	}
+}
+
+func appendTrace(rec *AsyncJobRecord, out map[string]any) {
+	if steps, ok := out["trace"].([]crawl.TraceStep); ok {
+		for _, st := range steps {
+			if len(rec.Trace) < 200 {
+				rec.Trace = append(rec.Trace, st)
+			}
+		}
+	}
+}

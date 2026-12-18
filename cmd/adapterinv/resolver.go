@@ -132,7 +132,7 @@ var builtinGoUniversalEngines = []UniversalEngineSpec{
 	{Mode: "universal_vcard", FuncKey: "extract.FormatVCardToMarkdown"},
 	{Mode: "universal_git_patch", FuncKey: "extract.FormatGitPatchToMarkdown"},
 	{Mode: "universal_source_code", FuncKey: "extract.FormatSourceCodeURLToMarkdown"},
-	{Mode: "universal_pdf_text", FuncKey: "extract.ExtractPDFText"},
+	{Mode: "universal_pdf_text", FuncKey: "extract.ReadPDF"},
 	{Mode: "universal_llms_txt", FuncKey: "extract.ParseLlmsTxt"},
 	{Mode: "universal_youtube_watch_html", FuncKey: "extract.ExtractYouTubeWatchMetadataFromHTML"},
 	{Mode: "universal_substack_preload_html", FuncKey: "extract.extractSubstackPreloadDataFullDocGo"},

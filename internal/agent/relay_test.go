@@ -130,3 +130,32 @@ func TestRunSessionAnswersRelayMessages(t *testing.T) {
 		t.Fatalf("relay handler got %+v; Authorization must be stripped", seen)
 	}
 }
+
+func TestSearchOnHubNamesTheJobAndReadsTheReply(t *testing.T) {
+	var got RelaySearch
+	var headers http.Header
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		headers = r.Header
+		if r.URL.Path != "/agent/relay-search" {
+			t.Errorf("path %s", r.URL.Path)
+		}
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"status":200,"results":[{"title":"Engineer","url":"https://jobs.example.com/1"}],"failedProviders":1}`))
+	}))
+	defer srv.Close()
+	cfg := Config{HubURL: srv.URL, AgentToken: "node-token", SiteID: "site-a", UserAgent: crawl.DefaultUserAgent}
+	q := RelaySearch{Query: "engineer", MaxResults: 5, Mode: "serper"}
+	out, err := searchOnHub(context.Background(), srv.Client(), cfg, "job-1", "nonce-1", q)
+	if err != nil || got != q || out.Status != 200 || out.FailedProviders != 1 || len(out.Results) != 1 || out.Results[0].URL != "https://jobs.example.com/1" {
+		t.Fatalf("search: err=%v asked=%+v reply=%+v", err, got, out)
+	}
+	if headers.Get("Authorization") != "Bearer node-token" || headers.Get("X-Agent-Site") != "site-a" || headers.Get("X-Job-Id") != "job-1" || headers.Get("X-Job-Nonce") != "nonce-1" {
+		t.Fatalf("headers %v", headers)
+	}
+	status = http.StatusNotFound
+	if _, err := searchOnHub(context.Background(), srv.Client(), cfg, "job-1", "nonce-1", q); err == nil {
+		t.Fatal("a refused search must be an error")
+	}
+}

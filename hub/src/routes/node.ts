@@ -4,7 +4,9 @@ import type { AgentHubDO } from '../agent-hub-do';
 import { type AgentAuthResult, agentTokenHint, extractAgentCredentials } from '../auth';
 import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody } from '../node-relay';
 import { authorizeAgentRequest, type NodeTokenStore } from '../node-tokens';
+import { readBodyTextCapped } from '../safe-input';
 import { handleAgentArtifactUpload } from '../storage';
+import { executeSearchCall } from '../web-search';
 import type { HubContext } from './context';
 
 const JOB_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -130,6 +132,65 @@ export async function handleNodeRelayReply(c: HubContext): Promise<Response | nu
     }
     const delivered = await waiting.deliverRelayReply(jobId, jobNonce, auth.siteId, reply);
     return Response.json({ ok: delivered }, { status: delivered ? 200 : 404 });
+  }
+
+  return null;
+}
+
+const MAX_RELAY_SEARCH_BYTES = 16 << 10;
+
+/**
+ * A web search that a node needs for the request it is answering. It runs here because the provider keys stay here, for
+ * the caller of that request, whom this hub knows. It never fetches a site: that would wait for a node again.
+ */
+export async function handleNodeRelaySearch(c: HubContext): Promise<Response | null> {
+  const { request, url, env, executeHubFetch, shardNames, hubShard } = c;
+
+  if (request.method === 'POST' && url.pathname === '/agent/relay-search') {
+    const auth = await authorizeNode(c, '/agent/relay-search');
+    if (!auth.ok) {
+      await request.body?.cancel().catch(() => undefined);
+      return Response.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const jobId = (request.headers.get('x-job-id') ?? '').trim();
+    const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
+    if (!JOB_ID_RE.test(jobId) || !JOB_ID_RE.test(jobNonce)) {
+      await request.body?.cancel().catch(() => undefined);
+      return Response.json({ error: 'bad_job_headers' }, { status: 400 });
+    }
+    let asker: { userId: string; isPrivate: boolean } | null = null;
+    for (const sName of shardNames) {
+      asker = await hubShard(sName).takeRelaySearch(jobId, jobNonce, auth.siteId);
+      if (asker) break;
+    }
+    if (!asker) {
+      await request.body?.cancel().catch(() => undefined);
+      return Response.json({ error: 'unknown_job' }, { status: 404 });
+    }
+    const text = await readBodyTextCapped(request, MAX_RELAY_SEARCH_BYTES);
+    let asked: { query?: unknown; maxResults?: unknown; mode?: unknown } = {};
+    try {
+      asked = Object(JSON.parse(text.ok ? text.text : ''));
+    } catch {
+      // answered below
+    }
+    if (typeof asked.query !== 'string' || !asked.query.trim()) return Response.json({ error: 'bad_search' }, { status: 400 });
+    const { query, maxResults, mode } = asked;
+    const out = await executeSearchCall({
+      payload: { query, maxResults, ...(mode === 'serper' ? { mode } : {}), ...(asker.isPrivate ? { visibility: 'private' } : {}) },
+      env,
+      executeHubFetch,
+      source: `node-search:${auth.siteId}`,
+      userId: asker.userId,
+      allowLiveFetch: false,
+    });
+    const body = out.body as { ok?: unknown; results?: unknown; providerErrors?: unknown };
+    const results = Array.isArray(body.results) ? (body.results as Array<Record<string, unknown>>) : [];
+    return Response.json({
+      status: out.status === 200 && body.ok === false ? 502 : out.status,
+      results: results.map(({ title, url: hitUrl, description, snippet }) => ({ title, url: hitUrl, description, snippet })),
+      failedProviders: Array.isArray(body.providerErrors) ? body.providerErrors.length : 0,
+    });
   }
 
   return null;

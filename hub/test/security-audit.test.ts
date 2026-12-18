@@ -2684,7 +2684,7 @@ test('linear scanners, script in links, prose kept as it is, and job search fixe
 });
 
 test('forged markers, hostile hosts, and cleaning after conversion', async () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 50);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 51);
 
   // 1. Exact `v5.mjs` PoCs (`R5-H3`, `R5-H4`, `R5-M1`, `R5-M2`) + Sentinel Forgery
   const fin = (md: string, origin = true) =>

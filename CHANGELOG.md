@@ -11,13 +11,45 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
 - **`edgefetch init --dry-run` shows only the entry it would add.** It used to print the whole settings file of each
   client, including the keys of other servers.
+- **With `NODE_PROCESSING=on`, nodes answer every request that reads a page**, not only the owner's `scrape`: `extract`, `map`,
+  `interact`, `jobs`, `company` and `catalog`, for members too. The hub keeps all API keys; it asks keyed APIs and search
+  providers itself and sends a node only their answers. It also still stores pages, screenshots and collections, and runs
+  the language model. Requests go to nodes on 2.9.4 or later, and pages that need a browser only to nodes with one. Long
+  pages that a node cuts can now be read with `read_artifact`; their IDs used to lead nowhere.
+- **`scrape` on the self-hosted hub and in `edgefetch serve` answers in the same shape as the Cloudflare hub.** It reads
+  shops, content systems, recalls, GitHub pages, job postings and schema.org data from the sources that the Cloudflare hub
+  uses, opens a browser when a page has no text without one, and adds `author`, `publishedTime`, `modifiedTime`, `siteName`,
+  `structured`, `jobPosting`, `redirected` and `contentSha256`. Check these if you parse the answers: `structured` replaces
+  `hydration` and `schemaOrg`, `attributes` is `{ "items": [...] }`, PDFs have the content type `application/pdf`, and a file
+  without text is a 422.
+- **`jobs` on the self-hosted hub answers like the Cloudflare hub.** `sourcesUsed` and `discoveredBoards` replace `total`,
+  `returned`, `boards`, `adapterId` and `singlePost`. `limit` is 50 at most (it was 100), `verify` takes 100 addresses (it was
+  20), and a search without a search provider is a 503 (`search_backend_unavailable`).
+- **`catalog` on the self-hosted hub** no longer repeats the products in the answer to a POST; read them from the run. It
+  waits between pages, follows a shop's rate limit, and compares only runs that finished.
 - **Plain output starts with the page title** when the page has no main heading of its own.
+- **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and
+  `POST /v1/batch/scrape` answer at once with a status address, as on the Cloudflare hub; `"sync": true` waits for the
+  result. A crawl now starts from the sitemap, follows `excludePaths`, `allowExternalLinks`, `sitemap` and `delay`, and
+  sends signed webhooks. Cancelling a job stops its requests. Job results are kept for a day.
 
 ### Added
 - **`company` and `salaries` on the self-hosted hub and in `edgefetch serve`.** They were only on the Cloudflare hub.
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **A site adapter that cannot reach its source says so.** The answer used to be the bare page without a word. When the page
+  has no text either, the answer is a 503 (`adapter_unavailable`) that can be retried, not an empty success.
+- **Scrape options on the self-hosted hub.** It accepted `redactPii`, `includeTags`, `excludeTags`, `checkPromptInjection`,
+  `headers`, `jsonFilter`, `waitSelector`, `blockTrackers`, `location`, `timeout`, `maxPages`, `discoverLlmsTxt`,
+  `preferOriginMarkdown`, `noCache`, `ephemeral` and the `attributes` and `branding` formats without a word and ignored
+  them. They now work as on the Cloudflare hub, and `extract` follows its page options too. **If you relied on `redactPii`
+  there, stored pages may still contain personal data.**
+- **`interact` options on the self-hosted hub.** `formats`, `maxChars`, `offset`, `waitForMs`, `waitSelector`,
+  `blockTrackers`, `visibility` and the `transcript` format were ignored in the same way.
+- **Long pages on the self-hosted hub end at a paragraph, line or word**, and a code block that is cut is closed.
+- **The scrape cache of the self-hosted hub returns the page you asked for.** After a scrape with `maxChars` or `query`, a
+  later request with `maxAge` got the shortened page, and one with other options got the first one's content.
 - **`jobs` on the self-hosted hub reads large job boards.** Boards over 8 MiB, which many well-known employers have, were
   reported as unreadable. `domains` now also looks at a company's careers pages instead of only its homepage.
 - **Pages start with their own content.** The logo link, breadcrumb and version menu that many sites print above the

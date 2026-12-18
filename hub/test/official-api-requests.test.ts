@@ -873,6 +873,9 @@ test('Yelp results expire after 24 hours, and Google Places sends a field mask',
         SAFE_PUBLIC_FETCH: yelpSafeFetch,
       } as never,
       now: t0 + 12 * 3_600_000,
+      executeHubFetch: async () => {
+        throw new Error('a page in the cache must not be fetched');
+      },
     });
     assert.equal(warmYelp.status, 200);
     assert.equal(warmYelp.body.cached, true);

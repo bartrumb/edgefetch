@@ -8995,6 +8995,19 @@ func sliceMarkdownWithOffsetAndMaxCharsFullDocGo(
 	return windowSrc, totalChars, len(windowSrc), false, nil
 }
 
+// SliceMarkdown returns the page of fullMD that starts at offset and has at most maxChars bytes (0 is no limit). It ends
+// at a paragraph, line or word where it can, and closes a code block it cuts. next is nil at the end of the document.
+func SliceMarkdown(fullMD string, offset, maxChars int) (page string, next *int) {
+	page, _, _, _, next = sliceMarkdownWithOffsetAndMaxCharsFullDocGo(fullMD, offset, maxChars, false)
+	return page, next
+}
+
+// SliceMarkedPDF is SliceMarkdown for the text of a PDF with `<!-- page N -->` markers, which it keeps.
+func SliceMarkedPDF(fullMD string, offset, maxChars int) (page string, next *int) {
+	page, _, _, _, next = sliceMarkdownWithOffsetAndMaxCharsFullDocGo(fullMD, offset, maxChars, true)
+	return page, next
+}
+
 // FinalizeScrapedMarkdown strips frontmatter, sanitizes inline HTML and unsafe Markdown links, collapses animated
 // counter tickers, optionally normalizes PDF layout whitespace, and applies offset/maxChars pagination with
 // automatic code-fence / code-span closure.

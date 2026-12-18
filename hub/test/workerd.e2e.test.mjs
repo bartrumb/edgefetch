@@ -116,9 +116,9 @@ test('node sockets, 413, 20 MiB replies, resets, no fetches from the hub, and da
         replyStatus = rr.status;
       });
       const a2 = await connectAgent('site-2', S2);
-      const t0 = Date.now();
+      const t0 = performance.now();
       const res = await f('/fetch?target=agent', { method: 'POST', headers: authz, body: callBody('over.example.com', { maxSeconds: 30 }) });
-      const elapsed = Date.now() - t0;
+      const elapsed = performance.now() - t0;
       assert.equal(replyStatus, 413);
       assert.equal(res.status, 413);
       assert.ok(elapsed < 2_000, `expected fast 413 failure, took ${elapsed}ms`);
@@ -161,9 +161,9 @@ test('node sockets, 413, 20 MiB replies, resets, no fetches from the hub, and da
     // 4. Mid-job WebSocket close aborts pending job immediately (<1s instead of 30s)!
     {
       await connectAgent('site-1', S1, (_m, st) => setTimeout(() => st.ws.close(1011, 'bye'), 60));
-      const t0 = Date.now();
+      const t0 = performance.now();
       const res = await f('/fetch?target=agent', { method: 'POST', headers: authz, body: callBody('close.example.com', { maxSeconds: 30 }) });
-      const elapsed = Date.now() - t0;
+      const elapsed = performance.now() - t0;
       assert.equal(res.status, 502);
       assert.ok(elapsed < 2_000, `mid-job socket close should fail fast, took ${elapsed}ms`);
       await sleep(50);
@@ -633,7 +633,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
         liedRowCount: 0,
         bombRowCount: 0,
         expiredBlobSha: 'ee'.repeat(32),
-        derivedPipelineVersion: 50,
+        derivedPipelineVersion: 51,
         derivedR2Text: 'Verified stored article payload!',
         unverifiedDeriveStatus: 'unverified',
         capacityStopStatus: 'capacity_reached',
@@ -759,7 +759,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       const liveScrapeJson = await liveScrapeRes.json();
       assert.equal(liveScrapeJson.ok, true);
       assert.equal(liveScrapeJson.cached, false);
-      assert.equal(liveScrapeJson.pipelineVersion, 50);
+      assert.equal(liveScrapeJson.pipelineVersion, 51);
       assert.equal(liveScrapeJson.llms?.found, true);
       assert.deepEqual(liveScrapeJson.json, { name: 'Rear Axle', torqueNm: 35 });
       assert.match(liveScrapeJson.markdown, /# Torque Guide/);
@@ -779,7 +779,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(cachedScrapeRes.headers.get('x-crawler-via'), 'cache:r2-d1');
       const cachedScrapeJson = await cachedScrapeRes.json();
       assert.equal(cachedScrapeJson.cached, true);
-      assert.equal(cachedScrapeJson.pipelineVersion, 50);
+      assert.equal(cachedScrapeJson.pipelineVersion, 51);
       assert.match(cachedScrapeJson.markdown, /35 Nm/);
       assert.equal(scrapeAgentDispatches, 1);
 

@@ -94,6 +94,7 @@ type Request struct {
 	WaitForMs          int               `json:"waitForMs,omitempty"`
 	WaitSelector       string            `json:"waitSelector,omitempty"`
 	MaxPages           int               `json:"maxPages,omitempty"`
+	PDFPageBreaks      bool              `json:"pdfPageBreaks,omitempty"` // put a form feed between the pages of a PDF
 	MaxBytes           int               `json:"maxBytes,omitempty"`
 	BlockTrackers      *bool             `json:"blockTrackers,omitempty"`
 	UserAgentProfile   string            `json:"userAgentProfile,omitempty"`
@@ -104,6 +105,10 @@ type Request struct {
 	// StoreLarge keeps a text body over MaxBytes as an artifact set when the hub allows it (see SetStore). Without
 	// SiteDoc the result is then ok and truncated, with the start of the text as Body, instead of too_large.
 	StoreLarge bool `json:"storeLarge,omitempty"`
+}
+
+func (r Request) pdfReadOptions() extract.PDFReadOptions {
+	return extract.PDFReadOptions{MaxPages: r.MaxPages, PageBreaks: r.PDFPageBreaks}
 }
 
 // Timing records where a single HTTP attempt spent wall-clock milliseconds via Go's `net/http/httptrace` hooks.
@@ -292,7 +297,8 @@ type Result struct {
 	Body                  string           `json:"body,omitempty"`
 	BodyEncoding          string           `json:"bodyEncoding,omitempty"`
 	Artifact              *ArtifactRef     `json:"artifact,omitempty"`
-	// SiteDoc is the document a site adapter produced on the node from a feed over the request's byte cap, and
+	// SiteDoc is the document a site adapter produced on the node from a feed over the request's byte cap or from a
+	// Nostr relay's events, and
 	// SiteDocAdapter the adapter that produced it. The raw feed is not returned (BodyOmitted).
 	SiteDoc           json.RawMessage                `json:"siteDoc,omitempty"`
 	SiteDocAdapter    string                         `json:"siteDocAdapter,omitempty"`
@@ -301,6 +307,10 @@ type Result struct {
 	FinalURL          string                         `json:"finalUrl,omitempty"`
 	Title             string                         `json:"title,omitempty"`
 	Description       string                         `json:"description,omitempty"`
+	Author            string                         `json:"author,omitempty"`
+	PublishedTime     string                         `json:"publishedTime,omitempty"`
+	ModifiedTime      string                         `json:"modifiedTime,omitempty"`
+	SiteName          string                         `json:"siteName,omitempty"`
 	Favicon           string                         `json:"favicon,omitempty"`
 	Language          string                         `json:"language,omitempty"`
 	CanonicalURL      string                         `json:"canonicalUrl,omitempty"`
@@ -1864,6 +1874,11 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 		} else {
 			res.WAF = classify.ClassifyWAF(status, header, body)
 			res.Outcome, res.Problem = classify.ClassifyAuto(r.Kind, r.KindAuto, status, header, body)
+			if res.Outcome == classify.OutcomeOK {
+				if doc := c.readNostrEvents(ctx, r, body); doc != nil {
+					res.SiteDoc, res.SiteDocAdapter = doc, nostrAdapterID
+				}
+			}
 		}
 		finalBody = body
 		if pdfStream == nil && opts.IncludeBody {
@@ -2128,7 +2143,7 @@ func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept 
 				}
 				_ = tmpFile.Close()
 				sum := hasher.Sum(nil)
-				txt, usedPoppler, extErr := extract.ExtractPDFFileText(actx, tmpPath, r.MaxPages)
+				txt, usedPoppler, extErr := extract.ReadPDFFile(actx, tmpPath, r.pdfReadOptions())
 				return resp.StatusCode, resp.Header, nil, false, pdfMax, &streamedPDFResult{
 					rawBytes:    int(totalWritten),
 					sha256Hex:   hex.EncodeToString(sum),

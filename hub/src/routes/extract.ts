@@ -8,6 +8,7 @@ import {
 } from '../map-crawl';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
+import { processingHeader } from '../node-processing';
 import { readBodyTextCapped } from '../safe-input';
 import { executeExtractCall, type ExtractRequestPayload } from '../search-index';
 import {
@@ -109,7 +110,7 @@ export async function handleExtract(c: RouteContext): Promise<Response | null> {
           status: out.status,
           headers: {
             'cache-control': isPrivateExtract ? 'private, no-store' : 'no-store',
-            'x-crawler-via': out.via,
+            'x-crawler-via': out.via, ...processingHeader(out),
             ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}),
           },
         });

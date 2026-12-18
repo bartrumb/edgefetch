@@ -1,7 +1,7 @@
 /** PDF helpers and the optional OCR container fallback. */
 
 import { sha256HexString } from '../ingest';
-import { computeMarkdownChanges } from '../map-crawl';
+import { computeMarkdownChanges, type HubFetchExecutor } from '../map-crawl';
 import { resolveValidatedFinalUrl } from '../overflow';
 import { cutMarkdownToSanitizerBudget, detectPromptInjection } from '../scrape-advanced';
 import {
@@ -86,15 +86,7 @@ export async function runPdfOcrFallback(params: {
   userId?: string;
   ephemeral?: boolean;
   env: OptionalStorageBindings;
-  executeHubFetch: (
-    target: 'auto' | 'agent',
-    body: string,
-    site?: string,
-    source?: string,
-    artifactRetention?: ArtifactRetention | 'off',
-    hydrateInline?: boolean,
-    collectionId?: string,
-  ) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
+  executeHubFetch: HubFetchExecutor;
 }): Promise<
   | {
       ok: true;

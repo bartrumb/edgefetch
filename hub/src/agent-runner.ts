@@ -1079,10 +1079,14 @@ export async function startOrExecuteAgentCall(params: {
           record.pagesRead++;
           return withToolSpan(async (toolSpan) => {
             const jTracer = getLoopTracer();
+            const isPrivateRun = zeroDataRetention || record.visibility === 'private';
             const jOut = await executeJobsCall({
-              payload: args as JobsToolPayload,
+              payload: { ...(args as JobsToolPayload), ...(isPrivateRun ? { visibility: 'private' as const } : {}) },
               env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
               ...(jTracer ? { tracer: jTracer } : {}),
+              askNode: async (call) => (await executeHubFetch.askNode?.(zeroDataRetention ? { ...call, env: {} } : call)) ?? null,
+              userId,
+              selfHost,
               executeSearch: async (sArgs) => {
                 const sRes = await executeSearchCall({
                   payload: {
@@ -1163,6 +1167,7 @@ export async function startOrExecuteAgentCall(params: {
               executeHubFetch,
               selfHost,
               source: `agent:${principal}:map`,
+              userId,
               ...(mTracer ? { tracer: mTracer } : {}),
             });
             const rawLinks = Array.isArray(mOut.body.links) ? (mOut.body.links as string[]) : [];

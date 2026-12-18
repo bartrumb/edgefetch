@@ -24,9 +24,18 @@ const (
 	MaxRelayRequestBytes = 4 << 20
 	// MaxRelayResponseBytes caps a relayed response body; larger responses fail with 502 relay_response_too_large.
 	MaxRelayResponseBytes = 16 << 20
-	// maxConcurrentRelays bounds in-flight relayed requests per node.
-	maxConcurrentRelays = 4
+	// MaxRelayArtifactBytes caps the pages sent along with one response. A page over the cap is cut without a stored
+	// copy. Together with the largest response it stays below what the hub reads of a reply.
+	MaxRelayArtifactBytes = 8 << 20
+	// maxRelayReplyBytes is the hub's limit for the whole reply (MAX_RELAY_REPLY_BYTES in hub/src/node-relay.ts).
+	maxRelayReplyBytes = 24 << 20
+	// maxConcurrentRelays bounds in-flight relayed requests per node. One more waits relayQueueWait for its turn, then
+	// the node says that it is busy and the hub tries another.
+	maxConcurrentRelays = 8
 	relayTimeout        = 120 * time.Second
+	relayQueueWait      = 20 * time.Second
+	relaySearchTimeout  = 20 * time.Second
+	maxRelaySearchReply = 1 << 20
 )
 
 // RelayRequest is one hub HTTP request forwarded to this node.
@@ -36,6 +45,74 @@ type RelayRequest struct {
 	RawQuery string            `json:"rawQuery,omitempty"`
 	Headers  map[string]string `json:"headers,omitempty"`
 	BodyB64  string            `json:"bodyB64,omitempty"`
+	// UserID is the caller the hub authenticated. Empty or "owner" is the hub's owner.
+	UserID string `json:"userId,omitempty"`
+	// KeepNothing tells the node to return no page to store, and to name none in its answer.
+	KeepNothing bool `json:"keepNothing,omitempty"`
+	// Principal is the client the caller used. A browser session belongs to the caller and the client that opened it.
+	Principal string `json:"principal,omitempty"`
+	// WantPages asks for each whole page that was read, for what only the hub can do with it.
+	WantPages bool `json:"wantPages,omitempty"`
+	// Search says that the hub runs web searches for this request, with its own provider keys: "serper" when it has
+	// that provider, else "any".
+	Search string `json:"search,omitempty"`
+	// Company is what the hub adds to a company request.
+	Company *RelayCompany `json:"company,omitempty"`
+	// OfficialAPIs are the answers of site APIs that need a key. The hub asked them, so no key leaves it.
+	OfficialAPIs []RelayOfficialAPI `json:"officialApis,omitempty"`
+	// Crawl asks for one part of a crawl that the hub runs and stores.
+	Crawl *RelayCrawl `json:"crawl,omitempty"`
+	// RobotsBypassHosts are the sites whose robots.txt the hub's owner lets this request ignore. Set only when the request
+	// asks to ignore it.
+	RobotsBypassHosts []string `json:"robotsBypassHosts,omitempty"`
+	// SearchHub runs one of those searches. It is set on this node, and only when Search is.
+	SearchHub func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) `json:"-"`
+}
+
+// RelayCompany is what a company profile needs from the hub, which has the Google Maps access and the operator's details.
+type RelayCompany struct {
+	// Places is the Google Maps answer: nil when the caller has no Maps access, "" when the search found nothing.
+	Places *string `json:"places,omitempty"`
+	// SECContact is the contact that SEC EDGAR asks every client to name.
+	SECContact string `json:"secContact,omitempty"`
+}
+
+// RelayCrawl is one step of a crawl. State is what the step before returned in its answer, and empty for the first one.
+type RelayCrawl struct {
+	State   json.RawMessage `json:"state,omitempty"`
+	Seconds int             `json:"seconds,omitempty"`
+}
+
+// RelayOfficialAPI is what a site's official API answered the hub. URL is the one the site's adapter asks, without the key.
+type RelayOfficialAPI struct {
+	URL         string `json:"url"`
+	Status      int    `json:"status"`
+	ContentType string `json:"contentType,omitempty"`
+	Body        string `json:"body"`
+	Truncated   bool   `json:"truncated,omitempty"`
+}
+
+// RelaySearch is a web search that a node asks the hub to run while it answers a request.
+type RelaySearch struct {
+	Query      string `json:"query"`
+	MaxResults int    `json:"maxResults,omitempty"`
+	Mode       string `json:"mode,omitempty"`
+}
+
+// RelaySearchReply is the hub's answer to a RelaySearch.
+type RelaySearchReply struct {
+	// Status is what the search itself answered; 503 means that no provider could.
+	Status  int              `json:"status"`
+	Results []RelaySearchHit `json:"results"`
+	// FailedProviders counts the providers that were asked and failed.
+	FailedProviders int `json:"failedProviders"`
+}
+
+type RelaySearchHit struct {
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	Description string `json:"description,omitempty"`
+	Snippet     string `json:"snippet,omitempty"`
 }
 
 // RelayResponse is the node's answer to a RelayRequest.
@@ -43,6 +120,34 @@ type RelayResponse struct {
 	Status  int               `json:"status"`
 	Headers map[string]string `json:"headers,omitempty"`
 	BodyB64 string            `json:"bodyB64,omitempty"`
+	// Artifacts are the pages the hub must store, so that it can serve the IDs named in the body.
+	Artifacts []RelayArtifact `json:"artifacts,omitempty"`
+	// Pages are the whole pages that were read, when the request asked for them and they fit.
+	Pages []RelayPage `json:"pages,omitempty"`
+	// Salaries are the pay ranges a jobs search read, for the hub's salaries tool.
+	Salaries any `json:"salaries,omitempty"`
+	// Catalog is what a catalog request read, for the hub to keep.
+	Catalog *RelayCatalog `json:"catalog,omitempty"`
+}
+
+// RelayCatalog holds a shop's products, one JSON object on each line, and the hashes that tell the next run what changed.
+type RelayCatalog struct {
+	Products string `json:"products"`
+	Hashes   any    `json:"hashes"`
+}
+
+// RelayPage is a page as it was read: after redaction, before the query and maxChars. URL is the one that was asked for.
+type RelayPage struct {
+	URL          string `json:"url"`
+	Title        string `json:"title,omitempty"`
+	Markdown     string `json:"markdown"`
+	ContentState string `json:"contentState,omitempty"`
+}
+
+// RelayArtifact is one stored page. Its ID is "md:" and the SHA-256 of Markdown. The hub decides who owns it.
+type RelayArtifact struct {
+	Markdown string `json:"markdown"`
+	Private  bool   `json:"private,omitempty"`
 }
 
 // HubRelayFunc answers a validated RelayRequest (cmd/edgefetch wires it to an in-process Go hub).
@@ -145,11 +250,14 @@ func executeRelay(ctx context.Context, relay HubRelayFunc, req *RelayRequest) Re
 	if status, code := ValidateRelayRequest(req); status != 0 {
 		return relayError(status, code)
 	}
-	rctx, cancel := context.WithTimeout(ctx, relayTimeout)
-	defer cancel()
-	resp := relay(rctx, *req)
+	resp := relay(ctx, *req)
 	if base64.StdEncoding.DecodedLen(len(resp.BodyB64)) > MaxRelayResponseBytes {
 		return relayError(http.StatusBadGateway, "relay_response_too_large")
+	}
+	if len(resp.Artifacts) > 0 || resp.Catalog != nil {
+		if raw, err := json.Marshal(resp); err != nil || len(raw) > maxRelayReplyBytes {
+			return relayError(http.StatusBadGateway, "relay_response_too_large")
+		}
 	}
 	return resp
 }
@@ -174,17 +282,11 @@ func uploadRelayReply(ctx context.Context, client *http.Client, cfg Config, jobI
 				return err
 			}
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+		req, err := newRelayPost(ctx, cfg, endpoint, jobID, jobNonce, payload)
 		if err != nil {
 			return err
 		}
-		req.Header.Set("Authorization", "Bearer "+cfg.AgentToken)
-		req.Header.Set("User-Agent", cfg.UserAgent)
-		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Content-Encoding", "gzip")
-		req.Header.Set("X-Agent-Site", cfg.SiteID)
-		req.Header.Set("X-Job-Id", jobID)
-		req.Header.Set("X-Job-Nonce", jobNonce)
 		res, err := client.Do(req)
 		if err != nil {
 			lastErr = err
@@ -201,4 +303,46 @@ func uploadRelayReply(ctx context.Context, client *http.Client, cfg Config, jobI
 		}
 	}
 	return lastErr
+}
+
+// newRelayPost is a request about one relayed job: this node's token says who asks, the nonce says for which job.
+func newRelayPost(ctx context.Context, cfg Config, endpoint, jobID, jobNonce string, payload []byte) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+cfg.AgentToken)
+	req.Header.Set("User-Agent", cfg.UserAgent)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Agent-Site", cfg.SiteID)
+	req.Header.Set("X-Job-Id", jobID)
+	req.Header.Set("X-Job-Nonce", jobNonce)
+	return req, nil
+}
+
+// searchOnHub asks the hub to run a web search for the job this node is answering. The provider keys stay on the hub.
+func searchOnHub(ctx context.Context, client *http.Client, cfg Config, jobID, jobNonce string, q RelaySearch) (RelaySearchReply, error) {
+	ctx, cancel := context.WithTimeout(ctx, relaySearchTimeout)
+	defer cancel()
+	payload, err := json.Marshal(q)
+	if err != nil {
+		return RelaySearchReply{}, err
+	}
+	req, err := newRelayPost(ctx, cfg, cfg.HubURL+"/agent/relay-search", jobID, jobNonce, payload)
+	if err != nil {
+		return RelaySearchReply{}, err
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return RelaySearchReply{}, err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return RelaySearchReply{}, fmt.Errorf("the hub answered a search with HTTP %d", res.StatusCode)
+	}
+	var out RelaySearchReply
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxRelaySearchReply)).Decode(&out); err != nil {
+		return RelaySearchReply{}, fmt.Errorf("read the hub's search reply: %w", err)
+	}
+	return out, nil
 }

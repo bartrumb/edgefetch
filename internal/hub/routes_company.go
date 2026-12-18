@@ -82,7 +82,11 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 			return summarizeHiring(out)
 		},
 	}
-	if key := strings.TrimSpace(h.getenv("GOOGLE_MAPS_API_KEY")); key != "" {
+	if c, relayed := relayCallerOf(ctx); relayed {
+		if c.MapsPlaces != nil {
+			fetch.Places = func(context.Context, string) string { return *c.MapsPlaces }
+		}
+	} else if key := strings.TrimSpace(h.getenv("GOOGLE_MAPS_API_KEY")); key != "" {
 		fetch.Places = func(ctx context.Context, query string) string { return h.searchPlaces(ctx, key, query) }
 	}
 	profile, err := company.Build(ctx, company.Request{
@@ -127,7 +131,7 @@ func (h *RouteHandler) companyPage(ctx context.Context, pageURL string, hdr http
 	body := firstNonEmpty(strField(out["rawHtml"]), strField(out["html"]))
 	meta, _ := out["metadata"].(map[string]any)
 	return &company.HomepageInput{
-		URL: pageURL, FinalURL: strField(out["finalUrl"]), Title: strField(out["title"]),
+		URL: pageURL, FinalURL: strField(out["finalUrl"]), Title: scrapeTitle(out),
 		Description: strField(meta["description"]), SiteName: strField(meta["siteName"]),
 		HTML: body[:min(len(body), maxCompanyPageBytes)],
 	}
@@ -145,7 +149,8 @@ func (h *RouteHandler) companyAPI(ctx context.Context, apiURL string) string {
 	}
 	agentName := "EdgeFetch-Company-Profile/2.8 (+https://github.com/bartrumb/edgefetch)"
 	// SEC EDGAR asks every client to name a contact.
-	if contact := strings.Join(strings.Fields(h.getenv("SEC_CONTACT")), " "); contact != "" {
+	c, _ := relayCallerOf(ctx)
+	if contact := strings.Join(strings.Fields(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))), " "); contact != "" {
 		agentName += " " + contact[:min(len(contact), 200)]
 	}
 	req.Header.Set("User-Agent", agentName)
@@ -228,7 +233,7 @@ func summarizeHiring(jobsOut map[string]any) *company.ATSSummary {
 	sum.Locations = sum.Locations[:min(len(sum.Locations), 10)]
 
 	// The search returns at most one page; the boards say how many roles are open.
-	discovered, _ := jobsOut["boards"].([]jobs.DiscoveredATSBoard)
+	discovered, _ := jobsOut["discoveredBoards"].([]jobs.DiscoveredATSBoard)
 	for _, b := range discovered {
 		if b.Total != nil && *b.Total > 0 {
 			sum.OpenRoles += *b.Total
@@ -242,8 +247,14 @@ func summarizeHiring(jobsOut map[string]any) *company.ATSSummary {
 }
 
 // recordSalaries remembers the pay ranges of a jobs answer for the salaries tool.
-func (h *RouteHandler) recordSalaries(found []jobs.StructuredJobRecord) {
+func (h *RouteHandler) recordSalaries(ctx context.Context, found []jobs.StructuredJobRecord) {
 	observations, _ := jobs.SalaryObservationsFromJobs(found, time.Now().UnixMilli())
+	if c, relayed := relayCallerOf(ctx); relayed {
+		if c.KeepSalaries != nil && len(observations) > 0 {
+			c.KeepSalaries(observations)
+		}
+		return
+	}
 	if err := h.salaries.Record(observations); err != nil {
 		slog.Default().Warn("salary_log_write_failed", slog.String("error", err.Error()))
 	}

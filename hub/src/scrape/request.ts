@@ -1,5 +1,6 @@
 /** Reads a scrape request: target URL, formats, page options, limits, official API key and cache identity. */
 
+import type { HubFetchExecutor } from '../map-crawl';
 import {
   clampMaxAgeMsByPolicy,
   resolveAdapterPolicyById,
@@ -46,7 +47,7 @@ import {
 } from '../wikipedia';
 import { hashCallerCookies } from './cache';
 import { shouldAutoProbeOriginLlms } from './llms-txt';
-import type { ExecuteHubFetch, ScrapeCallParams, ScrapeRequestPayload, StepOutcome } from './types';
+import type { ScrapeCallParams, ScrapeRequestPayload, StepOutcome } from './types';
 
 /** Who asks, and for which URL. */
 interface ScrapeTarget {
@@ -66,7 +67,7 @@ interface ScrapeTarget {
   isPrivateScrape: boolean;
   hasCallerApiKeys: boolean;
   source: string;
-  executeHubFetch: ExecuteHubFetch;
+  executeHubFetch: HubFetchExecutor;
   sleepFn: (ms: number) => Promise<void>;
   detectOnlyHit: DetectOnlyClassification | null;
 }

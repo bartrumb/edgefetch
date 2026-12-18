@@ -154,7 +154,7 @@ func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, h
 		return map[string]any{"ok": false, "error": "invalid_url", "message": badURL}, "hub", http.StatusBadRequest
 	}
 	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
-	if !respectRobots && !IsRobotBypassedHost(rootURL.String(), h.effectiveRobotsBypassHosts()) {
+	if !respectRobots && !IsRobotBypassedHost(rootURL.String(), h.effectiveRobotsBypassHosts(ctx)) {
 		host := hostOfURL(rootURL.String())
 		msg := "request 0: disabling robots.txt is not permitted for host \"" + host + "\""
 		if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {

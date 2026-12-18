@@ -273,6 +273,7 @@ export function mapTool(c: RouteContext): NonNullable<McpServerDeps['executeMap'
         executeHubFetch,
         selfHost: url.hostname,
         source: `mcp-map:${principal ?? 'client'}`,
+        userId: effectiveUserId,
         env,
       });
       return { status: out.status, body: { via: out.via, ...out.body } };

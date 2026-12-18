@@ -46,8 +46,40 @@ type ScrapeRequest struct {
 	Site            string                   `json:"site,omitempty"`
 	Visibility      string                   `json:"visibility,omitempty"`
 
+	// Content.
+	IncludeTags          any    `json:"includeTags,omitempty"`
+	ExcludeTags          any    `json:"excludeTags,omitempty"`
+	RedactPII            bool   `json:"redactPii,omitempty"`
+	CheckPromptInjection bool   `json:"checkPromptInjection,omitempty"`
+	JSONFilter           string `json:"jsonFilter,omitempty"`
+	DefaultMaxChars      int    `json:"defaultMaxChars,omitempty"`
+	MaxPages             int    `json:"maxPages,omitempty"`
+	Parsers              any    `json:"parsers,omitempty"`
+	OCR                  any    `json:"ocr,omitempty"`
+
+	// Sources other than the page.
+	WaybackFallback   any `json:"waybackFallback,omitempty"`
+	AtsLiteBoard      any `json:"atsLiteBoard,omitempty"`
+	AllowPageKeyTwins any `json:"allowPageKeyTwins,omitempty"`
+
+	// The page request.
+	Headers              any     `json:"headers,omitempty"`
+	Cookies              any     `json:"cookies,omitempty"` // always refused
+	Location             any     `json:"location,omitempty"`
+	WaitSelector         string  `json:"waitSelector,omitempty"`
+	BlockTrackers        *bool   `json:"blockTrackers,omitempty"`
+	Timeout              float64 `json:"timeout,omitempty"`
+	DiscoverLlmsTxt      *bool   `json:"discoverLlmsTxt,omitempty"`
+	PreferOriginMarkdown *bool   `json:"preferOriginMarkdown,omitempty"`
+
+	// Storage.
+	NoCache   bool `json:"noCache,omitempty"`
+	Ephemeral bool `json:"ephemeral,omitempty"`
+
 	skipRouteSpan bool
+	forJobs       bool // adds the job posting found in the page, and reads a large job board whole
 	interactSpec  *crawl.InteractSpec
+	offset        int // where in the Markdown the answer starts
 }
 
 func (h *RouteHandler) requireScope(w http.ResponseWriter, r *http.Request, scope string) (AuthPrincipal, bool) {
@@ -100,9 +132,58 @@ func (h *RouteHandler) HandleScrape(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, body)
 }
 
+// scrapeRun is one scrape: what was asked, for which caller.
+type scrapeRun struct {
+	req           ScrapeRequest
+	opts          scrapeOptions
+	u             string
+	hdr           http.Header
+	ownerID       string
+	respectRobots bool
+	failed        *failedSource // filled in when a site's API could not be read and the page has to answer
+}
+
+// failedSource names an adapter whose source could not be fetched, and what happened.
+type failedSource struct{ adapterID, outcome string }
+
+// scrapeAnswer is the end of a scrape. problem, outcome and adapterID go to the trace.
+type scrapeAnswer struct {
+	body                        map[string]any
+	via                         string
+	status                      int
+	problem, outcome, adapterID string
+}
+
+// finishedAnswer wraps what finishScrape returned: the answer, or the refusal of the prompt injection check.
+func finishedAnswer(body map[string]any, via, adapterID string) *scrapeAnswer {
+	if body["ok"] != true {
+		return &scrapeAnswer{body: body, via: via, status: http.StatusForbidden, problem: strField(body["error"]), adapterID: adapterID}
+	}
+	return &scrapeAnswer{body: body, via: via, status: http.StatusOK, outcome: string(classify.OutcomeOK), adapterID: adapterID}
+}
+
+// interact is what the browser does on the page, or nil.
+func (r scrapeRun) interact() *crawl.InteractSpec {
+	if r.req.interactSpec == nil && len(r.req.Actions) > 0 {
+		return &crawl.InteractSpec{Actions: r.req.Actions}
+	}
+	return r.req.interactSpec
+}
+
+// kind is the kind of fetch: only a browser runs actions, takes screenshots and shows the mobile page.
+func (r scrapeRun) kind() classify.Kind {
+	mode := strings.ToLower(strings.TrimSpace(r.req.RenderMode))
+	switch {
+	case r.interact() != nil || mode == "always" || mode == "browser" || r.opts.wantScreenshot || r.req.Mobile:
+		return classify.KindRender
+	case r.opts.pdf.skip:
+		return classify.KindBinary
+	}
+	return classify.KindScrape
+}
+
 // ExecuteScrape performs a single-URL scrape with cache, twin pre-fetch, raw HTML extraction, Content-Signal/x402 gates, SPA fallback, and artifact slicing.
-func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) (outBody map[string]any, outVia string, outStatus int) {
-	started := time.Now()
+func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, int) {
 	u := strings.TrimSpace(req.URL)
 	// Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
 	if raw, ok := extract.WaybackRawSnapshotURL(u); ok {
@@ -114,163 +195,215 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 			"url.full": otel.SanitizeURL(u),
 		})
 	}
-	statusOut := http.StatusOK
-	errMsg := ""
+	ans := &scrapeAnswer{status: http.StatusInternalServerError, problem: "scrape_failed"}
 	defer func() {
-		activePackSeq := extract.ActiveAdapterPackSeq()
-		if outBody != nil {
-			if _, hasSeq := outBody["packSeq"]; !hasSeq {
-				outBody["packSeq"] = activePackSeq
-			}
-			if activePackSeq > 0 {
-				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
-				outBody["trace"] = crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq)
+		if span == nil {
+			return
+		}
+		for name, v := range map[string]string{"edgefetch.adapter_id": ans.adapterID, "crawler.outcome": ans.outcome} {
+			if v != "" {
+				span.SetAttribute(name, v)
 			}
 		}
-		if span != nil {
-			span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
-			span.SetAttribute("http.response.status_code", statusOut)
-			span.End(statusOut >= 200 && statusOut < 400, errMsg)
-		}
+		span.SetAttribute("edgefetch.pack_seq", int64(extract.ActiveAdapterPackSeq()))
+		span.SetAttribute("http.response.status_code", ans.status)
+		span.End(ans.status >= 200 && ans.status < 400, ans.problem)
 	}()
+	ans = h.scrape(ctx, u, req, hdr, ownerID, span)
 
-	isInteractCall := req.interactSpec != nil || len(req.Actions) > 0
-	if len(req.Actions) > browser.MaxInteractActions || (req.interactSpec != nil && len(req.interactSpec.Actions) > browser.MaxInteractActions) {
-		statusOut = http.StatusBadRequest
-		errMsg = "too_many_actions"
-		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions), "via": "hub"}, "hub", statusOut
+	if packSeq := extract.ActiveAdapterPackSeq(); ans.body != nil {
+		if _, hasSeq := ans.body["packSeq"]; !hasSeq {
+			ans.body["packSeq"] = packSeq
+		}
+		if packSeq > 0 {
+			steps, _ := ans.body["trace"].([]crawl.TraceStep)
+			ans.body["trace"] = crawl.AppendAdapterPackTraceStep(steps, packSeq)
+		}
 	}
-	isResumedInteract := u == "" && req.interactSpec != nil && strings.TrimSpace(req.interactSpec.SessionID) != ""
-	respectRobots := true
+	return ans.body, ans.via, ans.status
+}
+
+func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string, span *otel.ActiveSpan) *scrapeAnswer {
+	if payloadHasCallerCookies(map[string]any{"cookies": req.Cookies, "headers": req.Headers}) {
+		return &scrapeAnswer{body: sessionCookiesRefused(), via: "hub", status: http.StatusBadRequest, problem: "session_cookies_not_supported"}
+	}
+	r := scrapeRun{req: req, opts: req.options(), u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots(), failed: &failedSource{}}
+	if r.req.MaxChars <= 0 {
+		r.req.MaxChars = req.DefaultMaxChars
+	}
+	if r.opts.pageKeyTwins == nil {
+		r.opts.pageKeyTwins = extract.BoolPtr(h.pageKeyTwinsAllowed())
+	}
+	private := isPrivateResult(ownerID, req.Visibility, req.Headers)
+	if private {
+		r.req.Visibility = "private"
+	}
+	ans := h.scrapeRequestRefusal(ctx, r)
+	if ans == nil {
+		ans = h.scrapeAllowed(ctx, r, span)
+	}
+	if private && ans.body != nil {
+		ans.body["visibility"] = "private"
+	}
+	return ans
+}
+
+func (req ScrapeRequest) respectsRobots() bool {
 	if req.RespectRobots != nil {
-		respectRobots = *req.RespectRobots
-	} else if req.Robots != nil {
-		respectRobots = *req.Robots
+		return *req.RespectRobots
 	}
-	if !isResumedInteract {
-		if reason, msg := validateTargetURL(u, h.allowURL); reason != "" {
-			statusOut = http.StatusBadRequest
-			errMsg = reason
-			return map[string]any{"ok": false, "error": "invalid_url", "message": msg, "via": "hub"}, "hub", statusOut
-		}
-		if !respectRobots && !IsRobotBypassedHost(u, h.effectiveRobotsBypassHosts()) {
-			statusOut = http.StatusBadRequest
-			errMsg = "robots_required"
-			host := hostOfURL(u)
-			msg := fmt.Sprintf("request 0: disabling robots.txt is not permitted for host %q", host)
-			if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
-				msg = fmt.Sprintf("request 0: disabling robots.txt is not permitted for strict-robots host %q", host)
-			}
-			return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, "hub", statusOut
-		}
-	} else if !respectRobots {
-		statusOut = http.StatusBadRequest
-		errMsg = "robots_required"
-		return map[string]any{"ok": false, "error": "robots_required", "message": "request 0: disabling robots.txt is not permitted on interact sessions", "via": "hub"}, "hub", statusOut
-	}
-	// Every successful answer, fresh or cached, carries only the formats asked for (the cache keeps them all).
-	askedFormats, _ := normalizeScrapeFormats(req.Formats)
+	return req.Robots == nil || *req.Robots
+}
 
-	var maxAgeMs int64
-	if req.MaxAgeMs != nil {
-		maxAgeMs = *req.MaxAgeMs
-	} else if req.MaxAge > 0 {
-		maxAgeMs = req.MaxAge
+// scrapeRequestRefusal checks a request before anything is fetched, and returns the refusal of a bad one.
+func (h *RouteHandler) scrapeRequestRefusal(ctx context.Context, r scrapeRun) *scrapeAnswer {
+	refuse := func(reason, code, msg string) *scrapeAnswer {
+		return &scrapeAnswer{body: map[string]any{"ok": false, "error": code, "message": msg, "via": "hub"}, via: "hub", status: http.StatusBadRequest, problem: reason}
 	}
-	if !isInteractCall && respectRobots && maxAgeMs > 0 {
+	spec := r.req.interactSpec
+	if len(r.req.Actions) > browser.MaxInteractActions || (spec != nil && len(spec.Actions) > browser.MaxInteractActions) {
+		return refuse("too_many_actions", "too_many_actions", fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions))
+	}
+	if r.u == "" && spec != nil && strings.TrimSpace(spec.SessionID) != "" { // an interact call that goes on with its session
+		if !r.respectRobots {
+			return refuse("robots_required", "robots_required", "request 0: disabling robots.txt is not permitted on interact sessions")
+		}
+		return nil
+	}
+	if reason, msg := validateTargetURL(r.u, h.allowURL); reason != "" {
+		return refuse(reason, "invalid_url", msg)
+	}
+	if tooBig, msg := extract.CheckUnboundedTwinEndpointGuard(r.u); tooBig {
+		return &scrapeAnswer{
+			body: map[string]any{
+				"ok": false, "url": r.u, "finalUrl": r.u, "outcome": string(classify.OutcomeSkip), "code": "UNBOUNDED_ENDPOINT_BLOCKED",
+				"error": "unbounded_endpoint_blocked", "message": msg, "via": "hub",
+			},
+			via: "hub", status: http.StatusUnprocessableEntity, problem: "unbounded_endpoint_blocked", outcome: string(classify.OutcomeSkip),
+		}
+	}
+	if r.respectRobots || IsRobotBypassedHost(r.u, h.effectiveRobotsBypassHosts(ctx)) {
+		return nil
+	}
+	host := hostOfURL(r.u)
+	msg := fmt.Sprintf("request 0: disabling robots.txt is not permitted for host %q", host)
+	if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
+		msg = fmt.Sprintf("request 0: disabling robots.txt is not permitted for strict-robots host %q", host)
+	}
+	return refuse("robots_required", "robots_required", msg)
+}
+
+// scrapeAllowed answers from the cache, the OCR service, a site's API or the page, in that order.
+func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *otel.ActiveSpan) *scrapeAnswer {
+	cacheable := r.req.mayCache(r.opts) && r.respectRobots && (r.req.Query == "" || !wantsWholePage(ctx))
+	maxAgeMs := r.req.MaxAge
+	if r.req.MaxAgeMs != nil {
+		maxAgeMs = *r.req.MaxAgeMs
+	}
+	var known map[string]any // an older answer, which the site may say is still right
+	var knownETag string
+	switch {
+	case !cacheable || r.req.NoCache:
+	case maxAgeMs > 0:
 		ifNoneMatch := ""
-		if hdr != nil {
-			ifNoneMatch = strings.TrimSpace(hdr.Get("If-None-Match"))
+		if r.hdr != nil {
+			ifNoneMatch = strings.TrimSpace(r.hdr.Get("If-None-Match"))
 		}
-		if hit, cStatus, cVia := h.checkScrapeCache(ctx, u, ownerID, maxAgeMs, ifNoneMatch); cStatus != 0 {
-			statusOut = cStatus
-			if hit != nil {
-				projectScrapeFormats(hit, askedFormats)
+		if hit, status, via := h.checkScrapeCache(ctx, r.req.cacheURL(r.u, r.opts), r.ownerID, maxAgeMs, ifNoneMatch); status != 0 {
+			if hit != nil && status == http.StatusOK {
+				keepPage(ctx, hit, false)
+				h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
+				projectScrapeFormats(hit, r.opts.formats)
 			}
-			return hit, cVia, cStatus
+			return &scrapeAnswer{body: hit, via: via, status: status}
 		}
-	}
-
-	var revalPayload map[string]any
-	var revalETag string
-	if !isInteractCall && respectRobots && req.MaxAgeMs != nil && *req.MaxAgeMs == 0 {
-		revalPayload, revalETag = h.peekScrapeCacheForRevalidation(ctx, u, ownerID)
+	case r.req.MaxAgeMs != nil && maxAgeMs == 0:
+		known, knownETag = h.peekScrapeCacheForRevalidation(ctx, r.req.cacheURL(r.u, r.opts), r.ownerID)
+		if fromAdapterAPI(known) { // its ETag belongs to the API, not to the page
+			known, knownETag = nil, ""
+		}
 	}
 
 	// Text and data files over the byte cap are kept as artifact sets, except for a private scrape, which stores nothing.
-	if respectRobots && strings.TrimSpace(req.Visibility) != "private" {
-		ctx = withSetOwner(ctx, ownerID)
+	if r.respectRobots && strings.TrimSpace(r.req.Visibility) != "private" && !r.req.Ephemeral {
+		ctx = withSetOwner(ctx, r.ownerID)
 	}
-
-	formats, wantScreenshot := normalizeScrapeFormats(req.Formats)
-	kind := classify.KindScrape
-	interactSpec := req.interactSpec
-	if interactSpec == nil && len(req.Actions) > 0 {
-		interactSpec = &crawl.InteractSpec{Actions: req.Actions}
-	}
-	if interactSpec != nil {
-		kind = classify.KindRender
-	} else if req.RenderMode == "always" || wantScreenshot || req.Mobile {
-		kind = classify.KindRender
-	}
-
-	if respectRobots && kind == classify.KindScrape && revalETag == "" {
-		twinOut, twinVia, twinOK := h.tryPreFetchTwin(ctx, u, req, hdr, ownerID)
-		if !twinOK && twinOut != nil { // a bot challenge on the page's own host, or an entry that does not exist
-			statusOut = http.StatusForbidden
-			errMsg = fmt.Sprint(twinOut["outcome"])
-			if errMsg == string(classify.OutcomeNotFound) {
-				statusOut = http.StatusUnprocessableEntity
-			}
-			if span != nil {
-				span.SetAttribute("crawler.outcome", errMsg)
-			}
-			return twinOut, twinVia, statusOut
-		}
-		if twinOK {
-			if span != nil {
-				span.SetAttribute("edgefetch.adapter_id", fmt.Sprint(twinOut["extractorId"]))
-				span.SetAttribute("crawler.outcome", "ok")
-			}
-			projectScrapeFormats(twinOut, askedFormats)
-			return twinOut, twinVia, http.StatusOK
-		}
-	}
-
 	if h.deps.DispatchFetch == nil {
-		statusOut = http.StatusServiceUnavailable
-		errMsg = "dispatch_not_configured"
-		return map[string]any{"ok": false, "error": "hub_unavailable"}, "hub", statusOut
+		return &scrapeAnswer{body: map[string]any{"ok": false, "error": "hub_unavailable"}, via: "hub", status: http.StatusServiceUnavailable, problem: "dispatch_not_configured"}
 	}
+	ans := h.answerWithoutPage(ctx, r, knownETag)
+	if ans == nil {
+		ans = h.scrapePage(ctx, r, known, knownETag, span)
+	}
+	projectScrapeFormats(ans.body, r.opts.formats)
+	return ans
+}
 
-	waitMs := req.WaitForMs
-	if waitMs <= 0 && req.WaitFor > 0 {
-		waitMs = req.WaitFor
+// answerWithoutPage answers from the OCR service or a site's API when one of them can. It returns nil otherwise.
+func (h *RouteHandler) answerWithoutPage(ctx context.Context, r scrapeRun, knownETag string) *scrapeAnswer {
+	if r.opts.pdf.ocr == ocrAlways && r.respectRobots && r.interact() == nil {
+		text, failed := h.readPDFWithOCR(ctx, r.u, ocrAlways, r)
+		if failed != nil {
+			return failed
+		}
+		if text != nil {
+			return h.ocrAnswer(ctx, text, r)
+		}
 	}
-	onlyMain := true
-	if req.OnlyMainContent != nil {
-		onlyMain = *req.OnlyMainContent
+	if knownETag != "" {
+		return nil
 	}
+	if jobs.ResolveATSPreFetchSpec(r.u) != nil {
+		return h.atsAnswer(ctx, r) // an adapter would ask the same API again
+	}
+	if r.respectRobots && r.kind() == classify.KindScrape && !r.opts.needsPage() {
+		if ans := h.gitHubAnswer(ctx, r); ans != nil {
+			return ans
+		}
+		return h.twinAnswer(ctx, r)
+	}
+	return nil
+}
+
+// fetchForScrape runs one extra fetch a scrape needs. It reports false unless the fetch succeeded.
+func (h *RouteHandler) fetchForScrape(ctx context.Context, r scrapeRun, call crawl.FetchCall) (crawl.Result, string, bool) {
+	target, err := url.Parse(call.Requests[0].URL)
+	if err != nil || h.allowURL(target) != nil || h.deps.DispatchFetch == nil {
+		return crawl.Result{}, "", false
+	}
+	reply, via, _, err := h.deps.DispatchFetch(ctx, call, r.req.Target, r.req.Site, r.hdr)
+	if err != nil || len(reply.Results) == 0 {
+		return crawl.Result{}, via, false
+	}
+	markChallengeResults(&reply)
+	res := reply.Results[0]
+	return res, via, res.Outcome == classify.OutcomeOK && !hasContentSignalDisallowed(res)
+}
+
+// scrapePage fetches the page itself and reads it.
+func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[string]any, knownETag string, span *otel.ActiveSpan) *scrapeAnswer {
+	started := time.Now()
+	u, interactSpec := r.u, r.interact()
+	// The query is not sent: the hub needs the whole page for the other formats, and picks the passages itself.
 	call := crawl.FetchCall{
-		MaxSeconds: 45,
-		Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(respectRobots), DiscoverLlms: crawl.Bool(true)},
+		MaxSeconds: defaultScrapeSeconds,
+		Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(r.respectRobots), DiscoverLlms: crawl.Bool(true)},
 		Requests: []crawl.Request{{
-			ID: "scrape-1", URL: u, Kind: kind, Formats: formats, OnlyMainContent: crawl.Bool(onlyMain), IncludeImages: req.IncludeImages, IfNoneMatch: revalETag,
-			DiscoverLlms: crawl.Bool(true), Query: req.Query, RenderMode: req.RenderMode, WaitForMs: waitMs, Mobile: req.Mobile, Interact: interactSpec,
+			ID: "scrape-1", URL: u, Kind: r.kind(), IfNoneMatch: knownETag,
+			DiscoverLlms: crawl.Bool(true), RenderMode: r.req.RenderMode, Mobile: r.req.Mobile, Interact: interactSpec,
 			StoreLarge: interactSpec == nil,
 		}},
 	}
-
-	reply, via, dStatus, err := h.deps.DispatchFetch(ctx, call, req.Target, req.Site, hdr)
+	r.opts.applyTo(&call, r.req)
+	reply, via, dStatus, err := h.deps.DispatchFetch(ctx, call, r.req.Target, r.req.Site, r.hdr)
 	if err != nil {
-		statusOut = firstPositiveStatus(dStatus, http.StatusServiceUnavailable)
-		errMsg = err.Error()
-		return map[string]any{"ok": false, "error": "hub_unavailable", "message": err.Error()}, via, statusOut
+		return &scrapeAnswer{
+			body: map[string]any{"ok": false, "error": "hub_unavailable", "message": err.Error()}, via: via,
+			status: firstPositiveStatus(dStatus, http.StatusServiceUnavailable), problem: err.Error(),
+		}
 	}
 	if len(reply.Results) == 0 {
-		statusOut = http.StatusBadGateway
-		errMsg = "empty_reply"
-		return map[string]any{"ok": false, "error": "empty_reply"}, via, statusOut
+		return &scrapeAnswer{body: map[string]any{"ok": false, "error": "empty_reply"}, via: via, status: http.StatusBadGateway, problem: "empty_reply"}
 	}
 	markChallengeResults(&reply)
 	res := reply.Results[0]
@@ -278,76 +411,42 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		span.SetAttribute("edgefetch.robots.bypassed", true)
 		span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
 	}
-	if res.Status == http.StatusNotModified && revalPayload != nil {
-		cp := cloneMap(revalPayload)
-		delete(cp, "_originEtag")
-		cp["ok"] = true
-		cp["cached"] = true
-		cp["revalidated"] = true
-		cp["status"] = http.StatusOK
-		cp["via"] = "cache:r2-d1"
-		projectScrapeFormats(cp, askedFormats)
-		return cp, "cache:r2-d1", http.StatusOK
+	if res.Status == http.StatusNotModified && known != nil {
+		body := cloneMap(known)
+		delete(body, "_originEtag")
+		body["ok"], body["cached"], body["revalidated"] = true, true, true
+		body["status"], body["via"] = http.StatusOK, "cache:r2-d1"
+		keepPage(ctx, body, false)
+		h.cutToMaxChars(ctx, body, r.req, r.ownerID)
+		return &scrapeAnswer{body: body, via: "cache:r2-d1", status: http.StatusOK}
 	}
 	rawBody := decodeReplyBodyString(res)
-
-	if hasContentSignalDisallowed(res) {
-		statusOut = http.StatusUnavailableForLegalReasons
-		errMsg = "content_signal_disallowed"
-		if span != nil {
-			span.SetAttribute("crawler.outcome", "content_signal_disallowed")
-		}
-		csOut := map[string]any{
-			"ok": false, "url": u, "status": http.StatusUnavailableForLegalReasons,
-			"outcome": "content_signal_disallowed", "blockedReason": "content-signal",
-			"blocked": map[string]any{"reason": "content-signal", "retryable": false},
-		}
-		if res.SessionID != "" {
-			csOut["_backendSessionId"] = res.SessionID
-		}
-		if len(res.Trace) > 0 {
-			csOut["trace"] = res.Trace
-		}
-		return csOut, via, statusOut
+	if refused := termsRefusal(u, res, rawBody, via); refused != nil {
+		return refused
 	}
-
-	if res.Status == http.StatusPaymentRequired || res.Outcome == "payment_required" {
-		statusOut = http.StatusPaymentRequired
-		errMsg = "payment_required"
-		if span != nil {
-			span.SetAttribute("crawler.outcome", "payment_required")
+	if res.Outcome == classify.OutcomeOK {
+		_, relayed := relayCallerOf(ctx)
+		finalURL := firstNonEmpty(res.FinalURL, res.URL, u)
+		if r.opts.pdf.skip && isPDFReply(res, finalURL) {
+			return &scrapeAnswer{body: skippedPDFAnswer(u, finalURL, via, res, relayed), via: via, status: http.StatusOK, outcome: string(res.Outcome)}
 		}
-		blockedObj := map[string]any{"reason": "payment_required", "retryable": false, "terms": map[string]any{}}
-		hdrMap := mergeLowerHeaders(res.ResponseHeaders, res.PaymentHeaders)
-		if parsed := jobs.ParseX402PaymentTerms(http.StatusPaymentRequired, hdrMap, rawBody, hostOfURL(u)); parsed != nil {
-			blockedObj["terms"] = parsed.Terms
-			if parsed.Price != "" {
-				blockedObj["price"] = parsed.Price
+		if res.ArtifactSet != nil && res.Truncated {
+			return &scrapeAnswer{body: largeTextScrapeOutput(u, res, rawBody, via, r.req.MaxChars), via: via, status: http.StatusOK, outcome: string(res.Outcome)}
+		}
+		if refused := unsupportedFileAnswer(r, res, rawBody, finalURL, via); refused != nil {
+			return refused
+		}
+		if target, ok := jobs.DetectWorkdayRedirectStub(rawBody, finalURL); ok && interactSpec == nil {
+			if ans := h.workdayPostingAnswer(ctx, r, target); ans != nil {
+				return ans
+			}
+			if page, pageVia, ok := h.renderWorkdayPage(ctx, r, target); ok {
+				res, rawBody, via = page, decodeReplyBodyString(page), pageVia
 			}
 		}
-		payOut := map[string]any{
-			"ok": false, "url": u, "status": http.StatusPaymentRequired,
-			"outcome": "payment_required", "blockedReason": "payment_required", "blocked": blockedObj,
-		}
-		if res.SessionID != "" {
-			payOut["_backendSessionId"] = res.SessionID
-		}
-		if len(res.Trace) > 0 {
-			payOut["trace"] = res.Trace
-		}
-		return payOut, via, statusOut
 	}
 
-	if res.ArtifactSet != nil && res.Truncated && res.Outcome == classify.OutcomeOK {
-		out := largeTextScrapeOutput(u, res, rawBody, via, req.MaxChars)
-		if span != nil {
-			span.SetAttribute("crawler.outcome", string(res.Outcome))
-		}
-		projectScrapeFormats(out, askedFormats)
-		return out, via, statusOut
-	}
-
-	out, finalVia := h.buildExtractedScrapeOutput(ctx, u, res, rawBody, via, onlyMain, req, hdr, ownerID)
+	out, finalVia := h.buildExtractedScrapeOutput(ctx, u, res, rawBody, via, r.opts, r.req, r.hdr, r.ownerID)
 	if len(res.Trace) > 0 {
 		out["trace"] = res.Trace
 	}
@@ -357,32 +456,94 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 			Via: finalVia, AdapterID: fmt.Sprint(out["extractorId"]), DurationMs: time.Since(started).Milliseconds(), TimestampMs: time.Now().UnixMilli(),
 		})
 	}
-	// A failed fetch that the SPA fallback did not rescue gets the hub's error answer (originErrorResponse): an error
-	// status (422, 429, 403, 502) and a compact body, instead of 200 with the error page's text as content.
 	if res.Outcome != classify.OutcomeOK && out["renderedVia"] == nil {
-		errBody, errStatus := originErrorResponse(u, res, rawBody, time.Now())
-		errBody["via"] = finalVia
-		if len(res.Trace) > 0 {
-			errBody["trace"] = res.Trace
-		}
-		if req.interactSpec != nil && res.SessionID != "" {
-			errBody["_backendSessionId"] = res.SessionID
-		}
-		statusOut = errStatus
-		errMsg = firstNonEmpty(fmt.Sprint(errBody["outcome"]), res.Problem)
-		if span != nil {
-			span.SetAttribute("crawler.outcome", fmt.Sprint(errBody["outcome"]))
-		}
-		return errBody, finalVia, statusOut
+		return h.failedPageAnswer(ctx, r, res, rawBody, finalVia)
 	}
-	if span != nil {
-		span.SetAttribute("crawler.outcome", string(res.Outcome))
-	}
-	if req.interactSpec == nil {
+	if r.req.interactSpec == nil {
 		delete(out, "_backendSessionId")
 	}
-	projectScrapeFormats(out, askedFormats)
-	return out, finalVia, statusOut
+	if refused := explainFailedSource(r, out, res, finalVia); refused != nil {
+		return refused
+	}
+	return finishedAnswer(out, finalVia, strField(out["extractorId"]))
+}
+
+// failedPageAnswer answers for a page that could not be fetched: with the OCR service's reading of a broken PDF, with
+// an archived copy when the caller allows one and the site is down, or with the hub's error answer: an error status
+// (422, 429, 403, 502) and a compact body, instead of 200 with the error page's text as content.
+func (h *RouteHandler) failedPageAnswer(ctx context.Context, r scrapeRun, res crawl.Result, rawBody, via string) *scrapeAnswer {
+	if res.Problem == browser.ErrBrowserUnavailable.Error() {
+		return noBrowserAnswer(ctx, via)
+	}
+	if r.respectRobots && r.interact() == nil {
+		if res.Outcome == classify.OutcomeError && r.opts.pdf.ocr != ocrOff && isPDFReply(res, firstNonEmpty(res.FinalURL, r.u)) {
+			if text, _ := h.readPDFWithOCR(ctx, r.u, ocrAuto, r); text != nil && strings.TrimSpace(text.Markdown) != "" {
+				return h.ocrAnswer(ctx, text, r)
+			}
+		}
+		if mayUseWayback(r, res, rawBody) {
+			if ans := h.waybackAnswer(ctx, r); ans != nil {
+				return ans
+			}
+		}
+	}
+	body, status := originErrorResponse(r.u, res, rawBody, time.Now())
+	body["via"] = via
+	if len(res.Trace) > 0 {
+		body["trace"] = res.Trace
+	}
+	if r.req.interactSpec != nil && res.SessionID != "" {
+		body["_backendSessionId"] = res.SessionID
+	}
+	outcome := fmt.Sprint(body["outcome"])
+	return &scrapeAnswer{body: body, via: via, status: status, problem: firstNonEmpty(outcome, res.Problem), outcome: outcome}
+}
+
+// noBrowserAnswer answers for a page that only a browser can read when there is none here. A hub that handed this node
+// the request gets the code for "try another node", since another one may have a browser.
+func noBrowserAnswer(ctx context.Context, via string) *scrapeAnswer {
+	code := "browser_worker_required"
+	if _, relayed := relayCallerOf(ctx); relayed {
+		code = "relay_node_busy"
+	}
+	return &scrapeAnswer{
+		body: map[string]any{"ok": false, "error": code, "via": via, "message": "Browser rendering is not enabled on any connected worker node. " +
+			"Enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled."},
+		via: via, status: http.StatusServiceUnavailable, problem: code,
+	}
+}
+
+// termsRefusal answers for a page whose owner does not allow this use (Content-Signal) or wants payment for it (402).
+// It returns nil for any other page.
+func termsRefusal(u string, res crawl.Result, rawBody, via string) *scrapeAnswer {
+	var out map[string]any
+	status, outcome := 0, ""
+	switch {
+	case hasContentSignalDisallowed(res):
+		status, outcome = http.StatusUnavailableForLegalReasons, "content_signal_disallowed"
+		out = map[string]any{"blockedReason": "content-signal", "blocked": map[string]any{"reason": "content-signal", "retryable": false}}
+	case res.Status == http.StatusPaymentRequired || res.Outcome == "payment_required":
+		status, outcome = http.StatusPaymentRequired, "payment_required"
+		blocked := map[string]any{"reason": "payment_required", "retryable": false, "terms": map[string]any{}}
+		headers := mergeLowerHeaders(res.ResponseHeaders, res.PaymentHeaders)
+		if parsed := jobs.ParseX402PaymentTerms(http.StatusPaymentRequired, headers, rawBody, hostOfURL(u)); parsed != nil {
+			blocked["terms"] = parsed.Terms
+			if parsed.Price != "" {
+				blocked["price"] = parsed.Price
+			}
+		}
+		out = map[string]any{"blockedReason": "payment_required", "blocked": blocked}
+	default:
+		return nil
+	}
+	out["ok"], out["url"], out["status"], out["outcome"] = false, u, status, outcome
+	if res.SessionID != "" {
+		out["_backendSessionId"] = res.SessionID
+	}
+	if len(res.Trace) > 0 {
+		out["trace"] = res.Trace
+	}
+	return &scrapeAnswer{body: out, via: via, status: status, problem: outcome, outcome: outcome}
 }
 
 // largeTextScrapeOutput answers a scrape of a text or data file the hub keeps as an artifact set: its start, and the
@@ -409,167 +570,207 @@ func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxCha
 	return out
 }
 
-// tryPreFetchTwin serves u from its adapter's twin. A non-nil body with ok=false is the final answer for a twin that met
-// a bot challenge on the page's own host, or that said the entry does not exist.
-func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, bool) {
-	if h.deps.DispatchFetch == nil {
-		return nil, "", false
-	}
-	dispatch := func(fctx context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
-		rep, via, _, err := h.deps.DispatchFetch(fctx, call, req.Target, req.Site, hdr)
-		return rep, via, err
-	}
-	doc, ok := ResolvePreFetchTwin(ctx, u, h.allowURL, dispatch, h.deps.OtelExporter)
-	if !ok {
-		if doc != nil && (doc.Result.Outcome == classify.OutcomeChallenge || doc.Result.Outcome == classify.OutcomeNotFound) {
-			body, _ := originErrorResponse(u, doc.Result, decodeReplyBodyString(doc.Result), time.Now())
-			body["via"] = doc.Via
-			body["extractorId"] = doc.AdapterID
-			return body, doc.Via, false
-		}
-		return nil, "", false
-	}
-	out := map[string]any{
-		"ok": true, "cached": false, "url": u, "finalUrl": doc.FinalURL, "via": doc.Via, "status": http.StatusOK, "outcome": classify.OutcomeOK,
-		"extractorId": doc.AdapterID, "contentSource": "twin:" + doc.AdapterID,
-		"title": doc.Title, "description": doc.Description, "markdown": doc.Markdown, "text": doc.Markdown,
-		"links": doc.Links, "metadata": map[string]any{"title": doc.Title, "description": doc.Description, "sourceURL": u},
-		"rendered": false, "timing": doc.Result.Timing,
-	}
-	if set := doc.Result.ArtifactSet; set != nil {
-		out["artifactId"], out["artifactSet"] = set.ID, set
-	}
-	if doc.Author != "" {
-		out["author"] = doc.Author
-	}
-	if doc.PublishedTime != "" {
-		out["publishedTime"] = doc.PublishedTime
-	}
-	originETag := firstNonEmpty(doc.Result.ETag, lowerHeadersMap(doc.Result.ResponseHeaders)["etag"])
-	h.applyScrapePagingAndCache(ctx, out, doc.Markdown, req, u, ownerID, originETag)
-	return out, doc.Via, true
-}
-
+// buildExtractedScrapeOutput makes the answer of a fetched page: an HTML page with the sources that belong to it, a data
+// or PDF document, or the reading of a node that kept a large body to itself.
 func (h *RouteHandler) buildExtractedScrapeOutput(
-	ctx context.Context, u string, res crawl.Result, rawBody, via string, onlyMain bool, req ScrapeRequest, hdr http.Header, ownerID string,
+	ctx context.Context, u string, res crawl.Result, rawBody, via string, opts scrapeOptions, req ScrapeRequest, hdr http.Header, ownerID string,
 ) (map[string]any, string) {
 	finalURL := firstNonEmpty(res.FinalURL, res.URL, u)
-	if res.ContentSource == "origin-markdown" || (res.Llms != nil && res.Llms.UsedCompanionMd) {
+	run := scrapeRun{req: req, opts: opts, u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots()}
+	_, relayed := relayCallerOf(ctx)
+	companion := res.Llms != nil && res.Llms.UsedCompanionMd
+	if res.ContentSource == "origin-markdown" || companion {
 		title, description, body := extract.OriginMarkdown(res.Markdown)
 		res.Markdown = body
 		res.Title, res.Description = firstNonEmpty(res.Title, title), firstNonEmpty(res.Description, description)
 	}
-	md := extract.SanitizeScrapedMarkdown(res.Markdown)
-	txt := extract.SanitizeScrapedMarkdown(res.Text)
-	title := extract.SanitizeScrapedMeta(res.Title)
-	desc := extract.SanitizeScrapedMeta(res.Description)
-	links := res.Links
-	images := res.Images
-	records := res.Records
-	language, canonical := res.Language, res.CanonicalURL
-	var hydrationOut, schemaOrgOut any
-	extractorID := ""
-	renderedVia := ""
-
+	isHTML := docformat.LooksLikeHTML(rawBody, res.ContentType) && res.ContentSource != "origin-markdown"
+	isPDF := isPDFReply(res, finalURL) && !isHTML
+	if isPDF || (opts.wantsRawBytes() && !utf8.ValidString(rawBody)) {
+		rawBody = "" // bytes, not a page to read
+	}
+	contentSHA := ""
 	if rawBody != "" {
-		htmlToMD := func(frag, base string) (string, []string) {
-			ex := extract.ExtractHTMLDocumentFull(frag, extract.FullExtractOptions{BaseURL: base, OnlyMainContent: false})
-			return ex.Markdown, ex.Links
-		}
-		if hyd := extract.RecoverSSRHydrationContent(rawBody, finalURL, htmlToMD); hyd != nil {
-			hydrationOut = hyd
-		}
-		if so := extract.ExtractUniversalSchemaOrg(rawBody, finalURL, htmlToMD); so != nil && (so.PrimaryType != "" || len(so.Records) > 0 || len(so.Structured) > 0) {
-			schemaOrgOut = so
-		}
-		if md == "" && res.Outcome != classify.OutcomeChallenge {
-			if wpURL := extract.DiscoverWordPressRestTwinURL(rawBody, finalURL, ""); wpURL != "" {
-				if cmsMD, cmsTitle, ok := h.tryFetchCMSTwin(ctx, wpURL, finalURL, htmlToMD, req, hdr, "wordpress-rest"); ok {
-					md, txt, title, extractorID = cmsMD, cmsMD, firstNonEmpty(cmsTitle, title), "wordpress-rest"
-				}
-			}
-		}
-		if md == "" {
-			doc := extract.ExtractHTMLDocumentFull(rawBody, extract.FullExtractOptions{
-				BaseURL: finalURL, OnlyMainContent: onlyMain, IncludeImages: req.IncludeImages == nil || *req.IncludeImages,
-			})
-			md = extract.SanitizeScrapedMarkdown(doc.Markdown)
-			if md == "" && hydrationOut != nil {
-				if hyd, ok := hydrationOut.(*extract.HydratedFrameworkStateResult); ok && strings.TrimSpace(hyd.Markdown) != "" {
-					md = extract.SanitizeScrapedMarkdown(hyd.Markdown)
-				}
-			}
-			if md == "" && doc.Title == "" && !strings.Contains(rawBody, "<") {
-				md = extract.SanitizeScrapedMarkdown(rawBody)
-			}
-			txt = firstNonEmpty(extract.SanitizeScrapedMarkdown(doc.Text), md)
-			title = firstNonEmpty(title, extract.SanitizeScrapedMeta(doc.Title))
-			desc = firstNonEmpty(desc, extract.SanitizeScrapedMeta(doc.Description))
-			if len(links) == 0 {
-				links = doc.Links
-			}
-			if len(images) == 0 {
-				images = doc.Images
-			}
-			language = firstNonEmpty(doc.Language, language)
-			canonical = firstNonEmpty(doc.CanonicalURL, canonical)
-			if doc.ExtractorID != "" {
-				extractorID = doc.ExtractorID
-			}
-			if len(records) == 0 && len(doc.Records) > 0 {
-				records = doc.Records
-			}
-		}
+		contentSHA = sha256HexStr(rawBody)
 	}
 
-	if spaPref, useSPA := h.shouldUseSpaFallback(req, res, rawBody, md); useSPA {
-		if fbMD, fbTitle, fbProvider, ok := h.callExternalSpaFallback(ctx, u, spaPref); ok {
-			md, txt, via, renderedVia = fbMD, fbMD, "spa-fallback:"+fbProvider, fbProvider
-			if fbTitle != "" {
-				title = fbTitle
+	in := scrapeEnvelopeInput{URL: u, Via: via, IncludeHTML: opts.wants("html", "rawHtml")}
+	var page *pageReading
+	var dataDoc *docformat.Doc
+	var ocrReport any
+	var live bool
+	records, branding, extractorID := res.Records, res.Branding, res.ExtractorID
+	pdfEngine, pdfText := res.PDFEngine, res.Markdown
+	if isHTML && rawBody != "" {
+		page = h.readHTMLPage(ctx, run, res, rawBody, finalURL)
+		res, rawBody, finalURL = page.res, page.raw, page.finalURL
+		page.describe(&in)
+		if found, fromAPI := page.records(); len(found) > 0 {
+			records, live = found, fromAPI
+		}
+		extractorID = firstNonEmpty(page.extractorID(), extractorID)
+		if branding == nil {
+			branding = &page.doc.Branding
+		}
+		if res.Outcome == classify.OutcomeOK {
+			in.RenderedVia = page.renderedVia
+		}
+	} else {
+		if rawBody != "" {
+			dataDoc = readDataDocument(rawBody, res.ContentType, finalURL, opts)
+		}
+		describeNodeReading(&in, res, dataDoc, rawBody, finalURL, opts)
+		if companion {
+			in.AlternateURL = res.Llms.CompanionMdURL
+		}
+	}
+	if isPDF && res.Outcome == classify.OutcomeOK && opts.pdf.ocr == ocrAuto && run.respectRobots && req.interactSpec == nil && isScannedPDF(in.Markdown) {
+		if text, _ := h.readPDFWithOCR(ctx, finalURL, ocrAuto, run); text != nil && visibleChars(text.Markdown) > visibleChars(in.Markdown) {
+			in.Markdown = extract.SanitizeScrapedMarkdown(text.Markdown)
+			in.Text, in.Via, pdfEngine, pdfText, ocrReport = in.Markdown, text.Via, text.Engine, in.Markdown, text.Report
+		}
+	}
+	if page == nil || page.mayUseOutsideRenderer() {
+		if pref, use := h.shouldUseSpaFallback(req, res, rawBody, in.Markdown); use {
+			if md, title, provider, ok := h.callExternalSpaFallback(ctx, u, pref); ok {
+				in.Markdown, in.Text, in.Via, in.RenderedVia, in.ContentSource = md, md, "spa-fallback:"+provider, provider, ""
+				in.Title = firstNonEmpty(title, in.Title)
 			}
 		}
 	}
+	if len(records) == 0 && opts.wants("records") && isHTML {
+		records = extract.ListRecordsToMaps(extract.ExtractListRecords(rawBody, finalURL))
+	}
 
-	formats, _ := normalizeScrapeFormats(req.Formats)
-	wantHTML, wantRecords := false, false
-	for _, f := range formats {
-		wantHTML = wantHTML || f == "html" || f == "rawHtml"
-		wantRecords = wantRecords || f == "records"
+	in.FinalURL, in.Status, in.RawBody, in.ContentType, in.Rendered = finalURL, res.Status, rawBody, res.ContentType, res.Rendered
+	if isPDF { // a node names the Markdown it made of the file
+		in.ContentType = "application/pdf"
+		in.Title = firstNonEmpty(in.Title, extract.ExtractPDFTitle(in.Markdown, finalURL))
 	}
-	if len(records) == 0 && wantRecords && rawBody != "" && docformat.LooksLikeHTML(rawBody, res.ContentType) {
-		if recs := extract.ListRecordsToMaps(extract.ExtractListRecords(rawBody, finalURL)); len(recs) > 0 {
-			records = recs
-		}
+	in.Text = firstNonEmpty(in.Text, in.Markdown)
+	out := h.scrapeEnvelope(in)
+	if contentSHA != "" {
+		out["contentSha256"] = contentSHA
 	}
-	if txt == "" {
-		txt = md
+	if page != nil {
+		page.addFields(out)
 	}
-	out := h.scrapeEnvelope(scrapeEnvelopeInput{
-		URL: u, FinalURL: finalURL, Via: via, Status: res.Status, Title: title, Description: desc, Markdown: md, Text: txt,
-		RawBody: rawBody, ContentType: res.ContentType, Favicon: res.Favicon, Language: language, CanonicalURL: canonical,
-		ContentSource: res.ContentSource, RenderedVia: renderedVia, Rendered: res.Rendered, IncludeHTML: wantHTML,
-		Links: links, Images: images,
-	})
 	if len(records) > 0 {
-		out["records"] = records
+		out["records"] = extract.EncodeRecordURLs(records)
+	}
+	if branding != nil {
+		out["branding"] = withNamedFonts(*branding)
+	}
+	if len(opts.attributes) > 0 && isHTML {
+		out["attributes"] = map[string]any{"items": extract.ExtractHTMLAttributesBySelectors(rawBody, opts.attributes)}
 	}
 	if extractorID != "" {
 		out["extractorId"] = extractorID
 	}
-	if hydrationOut != nil {
-		out["hydration"] = hydrationOut
+	if pdfEngine != "" {
+		out["pdfEngine"] = pdfEngine
 	}
-	if schemaOrgOut != nil {
-		out["schemaOrg"] = schemaOrgOut
+	if ocrReport != nil {
+		out["ocr"] = ocrReport
+	}
+	if !isPDF {
+		if site := detectedSite(siteToDetect(finalURL, rawBody, res), extractorID, false); site != nil {
+			out["detected"] = site
+		}
+	}
+	addScreenshot(out, res)
+	if meta, ok := out["metadata"].(map[string]any); ok && (res.Rendered || res.BlockedTrackers != nil) {
+		blocked := 0
+		if res.BlockedTrackers != nil {
+			blocked = *res.BlockedTrackers
+		}
+		meta["blockedTrackers"] = blocked
+	}
+	src := answerSource{rawBody: rawBody}
+	if dataDoc != nil && dataDoc.Records != nil {
+		src.recordChunks = dataDoc.Records.Chunks
+		out["chunks"], out["recordCount"], out["totalRecords"] = src.recordChunks, dataDoc.Records.MatchedRecords, dataDoc.Records.TotalRecords
+	}
+	addInteraction(out, res, rawBody, req, opts)
+	if res.Outcome != classify.OutcomeOK && in.RenderedVia == "" {
+		return out, in.Via // the caller answers with the error
+	}
+	doc := extract.ExtractedDocumentFull{
+		Title: in.Title, Description: in.Description, Markdown: in.Markdown, Text: in.Text, Language: in.Language, CanonicalURL: firstNonEmpty(in.CanonicalURL, finalURL),
+		Favicon: in.Favicon, Records: records, Links: in.Links, Images: in.Images, Author: in.Author, PublishedTime: in.PublishedTime, SiteName: in.SiteName,
+		Branding: extract.BrandingProfile{Title: in.Title, Description: in.Description, CanonicalURL: firstNonEmpty(in.CanonicalURL, finalURL)},
+	}
+	if branding != nil {
+		doc.Branding = *branding
+	}
+	addDerivedFormats(out, pageContent{rawBody: rawBody, doc: doc, liveRecords: live, jsonObject: jsonObjectOf(dataDoc, rawBody)}, opts)
+	if opts.wants("json") {
+		addJSONText(out, rawBody, res.ContentType, dataDoc != nil && (dataDoc.Kind == docformat.KindJSON || dataDoc.Records != nil), opts)
+	}
+	if opts.wants("rawBase64") {
+		addRawBase64(out, res, relayed)
+	}
+	if isPDF {
+		addPDFPages(out, pdfText, finalURL, opts)
+	}
+	h.addLlmsTxt(ctx, out, res, run)
+	originETag := firstNonEmpty(res.ETag, lowerHeadersMap(res.ResponseHeaders)["etag"])
+	if page != nil {
+		if len(page.sources()) > 0 {
+			originETag = "" // the page can stay the same while the source changes
+		}
+		if req.CheckPromptInjection {
+			src.hiddenText = page.hiddenText()
+		}
+	}
+	return h.finishScrape(ctx, out, src, req, opts, u, ownerID, originETag), in.Via
+}
+
+// describeNodeReading fills in what a node, or the formatter of a data document, read from a body that is not an HTML page
+// at hand.
+func describeNodeReading(in *scrapeEnvelopeInput, res crawl.Result, dataDoc *docformat.Doc, rawBody, finalURL string, opts scrapeOptions) {
+	in.Markdown = extract.SanitizeScrapedMarkdown(strings.ReplaceAll(res.Markdown, "\f", ""))
+	in.Text = extract.SanitizeScrapedMarkdown(strings.ReplaceAll(res.Text, "\f", ""))
+	in.Title, in.Description, in.Language, in.CanonicalURL, in.Favicon = res.Title, res.Description, res.Language, res.CanonicalURL, res.Favicon
+	in.Author, in.PublishedTime, in.ModifiedTime, in.SiteName = res.Author, res.PublishedTime, res.ModifiedTime, res.SiteName
+	in.Links, in.Images, in.ContentSource = res.Links, res.Images, res.ContentSource
+	if in.Markdown != "" || rawBody == "" || res.Outcome == classify.OutcomeChallenge {
+		return
+	}
+	if dataDoc != nil && !opts.scoped() {
+		in.Markdown = extract.SanitizeScrapedMarkdown(dataDoc.Markdown)
+		in.Title, in.Description = firstNonEmpty(in.Title, dataDoc.Title), firstNonEmpty(in.Description, dataDoc.Description)
+		return
+	}
+	doc := extract.ExtractHTMLDocumentFull(rawBody, extract.FullExtractOptions{
+		BaseURL: finalURL, OnlyMainContent: opts.onlyMain, IncludeImages: opts.includeImages, IncludeTags: opts.includeTags, ExcludeTags: opts.excludeTags,
+	})
+	in.Markdown = extract.SanitizeScrapedMarkdown(doc.Markdown)
+	if in.Markdown == "" && doc.Title == "" && !strings.Contains(rawBody, "<") {
+		in.Markdown = extract.SanitizeScrapedMarkdown(rawBody)
+	}
+	in.Text = firstNonEmpty(extract.SanitizeScrapedMarkdown(doc.Text), in.Markdown)
+	in.Title, in.Description = firstNonEmpty(in.Title, doc.Title), firstNonEmpty(in.Description, doc.Description)
+	if len(in.Links) == 0 {
+		in.Links = doc.Links
+	}
+	if len(in.Images) == 0 {
+		in.Images = doc.Images
+	}
+}
+
+// addInteraction adds what the actions on a page returned, and what stopped it.
+func addInteraction(out map[string]any, res crawl.Result, rawBody string, req ScrapeRequest, opts scrapeOptions) {
+	if req.interactSpec != nil {
+		addTranscript(out, rawBody, opts)
+		if req.interactSpec.IncludeScreenshots {
+			if capped := browser.CapActionScreenshots(res.ActionScreenshots); len(capped) > 0 {
+				out["actionScreenshots"] = capped
+			}
+		}
 	}
 	if len(res.ActionResults) > 0 {
 		out["actionResults"] = res.ActionResults
-	}
-	if req.interactSpec != nil && req.interactSpec.IncludeScreenshots && len(res.ActionScreenshots) > 0 {
-		if capped := browser.CapActionScreenshots(res.ActionScreenshots); len(capped) > 0 {
-			out["actionScreenshots"] = capped
-		}
 	}
 	if res.SessionID != "" {
 		out["_backendSessionId"] = res.SessionID
@@ -578,35 +779,16 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		out["blockedReason"] = res.BlockedReason
 		out["blocked"] = map[string]any{"reason": res.BlockedReason, "retryable": false}
 	}
-	originETag := firstNonEmpty(res.ETag, lowerHeadersMap(res.ResponseHeaders)["etag"])
-	h.applyScrapePagingAndCache(ctx, out, md, req, u, ownerID, originETag)
-	return out, via
 }
 
-func (h *RouteHandler) tryFetchCMSTwin(ctx context.Context, twinURL, baseURL string, htmlToMD func(string, string) (string, []string), req ScrapeRequest, hdr http.Header, twinID string) (string, string, bool) {
-	if tu, err := url.Parse(twinURL); err != nil || h.allowURL(tu) != nil || h.deps.DispatchFetch == nil {
-		return "", "", false
+// siteToDetect is what tells the software of a site: its HTML, or Markdown it sent in place of it, and the headers.
+func siteToDetect(finalURL, rawBody string, res crawl.Result) extract.DetectSiteFrameworkParams {
+	p := extract.DetectSiteFrameworkParams{URL: finalURL, Headers: res.ResponseHeaders}
+	switch {
+	case strings.Contains(strings.ToLower(res.ContentType), "markdown"):
+		p.Body, p.ContentSource = rawBody, "origin-markdown"
+	case docformat.LooksLikeHTML(rawBody, res.ContentType):
+		p.Body, p.ContentSource = rawBody, "html"
 	}
-	tCtx, tSpan, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.hub.twin", 1, map[string]any{
-		"edgefetch.twin.candidate": twinID, "url.full": otel.SanitizeURL(twinURL),
-	})
-	rep, _, _, dErr := h.deps.DispatchFetch(tCtx, crawl.FetchCall{
-		MaxSeconds: 20, Options: crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{{ID: "cms-1", URL: twinURL, Kind: classify.KindJSON, Accept: "application/json"}},
-	}, req.Target, req.Site, hdr)
-	if dErr != nil || len(rep.Results) == 0 || rep.Results[0].Status != http.StatusOK {
-		tSpan.SetAttribute("edgefetch.twin.hit", false)
-		tSpan.End(false, "cms_twin_miss")
-		return "", "", false
-	}
-	doc := extract.FormatWordPressRestPostJSON(decodeReplyBodyString(rep.Results[0]), baseURL, htmlToMD)
-	if doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		tSpan.SetAttribute("edgefetch.twin.hit", false)
-		tSpan.End(false, "cms_format_failed")
-		return "", "", false
-	}
-	tSpan.SetAttribute("edgefetch.adapter_id", twinID)
-	tSpan.SetAttribute("edgefetch.twin.hit", true)
-	tSpan.End(true, "")
-	return extract.SanitizeScrapedMarkdown(doc.Markdown), extract.SanitizeScrapedMeta(doc.Title), true
+	return p
 }

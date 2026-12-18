@@ -22,16 +22,16 @@ Why:
 
 ## How it works today
 
-- A node **fetches** and returns **raw HTML** (`kind:'scrape'`, scrape.ts:4349-4400). The **hub** then runs the heavy steps in WASM:
-  - HTML to Markdown, `extract_html_full` (scrape.ts:7441, 8099, 8385, 6312; search-index.ts:1550/2383; map-crawl.ts:834/2141);
+- A node **fetches** and returns **raw HTML** (`kind:'scrape'`, scrape.ts). The **hub** then runs the heavy steps in WASM:
+  - HTML to Markdown, `extract_html_full` (scrape.ts; search-index.ts; map-crawl.ts);
   - formatters, `format_payload`;
   - cleaning, `finalize_markdown` (about 40 call sites);
   - prompt-injection checks, `detect_prompt_injection`;
   - site adapters, twins, schema.org, commerce;
   - WAF and content-state classification;
   - search chunking and indexing.
-- Nodes only extract pages **over 4 MiB** themselves (`offloadOverBudgetDocumentOnNode`, internal/crawl/llms_scrape.go:499; hub accepts it at scrape.ts:6867). Even then, some formats (links, images, branding, JSON schema) still need the hub.
-- Crawls are orchestrated by the hub: CrawlWorkflow → `executeCrawlJob` (map-crawl.ts:1970), which extracts and indexes each page on the hub.
+- Nodes only extract pages **over 4 MiB** themselves (`offloadOverBudgetDocumentOnNode`, internal/crawl/llms_scrape.go:499; hub accepts it at scrape.ts). Even then, some formats (links, images, branding, JSON schema) still need the hub.
+- Crawls are orchestrated by the hub: CrawlWorkflow → `executeCrawlJob` (map-crawl.ts), which extracts and indexes each page on the hub.
 - The hub no longer requests sites: the `container` target and its `429` overflow are gone (`container` is an alias of `auto`). Some service calls still come **from the Worker itself**: official-API calls that use a stored key (twin-transport.ts), search providers (web-search.ts), federated MCP calls (mcp-federation.ts) and catalog pulls.
 - Every node already contains a **complete Go hub**: `cmd/edgefetch/hub_relay.go` (`newLocalHubRelay` → `hub.NewServer`), which answers whole API requests relayed to the node.
 
@@ -71,7 +71,7 @@ Node selection reuses the coordinator: per-host pacing, 429 cooldowns and host a
 
 ### The Go hub on nodes must support caller identity
 
-Today a node's built-in hub treats every relayed request as the owner (a random per-process token). For members and private visibility it must accept the forwarded caller and apply per-user ownership: private caches, collections and artifacts. **This is the largest piece of Go work.**
+**Built for scrape, extract, map and interact.** (A kept browser session still goes through the hub, which signs its ID and knows its node.) The relay message names the caller the Cloudflare hub authenticated (`userId`), and the node's hub acts as that member: a cache per user, private results, no owner rights. Pages it would store go back with the reply, and the Cloudflare hub stores them for the caller it authenticated, so a node never decides who owns a page. Still open: collections, and API keys kept in the hub's vault, which a node does not have.
 
 ## Does it fit the free plan
 
@@ -127,9 +127,9 @@ So on the free plan, any request that calls the engine goes over 10 ms: on a fre
 | Phase | Work | Done when |
 |---|---|---|
 | **0. Quick wins** (built) | #193: import `compiled.json` once; memoize the vault-key check per isolate. 2026-12-01: one shared vault-key memo; the overlay validates the key only when overrides are stored; caller-id resolution memoized; the test hook counts every engine entry point; the `engine-free routes` test guards the control-plane routes. | No engine call on a warm isolate for the routes the hub keeps, and none ever on `/health` (test passes) |
-| **1. Hand-off for owner-level scrapes** (built) | No Go change was needed: every node since v2.8.37 already answers `relay` messages with its built-in Go hub, acting as the owner. Hub side: the `NODE_PROCESSING` switch (default off); `AgentHubEngine.relayToNode` (nodes on 2.8.37+, busy nodes skipped, 130 s timeout); the `POST /agent/relay-reply` route (reply bound to node and nonce); `/v1/scrape` forwarded for owner-level callers with no hub-only fields. Protocol notes in `docs/PROTOCOL.md`. | One route (`/v1/scrape`) works end to end through a node with the switch on |
+| **1. Hand-off for the owner's scrape, extract and map** (built) | No Go change was needed: every node since v2.8.37 already answers `relay` messages with its built-in Go hub, acting as the owner. Hub side: the `NODE_PROCESSING` switch (default off); `AgentHubEngine.relayToNode` (nodes on 2.9.4+, busy nodes skipped, 130 s timeout); the `POST /agent/relay-reply` route (reply bound to node and nonce); `/v1/scrape`, `/v1/extract` and `/v1/map` forwarded for owner-level callers with no hub-only fields. Protocol notes in `docs/PROTOCOL.md`. | These routes work end to end through a node with the switch on |
 | **2. Parity** (started) | A shared corpus runs on both hubs: the Cloudflare hub records its answers, and the node's relay path (`newLocalHubRelay`) is compared with them (see "Phase 2: the parity harness"). Close every gap in **Go** (the node's hub), never in TypeScript. Nodes accept relayed `/v2` and `/compat` requests from the next release. | `hub/test/fixtures/hub-parity/gaps.json` is empty |
-| **3. Storage and identity** | Node artifacts to R2; search chunks to D1; crawl, batch and agent status from node progress; per-user ownership in the node's Go hub. | Member and private-visibility tests pass with the switch on |
+| **3. Storage and identity** (started: scrape, extract and map) | Node artifacts to R2; search chunks to D1; crawl, batch and agent status from node progress; per-user ownership in the node's Go hub. | Member and private-visibility tests pass with the switch on |
 | **4. Switch production** | Turn `NODE_PROCESSING` on for your hub; watch errors, latency and node load. | A week clean |
 | **5. Remove the hub's processing** | Delete the processing code paths and every Worker-side fetch: the `container` target, search provider calls, federated MCP calls and catalog pulls. Keep the one engine build. Drop unused Workflows. Measure warm CPU and workerd cold start. Add CI gates: per-route CPU over 5 ms fails; the `engine-free routes` test covers every route the hub keeps; a test fails if hub code fetches anything other than its own bindings. | Gates pass; free-plan deploy tested on a fresh account |
 
@@ -155,7 +155,7 @@ Started 2026-12-01. The plan said to rerun the existing hub suites with the swit
 | Origin error pages | a failed fetch gives `422` (`429` rate limit, `403` challenge or SSRF block, `413` body over the size cap; a DNS failure is also `422`, outcome `dns_not_found`) and a compact `{ok, url, outcome, status, problem}` body with `waf`, `hint` and `blocked` details | `200`, with the error page's text as content | **fixed**: `originErrorResponse` in the Go hub, built on the same Go WAF and blocked-info classifiers the hub calls. One pinned difference stays: with no problem text from the fetcher, the hub says `Origin scrape did not return HTTP 2xx`. Only the hub's own `container` fetch omits it; a node says `HTTP 404`, which is what callers will see once nodes do all fetching. Still open: the `Retry-After` header on a 429 |
 | Extract | query-ranked `chunks`, `score`, `title`, `matchedQueryTerms` per result, `failedResults` | schema-style `data`, `matchedFields`, `unfilledFields` | **fixed**: the hub's chunker and BM25 ranker now live in Go (`internal/passages`), and the Go hub's extract returns the hub's passages on `/v1`, `/v2`, Tavily and MCP, scores included. Schema extraction is `/v1/agent`. The hub's TypeScript copy goes in phase 5; the Go hub's collections can switch to the same chunker |
 | Map | `entries` with titles and sources, `sources`; keeps the trailing slash on the base URL | links only, in discovery order, from any host | **fixed**: the hub's map now lives in Go (`internal/hub/map_execute.go`, `map_discovery.go`): discovery sources, host scoping, sitemaps and their children, path patterns, search scoring, ordering, `entries` and `sources`. Two pinned differences stay, both from the hub's own `container` fetcher, which the hub stops using: it labels a 404 probe `not_found`, while a node labels it `skip` (as the hub reports whenever a node fetches) |
-| Batch scrape | `202`, `status: scraping`, a status URL on the hub's public origin | finishes inline (`200`, `completed`); status URL on `relay.invalid` | open; the status URL needs the hub's origin forwarded (phase 3 covers batch status) |
+| Batch scrape | `202`, `status: scraping`, a status URL on the hub's public origin | the same, with the status URL on `relay.invalid` | open; the status URL and shared job records come with phase 3 |
 | Search with no provider configured | `503 search_backend_unavailable` (was `search_providers_not_configured`) | `200 ok` | **fixed**: the node keeps no collection index (`NoLocalCollections`; collections live on the hub), so the shared search plan answers `503` as on the hub, and the Go routes pass the error body through (`/v1`, `/v2`, Tavily). Web search no longer needs a collection index to work at all |
 | MCP tools | does not list `read_artifact`, `search_artifact` and `search_collection` when storage is off | lists them | **fixed**: `company` and `salaries` now run in Go (`internal/company/build.go`, `internal/hub/routes_company.go`), and `TestMCPToolSchemaParity` holds every Go tool's input properties to `MCP_TOOL_SCHEMAS`. The three extra tools stay pinned: the corpus runs the Cloudflare hub without storage |
 | OpenAPI | full operation list | leaves out `/v1/mcp/catalog` and `/v1/mcp/shared`, which only the Cloudflare hub serves | **fixed**: both hubs serve `docs/openapi.json` and `docs/mcp-tools.json`, and a test checks that the Go hub serves every operation it describes |

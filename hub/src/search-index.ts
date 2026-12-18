@@ -39,6 +39,7 @@ import {
   isTrustedTwinRedirectUrl,
   selectRawBodyForContentState,
 } from './twin-transport';
+import type { HubFetchExecutor } from './map-crawl';
 import type { McpVaultStore } from './mcp-vault';
 import {
   buildDetectOnlyErrorResponse,
@@ -1250,15 +1251,7 @@ function countExtractWords(s: string): number {
 export async function executeExtractCall(params: {
   payload: ExtractRequestPayload;
   env: OptionalStorageBindings;
-  executeHubFetch: (
-    target: 'auto' | 'agent',
-    body: string,
-    site?: string,
-    source?: string,
-    artifactRetention?: ArtifactRetention | 'off',
-    hydrateInline?: boolean,
-    collectionId?: string,
-  ) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
+  executeHubFetch: HubFetchExecutor;
   source?: string;
   selfHost?: string;
   userId?: string;
@@ -1280,8 +1273,17 @@ export async function executeExtractCall(params: {
   maxFetchPerHost?: number;
   apiKeyVaultStore?: ApiKeyVaultStore;
   mcpVaultStore?: McpVaultStore;
-}): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> {
+}): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string; processing?: 'node' }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
+  const limits = {
+    ...(params.budgetMs !== undefined ? { budgetMs: params.budgetMs } : {}),
+    ...(params.maxFetchPerHost !== undefined ? { maxPerHost: params.maxFetchPerHost } : {}),
+  };
+  const onNode = await params.executeHubFetch.askNode?.({
+    path: '/v1/extract', payload: { ...params.payload, ...limits }, userId: params.userId, selfHost: params.selfHost, env: params.env,
+    keys: { apiKeys: params.apiKeyVaultStore, mcp: params.mcpVaultStore },
+  });
+  if (onNode) return onNode;
   const runExtract = async (): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> => {
   const {
     payload,

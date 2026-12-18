@@ -9,7 +9,8 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { nodeProcessingEnabled, scrapeNeedsHub } from '../src/node-processing.ts';
+import { MAX_RELAY_SEARCHES } from '../src/node-relay.ts';
+import { nodeProcessingEnabled } from '../src/node-processing.ts';
 import { gzipSync } from 'node:zlib';
 import { readRouteSources } from './helpers/route-sources';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
@@ -14029,7 +14030,7 @@ test('scrape skips the speculative llms.txt probe on site-adapter hosts unless a
   assert.equal(await sentDiscover({ url: 'https://plain-docs.example.org/guide/start' }), true, 'non-adapter host keeps auto discovery');
 });
 
-test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply to the node and nonce, skips busy nodes, times out', async () => {
+test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply to the node and nonce, skips busy nodes, times out', async () => {
   const sockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
   let n = 0;
   const engine = new AgentHubEngine({
@@ -14047,14 +14048,31 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   // Only an old node: nothing is relayed.
   const old = makeFakeSocket(['site:site-old']);
   sockets.push(old);
-  engine.registerAgent(old, 'site-old', 'amd64', { version: '2.8.35' });
-  assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.8.37 cannot answer relay messages');
+  engine.registerAgent(old, 'site-old', 'amd64', { version: '2.9.3' });
+  assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.9.4 ignore scrape options');
   assert.equal(lastRelay(old), undefined);
+
+  // A page that needs a browser only goes to a node that has one.
+  const plain = makeFakeSocket(['site:site-plain']);
+  sockets.push(plain);
+  engine.registerAgent(plain, 'site-plain', 'amd64', { version: '2.9.4' });
+  assert.equal(await engine.relayToNode(envelope, { needsBrowser: true }), null);
+  assert.equal(await engine.relayToNode(envelope, { site: 'site-other' }), null, 'a named node is the only one that may answer');
+  assert.equal(lastRelay(plain), undefined);
+  sockets.pop();
 
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
   const cur = makeFakeSocket(['site:site-new']);
   sockets.push(cur);
-  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.9.3' });
+  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.9.4' });
+  const searching = engine.relayToNode({ ...envelope, userId: 'gh_7', search: 'any' });
+  const asked = lastRelay(sockets.at(-1)!)!;
+  const askedSite = sockets.at(-1)!.tags[0]!.slice('site:'.length);
+  for (let i = 0; i < MAX_RELAY_SEARCHES; i++) assert.deepEqual(engine.takeRelaySearch(asked.jobId!, asked.jobNonce!, askedSite), { userId: 'gh_7', isPrivate: false });
+  assert.equal(engine.takeRelaySearch(asked.jobId!, asked.jobNonce!, askedSite), null, 'the searches of one request are limited');
+  engine.deliverRelayReply(asked.jobId!, asked.jobNonce!, askedSite, okReply);
+  await searching;
+
   const pending = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
   const msg = lastRelay(cur)!;
@@ -14070,7 +14088,7 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   // A busy node is skipped for the next one.
   const cur2 = makeFakeSocket(['site:site-new2']);
   sockets.push(cur2);
-  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.9.3' });
+  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.9.4' });
   const busy = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
   const p2 = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
@@ -14090,17 +14108,10 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   assert.match(atob(timedOut!.reply.bodyB64!), /relay_timeout/);
 });
 
-test('node processing: off unless NODE_PROCESSING=on; only owner-level scrapes with no hub-only fields leave the hub', () => {
+test('node processing: off unless NODE_PROCESSING=on', () => {
   assert.equal(nodeProcessingEnabled({}), false);
   assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: 'off' }), false);
   for (const v of ['on', 'ON', '1', 'true', 'yes']) assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: v }), true, v);
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/' }, 'owner'), null);
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/' }, 'gh_101'), 'member_caller');
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', preferMcp: true }, 'owner'), 'hub_only_field:preferMcp');
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', preferMcp: false }, 'owner'), null);
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }, 'owner'), 'hub_only_field:collectionId');
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }, 'owner'), 'hub_only_field:allowedMcpTools');
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', visibility: 'private' }, 'owner'), 'private_visibility');
 });
 
 test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects and DO hibernation', async () => {
@@ -14236,7 +14247,7 @@ test('node processing: relayToNode distributes evenly across 3 nodes across DO h
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, arch, { version: '2.9.3', publicIp });
+    engine.registerAgent(ws, siteId, arch, { version: '2.9.4', publicIp });
     return ws;
   };
 
@@ -14328,7 +14339,7 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
       }
     });
     sockets.push(ws);
-    const att = engine.registerAgent(ws, c.siteId, 'amd64', { version: '2.9.3', publicIp: c.publicIp });
+    const att = engine.registerAgent(ws, c.siteId, 'amd64', { version: '2.9.4', publicIp: c.publicIp });
     ws.serializeAttachment({ ...att, connectedAt: c.connectedAt, lastJobAt: c.lastJobAt });
   }
   const triedOrder: string[] = [];

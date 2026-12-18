@@ -506,8 +506,41 @@ func (s *Store) PutJob(kind, id, ownerID string, data map[string]any) {
 	if kind != "" && id != "" {
 		s.mu.Lock()
 		s.state.Jobs[kind+"\x00"+id] = &jobRecord{kind, id, strings.TrimSpace(ownerID), cloneMap(data), time.Now().UnixMilli()}
+		s.dropOldJobsLocked(time.Now())
 		_ = s.saveStateLocked()
 		s.mu.Unlock()
+	}
+}
+
+const (
+	jobKeepFor          = 24 * time.Hour
+	maxStoredJobs       = 128
+	maxStoredMemberJobs = 16
+)
+
+// dropOldJobsLocked removes jobs older than a day and the oldest ones above the limits. Job records hold whole pages
+// and are written together, so they must not pile up.
+func (s *Store) dropOldJobsLocked(now time.Time) {
+	keys := make([]string, 0, len(s.state.Jobs))
+	for key, rec := range s.state.Jobs {
+		if now.UnixMilli()-rec.UpdatedAt > jobKeepFor.Milliseconds() {
+			delete(s.state.Jobs, key)
+			continue
+		}
+		keys = append(keys, key)
+	}
+	slices.SortFunc(keys, func(a, b string) int {
+		return cmp.Or(cmp.Compare(s.state.Jobs[b].UpdatedAt, s.state.Jobs[a].UpdatedAt), cmp.Compare(a, b))
+	})
+	kept, perOwner := 0, map[string]int{}
+	for _, key := range keys {
+		owner := s.state.Jobs[key].OwnerID
+		if kept >= maxStoredJobs || (owner != "" && owner != "owner" && perOwner[owner] >= maxStoredMemberJobs) {
+			delete(s.state.Jobs, key)
+			continue
+		}
+		kept++
+		perOwner[owner]++
 	}
 }
 
@@ -534,6 +567,10 @@ func (s *Store) DeleteOrCancelJob(kind, id, callerOwnerID string, callerIsOwner 
 		return nil, false
 	}
 	rec.Data = nonNilMap(rec.Data)
+	switch rec.Data["status"] {
+	case "completed", "failed": // a finished job keeps its result
+		return cloneMap(rec.Data), true
+	}
 	rec.Data["status"], rec.Data["cancelled"], rec.UpdatedAt = "cancelled", true, time.Now().UnixMilli()
 	_ = s.saveStateLocked()
 	return cloneMap(rec.Data), true

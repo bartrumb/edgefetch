@@ -78,8 +78,8 @@ func TestResolvePreFetchTwinStopsOnASameHostChallenge(t *testing.T) {
 		t.Fatalf("same host: doc=%+v ok=%v, want a final challenge", doc, ok)
 	}
 	// The npm registry is another host; its challenge says nothing about www.npmjs.com.
-	if doc, ok = ResolvePreFetchTwin(context.Background(), "https://www.npmjs.com/package/left-pad", nil, fetch, nil); ok || doc != nil {
-		t.Fatalf("other host: doc=%+v ok=%v, want nil", doc, ok)
+	if doc, ok = ResolvePreFetchTwin(context.Background(), "https://www.npmjs.com/package/left-pad", nil, fetch, nil); ok || doc == nil || !doc.SourceFailed {
+		t.Fatalf("other host: doc=%+v ok=%v, want a failure that is not final", doc, ok)
 	}
 	if len(asked) == 0 || !strings.Contains(asked[0], "en.wikipedia.org") {
 		t.Fatalf("asked = %v", asked)

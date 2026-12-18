@@ -368,6 +368,9 @@ func (s *Server) Close() error {
 	if s.trackerMgr != nil {
 		s.trackerMgr.Stop()
 	}
+	if s.routes != nil {
+		s.routes.Close()
+	}
 	s.mu.Lock()
 	sessions := make([]*agentSession, 0, len(s.agents))
 	for _, sess := range s.agents {
@@ -689,7 +692,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, dec.Status, map[string]string{"error": "forbidden", "message": "insufficient permissions or scope"})
 			return
 		}
-		r = r.WithContext(WithPrincipal(r.Context(), AuthPrincipal{
+		principal := AuthPrincipal{
 			Authenticated: dec.Principal.Authenticated,
 			Kind:          dec.Principal.Kind,
 			UserID:        dec.Principal.UserID,
@@ -699,7 +702,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			GrantID:       dec.Principal.GrantID,
 			ClientID:      dec.Principal.ClientID,
 			IsOwner:       dec.Principal.IsOwner,
-		}))
+		}
+		if caller, ok := relayCallerOf(r.Context()); ok {
+			principal = relayPrincipal(principal, caller)
+		}
+		r = r.WithContext(WithPrincipal(r.Context(), principal))
 	} else if !s.isCallerAuthorized(r) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		httpSpan.Suppress()
@@ -1358,7 +1365,7 @@ func (s *Server) DispatchOrFallback(
 		}
 		if err == nil && status >= 200 && status < 400 {
 			reply.PackSeq = effectivePackSeq
-			s.ensureBypassTraceOnReply(call, &reply)
+			s.ensureBypassTraceOnReply(ctx, call, &reply)
 			if effectivePackSeq > 0 {
 				for i := range reply.Results {
 					reply.Results[i].Trace = crawl.AppendAdapterPackTraceStep(reply.Results[i].Trace, effectivePackSeq)
@@ -1755,7 +1762,7 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot
 		"call":     call,
 	}
 	if !call.Options.RobotsEnabled() {
-		if jobBypass := s.authorizedJobBypassHosts(call.Requests); len(jobBypass) > 0 {
+		if jobBypass := s.authorizedJobBypassHosts(ctx, call.Requests); len(jobBypass) > 0 {
 			env["robotsBypassHosts"] = jobBypass
 		}
 	}

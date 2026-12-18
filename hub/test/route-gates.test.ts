@@ -40,6 +40,7 @@ const ROUTES: Array<[handler: string, routes: Array<[method: string, path: strin
   ['handleNodeSocket', [['GET', '/agent/ws', 'node']]],
   ['handleNodeArtifactUpload', [['PUT', '/agent/artifacts/raw/x', 'node']]],
   ['handleNodeRelayReply', [['POST', '/agent/relay-reply', 'node']]],
+  ['handleNodeRelaySearch', [['POST', '/agent/relay-search', 'node']]],
   ['handleNodeReply', [['POST', '/agent/reply', 'node']]],
   ['handleOAuth', [
     ['GET', '/.well-known/oauth-protected-resource', 'oauth'],

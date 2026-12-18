@@ -114,7 +114,7 @@ export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings,
 }
 
 // The Go hub mirrors this as scrapePipelineVersion (internal/hub/scrape_envelope.go); the hub parity test fails if they differ.
-export const SCRAPE_PIPELINE_VERSION = 50;
+export const SCRAPE_PIPELINE_VERSION = 51;
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 export const TRANSIENT_RETENTION_MS = 24 * 60 * 60_000; // 1 day (`tmp/` prefix lifecycle)
 export const STORED_RETENTION_MS = 30 * 24 * 60 * 60_000; // 30 days (`raw/` prefix lifecycle)
@@ -474,6 +474,24 @@ export async function writeArtifactToR2(params: {
     },
   });
   return { blobSha256, contentSha256, key };
+}
+
+/** Stores a page's Markdown for `read_artifact`, under the ID `md:<sha256 of the Markdown>`. */
+export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; privateOnly: boolean; markdown: string }): Promise<void> {
+  const { bucket, userId, markdown } = params;
+  const isPrivate = params.privateOnly || sanitizeStorageUserId(userId) !== 'owner';
+  const bytes = new TextEncoder().encode(markdown);
+  const sha = bytesToHex(await crypto.subtle.digest('SHA-256', bytes));
+  const key = isPrivate
+    ? r2PrivateDerivedKey(userId, SCRAPE_PIPELINE_VERSION, 'markdown', sha)
+    : r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', sha);
+  await bucket.put(key, bytes, {
+    httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
+    customMetadata: {
+      pipelineVersion: String(SCRAPE_PIPELINE_VERSION),
+      ...(isPrivate ? { userId: sanitizeStorageUserId(userId), visibility: 'private' } : {}),
+    },
+  });
 }
 
 /**

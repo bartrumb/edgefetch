@@ -9,9 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,218 +16,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
-	"github.com/bartrumb/edgefetch/v2/internal/passages"
 )
-
-// HandleExtract serves `POST /v1/extract`.
-func (h *RouteHandler) HandleExtract(w http.ResponseWriter, r *http.Request) {
-	p, ok := h.requireScope(w, r, "crawl:fetch")
-	if !ok {
-		return
-	}
-	payload, okBody := readV1JSON(w, r)
-	if !okBody {
-		return
-	}
-	out, via, status := h.ExecuteExtract(r.Context(), payload, r.Header, p.EffectiveOwnerID())
-	if via != "" {
-		w.Header().Set("X-Crawler-Via", via)
-	}
-	writeJSON(w, status, out)
-}
-
-// ExecuteExtract returns the passages of 1..20 URLs that best match a query (BM25, internal/passages), as the
-// Cloudflare hub's `POST /v1/extract` does. Without a query it returns each page's first passages. Structured JSON
-// extraction with a schema is `POST /v1/agent`.
-func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (outBody map[string]any, outVia string, outStatus int) {
-	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.extract", 1, nil)
-	statusOut := http.StatusOK
-	defer func() {
-		activePackSeq := extract.ActiveAdapterPackSeq()
-		if outBody != nil {
-			outBody["packSeq"] = activePackSeq
-			if activePackSeq > 0 {
-				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
-				outBody["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq))
-			}
-		}
-		span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
-		span.End(statusOut < 400, "")
-	}()
-
-	urls := stringSliceField(payload["urls"])
-	if len(urls) == 0 {
-		if single, ok := payload["url"].(string); ok && strings.TrimSpace(single) != "" {
-			urls = []string{strings.TrimSpace(single)}
-		}
-	}
-	if len(urls) == 0 || len(urls) > 20 {
-		statusOut = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": "invalid_urls", "message": "urls must be an array of 1..20 public https:// URLs"}, "hub", statusOut
-	}
-	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
-	if !respectRobots {
-		effBypass := h.effectiveRobotsBypassHosts()
-		for i, rawU := range urls {
-			if reason, msg := validateTargetURL(rawU, h.allowURL); reason != "" {
-				statusOut = http.StatusBadRequest
-				return map[string]any{"ok": false, "error": "invalid_urls", "message": msg}, "hub", statusOut
-			}
-			if !IsRobotBypassedHost(rawU, effBypass) {
-				statusOut = http.StatusBadRequest
-				host := hostOfURL(rawU)
-				msg := "request " + strconv.Itoa(i) + ": disabling robots.txt is not permitted for host \"" + host + "\""
-				if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
-					msg = "request " + strconv.Itoa(i) + ": disabling robots.txt is not permitted for strict-robots host \"" + host + "\""
-				}
-				return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, "hub", statusOut
-			}
-		}
-	}
-	query := strings.TrimSpace(strField(payload["query"]))
-	chunksPerSource := intField(payload["chunksPerSource"], 3, 1, 10)
-	wantRaw, _ := payload["includeRawContent"].(bool)
-	if raw, ok := payload["include_raw_content"].(bool); ok && raw {
-		wantRaw = true
-	}
-	colID := strings.TrimSpace(strField(payload["collectionId"]))
-	queryTerms := passages.QueryTerms(query)
-
-	results := []map[string]any{}
-	failed := []map[string]any{}
-	var allTrace []crawl.TraceStep
-	via := ""
-	for _, rawU := range urls {
-		scOut, scVia, scSt := h.ExecuteScrape(ctx, ScrapeRequest{URL: rawU, Formats: []any{"markdown"}, RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true}, hdr, ownerID)
-		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
-			allTrace = append(allTrace, scTrace...)
-		}
-		if okVal, _ := scOut["ok"].(bool); !okVal || scSt != http.StatusOK {
-			item := map[string]any{"url": rawU, "status": firstPositive(intAny(scOut["status"]), scSt), "error": firstNonEmpty(strField(scOut["error"]), strField(scOut["outcome"]), "not_fetched")}
-			if msg := firstNonEmpty(strField(scOut["message"]), strField(scOut["problem"])); msg != "" {
-				item["message"] = msg
-			}
-			for _, k := range []string{"retryable", "waf", "blocked", "trace"} {
-				if v, ok := scOut[k]; ok {
-					item[k] = v
-				}
-			}
-			failed = append(failed, item)
-			continue
-		}
-		via = firstNonEmpty(via, scVia)
-		md := strings.TrimSpace(strField(scOut["markdown"]))
-		finalURL := firstNonEmpty(strField(scOut["finalUrl"]), rawU)
-		title := strField(scOut["title"])
-		if colID != "" && md != "" {
-			scMeta, _ := scOut["metadata"].(map[string]any)
-			h.ingestCollectionDoc(ctx, CollectionDocInput{
-				CollectionID: colID, OwnerID: ownerID, Visibility: firstNonEmpty(strField(payload["visibility"]), "public"),
-				DocumentID: "extract:" + sha256HexStr(ownerID + ":" + rawU)[:24], PageID: sha256HexStr(ownerID + ":" + rawU)[:24],
-				URL: rawU, Title: firstNonEmpty(title, rawU), Description: strField(scMeta["description"]), Markdown: md, FetchedAtMs: time.Now().UnixMilli(),
-			})
-		}
-		item := map[string]any{"url": rawU, "status": firstPositive(intAny(scOut["status"]), scSt), "cached": scOut["cached"] == true}
-		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
-			item["trace"] = scTrace
-		}
-		if finalURL != rawU {
-			item["finalUrl"] = finalURL
-		}
-		if title != "" {
-			item["title"] = title
-		}
-		for _, k := range []string{"extractorId", "contentState", "contentSource", "renderedVia"} {
-			if v := strField(scOut[k]); v != "" {
-				item[k] = v
-			}
-		}
-		all := passages.Split(md, passages.DefaultChunkChars, passages.DefaultChunkOverlap)
-		matched := 0
-		if query != "" && len(queryTerms) > 0 {
-			present := map[string]bool{}
-			for _, c := range all {
-				for _, t := range passages.Tokens(c) {
-					present[t] = true
-				}
-			}
-			for _, q := range queryTerms {
-				if present[q] {
-					matched++
-				}
-			}
-		}
-		if query != "" && matched == 0 {
-			item["matchedQueryTerms"] = 0
-			item["noRelevantMatch"] = true
-			item["score"] = 0
-			item["note"] = "Zero query terms matched any extracted passage on this page."
-			if wantRaw {
-				item["rawContent"] = md
-			}
-			item["chunks"] = []passages.Chunk{}
-			results = append(results, item)
-			continue
-		}
-		var selected []passages.Chunk
-		if query != "" {
-			for _, c := range passages.Rank(all, query, chunksPerSource) {
-				if c.Score > 0 {
-					selected = append(selected, c)
-				}
-			}
-			item["matchedQueryTerms"] = matched
-			item["score"] = 0.0
-			if len(selected) > 0 {
-				item["score"] = selected[0].Score
-			}
-		} else {
-			for _, c := range all[:min(chunksPerSource, len(all))] {
-				c.Score = 1
-				selected = append(selected, c)
-			}
-		}
-		if selected == nil {
-			selected = []passages.Chunk{}
-		}
-		if wantRaw {
-			if query == "" {
-				item["rawContent"] = md
-			} else {
-				ordered := append([]passages.Chunk(nil), selected...)
-				sort.Slice(ordered, func(i, j int) bool { return ordered[i].Ordinal < ordered[j].Ordinal })
-				parts := make([]string, 0, len(ordered))
-				for _, c := range ordered {
-					if c.Heading != "" && !reHeadingStart.MatchString(strings.TrimLeft(c.Text, " \t\r\n")) {
-						parts = append(parts, "## "+c.Heading+"\n"+c.Text)
-					} else {
-						parts = append(parts, c.Text)
-					}
-				}
-				item["rawContent"] = strings.Join(parts, "\n\n...\n\n")
-			}
-		}
-		item["chunks"] = selected
-		results = append(results, item)
-	}
-	out := map[string]any{"ok": true, "results": results, "failedResults": failed}
-	if len(allTrace) > 0 {
-		out["trace"] = allTrace
-		if bypassHost := crawl.RobotsBypassHostFromTrace(allTrace); bypassHost != "" {
-			span.SetAttribute("edgefetch.robots.bypassed", true)
-			span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
-		}
-	}
-	if query != "" {
-		out["query"] = query
-	}
-	if colID != "" {
-		out["collectionId"] = colID
-	}
-	return out, firstNonEmpty(via, "hub"), http.StatusOK
-}
-
-var reHeadingStart = regexp.MustCompile(`^#{1,6}\s`)
 
 func deduplicateAdapterPackTraceSteps(steps []crawl.TraceStep) []crawl.TraceStep {
 	if len(steps) <= 1 {
@@ -271,7 +57,8 @@ func firstPositive(vals ...int) int {
 
 // HandleMap serves `POST /v1/map`.
 func (h *RouteHandler) HandleMap(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireScope(w, r, "crawl:fetch"); !ok {
+	p, ok := h.requireScope(w, r, "crawl:fetch")
+	if !ok {
 		return
 	}
 	payload, okBody := readV1JSON(w, r)
@@ -281,6 +68,9 @@ func (h *RouteHandler) HandleMap(w http.ResponseWriter, r *http.Request) {
 	out, via, status := h.ExecuteMap(r.Context(), payload, r.Header)
 	if via != "" {
 		w.Header().Set("X-Crawler-Via", via)
+	}
+	if isPrivateResult(p.EffectiveOwnerID(), strField(payload["visibility"]), payload["headers"]) {
+		out["visibility"] = "private"
 	}
 	writeJSON(w, status, out)
 }
@@ -303,7 +93,7 @@ func (h *RouteHandler) HandleInteract(w http.ResponseWriter, r *http.Request) {
 }
 
 // ExecuteInteract validates browser availability, HMAC-binds `sessionId`, and runs interactive browser actions.
-func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, string, int) {
+func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (outBody map[string]any, via string, status int) {
 	if rawSlice, isSlice := payload["actions"].([]any); isSlice && len(rawSlice) > browser.MaxInteractActions {
 		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
 	}
@@ -315,7 +105,19 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	if len(actions) > browser.MaxInteractActions {
 		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
 	}
+	private := isPrivateResult(ownerID, strField(payload["visibility"]), nil)
+	defer func() {
+		if private && outBody != nil {
+			outBody["visibility"] = "private"
+		}
+	}()
+	if payloadHasCallerCookies(payload) {
+		return sessionCookiesRefused(), "hub", http.StatusBadRequest
+	}
 	rawSess := strings.TrimSpace(strField(payload["sessionId"]))
+	if rawSess == "" && strings.TrimSpace(strField(payload["url"])) == "" {
+		return map[string]any{"ok": false, "error": "missing_url_or_session", "message": "provide url (new session) or sessionId (resume/close session)"}, "hub", http.StatusBadRequest
+	}
 	sessHash := ""
 	if rawSess != "" {
 		sessHash = sha256HexStr(rawSess)[:16]
@@ -396,17 +198,28 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		}
 	}
 
-	scOut, via, st := h.ExecuteScrape(ctx, ScrapeRequest{
-		URL: scrapeURL, RenderMode: "always", Actions: actions, Target: strField(payload["target"]), Site: pinnedSite,
-		skipRouteSpan: true,
-		interactSpec: &crawl.InteractSpec{
-			SessionID:          backendSID,
-			KeepSession:        keepReq && !closeReq,
-			CloseSession:       closeReq,
-			IncludeScreenshots: includeShots,
-			Actions:            actions,
-		},
-	}, hdr, ownerID)
+	pageReq := interactPageRequest(payload).forURL(scrapeURL)
+	sent := pageReq.settle(actions, scrapeURL == "")
+	pageReq.Actions, pageReq.Site = sent, pinnedSite
+	pageReq.interactSpec = &crawl.InteractSpec{
+		SessionID:          backendSID,
+		KeepSession:        keepReq && !closeReq,
+		CloseSession:       closeReq,
+		IncludeScreenshots: includeShots,
+		Actions:            sent,
+	}
+	scOut, via, st := h.ExecuteScrape(ctx, pageReq, hdr, ownerID)
+	if st != http.StatusOK && strField(scOut["outcome"]) != "challenge" && isYouTubeURL(rawURL) && len(actions) == 0 && rawSess == "" && !keepReq && !closeReq {
+		// YouTube turns a headless browser away, but serves the watch page over plain HTTP. A bot challenge is final.
+		plain := interactPageRequest(payload).forURL(rawURL)
+		plain.RenderMode, plain.Site = "off", pinnedSite
+		if pOut, pVia, pStatus := h.ExecuteScrape(ctx, plain, hdr, ownerID); pStatus == http.StatusOK {
+			scOut, via, st = pOut, pVia, pStatus
+		}
+	}
+	if results, ok := scOut["actionResults"].([]browser.ActionResult); ok && len(results) > len(actions) {
+		scOut["actionResults"] = results[:len(actions)] // without the added wait
+	}
 	statusOut = st
 	retBackendSID := strField(scOut["_backendSessionId"])
 	delete(scOut, "_backendSessionId")
@@ -469,10 +282,14 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	}
 	scOut["sessionId"] = sessionID
 	scOut["closed"] = closeReq
+	delete(scOut, "_etag") // for the scrape cache, not the caller
 	return scOut, via, st
 }
 
 func interactPrincipalKey(ctx context.Context, ownerID string) string {
+	if c, ok := relayCallerOf(ctx); ok {
+		return ownerID + "|relay|" + c.Principal
+	}
 	p := PrincipalFromContext(ctx)
 	if !p.Authenticated {
 		return ownerID
@@ -701,31 +518,6 @@ func readV1JSON(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
 		return nil, false
 	}
 	return m, true
-}
-
-func normalizeScrapeFormats(raw []any) ([]string, bool) {
-	var out []string
-	wantShot := false
-	for _, f := range raw {
-		switch v := f.(type) {
-		case string:
-			if v == "screenshot" {
-				wantShot = true
-			}
-			out = append(out, v)
-		case map[string]any:
-			if t, ok := v["type"].(string); ok && t != "" {
-				if t == "screenshot" {
-					wantShot = true
-				}
-				out = append(out, t)
-			}
-		}
-	}
-	if len(out) == 0 {
-		out = []string{"markdown"} // like the Cloudflare hub
-	}
-	return out, wantShot
 }
 
 func firstPositiveStatus(vals ...int) int {

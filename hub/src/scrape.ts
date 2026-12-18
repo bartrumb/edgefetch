@@ -158,9 +158,14 @@ export { cleanPdfMarkdown, hasPdfMagicHeader } from './scrape/pdf';
 export { executeInteractCall } from './scrape/interact';
 export { type InteractRequestPayload } from './scrape/interact-request';
 
-/** Runs one scrape: every request goes through `scrapePage`, and every reply through `finishReply`. */
+/** Runs one scrape. When no node answers the whole request, it goes through `scrapePage` and `finishReply`. */
 export async function executeScrapeCall(params: ScrapeCallParams): Promise<ScrapeReply> {
   const activeTracer = getActiveRequestTracer(params.tracer);
+  const onNode = await params.executeHubFetch.askNode?.({
+    path: '/v1/scrape', payload: params.payload, userId: params.userId, selfHost: params.selfHost, env: params.env,
+    keys: { apiKeys: params.apiKeyVaultStore, mcp: params.mcpVaultStore },
+  });
+  if (onNode) return onNode;
   const runScrape = () => scrapePage(params, activeTracer);
   const reply = await (activeTracer ? activeTracer.run(runScrape) : runScrape());
   return finishReply(params, activeTracer, reply);

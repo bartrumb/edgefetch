@@ -22,6 +22,15 @@ const maxTextSize = 8 << 20
 // Text returns the text of the first maxPages pages, and whether the file has more. Lines end where they do on the page, and an empty line separates
 // paragraphs. Columns come out one after the other, in the order the file draws them.
 func Text(ctx context.Context, b []byte, maxPages int) (text string, more bool, err error) {
+	return readText(ctx, b, maxPages, "\n\n")
+}
+
+// PagedText is Text with a form feed before each page after the first.
+func PagedText(ctx context.Context, b []byte, maxPages int) (text string, more bool, err error) {
+	return readText(ctx, b, maxPages, "\n\n\f")
+}
+
+func readText(ctx context.Context, b []byte, maxPages int, pageBreak string) (text string, more bool, err error) {
 	f := parse(b)
 	if f.locked {
 		return "", false, ErrEncrypted
@@ -33,7 +42,7 @@ func Text(ctx context.Context, b []byte, maxPages int) (text string, more bool, 
 	}
 	for i, p := range pages {
 		if i > 0 {
-			r.out.WriteString("\n\n")
+			r.out.WriteString(pageBreak)
 		}
 		r.line = line{}
 		r.run(f.content(p.dict["Contents"]), p.resources, state{ctm: identity, scale: 1}, 0)

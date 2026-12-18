@@ -11,11 +11,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
+	"unicode/utf16"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -172,57 +173,75 @@ func (h *RouteHandler) callExternalSpaFallback(ctx context.Context, targetURL, p
 	return md, extract.SanitizeScrapedMeta(title), provider, true
 }
 
-func (h *RouteHandler) applyScrapePagingAndCache(ctx context.Context, out map[string]any, fullMD string, req ScrapeRequest, u, ownerID, originETag string) {
-	workMD := fullMD
-	if req.Query != "" && workMD != "" {
-		workMD = extract.RerankPassages(workMD, req.Query, req.MaxChars)
-	}
-	totalLen := len(workMD)
-	if req.MaxChars > 0 && totalLen > req.MaxChars {
-		artID := h.persistArtifact(ctx, fullMD, ownerID, firstNonEmpty(req.Visibility, "public"))
-		cut := req.MaxChars
-		for cut > 0 && !utf8.RuneStart(workMD[cut]) {
-			cut--
+// answerSource is what finishScrape needs to know of where an answer came from.
+type answerSource struct {
+	rawBody      string
+	recordChunks []jobs.JSONRecordChunk // one per record of a JSON array
+	hiddenText   []string               // page data the answer shows cleaned, as it was written
+	noCache      bool
+}
+
+// finishScrape applies the options that work on the whole answer: the query, the prompt injection check, redaction,
+// the cache and maxChars, in that order. The cache gets the whole page. It returns the refusal of a page that fails the
+// check.
+func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, src answerSource, req ScrapeRequest, opts scrapeOptions, u, ownerID, originETag string) map[string]any {
+	if req.CheckPromptInjection {
+		if refusal := promptInjectionRefusal(out, src); refusal != nil {
+			return refusal
 		}
-		truncMD := workMD[:cut]
-		out["markdown"] = truncMD
-		out["markdownArtifactId"] = artID
-		out["truncated"] = true
-		out["totalChars"] = totalLen
-		out["nextOffset"] = len(truncMD)
-	} else {
-		out["markdown"] = workMD
+	}
+	keepPage(ctx, out, req.RedactPII)
+	focusOnQuery(out, req.Query, src.recordChunks)
+	if req.RedactPII {
+		redactScrape(out)
+		recountWords(out)
 	}
 	if okVal, _ := out["ok"].(bool); okVal {
-		etag := `"` + sha256HexStr(workMD)[:24] + `"`
+		etag := `"` + sha256HexStr(strField(out["markdown"]))[:24] + `"`
+		if !src.noCache && req.respectsRobots() && req.mayCache(opts) && strings.TrimSpace(u) != "" {
+			h.storeScrape(ctx, out, req, req.cacheURL(u, opts), ownerID, etag, originETag)
+		}
 		out["_etag"] = etag
-		respectRobots := true
-		if req.RespectRobots != nil {
-			respectRobots = *req.RespectRobots
-		} else if req.Robots != nil {
-			respectRobots = *req.Robots
-		}
-		isInteractCall := req.interactSpec != nil || len(req.Actions) > 0
-		if respectRobots && !isInteractCall && strings.TrimSpace(u) != "" {
-			cachedCopy := cloneMap(out)
-			delete(cachedCopy, "_etag")
-			delete(cachedCopy, "trace")
-			delete(cachedCopy, "_backendSessionId")
-			delete(cachedCopy, "actionScreenshots")
-			delete(cachedCopy, "actionResults")
-			if originETag != "" {
-				cachedCopy["_originEtag"] = originETag
-			}
-			entry := ScrapeCacheEntry{URL: u, OwnerID: ownerID, Visibility: firstNonEmpty(req.Visibility, "public"), ETag: etag, Payload: cachedCopy, StoredAtMs: time.Now().UnixMilli()}
-			if h.deps.StoreScrapeCache != nil {
-				_ = h.deps.StoreScrapeCache(ctx, entry)
-			} else {
-				h.mem.mu.Lock()
-				h.mem.scrapeCache[ownerID+"|"+u] = entry
-				h.mem.mu.Unlock()
-			}
-		}
 	}
+	h.cutToMaxChars(ctx, out, req, ownerID)
+	return out
+}
+
+func (h *RouteHandler) storeScrape(ctx context.Context, out map[string]any, req ScrapeRequest, key, ownerID, etag, originETag string) {
+	cachedCopy := cloneMap(out)
+	for _, k := range []string{"trace", "_backendSessionId", "actionScreenshots", "actionResults"} {
+		delete(cachedCopy, k)
+	}
+	if originETag != "" {
+		cachedCopy["_originEtag"] = originETag
+	}
+	entry := ScrapeCacheEntry{URL: key, OwnerID: ownerID, Visibility: firstNonEmpty(req.Visibility, "public"), ETag: etag, Payload: cachedCopy, StoredAtMs: time.Now().UnixMilli()}
+	if h.deps.StoreScrapeCache != nil {
+		_ = h.deps.StoreScrapeCache(ctx, entry)
+		return
+	}
+	h.mem.mu.Lock()
+	h.mem.scrapeCache[ownerID+"|"+key] = entry
+	h.mem.mu.Unlock()
+}
+
+func utf16Len(s string) int {
+	n := 0
+	for _, r := range s {
+		n += utf16.RuneLen(r)
+	}
+	return n
+}
+
+// byteOffsetOfUTF16 returns where in s the first units UTF-16 units end.
+func byteOffsetOfUTF16(s string, units int) int {
+	for i, r := range s {
+		if units <= 0 {
+			return i
+		}
+		units -= utf16.RuneLen(r)
+	}
+	return len(s)
 }
 
 func mergeLowerHeaders(maps ...map[string]string) map[string]string {

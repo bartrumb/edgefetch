@@ -23,6 +23,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -89,18 +90,21 @@ type HostTelemetryEvent struct {
 }
 
 type AsyncJobRecord struct {
-	Kind         string           `json:"kind"`
-	ID           string           `json:"id"`
-	OwnerID      string           `json:"ownerId"`
-	Status       string           `json:"status"`
-	Total        int              `json:"total"`
-	Completed    int              `json:"completed"`
-	CollectionID string           `json:"collectionId,omitempty"`
-	Data         []map[string]any `json:"data,omitempty"`
-	Errors       []map[string]any `json:"errors,omitempty"`
-	Payload      map[string]any   `json:"payload,omitempty"`
-	CreatedAtMs  int64            `json:"createdAtMs"`
-	UpdatedAtMs  int64            `json:"updatedAtMs"`
+	Kind         string            `json:"kind"`
+	ID           string            `json:"id"`
+	OwnerID      string            `json:"ownerId"`
+	Status       string            `json:"status"`
+	Total        int               `json:"total"`
+	Completed    int               `json:"completed"`
+	Failed       int               `json:"failed,omitempty"`
+	RootURL      string            `json:"rootUrl,omitempty"`
+	CollectionID string            `json:"collectionId,omitempty"`
+	Data         []map[string]any  `json:"data,omitempty"`
+	Errors       []map[string]any  `json:"errors,omitempty"`
+	Trace        []crawl.TraceStep `json:"trace,omitempty"`
+	Payload      map[string]any    `json:"payload,omitempty"`
+	CreatedAtMs  int64             `json:"createdAtMs"`
+	UpdatedAtMs  int64             `json:"updatedAtMs"`
 }
 
 type CollectionDocInput struct {
@@ -153,6 +157,8 @@ type WebSearchResponse struct {
 	Provider string         `json:"provider"`
 	Query    string         `json:"query"`
 	Results  []WebSearchHit `json:"results"`
+	// FailedProviders counts the search providers that were asked and failed.
+	FailedProviders int `json:"-"`
 }
 
 type ConnectedMcpConfig struct {
@@ -256,6 +262,10 @@ type RouteHandler struct {
 	pubCli *http.Client
 
 	salaries *hubstore.SalaryLog
+	jobs     *backgroundJobs
+
+	jobPages  *jobs.PageCache
+	jobBoards *jobs.MemoryBoardStore
 }
 
 func newPublicEgressClient() *http.Client {
@@ -292,7 +302,10 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	if salaries == nil {
 		salaries = hubstore.NewSalaryLog("")
 	}
-	return &RouteHandler{deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries}
+	return &RouteHandler{
+		deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs(),
+		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(),
+	}
 }
 
 func (h *RouteHandler) safeOutboundClientFor(u *url.URL) *http.Client {
@@ -347,7 +360,12 @@ func (h *RouteHandler) getenv(key string) string {
 	return ""
 }
 
-func (h *RouteHandler) effectiveRobotsBypassHosts() []string {
+// effectiveRobotsBypassHosts are the sites whose robots.txt a request may ask to ignore: those this hub's owner listed or,
+// for a relayed request, those the other hub's owner did.
+func (h *RouteHandler) effectiveRobotsBypassHosts(ctx context.Context) []string {
+	if c, relayed := relayCallerOf(ctx); relayed {
+		return c.RobotsBypassHosts
+	}
 	if h.deps.GetRobotsBypassHosts != nil {
 		return h.deps.GetRobotsBypassHosts()
 	}
@@ -424,6 +442,9 @@ func sha256HexStr(s string) string {
 }
 
 func (h *RouteHandler) persistArtifact(ctx context.Context, md, ownerID, visibility string) string {
+	if caller, ok := relayCallerOf(ctx); ok {
+		return caller.store(md, visibility)
+	}
 	if h.deps.PersistMarkdownArtifact != nil {
 		if id, err := h.deps.PersistMarkdownArtifact(ctx, md, ownerID, visibility); err == nil && id != "" {
 			return id
@@ -577,10 +598,11 @@ func (h *RouteHandler) putJob(ctx context.Context, rec AsyncJobRecord) {
 	}
 	h.mem.mu.Lock()
 	h.mem.jobs[rec.Kind+":"+rec.ID] = rec
+	dropOldJobs(h.mem.jobs)
 	h.mem.mu.Unlock()
 }
 
-func (h *RouteHandler) getJob(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool) {
+func (h *RouteHandler) storedJob(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool) {
 	if h.deps.GetAsyncJob != nil {
 		return h.deps.GetAsyncJob(ctx, kind, id, ownerID)
 	}
@@ -594,7 +616,7 @@ func (h *RouteHandler) getJob(ctx context.Context, kind, id, ownerID string) (*A
 	return &cp, true
 }
 
-func (h *RouteHandler) cancelJob(ctx context.Context, kind, id, ownerID string) bool {
+func (h *RouteHandler) cancelStoredJob(ctx context.Context, kind, id, ownerID string) bool {
 	if h.deps.CancelAsyncJob != nil {
 		return h.deps.CancelAsyncJob(ctx, kind, id, ownerID)
 	}
@@ -605,9 +627,11 @@ func (h *RouteHandler) cancelJob(ctx context.Context, kind, id, ownerID string) 
 	if !ok || (rec.OwnerID != "" && ownerID != "" && ownerID != "owner" && rec.OwnerID != ownerID) {
 		return false
 	}
-	rec.Status = "cancelled"
-	rec.UpdatedAtMs = time.Now().UnixMilli()
-	h.mem.jobs[k] = rec
+	if jobIsActive(rec.Status) {
+		rec.Status = jobCancelled
+		rec.UpdatedAtMs = time.Now().UnixMilli()
+		h.mem.jobs[k] = rec
+	}
 	return true
 }
 

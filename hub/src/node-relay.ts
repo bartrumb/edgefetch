@@ -7,6 +7,9 @@ export const MAX_RELAY_REQUEST_BYTES = 4 << 20;
 export const MAX_RELAY_REPLY_BYTES = 24 << 20; // gzip JSON envelope of a <= 16 MiB response, base64-encoded
 export const RELAY_TIMEOUT_MS = 130_000; // node allows 120 s per request, plus the reply upload
 
+/** Web searches a node may ask for while it answers one request. */
+export const MAX_RELAY_SEARCHES = 40;
+
 /** Request headers forwarded to the node (the node re-filters; Authorization is never forwarded). */
 const FORWARD_HEADERS = ['accept', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'traceparent', 'tracestate'];
 
@@ -16,12 +19,61 @@ export interface RelayRequestBody {
   rawQuery?: string;
   headers: Record<string, string>;
   bodyB64?: string;
+  /** The caller this hub authenticated. The node acts for them. */
+  userId?: string;
+  /** Keep no page, and name no stored page in the answer. */
+  keepNothing?: boolean;
+  /** The client the caller used. A browser session belongs to the caller and the client that opened it. */
+  principal?: string;
+  /** Send back each whole page that was read, for what only this hub can do with it. */
+  wantPages?: boolean;
+  /** This hub runs web searches for the request (`/agent/relay-search`): "serper" when it has that provider, else "any". */
+  search?: 'serper' | 'any';
+  /**
+   * For a company profile. `places` is the Google Maps answer, which needs a key or connection only this hub has: absent
+   * without Maps access, '' when nothing was found. `secContact` is the operator's contact for SEC EDGAR.
+   */
+  company?: { places?: string; secContact?: string };
+  /** What official APIs that need a key answered this hub. `url` is the one the site's adapter asks, without the key. */
+  officialApis?: Array<{ url: string; status: number; contentType?: string; body: string; truncated?: boolean }>;
+  /** The sites whose robots.txt the owner lets this request ignore. Set only when the request asks to ignore it. */
+  robotsBypassHosts?: string[];
+}
+
+/** Which nodes may answer a relayed request. */
+export interface RelayOptions {
+  needsBrowser?: boolean;
+  /** Only this node. */
+  site?: string;
+  /** The web searches this request needs are private to its caller. */
+  privateSearches?: boolean;
 }
 
 export interface RelayReplyBody {
   status: number;
   headers?: Record<string, string>;
   bodyB64?: string;
+  /** Pages this hub must store, so that it can serve the `md:<sha256>` IDs named in the body. */
+  artifacts?: Array<{ markdown: string; private?: boolean }>;
+  /** The whole pages, when the request asked for them and they fit. */
+  pages?: NodePage[];
+  /** Pay ranges a jobs search read. */
+  salaries?: unknown;
+  /** What a catalog request read: the products as NDJSON, and their hashes. */
+  catalog?: RelayCatalog;
+}
+
+/** A page as a node read it: after redaction, before the query and maxChars. `url` is the one that was asked for. */
+export interface NodePage {
+  url: string;
+  title?: string;
+  markdown: string;
+  contentState?: string;
+}
+
+export interface RelayCatalog {
+  products: string;
+  hashes: { products: Record<string, string>; variants: Record<string, string> };
 }
 
 function bytesToB64(bytes: Uint8Array): string {
@@ -59,6 +111,16 @@ export async function buildRelayRequest(request: Request): Promise<RelayRequestB
     headers,
     ...(bodyB64 ? { bodyB64 } : {}),
   };
+}
+
+export function relayReplyError(reply: RelayReplyBody): string | null {
+  if (!reply.bodyB64 || reply.bodyB64.length > 4096) return null;
+  try {
+    const parsed = JSON.parse(atob(reply.bodyB64)) as { error?: unknown };
+    return typeof parsed.error === 'string' ? parsed.error : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Turns a node's relay reply into the caller's response. */

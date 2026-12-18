@@ -1,6 +1,6 @@
 /** `company` and `salaries`, shared by the MCP tools and the REST routes. */
-import { type CompanyToolPayload, executeCompanyCall, searchPlacesWithApiKey } from '../company';
-import { executeJobsCall, type JobsToolPayload } from '../jobs';
+import { companyPlacesQuery, type CompanyToolPayload, executeCompanyCall, searchPlacesWithApiKey } from '../company';
+import { executeJobsCall, type JobsToolPayload, searchForNode } from '../jobs';
 import { executeFederatedMcpQuery } from '../mcp-federation';
 import { getActiveCallerAuthContext } from '../oauth';
 import { executeSalariesCall, type SalariesToolPayload } from '../salaries';
@@ -21,6 +21,8 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
       env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
       userId: callerUserId,
       authTier: callerTier,
+      askNode: executeHubFetch.askNode,
+      selfHost: url.hostname,
       executeSearch: async (sArgs) => {
         const sOut = await executeSearchCall({
           payload: sArgs as SearchRequestPayload,
@@ -94,9 +96,26 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
           return mapsApiKey ? searchPlacesWithApiKey({ apiKey: mapsApiKey, query, fetchFn: safePublicFetch }) : null;
         }
       : undefined;
+  const secContact = typeof env.SEC_CONTACT === 'string' ? env.SEC_CONTACT.trim() : '';
   return {
-    company: (args: Record<string, unknown>) =>
-      executeCompanyCall({
+    company: async (args: Record<string, unknown>) => {
+      const onNode = await executeHubFetch.askNode?.({
+        path: '/v1/company',
+        payload: args,
+        userId: callerUserId,
+        selfHost: url.hostname,
+        env,
+        ...searchForNode(env as unknown as Record<string, unknown>),
+        company: async () => {
+          const query = callMapsPlaces && args.includePlaces !== false ? companyPlacesQuery(args) : '';
+          return {
+            ...(callMapsPlaces ? { places: query ? ((await callMapsPlaces(query).catch(() => null)) ?? '') : '' } : {}),
+            ...(secContact ? { secContact } : {}),
+          };
+        },
+      });
+      if (onNode) return onNode;
+      return executeCompanyCall({
         payload: args as CompanyToolPayload,
         deps: {
           scrapePage: async (pageUrl) => {
@@ -111,12 +130,13 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
             return { status: scOut.status, body: scOut.body };
           },
           fetchFn: safePublicFetch,
-          ...(typeof env.SEC_CONTACT === 'string' && env.SEC_CONTACT.trim() ? { secContact: env.SEC_CONTACT.trim() } : {}),
+          ...(secContact ? { secContact } : {}),
           runJobs: async ({ company, domains, limit }) =>
             runJobs({ company, ...(domains ? { domains } : {}), limit, includeBuiltIn: false }),
           ...(callMapsPlaces ? { callMapsPlaces } : {}),
         },
-      }),
+      });
+    },
     salaries: (args: Record<string, unknown>) =>
       executeSalariesCall({
         payload: args as SalariesToolPayload,

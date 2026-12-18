@@ -8,29 +8,6 @@ import (
 	"time"
 )
 
-// FetchRequest describes a polite single-URL outbound request for native Go `--mode=hub` catalog runs.
-type FetchRequest struct {
-	URL       string
-	Kind      string // "json" | "text"
-	Accept    string
-	MaxBytes  int
-	TimeoutMs int
-}
-
-// FetchResponse holds a transport-agnostic response returned by FetchFunc (no net/http dependency).
-type FetchResponse struct {
-	Status       int
-	Outcome      string
-	Problem      string
-	Headers      map[string]string
-	Body         string
-	FinalURL     string
-	RetryAfterMs *float64
-}
-
-// FetchFunc executes a polite, robots/SSRF-checked fetch for the Go `--mode=hub`.
-type FetchFunc func(ctx context.Context, req FetchRequest) (*FetchResponse, error)
-
 // StoredCatalogRun represents an in-memory catalog run entry managed by CatalogStore.
 type StoredCatalogRun struct {
 	UserID           string
@@ -404,13 +381,14 @@ func (s *CatalogStore) GetRun(catalogID, ownerKey string) (*StoredCatalogRun, bo
 	return &cp, true
 }
 
-// FindPreviousCompleteBaseline returns the latest non-shrunk `complete` run for `(userID, origin, collection)`.
-func (s *CatalogStore) FindPreviousCompleteBaseline(userID, origin, collection, excludeCatalogID string) (int, *SnapshotHashBundle, bool) {
+// FindPreviousCompleteBaseline returns the latest non-shrunk `complete` run for `(userID, origin, collection)`. Private
+// and public runs are never compared with each other.
+func (s *CatalogStore) FindPreviousCompleteBaseline(userID, origin, collection, excludeCatalogID string, private bool) (int, *SnapshotHashBundle, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := len(s.order) - 1; i >= 0; i-- {
 		r := s.runs[s.order[i]]
-		if r == nil || r.UserID != userID || r.Summary.CatalogID == excludeCatalogID {
+		if r == nil || r.UserID != userID || r.Summary.CatalogID == excludeCatalogID || (r.Summary.Visibility == "private") != private {
 			continue
 		}
 		if r.Summary.Origin == origin && r.Summary.Collection == collection && r.Summary.Status == StatusComplete && r.Summary.Warning != "shrink" {

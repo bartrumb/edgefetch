@@ -211,6 +211,16 @@ function summarizeHiring(body: Record<string, unknown>): Record<string, unknown>
   };
 }
 
+/** The Google Maps search for a company, or '' when the input names none. */
+export function companyPlacesQuery({ name, domain }: CompanyToolPayload): string {
+  try {
+    const plan = callCoreWasm<PlanOutput>('company_plan', { ...(name ? { name } : {}), ...(domain ? { domain } : {}) });
+    return callCoreWasm<{ query: string }>('company_places_query', { name: plan.name ?? '', domain: plan.domain ?? '' }).query;
+  } catch {
+    return '';
+  }
+}
+
 const PLACES_TEXT_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText';
 const PLACES_FIELD_MASK = [
   'places.displayName',

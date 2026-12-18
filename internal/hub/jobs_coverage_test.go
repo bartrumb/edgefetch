@@ -26,8 +26,11 @@ func TestExecuteJobsUnreadableBoardReportsCoverageNone(t *testing.T) {
 func TestExecuteJobsReadBoardReportsCoverageFull(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{
-		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs?content=true": {
-			Body: `{"jobs":[{"id":1,"title":"Platform Engineer, Kubernetes","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/1","location":{"name":"Remote"},"updated_at":"2026-01-10T00:00:00Z","content":""}]}`,
+		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs": {
+			Body: `{"jobs":[{"id":1,"title":"Platform Engineer, Kubernetes","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/1","location":{"name":"Remote"},"updated_at":"2026-01-10T00:00:00Z"}]}`,
+		},
+		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs/1?content=true": {
+			Body: `{"id":1,"title":"Platform Engineer, Kubernetes","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/1","location":{"name":"Remote"},"content":"Run clusters."}`,
 		},
 	}.handler(t, &calls)
 	out, _ := h.ExecuteJobs(context.Background(), map[string]any{"url": "https://boards.greenhouse.io/examplecorp", "query": "Kubernetes"}, http.Header{}, "owner")

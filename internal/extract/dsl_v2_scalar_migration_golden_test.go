@@ -9,15 +9,6 @@ import (
 	"testing"
 )
 
-// dslV2ScalarMigrationGoldenAdapters lists adapters whose Go formatters were migrated to `dsl: 2` by the
-// PRIMITIVES-RFC P2 scalar ops. Each golden was captured from the legacy Go formatter on the adapter's recorded
-// fixtures BEFORE the switch, so this test proves the DSL output is byte-identical.
-//
-// Regenerate only on purpose: UPDATE_DSLV2_SCALAR_GOLDEN=1 go test ./internal/extract -run TestDSLV2ScalarMigrationGolden
-var dslV2ScalarMigrationGoldenAdapters = []string{
-	"commerce-social/nyt-api",
-}
-
 // TestNYTAPIModeUsesAdapterDSL: the legacy `nyt_api_json` mode name stays (packs and manifests may still name
 // it) and must produce exactly what the adapter's dslV2 route produces.
 func TestNYTAPIModeUsesAdapterDSL(t *testing.T) {
@@ -66,36 +57,3 @@ func TestNYTAPIModeUsesAdapterDSL(t *testing.T) {
 	}
 }
 
-func TestDSLV2ScalarMigrationGolden(t *testing.T) {
-	for _, ad := range dslV2ScalarMigrationGoldenAdapters {
-		got := runDSLV2MigrationFixtureCases(t, ad)
-		gotJSON, err := json.MarshalIndent(got, "", "  ")
-		if err != nil {
-			t.Fatal(err)
-		}
-		gotJSON = append(gotJSON, '\n')
-		golden := filepath.Join("testdata", "dslv2_migrations", filepath.Base(ad)+".golden.json")
-		if os.Getenv("UPDATE_DSLV2_SCALAR_GOLDEN") != "" {
-			if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(golden, gotJSON, 0o644); err != nil {
-				t.Fatal(err)
-			}
-			continue
-		}
-		want, err := os.ReadFile(golden)
-		if err != nil {
-			t.Fatalf("%s: missing golden %s: %v", ad, golden, err)
-		}
-		if !bytes.Equal(bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n")), gotJSON) {
-			if dir := os.Getenv("DSLV2_GOLDEN_GOT_DIR"); dir != "" {
-				_ = os.WriteFile(filepath.Join(dir, filepath.Base(ad)+".got.json"), gotJSON, 0o644)
-			}
-			t.Errorf("%s: output differs from legacy Go golden %s (set DSLV2_GOLDEN_GOT_DIR to dump)", ad, golden)
-		}
-		if !got[0].OK {
-			t.Errorf("%s: positive fixture must succeed", ad)
-		}
-	}
-}

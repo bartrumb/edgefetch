@@ -1,0 +1,14 @@
+{
+  "adapterId": "lobsters",
+  "mode": "twin",
+  "inputUrl": "https://lobste.rs/s/abc123/zero_alloc_go_parsers",
+  "expectedFetchUrl": "https://lobste.rs/s/abc123.json",
+  "mockPayload": "{\"short_id\":\"abc123\",\"created_at\":\"2026-03-04T10:00:00.000-06:00\",\"title\":\"Zero-alloc Go parsers\",\"url\":\"https://example.com/zero-alloc-go-parsers\",\"score\":42,\"comment_count\":3,\"description\":\"\",\"description_plain\":\"How to parse without allocating.\",\"submitter_user\":\"gopher\",\"tags\":[\"go\",\"performance\"],\"comments\":[{\"short_id\":\"c1\",\"score\":12,\"comment_plain\":\"Nice use of sync.Pool.\",\"indent_level\":1,\"commenting_user\":\"reader1\"},{\"short_id\":\"c2\",\"score\":5,\"comment_plain\":\"The pool is not needed here:\\n\\nthe buffer never escapes.\",\"indent_level\":2,\"commenting_user\":\"reader2\"},{\"short_id\":\"c3\",\"score\":1,\"comment_plain\":\"\",\"indent_level\":1,\"commenting_user\":\"reader3\"}]}",
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

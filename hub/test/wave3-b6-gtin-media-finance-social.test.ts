@@ -10,7 +10,6 @@ import { resolveAdapterPolicyForUrl, resolveUserAgentProfile } from '../src/adap
 import {
   fetchWithOfficialApiKey,
   redactSecretsInBody,
-  resolveOfficialApiExtraHeaders,
   resolveOfficialApiExtraHeadersAsync,
   resolveOfficialApiExtraSecrets,
   resolveOfficialApiProviderSpec,
@@ -18,6 +17,7 @@ import {
   scrubSecretFromText,
   sealUserApiKey,
 } from '../src/api-keys';
+import { resolveOfficialApiExtraHeaders } from './support/api-keys.ts';
 import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';

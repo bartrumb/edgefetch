@@ -47,8 +47,7 @@ export function runFleetPlan(req: Record<string, unknown>): FleetPlanResult {
 
 export const DEFAULT_429_COOLDOWN_MS = 5 * 60_000; // 5m per-site/IP 429 cooldown when Retry-After is shorter/absent
 export const DEFAULT_429_NO_HEADER_WAIT_MS = 15_000; // 15s shared host wait before failover when 429 lacks Retry-After
-export const HOST_STICKY_TTL_MS = 30 * 60_000; // 30m sliding host -> site affinity (prevents single-store IP rotation)
-const MIN_COOLDOWN_MS = 10_000;
+export const HOST_STICKY_TTL_MS = 30 * 60_000;
 export const MAX_COOLDOWN_MS = 60 * 60_000;
 export const MAX_REPLY_BYTES = 20 << 20; // 20 MiB decompressed cap
 export const MAX_WS_FRAME_BYTES = 1 << 20; // 1 MiB Go WebSocket control-frame cap
@@ -413,48 +412,6 @@ export function createMemoryHostWindowStore(): HostWindowStore {
   };
 }
 
-export function createMemoryCooldownStore(): CooldownStore {
-  const map = new Map<string, { host: string; siteId: string; expiresAt: number }>();
-  const keyOf = (host: string, siteId: string) => `${host.toLowerCase()}|${siteId.toLowerCase()}`;
-  return {
-    isCooledDown(host, siteId, now) {
-      const k = keyOf(host, siteId);
-      const row = map.get(k);
-      if (!row) return false;
-      if (row.expiresAt <= now) {
-        map.delete(k);
-        return false;
-      }
-      return true;
-    },
-    setCooldown(host, siteId, expiresAt) {
-      const h = host.toLowerCase();
-      const s = siteId.toLowerCase();
-      map.set(keyOf(h, s), { host: h, siteId: s, expiresAt });
-    },
-    clearSite(siteId) {
-      const want = siteId.toLowerCase();
-      for (const [k, v] of map.entries()) {
-        if (v.siteId === want) map.delete(k);
-      }
-    },
-    listPins(now) {
-      const out: AffinityPin[] = [];
-      for (const [k, row] of map.entries()) {
-        if (row.expiresAt <= now) {
-          map.delete(k);
-        } else {
-          out.push({ host: row.host, siteId: row.siteId, expiresAt: row.expiresAt });
-        }
-      }
-      return out.sort((a, b) => a.host.localeCompare(b.host) || a.siteId.localeCompare(b.siteId));
-    },
-    clearAll() {
-      map.clear();
-    },
-  };
-}
-
 /** Parses an RFC 9110 `Retry-After` header into exact uncapped milliseconds (`null` when absent or invalid). */
 export function parseExactRetryAfterMs(rawRetryAfter: unknown, now: number): number | null {
   if (typeof rawRetryAfter !== 'string' || !rawRetryAfter.trim()) return null;
@@ -468,14 +425,6 @@ export function parseExactRetryAfterMs(rawRetryAfter: unknown, now: number): num
     return Math.max(0, parsedDate - now);
   }
   return null;
-}
-
-export function parseRetryAfterCooldownMs(rawRetryAfter: unknown, now: number): number {
-  const exact = parseExactRetryAfterMs(rawRetryAfter, now);
-  if (exact !== null) {
-    return Math.min(MAX_COOLDOWN_MS, Math.max(MIN_COOLDOWN_MS, exact));
-  }
-  return DEFAULT_429_COOLDOWN_MS;
 }
 
 interface JobReply {

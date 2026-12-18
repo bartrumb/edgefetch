@@ -19,17 +19,14 @@ import {
   NodeFsR2Bucket,
   NodeSqliteD1Database,
 } from './stubs/cf-storage-mocks.ts';
-import {
-  AdapterNetworkForbiddenError,
-  runAdapterSyncInBulkhead,
-  runUntrustedAdapterInDynamicWorker,
-} from '../src/adapter-sandbox.ts';
-import { authorizeAgent, callerToken, isAuthorized, isCallerAuthorized, isValidSecretMatch } from '../src/auth.ts';
+import { AdapterNetworkForbiddenError, runAdapterSyncInBulkhead } from '../src/adapter-sandbox.ts';
+import { runUntrustedAdapterInDynamicWorker } from './support/adapter-sandbox.ts';
+import { authorizeAgent, callerToken, isCallerAuthorized, isValidSecretMatch } from '../src/auth.ts';
+import { isAuthorized } from './support/auth.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import {
   AgentHubEngine,
   createMemoryAffinityStore,
-  createMemoryCooldownStore,
   createMemoryHostHealthStore,
   createMemoryHostWindowStore,
   extractDistinctHostsFromBody,
@@ -40,48 +37,41 @@ import {
   MAX_WS_FRAME_BYTES,
   parseExactRetryAfterMs,
   parseFetchTarget,
-  parseRetryAfterCooldownMs,
   readAgentReplyBody,
   routeFetchToNodes,
   sanitizePublicIp,
   type AgentAttachment,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
+import { createMemoryCooldownStore, parseRetryAfterCooldownMs } from './support/agent-hub.ts';
 import { startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import {
   computeEd25519JwkThumbprint,
-  generateBotAuthKeyPair,
   handleBotTransparencyRoutes,
   resolveConfiguredBotJwks,
   signDirectoryResponse,
+} from '../src/bot-auth.ts';
+import {
+  generateBotAuthKeyPair,
   signOutboundBotHeaders,
   verifyBotRequestSignature,
   verifyDirectoryResponseSignature,
-} from '../src/bot-auth.ts';
+} from './support/bot-auth.ts';
 import { executeCatalogCall, getCatalogRecords } from '../src/catalog.ts';
-import {
-  detectSiteFrameworkLinear,
-  extractInertiaPagePropsLinear,
-  filterSafeResponseHeaders,
-  scanGeneratorMetaTagsLinear,
-} from '../src/framework-detect.ts';
+import { detectSiteFrameworkLinear, extractInertiaPagePropsLinear, filterSafeResponseHeaders } from '../src/framework-detect.ts';
+import { scanGeneratorMetaTagsLinear } from './support/framework-detect.ts';
 import { verifyStoredArtifact } from '../src/ingest.ts';
-import {
-  getRegisteredAdapterById,
-  isShopifyHtmlOrHeaders,
-  resolveCustomDomainShopifyProductTwinUrl,
-} from '../src/extractors/registry.ts';
+import { isShopifyHtmlOrHeaders, resolveCustomDomainShopifyProductTwinUrl } from '../src/extractors/registry.ts';
+import { getRegisteredAdapterById } from './support/extractors/registry.ts';
 import {
   buildBlockedInfo,
   chunkJsonRecords,
   executeJobsCall,
   extractJobPostingJsonLd,
-  matchesAllowedCompanyOrDomain,
   MAX_JOBS_CONCURRENT_SCRAPES,
   MAX_JOBS_TOTAL_SCRAPES,
-  parseX402PaymentTerms,
-  salvageAshbyBoardFromTruncatedJson,
 } from '../src/jobs.ts';
+import { matchesAllowedCompanyOrDomain, parseX402PaymentTerms, salvageAshbyBoardFromTruncatedJson } from './support/jobs.ts';
 import { buildDeterministicSummary, completeLlmTurn, redactLlmConfigForLog, resolveLlmConfig } from '../src/llm.ts';
 import { deliverSignedWebhook, executeMapCall, matchesSafeCrawlPattern } from '../src/map-crawl.ts';
 import { handleMcpRequest, truncateResultBodies } from '../src/mcp.ts';
@@ -90,13 +80,12 @@ import {
   authorizeMcpRequest,
   authorizeRawCallerRequest,
   createAdminSessionValue,
-  createMemoryOAuthStore,
   mcpAuthFailureResponse,
 } from '../src/oauth.ts';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import {
   CALLER_KEY_LAST_USED_WRITE_MS,
   callerRouteLabel,
-  createMemoryCallerKeyMethods,
   createSqliteCallerKeyMethods,
   generateCallerKey,
   noteLegacyCallerTokenUse,
@@ -106,6 +95,7 @@ import {
   resetLegacyCallerTokenUsageBufferForTests,
   type CallerKeyScope,
 } from '../src/caller-keys.ts';
+import { createMemoryCallerKeyMethods } from './support/caller-keys.ts';
 import {
   buildCrawlChildSpans,
   buildOtlpTracePayload,
@@ -137,26 +127,21 @@ import {
   isRobotsAllowed,
   isSafePublicHostname,
   MARKDOWN_FOR_AGENTS_ACCEPT,
-  matchRobotsPattern,
   normalizeRobotsURI,
   parseHostAllowlist,
   parseOverflowRobotsTxt,
   parseRobotsCacheControlTtlMs,
   ROBOTS_MAX_BYTES,
   validateCallRobotsPolicy,
-  validateCallTargetUrls,
   validatePublicHttpsTargetUrl,
 } from '../src/overflow.ts';
+import { matchRobotsPattern, validateCallTargetUrls } from './support/overflow.ts';
 import {
   asciiLower,
-  compileLinearRegex,
   compileSafeUserRegex,
-  escapeRegexLiteral,
-  escapeResidualHtmlTagsOutsideCode,
   findTagOpenEndQuoteAware,
   normalizeClientRateLimitIp,
   readBodyTextCapped,
-  replaceHtmlOpenTagsLinear,
   replaceHtmlTagBlocksLinear,
   replaceHtmlTagsQuoteAwareLinear,
   replacePairedHtmlElementsLinear,
@@ -167,6 +152,12 @@ import {
   stripHtmlTagsQuoteAwareLinear,
   type ScannerDeadState,
 } from '../src/safe-input.ts';
+import {
+  compileLinearRegex,
+  escapeRegexLiteral,
+  escapeResidualHtmlTagsOutsideCode,
+  replaceHtmlOpenTagsLinear,
+} from './support/safe-input.ts';
 import {
   executeInteractCall,
   executeScrapeCall,
@@ -7899,7 +7890,8 @@ test('caller keys: lookup is by prefix with a constant-time hash compare; wrong 
   }
   const src = readFileSync(join(process.cwd(), 'src/caller-keys.ts'), 'utf8');
   assert.match(src, /sameBytes\(p\.keyHash, String\(r\.key_hash\)\)/, 'sqlite compares hashes with sameBytes');
-  assert.match(src, /sameBytes\(p\.keyHash, k\.keyHash\)/, 'memory compares hashes with sameBytes');
+  const memorySrc = readFileSync(join(process.cwd(), 'test/support/caller-keys.ts'), 'utf8');
+  assert.match(memorySrc, /sameBytes\(p\.keyHash, k\.keyHash\)/, 'memory compares hashes with sameBytes');
   assert.doesNotMatch(src, /WHERE key_hash = \?/, 'never look a key up by its hash in SQL');
 });
 

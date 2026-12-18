@@ -58,7 +58,7 @@ const {
   formatOpenApiSpecToMarkdown,
 } = scrapeMod;
 
-const { formatYamlFrontmatterCard } = await (async () => {
+const { resolveSiteExtractorTwin } = await (async () => {
   const regOut = join(tmpDir, 'reg-bundle.mjs');
   await build({
     entryPoints: [resolve(hubDir, 'src/extractors/registry.ts')],
@@ -246,9 +246,9 @@ Koster, et al.               Standards Track                    [Page 9]</pre>
   },
   {
     name: 'Hugging Face Model Card (YAML Frontmatter -> GFM Table)',
-    url: 'https://huggingface.co/org/model/raw/main/README.md',
+    url: 'https://huggingface.co/org/model',
     raw: `---\nlicense: mit\npipeline_tag: text-ranking\nlibrary_name: onnxruntime\nlanguage:\n  - en\ntags:\n  - bm25\n  - rag\nextra_gate_fields:\n  company: text\n  country: text\n---\n\n# Fast-Rerank-Mini\n\nCompact cross-encoder producing \`Float32Array\` logits in <4 ms.`,
-    run: (raw) => formatYamlFrontmatterCard(raw, 'org/model').markdown,
+    run: (raw) => resolveSiteExtractorTwin('https://huggingface.co/org/model').formatTwin(raw, 'https://huggingface.co/org/model').markdown,
     mustInclude: ['| **license** | mit |', '| **pipeline_tag** | text-ranking |', '`Float32Array`'],
     mustExclude: ['extra_gate_fields'],
   },

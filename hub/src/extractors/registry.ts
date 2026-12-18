@@ -24,8 +24,6 @@ import {
   isShopifyHtmlOrHeaders,
   isSquarespaceCommerceHtmlOrHeaders,
   isWooCommerceHtmlOrHeaders,
-  normalizeShopifyProductRecord,
-  normalizeWooCommerceProductRecord,
   resolveCustomDomainShopifyCollectionTwinUrl,
   resolveCustomDomainShopifyProductTwinUrl,
   resolveCustomDomainWooCommerceCatalogTwinUrl,
@@ -53,7 +51,6 @@ import type {
   SiteExtractorTwin,
   TwinFormattedDoc,
 } from './types';
-import { formatYamlFrontmatterCard, unescapeHrefUrl } from './utils';
 export type {
   AdapterCatalogEntry,
   AdapterCategory,
@@ -78,14 +75,11 @@ export {
   formatShopifyProductsFeedTwin,
   formatSquarespaceCommerceJson,
   formatWcStoreApiListTwin,
-  formatYamlFrontmatterCard,
   isMagento2HtmlOrHeaders,
   isSfccDemandwareHtmlOrHeaders,
   isShopifyHtmlOrHeaders,
   isSquarespaceCommerceHtmlOrHeaders,
   isWooCommerceHtmlOrHeaders,
-  normalizeShopifyProductRecord,
-  normalizeWooCommerceProductRecord,
   resolveCustomDomainShopifyCollectionTwinUrl,
   resolveCustomDomainShopifyProductTwinUrl,
   resolveCustomDomainWooCommerceCatalogTwinUrl,
@@ -93,7 +87,6 @@ export {
   resolveMagento2RenderInfoTwinUrl,
   resolveSfccProductVariationTwinUrl,
   resolveSquarespaceCommerceTwinUrl,
-  unescapeHrefUrl,
 };
 
 interface WildcardRule {
@@ -195,7 +188,7 @@ class AdapterRegistryIndex {
 let defaultIndexMemo: AdapterRegistryIndex | null = null;
 const tempAdapters: SiteAdapter[] = [];
 
-function defaultIndex(): AdapterRegistryIndex {
+export function defaultIndex(): AdapterRegistryIndex {
   if (!defaultIndexMemo) {
     defaultIndexMemo = new AdapterRegistryIndex([...getDeclarativeSiteAdapters(), ...tempAdapters]);
   }
@@ -211,15 +204,6 @@ function defaultIndexForReplace(): AdapterRegistryIndex {
 /** Looks up a registered declarative `SiteAdapter` by exact `id`, returning `undefined` if absent. */
 export function findRegisteredAdapterById(id: string): SiteAdapter | undefined {
   return defaultIndex().all.find((a) => a.id === id);
-}
-
-/** Looks up a registered declarative `SiteAdapter` by exact `id`. */
-export function getRegisteredAdapterById(id: string): SiteAdapter {
-  const found = findRegisteredAdapterById(id);
-  if (!found) {
-    throw new Error(`Missing required declarative site adapter "${id}"`);
-  }
-  return found;
 }
 
 /** Go worker `classify.AcceptFor(KindText, ...)` strict MIME allowlist (`internal/classify/classify.go`). */
@@ -526,11 +510,6 @@ export function registerTemporarySiteAdapterForTests(adapter: SiteAdapter): () =
       }
     }
   };
-}
-
-/** Returns all registered `SiteAdapter` definitions that implement a `CatalogSpec` (`shopify`, `woocommerce`, etc.). */
-export function listCatalogAdapters(): SiteAdapter[] {
-  return defaultIndex().all.filter((a) => Boolean(a.catalog));
 }
 
 /** Looks up a `CatalogSpec`-capable `SiteAdapter` by platform identifier (`shopify`, `woocommerce`). */

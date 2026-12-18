@@ -656,7 +656,7 @@ export async function touchRevalidatedPage(metaDb: D1Database, url: string, now 
     .catch(() => undefined);
 }
 
-type RevalidationCandidate = NonNullable<Awaited<ReturnType<typeof lookupRevalidationCandidate>>>;
+export type RevalidationCandidate = NonNullable<Awaited<ReturnType<typeof lookupRevalidationCandidate>>>;
 
 export async function deleteOptionsScrapeCacheIfNoCache(
   request: ScrapeRequest,
@@ -720,4 +720,51 @@ export async function putDerivedMarkdownForScrape(
       },
     })
     .catch(() => undefined);
+}
+
+/** The last stored Markdown of this page, which the `changes` format compares against. */
+export async function loadPreviousMarkdown(request: ScrapeRequest): Promise<string | null> {
+  const {
+    callerRespectRobots,
+    stringFormats,
+    hasCallerHeaders,
+    hasCallerCookies,
+    env,
+    isPrivateScrape,
+    userId,
+    normalizedUrl,
+    now,
+  } = request;
+  let prevMarkdownForChanges: string | null = null;
+  if (
+    callerRespectRobots &&
+    stringFormats.has('changes') &&
+    !hasCallerHeaders &&
+    !hasCallerCookies &&
+    env.ARTIFACTS &&
+    (isPrivateScrape || env.META)
+  ) {
+    const prevHit = isPrivateScrape
+      ? await lookupPrivateCachedScrape({
+          bucket: env.ARTIFACTS,
+          userId,
+          url: normalizedUrl,
+          maxAgeMs: 365 * 24 * 60 * 60_000,
+          pipelineVersion: SCRAPE_PIPELINE_VERSION,
+          now,
+        })
+      : await lookupCachedScrape({
+          bucket: env.ARTIFACTS,
+          metaDb: env.META!,
+          url: normalizedUrl,
+          maxAgeMs: 365 * 24 * 60 * 60_000,
+          pipelineVersion: SCRAPE_PIPELINE_VERSION,
+          now,
+          allowPageKeyTwins: false,
+        });
+    if (prevHit) {
+      prevMarkdownForChanges = prevHit.markdown;
+    }
+  }
+  return prevMarkdownForChanges;
 }

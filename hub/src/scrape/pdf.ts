@@ -1,18 +1,25 @@
 /** PDF helpers and the optional OCR container fallback. */
 
+import { sha256HexString } from '../ingest';
+import { computeMarkdownChanges } from '../map-crawl';
 import { resolveValidatedFinalUrl } from '../overflow';
-import { cutMarkdownToSanitizerBudget } from '../scrape-advanced';
+import { cutMarkdownToSanitizerBudget, detectPromptInjection } from '../scrape-advanced';
 import {
   normalizeCallerHeadersRecord,
   r2ArtifactKey,
   readVerifiedArtifactFromR2,
   sanitizeStorageUserId,
+  SCRAPE_PIPELINE_VERSION,
   writePrivateArtifactToR2,
   type ArtifactRetention,
   type OptionalStorageBindings,
 } from '../storage';
 import { callCoreWasmRawString } from '../wasm-bridge';
-import { decodeBase64ToBytes, redactPiiText } from './text';
+import { deleteOptionsScrapeCacheIfNoCache, putDerivedMarkdownForScrape } from './cache';
+import { finalizeScrapedMarkdown } from './markdown';
+import type { ScrapeRequest } from './request';
+import { decodeBase64ToBytes, redactPiiText, sanitizeScrapedTextOut } from './text';
+import type { ScrapeReply } from './types';
 
 export function cleanPdfMarkdown(md: string): string {
   if (!md) return md;
@@ -296,4 +303,116 @@ export async function runPdfOcrFallback(params: {
     pdfEngine: pagesOcred > 0 ? 'pymupdf-tesseract-ocr' : 'pymupdf',
     ocr: ocrJson.ocr,
   };
+}
+
+/** With OCR mode `always`, sends the PDF straight to the OCR container. */
+export async function replyFromForcedOcr(
+  request: ScrapeRequest,
+  prevMarkdownForChanges: string | null,
+): Promise<ScrapeReply | null> {
+  const {
+    ocrMode,
+    hasPdfOcr,
+    normalizedUrl,
+    maxPagesCap,
+    redactPii,
+    payload,
+    target,
+    site,
+    source,
+    selfHost,
+    isPrivateScrape,
+    userId,
+    env,
+    executeHubFetch,
+    includeImages,
+    checkPromptInjection,
+    maxChars,
+    stringFormats,
+  } = request;
+  // Direct PDF OCR path when caller explicitly requests `ocr: "always"` (`kb-fetch --ocr` / MCP `scrape`).
+  if (ocrMode === 'always' && hasPdfOcr) {
+    const forcedOcr = await runPdfOcrFallback({
+      url: normalizedUrl,
+      ocrParam: 'always',
+      maxOcrPages: maxPagesCap,
+      redactPii,
+      headers: payload.headers,
+      target,
+      site,
+      source,
+      selfHost,
+      isPrivate: isPrivateScrape,
+      userId,
+      ephemeral: Boolean(payload.ephemeral),
+      env,
+      executeHubFetch,
+    });
+    if (forcedOcr.ok) {
+      const fullOcrMd = finalizeScrapedMarkdown(forcedOcr.markdown, { isPdf: true, includeImages }).markdown;
+      if (checkPromptInjection) {
+        const piForcedOcr = detectPromptInjection({ markdown: fullOcrMd });
+        if (piForcedOcr.detected) {
+          await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
+          return {
+            status: 403,
+            via: forcedOcr.via,
+            body: {
+              ok: false,
+              ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+              url: normalizedUrl,
+              finalUrl: forcedOcr.finalUrl,
+              error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
+              message: `Prompt injection guard blocked page content (${piForcedOcr.triggers.join(', ')})`,
+              triggers: piForcedOcr.triggers,
+            },
+          };
+        }
+      }
+      const shaped = finalizeScrapedMarkdown(fullOcrMd, { isPdf: false, includeImages, maxChars });
+      let ocrMdArtifactId: string | undefined;
+      if (env.ARTIFACTS && fullOcrMd && payload.ephemeral !== true && (shaped.truncated || isPrivateScrape)) {
+        const mdSha = await sha256HexString(fullOcrMd);
+        await putDerivedMarkdownForScrape(request, mdSha, fullOcrMd);
+        if (shaped.truncated) ocrMdArtifactId = `md:${mdSha}`;
+      }
+      await deleteOptionsScrapeCacheIfNoCache(request);
+      return {
+        status: 200,
+        via: forcedOcr.via,
+        body: {
+          ok: true,
+          cached: false,
+          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+          pipelineVersion: SCRAPE_PIPELINE_VERSION,
+          url: normalizedUrl,
+          finalUrl: forcedOcr.finalUrl,
+          status: forcedOcr.status,
+          via: forcedOcr.via,
+          ...(forcedOcr.contentSha256 ? { contentSha256: forcedOcr.contentSha256 } : {}),
+          ...(forcedOcr.artifactId ? { artifactId: forcedOcr.artifactId } : {}),
+          ...(ocrMdArtifactId ? { markdownArtifactId: ocrMdArtifactId } : {}),
+          ...(stringFormats.has('markdown') ? { markdown: shaped.markdown } : {}),
+          ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(shaped.markdown) } : {}),
+          ...(shaped.truncated
+            ? {
+                truncated: true,
+                totalChars: shaped.totalChars,
+                nextOffset: shaped.nextOffset ?? shaped.markdown.length,
+                remainingChars: shaped.remainingChars ?? Math.max(0, (shaped.totalChars ?? 0) - (shaped.nextOffset ?? shaped.markdown.length)),
+              }
+            : {}),
+          pdfEngine: forcedOcr.pdfEngine,
+          ...(forcedOcr.ocr ? { ocr: forcedOcr.ocr } : {}),
+          ...(stringFormats.has('changes') ? { changes: computeMarkdownChanges(prevMarkdownForChanges, fullOcrMd) } : {}),
+          metadata: { contentType: 'application/pdf' },
+        },
+      };
+    }
+    if (forcedOcr.originFailure) {
+      await deleteOptionsScrapeCacheIfNoCache(request);
+      return forcedOcr.originFailure;
+    }
+  }
+  return null;
 }

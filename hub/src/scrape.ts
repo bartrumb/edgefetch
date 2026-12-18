@@ -24,7 +24,6 @@ import {
   formatShopifyProductsFeedTwin,
   formatSquarespaceCommerceJson,
   formatWcStoreApiListTwin,
-  hasHtmlSiteAdapterForHost,
   isMagento2HtmlOrHeaders,
   isSfccDemandwareHtmlOrHeaders,
   isShopifyHtmlOrHeaders,
@@ -54,7 +53,6 @@ import {
   fetchGovInfoSummaryFallback,
   resolveAndFetchPlatformCompanionTwin,
   scrubTwinUrlSecrets,
-  type FetchBoundedTwinFn,
 } from './extractors/twin-companions';
 import {
   detectSiteFrameworkLinear,
@@ -88,11 +86,9 @@ import { getActiveRequestTracer, sanitizeUrlForSpan, setActiveSpanAttribute, typ
 import {
   decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
-  HTML_PAGE_ACCEPT,
   isDnsNotFoundError,
   isSchemeDowngradeError,
   isSsrfBlockedError,
-  MARKDOWN_FOR_AGENTS_ACCEPT,
   resolveValidatedFinalUrl,
   scrubResolverIpFromError,
   SSRF_BLOCKED_INFO,
@@ -110,7 +106,7 @@ import {
   sanitizeMarkdownPageSlice,
   splitPdfPagesAndMarkers,
 } from './scrape-advanced';
-import { D1FtsSearchIndex, rankChunksInMemory, resolveUserCollectionId } from './search-index';
+import { D1FtsSearchIndex, rankChunksInMemory } from './search-index';
 import {
   isEligibleForExternalSpaFallback,
   robotsFetchViaNode,
@@ -119,7 +115,6 @@ import {
   type SpaFallbackSuccess,
 } from './spa-fallback';
 import {
-  INLINE_HYDRATION_BUDGET_BYTES,
   isPrivateRequestPayload,
   isValidSha256Hex,
   MAX_ARTIFACT_CONTENT_BYTES,
@@ -167,7 +162,6 @@ import {
   MAX_WASM_INPUT_BYTES,
 } from './wasm-bridge';
 import {
-  checkAndRecordWikipediaArticleQuota,
   cleanMediaWikiMarkdownLinear,
   isWikipediaHost,
   parseWikipediaArticleUrl,
@@ -175,21 +169,19 @@ import {
 } from './wikipedia';
 import {
   deleteOptionsScrapeCacheIfNoCache,
-  lookupCachedScrape,
-  lookupOptionsScrapeCache,
-  lookupPrivateCachedScrape,
-  lookupRevalidationCandidate,
+  loadPreviousMarkdown,
   putDerivedMarkdownForScrape,
   touchRevalidatedPage,
   writeOptionsScrapeCache,
   writePrivateCachedScrape,
-  type PrivateCachedScrapeRecord,
 } from './scrape/cache';
+import { replyFromCache } from './scrape/cached-reply';
 import {
   buildRobotsAlternativeHint,
   isTransientSocketOrTimeoutProblem,
   parsePolite5xxRetryDelayMs,
 } from './scrape/fetch-errors';
+import { buildFetchPlan } from './scrape/fetch-plan';
 import {
   defaultFaviconForUrl,
   extractHtmlDocument,
@@ -212,7 +204,7 @@ import {
   finalizeScrapedMarkdown,
   sliceMarkdownWithOffsetAndMaxChars,
 } from './scrape/markdown';
-import { isLikelyPdfUrl, runPdfOcrFallback, type PdfOcrContainerReply } from './scrape/pdf';
+import { isLikelyPdfUrl, replyFromForcedOcr, runPdfOcrFallback, type PdfOcrContainerReply } from './scrape/pdf';
 import {
   applyRecordsMaxCharsBudget,
   backfillProductFromRecord,
@@ -345,11 +337,13 @@ export {
 export { cleanPdfMarkdown, hasPdfMagicHeader } from './scrape/pdf';
 export { executeInteractCall, type InteractRequestPayload } from './scrape/interact';
 
-async function scrapeSteps(params: ScrapeCallParams, activeTracer: RequestTracer | null): Promise<ScrapeReply> {
-  const parsed = await parseScrapeRequest(params, activeTracer);
+async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer | null): Promise<ScrapeReply> {
+  const parsed = await parseScrapeRequest(callParams, tracer);
   if (parsed.reply) return parsed.reply;
   const { request } = parsed;
   const {
+    params,
+    activeTracer,
     payload,
     env,
     normalizedUrl,
@@ -361,7 +355,6 @@ async function scrapeSteps(params: ScrapeCallParams, activeTracer: RequestTracer
     userId,
     apiKeyVaultStore,
     mcpVaultStore,
-    visibility,
     isPrivateScrape,
     source,
     executeHubFetch,
@@ -369,28 +362,21 @@ async function scrapeSteps(params: ScrapeCallParams, activeTracer: RequestTracer
     detectOnlyHit,
     stringFormats,
     inlineActions,
-    screenshotSpec,
     allowPageKeyTwins,
     hostAdapterPolicy,
     jsonSchemaSpec,
     attributesSpec,
     changeTrackingSpec,
-    mobileEmulation,
     pdfParserOpts,
     onlyMainContent,
-    hasCallerHeadersOrCookies,
     includeTags,
     excludeTags,
     waitForMsOpt,
     waitSelectorOpt,
     includeImages,
     redactPii,
-    hasCallerCookies,
     checkPromptInjection,
-    callerExplicitAccept,
-    hasCallerHeaders,
     maxChars,
-    goDiscoverLlms,
     acceptLanguageOpt,
     mergedHeaders,
     discoverLlmsTxt,
@@ -398,14 +384,10 @@ async function scrapeSteps(params: ScrapeCallParams, activeTracer: RequestTracer
     blockTrackersOpt,
     ocrMode,
     maxPagesCap,
-    preferOriginMarkdown,
-    maxAgeMs,
-    isPageKeyTwinUrl,
     focusQuery,
     hasPdfOcr,
     target,
     site,
-    effectiveMaxCacheTtlMs,
     timeoutMsOpt,
     officialApiKeyResult,
     baseOptionsCacheEligible,
@@ -413,579 +395,41 @@ async function scrapeSteps(params: ScrapeCallParams, activeTracer: RequestTracer
     hasNonDefaultCacheOptionsWithoutRedact,
     callerRespectRobots,
     canUseOptionsR2Cache,
-    hasNonDefaultCacheOptions,
     needsLiveHtml,
     hasCustomContentScoping,
     needsDomForTwin,
   } = request;
 
-  let prevMarkdownForChanges: string | null = null;
-  if (
-    callerRespectRobots &&
-    stringFormats.has('changes') &&
-    !hasCallerHeaders &&
-    !hasCallerCookies &&
-    env.ARTIFACTS &&
-    (isPrivateScrape || env.META)
-  ) {
-    const prevHit = isPrivateScrape
-      ? await lookupPrivateCachedScrape({
-          bucket: env.ARTIFACTS,
-          userId,
-          url: normalizedUrl,
-          maxAgeMs: 365 * 24 * 60 * 60_000,
-          pipelineVersion: SCRAPE_PIPELINE_VERSION,
-          now,
-        })
-      : await lookupCachedScrape({
-          bucket: env.ARTIFACTS,
-          metaDb: env.META!,
-          url: normalizedUrl,
-          maxAgeMs: 365 * 24 * 60 * 60_000,
-          pipelineVersion: SCRAPE_PIPELINE_VERSION,
-          now,
-          allowPageKeyTwins: false,
-        });
-    if (prevHit) {
-      prevMarkdownForChanges = prevHit.markdown;
-    }
-  }
+  const prevMarkdownForChanges = await loadPreviousMarkdown(request);
 
-  if (canUseOptionsR2Cache && ocrMode !== 'always' && maxAgeMs > 0 && env.ARTIFACTS && (isPrivateScrape || env.META || hasNonDefaultCacheOptions || parsedWikiArticle !== null)) {
-    const cacheStartMs = Date.now();
-    const optHit = await lookupOptionsScrapeCache({
-      bucket: env.ARTIFACTS,
-      isPrivate: isPrivateScrape,
-      userId,
-      url: normalizedUrl,
-      optionsHash: scrapeOptionsHash,
-      maxAgeMs,
-      pipelineVersion: SCRAPE_PIPELINE_VERSION,
-      ...(env.META ? { metaDb: env.META } : {}),
-      now,
-    });
-    const hit: (PrivateCachedScrapeRecord | Awaited<ReturnType<typeof lookupCachedScrape>>) =
-      optHit ??
-      (!hasCallerHeadersOrCookies && !needsLiveHtml && !hasNonDefaultCacheOptionsWithoutRedact
-        ? isPrivateScrape
-          ? await lookupPrivateCachedScrape({
-              bucket: env.ARTIFACTS,
-              userId,
-              url: normalizedUrl,
-              maxAgeMs,
-              pipelineVersion: SCRAPE_PIPELINE_VERSION,
-              now,
-            }).then((privHit) =>
-              privHit && privHit.optionsHash === scrapeOptionsHash ? privHit : null,
-            )
-          : env.META && !hasNonDefaultCacheOptionsWithoutRedact && !isPageKeyTwinUrl
-            ? await lookupCachedScrape({
-                bucket: env.ARTIFACTS,
-                metaDb: env.META,
-                url: normalizedUrl,
-                maxAgeMs,
-                pipelineVersion: SCRAPE_PIPELINE_VERSION,
-                now,
-                allowPageKeyTwins,
-                ...(selfHost ? { selfHost } : {}),
-              })
-            : null
-        : null);
-    if (hit) {
-      const cacheVia = isPrivateScrape ? 'cache:private-r2' : 'cache:r2-d1';
-      const richHitEarly = hit as Partial<PrivateCachedScrapeRecord>;
-      if (activeTracer) {
-        const cacheSpan = activeTracer.startSpan('cache:r2-d1', {
-          kind: 1,
-          startTimeMs: cacheStartMs,
-          attributes: {
-            'cache.hit': true,
-            'cache.tier': isPrivateScrape ? 'private-r2' : 'r2-d1',
-            'cache.revalidated': false,
-            'url.full': sanitizeUrlForSpan(normalizedUrl),
-            'http.response.status_code': hit.status,
-            'edgefetch.pipeline_version': hit.pipelineVersion,
-          },
-        });
-        cacheSpan.setStatus(true);
-        cacheSpan.end();
-        activeTracer.setAttribute('edgefetch.via', cacheVia);
-        activeTracer.setAttribute('edgefetch.cached', true);
-        if (Boolean(richHitEarly.rendered) && typeof richHitEarly.blockedTrackers === 'number') {
-          activeTracer.setAttribute('browser.blocked_trackers', Math.max(0, Math.floor(richHitEarly.blockedTrackers)));
-        }
-      }
-      const rawHitMd = parsedWikiArticle ? cleanMediaWikiMarkdownLinear(hit.markdown) : hit.markdown;
-      const fullCached = finalizeScrapedMarkdown(redactPii ? redactPiiText(rawHitMd) : rawHitMd, {
-        isPdf: isLikelyPdfUrl(normalizedUrl),
-        includeImages,
-        allowPdfPageMarkers: pdfParserOpts.includePageMarkers,
-      }).markdown;
-      const focused = applyQueryFocus(focusQuery, fullCached);
-      const shaped = finalizeScrapedMarkdown(focused.markdown, {
-        isPdf: false,
-        includeImages,
-        maxChars,
-        allowPdfPageMarkers: pdfParserOpts.includePageMarkers,
-      });
-      let cachedMarkdownArtifactId: string | undefined;
-      if (shaped.truncated && fullCached && payload.ephemeral !== true) {
-        const cachedMdSha = await sha256HexString(fullCached);
-        await putDerivedMarkdownForScrape(request, cachedMdSha, fullCached, hit.pipelineVersion);
-        cachedMarkdownArtifactId = `md:${cachedMdSha}`;
-      }
-      const richHit = hit as Partial<PrivateCachedScrapeRecord>;
-      const rawCachedTitle = hit.title || (isLikelyPdfUrl(normalizedUrl) ? extractPdfTitle(fullCached, normalizedUrl) : undefined);
-      const cachedFinalUrl = parsedWikiArticle
-        ? resolveWikipediaCanonicalFinalUrl({
-            requestedUrl: normalizedUrl,
-            storedFinalUrl: richHit.finalUrl,
-            title: rawCachedTitle,
-            markdown: fullCached,
-          })
-        : richHit.finalUrl || normalizedUrl;
-      const cachedTitle = sanitizeScrapedMetadataField(
-        rawCachedTitle ? (redactPii ? redactPiiText(rawCachedTitle) : rawCachedTitle) : undefined,
-        512,
-      );
-      const cachedDesc = sanitizeScrapedMetadataField(
-        richHit.description ? (redactPii ? redactPiiText(richHit.description) : richHit.description) : undefined,
-        2_000,
-      );
-      const cachedWordCount = redactPii ? (fullCached ? countTextWords(fullCached) : 0) : (richHit.wordCount ?? (fullCached ? countTextWords(fullCached) : 0));
-      const cachedFavicon = richHit.favicon ?? defaultFaviconForUrl(cachedFinalUrl);
-      const cachedContentType =
-        richHit.contentType ?? (isLikelyPdfUrl(normalizedUrl) ? 'application/pdf' : 'text/html; charset=utf-8');
-      const cachedRendered = Boolean(richHit.rendered);
-      const cachedWikiFinal = parseWikipediaArticleUrl(cachedFinalUrl) ?? parsedWikiArticle;
-      const cachedExtractorId = richHit.extractorId ?? (cachedWikiFinal ? 'mediawiki' : undefined);
-      const cachedDetected =
-        richHit.detected ??
-        (cachedWikiFinal ? { generators: ['MediaWiki'], adapter: 'mediawiki' } : undefined);
-      const privBlobSha = 'blobSha256' in hit ? hit.blobSha256 : undefined;
-      return {
-        status: 200,
-        via: cacheVia,
-        body: {
-          ok: true,
-          cached: true,
-          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-          pipelineVersion: hit.pipelineVersion,
-          documentId: hit.documentId,
-          contentSha256: hit.contentSha256,
-          ...(privBlobSha ? { artifactId: privBlobSha } : {}),
-          url: normalizedUrl,
-          finalUrl: cachedFinalUrl,
-          ...(cachedTitle ? { title: cachedTitle } : {}),
-          status: hit.status,
-          via: cacheVia,
-          ...(cachedExtractorId ? { extractorId: cachedExtractorId } : {}),
-          ...(cachedDetected ? { detected: cachedDetected } : {}),
-          contentState: richHit.contentState ?? 'active',
-          rendered: cachedRendered,
-          ...(richHit.renderedVia ? { renderedVia: richHit.renderedVia } : {}),
-          ...(cachedWordCount > 0 ? { wordCount: cachedWordCount } : {}),
-          ...(cachedFavicon ? { favicon: cachedFavicon } : {}),
-          contentType: cachedContentType,
-          ...(stringFormats.has('markdown') ? { markdown: shaped.markdown } : {}),
-          ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(shaped.markdown) } : {}),
-          ...(pdfParserOpts.includePagesArray && Array.isArray(richHit.pages)
-            ? { pages: redactPii ? richHit.pages.map((pg) => redactPiiText(pg)) : richHit.pages }
-            : {}),
-          ...(stringFormats.has('links') && richHit.links ? { links: richHit.links } : {}),
-          ...(stringFormats.has('images') && richHit.images ? { images: richHit.images } : {}),
-          ...(focused.queryFiltered ? { queryFiltered: true, chunks: focused.chunks } : {}),
-          ...(shaped.truncated
-            ? {
-                truncated: true,
-                totalChars: shaped.totalChars,
-                nextOffset: shaped.nextOffset ?? shaped.markdown.length,
-                remainingChars: shaped.remainingChars ?? Math.max(0, (shaped.totalChars ?? 0) - (shaped.nextOffset ?? shaped.markdown.length)),
-                ...(cachedMarkdownArtifactId ? { markdownArtifactId: cachedMarkdownArtifactId } : {}),
-              }
-            : {}),
-          metadata: {
-            ...(cachedTitle ? { title: cachedTitle } : {}),
-            ...(cachedDesc ? { description: cachedDesc } : {}),
-            ...(cachedWordCount > 0 ? { wordCount: cachedWordCount } : {}),
-            ...(hit.language ? { language: hit.language } : {}),
-            ...(cachedFavicon ? { favicon: cachedFavicon } : {}),
-            canonicalUrl: richHit.canonicalUrl ?? cachedFinalUrl,
-            contentType: cachedContentType,
-            lastFetchedAt: hit.lastFetchedAt,
-            ...(cachedRendered && typeof richHit.blockedTrackers === 'number'
-              ? { blockedTrackers: richHit.blockedTrackers }
-              : {}),
-          },
-        },
-      };
-    }
-  }
+  const cachedReply = await replyFromCache(request);
+  if (cachedReply) return cachedReply;
 
-  // Direct PDF OCR path when caller explicitly requests `ocr: "always"` (`kb-fetch --ocr` / MCP `scrape`).
-  if (ocrMode === 'always' && hasPdfOcr) {
-    const forcedOcr = await runPdfOcrFallback({
-      url: normalizedUrl,
-      ocrParam: 'always',
-      maxOcrPages: maxPagesCap,
-      redactPii,
-      headers: payload.headers,
-      target,
-      site,
-      source,
-      selfHost,
-      isPrivate: isPrivateScrape,
-      userId,
-      ephemeral: Boolean(payload.ephemeral),
-      env,
-      executeHubFetch,
-    });
-    if (forcedOcr.ok) {
-      const fullOcrMd = finalizeScrapedMarkdown(forcedOcr.markdown, { isPdf: true, includeImages }).markdown;
-      if (checkPromptInjection) {
-        const piForcedOcr = detectPromptInjection({ markdown: fullOcrMd });
-        if (piForcedOcr.detected) {
-          await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
-          return {
-            status: 403,
-            via: forcedOcr.via,
-            body: {
-              ok: false,
-              ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-              url: normalizedUrl,
-              finalUrl: forcedOcr.finalUrl,
-              error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
-              message: `Prompt injection guard blocked page content (${piForcedOcr.triggers.join(', ')})`,
-              triggers: piForcedOcr.triggers,
-            },
-          };
-        }
-      }
-      const shaped = finalizeScrapedMarkdown(fullOcrMd, { isPdf: false, includeImages, maxChars });
-      let ocrMdArtifactId: string | undefined;
-      if (env.ARTIFACTS && fullOcrMd && payload.ephemeral !== true && (shaped.truncated || isPrivateScrape)) {
-        const mdSha = await sha256HexString(fullOcrMd);
-        await putDerivedMarkdownForScrape(request, mdSha, fullOcrMd);
-        if (shaped.truncated) ocrMdArtifactId = `md:${mdSha}`;
-      }
-      await deleteOptionsScrapeCacheIfNoCache(request);
-      return {
-        status: 200,
-        via: forcedOcr.via,
-        body: {
-          ok: true,
-          cached: false,
-          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-          pipelineVersion: SCRAPE_PIPELINE_VERSION,
-          url: normalizedUrl,
-          finalUrl: forcedOcr.finalUrl,
-          status: forcedOcr.status,
-          via: forcedOcr.via,
-          ...(forcedOcr.contentSha256 ? { contentSha256: forcedOcr.contentSha256 } : {}),
-          ...(forcedOcr.artifactId ? { artifactId: forcedOcr.artifactId } : {}),
-          ...(ocrMdArtifactId ? { markdownArtifactId: ocrMdArtifactId } : {}),
-          ...(stringFormats.has('markdown') ? { markdown: shaped.markdown } : {}),
-          ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(shaped.markdown) } : {}),
-          ...(shaped.truncated
-            ? {
-                truncated: true,
-                totalChars: shaped.totalChars,
-                nextOffset: shaped.nextOffset ?? shaped.markdown.length,
-                remainingChars: shaped.remainingChars ?? Math.max(0, (shaped.totalChars ?? 0) - (shaped.nextOffset ?? shaped.markdown.length)),
-              }
-            : {}),
-          pdfEngine: forcedOcr.pdfEngine,
-          ...(forcedOcr.ocr ? { ocr: forcedOcr.ocr } : {}),
-          ...(stringFormats.has('changes') ? { changes: computeMarkdownChanges(prevMarkdownForChanges, fullOcrMd) } : {}),
-          metadata: { contentType: 'application/pdf' },
-        },
-      };
-    }
-    if (forcedOcr.originFailure) {
-      await deleteOptionsScrapeCacheIfNoCache(request);
-      return forcedOcr.originFailure;
-    }
-  }
+  const ocrReply = await replyFromForcedOcr(request, prevMarkdownForChanges);
+  if (ocrReply) return ocrReply;
 
-  const agentFormats = [...stringFormats].filter((f) =>
-    ['markdown', 'text', 'html', 'rawHtml', 'rawBase64', 'links', 'images', 'branding', 'screenshot'].includes(f),
-  );
-  if (pdfParserOpts.skipPdfParsing && !agentFormats.includes('rawBase64')) {
-    agentFormats.push('rawBase64');
-  }
-  if (agentFormats.length === 0) agentFormats.push('markdown');
-
-  const rawRenderModeStr = detectOnlyJsonLdOnly
-    ? 'off'
-    : typeof payload.renderMode === 'string'
-      ? payload.renderMode.trim().toLowerCase()
-      : '';
-  const renderMode: 'always' | 'auto' | 'off' | undefined = detectOnlyJsonLdOnly
-    ? 'off'
-    : inlineActions.length > 0 || mobileEmulation || Boolean(screenshotSpec)
-      ? 'always'
-      : rawRenderModeStr === 'always' || rawRenderModeStr === 'browser'
-        ? 'always'
-        : rawRenderModeStr === 'auto' || rawRenderModeStr === 'off'
-          ? rawRenderModeStr
-          : stringFormats.has('screenshot')
-            ? 'always'
-            : undefined;
-  const effectiveRenderMode: 'always' | 'auto' | 'off' = renderMode ?? 'auto';
-  const jsonFilterStr = typeof payload.jsonFilter === 'string' ? payload.jsonFilter.trim() : '';
-  const waybackFallback = Boolean(payload.waybackFallback);
-  let scopedUserCollectionId: string | undefined;
-  if (typeof payload.collectionId === 'string' && payload.collectionId.trim()) {
-    const resolvedColl = resolveUserCollectionId(payload.collectionId, userId, visibility);
-    if (!resolvedColl.ok) {
-      return {
-        status: resolvedColl.status,
-        via: 'hub',
-        body: { ok: false, error: resolvedColl.error, message: 'Invalid or unauthorized collectionId' },
-      };
-    }
-    scopedUserCollectionId = resolvedColl.scopedId;
-  }
-  const collectionId = isPrivateScrape ? undefined : scopedUserCollectionId;
-  const hasShortCacheTtlCap = Boolean(effectiveMaxCacheTtlMs && effectiveMaxCacheTtlMs <= 86_400_000);
-  const retentionMode: ArtifactRetention | 'off' | undefined =
-    payload.ephemeral === true || isPrivateScrape || !callerRespectRobots
-      ? 'off'
-      : env.ARTIFACTS && env.META && blockTrackersOpt !== false && !hasShortCacheTtlCap
-        ? 'stored'
-        : env.ARTIFACTS
-          ? 'transient'
-          : undefined;
-
-  if (parsedWikiArticle) {
-    const wikiQuota = checkAndRecordWikipediaArticleQuota({
-      callerKey: userId || source,
-      host: parsedWikiArticle.host,
-      now,
-    });
-    if (!wikiQuota.allowed) {
-      return {
-        status: 429,
-        via: 'policy',
-        body: { ...wikiQuota.block },
-      };
-    }
-  }
-
-  // Look up stored ETag / Last-Modified validators in META D1 (or the options-scoped R2 cache on a Wikipedia refresh) when a
-  // verified derived document already exists.
-  // The stored document is the generic derivation of the raw page, so a URL an explicit adapter claims (a host HTML
-  // adapter or a registry/API twin) never takes this shortcut: a 304 there would serve generic Markdown with no
-  // extractorId in place of the adapter's output. Such pages still use the regular `maxAgeMs` caches.
-  const urlClaimedByAdapter =
-    !detectOnlyJsonLdOnly &&
-    (hasHtmlSiteAdapterForHost(normalizedUrl) || resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins }) !== null);
-  const d1RevalCandidate =
-    callerRespectRobots &&
-    !urlClaimedByAdapter &&
-    !isPrivateScrape &&
-    !hasShortCacheTtlCap &&
-    !hasCallerHeaders &&
-    !hasCallerCookies &&
-    !needsLiveHtml &&
-    !hasNonDefaultCacheOptionsWithoutRedact &&
-    !isPageKeyTwinUrl &&
-    !Boolean(payload.noCache) &&
-    renderMode !== 'always' &&
-    !scopedUserCollectionId &&
-    env.ARTIFACTS &&
-    env.META
-      ? await lookupRevalidationCandidate({
-          bucket: env.ARTIFACTS,
-          metaDb: env.META,
-          url: normalizedUrl,
-          pipelineVersion: SCRAPE_PIPELINE_VERSION,
-          allowPageKeyTwins,
-          ...(selfHost ? { selfHost } : {}),
-        })
-      : null;
-  const optRevalCandidate =
-    callerRespectRobots &&
-    !d1RevalCandidate &&
-    parsedWikiArticle !== null &&
-    canUseOptionsR2Cache &&
-    !Boolean(payload.noCache) &&
-    ocrMode !== 'always' &&
-    renderMode !== 'always' &&
-    !scopedUserCollectionId &&
-    env.ARTIFACTS
-      ? await lookupOptionsScrapeCache({
-          bucket: env.ARTIFACTS,
-          isPrivate: isPrivateScrape,
-          userId,
-          url: normalizedUrl,
-          optionsHash: scrapeOptionsHash,
-          maxAgeMs: 365 * 24 * 60 * 60_000,
-          pipelineVersion: SCRAPE_PIPELINE_VERSION,
-          now,
-        }).then((rec) => (rec && (rec.etag || rec.lastModified) ? rec : null))
-      : null;
-  const revalCandidate = d1RevalCandidate ?? optRevalCandidate;
-
-  const rawBase64Explicit = stringFormats.has('rawBase64');
-  const rawBase64Requested = rawBase64Explicit || pdfParserOpts.skipPdfParsing;
-  const fetchCall = {
-    maxSeconds: Math.max(30, Math.ceil(timeoutMsOpt / 1_000) + 15),
-    options: {
-      includeBody: true,
-      respectRobots: callerRespectRobots,
-      maxBytes: 16 * 1024 * 1024,
-      maxInlineBodyBytes: rawBase64Requested ? INLINE_HYDRATION_BUDGET_BYTES : MAX_WASM_INPUT_BYTES,
-      timeoutMs: timeoutMsOpt,
-      discoverLlms: goDiscoverLlms,
-    },
-    requests: [
-      {
-        id: 'scrape-1',
-        url: normalizedUrl,
-        kind: pdfParserOpts.skipPdfParsing ? 'binary' : renderMode === 'always' ? 'render' : 'scrape',
-        ...(!pdfParserOpts.skipPdfParsing
-          ? {
-              accept:
-                callerExplicitAccept ??
-                (!preferOriginMarkdown ||
-                stringFormats.has('html') ||
-                stringFormats.has('rawHtml') ||
-                hasHtmlSiteAdapterForHost(normalizedUrl)
-                  ? HTML_PAGE_ACCEPT
-                  : MARKDOWN_FOR_AGENTS_ACCEPT),
-            }
-          : callerExplicitAccept
-            ? { accept: callerExplicitAccept }
-            : {}),
-        formats: agentFormats,
-        onlyMainContent,
-        // A Go node that extracts an over-budget page itself (primary agent path or offload) applies these too and
-        // confirms with `contentScopingApplied`; see `nodeResultSatisfiesRequest`.
-        ...(includeTags.length > 0 ? { includeTags } : {}),
-        ...(excludeTags.length > 0 ? { excludeTags } : {}),
-        ...(jsonFilterStr ? { jsonFilter: jsonFilterStr } : {}),
-        discoverLlms: goDiscoverLlms,
-        preferLlmsMarkdown: !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always',
-        redactPii,
-        ...(revalCandidate?.etag ? { ifNoneMatch: revalCandidate.etag } : {}),
-        ...(revalCandidate?.lastModified ? { ifModifiedSince: revalCandidate.lastModified } : {}),
-        renderMode: renderMode === 'always' ? 'always' : 'off',
-        ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
-        ...(mobileEmulation ? { mobile: true } : {}),
-        ...(screenshotSpec?.fullPage ? { screenshotFullPage: true } : {}),
-        ...(screenshotSpec?.quality ? { screenshotQuality: screenshotSpec.quality } : {}),
-        ...(typeof screenshotSpec?.viewport?.width === 'number' ? { viewportWidth: Math.floor(screenshotSpec.viewport.width) } : {}),
-        ...(typeof screenshotSpec?.viewport?.height === 'number' ? { viewportHeight: Math.floor(screenshotSpec.viewport.height) } : {}),
-        ...(acceptLanguageOpt ? { acceptLanguage: acceptLanguageOpt } : {}),
-        ...(waitForMsOpt !== undefined ? { waitForMs: waitForMsOpt } : {}),
-        ...(waitSelectorOpt ? { waitSelector: waitSelectorOpt } : {}),
-        ...(maxPagesCap ? { maxPages: maxPagesCap } : {}),
-        ...(hostAdapterPolicy.userAgentProfile ? { userAgentProfile: hostAdapterPolicy.userAgentProfile } : {}),
-        ...(hostAdapterPolicy.minIntervalMs ? { minIntervalMs: hostAdapterPolicy.minIntervalMs } : {}),
-        ...(hostAdapterPolicy.maxFetchBytes && !rawBase64Requested ? { maxBytes: hostAdapterPolicy.maxFetchBytes } : {}),
-        ...(hostAdapterPolicy.allowTruncatedStream && !rawBase64Requested ? { allowTruncatedStream: true } : {}),
-        ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
-        ...(inlineActions.length > 0 ? { interact: { actions: inlineActions } } : {}),
-        // A text or data file over the byte cap is stored as an artifact set (see `largeTextResponse`). Not when the
-        // caller asked for checks or bytes that only work on the whole body. A private scrape gets a private set.
-        ...(env.ARTIFACTS &&
-        (isPrivateScrape
-          ? payload.ephemeral !== true && callerRespectRobots && sanitizeStorageUserId(userId) !== 'anonymous'
-          : retentionMode && retentionMode !== 'off') &&
-        renderMode !== 'always' &&
-        inlineActions.length === 0 &&
-        !rawBase64Requested &&
-        !redactPii &&
-        !checkPromptInjection &&
-        !hostAdapterPolicy.allowTruncatedStream
-          ? { storeLarge: true }
-          : {}),
-      },
-    ],
-  };
-
-  const htmlFragToMd = (frag: string, fragBase?: string) => {
-    const sub = extractHtmlDocument(frag, {
-      baseUrl: fragBase,
-      onlyMainContent: false,
-      includeImages,
-    });
-    return { markdown: sub.markdown, links: sub.links };
-  };
-
-  const fetchBoundedTwin: FetchBoundedTwinFn = async ({
-    url: epUrl,
-    tag,
-    kind,
-    accept,
-    trustAdapterId,
-    method,
-    requestBody,
-    contentType,
-    headers,
-    maxBytes,
-  }) => {
-    const epRes = await executeHubFetch(
-      target,
-      JSON.stringify({
-        maxSeconds: 25,
-        options: {
-          includeBody: true,
-          respectRobots: true,
-          maxBytes: maxBytes && maxBytes > 0 ? Math.min(maxBytes, MAX_WASM_INPUT_BYTES) : MAX_WASM_INPUT_BYTES,
-          maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
-        },
-        requests: [
-          {
-            id: tag,
-            url: epUrl,
-            kind,
-            accept,
-            ...(trustAdapterId !== 'workday-job' && trustAdapterId !== 'workday-board'
-              ? { blockCrossOriginRedirects: true }
-              : {}),
-            ...(method ? { method } : {}),
-            ...(requestBody ? { requestBody } : {}),
-            ...(contentType ? { contentType } : {}),
-            ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
-          },
-        ],
-      }),
-      site,
-      `${source}:${tag}`,
-      retentionMode,
-      true,
-      collectionId,
-    );
-    if (epRes.status !== 200) return null;
-    const epParsed = JSON.parse(epRes.bodyText) as { results?: Array<Record<string, unknown>> };
-    const epItem = epParsed.results?.[0];
-    if (!epItem || epItem.outcome !== 'ok' || !isTrustedTwinRedirectUrl(trustAdapterId, epUrl, epItem, selfHost)) {
-      return null;
-    }
-    const epBody = typeof epItem.body === 'string' && epItem.bodyEncoding !== 'base64' ? epItem.body : '';
-    if (!epBody.trim()) return null;
-    return { item: epItem, body: epBody, via: epRes.via };
-  };
-
-  // Job boards (Ashby, Workday CXS, Greenhouse, Lever) are read from their official APIs first. This runs even when
-  // `renderMode: "browser"` / `"always"` is passed so client-hydrated ATS boards always resolve cleanly via their official APIs.
-  const canUseAtsAdapter =
-    !detectOnlyJsonLdOnly &&
-    !hasCustomContentScoping &&
-    inlineActions.length === 0 &&
-    !stringFormats.has('html') &&
-    !stringFormats.has('rawHtml') &&
-    !stringFormats.has('rawBase64') &&
-    !stringFormats.has('screenshot') &&
-    !stringFormats.has('branding') &&
-    !attributesSpec &&
-    !jsonSchemaSpec;
-  const atsSpec =
-    callerRespectRobots && canUseAtsAdapter
-      ? resolveAtsPreFetchSpec(normalizedUrl, { liteBoard: payload.atsLiteBoard === true })
-      : null;
+  const planned = await buildFetchPlan(request);
+  if (planned.reply) return planned.reply;
+  const { plan } = planned;
+  const {
+    renderMode,
+    agentFormats,
+    jsonFilterStr,
+    revalCandidate,
+    retentionMode,
+    collectionId,
+    scopedUserCollectionId,
+    waybackFallback,
+    optRevalCandidate,
+    d1RevalCandidate,
+    rawBase64Explicit,
+    effectiveRenderMode,
+    fetchCall,
+    htmlFragToMd,
+    fetchBoundedTwin,
+    canUseAtsAdapter,
+    atsSpec,
+  } = plan;
   // The reply of an adapter fetch that stands in for the page fetch below: the page itself, or a final bot challenge.
   let reusedTwinFetchRes: Awaited<ReturnType<typeof executeHubFetch>> | null = null;
   if (atsSpec) {

@@ -177,6 +177,7 @@ func (h *RouteHandler) callExternalSpaFallback(ctx context.Context, targetURL, p
 type answerSource struct {
 	rawBody      string
 	recordChunks []jobs.JSONRecordChunk // one per record of a JSON array
+	hiddenText   []string               // page data the answer shows cleaned, as it was written
 	noCache      bool
 }
 
@@ -185,7 +186,7 @@ type answerSource struct {
 // check.
 func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, src answerSource, req ScrapeRequest, opts scrapeOptions, u, ownerID, originETag string) map[string]any {
 	if req.CheckPromptInjection {
-		if refusal := promptInjectionRefusal(out, src.rawBody); refusal != nil {
+		if refusal := promptInjectionRefusal(out, src); refusal != nil {
 			return refusal
 		}
 	}
@@ -193,6 +194,7 @@ func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, src
 	focusOnQuery(out, req.Query, src.recordChunks)
 	if req.RedactPII {
 		redactScrape(out)
+		recountWords(out)
 	}
 	if okVal, _ := out["ok"].(bool); okVal {
 		etag := `"` + sha256HexStr(strField(out["markdown"]))[:24] + `"`

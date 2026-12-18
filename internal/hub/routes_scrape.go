@@ -344,6 +344,9 @@ func (h *RouteHandler) answerWithoutPage(ctx context.Context, r scrapeRun, known
 		return h.atsAnswer(ctx, r) // an adapter would ask the same API again
 	}
 	if r.respectRobots && r.kind() == classify.KindScrape && !r.opts.needsPage() {
+		if ans := h.gitHubAnswer(ctx, r); ans != nil {
+			return ans
+		}
 		return h.twinAnswer(ctx, r)
 	}
 	return nil
@@ -416,6 +419,17 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 		}
 		if res.ArtifactSet != nil && res.Truncated {
 			return &scrapeAnswer{body: largeTextScrapeOutput(u, res, rawBody, via, r.req.MaxChars), via: via, status: http.StatusOK, outcome: string(res.Outcome)}
+		}
+		if refused := unsupportedFileAnswer(r, res, rawBody, finalURL, via); refused != nil {
+			return refused
+		}
+		if target, ok := jobs.DetectWorkdayRedirectStub(rawBody, finalURL); ok && interactSpec == nil {
+			if ans := h.workdayPostingAnswer(ctx, r, target); ans != nil {
+				return ans
+			}
+			if page, pageVia, ok := h.renderWorkdayPage(ctx, r, target); ok {
+				res, rawBody, via = page, decodeReplyBodyString(page), pageVia
+			}
 		}
 	}
 
@@ -540,148 +554,98 @@ func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxCha
 	return out
 }
 
+// buildExtractedScrapeOutput makes the answer of a fetched page: an HTML page with the sources that belong to it, a data
+// or PDF document, or the reading of a node that kept a large body to itself.
 func (h *RouteHandler) buildExtractedScrapeOutput(
 	ctx context.Context, u string, res crawl.Result, rawBody, via string, opts scrapeOptions, req ScrapeRequest, hdr http.Header, ownerID string,
 ) (map[string]any, string) {
 	finalURL := firstNonEmpty(res.FinalURL, res.URL, u)
-	if (len(opts.includeTags) > 0 || len(opts.excludeTags) > 0) && !res.ContentScopingApplied && docformat.LooksLikeHTML(rawBody, res.ContentType) {
-		res.Markdown, res.Text = "", "" // the node read the whole page: read only the chosen parts of it here
-	}
-	if res.ContentSource == "origin-markdown" || (res.Llms != nil && res.Llms.UsedCompanionMd) {
+	run := scrapeRun{req: req, opts: opts, u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots()}
+	_, relayed := relayCallerOf(ctx)
+	companion := res.Llms != nil && res.Llms.UsedCompanionMd
+	if res.ContentSource == "origin-markdown" || companion {
 		title, description, body := extract.OriginMarkdown(res.Markdown)
 		res.Markdown = body
 		res.Title, res.Description = firstNonEmpty(res.Title, title), firstNonEmpty(res.Description, description)
 	}
-	_, relayed := relayCallerOf(ctx)
-	run := scrapeRun{req: req, opts: opts, u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots()}
-	isPDF := isPDFReply(res, finalURL) && !docformat.LooksLikeHTML(rawBody, res.ContentType)
+	isHTML := docformat.LooksLikeHTML(rawBody, res.ContentType) && res.ContentSource != "origin-markdown"
+	isPDF := isPDFReply(res, finalURL) && !isHTML
 	if isPDF || (opts.wantsRawBytes() && !utf8.ValidString(rawBody)) {
 		rawBody = "" // bytes, not a page to read
 	}
+	contentSHA := ""
+	if rawBody != "" {
+		contentSHA = sha256HexStr(rawBody)
+	}
+
+	in := scrapeEnvelopeInput{URL: u, Via: via, IncludeHTML: opts.wants("html", "rawHtml")}
+	var page *pageReading
 	var dataDoc *docformat.Doc
-	if rawBody != "" {
-		dataDoc = readDataDocument(rawBody, res.ContentType, finalURL, opts)
-	}
-	md := extract.SanitizeScrapedMarkdown(strings.ReplaceAll(res.Markdown, "\f", ""))
-	txt := extract.SanitizeScrapedMarkdown(strings.ReplaceAll(res.Text, "\f", ""))
-	title := extract.SanitizeScrapedMeta(res.Title)
-	desc := extract.SanitizeScrapedMeta(res.Description)
-	links := res.Links
-	images := res.Images
-	records := res.Records
-	branding := res.Branding
-	language, canonical := res.Language, res.CanonicalURL
-	if md == "" && dataDoc != nil && !opts.scoped() && res.Outcome != classify.OutcomeChallenge {
-		md = extract.SanitizeScrapedMarkdown(dataDoc.Markdown)
-		title, desc = firstNonEmpty(title, dataDoc.Title), firstNonEmpty(desc, dataDoc.Description)
-	}
-	pdfEngine, pdfText := res.PDFEngine, res.Markdown
 	var ocrReport any
-	if isPDF && res.Outcome == classify.OutcomeOK && opts.pdf.ocr == ocrAuto && run.respectRobots && req.interactSpec == nil && isScannedPDF(md) {
-		if text, _ := h.readPDFWithOCR(ctx, finalURL, ocrAuto, run); text != nil && visibleChars(text.Markdown) > visibleChars(md) {
-			md = extract.SanitizeScrapedMarkdown(text.Markdown)
-			txt, via, pdfEngine, pdfText, ocrReport = md, text.Via, text.Engine, md, text.Report
+	var live bool
+	records, branding, extractorID := res.Records, res.Branding, res.ExtractorID
+	pdfEngine, pdfText := res.PDFEngine, res.Markdown
+	if isHTML && rawBody != "" {
+		page = h.readHTMLPage(ctx, run, res, rawBody, finalURL)
+		res, rawBody, finalURL = page.res, page.raw, page.finalURL
+		page.describe(&in)
+		if found, fromAPI := page.records(); len(found) > 0 {
+			records, live = found, fromAPI
+		}
+		extractorID = firstNonEmpty(page.extractorID(), extractorID)
+		if branding == nil {
+			branding = &page.doc.Branding
+		}
+		if res.Outcome == classify.OutcomeOK {
+			in.RenderedVia = page.renderedVia
+		}
+	} else {
+		if rawBody != "" {
+			dataDoc = readDataDocument(rawBody, res.ContentType, finalURL, opts)
+		}
+		describeNodeReading(&in, res, dataDoc, rawBody, finalURL, opts)
+		if companion {
+			in.AlternateURL = res.Llms.CompanionMdURL
 		}
 	}
-	var hydrationOut, schemaOrgOut any
-	extractorID := ""
-	renderedVia := ""
-
-	if rawBody != "" {
-		htmlToMD := func(frag, base string) (string, []string) {
-			ex := extract.ExtractHTMLDocumentFull(frag, extract.FullExtractOptions{BaseURL: base, OnlyMainContent: false})
-			return ex.Markdown, ex.Links
+	if isPDF && res.Outcome == classify.OutcomeOK && opts.pdf.ocr == ocrAuto && run.respectRobots && req.interactSpec == nil && isScannedPDF(in.Markdown) {
+		if text, _ := h.readPDFWithOCR(ctx, finalURL, ocrAuto, run); text != nil && visibleChars(text.Markdown) > visibleChars(in.Markdown) {
+			in.Markdown = extract.SanitizeScrapedMarkdown(text.Markdown)
+			in.Text, in.Via, pdfEngine, pdfText, ocrReport = in.Markdown, text.Via, text.Engine, in.Markdown, text.Report
 		}
-		if hyd := extract.RecoverSSRHydrationContent(rawBody, finalURL, htmlToMD); hyd != nil {
-			hydrationOut = hyd
-		}
-		if so := extract.ExtractUniversalSchemaOrg(rawBody, finalURL, htmlToMD); so != nil && (so.PrimaryType != "" || len(so.Records) > 0 || len(so.Structured) > 0) {
-			schemaOrgOut = so
-		}
-		if md == "" && res.Outcome != classify.OutcomeChallenge && !opts.scoped() {
-			if wpURL := extract.DiscoverWordPressRestTwinURL(rawBody, finalURL, ""); wpURL != "" {
-				if cmsMD, cmsTitle, ok := h.tryFetchCMSTwin(ctx, wpURL, finalURL, htmlToMD, req, hdr, "wordpress-rest"); ok {
-					md, txt, title, extractorID = cmsMD, cmsMD, firstNonEmpty(cmsTitle, title), "wordpress-rest"
-				}
+	}
+	if page == nil || page.mayUseOutsideRenderer() {
+		if pref, use := h.shouldUseSpaFallback(req, res, rawBody, in.Markdown); use {
+			if md, title, provider, ok := h.callExternalSpaFallback(ctx, u, pref); ok {
+				in.Markdown, in.Text, in.Via, in.RenderedVia, in.ContentSource = md, md, "spa-fallback:"+provider, provider, ""
+				in.Title = firstNonEmpty(title, in.Title)
 			}
 		}
-		if md == "" {
-			doc := extract.ExtractHTMLDocumentFull(rawBody, extract.FullExtractOptions{
-				BaseURL: finalURL, OnlyMainContent: opts.onlyMain, IncludeImages: opts.includeImages,
-				IncludeTags: opts.includeTags, ExcludeTags: opts.excludeTags,
-			})
-			if branding == nil {
-				branding = &doc.Branding
-			}
-			md = extract.SanitizeScrapedMarkdown(doc.Markdown)
-			if md == "" && hydrationOut != nil && !opts.scoped() {
-				if hyd, ok := hydrationOut.(*extract.HydratedFrameworkStateResult); ok && strings.TrimSpace(hyd.Markdown) != "" {
-					md = extract.SanitizeScrapedMarkdown(hyd.Markdown)
-				}
-			}
-			if md == "" && doc.Title == "" && !strings.Contains(rawBody, "<") {
-				md = extract.SanitizeScrapedMarkdown(rawBody)
-			}
-			txt = firstNonEmpty(extract.SanitizeScrapedMarkdown(doc.Text), md)
-			title = firstNonEmpty(title, extract.SanitizeScrapedMeta(doc.Title))
-			desc = firstNonEmpty(desc, extract.SanitizeScrapedMeta(doc.Description))
-			if len(links) == 0 {
-				links = doc.Links
-			}
-			if len(images) == 0 {
-				images = doc.Images
-			}
-			language = firstNonEmpty(doc.Language, language)
-			canonical = firstNonEmpty(doc.CanonicalURL, canonical)
-			if doc.ExtractorID != "" {
-				extractorID = doc.ExtractorID
-			}
-			if len(records) == 0 && len(doc.Records) > 0 {
-				records = doc.Records
-			}
-		}
+	}
+	if len(records) == 0 && opts.wants("records") && isHTML {
+		records = extract.ListRecordsToMaps(extract.ExtractListRecords(rawBody, finalURL))
 	}
 
-	if spaPref, useSPA := h.shouldUseSpaFallback(req, res, rawBody, md); useSPA {
-		if fbMD, fbTitle, fbProvider, ok := h.callExternalSpaFallback(ctx, u, spaPref); ok {
-			md, txt, via, renderedVia = fbMD, fbMD, "spa-fallback:"+fbProvider, fbProvider
-			if fbTitle != "" {
-				title = fbTitle
-			}
-		}
-	}
-
-	if len(records) == 0 && opts.wants("records") && rawBody != "" && docformat.LooksLikeHTML(rawBody, res.ContentType) {
-		if recs := extract.ListRecordsToMaps(extract.ExtractListRecords(rawBody, finalURL)); len(recs) > 0 {
-			records = recs
-		}
-	}
-	if txt == "" {
-		txt = md
-	}
-	contentType := res.ContentType
+	in.FinalURL, in.Status, in.RawBody, in.ContentType, in.Rendered = finalURL, res.Status, rawBody, res.ContentType, res.Rendered
 	if isPDF { // a node names the Markdown it made of the file
-		contentType = "application/pdf"
-		title = firstNonEmpty(title, extract.SanitizeScrapedMeta(extract.ExtractPDFTitle(md, finalURL)))
+		in.ContentType = "application/pdf"
+		in.Title = firstNonEmpty(in.Title, extract.ExtractPDFTitle(in.Markdown, finalURL))
 	}
-	out := h.scrapeEnvelope(scrapeEnvelopeInput{
-		URL: u, FinalURL: finalURL, Via: via, Status: res.Status, Title: title, Description: desc, Markdown: md, Text: txt,
-		RawBody: rawBody, ContentType: contentType, Favicon: res.Favicon, Language: language, CanonicalURL: canonical,
-		ContentSource: res.ContentSource, RenderedVia: renderedVia, Rendered: res.Rendered, IncludeHTML: opts.wants("html", "rawHtml"),
-		Links: links, Images: images,
-	})
+	in.Text = firstNonEmpty(in.Text, in.Markdown)
+	out := h.scrapeEnvelope(in)
+	if contentSHA != "" {
+		out["contentSha256"] = contentSHA
+	}
+	if page != nil {
+		page.addFields(out)
+	}
 	if len(records) > 0 {
-		out["records"] = records
+		out["records"] = extract.EncodeRecordURLs(records)
 	}
 	if branding != nil {
 		out["branding"] = withNamedFonts(*branding)
 	}
-	if req.forJobs && rawBody != "" {
-		if jp := jobs.ExtractJobPostingJSONLD(rawBody, finalURL, md); jp != nil {
-			out["jobPosting"] = jp
-		}
-	}
-	if len(opts.attributes) > 0 && docformat.LooksLikeHTML(rawBody, res.ContentType) {
+	if len(opts.attributes) > 0 && isHTML {
 		out["attributes"] = map[string]any{"items": extract.ExtractHTMLAttributesBySelectors(rawBody, opts.attributes)}
 	}
 	if extractorID != "" {
@@ -706,47 +670,24 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		}
 		meta["blockedTrackers"] = blocked
 	}
-	var recordChunks []jobs.JSONRecordChunk
+	src := answerSource{rawBody: rawBody}
 	if dataDoc != nil && dataDoc.Records != nil {
-		recordChunks = dataDoc.Records.Chunks
-		out["chunks"], out["recordCount"], out["totalRecords"] = recordChunks, dataDoc.Records.MatchedRecords, dataDoc.Records.TotalRecords
+		src.recordChunks = dataDoc.Records.Chunks
+		out["chunks"], out["recordCount"], out["totalRecords"] = src.recordChunks, dataDoc.Records.MatchedRecords, dataDoc.Records.TotalRecords
 	}
-	if hydrationOut != nil {
-		out["hydration"] = hydrationOut
-	}
-	if schemaOrgOut != nil {
-		out["schemaOrg"] = schemaOrgOut
-	}
-	if req.interactSpec != nil {
-		addTranscript(out, rawBody, opts)
-	}
-	if len(res.ActionResults) > 0 {
-		out["actionResults"] = res.ActionResults
-	}
-	if req.interactSpec != nil && req.interactSpec.IncludeScreenshots && len(res.ActionScreenshots) > 0 {
-		if capped := browser.CapActionScreenshots(res.ActionScreenshots); len(capped) > 0 {
-			out["actionScreenshots"] = capped
-		}
-	}
-	if res.SessionID != "" {
-		out["_backendSessionId"] = res.SessionID
-	}
-	if res.BlockedReason != "" {
-		out["blockedReason"] = res.BlockedReason
-		out["blocked"] = map[string]any{"reason": res.BlockedReason, "retryable": false}
-	}
-	if res.Outcome != classify.OutcomeOK && renderedVia == "" {
-		return out, via // the caller answers with the error
+	addInteraction(out, res, rawBody, req, opts)
+	if res.Outcome != classify.OutcomeOK && in.RenderedVia == "" {
+		return out, in.Via // the caller answers with the error
 	}
 	doc := extract.ExtractedDocumentFull{
-		Title: title, Description: desc, Markdown: md, Text: txt, Language: language, CanonicalURL: firstNonEmpty(canonical, finalURL),
-		Favicon: res.Favicon, Records: records, Links: links, Images: images,
-		Branding: extract.BrandingProfile{Title: title, Description: desc, CanonicalURL: firstNonEmpty(canonical, finalURL)},
+		Title: in.Title, Description: in.Description, Markdown: in.Markdown, Text: in.Text, Language: in.Language, CanonicalURL: firstNonEmpty(in.CanonicalURL, finalURL),
+		Favicon: in.Favicon, Records: records, Links: in.Links, Images: in.Images, Author: in.Author, PublishedTime: in.PublishedTime, SiteName: in.SiteName,
+		Branding: extract.BrandingProfile{Title: in.Title, Description: in.Description, CanonicalURL: firstNonEmpty(in.CanonicalURL, finalURL)},
 	}
 	if branding != nil {
 		doc.Branding = *branding
 	}
-	addDerivedFormats(out, pageContent{rawBody: rawBody, doc: doc, jsonObject: jsonObjectOf(dataDoc, rawBody)}, opts)
+	addDerivedFormats(out, pageContent{rawBody: rawBody, doc: doc, liveRecords: live, jsonObject: jsonObjectOf(dataDoc, rawBody)}, opts)
 	if opts.wants("json") {
 		addJSONText(out, rawBody, res.ContentType, dataDoc != nil && (dataDoc.Kind == docformat.KindJSON || dataDoc.Records != nil), opts)
 	}
@@ -758,7 +699,70 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 	h.addLlmsTxt(ctx, out, res, run)
 	originETag := firstNonEmpty(res.ETag, lowerHeadersMap(res.ResponseHeaders)["etag"])
-	return h.finishScrape(ctx, out, answerSource{rawBody: rawBody, recordChunks: recordChunks}, req, opts, u, ownerID, originETag), via
+	if page != nil {
+		if len(page.sources()) > 0 {
+			originETag = "" // the page can stay the same while the source changes
+		}
+		if req.CheckPromptInjection {
+			src.hiddenText = page.hiddenText()
+		}
+	}
+	return h.finishScrape(ctx, out, src, req, opts, u, ownerID, originETag), in.Via
+}
+
+// describeNodeReading fills in what a node, or the formatter of a data document, read from a body that is not an HTML page
+// at hand.
+func describeNodeReading(in *scrapeEnvelopeInput, res crawl.Result, dataDoc *docformat.Doc, rawBody, finalURL string, opts scrapeOptions) {
+	in.Markdown = extract.SanitizeScrapedMarkdown(strings.ReplaceAll(res.Markdown, "\f", ""))
+	in.Text = extract.SanitizeScrapedMarkdown(strings.ReplaceAll(res.Text, "\f", ""))
+	in.Title, in.Description, in.Language, in.CanonicalURL, in.Favicon = res.Title, res.Description, res.Language, res.CanonicalURL, res.Favicon
+	in.Author, in.PublishedTime, in.ModifiedTime, in.SiteName = res.Author, res.PublishedTime, res.ModifiedTime, res.SiteName
+	in.Links, in.Images, in.ContentSource = res.Links, res.Images, res.ContentSource
+	if in.Markdown != "" || rawBody == "" || res.Outcome == classify.OutcomeChallenge {
+		return
+	}
+	if dataDoc != nil && !opts.scoped() {
+		in.Markdown = extract.SanitizeScrapedMarkdown(dataDoc.Markdown)
+		in.Title, in.Description = firstNonEmpty(in.Title, dataDoc.Title), firstNonEmpty(in.Description, dataDoc.Description)
+		return
+	}
+	doc := extract.ExtractHTMLDocumentFull(rawBody, extract.FullExtractOptions{
+		BaseURL: finalURL, OnlyMainContent: opts.onlyMain, IncludeImages: opts.includeImages, IncludeTags: opts.includeTags, ExcludeTags: opts.excludeTags,
+	})
+	in.Markdown = extract.SanitizeScrapedMarkdown(doc.Markdown)
+	if in.Markdown == "" && doc.Title == "" && !strings.Contains(rawBody, "<") {
+		in.Markdown = extract.SanitizeScrapedMarkdown(rawBody)
+	}
+	in.Text = firstNonEmpty(extract.SanitizeScrapedMarkdown(doc.Text), in.Markdown)
+	in.Title, in.Description = firstNonEmpty(in.Title, doc.Title), firstNonEmpty(in.Description, doc.Description)
+	if len(in.Links) == 0 {
+		in.Links = doc.Links
+	}
+	if len(in.Images) == 0 {
+		in.Images = doc.Images
+	}
+}
+
+// addInteraction adds what the actions on a page returned, and what stopped it.
+func addInteraction(out map[string]any, res crawl.Result, rawBody string, req ScrapeRequest, opts scrapeOptions) {
+	if req.interactSpec != nil {
+		addTranscript(out, rawBody, opts)
+		if req.interactSpec.IncludeScreenshots {
+			if capped := browser.CapActionScreenshots(res.ActionScreenshots); len(capped) > 0 {
+				out["actionScreenshots"] = capped
+			}
+		}
+	}
+	if len(res.ActionResults) > 0 {
+		out["actionResults"] = res.ActionResults
+	}
+	if res.SessionID != "" {
+		out["_backendSessionId"] = res.SessionID
+	}
+	if res.BlockedReason != "" {
+		out["blockedReason"] = res.BlockedReason
+		out["blocked"] = map[string]any{"reason": res.BlockedReason, "retryable": false}
+	}
 }
 
 // siteToDetect is what tells the software of a site: its HTML, or Markdown it sent in place of it, and the headers.
@@ -771,32 +775,4 @@ func siteToDetect(finalURL, rawBody string, res crawl.Result) extract.DetectSite
 		p.Body, p.ContentSource = rawBody, "html"
 	}
 	return p
-}
-
-func (h *RouteHandler) tryFetchCMSTwin(ctx context.Context, twinURL, baseURL string, htmlToMD func(string, string) (string, []string), req ScrapeRequest, hdr http.Header, twinID string) (string, string, bool) {
-	if tu, err := url.Parse(twinURL); err != nil || h.allowURL(tu) != nil || h.deps.DispatchFetch == nil {
-		return "", "", false
-	}
-	tCtx, tSpan, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.hub.twin", 1, map[string]any{
-		"edgefetch.twin.candidate": twinID, "url.full": otel.SanitizeURL(twinURL),
-	})
-	rep, _, _, dErr := h.deps.DispatchFetch(tCtx, crawl.FetchCall{
-		MaxSeconds: 20, Options: crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{{ID: "cms-1", URL: twinURL, Kind: classify.KindJSON, Accept: "application/json"}},
-	}, req.Target, req.Site, hdr)
-	if dErr != nil || len(rep.Results) == 0 || rep.Results[0].Status != http.StatusOK {
-		tSpan.SetAttribute("edgefetch.twin.hit", false)
-		tSpan.End(false, "cms_twin_miss")
-		return "", "", false
-	}
-	doc := extract.FormatWordPressRestPostJSON(decodeReplyBodyString(rep.Results[0]), baseURL, htmlToMD)
-	if doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		tSpan.SetAttribute("edgefetch.twin.hit", false)
-		tSpan.End(false, "cms_format_failed")
-		return "", "", false
-	}
-	tSpan.SetAttribute("edgefetch.adapter_id", twinID)
-	tSpan.SetAttribute("edgefetch.twin.hit", true)
-	tSpan.End(true, "")
-	return extract.SanitizeScrapedMarkdown(doc.Markdown), extract.SanitizeScrapedMeta(doc.Title), true
 }

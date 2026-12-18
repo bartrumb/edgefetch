@@ -2436,6 +2436,818 @@
         "url": "https://boards.greenhouse.io/paritynone",
         "via": "<volatile>"
       }
+    },
+    "v1 scrape page with author, dates and site name": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/article",
+        "markdown": "# Building a wheel\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends.",
+        "metadata": {
+          "author": "Ada Example",
+          "contentType": "text/html; charset=utf-8",
+          "description": "How the workshop builds wheels.",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "modifiedTime": "2026-02-04T04:05:06Z",
+          "publishedTime": "2026-02-03T04:05:06Z",
+          "siteName": "Example Workshop",
+          "title": "Building a wheel",
+          "wordCount": 163
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "text": "Building a wheel The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and. The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends.",
+        "title": "Building a wheel",
+        "url": "https://sources.example.org/article",
+        "via": "<volatile>",
+        "wordCount": 163
+      }
+    },
+    "v1 scrape job posting page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/jobs/wheel-builder",
+        "jobPosting": {
+          "applyUrl": "https://sources.example.org/jobs/wheel-builder",
+          "baseSalary": {
+            "basis": "base",
+            "currency": "EUR",
+            "max": 36000,
+            "min": 30000,
+            "period": "year"
+          },
+          "datePosted": "2026-03-01",
+          "employmentType": "FULL_TIME",
+          "hiringOrganization": "Example Workshop",
+          "jobLocation": [
+            "Lyon, FR"
+          ],
+          "pay": {
+            "basis": "base",
+            "currency": "EUR",
+            "max": 36000,
+            "min": 30000,
+            "period": "year"
+          },
+          "source": "json-ld",
+          "title": "Wheel Builder",
+          "url": "https://sources.example.org/jobs/wheel-builder",
+          "workplaceType": "unknown"
+        },
+        "markdown": "# Wheel Builder\n\n- **Company**: Example Workshop\n- **Location**: Lyon, FR\n- **Compensation**: €30,000–€36,000 EUR/year (base)\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-03-01\n- **Apply URL**: https://sources.example.org/jobs/wheel-builder\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "publishedTime": "2026-03-01",
+          "siteName": "Example Workshop",
+          "title": "Wheel Builder",
+          "wordCount": 125
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Wheel Builder",
+        "url": "https://sources.example.org/jobs/wheel-builder",
+        "via": "<volatile>",
+        "wordCount": 125
+      }
+    },
+    "v1 scrape thin job posting page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/jobs/thin",
+        "jobPosting": {
+          "applyUrl": "https://sources.example.org/jobs/thin",
+          "baseSalary": {
+            "basis": "base",
+            "currency": "EUR",
+            "max": 36000,
+            "min": 30000,
+            "period": "year"
+          },
+          "datePosted": "2026-03-01",
+          "employmentType": "FULL_TIME",
+          "hiringOrganization": "Example Workshop",
+          "jobLocation": [
+            "Lyon, FR"
+          ],
+          "pay": {
+            "basis": "base",
+            "currency": "EUR",
+            "max": 36000,
+            "min": 30000,
+            "period": "year"
+          },
+          "source": "json-ld",
+          "title": "Wheel Builder",
+          "url": "https://sources.example.org/jobs/thin",
+          "workplaceType": "unknown"
+        },
+        "markdown": "# Wheel Builder\n\n- **Company**: Example Workshop\n- **Location**: Lyon, FR\n- **Compensation**: €30,000–€36,000 EUR/year (base)\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-03-01\n- **Apply URL**: https://sources.example.org/jobs/thin\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "publishedTime": "2026-03-01",
+          "siteName": "Example Workshop",
+          "title": "Wheel Builder",
+          "wordCount": 95
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Wheel Builder",
+        "url": "https://sources.example.org/jobs/thin",
+        "via": "<volatile>",
+        "wordCount": 95
+      }
+    },
+    "v1 scrape short event page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "schema-event",
+          "generators": [],
+          "signals": [],
+          "source": "html"
+        },
+        "extractorId": "schema-event",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/events/open-evening",
+        "markdown": "# Open evening\n\n- **Type**: Event\n- **Start**: 2026-05-06T18:00:00Z\n- **End**: 2026-05-06T21:00:00Z\n- **Venue**: Example Hall\n- **Address**: 1 Example Street\n\nAn open evening.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "An open evening.",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "publishedTime": "2026-05-06T18:00:00Z",
+          "title": "Open evening",
+          "wordCount": 27
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "records": [
+          {
+            "address": "1 Example Street",
+            "description": "An open evening.",
+            "endDate": "2026-05-06T21:00:00Z",
+            "name": "Open evening",
+            "startDate": "2026-05-06T18:00:00Z",
+            "type": "Event",
+            "venue": "Example Hall"
+          }
+        ],
+        "rendered": false,
+        "returned": 1,
+        "status": 200,
+        "structured": {
+          "description": "An open evening.",
+          "endDate": "2026-05-06T21:00:00Z",
+          "location": "Example Hall",
+          "name": "Open evening",
+          "schemaType": "Event",
+          "startDate": "2026-05-06T18:00:00Z"
+        },
+        "title": "Open evening",
+        "total": 1,
+        "url": "https://sources.example.org/events/open-evening",
+        "via": "<volatile>",
+        "wordCount": 27
+      }
+    },
+    "v1 scrape FAQ page": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "schema-faq-howto",
+          "generators": [],
+          "signals": [],
+          "source": "html"
+        },
+        "extractorId": "schema-faq-howto",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/faq",
+        "markdown": "# Questions\n\n- **Schema Type**: FAQPage\n- **Questions**: 3\n\n## Questions & Answers\n\n### Can I borrow tools?\n\nYes, members can borrow tools for a week at no cost.\n\n### When are you open?\n\nWe are open from Tuesday to Saturday, nine to five.\n\n### Do you sell parts?\n\nWe sell used parts that we have tested ourselves.",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "Questions",
+          "wordCount": 52
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "records": [
+          {
+            "answer": "Yes, members can borrow tools for a week at no cost.",
+            "kind": "Question",
+            "position": 1,
+            "question": "Can I borrow tools?"
+          },
+          {
+            "answer": "We are open from Tuesday to Saturday, nine to five.",
+            "kind": "Question",
+            "position": 2,
+            "question": "When are you open?"
+          },
+          {
+            "answer": "We sell used parts that we have tested ourselves.",
+            "kind": "Question",
+            "position": 3,
+            "question": "Do you sell parts?"
+          }
+        ],
+        "rendered": false,
+        "returned": 3,
+        "status": 200,
+        "structured": {
+          "questionCount": 3,
+          "schemaType": "FAQPage"
+        },
+        "title": "Questions",
+        "total": 3,
+        "url": "https://sources.example.org/faq",
+        "via": "<volatile>",
+        "wordCount": 52
+      }
+    },
+    "v1 scrape page read from its framework state": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "ssr-hydration",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "framework": "nextjs",
+          "generators": [],
+          "signals": [
+            "html:nextjs"
+          ],
+          "source": "html"
+        },
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/story",
+        "markdown": "# A hydrated story\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how",
+        "metadata": {
+          "contentSource": "ssr-hydration",
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "A hydrated story",
+          "wordCount": 123
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "A hydrated story",
+        "url": "https://sources.example.org/story",
+        "via": "<volatile>",
+        "wordCount": 123
+      }
+    },
+    "v1 scrape thin WordPress post": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "wordpress-rest",
+          "generators": [],
+          "signals": [],
+          "source": "html"
+        },
+        "extractorId": "wordpress-rest",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/blog/post",
+        "markdown": "# A post\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://sources.example.org/wp-json/wp/v2/posts/42",
+          "contentType": "text/html; charset=utf-8",
+          "description": "About wheels.",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "modifiedTime": "2026-01-03T03:04:05",
+          "publishedTime": "2026-01-02T03:04:05",
+          "title": "A post",
+          "wordCount": 92
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "structured": {
+          "dateModified": "2026-01-03T03:04:05",
+          "datePublished": "2026-01-02T03:04:05",
+          "id": "<volatile>",
+          "postType": "post",
+          "source": "wordpress-rest",
+          "wordCount": 90
+        },
+        "title": "A post",
+        "url": "https://sources.example.org/blog/post",
+        "via": "<volatile>",
+        "wordCount": 92
+      }
+    },
+    "v1 scrape page with only a description": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentSource": "meta-description",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/about",
+        "markdown": "# About the workshop\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to.",
+        "metadata": {
+          "contentSource": "meta-description",
+          "contentType": "text/html; charset=utf-8",
+          "description": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to.",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "About the workshop",
+          "wordCount": 37
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "About the workshop",
+        "url": "https://sources.example.org/about",
+        "via": "<volatile>",
+        "wordCount": 37
+      }
+    },
+    "v1 scrape page with a Markdown alternate": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/guide",
+        "markdown": "# Guide\n\nThis is the Markdown copy of the guide. The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://sources.example.org/guide.md",
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "Guide",
+          "wordCount": 49
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Guide",
+        "url": "https://sources.example.org/guide",
+        "via": "<volatile>",
+        "wordCount": 49
+      }
+    },
+    "v1 scrape GitHub source file": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "finalUrl": "https://github.com/example/widgets/blob/main/src/main.go",
+        "markdown": "# example/widgets/src/main.go\n\n```go\npackage main\n\nfunc main() {\n\tprintln(\"hello\")\n}\n```",
+        "metadata": {
+          "alternateMarkdownUrl": "https://raw.githubusercontent.com/example/widgets/main/src/main.go",
+          "contentType": "text/plain",
+          "title": "example/widgets/src/main.go"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "status": 200,
+        "url": "https://github.com/example/widgets/blob/main/src/main.go",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape GitHub Markdown file": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "finalUrl": "https://github.com/example/widgets/blob/main/README.md",
+        "markdown": "# Widgets\n\nA small library of widgets, kept here as an example for the tests of the hub.",
+        "metadata": {
+          "alternateMarkdownUrl": "https://raw.githubusercontent.com/example/widgets/main/README.md",
+          "contentType": "text/plain",
+          "title": "example/widgets/README.md"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "status": 200,
+        "text": "# Widgets\n\nA small library of widgets, kept here as an example for the tests of the hub.\n",
+        "url": "https://github.com/example/widgets/blob/main/README.md",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape GitHub commit": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "finalUrl": "https://github.com/example/widgets/commit/<id>",
+        "markdown": "# Say hello\n\n- **Commit**: `0123456789ab`\n- **Author**: Ada Example &lt;ada@example.com>\n- **Date**: Tue, 3 Feb 2026 04:05:06 +0000\n\n~~~~diff\ndiff --git a/main.go b/main.go\nindex 1111111..2222222 100644\n--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-println(\"hi\")\n+println(\"hello\")\n-- \n2.43.0\n~~~~",
+        "metadata": {
+          "alternateMarkdownUrl": "https://github.com/example/widgets/commit/<id>.patch",
+          "contentType": "text/plain",
+          "title": "Say hello"
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "status": 200,
+        "url": "https://github.com/example/widgets/commit/<id>",
+        "via": "<volatile>"
+      }
+    },
+    "v1 scrape Shopify product on its own domain": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "shopify",
+          "generators": [],
+          "platform": "shopify",
+          "signals": [
+            "html:shopify"
+          ],
+          "source": "html"
+        },
+        "extractorId": "shopify",
+        "favicon": "https://shop.example.org/favicon.ico",
+        "finalUrl": "https://shop.example.org/products/cargo-bike",
+        "markdown": "# Cargo Bike\n\n- **Brand / Vendor**: Example\n- **Product Type**: Bikes\n- **Tags**: bike, cargo\n- **Currency**: USD\n\n## Variants & Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Red | `CB-R` | $1200.00 | $1400.00 | Available |\n| Blue | `CB-B` | $1250.00 | - | Out of Stock |\n\n## Product Details\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+        "metadata": {
+          "author": "Example",
+          "contentType": "text/html; charset=utf-8",
+          "description": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+          "favicon": "https://shop.example.org/favicon.ico",
+          "language": "en",
+          "title": "Cargo Bike",
+          "wordCount": 72
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "product": {
+          "availability": "InStock",
+          "brand": "Example",
+          "currency": "USD",
+          "description": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+          "images": [
+            "https://cdn.shopify.com/s/files/1/red.jpg"
+          ],
+          "price": 1200,
+          "sku": "CB-R",
+          "title": "Cargo Bike",
+          "url": "https://shop.example.org/products/cargo-bike",
+          "variants": [
+            {
+              "availability": "InStock",
+              "currency": "USD",
+              "name": "Red",
+              "price": 1200,
+              "sku": "CB-R"
+            },
+            {
+              "availability": "OutOfStock",
+              "currency": "USD",
+              "name": "Blue",
+              "price": 1250,
+              "sku": "CB-B"
+            }
+          ]
+        },
+        "records": [
+          {
+            "descriptionText": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+            "handle": "cargo-bike",
+            "images": [
+              "https://cdn.shopify.com/s/files/1/red.jpg"
+            ],
+            "options": [
+              {
+                "name": "Color",
+                "values": [
+                  "Red",
+                  "Blue"
+                ]
+              }
+            ],
+            "origin": "https://shop.example.org",
+            "platform": "shopify",
+            "productId": "1",
+            "productType": "Bikes",
+            "publishedAt": null,
+            "tags": [
+              "bike",
+              "cargo"
+            ],
+            "title": "Cargo Bike",
+            "updatedAt": "<volatile>",
+            "url": "https://shop.example.org/products/cargo-bike",
+            "variants": [
+              {
+                "available": true,
+                "compareAt": 1400,
+                "currency": "USD",
+                "grams": null,
+                "image": null,
+                "options": [
+                  "Red"
+                ],
+                "price": 1200,
+                "sku": "CB-R",
+                "title": "Red",
+                "variantId": "11"
+              },
+              {
+                "available": false,
+                "compareAt": null,
+                "currency": "USD",
+                "grams": null,
+                "image": null,
+                "options": [
+                  "Blue"
+                ],
+                "price": 1250,
+                "sku": "CB-B",
+                "title": "Blue",
+                "variantId": "12"
+              }
+            ],
+            "vendor": "Example"
+          }
+        ],
+        "rendered": false,
+        "status": 200,
+        "title": "Cargo Bike",
+        "url": "https://shop.example.org/products/cargo-bike",
+        "via": "<volatile>",
+        "wordCount": 72
+      }
+    },
+    "v1 scrape Shopify collection on its own domain": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "shopify",
+          "generators": [],
+          "platform": "shopify",
+          "signals": [
+            "html:shopify"
+          ],
+          "source": "html"
+        },
+        "extractorId": "shopify",
+        "favicon": "https://shop.example.org/favicon.ico",
+        "finalUrl": "https://shop.example.org/collections/bikes",
+        "markdown": "# shop.example.org (bikes) — Shopify Catalog Inventory (Page 1, 1 products)\n\n- **Store Origin**: https://shop.example.org\n- **Page**: 1 (1 products, 2 variants)\n- **Has More Pages**: No\n\n| Product | Vendor | Type | SKU | Variants | Price | Stock | Updated |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| [Cargo Bike](https://shop.example.org/products/cargo-bike) | Example | Bikes | `CB-R`, `CB-B` | 2 | $1200.00–$1250.00 | 1/2 in stock | - |",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "favicon": "https://shop.example.org/favicon.ico",
+          "language": "en",
+          "title": "shop.example.org (bikes) — Shopify Catalog Inventory (Page 1, 1 products)",
+          "wordCount": 68
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pagination": {
+          "hasMore": false,
+          "limit": 50,
+          "page": 1,
+          "returned": 1
+        },
+        "pipelineVersion": 51,
+        "records": [
+          {
+            "descriptionText": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old",
+            "handle": "cargo-bike",
+            "images": [
+              "https://cdn.shopify.com/s/files/1/red.jpg"
+            ],
+            "options": [
+              {
+                "name": "Color",
+                "values": [
+                  "Red",
+                  "Blue"
+                ]
+              }
+            ],
+            "origin": "https://shop.example.org",
+            "platform": "shopify",
+            "productId": "1",
+            "productType": "Bikes",
+            "publishedAt": null,
+            "tags": [
+              "bike",
+              "cargo"
+            ],
+            "title": "Cargo Bike",
+            "updatedAt": "<volatile>",
+            "url": "https://shop.example.org/products/cargo-bike",
+            "variants": [
+              {
+                "available": true,
+                "compareAt": 1400,
+                "currency": "USD",
+                "grams": null,
+                "image": null,
+                "options": [
+                  "Red"
+                ],
+                "price": 1200,
+                "sku": "CB-R",
+                "title": "Red",
+                "variantId": "11"
+              },
+              {
+                "available": false,
+                "compareAt": null,
+                "currency": "USD",
+                "grams": null,
+                "image": null,
+                "options": [
+                  "Blue"
+                ],
+                "price": 1250,
+                "sku": "CB-B",
+                "title": "Blue",
+                "variantId": "12"
+              }
+            ],
+            "vendor": "Example"
+          }
+        ],
+        "rendered": false,
+        "status": 200,
+        "title": "shop.example.org (bikes) — Shopify Catalog Inventory (Page 1, 1 products)",
+        "url": "https://shop.example.org/collections/bikes",
+        "via": "<volatile>",
+        "wordCount": 68
+      }
+    },
+    "v1 scrape WooCommerce product": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "detected": {
+          "adapter": "woocommerce",
+          "framework": "wordpress",
+          "generators": [],
+          "platform": "woocommerce",
+          "signals": [
+            "html:woocommerce"
+          ],
+          "source": "html"
+        },
+        "extractorId": "woocommerce",
+        "favicon": "https://woo.example.org/favicon.ico",
+        "finalUrl": "https://woo.example.org/product/tool-kit/",
+        "markdown": "# Tool Kit\n\n- **Category**: Tools\n\n## Variants & Pricing\n\n| Variant | SKU | Price | Compare At | Stock |\n| --- | --- | --- | --- | --- |\n| Tool Kit | `TK-1` | EUR 45.00 | - | In Stock |\n\n## Product Details\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by",
+        "metadata": {
+          "contentType": "text/html; charset=utf-8",
+          "description": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by",
+          "favicon": "https://woo.example.org/favicon.ico",
+          "language": "en",
+          "title": "Tool Kit",
+          "wordCount": 49
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "records": [
+          {
+            "descriptionText": "The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by",
+            "handle": "tool-kit",
+            "images": [],
+            "options": [],
+            "origin": "https://woo.example.org",
+            "platform": "woocommerce",
+            "productId": "7",
+            "productType": "Tools",
+            "publishedAt": null,
+            "tags": [],
+            "title": "Tool Kit",
+            "updatedAt": "<volatile>",
+            "url": "https://woo.example.org/product/tool-kit/",
+            "variants": [
+              {
+                "available": true,
+                "compareAt": null,
+                "currency": "EUR",
+                "grams": null,
+                "image": null,
+                "options": [],
+                "price": 45,
+                "sku": "TK-1",
+                "title": null,
+                "variantId": "7"
+              }
+            ],
+            "vendor": null
+          }
+        ],
+        "rendered": false,
+        "status": 200,
+        "title": "Tool Kit",
+        "url": "https://woo.example.org/product/tool-kit/",
+        "via": "<volatile>",
+        "wordCount": 49
+      }
+    },
+    "v1 scrape page with relative links and another canonical host": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "cached": false,
+        "canonicalUrl": "https://other.example.org/tools",
+        "contentState": "active",
+        "contentType": "text/html; charset=utf-8",
+        "crossOriginCanonical": true,
+        "favicon": "https://sources.example.org/favicon.ico",
+        "finalUrl": "https://sources.example.org/moved",
+        "markdown": "# Tools\n\nSee [the guide](https://sources.example.org/guide) and [more](https://sources.example.org/more/). The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.",
+        "metadata": {
+          "canonicalUrl": "https://other.example.org/tools",
+          "contentType": "text/html; charset=utf-8",
+          "crossOriginCanonical": true,
+          "favicon": "https://sources.example.org/favicon.ico",
+          "language": "en",
+          "title": "Café tools",
+          "wordCount": 106
+        },
+        "ok": true,
+        "packSeq": 0,
+        "pipelineVersion": 51,
+        "rendered": false,
+        "status": 200,
+        "title": "Café tools",
+        "url": "https://sources.example.org/moved",
+        "via": "<volatile>",
+        "wordCount": 106
+      }
     }
   }
 }

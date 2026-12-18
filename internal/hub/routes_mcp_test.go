@@ -146,11 +146,11 @@ func TestScrapeHTMLFallbackContentSignalX402TwinT2C6SpaAndPaging(t *testing.T) {
 	if recOK.Code != 200 || bOK["title"] != "Widget Article" || bOK["truncated"] != true || strField(bOK["markdownArtifactId"]) == "" {
 		t.Fatalf("raw HTML fallback or paging failed: %d %+v", recOK.Code, bOK)
 	}
-	if bOK["hydration"] == nil || bOK["schemaOrg"] == nil {
-		t.Fatalf("expected hydration and schemaOrg from raw HTML fallback: %+v", bOK)
+	if structured, _ := bOK["structured"].(map[string]any); len(structured) == 0 {
+		t.Fatalf("expected the page's structured data: %+v", bOK)
 	}
 	// Like the Cloudflare hub's answer: no framework detection, and content fields only for the formats asked for.
-	for _, k := range []string{"framework", "description", "outcome", "problem", "timing", "links", "text", "images"} {
+	for _, k := range []string{"framework", "hydration", "schemaOrg", "description", "outcome", "problem", "timing", "links", "text", "images"} {
 		if _, has := bOK[k]; has {
 			t.Fatalf("scrape answer has %q, which the hub's does not: %+v", k, bOK)
 		}

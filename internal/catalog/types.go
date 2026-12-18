@@ -190,6 +190,9 @@ type TwinFormattedDoc struct {
 	NextCursor    string          `json:"nextCursor,omitempty"`
 }
 
+// RecordMaps returns the records as plain JSON objects.
+func (d *TwinFormattedDoc) RecordMaps() []map[string]any { return catalogRecordsToMaps(d.Records) }
+
 // PostFetchSiteResult holds structured post-fetch HTML commerce extraction output.
 type PostFetchSiteResult struct {
 	ExtractorID   string          `json:"extractorId"`

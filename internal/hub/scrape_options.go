@@ -390,6 +390,19 @@ func redactScrape(out map[string]any) {
 	}
 }
 
+// recountWords counts the words again once redaction has changed the text.
+func recountWords(out map[string]any) {
+	md := strField(out["markdown"])
+	if _, counted := out["wordCount"]; !counted || md == "" {
+		return
+	}
+	n := countWords(md)
+	out["wordCount"] = n
+	if meta, ok := out["metadata"].(map[string]any); ok {
+		meta["wordCount"] = n
+	}
+}
+
 func redactValue(v any) any {
 	switch x := v.(type) {
 	case nil, bool, int, int64, float64:
@@ -428,15 +441,15 @@ func redactValue(v any) any {
 }
 
 // promptInjectionRefusal returns the 403 body when the page tries to give instructions to an AI reader.
-func promptInjectionRefusal(out map[string]any, rawHTML string) map[string]any {
+func promptInjectionRefusal(out map[string]any, src answerSource) map[string]any {
 	parts := []string{strField(out["title"]), strField(out["description"]), strField(out["markdown"])}
-	for _, k := range []string{"metadata", "records", "hydration", "schemaOrg", "attributes", "product", "json", "jobPosting", "jobs"} {
+	for _, k := range []string{"metadata", "records", "structured", "attributes", "product", "json", "jobPosting", "jobs"} {
 		if v := out[k]; v != nil {
 			raw, _ := json.Marshal(v)
 			parts = append(parts, string(raw))
 		}
 	}
-	found := extract.DetectPromptInjection(strings.Join(parts, "\n\n"), rawHTML)
+	found := extract.DetectPromptInjection(strings.Join(append(parts, src.hiddenText...), "\n\n"), src.rawBody)
 	if !found.Detected {
 		return nil
 	}

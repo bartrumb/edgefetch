@@ -117,6 +117,7 @@ func TestHubParityWithCloudflareHub(t *testing.T) {
 		}
 		got := runParityCase(t, tr, log, c, volatile)
 		answers[c.Name] = got
+		want.Body, got.Body = withoutBodyHash(want.Body), withoutBodyHash(got.Body)
 		if diffs := diffParityRecord(want, got); len(diffs) > 0 {
 			gaps[c.Name] = diffs
 		}
@@ -302,6 +303,23 @@ func maskParity(v any, volatile map[string]bool) any {
 			}
 		}
 		return out
+	}
+	return v
+}
+
+// withoutBodyHash drops contentSha256, the hash of the page as it was fetched. A node always sends it. The Cloudflare hub
+// sends it only when it has a bucket, and the recording has none.
+func withoutBodyHash(v any) any {
+	switch x := v.(type) {
+	case []any:
+		for i := range x {
+			x[i] = withoutBodyHash(x[i])
+		}
+	case map[string]any:
+		delete(x, "contentSha256")
+		for k := range x {
+			x[k] = withoutBodyHash(x[k])
+		}
 	}
 	return v
 }

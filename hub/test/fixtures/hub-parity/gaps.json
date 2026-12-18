@@ -23,6 +23,9 @@
     "v1 scrape 500 without wayback": [
       "value $.problem: want \"Origin scrape did not return HTTP 2xx\", got \"HTTP 500\""
     ],
+    "v1 scrape GitHub Markdown file": [
+      "value $.text: want \"# Widgets\\n\\nA small library of widgets, kept here as an example for the tes..., got \"# Widgets\\n\\nA small library of widgets, kept here as an example for the tes..."
+    ],
     "v1 scrape adapter twin": [
       "extra $.contentSource",
       "extra $.metadata.sourceURL"
@@ -106,6 +109,7 @@
     "v1 map": "A real node reports a missing sitemap as skip. The stand-in node of the recording says not_found.",
     "v1 scrape 404 page": "A real node says why a page failed. The stand-in node does not, so the Cloudflare hub uses its general sentence.",
     "v1 scrape 500 without wayback": "A real node says why a page failed. The stand-in node does not, so the Cloudflare hub uses its general sentence.",
+    "v1 scrape GitHub Markdown file": "The node's text format has no newline at the end of the file. The rest is the same.",
     "v1 scrape adapter twin": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them.",
     "v1 scrape adapter twin maxChars": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them. It also returns the ID of the whole page, which the forwarding hub stores. The recording has no bucket to store it in.",
     "v1 scrape adapter twin query": "A node also names the page in metadata.sourceURL and the adapter in contentSource. The Go hub always sent both, and its existing tests require them.",

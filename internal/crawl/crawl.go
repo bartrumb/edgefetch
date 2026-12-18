@@ -306,6 +306,10 @@ type Result struct {
 	FinalURL          string                         `json:"finalUrl,omitempty"`
 	Title             string                         `json:"title,omitempty"`
 	Description       string                         `json:"description,omitempty"`
+	Author            string                         `json:"author,omitempty"`
+	PublishedTime     string                         `json:"publishedTime,omitempty"`
+	ModifiedTime      string                         `json:"modifiedTime,omitempty"`
+	SiteName          string                         `json:"siteName,omitempty"`
 	Favicon           string                         `json:"favicon,omitempty"`
 	Language          string                         `json:"language,omitempty"`
 	CanonicalURL      string                         `json:"canonicalUrl,omitempty"`

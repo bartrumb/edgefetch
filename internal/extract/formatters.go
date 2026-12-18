@@ -1835,6 +1835,41 @@ func FormatGitPatchToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
 	}
 }
 
+// knownCodeLanguage names the language of a source file by its file name, or "" when it is not known.
+func knownCodeLanguage(fileName string) string {
+	lower := strings.ToLower(fileName)
+	switch {
+	case lower == "dockerfile" || strings.HasPrefix(lower, "dockerfile."):
+		return "dockerfile"
+	case lower == "makefile" || lower == "gnumakefile":
+		return "makefile"
+	case lower == "cmakelists.txt":
+		return "cmake"
+	case lower == "go.mod" || lower == "go.sum":
+		return "go"
+	}
+	_, ext := cutLastDot(lower)
+	return rawSourceExtLangMapFmtGo[ext]
+}
+
+// cutLastDot splits a file name into its stem and its extension, which is "" when there is none.
+func cutLastDot(name string) (stem, ext string) {
+	if dot := strings.LastIndexByte(name, '.'); dot >= 0 {
+		return name[:dot], name[dot+1:]
+	}
+	return name, ""
+}
+
+// CodeFenceLanguage names the language for the code fence of a file: the known one, else the file's extension.
+func CodeFenceLanguage(filePath string) string {
+	name := filePath[strings.LastIndexByte(filePath, '/')+1:]
+	if lang := knownCodeLanguage(name); lang != "" {
+		return lang
+	}
+	_, ext := cutLastDot(name)
+	return strings.ToLower(ext)
+}
+
 // FormatSourceCodeURLToMarkdown wraps raw source-code and configuration files (`Cargo.toml`, `.yaml`, `.rs`, `.go`, `.py`, `.ts`, `Dockerfile`, `Makefile`, etc.)
 // served as plain text into fenced Markdown code blocks with accurate filename/package titles.
 func FormatSourceCodeURLToMarkdown(raw, urlStr, contentType string) *FormattedPayloadDoc {
@@ -1860,22 +1895,7 @@ func FormatSourceCodeURLToMarkdown(raw, urlStr, contentType string) *FormattedPa
 		return nil
 	}
 	baseName := safeDecodeURIComponentFmtGo(parts[len(parts)-1])
-	lowerBase := strings.ToLower(baseName)
-	lang := ""
-	switch {
-	case lowerBase == "dockerfile" || strings.HasPrefix(lowerBase, "dockerfile."):
-		lang = "dockerfile"
-	case lowerBase == "makefile" || lowerBase == "gnumakefile":
-		lang = "makefile"
-	case lowerBase == "cmakelists.txt":
-		lang = "cmake"
-	case lowerBase == "go.mod" || lowerBase == "go.sum":
-		lang = "go"
-	default:
-		if dot := strings.LastIndexByte(lowerBase, '.'); dot >= 0 && dot+1 < len(lowerBase) {
-			lang = rawSourceExtLangMapFmtGo[lowerBase[dot+1:]]
-		}
-	}
+	lang := knownCodeLanguage(baseName)
 	if lang == "" {
 		return nil
 	}
@@ -1904,7 +1924,7 @@ func FormatSourceCodeURLToMarkdown(raw, urlStr, contentType string) *FormattedPa
 	}
 
 	description := ""
-	if lowerBase == "cargo.toml" || lowerBase == "pyproject.toml" {
+	if lower := strings.ToLower(baseName); lower == "cargo.toml" || lower == "pyproject.toml" {
 		pkgName := ""
 		if m := reTomlNameFmtGo.FindStringSubmatch(trimmed); len(m) >= 2 {
 			pkgName = m[1]

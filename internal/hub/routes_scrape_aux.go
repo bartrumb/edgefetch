@@ -282,6 +282,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	}
 	scOut["sessionId"] = sessionID
 	scOut["closed"] = closeReq
+	delete(scOut, "_etag") // for the scrape cache, not the caller
 	return scOut, via, st
 }
 

@@ -509,6 +509,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 		res.Favicon = ext.Favicon
 		res.Language = ext.Language
 		res.CanonicalURL = ext.CanonicalURL
+		res.Author, res.PublishedTime, res.ModifiedTime, res.SiteName = ext.Author, ext.PublishedTime, ext.ModifiedTime, ext.SiteName
 		if len(ext.Records) > 0 && len(res.Records) == 0 {
 			res.Records = ext.Records
 		}
@@ -667,6 +668,7 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 		res.Favicon = full.Favicon
 		res.Language = full.Language
 		res.CanonicalURL = full.CanonicalURL
+		res.Author, res.PublishedTime, res.ModifiedTime, res.SiteName = full.Author, full.PublishedTime, full.ModifiedTime, full.SiteName
 		res.ExtractorID = full.ExtractorID
 		if len(full.Records) > 0 {
 			res.Records = full.Records

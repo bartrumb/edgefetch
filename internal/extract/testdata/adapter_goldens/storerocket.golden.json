@@ -38,7 +38,8 @@
       ],
       "total": 3,
       "returned": 3
-    }
+    },
+    "damaged": "d91789b7dce2d210"
   },
   {
     "fixture": "default.json",
@@ -130,7 +131,8 @@
       ],
       "total": 7,
       "returned": 7
-    }
+    },
+    "damaged": "8d99870e0df655f9"
   },
   {
     "fixture": "multi.json",
@@ -365,7 +367,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "532aec15412fc668"
   },
   {
     "fixture": "root-array.json",

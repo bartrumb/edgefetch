@@ -30,7 +30,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "39af91705929e7f7"
   },
   {
     "fixture": "catalog-v1.json",
@@ -83,7 +84,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6e41a1dd65b51646"
   },
   {
     "fixture": "d-view-route.json",
@@ -131,7 +133,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "696d6bee7722b58a"
   },
   {
     "fixture": "default.json",
@@ -174,7 +177,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "4704c1f6cdd0932a"
   },
   {
     "fixture": "html-page.json",
@@ -220,7 +224,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "d948b296bc73a2d8"
   },
   {
     "fixture": "resource-rows.json",

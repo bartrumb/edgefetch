@@ -20,7 +20,8 @@
           "url": "https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/"
         }
       ]
-    }
+    },
+    "damaged": "338b7ebb8560b9a2"
   },
   {
     "fixture": "default.json",
@@ -55,7 +56,8 @@
         "https://www.nasa.gov/news-release/nasa-sets-coverage-for-crew-13-dragon-space-station-relocation/",
         "https://www.nasa.gov/news-release/nasa-invites-media-to-boeings-starliner-launch/"
       ]
-    }
+    },
+    "damaged": "61a6f8ccfb1c54e2"
   },
   {
     "fixture": "newsroom-post-html.json",
@@ -67,7 +69,8 @@
       "author": "U.S. Department of Veterans Affairs (VA News)",
       "publishedTime": "2026-11-20T14:00:00+00:00",
       "markdown": "# VA expands telehealth access\n\n- **Agency**: U.S. Department of Veterans Affairs (VA News)\n- **Published**: 2026-11-20T14:00:00+00:00\n\n# VA expands telehealth access\n\nVA is opening 40 new telehealth hubs in rural communities this year, so Veterans can see specialists without long drives.\n\n## How to schedule\n\nAsk your care team about a telehealth appointment or call your local VA medical center."
-    }
+    },
+    "damaged": "b76b0d3868c3eacc"
   },
   {
     "fixture": "newsroom-post-html.json",
@@ -105,6 +108,7 @@
           "url": "https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/"
         }
       ]
-    }
+    },
+    "damaged": "a89b9a48e6bbc3ab"
   }
 ]

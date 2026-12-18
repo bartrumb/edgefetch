@@ -22,7 +22,8 @@
           "version": "7"
         }
       ]
-    }
+    },
+    "damaged": "6ed90d61e45f33c4"
   },
   {
     "fixture": "api-v2-page.json",
@@ -39,7 +40,8 @@
       "links": [
         "https://lumo.atlassian.net/wiki/spaces/ENG/pages/7"
       ]
-    }
+    },
+    "damaged": "9146314fd0017ea2"
   },
   {
     "fixture": "default.json",
@@ -61,7 +63,8 @@
           "version": "14"
         }
       ]
-    }
+    },
+    "damaged": "46ce8cd840188778"
   },
   {
     "fixture": "default.json",
@@ -106,7 +109,8 @@
           "updatedAt": "2025-11-30T23:59:59.123Z"
         }
       ]
-    }
+    },
+    "damaged": "241c19d676e2f61a"
   },
   {
     "fixture": "rest-storage-body.json",
@@ -120,6 +124,7 @@
     "doc": {
       "title": "Release runbook",
       "markdown": "# Release runbook\n\n- **Space**: Operations\n\nRun the checks in this order.\n\n| Step | Owner |\n| --- | --- |\n| Build | Tam Reed |"
-    }
+    },
+    "damaged": "b82d91d3207c4098"
   }
 ]

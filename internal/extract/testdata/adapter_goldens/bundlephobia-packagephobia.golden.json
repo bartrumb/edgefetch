@@ -19,7 +19,8 @@
           "version": "19.2.0"
         }
       ]
-    }
+    },
+    "damaged": "6389e24d871cb1cf"
   },
   {
     "fixture": "bundlephobia-page-twin.json",
@@ -41,7 +42,8 @@
           "version": "4.17.21"
         }
       ]
-    }
+    },
+    "damaged": "2e5b1d6a33db580e"
   },
   {
     "fixture": "bundlephobia-scoped-large.json",
@@ -60,7 +62,8 @@
           "version": ""
         }
       ]
-    }
+    },
+    "damaged": "e94e1b8fb0bf7c48"
   },
   {
     "fixture": "default.json",
@@ -82,7 +85,8 @@
           "version": "4.17.21"
         }
       ]
-    }
+    },
+    "damaged": "83d1e8e87c2d7243"
   },
   {
     "fixture": "default.json",
@@ -127,7 +131,8 @@
           "version": "2.3.1"
         }
       ]
-    }
+    },
+    "damaged": "984378facf0e16bd"
   },
   {
     "fixture": "packagephobia-page-html.json",
@@ -137,7 +142,8 @@
       "title": "tiny-pkg",
       "description": "Find the cost of adding tiny-pkg to your project: 12 kB install size.",
       "markdown": "# tiny-pkg\n\nFind the cost of adding tiny-pkg to your project: 12 kB install size."
-    }
+    },
+    "damaged": "44124c642cb2f848"
   },
   {
     "fixture": "packagephobia-publish-only.json",
@@ -157,6 +163,7 @@
           "version": ""
         }
       ]
-    }
+    },
+    "damaged": "2ced54ae5640f466"
   }
 ]

@@ -18,7 +18,8 @@
           "title": "Weekly digest"
         }
       ]
-    }
+    },
+    "damaged": "f8af816940dfcbb3"
   },
   {
     "fixture": "beamer-feed.json",
@@ -58,7 +59,8 @@
           "votes": 42
         }
       ]
-    }
+    },
+    "damaged": "dbeb6581e98f8220"
   },
   {
     "fixture": "canny-board.json",
@@ -88,7 +90,8 @@
           "type": "new"
         }
       ]
-    }
+    },
+    "damaged": "58d89b87adb8b5eb"
   },
   {
     "fixture": "canny-changelog.json",
@@ -130,7 +133,8 @@
           "votes": 42
         }
       ]
-    }
+    },
+    "damaged": "43eff27db8c814b2"
   },
   {
     "fixture": "canny-home.json",
@@ -159,7 +163,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "2e769fbdceedb48e"
   },
   {
     "fixture": "changelog-releases.json",
@@ -186,7 +191,8 @@
           "title": "Custom Post Statuses"
         }
       ]
-    }
+    },
+    "damaged": "95f754b209cc24c6"
   },
   {
     "fixture": "default.json",
@@ -228,7 +234,8 @@
           "title": "New editor"
         }
       ]
-    }
+    },
+    "damaged": "d77b034fd5a63f81"
   },
   {
     "fixture": "headway-widget.json",
@@ -254,7 +261,8 @@
           "url": "https://updates.example.com/announcements/shared-views"
         }
       ]
-    }
+    },
+    "damaged": "7a4f9aa50e8a3734"
   },
   {
     "fixture": "launchnotes-page.json",
@@ -282,7 +290,8 @@
           "title": "Offline mode"
         }
       ]
-    }
+    },
+    "damaged": "b59b087b5f69b54b"
   },
   {
     "fixture": "productboard-portal.json",
@@ -311,6 +320,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "2903ce909094a474"
   }
 ]

@@ -12,7 +12,8 @@
           "title": "Linux Kernel \u0026 Distros"
         }
       ]
-    }
+    },
+    "damaged": "65028c9b1e96c045"
   },
   {
     "fixture": "api-community.json",
@@ -39,7 +40,8 @@
           "title": "Rust \u0026 Go WASM Benchmarks"
         }
       ]
-    }
+    },
+    "damaged": "44ff485e742ca02a"
   },
   {
     "fixture": "api-post.json",
@@ -65,7 +67,8 @@
           "published": "2026-11-28"
         }
       ]
-    }
+    },
+    "damaged": "59b254a44cad01db"
   },
   {
     "fixture": "comments-list.json",
@@ -85,7 +88,8 @@
           "title": "Linux Kernel \u0026 Distros"
         }
       ]
-    }
+    },
+    "damaged": "5284e0d9fd551391"
   },
   {
     "fixture": "community-view.json",
@@ -112,7 +116,8 @@
           "title": "Lost Art [PizzaCake]"
         }
       ]
-    }
+    },
+    "damaged": "3722eda76cc2e7a8"
   },
   {
     "fixture": "default.json",
@@ -142,7 +147,8 @@
       "title": "Open Source Weekend Thread",
       "description": "Weekly federated link aggregator thread on lemmy-ui for self-hosted and open source software.",
       "markdown": "# Open Source Weekend Thread\n\n- **Platform**: Lemmy\n- **Instance**: lemmy.ml\n- **Source**: https://lemmy.ml/post/55819348\n\nWeekly federated link aggregator thread on lemmy-ui for self-hosted and open source software.\n\n## Content\n\nShare the open source tools, Linux utilities, and federated protocols you have been testing this week across the Fediverse."
-    }
+    },
+    "damaged": "d254bea794d25d5c"
   },
   {
     "fixture": "html-fallback.json",

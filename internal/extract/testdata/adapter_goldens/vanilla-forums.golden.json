@@ -18,7 +18,8 @@
           "title": "New Feature: Codes"
         }
       ]
-    }
+    },
+    "damaged": "ba3904cbcbfd5bce"
   },
   {
     "fixture": "default.json",
@@ -59,7 +60,8 @@
           "title": "Crossover Capacitor Upgrade Measurements"
         }
       ]
-    }
+    },
+    "damaged": "9ba9024d4847f6e3"
   },
   {
     "fixture": "discussions-list.json",
@@ -87,7 +89,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "3b64f87e69f27bea"
   },
   {
     "fixture": "thread-page.json",
@@ -121,6 +124,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "7529a2779854ad44"
   }
 ]

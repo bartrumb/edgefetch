@@ -32,7 +32,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "3396d2c2a6219c80"
   },
   {
     "fixture": "default.json",
@@ -110,7 +111,8 @@
         }
       ],
       "returned": 2
-    }
+    },
+    "damaged": "c8468eb30e7578a6"
   },
   {
     "fixture": "product-page.json",
@@ -131,7 +133,8 @@
           "votesCount": "612"
         }
       ]
-    }
+    },
+    "damaged": "9c6c55bb395b3d84"
   },
   {
     "fixture": "product-page.json",
@@ -176,6 +179,7 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "7db6d6f88e9b406a"
   }
 ]

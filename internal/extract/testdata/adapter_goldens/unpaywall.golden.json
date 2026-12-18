@@ -33,7 +33,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "e827f388ddfd0a33"
   },
   {
     "fixture": "default.json",
@@ -88,7 +89,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "15446e54aca97da2"
   },
   {
     "fixture": "html-fallback.json",
@@ -110,7 +112,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "94bac54d2da9a616"
   },
   {
     "fixture": "html-fallback.json",
@@ -163,6 +166,7 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "e9ecda6083af3514"
   }
 ]

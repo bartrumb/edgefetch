@@ -14,7 +14,8 @@
           "status": "ACTIVE"
         }
       ]
-    }
+    },
+    "damaged": "3a7eb356b9b817f3"
   },
   {
     "fixture": "default.json",
@@ -37,7 +38,8 @@
           "status": "ACTIVE"
         }
       ]
-    }
+    },
+    "damaged": "24c16cedbd8e3912"
   },
   {
     "fixture": "default.json",
@@ -92,7 +94,8 @@
           "status": "ACTIVE"
         }
       ]
-    }
+    },
+    "damaged": "8b80fb02f6ebcddd"
   },
   {
     "fixture": "lookup-page-comparison-table.json",
@@ -107,7 +110,8 @@
           "title": "Validate GS1 Identifiers"
         }
       ]
-    }
+    },
+    "damaged": "d940955bb5ce0597"
   },
   {
     "fixture": "lookup-page-comparison-table.json",

@@ -30,7 +30,8 @@
           "tconst": "tt0000003"
         }
       ]
-    }
+    },
+    "damaged": "b6cb346e31e545a7"
   },
   {
     "fixture": "default.json",
@@ -77,6 +78,7 @@
           "nonCommercialLicense": true
         }
       ]
-    }
+    },
+    "damaged": "259bf31415ed5e75"
   }
 ]

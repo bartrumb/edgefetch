@@ -9,7 +9,8 @@
       "links": [
         "https://www.liv-cycling.com/global/lumo-advanced"
       ]
-    }
+    },
+    "damaged": "bafc764496361f44"
   },
   {
     "fixture": "article-page.json",
@@ -36,7 +37,8 @@
       "links": [
         "https://www.giant-bicycles.com/us/bikes"
       ]
-    }
+    },
+    "damaged": "b55c1edde8f05b53"
   },
   {
     "fixture": "bike-specs-and-geometry.json",
@@ -70,7 +72,8 @@
         "https://static.example.com/Manuals/display_nl.pdf",
         "https://static.example.com/Manuals/battery_en.pdf"
       ]
-    }
+    },
+    "damaged": "f85bd765a928671c"
   },
   {
     "fixture": "manuals-folder-tree.json",

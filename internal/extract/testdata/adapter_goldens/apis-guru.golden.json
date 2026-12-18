@@ -27,7 +27,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "c6cce7e635f142be"
   },
   {
     "fixture": "default.json",
@@ -57,7 +58,8 @@
       "title": "About APIs.guru",
       "description": "APIs.guru is the Wikipedia for Web APIs: an OpenAPI directory of machine-readable API definitions.",
       "markdown": "# About APIs.guru\n\nAPIs.guru is the Wikipedia for Web APIs: an OpenAPI directory of machine-readable API definitions.\n\n# About APIs.guru\n\nOur goal is to create a machine-readable Wikipedia for Web APIs in the OpenAPI format.\n\n## How it works\n\n- Definitions are collected from public sources\n- Every definition is validated and converted to OpenAPI 3\n\nBrowse the [openapi-directory](https://github.com/APIs-guru/openapi-directory) repository."
-    }
+    },
+    "damaged": "21d902a93356d9bd"
   },
   {
     "fixture": "directory-page-html.json",
@@ -83,7 +85,8 @@
           "numSpecs": "3992"
         }
       ]
-    }
+    },
+    "damaged": "43dc8cba5b284200"
   },
   {
     "fixture": "provider-many.json",
@@ -272,7 +275,8 @@
         }
       ],
       "total": 27
-    }
+    },
+    "damaged": "f831eeb08aca3523"
   },
   {
     "fixture": "provider.json",
@@ -298,6 +302,7 @@
         }
       ],
       "total": 3
-    }
+    },
+    "damaged": "8f359af78f7568aa"
   }
 ]

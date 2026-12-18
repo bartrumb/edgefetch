@@ -14,7 +14,8 @@
           "type": "article"
         }
       ]
-    }
+    },
+    "damaged": "9964b88becbcecfa"
   },
   {
     "fixture": "default.json",
@@ -68,7 +69,8 @@
           "url": "https://support.lumo-lamps.example/en-US/follow-a-parcel-7002"
         }
       ]
-    }
+    },
+    "damaged": "383731b5b6478fe4"
   },
   {
     "fixture": "reamaze-article.json",
@@ -84,7 +86,8 @@
           "type": "article"
         }
       ]
-    }
+    },
+    "damaged": "062553a247a092d6"
   },
   {
     "fixture": "reamaze-topics.json",
@@ -111,6 +114,7 @@
           "url": "https://lumo-lamps.reamaze.com/kb/orders"
         }
       ]
-    }
+    },
+    "damaged": "3b5577ebecd7995b"
   }
 ]

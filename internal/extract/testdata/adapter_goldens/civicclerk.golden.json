@@ -19,7 +19,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "b5342c99dc6b2b18"
   },
   {
     "fixture": "api-event-single.json",
@@ -223,7 +224,8 @@
       "total": 27,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "eca47ae449050736"
   },
   {
     "fixture": "api-events-capped.json",
@@ -263,7 +265,8 @@
       "total": 5,
       "returned": 2,
       "truncated": true
-    }
+    },
+    "damaged": "e3529db247dea543"
   },
   {
     "fixture": "api-events-list.json",
@@ -309,7 +312,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "8d45ff44337fbf4e"
   },
   {
     "fixture": "default.json",
@@ -338,7 +342,8 @@
     "doc": {
       "title": "City Council Meeting Archive",
       "markdown": "# City Council Meeting Archive\n\n# City Council Meeting Archive\n\n## Upcoming Meetings\n\nThe council will consider the annual capital improvement plan, the downtown parking study, and two public hearings on residential zoning variances submitted this quarter.\n\n| Meeting | Date |\n| --- | --- |\n| City Council | 2026-12-10 |\n\n[Agenda packet](https://exampletown.portal.civicclerk.com/event/4101/files)\n\nPowered by CivicClerk"
-    }
+    },
+    "damaged": "255291f78e131fbf"
   },
   {
     "fixture": "html-portal-page.json",
@@ -408,7 +413,8 @@
       "total": 5,
       "returned": 3,
       "truncated": true
-    }
+    },
+    "damaged": "5939a5440bd32a91"
   },
   {
     "fixture": "single-event.json",
@@ -434,7 +440,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "752bb68ec3693b54"
   },
   {
     "fixture": "single-event.json",

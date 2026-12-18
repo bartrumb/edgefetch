@@ -18,7 +18,8 @@
           "title": "Federal Cybersecurity Governance: Agencies Need Stronger Risk Monitoring"
         }
       ]
-    }
+    },
+    "damaged": "fd79b5c9a894640b"
   },
   {
     "fixture": "default.json",
@@ -77,7 +78,8 @@
       "total": 4,
       "returned": 3,
       "truncated": true
-    }
+    },
+    "damaged": "f24a9612f2e93aaa"
   },
   {
     "fixture": "rss-feed.json",

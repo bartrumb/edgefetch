@@ -48,7 +48,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6ffe5e7f6c5b95ed"
   },
   {
     "fixture": "default.json",
@@ -108,7 +109,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "6bbf029315994803"
   },
   {
     "fixture": "product-schema.json",
@@ -163,7 +165,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "cff62a1ed612e82d"
   },
   {
     "fixture": "product-state-cents-only.json",
@@ -218,7 +221,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "515908e9a4bfc628"
   },
   {
     "fixture": "product-state-code-only.json",
@@ -281,7 +285,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "04e5e93794b81536"
   },
   {
     "fixture": "product-state-decimals.json",
@@ -356,7 +361,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "7ac1c9bd6427a67f"
   },
   {
     "fixture": "product-state-major-amount.json",
@@ -411,7 +417,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "9b5e205524e2c64f"
   },
   {
     "fixture": "product-state-minor-units.json",
@@ -466,7 +473,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "2aea435e9565d52d"
   },
   {
     "fixture": "product-state-price-only.json",
@@ -522,7 +530,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "b34596f8c9e19bdb"
   },
   {
     "fixture": "product-state-yen.json",
@@ -577,7 +586,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "c24a1b361e25d390"
   },
   {
     "fixture": "product-title-only.json",
@@ -646,7 +656,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "73d0a3c191d77136"
   },
   {
     "fixture": "product.json",

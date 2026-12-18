@@ -20,7 +20,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "3652d99229ca7ee5"
   },
   {
     "fixture": "default.json",
@@ -72,7 +73,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "3952d3303353fb76"
   },
   {
     "fixture": "junip-product-reviews.json",
@@ -101,7 +103,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "5931034f406f9c4f"
   },
   {
     "fixture": "junip-product-summary.json",
@@ -114,7 +117,8 @@
       "returned": 0,
       "truncated": true,
       "nextCursor": "0"
-    }
+    },
+    "damaged": "2d229ab3047750e7"
   },
   {
     "fixture": "loox-bottomline.json",
@@ -127,7 +131,8 @@
       "returned": 0,
       "truncated": true,
       "nextCursor": "0"
-    }
+    },
+    "damaged": "7fc7f99173c666d9"
   },
   {
     "fixture": "loox-product-reviews.json",
@@ -158,6 +163,7 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "50dde8699de2aa2b"
   }
 ]

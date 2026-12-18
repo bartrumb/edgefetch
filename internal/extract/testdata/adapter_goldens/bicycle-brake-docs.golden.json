@@ -35,7 +35,8 @@
           "url": "https://magura.com/product/mt7-pro/"
         }
       ]
-    }
+    },
+    "damaged": "59f1364376595a54"
   },
   {
     "fixture": "default.json",
@@ -80,6 +81,7 @@
           "url": "https://tektro.com/en/product/315"
         }
       ]
-    }
+    },
+    "damaged": "b7a09f9134ac16c3"
   }
 ]

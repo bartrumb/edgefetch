@@ -26,7 +26,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e5178f97c757fbca"
   },
   {
     "fixture": "api-short-ein.json",
@@ -50,7 +51,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "95ece66b2c814f31"
   },
   {
     "fixture": "api-short-ein.json",
@@ -83,7 +85,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7e271635b8e09970"
   },
   {
     "fixture": "default.json",
@@ -111,7 +114,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "cef5ff69a4d1cd7e"
   },
   {
     "fixture": "default.json",
@@ -154,7 +158,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f0475ed1ebd828ca"
   },
   {
     "fixture": "html-page.json",

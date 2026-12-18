@@ -37,7 +37,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "b799a97667504295"
   },
   {
     "fixture": "default.json",
@@ -94,7 +95,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "0f952aae5d76aa45"
   },
   {
     "fixture": "law-directory-state.json",
@@ -135,7 +137,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2404f7b434180e7a"
   },
   {
     "fixture": "policy-page.json",

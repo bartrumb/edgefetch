@@ -23,7 +23,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "d6b61404fbce335a"
   },
   {
     "fixture": "default.json",
@@ -76,7 +77,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "233294aae0670c04"
   },
   {
     "fixture": "eightfold-board-api.json",
@@ -126,7 +128,8 @@
       "returned": 3,
       "truncated": true,
       "nextCursor": "3"
-    }
+    },
+    "damaged": "1f59978beda446d7"
   },
   {
     "fixture": "eightfold-board-domain.json",
@@ -164,7 +167,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a118a8d1956c38aa"
   },
   {
     "fixture": "eightfold-board-tenant.json",
@@ -194,7 +198,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c41e95f203d27b2e"
   },
   {
     "fixture": "eightfold-job-api-flat.json",
@@ -240,7 +245,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3ca9e29922815461"
   },
   {
     "fixture": "eightfold-job-page-envelope.json",
@@ -276,7 +282,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "9dcdd17f9bee23ed"
   },
   {
     "fixture": "html-avature-board-brand.json",
@@ -312,7 +319,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "a754be4bb449028b"
   },
   {
     "fixture": "html-avature-board.json",
@@ -329,7 +337,8 @@
       "links": [
         "https://acme.avature.net/careers/JobDetail/Inventory-Analyst/4520"
       ]
-    }
+    },
+    "damaged": "b7cfe54766bb9352"
   },
   {
     "fixture": "html-avature-detail-body.json",
@@ -351,7 +360,8 @@
       "links": [
         "https://acme.avature.net/careers/JobDetail/Quality-Engineer/4630"
       ]
-    }
+    },
+    "damaged": "14c9cd9bd5085cd7"
   },
   {
     "fixture": "html-avature-detail-candidates.json",
@@ -368,7 +378,8 @@
       "links": [
         "https://acme.avature.net/careers/JobDetail/Senior-Payments-Engineer/5120"
       ]
-    }
+    },
+    "damaged": "3b8da6844129c74c"
   },
   {
     "fixture": "html-avature-detail-fields-once.json",
@@ -385,7 +396,8 @@
       "links": [
         "https://acme.avature.net/careers/JobDetail/Logistics-Coordinator/4411"
       ]
-    }
+    },
+    "damaged": "ca857e90d077be08"
   },
   {
     "fixture": "html-avature-jobdetail.json",
@@ -402,7 +414,8 @@
       "links": [
         "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354"
       ]
-    }
+    },
+    "damaged": "98e13e24ba227362"
   },
   {
     "fixture": "html-avature-logo-h1.json",
@@ -419,7 +432,8 @@
       "links": [
         "https://acme.csod.com/ux/ats/careersite/7/home/requisition/2290?c=acme"
       ]
-    }
+    },
+    "damaged": "10e81e7b5e42ac10"
   },
   {
     "fixture": "html-cornerstone-article.json",
@@ -441,7 +455,8 @@
       "links": [
         "https://acme.csod.com/ux/ats/careersite/4/home/requisition/812?c=acme"
       ]
-    }
+    },
+    "damaged": "58aad195be1fe050"
   },
   {
     "fixture": "html-cornerstone-generic.json",
@@ -484,7 +499,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e7a0ad5ffad44421"
   },
   {
     "fixture": "html-cornerstone-jsonld-pascal.json",
@@ -522,7 +538,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1f880048bc69fedf"
   },
   {
     "fixture": "html-jsonld-posting.json",
@@ -721,7 +738,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "b866b4e5b406071c"
   },
   {
     "fixture": "html-phenom-ddo-board-many.json",
@@ -762,7 +780,8 @@
       "returned": 3,
       "truncated": true,
       "nextCursor": "3"
-    }
+    },
+    "damaged": "460720441fbb09b3"
   },
   {
     "fixture": "html-phenom-ddo-board.json",
@@ -794,7 +813,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c5b617cca018df59"
   },
   {
     "fixture": "html-phenom-ddo-detail.json",
@@ -824,7 +844,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5745e7f567f93c45"
   },
   {
     "fixture": "html-phenom-ddo-key.json",

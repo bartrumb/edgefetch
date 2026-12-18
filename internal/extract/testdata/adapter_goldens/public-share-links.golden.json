@@ -41,7 +41,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "19fa95b06a0387b8"
   },
   {
     "fixture": "default.json",
@@ -68,7 +69,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "baef2613a70d79e0"
   },
   {
     "fixture": "default.json",
@@ -109,7 +111,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "01ec8729df3e36e2"
   },
   {
     "fixture": "gviz-csv-direct.json",
@@ -161,7 +164,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "4579b250d8c34c9d"
   },
   {
     "fixture": "html-fallback.json",

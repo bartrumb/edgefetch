@@ -6,7 +6,8 @@
     "doc": {
       "title": "Add an intervention for www.honda.co.uk book-a-service page",
       "markdown": "# Add an intervention for www.honda.co.uk book-a-service page\n\n### Comment 0\n\nThe page asks visitors to use another browser."
-    }
+    },
+    "damaged": "e8b7e9d0f5e85ee3"
   },
   {
     "fixture": "bmo-banner-h1.json",
@@ -21,7 +22,8 @@
       "title": "Add an intervention for a book-a-service page",
       "description": "RESOLVED (nobody) in Web Compatibility - Interventions.",
       "markdown": "# Add an intervention for a book-a-service page\n\n- **Status**: RESOLVED FIXED\n- **Product**: Web Compatibility\n- **Component**: Interventions\n\n## Summary\n\nRESOLVED (nobody) in Web Compatibility - Interventions.\n\n### Comment 0\n\nThe \"choose dealer\" buttons are broken.\n\n### Comment 1\n\nAwesome bug number!"
-    }
+    },
+    "damaged": "b959404800c8bba3"
   },
   {
     "fixture": "bmo-status-and-comments.json",
@@ -54,7 +56,8 @@
           "summary": "shotdown"
         }
       ]
-    }
+    },
+    "damaged": "0c1da9b2633d7cd5"
   },
   {
     "fixture": "classic-component-link.json",
@@ -63,7 +66,8 @@
     "doc": {
       "title": "shotdown",
       "markdown": "# shotdown\n\n- **Status**: RESOLVED INVALID\n- **Product**: ACPI\n- **Component**: BIOS"
-    }
+    },
+    "damaged": "2258ec7ec6cb5634"
   },
   {
     "fixture": "classic-component-link.json",
@@ -83,7 +87,8 @@
       "title": "Improve WebGPU buffer validation",
       "description": "Detailed Bugzilla report for WebGPU buffer validation.",
       "markdown": "# Improve WebGPU buffer validation\n\n- **Status**: RESOLVED FIXED\n- **Product**: Core\n- **Component**: Graphics: WebGPU\n\n## Summary\n\nDetailed Bugzilla report for WebGPU buffer validation.\n\n### Comment 0\n\nInitial report: add bounds checks on staging buffer copies."
-    }
+    },
+    "damaged": "3e527e4d62b2875e"
   },
   {
     "fixture": "default.json",

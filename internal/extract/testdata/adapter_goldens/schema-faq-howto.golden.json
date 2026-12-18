@@ -21,7 +21,8 @@
           "question": "Does the FAQ block emit valid JSON-LD?"
         }
       ]
-    }
+    },
+    "damaged": "d97c71e090a7c8fb"
   },
   {
     "fixture": "default.json",
@@ -70,7 +71,8 @@
           "question": "Is it free?"
         }
       ]
-    }
+    },
+    "damaged": "df2dd456d665ffb5"
   },
   {
     "fixture": "faq-with-html.json",
@@ -96,7 +98,8 @@
           "text": "Put the egg in for seven minutes."
         }
       ]
-    }
+    },
+    "damaged": "85301d41e23e13ce"
   },
   {
     "fixture": "howto-plain-steps.json",
@@ -140,7 +143,8 @@
           "text": "Open the valve."
         }
       ]
-    }
+    },
+    "damaged": "c33d5603897b80a8"
   },
   {
     "fixture": "howto-sections.json",

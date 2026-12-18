@@ -158,7 +158,8 @@
           "year": "2019"
         }
       ]
-    }
+    },
+    "damaged": "ce7416bde257ce8f"
   },
   {
     "fixture": "api-database-search.json",
@@ -206,7 +207,8 @@
           "url": "https://www.discogs.com/label/895-RCA"
         }
       ]
-    }
+    },
+    "damaged": "e43133748c5aefb1"
   },
   {
     "fixture": "api-label.json",
@@ -238,7 +240,8 @@
           "year": "1987"
         }
       ]
-    }
+    },
+    "damaged": "aa548ca172cf309d"
   },
   {
     "fixture": "default.json",
@@ -289,7 +292,8 @@
           "title": "Never Gonna Give You Up"
         }
       ]
-    }
+    },
+    "damaged": "70802735d617df88"
   },
   {
     "fixture": "release-page-album-artist.json",
@@ -316,7 +320,8 @@
           "title": "Never Gonna Give You Up"
         }
       ]
-    }
+    },
+    "damaged": "8eaf8e562cdd5bea"
   },
   {
     "fixture": "release-page-id-404.json",
@@ -347,7 +352,8 @@
           "year": "1966"
         }
       ]
-    }
+    },
+    "damaged": "03ec09a3385a0e0a"
   },
   {
     "fixture": "www-artist.json",
@@ -372,7 +378,8 @@
           "url": "https://www.discogs.com/label/895-RCA"
         }
       ]
-    }
+    },
+    "damaged": "7d8635257526a80c"
   },
   {
     "fixture": "www-label.json",
@@ -405,7 +412,8 @@
           "title": "Synthetic Master [Deluxe]"
         }
       ]
-    }
+    },
+    "damaged": "4518b7ebd5382716"
   },
   {
     "fixture": "www-master.json",

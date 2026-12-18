@@ -40,7 +40,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "f5752b83e18398ad"
   },
   {
     "fixture": "default.json",
@@ -111,7 +112,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "46d30ad7fcc004c8"
   },
   {
     "fixture": "record-page.json",

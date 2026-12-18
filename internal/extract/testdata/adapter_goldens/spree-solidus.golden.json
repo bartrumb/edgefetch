@@ -39,7 +39,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "52c3c5da88518b16"
   },
   {
     "fixture": "default.json",
@@ -108,7 +109,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "5a15f750c6ae1f4c"
   },
   {
     "fixture": "product-page-offer-list.json",
@@ -171,7 +173,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "15d75a20f96ced64"
   },
   {
     "fixture": "storefront-list.json",
@@ -223,7 +226,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "2b5f5c400347078f"
   },
   {
     "fixture": "storefront-product.json",

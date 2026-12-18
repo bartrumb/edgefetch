@@ -29,7 +29,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "bf4278e3c23b4e6a"
   },
   {
     "fixture": "default.json",
@@ -73,7 +74,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "d6c559a39e4e116f"
   },
   {
     "fixture": "menu-single.json",
@@ -92,6 +94,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "95827bb38da6df32"
   }
 ]

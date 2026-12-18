@@ -49,7 +49,8 @@
           "vendor": "kay"
         }
       ]
-    }
+    },
+    "damaged": "fec42f45fec4dfe8"
   },
   {
     "fixture": "default.json",
@@ -111,7 +112,8 @@
           "vendor": "KAY Jewelers"
         }
       ]
-    }
+    },
+    "damaged": "b574758643beedd9"
   },
   {
     "fixture": "occ-product.json",
@@ -192,7 +194,8 @@
         "limit": 25,
         "hasMore": true
       }
-    }
+    },
+    "damaged": "cd78d447ea288785"
   },
   {
     "fixture": "occ-search.json",
@@ -247,7 +250,8 @@
           "vendor": "kay"
         }
       ]
-    }
+    },
+    "damaged": "867787b86efcd28c"
   },
   {
     "fixture": "product-page-images-and-color.json",
@@ -304,7 +308,8 @@
           "vendor": "KAY Jewelers"
         }
       ]
-    }
+    },
+    "damaged": "8a57d61cb2f016b2"
   },
   {
     "fixture": "rest-product.json",

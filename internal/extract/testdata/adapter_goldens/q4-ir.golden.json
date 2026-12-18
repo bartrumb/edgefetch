@@ -19,7 +19,8 @@
           "url": "https://mtr.q4web.com/news/record-q3-2026"
         }
       ]
-    }
+    },
+    "damaged": "78f6aa4757690cf0"
   },
   {
     "fixture": "default.json",
@@ -92,7 +93,8 @@
           "url": "https://investors.braze.com/events-and-presentations/event-details/2022/2022-Annual-Meeting-of-Stockholders-of-Braze-Inc/default.aspx"
         }
       ]
-    }
+    },
+    "damaged": "32f0e33e016d16b5"
   },
   {
     "fixture": "html-fallback.json",
@@ -112,7 +114,8 @@
           "url": "https://investors.braze.com/news/q3-results"
         }
       ]
-    }
+    },
+    "damaged": "d456286abf87f37b"
   },
   {
     "fixture": "html-fallback.json",

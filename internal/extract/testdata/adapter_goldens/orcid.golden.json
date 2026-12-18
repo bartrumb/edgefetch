@@ -23,7 +23,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "f768a923272efe0b"
   },
   {
     "fixture": "default.json",
@@ -66,7 +67,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "4aa5c5f83d9d714a"
   },
   {
     "fixture": "html-fallback.json",
@@ -109,7 +111,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "082a5bea904ac5c3"
   },
   {
     "fixture": "id-only.json",
@@ -137,7 +140,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "fcf78d9f2894be60"
   },
   {
     "fixture": "person-root.json",
@@ -165,7 +169,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "42f33cc39e5c339b"
   },
   {
     "fixture": "record-given-family.json",
@@ -197,7 +202,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "70dde943d2b41c73"
   },
   {
     "fixture": "record-rich.json",

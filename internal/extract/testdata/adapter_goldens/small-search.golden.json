@@ -28,7 +28,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "7d3005f7c03432f3"
   },
   {
     "fixture": "default.json",
@@ -79,7 +80,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "dbdb2f8c9e4044fe"
   },
   {
     "fixture": "doofinder-search.json",
@@ -281,7 +283,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "2b0a8e93585b2d2f"
   },
   {
     "fixture": "findify-search.json",
@@ -315,7 +318,8 @@
       ],
       "total": 3,
       "returned": 3
-    }
+    },
+    "damaged": "f3a525c978f563d7"
   },
   {
     "fixture": "findify-search.json",
@@ -350,7 +354,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "cbe00ab483c57b04"
   },
   {
     "fixture": "nosto-empty-query.json",
@@ -361,7 +366,8 @@
       "markdown": "# Search Results: nothing\n\n- **Query**: `nothing`\n- **Total Results**: 0\n\nNo results returned.",
       "total": 0,
       "returned": 0
-    }
+    },
+    "damaged": "b3add22514184cbe"
   },
   {
     "fixture": "nosto-search.json",
@@ -407,7 +413,8 @@
       "returned": 4,
       "truncated": true,
       "nextCursor": "4"
-    }
+    },
+    "damaged": "ab07d1bceac1a36b"
   },
   {
     "fixture": "nosto-search.json",
@@ -493,6 +500,7 @@
       ],
       "total": 3,
       "returned": 3
-    }
+    },
+    "damaged": "55a15cbca19122e8"
   }
 ]

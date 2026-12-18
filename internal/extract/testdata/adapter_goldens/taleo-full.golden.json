@@ -1,0 +1,84 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Taleo jobs — hdr",
+      "markdown": "# Taleo jobs — hdr\n\n- **Career Section**: `hdr.taleo.net`\n- **Open Requisitions**: 2205 total (showing 5)\n\n| Title | Location | Posted | Job ID |\n| --- | --- | --- | --- |\n| [Construction Project Manager](https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198266\u0026lang=en) | Multiple Locations | Nov 28, 2026 | `198266` |\n| [Transportation Planner](https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198329\u0026lang=en) | Canada-British Columbia-Vancouver | Nov 27, 2026 | `198329` |\n| [Digital Design Specialist (Mechanical)](https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=194917\u0026lang=en) | Multiple Locations | Nov 27, 2026 | `194917` |\n| [Principal Economic Consultant, Transportation](https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198168\u0026lang=en) | Canada-Ontario-Toronto | Nov 26, 2026 | `198168` |\n| [Project Manager](https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198324\u0026lang=en) | Multiple Locations | Nov 26, 2026 | `198324` |",
+      "links": [
+        "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198266\u0026lang=en",
+        "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198329\u0026lang=en",
+        "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=194917\u0026lang=en",
+        "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198168\u0026lang=en",
+        "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198324\u0026lang=en"
+      ],
+      "records": [
+        {
+          "contestNo": "198266",
+          "jobId": "794592",
+          "location": "Multiple Locations",
+          "postedDate": "Nov 28, 2026",
+          "title": "Construction Project Manager",
+          "url": "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198266\u0026lang=en"
+        },
+        {
+          "contestNo": "198329",
+          "jobId": "794720",
+          "location": "Canada-British Columbia-Vancouver",
+          "postedDate": "Nov 27, 2026",
+          "title": "Transportation Planner",
+          "url": "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198329\u0026lang=en"
+        },
+        {
+          "contestNo": "194917",
+          "jobId": "788902",
+          "location": "Multiple Locations",
+          "postedDate": "Nov 27, 2026",
+          "title": "Digital Design Specialist (Mechanical)",
+          "url": "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=194917\u0026lang=en"
+        },
+        {
+          "contestNo": "198168",
+          "jobId": "794415",
+          "location": "Canada-Ontario-Toronto",
+          "postedDate": "Nov 26, 2026",
+          "title": "Principal Economic Consultant, Transportation",
+          "url": "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198168\u0026lang=en"
+        },
+        {
+          "contestNo": "198324",
+          "jobId": "794688",
+          "location": "Multiple Locations",
+          "postedDate": "Nov 26, 2026",
+          "title": "Project Manager",
+          "url": "https://hdr.taleo.net/careersection/ex/jobdetail.ftl?job=198324\u0026lang=en"
+        }
+      ],
+      "total": 2205,
+      "returned": 5,
+      "truncated": true
+    },
+    "damaged": "37d4647943454c63"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-requisition-list",
+    "ok": false
+  }
+]

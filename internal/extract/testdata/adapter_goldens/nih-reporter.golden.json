@@ -36,7 +36,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "0c51f795dcaffcf5"
   },
   {
     "fixture": "api-search.json",
@@ -93,7 +94,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "272d144cd13d696b"
   },
   {
     "fixture": "default.json",
@@ -135,7 +137,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "52319a669c1d43a3"
   },
   {
     "fixture": "html-fallback.json",

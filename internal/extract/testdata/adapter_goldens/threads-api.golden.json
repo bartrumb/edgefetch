@@ -17,7 +17,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "cd47d1b51e81085f"
   },
   {
     "fixture": "default.json",
@@ -65,7 +66,8 @@
           "title": "Builder (@builder) on Threads"
         }
       ]
-    }
+    },
+    "damaged": "348c7f1f4290cc61"
   },
   {
     "fixture": "post-page.json",
@@ -116,7 +118,8 @@
       ],
       "returned": 4,
       "nextCursor": "QVFIUb"
-    }
+    },
+    "damaged": "35bf65eaeeaedd1a"
   },
   {
     "fixture": "threads-list.json",
@@ -154,7 +157,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "e77e759f15b54539"
   },
   {
     "fixture": "threads-post.json",

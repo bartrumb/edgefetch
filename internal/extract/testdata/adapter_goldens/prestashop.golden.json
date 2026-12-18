@@ -39,7 +39,8 @@
           "vendor": "Weber"
         }
       ]
-    }
+    },
+    "damaged": "3c80bf5d4b9c357f"
   },
   {
     "fixture": "default.json",
@@ -100,7 +101,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "016ce3f25bf6bd32"
   },
   {
     "fixture": "product-attribute-available-to-order.json",
@@ -169,7 +171,8 @@
           "vendor": "Weber \\#"
         }
       ]
-    }
+    },
+    "damaged": "630a8757919b2e2a"
   },
   {
     "fixture": "product-attribute-fills-schema.json",
@@ -228,7 +231,8 @@
           "vendor": "5"
         }
       ]
-    }
+    },
+    "damaged": "e544ae325e683045"
   },
   {
     "fixture": "product-attribute-in-stock-count.json",
@@ -287,7 +291,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "a182ad2ba960e970"
   },
   {
     "fixture": "product-attribute-sold-out.json",
@@ -344,7 +349,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "f2fe9a92d7fa41fd"
   },
   {
     "fixture": "product-attribute-unavailable.json",
@@ -413,7 +419,8 @@
           "vendor": "Weber \\#"
         }
       ]
-    }
+    },
+    "damaged": "004770b41ee4df41"
   },
   {
     "fixture": "product-attribute.json",
@@ -496,7 +503,8 @@
           "vendor": "Weber \\#"
         }
       ]
-    }
+    },
+    "damaged": "f296c6ddd41cc904"
   },
   {
     "fixture": "product-schema-sale.json",
@@ -551,7 +559,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "866fdc329f0caeae"
   },
   {
     "fixture": "quantity-written-as-text.json",
@@ -616,7 +625,8 @@
           "vendor": "Weber"
         }
       ]
-    }
+    },
+    "damaged": "759b5701578ce6bf"
   },
   {
     "fixture": "quickview.json",

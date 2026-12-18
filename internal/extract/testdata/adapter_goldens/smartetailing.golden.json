@@ -41,7 +41,8 @@
           "vendor": "Trek"
         }
       ]
-    }
+    },
+    "damaged": "24e523c5e246351b"
   },
   {
     "fixture": "default.json",
@@ -105,7 +106,8 @@
           "vendor": "Trek"
         }
       ]
-    }
+    },
+    "damaged": "a1c9e99070c1c5eb"
   },
   {
     "fixture": "product-page-spec-tables.json",

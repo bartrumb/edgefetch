@@ -40,7 +40,8 @@
           "vendor": "Motorola"
         }
       ]
-    }
+    },
+    "damaged": "0bd62a89c2847a89"
   },
   {
     "fixture": "default.json",
@@ -108,7 +109,8 @@
           "vendor": "Motorola"
         }
       ]
-    }
+    },
+    "damaged": "74b47c0dbd721267"
   },
   {
     "fixture": "product-page-own-sku-as-gtin.json",
@@ -173,7 +175,8 @@
           "vendor": "Motorola"
         }
       ]
-    }
+    },
+    "damaged": "0ca9af21c22b0de7"
   },
   {
     "fixture": "search-slug.json",
@@ -229,7 +232,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "e4cad4a96d379032"
   },
   {
     "fixture": "variations.json",

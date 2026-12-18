@@ -25,7 +25,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "6867bbe5cb401e39"
   },
   {
     "fixture": "default.json",
@@ -36,7 +37,8 @@
       "publishedTime": "2026-11-05",
       "markdown": "# Use DKIM to Help With Email Delivery\n\n- **Path**: Email Setup \u003e DKIM\n- **Updated**: 2026-11-05\n\nAdd the two DKIM CNAME records provided in your Inbox settings to your domain DNS provider.\n\n- Navigate to Manage \u003e Inboxes \u003e Outgoing Email.\n- Verify the DKIM status turns green after DNS propagation.",
       "returned": 0
-    }
+    },
+    "damaged": "3faedf384e917de1"
   },
   {
     "fixture": "default.json",

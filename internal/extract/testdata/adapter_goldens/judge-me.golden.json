@@ -44,7 +44,8 @@
       "returned": 5,
       "truncated": true,
       "nextCursor": "5"
-    }
+    },
+    "damaged": "52bf9ab86b25b81d"
   },
   {
     "fixture": "default.json",
@@ -67,7 +68,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "9638207dfa1a176b"
   },
   {
     "fixture": "default.json",
@@ -277,7 +279,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "7482a9219d9ccf99"
   },
   {
     "fixture": "widget-html-no-product.json",
@@ -304,7 +307,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "2677234d22a4f58c"
   },
   {
     "fixture": "widget-json-product-title.json",
@@ -327,6 +331,7 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "35a9b693472bcb12"
   }
 ]

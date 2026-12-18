@@ -20,7 +20,8 @@
           "voteAverage": "7.4"
         }
       ]
-    }
+    },
+    "damaged": "e3b417f5e685ef0b"
   },
   {
     "fixture": "api-tv-collection-parts.json",
@@ -47,7 +48,8 @@
           "voteAverage": "8.6"
         }
       ]
-    }
+    },
+    "damaged": "ad0916c01db475b5"
   },
   {
     "fixture": "default.json",
@@ -75,7 +77,8 @@
           "voteAverage": "8.438"
         }
       ]
-    }
+    },
+    "damaged": "38b6a39c1af36f36"
   },
   {
     "fixture": "default.json",
@@ -121,7 +124,8 @@
           "title": "Reservoir Dogs"
         }
       ]
-    }
+    },
+    "damaged": "98ff33928195a759"
   },
   {
     "fixture": "movie-page-id-500.json",
@@ -153,7 +157,8 @@
           "title": "Breaking Bad"
         }
       ]
-    }
+    },
+    "damaged": "ab6f672f0479f6ec"
   },
   {
     "fixture": "tv-page-first-air-date.json",

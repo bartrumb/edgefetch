@@ -15,7 +15,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f4a2fcf463c5f0ea"
   },
   {
     "fixture": "claim-search.json",
@@ -222,7 +223,8 @@
       "total": 32,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "e478f9822e5ca573"
   },
   {
     "fixture": "claim-search.json",
@@ -247,7 +249,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "b4036f91ac09390b"
   },
   {
     "fixture": "claim-value.json",
@@ -267,7 +270,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "d3d13039318fb0c8"
   },
   {
     "fixture": "claim-value.json",
@@ -296,7 +300,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "d27f8281cd3fdaf9"
   },
   {
     "fixture": "default.json",
@@ -341,7 +346,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "90e1cb94e0d11c84"
   },
   {
     "fixture": "html-fallback.json",
@@ -381,7 +387,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "d649a45547522c38"
   },
   {
     "fixture": "oembed-full.json",
@@ -414,6 +421,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "39f79d98e9bc6d9d"
   }
 ]

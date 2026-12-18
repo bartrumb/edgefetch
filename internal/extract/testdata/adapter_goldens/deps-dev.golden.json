@@ -30,7 +30,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "96c8eb6c1e131e51"
   },
   {
     "fixture": "default.json",
@@ -72,7 +73,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "fa46a410b1257d12"
   },
   {
     "fixture": "default.json",
@@ -112,7 +114,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1c7c687f4edb7400"
   },
   {
     "fixture": "html-fallback.json",
@@ -372,7 +375,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "dcaba5e6cf8ddef9"
   },
   {
     "fixture": "pypi-only-prerelease.json",
@@ -414,7 +418,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "a5b39e9652343649"
   },
   {
     "fixture": "version-detail.json",
@@ -448,7 +453,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3e692d9b5dd20f0a"
   },
   {
     "fixture": "version-detail.json",

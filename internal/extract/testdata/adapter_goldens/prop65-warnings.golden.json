@@ -34,7 +34,8 @@
           "toxicity": "cancer"
         }
       ]
-    }
+    },
+    "damaged": "e6dd6fcd09aa78e5"
   },
   {
     "fixture": "chemical-list.json",
@@ -57,7 +58,8 @@
           "toxicity": "Cancer, Male Reproductive, Developmental"
         }
       ]
-    }
+    },
+    "damaged": "37eb3b599ca61018"
   },
   {
     "fixture": "default.json",
@@ -101,7 +103,8 @@
           "title": "Lead"
         }
       ]
-    }
+    },
+    "damaged": "c7a8ff3f16701246"
   },
   {
     "fixture": "fact-sheet.json",
@@ -121,7 +124,8 @@
           "casNumber": "7439-92-1"
         }
       ]
-    }
+    },
+    "damaged": "ba7a5a46694becbd"
   },
   {
     "fixture": "page-with-odd-text.json",
@@ -140,7 +144,8 @@
           "casNumber": "7439-92-1"
         }
       ]
-    }
+    },
+    "damaged": "040aba09f759d233"
   },
   {
     "fixture": "page-without-main.json",

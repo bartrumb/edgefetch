@@ -66,7 +66,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "8ce61e38ec3dade1"
   },
   {
     "fixture": "collection.json",
@@ -111,7 +112,8 @@
           "vendor": "KAYA sieraden"
         }
       ]
-    }
+    },
+    "damaged": "01e90b5fdeb164d0"
   },
   {
     "fixture": "default.json",
@@ -180,7 +182,8 @@
           "vendor": "NorthTrail"
         }
       ]
-    }
+    },
+    "damaged": "e44a716d83f7a64c"
   },
   {
     "fixture": "product-page-microdata.json",

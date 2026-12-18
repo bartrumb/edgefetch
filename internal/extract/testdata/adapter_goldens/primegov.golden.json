@@ -28,7 +28,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "b321585756e0dcf7"
   },
   {
     "fixture": "api-archived.json",
@@ -62,7 +63,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "0d747ca40cb40cc3"
   },
   {
     "fixture": "default.json",
@@ -115,7 +117,8 @@
       ],
       "total": 3,
       "returned": 3
-    }
+    },
+    "damaged": "143cb31012b18fd3"
   },
   {
     "fixture": "html-meeting.json",
@@ -144,7 +147,8 @@
     "doc": {
       "title": "Public Portal Archive - PrimeGov",
       "markdown": "# Public Portal Archive - PrimeGov\n\n| Meeting | Date |\n| --- | --- |\n| Planning Commission | 2026-12-10 |\n| Board of Adjustment | 2026-12-11 |\n\narchive0 archive1 archive2 archive3 archive4 archive5 archive6 archive7 archive8 archive9 archive10 archive11\n\n[Help](https://okc.primegov.com/public/portal/help)"
-    }
+    },
+    "damaged": "728f751834931e42"
   },
   {
     "fixture": "html-table-archive.json",
@@ -201,7 +205,8 @@
       "total": 5,
       "returned": 4,
       "truncated": true
-    }
+    },
+    "damaged": "22831a56e6fea4a0"
   },
   {
     "fixture": "truncated.json",
@@ -390,6 +395,7 @@
       "total": 27,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "66e95cfd9313f9f5"
   }
 ]

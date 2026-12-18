@@ -42,7 +42,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "0eb9143575d69257"
   },
   {
     "fixture": "bike-page.json",
@@ -71,7 +72,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "803fa2c46a52ca81"
   },
   {
     "fixture": "bike-page.json",
@@ -127,7 +129,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "0d14437577990ec3"
   },
   {
     "fixture": "default.json",
@@ -159,7 +162,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "460af10a67ebebd7"
   },
   {
     "fixture": "search-many.json",
@@ -602,7 +606,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "998f2bc3e21dda51"
   },
   {
     "fixture": "search-many.json",
@@ -692,6 +697,7 @@
       "returned": 4,
       "truncated": true,
       "nextCursor": "4"
-    }
+    },
+    "damaged": "9d3972f1d2bbfeec"
   }
 ]

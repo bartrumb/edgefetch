@@ -45,7 +45,8 @@
       "total": 4,
       "returned": 3,
       "truncated": true
-    }
+    },
+    "damaged": "a07701c561a731ac"
   },
   {
     "fixture": "default.json",
@@ -71,7 +72,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5be65f7d47c3692c"
   },
   {
     "fixture": "default.json",
@@ -102,7 +104,8 @@
       "markdown": "# crt.sh Certificate Search: example.com\n\n| crt.sh ID | Logged At | Not Before | Common Name | Issuer Name |\n| --- | --- | --- | --- | --- |\n| 12983741234 | 2026-11-01 | 2026-11-01 | example.com | C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256 2020 CA1 |\n| 12983740001 | 2026-08-15 | 2026-08-15 | www.example.com | C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256 2020 CA1 |",
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "f244e427c1939a0b"
   },
   {
     "fixture": "html-fallback.json",

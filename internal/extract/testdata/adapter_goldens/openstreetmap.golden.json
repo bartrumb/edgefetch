@@ -23,7 +23,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6fd6dc3e97495df7"
   },
   {
     "fixture": "default.json",
@@ -65,7 +66,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7b57a1d0c6e0e97b"
   },
   {
     "fixture": "html-logo-h1.json",
@@ -93,7 +95,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "096ed8473db80140"
   },
   {
     "fixture": "html-page.json",
@@ -129,7 +132,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "ef8c659b852da0bb"
   },
   {
     "fixture": "nominatim-reverse.json",
@@ -166,7 +170,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "5783d2a486ce9520"
   },
   {
     "fixture": "overpass-elements.json",

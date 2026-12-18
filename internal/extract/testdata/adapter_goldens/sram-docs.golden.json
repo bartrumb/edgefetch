@@ -9,7 +9,8 @@
       "links": [
         "https://docs.sram.com/manuals/red-axs.pdf"
       ]
-    }
+    },
+    "damaged": "d845c9e85e7e5204"
   },
   {
     "fixture": "default.json",
@@ -42,7 +43,8 @@
       "links": [
         "https://docs.sram.com/en-US/publications/lumo2"
       ]
-    }
+    },
+    "damaged": "7cf652e265d1602e"
   },
   {
     "fixture": "manual-data.json",
@@ -74,7 +76,8 @@
       "links": [
         "https://docs.sram.com/manuals/lumo-chain.pdf"
       ]
-    }
+    },
+    "damaged": "d7fc4df87115f991"
   },
   {
     "fixture": "topic-page.json",

@@ -8,7 +8,8 @@
       "publishedTime": "2026-11-27",
       "markdown": "# Markdown formatting guide\n\n- **Path**: Docs \u003e Editor\n- **Updated**: 2026-11-27\n\nUse standard Markdown syntax for headings, fenced code blocks, and callout blocks in Document360 articles.\n\n## Code Blocks\n\nWrap code samples in triple backticks with an optional language identifier.",
       "returned": 0
-    }
+    },
+    "damaged": "b1a0e39d1493cea4"
   },
   {
     "fixture": "default.json",
@@ -40,7 +41,8 @@
       "publishedTime": "2026-10-14",
       "markdown": "# Clean the lamp\n\n\u003e What to use and what not.\n\n- **Path**: Home \u003e Care\n- **Updated**: 2026-10-14\n\nUse a dry cloth.\n\n## Never\n\nNever use water.",
       "returned": 0
-    }
+    },
+    "damaged": "eea3beee6cca4a96"
   },
   {
     "fixture": "knowledgeowl-article.json",
@@ -51,7 +53,8 @@
       "publishedTime": "2026-09-01",
       "markdown": "# Fit a new bulb\n\n- **Path**: Home \u003e Bulbs\n- **Updated**: 2026-09-01\n\nUnplug the lamp.\n\n- Turn the old bulb left.\n- Turn the new bulb right.",
       "returned": 0
-    }
+    },
+    "damaged": "32a392b65050cc28"
   },
   {
     "fixture": "knowledgeowl-topic.json",
@@ -80,6 +83,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "ba6d1cd30d67f2de"
   }
 ]

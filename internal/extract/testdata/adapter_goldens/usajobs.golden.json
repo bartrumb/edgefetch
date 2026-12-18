@@ -37,7 +37,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "8d56cc55db55b563"
   },
   {
     "fixture": "default.json",
@@ -70,7 +71,8 @@
       "links": [
         "https://www.usajobs.gov/job/800100300"
       ]
-    }
+    },
+    "damaged": "e971ba37f7c89775"
   },
   {
     "fixture": "html-duties-view.json",
@@ -113,7 +115,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "99db5f5292785381"
   },
   {
     "fixture": "html-jobposting-graph.json",
@@ -148,7 +151,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3d61acdd6087328c"
   },
   {
     "fixture": "html-jobposting-itemlist.json",
@@ -181,7 +185,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "869906b1e50be524"
   },
   {
     "fixture": "html-jobposting-ld.json",
@@ -220,7 +225,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "6bedd494f258ec6c"
   },
   {
     "fixture": "html-jsonld-generic-cards.json",
@@ -257,7 +263,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "b0a7e47e9e5355fd"
   },
   {
     "fixture": "html-page-location-and-pay-range.json",
@@ -302,7 +309,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "5a47863ae8b748af"
   },
   {
     "fixture": "html-search-cards.json",

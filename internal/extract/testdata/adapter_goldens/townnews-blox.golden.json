@@ -8,7 +8,8 @@
       "author": "Author One",
       "publishedTime": "2026-11-27T11:00:00-05:00",
       "markdown": "# District 3 gold, PIAA glory up for grabs for 4 L-L League football teams\n\n- **By**: Author One\n- **Published**: 2026-11-27T11:00:00-05:00\n\nFour Lancaster-Lebanon League teams take the field this weekend for District 3 championship matchups."
-    }
+    },
+    "damaged": "b9f18b594ad7b8c0"
   },
   {
     "fixture": "default.json",
@@ -43,7 +44,8 @@
       "links": [
         "https://city.example.org/bridge"
       ]
-    }
+    },
+    "damaged": "049c786baaddec95"
   },
   {
     "fixture": "twin-article.json",
@@ -65,7 +67,8 @@
           "uuid": "11111111-2222-3333-4444-555555555555"
         }
       ]
-    }
+    },
+    "damaged": "aae4ed0fca3b8b54"
   },
   {
     "fixture": "twin-article.json",
@@ -101,7 +104,8 @@
       ],
       "total": 4,
       "returned": 2
-    }
+    },
+    "damaged": "16899b2a30b53408"
   },
   {
     "fixture": "twin-assets-list.json",

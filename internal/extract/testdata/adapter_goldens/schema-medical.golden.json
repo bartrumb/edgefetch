@@ -18,7 +18,8 @@
           "schemaType": "MedicalWebPage"
         }
       ]
-    }
+    },
+    "damaged": "4617bec82b94a37b"
   },
   {
     "fixture": "default.json",

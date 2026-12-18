@@ -1,0 +1,12 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Nutella – Ferrero – 400 g e",
+      "markdown": "# Nutella – Ferrero – 400 g e\n\n- **Barcode (GTIN)**: `3017620422003`\n- **Nutri-Score**: **E**"
+    },
+    "damaged": "6c5ba2c901ab1410"
+  }
+]

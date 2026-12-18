@@ -20,7 +20,8 @@
           "version": "1.77.4"
         }
       ]
-    }
+    },
+    "damaged": "659b8a19b377e315"
   },
   {
     "fixture": "cws-item-data.json",
@@ -38,7 +39,8 @@
           "version": "2026.11.1"
         }
       ]
-    }
+    },
+    "damaged": "3c281b48ec56cf8f"
   },
   {
     "fixture": "cws-item-data.json",
@@ -76,7 +78,8 @@
           "version": "1.60.0"
         }
       ]
-    }
+    },
+    "damaged": "4511f8e0a8ea2509"
   },
   {
     "fixture": "default.json",

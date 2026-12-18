@@ -20,7 +20,8 @@
           "name": "GOES-19 NetCDF Feed"
         }
       ]
-    }
+    },
+    "damaged": "9b422894732cf5c0"
   },
   {
     "fixture": "default.json",

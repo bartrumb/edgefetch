@@ -21,7 +21,8 @@
           "version": "11.0.0"
         }
       ]
-    }
+    },
+    "damaged": "4c166ba4511a69b7"
   },
   {
     "fixture": "default.json",
@@ -59,7 +60,8 @@
           "version": "12.4.0"
         }
       ]
-    }
+    },
+    "damaged": "c1db8759cd3576d5"
   },
   {
     "fixture": "item-page-jicontent.json",

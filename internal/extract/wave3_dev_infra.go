@@ -49,24 +49,6 @@ func registerWave3DevInfraHTMLModes() {
 	}
 }
 
-// IsWave3DevInfraHTMLMode reports whether mode is one of the Category N Developer Infrastructure HTML modes.
-func IsWave3DevInfraHTMLMode(mode string) bool {
-	switch mode {
-	case "bitbucket_html",
-		"sourceforge_launchpad_html",
-		"bugzilla_html",
-		"vscode_marketplace_html",
-		"chrome_web_store_html",
-		"artifact_hub_html",
-		"puppet_forge_html",
-		"apis_guru_html",
-		"bundle_packagephobia_html":
-		return true
-	default:
-		return false
-	}
-}
-
 // IsWave3DevInfraJSONMode reports whether mode is handled by Category N JSON formatters.
 func IsWave3DevInfraJSONMode(mode string) bool {
 	return isWave3DevInfraJSONMode(mode)
@@ -153,23 +135,6 @@ func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 		return dispatchLegacyHTMLModeToDSLV2(wave3DevDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
 	}
 	return nil
-}
-
-// RunWave3DevInfraHTMLMode executes a Category N HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3DevInfraHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3DevInfraRunHTML(mode, rawHTML, baseURL, wave3DevDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // FormatWave3DevInfraJSONDoc formats a Category N JSON twin payload into DeclarativeFormattedDoc.

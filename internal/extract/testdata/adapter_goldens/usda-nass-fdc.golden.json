@@ -29,7 +29,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "01032e1124fe2eb4"
   },
   {
     "fixture": "default.json",
@@ -88,7 +89,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "db0c64a1347cbf27"
   },
   {
     "fixture": "fdc-search.json",
@@ -124,7 +126,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "c3fc9c81338e9b74"
   },
   {
     "fixture": "html-page.json",
@@ -147,7 +150,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "b0df43b436580502"
   },
   {
     "fixture": "html-page.json",
@@ -185,7 +189,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "783e153b8be24d5d"
   },
   {
     "fixture": "nass-quickstats.json",
@@ -219,7 +224,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "dafcafee3d446ca7"
   },
   {
     "fixture": "nass-quickstats.json",

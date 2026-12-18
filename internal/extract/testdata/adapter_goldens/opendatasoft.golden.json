@@ -25,7 +25,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "e7e735dbadb5fbb8"
   },
   {
     "fixture": "api-dataset-direct.json",
@@ -70,7 +71,8 @@
       "total": 120,
       "returned": 2,
       "truncated": true
-    }
+    },
+    "damaged": "dbf6bb1ec89cf1b7"
   },
   {
     "fixture": "catalog-datasets-list.json",
@@ -164,7 +166,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "7983a6238ad8a98f"
   },
   {
     "fixture": "default.json",
@@ -195,7 +198,8 @@
       "markdown": "# parking-tickets — Opendatasoft records\n\n- **Portal**: `data.jerseycitynj.gov`\n- **Rows**: 0 total (showing 0)\n\nNo rows matched this query.",
       "total": 0,
       "returned": 0
-    }
+    },
+    "damaged": "122b0d273c6eef27"
   },
   {
     "fixture": "records-geo-only.json",
@@ -215,7 +219,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "1d03d0a418c48c24"
   },
   {
     "fixture": "records-many.json",
@@ -361,7 +366,8 @@
       "total": 1200,
       "returned": 50,
       "truncated": true
-    }
+    },
+    "damaged": "217eaee2dca9cb4d"
   },
   {
     "fixture": "records-ordered.json",
@@ -397,7 +403,8 @@
       "total": 56,
       "returned": 3,
       "truncated": true
-    }
+    },
+    "damaged": "1637cb4c2e7ecb27"
   },
   {
     "fixture": "records-ordered.json",

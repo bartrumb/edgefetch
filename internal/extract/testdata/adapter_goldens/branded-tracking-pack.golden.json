@@ -14,7 +14,8 @@
           "type": "checkpoint"
         }
       ]
-    }
+    },
+    "damaged": "97c0bcd0b0478379"
   },
   {
     "fixture": "default.json",
@@ -53,6 +54,7 @@
           "type": "checkpoint"
         }
       ]
-    }
+    },
+    "damaged": "cff250d3e44ce47f"
   }
 ]

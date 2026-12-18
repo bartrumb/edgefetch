@@ -19,7 +19,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "162af2652858c475"
   },
   {
     "fixture": "banner-then-main-h1.json",
@@ -48,7 +49,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9f5934457a605a19"
   },
   {
     "fixture": "default.json",
@@ -90,7 +92,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c7c1aefe1aa5f70b"
   },
   {
     "fixture": "press-release-h2.json",

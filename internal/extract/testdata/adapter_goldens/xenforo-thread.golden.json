@@ -18,7 +18,8 @@
           "publishedAt": "2026-03-10T14:22:00Z"
         }
       ]
-    }
+    },
+    "damaged": "3864fb5ecc5faff6"
   },
   {
     "fixture": "default.json",
@@ -67,6 +68,7 @@
           "publishedAt": "2026-11-20T18:40:00-0500"
         }
       ]
-    }
+    },
+    "damaged": "5b1fb2d2eb7b7fc9"
   }
 ]

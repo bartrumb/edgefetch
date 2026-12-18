@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "136e0ee474ef3f59"
   },
   {
     "fixture": "default.json",
@@ -78,7 +79,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "7a01438fa8ebaafb"
   },
   {
     "fixture": "nwis-rdb-multi.json",
@@ -107,7 +109,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7c788146cd8776a2"
   },
   {
     "fixture": "nwis-rdb-site.json",
@@ -172,7 +175,8 @@
       "returned": 3,
       "truncated": true,
       "nextCursor": "3"
-    }
+    },
+    "damaged": "314328a892132f4e"
   },
   {
     "fixture": "nwis-site-multi.json",
@@ -517,7 +521,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "d93052da32df4db5"
   },
   {
     "fixture": "ogc-collections.json",
@@ -551,7 +556,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "caebf203735d98e5"
   },
   {
     "fixture": "ogc-collections.json",
@@ -596,7 +602,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "1ac87cea0fa7b454"
   },
   {
     "fixture": "ogc-features.json",
@@ -645,7 +652,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "b045764119e7d894"
   },
   {
     "fixture": "ogc-single-collection.json",

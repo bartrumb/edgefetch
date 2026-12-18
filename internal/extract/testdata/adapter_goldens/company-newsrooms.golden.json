@@ -17,7 +17,8 @@
           "url": "https://news.cision.com/acme/r/new-plant,c4100001"
         }
       ]
-    }
+    },
+    "damaged": "8a5044cc5f45526d"
   },
   {
     "fixture": "cision-share-boxes.json",
@@ -53,7 +54,8 @@
           "url": "https://residence.prowly.com/12345-architecture-anthology"
         }
       ]
-    }
+    },
+    "damaged": "a93f7b0e79546f6f"
   },
   {
     "fixture": "default.json",
@@ -95,7 +97,8 @@
           "url": "https://residence.prowly.com/12345-anthology"
         }
       ]
-    }
+    },
+    "damaged": "51d9be843b851822"
   },
   {
     "fixture": "html-fallback.json",

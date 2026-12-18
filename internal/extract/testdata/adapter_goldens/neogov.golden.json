@@ -10,7 +10,8 @@
         "https://www.governmentjobs.com/careers/seattle/jobs/5577940-0",
         "https://www.governmentjobs.com/careers/seattle/jobs/5500001-0"
       ]
-    }
+    },
+    "damaged": "823afc99633706d5"
   },
   {
     "fixture": "careers-page.json",
@@ -47,7 +48,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "af2400f2e4548066"
   },
   {
     "fixture": "default.json",
@@ -80,7 +82,8 @@
         "https://www.governmentjobs.com/careers/seattle/jobs/5577940-0",
         "https://www.governmentjobs.com/careers/seattle/jobs/5500001-0"
       ]
-    }
+    },
+    "damaged": "823afc99633706d5"
   },
   {
     "fixture": "jobs-feed-legacy-rss-url.json",
@@ -103,7 +106,8 @@
         "https://www.governmentjobs.com/careers/seattle/jobs/5577940-0",
         "https://www.governmentjobs.com/careers/seattle/jobs/5500001-0"
       ]
-    }
+    },
+    "damaged": "823afc99633706d5"
   },
   {
     "fixture": "jobs-feed.json",
@@ -163,7 +167,8 @@
       "returned": 5,
       "truncated": true,
       "nextCursor": "5"
-    }
+    },
+    "damaged": "3ae3cfcc02919327"
   },
   {
     "fixture": "json-envelope.json",
@@ -420,7 +425,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "01d1ef6dc2c301ed"
   },
   {
     "fixture": "json-root-array.json",
@@ -460,7 +466,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "e65dcaa20dc4e3a4"
   },
   {
     "fixture": "listing-agency-page.json",

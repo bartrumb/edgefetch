@@ -23,7 +23,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "41f423d4a98b2511"
   },
   {
     "fixture": "aphis-html.json",
@@ -71,7 +72,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "fc14f8396e1c120c"
   },
   {
     "fixture": "default.json",

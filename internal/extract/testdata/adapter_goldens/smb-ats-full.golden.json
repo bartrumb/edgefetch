@@ -33,7 +33,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "b77ecdebc8108c76"
   },
   {
     "fixture": "default.json",
@@ -91,7 +92,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "e7f87b536035c72a"
   },
   {
     "fixture": "freshteam-json.json",
@@ -129,7 +131,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "9ecdccb595d817d9"
   },
   {
     "fixture": "listing-cards.json",
@@ -172,7 +175,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "a8ba4816fd866fbd"
   },
   {
     "fixture": "listing-link-with-space.json",
@@ -210,7 +214,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f949da545cdbcd32"
   },
   {
     "fixture": "manatal-board-no-org.json",
@@ -256,7 +261,8 @@
       "returned": 3,
       "truncated": true,
       "nextCursor": "https://api.manatal.com/open/v3/career-page/examplecorp/jobs/?page=2"
-    }
+    },
+    "damaged": "f659210d56ecd873"
   },
   {
     "fixture": "manatal-board-slug.json",
@@ -302,7 +308,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "23ab25e701d55f74"
   },
   {
     "fixture": "manatal-detail.json",
@@ -325,7 +332,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1c74275c4b1f902e"
   },
   {
     "fixture": "manatal-detail.json",
@@ -365,7 +373,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "de70df8a4a4f02a3"
   },
   {
     "fixture": "zoho-json.json",

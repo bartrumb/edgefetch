@@ -20,7 +20,8 @@
           "url": "https://support.specialized.com/kb/sp_en-us/turbo-battery-diagnostics"
         }
       ]
-    }
+    },
+    "damaged": "1342996464bc7d5a"
   },
   {
     "fixture": "default.json",

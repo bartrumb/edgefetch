@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "4bbc14e1f596abd0"
   },
   {
     "fixture": "default.json",
@@ -79,7 +80,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "89a5925291069e55"
   },
   {
     "fixture": "html-fallback.json",
@@ -134,7 +136,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "3de9e67e6617c771"
   },
   {
     "fixture": "pulsemcp-html.json",
@@ -170,7 +173,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e51feab19c3df9aa"
   },
   {
     "fixture": "server-detail.json",
@@ -206,7 +210,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f256a95cc58a2398"
   },
   {
     "fixture": "server-slug.json",
@@ -251,7 +256,8 @@
       "total": 8,
       "returned": 2,
       "truncated": true
-    }
+    },
+    "damaged": "7f085c91836b02d0"
   },
   {
     "fixture": "servers-list.json",
@@ -291,7 +297,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "41db2786a500260e"
   },
   {
     "fixture": "smithery-html.json",

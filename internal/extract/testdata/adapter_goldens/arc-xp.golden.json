@@ -19,7 +19,8 @@
           "title": "Great Lakes Freighter Season Extended Through January"
         }
       ]
-    }
+    },
+    "damaged": "bc113c12423c2bf0"
   },
   {
     "fixture": "ans-global-content-wrap.json",
@@ -37,7 +38,8 @@
           "title": "Regional Rail Corridor Study Enters Final Review"
         }
       ]
-    }
+    },
+    "damaged": "bd357a672b2916c9"
   },
   {
     "fixture": "default.json",
@@ -54,7 +56,8 @@
           "title": "1 killed in shooting in downtown Birmingham"
         }
       ]
-    }
+    },
+    "damaged": "372c785dad5729c6"
   },
   {
     "fixture": "default.json",
@@ -86,7 +89,8 @@
       "author": "A. Writer, B. Writer",
       "publishedTime": "2026-01-02T03:04:05Z",
       "markdown": "# Lumo opens a workshop\n\n- **By**: A. Writer, B. Writer\n- **Published**: 2026-01-02T03:04:05Z\n\nThe shop opened on Friday."
-    }
+    },
+    "damaged": "812f31a086d5cc2d"
   },
   {
     "fixture": "news-schema-fallback.json",

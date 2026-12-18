@@ -20,7 +20,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "5e3befc28171d4b7"
   },
   {
     "fixture": "default.json",
@@ -68,7 +69,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "abc2836eb7bff20d"
   },
   {
     "fixture": "reviews-shape.json",

@@ -17,7 +17,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2986abfcda14acd8"
   },
   {
     "fixture": "current-part-appendices.json",
@@ -227,7 +228,8 @@
       "total": 28,
       "returned": 28,
       "truncated": false
-    }
+    },
+    "damaged": "825a10842018a343"
   },
   {
     "fixture": "current-part.json",
@@ -249,7 +251,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c586e3f4f05be30f"
   },
   {
     "fixture": "current-section.json",
@@ -268,7 +271,8 @@
           "type": "Section"
         }
       ]
-    }
+    },
+    "damaged": "28da246e7b7c6daa"
   },
   {
     "fixture": "current-title.json",
@@ -290,7 +294,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5198aecfe3b35731"
   },
   {
     "fixture": "default.json",
@@ -325,7 +330,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "1bb8b9597ae378fe"
   },
   {
     "fixture": "default.json",
@@ -368,7 +374,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "affb461c9da8b656"
   },
   {
     "fixture": "structure.json",
@@ -402,7 +409,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "bada3e416acf6283"
   },
   {
     "fixture": "titles.json",
@@ -430,7 +438,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "00467b4e4ed1db18"
   },
   {
     "fixture": "versions.json",
@@ -452,6 +461,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a58b652ccd8e9ca6"
   }
 ]

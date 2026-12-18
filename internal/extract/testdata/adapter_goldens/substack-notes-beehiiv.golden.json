@@ -26,7 +26,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "5b5a08e80f21742d"
   },
   {
     "fixture": "beehiiv-post.json",
@@ -76,7 +77,8 @@
       ],
       "total": 42,
       "returned": 3
-    }
+    },
+    "damaged": "a9e4f38c7a279c77"
   },
   {
     "fixture": "beehiiv-posts.json",
@@ -111,7 +113,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "709630a4cfc58e1f"
   },
   {
     "fixture": "default.json",

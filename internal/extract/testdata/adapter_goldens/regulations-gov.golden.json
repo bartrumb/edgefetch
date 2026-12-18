@@ -34,7 +34,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "0b56b2e4987b99d7"
   },
   {
     "fixture": "api-list-empty.json",
@@ -46,7 +47,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "e9c58096686e0085"
   },
   {
     "fixture": "api-list-many.json",
@@ -325,7 +327,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "80a6604ddff91c5c"
   },
   {
     "fixture": "api-list.json",
@@ -399,7 +402,8 @@
       "returned": 7,
       "truncated": true,
       "nextCursor": "7"
-    }
+    },
+    "damaged": "b833f7d34102a8c3"
   },
   {
     "fixture": "api-list.json",
@@ -450,7 +454,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "35e1c808a063595a"
   },
   {
     "fixture": "default.json",
@@ -488,7 +493,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5914019c3cef2ef8"
   },
   {
     "fixture": "default.json",
@@ -547,7 +553,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "b42a98c375439fc9"
   },
   {
     "fixture": "docket-single.json",
@@ -617,7 +624,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "ad679618c3c6e1c9"
   },
   {
     "fixture": "html-fallback.json",

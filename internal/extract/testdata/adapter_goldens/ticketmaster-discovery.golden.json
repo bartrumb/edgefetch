@@ -20,7 +20,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "cef799d00a89509a"
   },
   {
     "fixture": "default.json",
@@ -50,7 +51,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "b6f6c5bd4d56320a"
   },
   {
     "fixture": "default.json",
@@ -104,7 +106,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2f30162d41f13e16"
   },
   {
     "fixture": "html-fallback.json",
@@ -138,7 +141,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5765c70e6ab458ef"
   },
   {
     "fixture": "html-fallback.json",
@@ -187,6 +191,7 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "6372d7ad2843e59e"
   }
 ]

@@ -27,7 +27,8 @@
           "url": "https://www.greenwichschools.org/fs/resource-manager/view/abc-123"
         }
       ]
-    }
+    },
+    "damaged": "548cb101b3a0dd26"
   },
   {
     "fixture": "default.json",
@@ -57,7 +58,8 @@
       "title": "Choate Rosemary Hall | Private Boarding \u0026 Day School",
       "description": "An independent boarding and day school in Wallingford, CT.",
       "markdown": "# Choate Rosemary Hall | Private Boarding \u0026 Day School\n\n- **Platform**: Finalsite\n- **Source**: https://www.choate.edu/\n\nAn independent boarding and day school in Wallingford, CT.\n\n## Page Content\n\nWe see the Choate experience as the handshake between today's you and the future you.\n\nCampus news and stories."
-    }
+    },
+    "damaged": "e991cd9612cca7e0"
   },
   {
     "fixture": "home-element-h1.json",

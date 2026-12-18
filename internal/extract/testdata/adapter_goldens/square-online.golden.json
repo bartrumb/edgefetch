@@ -40,7 +40,8 @@
           "vendor": "Pesso's Ices"
         }
       ]
-    }
+    },
+    "damaged": "c227c4a5a2e53fff"
   },
   {
     "fixture": "default.json",
@@ -101,7 +102,8 @@
           "vendor": "Lumo \\# Co"
         }
       ]
-    }
+    },
+    "damaged": "07ba4397559230ed"
   },
   {
     "fixture": "product-brand.json",
@@ -161,7 +163,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "258ee86647c1a187"
   },
   {
     "fixture": "product-schema.json",
@@ -224,7 +227,8 @@
           "vendor": "Ices \\# Ltd"
         }
       ]
-    }
+    },
+    "damaged": "6fe1f91d8bc51b55"
   },
   {
     "fixture": "shop-categories.json",
@@ -395,7 +399,8 @@
           "platform": "square-online-restaurant"
         }
       ]
-    }
+    },
+    "damaged": "2cb24ef5346cf2f5"
   },
   {
     "fixture": "shop-categories.json",
@@ -551,7 +556,8 @@
           "platform": "square-online-restaurant"
         }
       ]
-    }
+    },
+    "damaged": "b43cd0e2a834826f"
   },
   {
     "fixture": "shop-categories.json",
@@ -707,7 +713,8 @@
           "platform": "square-online-restaurant"
         }
       ]
-    }
+    },
+    "damaged": "6ddd7874822d0d7c"
   },
   {
     "fixture": "shop-categories.json",
@@ -863,7 +870,8 @@
           "platform": "square-online-restaurant"
         }
       ]
-    }
+    },
+    "damaged": "f65cef1944203638"
   },
   {
     "fixture": "shop-categories.json",
@@ -920,7 +928,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "423b47d3ee041da8"
   },
   {
     "fixture": "shop-links-only.json",
@@ -975,7 +984,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "ea43ef9b4ab6ce5e"
   },
   {
     "fixture": "shop-page-title.json",

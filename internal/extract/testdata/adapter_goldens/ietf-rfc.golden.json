@@ -6,7 +6,8 @@
     "doc": {
       "title": "RFC 9110: HTTP Semantics",
       "markdown": "# RFC 9110: HTTP Semantics\n\nThe Hypertext Transfer Protocol (HTTP) is a stateless application-level protocol for distributed, collaborative, hypertext information systems."
-    }
+    },
+    "damaged": "b1e1e6e07b5891ee"
   },
   {
     "fixture": "default.json",

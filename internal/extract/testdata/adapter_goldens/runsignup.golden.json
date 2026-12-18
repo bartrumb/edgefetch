@@ -19,7 +19,8 @@
           "url": "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
         }
       ]
-    }
+    },
+    "damaged": "0fb09030283720cd"
   },
   {
     "fixture": "default.json",
@@ -60,7 +61,8 @@
           "url": "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
         }
       ]
-    }
+    },
+    "damaged": "c9467988b18e9487"
   },
   {
     "fixture": "html.json",
@@ -110,7 +112,8 @@
           "url": "https://runsignup.com/Race/MI/PortHuron/BlueWaterHalf"
         }
       ]
-    }
+    },
+    "damaged": "75c53b8394ccf349"
   },
   {
     "fixture": "races-list.json",

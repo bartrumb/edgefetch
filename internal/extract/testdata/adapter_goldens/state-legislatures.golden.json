@@ -32,7 +32,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "bf174f76884aef9d"
   },
   {
     "fixture": "default.json",
@@ -82,7 +83,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a9f69d38ffefaad5"
   },
   {
     "fixture": "html-fallback.json",
@@ -120,7 +122,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "ffea9f9bda3b2a84"
   },
   {
     "fixture": "legiscan-bill.json",
@@ -157,7 +160,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "21a3d4fbd2ca90b1"
   },
   {
     "fixture": "legiscan-masterlist.json",
@@ -186,7 +190,8 @@
       "total": 12,
       "returned": 1,
       "truncated": true
-    }
+    },
+    "damaged": "36241b95a4ab94b0"
   },
   {
     "fixture": "legiscan-search.json",
@@ -211,7 +216,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f46ffef678c41f73"
   },
   {
     "fixture": "openstates-jurisdiction.json",
@@ -251,7 +257,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "8c6d5587cfe43f9d"
   },
   {
     "fixture": "openstates-list.json",

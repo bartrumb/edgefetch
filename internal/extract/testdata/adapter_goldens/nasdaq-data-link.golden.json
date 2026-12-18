@@ -21,7 +21,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "cursor_abc_2"
-    }
+    },
+    "damaged": "f56e967f1b876b06"
   },
   {
     "fixture": "datatable.json",
@@ -51,7 +52,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "14c4ed46ce05e550"
   },
   {
     "fixture": "default.json",

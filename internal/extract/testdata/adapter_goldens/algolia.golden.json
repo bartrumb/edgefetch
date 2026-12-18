@@ -38,7 +38,8 @@
       "returned": 3,
       "truncated": true,
       "nextCursor": "3"
-    }
+    },
+    "damaged": "3da3681bc46a08a4"
   },
   {
     "fixture": "default.json",

@@ -24,7 +24,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "884b09e166e5b14d"
   },
   {
     "fixture": "civicweb-table-rows.json",
@@ -57,7 +58,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "9490df2f9572b61d"
   },
   {
     "fixture": "default.json",
@@ -298,7 +300,8 @@
       "total": 31,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "09504a0f4712617b"
   },
   {
     "fixture": "novusagenda-links.json",

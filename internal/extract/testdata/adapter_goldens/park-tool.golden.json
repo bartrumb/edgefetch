@@ -27,7 +27,8 @@
           "text": "Attach the cable, set barrel adjuster tension, and test indexing across the cassette."
         }
       ]
-    }
+    },
+    "damaged": "f75614269384bcae"
   },
   {
     "fixture": "default.json",

@@ -1,0 +1,17 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "itoa v1.0.19 (Rust Crate)",
+      "description": "Fast integer primitive to string conversion",
+      "markdown": "# itoa v1.0.19 (Rust Crate)\n\nFast integer primitive to string conversion\n\n- **Cargo**: `cargo add itoa`\n- **Version**: `1.0.19`\n- **MSRV**: Rust `1.68`\n- **License**: MIT OR Apache-2.0\n- **Downloads**: 1,783,252,699\n- **API Docs**: https://docs.rs/itoa\n- **Repository**: https://github.com/dtolnay/itoa\n- **Categories**: No dynamic allocation, No standard library, Value formatting\n- **Keywords**: integer\n\n## Recent Releases\n\n| Version | Published | MSRV |\n| --- | --- | --- |\n| `1.0.19` | 2026-11-09 | 1.68 |\n| `1.0.18` | 2026-03-20 | 1.68 |\n| `1.0.17` | 2025-12-27 | 1.68 |\n| `1.0.16` | 2025-12-21 | 1.68 |\n| `1.0.15` | 2025-03-03 | 1.36 |\n| `1.0.14` | 2024-11-25 | 1.36 |",
+      "links": [
+        "https://docs.rs/itoa",
+        "https://github.com/dtolnay/itoa"
+      ]
+    },
+    "damaged": "0217b1c422d032e3"
+  }
+]

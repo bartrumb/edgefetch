@@ -23,7 +23,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "6786695e33cf2732"
   },
   {
     "fixture": "default.json",
@@ -46,7 +47,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2260b603802df64b"
   },
   {
     "fixture": "default.json",
@@ -76,7 +78,8 @@
       "title": "Premium tax credit",
       "description": "A tax credit that lowers your monthly insurance payment.",
       "markdown": "# Premium tax credit\n\n- **Source**: HealthCare.gov\n\n# Premium tax credit\n\nA tax credit you can use to lower your monthly insurance payment (called your premium) when you enroll in a plan through the Health Insurance Marketplace.\n\nYour tax credit is based on the income estimate and household information you put on your Marketplace application.\n\n- Use all of it in advance to lower your premium\n- Use some in advance and get the rest when you file"
-    }
+    },
+    "damaged": "4b2da99ff1dd7e7e"
   },
   {
     "fixture": "help-page-html.json",
@@ -104,7 +107,8 @@
           "premium": "412.5"
         }
       ]
-    }
+    },
+    "damaged": "de656e11ca819105"
   },
   {
     "fixture": "plans-many.json",
@@ -149,7 +153,8 @@
       "total": 4,
       "returned": 3,
       "truncated": true
-    }
+    },
+    "damaged": "ab579344e5116e48"
   },
   {
     "fixture": "states.json",
@@ -173,6 +178,7 @@
       "total": 3,
       "returned": 2,
       "truncated": true
-    }
+    },
+    "damaged": "66041dd26089a6ac"
   }
 ]

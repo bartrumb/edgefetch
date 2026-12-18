@@ -25,7 +25,8 @@
           "title": "169.222 OPERATION OF BICYCLES AND ELECTRIC-ASSISTED BICYCLES"
         }
       ]
-    }
+    },
+    "damaged": "180952b7c94650bf"
   },
   {
     "fixture": "default.json",
@@ -69,6 +70,7 @@
           "title": "Example Traffic Safety Trends | State Legislative Action"
         }
       ]
-    }
+    },
+    "damaged": "68c9b2e8446ae44f"
   }
 ]

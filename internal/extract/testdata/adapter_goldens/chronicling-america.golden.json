@@ -22,7 +22,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "77fc1dd9a98bf5e2"
   },
   {
     "fixture": "default.json",
@@ -52,7 +53,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3db743e54353b6ba"
   },
   {
     "fixture": "default.json",
@@ -95,7 +97,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "4a7ec0fadd0f9fdd"
   },
   {
     "fixture": "html-fallback.json",
@@ -125,7 +128,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "6a63f78c6fd77d11"
   },
   {
     "fixture": "loc-lccn.json",
@@ -155,6 +159,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3db743e54353b6ba"
   }
 ]

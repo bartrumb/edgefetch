@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c50e8168146ffa7c"
   },
   {
     "fixture": "default.json",
@@ -78,7 +79,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "31467a066022707f"
   },
   {
     "fixture": "listing-next-data.json",

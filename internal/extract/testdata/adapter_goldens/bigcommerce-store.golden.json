@@ -41,7 +41,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "361ee6b84bcb1fd6"
   },
   {
     "fixture": "default.json",
@@ -74,7 +75,8 @@
         "https://ascolour.com/xmlsitemap.php?type=products\u0026page=1",
         "https://ascolour.com/xmlsitemap.php?type=categories\u0026page=1"
       ]
-    }
+    },
+    "damaged": "3f21a560f252b50c"
   },
   {
     "fixture": "sitemap-index.json",
@@ -128,7 +130,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "98036b807ece1850"
   },
   {
     "fixture": "sitemap.json",

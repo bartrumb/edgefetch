@@ -45,7 +45,8 @@
           "metric": "Wheelbase (mm)"
         }
       ]
-    }
+    },
+    "damaged": "9f8c052a6444c175"
   },
   {
     "fixture": "default.json",
@@ -79,6 +80,7 @@
           "model": "All-City Cycles"
         }
       ]
-    }
+    },
+    "damaged": "79ebf1d1e7641a86"
   }
 ]

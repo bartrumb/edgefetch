@@ -42,7 +42,8 @@
       ],
       "total": 412,
       "returned": 2
-    }
+    },
+    "damaged": "9deb5c54884e919d"
   },
   {
     "fixture": "api-blog-posts.json",
@@ -79,7 +80,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "11a48b7c7ac7a272"
   },
   {
     "fixture": "default.json",
@@ -103,7 +105,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "e157d1006d7c3d26"
   },
   {
     "fixture": "default.json",

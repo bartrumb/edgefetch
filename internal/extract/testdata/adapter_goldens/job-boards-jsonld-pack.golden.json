@@ -26,7 +26,8 @@
           "url": "https://www.careerarc.com/job-listing/state-of-vermont-jobs-trooper-probationary-53326582"
         }
       ]
-    }
+    },
+    "damaged": "46f5d4a2087a1787"
   },
   {
     "fixture": "default.json",
@@ -66,7 +67,8 @@
           "validThrough": "2026-12-22T23:55:00.000Z"
         }
       ]
-    }
+    },
+    "damaged": "a181f29b07a1d2da"
   },
   {
     "fixture": "salary-and-places.json",
@@ -105,7 +107,8 @@
           "url": "https://www.nexxt.com/jobs/sn-2-job.html"
         }
       ]
-    }
+    },
+    "damaged": "f821953f73950011"
   },
   {
     "fixture": "several-postings.json",

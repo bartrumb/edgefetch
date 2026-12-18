@@ -30,7 +30,8 @@
       ],
       "total": 318,
       "returned": 2
-    }
+    },
+    "damaged": "55641094092a3640"
   },
   {
     "fixture": "default.json",
@@ -91,7 +92,8 @@
       ],
       "total": 4,
       "returned": 3
-    }
+    },
+    "damaged": "c967e0572abcf133"
   },
   {
     "fixture": "rebuy-data.json",
@@ -134,7 +136,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "fe36ce1fc681ce18"
   },
   {
     "fixture": "rebuy-products.json",

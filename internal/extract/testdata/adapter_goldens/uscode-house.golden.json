@@ -25,7 +25,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "dbd4b825a9481734"
   },
   {
     "fixture": "browse.json",
@@ -54,7 +55,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6264f5c3ffe7a456"
   },
   {
     "fixture": "default.json",
@@ -98,7 +100,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e70d8299708420d2"
   },
   {
     "fixture": "service-notice-banner.json",
@@ -142,7 +145,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1c13ea3de10964b0"
   },
   {
     "fixture": "temporary-site-section.json",

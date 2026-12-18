@@ -28,7 +28,8 @@
           "url": "https://www.canecreek.com/collections/headsets"
         }
       ]
-    }
+    },
+    "damaged": "44e92a4429da3996"
   },
   {
     "fixture": "default.json",
@@ -79,7 +80,8 @@
           "url": "https://www.canecreek.com/collections/headsets"
         }
       ]
-    }
+    },
+    "damaged": "0a94d57f6a6dd97b"
   },
   {
     "fixture": "several-tables.json",

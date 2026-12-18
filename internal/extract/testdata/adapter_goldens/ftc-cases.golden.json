@@ -20,7 +20,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "44bc9dac502999a0"
   },
   {
     "fixture": "default.json",
@@ -62,7 +63,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "18acfab5396f520b"
   },
   {
     "fixture": "menu-press-release-date.json",

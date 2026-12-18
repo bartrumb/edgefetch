@@ -13,7 +13,8 @@
           "url": "https://pacer.uscourts.gov/find-case"
         }
       ]
-    }
+    },
+    "damaged": "999625393e75b3a5"
   },
   {
     "fixture": "default.json",
@@ -52,6 +53,7 @@
           "url": "https://pacer.uscourts.gov/find-case"
         }
       ]
-    }
+    },
+    "damaged": "b1c134d67baebd1d"
   }
 ]

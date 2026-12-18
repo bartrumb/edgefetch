@@ -23,7 +23,8 @@
           "title": "LIFEWTR Purified Water 23.7 Fl Oz"
         }
       ]
-    }
+    },
+    "damaged": "da463b81beed5a00"
   },
   {
     "fixture": "default.json",
@@ -49,7 +50,8 @@
           "title": "LIFEWTR Purified Water, pH Balanced with Electrolytes For Taste, 23.7 Fl Oz"
         }
       ]
-    }
+    },
+    "damaged": "9097c069a068d495"
   },
   {
     "fixture": "default.json",
@@ -97,7 +99,8 @@
           "title": "LIFEWTR Premium Purified Bottled Water"
         }
       ]
-    }
+    },
+    "damaged": "8795946b062cd9f1"
   },
   {
     "fixture": "product-page-barcode-as-model.json",
@@ -144,6 +147,7 @@
           "title": "LIFEWTR Purified Water 1L"
         }
       ]
-    }
+    },
+    "damaged": "ada6c6b98f81e445"
   }
 ]

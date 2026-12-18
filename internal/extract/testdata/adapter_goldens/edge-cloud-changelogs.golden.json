@@ -30,7 +30,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "7ad0ca984a8efb18"
   },
   {
     "fixture": "cloudflare-changelog-upgrade.json",
@@ -61,7 +62,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "64004beea9406ab7"
   },
   {
     "fixture": "default.json",
@@ -103,7 +105,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "868a4f3afae580df"
   },
   {
     "fixture": "html-fallback.json",
@@ -148,7 +151,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8fd77e2e59fba4d0"
   },
   {
     "fixture": "netlify-feed.json",
@@ -174,7 +178,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7e91741781717c3e"
   },
   {
     "fixture": "vercel-atom.json",
@@ -200,7 +205,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "75d77a710591f5d6"
   },
   {
     "fixture": "vercel-changelog-upgrade.json",
@@ -225,6 +231,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "eb7a95434bce68df"
   }
 ]

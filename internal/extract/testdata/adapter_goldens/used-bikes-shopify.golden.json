@@ -47,7 +47,8 @@
         "limit": 5,
         "hasMore": false
       }
-    }
+    },
+    "damaged": "e59e0bd9a21233ac"
   },
   {
     "fixture": "catalog.json",
@@ -104,7 +105,8 @@
           "vendor": "Cervelo"
         }
       ]
-    }
+    },
+    "damaged": "fdaac2da7d1bb874"
   },
   {
     "fixture": "default.json",
@@ -149,7 +151,8 @@
           "title": "2023 Specialized Turbo Vado 4.0"
         }
       ]
-    }
+    },
+    "damaged": "5c294c44c84ee3cd"
   },
   {
     "fixture": "html-fallback.json",
@@ -208,7 +211,8 @@
           "vendor": "Cervelo"
         }
       ]
-    }
+    },
+    "damaged": "cd89fde65076a1f9"
   },
   {
     "fixture": "product-json.json",

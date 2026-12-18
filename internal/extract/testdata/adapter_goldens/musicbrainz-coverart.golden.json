@@ -11,7 +11,8 @@
           "title": "Portishead"
         }
       ]
-    }
+    },
+    "damaged": "cce61e3c70efb8cb"
   },
   {
     "fixture": "default.json",
@@ -36,7 +37,8 @@
           ]
         }
       ]
-    }
+    },
+    "damaged": "b23b9e14af289473"
   },
   {
     "fixture": "default.json",
@@ -82,7 +84,8 @@
           "title": "Dummy"
         }
       ]
-    }
+    },
+    "damaged": "b7145848d87ca34a"
   },
   {
     "fixture": "mb-release-tracks.json",
@@ -117,7 +120,8 @@
           "name": "Nirvana"
         }
       ]
-    }
+    },
+    "damaged": "6841faa4ac1bcf21"
   },
   {
     "fixture": "mb-search-artists.json",
@@ -175,7 +179,8 @@
           "types": null
         }
       ]
-    }
+    },
+    "damaged": "382dc03ef792b3bb"
   },
   {
     "fixture": "release-tracklist-synthetic.json",
@@ -189,6 +194,7 @@
           "title": "Dummy"
         }
       ]
-    }
+    },
+    "damaged": "4893511d5b87d1ba"
   }
 ]

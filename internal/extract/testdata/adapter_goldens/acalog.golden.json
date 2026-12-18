@@ -17,7 +17,8 @@
           "url": "https://csulb.catalog.acalog.com/preview_course_nopop.php?catoid=12\u0026coid=8888"
         }
       ]
-    }
+    },
+    "damaged": "5608c0a734f95f1c"
   },
   {
     "fixture": "default.json",
@@ -54,6 +55,7 @@
       "links": [
         "https://csulb.catalog.acalog.com/content.php?catoid=12\u0026navoid=1405"
       ]
-    }
+    },
+    "damaged": "1ef4f72f334b7dcf"
   }
 ]

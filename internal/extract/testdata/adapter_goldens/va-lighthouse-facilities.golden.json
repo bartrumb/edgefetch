@@ -21,7 +21,8 @@
           "website": "https://www.va.gov/south-texas-health-care/locations/audie-l-murphy-memorial-veterans-hospital/"
         }
       ]
-    }
+    },
+    "damaged": "3fd7bbcb74328195"
   },
   {
     "fixture": "default.json",
@@ -50,7 +51,8 @@
     "doc": {
       "title": "Austin VA Clinic",
       "markdown": "# Austin VA Clinic\n\n- **Source**: U.S. Department of Veterans Affairs\n\n# Austin VA Clinic\n\nThe Austin VA Clinic offers primary care, mental health care, and specialty services for Veterans in Central Texas.\n\n## Location and contact information\n\n7901 Metropolis Drive, Austin, TX 78744\n\n## Hours\n\n- Monday to Friday: 8:00 a.m. to 4:30 p.m.\n- Saturday and Sunday: Closed"
-    }
+    },
+    "damaged": "950585195b7f3807"
   },
   {
     "fixture": "facility-page-html.json",

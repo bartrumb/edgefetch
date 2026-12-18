@@ -27,7 +27,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "acc95dcd643e93b0"
   },
   {
     "fixture": "default.json",
@@ -87,7 +88,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "601343b8a0d507cf"
   },
   {
     "fixture": "dom-cards.json",

@@ -220,7 +220,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "1eb51827a74b76f4"
   },
   {
     "fixture": "api-status-ranks-and-cap.json",
@@ -264,7 +265,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "a9885c54f93ef8d4"
   },
   {
     "fixture": "default.json",
@@ -310,7 +312,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "327c849aa4c0a48e"
   },
   {
     "fixture": "html-fallback.json",

@@ -10,7 +10,8 @@
       "publishedTime": "2026-03-16T21:18:04Z",
       "markdown": "# Sync your notes\n\n\u003e Keep two devices in step.\n\n- **Path**: All Collections \u003e Sync\n- **Author**: Ines Moor\n- **Updated**: 2026-03-16T21:18:04Z\n\n## Before you start\n\nSign in on **both** devices.\n\n1. Open the menu.\n\n1. Choose Sync.\n\n```\nlumo sync --all\n```\n\n\u003e Sync can take a minute.",
       "returned": 0
-    }
+    },
+    "damaged": "faf0c8841c6b6d74"
   },
   {
     "fixture": "collection.json",
@@ -40,7 +41,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "114aae4331ef1728"
   },
   {
     "fixture": "default.json",
@@ -52,7 +54,8 @@
       "publishedTime": "2026-03-16T21:18:04Z",
       "markdown": "# What are some things I can use Claude for?\n\n\u003e Explore everyday workflows and technical tasks with Claude.\n\n- **Path**: Claude\n- **Updated**: 2026-03-16T21:18:04Z\n\nYou can use Claude to:\n\n- **Write across different formats and styles.** Draft emails, memos, or technical documentation.\n- **Code.** Generate, debug, and review software across major programming languages.",
       "returned": 0
-    }
+    },
+    "damaged": "71e45e46c42336e7"
   },
   {
     "fixture": "default.json",
@@ -86,6 +89,7 @@
         "https://lumo.intercom.help/en/articles/7996901"
       ],
       "returned": 0
-    }
+    },
+    "damaged": "99e5c400abcf4d43"
   }
 ]

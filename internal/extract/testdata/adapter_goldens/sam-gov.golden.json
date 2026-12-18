@@ -26,7 +26,8 @@
       "total": 3,
       "returned": 2,
       "truncated": true
-    }
+    },
+    "damaged": "36e7c74d57bcedbb"
   },
   {
     "fixture": "api-entity-information.json",
@@ -60,7 +61,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6c595ed915626c6b"
   },
   {
     "fixture": "api-opportunities.json",
@@ -107,7 +109,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "03bea0576005a9bb"
   },
   {
     "fixture": "api-prod-opportunities.json",
@@ -147,7 +150,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "70460ab818097ea3"
   },
   {
     "fixture": "canonical.json",
@@ -174,7 +178,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8707a85da529a70b"
   },
   {
     "fixture": "default.json",
@@ -203,7 +208,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8993949cb9c28c6e"
   },
   {
     "fixture": "default.json",
@@ -255,7 +261,8 @@
       "total": 3,
       "returned": 2,
       "truncated": true
-    }
+    },
+    "damaged": "0d824ba118476be8"
   },
   {
     "fixture": "entities.json",
@@ -282,7 +289,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "d784ce6013568b63"
   },
   {
     "fixture": "html-page.json",
@@ -330,6 +338,7 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "2bfda98214da606f"
   }
 ]

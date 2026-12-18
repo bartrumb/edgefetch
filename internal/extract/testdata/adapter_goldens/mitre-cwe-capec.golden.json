@@ -19,7 +19,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "97a9ec226829bff9"
   },
   {
     "fixture": "cwe-list-root-array.json",
@@ -47,7 +48,8 @@
       ],
       "total": 3,
       "returned": 3
-    }
+    },
+    "damaged": "db04fcce8e990194"
   },
   {
     "fixture": "default.json",
@@ -71,7 +73,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "01ff2c02cebe29b4"
   },
   {
     "fixture": "default.json",
@@ -106,7 +109,8 @@
       "title": "CWE-79: Improper Neutralization of Input During Web Page Generation",
       "description": "The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.",
       "markdown": "# CWE-79: Improper Neutralization of Input During Web Page Generation\n\n## Description\n\nThe product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.\n\n## Potential Mitigations\n\nContext-aware output encoding should be applied whenever untrusted data is rendered into HTML attributes, elements, or scripts."
-    }
+    },
+    "damaged": "2fade0b848cff4ca"
   },
   {
     "fixture": "html-fallback.json",
@@ -121,7 +125,8 @@
       "title": "CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs",
       "description": "Description In applications, particularly web applications, access to functionality is mitigated by an authorization framework. This framework maps Access Control Lists (ACLs) to elements of the application's functionality; particularly URL's for web apps. In the case that the administrator failed to specify an ACL for",
       "markdown": "# CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs\n\n## Description\n\nDescription In applications, particularly web applications, access to functionality is mitigated by an authorization framework. This framework maps Access Control Lists (ACLs) to elements of the application's functionality; particularly URL's for web apps. In the case that the administrator failed to specify an ACL for a particular element, an attacker may be able to access it with impunity. An at"
-    }
+    },
+    "damaged": "704f3319e4c452f4"
   },
   {
     "fixture": "live-capec-entry.json",
@@ -136,7 +141,8 @@
       "title": "CWE-79: Improper Neutralization of Input During Web Page Generation",
       "description": "Description The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.",
       "markdown": "# CWE-79: Improper Neutralization of Input During Web Page Generation\n\n## Description\n\nDescription The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users."
-    }
+    },
+    "damaged": "ec6ebbe3ca7965ed"
   },
   {
     "fixture": "live-cwe-entry.json",
@@ -164,7 +170,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "80659af197e6db0a"
   },
   {
     "fixture": "weakness-mitigations.json",
@@ -187,6 +194,7 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "0e05594235b387ad"
   }
 ]

@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5d2614b3de0c3a8d"
   },
   {
     "fixture": "beehiiv-subdomain-feed.json",
@@ -50,7 +51,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "ea6121559be0e472"
   },
   {
     "fixture": "buttondown-rss.json",
@@ -77,7 +79,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "065cccfa440be382"
   },
   {
     "fixture": "default.json",
@@ -103,7 +106,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8c631c2304ac0728"
   },
   {
     "fixture": "default.json",
@@ -156,7 +160,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "df3e0d7718c5be63"
   },
   {
     "fixture": "ghost-api-single.json",
@@ -182,7 +187,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8ecb7fdc22f83c41"
   },
   {
     "fixture": "ghost-api-single.json",
@@ -224,7 +230,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c0a1ecf855b4b0e5"
   },
   {
     "fixture": "html-fallback.json",
@@ -246,7 +253,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "cbbd09944c38e54b"
   },
   {
     "fixture": "html-fallback.json",

@@ -28,7 +28,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a4beb8ea0da1c921"
   },
   {
     "fixture": "alerts-active.json",
@@ -46,7 +47,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "d9c633ba5f5ced40"
   },
   {
     "fixture": "alerts-empty.json",
@@ -80,7 +82,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e54b7b0879241a3d"
   },
   {
     "fixture": "default.json",
@@ -209,7 +212,8 @@
       "total": 8,
       "returned": 8,
       "truncated": false
-    }
+    },
+    "damaged": "7dd5017a79b9aab6"
   },
   {
     "fixture": "gridpoint-forecast.json",
@@ -237,7 +241,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "89223975e427eb16"
   },
   {
     "fixture": "html-fallback.json",
@@ -274,7 +279,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "02a4bb76f1d43bf6"
   },
   {
     "fixture": "station-observation.json",

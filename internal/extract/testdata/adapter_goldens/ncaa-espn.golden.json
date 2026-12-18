@@ -15,7 +15,8 @@
           "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"
         }
       ]
-    }
+    },
+    "damaged": "9cf8ebf4c669e776"
   },
   {
     "fixture": "core-league.json",
@@ -67,7 +68,8 @@
           "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/12"
         }
       ]
-    }
+    },
+    "damaged": "976f1a899cea820e"
   },
   {
     "fixture": "default.json",
@@ -87,7 +89,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "ed89746861ef7c73"
   },
   {
     "fixture": "default.json",
@@ -132,7 +135,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "4756b8f71674bc04"
   },
   {
     "fixture": "ncaa-article.json",
@@ -153,7 +157,8 @@
           "url": "https://data.ncaa.com/cas/sports/football/fbs/2026/summary.json"
         }
       ]
-    }
+    },
+    "damaged": "966375a06e5dc54f"
   },
   {
     "fixture": "scoreboard-many.json",
@@ -317,7 +322,8 @@
       "total": 31,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "f5ca6f87427297e4"
   },
   {
     "fixture": "scoreboard-page.json",
@@ -359,7 +365,8 @@
       "total": 2,
       "returned": 8,
       "truncated": false
-    }
+    },
+    "damaged": "ef1604eb392a7866"
   },
   {
     "fixture": "scoreboard-page.json",
@@ -402,7 +409,8 @@
       "total": 4,
       "returned": 4,
       "truncated": false
-    }
+    },
+    "damaged": "154b62b07a85297d"
   },
   {
     "fixture": "scoreboard.json",
@@ -464,7 +472,8 @@
           "url": "https://site.web.api.espn.com/apis/v2/sports/basketball/mens-college-basketball/standings?group=50"
         }
       ]
-    }
+    },
+    "damaged": "658d887c42ac63ab"
   },
   {
     "fixture": "standings.json",
@@ -578,6 +587,7 @@
       "total": 32,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "edda5d81d5308465"
   }
 ]

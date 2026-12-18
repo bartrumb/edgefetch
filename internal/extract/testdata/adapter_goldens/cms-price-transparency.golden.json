@@ -23,7 +23,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e64a79c355f08b2c"
   },
   {
     "fixture": "default.json",
@@ -68,7 +69,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "27655973a3bea15c"
   },
   {
     "fixture": "hpt-many-locations.json",
@@ -334,7 +336,8 @@
       "total": 52,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "461b3f2e415cfb03"
   },
   {
     "fixture": "hpt-multi-location.json",
@@ -377,7 +380,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "7c68b4956f7d5a7b"
   },
   {
     "fixture": "hpt-multi-location.json",
@@ -407,7 +411,8 @@
         "https://stanfordhealthcare.org/cms-hpt.txt",
         "https://www.cms.gov/priorities/key-initiatives/hospital-price-transparency"
       ]
-    }
+    },
+    "damaged": "cabeb4128e8cbe9f"
   },
   {
     "fixture": "price-transparency-page-html.json",

@@ -16,7 +16,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "f64431602f4d6d76"
   },
   {
     "fixture": "default.json",
@@ -108,7 +109,8 @@
       ],
       "total": 7,
       "returned": 7
-    }
+    },
+    "damaged": "879f1ff0ee9e784a"
   },
   {
     "fixture": "locations-envelope.json",
@@ -343,7 +345,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "532aec15412fc668"
   },
   {
     "fixture": "multi.json",

@@ -32,7 +32,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "4d3b41567bd5a0e4"
   },
   {
     "fixture": "default.json",
@@ -95,7 +96,8 @@
       ],
       "total": 40,
       "returned": 3
-    }
+    },
+    "damaged": "ea5a03f195108124"
   },
   {
     "fixture": "globo-filters.json",

@@ -16,7 +16,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "f876dc4b4f35c55a"
   },
   {
     "fixture": "api-dataset-object.json",
@@ -50,7 +51,8 @@
       "total": 4,
       "returned": 3,
       "truncated": true
-    }
+    },
+    "damaged": "6e11d8c3f367f673"
   },
   {
     "fixture": "api-reports.json",
@@ -79,7 +81,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "cf0725f61d0e0d2d"
   },
   {
     "fixture": "default.json",
@@ -238,7 +241,8 @@
       "total": 30,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "48ff71c63d3051df"
   },
   {
     "fixture": "transparency-results-truncated.json",

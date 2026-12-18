@@ -24,7 +24,8 @@
           "url": "https://www.tvmaze.com/shows/412/bio-dome"
         }
       ]
-    }
+    },
+    "damaged": "a4f8eaaed702dde5"
   },
   {
     "fixture": "api-show-episodes.json",
@@ -54,7 +55,8 @@
           "url": "https://www.tvmaze.com/shows/1/under-the-dome"
         }
       ]
-    }
+    },
+    "damaged": "560cfbe173879ac7"
   },
   {
     "fixture": "default.json",
@@ -84,7 +86,8 @@
           "url": "https://www.tvmaze.com/shows/1/under-the-dome"
         }
       ]
-    }
+    },
+    "damaged": "2b5385785ffd2dce"
   },
   {
     "fixture": "default.json",
@@ -119,7 +122,8 @@
           "title": "Under the Dome"
         }
       ]
-    }
+    },
+    "damaged": "35b353fb5da9ce32"
   },
   {
     "fixture": "html.json",

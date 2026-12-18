@@ -18,7 +18,8 @@
           "title": "Stabilo point 88 Fineliner 0.4mm"
         }
       ]
-    }
+    },
+    "damaged": "95e69df545346a0f"
   },
   {
     "fixture": "default.json",
@@ -62,7 +63,8 @@
           "vendor": "Antalis GmbH, Frechen"
         }
       ]
-    }
+    },
+    "damaged": "baf08d5e75abeb63"
   },
   {
     "fixture": "entry-page-layout-tables.json",
@@ -94,7 +96,8 @@
           "gtin": "4006381333931"
         }
       ]
-    }
+    },
+    "damaged": "76f5afaef3fa9658"
   },
   {
     "fixture": "gtin-only.json",
@@ -121,7 +124,8 @@
           "title": "Widget Pro"
         }
       ]
-    }
+    },
+    "damaged": "afcf02f599e3635f"
   },
   {
     "fixture": "sparql-bindings.json",
@@ -154,7 +158,8 @@
           "url": "https://www.wikidata.org/entity/Q100003"
         }
       ]
-    }
+    },
+    "damaged": "6586a0026571ab86"
   },
   {
     "fixture": "sparql-bindings.json",
@@ -179,7 +184,8 @@
           "url": "https://www.wikidata.org/entity/Q100009"
         }
       ]
-    }
+    },
+    "damaged": "e612a272d1d422d3"
   },
   {
     "fixture": "sparql-single.json",

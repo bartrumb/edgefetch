@@ -45,7 +45,8 @@
       "total": 3,
       "returned": 2,
       "truncated": true
-    }
+    },
+    "damaged": "6e293644289e7920"
   },
   {
     "fixture": "aur-info-multi.json",
@@ -88,7 +89,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a0a729a59c1cf3ca"
   },
   {
     "fixture": "aur-info-single.json",
@@ -118,7 +120,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "4ef57ca5340e3176"
   },
   {
     "fixture": "chocolatey-html.json",
@@ -182,7 +185,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "87deff2ac5a3da8e"
   },
   {
     "fixture": "chocolatey-odata-feed.json",
@@ -213,7 +217,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9ee691d44b7ca1a2"
   },
   {
     "fixture": "default.json",
@@ -250,7 +255,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "525fa60f45802ca9"
   },
   {
     "fixture": "default.json",
@@ -295,7 +301,8 @@
           "version": "161.0"
         }
       ]
-    }
+    },
+    "damaged": "9c17100289ab69a0"
   },
   {
     "fixture": "flathub-apps-twin.json",
@@ -320,7 +327,8 @@
           "version": "161.0"
         }
       ]
-    }
+    },
+    "damaged": "9c17100289ab69a0"
   },
   {
     "fixture": "snapcraft-api-channels.json",
@@ -382,7 +390,8 @@
       "total": 5,
       "returned": 5,
       "truncated": false
-    }
+    },
+    "damaged": "8671d068022cc0c9"
   },
   {
     "fixture": "snapcraft-api-channels.json",
@@ -422,7 +431,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "10c93706daa3c8f0"
   },
   {
     "fixture": "snapcraft-html.json",
@@ -462,7 +472,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "36e9c243cccfa507"
   },
   {
     "fixture": "winget-api.json",
@@ -491,7 +502,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3b5b4a0d1ec5f985"
   },
   {
     "fixture": "winget-run-prerelease-only.json",
@@ -515,7 +527,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "fdc91b10bd9fd33a"
   },
   {
     "fixture": "winget-version-field.json",
@@ -541,6 +554,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3aa8b767add0ebae"
   }
 ]

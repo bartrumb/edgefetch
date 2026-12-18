@@ -28,7 +28,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "19e7ff642e798867"
   },
   {
     "fixture": "default.json",
@@ -75,7 +76,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e53e2e6bf720ba18"
   },
   {
     "fixture": "html-news-release.json",
@@ -97,7 +99,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "05e23671570613ed"
   },
   {
     "fixture": "html-page.json",
@@ -120,7 +123,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "fd1545b5029c5980"
   },
   {
     "fixture": "html-page.json",
@@ -171,6 +175,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "3d6ff0004d3ae6f3"
   }
 ]

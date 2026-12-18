@@ -41,7 +41,8 @@
       "total": 340,
       "returned": 4,
       "truncated": true
-    }
+    },
+    "damaged": "73d3633235f2b902"
   },
   {
     "fixture": "catalog-results.json",
@@ -83,7 +84,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "9e82deb1621fbbfc"
   },
   {
     "fixture": "datastream-guid-only.json",
@@ -102,7 +104,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "59840173c766648e"
   },
   {
     "fixture": "datastream-single.json",
@@ -122,7 +125,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "e65742d464e5f6ec"
   },
   {
     "fixture": "datastream-single.json",
@@ -149,7 +153,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "e8e544aaf1fdd940"
   },
   {
     "fixture": "default.json",
@@ -214,7 +219,8 @@
       ],
       "total": 4,
       "returned": 4
-    }
+    },
+    "damaged": "97578b57fa692296"
   },
   {
     "fixture": "html-datatable-thin.json",
@@ -232,7 +238,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "7f2f796c0bf4b088"
   },
   {
     "fixture": "html-fallback-record.json",
@@ -250,7 +257,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "23173e49c99098a0"
   },
   {
     "fixture": "html-fallback-record.json",
@@ -431,6 +439,7 @@
       "total": 30,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "c0f22aabf1df51ed"
   }
 ]

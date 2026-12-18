@@ -20,7 +20,8 @@
           "status": "active"
         }
       ]
-    }
+    },
+    "damaged": "eeb957b70e036a82"
   },
   {
     "fixture": "default.json",
@@ -63,7 +64,8 @@
           "url": "https://launchpad.net/ubuntu"
         }
       ]
-    }
+    },
+    "damaged": "e4d4d6509b61d0e7"
   },
   {
     "fixture": "launchpad-project-html.json",
@@ -73,7 +75,8 @@
       "title": "Example Tracker",
       "description": "Example Tracker is a lightweight issue tracker.",
       "markdown": "# Example Tracker\n\nExample Tracker is a lightweight issue tracker.\n\nA lightweight issue tracker for small teams.\n\n# Example Tracker\n\nA lightweight issue tracker for small teams.\n\nExample Tracker stores issues in plain text files that live next to your code.\n\n- Licence: GNU GPL v3\n- Programming language: Python"
-    }
+    },
+    "damaged": "e715dc8e631c083a"
   },
   {
     "fixture": "launchpad-project-html.json",
@@ -101,7 +104,8 @@
           "status": "active"
         }
       ]
-    }
+    },
+    "damaged": "5850c9b213ebb0ee"
   },
   {
     "fixture": "sourceforge-project-html.json",
@@ -111,7 +115,8 @@
       "title": "exampletool",
       "description": "Download exampletool for free. A command-line tool for tidying CSV files.",
       "markdown": "# exampletool\n\nDownload exampletool for free. A command-line tool for tidying CSV files.\n\n# exampletool\n\nexampletool cleans and normalizes CSV files from the command line.\n\n## Features\n\n- Header detection\n- Encoding repair"
-    }
+    },
+    "damaged": "1d2ea077e0bebfc2"
   },
   {
     "fixture": "sourceforge-project-html.json",

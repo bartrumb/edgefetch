@@ -10,7 +10,8 @@
         "https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/1.json",
         "https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/0.json"
       ]
-    }
+    },
+    "damaged": "05db1ca8f7c36052"
   },
   {
     "fixture": "default.json",
@@ -25,7 +26,8 @@
       "links": [
         "https://www.newtonsoft.com/json"
       ]
-    }
+    },
+    "damaged": "ff64726e7516f43e"
   },
   {
     "fixture": "versioned.json",
@@ -40,6 +42,7 @@
       "links": [
         "https://www.newtonsoft.com/json"
       ]
-    }
+    },
+    "damaged": "45f063ab0193fbb9"
   }
 ]

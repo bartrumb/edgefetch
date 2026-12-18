@@ -32,7 +32,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "cb2431abcf6295ee"
   },
   {
     "fixture": "default.json",
@@ -79,7 +80,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "31c29f176c17605b"
   },
   {
     "fixture": "html-fallback.json",
@@ -134,7 +136,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "52ec23ff97f88d5a"
   },
   {
     "fixture": "page-twin.json",
@@ -179,7 +182,8 @@
       "total": 12,
       "returned": 1,
       "truncated": true
-    }
+    },
+    "damaged": "5f22c19ad8d768e0"
   },
   {
     "fixture": "search-items.json",

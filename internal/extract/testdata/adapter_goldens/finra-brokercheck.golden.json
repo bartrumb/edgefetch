@@ -21,7 +21,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "1dd4930222e726b6"
   },
   {
     "fixture": "api-search.json",
@@ -49,7 +50,8 @@
           "url": "https://brokercheck.finra.org/individual/summary/810315"
         }
       ]
-    }
+    },
+    "damaged": "fa8d374ed332644b"
   },
   {
     "fixture": "default.json",
@@ -89,6 +91,7 @@
           "url": "https://brokercheck.finra.org/firm/summary/79"
         }
       ]
-    }
+    },
+    "damaged": "b48cb4605c6d8887"
   }
 ]

@@ -20,7 +20,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9e9d3cb07ee7958a"
   },
   {
     "fixture": "api-court.json",
@@ -47,7 +48,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "69c39da69d4432b9"
   },
   {
     "fixture": "api-court.json",
@@ -93,7 +95,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a439e56a7399cee7"
   },
   {
     "fixture": "courts-list.json",
@@ -130,7 +133,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "476ce61c155184e4"
   },
   {
     "fixture": "default.json",
@@ -160,7 +164,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6c815a71aea622ed"
   },
   {
     "fixture": "default.json",
@@ -213,7 +218,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "dde6cffaab810505"
   },
   {
     "fixture": "html-fallback.json",
@@ -233,7 +239,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "964f29d1bc254bf8"
   },
   {
     "fixture": "html-fallback.json",
@@ -268,7 +275,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8c0f33ebc2121ced"
   },
   {
     "fixture": "opinion-plain.json",
@@ -287,7 +295,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "cf2d0ccd1d1dd9c0"
   },
   {
     "fixture": "opinion-plain.json",
@@ -316,7 +325,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "efb2dcb1d5eb4c9a"
   },
   {
     "fixture": "search-empty.json",
@@ -328,7 +338,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "ce5b605b91fd7029"
   },
   {
     "fixture": "search-list.json",
@@ -570,7 +581,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "ea800c8cf8086a67"
   },
   {
     "fixture": "search-list.json",

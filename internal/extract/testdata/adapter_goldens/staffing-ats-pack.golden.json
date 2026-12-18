@@ -239,7 +239,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "0320b75bd8e13fbc"
   },
   {
     "fixture": "ceipal-root-array.json",
@@ -295,7 +296,8 @@
       "returned": 4,
       "truncated": true,
       "nextCursor": "4"
-    }
+    },
+    "damaged": "a37ac65e1bcb5f98"
   },
   {
     "fixture": "crelate-api.json",
@@ -337,7 +339,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9156a69e84be9e6f"
   },
   {
     "fixture": "default.json",
@@ -392,7 +395,8 @@
       "total": 12,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "d1157672c0891041"
   },
   {
     "fixture": "jobdiva-nested.json",
@@ -430,7 +434,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "0e056548108152db"
   },
   {
     "fixture": "listing-portal-cards.json",

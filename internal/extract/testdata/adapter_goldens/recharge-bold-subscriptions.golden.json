@@ -37,7 +37,8 @@
           "title": "100% Recycled Toilet Paper Jumbo Rolls"
         }
       ]
-    }
+    },
+    "damaged": "7633f914be500e87"
   },
   {
     "fixture": "default.json",
@@ -82,7 +83,8 @@
           "title": "Lumo Tea Box"
         }
       ]
-    }
+    },
+    "damaged": "bace77706acafe6d"
   },
   {
     "fixture": "product-page-bold-wording.json",
@@ -124,7 +126,8 @@
           "title": "Lumo Coffee"
         }
       ]
-    }
+    },
+    "damaged": "6be79be21273a04b"
   },
   {
     "fixture": "product-page-counted-plans.json",
@@ -171,7 +174,8 @@
           "title": "Lumo Coffee"
         }
       ]
-    }
+    },
+    "damaged": "f49c4e57b26275ce"
   },
   {
     "fixture": "product-page-listed-plans.json",

@@ -23,7 +23,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "801c0467814bd273"
   },
   {
     "fixture": "default.json",
@@ -66,7 +67,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6afac09767e366ac"
   },
   {
     "fixture": "html-page.json",
@@ -110,7 +112,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "fa4cbd79f60660e6"
   },
   {
     "fixture": "sam-awards-data.json",
@@ -131,7 +134,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e61963473fb57d53"
   },
   {
     "fixture": "sam-awards-data.json",
@@ -163,7 +167,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "eb05069ff8ab5e51"
   },
   {
     "fixture": "sam-awards-data.json",
@@ -206,7 +211,8 @@
       "total": 87,
       "returned": 3,
       "truncated": true
-    }
+    },
+    "damaged": "906831d5efa81aee"
   },
   {
     "fixture": "search-do-q.json",
@@ -234,7 +240,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1ed2344d96ed4387"
   },
   {
     "fixture": "search-do-q.json",
@@ -267,7 +274,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "bbb68703c959a034"
   },
   {
     "fixture": "search-do-s.json",

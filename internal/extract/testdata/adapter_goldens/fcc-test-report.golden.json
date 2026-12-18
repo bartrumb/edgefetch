@@ -19,7 +19,8 @@
           "title": "FCC OET Equipment Authorization: FCC ID BCG-E3542A"
         }
       ]
-    }
+    },
+    "damaged": "75b20fd81276d505"
   },
   {
     "fixture": "default.json",
@@ -72,7 +73,8 @@
           "grantDate": "2026-01-15"
         }
       ]
-    }
+    },
+    "damaged": "2bad08b6a9509fc4"
   },
   {
     "fixture": "eas-grants.json",
@@ -110,7 +112,8 @@
           "grantDate": "2026-08-20"
         }
       ]
-    }
+    },
+    "damaged": "5dee3dd11260557f"
   },
   {
     "fixture": "eas-single.json",
@@ -150,7 +153,8 @@
           "title": "OET Exhibits List"
         }
       ]
-    }
+    },
+    "damaged": "ca8efcb64e0ec2f5"
   },
   {
     "fixture": "exhibit-page-html.json",

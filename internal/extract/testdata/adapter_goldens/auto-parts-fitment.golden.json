@@ -42,7 +42,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "4893dd3ae660a266"
   },
   {
     "fixture": "default.json",

@@ -21,7 +21,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "17b0b9875d03de39"
   },
   {
     "fixture": "default.json",
@@ -137,6 +138,7 @@
       "total": 10,
       "returned": 10,
       "truncated": false
-    }
+    },
+    "damaged": "1c6207accb2fe090"
   }
 ]

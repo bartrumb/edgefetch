@@ -23,7 +23,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "4fb81f0e9921dbdd"
   },
   {
     "fixture": "api-feed-versions.json",
@@ -50,7 +51,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "a49cfbd9559ef1c7"
   },
   {
     "fixture": "api-feeds-many.json",
@@ -298,7 +300,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "d886feecd4890ff4"
   },
   {
     "fixture": "api-operators.json",
@@ -318,7 +321,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "27089f0c2809de16"
   },
   {
     "fixture": "api-routes.json",
@@ -362,7 +366,8 @@
       "returned": 4,
       "truncated": true,
       "nextCursor": "4"
-    }
+    },
+    "damaged": "56da6d7fc2ff6e9d"
   },
   {
     "fixture": "api-stops-single.json",
@@ -388,7 +393,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "eb049014c51b69b7"
   },
   {
     "fixture": "api-stops-single.json",
@@ -460,7 +466,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c59273536d875c4d"
   },
   {
     "fixture": "default.json",
@@ -508,7 +515,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5100dcd7cdcbc396"
   },
   {
     "fixture": "html-page.json",
@@ -560,6 +568,7 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "818bb6bb7c045a96"
   }
 ]

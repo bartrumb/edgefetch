@@ -24,7 +24,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "5229b1278b64f1bf"
   },
   {
     "fixture": "default.json",
@@ -55,7 +56,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "a8ca9dd3682b7a05"
   },
   {
     "fixture": "default.json",
@@ -126,6 +128,7 @@
       "total": 150,
       "returned": 3,
       "nextCursor": "CAUQAA"
-    }
+    },
+    "damaged": "af416247fb276f76"
   }
 ]

@@ -15,7 +15,8 @@
           "source": "bentobox"
         }
       ]
-    }
+    },
+    "damaged": "25e2e9c42028d18e"
   },
   {
     "fixture": "default.json",

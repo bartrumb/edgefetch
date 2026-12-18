@@ -31,7 +31,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "8c67a07f3069b0cd"
   },
   {
     "fixture": "default.json",
@@ -76,7 +77,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "db8990983bffd854"
   },
   {
     "fixture": "dryad-dataset.json",
@@ -111,7 +113,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "b5e385dae36b6a67"
   },
   {
     "fixture": "dryad-dataset.json",
@@ -146,7 +149,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "5edeb2accd2890d2"
   },
   {
     "fixture": "html-fallback.json",
@@ -178,7 +182,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "a2abf9a41746aff6"
   },
   {
     "fixture": "html-fallback.json",
@@ -223,7 +228,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "a226a27053e47c93"
   },
   {
     "fixture": "osf-node.json",
@@ -249,7 +255,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "8be31c472e5989da"
   },
   {
     "fixture": "osf-node.json",
@@ -279,7 +286,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "c5f19c9425edcfa1"
   },
   {
     "fixture": "zenodo-meta-doi-fallback-url.json",
@@ -327,7 +335,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "afcaae8d85253afc"
   },
   {
     "fixture": "zenodo-record.json",
@@ -361,7 +370,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "2e30c3dfac608906"
   },
   {
     "fixture": "zenodo-record.json",

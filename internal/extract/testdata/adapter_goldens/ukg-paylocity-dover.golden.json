@@ -26,7 +26,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "aa489e9b5c9e7286"
   },
   {
     "fixture": "default.json",
@@ -93,7 +94,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "526caa472e2a9803"
   },
   {
     "fixture": "dover-next-data.json",
@@ -151,7 +153,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "54c3818bd188fe61"
   },
   {
     "fixture": "feed-array.json",
@@ -244,7 +247,8 @@
       "total": 8,
       "returned": 6,
       "truncated": true
-    }
+    },
+    "damaged": "e6d0114d6ff72d24"
   },
   {
     "fixture": "feed-board.json",
@@ -307,7 +311,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "71a355079a775b50"
   },
   {
     "fixture": "ukg-state-long-links.json",

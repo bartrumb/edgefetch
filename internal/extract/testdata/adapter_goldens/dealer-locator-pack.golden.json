@@ -26,7 +26,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "6bc4af1bafd3f0b0"
   },
   {
     "fixture": "default.json",
@@ -75,7 +76,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "322195a846a5e5e6"
   },
   {
     "fixture": "storepoint-data-locations.json",
@@ -114,6 +116,7 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "db7ee4cefae9bdd9"
   }
 ]

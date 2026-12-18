@@ -24,7 +24,8 @@
           "version": "1.148"
         }
       ]
-    }
+    },
+    "damaged": "428903be93ef722b"
   },
   {
     "fixture": "default.json",
@@ -76,7 +77,8 @@
           "schemaType": "SoftwareApplication"
         }
       ]
-    }
+    },
+    "damaged": "b2da225ec81d2265"
   },
   {
     "fixture": "web-app-offers.json",
@@ -103,6 +105,7 @@
           "version": "3.2.1"
         }
       ]
-    }
+    },
+    "damaged": "f659affa18992917"
   }
 ]

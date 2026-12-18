@@ -48,7 +48,8 @@
           "url": "https://www.igdb.com/games/synthetic-quest-4"
         }
       ]
-    }
+    },
+    "damaged": "fef2b02fa159db2a"
   },
   {
     "fixture": "api-many.json",
@@ -411,7 +412,8 @@
           "url": "https://www.igdb.com/games/synthetic-quest-24"
         }
       ]
-    }
+    },
+    "damaged": "a409771c7d79a976"
   },
   {
     "fixture": "api-many.json",
@@ -455,7 +457,8 @@
           "url": "https://api.igdb.com/games/object-root"
         }
       ]
-    }
+    },
+    "damaged": "32940a1ef6de3f0c"
   },
   {
     "fixture": "api-single-kept.json",
@@ -487,7 +490,8 @@
           "url": "https://www.igdb.com/games/synthetic-quest-5"
         }
       ]
-    }
+    },
+    "damaged": "095dc3b0cf9e9cba"
   },
   {
     "fixture": "default.json",
@@ -517,7 +521,8 @@
           "url": "https://www.igdb.com/games/portal-2"
         }
       ]
-    }
+    },
+    "damaged": "fc8a248abfc29a72"
   },
   {
     "fixture": "default.json",
@@ -569,7 +574,8 @@
           "title": "Hades II"
         }
       ]
-    }
+    },
+    "damaged": "18e37c331f1b0ab5"
   },
   {
     "fixture": "game-page-details.json",
@@ -594,7 +600,8 @@
           "title": "Hades II"
         }
       ]
-    }
+    },
+    "damaged": "3cbbfdd16861a1a8"
   },
   {
     "fixture": "game-page.json",

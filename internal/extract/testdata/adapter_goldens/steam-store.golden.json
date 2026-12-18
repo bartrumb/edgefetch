@@ -24,7 +24,8 @@
           "title": "Example Fortress [Classic]"
         }
       ]
-    }
+    },
+    "damaged": "16f6ffc5549a5836"
   },
   {
     "fixture": "appdetails-api-free.json",
@@ -66,7 +67,8 @@
           "title": "Sample Expansion Pack"
         }
       ]
-    }
+    },
+    "damaged": "4b217b815851f50e"
   },
   {
     "fixture": "appreviews-summary-only.json",
@@ -81,7 +83,8 @@
           "totalReviews": ""
         }
       ]
-    }
+    },
+    "damaged": "0c0d1001da1d3af5"
   },
   {
     "fixture": "appreviews.json",
@@ -112,7 +115,8 @@
           "votedUp": false
         }
       ]
-    }
+    },
+    "damaged": "1c591ceaa261062b"
   },
   {
     "fixture": "appreviews.json",
@@ -148,7 +152,8 @@
           "title": "Portal 2"
         }
       ]
-    }
+    },
+    "damaged": "aab5fea0a81344cb"
   },
   {
     "fixture": "default.json",
@@ -190,7 +195,8 @@
           "title": "Portal 2"
         }
       ]
-    }
+    },
+    "damaged": "1fcddba7976afc26"
   },
   {
     "fixture": "html.json",
@@ -244,7 +250,8 @@
           "title": "Plain http"
         }
       ]
-    }
+    },
+    "damaged": "fe4d12b991fcb848"
   },
   {
     "fixture": "news.json",

@@ -47,7 +47,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7070accd48e96865"
   },
   {
     "fixture": "default.json",
@@ -115,7 +116,8 @@
           "vendor": "Saleor"
         }
       ]
-    }
+    },
+    "damaged": "f0891c706d68ae5c"
   },
   {
     "fixture": "product-page-variants.json",
@@ -178,7 +180,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "961da90ea5d73e79"
   },
   {
     "fixture": "product.json",

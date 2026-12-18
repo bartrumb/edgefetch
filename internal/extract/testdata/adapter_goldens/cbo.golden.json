@@ -29,7 +29,8 @@
       "total": 3,
       "returned": 2,
       "truncated": true
-    }
+    },
+    "damaged": "33259f30f10c0cd3"
   },
   {
     "fixture": "default.json",
@@ -53,7 +54,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9800521ba82f0abb"
   },
   {
     "fixture": "default.json",
@@ -95,7 +97,8 @@
           "title": "The Budget and Economic Outlook: 2027 to 2037"
         }
       ]
-    }
+    },
+    "damaged": "1aa2b5f628a5a5c9"
   },
   {
     "fixture": "publication-html.json",

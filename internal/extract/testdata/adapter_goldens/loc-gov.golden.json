@@ -22,7 +22,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "171315e197978e2c"
   },
   {
     "fixture": "default.json",
@@ -53,7 +54,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "214896c01c90225d"
   },
   {
     "fixture": "default.json",
@@ -96,7 +98,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2105f0ba7459438e"
   },
   {
     "fixture": "html-fallback.json",
@@ -130,6 +133,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3e07b0aa72fd7b78"
   }
 ]

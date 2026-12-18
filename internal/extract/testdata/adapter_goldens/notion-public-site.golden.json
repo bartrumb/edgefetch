@@ -1,0 +1,49 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Matt Mike | Data Analyst Portfolio",
+      "markdown": "# Matt Mike | Data Analyst Portfolio\n\n## Featured Analytics Projects\n\nInteractive SQL and Python reporting case studies.\n\n- [Portfolio Repository](https://github.com/example/analytics-portfolio)",
+      "links": [
+        "https://github.com/example/analytics-portfolio"
+      ],
+      "records": [
+        {
+          "id": "blk-hdr",
+          "title": "Featured Analytics Projects",
+          "type": "heading"
+        },
+        {
+          "title": "Portfolio Repository",
+          "type": "bookmark",
+          "url": "https://github.com/example/analytics-portfolio"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    },
+    "damaged": "9a7e82b1e8e73534"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-empty-recordmap",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

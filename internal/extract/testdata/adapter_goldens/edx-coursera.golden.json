@@ -16,7 +16,8 @@
           "start": "2026-01-01"
         }
       ]
-    }
+    },
+    "damaged": "80b5dc354de9a0ed"
   },
   {
     "fixture": "default.json",
@@ -46,7 +47,8 @@
       "title": "Supervised Machine Learning: Regression and Classification",
       "description": "Build machine learning models in Python using NumPy and scikit-learn.",
       "markdown": "# Supervised Machine Learning: Regression and Classification\n\n- **Schema Type**: course\n- **Provider**: DeepLearning.AI\n- **Credential**: Course Certificate\n- **Financial Aid Eligible**: true\n\nBuild machine learning models in Python using NumPy and scikit-learn."
-    }
+    },
+    "damaged": "7d7e2dcb541c3dae"
   },
   {
     "fixture": "html-fallback.json",
@@ -76,7 +78,8 @@
       "title": "Introduction to Public Health",
       "description": "How communities measure and improve health.",
       "markdown": "# Introduction to Public Health\n\n- **Schema Type**: course\n- **Provider**: Example University\n- **Program Type**: Professional Certificate with graded assignments, peer review and a final supervised capstone\n- **Credits**: 3 credits towards the Master of Public Health degree\n- **Workload / Duration**: Approximately 12 weeks at 6 to 8 hours a week, with an optional two-week capstone project at the end\n- **Language**: English, with subtitles in Spanish, French, Portuguese and Arabic\n- **Financial Aid Eligible**: Financial Aid available for eligible students and learners on reduced income\n\nHow communities measure and improve health."
-    }
+    },
+    "damaged": "962dbd61dc33e0fa"
   },
   {
     "fixture": "results-list.json",
@@ -103,7 +106,8 @@
           "start": "2026-03-15"
         }
       ]
-    }
+    },
+    "damaged": "aa4c59a86385eb1a"
   },
   {
     "fixture": "results-list.json",
@@ -127,6 +131,7 @@
           "start": "2026-02-03"
         }
       ]
-    }
+    },
+    "damaged": "9cb9e9555596652f"
   }
 ]

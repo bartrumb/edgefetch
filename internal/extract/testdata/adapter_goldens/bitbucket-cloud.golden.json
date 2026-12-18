@@ -21,7 +21,8 @@
           "updated": "2026-12-02"
         }
       ]
-    }
+    },
+    "damaged": "08539b149b60f6c3"
   },
   {
     "fixture": "default.json",
@@ -45,7 +46,8 @@
           "updated": "2026-11-12"
         }
       ]
-    }
+    },
+    "damaged": "4c302ec0d76095cd"
   },
   {
     "fixture": "default.json",
@@ -75,7 +77,8 @@
       "title": "widget-lib",
       "description": "A small widget library for dashboards.",
       "markdown": "# widget-lib\n\nA small widget library for dashboards.\n\n# widget-lib\n\nWidgets for internal dashboards, published under the MIT license.\n\n## Getting started\n\n```\nnpm install widget-lib\n```\n\n- Charts\n- Tables"
-    }
+    },
+    "damaged": "792f57b44699f858"
   },
   {
     "fixture": "repo-page-html.json",

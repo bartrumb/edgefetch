@@ -18,7 +18,8 @@
           "url": "https://ir.bowheadspecialty.com/news-events/press-releases/detail/102/q3-2026-results"
         }
       ]
-    }
+    },
+    "damaged": "f0529a41c8265b59"
   },
   {
     "fixture": "default.json",
@@ -59,7 +60,8 @@
           "url": "https://investor.iridium.com/2026-11-10-Iridium-Update"
         }
       ]
-    }
+    },
+    "damaged": "6c771524ce59ae9d"
   },
   {
     "fixture": "html-fallback.json",

@@ -39,7 +39,8 @@
           "vendor": "The Childrens Place"
         }
       ]
-    }
+    },
+    "damaged": "2d99dab0e85de54e"
   },
   {
     "fixture": "by-id.json",
@@ -86,7 +87,8 @@
           "vendor": "The Childrens Place"
         }
       ]
-    }
+    },
+    "damaged": "95364800d5342f71"
   },
   {
     "fixture": "by-part-number.json",
@@ -144,7 +146,8 @@
           "vendor": "The Children’s Place"
         }
       ]
-    }
+    },
+    "damaged": "bdf81750a7049826"
   },
   {
     "fixture": "default.json",
@@ -204,7 +207,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "a74e7960a0c9c2ff"
   },
   {
     "fixture": "product-page-html.json",

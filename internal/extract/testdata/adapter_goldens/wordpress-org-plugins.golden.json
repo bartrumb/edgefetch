@@ -19,7 +19,8 @@
           "version": "5.3.5"
         }
       ]
-    }
+    },
+    "damaged": "502df1588d1818a1"
   },
   {
     "fixture": "default.json",
@@ -62,7 +63,8 @@
           "version": "5.6"
         }
       ]
-    }
+    },
+    "damaged": "de1b381080698240"
   },
   {
     "fixture": "plugin-info-api.json",
@@ -99,6 +101,7 @@
           "version": ""
         }
       ]
-    }
+    },
+    "damaged": "8c88500a7dcdbc94"
   }
 ]

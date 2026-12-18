@@ -168,7 +168,8 @@
       "total": 30,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "279d702d501d3d6b"
   },
   {
     "fixture": "agenda-many-items.json",
@@ -197,7 +198,8 @@
     "doc": {
       "title": "Example County Board of Education",
       "markdown": "# Example County Board of Education\n\n- **Platform**: BoardDocs\n\npolicy0 policy1 policy2 policy3 policy4 policy5 policy6 policy7 policy8 policy9 policy10 policy11 policy12 policy13 policy14 policy15 policy16 policy17 policy18 policy19 BoardDocs\n\n[Help](https://go.boarddocs.com/ca/excoe/help)"
-    }
+    },
+    "damaged": "3b927de637ed5f18"
   },
   {
     "fixture": "body-only.json",
@@ -228,7 +230,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "0b29e06a3b969c2f"
   },
   {
     "fixture": "default.json",
@@ -274,7 +277,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "af0b5b2867e43784"
   },
   {
     "fixture": "twin-json.json",
@@ -301,7 +305,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "8e059b8e949c0c4f"
   },
   {
     "fixture": "twin-json.json",
@@ -331,6 +336,7 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "f612ac05a9182324"
   }
 ]

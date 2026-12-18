@@ -24,7 +24,8 @@
           "title": "Size and Install New Chain"
         }
       ]
-    }
+    },
+    "damaged": "1dbcdf0bc18dc84e"
   },
   {
     "fixture": "default.json",
@@ -64,7 +65,8 @@
           "url": "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"
         }
       ]
-    }
+    },
+    "damaged": "8dbff0ed24240079"
   },
   {
     "fixture": "html-fallback.json",
@@ -99,7 +101,8 @@
           "wikiId": "1024"
         }
       ]
-    }
+    },
+    "damaged": "4ef1e5966481d379"
   },
   {
     "fixture": "wiki-category.json",

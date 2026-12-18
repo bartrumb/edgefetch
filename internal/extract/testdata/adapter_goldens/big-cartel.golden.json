@@ -76,7 +76,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "a491248617536d92"
   },
   {
     "fixture": "catalog.json",
@@ -130,7 +131,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "ac58877fbeae1f2f"
   },
   {
     "fixture": "default.json",
@@ -199,7 +201,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "4138ee8203de6309"
   },
   {
     "fixture": "product-page-image-list.json",

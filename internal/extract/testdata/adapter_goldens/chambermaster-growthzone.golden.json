@@ -33,7 +33,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "a327e57dcd21bbfd"
   },
   {
     "fixture": "default.json",
@@ -67,7 +68,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "3ffab6ca40b14ead"
   },
   {
     "fixture": "default.json",
@@ -121,6 +123,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "755fa33550376066"
   }
 ]

@@ -22,7 +22,8 @@
           "Sprocket": "21"
         }
       ]
-    }
+    },
+    "damaged": "32a9155ca1ee7a65"
   },
   {
     "fixture": "article-footer-h1.json",
@@ -58,7 +59,8 @@
           "Traditional Size": "700 x 35C"
         }
       ]
-    }
+    },
+    "damaged": "7fe4c2407ace523d"
   },
   {
     "fixture": "default.json",

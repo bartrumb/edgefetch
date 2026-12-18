@@ -43,7 +43,8 @@
       "total": 4,
       "returned": 4,
       "truncated": false
-    }
+    },
+    "damaged": "96db29b40a8e3f0a"
   },
   {
     "fixture": "default.json",
@@ -88,7 +89,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8fab9a51e95acfa6"
   },
   {
     "fixture": "product-no-currency-named.json",
@@ -149,7 +151,8 @@
       "total": 5,
       "returned": 5,
       "truncated": false
-    }
+    },
+    "damaged": "c5399c39e6c6aac4"
   },
   {
     "fixture": "product-plain-table-and-state-currency.json",
@@ -212,7 +215,8 @@
       "total": 4,
       "returned": 4,
       "truncated": false
-    }
+    },
+    "damaged": "ed03e451388bb4f8"
   },
   {
     "fixture": "product-schema-price-and-groups.json",

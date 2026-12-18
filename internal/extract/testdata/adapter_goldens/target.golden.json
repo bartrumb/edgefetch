@@ -17,7 +17,8 @@
           "url": "https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076"
         }
       ]
-    }
+    },
+    "damaged": "7996a2b6117bd0a5"
   },
   {
     "fixture": "default.json",
@@ -59,6 +60,7 @@
           "url": "https://www.target.com/p/lumo-coffee-maker/-/A-13600112"
         }
       ]
-    }
+    },
+    "damaged": "e592743373b33308"
   }
 ]

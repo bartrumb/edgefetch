@@ -28,7 +28,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6c7d3cf741916685"
   },
   {
     "fixture": "default.json",
@@ -79,7 +80,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "3926e5a982a740f1"
   },
   {
     "fixture": "server-envelope.json",
@@ -129,7 +131,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "2b78c7c28c10ab36"
   },
   {
     "fixture": "servers-many.json",

@@ -22,7 +22,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "36ccb744f68f5382"
   },
   {
     "fixture": "default.json",
@@ -114,7 +115,8 @@
       ],
       "total": 7,
       "returned": 7
-    }
+    },
+    "damaged": "aba8d872396cc60f"
   },
   {
     "fixture": "envelope.json",
@@ -349,7 +351,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "fb11c8e475d9a8b0"
   },
   {
     "fixture": "stores-envelope.json",

@@ -15,7 +15,8 @@
           "trackingNumber": "9400111899223344556677"
         }
       ]
-    }
+    },
+    "damaged": "8e2031eaa945f596"
   },
   {
     "fixture": "default.json",
@@ -60,7 +61,8 @@
           "trackingNumber": "784592018372"
         }
       ]
-    }
+    },
+    "damaged": "deb95be74b920525"
   },
   {
     "fixture": "ups-track.json",
@@ -92,7 +94,8 @@
           "trackingNumber": "1Z999AA10123456784"
         }
       ]
-    }
+    },
+    "damaged": "86eaf5dc6af47e8f"
   },
   {
     "fixture": "usps-no-events.json",
@@ -108,6 +111,7 @@
           "trackingNumber": "9400111899223344550000"
         }
       ]
-    }
+    },
+    "damaged": "6d2f7bfcf59ded22"
   }
 ]

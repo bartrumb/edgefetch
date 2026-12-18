@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2a2ee2d45a1105b5"
   },
   {
     "fixture": "default.json",
@@ -83,7 +84,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "026fc731849bd3bd"
   },
   {
     "fixture": "vbulletin-thread.json",
@@ -118,6 +120,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "628cb2526aad2863"
   }
 ]

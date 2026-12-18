@@ -48,7 +48,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "dcec5c230ed5d643"
   },
   {
     "fixture": "agendas-two-boards.json",
@@ -91,7 +92,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "51a7d80a4a529309"
   },
   {
     "fixture": "civic-alerts.json",
@@ -168,7 +170,8 @@
       "total": 4,
       "returned": 4,
       "truncated": false
-    }
+    },
+    "damaged": "d774d78dd59b4218"
   },
   {
     "fixture": "default.json",
@@ -216,7 +219,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "0f20154e8552f090"
   },
   {
     "fixture": "document-center.json",

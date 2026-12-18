@@ -16,7 +16,8 @@
           "title": "FCC ID BCG-E3542A Wireless Transceiver"
         }
       ]
-    }
+    },
+    "damaged": "405061f8a13356c9"
   },
   {
     "fixture": "default.json",
@@ -60,7 +61,8 @@
           "title": "FCC ID BCG-E3542A"
         }
       ]
-    }
+    },
+    "damaged": "030eee1aaec9bc8c"
   },
   {
     "fixture": "device-page-detail-tables.json",
@@ -94,7 +96,8 @@
           "title": "FCC ID ABC-123"
         }
       ]
-    }
+    },
+    "damaged": "eb9b51ae180f2d4f"
   },
   {
     "fixture": "device-page-plain.json",

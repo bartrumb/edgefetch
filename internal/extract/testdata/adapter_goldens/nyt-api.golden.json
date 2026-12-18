@@ -32,7 +32,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "bccacc8a555e83bc"
   },
   {
     "fixture": "articlesearch.json",
@@ -73,7 +74,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "da24f8a4d71b40ec"
   },
   {
     "fixture": "default.json",
@@ -115,7 +117,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "81900c2a74fc208f"
   },
   {
     "fixture": "html-fallback.json",
@@ -164,7 +167,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "0a2bc779dfb8c720"
   },
   {
     "fixture": "mostpopular.json",
@@ -441,7 +445,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "9aa847c30276c1ea"
   },
   {
     "fixture": "topstories-many.json",

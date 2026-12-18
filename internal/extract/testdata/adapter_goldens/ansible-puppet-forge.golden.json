@@ -20,7 +20,8 @@
           "version": "14.1.0"
         }
       ]
-    }
+    },
+    "damaged": "5c5be1e48a6549af"
   },
   {
     "fixture": "default.json",
@@ -43,7 +44,8 @@
           "version": "9.6.0"
         }
       ]
-    }
+    },
+    "damaged": "95cd30599e4defb8"
   },
   {
     "fixture": "default.json",
@@ -86,7 +88,8 @@
           "version": "2.1.0"
         }
       ]
-    }
+    },
+    "damaged": "5bdc7f025df2f458"
   },
   {
     "fixture": "forge-readme.json",
@@ -120,7 +123,8 @@
           "version": "3.2.1-rc.1"
         }
       ]
-    }
+    },
+    "damaged": "3e8a31be8a488dc6"
   },
   {
     "fixture": "forgeapi-module.json",
@@ -147,7 +151,8 @@
           "version": ""
         }
       ]
-    }
+    },
+    "damaged": "4139070f3dbe43d1"
   },
   {
     "fixture": "forgeapi-sparse.json",

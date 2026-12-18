@@ -36,7 +36,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "29bf0a87e4ceadcb"
   },
   {
     "fixture": "default.json",
@@ -95,7 +96,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "e0a8bc5294a8cbe6"
   },
   {
     "fixture": "product-offer-list-and-dl.json",
@@ -257,7 +259,8 @@
       "total": 31,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "a8499ad5f77c937f"
   },
   {
     "fixture": "product-spec-table-many-rows.json",

@@ -70,19 +70,6 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 	return nil, false
 }
 
-// FormatWave2cIpArchivesJSONMode formats a Group C JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2cIpArchivesJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2cIpArchivesJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // IsWave2cIpArchivesHTMLMode reports whether mode is handled by Group C IP, Archives & Culture HTML extractors.
 func IsWave2cIpArchivesHTMLMode(mode string) bool {
 	_, ok := wave2cIpArchivesDSLV2HTMLModes[mode]

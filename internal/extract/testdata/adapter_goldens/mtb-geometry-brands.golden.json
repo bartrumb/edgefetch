@@ -37,7 +37,8 @@
           "metric": "Wheelbase"
         }
       ]
-    }
+    },
+    "damaged": "250f3f8c2251b3c3"
   },
   {
     "fixture": "default.json",

@@ -38,7 +38,8 @@
           "vendor": "Keystone"
         }
       ]
-    }
+    },
+    "damaged": "2b5dd1f3e8a50f00"
   },
   {
     "fixture": "default.json",
@@ -101,7 +102,8 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "20f2ab0ba7d49380"
   },
   {
     "fixture": "schema-variants.json",
@@ -144,6 +146,7 @@
           "vendor": "Lumo \u0026 Sons"
         }
       ]
-    }
+    },
+    "damaged": "fec8de4efd0b264e"
   }
 ]

@@ -27,7 +27,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "ef341aafd77c9531"
   },
   {
     "fixture": "default.json",
@@ -75,7 +76,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "b920f40ceeeaa46b"
   },
   {
     "fixture": "html-fallback.json",
@@ -108,7 +110,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7929ee306df4ad73"
   },
   {
     "fixture": "item-page-default.json",
@@ -138,7 +141,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "ef341aafd77c9531"
   },
   {
     "fixture": "item-page-default.json",
@@ -191,7 +195,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7929ee306df4ad73"
   },
   {
     "fixture": "item-page-multi.json",
@@ -229,7 +234,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "64dd5837108a26de"
   },
   {
     "fixture": "item-page-multi.json",
@@ -272,7 +278,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "64dd5837108a26de"
   },
   {
     "fixture": "multi.json",

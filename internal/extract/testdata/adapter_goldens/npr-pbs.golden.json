@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9e244ff627d56c1d"
   },
   {
     "fixture": "default.json",
@@ -66,7 +67,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8088f8b4d37f6b72"
   },
   {
     "fixture": "html-fallback.json",
@@ -108,7 +110,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "996e7f579d1aab15"
   },
   {
     "fixture": "text-npr-html.json",
@@ -129,7 +132,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "935b64df0b350408"
   },
   {
     "fixture": "text-npr-html.json",

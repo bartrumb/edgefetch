@@ -26,7 +26,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "267f736a9e889ece"
   },
   {
     "fixture": "default.json",

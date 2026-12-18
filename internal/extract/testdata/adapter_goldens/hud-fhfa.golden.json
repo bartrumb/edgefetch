@@ -42,7 +42,8 @@
       "total": 4,
       "returned": 4,
       "truncated": false
-    }
+    },
+    "damaged": "5a86adf60ef6bcaa"
   },
   {
     "fixture": "default.json",
@@ -102,7 +103,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "87671f8b9810d00b"
   },
   {
     "fixture": "fhfa-hpi-master-csv.json",
@@ -143,7 +145,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "6a57334228744b57"
   },
   {
     "fixture": "fhfa-hpi-master-csv.json",
@@ -177,7 +180,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "ec49fb4895a5cbb8"
   },
   {
     "fixture": "html-fallback.json",
@@ -228,7 +232,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "27bbad2eb8371e8f"
   },
   {
     "fixture": "hud-fmr-single.json",
@@ -255,7 +260,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f05ac7dacb2cfd38"
   },
   {
     "fixture": "hud-states.json",
@@ -283,6 +289,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "b09c49d2468abf05"
   }
 ]

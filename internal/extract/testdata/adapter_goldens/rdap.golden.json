@@ -52,7 +52,8 @@
       "total": 7,
       "returned": 4,
       "truncated": true
-    }
+    },
+    "damaged": "50062914e6479932"
   },
   {
     "fixture": "bootstrap-dns.json",
@@ -94,7 +95,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "621dc5b7662e09e4"
   },
   {
     "fixture": "default.json",
@@ -121,7 +123,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "c60919163feebba0"
   },
   {
     "fixture": "default.json",
@@ -162,7 +165,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "509b7d9b160bec65"
   },
   {
     "fixture": "rdap-subpath.json",

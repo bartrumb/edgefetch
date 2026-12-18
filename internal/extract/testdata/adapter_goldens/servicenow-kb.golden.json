@@ -8,7 +8,8 @@
       "author": "ServiceNow Support",
       "publishedTime": "2026-09-18T14:22:00Z",
       "markdown": "# How to Configure MID Server Mutual Authentication\n\n- **Author**: ServiceNow Support\n- **Updated**: 2026-09-18T14:22:00Z\n- **Keywords**: MID Server, mTLS, Security\n\nUpload the client certificate to the MID Server keystore and enable glide.mid.mtls.enabled on the instance."
-    }
+    },
+    "damaged": "8fd4dd6900acd5d1"
   },
   {
     "fixture": "default.json",
@@ -37,6 +38,7 @@
     "doc": {
       "title": "Reset the badge reader",
       "markdown": "# Reset the badge reader\n\nHold the button for ten seconds.\n\n- The light turns blue."
-    }
+    },
+    "damaged": "c811e58a8ce0c843"
   }
 ]

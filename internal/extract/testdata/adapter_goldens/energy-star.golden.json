@@ -17,7 +17,8 @@
           "pdId": "2406498"
         }
       ]
-    }
+    },
+    "damaged": "0f0fe3ae5919e103"
   },
   {
     "fixture": "default.json",
@@ -52,7 +53,8 @@
           "title": "Example Refrigerator 300"
         }
       ]
-    }
+    },
+    "damaged": "31f285fcdac9faab"
   },
   {
     "fixture": "product-page-html.json",
@@ -89,6 +91,7 @@
           "name": "ENERGY STAR Certified Smart Thermostats"
         }
       ]
-    }
+    },
+    "damaged": "29c05b9f047143cc"
   }
 ]

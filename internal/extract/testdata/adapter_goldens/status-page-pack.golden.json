@@ -33,7 +33,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "1eec57a06f453dfc"
   },
   {
     "fixture": "betterstack-resources.json",
@@ -57,7 +58,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "fce4fab79f0c6b06"
   },
   {
     "fixture": "betterstack-resources.json",
@@ -96,7 +98,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "7a0e779015f82a6f"
   },
   {
     "fixture": "betterstack-v2-sections.json",
@@ -139,7 +142,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "3afebbccd01792be"
   },
   {
     "fixture": "cachet-groups.json",
@@ -182,7 +186,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "92d82c7557d1bc50"
   },
   {
     "fixture": "cachet-status.json",
@@ -198,7 +203,8 @@
           "type": "status_summary"
         }
       ]
-    }
+    },
+    "damaged": "7ef61ba66ef21876"
   },
   {
     "fixture": "default.json",
@@ -225,7 +231,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "31e38903c10c905a"
   },
   {
     "fixture": "default.json",
@@ -274,7 +281,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "b29122af648df953"
   },
   {
     "fixture": "instatus-components.json",
@@ -325,7 +333,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "d16456b16b45d147"
   },
   {
     "fixture": "statusio-components.json",
@@ -349,7 +358,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "89c0f6f046be0876"
   },
   {
     "fixture": "statusio-components.json",
@@ -399,6 +409,7 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "3eade84a9525e2c7"
   }
 ]

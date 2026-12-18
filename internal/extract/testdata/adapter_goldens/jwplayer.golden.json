@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1a5f81fe8d507d43"
   },
   {
     "fixture": "default.json",
@@ -69,7 +70,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "85d4fa05e5e51364"
   },
   {
     "fixture": "html-fallback.json",
@@ -110,7 +112,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "bce7a8f37324ef81"
   },
   {
     "fixture": "route-2.json",
@@ -136,6 +139,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "507ebfaf85d81a36"
   }
 ]

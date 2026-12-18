@@ -25,7 +25,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "76693d856c0485c4"
   },
   {
     "fixture": "api-datastore.json",
@@ -55,7 +56,8 @@
       "title": "7(a) \u0026 504 FOIA",
       "description": "Loan-level 7(a) and 504 data released under FOIA.",
       "markdown": "# 7(a) \u0026 504 FOIA\n\n- **Source**: U.S. Small Business Administration (SBA)\n\n# 7(a) \u0026 504 FOIA\n\nThe Small Business Administration publishes loan-level data for the 7(a) and 504 loan programs, updated quarterly.\n\n## Resources\n\n- FOIA - 7(a) FY2020-Present (CSV)\n- FOIA - 504 FY2010-Present (CSV)\n\nData dictionary available on the dataset page."
-    }
+    },
+    "damaged": "e8032f6e8824a5d7"
   },
   {
     "fixture": "dataset-page-html.json",
@@ -87,7 +89,8 @@
           "title": "7(a) \u0026 504 FOIA Loan Data"
         }
       ]
-    }
+    },
+    "damaged": "b5d870c82595a5b1"
   },
   {
     "fixture": "default.json",

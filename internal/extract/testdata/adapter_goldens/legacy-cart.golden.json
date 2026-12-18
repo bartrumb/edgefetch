@@ -38,7 +38,8 @@
           "vendor": "Oakley"
         }
       ]
-    }
+    },
+    "damaged": "b5afcd6ec3813a48"
   },
   {
     "fixture": "default.json",
@@ -99,7 +100,8 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "aa548853179be78f"
   },
   {
     "fixture": "volusion-page.json",
@@ -142,6 +144,7 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "ee734dce87d026aa"
   }
 ]

@@ -22,7 +22,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "6a8407a46a1e331d"
   },
   {
     "fixture": "default.json",
@@ -71,7 +72,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "f9ac9ad8536cc899"
   },
   {
     "fixture": "html.json",
@@ -121,6 +123,7 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "e488946d2caddf99"
   }
 ]

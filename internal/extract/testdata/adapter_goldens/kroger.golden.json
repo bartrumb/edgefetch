@@ -36,7 +36,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "248f9d976794169d"
   },
   {
     "fixture": "api-products-list.json",
@@ -83,7 +84,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "553440cd96ce859d"
   },
   {
     "fixture": "api-products-single-in-array.json",
@@ -131,7 +133,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9a1c075aa84500db"
   },
   {
     "fixture": "default.json",

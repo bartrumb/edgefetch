@@ -23,7 +23,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "805f8e8b5af7e61d"
   },
   {
     "fixture": "default.json",
@@ -75,7 +76,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "0bc37e47a5d9df09"
   },
   {
     "fixture": "html-fallback.json",
@@ -99,7 +101,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "27f5bb01312f59a0"
   },
   {
     "fixture": "html-fallback.json",
@@ -141,7 +144,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "49490b67398442ea"
   },
   {
     "fixture": "standings.json",
@@ -173,7 +177,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "d0d2d9ba692cca6a"
   },
   {
     "fixture": "teams-list.json",
@@ -207,6 +212,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "fcd13624def234a5"
   }
 ]

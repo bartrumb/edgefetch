@@ -18,7 +18,8 @@
           "component": "wknd/components/title"
         }
       ]
-    }
+    },
+    "damaged": "d257cd3890ff2425"
   },
   {
     "fixture": "default.json",
@@ -58,7 +59,8 @@
           "heading": "Overview"
         }
       ]
-    }
+    },
+    "damaged": "074c5087e21de20e"
   },
   {
     "fixture": "infinity.json",
@@ -89,7 +91,8 @@
           "heading": "Featured Adventure"
         }
       ]
-    }
+    },
+    "damaged": "2cfea5d9e7968554"
   },
   {
     "fixture": "model-json.json",

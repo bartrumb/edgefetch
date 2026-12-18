@@ -22,7 +22,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5fe9208f7a10d6b1"
   },
   {
     "fixture": "default.json",
@@ -72,7 +73,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "a281c9fe47390ce6"
   },
   {
     "fixture": "echo-facility-info.json",
@@ -94,7 +96,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f75dc5f9d2ea8230"
   },
   {
     "fixture": "enviro-efservice.json",
@@ -119,7 +122,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e9a2eeeb4325fa07"
   },
   {
     "fixture": "html-page.json",
@@ -142,7 +146,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5e45f3080e9e9844"
   },
   {
     "fixture": "html-page.json",

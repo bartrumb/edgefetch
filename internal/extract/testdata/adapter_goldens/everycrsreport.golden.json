@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a1b9e53e32a37a77"
   },
   {
     "fixture": "default.json",
@@ -53,7 +54,8 @@
     "doc": {
       "title": "Broadband Deployment Programs: Overview",
       "markdown": "# Broadband Deployment Programs: Overview\n\n- **Source**: EveryCRSReport\n- **Report Number**: `R47890`\n\n# Broadband Deployment Programs: Overview\n\nThis report summarizes federal programs that fund broadband deployment in unserved and underserved areas.\n\n## Program summary\n\n| Program | Agency |\n| --- | --- |\n| BEAD | NTIA |\n| ReConnect | USDA |\n\nCongress may consider coordination across these programs."
-    }
+    },
+    "damaged": "69d88c9765589943"
   },
   {
     "fixture": "report-html.json",
@@ -253,7 +255,8 @@
       ],
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "430b7a204ba5ec25"
   },
   {
     "fixture": "reports-csv-title-only.json",
@@ -272,7 +275,8 @@
       ],
       "returned": 1,
       "truncated": true
-    }
+    },
+    "damaged": "9be4559137b2366c"
   },
   {
     "fixture": "reports-csv.json",
@@ -315,7 +319,8 @@
       ],
       "returned": 4,
       "truncated": true
-    }
+    },
+    "damaged": "d202bd90f1644438"
   },
   {
     "fixture": "reports-csv.json",
@@ -404,6 +409,7 @@
       "total": 7,
       "returned": 7,
       "truncated": false
-    }
+    },
+    "damaged": "81500afff3563cb2"
   }
 ]

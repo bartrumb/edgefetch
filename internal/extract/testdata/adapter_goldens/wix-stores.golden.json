@@ -44,7 +44,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "8fafb1c6ec50c75d"
   },
   {
     "fixture": "default.json",
@@ -105,7 +106,8 @@
           "vendor": "Vivi"
         }
       ]
-    }
+    },
+    "damaged": "6a9128261f34ae2d"
   },
   {
     "fixture": "product-dearer-sale-price.json",
@@ -217,7 +219,8 @@
           "vendor": "Vivi"
         }
       ]
-    }
+    },
+    "damaged": "64b0339e35fe07c6"
   },
   {
     "fixture": "product-options-page-state.json",
@@ -289,7 +292,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "7ad66b8c00917230"
   },
   {
     "fixture": "product-plain-page-state.json",
@@ -344,7 +348,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "c1559a1a4504b383"
   },
   {
     "fixture": "product-stores-app-schema.json",
@@ -409,7 +414,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "f84ebe27d025095c"
   },
   {
     "fixture": "product-viewer-model-schema.json",

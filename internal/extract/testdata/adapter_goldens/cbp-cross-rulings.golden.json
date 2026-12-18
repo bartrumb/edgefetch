@@ -25,7 +25,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5ebc1439d7bc8cb5"
   },
   {
     "fixture": "default.json",
@@ -73,7 +74,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2351529299b3fb78"
   },
   {
     "fixture": "html-fallback.json",
@@ -120,7 +122,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1eb61296e30ac904"
   },
   {
     "fixture": "root-array.json",
@@ -182,7 +185,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "bc44722b7941e392"
   },
   {
     "fixture": "search-rulings-list.json",

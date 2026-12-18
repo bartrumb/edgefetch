@@ -43,7 +43,8 @@
           "vendor": "Trice Co."
         }
       ]
-    }
+    },
+    "damaged": "a63a901e190c0d56"
   },
   {
     "fixture": "default.json",
@@ -112,7 +113,8 @@
           "vendor": "Trice"
         }
       ]
-    }
+    },
+    "damaged": "d0f2c9194014df12"
   },
   {
     "fixture": "product-description.json",
@@ -161,7 +163,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "98a5b42695dea182"
   },
   {
     "fixture": "shop-grid-generic-cards.json",
@@ -210,7 +213,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "91f80ba8bb13a15e"
   },
   {
     "fixture": "shop-grid-without-heading.json",
@@ -552,7 +556,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "7a27a62d775a96a4"
   },
   {
     "fixture": "shop-grid.json",

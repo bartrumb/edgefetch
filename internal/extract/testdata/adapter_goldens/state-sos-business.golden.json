@@ -24,7 +24,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "d723dc28d787b7a8"
   },
   {
     "fixture": "canonical-summary.json",
@@ -51,7 +52,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "546b9493a60765b6"
   },
   {
     "fixture": "default.json",
@@ -73,7 +75,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "8a0d49f2fbeb8747"
   },
   {
     "fixture": "default.json",
@@ -120,7 +123,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "db199d0b29cafc08"
   },
   {
     "fixture": "html-fallback.json",
@@ -152,6 +156,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "d723dc28d787b7a8"
   }
 ]

@@ -10,7 +10,8 @@
       "returned": 0,
       "truncated": true,
       "nextCursor": "0"
-    }
+    },
+    "damaged": "38103c4e4fffe6a7"
   },
   {
     "fixture": "aggregate.json",
@@ -51,7 +52,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "f897d6987fa8b825"
   },
   {
     "fixture": "default.json",
@@ -99,7 +101,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "991aee5414a96ce3"
   },
   {
     "fixture": "store-reviews.json",

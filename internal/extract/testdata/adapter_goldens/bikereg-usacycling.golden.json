@@ -18,7 +18,8 @@
           "url": "https://www.bikereg.com/green-mountain-stage-race"
         }
       ]
-    }
+    },
+    "damaged": "e430417c355aacd0"
   },
   {
     "fixture": "bikereg-jsonld-html.json",
@@ -59,7 +60,8 @@
           "url": "https://www.bikereg.com/hush-money"
         }
       ]
-    }
+    },
+    "damaged": "9686c48a32988064"
   },
   {
     "fixture": "default.json",
@@ -99,7 +101,8 @@
           "url": "https://usacycling.sport80.com/pub/e_locator/events/view/15104"
         }
       ]
-    }
+    },
+    "damaged": "8879d34b2c713689"
   },
   {
     "fixture": "html-fallback.json",

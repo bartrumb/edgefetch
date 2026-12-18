@@ -68,19 +68,6 @@ func FormatWave2dLocalJSONDoc(mode string, raw []byte, params map[string]string,
 	}
 }
 
-// FormatWave2dLocalJSONMode formats a Category U JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2dLocalJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2dLocalJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // IsWave2dLocalTextMode reports whether mode is handled by Wave 2D Category U text/CSV formatters (#192).
 func IsWave2dLocalTextMode(mode string) bool {
 	return mode == "fhfa_hpi_csv"
@@ -92,19 +79,6 @@ func FormatWave2dLocalTextDoc(mode string, rawBody string, params map[string]str
 		return nil, false
 	}
 	return formatAdapterDSLV2DelimitedRouteParams("hud-fhfa", rawBody, origURL, params)
-}
-
-// FormatWave2dLocalTextMode formats a Category U text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2dLocalTextMode(mode string, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2dLocalTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // IsWave2dLocalHTMLMode reports whether mode is handled by Wave 2D Category U HTML extractors (#186-189, #191-192).

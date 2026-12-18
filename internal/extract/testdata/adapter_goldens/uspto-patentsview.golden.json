@@ -29,7 +29,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "145135e54ce51b06"
   },
   {
     "fixture": "default.json",
@@ -80,7 +81,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9b7f43f333ca93c4"
   },
   {
     "fixture": "html-fallback.json",
@@ -125,7 +127,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "6b9f17afe98dc694"
   },
   {
     "fixture": "patent-page-default.json",
@@ -157,7 +160,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "145135e54ce51b06"
   },
   {
     "fixture": "patent-page-default.json",
@@ -222,7 +226,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "6b9f17afe98dc694"
   },
   {
     "fixture": "patentsview-api-multi.json",
@@ -255,7 +260,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "9503d4b53bae9cb7"
   },
   {
     "fixture": "patentsview-api-single.json",
@@ -283,7 +289,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a00efbe1c38a805f"
   },
   {
     "fixture": "patentsview-api-single.json",

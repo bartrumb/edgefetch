@@ -21,7 +21,8 @@
           ]
         }
       ]
-    }
+    },
+    "damaged": "daafe8d25326c34f"
   },
   {
     "fixture": "default.json",
@@ -46,7 +47,8 @@
           ]
         }
       ]
-    }
+    },
+    "damaged": "529f8aa647195d95"
   },
   {
     "fixture": "default.json",

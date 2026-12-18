@@ -2,17 +2,11 @@ package extract
 
 import (
 	"encoding/json"
-	"math"
-	"strconv"
 	"strings"
 )
 
 const (
 	wave2cHTMaxJSONBytes = maxSiteJSONBytes
-)
-
-var (
-	wave2cHTRxVIN = newLazyRegexp(`^[A-HJ-NPR-Z0-9]{17}$`)
 )
 
 // IsWave2cHealthTransportJSONMode reports whether mode is handled by Group A Health & Transport JSON formatters.
@@ -152,44 +146,4 @@ func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID stri
 		return nil
 	}
 	return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
-}
-
-func wave2cHTParseFloat(v any) (float64, bool) {
-	if f, ok := jsonValueToFloat(v); ok {
-		if !math.IsNaN(f) && !math.IsInf(f, 0) {
-			return f, true
-		}
-		return 0, false
-	}
-	s := strings.TrimSpace(jsonScalarToString(v))
-	if s == "" {
-		return 0, false
-	}
-	s = strings.ReplaceAll(s, ",", "")
-	s = strings.TrimPrefix(s, "$")
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-		return 0, false
-	}
-	return f, true
-}
-
-func wave2cHTValidateVIN(raw string) string {
-	s := strings.ToUpper(strings.TrimSpace(raw))
-	if wave2cHTRxVIN.MatchString(s) {
-		return s
-	}
-	return ""
-}
-
-func wave2cHTValidateYear(v any) (int, bool) {
-	f, ok := wave2cHTParseFloat(v)
-	if !ok {
-		return 0, false
-	}
-	yr := int(math.Round(f))
-	if yr < 1950 || yr > 2030 {
-		return 0, false
-	}
-	return yr, true
 }

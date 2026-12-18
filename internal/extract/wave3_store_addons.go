@@ -2,8 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
-	"strings"
 )
 
 const (
@@ -62,29 +60,6 @@ func IsWave3StoreAddonsJSONMode(mode string) bool {
 	}
 }
 
-func wave3StoreDefaultExtractorID(mode string) string {
-	switch mode {
-	case "shopify_hydrogen_html":
-		return "shopify-hydrogen"
-	case "recharge_bold_subscriptions_html":
-		return "recharge-bold-subscriptions"
-	case "shopify_filter_apps_html", "shopify_filter_apps_json":
-		return "shopify-filter-apps"
-	case "rebuy_searchanise_html", "rebuy_searchanise_json":
-		return "rebuy-searchanise"
-	case "aftership_tracking_html":
-		return "aftership-tracking-page"
-	case "branded_tracking_pack_html":
-		return "branded-tracking-pack"
-	case "gorgias_reamaze_html":
-		return "gorgias-reamaze"
-	case "klaviyo_attentive_forms_html":
-		return "klaviyo-attentive-forms"
-	default:
-		return ""
-	}
-}
-
 // Wave3StoreAddonsRunHTML executes a Category I Store Add-Ons HTML extractor (#263-#270).
 // Companion-only modes (#265, #266) always return nil so they never preempt shopify_html.
 func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
@@ -95,23 +70,6 @@ func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 		return ApplyAdapterDSLV2HTMLAs(id, rawHTML, baseURL, extractorID)
 	}
 	return nil
-}
-
-// RunWave3StoreAddonsHTMLMode executes a Category I HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3StoreAddonsHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, wave3StoreDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // FormatWave3StoreAddonsJSONDoc formats a Category I Store Add-Ons JSON payload into DeclarativeFormattedDoc.
@@ -132,19 +90,6 @@ func FormatWave3StoreAddonsJSONDoc(mode string, raw []byte, params map[string]st
 		return formatAdapterDSLV2CompanionJSON("rebuy-searchanise", payload, origURL)
 	}
 	return nil, false
-}
-
-// FormatWave3StoreAddonsJSONMode formats a Category I JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3StoreAddonsJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3StoreAddonsJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // ── Shared Hygiene & Validation Helpers ─────────────────────────────────────────────────────────

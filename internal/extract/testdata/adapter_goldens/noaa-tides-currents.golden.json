@@ -25,7 +25,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "ce590bdfdbdafefe"
   },
   {
     "fixture": "default.json",
@@ -51,7 +52,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "138c3d947c850dc2"
   },
   {
     "fixture": "default.json",
@@ -93,7 +95,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "aee4390e16570081"
   },
   {
     "fixture": "html-page.json",
@@ -135,7 +138,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "706b6d4f49890a5d"
   },
   {
     "fixture": "stationhome-stations.json",
@@ -173,6 +177,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "7a8617a62681dbd1"
   }
 ]

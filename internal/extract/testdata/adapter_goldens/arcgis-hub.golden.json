@@ -23,7 +23,8 @@
       "total": 1200,
       "returned": 1,
       "truncated": true
-    }
+    },
+    "damaged": "5a490497fcc19503"
   },
   {
     "fixture": "default.json",
@@ -62,7 +63,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "275da81d5eebdec9"
   },
   {
     "fixture": "html-dataset-jsonld.json",
@@ -81,7 +83,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "880a2c10a3fcd9f7"
   },
   {
     "fixture": "html-dataset-jsonld.json",
@@ -115,7 +118,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "249ad90e4440a803"
   },
   {
     "fixture": "search-geojson-capped.json",
@@ -350,7 +354,8 @@
       "total": 9000,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "b402bb1f175557f6"
   },
   {
     "fixture": "search-geojson-multi.json",
@@ -400,7 +405,8 @@
       "total": 7,
       "returned": 4,
       "truncated": true
-    }
+    },
+    "damaged": "88e31e6f86c2e6bb"
   },
   {
     "fixture": "search-geojson-multi.json",
@@ -445,7 +451,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "e01237a505c11a68"
   },
   {
     "fixture": "v3-datasets-list.json",
@@ -492,7 +499,8 @@
       "total": 57,
       "returned": 4,
       "truncated": true
-    }
+    },
+    "damaged": "c548e2b9561598ab"
   },
   {
     "fixture": "v3-datasets-list.json",

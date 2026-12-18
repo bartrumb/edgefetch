@@ -16,7 +16,8 @@
           "title": "Motionless in White at Mobile Civic Center, Mobile, AL, USA"
         }
       ]
-    }
+    },
+    "damaged": "785cf24e49b06a88"
   },
   {
     "fixture": "default.json",
@@ -57,7 +58,8 @@
           "title": "Believe [Deluxe]"
         }
       ]
-    }
+    },
+    "damaged": "d4006a611be1bbe1"
   },
   {
     "fixture": "lastfm-album.json",
@@ -82,7 +84,8 @@
           "title": "Nirvana"
         }
       ]
-    }
+    },
+    "damaged": "a0d708fc7b131c5c"
   },
   {
     "fixture": "lastfm-artist-page.json",
@@ -109,7 +112,8 @@
           "playcount": "9876543"
         }
       ]
-    }
+    },
+    "damaged": "43d635b5019c3c61"
   },
   {
     "fixture": "lastfm-artist.json",
@@ -135,7 +139,8 @@
           "title": "Believe"
         }
       ]
-    }
+    },
+    "damaged": "a32c34e4a1f786f3"
   },
   {
     "fixture": "setlist-many-songs.json",
@@ -178,7 +183,8 @@
           ]
         }
       ]
-    }
+    },
+    "damaged": "693e3e767bd87c13"
   },
   {
     "fixture": "setlist-many-songs.json",
@@ -364,7 +370,8 @@
           "venue": "Venue 26"
         }
       ]
-    }
+    },
+    "damaged": "da390dce64813116"
   },
   {
     "fixture": "setlist-single.json",
@@ -392,6 +399,7 @@
           "venue": "Mobile Civic Center [Arena]"
         }
       ]
-    }
+    },
+    "damaged": "fb734e059b2ac5c4"
   }
 ]

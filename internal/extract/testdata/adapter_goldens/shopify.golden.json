@@ -76,7 +76,8 @@
         "limit": 50,
         "hasMore": false
       }
-    }
+    },
+    "damaged": "4fddbf2c6abdc5d7"
   },
   {
     "fixture": "collection.json",
@@ -215,7 +216,8 @@
         "hasMore": true,
         "nextUrl": "https://demo-store.myshopify.com/products.json?limit=2\u0026page=2"
       }
-    }
+    },
+    "damaged": "9fe305d548591fce"
   },
   {
     "fixture": "default.json",
@@ -296,7 +298,8 @@
           "vendor": "Synthetic Frames"
         }
       ]
-    }
+    },
+    "damaged": "19c67c0bac4c9bc0"
   },
   {
     "fixture": "product-js.json",
@@ -392,7 +395,8 @@
           "vendor": "Synthetic Cycles"
         }
       ]
-    }
+    },
+    "damaged": "9902a128dd7836bd"
   },
   {
     "fixture": "product-json.json",
@@ -486,7 +490,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "14eb77eb93e73105"
   },
   {
     "fixture": "product-page-aggregate-offer.json",
@@ -562,7 +567,8 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "82e89d711892fad5"
   },
   {
     "fixture": "product-page-analytics-data.json",
@@ -622,7 +628,8 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "2af8df106568b755"
   },
   {
     "fixture": "product-page-analytics-single.json",
@@ -697,7 +704,8 @@
           "vendor": "City Cycles"
         }
       ]
-    }
+    },
+    "damaged": "931044e2c759d552"
   },
   {
     "fixture": "product-page-analytics-with-schema-variants.json",
@@ -756,7 +764,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "91b1167b2306da8f"
   },
   {
     "fixture": "product-page-decimal-prices.json",
@@ -848,7 +857,8 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "6ee00ae0291fe305"
   },
   {
     "fixture": "product-page-feed-json.json",
@@ -904,7 +914,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "795158726a3e12a8"
   },
   {
     "fixture": "product-page-microdata.json",
@@ -1131,7 +1142,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "0e1f9b8f8e06e76c"
   },
   {
     "fixture": "product-page-offer-spellings.json",
@@ -1235,7 +1247,8 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "8d210cc97d0dbae7"
   },
   {
     "fixture": "product-page-schema-offers.json",
@@ -1456,7 +1469,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "53b7f10f5478aaf5"
   },
   {
     "fixture": "product-page-stock-from-aggregate-offer.json",
@@ -1677,7 +1691,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "a9f5437fc3d1eec4"
   },
   {
     "fixture": "product-page-stock-from-schema-variants.json",
@@ -1784,7 +1799,8 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "97f1eb816bf9d90f"
   },
   {
     "fixture": "product-page-theme-json.json",

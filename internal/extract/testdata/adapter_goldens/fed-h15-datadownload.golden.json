@@ -35,7 +35,8 @@
       ],
       "total": 3,
       "returned": 3
-    }
+    },
+    "damaged": "c1c5ae9e04c535c9"
   },
   {
     "fixture": "default.json",
@@ -86,7 +87,8 @@
           "url": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=d7e27b7b09a3a7feae95b9c61781fcd8\u0026lastobs=12\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn\u0026type=package"
         }
       ]
-    }
+    },
+    "damaged": "5bf5b7934e6b7164"
   },
   {
     "fixture": "html-choose.json",
@@ -110,7 +112,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "fcee29599e46d8f1"
   },
   {
     "fixture": "html-choose.json",
@@ -143,7 +146,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "fcb6fe5c3817b7b4"
   },
   {
     "fixture": "html-table.json",
@@ -175,7 +179,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "b21d58f4b2201f56"
   },
   {
     "fixture": "release-banner-h1.json",
@@ -198,7 +203,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "daf92c93cfafa320"
   },
   {
     "fixture": "release-banner-h1.json",

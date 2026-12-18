@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6ce3bc697968d634"
   },
   {
     "fixture": "default.json",
@@ -53,7 +54,8 @@
     "doc": {
       "title": "Site Scanning API",
       "markdown": "# Site Scanning API\n\n- **Source**: GSA Site Scanning\n\n# Site Scanning API\n\nThe Site Scanning program automates scans of public federal websites and publishes the results through api.gsa.gov.\n\n## Getting started\n\nRequest an API key, then call the websites endpoint with your key in the `x-api-key` header.\n\n- Daily scans of every federal .gov domain\n- USWDS and DAP detection fields\n\nSee the [endpoint reference](https://open.gsa.gov/api/site-scanning-api/#endpoints) for parameters."
-    }
+    },
+    "damaged": "b3a42a9f20b0095b"
   },
   {
     "fixture": "portal-docs-html.json",

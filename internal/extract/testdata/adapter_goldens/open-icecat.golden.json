@@ -25,7 +25,8 @@
           "title": "Example 15 Laptop [Synthetic] \u0026 Dock"
         }
       ]
-    }
+    },
+    "damaged": "726e601732020664"
   },
   {
     "fixture": "api-gtin-rich.json",
@@ -55,7 +56,8 @@
           "title": "Minimal Synthetic Product"
         }
       ]
-    }
+    },
+    "damaged": "09423fc150ca5c12"
   },
   {
     "fixture": "api-icecat-id-minimal.json",
@@ -92,7 +94,8 @@
           "title": "Titled Synthetic Monitor"
         }
       ]
-    }
+    },
+    "damaged": "6104d9cc3d3308f7"
   },
   {
     "fixture": "api-titled-short-desc.json",
@@ -134,7 +137,8 @@
           "title": "Saeco CA6705/60 milk circuit cleaner"
         }
       ]
-    }
+    },
+    "damaged": "e328d6de9c90237c"
   },
   {
     "fixture": "default.json",
@@ -183,7 +187,8 @@
           "title": "Saeco CA6705/60 Cleaning tablet"
         }
       ]
-    }
+    },
+    "damaged": "c0276452b70a22ec"
   },
   {
     "fixture": "product-page-attribute-blocks.json",

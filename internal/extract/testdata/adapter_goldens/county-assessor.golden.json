@@ -29,7 +29,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "828767e214a43bb6"
   },
   {
     "fixture": "default.json",
@@ -91,7 +92,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f1a677249b84a86a"
   },
   {
     "fixture": "iasworld-html.json",
@@ -134,7 +136,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "958cc3c5c39fab2f"
   },
   {
     "fixture": "qpublic-html.json",

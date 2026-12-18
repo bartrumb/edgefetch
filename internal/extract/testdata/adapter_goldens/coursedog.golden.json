@@ -24,7 +24,8 @@
           "name": "Placeholder Seminar"
         }
       ]
-    }
+    },
+    "damaged": "41db0fd59313abb5"
   },
   {
     "fixture": "courses-list.json",
@@ -65,7 +66,8 @@
           "url": "https://catalog.pratt.edu/courses/ARCH-101"
         }
       ]
-    }
+    },
+    "damaged": "99cb968febaa379f"
   },
   {
     "fixture": "default.json",
@@ -106,7 +108,8 @@
           "name": "Placeholder Seminar"
         }
       ]
-    }
+    },
+    "damaged": "3286a2d90ecffebe"
   },
   {
     "fixture": "root-array.json",
@@ -128,7 +131,8 @@
           "name": "Fixture History of Placeholders"
         }
       ]
-    }
+    },
+    "damaged": "27d47d5b5baeef30"
   },
   {
     "fixture": "self-object.json",
@@ -150,6 +154,7 @@
           "name": "Synthetic Foundations [Studio]"
         }
       ]
-    }
+    },
+    "damaged": "a78e2ba12d514d52"
   }
 ]

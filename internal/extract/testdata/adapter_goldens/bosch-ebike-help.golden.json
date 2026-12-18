@@ -6,7 +6,8 @@
     "doc": {
       "title": "How long does it take to charge the rechargeable battery?",
       "markdown": "# How long does it take to charge the rechargeable battery?\n\n**Charging time for 50% charge and 100% charge respectively:**\n\n- PowerPack 300: 1 hour and 2.5 hours\n- PowerTube 625: 2.1 hours and 4.9 hours\n- DualBattery 1250: 4.2 hours and 9.8 hours\n\nThe charging times apply to the 4 A Standard Charger from Bosch. Charging times can be reduced with the Fast Charger."
-    }
+    },
+    "damaged": "bc37002718092372"
   },
   {
     "fixture": "bosch-ebike-help-breadcrumbs.json",
@@ -18,7 +19,8 @@
       "links": [
         "https://help.bosch-ebike.com/en/help-center/asset/asf-00412"
       ]
-    }
+    },
+    "damaged": "b8982ce4a83c4c46"
   },
   {
     "fixture": "bosch-ebike-help-html.json",
@@ -30,7 +32,8 @@
       "links": [
         "https://help.bosch-ebike.com/files/sensor.pdf"
       ]
-    }
+    },
+    "damaged": "0a6f596a08a38baf"
   },
   {
     "fixture": "bosch-ebike-help-manuals.json",
@@ -45,7 +48,8 @@
         "https://help.bosch-ebike.com/files/manuals/download?file=kiox300-en.pdf",
         "https://help.bosch-ebike.com/en/manuals/archive"
       ]
-    }
+    },
+    "damaged": "3f0254e4526c8339"
   },
   {
     "fixture": "bosch-ebike-help-orphan-slots.json",
@@ -54,7 +58,8 @@
     "doc": {
       "title": "Battery storage",
       "markdown": "# Battery storage\n\n## Storing the battery\n\nStore the battery at 30 to 60 percent charge in a dry room between 0 and 20 degrees.\n\n### Winter\n\nCheck the charge every few months and top it up when it drops below 30 percent."
-    }
+    },
+    "damaged": "a2bb6b8fd32169cc"
   },
   {
     "fixture": "bosch-ebike-help-sensor.json",
@@ -66,7 +71,8 @@
       "links": [
         "https://help.bosch-ebike.com/"
       ]
-    }
+    },
+    "damaged": "24e5aa8445eb95f6"
   },
   {
     "fixture": "bosch-ebike-help-suspense.json",
@@ -78,7 +84,8 @@
       "links": [
         "https://help.bosch-ebike.com/files/speed-sensor-guide.pdf"
       ]
-    }
+    },
+    "damaged": "4e1c582aeda96d59"
   },
   {
     "fixture": "default.json",
@@ -117,7 +124,8 @@
         }
       ],
       "returned": 2
-    }
+    },
+    "damaged": "9a301e16bb357150"
   },
   {
     "fixture": "default.json",

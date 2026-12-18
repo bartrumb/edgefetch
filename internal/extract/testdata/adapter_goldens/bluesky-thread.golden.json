@@ -1,0 +1,15 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Go (@golang.org) on Bluesky",
+      "description": "“Go Turns 17” by Austin Clements, for the Go team — https://go.dev/blog/17years #golang",
+      "author": "@golang.org",
+      "publishedTime": "2026-11-10T21:53:15Z",
+      "markdown": "# Go (@golang.org) on Bluesky\n\n“Go Turns 17” by Austin Clements, for the Go team — https://go.dev/blog/17years\n\n\\#golang\n\n*Posted 2026-11-10 21:53 UTC · 47 likes · 12 reposts*"
+    },
+    "damaged": "202c58d73cc55439"
+  }
+]

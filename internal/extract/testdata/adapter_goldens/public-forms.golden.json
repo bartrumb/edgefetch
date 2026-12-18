@@ -34,7 +34,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "635fd5c9e7f7a3c5"
   },
   {
     "fixture": "default.json",
@@ -77,7 +78,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "ae60a27d7df663da"
   },
   {
     "fixture": "html-renderer-data.json",
@@ -124,7 +126,8 @@
       "returned": 3,
       "truncated": true,
       "nextCursor": "3"
-    }
+    },
+    "damaged": "1b6cebc5403bb062"
   },
   {
     "fixture": "html-renderer-no-fields.json",
@@ -147,7 +150,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e1efae194e740c32"
   },
   {
     "fixture": "jotform-html.json",
@@ -179,7 +183,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "d74adbb7c01f40e4"
   },
   {
     "fixture": "jotform-html.json",
@@ -222,7 +227,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "78f3bac419501592"
   },
   {
     "fixture": "twin-api-no-fields.json",
@@ -325,7 +331,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "21a752b9998fb4ec"
   },
   {
     "fixture": "twin-www-many-fields.json",
@@ -551,6 +558,7 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "e0f21f0fb8b32dd5"
   }
 ]

@@ -37,7 +37,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "9584a9f680ec826e"
   },
   {
     "fixture": "schema-swatches.json",
@@ -80,6 +81,7 @@
           "vendor": "Lumo"
         }
       ]
-    }
+    },
+    "damaged": "79fa7289954ec65f"
   }
 ]

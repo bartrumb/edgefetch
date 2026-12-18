@@ -27,7 +27,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "244a68fe9b162e9d"
   },
   {
     "fixture": "default.json",
@@ -75,7 +76,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2b61819e4ae98cec"
   },
   {
     "fixture": "html-page.json",
@@ -111,7 +113,8 @@
           "url": "https://collegescorecard.ed.gov/school/?166027-Harvard-University"
         }
       ]
-    }
+    },
+    "damaged": "2cfa76bcd0e4913f"
   },
   {
     "fixture": "school-page.json",

@@ -18,7 +18,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5ccbfb6bea18dae8"
   },
   {
     "fixture": "api-datastore-nadac.json",
@@ -112,7 +113,8 @@
       "total": 1432,
       "returned": 5,
       "truncated": true
-    }
+    },
+    "damaged": "e44180e183600008"
   },
   {
     "fixture": "api-datastore.json",
@@ -154,7 +156,8 @@
           "title": "NADAC (National Average Drug Acquisition Cost) 2026"
         }
       ]
-    }
+    },
+    "damaged": "06fe92c46b6e14d6"
   },
   {
     "fixture": "api-metastore.json",
@@ -184,7 +187,8 @@
       "title": "NADAC (National Average Drug Acquisition Cost) 2027",
       "description": "Weekly NADAC files for covered outpatient drugs.",
       "markdown": "# NADAC (National Average Drug Acquisition Cost) 2027\n\n- **Source**: data.medicaid.gov\n\n# NADAC (National Average Drug Acquisition Cost) 2027\n\nThe NADAC file provides a national average of the prices pharmacies pay to acquire prescription and over-the-counter covered outpatient drugs.\n\n## Dataset details\n\n- Update frequency: Weekly\n- Publisher: Centers for Medicare \u0026 Medicaid Services"
-    }
+    },
+    "damaged": "9eeb49445ffbf3f3"
   },
   {
     "fixture": "dataset-page-html.json",
@@ -216,7 +220,8 @@
           "title": "NADAC (National Average Drug Acquisition Cost) 2026"
         }
       ]
-    }
+    },
+    "damaged": "9eaa16ba858870b0"
   },
   {
     "fixture": "default.json",

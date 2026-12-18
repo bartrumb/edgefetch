@@ -18,7 +18,8 @@
           "type": "Article"
         }
       ]
-    }
+    },
+    "damaged": "ad47673816f3b91f"
   },
   {
     "fixture": "activitypub-thread.json",
@@ -46,7 +47,8 @@
           "noteId": "renote88112233"
         }
       ]
-    }
+    },
+    "damaged": "d2cefce1d96c60d4"
   },
   {
     "fixture": "api-notes-renote.json",
@@ -79,7 +81,8 @@
           "noteId": "au4n1wud00cl0t3s"
         }
       ]
-    }
+    },
+    "damaged": "de9c1570a3d3f05b"
   },
   {
     "fixture": "default.json",
@@ -115,7 +118,8 @@
           "text": "Great progress for federated threads and cross-instance search!"
         }
       ]
-    }
+    },
+    "damaged": "85cd6e1bcc4fb49f"
   },
   {
     "fixture": "html-fallback.json",
@@ -145,6 +149,7 @@
       "title": "Example Rider (@example_rider)",
       "description": "Finished the 80 km gravel loop today. Tubeless held up fine.",
       "markdown": "# Example Rider (@example_rider)\n\n- **Platform**: Misskey\n- **Author**: @example_rider\n- **Note ID**: aexamplenote01\n- **Source**: https://misskey.io/notes/aexamplenote01\n\n## Note\n\nFinished the 80 km gravel loop today. Tubeless held up fine."
-    }
+    },
+    "damaged": "f54dadefd2c01632"
   }
 ]

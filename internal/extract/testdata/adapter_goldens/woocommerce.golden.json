@@ -83,7 +83,8 @@
         "hasMore": true,
         "nextUrl": "https://woo.example.com/wp-json/wc/store/v1/products?page=2\u0026per_page=2"
       }
-    }
+    },
+    "damaged": "7207d771b6fb0cd8"
   },
   {
     "fixture": "default.json",
@@ -148,7 +149,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "f3c14adf0acec865"
   },
   {
     "fixture": "product-page-body-class.json",
@@ -234,7 +236,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "6e5d033390105196"
   },
   {
     "fixture": "product-page-html.json",
@@ -303,7 +306,8 @@
           "vendor": "Lumo \u0026 \u0026lt;i\u0026gt;Co\u0026lt;/i\u0026gt;, Other"
         }
       ]
-    }
+    },
+    "damaged": "f767d7eead83de26"
   },
   {
     "fixture": "product-page-offer-spellings.json",
@@ -361,7 +365,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "79f9e105308ace0a"
   },
   {
     "fixture": "product-page-post-id-as-sku.json",
@@ -421,7 +426,8 @@
           "vendor": null
         }
       ]
-    }
+    },
+    "damaged": "80b1ea911708b541"
   },
   {
     "fixture": "product-page-single-offer.json",
@@ -497,7 +503,8 @@
           "vendor": "Synthetic Outfitters"
         }
       ]
-    }
+    },
+    "damaged": "22058858eae565fe"
   },
   {
     "fixture": "product.json",

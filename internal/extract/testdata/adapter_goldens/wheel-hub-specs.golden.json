@@ -28,7 +28,8 @@
           "url": "https://www.dtswiss.com/en/components/hubs-and-rws/hubs-mtb/350"
         }
       ]
-    }
+    },
+    "damaged": "cbf9f537b6f3cabe"
   },
   {
     "fixture": "default.json",

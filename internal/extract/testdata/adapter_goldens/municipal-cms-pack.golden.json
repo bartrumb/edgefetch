@@ -20,7 +20,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "0d9d54666abc020a"
   },
   {
     "fixture": "default.json",
@@ -238,7 +239,8 @@
       "total": 31,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "7feb8396f9d6f2ce"
   },
   {
     "fixture": "opencities-documents.json",
@@ -292,7 +294,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "d3950668a191d9a2"
   },
   {
     "fixture": "revize-no-container.json",
@@ -311,7 +314,8 @@
     "doc": {
       "title": "Exampleton Library",
       "markdown": "# Exampleton Library\n\n- **CMS Platform**: opencities\n\n## Library Hours\n\nThe Exampleton public library is open every weekday from nine in the morning until eight in the evening, and on Saturdays until five.\n\n[Library events](https://www.culvercity.gov/library/events)"
-    }
+    },
+    "damaged": "416c07a01687970a"
   },
   {
     "fixture": "visioninternet-article.json",

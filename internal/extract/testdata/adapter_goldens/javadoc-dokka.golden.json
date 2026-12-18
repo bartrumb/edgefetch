@@ -15,7 +15,8 @@
           "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html"
         }
       ]
-    }
+    },
+    "damaged": "893920b378cb2b6c"
   },
   {
     "fixture": "default.json",
@@ -150,7 +151,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "f961a4e693f994a8"
   },
   {
     "fixture": "element-list.json",
@@ -189,7 +191,8 @@
       "total": 5,
       "returned": 5,
       "truncated": false
-    }
+    },
+    "damaged": "70b25f66c5bd8dbc"
   },
   {
     "fixture": "element-list.json",
@@ -226,6 +229,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "856c9903df92a853"
   }
 ]

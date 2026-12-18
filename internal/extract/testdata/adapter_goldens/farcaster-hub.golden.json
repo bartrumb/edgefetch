@@ -16,7 +16,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "7d6da060036aa332"
   },
   {
     "fixture": "default.json",
@@ -61,7 +62,8 @@
         }
       ],
       "returned": 1
-    }
+    },
+    "damaged": "de037d91bb19ddc9"
   },
   {
     "fixture": "neynar-casts-multi.json",
@@ -93,7 +95,8 @@
       ],
       "returned": 2,
       "nextCursor": "eyJcursorIjoiMiJ9"
-    }
+    },
+    "damaged": "d3b6924b387d8e96"
   },
   {
     "fixture": "profile-page.json",
@@ -112,7 +115,8 @@
           "title": "Dan Romero (@dwr) on Farcaster"
         }
       ]
-    }
+    },
+    "damaged": "db59d6ddafd5fda0"
   },
   {
     "fixture": "profile-page.json",

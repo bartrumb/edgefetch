@@ -21,7 +21,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a7aa3e31aded4f20"
   },
   {
     "fixture": "default.json",
@@ -794,7 +795,8 @@
       "total": 67,
       "returned": 67,
       "truncated": false
-    }
+    },
+    "damaged": "806f2f82813bd4b4"
   },
   {
     "fixture": "opinions-two-tables.json",
@@ -826,7 +828,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "74c64c6be51e078f"
   },
   {
     "fixture": "opinions.json",
@@ -854,7 +857,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "4053a7fe310dea87"
   },
   {
     "fixture": "orders.json",

@@ -25,7 +25,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "fff5c32f8a54d26a"
   },
   {
     "fixture": "default.json",
@@ -73,7 +74,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "373038c936095206"
   },
   {
     "fixture": "slideshare-html.json",
@@ -105,7 +107,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "40ea2d6b5024bdb6"
   },
   {
     "fixture": "slideshare-html.json",
@@ -156,7 +159,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "61b2551372757ac5"
   },
   {
     "fixture": "speakerdeck-html.json",

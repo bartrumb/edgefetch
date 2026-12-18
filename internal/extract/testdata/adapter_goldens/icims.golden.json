@@ -10,7 +10,8 @@
       "links": [
         "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
       ]
-    }
+    },
+    "damaged": "be42eb5f60676dee"
   },
   {
     "fixture": "default.json",
@@ -43,7 +44,8 @@
       "links": [
         "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
       ]
-    }
+    },
+    "damaged": "bbc8075977e33c23"
   },
   {
     "fixture": "portal-html.json",
@@ -65,7 +67,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "d91fc1ed2aea4b5e"
   },
   {
     "fixture": "root-portal.json",
@@ -101,7 +104,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6c414e58a84b272c"
   },
   {
     "fixture": "search-listing.json",

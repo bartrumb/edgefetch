@@ -33,7 +33,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "915894a6e768f697"
   },
   {
     "fixture": "default.json",
@@ -72,7 +73,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "33c1dd5417d7ca30"
   },
   {
     "fixture": "pgp-signed.json",
@@ -112,7 +114,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "6a44b3b7e4c65c3a"
   },
   {
     "fixture": "pgp-signed.json",

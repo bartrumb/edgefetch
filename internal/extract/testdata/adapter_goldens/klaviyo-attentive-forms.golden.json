@@ -16,7 +16,8 @@
           ]
         }
       ]
-    }
+    },
+    "damaged": "d6ebbca5bc5ddeff"
   },
   {
     "fixture": "attentive-only.json",
@@ -61,7 +62,8 @@
           ]
         }
       ]
-    }
+    },
+    "damaged": "737638133fd1c979"
   },
   {
     "fixture": "default.json",
@@ -115,7 +117,8 @@
           ]
         }
       ]
-    }
+    },
+    "damaged": "c6b86cd786825394"
   },
   {
     "fixture": "inline-scripts.json",

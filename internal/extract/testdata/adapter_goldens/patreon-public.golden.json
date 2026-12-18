@@ -32,7 +32,8 @@
           "url": "https://www.patreon.com/ExampleBirds/posts/owl-film-501"
         }
       ]
-    }
+    },
+    "damaged": "986d4083229a98ab"
   },
   {
     "fixture": "default.json",
@@ -86,7 +87,8 @@
           "url": "https://www.patreon.com/checkout/ExampleBirds?rid=2"
         }
       ]
-    }
+    },
+    "damaged": "98b74166a1dc72b9"
   },
   {
     "fixture": "post-for-members.json",
@@ -121,7 +123,8 @@
           "url": "https://www.patreon.com/checkout/ExampleBirds?rid=2"
         }
       ]
-    }
+    },
+    "damaged": "c9449c9398c7e336"
   },
   {
     "fixture": "post.json",
@@ -147,7 +150,8 @@
           "url": "https://www.patreon.com/ExampleBirds"
         }
       ]
-    }
+    },
+    "damaged": "4524dc275c0a9e08"
   },
   {
     "fixture": "profile-without-page-data.json",

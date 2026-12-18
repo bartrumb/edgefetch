@@ -27,7 +27,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "d7b1111c27402178"
   },
   {
     "fixture": "default.json",
@@ -74,7 +75,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "607022bf33204def"
   },
   {
     "fixture": "joborder-entity.json",
@@ -128,7 +130,8 @@
       "returned": 4,
       "truncated": true,
       "nextCursor": "4"
-    }
+    },
+    "damaged": "0038d0c1e47bb5eb"
   },
   {
     "fixture": "joborder-search-mixed.json",
@@ -165,7 +168,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "03d0f0d08d1560a7"
   },
   {
     "fixture": "listing-json-ld-array.json",
@@ -208,7 +212,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "93b8d913b0362a2f"
   },
   {
     "fixture": "posting-json-ld.json",

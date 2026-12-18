@@ -35,7 +35,8 @@
       "total": 3,
       "returned": 3,
       "truncated": false
-    }
+    },
+    "damaged": "0d81a4427cb3eb85"
   },
   {
     "fixture": "csv-catalog.json",
@@ -82,7 +83,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a41c1b6b6c0d0d8c"
   },
   {
     "fixture": "csv-cve-filter-invalid.json",
@@ -112,7 +114,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "8c1edcee64216bd5"
   },
   {
     "fixture": "csv-cve-filter-miss.json",
@@ -124,7 +127,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "49210d56558b1853"
   },
   {
     "fixture": "csv-truncated.json",
@@ -338,7 +342,8 @@
       "total": 30,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "0c49670f776e4adf"
   },
   {
     "fixture": "cve-filter-miss.json",
@@ -351,7 +356,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "56ae2d20305b022e"
   },
   {
     "fixture": "cve-filter.json",
@@ -375,7 +381,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "4a6ab015c615ebc4"
   },
   {
     "fixture": "default.json",
@@ -413,7 +420,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "78a1a643e182b7ec"
   },
   {
     "fixture": "default.json",
@@ -452,7 +460,8 @@
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
         "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"
       ]
-    }
+    },
+    "damaged": "e5f9db0689eea319"
   },
   {
     "fixture": "html-fallback.json",

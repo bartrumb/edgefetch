@@ -147,7 +147,8 @@
         }
       ],
       "total": 23
-    }
+    },
+    "damaged": "dacfdb183904624b"
   },
   {
     "fixture": "api-v1-product.json",
@@ -297,7 +298,8 @@
         }
       ],
       "total": 23
-    }
+    },
+    "damaged": "02cad000b69c4768"
   },
   {
     "fixture": "default.json",
@@ -324,7 +326,8 @@
         }
       ],
       "total": 2
-    }
+    },
+    "damaged": "f1c31cd071d2c57e"
   },
   {
     "fixture": "default.json",
@@ -354,6 +357,7 @@
       "title": "Python",
       "description": "Check end-of-life, release policy and support schedule for Python.",
       "markdown": "# Python\n\nCheck end-of-life, release policy and support schedule for Python.\n\n# Python\n\n[lang](https://endoflife.date/tags/lang)"
-    }
+    },
+    "damaged": "ebea8b9d0d8d69ab"
   }
 ]

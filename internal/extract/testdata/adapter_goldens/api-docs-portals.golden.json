@@ -29,7 +29,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "9adb2f385f8edf87"
   },
   {
     "fixture": "default.json",
@@ -74,7 +75,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "16d89746a508c4fa"
   },
   {
     "fixture": "html-fallback.json",
@@ -118,7 +120,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5ee22a4724b0600d"
   },
   {
     "fixture": "swagger-ui.json",
@@ -141,6 +144,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "20e685862f7d03c8"
   }
 ]

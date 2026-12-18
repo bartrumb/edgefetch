@@ -31,7 +31,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "a9767ca06193798b"
   },
   {
     "fixture": "apod-single.json",
@@ -60,7 +61,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "f08c911df59bd4c1"
   },
   {
     "fixture": "default.json",
@@ -88,7 +90,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6b86b47a3be1792c"
   },
   {
     "fixture": "default.json",
@@ -130,7 +133,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "14abb7f2e510630e"
   },
   {
     "fixture": "images-search.json",
@@ -158,6 +162,7 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "4beddca3eb49d8b0"
   }
 ]

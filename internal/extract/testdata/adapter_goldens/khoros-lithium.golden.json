@@ -19,7 +19,8 @@
           "subject": "OAuth Token Refresh Guidance"
         }
       ]
-    }
+    },
+    "damaged": "dc0ccabb9987420b"
   },
   {
     "fixture": "api-message-detail.json",
@@ -58,7 +59,8 @@
           "subject": "AI Without Context Is Guessing With Confidence. Our October Qlik Product Recap Closes the Gap."
         }
       ]
-    }
+    },
+    "damaged": "13d3eb2b57248b1e"
   },
   {
     "fixture": "default.json",
@@ -91,7 +93,8 @@
       "links": [
         "https://videos.qlik.com/watch/cZEi7Ff8CznMei5BHyf78y"
       ]
-    }
+    },
+    "damaged": "78365a5964be332d"
   },
   {
     "fixture": "messages-list.json",
@@ -117,7 +120,8 @@
       ],
       "total": 5,
       "returned": 3
-    }
+    },
+    "damaged": "7d8dbd4700102bd2"
   },
   {
     "fixture": "messages-list.json",

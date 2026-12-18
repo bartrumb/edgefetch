@@ -22,7 +22,8 @@
           "updated": "2026-11-12"
         }
       ]
-    }
+    },
+    "damaged": "344c5d87bb73d3dd"
   },
   {
     "fixture": "changes-list.json",
@@ -58,7 +59,8 @@
           "subject": "Docs: tweak install guide"
         }
       ]
-    }
+    },
+    "damaged": "52d9131f160683d2"
   },
   {
     "fixture": "default.json",
@@ -83,7 +85,8 @@
           "updated": "2026-11-12"
         }
       ]
-    }
+    },
+    "damaged": "83927fd5a77eba5b"
   },
   {
     "fixture": "default.json",

@@ -16,7 +16,8 @@
           "title": "Paper Boat"
         }
       ]
-    }
+    },
+    "damaged": "35fddbf7781b9080"
   },
   {
     "fixture": "azlyrics.json",
@@ -45,7 +46,8 @@
           "title": "Paper Boat"
         }
       ]
-    }
+    },
+    "damaged": "e521c491e84bf5c6"
   },
   {
     "fixture": "default.json",
@@ -91,7 +93,8 @@
           "title": "Paper Boat"
         }
       ]
-    }
+    },
+    "damaged": "d92362244a713e1e"
   },
   {
     "fixture": "genius-without-state.json",
@@ -115,7 +118,8 @@
           "title": "Paper Boat"
         }
       ]
-    }
+    },
+    "damaged": "ca314a09bef8a2b5"
   },
   {
     "fixture": "musixmatch.json",
@@ -142,7 +146,8 @@
           "title": "Paper Boat"
         }
       ]
-    }
+    },
+    "damaged": "5ad110aa1d372bcd"
   },
   {
     "fixture": "songmeanings.json",

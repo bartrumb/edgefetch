@@ -14,7 +14,8 @@
           "workflowState": "available"
         }
       ]
-    }
+    },
+    "damaged": "cfeaf3ffd18ea729"
   },
   {
     "fixture": "default.json",
@@ -48,7 +49,8 @@
     "doc": {
       "title": "Introduction to Distributed Systems | Canvas",
       "markdown": "# Introduction to Distributed Systems | Canvas\n\n- **Platform**: Canvas LMS\n- **Source**: https://ocw.instructure.com/courses/44012\n\n## Syllabus\n\nTopics include consensus, Raft, Paxos, and fault-tolerant storage. Weekly lab assignments and readings."
-    }
+    },
+    "damaged": "ba6abde76ab8ffe4"
   },
   {
     "fixture": "html-fallback.json",

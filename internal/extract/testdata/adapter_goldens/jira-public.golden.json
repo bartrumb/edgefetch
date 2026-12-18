@@ -21,7 +21,8 @@
           "type": "Bug"
         }
       ]
-    }
+    },
+    "damaged": "1fb66f038f42f867"
   },
   {
     "fixture": "default.json",
@@ -51,7 +52,8 @@
       "title": "[MDEV-30000] make mariadb-backup to force an innodb checkpoint",
       "description": "Since ~~[MDEV-23855](https://jira.mariadb.org/browse/MDEV-23855)~~ InnoDB can do checkpoints much more rarely. This improves performance under write-heavy load, but makes mariadb-backup create huge incremental backups (since the last checkpoint). One way to s",
       "markdown": "# \\[MDEV-30000\\] make mariadb-backup to force an innodb checkpoint\n\n- **Issue Key**: `MDEV-30000`\n- **Type**: Bug\n- **Status**: Closed\n- **Priority**: Critical\n- **Resolution**: Fixed\n\n## Description\n\nSince ~~[MDEV-23855](https://jira.mariadb.org/browse/MDEV-23855)~~ InnoDB can do checkpoints much more rarely. This improves performance under write-heavy load, but makes mariadb-backup create huge incremental backups (since the last checkpoint).\n\nOne way to solve it would be to let mariadb-backup to force an InnoDB checkpoint before a backup. There are many ways of doing it, innodb.page_cleaner test shows one of them, [marko](https://jira.mariadb.org/secure/ViewProfile.jspa?name=marko) knows more. Perhaps it should be optional, but, likely, enabled by default.\n\nAlternatively, InnoDB can force a checkpoint automatically when entering a certain backup stage."
-    }
+    },
+    "damaged": "207ddecd9fe22999"
   },
   {
     "fixture": "jira-v3-adf.json",
@@ -75,6 +77,7 @@
           "type": "Suggestion"
         }
       ]
-    }
+    },
+    "damaged": "f2d75d85663ef125"
   }
 ]

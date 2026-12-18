@@ -9,7 +9,8 @@
       "links": [
         "https://help.salesforce.com/s/articleView?id=1"
       ]
-    }
+    },
+    "damaged": "0cb16798082c03ea"
   },
   {
     "fixture": "default.json",
@@ -20,7 +21,8 @@
       "author": "Salesforce Documentation",
       "publishedTime": "2026-10-20T09:15:00Z",
       "markdown": "# Configure SAML Single Sign-On for Experience Cloud\n\n- **Author**: Salesforce Documentation\n- **Updated**: 2026-10-20T09:15:00Z\n\nEnable SAML 2.0 SSO in Setup under Single Sign-On Settings and assign the Experience Cloud login URL."
-    }
+    },
+    "damaged": "57eddd0ac813c982"
   },
   {
     "fixture": "default.json",

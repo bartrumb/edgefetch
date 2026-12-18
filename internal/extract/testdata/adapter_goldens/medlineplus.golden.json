@@ -29,7 +29,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "6a6bc1bba5dbd561"
   },
   {
     "fixture": "connect-json.json",
@@ -59,7 +60,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "a7b97e900f190cd1"
   },
   {
     "fixture": "default.json",
@@ -84,7 +86,8 @@
       "returned": 1,
       "truncated": true,
       "nextCursor": "1"
-    }
+    },
+    "damaged": "e018eac35dc67a77"
   },
   {
     "fixture": "default.json",
@@ -127,7 +130,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c8e6b99144418862"
   },
   {
     "fixture": "html-fallback.json",
@@ -185,7 +189,8 @@
       "returned": 4,
       "truncated": true,
       "nextCursor": "4"
-    }
+    },
+    "damaged": "85cff439e2d6e152"
   },
   {
     "fixture": "search-no-term.json",
@@ -208,6 +213,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "cb5c1a5c3a835611"
   }
 ]

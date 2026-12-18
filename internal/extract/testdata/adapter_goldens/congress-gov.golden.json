@@ -18,7 +18,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "53c012d64b77b219"
   },
   {
     "fixture": "amendment.json",
@@ -44,7 +45,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "05d4920c46c7cc3f"
   },
   {
     "fixture": "amendment.json",
@@ -74,7 +76,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "22feb67cd3e8a8bc"
   },
   {
     "fixture": "bill-senate-fallbacks.json",
@@ -117,7 +120,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "2fe17073b17a71a5"
   },
   {
     "fixture": "bill-senate-fallbacks.json",
@@ -144,7 +148,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "8fb9fca95c088894"
   },
   {
     "fixture": "bills-list.json",
@@ -408,7 +413,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "38cdd72e69ac5efb"
   },
   {
     "fixture": "bills-short-list.json",
@@ -433,7 +439,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "fb9e96cdc195a530"
   },
   {
     "fixture": "bills-short-list.json",
@@ -457,7 +464,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "853bb58565adc371"
   },
   {
     "fixture": "committee.json",
@@ -477,7 +485,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "cdfd3e16da81f761"
   },
   {
     "fixture": "committee.json",
@@ -520,7 +529,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "9f7b0669087c7174"
   },
   {
     "fixture": "default.json",
@@ -568,7 +578,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "23bec1dd2dcdaecb"
   },
   {
     "fixture": "html-fallback.json",
@@ -595,7 +606,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "895f09b3bdc889cc"
   },
   {
     "fixture": "member.json",
@@ -619,7 +631,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1f9bcab9fed415af"
   },
   {
     "fixture": "member.json",
@@ -643,7 +656,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "01e70d1a6f5b4e33"
   },
   {
     "fixture": "nomination.json",
@@ -666,7 +680,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "d34710d62ef6d618"
   },
   {
     "fixture": "summaries-empty.json",
@@ -678,7 +693,8 @@
       "total": 0,
       "returned": 0,
       "truncated": false
-    }
+    },
+    "damaged": "f10d9772562f3874"
   },
   {
     "fixture": "summaries-many.json",
@@ -817,7 +833,8 @@
       "total": 27,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "9ecb897152e9e923"
   },
   {
     "fixture": "summaries.json",
@@ -846,7 +863,8 @@
       "total": 4,
       "returned": 3,
       "truncated": true
-    }
+    },
+    "damaged": "ee8d802bc5bf4f8d"
   },
   {
     "fixture": "summaries.json",
@@ -885,7 +903,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "216f41a442f6f2db"
   },
   {
     "fixture": "www-house-joint-resolution.json",
@@ -919,7 +938,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "d94c44e9c3de902e"
   },
   {
     "fixture": "www-house-resolution.json",
@@ -953,7 +973,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "22fc34e6b7dcf463"
   },
   {
     "fixture": "www-senate-concurrent-resolution.json",
@@ -987,7 +1008,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6efb9b4997392481"
   },
   {
     "fixture": "www-senate-joint-resolution.json",
@@ -1021,7 +1043,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5b2356cadf8f5dad"
   },
   {
     "fixture": "www-senate-resolution.json",
@@ -1055,6 +1078,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "02ada053cee216ae"
   }
 ]

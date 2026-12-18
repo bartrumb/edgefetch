@@ -28,7 +28,8 @@
           "url": "https://hydrogen.shop/collections/snowboards"
         }
       ]
-    }
+    },
+    "damaged": "6319fb85c124fb26"
   },
   {
     "fixture": "default.json",
@@ -140,7 +141,8 @@
           "type": "collection"
         }
       ]
-    }
+    },
+    "damaged": "39c698fc6c6dcc79"
   },
   {
     "fixture": "product-and-lists.json",
@@ -187,7 +189,8 @@
           "type": "shop"
         }
       ]
-    }
+    },
+    "damaged": "c3c80d33eaaab20e"
   },
   {
     "fixture": "shop-only.json",

@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -56,4 +55,3 @@ func TestNYTAPIModeUsesAdapterDSL(t *testing.T) {
 		}
 	}
 }
-

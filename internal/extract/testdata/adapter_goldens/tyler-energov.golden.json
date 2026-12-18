@@ -24,7 +24,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "284b4c65dec40071"
   },
   {
     "fixture": "api-entities.json",
@@ -70,7 +71,8 @@
       "total": 6,
       "returned": 4,
       "truncated": true
-    }
+    },
+    "damaged": "658ce3155cc148cb"
   },
   {
     "fixture": "api-result-entities.json",
@@ -111,7 +113,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "0ebee2f3ec41ebb1"
   },
   {
     "fixture": "api-result-single.json",
@@ -137,7 +140,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "df442df957af9e13"
   },
   {
     "fixture": "api-results.json",
@@ -163,7 +167,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "536ea726432827fc"
   },
   {
     "fixture": "api-single-object.json",
@@ -186,7 +191,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "a8f98eb23146eb97"
   },
   {
     "fixture": "default.json",
@@ -224,7 +230,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "40277fb47c0b6d5f"
   },
   {
     "fixture": "html-case-detail-title-fallback.json",
@@ -262,7 +269,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "65a59721652f2b9c"
   },
   {
     "fixture": "html-main-fallback.json",

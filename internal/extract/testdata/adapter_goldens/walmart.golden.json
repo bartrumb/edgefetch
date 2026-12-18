@@ -39,7 +39,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "7adfc414b7802e0b"
   },
   {
     "fixture": "api-items-list.json",
@@ -95,7 +96,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7f87437994e2cb29"
   },
   {
     "fixture": "default.json",

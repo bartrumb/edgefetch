@@ -38,19 +38,8 @@ func registerBuiltinHTMLModesWave3SecurityIntel() {
 	registerWave3SecurityIntelHTMLModes()
 }
 
-// RegisterWave3SecurityIntelHTMLModes registers all Category M HTML mode dispatchers.
-func RegisterWave3SecurityIntelHTMLModes() {
-	registerWave3SecurityIntelHTMLModes()
-}
-
 func registerWave3SecurityIntelHTMLModes() {
 	registerDSLV2DispatchHTMLModes(wave3SecurityIntelDSLV2HTMLModes)
-}
-
-// IsWave3SecurityIntelHTMLMode reports whether mode is one of the Category M HTML extractors.
-func IsWave3SecurityIntelHTMLMode(mode string) bool {
-	_, ok := wave3SecurityIntelDSLV2HTMLModes[mode]
-	return ok
 }
 
 func isWave3SecurityIntelJSONMode(mode string) bool {

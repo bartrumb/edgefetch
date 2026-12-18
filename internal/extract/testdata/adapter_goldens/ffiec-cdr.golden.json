@@ -19,7 +19,8 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "bc065c2faa3b4afc"
   },
   {
     "fixture": "default.json",
@@ -64,7 +65,8 @@
       ],
       "total": 2,
       "returned": 2
-    }
+    },
+    "damaged": "55561e45a5801d1b"
   },
   {
     "fixture": "ffiec-periods.json",
@@ -86,7 +88,8 @@
       ],
       "total": 3,
       "returned": 3
-    }
+    },
+    "damaged": "525cb6a39165c4a9"
   },
   {
     "fixture": "ffiec-periods.json",
@@ -109,6 +112,7 @@
       ],
       "total": 1,
       "returned": 1
-    }
+    },
+    "damaged": "4368d79e81a6fcd5"
   }
 ]

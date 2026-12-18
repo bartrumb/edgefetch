@@ -39,7 +39,8 @@
           "vendor": "Good Sense"
         }
       ]
-    }
+    },
+    "damaged": "94b5a637efb1273b"
   },
   {
     "fixture": "ccstoreui-product.json",
@@ -86,7 +87,8 @@
           "vendor": "Good Sense"
         }
       ]
-    }
+    },
+    "damaged": "1eec6125b4d8de94"
   },
   {
     "fixture": "default.json",
@@ -154,7 +156,8 @@
           "vendor": "Good Sense"
         }
       ]
-    }
+    },
+    "damaged": "aba12efc21835e0b"
   },
   {
     "fixture": "product-page-offered-item.json",
@@ -245,7 +248,8 @@
         "limit": 25,
         "hasMore": true
       }
-    }
+    },
+    "damaged": "373e51c5d07c5537"
   },
   {
     "fixture": "search.json",

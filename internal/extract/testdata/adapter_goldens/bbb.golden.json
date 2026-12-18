@@ -1,0 +1,51 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "American Community Management Inc",
+      "markdown": "# American Community Management Inc\n\n- **BBB Rating**: A+\n- **BBB Accredited**: Yes\n- **Years in Business**: 24\n- **Business Started**: 2002-03-15\n- **Phone**: (410) 555-0189\n- **Address**: 810 Landmark Dr, Glen Burnie, MD, 21061",
+      "links": [
+        "https://www.bbb.org/us/md/linthicum-heights/profile/property-management/american-community-management-inc-0011-10073"
+      ],
+      "records": [
+        {
+          "accredited": "Yes",
+          "address": "810 Landmark Dr, Glen Burnie, MD, 21061",
+          "bbbRating": "A+",
+          "businessStarted": "2002-03-15",
+          "name": "American Community Management Inc",
+          "phone": "(410) 555-0189",
+          "source": "bbb",
+          "url": "https://www.bbb.org/us/md/linthicum-heights/profile/property-management/american-community-management-inc-0011-10073",
+          "yearsInBusiness": "24"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "7c4e02b3a0c725ab"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-403-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -23,7 +23,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "7dd20203e9893512"
   },
   {
     "fixture": "default.json",
@@ -305,7 +306,8 @@
       "returned": 25,
       "truncated": true,
       "nextCursor": "25"
-    }
+    },
+    "damaged": "efba44858f8e86d8"
   },
   {
     "fixture": "helix-title-only.json",
@@ -326,7 +328,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "103bf99cc24d8f58"
   },
   {
     "fixture": "helix-user.json",
@@ -350,7 +353,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "6fe3f5a49fb902c9"
   },
   {
     "fixture": "helix-user.json",
@@ -380,7 +384,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "b5355ae9adf92b48"
   },
   {
     "fixture": "html-fallback.json",
@@ -421,7 +426,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "e40c6170f428c1f7"
   },
   {
     "fixture": "kick-public.json",
@@ -452,7 +458,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "7acb6c93bec667b4"
   },
   {
     "fixture": "kick-sparse.json",
@@ -476,7 +483,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "4a428be2483019fb"
   },
   {
     "fixture": "kick-sparse.json",

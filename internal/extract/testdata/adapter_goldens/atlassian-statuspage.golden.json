@@ -162,7 +162,8 @@
       "total": 33,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "7c4e43270b39fc53"
   },
   {
     "fixture": "components-page.json",
@@ -342,7 +343,8 @@
       "total": 33,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "d08043209cc4c71e"
   },
   {
     "fixture": "default.json",
@@ -410,7 +412,8 @@
       "total": 6,
       "returned": 5,
       "truncated": true
-    }
+    },
+    "damaged": "0dfaf0ecb8fb0d47"
   },
   {
     "fixture": "summary-budget-cap.json",
@@ -579,6 +582,7 @@
       "total": 32,
       "returned": 25,
       "truncated": true
-    }
+    },
+    "damaged": "f4f2d6d9a0d8da9d"
   }
 ]

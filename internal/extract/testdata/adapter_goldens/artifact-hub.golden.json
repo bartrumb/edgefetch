@@ -22,7 +22,8 @@
           "version": "v1.2"
         }
       ]
-    }
+    },
+    "damaged": "ff4be4919db23b7d"
   },
   {
     "fixture": "default.json",
@@ -46,7 +47,8 @@
           "version": "4.11.3"
         }
       ]
-    }
+    },
+    "damaged": "345bb665d162fa2d"
   },
   {
     "fixture": "default.json",
@@ -76,7 +78,8 @@
       "title": "Repositories guide",
       "description": "Artifact Hub indexes Helm charts, OPA policies, Falco rules, and many other kinds of cloud native packages from repositories that publishers add. This guide explains how each repository kind is laid out, which metadata files the tracker reads, how often reposi",
       "markdown": "# Repositories guide\n\nArtifact Hub indexes Helm charts, OPA policies, Falco rules, and many other kinds of cloud native packages from repositories that publishers add. This guide explains how each repository kind is laid out, which metadata files the tracker reads, how often repositories are processed, and how verified publisher and official status work for organizations and users who own the repositories listed here.\n\n# Repositories guide\n\nThis guide describes how to add repositories to Artifact Hub.\n\n## Helm charts repositories\n\nCharts repositories are processed every 30 minutes by the tracker.\n\n- Add an `artifacthub-repo.yml` file to claim ownership\n- Use annotations to provide extra metadata"
-    }
+    },
+    "damaged": "404bd1bb55e912db"
   },
   {
     "fixture": "docs-page-html.json",

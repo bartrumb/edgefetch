@@ -11,7 +11,8 @@
         "https://help.lumo-lamps.example/support/solutions/articles/4401"
       ],
       "returned": 0
-    }
+    },
+    "damaged": "0bc94a8342117b2a"
   },
   {
     "fixture": "default.json",
@@ -22,7 +23,8 @@
       "publishedTime": "2024-06-05",
       "markdown": "# Setting up your support email in Gmail - video guide\n\n- **Portal**: Freshdesk\n- **Path**: Solutions \u003e Email\n- **Updated**: 2024-06-05\n\nConnect your Gmail support address to Freshdesk by configuring auto-forwarding in Gmail settings.\n\n- Open Gmail Forwarding and POP/IMAP settings.\n- Add your Freshdesk support forwarding address and verify the confirmation email.",
       "returned": 0
-    }
+    },
+    "damaged": "bc65793a7461bdc2"
   },
   {
     "fixture": "default.json",
@@ -70,6 +72,7 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "4c5cfc01fc8612b0"
   }
 ]

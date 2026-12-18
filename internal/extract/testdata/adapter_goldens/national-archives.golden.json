@@ -24,7 +24,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "38a7d340141727bc"
   },
   {
     "fixture": "api-default.json",
@@ -71,7 +72,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "179730ad547e0d94"
   },
   {
     "fixture": "api-search-multi.json",
@@ -105,7 +107,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "f1624135e8fbf991"
   },
   {
     "fixture": "api-single-no-title.json",
@@ -131,7 +134,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c29270c052f394f0"
   },
   {
     "fixture": "default.json",
@@ -158,7 +162,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "38a7d340141727bc"
   },
   {
     "fixture": "default.json",
@@ -205,7 +210,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "179730ad547e0d94"
   },
   {
     "fixture": "html-fallback.json",
@@ -228,7 +234,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "17df378cc716bcbd"
   },
   {
     "fixture": "html-fallback.json",
@@ -267,7 +274,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "f1624135e8fbf991"
   },
   {
     "fixture": "single-no-title.json",
@@ -293,6 +301,7 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "c29270c052f394f0"
   }
 ]

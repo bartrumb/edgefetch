@@ -26,7 +26,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "53d4466c2e54d7e1"
   },
   {
     "fixture": "data-api-rows.json",
@@ -59,7 +60,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "75c9540bc4770f83"
   },
   {
     "fixture": "dataset-page.json",
@@ -111,7 +113,8 @@
       "returned": 3,
       "truncated": true,
       "nextCursor": "3"
-    }
+    },
+    "damaged": "886f5cc31d421002"
   },
   {
     "fixture": "datastore-query.json",
@@ -144,7 +147,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "66e87460379f4076"
   },
   {
     "fixture": "default.json",
@@ -187,7 +191,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "515261d2d5c4b29f"
   },
   {
     "fixture": "html-page.json",

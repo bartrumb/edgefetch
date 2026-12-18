@@ -30,7 +30,8 @@
       "returned": 2,
       "truncated": true,
       "nextCursor": "2"
-    }
+    },
+    "damaged": "f32d49b8a547f18d"
   },
   {
     "fixture": "catalog-v1.json",
@@ -83,7 +84,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "93e07aed8980f1b1"
   },
   {
     "fixture": "d-view-route.json",
@@ -131,7 +133,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "bf21f40a415bdfa9"
   },
   {
     "fixture": "default.json",
@@ -174,7 +177,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "1457bbd18c3b6431"
   },
   {
     "fixture": "html-page.json",
@@ -215,7 +219,8 @@
       "total": 2,
       "returned": 2,
       "truncated": false
-    }
+    },
+    "damaged": "83b292a8b54f8e20"
   },
   {
     "fixture": "resource-rows.json",
@@ -257,7 +262,8 @@
       "total": 1,
       "returned": 1,
       "truncated": false
-    }
+    },
+    "damaged": "5e096e8f6c9839da"
   },
   {
     "fixture": "usa-banner-h1.json",

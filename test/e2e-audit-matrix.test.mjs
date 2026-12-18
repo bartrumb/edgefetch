@@ -1703,7 +1703,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
 
       const list = await mcpPost({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} });
       assert.equal(list.res.status, 200);
-      assert.equal(list.json.result.tools.length, 18);
+      assert.equal(list.json.result.tools.length, 20);
       assertTraceHeaders(list.res, { expectedTraceId: list.traceId, tag: '[F2/M1 /mcp tools/list]' });
 
       const callHeaders = (name) => ({ 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': name });

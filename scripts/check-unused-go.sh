@@ -43,9 +43,9 @@ sort -u "$work"/{wasip1,linux,windows,darwin} | while IFS= read -r entry; do
   echo "$entry"
 done > "$work/found"
 
-# Kept on purpose. The mock renderer is shared by the tests of several packages. The WebAssembly build needs a random
+# Kept on purpose. The tests of several packages connect a renderer to their own browser server. The WebAssembly build needs a random
 # source to compile. The proxy's methods keep its password out of logs: fmt and slog call them by interface.
-grep -vxF "internal/browser/renderer.go: NewMockRenderer
+grep -vxF "internal/browser/renderer.go: NewRemoteRenderer
 internal/catalog/store_rand_wasip1.go: fillCatalogRandomBytes
 internal/catalog/store_rand_wasip1.go: wasiRandomGet
 internal/socks5/proxy.go: Proxy.GoString

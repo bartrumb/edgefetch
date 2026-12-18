@@ -45,3 +45,5 @@ fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/page-key-twins.test.ts:generic
 fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/private-data-isolation.test.ts:generic-api-key:1026
 fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/request-guards.test.ts:generic-api-key:713
 fc724ffa3fc0d7985d6cf8b7c6f5924bc8e4bd76:hub/test/request-guards.test.ts:generic-api-key:919
+# Made-up values in the vault redaction test (commit c5b74179); that line now carries a gitleaks:allow marker.
+c5b741794f5d98042738a89c89dc504da6080548:internal/mcpfed/federation_test.go:generic-api-key:295

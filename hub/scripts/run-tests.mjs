@@ -166,6 +166,7 @@ const suiteSpecs = [
   ['test/store-companion-fetches.test.ts', 'store-companion-fetches.test.mjs'],
   ['test/structured-content-precedence.test.ts', 'structured-content-precedence.test.mjs'],
   ['test/twin-redirect-trust.test.ts', 'twin-redirect-trust.test.mjs'],
+  ['test/unused-code.test.ts', 'unused-code.test.mjs'],
 ];
 
 // A suite missing from the list above would silently never run, here or in CI.

@@ -48,11 +48,6 @@ func TestCompanyWasmOpsRoundTrip(t *testing.T) {
 		t.Fatalf("pick %+v", pick)
 	}
 
-	sec := callCompanyOp(t, "company_sec_urls", map[string]any{"entityJson": entity, "qid": "Q900002"})
-	if sec["secCompanyFactsUrl"] != "https://data.sec.gov/api/xbrl/companyfacts/CIK0000123456.json" {
-		t.Fatalf("sec urls %+v", sec)
-	}
-
 	q := callCompanyOp(t, "company_places_query", map[string]any{"name": "Acme Widgets", "hqHint": "Springfield"})
 	if q["query"] != "Acme Widgets headquarters Springfield" {
 		t.Fatalf("places query %+v", q)

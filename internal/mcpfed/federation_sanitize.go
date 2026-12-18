@@ -530,12 +530,6 @@ func appendSecretVariants(seen map[string]bool, out *[]string, rawVal string) {
 	}
 }
 
-// RedactVaultSecretsFromText scrubs Bearer/Basic tokens, query-param secrets, VAULT_MASTER_KEY assignments,
-// vendor token prefixes, and decrypted vault header/OAuth secrets (including URL-encoded forms) from untrusted text.
-func RedactVaultSecretsFromText(raw string, secret *VaultSecretPayload) string {
-	return RedactVaultSecretsWithExtra(raw, secret)
-}
-
 // RedactVaultSecretsWithExtra scrubs vault secrets, common secret patterns, and explicit extraSecrets from untrusted text.
 func RedactVaultSecretsWithExtra(text string, secret *VaultSecretPayload, extraSecrets ...string) string {
 	if text == "" {

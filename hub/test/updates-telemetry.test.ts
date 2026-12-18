@@ -25,7 +25,7 @@ import { createMemoryOAuthStore } from './support/oauth.ts';
 import { RequestTracer } from '../src/otel.ts';
 import {
   checkHubUpdateStatus,
-  clearUpdateCheckCache,
+  resetUpdateCheckCacheForTests,
   RELEASE_SIGNING_PUBLIC_KEY_SPKI_B64,
   UPDATE_CHECK_TTL_MS,
 } from '../src/update-check.ts';
@@ -34,7 +34,7 @@ import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 const OWNER_SECRET = 'owner-secret-token-0123456789abcdef';
 
 test('Pillar 4: checkHubUpdateStatus caches 1h TTL, compares Hub & Go fleet versions, and respects EDGEFETCH_DISABLE_UPDATE_CHECK=1', async () => {
-  clearUpdateCheckCache();
+  resetUpdateCheckCacheForTests();
   let fetchCalls = 0;
   const mockPublicFetch: typeof fetch = async (input) => {
     fetchCalls++;
@@ -113,7 +113,7 @@ test('Pillar 4: checkHubUpdateStatus caches 1h TTL, compares Hub & Go fleet vers
 });
 
 test('Pillar 4 & 5: /admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings persistence + DO_NOT_TRACK=1 override', async () => {
-  clearUpdateCheckCache();
+  resetUpdateCheckCacheForTests();
   const coordinator = new LocalAgentHubCoordinator(':memory:');
   try {
     const minted = await createAdminSessionValue(OWNER_SECRET);

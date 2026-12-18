@@ -34,7 +34,7 @@ import hubWorker from './helpers/worker-with-node';
 import {
   getEffectiveAdapterPackKeys,
   PRODUCTION_PACK_KEYS,
-  setTestAdapterPackKeys,
+  setAdapterPackKeysForTests,
   type PackSigningKey,
 } from '../src/pack-keys.ts';
 import {
@@ -252,7 +252,7 @@ test('packs are off by default: no keys, and no storage or HTTP reads', async ()
 
 test('the shared pack vectors give the same answer in WebCrypto and WASM', async () => {
   resetAdapterPackStateForTests();
-  const restoreKeys = setTestAdapterPackKeys(vectorsFixture.testKeys);
+  const restoreKeys = setAdapterPackKeysForTests(vectorsFixture.testKeys);
   try {
     const requiredIds = [
       'valid',
@@ -331,7 +331,7 @@ test('the shared pack vectors give the same answer in WebCrypto and WASM', async
 test('packs with injected templates, loosened limits or hijacked hosts are refused', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   const cloneBase = (): DeclarativeAdapterManifest[] =>
     JSON.parse(JSON.stringify(compactLiveBaseline)) as DeclarativeAdapterManifest[];
 
@@ -602,7 +602,7 @@ test('packs with injected templates, loosened limits or hijacked hosts are refus
 
 test('an expired pack is dropped, /health makes no engine calls, and every route reports packSeq', async () => {
   resetAdapterPackStateForTests();
-  const restoreKeys = setTestAdapterPackKeys(vectorsFixture.testKeys);
+  const restoreKeys = setAdapterPackKeysForTests(vectorsFixture.testKeys);
 
   const coordinator = new LocalAgentHubCoordinator(':memory:');
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
@@ -810,7 +810,7 @@ test('an expired pack is dropped, /health makes no engine calls, and every route
 test('pack envelopes, rollback, pointer hashes, URLs with passwords and version order are checked', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-pack-hardening-k1');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   try {
     const baseManifests: DeclarativeAdapterManifest[] = JSON.parse(JSON.stringify(baselineBundle.manifests));
     const signed50 = await signer.signPack(baseManifests, { packSeq: 50 });
@@ -901,7 +901,7 @@ test('pack envelopes, rollback, pointer hashes, URLs with passwords and version 
 test('a shared route spec counts each template once under the size cap', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   const cloneBase = (): DeclarativeAdapterManifest[] =>
     JSON.parse(JSON.stringify(compactLiveBaseline)) as DeclarativeAdapterManifest[];
   // One shared spec: a 198-byte defaults bullet label plus `variants` titles of `branchLen` bytes, inherited by nine

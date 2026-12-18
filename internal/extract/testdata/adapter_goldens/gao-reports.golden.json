@@ -1,0 +1,99 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Cybersecurity Governance: Agencies Need Stronger Risk Monitoring",
+      "description": "GAO reviewed agency cybersecurity risk management practices and issued three recommendations.",
+      "publishedTime": "2026-11-18",
+      "markdown": "# Federal Cybersecurity Governance: Agencies Need Stronger Risk Monitoring\n\n- **Source**: U.S. Government Accountability Office (GAO)\n- **Report Number**: `GAO-27-108423`\n- **Published**: 2026-11-18\n\n# Federal Cybersecurity Governance: Agencies Need Stronger Risk Monitoring\n\n## Fast Facts\n\nGAO-27-108423 | Published: Nov 18, 2026 | Publicly Released: Nov 18, 2026.\n\n## What GAO Found\n\nFederal agencies have made progress implementing zero trust architecture, but gaps remain in continuous monitoring across legacy systems.\n\n[Full Report (PDF)](https://www.gao.gov/assets/gao-27-108423.pdf)",
+      "links": [
+        "https://www.gao.gov/assets/gao-27-108423.pdf"
+      ],
+      "records": [
+        {
+          "published": "2026-11-18",
+          "reportId": "GAO-27-108423",
+          "title": "Federal Cybersecurity Governance: Agencies Need Stronger Risk Monitoring"
+        }
+      ]
+    },
+    "damaged": "fd79b5c9a894640b"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:akamai-access-denied",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GAO Reports \u0026 Testimonies",
+      "markdown": "# GAO Reports \u0026 Testimonies\n\n- **Feed Items**: 4\n\n| Title | Published | Summary |\n| --- | --- | --- |\n| [Federal Grants: Agencies Should Improve Oversight (GAO-27-108500)](https://www.gao.gov/products/gao-27-108500) | Tue, 24 Nov 2026 12:00:00 -0500 | What GAO Found: agencies did not consistently monitor grant recipients \u0026 subrecipients. |\n| [Cybersecurity: Progress on Zero Trust](https://www.gao.gov/products/gao-27-108501t) | Mon, 23 Nov 2026 09:30:00 -0500 | Testimony before the Subcommittee on Cybersecurity. This testimony summarizes prior work on federal zero trust architecture adoption. This t |\n| [Medicare \\[Part D\\] drug pricing](https://www.gao.gov/products/gao-27-108502) | Fri, 20 Nov 2026 08:00:00 -0500 | - |",
+      "links": [
+        "https://www.gao.gov/products/gao-27-108500",
+        "https://www.gao.gov/products/gao-27-108501t",
+        "https://www.gao.gov/products/gao-27-108502"
+      ],
+      "records": [
+        {
+          "published": "Tue, 24 Nov 2026 12:00:00 -0500",
+          "reportId": "GAO-27-108500",
+          "summary": "What GAO Found: agencies did not consistently monitor grant recipients \u0026 subrecipients.",
+          "title": "Federal Grants: Agencies Should Improve Oversight (GAO-27-108500)",
+          "url": "https://www.gao.gov/products/gao-27-108500"
+        },
+        {
+          "published": "Mon, 23 Nov 2026 09:30:00 -0500",
+          "reportId": "GAO-27-108501T",
+          "summary": "Testimony before the Subcommittee on Cybersecurity. This testimony summarizes prior work on federal zero trust architecture adoption. This testimony summarizes prior work on federal zero trust architecture adoption. This testimony summarize",
+          "title": "Cybersecurity: Progress on Zero Trust",
+          "url": "https://www.gao.gov/products/gao-27-108501t"
+        },
+        {
+          "published": "Fri, 20 Nov 2026 08:00:00 -0500",
+          "reportId": "GAO-27-108502",
+          "title": "Medicare [Part D] drug pricing",
+          "url": "https://www.gao.gov/products/gao-27-108502"
+        }
+      ],
+      "total": 4,
+      "returned": 3,
+      "truncated": true
+    },
+    "damaged": "f24a9612f2e93aaa"
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

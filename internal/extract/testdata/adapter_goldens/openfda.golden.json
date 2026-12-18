@@ -1,0 +1,12 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "openFDA food/enforcement (5 of 29,652 records)",
+      "markdown": "# openFDA food/enforcement (5 of 29,652 records)\n\n| Recall # | Class | Status | Firm | Reason |\n| --- | --- | --- | --- | --- |\n| `F-0276-2017` | Class II | Terminated | Pharmatech LLC | Recall initiated as a precautionary measure due to potential risk of product contamination with Burkholderia cepacia. |\n| `F-0865-2017` | Class II | Terminated | Magic Gourmet Trading Inc | Mooncake products, manufactured and distributed by Magic Gourmet Trading, Inc. of Milbrae, CA did not have adequate product labeling, including ingredient statements and allergen … |\n| `F-0609-2015` | Class I | Terminated | Oasis Brands, Inc | Virginia State (VDACS) found Listeria monocytogenes in Lacteos Santa Martha Quesito Casero Fresh Curd (Best by 9/27/14), FDA made an inspection, were the environmental samples col… |\n| `F-1922-2012` | Class I | Terminated | FreshPoint South Florida | FreshPoint South Florida is recalling sliced fresh yellow onions and salsa products processed using yellow onions sourced from Gills Onions, LLC which were recalled for Listeria m… |\n| `F-0904-2020` | Class III | Terminated | Organic By Nature, Inc. | Firm was notified by supplier that Organic Ground Flaxseed powder was under recall by manufacturer due to unapproved herbicide - Haloxyfop |"
+    },
+    "damaged": "9040e5629e175fd5"
+  }
+]

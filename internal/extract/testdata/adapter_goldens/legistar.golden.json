@@ -1,0 +1,32 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SEATTLE Municipal Legislation — Recent Matters (Legistar)",
+      "markdown": "# SEATTLE Municipal Legislation — Recent Matters (Legistar)\n\n| File # | Type | Status | Introduced | Title |\n| --- | --- | --- | --- | --- |\n| `IRC 541` | Introduction \u0026 Referral Calendar (IRC) | Adopted | 2026-11-19 | November 20, 2026 |\n| `Appt 03684` | Appointment (Appt) | Filed with City Clerk | 2026-11-13 | Appointment of Jarrett Coulson as member, Urban Forestry Commission |"
+    },
+    "damaged": "d78722150929b910"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-matters-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-forbidden",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

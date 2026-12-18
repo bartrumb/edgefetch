@@ -1,0 +1,33 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Adaptive COVID-19 Treatment Trial (NCT04280705)",
+      "description": "Multicenter randomized trial evaluating therapeutics for hospitalized COVID-19 patients.",
+      "markdown": "# Adaptive COVID-19 Treatment Trial (NCT04280705)\n\n- **NCT Number**: `NCT04280705`\n- **Status**: COMPLETED\n- **Phase**: PHASE3\n- **Lead Sponsor**: National Institute of Allergy and Infectious Diseases (NIAID)\n- **Conditions**: COVID-19\n\n## Brief Summary\n\nMulticenter randomized trial evaluating therapeutics for hospitalized COVID-19 patients."
+    },
+    "damaged": "ef6f0fe2b8434939"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unrendered-angular-app-root",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  }
+]

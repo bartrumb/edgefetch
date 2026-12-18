@@ -1,0 +1,35 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "axiomcloud — JazzHR Job Board (1 open roles)",
+      "markdown": "# axiomcloud — JazzHR Job Board (1 open roles)\n\n| Role | Department | Location | Type |\n| --- | --- | --- | --- |\n| [Software Engineer (Fully Remote)](https://axiomcloud.applytojob.com/apply/abc123/Software-Engineer) | - | Remote | - |",
+      "links": [
+        "https://axiomcloud.applytojob.com/apply/abc123/Software-Engineer"
+      ]
+    },
+    "damaged": "4e61d29494ec39a6"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-html-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  }
+]

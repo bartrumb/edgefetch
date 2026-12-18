@@ -174,14 +174,15 @@ func (m *Manager) HandleAdminTrackerListRefresh(w http.ResponseWriter, r *http.R
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "updated": updated, "trackerList": trkStatus})
 }
 
-// CheckHubUpdateStatus returns cached GitHub release status (skipping network when EDGEFETCH_DISABLE_UPDATE_CHECK=1).
+// CheckHubUpdateStatus returns cached GitHub release status (skipping network when
+// EDGEFETCH_DISABLE_UPDATE_CHECK=1 or DO_NOT_TRACK=1).
 func (m *Manager) CheckHubUpdateStatus(ctx context.Context, agents []FleetAgentVersion) UpdateStatus {
 	curVer := strings.TrimPrefix(strings.TrimSpace(m.cfg.HubVersion), "v")
 	if curVer == "" {
 		curVer = "2.9.3"
 	}
 	disRaw := strings.ToLower(strings.TrimSpace(m.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")))
-	if m.cfg.DisableUpdateCheck || disRaw == "1" || disRaw == "true" || disRaw == "yes" || disRaw == "on" {
+	if m.cfg.DisableUpdateCheck || otel.IsDoNotTrack(m.getenv("DO_NOT_TRACK")) || disRaw == "1" || disRaw == "true" || disRaw == "yes" || disRaw == "on" {
 		return UpdateStatus{
 			Enabled: false, PillStatus: "disabled", PillLabel: "v" + curVer, CurrentVersion: "v" + curVer,
 			OutdatedAgents: []FleetAgentVersion{}, SigningKeySPKIB64: releaseSigningSPKIB64,

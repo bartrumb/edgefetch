@@ -1,0 +1,42 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2017 All-City Macho King LTD",
+      "description": "Valuation and specifications for the 2017 All-City Macho King LTD cyclocross bike.",
+      "markdown": "# 2017 All-City Macho King LTD\n\n- **Original MSRP**: $3399\n- **Used Estimate Range**: $1084 - $1115\n- **Trade-In Value**: $680\n- **12-Month Projected Trend**: 8%\n\n## Overview\n\nValuation and specifications for the 2017 All-City Macho King LTD cyclocross bike.",
+      "records": [
+        {
+          "msrp": "$3399",
+          "projectedTrend12Mo": "8%",
+          "title": "2017 All-City Macho King LTD",
+          "tradeInValue": "$680",
+          "usedEstimateRange": "$1084 - $1115"
+        }
+      ]
+    },
+    "damaged": "5b38264b74d1cd7c"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

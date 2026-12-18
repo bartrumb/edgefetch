@@ -7,6 +7,7 @@
  * rendering `"Up to date (vX.Y.Z)"` or `"Update available (vX.Y.Z)"` in `/admin`.
  */
 import hubPkg from '../package.json';
+import { isDoNotTrackEnabled } from './dev-telemetry';
 import { validatePublicHttpsTargetUrl } from './overflow';
 
 async function readResponseTextCapped(res: Response, maxBytes: number): Promise<string> {
@@ -60,6 +61,7 @@ const SEMVER_TAG_RE = /^v?([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([0-9A-Za-z._-]+))?$/;
 
 export interface UpdateCheckEnv {
   EDGEFETCH_DISABLE_UPDATE_CHECK?: string;
+  DO_NOT_TRACK?: string;
   SAFE_PUBLIC_FETCH?: typeof fetch;
   SAFE_FETCH?: typeof fetch;
 }
@@ -111,7 +113,8 @@ export function clearUpdateCheckCache(): void {
   failureCache.clear();
 }
 
-export function isUpdateCheckDisabled(env?: { EDGEFETCH_DISABLE_UPDATE_CHECK?: string }): boolean {
+export function isUpdateCheckDisabled(env?: { EDGEFETCH_DISABLE_UPDATE_CHECK?: string; DO_NOT_TRACK?: string }): boolean {
+  if (isDoNotTrackEnabled(env?.DO_NOT_TRACK)) return true;
   const raw = (env?.EDGEFETCH_DISABLE_UPDATE_CHECK ?? '').trim().toLowerCase();
   return raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
 }

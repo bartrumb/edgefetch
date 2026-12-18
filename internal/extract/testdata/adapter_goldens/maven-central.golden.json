@@ -1,0 +1,16 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "com.fasterxml.jackson.core:jackson-databind:2.18.2 (Maven Central)",
+      "publishedTime": "2025-04-14",
+      "markdown": "# com.fasterxml.jackson.core:jackson-databind:2.18.2 (Maven Central)\n\n- **Maven Coordinate**: `com.fasterxml.jackson.core:jackson-databind:2.18.2`\n- **Gradle**: `implementation(\"com.fasterxml.jackson.core:jackson-databind:2.18.2\")`\n- **Packaging**: jar\n- **Published**: 2025-04-14\n- **Classifiers / Files**: `.jar`, `-sources.jar`",
+      "links": [
+        "https://central.sonatype.com/artifact/com.fasterxml.jackson.core/jackson-databind/2.18.2"
+      ]
+    },
+    "damaged": "79e6e3595d4c1b51"
+  }
+]

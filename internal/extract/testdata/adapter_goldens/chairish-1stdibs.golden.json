@@ -1,0 +1,45 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pair of Vintage Red 1970s Vico Magistretti Carimate Armchairs",
+      "description": "Pair of Italian mid-century Carimate armchairs designed by Vico Magistretti for Cassina.",
+      "author": "Cassina",
+      "markdown": "# Pair of Vintage Red 1970s Vico Magistretti Carimate Armchairs\n\n- **Creator / Brand**: Cassina\n- **Primary Price**: 3850.00 USD\n- **Condition**: UsedCondition\n- **Dimensions**: H 29.5 in x W 23 in x D 19.5 in\n- **Material**: Beechwood, Straw\n- **SKU**: id-f_53095452\n\n## Multi-Currency Offers\n\n| Currency | Price | Availability | Condition |\n| --- | --- | --- | --- |\n| USD | 3850.00 | InStock | UsedCondition |\n| EUR | 3550.00 | InStock | UsedCondition |\n\n## Description\n\nPair of Italian mid-century Carimate armchairs designed by Vico Magistretti for Cassina.",
+      "records": [
+        {
+          "brand": "Cassina",
+          "condition": "UsedCondition",
+          "currency": "USD",
+          "dimensions": "H 29.5 in x W 23 in x D 19.5 in",
+          "price": "3850.00",
+          "sku": "id-f_53095452",
+          "title": "Pair of Vintage Red 1970s Vico Magistretti Carimate Armchairs"
+        }
+      ]
+    },
+    "damaged": "bf786e5e4cedf250"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

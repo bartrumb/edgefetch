@@ -1,0 +1,23 @@
+[
+  {
+    "fixture": "codeberg.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "forgejo/forgejo",
+      "description": "Beyond coding. We forge.",
+      "markdown": "\u003e **forgejo/forgejo** — Beyond coding. We forge.\n\n# Welcome to Forgejo\n\nForgejo is a self-hosted lightweight software forge built for community governance."
+    },
+    "damaged": "f3041c74566b4c61"
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "gitlab-org/cli",
+      "markdown": "# GLab\n\nGLab is an open source GitLab CLI tool bringing GitLab to your terminal."
+    },
+    "damaged": "aa7f346bcadc1605"
+  }
+]

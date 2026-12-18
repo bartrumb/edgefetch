@@ -1,0 +1,14 @@
+{
+  "adapterId": "bosch-ebike-help",
+  "mode": "html",
+  "inputUrl": "https://help.bosch-ebike.com/en/help-center/battery-storage",
+  "mockPayload": "<!doctype html><html><head><meta property=\"og:title\" content=\"Battery storage - Bosch eBike Systems\"></head><body><div class=\"shell\">Loading</div><script>$RC(\"B:7\",\"S:7\")</script><div hidden id=\"S:0\"><h2>Storing the battery</h2><p>Store the battery at 30 to 60 percent charge in a dry room between 0 and 20 degrees.</p></div><div hidden id=\"S:1\"><h3>Winter</h3><p>Check the charge every few months and top it up when it drops below 30 percent.</p></div></body></html>",
+  "expectMarkdownIncludes": [
+    "Storing the battery",
+    "between 0 and 20 degrees",
+    "top it up"
+  ],
+  "expectTitleIncludes": [
+    "Battery storage"
+  ]
+}

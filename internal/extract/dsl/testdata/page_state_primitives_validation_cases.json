@@ -742,5 +742,22 @@
     "valid": false,
     "error": "nextFlight",
     "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "nextFlight": "yes", "locate": [ { "anchor": "window.x" } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "batch 55 reactSuspense",
+    "valid": true,
+    "spec": { "source": { "kind": "html", "html": { "reactSuspense": true } }, "vars": { "t": { "cssText": [ "h1" ] } }, "emit": { "titleTemplate": "{t}" } }
+  },
+  {
+    "name": "batch 55 reactSuspense with cleanPreset",
+    "valid": false,
+    "error": "reactSuspense rewrites the page",
+    "spec": { "source": { "kind": "html", "html": { "reactSuspense": true, "cleanPreset": "html_document" } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "batch 55 reactSuspense not a boolean",
+    "valid": false,
+    "error": "reactSuspense",
+    "spec": { "source": { "kind": "html", "html": { "reactSuspense": "yes" } }, "emit": { "titleTemplate": "T" } }
   }
 ]

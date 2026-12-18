@@ -225,8 +225,9 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// DSL v2 batch 53 (quotes and code files in selectAll fields) retires 15 forum, tracking, court and directory pages (61 -> 46).
 	// DSL v2 batch 54 (objects keyed by id, page state from Next.js and JSON.parse) retires the last 10 HTML modes of this
 	// migration: changelogs, Reddit, scores, Puppet modules, jobs, FAQs, lyrics and others (46 -> 36).
-	if rep1.Summary.DistinctEntryPoints.Total < 36 {
-		t.Fatalf("expected >= 36 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 55 (source.html.reactSuspense) retires the Bosch eBike help pages (36 -> 35).
+	if rep1.Summary.DistinctEntryPoints.Total < 35 {
+		t.Fatalf("expected >= 35 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 6 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

@@ -408,6 +408,9 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 	if hs == nil {
 		return ""
 	}
+	if hs.ReactSuspense && hs.CleanPreset != "" {
+		return scope + ".reactSuspense rewrites the page for the readers of this source, so not with cleanPreset"
+	}
 	if len(hs.JSONLd) > MaxJSONLdSpecs {
 		return fmt.Sprintf("%s.jsonLd allows at most %d entries", scope, MaxJSONLdSpecs)
 	}

@@ -1,0 +1,17 @@
+{
+  "adapterId": "bosch-ebike-help",
+  "mode": "html",
+  "inputUrl": "https://help.bosch-ebike.com/en/help-center/manuals",
+  "mockPayload": "<!doctype html><html><head><title>Manuals | Bosch eBike Systems</title></head><body><div class=\"ft-breadcrumb\"><a href=\"/en\">Home</a><span>›</span><a href=\"/en/manuals\">Manuals</a></div><span class=\"model-badge\">Kiox 300</span><div data-models=\"BDU374Y, BDU384Y\"></div><article><h1>Drive unit manuals</h1><ul><li><a href=\"/files/manuals/bdu374y-en.pdf\">Performance Line CX (BDU374Y)</a></li><li><a href=\"https://help.bosch-ebike.com/files/manuals/bdu384y-en.pdf#page=2\">Performance Line CX (BDU384Y)</a></li><li><a href=\"/files/manuals/download?file=kiox300-en.pdf\">Kiox 300</a></li><li><a href=\"/en/manuals/archive\">Older manuals</a></li></ul></article></body></html>",
+  "expectMarkdownIncludes": [
+    "bdu374y-en.pdf",
+    "bdu384y-en.pdf",
+    "kiox300-en.pdf",
+    "Home › Manuals",
+    "BDU374Y",
+    "Kiox 300"
+  ],
+  "expectTitleIncludes": [
+    "Drive unit manuals"
+  ]
+}

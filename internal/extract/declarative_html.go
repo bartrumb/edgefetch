@@ -2459,6 +2459,7 @@ func ensureBuiltinHTMLModesRegistered() {
 		registerBuiltinHTMLModesBatch52()
 		registerBuiltinHTMLModesBatch53()
 		registerBuiltinHTMLModesBatch54()
+		registerBuiltinHTMLModesBatch55()
 		registerBuiltinHTMLModesWave3Community()
 		registerBuiltinHTMLModesWave3CyclingComponents()
 		registerBuiltinHTMLModesWave3CyclingOems()
@@ -2560,8 +2561,6 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 			return nil
 		}
 		out = runMarkdownCleanPresetDeclHTML(hr.CleanPreset, ctx, extractorID)
-	case "bosch_help_html":
-		out = runBoschHelpExtractorDeclHTML(ctx, extractorID)
 	case "ukg_pro_html":
 		out = dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", 0, ctx.rawHTML, ctx.baseURL, nil, extractorID)
 	case "paylocity_html":

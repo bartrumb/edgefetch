@@ -4,6 +4,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Changed
+- **Bosch eBike help pages are read by a pure-data spec (DSL batch 55).** The spec gets one new option,
+  `source.html.reactSuspense`: a page that React 18 streams has its late parts put back where they belong before it
+  is read. The Go that did this for the old formatter now serves the option, and the formatter is gone. 1,108 of
+  1,125 routes (98.5%) are pure data. One change in output: a streamed part whose place is missing from the page is
+  no longer added below the article; a browser does not show it either.
+
 ## [2.9.2] - 2026-12-17
 
 ### Added

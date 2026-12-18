@@ -442,6 +442,12 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 	if vc != nil && vc.hasDoc {
 		cachedDoc = vc.doc
 	}
+	if hs.ReactSuspense && opts.RescueReactSuspense != nil {
+		// The readers of this source see the page with its streamed slots in place, so none of the cached reads of the
+		// page as sent may be used here (emitter.go keeps this document out of the variant cache too).
+		input.Body = opts.RescueReactSuspense(input.Body)
+		cachedDoc, vc = nil, nil
+	}
 	hctx := &htmlReadContext{
 		rawHTML:          input.Body,
 		baseURL:          input.URL,

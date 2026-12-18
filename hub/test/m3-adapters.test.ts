@@ -994,6 +994,9 @@ test('M3-15: Body Markdown link injection prevention (sram-docs, bosch-ebike-hel
 
 test('M3-16: Bosch Help missing B:0 orphan S:0 with nested S:2 emits S:2 strictly once', async () => {
   resetIsolateBudgetForTests();
+  // With <main>, the orphan S:0 (and the S:2 inside it) stands beside the article. React's $RC removes a slot without
+  // its placeholder, so a browser shows only <main>, and so does the spec (DSL v2 batch 55). Without <main> the slots
+  // are the page, and S:2 comes out once.
 
   const orphanNestedWithMain = `<!doctype html><html><body>
     <main><h1>Missing Template Nested</h1><p>Main shell text over twenty characters.</p></main>
@@ -1006,7 +1009,8 @@ test('M3-16: Bosch Help missing B:0 orphan S:0 with nested S:2 emits S:2 strictl
     baseUrl: 'https://help.bosch-ebike.com/us/help-center/ebw-error-codes',
     onlyMainContent: true,
   });
-  assert.equal(directWithMain.markdown.split('OrphanInnerS2').length - 1, 1);
+  assert.ok(directWithMain.markdown.includes('Main shell text over twenty characters.'));
+  assert.equal(directWithMain.markdown.includes('Orphan'), false);
 
   const scrapeWithMain = await executeScrapeCall({
     payload: { url: 'https://help.bosch-ebike.com/us/help-center/ebw-error-codes', formats: ['markdown'] },
@@ -1018,7 +1022,8 @@ test('M3-16: Bosch Help missing B:0 orphan S:0 with nested S:2 emits S:2 strictl
   });
   assert.equal(scrapeWithMain.status, 200);
   assert.equal(scrapeWithMain.body.detected?.adapter, 'bosch-ebike-help');
-  assert.equal(String(scrapeWithMain.body.markdown ?? '').split('OrphanInnerS2').length - 1, 1);
+  assert.ok(String(scrapeWithMain.body.markdown ?? '').includes('Main shell text over twenty characters.'));
+  assert.equal(String(scrapeWithMain.body.markdown ?? '').includes('Orphan'), false);
 
   const orphanNestedNoMain = `<!doctype html><html><body>
     <div hidden id="S:0"><p>A</p><template id="B:2"></template></div>

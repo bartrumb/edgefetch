@@ -165,7 +165,7 @@ func isKnownGoHTMLModeGo(mode string) bool {
 	switch mode {
 	case "shopify_html", "woocommerce_html", "icims_portal",
 		"squarespace_html", "bigcommerce_html",
-		"shopware_magento_html", "bosch_help_html",
+		"shopware_magento_html",
 		"ukg_pro_html", "paylocity_html", "dover_html", "sitecore_jss_html",
 		"vtex_html", "sap_occ_html", "oracle_commerce_html",
 		"hcl_wcs_html", "lightspeed_ecom_html", "algolia_html", "searchspring_html",
@@ -1056,6 +1056,7 @@ func executeDSLV2HTMLRouteGo(
 		HTMLToMarkdown:              htmlToMD,
 		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImagesGo,
 		JSLiteralToJSON:             dslJSLiteralToJSONGo,
+		RescueReactSuspense:         rescueReactSuspenseSlotsGo,
 		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
 		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
 		Sanitizer:                   hooks,

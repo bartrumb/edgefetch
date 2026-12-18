@@ -2359,7 +2359,7 @@ CSS `:not()`, `:nth-child()` and `:nth-of-type()` are not supported and match no
 
 These HTML modes were left for batch 54: `changelog_roadmap_html`, `puppet_forge_html`, `prop65_warnings_html`, `schema_faq_howto_html`, `job_boards_jsonld_html`, `patreon_public_html` and `musicbrainz_html`.
 
-These stay in Go: `sitecore_jss_html` walks a component tree of any depth, `notion_public_site_html` renders nested blocks, `bosch_help_html` reassembles streamed page parts, `taleo_full_html` decodes a positional format, and the formatters for OFAC, CMS and SEC files read a cut-off or very large file as a stream. The universal engines (WordPress, Discourse, GitBook, llms.txt and others) serve many sites with one set of heuristics.
+These stay in Go: `sitecore_jss_html` walks a component tree of any depth, `notion_public_site_html` renders nested blocks, `taleo_full_html` decodes a positional format, and the formatters for OFAC, CMS and SEC files read a cut-off or very large file as a stream. The universal engines (WordPress, Discourse, GitBook, llms.txt and others) serve many sites with one set of heuristics.
 
 `dsl_v2_batch53_parity_test.go` compares the specs with frozen copies of the Go; the functions named `b53…Allow` there describe each intended difference.
 
@@ -2380,6 +2380,18 @@ Batch 54 migrates ten HTML modes: `changelog_roadmap_html`, `reddit_shreddit`, `
 The Prop 65 sites, MusicBrainz, Reddit, Headway and Musixmatch refuse automated reads, so these specs were compared with fixtures only.
 
 `dsl_v2_batch54_parity_test.go` compares the specs with a frozen copy of the Go; the functions named `b54…Allow` there describe each intended difference. `dsl_v2_batch54_declines_test.go` holds pages that a spec must leave alone and pages with Markdown in every name.
+
+### Batch 55: React streaming slots
+
+Batch 55 migrates `bosch_help_html`, the HTML route of `bosch-ebike-help`. It had the most traffic of the Go-backed HTML routes in production traces. One new option:
+
+- **`source.html.reactSuspense: true` (`internal/extract/react_suspense.go`, through `ExecuteOptions.RescueReactSuspense`):** React 18 streaming sends a Suspense boundary's content late, as `<div hidden id="S:n">` at the end of the body, and a `$RC("B:n","S:n")` call moves it into the `<template id="B:n">` placeholder. The option makes that move before the page is read, and marks each slot `data-ef-suspense="1"`. A slot without a placeholder stays where it is, with the same mark. Every reader of the source sees the rewritten page; the guards and variant probes see the page as sent, and the rewritten page is not kept in the variant cache. Not with `cleanPreset`. The rewrite is the Go that the old mode used, moved and renamed, so there is one implementation.
+
+The spec reuses what `sram-docs` uses for the same technical-document layout (breadcrumb groups, model marks, PDF links). The design-system chrome is left out with `selectAll.excludeCss` for the heading and `cssHtmlToMdExclude` for the body. The old rule that a container needs 20 characters of text is a `when` step with `lenGte` on each container, in order, and a page with no such container reads every top-level slot (a `selectAll` of slots whose nested slots are excluded).
+
+One intended difference: the old Go added slots without a placeholder to a body that it had already found. React's `$RC` removes such a slot, so a browser never shows it, and on the live pages the slots outside `<main>` are the site header and footer. The spec leaves them out.
+
+`dsl_v2_batch55_parity_test.go` compares the spec with a frozen copy of the Go on seven fixtures and changed copies of them. `dsl_v2_batch55_declines_test.go` holds the static shell, a render caught while loading, the internal 404 page and a heading-only page, which old and new both leave alone, and pages with Markdown in every name. On seven live pages (two articles, two static shells, two internal-404 pages and one page with only a heading), the old Go and the spec gave the same result, apart from a non-breaking space that the spec keeps.
 
 ---
 

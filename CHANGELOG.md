@@ -10,6 +10,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   about server security. When a site refuses a page, the message now says why and what to try.
 
 ### Fixed
+- **Pages start with their own content.** The logo link, breadcrumb and version menu that many sites print above the
+  heading are dropped, Hacker News lists no longer include the menu bar, and a blog post keeps its own title where the
+  site's name is also a top-level heading. The command line and the self-hosted hub keep the title of pages that a site
+  serves as Markdown, as the Cloudflare hub already did.
 - **`fetch_url` and `fetch_batch` show the market currency and language again.** Nodes have reported the currency a
   Shopify store priced a response in (`x-edgefetch-cart-currency`) and `content-language` since 2.9.2, but the hub
   dropped both from the headers it returned. A test now keeps the hub's header list equal to the nodes'.

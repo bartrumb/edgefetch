@@ -22,14 +22,6 @@ export interface RobotsBypassView {
   updatedBy?: string;
 }
 
-export interface RobotsBypassTraceStep {
-  step: 'robots_bypass';
-  outcome: 'robots_bypassed';
-  host: string;
-  source: 'robots_bypass_hosts';
-  hop: number;
-}
-
 /** Extracts unique canonical hostnames recorded in `trace` entries with `step === 'robots_bypass'`. */
 export function extractRobotsBypassHostsFromTrace(trace: unknown): string[] {
   if (!Array.isArray(trace)) return [];

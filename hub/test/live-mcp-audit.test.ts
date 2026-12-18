@@ -19,19 +19,19 @@ import {
   truncateResultBodies,
   type McpServerDeps,
 } from '../src/mcp.ts';
-import { createMemoryOAuthStore } from '../src/oauth.ts';
+import { createMemoryOAuthStore } from './support/oauth.ts';
 import {
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
   scrubResolverIpFromError,
 } from '../src/overflow.ts';
 import {
-  closeUnclosedCodeAfterSlice,
   executeInteractCall,
   executeScrapeCall,
   extractHtmlDocument,
   extractStructuredJsonFromPageWithDiagnostics,
 } from '../src/scrape.ts';
+import { closeUnclosedCodeAfterSlice } from './support/scrape.ts';
 import { D1FtsSearchIndex, executeExtractCall } from '../src/search-index.ts';
 import { handleArtifactGetRequest, readArtifactPage, sanitizeFtsQuery, writeArtifactToR2 } from '../src/storage.ts';
 import { HUB_VERSION } from '../src/update-check.ts';

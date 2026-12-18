@@ -3,7 +3,8 @@ import test from 'node:test';
 import { fetchWithOfficialApiKey, redactSecretsInBody, sealUserApiKey } from '../src/api-keys.ts';
 import { executeFederatedMcpQuery } from '../src/mcp-federation.ts';
 import { isVirtualMcpRestMode } from '../src/mcp-virtual.ts';
-import { createMemoryMcpVaultStore, sealVaultCredentials } from '../src/mcp-vault.ts';
+import { sealVaultCredentials } from '../src/mcp-vault.ts';
+import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 
 const VAULT_MASTER_KEY = 'vault-master-key-sec-fixes-test-0123456789abcdef';
 

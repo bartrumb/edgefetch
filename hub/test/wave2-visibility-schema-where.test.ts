@@ -9,7 +9,7 @@ import {
   renderAdapterReadme,
   validateManifestSet,
 } from '../scripts/compile-manifests.mjs';
-import { compileDeclarativeAdapter } from '../src/extractors/declarative';
+import { compileDeclarativeAdapter } from './support/extractors/declarative.ts';
 import { extractHtmlDocument } from '../src/scrape';
 import { callCoreWasm } from '../src/wasm-bridge';
 

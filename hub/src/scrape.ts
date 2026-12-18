@@ -224,7 +224,6 @@ import {
   neutralizeAllUnsafeMarkdownLinksLinear,
   normalizeInlineBrowserActions,
   parsePdfParserOptions,
-  recognizeAndHardenMarkdownFences,
   sanitizeMarkdownPageSlice,
   splitPdfPagesAndMarkers,
   stripInvisibleSmugglingChars,
@@ -344,10 +343,6 @@ function countTextWords(text: string): number {
   return (trimmed.match(/[\p{L}\p{N}_'-]+/gu) ?? []).length;
 }
 
-export function splitMarkdownByCodeFences(rawMd: string): string[] {
-  return recognizeAndHardenMarkdownFences(rawMd, { harden: false }).segments;
-}
-
 export function makeSafeCodeFence(code: string, lang = '', preferTilde = false): string {
   return callCoreWasm<{ out: string }>('make_safe_fence', {
     code: String(code ?? ''),
@@ -412,12 +407,6 @@ function sanitizeScrapedTextOut(rawText: string): string {
     /<(?=[a-zA-Z!/\?]|[ \t]*(?:javascript|vbscript|data|file|blob):)/gi,
     '&lt;',
   );
-}
-
-export function extractLargestUrlFromSrcset(srcset: string | undefined): string | undefined {
-  if (!srcset || !srcset.trim()) return undefined;
-  const url = callCoreWasm<{ url: string }>('extract_largest_srcset', { srcset }).url;
-  return url || undefined;
 }
 
 export function extractHtmlDocument(
@@ -2175,10 +2164,6 @@ export function redactPiiDeep<T>(
   }
 }
 
-export function closeUnclosedCodeAfterSlice(sliced: string, allowPdfPageMarkers = false): string {
-  return sanitizeMarkdownPageSlice(sliced, 0, sliced, allowPdfPageMarkers);
-}
-
 export function sliceMarkdownWithOffsetAndMaxChars(
   fullMd: string,
   offset = 0,
@@ -2227,11 +2212,6 @@ export function sliceMarkdownWithOffsetAndMaxChars(
     nextOffset: null,
     remainingChars: 0,
   };
-}
-
-export function collapseAnimatedCounterTickersLinear(prose: string): string {
-  if (!prose || (!prose.includes(',') && !/\d{4}/.test(prose))) return prose;
-  return callCoreWasm<{ out: string }>('collapse_tickers', { prose }).out;
 }
 
 export function finalizeScrapedMarkdown(
@@ -2387,7 +2367,7 @@ function decodeBase64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-function hasPdfMagicHeader(bytes: Uint8Array): boolean {
+export function hasPdfMagicHeader(bytes: Uint8Array): boolean {
   const limit = Math.min(bytes.byteLength, 1024);
   for (let i = 0; i <= limit - 5; i++) {
     if (
@@ -2512,7 +2492,7 @@ function parseGitHubCommitPatchTarget(urlStr: string): {
   };
 }
 
-function encodeBytesToBase64(bytes: Uint8Array): string {
+export function encodeBytesToBase64(bytes: Uint8Array): string {
   let bin = '';
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
@@ -2824,16 +2804,6 @@ export function detectUnsupportedBinaryPayload(params: {
     url: params.url ?? '',
   });
   return res.unsupported ? (res.reason || 'Unsupported binary payload for Markdown extraction') : null;
-}
-
-export function deriveQuickMarkdownFromRawBytes(bytes: Uint8Array, baseUrl?: string): string | null {
-  if (bytes.byteLength === 0 || hasPdfMagicHeader(bytes)) return null;
-  const out = callCoreWasm<{ out: string }>('format_payload', {
-    kind: 'quick_bytes',
-    dataBase64: encodeBytesToBase64(bytes),
-    url: baseUrl ?? '',
-  }).out;
-  return out || null;
 }
 
 export function formatJupyterNotebookToMarkdown(

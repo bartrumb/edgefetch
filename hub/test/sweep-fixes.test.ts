@@ -300,7 +300,8 @@ test('SWEEP-5: when an adapter source fails and the page fallback is empty, scra
 });
 
 test('SWEEP-6: an adapter source that timed out at the site is not re-sent to another node; other failures still are', async () => {
-  const { AgentHubEngine, createMemoryCooldownStore, isAdapterSourceTimeout } = await import('../src/agent-hub.ts');
+  const { AgentHubEngine, isAdapterSourceTimeout } = await import('../src/agent-hub.ts');
+  const { createMemoryCooldownStore } = await import('./support/agent-hub.ts');
   assert.equal(isAdapterSourceTimeout({ id: 'twin-pmc-europepmc' }, 'context deadline exceeded'), true);
   // Production: a node's per-request timer on a site feed comes back as "context canceled" (nodes up to 2.8.63).
   assert.equal(isAdapterSourceTimeout({ id: 'twin-pubmed-europepmc' }, 'context canceled'), true);

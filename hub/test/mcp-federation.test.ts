@@ -19,12 +19,12 @@ import {
 } from '../src/mcp-registry.ts';
 import {
   completeDownstreamMcpOAuthCallback,
-  createMemoryMcpVaultStore,
   resolveCallerUserId,
   sealVaultCredentials,
   startDownstreamMcpOAuth,
   unsealVaultCredentials,
 } from '../src/mcp-vault.ts';
+import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA, sha256Base64Url } from '../src/oauth.ts';
 import { detectPromptInjection } from '../src/scrape-advanced.ts';
 import { DatabaseSync } from 'node:sqlite';

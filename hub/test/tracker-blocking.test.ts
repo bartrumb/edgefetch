@@ -1325,11 +1325,8 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         getWasmReactorStats,
         resetWasmReactor,
       } = await import('../src/wasm-bridge');
-      const {
-        compileLinearRegex,
-        compileSafeUserRegex,
-        compileSafeUserRegexUnion,
-      } = await import('../src/safe-input');
+      const { compileSafeUserRegex, compileSafeUserRegexUnion } = await import('../src/safe-input');
+  const { compileLinearRegex } = await import('./support/safe-input.ts');
       const { tryParseJsonPayloadForScrape } = await import('../src/scrape');
 
       // Test 1: Oversized (>8 MiB) WASM calls evict `cachedReactor` immediately after decoding output so grown
@@ -1672,7 +1669,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
 
       // Test 6: `parseHtmlDoc` / `HtmlNode` DOM handles check reactor generation IN JS before calling Go and return empty
       // across reactor eviction, never instantiating or reading from a recycled `docId` (`1..32`) on a new reactor.
-      const { parseHtmlDoc } = await import('../src/extractors/utils');
+      const { parseHtmlDoc } = await import('./support/extractors/utils.ts');
       const preEvictDoc = parseHtmlDoc('<html><body><div class="secret" data-tok="orig">AlphaOriginal</div></body></html>');
       const preEvictNode = preEvictDoc.first('.secret')!;
       assert.equal(preEvictNode.text(), 'AlphaOriginal');

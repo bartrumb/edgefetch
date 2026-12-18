@@ -17,7 +17,7 @@ EdgeFetch speaks vendor-agnostic W3C `traceparent` + OTLP/HTTP JSON natively acr
 
 ### 1. One-Command CLI Diagnostic Bundle (`edgefetch bug-report`)
 
-Run `edgefetch bug-report` on your desktop, Proxmox LXC, or Docker container:
+Run `edgefetch bug-report` on your computer or in the container:
 
 ```bash
 # HTTP/2 + SSR extraction trace:

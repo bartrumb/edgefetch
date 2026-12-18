@@ -1,24 +1,9 @@
 /**
- * Markdown derivation pipeline (`SCRAPE_PIPELINE_VERSION` imported from `./storage`), `llms.txt` parser, `maxAgeMs` verified cache lookup,
- * and `POST /v1/scrape` + MCP `scrape` execution (`PR S6`).
- *
- * Security Invariants:
- *  - `deriveMarkdownDocument` NEVER reuses or derives from unverified artifacts (`isContentVerifiedInMetaD1` must be true).
- *  - Derived outputs are stored deterministically at `derived/<pipelineVersion>/markdown/<contentSha256>` in `ARTIFACTS` R2
- *    and tracked in `META` D1 `documents` with `(content_sha256, format, pipeline_version)` uniqueness.
+ * Entry point of the scrape pipeline (`POST /v1/scrape` and MCP `scrape`). `executeScrapeCall` lists the steps in order;
+ * each step lives in `./scrape/`. Everything other modules use from the pipeline is re-exported here.
  */
 
-import type { ArtifactSetSummary } from './artifact-set';
-import {
-  clampMaxAgeMsByPolicy,
-  resolveAdapterPolicyById,
-  resolveAdapterPolicyForUrl,
-} from './adapter-policy';
-import {
-  appendAdapterPackTrace,
-  getActiveAdapterPackSeq,
-  type PackEnvFlags,
-} from './pack-verify';
+import { clampMaxAgeMsByPolicy, resolveAdapterPolicyById, resolveAdapterPolicyForUrl } from './adapter-policy';
 import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
@@ -28,39 +13,21 @@ import {
   type ApiKeyVaultStore,
   type ResolveOfficialApiKeyResult,
 } from './api-keys';
-import {
-  buildTwinHubRequestSpec,
-  classifyWireErrorItemWaf,
-  isChallengeWireItem,
-  isFinalTwinChallenge,
-  isTwinNotFoundAnswer,
-  decodeBase64ArchiveMagicPrefix,
-  decodeBoundedGzipTsvFromBase64,
-  decodeWireItemBodyText,
-  wireItemHeaders,
-  evaluateTwinResponseRedirect,
-  executeKeyedTwinOfficialFetch,
-  fetchNostrRelayNip01Events,
-  isTrustedTwinRedirectUrl,
-  isTwinRedirectedToErrorPage,
-  readNodeSiteDoc,
-  runNostrNip11AndNip01AfterHubFetch,
-  selectRawBodyForContentState,
-  sliceToPolicyMaxFetchBytes,
-} from './twin-transport';
-import type { McpVaultStore } from './mcp-vault';
+import type { ArtifactSetSummary } from './artifact-set';
 import { buildDetectOnlyErrorResponse, classifyDetectOnly, extractDetectOnlyJsonLdDoc } from './detect-only';
+import { tryFetchCmsAutoTwin, type CmsAutoTwinResult } from './extractors/cms-twins';
+import { distillCapturedJsonResponses, type HydratedFrameworkStateResult } from './extractors/framework-hydration';
 import {
   enrichShopifyProductFromJson,
   enrichWooCommerceProductFromStoreApi,
   extractShopifyCurrencyFromHtml,
-  responseCurrency,
   extractWooCommerceCatalogHtml,
   formatMagento2RenderInfoJson,
   formatSfccProductVariationJson,
   formatShopifyProductsFeedTwin,
   formatSquarespaceCommerceJson,
   formatWcStoreApiListTwin,
+  hasHtmlSiteAdapterForHost,
   isMagento2HtmlOrHeaders,
   isSfccDemandwareHtmlOrHeaders,
   isShopifyHtmlOrHeaders,
@@ -74,14 +41,17 @@ import {
   resolveSfccProductVariationTwinUrl,
   resolveSiteExtractorTwin,
   resolveSquarespaceCommerceTwinUrl,
-  type PaginationInfo,
+  responseCurrency,
   type TwinFormattedDoc,
-  hasHtmlSiteAdapterForHost,
 } from './extractors/registry';
-import { tryFetchCmsAutoTwin, type CmsAutoTwinResult } from './extractors/cms-twins';
+import {
+  extractUniversalSchemaOrg,
+  inspectRawSchemaOrgJsonLdLinear,
+  missingSchemaHeaderMarkdown,
+  type UniversalSchemaOrgResult,
+} from './extractors/schema-org';
 import {
   checkUnboundedTwinEndpointGuard,
-  discoverPlatformCompanionTwin,
   enrichCpscRecallFromSaferProducts,
   enrichDockerHubTags,
   enrichZendeskArticleAttachments,
@@ -91,35 +61,18 @@ import {
   type FetchBoundedTwinFn,
 } from './extractors/twin-companions';
 import {
-  distillCapturedJsonResponses,
-  type HydratedFrameworkStateResult,
-} from './extractors/framework-hydration';
-import {
-  extractUniversalSchemaOrg,
-  missingSchemaHeaderMarkdown,
-  inspectRawSchemaOrgJsonLdLinear,
-  percentEncodeUnsafeRecordUrlChars,
-  sanitizeSchemaHttpsUrl,
-  type UniversalSchemaOrgResult,
-} from './extractors/schema-org';
-import {
   detectSiteFrameworkLinear,
   extractInertiaPagePropsLinear,
   type BrowserFrameworkGlobals,
 } from './framework-detect';
-import {
-  MAX_HTML_SCAN_CHARS,
-  replaceHtmlTagsQuoteAwareLinear,
-  replacePairedHtmlElementsLinear,
-} from './safe-input';
-import { isContentVerifiedInMetaD1, sha256HexBytes, sha256HexString } from './ingest';
+import { sha256HexBytes, sha256HexString } from './ingest';
 import {
   analyzeUrlRedirect,
   buildBlockedInfo,
   chunkJsonRecords,
-  filterJsonRecordsRaw,
   detectWorkdayRedirectStub,
   extractJobPostingJsonLd,
+  filterJsonRecordsRaw,
   formatJobPostingHeaderMarkdown,
   hasExecutableScriptTag,
   inspectRawJobPostingJsonLdLinear,
@@ -128,30 +81,57 @@ import {
   type AtsFormattedDoc,
   type StructuredJobPosting,
 } from './jobs';
+import {
+  extractJsonWithOptionalLlm,
+  resolveLlmConfig,
+  summarizeMarkdownWithOptionalLlm,
+  type LlmEnvBindings,
+} from './llm';
 import { computeMarkdownChanges } from './map-crawl';
+import type { McpVaultStore } from './mcp-vault';
+import {
+  getActiveRequestTracer,
+  sanitizeUrlForSpan,
+  setActiveSpanAttribute,
+  type RequestTracer,
+  type TraceContext,
+} from './otel';
 import {
   decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
+  HTML_PAGE_ACCEPT,
   isDnsNotFoundError,
   isSchemeDowngradeError,
   isSsrfBlockedError,
-  HTML_PAGE_ACCEPT,
   MARKDOWN_FOR_AGENTS_ACCEPT,
   resolveValidatedFinalUrl,
   scrubResolverIpFromError,
   SSRF_BLOCKED_INFO,
   validatePublicHttpsTargetUrl,
 } from './overflow';
-import { getActiveRequestTracer, sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer, type TraceContext } from './otel';
+import { appendAdapterPackTrace, getActiveAdapterPackSeq, type PackEnvFlags } from './pack-verify';
 import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
+import { MAX_HTML_SCAN_CHARS } from './safe-input';
 import {
-  capExtractedTitleLength,
-  chunkMarkdownForSearch,
-  D1FtsSearchIndex,
-  rankChunksInMemory,
-  resolveUserCollectionId,
-  sanitizeExtractedTitle,
-} from './search-index';
+  detectPromptInjection,
+  encodeBodyToRawBase64,
+  extractHtmlAttributesBySelectors,
+  extractListRecords,
+  extractStructuredProduct,
+  normalizeInlineBrowserActions,
+  parsePdfParserOptions,
+  sanitizeMarkdownPageSlice,
+  splitPdfPagesAndMarkers,
+} from './scrape-advanced';
+import { chunkMarkdownForSearch, D1FtsSearchIndex, rankChunksInMemory, resolveUserCollectionId } from './search-index';
+import {
+  isEligibleForExternalSpaFallback,
+  normalizeSpaFallbackMode,
+  robotsFetchViaNode,
+  tryExternalSpaFallback,
+  type SpaFallbackProvider,
+  type SpaFallbackSuccess,
+} from './spa-fallback';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -161,14 +141,13 @@ import {
   isPrivateRequestPayload,
   isValidSha256Hex,
   MAX_ARTIFACT_CONTENT_BYTES,
+  MAX_ARTIFACT_PAGE_LIMIT,
   normalizeCallerHeadersRecord,
   normalizeVisibility,
   primeSanitizedMarkdownCache,
-  r2ArtifactKey,
   r2DerivedKey,
   r2PrivateDerivedKey,
   r2PrivateScrapeCacheKey,
-  readVerifiedArtifactFromR2,
   resolveAllowPageKeyTwins,
   sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
@@ -176,8 +155,22 @@ import {
   writePrivateArtifactToR2,
   type ArtifactRetention,
   type OptionalStorageBindings,
-  MAX_ARTIFACT_PAGE_LIMIT,
 } from './storage';
+import {
+  buildTwinHubRequestSpec,
+  classifyWireErrorItemWaf,
+  decodeWireItemBodyText,
+  evaluateTwinResponseRedirect,
+  executeKeyedTwinOfficialFetch,
+  isFinalTwinChallenge,
+  isTrustedTwinRedirectUrl,
+  isTwinNotFoundAnswer,
+  readNodeSiteDoc,
+  runNostrNip11AndNip01AfterHubFetch,
+  selectRawBodyForContentState,
+  sliceToPolicyMaxFetchBytes,
+  wireItemHeaders,
+} from './twin-transport';
 import {
   classifyContentState,
   classifyWafAndChallenge,
@@ -190,13 +183,11 @@ import {
   type WafClassification,
 } from './waf';
 import {
-  isEligibleForExternalSpaFallback,
-  normalizeSpaFallbackMode,
-  robotsFetchViaNode,
-  tryExternalSpaFallback,
-  type SpaFallbackProvider,
-  type SpaFallbackSuccess,
-} from './spa-fallback';
+  acquireIsolateByteBudget,
+  callCoreWasm,
+  isWasmInputBudgetExceededError,
+  MAX_WASM_INPUT_BYTES,
+} from './wasm-bridge';
 import {
   checkAndRecordWikipediaArticleQuota,
   cleanMediaWikiMarkdownLinear,
@@ -207,43 +198,87 @@ import {
   waybackRawSnapshotUrl,
 } from './wikipedia';
 import {
-  extractJsonWithOptionalLlm,
-  resolveLlmConfig,
-  summarizeMarkdownWithOptionalLlm,
-  type LlmEnvBindings,
-} from './llm';
+  deleteOptionsScrapeCache,
+  hashCallerCookies,
+  lookupCachedScrape,
+  lookupOptionsScrapeCache,
+  lookupPrivateCachedScrape,
+  lookupRevalidationCandidate,
+  touchRevalidatedPage,
+  writeOptionsScrapeCache,
+  writePrivateCachedScrape,
+  type PrivateCachedScrapeRecord,
+} from './scrape/cache';
 import {
-  cutMarkdownToSanitizerBudget,
-  detectPromptInjection,
-  encodeBodyToRawBase64,
-  escapeMarkdownFallbackLinear,
-  extractHtmlAttributesBySelectors,
-  extractListRecords,
-  extractStructuredProduct,
-  MAX_SANITIZER_WASM_UTF8_BYTES,
-  neutralizeAllUnsafeMarkdownLinksLinear,
-  normalizeInlineBrowserActions,
-  parsePdfParserOptions,
-  sanitizeMarkdownPageSlice,
-  splitPdfPagesAndMarkers,
-  stripInvisibleSmugglingChars,
-  trimTrailingAsciiWhitespaceLinear,
-} from './scrape-advanced';
+  buildRobotsAlternativeHint,
+  isTransientSocketOrTimeoutProblem,
+  parsePolite5xxRetryDelayMs,
+} from './scrape/fetch-errors';
 import {
-  acquireIsolateByteBudget,
-  callCoreWasm,
-  callCoreWasmRaw,
-  callCoreWasmRawString,
-  isWasmInputBudgetExceededError,
-  MAX_WASM_INPUT_BYTES,
-} from './wasm-bridge';
-
-const SCRAPE_UTF8_ENCODER = new TextEncoder();
-function exactUtf8ByteLen(s: string): number {
-  if (s.length * 3 <= MAX_WASM_INPUT_BYTES) return s.length;
-  if (s.length > MAX_WASM_INPUT_BYTES) return s.length;
-  return SCRAPE_UTF8_ENCODER.encode(s).byteLength;
-}
+  defaultFaviconForUrl,
+  extractHtmlDocument,
+  extractStructuredJsonFromPageWithDiagnostics,
+  extractYouTubeWatchMetadataFromHtml,
+  formatInertiaPagePropsToMarkdown,
+  isTinyOrAvatarImageUrl,
+} from './scrape/html-document';
+import {
+  isSameHttpsOriginAs,
+  lookupCompanionMdUrl,
+  parseLlmsTxt,
+  recordCompanionMdLinksFromLlmsPayload,
+  recordOriginLlmsAbsent,
+  shouldAutoProbeOriginLlms,
+} from './scrape/llms-txt';
+import {
+  computeMarkdownBudgetWithRecords,
+  extractMarkdownLinksAndImages,
+  finalizeScrapedMarkdown,
+  sliceMarkdownWithOffsetAndMaxChars,
+} from './scrape/markdown';
+import { isLikelyPdfUrl, runPdfOcrFallback, type PdfOcrContainerReply } from './scrape/pdf';
+import {
+  applyRecordsMaxCharsBudget,
+  backfillProductFromRecord,
+  capInlineChunksToBudget,
+  capInlineRecordsToBudget,
+  redactPiiDeep,
+  resolveScrapeMaxChars,
+  sanitizeNodeSuppliedUrls,
+  sanitizeRecordUrlsDeep,
+} from './scrape/records';
+import { capActionScreenshots, storeScreenshotArtifactIfEnabled } from './scrape/screenshots';
+import {
+  boundToSanitizerBudget,
+  countTextWords,
+  decodeBase64ToBytes,
+  decodeHtmlEntities,
+  exactUtf8ByteLen,
+  makeSafeCodeFence,
+  redactPiiText,
+  redactPiiTextReportingCut,
+  sanitizeScrapedMetadataField,
+  sanitizeScrapedTextOut,
+  sanitizeScrapedTimestampField,
+  SCRAPE_UTF8_ENCODER,
+} from './scrape/text';
+import {
+  detectUnsupportedBinaryPayload,
+  extractPdfTitle,
+  formatDelimitedTableToMarkdown,
+  formatFeedXmlToMarkdown,
+  formatGitPatchToMarkdown,
+  formatIcalendarToMarkdown,
+  formatJupyterNotebookToMarkdown,
+  formatOpenApiSpecToMarkdown,
+  formatSourceCodeUrlToMarkdown,
+  formatVcardToMarkdown,
+  parseGitHubBlobRawTarget,
+  parseGitHubCommitPatchTarget,
+  tryParseJsonPayloadForScrape,
+} from './scrape/text-formats';
+import { TRANSIENT_TWIN_DISPATCH_STATUSES } from './scrape/twin';
+import type { ExtractedDocument, ScrapedImage, ScrapeRequestPayload } from './scrape/types';
 
 export { recognizeAndHardenMarkdownFences, sanitizeMarkdownPageSlice, stripInvisibleSmugglingChars } from './scrape-advanced';
 export { isSameApiEndpointOriginAndPath } from './api-keys';
@@ -253,3092 +288,85 @@ export {
   fetchNostrRelayNip01Events,
   isTrustedTwinRedirectUrl,
   isTwinRedirectedToErrorPage,
-};
+} from './twin-transport';
 export { SCRAPE_PIPELINE_VERSION } from './storage';
-
-export interface ScrapedImage {
-  url: string;
-  alt?: string;
-}
-
-export interface BrandingProfile {
-  title?: string;
-  description?: string;
-  canonicalUrl?: string;
-  favicon?: string;
-  logo?: string;
-  ogImage?: string;
-  themeColor?: string;
-  colors?: string[];
-  fonts?: string[];
-}
-
-export interface LlmsLinkItem {
-  section?: string;
-  title: string;
-  url: string;
-  notes?: string;
-}
-
-export interface ParsedLlmsTxt {
-  sourceUrl: string;
-  title?: string;
-  summary?: string;
-  fullTxtUrl?: string;
-  links: LlmsLinkItem[];
-}
-
-export interface ExtractedDocument {
-  title?: string;
-  description?: string;
-  author?: string;
-  publishedTime?: string;
-  modifiedTime?: string;
-  siteName?: string;
-  wordCount?: number;
-  language?: string;
-  canonicalUrl?: string;
-  markdownAlternateUrl?: string;
-  favicon?: string;
-  extractorId?: string;
-  records?: Array<Record<string, unknown>>;
-  preferRecordAvailability?: boolean;
-  pagination?: PaginationInfo;
-  total?: number;
-  returned?: number;
-  truncated?: boolean;
-  nextCursor?: string;
-  inertiaHydrated?: boolean;
-  unhydratedCsrShell?: boolean;
-  authoritative?: boolean;
-  skipOverlayEnrichment?: boolean;
-  warnings?: string[];
-  markdown: string;
-  text: string;
-  links: string[];
-  images: ScrapedImage[];
-  branding: BrandingProfile;
-}
-
-export function decodeHtmlEntities(input: string): string {
-  if (!input || !input.includes('&')) return input;
-  const { text: bounded } = cutMarkdownToSanitizerBudget(input);
-  return callCoreWasmRawString('decode_html_entities', null, bounded);
-}
-
-function cleanInlineHtml(fragment: string): string {
-  const stripped = replaceHtmlTagsQuoteAwareLinear(fragment, (t) => (!t.isClosing && t.tagNameLower === 'wbr' ? '' : ' '));
-  return stripInvisibleSmugglingChars(decodeHtmlEntities(stripped))
-    .replace(/\s+/g, ' ')
-    .replace(/(?<!\[) +([,.;:!?)]}])/g, '$1')
-    .replace(/ +([’'](?:s|t|re|ve|ll|d|m)\b)/gi, '$1')
-    .replace(/\( +(?=[^\s)])/g, '(')
-    .replace(/\[\s+(\d{1,4})\s*\]/g, '[$1]')
-    .trim();
-}
-
-function countTextWords(text: string): number {
-  const trimmed = text.trim();
-  if (!trimmed) return 0;
-  return (trimmed.match(/[\p{L}\p{N}_'-]+/gu) ?? []).length;
-}
-
-export function makeSafeCodeFence(code: string, lang = '', preferTilde = false): string {
-  return callCoreWasm<{ out: string }>('make_safe_fence', {
-    code: String(code ?? ''),
-    lang: String(lang ?? ''),
-    preferTilde: Boolean(preferTilde),
-  }).out;
-}
-
-export function decodeMarkdownEntities(md: string): string {
-  if (!md || !md.includes('&')) return md;
-  const { text: bounded } = cutMarkdownToSanitizerBudget(md);
-  return callCoreWasmRawString('decode_markdown_entities', null, bounded);
-}
-
-function safeDecodeURIComponent(raw: string): string {
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
-
-export function cleanPdfMarkdown(md: string): string {
-  if (!md) return md;
-  const { text: bounded } = cutMarkdownToSanitizerBudget(md);
-  return callCoreWasmRawString('clean_pdf_markdown', null, bounded);
-}
-
-export function sanitizeScrapedMetadataField(raw: string | undefined, maxLen = 2_000): string | undefined {
-  if (!raw || typeof raw !== 'string') return undefined;
-  const out = callCoreWasm<{ out: string }>('sanitize_scraped_meta', { raw, maxLen }).out;
-  return out || undefined;
-}
-
-export function sanitizeScrapedTimestampField(raw: string | undefined, maxLen = 128): string | undefined {
-  if (!raw || typeof raw !== 'string') return undefined;
-  const out = callCoreWasm<{ out: string }>('sanitize_scraped_ts', { raw, maxLen }).out;
-  return out || undefined;
-}
-
-export function redactPiiText(text: string): string {
-  return redactPiiTextReportingCut(text).text;
-}
-
-/** `redactPiiText` that also reports whether the input had to be cut to the WASM sanitizer budget first. */
-export function redactPiiTextReportingCut(text: string): { text: string; cut: boolean } {
-  if (!text) return { text, cut: false };
-  const { text: bounded, cut } = cutMarkdownToSanitizerBudget(text);
-  return { text: callCoreWasmRawString('redact_pii', null, bounded), cut };
-}
-
-/** Bounds `s` to the sanitizer budget every downstream WASM text helper enforces, reporting whether it was cut. */
-function boundToSanitizerBudget(s: string): { text: string; cut: boolean } {
-  if (!s) return { text: s, cut: false };
-  const res = cutMarkdownToSanitizerBudget(s);
-  return res.cut ? { text: trimTrailingAsciiWhitespaceLinear(res.text), cut: true } : { text: s, cut: false };
-}
-
-function sanitizeScrapedTextOut(rawText: string): string {
-  if (!rawText) return rawText;
-  return neutralizeAllUnsafeMarkdownLinksLinear(stripInvisibleSmugglingChars(decodeHtmlEntities(rawText))).replace(
-    /<(?=[a-zA-Z!/\?]|[ \t]*(?:javascript|vbscript|data|file|blob):)/gi,
-    '&lt;',
-  );
-}
-
-export function extractHtmlDocument(
-  rawHtml: string,
-  options:
-    | {
-        baseUrl?: string;
-        onlyMainContent?: boolean;
-        redactPii?: boolean;
-        includeImages?: boolean;
-        includeTags?: readonly string[];
-        excludeTags?: readonly string[];
-        /** Strip hidden subtrees even with `onlyMainContent: false` (Go `StripHiddenSubtrees`). */
-        stripHiddenSubtrees?: boolean;
-      }
-    | string = {},
-): ExtractedDocument {
-  const optsObj =
-    typeof options === 'string'
-      ? { baseUrl: options }
-      : typeof options === 'object' && options !== null
-        ? options
-        : {};
-  const {
-    baseUrl,
-    onlyMainContent = true,
-    redactPii = false,
-    includeImages = true,
-    includeTags,
-    excludeTags,
-    stripHiddenSubtrees = false,
-  } = optsObj;
-
-  let boundedRawHtml = String(rawHtml ?? '');
-  if (baseUrl && boundedRawHtml.length > 1_048_576) {
-    boundedRawHtml = sliceToPolicyMaxFetchBytes(boundedRawHtml, resolveAdapterPolicyForUrl(baseUrl).maxFetchBytes);
-  }
-
-  const rawDoc = callCoreWasmRaw<{
-    doc: {
-      title?: string;
-      description?: string;
-      author?: string;
-      publishedTime?: string;
-      modifiedTime?: string;
-      siteName?: string;
-      wordCount?: number;
-      language?: string;
-      canonicalUrl?: string;
-      markdownAlternateUrl?: string;
-      favicon?: string;
-      extractorId?: string;
-      records?: Array<Record<string, unknown>>;
-      total?: number;
-      returned?: number;
-      truncated?: boolean;
-      nextCursor?: string;
-      inertiaHydrated?: boolean;
-      unhydratedCsrShell?: boolean;
-      authoritative?: boolean;
-      skipOverlayEnrichment?: boolean;
-      markdown?: string;
-      text?: string;
-      links?: string[];
-      images?: ScrapedImage[];
-      branding?: BrandingProfile;
-    };
-  }>(
-    'extract_html_full',
-    {
-      ...(baseUrl ? { baseUrl } : {}),
-      onlyMainContent: Boolean(onlyMainContent),
-      includeImages: Boolean(includeImages),
-      ...(includeTags && includeTags.length > 0 ? { includeTags: [...includeTags] } : {}),
-      ...(excludeTags && excludeTags.length > 0 ? { excludeTags: [...excludeTags] } : {}),
-      redactPii: Boolean(redactPii),
-      ...(stripHiddenSubtrees ? { stripHiddenSubtrees: true } : {}),
-    },
-    boundedRawHtml,
-  ).doc;
-
-  if (rawDoc.extractorId) {
-    setActiveSpanAttribute('edgefetch.adapter_id', rawDoc.extractorId);
-  }
-
-  return {
-    ...(rawDoc.title ? { title: rawDoc.title } : {}),
-    ...(rawDoc.description ? { description: rawDoc.description } : {}),
-    ...(rawDoc.author ? { author: rawDoc.author } : {}),
-    ...(rawDoc.publishedTime ? { publishedTime: rawDoc.publishedTime } : {}),
-    ...(rawDoc.modifiedTime ? { modifiedTime: rawDoc.modifiedTime } : {}),
-    ...(rawDoc.siteName ? { siteName: rawDoc.siteName } : {}),
-    ...(rawDoc.wordCount && rawDoc.wordCount > 0 ? { wordCount: rawDoc.wordCount } : {}),
-    ...(rawDoc.language ? { language: rawDoc.language } : {}),
-    ...(rawDoc.canonicalUrl ? { canonicalUrl: rawDoc.canonicalUrl } : {}),
-    ...(rawDoc.markdownAlternateUrl ? { markdownAlternateUrl: rawDoc.markdownAlternateUrl } : {}),
-    ...(rawDoc.favicon ? { favicon: rawDoc.favicon } : {}),
-    ...(rawDoc.extractorId ? { extractorId: rawDoc.extractorId } : {}),
-    ...(rawDoc.records !== undefined ? { records: rawDoc.records } : {}),
-    ...(rawDoc.total !== undefined ? { total: rawDoc.total } : {}),
-    ...(rawDoc.returned !== undefined ? { returned: rawDoc.returned } : {}),
-    ...(rawDoc.truncated ? { truncated: true } : {}),
-    ...(rawDoc.nextCursor ? { nextCursor: rawDoc.nextCursor } : {}),
-    ...(rawDoc.inertiaHydrated ? { inertiaHydrated: true } : {}),
-    ...(rawDoc.unhydratedCsrShell ? { unhydratedCsrShell: true } : {}),
-    ...(rawDoc.authoritative ? { authoritative: true } : {}),
-    ...(rawDoc.skipOverlayEnrichment ? { skipOverlayEnrichment: true } : {}),
-    markdown: rawDoc.markdown ?? '',
-    text: rawDoc.text ?? '',
-    links: rawDoc.links ?? [],
-    images: rawDoc.images ?? [],
-    branding: rawDoc.branding ?? {},
-  };
-}
-
-export function formatInertiaPagePropsToMarkdown(
-  inertiaObj: Record<string, unknown>,
-  baseUrl?: string,
-  _htmlToMd?: (frag: string, base?: string) => { markdown: string; links: string[] },
-): { title?: string; description?: string; markdown: string } | null {
-  if (!inertiaObj || typeof inertiaObj !== 'object') return null;
-  const doc = callCoreWasm<{ doc: { title?: string; description?: string; markdown: string } | null }>(
-    'format_payload',
-    { kind: 'inertia_props', props: inertiaObj, url: baseUrl ?? '' },
-  ).doc;
-  if (!doc || !doc.markdown) return null;
-  return {
-    ...(doc.title ? { title: doc.title } : {}),
-    ...(doc.description ? { description: doc.description } : {}),
-    markdown: doc.markdown,
-  };
-}
-
-const COMPANION_MD_TTL_MS = 30 * 60_000;
-const MAX_COMPANION_MD_ENTRIES = 2_048;
-const companionMdUrlCache = new Map<string, { mdUrl: string; expiresAt: number }>();
-
-export function resetCompanionMdCacheForTests(): void {
-  companionMdUrlCache.clear();
-}
-
-export function recordCompanionMdUrl(mdUrlStr: string, now = Date.now()): void {
-  if (!mdUrlStr || !/\.md$/i.test(mdUrlStr)) return;
-  let u: URL;
-  try {
-    u = new URL(mdUrlStr);
-  } catch {
-    return;
-  }
-  if (
-    u.protocol !== 'https:' ||
-    u.username ||
-    u.password ||
-    (u.port && u.port !== '443') ||
-    u.search ||
-    u.hash
-  ) {
-    return;
-  }
-  const cleanMd = u.toString();
-  const keys: string[] = [];
-  if (/\/index\.md$/i.test(u.pathname)) {
-    const dirWithSlash = `${u.origin}${u.pathname.slice(0, -'index.md'.length)}`;
-    keys.push(dirWithSlash);
-    if (dirWithSlash.endsWith('/') && dirWithSlash.length > u.origin.length + 1) {
-      keys.push(dirWithSlash.slice(0, -1));
-    }
-  } else {
-    const withoutExt = `${u.origin}${u.pathname.slice(0, -3)}`;
-    keys.push(withoutExt, `${withoutExt}/`);
-  }
-  const expiresAt = now + COMPANION_MD_TTL_MS;
-  for (const key of keys) {
-    if (companionMdUrlCache.size >= MAX_COMPANION_MD_ENTRIES && !companionMdUrlCache.has(key)) {
-      const oldest = companionMdUrlCache.keys().next().value;
-      if (oldest !== undefined) companionMdUrlCache.delete(oldest);
-    }
-    companionMdUrlCache.set(key, { mdUrl: cleanMd, expiresAt });
-  }
-}
-
-export function lookupCompanionMdUrl(pageUrlStr: string, now = Date.now()): string | undefined {
-  if (!pageUrlStr || /\.md(?:$|[?#])/i.test(pageUrlStr)) return undefined;
-  let key = pageUrlStr;
-  try {
-    const u = new URL(pageUrlStr);
-    u.hash = '';
-    key = u.toString();
-  } catch {
-    return undefined;
-  }
-  const hit = companionMdUrlCache.get(key);
-  if (!hit) return undefined;
-  if (now >= hit.expiresAt) {
-    companionMdUrlCache.delete(key);
-    return undefined;
-  }
-  return hit.mdUrl;
-}
-
-function isSameHttpsOriginAs(candidateUrl: string, expectedOriginLower: string): boolean {
-  if (!expectedOriginLower) return false;
-  try {
-    const u = new URL(candidateUrl);
-    return (
-      u.protocol === 'https:' &&
-      !u.username &&
-      !u.password &&
-      (!u.port || u.port === '443') &&
-      u.origin.toLowerCase() === expectedOriginLower
-    );
-  } catch {
-    return false;
-  }
-}
-
-function recordCompanionMdLinksFromLlmsPayload(
-  llmsPayload: unknown,
-  allowedOriginsLower: ReadonlySet<string>,
-  now = Date.now(),
-): void {
-  if (!llmsPayload || typeof llmsPayload !== 'object' || allowedOriginsLower.size === 0) return;
-  const obj = llmsPayload as {
-    llmsTxtUrl?: unknown;
-    companionMdUrl?: unknown;
-    matchedEntry?: { url?: unknown };
-    relatedLinks?: Array<{ url?: unknown }>;
-  };
-  let effectiveOrigin = '';
-  if (typeof obj.llmsTxtUrl === 'string') {
-    try {
-      const lu = new URL(obj.llmsTxtUrl);
-      const lo = lu.origin.toLowerCase();
-      if (
-        lu.protocol === 'https:' &&
-        !lu.username &&
-        !lu.password &&
-        (!lu.port || lu.port === '443') &&
-        (lu.pathname === '/llms.txt' || lu.pathname === '/.well-known/llms.txt') &&
-        allowedOriginsLower.has(lo)
-      ) {
-        effectiveOrigin = lo;
-      }
-    } catch {
-      effectiveOrigin = '';
-    }
-  }
-  if (!effectiveOrigin) {
-    effectiveOrigin = allowedOriginsLower.values().next().value ?? '';
-  }
-  const recordIfSameOrigin = (urlVal: unknown): void => {
-    if (typeof urlVal === 'string' && isSameHttpsOriginAs(urlVal, effectiveOrigin)) {
-      recordCompanionMdUrl(urlVal, now);
-    }
-  };
-  recordIfSameOrigin(obj.companionMdUrl);
-  recordIfSameOrigin(obj.matchedEntry?.url);
-  if (Array.isArray(obj.relatedLinks)) {
-    for (const rel of obj.relatedLinks) {
-      recordIfSameOrigin(rel?.url);
-    }
-  }
-}
-
-export function parseLlmsTxt(
-  raw: string,
-  sourceUrl: string,
-  options?: { recordCompanionCache?: boolean },
-): ParsedLlmsTxt | null {
-  const res = callCoreWasm<{ ok: boolean; doc?: ParsedLlmsTxt }>('parse_llms_txt', {
-    raw: String(raw ?? ''),
-    sourceUrl: String(sourceUrl ?? ''),
-  });
-  if (!res.ok || !res.doc) return null;
-  if (options?.recordCompanionCache !== false) {
-    let sourceOriginLower = '';
-    try {
-      const su = new URL(sourceUrl);
-      if (su.protocol === 'https:' && !su.username && !su.password && (!su.port || su.port === '443')) {
-        sourceOriginLower = su.origin.toLowerCase();
-      }
-    } catch {
-      sourceOriginLower = '';
-    }
-    if (sourceOriginLower) {
-      for (const link of res.doc.links ?? []) {
-        if (link.url.toLowerCase().endsWith('.md') && isSameHttpsOriginAs(link.url, sourceOriginLower)) {
-          recordCompanionMdUrl(link.url);
-        }
-      }
-    }
-  }
-  return {
-    sourceUrl: res.doc.sourceUrl || sourceUrl,
-    ...(res.doc.title ? { title: res.doc.title } : {}),
-    ...(res.doc.summary ? { summary: res.doc.summary } : {}),
-    ...(res.doc.fullTxtUrl ? { fullTxtUrl: res.doc.fullTxtUrl } : {}),
-    links: res.doc.links ?? [],
-  };
-}
-
-export function extractStructuredJsonFromPageWithDiagnostics(
-  rawHtml: string,
-  doc: ExtractedDocument,
-  schema?: Record<string, unknown>,
-): { data: Record<string, unknown>; unmatchedFields: string[]; warnings: string[] } {
-  const normalizedDoc =
-    typeof (doc as unknown) === 'string'
-      ? { markdown: String(doc), text: String(doc), links: [], images: [], branding: {} }
-      : doc && typeof doc === 'object'
-        ? doc
-        : { markdown: '', text: '', links: [], images: [], branding: {} };
-  const res = callCoreWasm<{
-    result: Record<string, unknown>;
-    matchedFields?: string[];
-    unfilledFields?: string[];
-  }>('extract_structured_json', {
-    rawHtml: String(rawHtml ?? ''),
-    doc: normalizedDoc,
-    ...(schema ? { schema } : {}),
-  });
-  const unmatchedFields = res.unfilledFields ?? [];
-  const warnings: string[] = [];
-  if (unmatchedFields.length > 0) {
-    warnings.push(
-      `Keyless heuristic schema extraction could not match [${unmatchedFields.join(', ')}] from page structure; use the 'agent' tool (BYO-LLM) or configure an LLM provider for semantic JSON-Schema extraction.`,
-    );
-  }
-  return { data: res.result ?? {}, unmatchedFields, warnings };
-}
-
-export function extractStructuredJsonFromPage(
-  rawHtml: string,
-  doc: ExtractedDocument,
-  schema?: Record<string, unknown>,
-): Record<string, unknown> {
-  return extractStructuredJsonFromPageWithDiagnostics(rawHtml, doc, schema).data;
-}
-
-export type DeriveDocumentResult =
-  | {
-      status: 'derived' | 'cached';
-      documentId: string;
-      contentSha256: string;
-      pipelineVersion: number;
-      r2Key: string;
-      bytes: number;
-      title?: string;
-      language?: string;
-      markdown?: string;
-    }
-  | {
-      status: 'unverified' | 'expired' | 'unsupported';
-      contentSha256: string;
-    };
-
-export function extractPdfTitle(md: string, urlStr?: string): string | undefined {
-  const title = callCoreWasm<{ title: string }>('extract_pdf_title', {
-    md: String(md ?? ''),
-    url: urlStr ?? '',
-  }).title;
-  return title || undefined;
-}
-
-export function formatVcardToMarkdown(raw: string): { title?: string; markdown: string } {
-  const doc = callCoreWasmRaw<{ doc: { title?: string; markdown: string } | null }>(
-    'format_payload',
-    { kind: 'vcard' },
-    String(raw ?? ''),
-  ).doc;
-  return {
-    ...(doc?.title ? { title: doc.title } : {}),
-    markdown: doc?.markdown ?? '# Contact Card (vCard)',
-  };
-}
-
-/**
- * Derives clean Markdown from a VERIFIED stored R2 artifact (`isContentVerifiedInMetaD1 === true`), writes the derived
- * Markdown to `derived/<pipelineVersion>/markdown/<contentSha256>` in `ARTIFACTS` R2, and upserts `META` D1 `documents`.
- */
-export async function deriveMarkdownDocument(params: {
-  bucket: R2Bucket;
-  metaDb: D1Database;
-  blobSha256: string;
-  contentSha256: string;
-  contentType?: string;
-  baseUrl?: string;
-  pipelineVersion?: number;
-  now?: number;
-  alreadyVerified?: boolean;
-  preloadedBytes?: Uint8Array;
-  includeMarkdown?: boolean;
-}): Promise<DeriveDocumentResult> {
-  const {
-    bucket,
-    metaDb,
-    blobSha256,
-    contentSha256,
-    contentType = 'text/html',
-    baseUrl,
-    pipelineVersion = SCRAPE_PIPELINE_VERSION,
-    now = Date.now(),
-    alreadyVerified = false,
-    preloadedBytes,
-    includeMarkdown = false,
-  } = params;
-
-  if (!isValidSha256Hex(contentSha256) || !isValidSha256Hex(blobSha256)) {
-    return { status: 'unverified', contentSha256 };
-  }
-
-  // SECURITY GATE: Never derive or index unverified agent claims.
-  if (!alreadyVerified) {
-    const verified = await isContentVerifiedInMetaD1(metaDb, contentSha256);
-    if (!verified) {
-      return { status: 'unverified', contentSha256 };
-    }
-  }
-
-  const ctLower = contentType.toLowerCase();
-  if (
-    ctLower &&
-    !ctLower.startsWith('text/') &&
-    !ctLower.includes('html') &&
-    !ctLower.includes('markdown') &&
-    !ctLower.includes('xml') &&
-    !ctLower.includes('json') &&
-    !(baseUrl && isLikelyPdfUrl(baseUrl))
-  ) {
-    return { status: 'unsupported', contentSha256 };
-  }
-
-  const r2Key = r2DerivedKey(pipelineVersion, 'markdown', contentSha256);
-  const docId = `doc_${(await sha256HexString(`${contentSha256}:markdown:${pipelineVersion}`)).slice(0, 32)}`;
-
-  const existingDoc = await metaDb
-    .prepare(
-      `SELECT id, r2_key, bytes, title, language
-       FROM documents
-       WHERE content_sha256 = ? AND format = 'markdown' AND pipeline_version = ?
-       LIMIT 1`,
-    )
-    .bind(contentSha256, pipelineVersion)
-    .first<{ id: string; r2_key: string; bytes: number; title: string | null; language: string | null }>();
-
-  if (existingDoc) {
-    if (includeMarkdown) {
-      const cachedObj = await bucket.get(existingDoc.r2_key);
-      if (cachedObj) {
-        const cachedMd = await cachedObj.text();
-        return {
-          status: 'cached',
-          documentId: existingDoc.id,
-          contentSha256,
-          pipelineVersion,
-          r2Key: existingDoc.r2_key,
-          bytes: existingDoc.bytes,
-          ...(existingDoc.title ? { title: existingDoc.title } : {}),
-          ...(existingDoc.language ? { language: existingDoc.language } : {}),
-          markdown: cachedMd,
-        };
-      }
-    } else {
-      const existsInR2 =
-        typeof (bucket as { list?: unknown }).list === 'function'
-          ? await bucket
-              .list({ prefix: existingDoc.r2_key, limit: 4 })
-              .then((l) => l.objects.some((o) => o.key === existingDoc.r2_key))
-              .catch(() => false)
-          : (await bucket.head(existingDoc.r2_key)) !== null;
-      if (existsInR2) {
-        return {
-          status: 'cached',
-          documentId: existingDoc.id,
-          contentSha256,
-          pipelineVersion,
-          r2Key: existingDoc.r2_key,
-          bytes: existingDoc.bytes,
-          ...(existingDoc.title ? { title: existingDoc.title } : {}),
-          ...(existingDoc.language ? { language: existingDoc.language } : {}),
-        };
-      }
-    }
-  }
-
-  let rawBytes: Uint8Array;
-  if (preloadedBytes) {
-    rawBytes = preloadedBytes;
-  } else {
-    const loaded = await readVerifiedArtifactFromR2({
-      bucket,
-      blobSha256,
-      preferredRetention: 'stored',
-      expectedContentSha256: contentSha256,
-    });
-    if (!loaded.ok) {
-      return { status: 'expired', contentSha256 };
-    }
-    rawBytes = loaded.bytes;
-  }
-  if (hasPdfMagicHeader(rawBytes)) {
-    return { status: 'unsupported', contentSha256 };
-  }
-
-  const rawText = new TextDecoder('utf-8', { fatal: false }).decode(rawBytes);
-  if (detectUnsupportedBinaryPayload({ rawBody: rawText, contentType, url: baseUrl })) {
-    return { status: 'unsupported', contentSha256 };
-  }
-  let markdown: string;
-  let title: string | undefined;
-  let language: string | undefined;
-
-  let hasPageKeyCompanionMeta: '0' | '1' | undefined;
-  const isHtmlDoc = ctLower.includes('html') || /^\s*<!doctype\s+html|^\s*<html/i.test(rawText);
-  if (isHtmlDoc) {
-    if (baseUrl) {
-      const comp = discoverPlatformCompanionTwin({
-        rawHtml: rawText.slice(0, 512 * 1024),
-        pageUrl: baseUrl,
-        allowPageKeyTwins: true,
-      });
-      hasPageKeyCompanionMeta = comp.matched && comp.requiresPageKeyOptIn ? '1' : '0';
-    }
-    const extracted = extractHtmlDocument(rawText, { baseUrl, onlyMainContent: true });
-    markdown = extracted.markdown;
-    title = extracted.title;
-    language = extracted.language;
-  } else if (ctLower.includes('vcard') || /^BEGIN:VCARD\b/im.test(rawText.trim())) {
-    const vc = formatVcardToMarkdown(rawText);
-    markdown = vc.markdown;
-    title = vc.title;
-  } else if (ctLower.includes('calendar') || /^BEGIN:VCALENDAR\b/im.test(rawText.trim())) {
-    const ics = formatIcalendarToMarkdown(rawText);
-    markdown = ics ? ics.markdown : rawText.trim();
-    title = ics?.title;
-  } else {
-    const feedDoc = formatFeedXmlToMarkdown(rawText, baseUrl);
-    const jsonDoc = !feedDoc ? tryParseJsonPayloadForScrape(rawText, contentType, baseUrl ?? '') : null;
-    const csvDoc = !feedDoc && !jsonDoc ? formatDelimitedTableToMarkdown(rawText, contentType, baseUrl) : null;
-    const patchDoc = !feedDoc && !jsonDoc && !csvDoc ? formatGitPatchToMarkdown(rawText, contentType, baseUrl) : null;
-    const srcDoc = !feedDoc && !jsonDoc && !csvDoc && !patchDoc ? formatSourceCodeUrlToMarkdown(rawText, contentType, baseUrl) : null;
-    if (feedDoc) {
-      markdown = feedDoc.markdown;
-      title = feedDoc.title;
-    } else if (jsonDoc) {
-      markdown = jsonDoc.markdown;
-      title = jsonDoc.title;
-    } else if (csvDoc) {
-      markdown = csvDoc.markdown;
-      title = csvDoc.title;
-    } else if (patchDoc) {
-      markdown = patchDoc.markdown;
-      title = patchDoc.title;
-    } else if (srcDoc) {
-      markdown = srcDoc.markdown;
-      title = srcDoc.title;
-    } else {
-      const isPdfDoc = Boolean(baseUrl && isLikelyPdfUrl(baseUrl));
-      const fm = isPdfDoc ? { body: rawText.trim() } : parseMarkdownFrontmatter(rawText.trim());
-      title = fm.title;
-      let cleaned = sanitizeInlineHtmlInMarkdown(decodeMarkdownEntities(fm.body), baseUrl);
-      if (isPdfDoc) {
-        cleaned = cleanPdfMarkdown(cleaned);
-      }
-      markdown = cleaned.trim();
-      if (!title && markdown) {
-        title = isPdfDoc
-          ? extractPdfTitle(markdown, baseUrl)
-          : extractMarkdownLinksAndImages(markdown, baseUrl ?? 'https://example.com/', false).title;
-      }
-    }
-  }
-  if (!isHtmlDoc) {
-    markdown = sanitizeInlineHtmlInMarkdown(markdown, baseUrl).trim();
-  }
-  if (title) {
-    title = sanitizeExtractedTitle(title, baseUrl ?? 'https://example.com/', false);
-  }
-
-  const cappedMetaTitle = title ? capExtractedTitleLength(title, 200) : '';
-  const mdBytes = new TextEncoder().encode(markdown);
-  await bucket.put(r2Key, mdBytes, {
-    httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
-    customMetadata: {
-      contentSha256,
-      pipelineVersion: String(pipelineVersion),
-      ...(cappedMetaTitle ? { title: cappedMetaTitle } : {}),
-      ...(hasPageKeyCompanionMeta ? { hasPageKeyCompanion: hasPageKeyCompanionMeta } : {}),
-    },
-  });
-
-  await metaDb
-    .prepare(
-      `INSERT INTO documents (id, content_sha256, format, pipeline_version, r2_key, title, language, bytes, created_at)
-       VALUES (?, ?, 'markdown', ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(content_sha256, format, pipeline_version) DO UPDATE SET
-         r2_key = excluded.r2_key,
-         title = COALESCE(excluded.title, documents.title),
-         language = COALESCE(excluded.language, documents.language),
-         bytes = excluded.bytes`,
-    )
-    .bind(docId, contentSha256, pipelineVersion, r2Key, title ?? null, language ?? null, mdBytes.byteLength, now)
-    .run();
-
-  return {
-    status: 'derived',
-    documentId: docId,
-    contentSha256,
-    pipelineVersion,
-    r2Key,
-    bytes: mdBytes.byteLength,
-    ...(title ? { title } : {}),
-    ...(language ? { language } : {}),
-    ...(includeMarkdown ? { markdown } : {}),
-  };
-}
-
-async function cachedEntryHasPageKeyCompanion(params: {
-  bucket: R2Bucket;
-  metaDb: D1Database;
-  url: string;
-  contentSha256: string;
-  docCustomMetadata?: Record<string, string>;
-  selfHost?: string;
-}): Promise<boolean> {
-  if (params.docCustomMetadata?.hasPageKeyCompanion === '1') return true;
-  if (params.docCustomMetadata?.hasPageKeyCompanion === '0') return false;
-  const artRow = await params.metaDb
-    .prepare(
-      `SELECT blob_sha256, content_type, retention
-       FROM artifacts
-       WHERE content_sha256 = ? AND verified_at IS NOT NULL
-       ORDER BY last_seen_at DESC
-       LIMIT 1`,
-    )
-    .bind(params.contentSha256)
-    .first<{ blob_sha256: string; content_type: string | null; retention: string | null }>()
-    .catch(() => null);
-  if (!artRow?.blob_sha256) return false;
-  const ct = (artRow.content_type ?? '').toLowerCase();
-  if (ct && !ct.includes('html') && !ct.includes('xhtml')) {
-    return false;
-  }
-  const loaded = await readVerifiedArtifactFromR2({
-    bucket: params.bucket,
-    blobSha256: artRow.blob_sha256,
-    preferredRetention: artRow.retention === 'stored' ? 'stored' : 'transient',
-    expectedContentSha256: params.contentSha256,
-  });
-  if (!loaded.ok) return false;
-  const previewBytes = loaded.bytes.byteLength > 512 * 1024 ? loaded.bytes.subarray(0, 512 * 1024) : loaded.bytes;
-  const rawHtml = new TextDecoder('utf-8', { fatal: false }).decode(previewBytes);
-  if (!rawHtml.includes('<')) return false;
-  const comp = discoverPlatformCompanionTwin({
-    rawHtml,
-    pageUrl: params.url,
-    allowPageKeyTwins: true,
-    ...(params.selfHost ? { selfHost: params.selfHost } : {}),
-  });
-  return Boolean(comp.matched && comp.requiresPageKeyOptIn);
-}
-
-export async function lookupCachedScrape(params: {
-  bucket: R2Bucket;
-  metaDb: D1Database;
-  url: string;
-  maxAgeMs: number;
-  pipelineVersion?: number;
-  now?: number;
-  allowPageKeyTwins?: boolean;
-  selfHost?: string;
-}): Promise<{
-  markdown: string;
-  contentSha256: string;
-  documentId: string;
-  pipelineVersion: number;
-  title?: string;
-  language?: string;
-  status: number;
-  lastFetchedAt: number;
-} | null> {
-  const { bucket, metaDb, url, maxAgeMs, pipelineVersion = SCRAPE_PIPELINE_VERSION, now = Date.now(), selfHost } = params;
-  const allowPageKeyTwins = params.allowPageKeyTwins !== false;
-  if (!(maxAgeMs > 0)) return null;
-
-  const pageRow = await metaDb
-    .prepare(
-      `SELECT p.id, p.latest_status, p.latest_outcome, p.latest_content_sha256, p.last_fetched_at, p.latest_fetch_id, f.content_sha256 AS fetch_content_sha256
-       FROM pages p
-       LEFT JOIN fetches f ON f.id = p.latest_fetch_id
-       WHERE p.url = ?
-       LIMIT 1`,
-    )
-    .bind(url)
-    .first<{
-      id: string;
-      latest_status: number | null;
-      latest_outcome: string | null;
-      latest_content_sha256: string | null;
-      last_fetched_at: number | null;
-      latest_fetch_id: string | null;
-      fetch_content_sha256: string | null;
-    }>();
-
-  if (
-    !pageRow ||
-    pageRow.latest_outcome !== 'ok' ||
-    !pageRow.latest_content_sha256 ||
-    !pageRow.last_fetched_at ||
-    now - pageRow.last_fetched_at > maxAgeMs ||
-    (pageRow.latest_fetch_id && pageRow.latest_status !== 304 && pageRow.fetch_content_sha256 !== pageRow.latest_content_sha256)
-  ) {
-    return null;
-  }
-
-  if (pageRow.latest_status === 304 && pageRow.latest_fetch_id) {
-    const latestNon304 = await metaDb
-      .prepare(
-        `SELECT content_sha256
-         FROM fetches
-         WHERE page_id = ? AND status != 304
-         ORDER BY fetched_at DESC, rowid DESC
-         LIMIT 1`,
-      )
-      .bind(pageRow.id)
-      .first<{ content_sha256: string | null }>();
-    if (latestNon304 && latestNon304.content_sha256 !== pageRow.latest_content_sha256) {
-      return null;
-    }
-  }
-
-  const [verified, docRow] = await Promise.all([
-    isContentVerifiedInMetaD1(metaDb, pageRow.latest_content_sha256),
-    metaDb
-      .prepare(
-        `SELECT id, r2_key, title, language
-         FROM documents
-         WHERE content_sha256 = ? AND format = 'markdown' AND pipeline_version = ?
-         LIMIT 1`,
-      )
-      .bind(pageRow.latest_content_sha256, pipelineVersion)
-      .first<{ id: string; r2_key: string; title: string | null; language: string | null }>(),
-  ]);
-
-  if (!verified || !docRow) return null;
-  const obj = await bucket.get(docRow.r2_key);
-  if (!obj) return null;
-  if (
-    allowPageKeyTwins &&
-    (await cachedEntryHasPageKeyCompanion({
-      bucket,
-      metaDb,
-      url,
-      contentSha256: pageRow.latest_content_sha256,
-      docCustomMetadata: obj.customMetadata,
-      ...(selfHost ? { selfHost } : {}),
-    }))
-  ) {
-    return null;
-  }
-  const markdown = await obj.text();
-
-  return {
-    markdown,
-    contentSha256: pageRow.latest_content_sha256,
-    documentId: docRow.id,
-    pipelineVersion,
-    ...(docRow.title ? { title: docRow.title } : {}),
-    ...(docRow.language ? { language: docRow.language } : {}),
-    status: pageRow.latest_status ?? 200,
-    lastFetchedAt: pageRow.last_fetched_at,
-  };
-}
-
-export interface PrivateCachedScrapeRecord {
-  url: string;
-  finalUrl?: string;
-  markdown: string;
-  contentSha256: string;
-  rawContentSha256?: string;
-  blobSha256?: string;
-  documentId: string;
-  pipelineVersion: number;
-  title?: string;
-  description?: string;
-  language?: string;
-  favicon?: string;
-  canonicalUrl?: string;
-  contentType?: string;
-  wordCount?: number;
-  rendered?: boolean;
-  renderedVia?: string;
-  blockedTrackers?: number;
-  contentState?: string;
-  extractorId?: string;
-  detected?: Record<string, unknown>;
-  etag?: string;
-  lastModified?: string;
-  links?: string[];
-  images?: ScrapedImage[];
-  pages?: string[];
-  status: number;
-  lastFetchedAt: number;
-  optionsHash?: string;
-}
-
-function defaultFaviconForUrl(urlStr: string): string | undefined {
-  try {
-    const u = new URL(urlStr);
-    return `${u.origin}/favicon.ico`;
-  } catch {
-    return undefined;
-  }
-}
-
-function canonicalizeCookiesValue(val: unknown): unknown {
-  if (val === null || val === undefined) return val;
-  if (typeof val === 'string') return val.trim();
-  if (Array.isArray(val)) return val.map((item) => canonicalizeCookiesValue(item));
-  if (typeof val === 'object') {
-    const entries = Object.entries(val as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([k, v]) => [k, canonicalizeCookiesValue(v)] as const);
-    return Object.fromEntries(entries);
-  }
-  return val;
-}
-
-export async function hashCallerCookies(cookies: unknown): Promise<string> {
-  return sha256HexString(JSON.stringify(canonicalizeCookiesValue(cookies)));
-}
-
-function r2PublicOptionsScrapeCacheKey(pipelineVersion: number, cacheKeySha256: string): string {
-  return `derived/${pipelineVersion}/scrape-cache/${cacheKeySha256}.json`;
-}
-
-// Public options-cache index in META D1. A lookup checks this row before reading R2, because a blind GET on a missing key
-// is an R2 `NoSuchKey`, which Workers Observability logs as an error-level `r2_get` span on every cold scrape. Writes
-// upsert the row. `pages` cannot be the gate: inline (non-artifact) scrapes write this cache without a `pages` row.
-const SCRAPE_CACHE_INDEX_DDL =
-  'CREATE TABLE IF NOT EXISTS scrape_cache_index (r2_key TEXT PRIMARY KEY, last_fetched_at INTEGER NOT NULL)';
-const scrapeCacheIndexReady = new WeakSet<object>();
-async function ensureScrapeCacheIndex(metaDb: D1Database): Promise<boolean> {
-  const key = metaDb as unknown as object;
-  if (scrapeCacheIndexReady.has(key)) return true;
-  try {
-    await metaDb.prepare(SCRAPE_CACHE_INDEX_DDL).run();
-    scrapeCacheIndexReady.add(key);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function lookupOptionsScrapeCache(params: {
-  bucket: R2Bucket;
-  isPrivate: boolean;
-  userId: string;
-  url: string;
-  optionsHash: string;
-  maxAgeMs: number;
-  pipelineVersion: number;
-  metaDb?: D1Database;
-  now: number;
-}): Promise<PrivateCachedScrapeRecord | null> {
-  const { bucket, isPrivate, userId, url, optionsHash, maxAgeMs, pipelineVersion, metaDb, now } = params;
-  if (!(maxAgeMs > 0)) return null;
-  const combinedHash = await sha256HexString(`${url}|${optionsHash}`);
-  const r2Key = isPrivate
-    ? r2PrivateScrapeCacheKey(userId, pipelineVersion, combinedHash)
-    : r2PublicOptionsScrapeCacheKey(pipelineVersion, combinedHash);
-  if (!isPrivate && metaDb && (await ensureScrapeCacheIndex(metaDb))) {
-    const indexRow = await metaDb
-      .prepare('SELECT last_fetched_at FROM scrape_cache_index WHERE r2_key = ? LIMIT 1')
-      .bind(r2Key)
-      .first<{ last_fetched_at: number | null }>()
-      .catch(() => undefined);
-    // `null` = no index row, so no entry was written: skip R2. `undefined` (query failed) falls through to the R2 read.
-    if (indexRow === null) return null;
-    if (indexRow && typeof indexRow.last_fetched_at === 'number' && now - indexRow.last_fetched_at > maxAgeMs) return null;
-  }
-  const obj = await bucket.get(r2Key).catch(() => null);
-  if (!obj) return null;
-  try {
-    const parsed = (await obj.json()) as PrivateCachedScrapeRecord;
-    if (
-      !parsed ||
-      parsed.url !== url ||
-      parsed.optionsHash !== optionsHash ||
-      typeof parsed.markdown !== 'string' ||
-      typeof parsed.lastFetchedAt !== 'number' ||
-      now - parsed.lastFetchedAt > maxAgeMs
-    ) {
-      return null;
-    }
-    if (!isPrivate && metaDb) {
-      const pageRow = await metaDb
-        .prepare(
-          `SELECT p.id, p.last_fetched_at, p.latest_outcome, p.latest_status, p.latest_content_sha256, p.latest_fetch_id, f.content_sha256 AS fetch_content_sha256
-           FROM pages p
-           LEFT JOIN fetches f ON f.id = p.latest_fetch_id
-           WHERE p.url = ?
-           LIMIT 1`,
-        )
-        .bind(url)
-        .first<{
-          id: string;
-          last_fetched_at: number | null;
-          latest_outcome: string | null;
-          latest_status: number | null;
-          latest_content_sha256: string | null;
-          latest_fetch_id: string | null;
-          fetch_content_sha256: string | null;
-        }>()
-        .catch(() => null);
-      let effectivePageSha =
-        pageRow?.latest_fetch_id && pageRow.latest_status !== 304
-          ? pageRow.fetch_content_sha256
-          : (pageRow?.fetch_content_sha256 ?? pageRow?.latest_content_sha256);
-      if (pageRow && pageRow.latest_status === 304 && pageRow.latest_fetch_id && !pageRow.fetch_content_sha256) {
-        const latestNon304 = await metaDb
-          .prepare(
-            `SELECT content_sha256
-             FROM fetches
-             WHERE page_id = ? AND status != 304
-             ORDER BY fetched_at DESC, rowid DESC
-             LIMIT 1`,
-          )
-          .bind(pageRow.id)
-          .first<{ content_sha256: string | null }>()
-          .catch(() => null);
-        if (latestNon304) {
-          effectivePageSha = latestNon304.content_sha256 ?? null;
-        }
-      }
-      const hasPageSha = typeof effectivePageSha === 'string' && effectivePageSha.length > 0;
-      const hasCachedRawSha =
-        typeof parsed.rawContentSha256 === 'string' && parsed.rawContentSha256.length > 0;
-      if (pageRow) {
-        if (hasPageSha && hasCachedRawSha && effectivePageSha !== parsed.rawContentSha256) {
-          return null;
-        }
-        if (hasCachedRawSha) {
-          if (
-            typeof pageRow.last_fetched_at === 'number' &&
-            pageRow.last_fetched_at >= parsed.lastFetchedAt &&
-            (pageRow.latest_outcome !== 'ok' || !hasPageSha)
-          ) {
-            return null;
-          }
-        } else if (
-          typeof pageRow.last_fetched_at === 'number' &&
-          (pageRow.last_fetched_at > parsed.lastFetchedAt + 50 ||
-            (pageRow.last_fetched_at >= parsed.lastFetchedAt &&
-              (pageRow.latest_outcome !== 'ok' || !hasPageSha)))
-        ) {
-          return null;
-        }
-      }
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-export async function writeOptionsScrapeCache(params: {
-  bucket: R2Bucket;
-  isPrivate: boolean;
-  userId: string;
-  optionsHash: string;
-  record: PrivateCachedScrapeRecord;
-  metaDb?: D1Database;
-}): Promise<void> {
-  const { bucket, isPrivate, userId, optionsHash, record, metaDb } = params;
-  const combinedHash = await sha256HexString(`${record.url}|${optionsHash}`);
-  const r2Key = isPrivate
-    ? r2PrivateScrapeCacheKey(userId, record.pipelineVersion, combinedHash)
-    : r2PublicOptionsScrapeCacheKey(record.pipelineVersion, combinedHash);
-  await bucket.put(r2Key, JSON.stringify({ ...record, optionsHash }), {
-    httpMetadata: { contentType: 'application/json' },
-    ...(isPrivate
-      ? {
-          customMetadata: {
-            userId: sanitizeStorageUserId(userId),
-            visibility: 'private',
-          },
-        }
-      : {}),
-  });
-  if (!isPrivate && metaDb && (await ensureScrapeCacheIndex(metaDb))) {
-    await metaDb
-      .prepare(
-        `INSERT INTO scrape_cache_index (r2_key, last_fetched_at) VALUES (?, ?)
-         ON CONFLICT(r2_key) DO UPDATE SET last_fetched_at = excluded.last_fetched_at`,
-      )
-      .bind(r2Key, record.lastFetchedAt)
-      .run()
-      .catch(() => undefined);
-  }
-}
-
-export async function deleteOptionsScrapeCache(params: {
-  bucket: R2Bucket;
-  isPrivate: boolean;
-  userId: string;
-  url: string;
-  optionsHash: string;
-  pipelineVersion: number;
-}): Promise<void> {
-  const { bucket, isPrivate, userId, url, optionsHash, pipelineVersion } = params;
-  const combinedHash = await sha256HexString(`${url}|${optionsHash}`);
-  const r2Key = isPrivate
-    ? r2PrivateScrapeCacheKey(userId, pipelineVersion, combinedHash)
-    : r2PublicOptionsScrapeCacheKey(pipelineVersion, combinedHash);
-  await bucket.delete(r2Key);
-}
-
-export async function lookupPrivateCachedScrape(params: {
-  bucket: R2Bucket;
-  userId: string;
-  url: string;
-  maxAgeMs: number;
-  pipelineVersion?: number;
-  now?: number;
-}): Promise<PrivateCachedScrapeRecord | null> {
-  const { bucket, userId, url, maxAgeMs, pipelineVersion = SCRAPE_PIPELINE_VERSION, now = Date.now() } = params;
-  if (!(maxAgeMs > 0) || !userId) return null;
-  const urlSha = await sha256HexString(url);
-  const key = r2PrivateScrapeCacheKey(userId, pipelineVersion, urlSha);
-  const obj = await bucket.get(key).catch(() => null);
-  if (!obj) return null;
-  try {
-    const parsed = (await obj.json()) as PrivateCachedScrapeRecord;
-    if (
-      !parsed ||
-      parsed.url !== url ||
-      typeof parsed.markdown !== 'string' ||
-      typeof parsed.lastFetchedAt !== 'number' ||
-      now - parsed.lastFetchedAt > maxAgeMs
-    ) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-export async function writePrivateCachedScrape(params: {
-  bucket: R2Bucket;
-  userId: string;
-  url: string;
-  markdown: string;
-  rawBytes?: Uint8Array;
-  title?: string;
-  language?: string;
-  status?: number;
-  pipelineVersion?: number;
-  optionsHash?: string;
-  writeUrlCache?: boolean;
-  now?: number;
-}): Promise<{ blobSha256?: string; contentSha256: string; markdownSha256: string; documentId: string }> {
-  const {
-    bucket,
-    userId,
-    url,
-    markdown,
-    rawBytes,
-    title,
-    language,
-    status = 200,
-    pipelineVersion = SCRAPE_PIPELINE_VERSION,
-    optionsHash,
-    writeUrlCache = true,
-    now = Date.now(),
-  } = params;
-  const markdownSha256 = await sha256HexString(markdown);
-  let blobSha256: string | undefined;
-  let contentSha256 = markdownSha256;
-  if (rawBytes && rawBytes.byteLength > 0) {
-    const writtenRaw = await writePrivateArtifactToR2({
-      bucket,
-      userId,
-      rawBytes,
-      retention: 'stored',
-    });
-    blobSha256 = writtenRaw.blobSha256;
-    contentSha256 = writtenRaw.contentSha256;
-  }
-  await bucket.put(r2PrivateDerivedKey(userId, pipelineVersion, 'markdown', markdownSha256), markdown, {
-    httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
-    customMetadata: {
-      pipelineVersion: String(pipelineVersion),
-      userId: sanitizeStorageUserId(userId),
-      visibility: 'private',
-    },
-  });
-  if (contentSha256 !== markdownSha256) {
-    await bucket.put(r2PrivateDerivedKey(userId, pipelineVersion, 'markdown', contentSha256), markdown, {
-      httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
-      customMetadata: {
-        pipelineVersion: String(pipelineVersion),
-        userId: sanitizeStorageUserId(userId),
-        visibility: 'private',
-      },
-    });
-  }
-  const safeUser = sanitizeStorageUserId(userId);
-  const documentId = `pdoc_${(await sha256HexString(`${safeUser}:${contentSha256}:${pipelineVersion}`)).slice(0, 32)}`;
-  if (writeUrlCache) {
-    const urlSha = await sha256HexString(url);
-    const cacheEntry: PrivateCachedScrapeRecord = {
-      url,
-      markdown,
-      contentSha256,
-      ...(blobSha256 ? { blobSha256 } : {}),
-      documentId,
-      pipelineVersion,
-      ...(title ? { title } : {}),
-      ...(language ? { language } : {}),
-      status,
-      lastFetchedAt: now,
-      ...(optionsHash ? { optionsHash } : {}),
-    };
-    await bucket.put(r2PrivateScrapeCacheKey(userId, pipelineVersion, urlSha), JSON.stringify(cacheEntry), {
-      httpMetadata: { contentType: 'application/json' },
-      customMetadata: {
-        userId: safeUser,
-        visibility: 'private',
-      },
-    });
-  }
-  return { ...(blobSha256 ? { blobSha256 } : {}), contentSha256, markdownSha256, documentId };
-}
-
-/**
- * `R5`: Looks up stored `etag` / `last_modified` + verified derived Markdown in `META` D1 + `ARTIFACTS` R2 when
- * `maxAgeMs` has expired (or `maxAgeMs === 0`), enabling `If-None-Match` / `If-Modified-Since` -> `304 Not Modified`
- * millisecond revalidation without re-downloading or re-chunking unchanged pages.
- */
-/** Hub dispatch statuses for a twin fetch that mean "try again", not "this endpoint has no data". */
-const TRANSIENT_TWIN_DISPATCH_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504]);
-
-export async function lookupRevalidationCandidate(params: {
-  bucket: R2Bucket;
-  metaDb: D1Database;
-  url: string;
-  pipelineVersion?: number;
-  allowPageKeyTwins?: boolean;
-  selfHost?: string;
-}): Promise<{
-  etag?: string;
-  lastModified?: string;
-  markdown: string;
-  contentSha256: string;
-  documentId: string;
-  pipelineVersion: number;
-  title?: string;
-  language?: string;
-} | null> {
-  const { bucket, metaDb, url, pipelineVersion = SCRAPE_PIPELINE_VERSION, selfHost } = params;
-  const allowPageKeyTwins = params.allowPageKeyTwins !== false;
-  const pageRow = await metaDb
-    .prepare(
-      `SELECT p.id, p.latest_outcome, p.latest_status, p.latest_content_sha256, p.etag, p.last_modified, p.latest_fetch_id, f.via AS fetch_via, f.content_sha256 AS fetch_content_sha256
-       FROM pages p
-       LEFT JOIN fetches f ON f.id = p.latest_fetch_id
-       WHERE p.url = ?
-       LIMIT 1`,
-    )
-    .bind(url)
-    .first<{
-      id: string;
-      latest_outcome: string | null;
-      latest_status: number | null;
-      latest_content_sha256: string | null;
-      etag: string | null;
-      last_modified: string | null;
-      latest_fetch_id: string | null;
-      fetch_via: string | null;
-      fetch_content_sha256: string | null;
-    }>();
-
-  if (
-    !pageRow ||
-    pageRow.latest_outcome !== 'ok' ||
-    !pageRow.latest_content_sha256 ||
-    (!pageRow.etag && !pageRow.last_modified) ||
-    (pageRow.latest_fetch_id &&
-      pageRow.latest_status !== 304 &&
-      pageRow.fetch_via === 'container' &&
-      pageRow.fetch_content_sha256 !== pageRow.latest_content_sha256)
-  ) {
-    return null;
-  }
-
-  if (pageRow.latest_status === 304 && pageRow.latest_fetch_id) {
-    const latestNon304 = await metaDb
-      .prepare(
-        `SELECT via, content_sha256
-         FROM fetches
-         WHERE page_id = ? AND status != 304
-         ORDER BY fetched_at DESC, rowid DESC
-         LIMIT 1`,
-      )
-      .bind(pageRow.id)
-      .first<{ via: string | null; content_sha256: string | null }>();
-    if (
-      latestNon304 &&
-      latestNon304.via === 'container' &&
-      latestNon304.content_sha256 !== pageRow.latest_content_sha256
-    ) {
-      return null;
-    }
-  }
-
-  const [verified, docRow] = await Promise.all([
-    isContentVerifiedInMetaD1(metaDb, pageRow.latest_content_sha256),
-    metaDb
-      .prepare(
-        `SELECT id, r2_key, title, language
-         FROM documents
-         WHERE content_sha256 = ? AND format = 'markdown' AND pipeline_version = ?
-         LIMIT 1`,
-      )
-      .bind(pageRow.latest_content_sha256, pipelineVersion)
-      .first<{ id: string; r2_key: string; title: string | null; language: string | null }>(),
-  ]);
-  if (!verified || !docRow) return null;
-  const obj = await bucket.get(docRow.r2_key);
-  if (!obj) return null;
-  if (
-    allowPageKeyTwins &&
-    (await cachedEntryHasPageKeyCompanion({
-      bucket,
-      metaDb,
-      url,
-      contentSha256: pageRow.latest_content_sha256,
-      docCustomMetadata: obj.customMetadata,
-      ...(selfHost ? { selfHost } : {}),
-    }))
-  ) {
-    return null;
-  }
-  const markdown = await obj.text();
-  // An empty derivation (a shell page) must never be replayed as an active 304 hit; fetch the page fresh instead.
-  if (!markdown.trim()) return null;
-
-  return {
-    ...(pageRow.etag ? { etag: pageRow.etag } : {}),
-    ...(pageRow.last_modified ? { lastModified: pageRow.last_modified } : {}),
-    markdown,
-    contentSha256: pageRow.latest_content_sha256,
-    documentId: docRow.id,
-    pipelineVersion,
-    ...(docRow.title ? { title: docRow.title } : {}),
-    ...(docRow.language ? { language: docRow.language } : {}),
-  };
-}
-
-export async function touchRevalidatedPage(metaDb: D1Database, url: string, now = Date.now()): Promise<void> {
-  await metaDb
-    .prepare('UPDATE pages SET last_fetched_at = ? WHERE url = ?')
-    .bind(now, url)
-    .run()
-    .catch(() => undefined);
-}
-
-export interface ScrapeRequestPayload {
-  url?: unknown;
-  formats?: unknown;
-  onlyMainContent?: unknown;
-  includeImages?: unknown;
-  includeTags?: unknown;
-  excludeTags?: unknown;
-  maxChars?: unknown;
-  defaultMaxChars?: unknown;
-  maxAgeMs?: unknown;
-  maxAge?: unknown;
-  discoverLlmsTxt?: unknown;
-  preferOriginMarkdown?: unknown;
-  redactPii?: unknown;
-  checkPromptInjection?: unknown;
-  query?: unknown;
-  jsonFilter?: unknown;
-  headers?: unknown;
-  renderMode?: unknown;
-  blockTrackers?: unknown;
-  mobile?: unknown;
-  location?: unknown;
-  actions?: unknown;
-  parsers?: unknown;
-  llm?: unknown;
-  waitForMs?: unknown;
-  waitFor?: unknown;
-  timeout?: unknown;
-  waitSelector?: unknown;
-  maxPages?: unknown;
-  ocr?: unknown;
-  waybackFallback?: unknown;
-  spaFallback?: unknown;
-  noCache?: unknown;
-  ephemeral?: unknown;
-  atsLiteBoard?: unknown;
-  allowPageKeyTwins?: unknown;
-  apiKeys?: unknown;
-  visibility?: unknown;
-  collectionId?: unknown;
-  target?: unknown;
-  site?: unknown;
-  respectRobots?: unknown;
-  robots?: unknown;
-}
-
-function isLazyPlaceholderImageUrl(urlStr: string): boolean {
-  const trimmed = urlStr.trim();
-  if (!trimmed || trimmed.startsWith('data:')) return true;
-  return /(?:^|[/_-])placeholder(?:[-_]{1,2}[a-z0-9_-]+)?\.(?:png|gif|svg|webp|jpe?g|avif)(?:$|[?#])/i.test(trimmed);
-}
-
-function isTinyOrAvatarImageUrl(urlStr: string, alt = ''): boolean {
-  if (isLazyPlaceholderImageUrl(urlStr)) return true;
-  if (/\b(avatar|gravatar|author[-_]?photo|author[-_]?image|1x1|pixel|spacer)\b/i.test(`${alt} ${urlStr}`)) {
-    return true;
-  }
-  const dimMatches = [...urlStr.matchAll(/[?&](?:w|width|h|height)=(\d{1,4})\b/gi)];
-  for (const m of dimMatches) {
-    const dim = Number(m[1]);
-    if (Number.isFinite(dim) && dim > 0 && dim <= 4) return true;
-  }
-  return false;
-}
-
-export function sanitizeInlineHtmlInMarkdown(md: string, baseUrl?: string, allowPdfPageMarkers = false): string {
-  if (!md) return '';
-  const meta = {
-    baseUrl: baseUrl ?? '',
-    allowPdfPageMarkers: Boolean(allowPdfPageMarkers),
-  };
-  if (md.length <= MAX_SANITIZER_WASM_UTF8_BYTES) {
-    try {
-      return callCoreWasmRawString('sanitize_markdown', meta, md);
-    } catch (err) {
-      if (!isWasmInputBudgetExceededError(err)) {
-        return escapeMarkdownFallbackLinear(md);
-      }
-    }
-  }
-  const { text: boundedMd } = cutMarkdownToSanitizerBudget(md);
-  try {
-    return callCoreWasmRawString('sanitize_markdown', meta, boundedMd);
-  } catch {
-    return escapeMarkdownFallbackLinear(boundedMd);
-  }
-}
-
-export function parseMarkdownFrontmatter(md: string): { title?: string; description?: string; body: string } {
-  if (!md || !md.startsWith('---')) return { body: md };
-  if (md.length > 65_536) {
-    const head = md.slice(0, 65_536);
-    const parsedHead = callCoreWasm<{ title?: string; description?: string; body: string }>('parse_frontmatter', { md: head });
-    const consumedPrefix = head.length - (parsedHead.body ?? head).length;
-    return {
-      ...(parsedHead.title ? { title: parsedHead.title } : {}),
-      ...(parsedHead.description ? { description: parsedHead.description } : {}),
-      body: consumedPrefix > 0 ? md.slice(consumedPrefix) : md,
-    };
-  }
-  const res = callCoreWasm<{ title?: string; description?: string; body: string }>('parse_frontmatter', { md });
-  return {
-    ...(res.title ? { title: res.title } : {}),
-    ...(res.description ? { description: res.description } : {}),
-    body: res.body ?? md,
-  };
-}
-
-export function extractMarkdownLinksAndImages(
-  md: string,
-  baseUrl: string,
-  includeImages: boolean,
-): { links: string[]; images: ScrapedImage[]; title?: string; description?: string } {
-  const { text: bounded } = cutMarkdownToSanitizerBudget(String(md ?? ''));
-  const res = callCoreWasmRaw<{
-    links?: string[];
-    images?: ScrapedImage[];
-    title?: string;
-    description?: string;
-  }>(
-    'extract_md_links_images',
-    {
-      baseUrl: String(baseUrl ?? ''),
-      includeImages: Boolean(includeImages),
-    },
-    bounded,
-  );
-  return {
-    links: res.links ?? [],
-    images: res.images ?? [],
-    ...(res.title ? { title: res.title } : {}),
-    ...(res.description ? { description: res.description } : {}),
-  };
-}
-
-export function sanitizeRecordUrlsDeep<T>(
-  value: T,
-  depth = 0,
-  memo?: WeakMap<object, unknown>,
-  inStack?: WeakSet<object>,
-): T {
-  if (depth > 16 || value === null || value === undefined) return value;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (/^https?:\/\/\S+$/i.test(trimmed)) {
-      const encoded = percentEncodeUnsafeRecordUrlChars(trimmed);
-      return (encoded === value ? value : encoded) as unknown as T;
-    }
-    return value;
-  }
-  if (typeof value !== 'object') return value;
-  const obj = value as object;
-  const cache = memo ?? new WeakMap<object, unknown>();
-  const stack = inStack ?? new WeakSet<object>();
-  if (stack.has(obj)) return (Array.isArray(value) ? [] : {}) as unknown as T;
-  if (cache.has(obj)) return cache.get(obj) as T;
-  stack.add(obj);
-  try {
-    if (Array.isArray(value)) {
-      let changed = false;
-      const out = new Array<unknown>(value.length);
-      for (let i = 0; i < value.length; i++) {
-        const orig = value[i];
-        const next = sanitizeRecordUrlsDeep(orig, depth + 1, cache, stack);
-        if (next !== orig) changed = true;
-        out[i] = next;
-      }
-      const res = (changed ? out : value) as unknown as T;
-      cache.set(obj, res);
-      return res;
-    }
-    const src = value as Record<string, unknown>;
-    let cloned: Record<string, unknown> | null = null;
-    const keys = Object.keys(src);
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i]!;
-      const orig = src[k];
-      const next = sanitizeRecordUrlsDeep(orig, depth + 1, cache, stack);
-      if (next !== orig) {
-        if (!cloned) cloned = { ...src };
-        cloned[k] = next;
-      }
-    }
-    const res = (cloned ?? value) as unknown as T;
-    cache.set(obj, res);
-    return res;
-  } finally {
-    stack.delete(obj);
-  }
-}
-
-function nonEmptyTrimmedStr(val: unknown): string | undefined {
-  if (typeof val !== 'string') return undefined;
-  const trimmed = val.trim();
-  return trimmed ? trimmed : undefined;
-}
-
-function normalizeProductPriceFromRecord(val: unknown): number | string | undefined {
-  if (typeof val === 'number' && Number.isFinite(val) && val > 0) return val;
-  if (typeof val === 'string') {
-    const trimmed = val.trim();
-    if (!trimmed) return undefined;
-    if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
-      const parsed = Number(trimmed);
-      if (Number.isFinite(parsed) && parsed > 0) return parsed;
-    }
-    return trimmed;
-  }
-  return undefined;
-}
-
-function normalizeProductAvailabilityFromRecord(val: unknown): string | undefined {
-  if (typeof val === 'boolean') return val ? 'InStock' : 'OutOfStock';
-  if (typeof val !== 'string') return undefined;
-  const stripped = val.trim().replace(/^https?:\/\/schema\.org\//i, '');
-  if (!stripped) return undefined;
-  const low = stripped.toLowerCase().replace(/\s+/g, ' ');
-  if (
-    low.includes('not in stock') ||
-    low.includes('not-in-stock') ||
-    low.includes('not instock') ||
-    low.includes('not available') ||
-    low.includes('no longer available') ||
-    low.includes('out of stock') ||
-    low.includes('outofstock') ||
-    low.includes('sold out') ||
-    low.includes('unavailable')
-  ) {
-    return 'OutOfStock';
-  }
-  if (low.includes('preorder') || low.includes('pre-order')) return 'PreOrder';
-  if (low.includes('backorder') || low.includes('back-order')) return 'BackOrder';
-  if (low.includes('in stock') || low.includes('instock') || low === 'available') return 'InStock';
-  return stripped;
-}
-
-function isProductBearingRecord(record: Record<string, unknown>): boolean {
-  if (typeof record.platform === 'string' && record.platform.trim()) return true;
-  if (Array.isArray(record.variants) && record.variants.length > 0) return true;
-  for (const k of ['sku', 'gtin', 'gtin13', 'mpn', 'price', 'availability', 'available', 'priceCurrency', 'currency', 'vendor', 'brand']) {
-    const v = record[k];
-    if (v !== undefined && v !== null && v !== '') return true;
-  }
-  return false;
-}
-
-export function backfillProductFromRecord(
-  productOut: Record<string, unknown> | null,
-  record: Record<string, unknown> | undefined,
-  ctx: {
-    finalUrl: string;
-    fallbackTitle?: string;
-    fallbackDescription?: string;
-    preferRecordAvailability?: boolean;
-  },
-): Record<string, unknown> | null {
-  if (!record || typeof record !== 'object' || Array.isArray(record)) return productOut;
-  if (!productOut && !isProductBearingRecord(record)) return null;
-
-  const variantsRaw = Array.isArray(record.variants)
-    ? record.variants.filter((v): v is Record<string, unknown> => Boolean(v && typeof v === 'object' && !Array.isArray(v)))
-    : [];
-  const v0 = variantsRaw[0];
-  const out: Record<string, unknown> = productOut ? { ...productOut } : {};
-
-  if (!nonEmptyTrimmedStr(out.url)) {
-    out.url = sanitizeSchemaHttpsUrl(record.url, ctx.finalUrl) ?? ctx.finalUrl;
-  }
-  if (!nonEmptyTrimmedStr(out.title)) {
-    const t = nonEmptyTrimmedStr(record.title) ?? nonEmptyTrimmedStr(record.name) ?? nonEmptyTrimmedStr(ctx.fallbackTitle);
-    if (t) out.title = t;
-  }
-  if (!nonEmptyTrimmedStr(out.description)) {
-    const d =
-      nonEmptyTrimmedStr(record.descriptionText) ??
-      nonEmptyTrimmedStr(record.description) ??
-      nonEmptyTrimmedStr(ctx.fallbackDescription);
-    if (d) out.description = d;
-  }
-  if (!nonEmptyTrimmedStr(out.brand)) {
-    const b = nonEmptyTrimmedStr(record.brand) ?? nonEmptyTrimmedStr(record.vendor) ?? nonEmptyTrimmedStr(record.manufacturer);
-    if (b) out.brand = b;
-  }
-  if (!nonEmptyTrimmedStr(out.sku)) {
-    const s = nonEmptyTrimmedStr(record.sku) ?? nonEmptyTrimmedStr(v0?.sku);
-    if (s) out.sku = s;
-  }
-  if (!nonEmptyTrimmedStr(out.mpn)) {
-    const m = nonEmptyTrimmedStr(record.mpn);
-    if (m) out.mpn = m;
-  }
-  if (!nonEmptyTrimmedStr(out.gtin)) {
-    const g =
-      nonEmptyTrimmedStr(record.gtin) ??
-      nonEmptyTrimmedStr(record.gtin13) ??
-      nonEmptyTrimmedStr(record.upc) ??
-      nonEmptyTrimmedStr(record.ean) ??
-      nonEmptyTrimmedStr(v0?.barcode);
-    if (g) out.gtin = g;
-  }
-  if (out.price === undefined || out.price === null || out.price === '') {
-    const p = normalizeProductPriceFromRecord(record.price ?? v0?.price);
-    if (p !== undefined) out.price = p;
-  }
-  if (!nonEmptyTrimmedStr(out.currency)) {
-    const c =
-      nonEmptyTrimmedStr(record.currency) ??
-      nonEmptyTrimmedStr(record.priceCurrency) ??
-      nonEmptyTrimmedStr(v0?.currency);
-    if (c) out.currency = c;
-  }
-  const topAvail = normalizeProductAvailabilityFromRecord(record.availability ?? record.available);
-  let variantAggAvail: string | undefined;
-  if (!topAvail && variantsRaw.length > 0) {
-    const normAvails: string[] = [];
-    for (const vr of variantsRaw) {
-      const va = normalizeProductAvailabilityFromRecord(vr.availability ?? vr.available);
-      if (va) normAvails.push(va);
-    }
-    if (normAvails.length === 1) {
-      variantAggAvail = normAvails[0];
-    } else if (normAvails.length > 1) {
-      variantAggAvail =
-        normAvails.find((a) => a === 'InStock') ??
-        normAvails.find((a) => a === 'PreOrder') ??
-        normAvails.find((a) => a === 'BackOrder') ??
-        normAvails[0];
-    }
-  }
-  const recordAvail = topAvail ?? variantAggAvail;
-  const existingAvail = normalizeProductAvailabilityFromRecord(out.availability);
-  if (ctx.preferRecordAvailability && recordAvail) {
-    out.availability = recordAvail;
-  } else if (existingAvail) {
-    out.availability = existingAvail;
-  } else if (recordAvail) {
-    out.availability = recordAvail;
-  }
-  if (!Array.isArray(out.images) || out.images.length === 0) {
-    const imgSet = new Set<string>();
-    const rawCandidates: unknown[] = [];
-    if (Array.isArray(record.images)) rawCandidates.push(...record.images);
-    if (record.image !== undefined) rawCandidates.push(record.image);
-    if (v0?.image !== undefined) rawCandidates.push(v0.image);
-    for (const cand of rawCandidates) {
-      const urlCand =
-        typeof cand === 'string'
-          ? cand
-          : cand && typeof cand === 'object' && !Array.isArray(cand)
-            ? (cand as Record<string, unknown>).url ?? (cand as Record<string, unknown>).src
-            : undefined;
-      const safe = sanitizeSchemaHttpsUrl(urlCand, ctx.finalUrl);
-      if (safe) imgSet.add(safe);
-      if (imgSet.size >= 20) break;
-    }
-    if (imgSet.size > 0) out.images = [...imgSet];
-  }
-  if ((!Array.isArray(out.variants) || out.variants.length === 0) && variantsRaw.length > 0) {
-    const mappedVariants = variantsRaw.slice(0, 30).map((vr) => {
-      const vm: Record<string, unknown> = {};
-      const vn = nonEmptyTrimmedStr(vr.title) ?? nonEmptyTrimmedStr(vr.name);
-      if (vn) vm.name = vn;
-      const vs = nonEmptyTrimmedStr(vr.sku);
-      if (vs) vm.sku = vs;
-      const vp = normalizeProductPriceFromRecord(vr.price);
-      if (vp !== undefined) vm.price = vp;
-      const vc = nonEmptyTrimmedStr(vr.currency) ?? nonEmptyTrimmedStr(vr.priceCurrency);
-      if (vc) vm.currency = vc;
-      const va = normalizeProductAvailabilityFromRecord(vr.availability ?? vr.available);
-      if (va) vm.availability = va;
-      return vm;
-    });
-    if (mappedVariants.length > 0) out.variants = mappedVariants;
-  }
-
-  return Object.keys(out).length > 0 ? out : null;
-}
-
-const MAX_NODE_SUPPLIED_LINKS = 1_000;
-
-/**
- * Returns `item` with node-supplied `links` / `favicon` passed through `sanitizeSchemaHttpsUrl` (https-only, public
- * host, unsafe-char percent-encoding): unsafe / private / non-https entries are dropped, duplicates collapsed.
- */
-export function sanitizeNodeSuppliedUrls<T extends Record<string, unknown>>(item: T, baseUrl: string): T {
-  const out: Record<string, unknown> = { ...item };
-  if ('links' in item) {
-    const links: string[] = [];
-    if (Array.isArray(item.links)) {
-      const seen = new Set<string>();
-      for (const raw of item.links) {
-        if (links.length >= MAX_NODE_SUPPLIED_LINKS) break;
-        if (typeof raw !== 'string' || !raw || raw.length > 8_192) continue;
-        const safe = sanitizeSchemaHttpsUrl(raw, baseUrl);
-        if (safe && !seen.has(safe)) {
-          seen.add(safe);
-          links.push(safe);
-        }
-      }
-    }
-    out.links = links;
-  }
-  if ('favicon' in item) {
-    const safeFavicon =
-      typeof item.favicon === 'string' && item.favicon && item.favicon.length <= 8_192
-        ? sanitizeSchemaHttpsUrl(item.favicon, baseUrl)
-        : undefined;
-    if (safeFavicon) out.favicon = safeFavicon;
-    else delete out.favicon;
-  }
-  if ('images' in item) {
-    // Node-supplied images get the same URL treatment as links; alt text is kept as plain bounded text.
-    const images: Array<{ url: string; alt?: string }> = [];
-    if (Array.isArray(item.images)) {
-      const seen = new Set<string>();
-      for (const raw of item.images as unknown[]) {
-        if (images.length >= MAX_NODE_SUPPLIED_LINKS) break;
-        const rawUrl = typeof raw === 'string' ? raw : raw && typeof raw === 'object' ? (raw as { url?: unknown }).url : undefined;
-        if (typeof rawUrl !== 'string' || !rawUrl || rawUrl.length > 8_192) continue;
-        const safe = sanitizeSchemaHttpsUrl(rawUrl, baseUrl);
-        if (!safe || seen.has(safe)) continue;
-        seen.add(safe);
-        const rawAlt = raw && typeof raw === 'object' ? (raw as { alt?: unknown }).alt : undefined;
-        const alt = typeof rawAlt === 'string' ? sanitizeScrapedMetadataField(rawAlt, 300) : undefined;
-        images.push(alt ? { url: safe, alt } : { url: safe });
-      }
-    }
-    out.images = images;
-  }
-  return out as T;
-}
-
-export function redactPiiDeep<T>(
-  value: T,
-  depth = 0,
-  memo?: WeakMap<object, unknown>,
-  inStack?: WeakSet<object>,
-): T {
-  if (depth > 16 || value === null || value === undefined) return value;
-  if (typeof value === 'string') {
-    let redacted = redactPiiText(value);
-    if (redacted !== value && /^https?:\/\/\S+$/i.test(value.trim())) {
-      redacted = percentEncodeUnsafeRecordUrlChars(redacted);
-    }
-    return redacted as unknown as T;
-  }
-  if (typeof value !== 'object') return value;
-  const obj = value as object;
-  const cache = memo ?? new WeakMap<object, unknown>();
-  const stack = inStack ?? new WeakSet<object>();
-  if (stack.has(obj)) return (Array.isArray(value) ? [] : {}) as unknown as T;
-  if (cache.has(obj)) return cache.get(obj) as T;
-  stack.add(obj);
-  try {
-    if (Array.isArray(value)) {
-      let changed = false;
-      const out = new Array<unknown>(value.length);
-      for (let i = 0; i < value.length; i++) {
-        const orig = value[i];
-        const next = redactPiiDeep(orig, depth + 1, cache, stack);
-        if (next !== orig) changed = true;
-        out[i] = next;
-      }
-      const res = (changed ? out : value) as unknown as T;
-      cache.set(obj, res);
-      return res;
-    }
-    const src = value as Record<string, unknown>;
-    let cloned: Record<string, unknown> | null = null;
-    const keys = Object.keys(src);
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i]!;
-      const orig = src[k];
-      const next = redactPiiDeep(orig, depth + 1, cache, stack);
-      if (next !== orig) {
-        if (!cloned) cloned = { ...src };
-        cloned[k] = next;
-      }
-    }
-    const res = (cloned ?? value) as unknown as T;
-    cache.set(obj, res);
-    return res;
-  } finally {
-    stack.delete(obj);
-  }
-}
-
-export function sliceMarkdownWithOffsetAndMaxChars(
-  fullMd: string,
-  offset = 0,
-  maxChars?: number,
-  allowPdfPageMarkers = false,
-): {
-  markdown: string;
-  truncated: boolean;
-  offset: number;
-  totalChars: number;
-  nextOffset: number | null;
-  remainingChars: number;
-} {
-  const totalChars = fullMd.length;
-  const safeOffset = Math.min(totalChars, Math.max(0, Math.floor(offset)));
-  const windowSrc = safeOffset > 0 ? fullMd.slice(safeOffset) : fullMd;
-  if (maxChars !== undefined && windowSrc.length > maxChars) {
-    let cut = maxChars;
-    const minCut = Math.floor(maxChars * 0.6);
-    const paraBreak = windowSrc.lastIndexOf('\n\n', cut);
-    const lineBreak = windowSrc.lastIndexOf('\n', cut);
-    const spaceBreak = windowSrc.lastIndexOf(' ', cut);
-    if (paraBreak >= minCut) cut = paraBreak;
-    else if (lineBreak >= minCut) cut = lineBreak;
-    else if (spaceBreak >= minCut) cut = spaceBreak;
-    const rawSliced = trimTrailingAsciiWhitespaceLinear(windowSrc.slice(0, cut));
-    const step = rawSliced.length > 0 ? rawSliced.length : cut;
-    const nextOffset = Math.min(totalChars, safeOffset + step);
-    const remainingChars = Math.max(0, totalChars - nextOffset);
-    const closed = sanitizeMarkdownPageSlice(fullMd, safeOffset, rawSliced, allowPdfPageMarkers);
-    return {
-      markdown: closed,
-      truncated: true,
-      offset: safeOffset,
-      totalChars,
-      nextOffset,
-      remainingChars,
-    };
-  }
-  const cleanSlice = sanitizeMarkdownPageSlice(fullMd, safeOffset, windowSrc, allowPdfPageMarkers);
-  return {
-    markdown: cleanSlice,
-    truncated: false,
-    offset: safeOffset,
-    totalChars,
-    nextOffset: null,
-    remainingChars: 0,
-  };
-}
-
-export function finalizeScrapedMarkdown(
-  rawMd: string,
-  opts: {
-    isPdf: boolean;
-    includeImages: boolean;
-    maxChars?: number;
-    baseUrl?: string;
-    preserveOriginMarkdown?: boolean;
-    allowPdfPageMarkers?: boolean;
-  },
-): {
-  markdown: string;
-  truncated?: boolean;
-  totalChars?: number;
-  nextOffset?: number;
-  remainingChars?: number;
-  /** Part of the input was cut to the 4 MiB sanitizer budget (before or after sanitizing) and is not retrievable. */
-  sourceTruncated?: boolean;
-  /** Raw input length in chars when `sourceTruncated` (informational; not a pagination coordinate). */
-  sourceChars?: number;
-  frontmatterTitle?: string;
-  frontmatterDescription?: string;
-} {
-  const { text: boundedInput, cut: cutBySanitizerBudget } = cutMarkdownToSanitizerBudget(rawMd);
-  const fm = opts.isPdf ? { body: boundedInput } : parseMarkdownFrontmatter(boundedInput);
-  const fmMeta = {
-    ...(fm.title ? { frontmatterTitle: fm.title } : {}),
-    ...(fm.description ? { frontmatterDescription: fm.description } : {}),
-  };
-  const runFinalize = (body: string): string =>
-    callCoreWasmRaw<{ markdown: string }>(
-      'finalize_markdown',
-      {
-        baseUrl: opts.baseUrl ?? '',
-        options: {
-          baseUrl: opts.baseUrl ?? '',
-          includeImages: Boolean(opts.includeImages),
-          isPdf: Boolean(opts.isPdf),
-          preserveOriginMarkdown: Boolean(opts.preserveOriginMarkdown),
-          allowPdfPageMarkers: Boolean(opts.allowPdfPageMarkers),
-        },
-      },
-      body,
-    ).markdown ?? '';
-  let md = '';
-  // Sanitizing can grow a document (e.g. every `<` becomes `&lt;`, so a 3.6 MB `a < b` doc becomes 5.4M chars).
-  // Every downstream WASM helper (redactPiiText, stripInvisible, neutralize*, decodeHtmlEntities, the read_artifact
-  // re-sanitizer) silently cuts input at the sanitizer budget, so the output is bounded to that budget HERE and the
-  // cut is reported as truncation (instead of being lost later with no flag).
-  let cutAfterSanitize = false;
-  try {
-    let body = fm.body;
-    md = runFinalize(body);
-    for (let attempt = 0; attempt < 3 && cutMarkdownToSanitizerBudget(md).cut; attempt++) {
-      // Re-sanitize a proportionally shorter prefix of the input so the full sanitizer (not a raw cut) closes fences.
-      const mdBytes = SCRAPE_UTF8_ENCODER.encode(md).byteLength;
-      const bodyBytes = SCRAPE_UTF8_ENCODER.encode(body).byteLength;
-      const targetBytes = Math.floor(bodyBytes * (MAX_SANITIZER_WASM_UTF8_BYTES / mdBytes) * 0.95);
-      const shorter = cutMarkdownToSanitizerBudget(body, Math.max(1, targetBytes)).text;
-      if (!shorter || shorter.length >= body.length) break;
-      body = shorter;
-      md = runFinalize(body);
-      cutAfterSanitize = true;
-    }
-    const bounded = cutMarkdownToSanitizerBudget(md);
-    if (bounded.cut) {
-      md = trimTrailingAsciiWhitespaceLinear(bounded.text);
-      cutAfterSanitize = true;
-    }
-  } catch {
-    const escapedFull = escapeMarkdownFallbackLinear(fm.body);
-    const escapedBounded = cutMarkdownToSanitizerBudget(escapedFull);
-    const escapedFallback = escapedBounded.text;
-    const overMax = Boolean(opts.maxChars && escapedFallback.length > opts.maxChars);
-    const outMd = overMax ? escapedFallback.slice(0, opts.maxChars) : escapedFallback;
-    const fallbackTruncated = cutBySanitizerBudget || escapedBounded.cut || escapedFallback.length < escapedFull.length || overMax;
-    return {
-      markdown: outMd,
-      ...(fallbackTruncated
-        ? {
-            truncated: true,
-            totalChars: escapedFallback.length,
-            nextOffset: outMd.length,
-            remainingChars: Math.max(0, escapedFallback.length - outMd.length),
-            ...(cutBySanitizerBudget || escapedBounded.cut ? { sourceTruncated: true, sourceChars: rawMd.length } : {}),
-          }
-        : {}),
-      ...fmMeta,
-    };
-  }
-  const sourceTruncated = cutBySanitizerBudget || cutAfterSanitize;
-  // Pagination coordinates are sanitized-output chars: the same units `read_artifact` (`format: 'markdown'`) serves
-  // from the stored sanitized Markdown. Input that never reached the sanitizer is reported via `sourceTruncated` /
-  // `sourceChars` (raw input chars), never mixed into `totalChars` / `remainingChars` (nothing can fetch it).
-  const sourceMeta = sourceTruncated ? { sourceTruncated: true as const, sourceChars: rawMd.length } : {};
-  if (opts.maxChars && md.length > opts.maxChars) {
-    const totalChars = md.length;
-    let cut = opts.maxChars;
-    const minCut = Math.floor(opts.maxChars * 0.6);
-    const paraBreak = md.lastIndexOf('\n\n', cut);
-    const lineBreak = md.lastIndexOf('\n', cut);
-    const spaceBreak = md.lastIndexOf(' ', cut);
-    if (paraBreak >= minCut) cut = paraBreak;
-    else if (lineBreak >= minCut) cut = lineBreak;
-    else if (spaceBreak >= minCut) cut = spaceBreak;
-    const rawSliced = trimTrailingAsciiWhitespaceLinear(md.slice(0, cut));
-    const nextOffset = rawSliced.length > 0 ? rawSliced.length : cut;
-    const remainingChars = Math.max(0, totalChars - nextOffset);
-    const sliced = sanitizeMarkdownPageSlice(md, 0, rawSliced, Boolean(opts.allowPdfPageMarkers));
-    return { markdown: sliced, truncated: true, totalChars, nextOffset, remainingChars, ...sourceMeta, ...fmMeta };
-  }
-  if (sourceTruncated) {
-    return {
-      markdown: md,
-      truncated: true,
-      totalChars: md.length,
-      nextOffset: md.length,
-      remainingChars: 0,
-      ...sourceMeta,
-      ...fmMeta,
-    };
-  }
-  return { markdown: md, ...fmMeta };
-}
-
-interface PdfOcrContainerReply {
-  ok?: boolean;
-  sha256?: string;
-  bytes?: number;
-  pageCount?: number;
-  totalChars?: number;
-  markdown?: string;
-  ocr?: {
-    mode?: string;
-    engine?: string | null;
-    pagesAttempted?: number;
-    pagesOcred?: number;
-    pagesSkipped?: number;
-    skippedReason?: string | null;
-  };
-  error?: string;
-  message?: string;
-}
-
-function decodeBase64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
-
-export function hasPdfMagicHeader(bytes: Uint8Array): boolean {
-  const limit = Math.min(bytes.byteLength, 1024);
-  for (let i = 0; i <= limit - 5; i++) {
-    if (
-      bytes[i] === 0x25 && // %
-      bytes[i + 1] === 0x50 && // P
-      bytes[i + 2] === 0x44 && // D
-      bytes[i + 3] === 0x46 && // F
-      bytes[i + 4] === 0x2d // -
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-const CODE_EXT_LANG_MAP: Record<string, string> = {
-  ts: 'ts',
-  tsx: 'tsx',
-  js: 'js',
-  jsx: 'jsx',
-  mjs: 'js',
-  cjs: 'js',
-  json: 'json',
-  jsonc: 'jsonc',
-  py: 'python',
-  go: 'go',
-  rs: 'rust',
-  rb: 'ruby',
-  java: 'java',
-  kt: 'kotlin',
-  cs: 'csharp',
-  cpp: 'cpp',
-  c: 'c',
-  h: 'c',
-  sh: 'bash',
-  bash: 'bash',
-  zsh: 'zsh',
-  ps1: 'powershell',
-  yml: 'yaml',
-  yaml: 'yaml',
-  toml: 'toml',
-  sql: 'sql',
-  html: 'html',
-  css: 'css',
-  scss: 'scss',
-  xml: 'xml',
-  proto: 'protobuf',
-  graphql: 'graphql',
-};
-
-function parseGitHubBlobRawTarget(urlStr: string): {
-  rawUrl: string;
-  repoSlug: string;
-  filePath: string;
-  fenceLang: string;
-  isMarkdown: boolean;
-} | null {
-  let u: URL;
-  try {
-    u = new URL(urlStr);
-  } catch {
-    return null;
-  }
-  if (u.hostname.toLowerCase() !== 'github.com') return null;
-  const parts = u.pathname.split('/').filter(Boolean);
-  if (parts.length < 5 || parts[2] !== 'blob') return null;
-  const owner = parts[0]!;
-  const repo = parts[1]!;
-  if (['orgs', 'settings', 'sponsors', 'users', 'login', 'marketplace'].includes(owner.toLowerCase())) {
-    return null;
-  }
-  const restParts = parts.slice(3);
-  let filePath = restParts.slice(1).join('/');
-  if (restParts[0] === 'refs' && (restParts[1] === 'heads' || restParts[1] === 'tags') && restParts.length >= 4) {
-    filePath = restParts.slice(3).join('/');
-  }
-  if (!filePath) return null;
-  const baseName = filePath.split('/').pop() ?? filePath;
-  const extMatch = /\.([a-z0-9]+)$/i.exec(baseName);
-  const ext = extMatch?.[1]?.toLowerCase() ?? '';
-  const isMarkdown = ext === 'md' || ext === 'mdx' || ext === 'markdown';
-  const fenceLang =
-    baseName.toLowerCase() === 'dockerfile'
-      ? 'dockerfile'
-      : baseName.toLowerCase() === 'makefile'
-        ? 'makefile'
-        : (CODE_EXT_LANG_MAP[ext] ?? ext);
-  return {
-    rawUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${restParts.join('/')}`,
-    repoSlug: `${owner}/${repo}`,
-    filePath,
-    fenceLang,
-    isMarkdown,
-  };
-}
-
-function parseGitHubCommitPatchTarget(urlStr: string): {
-  patchUrl: string;
-  repoSlug: string;
-  sha: string;
-} | null {
-  let u: URL;
-  try {
-    u = new URL(urlStr);
-  } catch {
-    return null;
-  }
-  if (u.hostname.toLowerCase() !== 'github.com') return null;
-  const parts = u.pathname.split('/').filter(Boolean);
-  if (parts.length !== 4 || parts[2] !== 'commit') return null;
-  const owner = parts[0]!;
-  const repo = parts[1]!;
-  const sha = parts[3]!;
-  if (['orgs', 'settings', 'sponsors', 'users', 'login', 'marketplace'].includes(owner.toLowerCase())) {
-    return null;
-  }
-  if (!/^[0-9a-f]{7,40}$/i.test(sha)) return null;
-  return {
-    patchUrl: `https://github.com/${owner}/${repo}/commit/${sha}.patch`,
-    repoSlug: `${owner}/${repo}`,
-    sha,
-  };
-}
-
-export function encodeBytesToBase64(bytes: Uint8Array): string {
-  let bin = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(bin);
-}
-
-export function formatIcalendarToMarkdown(raw: string): { title?: string; description?: string; markdown: string } | null {
-  if (!raw || !/^BEGIN:VCALENDAR\b/im.test(raw.slice(0, 512))) return null;
-  const doc = callCoreWasmRaw<{ doc: { title?: string; description?: string; markdown: string } | null }>(
-    'format_payload',
-    { kind: 'icalendar' },
-    raw,
-  ).doc;
-  if (!doc || !doc.markdown) return null;
-  return {
-    ...(doc.title ? { title: doc.title } : {}),
-    ...(doc.description ? { description: doc.description } : {}),
-    markdown: doc.markdown,
-  };
-}
-
-export function formatGitPatchToMarkdown(
-  rawBody: string,
-  contentType?: unknown,
-  urlStr?: string,
-): { title?: string; description?: string; markdown: string } | null {
-  if (!rawBody) return null;
-  const ctLower = typeof contentType === 'string' ? contentType.toLowerCase() : '';
-  const isPatchCt = ctLower.includes('x-patch') || ctLower.includes('x-diff');
-  const isPatchUrl = Boolean(urlStr && /\.(?:patch|diff)(?:$|[?#])/i.test(urlStr));
-  const normalized = rawBody.replace(/\r\n/g, '\n');
-  const head = normalized.slice(0, 2_048);
-  const isFormatPatch = /^From [0-9a-f]{40} /m.test(head) && /^Subject:/m.test(head) && /\ndiff --git /m.test(normalized);
-  const isUnifiedDiff =
-    /^diff --git a\//m.test(head) || (/^---\s+\S+/m.test(head) && /^\+\+\+\s+\S+/m.test(head) && /^@@\s+-/m.test(head));
-  if (!isPatchCt && !isPatchUrl && !isFormatPatch && !isUnifiedDiff) {
-    return null;
-  }
-  const doc = callCoreWasmRaw<{ doc: { title?: string; description?: string; markdown: string } | null }>(
-    'format_payload',
-    { kind: 'git_patch', url: urlStr ?? '' },
-    rawBody,
-  ).doc;
-  if (!doc || !doc.markdown) return null;
-  return {
-    ...(doc.title ? { title: doc.title } : {}),
-    ...(doc.description ? { description: doc.description } : {}),
-    markdown: doc.markdown,
-  };
-}
-
-export function formatSourceCodeUrlToMarkdown(
-  rawBody: string,
-  contentType?: unknown,
-  urlStr?: string,
-): { title: string; description?: string; markdown: string } | null {
-  if (!urlStr || !rawBody) return null;
-  const doc = callCoreWasmRaw<{ doc: { title?: string; description?: string; markdown: string } | null }>(
-    'format_payload',
-    {
-      kind: 'source_code',
-      url: urlStr,
-      contentType: typeof contentType === 'string' ? contentType : '',
-    },
-    rawBody,
-  ).doc;
-  if (!doc || !doc.markdown) return null;
-  return {
-    title: doc.title || 'Source Code',
-    ...(doc.description ? { description: doc.description } : {}),
-    markdown: doc.markdown,
-  };
-}
-
-export function formatFeedXmlToMarkdown(
-  rawXml: string,
-  baseUrl?: string,
-): { title?: string; description?: string; markdown: string; links: string[] } | null {
-  if (!rawXml || !/^\ufeff?\s*</.test(rawXml)) return null;
-  const res = callCoreWasmRaw<{
-    doc: { title?: string; description?: string; markdown: string } | null;
-    links?: string[];
-  }>(
-    'format_payload',
-    {
-      kind: 'feed_xml',
-      url: baseUrl ?? '',
-    },
-    rawXml,
-  );
-  if (!res.doc || !res.doc.markdown) return null;
-  return {
-    ...(res.doc.title ? { title: res.doc.title } : {}),
-    ...(res.doc.description ? { description: res.doc.description } : {}),
-    markdown: res.doc.markdown,
-    links: res.links ?? [],
-  };
-}
-
-const SKIP_SPECULATIVE_LLMS_HOSTS = new Set([
-  // Wayback snapshots: /llms.txt here is the archive's own, never the archived site's, and each probe is paced.
-  'web.archive.org',
-  'news.ycombinator.com',
-  'npmjs.com',
-  'www.npmjs.com',
-  'registry.npmjs.org',
-  'crates.io',
-  'www.crates.io',
-  'rubygems.org',
-  'www.rubygems.org',
-  'packagist.org',
-  'www.packagist.org',
-  'hex.pm',
-  'www.hex.pm',
-  'pypi.org',
-  'www.pypi.org',
-  'huggingface.co',
-  'www.huggingface.co',
-  'arxiv.org',
-  'export.arxiv.org',
-  'github.com',
-  'gist.github.com',
-  'raw.githubusercontent.com',
-  'gitlab.com',
-  'codeberg.org',
-  'gitea.com',
-  'lobste.rs',
-  'bsky.app',
-  'public.api.bsky.app',
-  'stackoverflow.com',
-  'www.stackoverflow.com',
-  'serverfault.com',
-  'superuser.com',
-  'askubuntu.com',
-  'datatracker.ietf.org',
-  'rfc-editor.org',
-  'www.rfc-editor.org',
-  'pubmed.ncbi.nlm.nih.gov',
-  'pmc.ncbi.nlm.nih.gov',
-  'dev.to',
-  'www.dev.to',
-  'youtube.com',
-  'www.youtube.com',
-  'm.youtube.com',
-  'youtu.be',
-]);
-
-const ORIGIN_LLMS_ABSENT_TTL_MS = 30 * 60_000;
-const MAX_ORIGIN_LLMS_CACHE_ENTRIES = 512;
-const originLlmsAbsentCache = new Map<string, number>();
-
-export function resetOriginLlmsCacheForTests(): void {
-  originLlmsAbsentCache.clear();
-}
-
-function recordOriginLlmsAbsent(origin: string, now = Date.now()): void {
-  if (!origin) return;
-  if (originLlmsAbsentCache.size >= MAX_ORIGIN_LLMS_CACHE_ENTRIES && !originLlmsAbsentCache.has(origin)) {
-    const oldest = originLlmsAbsentCache.keys().next().value;
-    if (oldest !== undefined) originLlmsAbsentCache.delete(oldest);
-  }
-  originLlmsAbsentCache.set(origin.toLowerCase(), now + ORIGIN_LLMS_ABSENT_TTL_MS);
-}
-
-function isOriginLlmsKnownAbsent(origin: string, now = Date.now()): boolean {
-  const key = origin.toLowerCase();
-  const exp = originLlmsAbsentCache.get(key);
-  if (exp === undefined) return false;
-  if (now >= exp) {
-    originLlmsAbsentCache.delete(key);
-    return false;
-  }
-  return true;
-}
-
-function shouldAutoProbeOriginLlms(u: URL, now = Date.now()): boolean {
-  const host = u.hostname.toLowerCase();
-  if (
-    SKIP_SPECULATIVE_LLMS_HOSTS.has(host) ||
-    host.endsWith('.wikipedia.org') ||
-    host.endsWith('.wikimedia.org') ||
-    host.endsWith('.reddit.com') ||
-    host === 'reddit.com'
-  ) {
-    return false;
-  }
-  if (isOriginLlmsKnownAbsent(u.origin, now)) {
-    return false;
-  }
-  const path = u.pathname.toLowerCase();
-  if (
-    /\.(?:json|ipynb|xml|rss|atom|pdf|vcf|vcard|ics|csv|tsv|patch|diff|toml|yaml|yml|py|rs|go|ts|tsx|js|jsx|sh|sql|txt|md)(?:$|\.)/.test(
-      path,
-    ) ||
-    /\/(?:rss|feed|atom)\/?$/.test(path)
-  ) {
-    return false;
-  }
-  return true;
-}
-
-export function formatDelimitedTableToMarkdown(
-  rawBody: string,
-  contentType?: unknown,
-  urlStr?: string,
-): {
-  title?: string;
-  description?: string;
-  markdown: string;
-  rowCount: number;
-  columnCount: number;
-} | null {
-  const ctLower = typeof contentType === 'string' ? contentType.toLowerCase() : '';
-  const isTsvCt = ctLower.includes('tab-separated-values') || ctLower.includes('text/tsv');
-  const isCsvCt = ctLower.includes('text/csv') || ctLower.includes('application/csv');
-  const isTsvUrl = Boolean(urlStr && /\.tsv(?:$|[?#])/i.test(urlStr));
-  const isCsvUrl = Boolean(urlStr && /\.csv(?:$|[?#])/i.test(urlStr));
-  if (!isCsvCt && !isTsvCt && !isCsvUrl && !isTsvUrl) {
-    return null;
-  }
-  const sep = isTsvCt || isTsvUrl ? '\t' : ',';
-  let fileLabel = '';
-  if (urlStr) {
-    try {
-      const seg = safeDecodeURIComponent(new URL(urlStr).pathname.split('/').filter(Boolean).pop() ?? '');
-      if (seg) fileLabel = seg;
-    } catch {
-      // ignore
-    }
-  }
-  const doc = callCoreWasmRaw<{
-    doc: {
-      title?: string;
-      description?: string;
-      markdown: string;
-      structured?: { rowCount?: number; columnCount?: number };
-    } | null;
-  }>(
-    'format_payload',
-    {
-      kind: 'delimited',
-      sep,
-      titleHint: fileLabel,
-    },
-    rawBody,
-  ).doc;
-  if (!doc || !doc.markdown) return null;
-  return {
-    ...(doc.title ? { title: doc.title } : {}),
-    ...(doc.description ? { description: doc.description } : {}),
-    markdown: doc.markdown,
-    rowCount: doc.structured?.rowCount ?? 0,
-    columnCount: doc.structured?.columnCount ?? 0,
-  };
-}
-
-export function detectUnsupportedBinaryPayload(params: {
-  rawBody: string;
-  contentType?: unknown;
-  url?: string;
-  bodyEncoding?: unknown;
-  isPdf?: boolean;
-}): string | null {
-  if (params.isPdf) return null;
-  const ct = typeof params.contentType === 'string' ? params.contentType.split(';')[0]!.trim().toLowerCase() : '';
-  if (params.bodyEncoding === 'base64') {
-    if (
-      ct &&
-      ((/^(?:image|audio|video|font)\//.test(ct) && ct !== 'image/svg+xml') ||
-        /^application\/(?:x-)?(?:gzip|tar|gtar|zip|bzip2|xz|zstd|7z-compressed|rar|rar-compressed|octet-stream|wasm|java-archive|x-msdownload|x-executable|x-apple-diskimage|msword|vnd\.ms-|vnd\.openxmlformats)/i.test(
-          ct,
-        ))
-    ) {
-      return `Unsupported binary content-type "${ct}" for Markdown extraction`;
-    }
-    return `Unsupported binary payload${ct ? ` (${ct})` : ''} for Markdown extraction`;
-  }
-  let sampleEnd = Math.min(params.rawBody.length, 2_048);
-  if (sampleEnd < params.rawBody.length && sampleEnd > 0) {
-    const lastCode = params.rawBody.charCodeAt(sampleEnd - 1);
-    if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
-      sampleEnd--;
-    }
-  }
-  const sample = params.rawBody.slice(0, sampleEnd);
-  let sampleBytes: Uint8Array;
-  if (!sample.includes('\ufffd')) {
-    sampleBytes = SCRAPE_UTF8_ENCODER.encode(sample);
-  } else {
-    // Map UTF-8 replacement char U+FFFD (`0xfffd`) to invalid high byte `0xff` so binary ratio checks trigger identically
-    const parts = sample.split('\ufffd');
-    const encodedParts = parts.map((p) => SCRAPE_UTF8_ENCODER.encode(p));
-    let totalLen = parts.length - 1;
-    for (const ep of encodedParts) totalLen += ep.byteLength;
-    sampleBytes = new Uint8Array(totalLen);
-    let offset = 0;
-    for (let i = 0; i < encodedParts.length; i++) {
-      if (i > 0) sampleBytes[offset++] = 0xff;
-      const ep = encodedParts[i]!;
-      sampleBytes.set(ep, offset);
-      offset += ep.byteLength;
-    }
-  }
-  const res = callCoreWasm<{ unsupported: boolean; reason?: string }>('detect_binary', {
-    dataBase64: encodeBytesToBase64(sampleBytes),
-    contentType: typeof params.contentType === 'string' ? params.contentType : '',
-    url: params.url ?? '',
-  });
-  return res.unsupported ? (res.reason || 'Unsupported binary payload for Markdown extraction') : null;
-}
-
-export function formatJupyterNotebookToMarkdown(
-  parsed: unknown,
-  fallbackTitle?: string,
-): { title?: string; description?: string; markdown: string } | null {
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  const doc = callCoreWasmRaw<{ doc: { title?: string; description?: string; markdown: string } | null }>(
-    'format_payload',
-    {
-      kind: 'ipynb',
-      url: fallbackTitle ?? '',
-    },
-    JSON.stringify(parsed),
-  ).doc;
-  if (!doc || !doc.markdown) return null;
-  const finalTitle = doc.title || fallbackTitle;
-  const md = finalTitle && !doc.markdown.startsWith('# ') ? `# ${finalTitle}\n\n${doc.markdown}` : doc.markdown;
-  return {
-    ...(finalTitle ? { title: finalTitle } : {}),
-    ...(doc.description ? { description: doc.description } : {}),
-    markdown: md,
-  };
-}
-
-export function formatOpenApiSpecToMarkdown(
-  parsed: unknown,
-): { title?: string; description?: string; markdown: string } | null {
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  const doc = callCoreWasmRaw<{ doc: { title?: string; description?: string; markdown: string } | null }>(
-    'format_payload',
-    {
-      kind: 'openapi',
-    },
-    JSON.stringify(parsed),
-  ).doc;
-  if (!doc || !doc.markdown) return null;
-  return {
-    ...(doc.title ? { title: doc.title } : {}),
-    ...(doc.description ? { description: doc.description } : {}),
-    markdown: doc.markdown,
-  };
-}
-
-const MAX_JSON_SCRAPE_JS_PARSE_CHARS = 2 * 1024 * 1024;
-const LARGE_JSON_SNIFF_CHARS = 64 * 1024;
-
-/**
- * Bounded sniff (no JS parse) for JSON too large to `JSON.parse` on the edge: reports an OpenAPI / Swagger spec
- * when a top-level-looking `"openapi"` / `"swagger"` key appears in the head, and a Jupyter notebook when
- * `"nbformat"` appears in the head or tail (notebooks serialize `cells` first and `nbformat` last) or the URL is
- * `.ipynb`. The Go formatters re-validate the full document, so a false positive just falls back to the preview.
- */
-export function sniffLargeStructuredJsonKind(trimmed: string, finalUrl: string): 'openapi' | 'ipynb' | null {
-  if (!trimmed.startsWith('{')) return null;
-  const head = trimmed.slice(0, LARGE_JSON_SNIFF_CHARS);
-  if (/^\{\s*"(?:openapi|swagger)"\s*:\s*"/.test(head) || /[{,]\s*"(?:openapi|swagger)"\s*:\s*"\d/.test(head)) {
-    return 'openapi';
-  }
-  const tail = trimmed.length > LARGE_JSON_SNIFF_CHARS ? trimmed.slice(-LARGE_JSON_SNIFF_CHARS) : '';
-  const nbKey = /[{,]\s*"nbformat"\s*:\s*\d/;
-  if (nbKey.test(head) || nbKey.test(tail) || (/\.ipynb(?:$|[?#])/i.test(finalUrl) && /"cells"\s*:\s*\[/.test(head))) {
-    return 'ipynb';
-  }
-  return null;
-}
-
-export function tryParseJsonPayloadForScrape(
-  rawBody: string,
-  contentType: unknown,
-  finalUrl: string,
-): {
-  parsed: unknown;
-  markdown: string;
-  title?: string;
-  description?: string;
-  /** Set when a > 2 MiB OpenAPI spec / notebook was formatted by its dedicated Go formatter without a JS parse. */
-  structuredKind?: 'openapi' | 'ipynb';
-} | null {
-  const ctLower = typeof contentType === 'string' ? contentType.toLowerCase() : '';
-  const looksJsonCt = ctLower.includes('json');
-  const looksJsonUrl = /\.(?:json|ipynb)(?:$|[?#])/i.test(finalUrl);
-  const trimmed = rawBody.replace(/^\ufeff/, '').trim();
-  if ((!looksJsonCt && !looksJsonUrl) || (!trimmed.startsWith('{') && !trimmed.startsWith('['))) {
-    return null;
-  }
-  let parsed: unknown = null;
-  if (trimmed.length <= MAX_JSON_SCRAPE_JS_PARSE_CHARS) {
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      return null;
-    }
-  } else {
-    // Too large for a JS parse: hand OpenAPI specs / notebooks straight to their Go formatters (raw input, within
-    // the 4 MiB WASM input budget enforced upstream) instead of degrading them to the generic JSON preview.
-    const kind = sniffLargeStructuredJsonKind(trimmed, finalUrl);
-    if (kind) {
-      try {
-        const structured = callCoreWasmRaw<{ doc: { title?: string; description?: string; markdown: string } | null }>(
-          'format_payload',
-          { kind, url: finalUrl },
-          trimmed,
-        ).doc;
-        if (structured?.markdown) {
-          const title = structured.title;
-          const md =
-            kind === 'ipynb' && title && !structured.markdown.startsWith('# ')
-              ? `# ${title}\n\n${structured.markdown}`
-              : structured.markdown;
-          return {
-            parsed: null,
-            markdown: md,
-            structuredKind: kind,
-            ...(title ? { title } : {}),
-            ...(structured.description ? { description: structured.description } : {}),
-          };
-        }
-      } catch {
-        // Fall through to the generic bounded JSON preview below.
-      }
-    }
-  }
-  const doc = callCoreWasmRaw<{ doc: { title?: string; description?: string; markdown: string } | null }>(
-    'format_payload',
-    {
-      kind: 'json_scrape',
-      url: finalUrl,
-    },
-    trimmed,
-  ).doc;
-  if (!doc || !doc.markdown) return null;
-  return {
-    parsed,
-    markdown: doc.markdown,
-    ...(doc.title ? { title: doc.title } : {}),
-    ...(doc.description ? { description: doc.description } : {}),
-  };
-}
-
-function isLikelyPdfUrl(urlStr: string): boolean {
-  try {
-    const u = new URL(urlStr);
-    if (/\.pdf$/i.test(u.pathname)) return true;
-    return /^(?:export\.)?arxiv\.org$/i.test(u.hostname) && /^\/pdf\/[A-Za-z0-9._/-]+$/.test(u.pathname);
-  } catch {
-    return false;
-  }
-}
-
-function buildRobotsAlternativeHint(urlStr: string): string | undefined {
-  try {
-    const u = new URL(urlStr);
-    const host = u.hostname.toLowerCase();
-    if (host === 'pypi.org') {
-      const m = /^\/pypi\/([^/]+)(?:\/[^/]+)?\/json\/?$/i.exec(u.pathname);
-      if (m?.[1]) {
-        return `pypi.org disallows /pypi/*/json in robots.txt; scrape https://pypi.org/project/${m[1]}/ instead.`;
-      }
-    }
-    if (host === 'github.com') {
-      const m = /^\/([^/]+)\/([^/]+)\/tree\/([^/]+)(?:\/(.+))?$/i.exec(u.pathname);
-      if (m?.[1] && m[2] && m[3]) {
-        const sub = m[4] ? `${m[4].replace(/\/+$/, '')}/README.md` : 'README.md';
-        return `github.com disallows /*/tree/ in robots.txt; use map on https://github.com/${m[1]}/${m[2]} or scrape https://github.com/${m[1]}/${m[2]}/blob/${m[3]}/${sub}.`;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return undefined;
-}
-
-export function extractYouTubeWatchMetadataFromHtml(
-  rawHtml: string,
-): { title: string; author?: string; description?: string; markdown: string } | null {
-  if (!rawHtml || !rawHtml.includes('"videoDetails"')) return null;
-  const meta = callCoreWasm<{
-    meta: { title?: string; author?: string; description?: string; markdown?: string } | null;
-  }>('extract_youtube', { rawHtml, url: '', includeTranscript: false }).meta;
-  if (!meta || !meta.title || !meta.markdown) return null;
-  return {
-    title: meta.title,
-    ...(meta.author ? { author: meta.author } : {}),
-    ...(meta.description ? { description: meta.description } : {}),
-    markdown: meta.markdown,
-  };
-}
-
-function computeMarkdownBudgetWithRecords<T>(
-  maxChars: number | undefined,
-  formats: Set<string>,
-  fullMarkdownLen: number,
-  records: T[] | undefined,
-): number | undefined {
-  if (maxChars === undefined) return undefined;
-  if (!formats.has('markdown') || !formats.has('records') || !records || records.length === 0) {
-    return maxChars;
-  }
-  const recordsJsonLen = JSON.stringify(records).length;
-  if (fullMarkdownLen + recordsJsonLen <= maxChars) {
-    return maxChars;
-  }
-  const reserveForRecords = Math.min(recordsJsonLen, Math.floor(maxChars * 0.5));
-  return Math.max(1, maxChars - reserveForRecords);
-}
-
-function applyRecordsMaxCharsBudget<T>(
-  records: T[] | undefined,
-  maxChars: number | undefined,
-  markdownLen: number,
-  existingTotal?: number,
-  existingReturned?: number,
-  existingTruncated?: boolean,
-  recordsRequested = true,
-): {
-  records: T[] | undefined;
-  total?: number;
-  returned?: number;
-  truncated?: boolean;
-} {
-  if (records === undefined) {
-    return {
-      records: undefined,
-      ...(existingTotal !== undefined ? { total: existingTotal } : {}),
-      ...(existingReturned !== undefined ? { returned: existingReturned } : {}),
-      ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
-    };
-  }
-  if (maxChars === undefined) {
-    return {
-      records,
-      ...(existingTotal !== undefined ? { total: existingTotal } : {}),
-      ...(existingReturned !== undefined ? { returned: existingReturned } : {}),
-      ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
-    };
-  }
-  // Budgeting lives in Go (extract.BudgetRecordsForMaxChars): records are kept whole while they fit; if even the
-  // first does not fit, it is kept with long string values trimmed, unless maxChars is too small for any record.
-  let budgeted: { records: T[] | null; truncated: boolean };
-  try {
-    budgeted = callCoreWasm<{ records: T[] | null; truncated: boolean }>('budget_records', {
-      records,
-      maxChars,
-      markdownLen,
-    });
-  } catch (err) {
-    // Records over the 4 MiB WASM input cap cannot fit any maxChars budget; report them as fully truncated.
-    if (!isWasmInputBudgetExceededError(err)) throw err;
-    budgeted = { records: [], truncated: true };
-  }
-  if (!budgeted.truncated) {
-    return {
-      records,
-      ...(existingTotal !== undefined ? { total: existingTotal } : {}),
-      ...(existingReturned !== undefined ? { returned: existingReturned } : {}),
-      ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
-    };
-  }
-  // `records: null` means not even `[]` fits the budget, so the field is omitted.
-  return {
-    records: budgeted.records ?? undefined,
-    total: existingTotal ?? records.length,
-    returned: budgeted.records?.length ?? 0,
-    truncated: true,
-  };
-}
-
-function parsePolite5xxRetryDelayMs(rawRetryAfter: string | undefined, nowMs: number): number | null {
-  if (!rawRetryAfter || !rawRetryAfter.trim()) return 200;
-  const trimmed = rawRetryAfter.trim();
-  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
-    const sec = Number(trimmed);
-    if (!Number.isFinite(sec) || sec > 2) return null;
-    return Math.min(2_000, Math.max(0, Math.round(sec * 1_000)));
-  }
-  const parsedDate = Date.parse(trimmed);
-  if (Number.isFinite(parsedDate)) {
-    const deltaMs = parsedDate - nowMs;
-    if (deltaMs > 2_000) return null;
-    return Math.min(2_000, Math.max(0, deltaMs));
-  }
-  return 200;
-}
-
-const SCRAPE_TRANSIENT_SOCKET_OR_TIMEOUT_RE =
-  /fetch failed|the operation was aborted due to timeout|\btimed out\b|\btimeout\b|\beconnreset\b|\betimedout\b|\beconnrefused\b|\bepipe\b|\behostunreach\b|\benetunreach\b|socket hang up|connection reset|premature close|other side closed|\bund_err_/i;
-
-function isTransientSocketOrTimeoutProblem(problem: string): boolean {
-  if (!problem) return false;
-  if (
-    isDnsNotFoundError(undefined, problem) ||
-    isSsrfBlockedError(undefined, problem) ||
-    isSchemeDowngradeError(undefined, problem) ||
-    /maxseconds budget exhausted|robots\.txt|content-signal|disallowed|redirect loop|more than \d+ redirects|cross_origin_redirect_blocked/i.test(
-      problem,
-    )
-  ) {
-    return false;
-  }
-  return SCRAPE_TRANSIENT_SOCKET_OR_TIMEOUT_RE.test(problem);
-}
-
-async function runPdfOcrFallback(params: {
-  url: string;
-  ocrParam: 'auto' | 'always';
-  maxOcrPages: number;
-  redactPii: boolean;
-  headers?: unknown;
-  target: 'auto' | 'agent';
-  site?: string;
-  source: string;
-  selfHost?: string;
-  isPrivate?: boolean;
-  userId?: string;
-  ephemeral?: boolean;
-  env: OptionalStorageBindings;
-  executeHubFetch: (
-    target: 'auto' | 'agent',
-    body: string,
-    site?: string,
-    source?: string,
-    artifactRetention?: ArtifactRetention | 'off',
-    hydrateInline?: boolean,
-    collectionId?: string,
-  ) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
-}): Promise<
-  | {
-      ok: true;
-      via: string;
-      finalUrl: string;
-      status: number;
-      contentSha256?: string;
-      artifactId?: string;
-      markdown: string;
-      pdfEngine: string;
-      ocr?: PdfOcrContainerReply['ocr'];
-    }
-  | {
-      ok: false;
-      originFailure?: { status: number; via: string; body: Record<string, unknown>; retryAfter?: string };
-      error: string;
-    }
-> {
-  const { url, ocrParam, maxOcrPages, redactPii, headers, target, site, source, selfHost, isPrivate, userId, ephemeral, env, executeHubFetch } = params;
-  const hasService = Boolean(env.PDF_OCR);
-  const ocrUrlBase = env.PDF_OCR_URL?.trim().replace(/\/+$/, '') ?? '';
-  const ocrToken = env.PDF_OCR_TOKEN?.trim() ?? '';
-  if (!hasService && (!ocrUrlBase || !ocrToken)) {
-    return { ok: false, error: 'pdf_ocr_unconfigured' };
-  }
-
-  const normalizedHeaders = normalizeCallerHeadersRecord(headers);
-  const rawFetchCall = {
-    maxSeconds: 110,
-    options: {
-      includeBody: true,
-      respectRobots: true,
-      maxBytes: 16 * 1024 * 1024,
-      timeoutMs: 95_000,
-    },
-    requests: [
-      {
-        id: 'pdf-ocr-1',
-        url,
-        kind: 'binary',
-        accept: 'application/pdf,*/*;q=0.8',
-        ...(Object.keys(normalizedHeaders).length > 0 ? { headers: normalizedHeaders } : {}),
-      },
-    ],
-  };
-
-  const privatePdf = Boolean(isPrivate) || Boolean(ephemeral) || (userId !== undefined && sanitizeStorageUserId(userId) !== 'owner');
-  const retention: ArtifactRetention | 'off' = !privatePdf && env.ARTIFACTS ? 'transient' : 'off';
-  const hydrateInline = privatePdf || !env.ARTIFACTS;
-  const fetchRes = await executeHubFetch(
-    target,
-    JSON.stringify(rawFetchCall),
-    site,
-    `${source}:pdf-bytes`,
-    retention,
-    hydrateInline,
-  );
-  if (fetchRes.status !== 200) {
-    let errJson: Record<string, unknown> = { ok: false, error: 'scrape_failed' };
-    try {
-      errJson = { ok: false, ...(JSON.parse(fetchRes.bodyText) as Record<string, unknown>) };
-    } catch {
-      // ignore
-    }
-    return {
-      ok: false,
-      originFailure: {
-        status: fetchRes.status,
-        via: fetchRes.via,
-        body: errJson,
-        ...(fetchRes.retryAfter ? { retryAfter: fetchRes.retryAfter } : {}),
-      },
-      error: `hub_fetch_${fetchRes.status}`,
-    };
-  }
-
-  const parsed = JSON.parse(fetchRes.bodyText) as { results?: Array<Record<string, unknown>> };
-  const item = parsed.results?.[0] ?? {};
-  if (item.outcome !== 'ok') {
-    return {
-      ok: false,
-      originFailure: {
-        status: item.status === 429 ? 429 : item.outcome === 'too_large' ? 413 : 422,
-        via: fetchRes.via,
-        body: {
-          ok: false,
-          url,
-          outcome: item.outcome ?? 'error',
-          status: item.status ?? 0,
-          problem: item.problem ?? 'Origin PDF download did not return HTTP 2xx',
-        },
-      },
-      error: String(item.problem ?? 'origin_not_ok'),
-    };
-  }
-
-  let pdfBytes: Uint8Array | null = null;
-  const rawArt = item.artifact as { blobSha256?: string; contentSha256?: string; retention?: string } | undefined;
-  const art = !privatePdf ? rawArt : undefined;
-  if (!privatePdf && art?.blobSha256 && env.ARTIFACTS) {
-    const loaded = await readVerifiedArtifactFromR2({
-      bucket: env.ARTIFACTS,
-      blobSha256: art.blobSha256,
-      preferredRetention: art.retention === 'stored' ? 'stored' : 'transient',
-      expectedContentSha256: art.contentSha256,
-    });
-    if (loaded.ok) {
-      pdfBytes = loaded.bytes;
-    }
-  }
-  if (!pdfBytes && typeof item.bodyBase64 === 'string' && item.bodyBase64.length > 0) {
-    pdfBytes = decodeBase64ToBytes(item.bodyBase64);
-  }
-  if (!pdfBytes && typeof item.body === 'string' && item.body.length > 0) {
-    pdfBytes = item.bodyEncoding === 'base64' ? decodeBase64ToBytes(item.body) : new TextEncoder().encode(item.body);
-  }
-  if (!pdfBytes && privatePdf && rawArt?.blobSha256 && env.ARTIFACTS) {
-    const rawRet: ArtifactRetention = rawArt.retention === 'stored' ? 'stored' : 'transient';
-    const loaded = await readVerifiedArtifactFromR2({
-      bucket: env.ARTIFACTS,
-      blobSha256: rawArt.blobSha256,
-      preferredRetention: rawRet,
-      expectedContentSha256: rawArt.contentSha256,
-    });
-    await env.ARTIFACTS.delete(r2ArtifactKey(rawRet, rawArt.blobSha256)).catch(() => {});
-    if (loaded.ok) {
-      pdfBytes = loaded.bytes;
-    }
-  }
-  if (!pdfBytes || pdfBytes.byteLength === 0 || !hasPdfMagicHeader(pdfBytes)) {
-    return { ok: false, error: 'not_a_pdf_payload' };
-  }
-
-  let privateBlobSha: string | undefined;
-  let privateContentSha: string | undefined;
-  if (Boolean(isPrivate) && !Boolean(ephemeral) && env.ARTIFACTS && userId) {
-    try {
-      const writtenPriv = await writePrivateArtifactToR2({
-        bucket: env.ARTIFACTS,
-        userId,
-        rawBytes: pdfBytes,
-        retention: 'stored',
-      });
-      privateBlobSha = writtenPriv.blobSha256;
-      privateContentSha = writtenPriv.contentSha256;
-    } catch {
-      // non-fatal
-    }
-  }
-
-  const qs = new URLSearchParams({
-    ocr: ocrParam,
-    maxOcrPages: String(Math.min(500, Math.max(1, maxOcrPages))),
-    maxSeconds: '300',
-  });
-  const bodyPayload = pdfBytes.slice().buffer as ArrayBuffer;
-
-  let ocrRes: Response;
-  try {
-    if (env.PDF_OCR) {
-      ocrRes = await env.PDF_OCR.fetch(`http://pdf-ocr/ocr?${qs}`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/pdf',
-          'content-length': String(pdfBytes.byteLength),
-          'x-pdf-bytes': String(pdfBytes.byteLength),
-        },
-        body: bodyPayload,
-        signal: AbortSignal.timeout(300_000),
-      });
-    } else {
-      ocrRes = await fetch(`${ocrUrlBase}/ocr?${qs}`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${ocrToken}`,
-          'content-type': 'application/pdf',
-          'content-length': String(pdfBytes.byteLength),
-          'x-pdf-bytes': String(pdfBytes.byteLength),
-        },
-        body: bodyPayload,
-        signal: AbortSignal.timeout(300_000),
-      });
-    }
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
-  }
-
-  if (!ocrRes.ok) {
-    const errText = await ocrRes.text().catch(() => '');
-    return { ok: false, error: `pdf_ocr_http_${ocrRes.status}:${errText.slice(0, 200)}` };
-  }
-
-  const ocrJson = (await ocrRes.json().catch(() => ({}))) as PdfOcrContainerReply;
-  const rawMd = typeof ocrJson.markdown === 'string' ? ocrJson.markdown : '';
-  const finalMd = redactPii ? redactPiiText(rawMd) : rawMd;
-  const pagesOcred = ocrJson.ocr?.pagesOcred ?? 0;
-
-  return {
-    ok: true,
-    via: `${fetchRes.via}+pdf-ocr`,
-    finalUrl: resolveValidatedFinalUrl(item.finalUrl, url, selfHost),
-    status: typeof item.status === 'number' ? item.status : 200,
-    contentSha256: privateContentSha ?? ocrJson.sha256 ?? art?.contentSha256,
-    artifactId: privatePdf ? privateBlobSha : art?.blobSha256,
-    markdown: finalMd,
-    pdfEngine: pagesOcred > 0 ? 'pymupdf-tesseract-ocr' : 'pymupdf',
-    ocr: ocrJson.ocr,
-  };
-}
+export {
+  type BrandingProfile,
+  type ExtractedDocument,
+  type LlmsLinkItem,
+  type ParsedLlmsTxt,
+  type ScrapedImage,
+  type ScrapeRequestPayload,
+} from './scrape/types';
+export {
+  decodeHtmlEntities,
+  decodeMarkdownEntities,
+  encodeBytesToBase64,
+  makeSafeCodeFence,
+  redactPiiText,
+  redactPiiTextReportingCut,
+  sanitizeScrapedMetadataField,
+  sanitizeScrapedTimestampField,
+} from './scrape/text';
+export {
+  extractHtmlDocument,
+  extractStructuredJsonFromPage,
+  extractStructuredJsonFromPageWithDiagnostics,
+  extractYouTubeTranscriptFromHtml,
+  extractYouTubeWatchMetadataFromHtml,
+  formatInertiaPagePropsToMarkdown,
+} from './scrape/html-document';
+export {
+  lookupCompanionMdUrl,
+  parseLlmsTxt,
+  recordCompanionMdUrl,
+  resetCompanionMdCacheForTests,
+  resetOriginLlmsCacheForTests,
+} from './scrape/llms-txt';
+export { deriveMarkdownDocument, type DeriveDocumentResult } from './scrape/derive-document';
+export {
+  deleteOptionsScrapeCache,
+  hashCallerCookies,
+  lookupCachedScrape,
+  lookupOptionsScrapeCache,
+  lookupPrivateCachedScrape,
+  lookupRevalidationCandidate,
+  touchRevalidatedPage,
+  writeOptionsScrapeCache,
+  writePrivateCachedScrape,
+  type PrivateCachedScrapeRecord,
+} from './scrape/cache';
+export {
+  extractMarkdownLinksAndImages,
+  finalizeScrapedMarkdown,
+  parseMarkdownFrontmatter,
+  sanitizeInlineHtmlInMarkdown,
+  sliceMarkdownWithOffsetAndMaxChars,
+} from './scrape/markdown';
+export {
+  backfillProductFromRecord,
+  capInlineRecordsToBudget,
+  redactPiiDeep,
+  resolveScrapeMaxChars,
+  sanitizeNodeSuppliedUrls,
+  sanitizeRecordUrlsDeep,
+} from './scrape/records';
+export {
+  detectUnsupportedBinaryPayload,
+  extractPdfTitle,
+  formatDelimitedTableToMarkdown,
+  formatFeedXmlToMarkdown,
+  formatGitPatchToMarkdown,
+  formatIcalendarToMarkdown,
+  formatJupyterNotebookToMarkdown,
+  formatOpenApiSpecToMarkdown,
+  formatSourceCodeUrlToMarkdown,
+  formatVcardToMarkdown,
+  sniffLargeStructuredJsonKind,
+  tryParseJsonPayloadForScrape,
+} from './scrape/text-formats';
+export { cleanPdfMarkdown, hasPdfMagicHeader } from './scrape/pdf';
+export { executeInteractCall, type InteractRequestPayload } from './scrape/interact';
 
 export async function executeScrapeCall(params: {
   payload: ScrapeRequestPayload;
@@ -3542,7 +570,8 @@ export async function executeScrapeCall(params: {
   const explicitDiscoverLlms = typeof payload.discoverLlmsTxt === 'boolean' ? payload.discoverLlmsTxt : undefined;
   const discoverLlmsTxt = explicitDiscoverLlms ?? true;
   // A host with a site adapter already gets structured extraction, so the speculative probe (two extra origin GETs on
-  // the node, unpaced since 2.8.40 unless the host declares a Crawl-delay) only adds work there. An explicit `discoverLlmsTxt: true` or `llmsTxt` format still probes.
+  // the node, unpaced unless the host declares a Crawl-delay) only adds work there. An explicit `discoverLlmsTxt: true`
+  // or `llmsTxt` format still probes.
   const goDiscoverLlms =
     stringFormats.has('llmsTxt') ||
     (explicitDiscoverLlms !== false &&
@@ -3700,7 +729,7 @@ export async function executeScrapeCall(params: {
   }
   const hasOfficialApiKeyScope = Boolean(officialApiKeyResult?.ok);
   const sortedFormatsForCache = [...stringFormats].sort();
-  // `jsonFilter` changes the returned Markdown, so it is part of the cache identity (L-01). Trimmed like
+  // `jsonFilter` changes the returned Markdown, so it is part of the cache identity. Trimmed like
   // `jsonFilterStr` below; a blank filter is no filter.
   const jsonFilterForCache = typeof payload.jsonFilter === 'string' ? payload.jsonFilter.trim() : '';
   const locationCacheKey = locationObj
@@ -3755,7 +784,7 @@ export async function executeScrapeCall(params: {
       preferOriginMarkdown,
       redactPii: Boolean(payload.redactPii),
       ...(parsedWikiArticle ? { mwClean: 2 } : {}),
-      // Only present when set, so the hash of every request without `jsonFilter` / `cookies` / Wave 2 options is unchanged.
+      // Only present when set, so the hash of every request without `jsonFilter` / `cookies` / these options is unchanged.
       ...(jsonFilterForCache ? { jsonFilter: jsonFilterForCache } : {}),
       ...(cookiesCacheHash ? { cookies: cookiesCacheHash } : {}),
       ...(!allowPageKeyTwins ? { allowPageKeyTwins: false } : {}),
@@ -4235,7 +1264,8 @@ export async function executeScrapeCall(params: {
     }
   }
 
-  // R5: Look up stored ETag / Last-Modified validators in META D1 (or options-scoped R2 cache on Wikipedia refresh) when a verified derived document already exists.
+  // Look up stored ETag / Last-Modified validators in META D1 (or the options-scoped R2 cache on a Wikipedia refresh) when a
+  // verified derived document already exists.
   // The stored document is the generic derivation of the raw page, so a URL an explicit adapter claims (a host HTML
   // adapter or a registry/API twin) never takes this shortcut: a 304 there would serve generic Markdown with no
   // extractorId in place of the adapter's output. Such pages still use the regular `maxAgeMs` caches.
@@ -4431,7 +1461,7 @@ export async function executeScrapeCall(params: {
     return { item: epItem, body: epBody, via: epRes.via };
   };
 
-  // Pre-fetch ATS API adapters (`P1` Ashby, `P2` Workday CXS `GET`/`POST`, Greenhouse, Lever) — runs even when
+  // Job boards (Ashby, Workday CXS, Greenhouse, Lever) are read from their official APIs first. This runs even when
   // `renderMode: "browser"` / `"always"` is passed so client-hydrated ATS boards always resolve cleanly via their official APIs.
   const canUseAtsAdapter =
     !detectOnlyJsonLdOnly &&
@@ -4756,7 +1786,7 @@ export async function executeScrapeCall(params: {
           }) &&
           (atsItem.status === 404 ||
             atsItem.status === 410 ||
-            // Workday CXS definitive miss (unknown tenant/site 422, structured 500, closed-requisition S22 403) is decided
+            // Workday CXS definitive miss (unknown tenant/site 422, structured 500, closed-requisition 403) is decided
             // in Go (`jobs.IsWorkdayDefinitiveMiss`), which accepts only JSON envelopes (or an empty 422) that
             // classify.ClassifyWAF does not flag, so a WAF 403/422 HTML challenge never matches.
             callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
@@ -4767,8 +1797,8 @@ export async function executeScrapeCall(params: {
               body: atsBody,
             }).ok)
         ) {
-          // Authoritative hosted ATS API returned 404/410 (or Workday CXS structured S22/422/500): return immediately instead of triple-fetching
-          // (`ats-*` -> `twin-*` -> HTML `scrape-1` -> 14s headless Chromium `auto-render-1` on `?error=true`)!
+          // The hosted ATS API's 404/410 (or Workday CXS structured 403/422/500) is authoritative: return it instead of fetching again
+          // through the twin, the HTML page and a headless browser.
           const isSingleJobSpec = atsSpec.id.endsWith('-job');
           const upstreamStatus = Number(atsItem.status);
           const statusOut = upstreamStatus === 403 || upstreamStatus === 422 || upstreamStatus === 500 ? 404 : upstreamStatus;
@@ -5039,7 +2069,7 @@ export async function executeScrapeCall(params: {
   // Modular Site Extractor Registry 1-hop JSON / raw / patch twin upgrade (`npm`, `crates.io`, `huggingface.co`,
   // `gitlab.com`, `codeberg.org`, Discourse `/t/<slug>/<id>.json`, `lobste.rs`, Bluesky ATProto, Mastodon, `dev.to`, etc.).
   // Skip when `atsSpec` already queried the ATS API above (or on Greenhouse `?error=true` closed-job redirects)
-  // so non-existent boards and closed redirects never double-fetch the JSON endpoint!
+  // so non-existent boards and closed redirects never double-fetch the JSON endpoint.
   const isGreenhouseErrorRedirect = /\.greenhouse\.io\//i.test(normalizedUrl) && /[?&]error=true(?:&|#|$)/i.test(normalizedUrl);
   const registryTwinCandidate =
     callerRespectRobots && !detectOnlyJsonLdOnly && !atsSpec && !isGreenhouseErrorRedirect
@@ -6121,8 +3151,8 @@ export async function executeScrapeCall(params: {
   };
   let item: Record<string, unknown> = parsedReply.results?.[0] ?? {};
 
-  // Polite 1-retry on transient origin HTTP `502`/`503`/`504` OR transient read-only GET/HEAD socket error / timeout
-  // (`outcome === 'error' && status === 0`, NEVER on WAF challenges, robots/SSRF/DNS blocks, 4xx, or Retry-After > 2s!)
+  // One polite retry on a transient origin HTTP `502`/`503`/`504` or a transient read-only GET/HEAD socket error / timeout
+  // (`outcome === 'error' && status === 0`); never on WAF challenges, robots/SSRF/DNS blocks, 4xx, or Retry-After > 2s.
   const itemStatusNum = Number(item.status ?? 0);
   const reqMethodUpper = String((fetchCall.requests[0] as { method?: string } | undefined)?.method ?? 'GET')
     .trim()
@@ -6295,7 +3325,8 @@ export async function executeScrapeCall(params: {
     const isPaymentRequiredErr = item.status === 402 || item.outcome === 'payment_required';
     const { rawErrBody, errWaf } = classifyWireErrorItemWaf(item, { skipPaymentRequired: isPaymentRequiredErr });
 
-    // Ethical External Heavy-SPA Fallback (`Crawl4AI` / `Firecrawl`) on local browser/transport failure (NEVER on robots.txt, 403, 429, or challenges!)
+    // External SPA renderer (Crawl4AI / Firecrawl) after a local browser or transport failure; never after robots.txt, 403, 429
+    // or a challenge.
     const strictRobotsBlocksSpa2 =
       hostAdapterPolicy.strictRobots === true &&
       (spaFallbackMode === 'auto' || item.status === 403 || item.outcome === 'challenge' || Boolean(errWaf));
@@ -6328,7 +3359,7 @@ export async function executeScrapeCall(params: {
       }
     }
 
-    // R8: Opt-in Internet Archive (`Wayback CDX`) link-rot fallback — strictly ONLY on 5xx / DNS-dead failures, NEVER on robots/403/429/challenges!
+    // Opt-in Internet Archive fallback for link rot: only on 5xx / DNS-dead failures, never on robots/403/429/challenges.
     if (
       waybackFallback &&
       isEligibleForWaybackFallback({
@@ -6590,7 +3621,7 @@ export async function executeScrapeCall(params: {
     };
   }
 
-  // R5: `304 Not Modified` conditional revalidation hit — refresh `pages.last_fetched_at` in META D1 (or options R2 cache) and serve verified R2 Markdown!
+  // `304 Not Modified`: refresh `pages.last_fetched_at` in META D1 (or the options R2 cache) and serve the verified R2 Markdown.
   if (item.status === 304 && revalCandidate && (env.META || optRevalCandidate)) {
     const touchReval = async (): Promise<void> => {
       const revalNow = params.now ?? Date.now();
@@ -6875,7 +3906,7 @@ export async function executeScrapeCall(params: {
     rawBodyStr = sliceToPolicyMaxFetchBytes(rawBodyStr, finalPolicy.maxFetchBytes);
   }
 
-  // Step 1 + Step 2: Over-budget (> 4 MiB) raw bodies NEVER enter Worker WASM or get truncated before sanitization.
+  // Over-budget (> 4 MiB) raw bodies never enter Worker WASM and are never truncated before sanitization.
   // Offload to a connected Go node (`target: 'agent'`) when available, or store the raw artifact and return a clear warning.
   const rawBodyOverBudget =
     !isPdfResponse &&
@@ -6986,7 +4017,7 @@ export async function executeScrapeCall(params: {
     return buildOverBudgetEdgeResponse(rawToStore, item, fetchResUsed.via);
   }
 
-  // Step 3: Per-isolate in-flight byte semaphore (`MAX_ISOLATE_IN_FLIGHT_BYTES` = 12 MiB) prevents concurrent
+  // A per-isolate in-flight byte semaphore (`MAX_ISOLATE_IN_FLIGHT_BYTES` = 12 MiB) prevents concurrent
   // multi-MiB requests in the same 128 MiB Worker isolate from stacking in V8 + WASM linear memory.
   const estWorkBytes = Math.min(
     MAX_WASM_INPUT_BYTES,
@@ -7167,7 +4198,7 @@ export async function executeScrapeCall(params: {
         typeof item.contentType === 'string' &&
         /^text\/(?:x-)?markdown\s*(?:;|$)/i.test(item.contentType.trim())),
   );
-  // Step 1: NEVER slice `rawBodyStr` prior to sanitization! If an origin-markdown document is between
+  // Never slice `rawBodyStr` before sanitization. If an origin-markdown document is between
   // `MAX_HTML_SCAN_CHARS` (2 MiB) and `MAX_WASM_INPUT_BYTES` (4 MiB), sanitize the ENTIRE document first
   // and apply `MAX_HTML_SCAN_CHARS` afterwards via fence-safe `finalizeScrapedMarkdown` slicing.
   // When the over-budget body was extracted on a Go node, `rawBodyStr` is cleared and the node's (unsanitized,
@@ -7176,7 +4207,7 @@ export async function executeScrapeCall(params: {
     rawBodyStr || (isOriginMarkdown && item.extractedOnNode === true && typeof item.markdown === 'string' ? item.markdown : '');
   const originMdCapTruncated = isOriginMarkdown && originMarkdownBody.length > MAX_HTML_SCAN_CHARS;
 
-  // R2 & R3 (`R3-M3`): Guard against HTTP 200 WAF/CAPTCHA interstitials on BOTH HTML AND `origin-markdown` responses!
+  // HTTP 200 WAF/CAPTCHA interstitials can arrive as HTML or as origin-markdown, so both are checked.
   const wafSourceStr = rawBodyStr || (typeof item.markdown === 'string' ? item.markdown : '');
   const okWafMatch =
     (item.waf && typeof item.waf === 'object' ? (item.waf as WafClassification) : null) ??
@@ -7210,7 +4241,8 @@ export async function executeScrapeCall(params: {
     };
   }
 
-  // P2: Workday `{"widget":"redirect","url":"/Workday","externalSpa":true}` stub rescue -> CXS API or browser follow.
+  // Workday can answer with a `{"widget":"redirect","url":"/Workday","externalSpa":true}` stub: use the CXS API, or follow it in
+  // a browser.
   const wdStub = !isPdfResponse && rawBodyStr ? detectWorkdayRedirectStub(rawBodyStr, finalUrl) : null;
   if (wdStub) {
     const stubAts = canUseAtsAdapter ? resolveAtsPreFetchSpec(wdStub.redirectUrl) : null;
@@ -7920,7 +4952,7 @@ export async function executeScrapeCall(params: {
     }
   }
 
-  // Tier 1A: Universal Schema.org JSON-LD (`FAQPage`, `QAPage`, `DiscussionForumPosting`, `ItemList`, `Article`, `Event`, `SoftwareApplication`, `Dataset`)
+  // Schema.org JSON-LD (`FAQPage`, `QAPage`, `DiscussionForumPosting`, `ItemList`, `Article`, `Event`, `SoftwareApplication`, `Dataset`)
   let universalSchemaDoc: UniversalSchemaOrgResult | null =
     !isAuthoritativeAdapter && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc
       ? extractUniversalSchemaOrg(rawBodyStr, finalUrl, htmlFragToMd)
@@ -7950,8 +4982,8 @@ export async function executeScrapeCall(params: {
                 (universalSchemaDoc.records && universalSchemaDoc.records.length >= 2)))))),
   );
 
-  // Tier 1B: CMS Auto-Twins (`wordpress-rest` `/wp-json/wp/v2/(posts|pages)/<id>` & `gatsby-page-data` `/page-data/.../page-data.json`)
-  // Politely upgrades thin CMS/SSG pages on the exact same HTTPS origin respecting `robots.txt`.
+  // CMS twins (`wordpress-rest` `/wp-json/wp/v2/(posts|pages)/<id>` & `gatsby-page-data` `/page-data/.../page-data.json`)
+  // upgrade thin CMS/SSG pages from the same HTTPS origin, respecting `robots.txt`.
   let cmsTwinDoc: CmsAutoTwinResult | null = null;
   if (
     !detectOnlyJsonLdOnly &&
@@ -8017,8 +5049,8 @@ export async function executeScrapeCall(params: {
     });
   }
 
-  // Tier 2 (`R6` v2): SSR Hydration State Recovery (`__NEXT_DATA__`, linear RSC `__next_f.push`, Nuxt 3 `devalue`, Remix, Apollo, Angular `ng-state`, Wix, Squarespace, Substack, Inertia)
-  // Extracts both rich prose AND homogeneous `records[]` BEFORE paying headless Chromium latency!
+  // SSR hydration state (`__NEXT_DATA__`, linear RSC `__next_f.push`, Nuxt 3 `devalue`, Remix, Apollo, Angular `ng-state`, Wix, Squarespace, Substack, Inertia)
+  // gives both prose and homogeneous `records[]` without paying headless Chromium latency.
   let ssrHydrated: HydratedFrameworkStateResult | null = null;
   // A site adapter that already emitted structured records (e.g. a commerce product from JSON-LD) is the
   // authoritative content: keyless SSR-hydration prose (site chrome, CSS, class strings) must not replace it.
@@ -8083,8 +5115,8 @@ export async function executeScrapeCall(params: {
     }
   }
 
-  // P2b: Hydrate thin ATS / Workday SPA HTML shells directly from `<script type="application/ld+json">` `JobPosting`
-  // when present (e.g. when Workday CXS `/wday/cxs/.../job/...` returned 403 on a locale/slug variant), avoiding a 12.5s headless Chromium spin!
+  // Hydrate thin ATS / Workday SPA HTML shells directly from `<script type="application/ld+json">` `JobPosting`
+  // when present (e.g. when Workday CXS `/wday/cxs/.../job/...` returned 403 on a locale/slug variant), avoiding a headless browser.
   let hydratedFromJobPostingJsonLd = false;
   const shouldInspectJobPostingJsonLd =
     isHtmlBody &&
@@ -8122,8 +5154,8 @@ export async function executeScrapeCall(params: {
     }
   }
 
-  // P3: Automatic browser switch when a `<script>`-bearing or thin external/widget `<iframe>` (e.g. `#icims_content_iframe`) HTML page yields < 80 words.
-  // Never waste headless Chromium on URLs already identifiable as closed ATS job postings (e.g. Greenhouse `?error=true` redirects or Workday shells missing JobPosting JSON-LD)!
+  // Switch to a browser when a `<script>`-bearing or thin external/widget `<iframe>` (e.g. `#icims_content_iframe`) HTML page yields < 80 words.
+  // Not for closed ATS job postings (e.g. Greenhouse `?error=true` redirects or Workday shells missing JobPosting JSON-LD).
   let autoBrowserUnavailable = false;
   const isDeadWorkdayJobShell =
     atsSpec?.id === 'workday-job' &&
@@ -8259,7 +5291,7 @@ export async function executeScrapeCall(params: {
     }
   }
 
-  // Tier 3 (Phase 2 v2.7.8): Distill same-origin `200 OK` `application/json` XHR/Fetch payloads captured during CDP rendering!
+  // Distill same-origin `200 OK` `application/json` XHR/Fetch payloads captured during browser rendering.
   const cdpJsonDistilled =
     !hasCustomContentScoping && Array.isArray(item.capturedJson) && item.capturedJson.length > 0
       ? distillCapturedJsonResponses(item.capturedJson, finalUrl)
@@ -8465,7 +5497,7 @@ export async function executeScrapeCall(params: {
     alternateMarkdownUrl = cpscRecallDoc.twinUrl;
   }
 
-  // P4: Extract structured schema.org `JobPosting` JSON-LD on HTML pages and surface key facts (pay, workplace, location) at the top.
+  // Surface the key facts (pay, workplace, location) of a schema.org `JobPosting` at the top.
   const htmlJobPosting: StructuredJobPosting | null =
     !isAuthoritativeAdapter && !hasCustomContentScoping && isHtmlBody
       ? extractJobPostingJsonLd(rawBodyStr, finalUrl, extracted?.markdown ?? '')
@@ -8512,7 +5544,7 @@ export async function executeScrapeCall(params: {
     !customShopifyDoc &&
     !cmsTwinDoc &&
     // A Go `schema-*` adapter already rendered these JSON-LD fields as its own card; prepending the universal header
-    // again duplicated Category / Operating System bullets (live-bench #6).
+    // again would duplicate Category / Operating System bullets.
     !extracted?.extractorId?.startsWith('schema-') &&
     // Page text that the core added below a short adapter card does not make the card itself any longer.
     countTextWords(markdown.split('\n\n## Page Text\n', 1)[0]!) < 60
@@ -8631,7 +5663,7 @@ export async function executeScrapeCall(params: {
   }
   const mdAssets = !isHtmlBody && !isPdfResponse ? extractMarkdownLinksAndImages(rawCleanMarkdown, finalUrl, includeImages) : undefined;
 
-  // P1: Short-term / general fallback — when extracted HTML Markdown has < 50 words and `<meta name="description">` / `og:description`
+  // When extracted HTML Markdown has < 50 words and `<meta name="description">` / `og:description`
   // holds substantive text (>= 40 words and > 2x the extracted body), rescue `metadata.description` with `contentSource: "meta-description"`.
   const prelimDescription = extracted?.description || (typeof item.description === 'string' && item.description ? decodeHtmlEntities(item.description) : undefined);
   const prelimTitle = extracted?.title || (typeof item.title === 'string' && item.title ? decodeHtmlEntities(item.title) : undefined);
@@ -8664,8 +5696,8 @@ export async function executeScrapeCall(params: {
     contentSourceOut = 'meta-description';
   }
 
-  // Ethical Heavy-SPA Fallback (`Crawl4AI` / `Firecrawl`) when a `200 OK` `<script>` or external-iframe SPA shell remained thin (`< 50` words)
-  // even after SSR hydration + local browser attempt, provided there is NO WAF challenge, login wall, soft-404, or closed posting!
+  // External SPA renderer (Crawl4AI / Firecrawl) when a `200 OK` `<script>` or external-iframe SPA shell remained thin (`< 50` words)
+  // even after SSR hydration + local browser attempt, provided there is no WAF challenge, login wall, soft-404, or closed posting.
   const isThinIframeShellAfterLocal =
     !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
@@ -8734,7 +5766,7 @@ export async function executeScrapeCall(params: {
     }
   }
 
-  // P5: When `query` is combined with a JSON record array, rank across the per-record chunks directly so fields never bleed across records!
+  // When `query` is combined with a JSON record array, rank the per-record chunks directly so fields never bleed across records.
   const focused =
     jsonRecordsFormatted && focusQuery
       ? (() => {
@@ -8935,7 +5967,6 @@ export async function executeScrapeCall(params: {
     2_000,
   );
 
-  // R4: Classify `contentState` ("active" | "closed_posting" | "soft_404" | "login_wall" | "empty_shell") with anti-false-positive vetoes!
   const itemStatusForState = typeof item.status === 'number' ? item.status : 200;
   const rawBodyForContentState = selectRawBodyForContentState({
     rawBodyStr,
@@ -9188,7 +6219,7 @@ export async function executeScrapeCall(params: {
   const writeNow = params.now ?? Date.now();
   let art = !isPrivateScrape ? (item.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
   let markdownArtifactId: string | undefined;
-  // K2 (R8): a JSON response keeps its raw body as its own artifact, so callers get both ids (raw `artifactId` and
+  // A JSON response keeps its raw body as its own artifact, so callers get both ids (raw `artifactId` and
   // `markdownArtifactId`). A node's R2 sink already stores one; a reply without one is stored here.
   // Kept apart from `art` on purpose: `art` means "the ingest workflow owns this body" (it gates hub-side FTS5
   // indexing and cache keys), and a hub-written raw blob has no ingest manifest behind it.
@@ -9630,7 +6661,7 @@ export async function executeScrapeCall(params: {
         })
       : undefined;
 
-  // K2 (R8): `formats: ["json"]` keeps a JSON response as JSON. Selection (incl. `jsonFilter`) is Go
+  // `formats: ["json"]` keeps a JSON response as JSON. Selection (incl. `jsonFilter`) is Go
   // `jobs.FilterJSONRecordsRaw`; here we only budget it and, when it is too big to inline, point at an artifact whose
   // raw `read_artifact` pages join back to the exact text.
   let jsonTextOut: Record<string, unknown> | undefined;
@@ -9913,872 +6944,4 @@ export async function executeScrapeCall(params: {
     return { ...scrapeResult, body: { ...scrapeResult.body, visibility: 'private' as const } };
   }
   return scrapeResult;
-}
-
-/** The scrape's inline character budget: explicit `maxChars`, else the caller's `defaultMaxChars` (MCP), else none. */
-export function resolveScrapeMaxChars(payload: Pick<ScrapeRequestPayload, 'maxChars' | 'defaultMaxChars'>): number | undefined {
-  return typeof payload.maxChars === 'number' && Number.isFinite(payload.maxChars)
-    ? Math.min(500_000, Math.max(500, Math.floor(payload.maxChars)))
-    : typeof payload.defaultMaxChars === 'number' && Number.isFinite(payload.defaultMaxChars)
-      ? Math.min(500_000, Math.max(500, Math.floor(payload.defaultMaxChars)))
-      : undefined;
-}
-
-/**
- * Keeps inline `records[]` (catalog / twin / adapter rows) within the same character budget as `markdown`. A Shopify
- * collection asked for `maxChars: 600` returned 50 full products (~439 KB) inline, more than an MCP client accepts in
- * one tool result. Whole records are kept from the front while they fit; the body then says how many were dropped and
- * where to get the rest. Callers without a budget (REST without `maxChars`) keep the full array.
- */
-export function capInlineRecordsToBudget(body: Record<string, unknown>, budgetChars: number): Record<string, unknown> {
-  return capInlineArrayToBudget(capInlineArrayToBudget(body, 'records', budgetChars), 'jobs', budgetChars);
-}
-
-/** `capInlineRecordsToBudget` for one array field (`records` or ATS board `jobs`), adding `<key>Truncated` etc. */
-function capInlineArrayToBudget(body: Record<string, unknown>, key: 'records' | 'jobs', budgetChars: number): Record<string, unknown> {
-  const records = body[key];
-  if (!Array.isArray(records) || records.length === 0) return body;
-  // Same Go policy as the scrape records budget (`budget_records`): whole records in order, and a first record that
-  // does not fit is trimmed rather than dropped, so a single large record no longer collapses to [] with total 1.
-  let budgeted: { records: unknown[] | null; truncated: boolean };
-  try {
-    budgeted = callCoreWasm<{ records: unknown[] | null; truncated: boolean }>('budget_records', {
-      records,
-      maxChars: budgetChars,
-      markdownLen: 0,
-    });
-  } catch (err) {
-    if (!isWasmInputBudgetExceededError(err)) throw err;
-    budgeted = { records: [], truncated: true };
-  }
-  if (!budgeted.truncated) return body;
-  const kept = budgeted.records ?? [];
-  return {
-    ...body,
-    [key]: kept,
-    [`${key}Truncated`]: true,
-    [`${key}Returned`]: kept.length,
-    [`${key}Total`]: records.length,
-    [`${key}Hint`]:
-      `${key}[] trimmed to ${kept.length} of ${records.length} to fit maxChars ${budgetChars}. ` +
-      'Raise maxChars (up to 500000), follow pagination when present, or page the raw response with read_artifact(artifactId).',
-  };
-}
-
-/**
- * K1 follow-up: keeps the scrape `chunks[]` (query-ranked passages, JSON record chunks) within the same inline budget
- * as `markdown`, so a large record array cannot carry a second, uncapped copy of the page past the MCP inline cap.
- * The policy (whole chunks, in order) is Go `extract.CapInlineChunks` via the `mcp_cap_inline_chunks` WASM op; this
- * only passes each chunk's heading + text size and reports the drop with a read_artifact pointer.
- */
-function capInlineChunksToBudget(body: Record<string, unknown>, budgetChars: number): Record<string, unknown> {
-  const chunks = body.chunks;
-  if (!Array.isArray(chunks) || chunks.length === 0) return body;
-  const lengths = chunks.map((c) => {
-    if (!c || typeof c !== 'object') return JSON.stringify(c ?? null).length;
-    const { heading, text } = c as { heading?: unknown; text?: unknown };
-    return (typeof heading === 'string' ? heading.length : 0) + (typeof text === 'string' ? text.length : 0);
-  });
-  const { keep, truncated } = callCoreWasm<{ keep: number; truncated: boolean }>('mcp_cap_inline_chunks', {
-    lengths,
-    budget: budgetChars,
-  });
-  if (!truncated) return body;
-  const pointer =
-    typeof body.markdownArtifactId === 'string' && body.markdownArtifactId
-      ? body.markdownArtifactId
-      : typeof body.artifactId === 'string' && body.artifactId
-        ? body.artifactId
-        : undefined;
-  return {
-    ...body,
-    chunks: chunks.slice(0, keep),
-    chunksTruncated: true,
-    chunksReturned: keep,
-    chunksTotal: chunks.length,
-    chunksHint:
-      `chunks[] trimmed to ${keep} of ${chunks.length} to fit maxChars ${budgetChars}. ` +
-      (pointer
-        ? `Page the full content with read_artifact({ artifactId: "${pointer}" }), raise maxChars, or pass allowLarge:true on MCP.`
-        : 'Raise maxChars, pass allowLarge:true on MCP, or narrow the query / jsonFilter.'),
-  };
-}
-
-export function extractYouTubeTranscriptFromHtml(rawHtml: string): string {
-  if (!rawHtml) return '';
-  return callCoreWasm<{ transcript?: string }>('extract_youtube', {
-    rawHtml,
-    url: '',
-    includeTranscript: true,
-  }).transcript ?? '';
-}
-
-export interface InteractRequestPayload {
-  url?: unknown;
-  sessionId?: unknown;
-  keepSession?: unknown;
-  closeSession?: unknown;
-  includeScreenshots?: unknown;
-  actions?: unknown;
-  formats?: unknown;
-  blockTrackers?: unknown;
-  waitForMs?: unknown;
-  waitSelector?: unknown;
-  maxChars?: unknown;
-  offset?: unknown;
-  site?: unknown;
-  visibility?: unknown;
-}
-
-const interactSessionSnapshotCache = new Map<string, { url: string; markdownSha: string; updatedAt: number }>();
-
-function rememberInteractSessionSnapshot(key: string, url: string, markdownSha: string): void {
-  const now = Date.now();
-  for (const [k, v] of interactSessionSnapshotCache.entries()) {
-    if (now - v.updatedAt > 30 * 60_000) interactSessionSnapshotCache.delete(k);
-  }
-  interactSessionSnapshotCache.delete(key);
-  interactSessionSnapshotCache.set(key, { url, markdownSha, updatedAt: now });
-  if (interactSessionSnapshotCache.size > 256) {
-    const oldest = interactSessionSnapshotCache.keys().next().value;
-    if (oldest !== undefined) interactSessionSnapshotCache.delete(oldest);
-  }
-}
-
-function splitCompositeSessionId(raw: unknown): { siteId?: string; agentSessionId?: string; sigHex?: string; malformed?: boolean } {
-  if (typeof raw !== 'string' || !raw.trim()) return {};
-  const clean = raw.trim();
-  const parts = clean.split('.');
-  if (parts.length === 3) {
-    const [sitePartRaw, sessPart, sigPart] = parts;
-    const sitePart = sitePartRaw!.toLowerCase();
-    if (
-      /^[a-z0-9][a-z0-9_-]{0,31}$/.test(sitePart) &&
-      /^[A-Za-z0-9_-]{4,80}$/.test(sessPart!) &&
-      /^[0-9a-f]{24,64}$/i.test(sigPart!)
-    ) {
-      return { siteId: sitePart, agentSessionId: sessPart!, sigHex: sigPart!.toLowerCase() };
-    }
-    return { malformed: true };
-  }
-  if (parts.length === 2) {
-    const [sitePartRaw, sessPart] = parts;
-    const sitePart = sitePartRaw!.toLowerCase();
-    if (/^[a-z0-9][a-z0-9_-]{0,31}$/.test(sitePart) && /^[A-Za-z0-9_-]{4,80}$/.test(sessPart!)) {
-      return { siteId: sitePart, agentSessionId: sessPart! };
-    }
-    return { malformed: true };
-  }
-  if (/^[A-Za-z0-9_-]{4,80}$/.test(clean)) {
-    return { agentSessionId: clean };
-  }
-  return { malformed: true };
-}
-
-function normalizeInteractPrincipal(principal?: string, source?: string): string {
-  if (typeof principal === 'string' && principal.trim()) {
-    return principal.trim();
-  }
-  const raw = (source ?? 'default').trim();
-  const stripped = raw.replace(/^(?:mcp-interact|interact|mcp|compat|agent):/i, '').replace(/:interact$/i, '');
-  return stripped || 'default';
-}
-
-const DEFAULT_INTERACT_HMAC_KEY_FALLBACK = 'edgefetch-default-interact-key';
-
-async function storeScreenshotArtifactIfEnabled(params: {
-  screenshotBase64: string;
-  bucket?: R2Bucket;
-  userId: string;
-  privateOnly: boolean;
-}): Promise<{ screenshotArtifactId: string; screenshotMimeType: 'image/png'; screenshotBytes: number } | undefined> {
-  const { screenshotBase64, bucket, userId, privateOnly } = params;
-  if (!bucket || !screenshotBase64) return undefined;
-  const trimmed = screenshotBase64.trim();
-  if (!trimmed || trimmed.length > Math.ceil((MAX_ARTIFACT_CONTENT_BYTES * 4) / 3) + 16) {
-    return undefined;
-  }
-  try {
-    const bin = atob(trimmed);
-    if (bin.length === 0 || bin.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
-    const pngBytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) {
-      pngBytes[i] = bin.charCodeAt(i);
-    }
-    const stored = await writeArtifactToR2({
-      bucket,
-      rawBytes: pngBytes,
-      retention: 'transient',
-      userId,
-      privateOnly,
-    });
-    return {
-      screenshotArtifactId: stored.blobSha256,
-      screenshotMimeType: 'image/png',
-      screenshotBytes: pngBytes.byteLength,
-    };
-  } catch {
-    return undefined;
-  }
-}
-
-function sniffScreenshotMimeType(bytes: Uint8Array): 'image/png' | 'image/jpeg' {
-  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'image/jpeg' : 'image/png';
-}
-
-/**
- * Stores each per-action screenshot (PNG, or JPEG for annotated `observe` captures) as a transient private R2 artifact,
- * like `screenshotBase64`, so MCP can return refs instead of megabytes of inline base64. The refs keep the order of
- * `shots`; when any one fails to store, no refs are returned and callers keep the inline screenshots.
- */
-async function storeActionScreenshotArtifacts(params: {
-  shots: string[];
-  bucket?: R2Bucket;
-  userId: string;
-}): Promise<Array<{ artifactId: string; mimeType: 'image/png' | 'image/jpeg'; bytes: number }> | undefined> {
-  const { shots, bucket, userId } = params;
-  if (!bucket || shots.length === 0) return undefined;
-  const refs: Array<{ artifactId: string; mimeType: 'image/png' | 'image/jpeg'; bytes: number }> = [];
-  for (const shot of shots) {
-    const trimmed = shot.trim();
-    if (!trimmed || trimmed.length > Math.ceil((MAX_ARTIFACT_CONTENT_BYTES * 4) / 3) + 16) return undefined;
-    try {
-      const bin = atob(trimmed);
-      if (bin.length === 0 || bin.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
-      const imgBytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) {
-        imgBytes[i] = bin.charCodeAt(i);
-      }
-      const stored = await writeArtifactToR2({ bucket, rawBytes: imgBytes, retention: 'transient', userId, privateOnly: true });
-      refs.push({ artifactId: stored.blobSha256, mimeType: sniffScreenshotMimeType(imgBytes), bytes: imgBytes.byteLength });
-    } catch {
-      return undefined;
-    }
-  }
-  return refs;
-}
-
-const MAX_ACTION_SCREENSHOTS = 16;
-const MAX_SINGLE_ACTION_SCREENSHOT_CHARS = 4 * 1024 * 1024;
-const MAX_TOTAL_ACTION_SCREENSHOTS_CHARS = 8 * 1024 * 1024;
-
-function capActionScreenshots(raw: unknown): string[] {
-  if (!Array.isArray(raw) || raw.length === 0) return [];
-  const out: string[] = [];
-  let totalChars = 0;
-  for (const entry of raw) {
-    if (out.length >= MAX_ACTION_SCREENSHOTS) break;
-    if (typeof entry !== 'string' || entry.length === 0 || entry.length > MAX_SINGLE_ACTION_SCREENSHOT_CHARS) {
-      continue;
-    }
-    if (totalChars + entry.length > MAX_TOTAL_ACTION_SCREENSHOTS_CHARS) {
-      continue;
-    }
-    out.push(entry);
-    totalChars += entry.length;
-  }
-  return out;
-}
-
-async function computeInteractSessionMacHex(
-  secret: string,
-  userId: string,
-  principal: string,
-  siteId: string,
-  agentSessionId: string,
-): Promise<string> {
-  const enc = new TextEncoder();
-  const effectiveSecret = secret.trim() || DEFAULT_INTERACT_HMAC_KEY_FALLBACK;
-  const safeUser = sanitizeStorageUserId(userId);
-  const derivedKeyBytes = await crypto.subtle.digest('SHA-256', enc.encode(effectiveSecret));
-  const key = await crypto.subtle.importKey('raw', derivedKeyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const macBuf = await crypto.subtle.sign('HMAC', key, enc.encode(`ef-interact-v1|${safeUser}|${principal}|${siteId}|${agentSessionId}`));
-  return Array.from(new Uint8Array(macBuf).subarray(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function constantTimeHexEqual(a: string, b: string): boolean {
-  if (a.length !== b.length || a.length === 0) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
-/**
- * Executes `POST /v1/interact` + MCP `interact` (`firecrawl_interact` parity) against a `browser-v1` worker
- * node. Composite `<siteId>.<efsess_id>[.<hmac32>]` tokens ensure follow-up turns route back to the exact node holding
- * the tab AND prevent cross-caller session hijacking on multi-client OAuth Hubs.
- */
-export async function executeInteractCall(params: {
-  payload: InteractRequestPayload;
-  env: OptionalStorageBindings;
-  executeHubFetch: (
-    target: 'auto' | 'agent',
-    body: string,
-    site?: string,
-    source?: string,
-    artifactRetention?: ArtifactRetention | 'off',
-    hydrateInline?: boolean,
-  ) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
-  source?: string;
-  selfHost?: string;
-  principal?: string;
-  userId?: string;
-  sessionSigningSecret?: string;
-  tracer?: RequestTracer | TraceContext;
-}): Promise<{ status: number; via: string; body: Record<string, unknown> }> {
-  const activeTracer = getActiveRequestTracer(params.tracer);
-  const runInteract = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
-  const { payload, env, executeHubFetch, source = 'interact', selfHost, principal, userId = 'owner', sessionSigningSecret } = params;
-  const isPrivateInteract =
-    isPrivateRequestPayload(payload as Record<string, unknown>, userId) ||
-    normalizeVisibility(payload.visibility) === 'private' ||
-    sanitizeStorageUserId(userId) !== 'owner';
-  if (findCallerCookieRejection(payload).rejected) {
-    return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateInteract) };
-  }
-  const interactRetention: ArtifactRetention | 'off' | undefined = isPrivateInteract
-    ? 'off'
-    : env.ARTIFACTS
-      ? 'transient'
-      : undefined;
-  const interactShouldIngest = !isPrivateInteract;
-  const privInteractField = isPrivateInteract ? { visibility: 'private' as const } : {};
-  const effectivePrincipal = normalizeInteractPrincipal(principal, source);
-  const signingSecret =
-    typeof sessionSigningSecret === 'string' && sessionSigningSecret.trim()
-      ? sessionSigningSecret.trim()
-      : DEFAULT_INTERACT_HMAC_KEY_FALLBACK;
-  const parsedSession = splitCompositeSessionId(payload.sessionId);
-  if (parsedSession.malformed) {
-    return { status: 400, via: 'hub', body: { ok: false, ...privInteractField, error: 'invalid_session_id', message: 'malformed interact sessionId' } };
-  }
-  if (parsedSession.agentSessionId) {
-    if (!parsedSession.siteId || !parsedSession.sigHex) {
-      return {
-        status: 403,
-        via: 'hub',
-        body: { ok: false, ...privInteractField, error: 'session_principal_mismatch', message: 'interact sessionId is missing caller ownership signature' },
-      };
-    }
-    const expectedSig = await computeInteractSessionMacHex(
-      signingSecret,
-      userId,
-      effectivePrincipal,
-      parsedSession.siteId,
-      parsedSession.agentSessionId,
-    );
-    if (!constantTimeHexEqual(parsedSession.sigHex, expectedSig)) {
-      return {
-        status: 403,
-        via: 'hub',
-        body: { ok: false, ...privInteractField, error: 'session_principal_mismatch', message: 'interact sessionId belongs to a different caller principal' },
-      };
-    }
-    const resumedSessionHash = await sha256HexString(`${parsedSession.siteId.toLowerCase()}:${parsedSession.agentSessionId}`);
-    setActiveSpanAttribute('edgefetch.interact.session_hash', resumedSessionHash, activeTracer ?? undefined);
-  }
-  const rawUrl = typeof payload.url === 'string' ? payload.url.trim() : '';
-
-  let normalizedUrl = '';
-  if (rawUrl) {
-    const urlCheck = validatePublicHttpsTargetUrl(rawUrl, selfHost);
-    if (!urlCheck.ok) {
-      return { status: 400, via: 'hub', body: { ok: false, ...privInteractField, error: 'invalid_url', message: urlCheck.message } };
-    }
-    normalizedUrl = urlCheck.normalized;
-  } else if (!parsedSession.agentSessionId) {
-    return {
-      status: 400,
-      via: 'hub',
-      body: { ok: false, ...privInteractField, error: 'missing_url_or_session', message: 'provide url (new session) or sessionId (resume/close session)' },
-    };
-  }
-
-  const parsedInteractActions = normalizeInlineBrowserActions(payload.actions, selfHost, 50);
-  if (!parsedInteractActions.ok) {
-    return {
-      status: 400,
-      via: 'hub',
-      body: { ok: false, ...privInteractField, error: parsedInteractActions.message.includes('maximum') ? 'too_many_actions' : 'invalid_action', message: parsedInteractActions.message },
-    };
-  }
-  const actions: Array<Record<string, unknown>> = parsedInteractActions.actions;
-  const agentActions: Array<Record<string, unknown>> = [...parsedInteractActions.actions];
-  setActiveSpanAttribute('edgefetch.interact.action_count', actions.length, activeTracer ?? undefined);
-  if (normalizedUrl) {
-    setActiveSpanAttribute('url.full', sanitizeUrlForSpan(normalizedUrl), activeTracer ?? undefined);
-  }
-
-  const topWaitForMs =
-    typeof payload.waitForMs === 'number' && Number.isFinite(payload.waitForMs)
-      ? Math.min(15_000, Math.max(0, Math.floor(payload.waitForMs)))
-      : undefined;
-  const topWaitSelector =
-    typeof payload.waitSelector === 'string' && payload.waitSelector.trim()
-      ? payload.waitSelector.trim().slice(0, 200)
-      : undefined;
-  // Go's `Execute` only applies top-level `waitForMs`/`waitSelector` during initial `url` navigation before `actions`;
-  // append a trailing settle wait when resuming a session (`!normalizedUrl`) or after running `actions`.
-  if ((actions.length > 0 || !normalizedUrl) && (topWaitSelector || (topWaitForMs !== undefined && topWaitForMs > 0))) {
-    agentActions.push({
-      type: 'wait',
-      ...(topWaitSelector ? { selector: topWaitSelector } : {}),
-      waitMs: topWaitForMs ?? (topWaitSelector ? 5_000 : 900),
-    });
-  }
-
-  const formats = Array.isArray(payload.formats)
-    ? payload.formats.filter((f): f is string => typeof f === 'string')
-    : ['markdown'];
-  const interactMaxChars =
-    typeof payload.maxChars === 'number' && Number.isFinite(payload.maxChars) && payload.maxChars > 0
-      ? Math.min(500_000, Math.max(100, Math.floor(payload.maxChars)))
-      : undefined;
-  const interactOffset =
-    typeof payload.offset === 'number' && Number.isFinite(payload.offset) && payload.offset >= 0
-      ? Math.floor(payload.offset)
-      : 0;
-  const hasInteractSlicePaging = interactMaxChars !== undefined || interactOffset > 0;
-  const keepSession = Boolean(payload.keepSession);
-  const closeSession = Boolean(payload.closeSession);
-  const includeScreenshots = Boolean(payload.includeScreenshots);
-  const explicitSite = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim().toLowerCase() : undefined;
-  const pinnedSite = parsedSession.siteId ?? explicitSite;
-
-  const call = {
-    maxSeconds: 60,
-    options: {
-      includeBody: true,
-      respectRobots: true,
-      maxBytes: 16 * 1024 * 1024,
-      timeoutMs: 45_000,
-    },
-    requests: [
-      {
-        id: 'interact-1',
-        url: normalizedUrl,
-        kind: 'render',
-        renderMode: 'always',
-        ...(typeof payload.blockTrackers === 'boolean' ? { blockTrackers: payload.blockTrackers } : {}),
-        formats: formats.length > 0 ? formats : ['markdown'],
-        ...(topWaitForMs !== undefined ? { waitForMs: topWaitForMs } : {}),
-        ...(topWaitSelector ? { waitSelector: topWaitSelector } : {}),
-        interact: {
-          ...(parsedSession.agentSessionId ? { sessionId: parsedSession.agentSessionId } : {}),
-          keepSession,
-          closeSession,
-          ...(includeScreenshots ? { includeScreenshots: true } : {}),
-          actions: agentActions,
-        },
-      },
-    ],
-  };
-
-  const fetchRes = await executeHubFetch('agent', JSON.stringify(call), pinnedSite, source, interactRetention, interactShouldIngest);
-  if (fetchRes.status !== 200) {
-    let errJson: Record<string, unknown> = { ok: false, error: 'interact_failed' };
-    try {
-      errJson = { ok: false, ...(JSON.parse(fetchRes.bodyText) as Record<string, unknown>) };
-    } catch {
-      // ignore
-    }
-    return { status: fetchRes.status, via: fetchRes.via, body: { ...errJson, ...privInteractField } };
-  }
-
-  const parsed = JSON.parse(fetchRes.bodyText) as { results?: Array<Record<string, unknown>> };
-  const item = parsed.results?.[0] ?? {};
-  const describeAction = (a: Record<string, unknown>, index: number, status: 'ok' | 'error' | 'skipped', error?: string) => ({
-    index,
-    type: String(a.type ?? ''),
-    ...(typeof a.selector === 'string' ? { selector: a.selector } : {}),
-    ...(typeof a.ref === 'number' ? { ref: a.ref } : {}),
-    ...(typeof a.url === 'string' ? { url: a.url } : {}),
-    status,
-    ...(error ? { error } : {}),
-  });
-
-  if (item.outcome !== 'ok') {
-    const isYouTubeUrl =
-      Boolean(normalizedUrl) &&
-      (() => {
-        try {
-          const h = new URL(normalizedUrl).hostname.toLowerCase();
-          return h === 'youtube.com' || h.endsWith('.youtube.com') || h === 'youtu.be';
-        } catch {
-          return false;
-        }
-      })();
-    // YouTube blocks headless Chromium (`HeadlessChrome`) with HTTP 401/403 while permitting polite plain HTTP watch-page
-    // fetches (`ytInitialPlayerResponse.videoDetails`), so stateless metadata/transcript probes degrade gracefully to HTTP scrape.
-    // A bot challenge is final, so it is reported instead.
-    if (isYouTubeUrl && !isChallengeWireItem(item) && actions.length === 0 && !keepSession && !closeSession && !parsedSession.agentSessionId) {
-      const ytFallback = await executeHubFetch(
-        'auto',
-        JSON.stringify({
-          maxSeconds: 30,
-          options: { includeBody: true, respectRobots: true, discoverLlms: false },
-          requests: [{ id: 'yt-watch-1', url: normalizedUrl, kind: 'scrape', formats: ['markdown'], onlyMainContent: true, discoverLlms: false }],
-        }),
-        pinnedSite,
-        `${source}:youtube-fallback`,
-        interactRetention,
-        interactShouldIngest,
-      );
-      if (ytFallback.status === 200) {
-        const ytParsed = JSON.parse(ytFallback.bodyText) as { results?: Array<Record<string, unknown>> };
-        const ytItem = ytParsed.results?.[0];
-        const ytRawHtml = typeof ytItem?.body === 'string' && ytItem.bodyEncoding !== 'base64' ? ytItem.body : '';
-        if (ytItem?.outcome === 'ok' && ytRawHtml) {
-          const ytDoc = extractHtmlDocument(ytRawHtml, { baseUrl: normalizedUrl, onlyMainContent: true });
-          const ytTranscript = extractYouTubeTranscriptFromHtml(ytRawHtml);
-          const requestedTranscript = formats.includes('transcript');
-          const wantMarkdown = formats.includes('markdown');
-          const ytPaged = sliceMarkdownWithOffsetAndMaxChars(ytDoc.markdown, interactOffset, interactMaxChars);
-          return {
-            status: 200,
-            via: ytFallback.via,
-            body: {
-              ok: true,
-              ...privInteractField,
-              via: ytFallback.via,
-              finalUrl: normalizedUrl,
-              status: ytItem.status ?? 200,
-              rendered: false,
-              actions: [],
-              ...(wantMarkdown || (requestedTranscript && !ytTranscript) ? { markdown: ytPaged.markdown } : {}),
-              ...(hasInteractSlicePaging || ytPaged.truncated
-                ? {
-                    truncated: ytPaged.truncated,
-                    offset: ytPaged.offset,
-                    totalChars: ytPaged.totalChars,
-                    nextOffset: ytPaged.nextOffset,
-                    remainingChars: ytPaged.remainingChars,
-                  }
-                : {}),
-              ...(requestedTranscript ? { transcript: ytTranscript || null } : {}),
-              ...(requestedTranscript && !ytTranscript
-                ? {
-                    formatWarnings: {
-                      transcript:
-                        'YouTube blocks headless Chromium (HTTP 401) and disallows /api/timedtext in robots.txt; returning extracted watch-page title, channel, duration, and description.',
-                    },
-                  }
-                : {}),
-              metadata: { title: ytDoc.title },
-            },
-          };
-        }
-      }
-    }
-
-    const rawProb = String(item.problem ?? 'Browser interact step failed');
-    const prob = scrubResolverIpFromError(rawProb);
-    if (isDnsNotFoundError(item.outcome, prob)) {
-      return {
-        status: 422,
-        via: fetchRes.via,
-        body: {
-          ok: false,
-          ...privInteractField,
-          ...(normalizedUrl ? { url: normalizedUrl } : {}),
-          outcome: 'dns_not_found',
-          error: 'dns_not_found',
-          retryable: false,
-          status: 422,
-          message: DNS_NOT_FOUND_MESSAGE,
-          problem: prob || DNS_NOT_FOUND_MESSAGE,
-        },
-      };
-    }
-    if (isSsrfBlockedError(item.outcome, prob)) {
-      return {
-        status: 403,
-        via: fetchRes.via,
-        body: {
-          ok: false,
-          ...privInteractField,
-          ...(normalizedUrl ? { url: normalizedUrl } : {}),
-          outcome: 'blocked',
-          error: 'blocked',
-          retryable: false,
-          status: item.status ?? 403,
-          message: SSRF_BLOCKED_INFO.message,
-          blocked: { ...SSRF_BLOCKED_INFO },
-        },
-      };
-    }
-    const actFail = /interact action (\d+) \(([^)]+)\):\s*(.+)/i.exec(prob);
-    const failedIdx = actFail ? Number(actFail[1]) : -1;
-    const failedDetail = actFail?.[3]?.trim() ?? prob;
-    const actionResults =
-      failedIdx >= 0 && actions.length > 0
-        ? actions.map((a, idx) =>
-            idx < failedIdx
-              ? describeAction(a, idx, 'ok')
-              : idx === failedIdx
-                ? describeAction(a, idx, 'error', failedDetail)
-                : describeAction(a, idx, 'skipped'),
-          )
-        : undefined;
-
-    // P8 & P10: Surface any partial rendered DOM/Markdown/transcript captured before the failed action + structured `blocked` guidance!
-    const partialHtml = typeof item.body === 'string' && item.bodyEncoding !== 'base64' ? item.body : '';
-    const partialFinalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
-    const partialDoc = partialHtml ? extractHtmlDocument(partialHtml, { baseUrl: partialFinalUrl || undefined, onlyMainContent: true }) : undefined;
-    const partialTranscript = partialHtml ? extractYouTubeTranscriptFromHtml(partialHtml) : '';
-    const partialMd = partialDoc?.markdown ? partialDoc.markdown.trim() : '';
-    const errSiteMatch = /^agent:(?:[a-z0-9_-]+\+)*([a-z0-9_-]+)/i.exec(fetchRes.via);
-    const errActualSite = (errSiteMatch?.[1] ?? pinnedSite ?? 'default').toLowerCase();
-    const errAgentSid = typeof item.sessionId === 'string' && item.sessionId ? item.sessionId : undefined;
-    if (errAgentSid) {
-      const errSessionHash = await sha256HexString(`${errActualSite}:${errAgentSid}`);
-      setActiveSpanAttribute('edgefetch.interact.session_hash', errSessionHash, activeTracer ?? undefined);
-    }
-    const errSig = errAgentSid
-      ? await computeInteractSessionMacHex(signingSecret, userId, effectivePrincipal, errActualSite, errAgentSid)
-      : undefined;
-    const errPublicSid = errAgentSid && errSig ? `${errActualSite}.${errAgentSid}.${errSig}` : errAgentSid;
-    const blockedInfo = refineBlockedInfo({
-      url: partialFinalUrl || normalizedUrl,
-      outcome: item.outcome,
-      problem: prob,
-      status: item.status,
-      retryAfter: typeof item.retryAfter === 'string' ? item.retryAfter : fetchRes.retryAfter,
-      baseBlocked: buildBlockedInfo(partialFinalUrl || normalizedUrl, item.outcome, prob, item.status),
-    });
-
-    return {
-      status: item.outcome === 'challenge' ? 403 : 422,
-      via: fetchRes.via,
-      body: {
-        ok: false,
-        ...privInteractField,
-        outcome: item.outcome ?? 'error',
-        status: item.status ?? 0,
-        problem: prob,
-        ...(partialFinalUrl ? { finalUrl: partialFinalUrl } : {}),
-        ...(errPublicSid ? { sessionId: errPublicSid } : {}),
-        ...(actionResults ? { actions: actionResults } : {}),
-        ...(partialMd && formats.includes('markdown') ? { markdown: partialMd, partial: true } : {}),
-        ...(partialTranscript && formats.includes('transcript') ? { transcript: partialTranscript, partial: true } : {}),
-        ...(partialHtml && (formats.includes('html') || formats.includes('rawHtml')) ? { html: partialHtml } : {}),
-        ...(partialDoc?.title || typeof item.blockedTrackers === 'number'
-          ? {
-              metadata: {
-                ...(partialDoc?.title ? { title: partialDoc.title } : {}),
-                ...(typeof item.blockedTrackers === 'number' ? { blockedTrackers: item.blockedTrackers } : {}),
-              },
-            }
-          : {}),
-        ...(blockedInfo ? { blocked: blockedInfo } : {}),
-      },
-    };
-  }
-
-  const siteMatch = /^agent:(?:[a-z0-9_-]+\+)*([a-z0-9_-]+)/i.exec(fetchRes.via);
-  const actualSite = (siteMatch?.[1] ?? pinnedSite ?? 'default').toLowerCase();
-  const returnedAgentSid = typeof item.sessionId === 'string' && item.sessionId ? item.sessionId : undefined;
-  if (returnedAgentSid) {
-    const okSessionHash = await sha256HexString(`${actualSite}:${returnedAgentSid}`);
-    setActiveSpanAttribute('edgefetch.interact.session_hash', okSessionHash, activeTracer ?? undefined);
-  }
-  const sessionSig = returnedAgentSid
-    ? await computeInteractSessionMacHex(signingSecret, userId, effectivePrincipal, actualSite, returnedAgentSid)
-    : undefined;
-  const publicSessionId = returnedAgentSid && sessionSig ? `${actualSite}.${returnedAgentSid}.${sessionSig}` : returnedAgentSid;
-
-  const rawHtml = typeof item.body === 'string' && item.bodyEncoding !== 'base64' ? item.body : '';
-  const finalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
-  const interactRedirect = normalizedUrl ? analyzeUrlRedirect(normalizedUrl, finalUrl) : { redirected: false };
-  const wantMarkdown = formats.includes('markdown');
-  const requestedTranscript = formats.includes('transcript');
-  const extracted = rawHtml ? extractHtmlDocument(rawHtml, { baseUrl: finalUrl || undefined, onlyMainContent: true }) : undefined;
-  const transcript = (requestedTranscript || wantMarkdown) && rawHtml ? extractYouTubeTranscriptFromHtml(rawHtml) : '';
-  let markdown =
-    extracted?.markdown ||
-    (typeof item.markdown === 'string' && item.markdown ? sanitizeInlineHtmlInMarkdown(item.markdown, finalUrl || undefined).trim() : '');
-  if (wantMarkdown && transcript && !/^#{2,3}\s*Transcript\b/im.test(markdown)) {
-    const cleanTranscript = sanitizeInlineHtmlInMarkdown(transcript, finalUrl || undefined).trim();
-    if (cleanTranscript) {
-      markdown = markdown ? `${markdown}\n\n## Transcript\n\n${cleanTranscript}` : `## Transcript\n\n${cleanTranscript}`;
-    }
-  }
-  const fallbackTitle =
-    !extracted && rawHtml
-      ? (() => {
-          let t: string | undefined;
-          replacePairedHtmlElementsLinear(
-            rawHtml,
-            ['title'],
-            (_f, _tag, _a, inner) => {
-              if (t === undefined) t = cleanInlineHtml(inner);
-              return '';
-            },
-            { maxChars: MAX_HTML_SCAN_CHARS, maxInnerChars: 4_096 },
-          );
-          return t;
-        })()
-      : undefined;
-  const rawGoActionResults: Array<Record<string, unknown>> | undefined = Array.isArray(item.actionResults)
-    ? (item.actionResults as Array<Record<string, unknown>>)
-    : Array.isArray((item.interact as Record<string, unknown> | undefined)?.actionResults)
-      ? ((item.interact as Record<string, unknown>).actionResults as Array<Record<string, unknown>>)
-      : Array.isArray(item.actions)
-        ? (item.actions as Array<Record<string, unknown>>)
-        : undefined;
-
-  const interactWarnings: string[] = [];
-  const actionResults = actions.map((a, idx) => {
-    const base = describeAction(a, idx, 'ok') as Record<string, unknown>;
-    const goAct = rawGoActionResults?.[idx];
-    if (goAct && typeof goAct === 'object') {
-      if (typeof goAct.urlChanged === 'boolean') base.urlChanged = goAct.urlChanged;
-      if (typeof goAct.domChanged === 'boolean') base.domChanged = goAct.domChanged;
-      if (typeof goAct.beforeUrl === 'string' && goAct.beforeUrl.trim()) {
-        const beforeCheck = validatePublicHttpsTargetUrl(goAct.beforeUrl, selfHost);
-        if (beforeCheck.ok) base.beforeUrl = beforeCheck.normalized;
-      }
-      if (typeof goAct.afterUrl === 'string' && goAct.afterUrl.trim()) {
-        const afterCheck = validatePublicHttpsTargetUrl(goAct.afterUrl, selfHost);
-        if (afterCheck.ok) base.afterUrl = afterCheck.normalized;
-      }
-      if (typeof goAct.effect === 'string') base.effect = goAct.effect;
-      if (goAct.dispatch === 'trusted' || goAct.dispatch === 'synthetic') base.dispatch = goAct.dispatch;
-      if (typeof goAct.elements === 'string') base.elements = goAct.elements.slice(0, 64_000);
-      if (typeof goAct.elementCount === 'number' && Number.isFinite(goAct.elementCount)) base.elementCount = Math.max(0, Math.floor(goAct.elementCount));
-      if (typeof goAct.warning === 'string' && goAct.warning.trim()) interactWarnings.push(goAct.warning.trim());
-    }
-    const actType = String(a.type ?? '').toLowerCase();
-    if ((actType === 'click' || actType === 'press') && base.urlChanged === false && base.domChanged === false) {
-      base.effect = 'no_effect';
-      const selDesc = typeof a.selector === 'string' ? ` on "${a.selector}"` : typeof a.key === 'string' ? ` ("${a.key}")` : '';
-      interactWarnings.push(
-        `Action ${idx} (${actType}${selDesc}) produced no URL or DOM change (no_effect). Verify the selector, element interactivity, or wait condition.`,
-      );
-    }
-    return base;
-  });
-
-  const hasClickOrPress = actions.some((a) => {
-    const t = String(a.type ?? '').toLowerCase();
-    return t === 'click' || t === 'press';
-  });
-  const currentMdSha = await sha256HexString(markdown);
-  const resumedCacheKey = parsedSession.agentSessionId && parsedSession.siteId ? `${parsedSession.siteId}:${parsedSession.agentSessionId}` : undefined;
-  const prevSnap = resumedCacheKey ? interactSessionSnapshotCache.get(resumedCacheKey) : undefined;
-
-  if (hasClickOrPress && interactWarnings.length === 0) {
-    const beforeHtml =
-      typeof item.beforeBody === 'string'
-        ? item.beforeBody
-        : typeof item.initialBody === 'string'
-          ? item.initialBody
-          : undefined;
-    const beforeMd =
-      typeof item.beforeMarkdown === 'string'
-        ? item.beforeMarkdown.trim()
-        : typeof item.initialMarkdown === 'string'
-          ? item.initialMarkdown.trim()
-          : beforeHtml
-            ? extractHtmlDocument(beforeHtml, { baseUrl: normalizedUrl || finalUrl || undefined, onlyMainContent: true }).markdown.trim()
-            : undefined;
-    const topNoDomChange = item.domChanged === false && item.urlChanged === false;
-    const sameAsBeforeTurn =
-      prevSnap !== undefined &&
-      (!finalUrl || finalUrl === prevSnap.url) &&
-      currentMdSha === prevSnap.markdownSha;
-    const sameAsInitialInSingleTurn =
-      beforeMd !== undefined &&
-      (!normalizedUrl || finalUrl === normalizedUrl) &&
-      beforeMd === markdown.trim();
-    if (topNoDomChange || sameAsBeforeTurn || sameAsInitialInSingleTurn) {
-      interactWarnings.push(
-        'Click/press actions completed, but neither finalUrl nor extracted Markdown changed. The target element may be non-interactive, hidden, or require a longer waitForMs/waitSelector.',
-      );
-    }
-  }
-
-  if (returnedAgentSid && !closeSession) {
-    rememberInteractSessionSnapshot(`${actualSite}:${returnedAgentSid}`, finalUrl || normalizedUrl, currentMdSha);
-  } else if (resumedCacheKey && closeSession) {
-    interactSessionSnapshotCache.delete(resumedCacheKey);
-  }
-
-  const formatWarnings: Record<string, string> = {};
-  if (requestedTranscript && !transcript) {
-    formatWarnings.transcript = 'No timed caption/transcript segments found on page; returning extracted page Markdown.';
-  }
-  const pagedMd = sliceMarkdownWithOffsetAndMaxChars(markdown, interactOffset, interactMaxChars);
-  const interactScreenshotArtifact =
-    typeof item.screenshotBase64 === 'string' && item.screenshotBase64 && env.ARTIFACTS
-      ? await storeScreenshotArtifactIfEnabled({
-          screenshotBase64: item.screenshotBase64,
-          bucket: env.ARTIFACTS,
-          userId,
-          privateOnly: true,
-        })
-      : undefined;
-  const interactActionScreenshots = includeScreenshots ? capActionScreenshots(item.actionScreenshots) : [];
-  const interactActionScreenshotArtifacts =
-    interactActionScreenshots.length > 0 && env.ARTIFACTS
-      ? await storeActionScreenshotArtifacts({ shots: interactActionScreenshots, bucket: env.ARTIFACTS, userId })
-      : undefined;
-
-  const interactBlockedTrackers =
-    typeof item.blockedTrackers === 'number' && Number.isFinite(item.blockedTrackers)
-      ? Math.max(0, Math.floor(item.blockedTrackers))
-      : 0;
-  if (activeTracer) {
-    setActiveSpanAttribute('browser.blocked_trackers', interactBlockedTrackers, activeTracer);
-  }
-
-  return {
-    status: 200,
-    via: fetchRes.via,
-    body: {
-      ok: true,
-      ...privInteractField,
-      via: fetchRes.via,
-      ...(finalUrl ? { finalUrl } : {}),
-      ...(interactRedirect.redirected ? interactRedirect : {}),
-      status: item.status ?? 200,
-      rendered: true,
-      ...(publicSessionId ? { sessionId: publicSessionId } : {}),
-      ...(closeSession ? { closed: true } : {}),
-      actions: actionResults,
-      ...(interactWarnings.length > 0 ? { warnings: [...new Set(interactWarnings)] } : {}),
-      ...(wantMarkdown || (requestedTranscript && !transcript) ? { markdown: pagedMd.markdown } : {}),
-      ...(hasInteractSlicePaging || pagedMd.truncated
-        ? {
-            truncated: pagedMd.truncated,
-            offset: pagedMd.offset,
-            totalChars: pagedMd.totalChars,
-            nextOffset: pagedMd.nextOffset,
-            remainingChars: pagedMd.remainingChars,
-          }
-        : {}),
-      ...(requestedTranscript ? { transcript: transcript || null } : transcript ? { transcript } : {}),
-      ...(Object.keys(formatWarnings).length > 0 ? { formatWarnings } : {}),
-      ...(formats.includes('html') || formats.includes('rawHtml') ? { html: rawHtml } : {}),
-      ...(typeof item.screenshotBase64 === 'string' && item.screenshotBase64
-        ? {
-            screenshotBase64: item.screenshotBase64,
-            ...(interactScreenshotArtifact ?? {}),
-          }
-        : {}),
-      ...(interactActionScreenshots.length > 0 ? { actionScreenshots: interactActionScreenshots } : {}),
-      ...(interactActionScreenshotArtifacts ? { actionScreenshotArtifacts: interactActionScreenshotArtifacts } : {}),
-      metadata: {
-        title: sanitizeScrapedMetadataField(
-          extracted?.title || (typeof item.title === 'string' && item.title ? decodeHtmlEntities(item.title) : undefined) || fallbackTitle,
-          512,
-        ),
-        blockedTrackers: interactBlockedTrackers,
-      },
-    },
-  };
-  };
-  return activeTracer ? activeTracer.run(runInteract) : runInteract();
 }

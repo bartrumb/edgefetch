@@ -384,9 +384,9 @@ func (h *RouteHandler) executeMCPToolCall(
 				isErr = true
 				return formatMCPToolPayload(map[string]any{"ok": false, "error": "crawl_not_found"}, true)
 			}
-			return formatMCPToolPayload(rec, false)
+			return formatMCPToolPayload(asyncJobReply(*rec, intField(args["offset"], 0, 0, maxCrawlPages), intField(args["limit"], 0, 0, 50)), false)
 		}
-		out, st := h.ExecuteCrawl(ctx, args, hdr, ownerID, "")
+		out, st := h.crawlForMCP(ctx, args, hdr, ownerID)
 		if crTrace, ok := out["trace"].([]crawl.TraceStep); ok && len(crTrace) > 0 {
 			if bypassHost := crawl.RobotsBypassHostFromTrace(crTrace); bypassHost != "" {
 				span.SetAttribute("edgefetch.robots.bypassed", true)

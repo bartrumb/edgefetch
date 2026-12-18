@@ -511,90 +511,6 @@ func (h *RouteHandler) HandleCatalogRecords(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// HandleBatchScrape serves `POST /v1/batch/scrape`.
-func (h *RouteHandler) HandleBatchScrape(w http.ResponseWriter, r *http.Request) {
-	p, ok := h.requireScope(w, r, "crawl:fetch")
-	if !ok {
-		return
-	}
-	payload, okBody := readV1JSON(w, r)
-	if !okBody {
-		return
-	}
-	out, status := h.ExecuteBatchScrape(r.Context(), payload, r.Header, p.EffectiveOwnerID(), h.publicOriginOf(r))
-	writeJSON(w, status, out)
-}
-
-func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (outBody map[string]any, outStatus int) {
-	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.batch_scrape", 1, nil)
-	statusOut := http.StatusOK
-	defer func() {
-		activePackSeq := extract.ActiveAdapterPackSeq()
-		if outBody != nil {
-			outBody["packSeq"] = activePackSeq
-			if activePackSeq > 0 {
-				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
-				outBody["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq))
-			}
-		}
-		span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
-		span.End(statusOut < 400, "")
-	}()
-
-	urls := stringSliceField(payload["urls"])
-	if len(urls) == 0 || len(urls) > 50 {
-		statusOut = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": "invalid_urls"}, statusOut
-	}
-	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
-	if !respectRobots {
-		allowlist := h.effectiveRobotsBypassHosts()
-		for i, u := range urls {
-			if !IsRobotBypassedHost(u, allowlist) {
-				statusOut = http.StatusBadRequest
-				host := hostOfURL(u)
-				msg := fmt.Sprintf("request %d: disabling robots.txt is not permitted for host %q", i, host)
-				if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
-					msg = fmt.Sprintf("request %d: disabling robots.txt is not permitted for strict-robots host %q", i, host)
-				}
-				return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, statusOut
-			}
-		}
-	}
-	id := "batch_" + randomHex(10)
-	now := time.Now().UnixMilli()
-	var data, errs []map[string]any
-	var batchTrace []crawl.TraceStep
-	for _, u := range urls {
-		scOut, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: u, MaxChars: intField(payload["maxChars"], 0, 0, 1<<20), RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true}, hdr, ownerID)
-		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
-			batchTrace = append(batchTrace, scTrace...)
-		}
-		delete(scOut, "_etag")
-		if okVal, _ := scOut["ok"].(bool); st == http.StatusOK && okVal {
-			data = append(data, scOut)
-		} else {
-			errs = append(errs, map[string]any{"url": u, "status": st, "error": firstNonEmpty(strField(scOut["problem"]), strField(scOut["error"]))})
-		}
-	}
-	if len(batchTrace) > 0 {
-		if bypassHost := crawl.RobotsBypassHostFromTrace(batchTrace); bypassHost != "" {
-			span.SetAttribute("edgefetch.robots.bypassed", true)
-			span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
-		}
-	}
-	h.putJob(ctx, AsyncJobRecord{Kind: "batch", ID: id, OwnerID: ownerID, Status: "completed", Total: len(urls), Completed: len(data), Data: data, Errors: errs, CreatedAtMs: now, UpdatedAtMs: time.Now().UnixMilli()})
-	out := map[string]any{"ok": true, "id": id, "status": "completed", "total": len(urls), "completed": len(data), "url": origin + "/v1/batch/scrape/" + id, "data": data, "errors": errs}
-	if len(batchTrace) > 0 {
-		out["trace"] = batchTrace
-	}
-	return out, http.StatusOK
-}
-
-func (h *RouteHandler) HandleBatchScrapeByID(w http.ResponseWriter, r *http.Request, id string) {
-	h.handleAsyncJobByID(w, r, "batch", "edgefetch.batch_scrape", id)
-}
-
 func (h *RouteHandler) HandleCrawlParamsPreview(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireScope(w, r, "crawl:read"); !ok {
 		return
@@ -615,114 +531,6 @@ func (h *RouteHandler) previewCrawlParams(payload map[string]any) (map[string]an
 	return map[string]any{"ok": true, "url": pu.String(), "limit": intField(payload["limit"], 10, 1, 100), "maxDepth": intField(payload["maxDepth"], 2, 0, 6), "sameHost": payload["allowExternalLinks"] != true, "prompt": strField(payload["prompt"])}, http.StatusOK
 }
 
-func (h *RouteHandler) HandleCrawl(w http.ResponseWriter, r *http.Request) {
-	p, ok := h.requireScope(w, r, "crawl:fetch")
-	if !ok {
-		return
-	}
-	payload, okBody := readV1JSON(w, r)
-	if !okBody {
-		return
-	}
-	out, status := h.ExecuteCrawl(r.Context(), payload, r.Header, p.EffectiveOwnerID(), h.publicOriginOf(r))
-	writeJSON(w, status, out)
-}
-
-func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (outBody map[string]any, outStatus int) {
-	rawURL := strings.TrimSpace(strField(payload["url"]))
-	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.crawl", 1, map[string]any{"url.full": otel.SanitizeURL(rawURL)})
-	statusOut := http.StatusOK
-	defer func() {
-		activePackSeq := extract.ActiveAdapterPackSeq()
-		if outBody != nil {
-			outBody["packSeq"] = activePackSeq
-			if activePackSeq > 0 {
-				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
-				outBody["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq))
-			}
-		}
-		span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
-		span.End(statusOut < 400, "")
-	}()
-
-	rootU, err := url.Parse(rawURL)
-	if err != nil || rootU.Host == "" || h.allowURL(rootU) != nil {
-		statusOut = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": "invalid_url"}, statusOut
-	}
-	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
-	if !respectRobots && !IsRobotBypassedHost(rootU.String(), h.effectiveRobotsBypassHosts()) {
-		statusOut = http.StatusBadRequest
-		host := hostOfURL(rootU.String())
-		msg := fmt.Sprintf("request 0: disabling robots.txt is not permitted for host %q", host)
-		if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
-			msg = fmt.Sprintf("request 0: disabling robots.txt is not permitted for strict-robots host %q", host)
-		}
-		return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, statusOut
-	}
-	limit := intField(payload["limit"], 10, 1, 50)
-	maxDepth := intField(payload["maxDepth"], 2, 0, 5)
-	colID := strField(payload["collectionId"])
-
-	type qItem struct {
-		u     string
-		depth int
-	}
-	queue := []qItem{{u: rootU.String(), depth: 0}}
-	visited := map[string]bool{rootU.String(): true}
-	var pages, errs []map[string]any
-	var crawlTrace []crawl.TraceStep
-
-	for len(queue) > 0 && len(pages) < limit {
-		cur := queue[0]
-		queue = queue[1:]
-		scOut, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: cur.u, Formats: []any{"markdown", "links"}, RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true}, hdr, ownerID)
-		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
-			crawlTrace = append(crawlTrace, scTrace...)
-		}
-		delete(scOut, "_etag")
-		if okVal, _ := scOut["ok"].(bool); st != http.StatusOK || !okVal {
-			errs = append(errs, map[string]any{"url": cur.u, "status": st, "error": firstNonEmpty(strField(scOut["problem"]), strField(scOut["error"]))})
-			continue
-		}
-		pages = append(pages, scOut)
-		if colID != "" {
-			h.ingestCollectionDoc(ctx, CollectionDocInput{
-				CollectionID: colID, OwnerID: ownerID, Visibility: "public", DocumentID: "crawl:" + sha256HexStr(cur.u)[:24], PageID: sha256HexStr(cur.u)[:24],
-				URL: cur.u, Title: firstNonEmpty(strField(scOut["title"]), cur.u), Markdown: strField(scOut["markdown"]), FetchedAtMs: time.Now().UnixMilli(),
-			})
-		}
-		if cur.depth >= maxDepth {
-			continue
-		}
-		for _, lnk := range stringSliceField(scOut["links"]) {
-			if lu, lErr := url.Parse(lnk); lErr == nil && strings.EqualFold(lu.Hostname(), rootU.Hostname()) && h.allowURL(lu) == nil {
-				lu.Fragment = ""
-				norm := lu.String()
-				if !visited[norm] && len(visited) < limit*4 {
-					visited[norm] = true
-					queue = append(queue, qItem{u: norm, depth: cur.depth + 1})
-				}
-			}
-		}
-	}
-	id := "crawl_" + randomHex(10)
-	h.putJob(ctx, AsyncJobRecord{Kind: "crawl", ID: id, OwnerID: ownerID, Status: "completed", Total: len(pages), Completed: len(pages), CollectionID: colID, Data: pages, Errors: errs, CreatedAtMs: time.Now().UnixMilli(), UpdatedAtMs: time.Now().UnixMilli()})
-	out := map[string]any{"ok": true, "id": id, "crawlId": id, "status": "completed", "total": len(pages), "completed": len(pages), "collectionId": colID, "url": origin + "/v1/crawl/" + id, "data": pages}
-	if len(crawlTrace) > 0 {
-		out["trace"] = crawlTrace
-		if bypassHost := crawl.RobotsBypassHostFromTrace(crawlTrace); bypassHost != "" {
-			span.SetAttribute("edgefetch.robots.bypassed", true)
-			span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
-		}
-	}
-	return out, http.StatusOK
-}
-
-func (h *RouteHandler) HandleCrawlByID(w http.ResponseWriter, r *http.Request, id string) {
-	h.handleAsyncJobByID(w, r, "crawl", "edgefetch.crawl", id)
-}
-
 func (h *RouteHandler) handleAsyncJobByID(w http.ResponseWriter, r *http.Request, kind, spanName, id string) {
 	_, span, _ := otel.StartChildSpan(r.Context(), h.deps.OtelExporter, spanName, 1, nil)
 	activePackSeq := extract.ActiveAdapterPackSeq()
@@ -738,9 +546,14 @@ func (h *RouteHandler) handleAsyncJobByID(w http.ResponseWriter, r *http.Request
 			writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": kind + "_not_found"})
 			return
 		}
-		resp := map[string]any{"ok": true, "packSeq": activePackSeq, "id": rec.ID, "status": rec.Status, "total": rec.Total, "completed": rec.Completed, "collectionId": rec.CollectionID, "data": rec.Data, "errors": rec.Errors}
+		q := r.URL.Query()
+		offset, _ := strconv.Atoi(q.Get("offset"))
+		limit, _ := strconv.Atoi(q.Get("limit"))
+		resp := asyncJobReply(*rec, offset, limit)
+		resp["packSeq"] = activePackSeq
 		if activePackSeq > 0 {
-			resp["trace"] = []crawl.TraceStep{{Step: "adapter_pack", PackSeq: activePackSeq}}
+			steps, _ := resp["trace"].([]crawl.TraceStep)
+			resp["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(steps, activePackSeq))
 		}
 		writeJSON(w, http.StatusOK, resp)
 		return

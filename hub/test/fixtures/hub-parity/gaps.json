@@ -11,14 +11,7 @@
       "missing $[] \"GET /v1/mcp/shared\""
     ],
     "v1 batch scrape start": [
-      "extra $.data",
-      "extra $.errors",
-      "missing $.failed",
-      "missing $.retryable",
-      "status: want 202, got 200",
-      "value $.completed: want 0, got 2",
-      "value $.status: want \"scraping\", got \"completed\"",
-      "value $.url: want \"https://hub.example.com/v1/batch/scrape/bch_\\u003cid\\u003e\", got \"http://relay.invalid/v1/batch/scrape/batch_\\u003cid\\u003e\""
+      "value $.url: want \"https://hub.example.com/v1/batch/scrape/bch_\\u003cid\\u003e\", got \"http://relay.invalid/v1/batch/scrape/bch_\\u003cid\\u003e\""
     ],
     "v1 map": [
       "value $.sources[1].outcome: want \"not_found\", got \"skip\"",

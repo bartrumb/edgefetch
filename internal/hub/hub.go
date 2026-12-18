@@ -368,6 +368,9 @@ func (s *Server) Close() error {
 	if s.trackerMgr != nil {
 		s.trackerMgr.Stop()
 	}
+	if s.routes != nil {
+		s.routes.Close()
+	}
 	s.mu.Lock()
 	sessions := make([]*agentSession, 0, len(s.agents))
 	for _, sess := range s.agents {

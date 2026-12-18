@@ -89,18 +89,21 @@ type HostTelemetryEvent struct {
 }
 
 type AsyncJobRecord struct {
-	Kind         string           `json:"kind"`
-	ID           string           `json:"id"`
-	OwnerID      string           `json:"ownerId"`
-	Status       string           `json:"status"`
-	Total        int              `json:"total"`
-	Completed    int              `json:"completed"`
-	CollectionID string           `json:"collectionId,omitempty"`
-	Data         []map[string]any `json:"data,omitempty"`
-	Errors       []map[string]any `json:"errors,omitempty"`
-	Payload      map[string]any   `json:"payload,omitempty"`
-	CreatedAtMs  int64            `json:"createdAtMs"`
-	UpdatedAtMs  int64            `json:"updatedAtMs"`
+	Kind         string            `json:"kind"`
+	ID           string            `json:"id"`
+	OwnerID      string            `json:"ownerId"`
+	Status       string            `json:"status"`
+	Total        int               `json:"total"`
+	Completed    int               `json:"completed"`
+	Failed       int               `json:"failed,omitempty"`
+	RootURL      string            `json:"rootUrl,omitempty"`
+	CollectionID string            `json:"collectionId,omitempty"`
+	Data         []map[string]any  `json:"data,omitempty"`
+	Errors       []map[string]any  `json:"errors,omitempty"`
+	Trace        []crawl.TraceStep `json:"trace,omitempty"`
+	Payload      map[string]any    `json:"payload,omitempty"`
+	CreatedAtMs  int64             `json:"createdAtMs"`
+	UpdatedAtMs  int64             `json:"updatedAtMs"`
 }
 
 type CollectionDocInput struct {
@@ -256,6 +259,7 @@ type RouteHandler struct {
 	pubCli *http.Client
 
 	salaries *hubstore.SalaryLog
+	jobs     *backgroundJobs
 }
 
 func newPublicEgressClient() *http.Client {
@@ -292,7 +296,7 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	if salaries == nil {
 		salaries = hubstore.NewSalaryLog("")
 	}
-	return &RouteHandler{deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries}
+	return &RouteHandler{deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs()}
 }
 
 func (h *RouteHandler) safeOutboundClientFor(u *url.URL) *http.Client {
@@ -577,10 +581,11 @@ func (h *RouteHandler) putJob(ctx context.Context, rec AsyncJobRecord) {
 	}
 	h.mem.mu.Lock()
 	h.mem.jobs[rec.Kind+":"+rec.ID] = rec
+	dropOldJobs(h.mem.jobs)
 	h.mem.mu.Unlock()
 }
 
-func (h *RouteHandler) getJob(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool) {
+func (h *RouteHandler) storedJob(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool) {
 	if h.deps.GetAsyncJob != nil {
 		return h.deps.GetAsyncJob(ctx, kind, id, ownerID)
 	}
@@ -594,7 +599,7 @@ func (h *RouteHandler) getJob(ctx context.Context, kind, id, ownerID string) (*A
 	return &cp, true
 }
 
-func (h *RouteHandler) cancelJob(ctx context.Context, kind, id, ownerID string) bool {
+func (h *RouteHandler) cancelStoredJob(ctx context.Context, kind, id, ownerID string) bool {
 	if h.deps.CancelAsyncJob != nil {
 		return h.deps.CancelAsyncJob(ctx, kind, id, ownerID)
 	}
@@ -605,9 +610,11 @@ func (h *RouteHandler) cancelJob(ctx context.Context, kind, id, ownerID string) 
 	if !ok || (rec.OwnerID != "" && ownerID != "" && ownerID != "owner" && rec.OwnerID != ownerID) {
 		return false
 	}
-	rec.Status = "cancelled"
-	rec.UpdatedAtMs = time.Now().UnixMilli()
-	h.mem.jobs[k] = rec
+	if jobIsActive(rec.Status) {
+		rec.Status = jobCancelled
+		rec.UpdatedAtMs = time.Now().UnixMilli()
+		h.mem.jobs[k] = rec
+	}
 	return true
 }
 

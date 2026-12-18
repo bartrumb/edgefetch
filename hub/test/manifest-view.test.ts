@@ -1,5 +1,5 @@
 /**
- * The Worker no longer bundles `compiled.json`: openapi, telemetry and declarative routing read the embedded bundle's
+ * The Worker no longer bundles `compiled.json`: telemetry and declarative routing read the embedded bundle's
  * registry view from the Go engine on first use (`src/manifest-view.ts`). These tests pin that
  *   1. importing the hub (every module every route loads) makes no engine call, so nothing is read at module load;
  *   2. everything derived from the view is identical to what the full `compiled.json` produced before.
@@ -120,9 +120,4 @@ test('telemetry: the adapter id allowlist matches the one derived from the full 
   // The same union the module-level constant used to build from the bundled compiled.json.
   const expected = new Set([...BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS, ...manifestIds]);
   assert.deepEqual([...getKnownTelemetryAdapterIds()].sort(), [...expected].sort());
-});
-
-test('openapi: the text states no adapter count, which would go stale', async () => {
-  const { buildOpenApiSpec } = await import('../src/openapi.ts');
-  assert.doesNotMatch(JSON.stringify(buildOpenApiSpec()), /\d+ (?:built-in )?keyless site adapters/);
 });

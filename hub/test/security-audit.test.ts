@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
+import { readRouteSources } from './helpers/route-sources';
 
 import metaSchemaSql from '../migrations/meta/0001_tracking.sql';
 import hubWorker from './helpers/worker-with-node';
@@ -7815,7 +7816,7 @@ test('search without crawl:fetch never makes the hub fetch a caller-chosen site'
   // Both crawl:read entry points pass the caller's scope through (MCP search and POST /v1/search).
   // The runner bundles tests into a temp dir and runs from hub/, so read the source from the working directory.
   const { readFileSync } = await import('node:fs');
-  const index = readFileSync(join(process.cwd(), 'src/index.ts'), 'utf8');
+  const index = readRouteSources(join(process.cwd(), 'src'));
   assert.match(index, /allowLiveFetch: Array\.isArray\(scopes\) && scopes\.includes\('crawl:fetch'\)/);
   assert.match(index, /allowLiveFetch: auth\.scopes\.includes\('crawl:fetch'\)/);
   const mcp = readFileSync(join(process.cwd(), 'src/mcp.ts'), 'utf8');
@@ -7960,7 +7961,7 @@ test('caller keys: raw /fetch auth takes CALLER_TOKEN, CALLER_TOKEN_PREVIOUS or 
   const oauthSrc = readFileSync(join(process.cwd(), 'src/oauth/authorize-caller.ts'), 'utf8');
   const rawFn = oauthSrc.slice(oauthSrc.indexOf('export async function authorizeRawCallerRequest'), oauthSrc.indexOf('export function mcpAuthFailureResponse'));
   assert.doesNotMatch(rawFn, /getAccessToken|resolveMcpAccessToken/, 'raw auth never consults OAuth access tokens');
-  const index = readFileSync(join(process.cwd(), 'src/index.ts'), 'utf8');
+  const index = readRouteSources(join(process.cwd(), 'src'));
   assert.match(index, /authorizeRawCallerRequest\(\{\s*request,\s*callerToken: env\.CALLER_TOKEN,\s*callerTokenPrevious: env\.CALLER_TOKEN_PREVIOUS,\s*store: oauthStore,\s*scope: 'fetch',/);
   assert.match(index, /scope: 'admin-read',/);
 

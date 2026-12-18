@@ -15,6 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { readRouteSources } from './helpers/route-sources';
 import compiledBundleJson from '../../internal/extract/manifests/compiled.json';
 import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
@@ -1528,7 +1529,7 @@ function assertOpenApiSourceAndSchemaContract(params: {
 test('Round 8 [Mutation-Proof OpenAPI Contract]: validates source parity, live response schemas & catches 10/10 synthetic mutations', async () => {
   const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
   const pkg = JSON.parse(readFileSync(resolve(hubDir, 'package.json'), 'utf8')) as { version: string };
-  const indexSrc = readFileSync(resolve(hubDir, 'src', 'index.ts'), 'utf8');
+  const indexSrc = readRouteSources(resolve(hubDir, 'src'));
   const compatSrc = readFileSync(resolve(hubDir, 'src', 'compat.ts'), 'utf8');
   const botAuthSrc = readFileSync(resolve(hubDir, 'src', 'bot-auth.ts'), 'utf8');
   const oauthSrc = readFileSync(resolve(hubDir, 'src', 'oauth.ts'), 'utf8');

@@ -287,14 +287,14 @@ test('Wave 3 B6 Integration: All 33 adapter IDs registered, telemetry aligned, z
     assert.equal(privateBrandRe.test(fxText), false, `Rule 9 violation in ${id}.json`);
   }
   for (const goRel of [
-    'wave3_gtin_identity.go',
-    'wave3_gtin_identity_test.go',
-    'wave3_media_lyrics.go',
-    'wave3_media_lyrics_test.go',
-    'wave3_finance.go',
-    'wave3_finance_test.go',
-    'wave3_social_creator.go',
-    'wave3_social_creator_test.go',
+    'gtin_identity.go',
+    'gtin_identity_test.go',
+    'media_lyrics.go',
+    'media_lyrics_test.go',
+    'finance.go',
+    'finance_test.go',
+    'social_creator.go',
+    'social_creator_test.go',
   ]) {
     const goText = readFileSync(resolve('..', 'internal', 'extract', goRel), 'utf8');
     assert.equal(privateBrandRe.test(goText), false, `Rule 9 violation in ${goRel}`);

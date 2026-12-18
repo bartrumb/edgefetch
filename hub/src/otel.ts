@@ -35,8 +35,6 @@ export interface OtlpSpanInput {
   attributes?: Record<string, string | number | boolean | undefined>;
 }
 
-export type OtlpSpanRecord = OtlpSpanInput;
-
 /**
  * Receives each finished span at flush time so the host can re-emit it into the platform's native tracing (on
  * Cloudflare: `tracing.enterSpan`, see `cf-native-spans.ts`). Native spans cannot be backdated, so the sink gets the
@@ -803,14 +801,6 @@ function createRequestTracerStorage(): AsyncLocalStorageLike<RequestTracer> {
 const requestTracerStorage = createRequestTracerStorage();
 
 const inProcessVerifiedRequests = new WeakSet<Request>();
-
-/**
- * Marks a Web `Request` instance in-process (never via an inbound HTTP header!) as having passed front-end
- * cryptographic credential verification in `portable-server.ts`.
- */
-export function markRequestVerifiedInProcess(request: Request): void {
-  inProcessVerifiedRequests.add(request);
-}
 
 export function isRequestVerifiedInProcess(request: Request): boolean {
   return inProcessVerifiedRequests.has(request);

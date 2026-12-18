@@ -165,10 +165,6 @@ export function isJsonDepthWithinLimit(rawJson: string, maxDepth = 32): boolean 
   return callCoreWasmRaw<{ withinLimit: boolean }>('mcp_reg_json_depth', { maxDepth }, rawJson).withinLimit;
 }
 
-export function slugifyMcpServerName(rawName: string): string {
-  return callCoreWasm<{ slug: string }>('mcp_reg_slugify', { rawName: String(rawName ?? '') }).slug;
-}
-
 export function isSharedHostingHostname(hostname: string): boolean {
   if (!hostname || typeof hostname !== 'string') return false;
   return callCoreWasm<{ shared: boolean }>('mcp_reg_is_shared_hosting', { hostname }).shared;
@@ -214,39 +210,6 @@ export function inferAssociatedDomains(_params: {
   remotes?: ReadonlyArray<{ url: string }>;
 }): string[] {
   return callCoreWasm<{ domains: string[] }>('mcp_reg_infer_domains', {}).domains;
-}
-
-export function parseOfficialRegistryPayload(payload: unknown, selfHost?: string): NormalizedMcpRegistryEntry[] {
-  return callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
-    'mcp_reg_parse_official',
-    { selfHost: selfHost ?? '' },
-    JSON.stringify(payload ?? null),
-  ).entries;
-}
-
-export function parseGlamaRegistryPayload(payload: unknown, selfHost?: string): NormalizedMcpRegistryEntry[] {
-  return callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
-    'mcp_reg_parse_glama',
-    { selfHost: selfHost ?? '' },
-    JSON.stringify(payload ?? null),
-  ).entries;
-}
-
-export function parseSmitheryRegistryPayload(payload: unknown, selfHost?: string): NormalizedMcpRegistryEntry[] {
-  return callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
-    'mcp_reg_parse_smithery',
-    { selfHost: selfHost ?? '' },
-    JSON.stringify(payload ?? null),
-  ).entries;
-}
-
-export function parsePulsemcpRegistryPayload(payloadOrHtml: unknown, selfHost?: string): NormalizedMcpRegistryEntry[] {
-  const raw = typeof payloadOrHtml === 'string' ? payloadOrHtml : JSON.stringify(payloadOrHtml ?? null);
-  return callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
-    'mcp_reg_parse_pulsemcp',
-    { selfHost: selfHost ?? '' },
-    raw,
-  ).entries;
 }
 
 const COMMUNITY_DIRECTORY_SOURCES = new Set([

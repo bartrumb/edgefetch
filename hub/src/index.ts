@@ -48,7 +48,6 @@ import { checkHubUpdateStatus, HUB_VERSION } from './update-check';
 import {
   extractRobotsBypassHostsFromTrace,
   getEffectiveRobotsBypassHosts,
-  type RobotsBypassTraceStep,
 } from './robots-bypass';
 import {
   appendAdapterPackTrace,
@@ -104,7 +103,6 @@ import {
   findRelevantAdapters,
   formatPublicAgentResponse,
   loadAgentRun,
-  MAX_CONCURRENT_AGENTS_PER_USER,
   startOrExecuteAgentCall,
 } from './agent-runner';
 import { agentTokenHint, extractAgentCredentials, isCallerAuthorized, type AgentAuthResult } from './auth';

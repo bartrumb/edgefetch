@@ -108,18 +108,9 @@ import {
   type BrowserFrameworkGlobals,
 } from './framework-detect';
 import {
-  asciiLower,
-  escapeRegexLiteral,
-  isTagNameBoundary,
   MAX_HTML_SCAN_CHARS,
-  replaceHtmlOpenTagsLinear,
-  replaceHtmlTagBlocksLinear,
   replaceHtmlTagsQuoteAwareLinear,
   replacePairedHtmlElementsLinear,
-  scanHtmlTagsLinear,
-  stripHtmlCommentsLinear,
-  stripHtmlTagsLinear,
-  stripHtmlTagsQuoteAwareLinear,
 } from './safe-input';
 import { isContentVerifiedInMetaD1, sha256HexBytes, sha256HexString } from './ingest';
 import {
@@ -222,28 +213,21 @@ import {
   type LlmEnvBindings,
 } from './llm';
 import {
-  cleanFenceInfoStringLinear,
   cutMarkdownToSanitizerBudget,
   detectPromptInjection,
   encodeBodyToRawBase64,
-  escapeAllResidualLtInProseLinear,
-  escapeGfmTaskListCheckboxesLinear,
   escapeMarkdownFallbackLinear,
   extractHtmlAttributesBySelectors,
   extractListRecords,
   extractStructuredProduct,
-  isAsciiSpaceOrTabOnly,
-  isDisallowedMarkdownLinkDestination,
   MAX_SANITIZER_WASM_UTF8_BYTES,
   neutralizeAllUnsafeMarkdownLinksLinear,
   normalizeInlineBrowserActions,
   parsePdfParserOptions,
   recognizeAndHardenMarkdownFences,
   sanitizeMarkdownPageSlice,
-  sanitizePlainMetadataText,
   splitPdfPagesAndMarkers,
   stripInvisibleSmugglingChars,
-  trimAsciiWhitespaceLinear,
   trimTrailingAsciiWhitespaceLinear,
 } from './scrape-advanced';
 import {
@@ -337,31 +321,10 @@ export interface ExtractedDocument {
   branding: BrandingProfile;
 }
 
-const URL_ONLY_TAG_ATTRS = new Set(['href', 'src', 'srcset', 'data-src', 'data-srcset', 'action', 'poster']);
-
-function unescapeUrlAttrAmpOnly(raw: string): string {
-  return raw.includes('&') ? raw.replace(/&(?:amp|#0*38|#x0*26);/gi, '&') : raw;
-}
-
 export function decodeHtmlEntities(input: string): string {
   if (!input || !input.includes('&')) return input;
   const { text: bounded } = cutMarkdownToSanitizerBudget(input);
   return callCoreWasmRawString('decode_html_entities', null, bounded);
-}
-
-function parseTagAttrs(tag: string): Record<string, string> {
-  if (tag.length > 65_536) tag = tag.slice(0, 65_536);
-  const attrs: Record<string, string> = {};
-  const re = /(?<![a-zA-Z0-9_:-])([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(tag)) !== null) {
-    const key = m[1]!.toLowerCase();
-    if (!(key in attrs)) {
-      const val = m[2] ?? m[3] ?? m[4] ?? '';
-      attrs[key] = URL_ONLY_TAG_ATTRS.has(key) ? unescapeUrlAttrAmpOnly(val) : decodeHtmlEntities(val);
-    }
-  }
-  return attrs;
 }
 
 function cleanInlineHtml(fragment: string): string {
@@ -1725,27 +1688,6 @@ export async function touchRevalidatedPage(metaDb: D1Database, url: string, now 
     .catch(() => undefined);
 }
 
-export type ScrapeFormatInput =
-  | 'markdown'
-  | 'text'
-  | 'summary'
-  | 'product'
-  | 'rawBase64'
-  | 'html'
-  | 'rawHtml'
-  | 'links'
-  | 'images'
-  | 'branding'
-  | 'records'
-  | 'llmsTxt'
-  | 'screenshot'
-  | 'changes'
-  | 'json'
-  | { type: 'json'; prompt?: string; schema?: Record<string, unknown> }
-  | { type: 'attributes'; selectors: Array<{ selector: string; attribute: string }> }
-  | { type: 'screenshot'; fullPage?: boolean; quality?: number; viewport?: { width?: number; height?: number } }
-  | { type: 'changeTracking'; modes?: Array<'git-diff' | 'json'>; tag?: string };
-
 export interface ScrapeRequestPayload {
   url?: unknown;
   formats?: unknown;
@@ -1791,8 +1733,6 @@ export interface ScrapeRequestPayload {
   respectRobots?: unknown;
   robots?: unknown;
 }
-
-const MAX_MARKDOWN_SANITIZE_CHARS = 8 * 1024 * 1024;
 
 function isLazyPlaceholderImageUrl(urlStr: string): boolean {
   const trimmed = urlStr.trim();

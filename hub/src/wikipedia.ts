@@ -98,12 +98,6 @@ export function buildWikipediaDirectTitleGuessUrl(rawQuery: string, lang = 'en')
   return url || null;
 }
 
-export function buildWikimediaRobotsSuggestion(rawHost: string): string {
-  return callCoreWasm<{ suggestion: string }>('wiki_robots_suggestion', {
-    host: String(rawHost ?? ''),
-  }).suggestion;
-}
-
 interface WikipediaQuotaBucketEntry {
   stamps: number[];
   blocked: boolean;

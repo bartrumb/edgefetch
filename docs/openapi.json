@@ -6143,11 +6143,11 @@
       },
       "TraceStep": {
         "type": "object",
-        "description": "Per-request execution, policy, or active signed adapter pack provenance step.",
+        "description": "One policy step of a request.",
         "properties": {
           "step": {
             "type": "string",
-            "description": "Trace step identifier (e.g. `robots_bypass`, `adapter_pack`)."
+            "description": "Name of the step, such as `robots_bypass`."
           },
           "outcome": {
             "type": "string"
@@ -6161,11 +6161,6 @@
           "hop": {
             "type": "integer",
             "minimum": 0
-          },
-          "packSeq": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Active signed adapter pack sequence (`0` when running embedded `compiled.json`)."
           }
         },
         "required": [
@@ -6175,11 +6170,6 @@
       "CoordinatorFetchReply": {
         "type": "object",
         "properties": {
-          "packSeq": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Active signed adapter pack sequence (`0` when running embedded `compiled.json`)."
-          },
           "summary": {
             "type": "object"
           },
@@ -6309,15 +6299,6 @@
           "ok": {
             "type": "boolean",
             "const": true
-          },
-          "packSeq": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Active signed adapter pack sequence (`0` when running embedded `compiled.json`)."
-          },
-          "packExpired": {
-            "type": "boolean",
-            "description": "True when an already-active signed adapter pack has passed `expiresAt` and continues serving while awaiting refresh."
           }
         },
         "required": [
@@ -6681,11 +6662,6 @@
           "ok": {
             "type": "boolean"
           },
-          "packSeq": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Active signed adapter pack sequence (`0` when running embedded `compiled.json`)."
-          },
           "cached": {
             "type": "boolean"
           },
@@ -6799,10 +6775,6 @@
           "ok": {
             "type": "boolean"
           },
-          "packSeq": {
-            "type": "integer",
-            "minimum": 0
-          },
           "id": {
             "type": "string"
           },
@@ -6837,10 +6809,6 @@
         "properties": {
           "ok": {
             "type": "boolean"
-          },
-          "packSeq": {
-            "type": "integer",
-            "minimum": 0
           },
           "results": {
             "type": "array",
@@ -6969,10 +6937,6 @@
           "ok": {
             "type": "boolean"
           },
-          "packSeq": {
-            "type": "integer",
-            "minimum": 0
-          },
           "url": {
             "type": "string"
           },
@@ -6998,10 +6962,6 @@
         "properties": {
           "ok": {
             "type": "boolean"
-          },
-          "packSeq": {
-            "type": "integer",
-            "minimum": 0
           },
           "id": {
             "type": "string"

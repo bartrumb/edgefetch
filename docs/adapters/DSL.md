@@ -18,7 +18,7 @@ Contents: [Example](#a-complete-example), [Life of a spec](#life-of-a-spec), [Ma
 [Request](#request-twin), [Spec](#spec), [Guards](#guards), [Sources](#sources), [Paths](#paths),
 [Conditions](#conditions), [Collections](#collections), [Variables](#variables), [Steps](#steps),
 [Output](#output-emit), [Sections](#sections), [Records](#records), [Pagination](#pagination),
-[Signed packs](#signed-adapter-packs), [Testing](#testing), [Converting old adapters](#converting-an-old-adapter).
+[Testing](#testing), [Converting old adapters](#converting-an-old-adapter).
 
 ## A complete example
 
@@ -786,56 +786,6 @@ recordTypes:
 
 `yext-locator` uses `pagination: { totalFromCollection: true, omitFalseTruncated: true, cursorMode: offset }`.
 
-## Signed adapter packs
-
-The compiled adapters are embedded in every build. A signed pack is a complete replacement for that file, meant for
-shipping adapter fixes without a release. The format, the checks and the tool exist. The feature is off, and no production
-key has been created: the key lists in `internal/extract/pack_keys.go` and `hub/src/pack-keys.ts` are empty, so every
-pack is refused today.
-
-A pack is two files, written by `go run ./cmd/adapterpack build`:
-
-- `pack-<seq>-<hash>.json.gz`, a `compiled.json` of at most 8 MiB before and after decompression;
-- the envelope `.sig.json`, at most 64 KiB, with the sequence number, version, issue and expiry times, minimum engine
-  version, highest DSL version, required Go formatters, approved host changes, and the size and SHA-256 of the payload.
-
-`adapterpack sign` adds an Ed25519 signature. It covers a fixed text, `edgefetch-adapter-pack-v1` followed by one
-`name:value` line per envelope field, so the JSON formatting does not matter. `adapterpack verify` runs every check below,
-and `adapterpack diff-hosts` lists hosts that would move to another adapter.
-
-### Verification
-
-Go does this in `internal/packverify`. The Worker does it in `hub/src/pack-verify.ts` with WebCrypto, which keeps the
-cryptography packages out of the WebAssembly build. Both run the same test vectors
-(`internal/packverify/testdata/pack_vectors.json`). The order matters, because unverified bytes are never parsed as JSON:
-
-1. The envelope is decoded strictly. Unknown and repeated fields are errors.
-2. One signature must be valid for a known key that is not revoked and that covers this sequence number.
-3. The payload is decompressed up to the limit, and its size and SHA-256 are compared.
-
-`LoadVerifiedAdapterPackJSON` in `internal/extract/pack_loader.go` then checks the content, for both platforms:
-
-1. The pack is in its validity period, which can be at most 180 days. A clock difference of 5 minutes is accepted.
-2. Its sequence number is higher than any this process has accepted, so an old pack cannot be replayed.
-3. The engine is new enough and has every Go formatter that the pack names.
-4. Literal text in templates is at most 256 bytes per piece and 2048 bytes per manifest. Invisible characters and phrases
-   that look like instructions to a language model are refused.
-5. Every manifest passes the validation that a build applies. Each regular expression compiles to at most 5000 instructions.
-6. Nothing becomes more permissive than in the embedded adapters: pacing, robots, `auth_mode` and the page-key opt-in can
-   stay equal or become stricter. A pack cannot add a `universalEngine` adapter or one that uses an operator's API key.
-7. No host moves to another adapter unless the envelope lists the change in `approvedHostMatchChanges`.
-
-The new set then replaces the old one in one atomic step. A refused pack changes nothing. A pack that expires while active
-stays in use and is reported as expired; an expired pack is never activated.
-
-### Loading
-
-`EDGEFETCH_ENABLE_REMOTE_PACKS=true` turns loading on. `EDGEFETCH_DISABLE_REMOTE_PACKS=1` wins over it and returns to the
-embedded adapters at once. When loading is on, the Worker's scheduled job reads `packs/v1/latest.json` from the
-`PACKS_BUCKET` binding, or the URL in `EDGEFETCH_REMOTE_PACK_POINTER_URL`. That pointer names the two files, and must agree
-with the signed envelope. The Go function for the same job is `packverify.SyncRemoteAdapterPack`. No command calls it yet,
-so the native binary always uses its embedded adapters.
-
 ## Testing
 
 Fixtures are JSON files in the adapter's `fixtures/` directory. Keep `default.json` for the normal page and add a file per
@@ -896,5 +846,4 @@ To convert either form:
 2. Write the `dslV2` spec and set `dsl: 2`.
 3. Run `TestAdapterGoldens` without updating. Explain each difference or remove it.
 4. Compare both versions on live pages. Fixtures rarely cover every shape a site serves.
-5. Delete the Go function when no manifest uses it. Keep its mode name registered, so that an older signed pack that
-   declares it is still accepted.
+5. Delete the Go function when no manifest uses it.

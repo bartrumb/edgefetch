@@ -221,21 +221,10 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 			}
 		}
 		describeAnswer(ctx, span, found)
-		span.SetAttribute("edgefetch.pack_seq", int64(extract.ActiveAdapterPackSeq()))
 		span.SetAttribute("http.response.status_code", ans.status)
 		span.End(ans.status >= 200 && ans.status < 400, ans.problem)
 	}()
 	ans = h.scrape(ctx, u, req, hdr, ownerID, span)
-
-	if packSeq := extract.ActiveAdapterPackSeq(); ans.body != nil {
-		if _, hasSeq := ans.body["packSeq"]; !hasSeq {
-			ans.body["packSeq"] = packSeq
-		}
-		if packSeq > 0 {
-			steps, _ := ans.body["trace"].([]crawl.TraceStep)
-			ans.body["trace"] = crawl.AppendAdapterPackTraceStep(steps, packSeq)
-		}
-	}
 	return ans.body, ans.via, ans.status
 }
 

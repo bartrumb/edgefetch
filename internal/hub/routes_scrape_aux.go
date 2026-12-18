@@ -18,24 +18,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
-func deduplicateAdapterPackTraceSteps(steps []crawl.TraceStep) []crawl.TraceStep {
-	if len(steps) <= 1 {
-		return steps
-	}
-	out := make([]crawl.TraceStep, 0, len(steps))
-	sawSeq := map[uint64]bool{}
-	for _, st := range steps {
-		if st.Step == "adapter_pack" {
-			if sawSeq[st.PackSeq] {
-				continue
-			}
-			sawSeq[st.PackSeq] = true
-		}
-		out = append(out, st)
-	}
-	return out
-}
-
 func intAny(v any) int {
 	switch n := v.(type) {
 	case int:

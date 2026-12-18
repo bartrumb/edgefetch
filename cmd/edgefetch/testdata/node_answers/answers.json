@@ -58,7 +58,6 @@
             "wordCount": 36
           },
           "ok": true,
-          "packSeq": 0,
           "pipelineVersion": 51,
           "rendered": false,
           "status": 200,
@@ -131,7 +130,6 @@
           {
             "failedResults": [],
             "ok": true,
-            "packSeq": 0,
             "query": "first paragraph rule",
             "results": [
               {
@@ -193,7 +191,6 @@
               "https://parity.example.com/page"
             ],
             "ok": true,
-            "packSeq": 0,
             "sources": [
               {
                 "outcome": "ok",
@@ -264,7 +261,6 @@
               "wordCount": 36
             },
             "ok": true,
-            "packSeq": 0,
             "pipelineVersion": 51,
             "rendered": false,
             "status": 200,
@@ -368,7 +364,6 @@
         "failed": 0,
         "id": "<volatile>",
         "ok": true,
-        "packSeq": 0,
         "retryable": 0,
         "status": "scraping",
         "total": 2,
@@ -381,7 +376,6 @@
       "body": {
         "failedResults": [],
         "ok": true,
-        "packSeq": 0,
         "query": "first paragraph rule",
         "results": [
           {
@@ -454,7 +448,6 @@
           "https://parity.example.com/page"
         ],
         "ok": true,
-        "packSeq": 0,
         "sources": [
           {
             "outcome": "ok",
@@ -502,7 +495,6 @@
       "body": {
         "ok": false,
         "outcome": "not_found",
-        "packSeq": 0,
         "problem": "HTTP 404",
         "status": 404,
         "url": "https://parity.example.com/missing",
@@ -515,7 +507,6 @@
       "body": {
         "ok": false,
         "outcome": "error",
-        "packSeq": 0,
         "problem": "HTTP 500",
         "status": 500,
         "url": "https://down.example.net/story",
@@ -548,7 +539,6 @@
           "wordCount": 52
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "records": [
           {
@@ -598,7 +588,6 @@
           "title": "example/widgets/README.md"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "status": 200,
         "text": "# Widgets\n\nA small library of widgets, kept here as an example for the tests of the hub.",
@@ -620,7 +609,6 @@
           "title": "Say hello"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "status": 200,
         "url": "https://github.com/example/widgets/commit/<id>",
@@ -641,7 +629,6 @@
           "title": "example/widgets/src/main.go"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "status": 200,
         "url": "https://github.com/example/widgets/blob/main/src/main.go",
@@ -677,7 +664,6 @@
           "wordCount": 68
         },
         "ok": true,
-        "packSeq": 0,
         "pagination": {
           "hasMore": false,
           "limit": 50,
@@ -785,7 +771,6 @@
           "wordCount": 72
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "product": {
           "availability": "InStock",
@@ -916,7 +901,6 @@
           "wordCount": 49
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "records": [
           {
@@ -982,7 +966,6 @@
           "title": "parity-widget@1.2.0"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1016,7 +999,6 @@
         },
         "nextOffset": 37,
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "remainingChars": 213,
         "rendered": false,
@@ -1059,7 +1041,6 @@
           "title": "parity-widget@1.2.0"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "queryFiltered": true,
         "rendered": false,
@@ -1091,7 +1072,6 @@
           "title": "parity-widget@1.2.0"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rawBase64": "eyJuYW1lIjoicGFyaXR5LXdpZGdldCIsImRlc2NyaXB0aW9uIjoiQSB0aW55IHdpZGdldC4iLCJkaXN0LXRhZ3MiOnsibGF0ZXN0IjoiMS4yLjAifSwidmVyc2lvbnMiOnsiMS4yLjAiOnsibmFtZSI6InBhcml0eS13aWRnZXQiLCJ2ZXJzaW9uIjoiMS4yLjAiLCJkZXNjcmlwdGlvbiI6IkEgdGlueSB3aWRnZXQuIiwibGljZW5zZSI6Ik1JVCIsImRlcGVuZGVuY2llcyI6eyJsZWZ0LXBhZCI6Il4xLjMuMCJ9fX0sInRpbWUiOnsiY3JlYXRlZCI6IjIwMjYtMDEtMDFUMDA6MDA6MDAuMDAwWiIsIm1vZGlmaWVkIjoiMjAyNi0wMi0wMVQwMDowMDowMC4wMDBaIiwiMS4yLjAiOiIyMDI2LTAyLTAxVDAwOjAwOjAwLjAwMFoifSwibGljZW5zZSI6Ik1JVCIsInJlYWRtZSI6IiMgcGFyaXR5LXdpZGdldFxuXG5BIHRpbnkgd2lkZ2V0LiBJbnN0YWxsIGl0IGFuZCB1c2UgaXQuIiwiaG9tZXBhZ2UiOiJodHRwczovL3Bhcml0eS5leGFtcGxlLmNvbS8iLCJtYWludGFpbmVycyI6W3sibmFtZSI6InNhbSJ9XSwia2V5d29yZHMiOlsid2lkZ2V0Il19",
         "rendered": false,
@@ -1129,7 +1109,6 @@
           "title": "parity-widget@1.2.0"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1162,7 +1141,6 @@
           "title": "parity-widget@1.2.0"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1200,7 +1178,6 @@
           "wordCount": 39
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1217,7 +1194,6 @@
         "error": "invalid_url",
         "message": "only https:// URLs are permitted",
         "ok": false,
-        "packSeq": 0,
         "via": "<volatile>"
       }
     },
@@ -1240,7 +1216,6 @@
           "wordCount": 34
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1271,7 +1246,6 @@
           "wordCount": 43
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1300,7 +1274,6 @@
           "wordCount": 39
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1332,7 +1305,6 @@
           "wordCount": 36
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
         "rendered": false,
@@ -1370,7 +1342,6 @@
           "wordCount": 36
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1399,7 +1370,6 @@
           "wordCount": 5
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1459,7 +1429,6 @@
           "wordCount": 30
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "returned": 2,
@@ -1518,7 +1487,6 @@
           "wordCount": 30
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "returned": 2,
@@ -1538,7 +1506,6 @@
         "finalUrl": "https://boards.greenhouse.io/paritynone",
         "ok": false,
         "outcome": "not_found",
-        "packSeq": 0,
         "problem": "HTTP 404",
         "retryable": false,
         "status": 404,
@@ -1580,7 +1547,6 @@
           "wordCount": 37
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "recordCount": 2,
         "rendered": false,
@@ -1638,7 +1604,6 @@
           "wordCount": 125
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1666,7 +1631,6 @@
           "wordCount": 11
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1694,7 +1658,6 @@
           "wordCount": 11
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1722,7 +1685,6 @@
           "wordCount": 17
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "recordCount": 3,
         "rendered": false,
@@ -1752,7 +1714,6 @@
           "wordCount": 39
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1790,7 +1751,6 @@
           "wordCount": 13
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1841,7 +1801,6 @@
           "wordCount": 17
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "recordCount": 3,
         "rendered": false,
@@ -1885,7 +1844,6 @@
           "wordCount": 39
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Options</title></head><body><main><h1>Options</h1><p class=\"intro\">Intro for jane.doe@example.com about the plan.</p><div class=\"promo\"><p>Buy the premium plan today.</p></div><p>The last paragraph explains refunds and returns in detail.</p><a class=\"dl\" href=\"/file.zip\" data-size=\"12\">Download</a><img src=\"/img/one.png\" alt=\"One\"></main></body></html>",
         "rendered": false,
@@ -1939,7 +1897,6 @@
           "wordCount": 7
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1974,7 +1931,6 @@
           "wordCount": 39
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -1991,7 +1947,6 @@
         "error": "invalid_url",
         "message": "only https:// URLs are permitted",
         "ok": false,
-        "packSeq": 0,
         "via": "<volatile>"
       }
     },
@@ -2016,7 +1971,6 @@
           "wordCount": 36
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2050,7 +2004,6 @@
           "wordCount": 36
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2081,7 +2034,6 @@
         },
         "nextOffset": 172,
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "remainingChars": 1505,
         "rendered": false,
@@ -2101,7 +2053,6 @@
         "error": "invalid_url",
         "message": "url must be a non-empty https:// string",
         "ok": false,
-        "packSeq": 0,
         "via": "<volatile>"
       }
     },
@@ -2122,7 +2073,6 @@
           "pagesOcred": 1
         },
         "ok": true,
-        "packSeq": 0,
         "pdfEngine": "pymupdf-tesseract-ocr",
         "pipelineVersion": 51,
         "status": 200,
@@ -2149,7 +2099,6 @@
           "wordCount": 39
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2176,7 +2125,6 @@
           "wordCount": 44
         },
         "ok": true,
-        "packSeq": 0,
         "pdfEngine": "pure-go",
         "pipelineVersion": 51,
         "rendered": false,
@@ -2209,7 +2157,6 @@
           "pagesOcred": 1
         },
         "ok": true,
-        "packSeq": 0,
         "pdfEngine": "pymupdf-tesseract-ocr",
         "pipelineVersion": 51,
         "rendered": false,
@@ -2237,7 +2184,6 @@
           "wordCount": 1
         },
         "ok": true,
-        "packSeq": 0,
         "pdfEngine": "pure-go",
         "pipelineVersion": 51,
         "rendered": false,
@@ -2269,7 +2215,6 @@
           "wordCount": 43
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2308,7 +2253,6 @@
           "wordCount": 123
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2338,7 +2282,6 @@
           "wordCount": 49
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2372,7 +2315,6 @@
           "wordCount": 163
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2405,7 +2347,6 @@
           "wordCount": 37
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2438,7 +2379,6 @@
           "wordCount": 106
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2465,7 +2405,6 @@
           "wordCount": 44
         },
         "ok": true,
-        "packSeq": 0,
         "pdfEngine": "pure-go",
         "pipelineVersion": 51,
         "rendered": false,
@@ -2493,7 +2432,6 @@
           "wordCount": 46
         },
         "ok": true,
-        "packSeq": 0,
         "pdfEngine": "pure-go",
         "pipelineVersion": 51,
         "rendered": false,
@@ -2514,7 +2452,6 @@
           "contentType": "application/pdf"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rawBase64": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUiA2IDAgUl0gL0NvdW50IDIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgMyAwIFIgPj4gPj4gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago0IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNjEyIDc5Ml0gL0NvbnRlbnRzIDUgMCBSID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMjEzID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNzIgNzIwIFRkIChQYXJpdHkgcmVwb3J0IHBhZ2Ugb25lLikgVGogMCAtMTYgVGQgKEl0IGV4cGxhaW5zIHRoZSBmaXJzdCB0b3BpYyB3aXRoIGVub3VnaCB3b3JkcyB0byBiZSByZWFkIGFzIHRleHQuKSBUaiAwIC0xNiBUZCAoQSBzZWNvbmQgbGluZSBtYWtlcyBzdXJlIHRoYXQgdGhpcyBwYWdlIGlzIG5vdCB0YWtlbiBmb3IgYSBzY2FuLikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago2IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNjEyIDc5Ml0gL0NvbnRlbnRzIDcgMCBSID4+CmVuZG9iago3IDAgb2JqCjw8IC9MZW5ndGggMTE4ID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNzIgNzIwIFRkIChQYXJpdHkgcmVwb3J0IHBhZ2UgdHdvLikgVGogMCAtMTYgVGQgKEl0IGV4cGxhaW5zIHRoZSBzZWNvbmQgdG9waWMgYW5kIGVuZHMgdGhlIHJlcG9ydC4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDE2MCAwMDAwMCBuIAowMDAwMDAwMjU3IDAwMDAwIG4gCjAwMDAwMDAzNDQgMDAwMDAgbiAKMDAwMDAwMDYwOCAwMDAwMCBuIAowMDAwMDAwNjk1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgOCAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKODY0CiUlRU9GCg==",
         "status": 200,
@@ -2532,7 +2469,6 @@
           "contentType": "application/pdf"
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rawBase64": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs0IDAgUiA2IDAgUl0gL0NvdW50IDIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgMyAwIFIgPj4gPj4gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago0IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNjEyIDc5Ml0gL0NvbnRlbnRzIDUgMCBSID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMjEzID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNzIgNzIwIFRkIChQYXJpdHkgcmVwb3J0IHBhZ2Ugb25lLikgVGogMCAtMTYgVGQgKEl0IGV4cGxhaW5zIHRoZSBmaXJzdCB0b3BpYyB3aXRoIGVub3VnaCB3b3JkcyB0byBiZSByZWFkIGFzIHRleHQuKSBUaiAwIC0xNiBUZCAoQSBzZWNvbmQgbGluZSBtYWtlcyBzdXJlIHRoYXQgdGhpcyBwYWdlIGlzIG5vdCB0YWtlbiBmb3IgYSBzY2FuLikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago2IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNjEyIDc5Ml0gL0NvbnRlbnRzIDcgMCBSID4+CmVuZG9iago3IDAgb2JqCjw8IC9MZW5ndGggMTE4ID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNzIgNzIwIFRkIChQYXJpdHkgcmVwb3J0IHBhZ2UgdHdvLikgVGogMCAtMTYgVGQgKEl0IGV4cGxhaW5zIHRoZSBzZWNvbmQgdG9waWMgYW5kIGVuZHMgdGhlIHJlcG9ydC4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDE2MCAwMDAwMCBuIAowMDAwMDAwMjU3IDAwMDAwIG4gCjAwMDAwMDAzNDQgMDAwMDAgbiAKMDAwMDAwMDYwOCAwMDAwMCBuIAowMDAwMDAwNjk1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgOCAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKODY0CiUlRU9GCg==",
         "status": 200,
@@ -2557,7 +2493,6 @@
           "wordCount": 44
         },
         "ok": true,
-        "packSeq": 0,
         "pages": [
           "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.",
           "Parity report page two.\nIt explains the second topic and ends the report."
@@ -2589,7 +2524,6 @@
           "wordCount": 5
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2618,7 +2552,6 @@
           "wordCount": 13
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "product": {
           "availability": "InStock",
@@ -2674,7 +2607,6 @@
           "wordCount": 321
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "queryFiltered": true,
         "rendered": false,
@@ -2726,7 +2658,6 @@
           "wordCount": 17
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "queryFiltered": true,
         "rendered": false,
@@ -2756,7 +2687,6 @@
           "wordCount": 39
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rawBase64": "PCFkb2N0eXBlIGh0bWw+PGh0bWwgbGFuZz0iZW4iPjxoZWFkPjx0aXRsZT5PcHRpb25zPC90aXRsZT48L2hlYWQ+PGJvZHk+PG1haW4+PGgxPk9wdGlvbnM8L2gxPjxwIGNsYXNzPSJpbnRybyI+SW50cm8gZm9yIGphbmUuZG9lQGV4YW1wbGUuY29tIGFib3V0IHRoZSBwbGFuLjwvcD48ZGl2IGNsYXNzPSJwcm9tbyI+PHA+QnV5IHRoZSBwcmVtaXVtIHBsYW4gdG9kYXkuPC9wPjwvZGl2PjxwPlRoZSBsYXN0IHBhcmFncmFwaCBleHBsYWlucyByZWZ1bmRzIGFuZCByZXR1cm5zIGluIGRldGFpbC48L3A+PGEgY2xhc3M9ImRsIiBocmVmPSIvZmlsZS56aXAiIGRhdGEtc2l6ZT0iMTIiPkRvd25sb2FkPC9hPjxpbWcgc3JjPSIvaW1nL29uZS5wbmciIGFsdD0iT25lIj48L21haW4+PC9ib2R5PjwvaHRtbD4=",
         "rendered": false,
@@ -2788,7 +2718,6 @@
           "wordCount": 36
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
         "rendered": false,
@@ -2822,7 +2751,6 @@
           "wordCount": 36
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Options</title></head><body><main><h1>Options</h1><p class=\"intro\">Intro for [REDACTED_EMAIL] about the plan.</p><div class=\"promo\"><p>Buy the premium plan today.</p></div><p>The last paragraph explains refunds and returns in detail.</p><a class=\"dl\" href=\"/file.zip\" data-size=\"12\">Download</a><img src=\"/img/one.png\" alt=\"One\"></main></body></html>",
         "rendered": false,
@@ -2852,7 +2780,6 @@
           "wordCount": 23
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2869,7 +2796,6 @@
         "error": "relay_node_busy",
         "message": "Browser rendering is not enabled on any connected worker node. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled.",
         "ok": false,
-        "packSeq": 0,
         "via": "<volatile>"
       }
     },
@@ -2880,7 +2806,6 @@
         "error": "relay_node_busy",
         "message": "Browser rendering is not enabled on any connected worker node. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled.",
         "ok": false,
-        "packSeq": 0,
         "via": "<volatile>"
       }
     },
@@ -2912,7 +2837,6 @@
           "wordCount": 27
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "records": [
           {
@@ -2961,7 +2885,6 @@
           "wordCount": 321
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -2992,7 +2915,6 @@
           "wordCount": 13
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -3033,7 +2955,6 @@
           "wordCount": 92
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -3099,7 +3020,6 @@
           "wordCount": 95
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "rendered": false,
         "status": 200,
@@ -3124,7 +3044,6 @@
           "wordCount": 14
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "status": 200,
         "url": "https://down.example.net/story",
@@ -3148,7 +3067,6 @@
           "wordCount": 14
         },
         "ok": true,
-        "packSeq": 0,
         "pipelineVersion": 51,
         "status": 200,
         "url": "https://gone.example.net/story",
@@ -3163,7 +3081,6 @@
       "body": {
         "ok": false,
         "outcome": "stop",
-        "packSeq": 0,
         "problem": "HTTP 403",
         "status": 403,
         "url": "https://down.example.net/refused",
@@ -3188,7 +3105,6 @@
         "data": {
           "failedResults": [],
           "ok": true,
-          "packSeq": 0,
           "results": [
             {
               "cached": false,
@@ -3215,7 +3131,6 @@
         },
         "failedResults": [],
         "ok": true,
-        "packSeq": 0,
         "results": [
           {
             "cached": false,
@@ -3299,7 +3214,6 @@
             "wordCount": 36
           },
           "ok": true,
-          "packSeq": 0,
           "pipelineVersion": 51,
           "rendered": false,
           "status": 200,

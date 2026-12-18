@@ -50,18 +50,11 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.extract", 1, nil)
 	statusOut := http.StatusOK
 	defer func() {
-		activePackSeq := extract.ActiveAdapterPackSeq()
 		if outBody != nil {
 			if isPrivateResult(ownerID, strField(payload["visibility"]), payload["headers"]) {
 				outBody["visibility"] = "private"
 			}
-			outBody["packSeq"] = activePackSeq
-			if activePackSeq > 0 {
-				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
-				outBody["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq))
-			}
 		}
-		span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
 		span.End(statusOut < 400, "")
 	}()
 

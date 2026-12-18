@@ -67,9 +67,6 @@ func TestDSLV2CompanionNoOpHTMLRoutes(t *testing.T) {
 		if !isPureDataDSLV2HTMLRoute(*hr) {
 			t.Fatalf("%s: htmlRoute is not a pure-data dsl_v2 route (mode=%q uses=%q)", id, hr.Mode, hr.Uses)
 		}
-		if !IsCompiledInFormatterID("legacy/" + mode) {
-			t.Errorf("%s: legacy/%s is no longer compiled in; packs that name it would be rejected", id, mode)
-		}
 		legacy := DeclarativeHTMLRouteSpec{ID: hr.ID, Match: hr.Match, Uses: "legacy/" + mode}
 		rawURL, _ := synthesizeMatchingURLForAdapter(m, hr.Match)
 		for name, body := range bodies {

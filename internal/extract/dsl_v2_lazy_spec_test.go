@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestEmbeddedCompiledBundleStrictDecode pins the strictness loadBaselineRegistry used to enforce at runtime on the
+// TestEmbeddedCompiledBundleStrictDecode pins the strictness loadRegistry used to enforce at runtime on the
 // exact embedded bytes: the bundle decodes with DisallowUnknownFields, every `dslV2` spec decodes, and the in-place
 // json.Unmarshal path the loader now uses yields the same manifests as the strict streaming decoder.
 func TestEmbeddedCompiledBundleStrictDecode(t *testing.T) {

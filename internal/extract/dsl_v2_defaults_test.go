@@ -140,8 +140,8 @@ func TestLocatorCompanionModesUseAdapterDSL(t *testing.T) {
 	}
 }
 
-// TestPackStrictValidatorAcceptsDefaults: signed packs go through the strict reflect validator before decoding.
-func TestPackStrictValidatorAcceptsDefaults(t *testing.T) {
+// TestStrictValidatorAcceptsDefaults: manifests go through the strict reflect validator before decoding.
+func TestStrictValidatorAcceptsDefaults(t *testing.T) {
 	ty := reflect.TypeOf(dsl.Spec{})
 	ok := map[string]any{
 		"defaults": map[string]any{

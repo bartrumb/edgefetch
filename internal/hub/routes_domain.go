@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bartrumb/edgefetch/v2/internal/crawl"
-	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -42,8 +40,6 @@ func (h *RouteHandler) previewCrawlParams(payload map[string]any) (map[string]an
 
 func (h *RouteHandler) handleAsyncJobByID(w http.ResponseWriter, r *http.Request, kind, spanName, id string) {
 	_, span, _ := otel.StartChildSpan(r.Context(), h.deps.OtelExporter, spanName, 1, nil)
-	activePackSeq := extract.ActiveAdapterPackSeq()
-	span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
 	defer span.End(true, "")
 	if r.Method == http.MethodGet {
 		p, ok := h.requireScope(w, r, "crawl:read")
@@ -58,13 +54,7 @@ func (h *RouteHandler) handleAsyncJobByID(w http.ResponseWriter, r *http.Request
 		q := r.URL.Query()
 		offset, _ := strconv.Atoi(q.Get("offset"))
 		limit, _ := strconv.Atoi(q.Get("limit"))
-		resp := asyncJobReply(*rec, offset, limit)
-		resp["packSeq"] = activePackSeq
-		if activePackSeq > 0 {
-			steps, _ := resp["trace"].([]crawl.TraceStep)
-			resp["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(steps, activePackSeq))
-		}
-		writeJSON(w, http.StatusOK, resp)
+		writeJSON(w, http.StatusOK, asyncJobReply(*rec, offset, limit))
 		return
 	}
 	if r.Method == http.MethodDelete {

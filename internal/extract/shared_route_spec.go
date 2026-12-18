@@ -10,7 +10,7 @@ package extract
 //
 // Bounds: inheritance is one pointer per route, resolved once when the manifest is validated or registered. A
 // spec cannot refer to another spec or to a route, so there is nothing to recurse into, and the fan-out is the
-// route count. The signed-pack literal cap counts the spec once (ValidatePackTemplates, scanLazySpecOnce).
+// route count.
 
 // Validation messages shared with the hub compiler (`SHARED_ROUTE_DSLV2_ERRORS` in
 // hub/scripts/compile-manifests.mjs); `shared_route_spec_validation_cases.json` pins both sides.

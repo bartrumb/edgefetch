@@ -75,7 +75,7 @@ func (h *RouteHandler) HandleCrawlByID(w http.ResponseWriter, r *http.Request, i
 // answers.
 func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (out map[string]any, status int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.crawl", 1, map[string]any{"url.full": otel.SanitizeURL(strings.TrimSpace(strField(payload["url"])))})
-	defer func() { finishJobReply(span, out, status) }()
+	defer func() { finishJobReply(span, status) }()
 
 	if c, _ := relayCallerOf(ctx); c.CrawlStep != nil {
 		return h.runCrawlStep(ctx, *c.CrawlStep, payload, hdr, ownerID)

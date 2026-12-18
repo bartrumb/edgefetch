@@ -4,7 +4,9 @@ package dsl_test
 // live in the external test package of dsl.
 
 import (
+	"compress/gzip"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -15,15 +17,20 @@ import (
 // TestBaselineRegistryLoadDecodesNoDSLV2Specs pins the lazy contract: building the registry from the embedded bundle
 // decodes zero `dslV2` specs; a route decodes its spec on first use.
 func TestBaselineRegistryLoadDecodesNoDSLV2Specs(t *testing.T) {
-	raw, err := extract.EmbeddedCompiledManifestJSON()
+	f, err := os.Open("../manifests/compiled.json.gz")
 	if err != nil {
-		t.Fatalf("read embedded bundle: %v", err)
+		t.Fatal(err)
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
 	}
 	_, before := dsl.LazySpecCacheStats()
 	var bundle struct {
 		Manifests []extract.DeclarativeAdapterManifest `json:"manifests"`
 	}
-	if err := json.Unmarshal(raw, &bundle); err != nil {
+	if err := json.NewDecoder(gz).Decode(&bundle); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// The first call in this test binary builds the registry.

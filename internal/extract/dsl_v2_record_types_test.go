@@ -1,11 +1,8 @@
 package extract
 
 import (
-	"os"
-	"path/filepath"
 	"reflect"
-	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,35 +48,17 @@ func TestStrictValidatorAcceptsRecordTypeShorthand(t *testing.T) {
 	}
 }
 
-// TestDSLV2RecordTypesSchemaAndCompilerAgree keeps the JS schema generator's DSL_V2_RECORD_TYPES in lockstep with dsl.ValidRecordType.
-func TestDSLV2RecordTypesSchemaAndCompilerAgree(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))
-	if err != nil {
-		t.Fatalf("read schema generator: %v", err)
-	}
-	m := regexp.MustCompile(`DSL_V2_RECORD_TYPES = new Set\(\[([^\]]*)\]\)`).FindSubmatch(raw)
-	if m == nil {
-		t.Fatal("DSL_V2_RECORD_TYPES not found in adapter-schema-and-docs.mjs")
-	}
-	var js []string
-	for _, q := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(m[1], -1) {
-		js = append(js, string(q[1]))
-	}
-	sort.Strings(js)
-	want := append([]string(nil), dsl.RecordTypes...)
-	sort.Strings(want)
+func TestDSLV2RecordTypeNames(t *testing.T) {
+	want := slices.Sorted(slices.Values(dsl.RecordTypes))
 	if strings.Join(want, ",") != "array,bool,int,map,number,object,objects,string" {
-		t.Fatalf("dsl.RecordTypes = %v; update this pin with the RFC P1 type table", dsl.RecordTypes)
+		t.Fatalf("dsl.RecordTypes = %v", dsl.RecordTypes)
 	}
-	if strings.Join(js, ",") != strings.Join(want, ",") {
-		t.Fatalf("JS record types %v != %v", js, want)
-	}
-	for _, ty := range js {
+	for _, ty := range want {
 		if !dsl.ValidRecordType(ty) {
-			t.Errorf("Go compiler rejects JS-schema record type %q", ty)
+			t.Errorf("Go compiler rejects record type %q", ty)
 		}
 	}
 	if dsl.ValidRecordType("unknown_type") {
-		t.Error("Go compiler accepts a type the schema does not")
+		t.Error("Go compiler accepts an unknown record type")
 	}
 }

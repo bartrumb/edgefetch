@@ -329,3 +329,91 @@ func TestProblemsSayWhere(t *testing.T) {
 		}
 	}
 }
+
+// Unknown keys are refused at every depth: Go does not load a compiled.json that has one.
+func TestSpecKeys(t *testing.T) {
+	html := func(part string, v any) kv { return kv{"source": kv{"kind": "html", "html": kv{part: v}}} }
+	fragment := func(v kv) kv {
+		v["path"] = "html"
+		return kv{"source": kv{"kind": "json", "json": kv{"htmlFragments": []any{v}}}}
+	}
+	columns := func(v kv) kv {
+		v["from"] = "firstRowKeys"
+		return kv{"emit": kv{"titleTemplate": "T", "sections": []any{kv{"heading": "Rows", "arrayPath": "rows", "autoColumns": v}}}}
+	}
+	lines := func(v kv) kv { return kv{"source": kv{"kind": "text", "text": kv{"mode": "keyValue", "lines": v}}} }
+	xml := func(v kv) kv { return kv{"source": kv{"kind": "xml", "xml": v}} }
+	variable := func(v kv) kv { return kv{"vars": kv{"v": v}} }
+
+	for _, c := range []struct {
+		spec kv
+		want string // empty when the spec is valid
+	}{
+		{columns(kv{"sortKeys": true}), `"sortKeys"`},
+		{columns(kv{"records": kv{"keys": "row", "sort": true}}), `"sort"`},
+		{columns(kv{"fallback": kv{"from": "labels", "labelsPath": "x"}}), `"labelsPath"`},
+		{variable(kv{"paths": []any{"t"}, "steps": []any{kv{"op": "formatDate", "date": kv{"layouts": []any{"epoch"}, "timezone": "UTC"}}}}), `"timezone"`},
+		{variable(kv{"paths": []any{"t"}, "steps": []any{kv{"op": "formatDate", "date": kv{"layouts": "epoch"}}}}), "layouts: must be a list"},
+		{variable(kv{"paths": []any{"a"}, "caseInsensitive": "yes"}), "caseInsensitive: must be boolean"},
+		{variable(kv{"regexSplit": kv{"template": "{s}", "pattern": ",", "limit": 2, "flags": "g"}, "each": kv{"paths": []any{"_value"}}}), `"flags"`},
+		{fragment(kv{"selector": "p", "selectAll": kv{"x": kv{"css": "p"}}}), `"selector"`},
+		{fragment(kv{"selectAll": kv{"x": kv{"css": "p", "limit": 3}}}), `"limit"`},
+		{fragment(kv{"selectAll": kv{"x": kv{"css": "p", "fields": kv{"t": kv{"cssAttr": kv{"attr": "href", "join": ","}}}}}}), `"join"`},
+		{fragment(kv{"tables": kv{"t": kv{"css": "table", "columns": 3}}}), `"columns"`},
+		{lines(kv{"sep": "=", "trim": true}), `"trim"`},
+		{lines(kv{"skipBlocks": []any{kv{"start": "a", "stop": "b"}}}), `"stop"`},
+		{kv{"source": kv{"kind": "delimited", "delimited": kv{"lazyQuotes": true}}}, `"lazyQuotes"`},
+		{kv{"source": kv{"kind": "delimited", "delimited": kv{"where": kv{"var": "x", "op": "truthy"}}}}, "where"},
+		{kv{"collections": kv{"rows": kv{"findArray": kv{"keys": []any{"jobs"}, "itemKeys": []any{"title"}, "depth": 3}}}}, `"depth"`},
+		{html("jsObjects", kv{"s": kv{"locate": []any{kv{"anchor": "x", "regex": ".*"}}}}), `"regex"`},
+		{html("selectAll", kv{"a": kv{"css": "p", "maxItems": 1, "fields": kv{"b": kv{"cssRichText": kv{"maxChars": 5, "images": true}}}}}), `"images"`},
+		{html("tables", kv{"t": kv{"css": "table", "hasHeader": false, "minCols": 2, "rowHrefField": "_href"}}), ""},
+		{html("tables", kv{"t": kv{"minCols": 33}}), "minCols"},
+		{html("tables", kv{"t": kv{"mode": "kv", "minCols": 2}}), "minCols"},
+		{html("tables", kv{"t": kv{"mode": "kv", "rowHrefField": "_href"}}), "rowHrefField"},
+		{html("tables", kv{"t": kv{"rowHrefField": "bad-key"}}), "rowHrefField"},
+		{html("tables", kv{"t": kv{"rowHrefField": "__proto__"}}), "rowHrefField"},
+		{kv{"emit": kv{"titleTemplate": "T", "recordTypes": kv{"v": kv{"type": "objects", "path": "v", "fields": kv{"s": kv{"path": "s", "css": "a"}}}}}}, `"css"`},
+		{xml(kv{"mode": "tree", "tree": kv{"maxDepth": 4, "entities": true}}), `"entities"`},
+		{xml(kv{"mode": "tree", "tree": kv{"select": kv{"recs": kv{"tags": []any{"a"}, "limit": 3}}}}), `"limit"`},
+		{xml(kv{"mode": "graph"}), "source.xml.mode"},
+	} {
+		m := sample()
+		for path, v := range c.spec {
+			set(m, "dslV2."+path, v)
+		}
+		got := check(file(m))
+		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("%v: got %q, want %q", c.spec, got, c.want)
+		}
+	}
+}
+
+// A route may use the manifest's own dslV2 instead of one for itself.
+func TestRoutesThatShareASpec(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repo, "internal/extract/testdata/shared_route_spec_validation_cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		change func(m kv)
+		want   string
+	}{
+		{func(kv) {}, ""},
+		{func(m kv) { delete(m, "dslV2") }, "must specify one of extract, dslV2, or uses"},
+		{func(m kv) { objectsOf(m["routes"])[1]["params"] = kv{"a": "b"} }, "routes[1]: params/justification require uses"},
+	} {
+		var cases []struct{ Manifest kv }
+		if err := json.Unmarshal(raw, &cases); err != nil {
+			t.Fatal(err)
+		}
+		m := cases[0].Manifest
+		for _, route := range objectsOf(m["routes"]) {
+			set(route, "twin.accept", "application/json")
+		}
+		c.change(m)
+		if got := check(file(m)); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
+	}
+}

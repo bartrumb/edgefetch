@@ -71,6 +71,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   gone.
 - **Runs of very large shops are saved and compared.** Their hashes were too large for one database value and for one
   call to the Go module, so the run was lost or failed at its end.
+- **Opt-in error reports say less, and the same for nodes and both hubs.** A node's report could hold the name of one of
+  your MCP servers; now only EdgeFetch's own adapter names are sent. Nodes also obey every value of `DO_NOT_TRACK`
+  except an explicit no, and no longer report missing pages. A collector on a private network address is refused.
 - **`POST /fetch/batch` with `urls` works.** The hub left out a field that every node requires, so nodes refused the batch.
 - **Nodes and the self-hosted hub read pages in old encodings**, such as Latin-1, Windows-1251, Shift_JIS, GBK, Big5 and
   EUC-KR. Their accents and characters used to come out broken. `fetch_url` still returns the original bytes.

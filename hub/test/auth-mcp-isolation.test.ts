@@ -1419,7 +1419,7 @@ test('catalog slots per user leave room for the owner, and telemetry can be swit
     await Promise.allSettled(pendingBg);
   }
 
-  // 2. Async catalog pull (`sync: false`, no active parent tracer) honors `devTelemetrySetting = '0'` (`admin_opt_out`)
+  // 2. Async catalog pull (`sync: false`, no active parent tracer) obeys the dashboard's opt-out
   let telemetryPosts = 0;
   const asyncBg: Promise<unknown>[] = [];
   const asyncCat = await executeCatalogCall({
@@ -1427,6 +1427,7 @@ test('catalog slots per user leave room for the owner, and telemetry can be swit
     env: {
       EDGEFETCH_DEV_TELEMETRY: '1',
       EDGEFETCH_DEV_TELEMETRY_ENDPOINT: 'https://telemetry.example.com/v1/errors',
+      AGENT_HUB: { idFromName: () => 'id', get: () => ({ getHubSetting: async () => '0' }) },
       SAFE_FETCH: (async () => {
         telemetryPosts++;
         return new Response(null, { status: 204 });
@@ -1437,12 +1438,11 @@ test('catalog slots per user leave room for the owner, and telemetry can be swit
     })),
     principal: 'owner_token',
     userId: 'owner',
-    devTelemetrySetting: async () => '0',
     ctx: { waitUntil: (p) => asyncBg.push(p) },
   });
   assert.equal(asyncCat.status, 202);
   await Promise.allSettled(asyncBg);
-  assert.equal(telemetryPosts, 0, 'Async catalog flush must honor admin devTelemetrySetting="0" opt-out');
+  assert.equal(telemetryPosts, 0, 'Async catalog flush must obey the opt-out');
 
   // Verify direct `getCatalogStatus` & `getCatalogRecords` enforce `userId` ownership
   const stWrongUser = await getCatalogStatus({ catalogId: String(asyncCat.body.catalogId), userId: 'gh_other', env: {} });

@@ -1074,7 +1074,6 @@ export class RequestTracer {
   async flush(params: {
     env: OtelEnvConfig & { SAFE_FETCH?: typeof fetch; SAFE_PUBLIC_FETCH?: typeof fetch };
     fetchFn?: typeof fetch;
-    devTelemetrySetting?: string | boolean | null;
     ctx?: { waitUntil?: (p: Promise<unknown>) => void };
     /** Also re-emit every flushed span into native platform tracing (same sampling/auth gates as OTLP). */
     nativeSpanSink?: NativeSpanSink;
@@ -1109,14 +1108,7 @@ export class RequestTracer {
           })
         : Promise.resolve(false),
       allowDevTelemetry
-        ? flushDevErrorTelemetry({
-            env: params.env,
-            spans: batch,
-            dbSettingValue: params.devTelemetrySetting,
-            ...(params.fetchFn ?? params.env.SAFE_PUBLIC_FETCH ?? params.env.SAFE_FETCH
-              ? { fetchFn: params.fetchFn ?? params.env.SAFE_PUBLIC_FETCH ?? params.env.SAFE_FETCH }
-              : {}),
-          })
+        ? flushDevErrorTelemetry(params.env, batch, params.fetchFn)
         : Promise.resolve(false),
     ]).then(([otlpOk, devTelOk]) => otlpOk || devTelOk);
     if (params.ctx?.waitUntil) {

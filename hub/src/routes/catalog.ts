@@ -10,7 +10,7 @@ import type { RouteContext } from './context';
 
 export async function handleCatalogStart(c: RouteContext): Promise<Response | null> {
   const {
-    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, getCachedDevTelemetrySetting, trackedCtx,
+    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, trackedCtx,
   } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/catalog') {
@@ -68,7 +68,6 @@ export async function handleCatalogStart(c: RouteContext): Promise<Response | nu
         selfHost: url.hostname,
         principal: auth.principal,
         userId: auth.userId,
-        devTelemetrySetting: getCachedDevTelemetrySetting,
         ...(trackedCtx?.waitUntil ? { ctx: { waitUntil: (p: Promise<unknown>) => trackedCtx.waitUntil(p) } } : {}),
       });
       const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';

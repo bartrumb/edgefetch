@@ -1,46 +1,21 @@
 /** Spans, trace export and background work of one request. */
 import { cloudflareNativeSpanSink } from '../cf-native-spans';
-import { DEV_TELEMETRY_SETTING_KEY, isTruthyTelemetryFlag } from '../dev-telemetry';
 import type { Env } from '../env';
 import { getActiveRequestTracer, type RequestTracer } from '../otel';
 import { AccessPolicyDeniedSignal } from './access';
-import type { Shards } from './shards';
-
-export const devTelemetrySettingCache = new WeakMap<object, { value: string | null; expiresAt: number }>();
 
 interface TelemetryParams {
   env: Env;
   ctx: ExecutionContext | undefined;
   rootTracer: RequestTracer;
-  hub: Shards['hub'];
 }
 
 export type RequestTelemetry = ReturnType<typeof createRequestTelemetry>;
 
-export function createRequestTelemetry({ env, ctx, rootTracer, hub }: TelemetryParams) {
-  const getCachedDevTelemetrySetting = async (): Promise<string | null> => {
-    if (isTruthyTelemetryFlag(env.DO_NOT_TRACK)) return null;
-    const cacheKey = (env.AGENT_HUB as unknown as object | undefined) ?? null;
-    const now = Date.now();
-    if (cacheKey) {
-      const hit = devTelemetrySettingCache.get(cacheKey);
-      if (hit && hit.expiresAt > now) return hit.value;
-    }
-    try {
-      const val = await hub().getHubSetting(DEV_TELEMETRY_SETTING_KEY);
-      if (cacheKey) {
-        devTelemetrySettingCache.set(cacheKey, { value: val, expiresAt: now + 30_000 });
-      }
-      return val;
-    } catch {
-      return null;
-    }
-  };
-
+export function createRequestTelemetry({ env, ctx, rootTracer }: TelemetryParams) {
   const flushTracerWithTelemetry = async (tracer: RequestTracer): Promise<boolean> => {
-    const devTelemetrySetting = await getCachedDevTelemetrySetting();
     const nativeSpanSink = cloudflareNativeSpanSink(env);
-    return tracer.flush({ env, fetchFn: env.SAFE_FETCH, devTelemetrySetting, ...(nativeSpanSink ? { nativeSpanSink } : {}) });
+    return tracer.flush({ env, fetchFn: env.SAFE_FETCH, ...(nativeSpanSink ? { nativeSpanSink } : {}) });
   };
 
   /** `ctx` whose background work keeps the request's trace open and exports it when done. */
@@ -80,7 +55,7 @@ export function createRequestTelemetry({ env, ctx, rootTracer, hub }: TelemetryP
     });
   };
 
-  return { getCachedDevTelemetrySetting, flushTracerWithTelemetry, trackedCtx, withRouteSpan };
+  return { flushTracerWithTelemetry, trackedCtx, withRouteSpan };
 }
 
 export function wrapSseResponseWithFlush(res: Response, onClose: () => void | Promise<unknown>): Response {

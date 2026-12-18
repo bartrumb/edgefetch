@@ -1,6 +1,7 @@
 package hubauth
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -75,14 +77,8 @@ func (m *Manager) getenv(k string) string {
 }
 
 func (m *Manager) currentTelemetryViewLocked() map[string]any {
-	dnt := otel.IsDoNotTrack(m.getenv("DO_NOT_TRACK"))
-	endpoint := strings.TrimSpace(m.getenv("EDGEFETCH_DEV_TELEMETRY_URL"))
-	if endpoint == "" {
-		endpoint = strings.TrimSpace(m.getenv("EDGEFETCH_DEV_TELEMETRY_ENDPOINT"))
-	}
-	if endpoint == "" {
-		endpoint = otel.DefaultDevTelemetryURL
-	}
+	dnt := errorreport.DoNotTrack(m.getenv("DO_NOT_TRACK"))
+	endpoint := cmp.Or(otel.DevTelemetryEndpoint(m.getenv), errorreport.DefaultURL)
 	if dnt {
 		return map[string]any{"enabled": false, "source": "do_not_track", "doNotTrack": true, "endpoint": endpoint}
 	}
@@ -128,7 +124,7 @@ func (m *Manager) HandleAdminTelemetry(w http.ResponseWriter, r *http.Request, s
 	}
 	m.mu.Lock()
 	var toggled *bool
-	if !otel.IsDoNotTrack(m.getenv("DO_NOT_TRACK")) {
+	if !errorreport.DoNotTrack(m.getenv("DO_NOT_TRACK")) {
 		v := *body.Enabled
 		m.st.TelemetryOptIn = &v
 		toggled = &v
@@ -182,7 +178,7 @@ func (m *Manager) CheckHubUpdateStatus(ctx context.Context, agents []FleetAgentV
 		curVer = "2.9.3"
 	}
 	disRaw := strings.ToLower(strings.TrimSpace(m.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")))
-	if m.cfg.DisableUpdateCheck || otel.IsDoNotTrack(m.getenv("DO_NOT_TRACK")) || disRaw == "1" || disRaw == "true" || disRaw == "yes" || disRaw == "on" {
+	if m.cfg.DisableUpdateCheck || errorreport.DoNotTrack(m.getenv("DO_NOT_TRACK")) || disRaw == "1" || disRaw == "true" || disRaw == "yes" || disRaw == "on" {
 		return UpdateStatus{
 			Enabled: false, PillStatus: "disabled", PillLabel: "v" + curVer, CurrentVersion: "v" + curVer,
 			OutdatedAgents: []FleetAgentVersion{}, SigningKeySPKIB64: releaseSigningSPKIB64,

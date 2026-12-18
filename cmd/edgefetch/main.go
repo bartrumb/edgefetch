@@ -36,6 +36,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
@@ -1161,7 +1162,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		bypassHosts = mcpfed.NormalizeRobotsBypassHosts(haAddon.RobotsBypassHosts)
 	}
 	otelExp := otel.NewExporterFromEnv(deps.getenv, defaultOtelSvc, agent.Version, hubTr)
-	if modes.hub && otelExp == nil && !otel.IsDoNotTrack(deps.getenv("DO_NOT_TRACK")) {
+	if modes.hub && otelExp == nil && !errorreport.DoNotTrack(deps.getenv("DO_NOT_TRACK")) {
 		otelExp = otel.NewStandbyDevTelemetryExporter(deps.getenv, defaultOtelSvc, agent.Version, hubTr)
 	}
 	if otelExp != nil {

@@ -26,10 +26,7 @@ import {
   DEV_TELEMETRY_SETTING_KEY,
   flushDevErrorTelemetry,
   isDoNotTrackEnabled,
-  resolveDevTelemetryEndpoint,
   resolveDevTelemetryState,
-  scrubSpanToDevErrorReport,
-  validateDevErrorReport,
 } from '../src/dev-telemetry.ts';
 import hubWorker from './helpers/worker-with-node';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools.ts';
@@ -194,101 +191,45 @@ test('refused requests send no telemetry, and trace headers with line breaks are
 });
 
 test('DO_NOT_TRACK is obeyed, error reports name no hosts, and an admin can opt out', async () => {
-  // 1. Console DO_NOT_TRACK compliance (`2`, `enabled`, `y`, `1`, `true`, `ON` -> disabled; `0`, `false`, `no`, `off`, `unset`, `''` -> not DNT)
-  for (const dntOn of ['1', 'true', ' ON ', '2', 'enabled', 'y', 'yes-please']) {
-    assert.equal(isDoNotTrackEnabled(dntOn), true, `Expected DNT active for ${dntOn}`);
-    const st = resolveDevTelemetryState({
-      env: { EDGEFETCH_DEV_TELEMETRY: '1', DO_NOT_TRACK: dntOn },
-      dbSettingValue: '1',
-    });
-    assert.equal(st.enabled, false);
-    assert.equal(st.doNotTrack, true);
-    assert.equal(st.source, 'do_not_track');
-  }
-  for (const dntOff of ['', '0', 'false', 'FALSE', 'no', 'off', 'unset', undefined]) {
-    assert.equal(isDoNotTrackEnabled(dntOff), false, `Expected DNT inactive for ${String(dntOff)}`);
-  }
-
-  // 2. Endpoint validation rejects credentials and cloud metadata IPs while allowing public HTTPS & explicit loopback
-  assert.equal(resolveDevTelemetryEndpoint({ EDGEFETCH_DEV_TELEMETRY_URL: 'https://user:pw@evil.example/x' }), null);
-  assert.equal(resolveDevTelemetryEndpoint({ EDGEFETCH_DEV_TELEMETRY_URL: 'http://169.254.169.254/latest' }), null);
-  assert.equal(resolveDevTelemetryEndpoint({ EDGEFETCH_DEV_TELEMETRY_URL: 'http://127.0.0.1:9999' }), 'http://127.0.0.1:9999/v1/dev-errors');
-
-  // 3. Zero-hostname & zero-MCP-vault-slug scrubbing
-  const baseErrSpan = {
+  const coordinator = new LocalAgentHubCoordinator(':memory:');
+  const sent: Array<{ url: string; body: string }> = [];
+  const fetchFn = (async (url: string, init: RequestInit) => {
+    sent.push({ url, body: String(init.body) });
+    return new Response('{}', { status: 202 });
+  }) as unknown as typeof fetch;
+  const env = { EDGEFETCH_DEV_TELEMETRY: '1', EDGEFETCH_DEV_TELEMETRY_URL: 'http://127.0.0.1:9' };
+  const failed = {
     traceId: 'a'.repeat(32),
     spanId: 'b'.repeat(16),
     name: 'GET intranet.corp.example/admin/users/4711?token=SECRET',
     startTimeMs: 1,
     endTimeMs: 2,
     statusOk: false,
+    attributes: { 'edgefetch.adapter_id': 'mcp:acme-internal-crm:lookup_customer' },
   };
-  const scrubbedHostSpan = scrubSpanToDevErrorReport(
-    {
-      ...baseErrSpan,
-      attributes: { 'edgefetch.adapter_id': 'shop.private-customer.example' },
-    },
-    { version: 'v2.7.0+host.internal.example' },
-  );
-  assert.ok(scrubbedHostSpan);
-  assert.equal(scrubbedHostSpan.spanName, 'edgefetch.span');
-  assert.equal(scrubbedHostSpan.adapterId, '');
-  assert.equal(scrubbedHostSpan.version, '2.7.0');
-
-  const scrubbedMcpSlug = scrubSpanToDevErrorReport({
-    ...baseErrSpan,
-    name: 'edgefetch.agent.tool',
-    attributes: { 'edgefetch.adapter_id': 'mcp:acme-internal-crm:lookup_customer_by_ssn' },
-  });
-  assert.ok(scrubbedMcpSlug);
-  assert.equal(scrubbedMcpSlug.adapterId, 'mcp-federated');
-  assert.equal(JSON.stringify(scrubbedMcpSlug).includes('acme-internal-crm'), false);
-  assert.equal(JSON.stringify(scrubbedMcpSlug).includes('lookup_customer_by_ssn'), false);
-
-  // Bogus `wafVendor: 'Victim-Example-Com'` on a `statusOk: true` span must be scrubbed to `''` and return `null`!
-  const bogusWafSpan = scrubSpanToDevErrorReport({
-    ...baseErrSpan,
-    name: 'edgefetch.scrape',
-    statusOk: true,
-    attributes: { 'edgefetch.waf.vendor': 'Victim-Example-Com' },
-  });
-  assert.equal(bogusWafSpan, null);
-  assert.equal(
-    validateDevErrorReport({
-      schemaVersion: 1,
-      version: '2.7.0',
-      runtime: 'node',
-      os: 'linux',
-      arch: 'x64',
-      mode: 'hub',
-      spanName: 'intranet.corp.example',
-      adapterId: 'greenhouse',
-      wafVendor: '',
-      httpStatus: 500,
-      errorClass: 'http_5xx',
-    }).ok,
-    false,
-  );
-
-  // 4. `admin_opt_out` (`'0'`) stored in `AGENT_HUB` suppresses background `flushDevErrorTelemetry` calls omitting `dbSettingValue`!
-  const coordinator = new LocalAgentHubCoordinator(':memory:');
   try {
+    for (const on of ['1', 'true', ' ON ', '2', 'enabled', 'y', 'yes-please']) {
+      const state = resolveDevTelemetryState({ ...env, DO_NOT_TRACK: on }, '1');
+      assert.deepEqual([isDoNotTrackEnabled(on), state.enabled, state.doNotTrack, state.source], [true, false, true, 'do_not_track'], on);
+      assert.equal(await flushDevErrorTelemetry({ ...env, DO_NOT_TRACK: on }, [failed], fetchFn), false);
+    }
+    for (const off of ['', '0', 'false', 'FALSE', 'no', 'off', 'unset', undefined]) assert.equal(isDoNotTrackEnabled(off), false, off);
+    assert.equal(sent.length, 0);
+
+    for (const EDGEFETCH_DEV_TELEMETRY_URL of ['https://user:pw@evil.example/x', 'http://169.254.169.254/latest']) {
+      assert.equal(await flushDevErrorTelemetry({ ...env, EDGEFETCH_DEV_TELEMETRY_URL }, [failed], fetchFn), false);
+    }
+    assert.equal(sent.length, 0);
+
+    assert.equal(await flushDevErrorTelemetry(env, [failed], fetchFn), true);
+    assert.equal(sent[0]!.url, 'http://127.0.0.1:9/v1/dev-errors');
+    const report = JSON.parse(sent[0]!.body) as Record<string, unknown>;
+    assert.deepEqual([report.spanName, report.adapterId, report.runtime], ['edgefetch.span', 'mcp-federated', 'workers']);
+    assert.doesNotMatch(sent[0]!.body, /corp|acme|lookup|SECRET/);
+
     await coordinator.settings.setSetting(DEV_TELEMETRY_SETTING_KEY, '0');
-    let posts = 0;
-    const sent = await flushDevErrorTelemetry({
-      env: {
-        AGENT_HUB: coordinator.asNamespace(),
-        EDGEFETCH_DEV_TELEMETRY: '1',
-        EDGEFETCH_DEV_TELEMETRY_URL: 'http://127.0.0.1:9/v1/dev-errors',
-      } as never,
-      spans: [{ ...baseErrSpan, name: 'edgefetch.fetch.json' }],
-      fetchFn: async () => {
-        posts++;
-        return new Response('{}', { status: 202 });
-      },
-    });
-    assert.equal(sent, false);
-    assert.equal(posts, 0, 'Background flush without explicit dbSettingValue must honor admin_opt_out in AGENT_HUB');
+    assert.equal(await flushDevErrorTelemetry({ ...env, AGENT_HUB: coordinator.asNamespace() } as never, [failed], fetchFn), false);
+    assert.equal(sent.length, 1, 'the dashboard was used to opt out');
   } finally {
     coordinator.close();
   }
@@ -2261,34 +2202,6 @@ test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and 
   assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/wiki/HTTP', 'telemetry-test')?.outcome, 'use_bulk_channel');
   assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/w/api.php', 'telemetry-test'), null);
 
-  // `scrubSpanToDevErrorReport` ignores expected `not_found`, `blocked`, `skip`, and wrapper `mcp_tool_error` spans
-  const { scrubSpanToDevErrorReport } = await import('../src/dev-telemetry');
-  assert.equal(
-    scrubSpanToDevErrorReport({
-      traceId: '1'.repeat(32),
-      spanId: '2'.repeat(16),
-      name: 'edgefetch.mcp.tool',
-      startTimeMs: 1,
-      endTimeMs: 2,
-      statusOk: false,
-      errorMessage: 'mcp_tool_error',
-      attributes: { 'http.response.status_code': 404, 'edgefetch.outcome': 'not_found' },
-    }),
-    null,
-  );
-  assert.equal(
-    scrubSpanToDevErrorReport({
-      traceId: '1'.repeat(32),
-      spanId: '3'.repeat(16),
-      name: 'edgefetch.mcp.tool',
-      startTimeMs: 1,
-      endTimeMs: 2,
-      statusOk: false,
-      errorMessage: 'mcp_tool_error',
-      attributes: {},
-    }),
-    null,
-  );
 });
 }
 

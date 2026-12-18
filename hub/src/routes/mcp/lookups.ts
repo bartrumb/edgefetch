@@ -73,7 +73,7 @@ export function salariesTool(c: RouteContext): NonNullable<McpServerDeps['execut
 }
 
 export function catalogTool(c: RouteContext): NonNullable<McpServerDeps['executeCatalog']> {
-  const { env, url, getCachedDevTelemetrySetting, trackedCtx } = c;
+  const { env, url, trackedCtx } = c;
 
   return async ({ args, principal }) => {
     const effectiveUserId = getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
@@ -85,7 +85,6 @@ export function catalogTool(c: RouteContext): NonNullable<McpServerDeps['execute
       selfHost: url.hostname,
       principal: principal ?? 'mcp',
       userId: effectiveUserId,
-      devTelemetrySetting: getCachedDevTelemetrySetting,
       ...(trackedCtx?.waitUntil ? { ctx: { waitUntil: (p: Promise<unknown>) => trackedCtx.waitUntil(p) } } : {}),
     });
   };

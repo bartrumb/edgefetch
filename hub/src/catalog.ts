@@ -372,7 +372,6 @@ export async function executeCatalogCall(params: Caller & {
   /** What the activity log calls the request. */
   source?: string;
   selfHost?: string;
-  devTelemetrySetting?: string | boolean | null | (() => Promise<string | boolean | null>);
   ctx?: { waitUntil?: (promise: Promise<unknown>) => void };
   tracer?: RequestTracer | TraceContext;
 }): Promise<Answer> {
@@ -451,23 +450,18 @@ export async function executeCatalogCall(params: Caller & {
   const started = { ...run.summary };
   const attributes = { 'edgefetch.adapter_id': plan.initialPlatform, 'edgefetch.catalog.sync': false };
   const traced = tracer ? tracer.withSpan('edgefetch.catalog.run', { kind: 1, attributes }, (_span, runTracer) => pull(runTracer)) : pull();
-  waitUntil(traced.finally(() => sendSpans(env, tracer, params.devTelemetrySetting)));
+  waitUntil(traced.finally(() => sendSpans(env, tracer)));
   return { status: 202, body: started };
 }
 
 /** Sends the spans of a run that went on after its request was answered. */
-async function sendSpans(
-  env: Env | undefined,
-  tracer: RequestTracer | null,
-  devTelemetrySetting: Parameters<typeof executeCatalogCall>[0]['devTelemetrySetting'],
-): Promise<void> {
+async function sendSpans(env: Env | undefined, tracer: RequestTracer | null): Promise<void> {
   if (!tracer || !env) return;
   const otelEnv = env as OtelEnvConfig & { SAFE_FETCH?: typeof fetch };
   const nativeSpanSink = cloudflareNativeSpanSink(env as { EDGEFETCH_CF_NATIVE_SPANS?: string });
   await tracer
     .flush({
       env: otelEnv,
-      devTelemetrySetting: typeof devTelemetrySetting === 'function' ? await devTelemetrySetting().catch(() => null) : devTelemetrySetting,
       ...(otelEnv.SAFE_FETCH ? { fetchFn: otelEnv.SAFE_FETCH } : {}),
       ...(nativeSpanSink ? { nativeSpanSink } : {}),
     })

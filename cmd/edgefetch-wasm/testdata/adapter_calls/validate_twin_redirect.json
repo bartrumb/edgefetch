@@ -1,0 +1,863 @@
+[
+ {
+  "name": "api.adsabs.harvard.edu/v1/search/query",
+  "args": {
+   "twinId": "nasa-ads",
+   "initialFetchUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author",
+   "finalUrl": "https://api.adsabs.harvard.edu/v1/search/query"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.adsabs.harvard.edu/v1/search/query (2)",
+  "args": {
+   "initialFetchUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author",
+   "finalUrl": "https://api.adsabs.harvard.edu/v1/search/query"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.adsabs.harvard.edu/v1/search/query (3)",
+  "args": {
+   "twinId": "nasa-ads",
+   "initialFetchUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author,pub,year,pubdate,abstract,citation_count,doi,identifier",
+   "finalUrl": "https://api.adsabs.harvard.edu/v1/search/query"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.adsabs.harvard.edu/v1/search/query (4)",
+  "args": {
+   "initialFetchUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author,pub,year,pubdate,abstract,citation_count,doi,identifier",
+   "finalUrl": "https://api.adsabs.harvard.edu/v1/search/query"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.data.gov/ed/collegescorecard/v1/schools",
+  "args": {
+   "twinId": "college-scorecard",
+   "initialFetchUrl": "https://api.data.gov/ed/collegescorecard/v1/schools?fields=id%2Cschool.name%2Cschool.city%2Cschool.state%2Cschool.school_url%2Clatest.student.size%2Clatest.admissions.admission_rate.overall%2Clatest.cost.tuition.in_state%2Clatest.cost.tuition.out_of_state%2Clatest.earnings.10_yrs_after_entry.median&id=166027&per_page=10",
+   "finalUrl": "https://api.data.gov/ed/collegescorecard/v1/schools"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.data.gov/ed/collegescorecard/v1/schools (2)",
+  "args": {
+   "initialFetchUrl": "https://api.data.gov/ed/collegescorecard/v1/schools?fields=id%2Cschool.name%2Cschool.city%2Cschool.state%2Cschool.school_url%2Clatest.student.size%2Clatest.admissions.admission_rate.overall%2Clatest.cost.tuition.in_state%2Clatest.cost.tuition.out_of_state%2Clatest.earnings.10_yrs_after_entry.median&id=166027&per_page=10",
+   "finalUrl": "https://api.data.gov/ed/collegescorecard/v1/schools"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.dp.la/v2/items",
+  "args": {
+   "twinId": "dpla",
+   "initialFetchUrl": "https://api.dp.la/v2/items?q=kittens",
+   "finalUrl": "https://api.dp.la/v2/items"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.dp.la/v2/items (2)",
+  "args": {
+   "initialFetchUrl": "https://api.dp.la/v2/items?q=kittens",
+   "finalUrl": "https://api.dp.la/v2/items"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.gsa.gov/technology/site-scanning/v1/websites",
+  "args": {
+   "twinId": "gsa-site-scanning",
+   "initialFetchUrl": "https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5",
+   "finalUrl": "https://api.gsa.gov/technology/site-scanning/v1/websites"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.gsa.gov/technology/site-scanning/v1/websites (2)",
+  "args": {
+   "initialFetchUrl": "https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5",
+   "finalUrl": "https://api.gsa.gov/technology/site-scanning/v1/websites"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.legiscan.com",
+  "args": {
+   "twinId": "state-legislatures",
+   "initialFetchUrl": "https://api.legiscan.com/?op=getBill&id=1167968",
+   "finalUrl": "https://api.legiscan.com/"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.legiscan.com (2)",
+  "args": {
+   "initialFetchUrl": "https://api.legiscan.com/?op=getBill&id=1167968",
+   "finalUrl": "https://api.legiscan.com/"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.podcastindex.org/api/1.0/podcasts/byfeedid",
+  "args": {
+   "twinId": "podcast-index",
+   "initialFetchUrl": "https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id=920666",
+   "finalUrl": "https://api.podcastindex.org/api/1.0/podcasts/byfeedid"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.podcastindex.org/api/1.0/podcasts/byfeedid (2)",
+  "args": {
+   "initialFetchUrl": "https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id=920666",
+   "finalUrl": "https://api.podcastindex.org/api/1.0/podcasts/byfeedid"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.si.edu/openaccess/api/v1.0/search",
+  "args": {
+   "twinId": "smithsonian-open-access",
+   "initialFetchUrl": "https://api.si.edu/openaccess/api/v1.0/search?q=apollo",
+   "finalUrl": "https://api.si.edu/openaccess/api/v1.0/search"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.si.edu/openaccess/api/v1.0/search (2)",
+  "args": {
+   "initialFetchUrl": "https://api.si.edu/openaccess/api/v1.0/search?q=apollo",
+   "finalUrl": "https://api.si.edu/openaccess/api/v1.0/search"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.va.gov/services/va_facilities/v1/facilities",
+  "args": {
+   "twinId": "va-lighthouse-facilities",
+   "initialFetchUrl": "https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5",
+   "finalUrl": "https://api.va.gov/services/va_facilities/v1/facilities"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "api.va.gov/services/va_facilities/v1/facilities (2)",
+  "args": {
+   "initialFetchUrl": "https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5",
+   "finalUrl": "https://api.va.gov/services/va_facilities/v1/facilities"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "apiprod.dol.gov/v4/get/WHD/whd_enforcement/json",
+  "args": {
+   "twinId": "dol-enforcement",
+   "initialFetchUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2",
+   "finalUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "apiprod.dol.gov/v4/get/WHD/whd_enforcement/json (2)",
+  "args": {
+   "initialFetchUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2",
+   "finalUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "apis.usps.com/addresses/v3/address",
+  "args": {
+   "twinId": "usps-addresses",
+   "initialFetchUrl": "https://apis.usps.com/addresses/v3/address?streetAddress=475%20L%27Enfant%20Plaza%20SW&city=Washington&state=DC",
+   "finalUrl": "https://apis.usps.com/addresses/v3/address"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "apis.usps.com/addresses/v3/address (2)",
+  "args": {
+   "initialFetchUrl": "https://apis.usps.com/addresses/v3/address?streetAddress=475%20L%27Enfant%20Plaza%20SW&city=Washington&state=DC",
+   "finalUrl": "https://apis.usps.com/addresses/v3/address"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm",
+  "args": {
+   "initialFetchUrl": "https://apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm?mode=Exhibits&RequestTimeout=500&calledFromFrame=N&application_id=123456&fcc_id=BCG-E3542A",
+   "finalUrl": "https://apps.fcc.gov/error"
+  },
+  "want": {
+   "errorPage": true,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "builtin.com/job/executive-employee-social-media-vice-president/12592638",
+  "args": {
+   "initialFetchUrl": "https://builtin.com/job/executive-employee-social-media-vice-president/12592638",
+   "finalUrl": "https://builtin.com/not-found"
+  },
+  "want": {
+   "errorPage": true,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "business.fortworthchamber.com/list/category/apartments-25",
+  "args": {
+   "initialFetchUrl": "https://business.fortworthchamber.com/list/category/apartments-25",
+   "finalUrl": "https://business.fortworthchamber.com/login"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "c418.bandcamp.com/album/minecraft-volume-alpha",
+  "args": {
+   "initialFetchUrl": "https://c418.bandcamp.com/album/minecraft-volume-alpha",
+   "finalUrl": "https://bandcamp.com/error"
+  },
+  "want": {
+   "errorPage": true,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "careers.hireology.com/hireology2/2908935/description",
+  "args": {
+   "initialFetchUrl": "https://careers.hireology.com/hireology2/2908935/description",
+   "finalUrl": "https://applicantpro.applicantpro.com/notset.php?disabled=1"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "catalog.archives.gov/api/v2/records/search",
+  "args": {
+   "twinId": "national-archives",
+   "initialFetchUrl": "https://catalog.archives.gov/api/v2/records/search?naId=1667751",
+   "finalUrl": "https://catalog.archives.gov/api/v2/records/search"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "catalog.archives.gov/api/v2/records/search (2)",
+  "args": {
+   "initialFetchUrl": "https://catalog.archives.gov/api/v2/records/search?naId=1667751",
+   "finalUrl": "https://catalog.archives.gov/api/v2/records/search"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "cdr.ffiec.gov/public/ManageFacsimiles.aspx",
+  "args": {
+   "initialFetchUrl": "https://cdr.ffiec.gov/public/ManageFacsimiles.aspx",
+   "finalUrl": "https://cdr.ffiec.gov/public/Error.aspx"
+  },
+  "want": {
+   "errorPage": true,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "csulb.catalog.acalog.com/preview_course_nopop.php (2)",
+  "args": {
+   "initialFetchUrl": "https://csulb.catalog.acalog.com/preview_course_nopop.php?catoid=12&coid=1397",
+   "finalUrl": "https://csulb.catalog.acalog.com/ajax/preview_course.php?catoid=12&coid=1397"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "data.nasdaq.com/api/v3/datasets/FRED/GDP.json",
+  "args": {
+   "twinId": "nasdaq-data-link",
+   "initialFetchUrl": "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5",
+   "finalUrl": "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "data.nasdaq.com/api/v3/datasets/FRED/GDP.json (2)",
+  "args": {
+   "initialFetchUrl": "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5",
+   "finalUrl": "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "data.trade.gov/consolidated_screening_list/v1/search",
+  "args": {
+   "twinId": "trade-gov-csl",
+   "initialFetchUrl": "https://data.trade.gov/consolidated_screening_list/v1/search?q=example",
+   "finalUrl": "https://data.trade.gov/consolidated_screening_list/v1/search"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "data.trade.gov/consolidated_screening_list/v1/search (2)",
+  "args": {
+   "initialFetchUrl": "https://data.trade.gov/consolidated_screening_list/v1/search?q=example",
+   "finalUrl": "https://data.trade.gov/consolidated_screening_list/v1/search"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "gear.example.com/products/gravel-tire.json",
+  "args": {
+   "initialFetchUrl": "https://gear.example.com/products/gravel-tire.json",
+   "finalUrl": "https://gear.example.com/products/gravel-tire"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "graph.threads.net/v1.0/me",
+  "args": {
+   "twinId": "threads-api",
+   "initialFetchUrl": "https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography",
+   "finalUrl": "https://graph.threads.net/v1.0/me"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "graph.threads.net/v1.0/me (2)",
+  "args": {
+   "initialFetchUrl": "https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography",
+   "finalUrl": "https://graph.threads.net/v1.0/me"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "hts.usitc.gov/reststop/search",
+  "args": {
+   "twinId": "usitc-hts",
+   "initialFetchUrl": "https://hts.usitc.gov/reststop/search?keyword=bike",
+   "finalUrl": "https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/SDN.XML?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "jobs.crelate.com/portal/promotive",
+  "args": {
+   "initialFetchUrl": "https://jobs.crelate.com/portal/promotive",
+   "finalUrl": "https://jobs.crelate.com/Public/DisabledPortal"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for (2)",
+  "args": {
+   "twinId": "townnews-blox",
+   "initialFetchUrl": "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html?f=json",
+   "finalUrl": "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for (3)",
+  "args": {
+   "initialFetchUrl": "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html?f=json",
+   "finalUrl": "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "lapmg.appfolio.com/listings",
+  "args": {
+   "initialFetchUrl": "https://lapmg.appfolio.com/listings",
+   "finalUrl": "https://www.appfolio.com/page-not-found-sub"
+  },
+  "want": {
+   "errorPage": true,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "openmrs.atlassian.net/wiki/rest/api/content/25462110 (2)",
+  "args": {
+   "twinId": "confluence-public",
+   "initialFetchUrl": "https://openmrs.atlassian.net/wiki/rest/api/content/25462110?expand=body.view,space,version,ancestors",
+   "finalUrl": "https://evil.example.com/wiki"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "openstates.org/tx/bills/89/HB1",
+  "args": {
+   "twinId": "state-legislatures",
+   "initialFetchUrl": "https://openstates.org/tx/bills/89/HB1/",
+   "finalUrl": "https://pluralpolicy.com/app/legislative-tracking/bill/details/1"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "publicapi.fcc.gov/ecfs/filings",
+  "args": {
+   "twinId": "fcc-ecfs",
+   "initialFetchUrl": "https://publicapi.fcc.gov/ecfs/filings?limit=2",
+   "finalUrl": "https://publicapi.fcc.gov/ecfs/filings"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "publicapi.fcc.gov/ecfs/filings (2)",
+  "args": {
+   "initialFetchUrl": "https://publicapi.fcc.gov/ecfs/filings?limit=2",
+   "finalUrl": "https://publicapi.fcc.gov/ecfs/filings"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "quickstats.nass.usda.gov/api/api_GET",
+  "args": {
+   "twinId": "usda-nass-fdc",
+   "initialFetchUrl": "https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&format=JSON&state_alpha=IA&year=2023",
+   "finalUrl": "https://quickstats.nass.usda.gov/api/api_GET/"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "quickstats.nass.usda.gov/api/api_GET (2)",
+  "args": {
+   "initialFetchUrl": "https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&format=JSON&state_alpha=IA&year=2023",
+   "finalUrl": "https://quickstats.nass.usda.gov/api/api_GET/"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR (2)",
+  "args": {
+   "initialFetchUrl": "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR",
+   "finalUrl": "https://order.toasttab.com/online/over-the-counter-3"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+  "args": {
+   "twinId": "ofac-sdn",
+   "initialFetchUrl": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+   "finalUrl": "https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/SDN.XML?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML (2)",
+  "args": {
+   "twinId": "ofac-sdn",
+   "initialFetchUrl": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+   "finalUrl": "https://evil.example.net/SDN.XML"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "vtexshop.example.com/api/catalog_system/pub/products/search/bike/p",
+  "args": {
+   "twinId": "vtex",
+   "initialFetchUrl": "https://vtexshop.example.com/api/catalog_system/pub/products/search/bike/p",
+   "finalUrl": "https://vtexshop.example.com/bike/p"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "wknd.site/content/wknd/us/en.infinity.json (2)",
+  "args": {
+   "twinId": "aem",
+   "initialFetchUrl": "https://wknd.site/content/wknd/us/en.infinity.json",
+   "finalUrl": "https://wknd.site/content/wknd/us/en.model.json"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "wooshop.example.com/wp-json/wc/store/v1/products",
+  "args": {
+   "initialFetchUrl": "https://wooshop.example.com/wp-json/wc/store/v1/products?slug=trail-helmet",
+   "finalUrl": "https://wooshop.example.com/product/trail-helmet/"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.airnowapi.org/aq/observation/zipCode/current",
+  "args": {
+   "twinId": "airnow",
+   "initialFetchUrl": "https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002&distance=25",
+   "finalUrl": "https://www.airnowapi.org/aq/observation/zipCode/current/"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.airnowapi.org/aq/observation/zipCode/current (2)",
+  "args": {
+   "initialFetchUrl": "https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002&distance=25",
+   "finalUrl": "https://www.airnowapi.org/aq/observation/zipCode/current/"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.alphavantage.co/query",
+  "args": {
+   "twinId": "market-quotes-pack",
+   "initialFetchUrl": "https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM",
+   "finalUrl": "https://www.alphavantage.co/query"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.alphavantage.co/query (2)",
+  "args": {
+   "initialFetchUrl": "https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM",
+   "finalUrl": "https://www.alphavantage.co/query"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.ecfr.gov/api/versioner/v1/titles.json",
+  "args": {
+   "twinId": "ecfr",
+   "initialFetchUrl": "https://www.ecfr.gov/api/versioner/v1/titles.json",
+   "finalUrl": "https://unblock.federalregister.gov/"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "www.google.com/maps/d/kml",
+  "args": {
+   "twinId": "google-my-maps-kml",
+   "initialFetchUrl": "https://www.google.com/maps/d/kml?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E&forcekml=1",
+   "finalUrl": "https://accounts.google.com/ServiceLogin"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "www.googleapis.com/youtube/v3/videos",
+  "args": {
+   "twinId": "youtube-data-api",
+   "initialFetchUrl": "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=dQw4w9WgXcQ",
+   "finalUrl": "https://www.googleapis.com/youtube/v3/videos"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.googleapis.com/youtube/v3/videos (2)",
+  "args": {
+   "initialFetchUrl": "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=dQw4w9WgXcQ",
+   "finalUrl": "https://www.googleapis.com/youtube/v3/videos"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.kay.com/occ/v2/electronics/products/V-238867701",
+  "args": {
+   "twinId": "sap-commerce-occ",
+   "initialFetchUrl": "https://www.kay.com/occ/v2/electronics/products/V-238867701?fields=FULL",
+   "finalUrl": "https://www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.ndshp.org/event-6925405 (2)",
+  "args": {
+   "initialFetchUrl": "https://www.ndshp.org/event-6925405",
+   "finalUrl": "https://www.ndshp.org/sys/login"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "www.salsacycles.com/products/fargo-32-steel-frameset (2)",
+  "args": {
+   "initialFetchUrl": "https://www.salsacycles.com/products/fargo-32-steel-frameset",
+   "finalUrl": "https://www.retiredbrandresources.com/all-city"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "www.strava.com/segments/229781",
+  "args": {
+   "initialFetchUrl": "https://www.strava.com/segments/229781",
+   "finalUrl": "https://www.strava.com/register/free"
+  },
+  "want": {
+   "errorPage": true,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "www.transtats.bts.gov/Tables.asp",
+  "args": {
+   "twinId": "bts-transtats",
+   "initialFetchUrl": "https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD&QO_anzr=Nv4",
+   "finalUrl": "https://www.transtats.bts.gov/Homepage.asp"
+  },
+  "want": {
+   "errorPage": true,
+   "trusted": false,
+   "valid": false
+  }
+ },
+ {
+  "name": "www.treasury.gov/ofac/downloads/sdn.xml",
+  "args": {
+   "twinId": "ofac-sdn",
+   "initialFetchUrl": "https://www.treasury.gov/ofac/downloads/sdn.xml",
+   "finalUrl": "https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/SDN.XML?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ }
+]

@@ -1,0 +1,165 @@
+[
+ {
+  "name": "docs.example.com/faq",
+  "args": {
+   "finalUrl": "https://docs.example.com/faq",
+   "fallbackTitle": "FAQ",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>FAQ</title>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"FAQPage\",\"mainEntity\":[{\"@type\":\"Question\",\"name\":\"How do I install?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Run npm install edgefetch.\"}},{\"@type\":\"Question\",\"name\":\"Is it fast?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes, under 10ms.\"}}]}</script>\n    </head><body><div id=\"root\">Loading...</div><script>algoliasearch('ALGDEMO16','6be0576ff61c053d5f9a3225e2a90f76');</script></body></html>",
+  "want": {
+   "product": null
+  }
+ },
+ {
+  "name": "docs.example.com/faq (2)",
+  "args": {
+   "finalUrl": "https://docs.example.com/faq",
+   "fallbackTitle": "FAQ",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>FAQ</title>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"FAQPage\",\"mainEntity\":[{\"@type\":\"Question\",\"name\":\"How do I install?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Run npm install edgefetch.\"}},{\"@type\":\"Question\",\"name\":\"Is it fast?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes, under 10ms.\"}}]}</script>\n    </head><body><div id=\"root\"></div><script>algoliasearch('ALGDEMO16','6be0576ff61c053d5f9a3225e2a90f76');</script></body></html>",
+  "want": {
+   "product": null
+  }
+ },
+ {
+  "name": "gear.example.com/products/gravel-tire",
+  "args": {
+   "finalUrl": "https://gear.example.com/products/gravel-tire",
+   "fallbackTitle": "Gravel Tire 42mm",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>Gravel Tire 42mm</title>\n      <script>window.Shopify = {shop: \"gear.myshopify.com\"};</script>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Gravel Tire 42mm\",\"sku\":\"GT-42\",\"offers\":{\"@type\":\"Offer\",\"price\":\"55.00\",\"priceCurrency\":\"USD\"}}</script>\n      <script src=\"https://display.ugc.bazaarvoice.com/static/gear/main_site/en_US/bvapi.js\"></script>\n    </head><body><main><h1>Gravel Tire 42mm</h1><p>$55.00</p></main></body></html>",
+  "want": {
+   "product": {
+    "currency": "USD",
+    "price": 55,
+    "sku": "GT-42",
+    "title": "Gravel Tire 42mm",
+    "url": "https://gear.example.com/products/gravel-tire"
+   }
+  }
+ },
+ {
+  "name": "gear.example.com/products/gravel-tire (2)",
+  "args": {
+   "finalUrl": "https://gear.example.com/products/gravel-tire",
+   "fallbackTitle": "Gravel Tire 42mm",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>Gravel Tire 42mm</title>\n      <link rel=\"stylesheet\" href=\"/etc.clientlibs/site.css\"/>\n      <script>window.Shopify = {shop: \"gear.myshopify.com\"};</script>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Gravel Tire 42mm\",\"sku\":\"GT-42\",\"offers\":{\"@type\":\"Offer\",\"price\":\"55.00\",\"priceCurrency\":\"USD\"}}</script>\n    </head><body><main><h1>Gravel Tire 42mm</h1><p>$55.00</p></main></body></html>",
+  "want": {
+   "product": {
+    "currency": "USD",
+    "price": 55,
+    "sku": "GT-42",
+    "title": "Gravel Tire 42mm",
+    "url": "https://gear.example.com/products/gravel-tire"
+   }
+  }
+ },
+ {
+  "name": "gear.example.com/products/gravel-tire (3)",
+  "args": {
+   "finalUrl": "https://gear.example.com/products/gravel-tire",
+   "fallbackTitle": "Gravel Tire 42mm",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>Gravel Tire 42mm</title>\n      <script>window.Shopify = {shop: \"gear.myshopify.com\"};</script>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Gravel Tire 42mm\",\"sku\":\"GT-42\",\"offers\":{\"@type\":\"Offer\",\"price\":\"55.00\",\"priceCurrency\":\"USD\"}}</script>\n      <script src=\"https://display.ugc.bazaarvoice.com/static/gear/main_site/en_US/bvapi.js\"></script>\n    </head><body><div id=\"root\"></div></body></html>",
+  "want": {
+   "product": {
+    "currency": "USD",
+    "price": 55,
+    "sku": "GT-42",
+    "title": "Gravel Tire 42mm",
+    "url": "https://gear.example.com/products/gravel-tire"
+   }
+  }
+ },
+ {
+  "name": "ibd-shop.example.com/about",
+  "args": {
+   "finalUrl": "https://ibd-shop.example.com/about",
+   "fallbackTitle": "",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><body><header><div class=\"seDealerInfo\">Metro Bike Works — 456 Oak Ave</div></header><main><article><h1>About Our Bike Shop</h1><p>We have been serving Front Range cyclists since 1998.</p></article></main></body></html>",
+  "want": {
+   "product": null
+  }
+ },
+ {
+  "name": "ibd-shop.example.com/product/domane-sl6-1.htm",
+  "args": {
+   "finalUrl": "https://ibd-shop.example.com/product/domane-sl6-1.htm",
+   "fallbackTitle": "Trek Domane SL 6",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>Trek Domane SL 6</title>\n    <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Trek Domane SL 6\",\"sku\":\"SE-419112\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Trek\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"4699.99\",\"priceCurrency\":\"USD\"}}</script>\n  </head><body><section class=\"seProductDetail\"><div class=\"seDealerInfo\">Metro Bike Works</div><table class=\"seSpecTable\"><tr><th>Drivetrain</th><td>Shimano 105 Di2</td></tr></table></section></body></html>",
+  "want": {
+   "product": {
+    "brand": "Trek",
+    "currency": "USD",
+    "price": 4699.99,
+    "sku": "SE-419112",
+    "title": "Trek Domane SL 6",
+    "url": "https://ibd-shop.example.com/product/domane-sl6-1.htm"
+   }
+  }
+ },
+ {
+  "name": "vtexshop.example.com/bike/p",
+  "args": {
+   "finalUrl": "https://vtexshop.example.com/bike/p",
+   "fallbackTitle": "Alpine Bike",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>Alpine Bike</title>\n      <script>window.__RUNTIME__ = {\"vtex\":true};</script>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Alpine Bike\",\"sku\":\"VT-9\",\"offers\":{\"@type\":\"Offer\",\"price\":\"1999.00\",\"priceCurrency\":\"USD\"}}</script>\n      <script src=\"https://display.ugc.bazaarvoice.com/static/gear/main_site/en_US/bvapi.js\"></script>\n    </head><body><main><h1>Alpine Bike</h1></main></body></html>",
+  "want": {
+   "product": {
+    "currency": "USD",
+    "price": 1999,
+    "sku": "VT-9",
+    "title": "Alpine Bike",
+    "url": "https://vtexshop.example.com/bike/p"
+   }
+  }
+ },
+ {
+  "name": "vtexshop.example.com/bike/p (2)",
+  "args": {
+   "finalUrl": "https://vtexshop.example.com/bike/p",
+   "fallbackTitle": "Alpine Bike",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>Alpine Bike</title>\n      <script>window.__RUNTIME__ = {\"vtex\":true};</script>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Alpine Bike\",\"sku\":\"VT-9\",\"offers\":{\"@type\":\"Offer\",\"price\":\"1999.00\",\"priceCurrency\":\"USD\"}}</script>\n      <script src=\"https://display.ugc.bazaarvoice.com/static/gear/main_site/en_US/bvapi.js\"></script>\n    </head><body><div id=\"root\"></div></body></html>",
+  "want": {
+   "product": {
+    "currency": "USD",
+    "price": 1999,
+    "sku": "VT-9",
+    "title": "Alpine Bike",
+    "url": "https://vtexshop.example.com/bike/p"
+   }
+  }
+ },
+ {
+  "name": "wooshop.example.com/product/trail-helmet",
+  "args": {
+   "finalUrl": "https://wooshop.example.com/product/trail-helmet/",
+   "fallbackTitle": "Trail Helmet",
+   "fallbackDescription": ""
+  },
+  "raw": "<!doctype html><html><head><title>Trail Helmet</title>\n      <link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/css/woocommerce.css\"/>\n      <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Trail Helmet\",\"sku\":\"TH-1\",\"offers\":{\"@type\":\"Offer\",\"price\":\"129.00\",\"priceCurrency\":\"USD\"}}</script>\n      <script src=\"https://display.ugc.bazaarvoice.com/static/gear/main_site/en_US/bvapi.js\"></script>\n    </head><body class=\"single-product woocommerce-page\"><main><h1 class=\"product_title\">Trail Helmet</h1></main></body></html>",
+  "want": {
+   "product": {
+    "currency": "USD",
+    "price": 129,
+    "sku": "TH-1",
+    "title": "Trail Helmet",
+    "url": "https://wooshop.example.com/product/trail-helmet/"
+   }
+  }
+ }
+]

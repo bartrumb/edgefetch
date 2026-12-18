@@ -1,0 +1,3599 @@
+[
+ {
+  "name": "99spokes.com/bikes/specialized/2024/stumpjumper-comp",
+  "args": {
+   "url": "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp"
+  },
+  "want": {
+   "adapterId": "geometrygeeks-99spokes",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "ac.cnstrc.com/search/shirt",
+  "args": {
+   "url": "https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9&num_results_per_page=10"
+  },
+  "want": {
+   "adapterId": "constructor-io"
+  }
+ },
+ {
+  "name": "aca-prod.accela.com/SANDIEGO/Default.aspx",
+  "args": {
+   "url": "https://aca-prod.accela.com/SANDIEGO/Default.aspx"
+  },
+  "want": {
+   "adapterId": "accela-citizen-access"
+  }
+ },
+ {
+  "name": "addons.mozilla.org/api/v5/addons/addon/ublock-origin",
+  "args": {
+   "url": "https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/"
+  },
+  "want": {
+   "adapterId": "browser-addons-amo-cws"
+  }
+ },
+ {
+  "name": "api-cdn.yotpo.com/v1/widget/MdtpPOdzecvdDWwA3pFvhLyB6ab4osWf5p8TQHpj/products/815816291132",
+  "args": {
+   "url": "https://api-cdn.yotpo.com/v1/widget/MdtpPOdzecvdDWwA3pFvhLyB6ab4osWf5p8TQHpj/products/8158162911322/reviews.json"
+  },
+  "want": {
+   "adapterId": "yotpo"
+  }
+ },
+ {
+  "name": "api-web.nhle.com/v1/standings/now",
+  "args": {
+   "url": "https://api-web.nhle.com/v1/standings/now"
+  },
+  "want": {
+   "adapterId": "nhl-api"
+  }
+ },
+ {
+  "name": "api.adsabs.harvard.edu/v1/search/query",
+  "args": {
+   "url": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author"
+  },
+  "want": {
+   "adapterId": "nasa-ads",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.apis.guru/v2/metrics.json",
+  "args": {
+   "url": "https://api.apis.guru/v2/metrics.json"
+  },
+  "want": {
+   "adapterId": "apis-guru"
+  }
+ },
+ {
+  "name": "api.bazaarvoice.com/data/reviews.json",
+  "args": {
+   "url": "https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&filter=ProductId:4987612"
+  },
+  "want": {
+   "adapterId": "bazaarvoice"
+  }
+ },
+ {
+  "name": "api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts",
+  "args": {
+   "url": "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts"
+  },
+  "want": {
+   "adapterId": "substack-notes-beehiiv",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json",
+  "args": {
+   "url": "https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json"
+  },
+  "want": {
+   "adapterId": "biorxiv-medrxiv",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.bitbucket.org/2.0/repositories/atlassian/aui",
+  "args": {
+   "url": "https://api.bitbucket.org/2.0/repositories/atlassian/aui"
+  },
+  "want": {
+   "adapterId": "bitbucket-cloud"
+  }
+ },
+ {
+  "name": "api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0",
+  "args": {
+   "url": "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0"
+  },
+  "want": {
+   "adapterId": "bls",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "api.brokercheck.finra.org/search/individual/810315",
+  "args": {
+   "url": "https://api.brokercheck.finra.org/search/individual/810315"
+  },
+  "want": {
+   "adapterId": "finra-brokercheck",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.certspotter.com/v1/issuances",
+  "args": {
+   "url": "https://api.certspotter.com/v1/issuances?domain=example.com"
+  },
+  "want": {
+   "adapterId": "certificate-transparency",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.congress.gov/v3/bill/118/hr/815",
+  "args": {
+   "url": "https://api.congress.gov/v3/bill/118/hr/815?format=json"
+  },
+  "want": {
+   "adapterId": "congress-gov",
+   "minIntervalMs": 2000
+  }
+ },
+ {
+  "name": "api.core.ac.uk/v3/works/11689643",
+  "args": {
+   "url": "https://api.core.ac.uk/v3/works/11689643"
+  },
+  "want": {
+   "adapterId": "core-ac",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.datacite.org/dois/10.5281/zenodo.24485086",
+  "args": {
+   "url": "https://api.datacite.org/dois/10.5281/zenodo.24485086"
+  },
+  "want": {
+   "adapterId": "datacite",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.deps.dev/v3/systems/npm/packages/express",
+  "args": {
+   "url": "https://api.deps.dev/v3/systems/npm/packages/express"
+  },
+  "want": {
+   "adapterId": "deps-dev"
+  }
+ },
+ {
+  "name": "api.discogs.com/releases/249504",
+  "args": {
+   "url": "https://api.discogs.com/releases/249504"
+  },
+  "want": {
+   "adapterId": "discogs",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.dp.la/v2/items",
+  "args": {
+   "url": "https://api.dp.la/v2/items?q=kittens"
+  },
+  "want": {
+   "adapterId": "dpla",
+   "minIntervalMs": 2000
+  }
+ },
+ {
+  "name": "api.figshare.com/v2/articles/35148283",
+  "args": {
+   "url": "https://api.figshare.com/v2/articles/35148283"
+  },
+  "want": {
+   "adapterId": "research-repo-pack",
+   "minIntervalMs": 5000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "api.first.org/data/v1/epss",
+  "args": {
+   "url": "https://api.first.org/data/v1/epss?cve=CVE-2024-3094"
+  },
+  "want": {
+   "adapterId": "first-epss"
+  }
+ },
+ {
+  "name": "api.grants.gov/v1/api/fetchOpportunity",
+  "args": {
+   "url": "https://api.grants.gov/v1/api/fetchOpportunity"
+  },
+  "want": {
+   "adapterId": "grants-gov"
+  }
+ },
+ {
+  "name": "api.gs1us.org/gtins/0012000161155",
+  "args": {
+   "url": "https://api.gs1us.org/gtins/0012000161155"
+  },
+  "want": {
+   "adapterId": "gs1-us-datahub",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.gsa.gov/technology/site-scanning/v1/websites",
+  "args": {
+   "url": "https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5"
+  },
+  "want": {
+   "adapterId": "gsa-site-scanning",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.judge.me/reviews/reviews_for_widget",
+  "args": {
+   "url": "https://api.judge.me/reviews/reviews_for_widget?shop_domain=thebraindriver.myshopify.com&platform=shopify&product_id=3946432580&page=1&per_page=10"
+  },
+  "want": {
+   "adapterId": "judge-me"
+  }
+ },
+ {
+  "name": "api.juniphq.com/v1/display_settings",
+  "args": {
+   "url": "https://api.juniphq.com/v1/display_settings?include=store"
+  },
+  "want": {
+   "adapterId": "stamped-loox-junip"
+  }
+ },
+ {
+  "name": "api.legiscan.com",
+  "args": {
+   "url": "https://api.legiscan.com/?op=getBill&id=1167968"
+  },
+  "want": {
+   "adapterId": "state-legislatures"
+  }
+ },
+ {
+  "name": "api.manatal.com/open/v3/career-page/manatal/jobs",
+  "args": {
+   "url": "https://api.manatal.com/open/v3/career-page/manatal/jobs/"
+  },
+  "want": {
+   "adapterId": "smb-ats-full"
+  }
+ },
+ {
+  "name": "api.municode.com/CodesContent",
+  "args": {
+   "url": "https://api.municode.com/CodesContent?nodeId=15302"
+  },
+  "want": {
+   "adapterId": "municode"
+  }
+ },
+ {
+  "name": "api.nal.usda.gov/fdc/v1/food/171705",
+  "args": {
+   "url": "https://api.nal.usda.gov/fdc/v1/food/171705"
+  },
+  "want": {
+   "adapterId": "usda-nass-fdc",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "api.nsf.gov/services/v1/awards/2535346.json",
+  "args": {
+   "url": "https://api.nsf.gov/services/v1/awards/2535346.json"
+  },
+  "want": {
+   "adapterId": "nsf-awards",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.okendo.io/v1/stores/892ce72b-10d2-4dd3-a7ab-e2dfdee9d001/products/shopify-686194301344",
+  "args": {
+   "url": "https://api.okendo.io/v1/stores/892ce72b-10d2-4dd3-a7ab-e2dfdee9d001/products/shopify-6861943013449/reviews?limit=10"
+  },
+  "want": {
+   "adapterId": "okendo"
+  }
+ },
+ {
+  "name": "api.open.fec.gov/v1/candidate/S8FL00216",
+  "args": {
+   "url": "https://api.open.fec.gov/v1/candidate/S8FL00216/"
+  },
+  "want": {
+   "adapterId": "fec"
+  }
+ },
+ {
+  "name": "api.opencorporates.com/v0.4/companies/us_de/3857729",
+  "args": {
+   "url": "https://api.opencorporates.com/v0.4/companies/us_de/3857729"
+  },
+  "want": {
+   "adapterId": "opencorporates"
+  }
+ },
+ {
+  "name": "api.producthunt.com/v2/api/graphql",
+  "args": {
+   "url": "https://api.producthunt.com/v2/api/graphql"
+  },
+  "want": {
+   "adapterId": "product-hunt",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "api.publicrecords.copyright.gov/search_service_external/simple_search_dsl",
+  "args": {
+   "url": "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=voyager_32941460&page_number=1&records_per_page=5"
+  },
+  "want": {
+   "adapterId": "copyright-office",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.regulations.gov/v4/documents/FTC-2023-0007-0001",
+  "args": {
+   "url": "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001"
+  },
+  "want": {
+   "adapterId": "regulations-gov"
+  }
+ },
+ {
+  "name": "api.reporter.nih.gov/v2/projects/search",
+  "args": {
+   "url": "https://api.reporter.nih.gov/v2/projects/search"
+  },
+  "want": {
+   "adapterId": "nih-reporter",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.reverb.com/api/listings/36356670",
+  "args": {
+   "url": "https://api.reverb.com/api/listings/36356670"
+  },
+  "want": {
+   "adapterId": "reverb",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.ror.org/v2/organizations/03yrm5c26",
+  "args": {
+   "url": "https://api.ror.org/v2/organizations/03yrm5c26"
+  },
+  "want": {
+   "adapterId": "ror",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.semanticscholar.org/graph/v1/paper/DOI:10.1038/s41586-021-03819-2",
+  "args": {
+   "url": "https://api.semanticscholar.org/graph/v1/paper/DOI:10.1038/s41586-021-03819-2?fields=paperId,title,year,authors,abstract,citationCount,openAccessPdf,externalIds"
+  },
+  "want": {
+   "adapterId": "semantic-scholar",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.si.edu/openaccess/api/v1.0/search",
+  "args": {
+   "url": "https://api.si.edu/openaccess/api/v1.0/search?q=apollo"
+  },
+  "want": {
+   "adapterId": "smithsonian-open-access",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.snapcraft.io/v2/snaps/info/firefox",
+  "args": {
+   "url": "https://api.snapcraft.io/v2/snaps/info/firefox"
+  },
+  "want": {
+   "adapterId": "os-package-pack",
+   "minIntervalMs": 2000
+  }
+ },
+ {
+  "name": "api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk",
+  "args": {
+   "url": "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk"
+  },
+  "want": {
+   "adapterId": "spotify-web-api",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.stlouisfed.org/fred/series/observations",
+  "args": {
+   "url": "https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json"
+  },
+  "want": {
+   "adapterId": "fred",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.tidesandcurrents.noaa.gov/api/prod/datagetter",
+  "args": {
+   "url": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&datum=MLLW&format=json&product=water_level&station=8518750&time_zone=gmt&units=english"
+  },
+  "want": {
+   "adapterId": "noaa-tides-currents"
+  }
+ },
+ {
+  "name": "api.tumblr.com/v2/blog/staff.tumblr.com/posts",
+  "args": {
+   "url": "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"
+  },
+  "want": {
+   "adapterId": "tumblr",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "api.tvmaze.com/shows/1",
+  "args": {
+   "url": "https://api.tvmaze.com/shows/1?embed=episodes"
+  },
+  "want": {
+   "adapterId": "tvmaze",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.typeform.com/forms/PxcVKQGb",
+  "args": {
+   "url": "https://api.typeform.com/forms/PxcVKQGb"
+  },
+  "want": {
+   "adapterId": "public-forms",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "api.unpaywall.org/v2/10.1038/s41586-021-03819-2",
+  "args": {
+   "url": "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2"
+  },
+  "want": {
+   "adapterId": "unpaywall",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.upcitemdb.com/prod/trial/lookup",
+  "args": {
+   "url": "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"
+  },
+  "want": {
+   "adapterId": "upcitemdb-barcodelookup",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.uspto.gov/api/v1/patent/applications/16330077",
+  "args": {
+   "url": "https://api.uspto.gov/api/v1/patent/applications/16330077"
+  },
+  "want": {
+   "adapterId": "uspto-patentsview",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.va.gov/services/va_facilities/v1/facilities",
+  "args": {
+   "url": "https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5"
+  },
+  "want": {
+   "adapterId": "va-lighthouse-facilities",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "api.weather.gov/points/39.7456,-97.0892",
+  "args": {
+   "url": "https://api.weather.gov/points/39.7456,-97.0892"
+  },
+  "want": {
+   "adapterId": "weather-gov",
+   "userAgentProfile": "weather-gov",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "api.webstatus.dev/v1/features/aborting",
+  "args": {
+   "url": "https://api.webstatus.dev/v1/features/aborting"
+  },
+  "want": {
+   "adapterId": "web-compat-data"
+  }
+ },
+ {
+  "name": "apiprod.dol.gov/v4/get/WHD/whd_enforcement/json",
+  "args": {
+   "url": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2"
+  },
+  "want": {
+   "adapterId": "dol-enforcement"
+  }
+ },
+ {
+  "name": "apis.usps.com/addresses/v3/address",
+  "args": {
+   "url": "https://apis.usps.com/addresses/v3/address?streetAddress=475%20L%27Enfant%20Plaza%20SW&city=Washington&state=DC"
+  },
+  "want": {
+   "adapterId": "usps-addresses",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "apnews.com/hub/us-news",
+  "args": {
+   "url": "https://apnews.com/hub/us-news"
+  },
+  "want": {
+   "adapterId": "ap-news"
+  }
+ },
+ {
+  "name": "app.ecwid.com/api/v3/1003/products",
+  "args": {
+   "url": "https://app.ecwid.com/api/v3/1003/products?token=public_sample"
+  },
+  "want": {
+   "adapterId": "ecwid"
+  }
+ },
+ {
+  "name": "apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm",
+  "args": {
+   "url": "https://apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm?mode=Exhibits&RequestTimeout=500&calledFromFrame=N&application_id=123456&fcc_id=BCG-E3542A"
+  },
+  "want": {
+   "adapterId": "fcc-test-report",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query",
+  "args": {
+   "url": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query?f=json&outFields=trail_name%2Ctrail_no%2Ctrail_type%2Ctrail_class%2Ctrail_surface%2Csegment_length%2Cadmin_org&resultRecordCount=2&returnGeometry=false&where=1%3D1"
+  },
+  "want": {
+   "adapterId": "usfs-blm-trails"
+  }
+ },
+ {
+  "name": "artifacthub.io/api/v1/packages/helm/ingress-nginx/ingress-nginx",
+  "args": {
+   "url": "https://artifacthub.io/api/v1/packages/helm/ingress-nginx/ingress-nginx"
+  },
+  "want": {
+   "adapterId": "artifact-hub"
+  }
+ },
+ {
+  "name": "attack.mitre.org/techniques/T1059",
+  "args": {
+   "url": "https://attack.mitre.org/techniques/T1059/"
+  },
+  "want": {
+   "adapterId": "mitre-attack",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "bestbuy www.bestbuy.com/site/demo-oled-monitor/6500131.p",
+  "args": {
+   "url": "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p",
+   "adapterId": "bestbuy",
+   "maxAgeMs": 600000
+  },
+  "want": {
+   "clampedMaxAgeMs": 600000
+  }
+ },
+ {
+  "name": "bgp.he.net/AS999999999",
+  "args": {
+   "url": "https://bgp.he.net/AS999999999"
+  },
+  "want": {
+   "adapterId": "bgp-asn",
+   "minIntervalMs": 1000,
+   "maxFetchBytes": 1048576,
+   "allowTruncatedStream": true
+  }
+ },
+ {
+  "name": "bikeblog.example.com/platforms",
+  "args": {
+   "url": "https://bikeblog.example.com/platforms"
+  },
+  "want": {}
+ },
+ {
+  "name": "bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354",
+  "args": {
+   "url": "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354"
+  },
+  "want": {
+   "adapterId": "enterprise-ats-full"
+  }
+ },
+ {
+  "name": "bugzilla.mozilla.org/show_bug.cgi",
+  "args": {
+   "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000"
+  },
+  "want": {
+   "adapterId": "bugzilla",
+   "minIntervalMs": 3000
+  }
+ },
+ {
+  "name": "builtin.com/job/executive-employee-social-media-vice-president/12592638",
+  "args": {
+   "url": "https://builtin.com/job/executive-employee-social-media-vice-president/12592638"
+  },
+  "want": {
+   "adapterId": "tech-job-boards-jsonld",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "bundlephobia.com/api/size",
+  "args": {
+   "url": "https://bundlephobia.com/api/size?package=lodash@4.17.21"
+  },
+  "want": {
+   "adapterId": "bundlephobia-packagephobia"
+  }
+ },
+ {
+  "name": "business.fortworthchamber.com/list/category/apartments-25",
+  "args": {
+   "url": "https://business.fortworthchamber.com/list/category/apartments-25"
+  },
+  "want": {
+   "adapterId": "chambermaster-growthzone",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "c418.bandcamp.com/album/minecraft-volume-alpha",
+  "args": {
+   "url": "https://c418.bandcamp.com/album/minecraft-volume-alpha"
+  },
+  "want": {
+   "adapterId": "bandcamp",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "calendly.com/api/booking/profiles/demo/event_types",
+  "args": {
+   "url": "https://calendly.com/api/booking/profiles/demo/event_types"
+  },
+  "want": {
+   "adapterId": "public-booking",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "calmatters.org/wp-json/wp/v2/posts/516249",
+  "args": {
+   "url": "https://calmatters.org/wp-json/wp/v2/posts/516249"
+  },
+  "want": {
+   "adapterId": "wordpress-vip-newspack"
+  }
+ },
+ {
+  "name": "canvas.harvard.edu/courses/101",
+  "args": {
+   "url": "https://canvas.harvard.edu/courses/101"
+  },
+  "want": {}
+ },
+ {
+  "name": "canvas.instructure.com/courses/101",
+  "args": {
+   "url": "https://canvas.instructure.com/courses/101"
+  },
+  "want": {
+   "adapterId": "canvas-public-courses",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "canvas.univ.edu/courses/101",
+  "args": {
+   "url": "https://canvas.univ.edu/courses/101"
+  },
+  "want": {}
+ },
+ {
+  "name": "careers.fedex.com/account-manager-ii/job/P25-397759-1",
+  "args": {
+   "url": "https://careers.fedex.com/account-manager-ii/job/P25-397759-1"
+  },
+  "want": {}
+ },
+ {
+  "name": "careers.hireology.com/hireology2/2908935/description",
+  "args": {
+   "url": "https://careers.hireology.com/hireology2/2908935/description"
+  },
+  "want": {}
+ },
+ {
+  "name": "catalog.archives.gov/api/v2/records/search",
+  "args": {
+   "url": "https://catalog.archives.gov/api/v2/records/search?q=constitution"
+  },
+  "want": {
+   "adapterId": "national-archives",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "catalog.hathitrust.org/api/volumes/brief/oclc/424023.json",
+  "args": {
+   "url": "https://catalog.hathitrust.org/api/volumes/brief/oclc/424023.json"
+  },
+  "want": {
+   "adapterId": "hathitrust",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "catalog.pratt.edu/courses",
+  "args": {
+   "url": "https://catalog.pratt.edu/courses"
+  },
+  "want": {
+   "adapterId": "coursedog",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "catalog.unc.edu/courses/comp",
+  "args": {
+   "url": "https://catalog.unc.edu/courses/comp/"
+  },
+  "want": {
+   "adapterId": "courseleaf",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "cc-publicdocs.santa-ana.org/WebLink/Browse.aspx",
+  "args": {
+   "url": "https://cc-publicdocs.santa-ana.org/WebLink/Browse.aspx?id=82479&dbid=1&repo=Clerk"
+  },
+  "want": {
+   "adapterId": "laserfiche-weblink",
+   "minIntervalMs": 3000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "cdn.jwplayer.com/previews/1b02B03R",
+  "args": {
+   "url": "https://cdn.jwplayer.com/previews/1b02B03R"
+  },
+  "want": {
+   "adapterId": "jwplayer"
+  }
+ },
+ {
+  "name": "cdr.ffiec.gov/public/ManageFacsimiles.aspx",
+  "args": {
+   "url": "https://cdr.ffiec.gov/public/ManageFacsimiles.aspx"
+  },
+  "want": {
+   "adapterId": "ffiec-cdr",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "chroniclingamerica.loc.gov/lccn/sn83030214.json",
+  "args": {
+   "url": "https://chroniclingamerica.loc.gov/lccn/sn83030214.json"
+  },
+  "want": {
+   "adapterId": "chronicling-america",
+   "minIntervalMs": 5000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "code.visualstudio.com",
+  "args": {
+   "url": "https://code.visualstudio.com/"
+  },
+  "want": {
+   "adapterId": "schema-software-app",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "codelibrary.amlegal.com/codes/san_francisco/latest/overview",
+  "args": {
+   "url": "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview"
+  },
+  "want": {
+   "adapterId": "american-legal-publishing"
+  }
+ },
+ {
+  "name": "college-scorecard api.data.gov/ed/collegescorecard/v1/schools",
+  "args": {
+   "url": "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027",
+   "adapterId": "college-scorecard",
+   "maxAgeMs": 60000
+  },
+  "want": {
+   "clampedMaxAgeMs": 60000
+  }
+ },
+ {
+  "name": "community.broadcom.com/vmware-cloud-foundation/discussion/black-screen-after-upgrading-ope",
+  "args": {
+   "url": "https://community.broadcom.com/vmware-cloud-foundation/discussion/black-screen-after-upgrading-opensuse-leap-16-0-to-16-1-disabling-vmware-graphics-driver-restores-desktop"
+  },
+  "want": {
+   "adapterId": "modern-community-pack"
+  }
+ },
+ {
+  "name": "community.qlik.com/api/2.0/messages/2560737",
+  "args": {
+   "url": "https://community.qlik.com/api/2.0/messages/2560737"
+  },
+  "want": {
+   "adapterId": "khoros-lithium",
+   "minIntervalMs": 5000
+  }
+ },
+ {
+  "name": "comptroller.texas.gov/taxes/franchise/account-status/search",
+  "args": {
+   "url": "https://comptroller.texas.gov/taxes/franchise/account-status/search"
+  },
+  "want": {
+   "adapterId": "state-sos-business",
+   "minIntervalMs": 2000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149",
+  "args": {
+   "url": "https://content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149"
+  },
+  "want": {
+   "adapterId": "granicus-govdelivery"
+  }
+ },
+ {
+  "name": "core.dxpapi.com/api/v1/core",
+  "args": {
+   "url": "https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=jazzhands&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search"
+  },
+  "want": {
+   "adapterId": "bloomreach-discovery"
+  }
+ },
+ {
+  "name": "courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X",
+  "args": {
+   "url": "https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/"
+  },
+  "want": {
+   "adapterId": "edx-coursera",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "csulb.catalog.acalog.com/index.php",
+  "args": {
+   "url": "https://csulb.catalog.acalog.com/index.php"
+  },
+  "want": {
+   "adapterId": "acalog",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "cveawg.mitre.org/api/cve/CVE-2024-3094",
+  "args": {
+   "url": "https://cveawg.mitre.org/api/cve/CVE-2024-3094"
+  },
+  "want": {
+   "adapterId": "cve-org",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "cwe-api.mitre.org/api/v1/cwe/weakness/79",
+  "args": {
+   "url": "https://cwe-api.mitre.org/api/v1/cwe/weakness/79"
+  },
+  "want": {
+   "adapterId": "mitre-cwe-capec",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "dailymed.nlm.nih.gov/dailymed/drugInfo.cfm",
+  "args": {
+   "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0f3234b2-806e-4fab-99f5-b7d15177565b"
+  },
+  "want": {
+   "adapterId": "dailymed"
+  }
+ },
+ {
+  "name": "data.bts.gov/api/views/crem-w557.json",
+  "args": {
+   "url": "https://data.bts.gov/api/views/crem-w557.json"
+  },
+  "want": {
+   "adapterId": "bts-transtats",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "data.cdc.gov/api/views/9bhg-hcku.json",
+  "args": {
+   "url": "https://data.cdc.gov/api/views/9bhg-hcku.json"
+  },
+  "want": {
+   "adapterId": "socrata"
+  }
+ },
+ {
+  "name": "data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6",
+  "args": {
+   "url": "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6"
+  },
+  "want": {
+   "adapterId": "cms-data",
+   "minIntervalMs": 10000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "data.energystar.gov/resource/7p2p-wkbf.json",
+  "args": {
+   "url": "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2"
+  },
+  "want": {
+   "adapterId": "energy-star",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+  "args": {
+   "url": "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON"
+  },
+  "want": {
+   "adapterId": "epa-envirofacts-echo",
+   "minIntervalMs": 10000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "data.healthcare.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0",
+  "args": {
+   "url": "https://data.healthcare.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3"
+  },
+  "want": {
+   "adapterId": "dkan",
+   "minIntervalMs": 2000
+  }
+ },
+ {
+  "name": "data.imdb.com/non-commercial-datasets",
+  "args": {
+   "url": "https://data.imdb.com/non-commercial-datasets/"
+  },
+  "want": {
+   "adapterId": "imdb-datasets",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "data.medicaid.gov/api/1/metastore/schemas/dataset/items/fbb83258-11c7-47f5-8b18-5f8e79f7e7",
+  "args": {
+   "url": "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/fbb83258-11c7-47f5-8b18-5f8e79f7e704"
+  },
+  "want": {
+   "adapterId": "medicaid-nadac",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "data.nasdaq.com/api/v3/datasets/FRED/GDP.json",
+  "args": {
+   "url": "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5"
+  },
+  "want": {
+   "adapterId": "nasdaq-data-link",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "data.paloalto.gov/dataviews/251890/business-registry-2018",
+  "args": {
+   "url": "https://data.paloalto.gov/dataviews/251890/business-registry-2018/"
+  },
+  "want": {
+   "adapterId": "junar-tyler-data"
+  }
+ },
+ {
+  "name": "data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002",
+  "args": {
+   "url": "https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002"
+  },
+  "want": {
+   "adapterId": "sba-dsbs-loans",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "data.sec.gov/api/xbrl/frames/us-gaap/AccountsPayableCurrent/USD/CY2023Q4I.json",
+  "args": {
+   "url": "https://data.sec.gov/api/xbrl/frames/us-gaap/AccountsPayableCurrent/USD/CY2023Q4I.json"
+  },
+  "want": {
+   "adapterId": "sec-edgar"
+  }
+ },
+ {
+  "name": "data.trade.gov/consolidated_screening_list/v1/search",
+  "args": {
+   "url": "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"
+  },
+  "want": {
+   "adapterId": "trade-gov-csl"
+  }
+ },
+ {
+  "name": "datadryad.org/dataset/doi:10.5061/dryad.7rh4625",
+  "args": {
+   "url": "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625"
+  },
+  "want": {
+   "adapterId": "research-repo-pack",
+   "minIntervalMs": 5000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html",
+  "args": {
+   "url": "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"
+  },
+  "want": {
+   "adapterId": "dblp",
+   "minIntervalMs": 4000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "demo.solidus.io/products/solidus-hoodie",
+  "args": {
+   "url": "https://demo.solidus.io/products/solidus-hoodie"
+  },
+  "want": {
+   "adapterId": "spree-solidus"
+  }
+ },
+ {
+  "name": "deno.instatus.com/v2/components.json",
+  "args": {
+   "url": "https://deno.instatus.com/v2/components.json"
+  },
+  "want": {
+   "adapterId": "status-page-pack"
+  }
+ },
+ {
+  "name": "devdocs.example.com/win32/wc",
+  "args": {
+   "url": "https://devdocs.example.com/win32/wc"
+  },
+  "want": {}
+ },
+ {
+  "name": "developer.nps.gov/api/v1/parks",
+  "args": {
+   "url": "https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=1"
+  },
+  "want": {
+   "adapterId": "nps"
+  }
+ },
+ {
+  "name": "developers.cloudflare.com/changelog/rss/d1.xml",
+  "args": {
+   "url": "https://developers.cloudflare.com/changelog/rss/d1.xml"
+  },
+  "want": {
+   "adapterId": "edge-cloud-changelogs"
+  }
+ },
+ {
+  "name": "discord.statuspage.io",
+  "args": {
+   "url": "https://discord.statuspage.io/"
+  },
+  "want": {}
+ },
+ {
+  "name": "docs.document360.com/docs/formatting",
+  "args": {
+   "url": "https://docs.document360.com/docs/formatting"
+  },
+  "want": {
+   "adapterId": "kb-platform-pack"
+  }
+ },
+ {
+  "name": "docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit",
+  "args": {
+   "url": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"
+  },
+  "want": {
+   "adapterId": "public-share-links",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "docs.helpscout.com/article/666-use-dkim-to-help-with-email-delivery",
+  "args": {
+   "url": "https://docs.helpscout.com/article/666-use-dkim-to-help-with-email-delivery"
+  },
+  "want": {
+   "adapterId": "helpscout-docs"
+  }
+ },
+ {
+  "name": "docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html",
+  "args": {
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html"
+  },
+  "want": {
+   "adapterId": "javadoc-dokka"
+  }
+ },
+ {
+  "name": "docs.rs/crate/serde/latest",
+  "args": {
+   "url": "https://docs.rs/crate/serde/latest"
+  },
+  "want": {
+   "adapterId": "docs-rs"
+  }
+ },
+ {
+  "name": "earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson",
+  "args": {
+   "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"
+  },
+  "want": {
+   "adapterId": "usgs-earthquakes"
+  }
+ },
+ {
+  "name": "ecode360.com/44475260",
+  "args": {
+   "url": "https://ecode360.com/44475260"
+  },
+  "want": {
+   "adapterId": "ecode360-general-code"
+  }
+ },
+ {
+  "name": "edgefetch.dev/concepts/search",
+  "args": {
+   "url": "https://edgefetch.dev/concepts/search/"
+  },
+  "want": {}
+ },
+ {
+  "name": "emma.msrb.org/Security/Details/A1B2C3D4E5",
+  "args": {
+   "url": "https://emma.msrb.org/Security/Details/A1B2C3D4E5"
+  },
+  "want": {
+   "adapterId": "msrb-emma",
+   "minIntervalMs": 1500,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "endless-sphere.com/sphere/threads/bafang-m620.88123",
+  "args": {
+   "url": "https://endless-sphere.com/sphere/threads/bafang-m620.88123/"
+  },
+  "want": {
+   "adapterId": "xenforo-thread"
+  }
+ },
+ {
+  "name": "endoflife.date/api/v1/products/python",
+  "args": {
+   "url": "https://endoflife.date/api/v1/products/python/"
+  },
+  "want": {
+   "adapterId": "endoflife-date"
+  }
+ },
+ {
+  "name": "energovweb.capecoral.gov/EnerGovProd/selfservice",
+  "args": {
+   "url": "https://energovweb.capecoral.gov/EnerGovProd/selfservice"
+  },
+  "want": {
+   "adapterId": "tyler-energov"
+  }
+ },
+ {
+  "name": "engblog.example.com/postmortem",
+  "args": {
+   "url": "https://engblog.example.com/postmortem"
+  },
+  "want": {}
+ },
+ {
+  "name": "entityrealty.com",
+  "args": {
+   "url": "https://entityrealty.com/"
+  },
+  "want": {
+   "adapterId": "idx-broker-showcase",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "farcaster.xyz/dwr",
+  "args": {
+   "url": "https://farcaster.xyz/dwr"
+  },
+  "want": {
+   "adapterId": "farcaster-hub",
+   "minIntervalMs": 500
+  }
+ },
+ {
+  "name": "fast.wistia.com/embed/iframe/29b0fbf547",
+  "args": {
+   "url": "https://fast.wistia.com/embed/iframe/29b0fbf547"
+  },
+  "want": {
+   "adapterId": "wistia"
+  }
+ },
+ {
+  "name": "feeds.npr.org/1001/rss.xml",
+  "args": {
+   "url": "https://feeds.npr.org/1001/rss.xml"
+  },
+  "want": {
+   "adapterId": "npr-pbs"
+  }
+ },
+ {
+  "name": "findtreatment.gov/locator/exportsAsJson/v2",
+  "args": {
+   "url": "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=40.7506%2C-73.9972&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1"
+  },
+  "want": {
+   "adapterId": "hrsa-samhsa-locator"
+  }
+ },
+ {
+  "name": "forge.puppet.com/modules/puppetlabs/stdlib",
+  "args": {
+   "url": "https://forge.puppet.com/modules/puppetlabs/stdlib"
+  },
+  "want": {
+   "adapterId": "ansible-puppet-forge"
+  }
+ },
+ {
+  "name": "forum.onshape.com/api/v2/discussions/32195",
+  "args": {
+   "url": "https://forum.onshape.com/api/v2/discussions/32195"
+  },
+  "want": {
+   "adapterId": "vanilla-forums"
+  }
+ },
+ {
+  "name": "gear.example.com/products/gravel-tire",
+  "args": {
+   "url": "https://gear.example.com/products/gravel-tire"
+  },
+  "want": {}
+ },
+ {
+  "name": "gehirneimer.de",
+  "args": {
+   "url": "https://gehirneimer.de/"
+  },
+  "want": {
+   "adapterId": "fediverse-pack"
+  }
+ },
+ {
+  "name": "genius.com/Example-artist-paper-boat-lyrics",
+  "args": {
+   "url": "https://genius.com/Example-artist-paper-boat-lyrics"
+  },
+  "want": {
+   "adapterId": "genius-lyrics",
+   "minIntervalMs": 1500
+  }
+ },
+ {
+  "name": "geoimgr.gumroad.com/l/geoimgr",
+  "args": {
+   "url": "https://geoimgr.gumroad.com/l/geoimgr"
+  },
+  "want": {
+   "adapterId": "creator-digital-stores",
+   "minIntervalMs": 1500,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "ghost.org/changelog/rss",
+  "args": {
+   "url": "https://ghost.org/changelog/rss/"
+  },
+  "want": {
+   "adapterId": "newsletter-archives"
+  }
+ },
+ {
+  "name": "go.boarddocs.com/ca/sandi/Board.nsf/Public",
+  "args": {
+   "url": "https://go.boarddocs.com/ca/sandi/Board.nsf/Public"
+  },
+  "want": {
+   "adapterId": "boarddocs",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "graph.threads.net/v1.0/me",
+  "args": {
+   "url": "https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography"
+  },
+  "want": {
+   "adapterId": "threads-api",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-",
+  "args": {
+   "url": "https://gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-back-to-the-basics-w-bonuses-on-all-contact-missions-free-mode-challenges-stunt-race-series-more/"
+  },
+  "want": {
+   "adapterId": "classic-forum-pack"
+  }
+ },
+ {
+  "name": "hdr.taleo.net/careersection/rest/jobboard/searchjobs",
+  "args": {
+   "url": "https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233&section=ex"
+  },
+  "want": {
+   "adapterId": "taleo-full",
+   "minIntervalMs": 3000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "help.salesforce.com/s/articleView",
+  "args": {
+   "url": "https://help.salesforce.com/s/articleView?id=000391748&type=1"
+  },
+  "want": {
+   "adapterId": "salesforce-knowledge"
+  }
+ },
+ {
+  "name": "henryrose.com/api/2025-07/graphql.json",
+  "args": {
+   "url": "https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection"
+  },
+  "want": {
+   "adapterId": "product-feed-discovery"
+  }
+ },
+ {
+  "name": "history.example.com/p/spartacus",
+  "args": {
+   "url": "https://history.example.com/p/spartacus"
+  },
+  "want": {}
+ },
+ {
+  "name": "hts.usitc.gov",
+  "args": {
+   "url": "https://hts.usitc.gov/"
+  },
+  "want": {
+   "adapterId": "usitc-hts"
+  }
+ },
+ {
+  "name": "hub.arcgis.com/api/v3/datasets",
+  "args": {
+   "url": "https://hub.arcgis.com/api/v3/datasets"
+  },
+  "want": {
+   "adapterId": "arcgis-hub"
+  }
+ },
+ {
+  "name": "hydrogen.shop",
+  "args": {
+   "url": "https://hydrogen.shop/"
+  },
+  "want": {
+   "adapterId": "shopify-hydrogen"
+  }
+ },
+ {
+  "name": "ibd-shop.example.com/about",
+  "args": {
+   "url": "https://ibd-shop.example.com/about"
+  },
+  "want": {}
+ },
+ {
+  "name": "ibd-shop.example.com/product/domane-sl6-1.htm",
+  "args": {
+   "url": "https://ibd-shop.example.com/product/domane-sl6-1.htm"
+  },
+  "want": {}
+ },
+ {
+  "name": "icecat.biz/en/p/missing/item.html",
+  "args": {
+   "url": "https://icecat.biz/en/p/missing/item.html"
+  },
+  "want": {
+   "adapterId": "open-icecat",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "iq.ul.com",
+  "args": {
+   "url": "https://iq.ul.com/"
+  },
+  "want": {
+   "adapterId": "ul-product-iq",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "ir.bowheadspecialty.com/news-events/press-releases/rss",
+  "args": {
+   "url": "https://ir.bowheadspecialty.com/news-events/press-releases/rss"
+  },
+  "want": {
+   "adapterId": "ir-portal-pack",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "itunes.apple.com/lookup",
+  "args": {
+   "url": "https://itunes.apple.com/lookup?id=1200361736&entity=podcast"
+  },
+  "want": {
+   "adapterId": "podcasts-apple-lookup"
+  }
+ },
+ {
+  "name": "jira.mariadb.org/browse/MDEV-99999",
+  "args": {
+   "url": "https://jira.mariadb.org/browse/MDEV-99999"
+  },
+  "want": {
+   "adapterId": "jira-public",
+   "minIntervalMs": 2000
+  }
+ },
+ {
+  "name": "jobs.chronicle.com/job/38070836/director-of-occupational-therapy",
+  "args": {
+   "url": "https://jobs.chronicle.com/job/38070836/director-of-occupational-therapy/"
+  },
+  "want": {
+   "adapterId": "edu-job-boards"
+  }
+ },
+ {
+  "name": "jobs.crelate.com/portal/promotive",
+  "args": {
+   "url": "https://jobs.crelate.com/portal/promotive"
+  },
+  "want": {
+   "adapterId": "staffing-ats-pack"
+  }
+ },
+ {
+  "name": "jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100",
+  "args": {
+   "url": "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/"
+  },
+  "want": {}
+ },
+ {
+  "name": "kick.com/api/v2/channels/kick",
+  "args": {
+   "url": "https://kick.com/api/v2/channels/kick"
+  },
+  "want": {
+   "adapterId": "twitch-kick"
+  }
+ },
+ {
+  "name": "lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for",
+  "args": {
+   "url": "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html"
+  },
+  "want": {
+   "adapterId": "townnews-blox"
+  }
+ },
+ {
+  "name": "lapmg.appfolio.com/listings",
+  "args": {
+   "url": "https://lapmg.appfolio.com/listings"
+  },
+  "want": {
+   "adapterId": "appfolio-listings",
+   "minIntervalMs": 10000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "latency-dsn.algolia.net/1/indexes/instant_search",
+  "args": {
+   "url": "https://latency-dsn.algolia.net/1/indexes/instant_search?query=apple"
+  },
+  "want": {
+   "adapterId": "algolia"
+  }
+ },
+ {
+  "name": "launchpad.net/nonexistent-project",
+  "args": {
+   "url": "https://launchpad.net/nonexistent-project"
+  },
+  "want": {
+   "adapterId": "sourceforge-launchpad"
+  }
+ },
+ {
+  "name": "lda.gov/api/v1/filings/1",
+  "args": {
+   "url": "https://lda.gov/api/v1/filings/1/"
+  },
+  "want": {
+   "adapterId": "senate-lda",
+   "minIntervalMs": 4000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "lemmy.world/api/v3/post",
+  "args": {
+   "url": "https://lemmy.world/api/v3/post?id=54926010"
+  },
+  "want": {
+   "adapterId": "lemmy"
+  }
+ },
+ {
+  "name": "libraries.io/api/npm/express",
+  "args": {
+   "url": "https://libraries.io/api/npm/express"
+  },
+  "want": {
+   "adapterId": "libraries-io"
+  }
+ },
+ {
+  "name": "liveapi.yext.com/v2/accounts/me/entities",
+  "args": {
+   "url": "https://liveapi.yext.com/v2/accounts/me/entities"
+  },
+  "want": {
+   "adapterId": "yext-locator"
+  }
+ },
+ {
+  "name": "magura.com/product/mt7-pro",
+  "args": {
+   "url": "https://magura.com/product/mt7-pro/"
+  },
+  "want": {
+   "adapterId": "bicycle-brake-docs"
+  }
+ },
+ {
+  "name": "mahle-smartbike.com/x20",
+  "args": {
+   "url": "https://mahle-smartbike.com/x20/"
+  },
+  "want": {
+   "adapterId": "ebike-drive-systems"
+  }
+ },
+ {
+  "name": "mapping.ncua.gov/CreditUnionDetails/60006",
+  "args": {
+   "url": "https://mapping.ncua.gov/CreditUnionDetails/60006"
+  },
+  "want": {
+   "adapterId": "ncua-credit-unions",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "marketplace.visualstudio.com/items",
+  "args": {
+   "url": "https://marketplace.visualstudio.com/items?itemName=missing.ext"
+  },
+  "want": {
+   "adapterId": "vscode-open-vsx",
+   "minIntervalMs": 2000
+  }
+ },
+ {
+  "name": "matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373",
+  "args": {
+   "url": "https://matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373"
+  },
+  "want": {}
+ },
+ {
+  "name": "matt-mike.notion.site/api/v3/loadCachedPageChunk",
+  "args": {
+   "url": "https://matt-mike.notion.site/api/v3/loadCachedPageChunk"
+  },
+  "want": {}
+ },
+ {
+  "name": "mauicounty.api.civicclerk.com/v1/Events",
+  "args": {
+   "url": "https://mauicounty.api.civicclerk.com/v1/Events?$top=25"
+  },
+  "want": {
+   "adapterId": "civicclerk"
+  }
+ },
+ {
+  "name": "medium.com/p/000000000000",
+  "args": {
+   "url": "https://medium.com/p/000000000000?format=json"
+  },
+  "want": {
+   "adapterId": "medium"
+  }
+ },
+ {
+  "name": "mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+  "args": {
+   "url": "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110"
+  },
+  "want": {
+   "adapterId": "fmcsa-safer"
+  }
+ },
+ {
+  "name": "mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList",
+  "args": {
+   "url": "https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=0&pressReleaseDateFilter=3&pageSize=5&pageNumber=0"
+  },
+  "want": {
+   "adapterId": "q4-ir",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "musicbrainz.org/release/missing",
+  "args": {
+   "url": "https://musicbrainz.org/release/missing"
+  },
+  "want": {
+   "adapterId": "musicbrainz-coverart",
+   "userAgentProfile": "musicbrainz",
+   "minIntervalMs": 2000,
+   "maxConcurrent": 1
+  }
+ },
+ {
+  "name": "my.clevelandclinic.org/health/diseases/6424-asthma",
+  "args": {
+   "url": "https://my.clevelandclinic.org/health/diseases/6424-asthma"
+  },
+  "want": {
+   "adapterId": "schema-medical",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "nces.ed.gov/ipeds/use-the-data",
+  "args": {
+   "url": "https://nces.ed.gov/ipeds/use-the-data"
+  },
+  "want": {
+   "adapterId": "nces-ipeds",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "nealsyardremedies.aftership.com",
+  "args": {
+   "url": "https://nealsyardremedies.aftership.com/"
+  },
+  "want": {
+   "adapterId": "aftership-tracking-page",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "neworleanscitypark.org/series/crescent-city-farmers-market-2",
+  "args": {
+   "url": "https://neworleanscitypark.org/series/crescent-city-farmers-market-2/"
+  },
+  "want": {
+   "adapterId": "schema-event",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "news.va.gov/wp-json/wp/v2/posts",
+  "args": {
+   "url": "https://news.va.gov/wp-json/wp/v2/posts?per_page=1"
+  },
+  "want": {
+   "adapterId": "gov-wordpress-newsrooms",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "next.medusajs.com/dk/store/products",
+  "args": {
+   "url": "https://next.medusajs.com/dk/store/products"
+  },
+  "want": {
+   "adapterId": "medusa"
+  }
+ },
+ {
+  "name": "njump.me/nevent1qqsmissing000",
+  "args": {
+   "url": "https://njump.me/nevent1qqsmissing000"
+  },
+  "want": {
+   "adapterId": "nostr-relays",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "nominatim.openstreetmap.org/search",
+  "args": {
+   "url": "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2"
+  },
+  "want": {
+   "adapterId": "openstreetmap",
+   "userAgentProfile": "openstreetmap",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "npiregistry.cms.hhs.gov/api",
+  "args": {
+   "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1&number=1003000126"
+  },
+  "want": {
+   "adapterId": "nppes-npi"
+  }
+ },
+ {
+  "name": "numpy.org/doc/stable/user/absolute_beginners.html",
+  "args": {
+   "url": "https://numpy.org/doc/stable/user/absolute_beginners.html"
+  },
+  "want": {
+   "adapterId": "readthedocs-sphinx"
+  }
+ },
+ {
+  "name": "odysee.com/$/oembed",
+  "args": {
+   "url": "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json"
+  },
+  "want": {
+   "adapterId": "rumble-odysee"
+  }
+ },
+ {
+  "name": "ofac.treasury.gov/recent-actions",
+  "args": {
+   "url": "https://ofac.treasury.gov/recent-actions"
+  },
+  "want": {
+   "adapterId": "ofac-sdn"
+  }
+ },
+ {
+  "name": "okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings",
+  "args": {
+   "url": "https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings"
+  },
+  "want": {
+   "adapterId": "primegov",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "online.univ.edu/courses/ml-101",
+  "args": {
+   "url": "https://online.univ.edu/courses/ml-101"
+  },
+  "want": {}
+ },
+ {
+  "name": "online.univ.edu/instances/sp26",
+  "args": {
+   "url": "https://online.univ.edu/instances/sp26"
+  },
+  "want": {}
+ },
+ {
+  "name": "online.univ.edu/programs/mscs",
+  "args": {
+   "url": "https://online.univ.edu/programs/mscs"
+  },
+  "want": {}
+ },
+ {
+  "name": "opendata.fcc.gov/resource/dpvg-tvcx.json",
+  "args": {
+   "url": "https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=2"
+  },
+  "want": {
+   "adapterId": "fcc-uls",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "opengtindb.org",
+  "args": {
+   "url": "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"
+  },
+  "want": {
+   "adapterId": "open-product-wikidata-gtin",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module",
+  "args": {
+   "url": "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module"
+  },
+  "want": {
+   "adapterId": "confluence-public",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "orcid.org/0000-0002-1825-0097",
+  "args": {
+   "url": "https://orcid.org/0000-0002-1825-0097"
+  },
+  "want": {
+   "adapterId": "orcid",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "osf.io/abcde",
+  "args": {
+   "url": "https://osf.io/abcde/"
+  },
+  "want": {
+   "adapterId": "research-repo-pack",
+   "minIntervalMs": 10000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "pacer.login.uscourts.gov/csologin/login.jsf",
+  "args": {
+   "url": "https://pacer.login.uscourts.gov/csologin/login.jsf"
+  },
+  "want": {
+   "adapterId": "pacer-case-locator",
+   "minIntervalMs": 1500,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "papers.ssrn.com/sol3/papers.cfm",
+  "args": {
+   "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4131630"
+  },
+  "want": {
+   "adapterId": "ssrn-nber",
+   "minIntervalMs": 5000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "petstore3.swagger.io/api/v3/openapi.json",
+  "args": {
+   "url": "https://petstore3.swagger.io/api/v3/openapi.json"
+  },
+  "want": {
+   "adapterId": "api-docs-portals"
+  }
+ },
+ {
+  "name": "platform.cloud.coveo.com/rest/search/v2",
+  "args": {
+   "url": "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10"
+  },
+  "want": {
+   "adapterId": "coveo"
+  }
+ },
+ {
+  "name": "pll.harvard.edu/course/cs50-introduction-computer-science",
+  "args": {
+   "url": "https://pll.harvard.edu/course/cs50-introduction-computer-science"
+  },
+  "want": {
+   "adapterId": "schema-course",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "pm.healthcaresource.com/CS/midwesthealth",
+  "args": {
+   "url": "https://pm.healthcaresource.com/CS/midwesthealth#/job/98123"
+  },
+  "want": {}
+ },
+ {
+  "name": "podcastindex.org",
+  "args": {
+   "url": "https://podcastindex.org/"
+  },
+  "want": {
+   "adapterId": "podcast-index",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "portland.managebuilding.com/Resident/public/rentals",
+  "args": {
+   "url": "https://portland.managebuilding.com/Resident/public/rentals"
+  },
+  "want": {
+   "adapterId": "pm-listing-widgets",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "poshmark.com/listing/ANTHROPOLOGIE-Saturday-Sunday-Annika-2Piece-Waffle-Knit-Lounge-Set-2X",
+  "args": {
+   "url": "https://poshmark.com/listing/ANTHROPOLOGIE-Saturday-Sunday-Annika-2Piece-Waffle-Knit-Lounge-Set-2X-6a67deaeb6af921bbc5288a4"
+  },
+  "want": {
+   "adapterId": "peer-resale-fashion",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "ppubs.uspto.gov/basic",
+  "args": {
+   "url": "https://ppubs.uspto.gov/basic/"
+  },
+  "want": {
+   "adapterId": "uspto-ppubs",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "pub-london.escribemeetings.com",
+  "args": {
+   "url": "https://pub-london.escribemeetings.com/"
+  },
+  "want": {
+   "adapterId": "agenda-portal-pack",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "pub.dev/api/packages/http",
+  "args": {
+   "url": "https://pub.dev/api/packages/http"
+  },
+  "want": {
+   "adapterId": "lang-registry-pack"
+  }
+ },
+ {
+  "name": "public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder",
+  "args": {
+   "url": "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)&fields=id,title,publishedCategory,address,employmentType,dateLastPublished&count=25"
+  },
+  "want": {}
+ },
+ {
+  "name": "public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries",
+  "args": {
+   "url": "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries"
+  },
+  "want": {
+   "adapterId": "opendatasoft",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "publicapi.fcc.gov/ecfs/filings",
+  "args": {
+   "url": "https://publicapi.fcc.gov/ecfs/filings?limit=2"
+  },
+  "want": {
+   "adapterId": "fcc-ecfs"
+  }
+ },
+ {
+  "name": "rdap.verisign.com/com/v1/domain/example.com",
+  "args": {
+   "url": "https://rdap.verisign.com/com/v1/domain/example.com"
+  },
+  "want": {
+   "adapterId": "rdap",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews",
+  "args": {
+   "url": "https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews"
+  },
+  "want": {
+   "adapterId": "powerreviews"
+  }
+ },
+ {
+  "name": "redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1",
+  "args": {
+   "url": "https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1"
+  },
+  "want": {
+   "adapterId": "target",
+   "minIntervalMs": 2000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "registry.faa.gov/aircraftinquiry/Search/NNumberResult",
+  "args": {
+   "url": "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101"
+  },
+  "want": {
+   "adapterId": "faa-registry",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "registry.modelcontextprotocol.io/v0/servers",
+  "args": {
+   "url": "https://registry.modelcontextprotocol.io/v0/servers?limit=5"
+  },
+  "want": {
+   "adapterId": "mcp-registry"
+  }
+ },
+ {
+  "name": "registry.opendata.aws/noaa-goes",
+  "args": {
+   "url": "https://registry.opendata.aws/noaa-goes/"
+  },
+  "want": {
+   "adapterId": "schema-dataset",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "registry.smithery.ai/servers",
+  "args": {
+   "url": "https://registry.smithery.ai/servers?pageSize=5"
+  },
+  "want": {
+   "adapterId": "mcp-directories"
+  }
+ },
+ {
+  "name": "replicate.com/meta/meta-llama-3-8b-instruct",
+  "args": {
+   "url": "https://replicate.com/meta/meta-llama-3-8b-instruct"
+  },
+  "want": {
+   "adapterId": "model-hub-pack"
+  }
+ },
+ {
+  "name": "repology.org/api/v1/project/python",
+  "args": {
+   "url": "https://repology.org/api/v1/project/python"
+  },
+  "want": {
+   "adapterId": "repology"
+  }
+ },
+ {
+  "name": "research.txcourts.gov/CourtRecordsSearch",
+  "args": {
+   "url": "https://research.txcourts.gov/CourtRecordsSearch/#!/home"
+  },
+  "want": {
+   "adapterId": "state-court-portals",
+   "minIntervalMs": 2000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "residence.prowly.com/rss",
+  "args": {
+   "url": "https://residence.prowly.com/rss"
+  },
+  "want": {
+   "adapterId": "company-newsrooms",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "review.opendev.org/changes/1010181/detail",
+  "args": {
+   "url": "https://review.opendev.org/changes/1010181/detail"
+  },
+  "want": {
+   "adapterId": "gerrit",
+   "minIntervalMs": 2000
+  }
+ },
+ {
+  "name": "ridb.recreation.gov/api/v1/facilities/232447",
+  "args": {
+   "url": "https://ridb.recreation.gov/api/v1/facilities/232447"
+  },
+  "want": {
+   "adapterId": "recreation-gov-ridb",
+   "minIntervalMs": 10000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR",
+  "args": {
+   "url": "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR"
+  },
+  "want": {}
+ },
+ {
+  "name": "rulings.cbp.gov/api/ruling/N328640",
+  "args": {
+   "url": "https://rulings.cbp.gov/api/ruling/N328640"
+  },
+  "want": {
+   "adapterId": "cbp-cross-rulings"
+  }
+ },
+ {
+  "name": "runsignup.com/Rest/race/68640",
+  "args": {
+   "url": "https://runsignup.com/Rest/race/68640"
+  },
+  "want": {
+   "adapterId": "runsignup"
+  }
+ },
+ {
+  "name": "rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json",
+  "args": {
+   "url": "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json"
+  },
+  "want": {
+   "adapterId": "rxnorm-rxnav"
+  }
+ },
+ {
+  "name": "samplebistro.popmenu.com/menu",
+  "args": {
+   "url": "https://samplebistro.popmenu.com/menu"
+  },
+  "want": {
+   "adapterId": "popmenu",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "searchserverapi1.com/getresults",
+  "args": {
+   "url": "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10"
+  },
+  "want": {
+   "adapterId": "small-search"
+  }
+ },
+ {
+  "name": "security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_88339.json",
+  "args": {
+   "url": "https://security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_88339.json"
+  },
+  "want": {
+   "adapterId": "vendor-csaf",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "services.mybcapps.com/bc-sf-filter/filter",
+  "args": {
+   "url": "https://services.mybcapps.com/bc-sf-filter/filter?shop=get-casely.myshopify.com&page=1&limit=5"
+  },
+  "want": {
+   "adapterId": "shopify-filter-apps"
+  }
+ },
+ {
+  "name": "shop.bigcartel.com/product/buy-from-artists-tote-bag.js",
+  "args": {
+   "url": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js"
+  },
+  "want": {
+   "adapterId": "big-cartel"
+  }
+ },
+ {
+  "name": "speakerdeck.com/csswizardry/well-thats-weird",
+  "args": {
+   "url": "https://speakerdeck.com/csswizardry/well-thats-weird"
+  },
+  "want": {
+   "adapterId": "slide-decks",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "stanfordhealthcare.org/cms-hpt.txt",
+  "args": {
+   "url": "https://stanfordhealthcare.org/cms-hpt.txt"
+  },
+  "want": {
+   "adapterId": "cms-price-transparency",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "stat.ripe.net/data/as-overview/data.json",
+  "args": {
+   "url": "https://stat.ripe.net/data/as-overview/data.json?resource=AS13335"
+  },
+  "want": {
+   "adapterId": "bgp-asn",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "statsapi.mlb.com/api/v1/schedule",
+  "args": {
+   "url": "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"
+  },
+  "want": {
+   "adapterId": "mlb-statsapi"
+  }
+ },
+ {
+  "name": "store.steampowered.com/api/appdetails",
+  "args": {
+   "url": "https://store.steampowered.com/api/appdetails?appids=620"
+  },
+  "want": {
+   "adapterId": "steam-store",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "storerocket.io/api/user/OdJERNO8WE/locations",
+  "args": {
+   "url": "https://storerocket.io/api/user/OdJERNO8WE/locations"
+  },
+  "want": {
+   "adapterId": "storerocket"
+  }
+ },
+ {
+  "name": "support.burga.com/en-US/articles/contact-us-24868",
+  "args": {
+   "url": "https://support.burga.com/en-US/articles/contact-us-24868"
+  },
+  "want": {
+   "adapterId": "gorgias-reamaze"
+  }
+ },
+ {
+  "name": "support.claude.com/en/articles/7996845-what-are-some-things-i-can-use-claude-for",
+  "args": {
+   "url": "https://support.claude.com/en/articles/7996845-what-are-some-things-i-can-use-claude-for"
+  },
+  "want": {
+   "adapterId": "intercom-help",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/240170-setting-up-your-support-email-in-g",
+  "args": {
+   "url": "https://support.freshdesk.com/support/solutions/articles/240170-setting-up-your-support-email-in-gmail-video-guide"
+  },
+  "want": {
+   "adapterId": "freshdesk-portal"
+  }
+ },
+ {
+  "name": "support.servicenow.com/kb",
+  "args": {
+   "url": "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB0963589"
+  },
+  "want": {
+   "adapterId": "servicenow-kb"
+  }
+ },
+ {
+  "name": "support.specialized.com/kb/sp_en-us/turbo-battery-diagnostics",
+  "args": {
+   "url": "https://support.specialized.com/kb/sp_en-us/turbo-battery-diagnostics"
+  },
+  "want": {
+   "adapterId": "specialized",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "tech.ridefox.com/bike/search/code/DKC6",
+  "args": {
+   "url": "https://tech.ridefox.com/bike/search/code/DKC6"
+  },
+  "want": {
+   "adapterId": "fox-ridefox"
+  }
+ },
+ {
+  "name": "techblog.example.com/review",
+  "args": {
+   "url": "https://techblog.example.com/review"
+  },
+  "want": {}
+ },
+ {
+  "name": "tfsales.typeform.com/to/PxcVKQGb",
+  "args": {
+   "url": "https://tfsales.typeform.com/to/PxcVKQGb"
+  },
+  "want": {}
+ },
+ {
+  "name": "torranceca.opengov.com/transparency",
+  "args": {
+   "url": "https://torranceca.opengov.com/transparency"
+  },
+  "want": {
+   "adapterId": "opengov-portals"
+  }
+ },
+ {
+  "name": "tracking.narvar.com/asics/tracking",
+  "args": {
+   "url": "https://tracking.narvar.com/asics/tracking"
+  },
+  "want": {
+   "adapterId": "branded-tracking-pack",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "trail.example.com/products/trail-pack",
+  "args": {
+   "url": "https://trail.example.com/products/trail-pack"
+  },
+  "want": {}
+ },
+ {
+  "name": "transit.land/api/v2/rest/feeds",
+  "args": {
+   "url": "https://transit.land/api/v2/rest/feeds?limit=1"
+  },
+  "want": {
+   "adapterId": "transitland-gtfs"
+  }
+ },
+ {
+  "name": "tsdr.uspto.gov/statusview/sn78787878",
+  "args": {
+   "url": "https://tsdr.uspto.gov/statusview/sn78787878"
+  },
+  "want": {
+   "adapterId": "uspto-tsdr",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "upway.co/products/lane-lane-express-uaa01.js",
+  "args": {
+   "url": "https://upway.co/products/lane-lane-express-uaa01.js"
+  },
+  "want": {
+   "adapterId": "used-bikes-shopify",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "us.whogivesacrap.org/products/100-recycled-toilet-paper-jumbo-rolls",
+  "args": {
+   "url": "https://us.whogivesacrap.org/products/100-recycled-toilet-paper-jumbo-rolls"
+  },
+  "want": {
+   "adapterId": "recharge-bold-subscriptions"
+  }
+ },
+ {
+  "name": "uscode.house.gov/us/usc/t17/s107",
+  "args": {
+   "url": "https://uscode.house.gov/us/usc/t17/s107/"
+  },
+  "want": {
+   "adapterId": "uscode-house"
+  }
+ },
+ {
+  "name": "ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions",
+  "args": {
+   "url": "https://ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions"
+  },
+  "want": {
+   "adapterId": "ustr-301"
+  }
+ },
+ {
+  "name": "video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6",
+  "args": {
+   "url": "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6"
+  },
+  "want": {
+   "adapterId": "peertube"
+  }
+ },
+ {
+  "name": "vimeo.com/76979871",
+  "args": {
+   "url": "https://vimeo.com/76979871"
+  },
+  "want": {
+   "adapterId": "vimeo"
+  }
+ },
+ {
+  "name": "vtex empty",
+  "args": {
+   "adapterId": "vtex"
+  },
+  "want": {
+   "adapterId": "vtex"
+  }
+ },
+ {
+  "name": "vtex-merchant.example.com/gravel-bike/p",
+  "args": {
+   "url": "https://vtex-merchant.example.com/gravel-bike/p"
+  },
+  "want": {}
+ },
+ {
+  "name": "vtexshop.example.com/bike/p",
+  "args": {
+   "url": "https://vtexshop.example.com/bike/p"
+  },
+  "want": {}
+ },
+ {
+  "name": "waterservices.usgs.gov/nwis/iv",
+  "args": {
+   "url": "https://waterservices.usgs.gov/nwis/iv/?format=json&parameterCd=00060&sites=01646500"
+  },
+  "want": {
+   "adapterId": "usgs-water"
+  }
+ },
+ {
+  "name": "wknd.site/content/wknd/us/en.html",
+  "args": {
+   "url": "https://wknd.site/content/wknd/us/en.html"
+  },
+  "want": {
+   "adapterId": "aem"
+  }
+ },
+ {
+  "name": "wooshop.example.com/product/trail-helmet",
+  "args": {
+   "url": "https://wooshop.example.com/product/trail-helmet/"
+  },
+  "want": {}
+ },
+ {
+  "name": "wordpress.org/plugins/akismet",
+  "args": {
+   "url": "https://wordpress.org/plugins/akismet/"
+  },
+  "want": {
+   "adapterId": "wordpress-org-plugins"
+  }
+ },
+ {
+  "name": "workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisition",
+  "args": {
+   "url": "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=7a48330e-b9d5-4122-9051-71a47afa46d5"
+  },
+  "want": {
+   "adapterId": "midmarket-career-portals"
+  }
+ },
+ {
+  "name": "wpblog.example.com/wc-cart",
+  "args": {
+   "url": "https://wpblog.example.com/wc-cart"
+  },
+  "want": {}
+ },
+ {
+  "name": "ws.bullseyelocations.com/RestSearch.svc/DoSearch2",
+  "args": {
+   "url": "https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2?ClientId=1001&ApiKey=00000000-0000-0000-0000-000000000001"
+  },
+  "want": {
+   "adapterId": "dealer-locator-pack"
+  }
+ },
+ {
+  "name": "wsearch.nlm.nih.gov/ws/query",
+  "args": {
+   "url": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2"
+  },
+  "want": {
+   "adapterId": "medlineplus"
+  }
+ },
+ {
+  "name": "www.1stdibs.com/furniture/seating/armchairs/pair-vintage-red-1970s-vico-magistretti-carima",
+  "args": {
+   "url": "https://www.1stdibs.com/furniture/seating/armchairs/pair-vintage-red-1970s-vico-magistretti-carimate-armchairs-chair-cassina-2pc/id-f_53095452/"
+  },
+  "want": {
+   "adapterId": "chairish-1stdibs",
+   "minIntervalMs": 1500,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.accessdata.fda.gov/cms_ia/importalert_190.html",
+  "args": {
+   "url": "https://www.accessdata.fda.gov/cms_ia/importalert_190.html"
+  },
+  "want": {
+   "adapterId": "import-alerts-aphis-fda"
+  }
+ },
+ {
+  "name": "www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-",
+  "args": {
+   "url": "https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026"
+  },
+  "want": {
+   "adapterId": "race-results-pack"
+  }
+ },
+ {
+  "name": "www.airnowapi.org/aq/observation/zipCode/current",
+  "args": {
+   "url": "https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002&distance=25"
+  },
+  "want": {
+   "adapterId": "airnow"
+  }
+ },
+ {
+  "name": "www.alphavantage.co/query",
+  "args": {
+   "url": "https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM"
+  },
+  "want": {
+   "adapterId": "market-quotes-pack",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.apple.com/retail/fifthavenue",
+  "args": {
+   "url": "https://www.apple.com/retail/fifthavenue/"
+  },
+  "want": {
+   "adapterId": "schema-localbusiness",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.austinaptassoc.com/events",
+  "args": {
+   "url": "https://www.austinaptassoc.com/events"
+  },
+  "want": {
+   "adapterId": "association-ams-pack"
+  }
+ },
+ {
+  "name": "www.backmarket.com/en-us/p/iphone-13-512gb-red-locked-verizon/f600a6e0-4627-4b38-b17d-efa6",
+  "args": {
+   "url": "https://www.backmarket.com/en-us/p/iphone-13-512gb-red-locked-verizon/f600a6e0-4627-4b38-b17d-efa60fed7568"
+  },
+  "want": {
+   "adapterId": "back-market-swappa",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.bhusd.org/calendar",
+  "args": {
+   "url": "https://www.bhusd.org/calendar"
+  },
+  "want": {
+   "adapterId": "blackboard-wcm",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017",
+  "args": {
+   "url": "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017"
+  },
+  "want": {
+   "adapterId": "bicycle-blue-book",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.bidnetdirect.com/colorado/solicitations/open-bids/W-38th-Ave-Multimodal-Improvements-D",
+  "args": {
+   "url": "https://www.bidnetdirect.com/colorado/solicitations/open-bids/W-38th-Ave-Multimodal-Improvements-Design-Services/0000443656?purchasingGroupId=8409951&origin=2"
+  },
+  "want": {
+   "adapterId": "public-bid-portals",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.bikereg.com/api/search",
+  "args": {
+   "url": "https://www.bikereg.com/api/search?name=Hush%20Money"
+  },
+  "want": {
+   "adapterId": "bikereg-usacycling"
+  }
+ },
+ {
+  "name": "www.bis.gov/regulations/ear/744",
+  "args": {
+   "url": "https://www.bis.gov/regulations/ear/744"
+  },
+  "want": {
+   "adapterId": "bis-entity-list"
+  }
+ },
+ {
+  "name": "www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta",
+  "args": {
+   "url": "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/"
+  },
+  "want": {
+   "adapterId": "schema-recipe",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.canecreek.com/collections/headsets",
+  "args": {
+   "url": "https://www.canecreek.com/collections/headsets"
+  },
+  "want": {
+   "adapterId": "suspension-cockpit-compat"
+  }
+ },
+ {
+  "name": "www.canvasatmidlothian.com",
+  "args": {
+   "url": "https://www.canvasatmidlothian.com/"
+  },
+  "want": {
+   "adapterId": "multifamily-portals",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.cbo.gov/publications/all/rss.xml",
+  "args": {
+   "url": "https://www.cbo.gov/publications/all/rss.xml"
+  },
+  "want": {
+   "adapterId": "cbo",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.cftc.gov/PressRoom/PressReleases/9331-26",
+  "args": {
+   "url": "https://www.cftc.gov/PressRoom/PressReleases/9331-26"
+  },
+  "want": {
+   "adapterId": "financial-regulators-enforcement"
+  }
+ },
+ {
+  "name": "www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4",
+  "args": {
+   "url": "https://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4"
+  },
+  "want": {
+   "adapterId": "hcl-websphere-commerce"
+  }
+ },
+ {
+  "name": "www.chilis.com/menu",
+  "args": {
+   "url": "https://www.chilis.com/menu"
+  },
+  "want": {
+   "adapterId": "schema-menu",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.cisa.gov/cybersecurity-advisories/ics-advisories.xml",
+  "args": {
+   "url": "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml"
+  },
+  "want": {
+   "adapterId": "cisa-advisories-ics",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.clickondetroit.com/news/local/2026/11/27/1-killed-in-shooting-in-downtown-birmingham",
+  "args": {
+   "url": "https://www.clickondetroit.com/news/local/2026/11/27/1-killed-in-shooting-in-downtown-birmingham/"
+  },
+  "want": {
+   "adapterId": "arc-xp"
+  }
+ },
+ {
+  "name": "www.cloudflare.com/.well-known/security.txt",
+  "args": {
+   "url": "https://www.cloudflare.com/.well-known/security.txt"
+  },
+  "want": {
+   "adapterId": "security-txt"
+  }
+ },
+ {
+  "name": "www.courtlistener.com/api/rest/v4/clusters/108713",
+  "args": {
+   "url": "https://www.courtlistener.com/api/rest/v4/clusters/108713/"
+  },
+  "want": {
+   "adapterId": "courtlistener"
+  }
+ },
+ {
+  "name": "www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk",
+  "args": {
+   "url": "https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk"
+  },
+  "want": {
+   "adapterId": "local-classifieds-marketplaces",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.dollartree.com/ccstore/v1/products/805937",
+  "args": {
+   "url": "https://www.dollartree.com/ccstore/v1/products/805937"
+  },
+  "want": {
+   "adapterId": "oracle-commerce"
+  }
+ },
+ {
+  "name": "www.dtswiss.com/en/components/hubs-and-rws/hubs-mtb/350",
+  "args": {
+   "url": "https://www.dtswiss.com/en/components/hubs-and-rws/hubs-mtb/350"
+  },
+  "want": {
+   "adapterId": "wheel-hub-specs"
+  }
+ },
+ {
+  "name": "www.ecfr.gov/api/versioner/v1/titles.json",
+  "args": {
+   "url": "https://www.ecfr.gov/api/versioner/v1/titles.json"
+  },
+  "want": {
+   "adapterId": "ecfr",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.eeoc.gov/newsroom/boss-man-tacos-pay-42000-eeoc-sexual-harassment-suit",
+  "args": {
+   "url": "https://www.eeoc.gov/newsroom/boss-man-tacos-pay-42000-eeoc-sexual-harassment-suit"
+  },
+  "want": {
+   "adapterId": "eeoc-litigation"
+  }
+ },
+ {
+  "name": "www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027",
+  "args": {
+   "url": "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027"
+  },
+  "want": {
+   "adapterId": "ncaa-espn",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-007792412",
+  "args": {
+   "url": "https://www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-0077924129551.html"
+  },
+  "want": {
+   "adapterId": "prestashop"
+  }
+ },
+ {
+  "name": "www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue",
+  "args": {
+   "url": "https://www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue"
+  },
+  "want": {
+   "adapterId": "legacy-cart"
+  }
+ },
+ {
+  "name": "www.everycrsreport.com/reports/IN11532.html",
+  "args": {
+   "url": "https://www.everycrsreport.com/reports/IN11532.html"
+  },
+  "want": {
+   "adapterId": "everycrsreport",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.exploit-db.com/exploits/51000",
+  "args": {
+   "url": "https://www.exploit-db.com/exploits/51000"
+  },
+  "want": {
+   "adapterId": "exploit-db",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.federalreserve.gov/datadownload/Output.aspx",
+  "args": {
+   "url": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&from=&to=&filetype=csv&label=include&layout=seriescolumn"
+  },
+  "want": {
+   "adapterId": "fed-h15-datadownload",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.fema.gov/api/open/v2/DisasterDeclarationsSummaries",
+  "args": {
+   "url": "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries"
+  },
+  "want": {
+   "adapterId": "fema-openfema",
+   "minIntervalMs": 15000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.ftc.gov/legal-library/browse/cases-proceedings/banned-debt-collectors",
+  "args": {
+   "url": "https://www.ftc.gov/legal-library/browse/cases-proceedings/banned-debt-collectors"
+  },
+  "want": {
+   "adapterId": "ftc-cases",
+   "minIntervalMs": 5000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.fueleconomy.gov/ws/rest/vehicle/41276",
+  "args": {
+   "url": "https://www.fueleconomy.gov/ws/rest/vehicle/41276"
+  },
+  "want": {
+   "adapterId": "epa-fueleconomy"
+  }
+ },
+ {
+  "name": "www.gao.gov/products/gao-27-108423",
+  "args": {
+   "url": "https://www.gao.gov/products/gao-27-108423"
+  },
+  "want": {
+   "adapterId": "gao-reports",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.gazellebikes.com/en-us/models/gazelle-arroyo",
+  "args": {
+   "url": "https://www.gazellebikes.com/en-us/models/gazelle-arroyo"
+  },
+  "want": {
+   "adapterId": "us-ebike-oems",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.getcasely.com",
+  "args": {
+   "url": "https://www.getcasely.com/"
+  },
+  "want": {
+   "adapterId": "klaviyo-attentive-forms"
+  }
+ },
+ {
+  "name": "www.google.com/maps/d/viewer",
+  "args": {
+   "url": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E"
+  },
+  "want": {
+   "adapterId": "google-my-maps-kml"
+  }
+ },
+ {
+  "name": "www.googleapis.com/youtube/v3/videos",
+  "args": {
+   "url": "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=dQw4w9WgXcQ"
+  },
+  "want": {}
+ },
+ {
+  "name": "www.governmentjobs.com/careers/lacounty/jobs/4567890/senior-civil-engineer",
+  "args": {
+   "url": "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/senior-civil-engineer"
+  },
+  "want": {
+   "adapterId": "neogov",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.gramercytavern.com/dining-room-menu",
+  "args": {
+   "url": "https://www.gramercytavern.com/dining-room-menu/"
+  },
+  "want": {
+   "adapterId": "bentobox",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.greenwichschools.org/calendar",
+  "args": {
+   "url": "https://www.greenwichschools.org/calendar"
+  },
+  "want": {
+   "adapterId": "finalsite",
+   "minIntervalMs": 5000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.guestsupply.com/product/0078423-Keystone-Liquid-Laundry-Built-Detergent-5-Gallon-16025",
+  "args": {
+   "url": "https://www.guestsupply.com/product/0078423-Keystone-Liquid-Laundry-Built-Detergent-5-Gallon-1602538"
+  },
+  "want": {
+   "adapterId": "headless-commerce"
+  }
+ },
+ {
+  "name": "www.gulfshoresal.gov/AgendaCenter",
+  "args": {
+   "url": "https://www.gulfshoresal.gov/AgendaCenter"
+  },
+  "want": {
+   "adapterId": "civicplus",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.homedepot.com/p/Milwaukee-M18-FUEL/320326137",
+  "args": {
+   "url": "https://www.homedepot.com/p/Milwaukee-M18-FUEL/320326137"
+  },
+  "want": {
+   "adapterId": "home-depot-lowes",
+   "minIntervalMs": 3000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.hondaofseattle.com/viewdetails/used/5tdkdrbh0rs544979/2024-toyota-highlander-sport-uti",
+  "args": {
+   "url": "https://www.hondaofseattle.com/viewdetails/used/5tdkdrbh0rs544979/2024-toyota-highlander-sport-utility"
+  },
+  "want": {
+   "adapterId": "schema-vehicle",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.ibiscycles.com/bikes/ripmo",
+  "args": {
+   "url": "https://www.ibiscycles.com/bikes/ripmo"
+  },
+  "want": {
+   "adapterId": "mtb-geometry-brands",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.ifixit.com/api/2.0/guides/41537",
+  "args": {
+   "url": "https://www.ifixit.com/api/2.0/guides/41537"
+  },
+  "want": {
+   "adapterId": "ifixit"
+  }
+ },
+ {
+  "name": "www.igdb.com/games/missing",
+  "args": {
+   "url": "https://www.igdb.com/games/missing"
+  },
+  "want": {
+   "adapterId": "igdb",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.johneaglehonda.com/used-inventory/index.htm",
+  "args": {
+   "url": "https://www.johneaglehonda.com/used-inventory/index.htm"
+  },
+  "want": {
+   "adapterId": "auto-dealer-inventory"
+  }
+ },
+ {
+  "name": "www.kaggle.com/api/v1/datasets/view/heptapod/titanic",
+  "args": {
+   "url": "https://www.kaggle.com/api/v1/datasets/view/heptapod/titanic"
+  },
+  "want": {
+   "adapterId": "kaggle"
+  }
+ },
+ {
+  "name": "www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V",
+  "args": {
+   "url": "https://www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701"
+  },
+  "want": {
+   "adapterId": "sap-commerce-occ"
+  }
+ },
+ {
+  "name": "www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html",
+  "args": {
+   "url": "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html"
+  },
+  "want": {
+   "adapterId": "lightspeed-ecom",
+   "minIntervalMs": 2000
+  }
+ },
+ {
+  "name": "www.last.fm/music/Nirvana",
+  "args": {
+   "url": "https://www.last.fm/music/Nirvana"
+  },
+  "want": {
+   "adapterId": "setlist-lastfm",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides",
+  "args": {
+   "url": "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides"
+  },
+  "want": {
+   "adapterId": "brightspot"
+  }
+ },
+ {
+  "name": "www.loc.gov/item/2014645520",
+  "args": {
+   "url": "https://www.loc.gov/item/2014645520/"
+  },
+  "want": {
+   "adapterId": "loc-gov",
+   "minIntervalMs": 5000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.maplevalleywa.gov/government/city_council_meetings_agendas_and_minutes.php",
+  "args": {
+   "url": "https://www.maplevalleywa.gov/government/city_council_meetings_agendas_and_minutes.php"
+  },
+  "want": {
+   "adapterId": "municipal-cms-pack"
+  }
+ },
+ {
+  "name": "www.maxxis.com/us/tire/minion-dhf",
+  "args": {
+   "url": "https://www.maxxis.com/us/tire/minion-dhf/"
+  },
+  "want": {
+   "adapterId": "bicycle-tire-specs"
+  }
+ },
+ {
+  "name": "www.medrxiv.org/content/10.1101/2020.05.28.20116129v1",
+  "args": {
+   "url": "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1"
+  },
+  "want": {
+   "adapterId": "biorxiv-medrxiv",
+   "minIntervalMs": 7000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.mtbproject.com/trail/7002153/betasso-preserve",
+  "args": {
+   "url": "https://www.mtbproject.com/trail/7002153/betasso-preserve"
+  },
+  "want": {
+   "adapterId": "trailforks-mtb-project",
+   "minIntervalMs": 60000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.nber.org/papers/w30000",
+  "args": {
+   "url": "https://www.nber.org/papers/w30000"
+  },
+  "want": {
+   "adapterId": "ssrn-nber",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.ncei.noaa.gov/cdo-web/api/v2/datasets",
+  "args": {
+   "url": "https://www.ncei.noaa.gov/cdo-web/api/v2/datasets?limit=2"
+  },
+  "want": {
+   "adapterId": "noaa-ncei-cdo"
+  }
+ },
+ {
+  "name": "www.ndshp.org/event-6925405",
+  "args": {
+   "url": "https://www.ndshp.org/event-6925405"
+  },
+  "want": {
+   "adapterId": "wild-apricot"
+  }
+ },
+ {
+  "name": "www.nlrb.gov/case/13-CA-394913",
+  "args": {
+   "url": "https://www.nlrb.gov/case/13-CA-394913"
+  },
+  "want": {
+   "adapterId": "nlrb-cases"
+  }
+ },
+ {
+  "name": "www.nrc.gov/documents-reports/adams-public-documents",
+  "args": {
+   "url": "https://www.nrc.gov/documents-reports/adams-public-documents"
+  },
+  "want": {
+   "adapterId": "ferc-nrc-dockets",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.osha.gov/pls/imis/establishment.html",
+  "args": {
+   "url": "https://www.osha.gov/pls/imis/establishment.html"
+  },
+  "want": {
+   "adapterId": "osha-establishment",
+   "minIntervalMs": 1500,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.osti.gov/api/v1/records/1800000",
+  "args": {
+   "url": "https://www.osti.gov/api/v1/records/1800000"
+  },
+  "want": {
+   "adapterId": "doe-osti",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.p65warnings.ca.gov/fact-sheets/acrylamide",
+  "args": {
+   "url": "https://www.p65warnings.ca.gov/fact-sheets/acrylamide"
+  },
+  "want": {
+   "adapterId": "prop65-warnings",
+   "minIntervalMs": 1500,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.parktool.com/en-us/blog/repair-help/rear-derailleur-adjustment",
+  "args": {
+   "url": "https://www.parktool.com/en-us/blog/repair-help/rear-derailleur-adjustment"
+  },
+  "want": {
+   "adapterId": "park-tool"
+  }
+ },
+ {
+  "name": "www.patreon.com/cw/ExampleBirds",
+  "args": {
+   "url": "https://www.patreon.com/cw/ExampleBirds"
+  },
+  "want": {
+   "adapterId": "patreon-public",
+   "minIntervalMs": 1500,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.pessosices.com/product/ice-cream-gelato/92",
+  "args": {
+   "url": "https://www.pessosices.com/product/ice-cream-gelato/92"
+  },
+  "want": {
+   "adapterId": "square-online"
+  }
+ },
+ {
+  "name": "www.pinkbike.com/buysell/3890123",
+  "args": {
+   "url": "https://www.pinkbike.com/buysell/3890123/"
+  },
+  "want": {
+   "adapterId": "pinkbike-buysell",
+   "minIntervalMs": 2000,
+   "maxConcurrent": 1,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.prnewswire.com/rss/news-releases-list.rss",
+  "args": {
+   "url": "https://www.prnewswire.com/rss/news-releases-list.rss"
+  },
+  "want": {
+   "adapterId": "newswire-pack"
+  }
+ },
+ {
+  "name": "www.revisor.mn.gov/statutes/cite/169.222",
+  "args": {
+   "url": "https://www.revisor.mn.gov/statutes/cite/169.222"
+  },
+  "want": {
+   "adapterId": "e-bike-state-laws",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.saferproducts.gov/RestWebServices/Recall",
+  "args": {
+   "url": "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"
+  },
+  "want": {
+   "adapterId": "cpsc-ebike-incidents",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.salsacycles.com/products/fargo-32-steel-frameset",
+  "args": {
+   "url": "https://www.salsacycles.com/products/fargo-32-steel-frameset"
+  },
+  "want": {
+   "adapterId": "qbp-frame-brands",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.searchserverapi.com/getresults",
+  "args": {
+   "url": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3"
+  },
+  "want": {
+   "adapterId": "rebuy-searchanise"
+  }
+ },
+ {
+  "name": "www.sheldonbrown.com/gloss_e-f.html",
+  "args": {
+   "url": "https://www.sheldonbrown.com/gloss_e-f.html"
+  },
+  "want": {
+   "adapterId": "sheldon-brown",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.smartbugmedia.com/blog/hubspot-unbound-2026-recap-7-ai-updates-to-turn-on-first-and-wh",
+  "args": {
+   "url": "https://www.smartbugmedia.com/blog/hubspot-unbound-2026-recap-7-ai-updates-to-turn-on-first-and-what-each-one-costs"
+  },
+  "want": {
+   "adapterId": "hubspot-cms"
+  }
+ },
+ {
+  "name": "www.storemapper.co/api/users/12873/stores.json",
+  "args": {
+   "url": "https://www.storemapper.co/api/users/12873/stores.json"
+  },
+  "want": {
+   "adapterId": "storemapper"
+  }
+ },
+ {
+  "name": "www.strava.com/api/v3/segments/229781",
+  "args": {
+   "url": "https://www.strava.com/api/v3/segments/229781"
+  },
+  "want": {
+   "adapterId": "strava-segments",
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.supremecourt.gov/docket/docketfiles/html/public/23-939.html",
+  "args": {
+   "url": "https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html"
+  },
+  "want": {
+   "adapterId": "supremecourt-gov",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.themoviedb.org/movie/550",
+  "args": {
+   "url": "https://www.themoviedb.org/movie/550"
+  },
+  "want": {
+   "adapterId": "tmdb",
+   "minIntervalMs": 1000
+  }
+ },
+ {
+  "name": "www.trailforks.com/api/1/trail",
+  "args": {
+   "url": "https://www.trailforks.com/api/1/trail?id=40401"
+  },
+  "want": {
+   "adapterId": "trailforks-mtb-project",
+   "minIntervalMs": 1000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "www.trekchicago.com/product/trek-precaliber-16-556127-1.htm",
+  "args": {
+   "url": "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm"
+  },
+  "want": {
+   "adapterId": "smartetailing"
+  }
+ },
+ {
+  "name": "www.trustpilot.com/review/shopify.com",
+  "args": {
+   "url": "https://www.trustpilot.com/review/shopify.com"
+  },
+  "want": {
+   "adapterId": "trustpilot"
+  }
+ },
+ {
+  "name": "www.usatoday.com",
+  "args": {
+   "url": "https://www.usatoday.com/"
+  },
+  "want": {
+   "adapterId": "gannett-usatoday-network"
+  }
+ },
+ {
+  "name": "www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu",
+  "args": {
+   "url": "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu"
+  },
+  "want": {
+   "adapterId": "wix-stores"
+  }
+ },
+ {
+  "name": "www.worldcompassacademy.com/apps/news",
+  "args": {
+   "url": "https://www.worldcompassacademy.com/apps/news/"
+  },
+  "want": {
+   "adapterId": "edlio-thrillshare",
+   "minIntervalMs": 2000,
+   "strictRobots": true
+  }
+ },
+ {
+  "name": "yoast.com/features/structured-data/faq-block",
+  "args": {
+   "url": "https://yoast.com/features/structured-data/faq-block/"
+  },
+  "want": {
+   "adapterId": "schema-faq-howto",
+   "strictRobots": true
+  }
+ }
+]

@@ -11,7 +11,7 @@
  *    outbound request signing (`signOutboundBotHeaders`), directory response signing (`signDirectoryResponse`),
  *    and cryptographic verification (`verifyBotRequestSignature` & `verifyDirectoryResponseSignature`).
  */
-import { base64ToBytes, bytesToBase64, bytesToBase64Url } from './bytes';
+import { base64ToBytes, bytesToBase64, bytesToBase64Url } from './bytes.ts'; // test/ loads this file without a bundler
 
 export const DEFAULT_BOT_KEY_NBF = 1_767_225_600; // 2026-01-01T00:00:00Z deterministic cache-friendly default
 

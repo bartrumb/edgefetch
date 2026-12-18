@@ -61,3 +61,25 @@ test('every operation of the Go engine has a caller', () => {
   const unused = operations.filter((op) => !new RegExp(`['"\`]${op}['"\`]`).test(callers));
   assert.deepEqual(unused, []);
 });
+
+test('every npm package is used', () => {
+  const pkg = JSON.parse(readFileSync(join(hubRoot, 'package.json'), 'utf8')) as {
+    scripts: Record<string, string>;
+    dependencies: Record<string, string>;
+    devDependencies: Record<string, string>;
+  };
+  const tests = files(join(hubRoot, 'test'), (n) => /\.(ts|mjs)$/.test(n)).map((p) => readFileSync(p, 'utf8'));
+  const imports = (texts: string[], name: string) =>
+    texts.some((t) => [`from '${name}'`, `import('${name}')`, `equire('${name}')`].some((form) => t.includes(form)));
+
+  const runtime = sources.map((s) => s.text);
+  assert.deepEqual(Object.keys(pkg.dependencies).filter((name) => !imports(runtime, name)), [], 'src imports none of these');
+
+  // Not imported: command-line tools, and the types that tsconfig.json names.
+  const named = `${Object.values(pkg.scripts).join(' ')} ${readFileSync(join(hubRoot, 'tsconfig.json'), 'utf8')}`.split(/[\s"]+/);
+  const commands: Record<string, string> = { typescript: 'tsc' };
+  const unused = Object.keys(pkg.devDependencies).filter(
+    (name) => !imports([...scripts, ...tests], name) && !named.includes(commands[name] ?? name),
+  );
+  assert.deepEqual(unused, [], 'remove these from devDependencies');
+});

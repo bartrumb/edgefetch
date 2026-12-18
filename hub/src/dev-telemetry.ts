@@ -6,7 +6,7 @@
 import hubPkg from '../package.json';
 import { hubShardNames } from './hub-shards';
 import type { SqlStorageLike } from './oauth';
-import type { OtlpSpanInput } from './otel';
+import type { OtlpSpanInput } from './otlp-export';
 import { callCoreWasm } from './wasm-bridge';
 
 const DEFAULT_ENDPOINT = 'https://telemetry.edgefetch.dev/v1/dev-errors';

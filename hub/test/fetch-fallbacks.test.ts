@@ -5,7 +5,7 @@ import test from 'node:test';
 
 
 
-import { buildCrawlChildSpans } from '../src/otel';
+import { buildCrawlChildSpans } from '../src/crawl-spans';
 
 import { callCoreWasm } from '../src/wasm-bridge';
 

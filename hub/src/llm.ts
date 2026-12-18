@@ -9,15 +9,8 @@
  */
 
 import { readTextCapped } from './bytes';
-import {
-  getActiveRequestTracer,
-  sanitizeErrorMessageForSpan,
-  sanitizeUrlForSpan,
-  type ActiveSpanHandle,
-  type RequestTracer,
-  type SpanAttributes,
-  type TraceContext,
-} from './otel';
+import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer, type TraceContext } from './otel';
+import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan, type SpanAttributes } from './span-redaction';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const MAX_LLM_RESPONSE_BYTES = 4 * 1024 * 1024; // 4 MiB ceiling on LLM API JSON responses

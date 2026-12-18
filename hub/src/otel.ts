@@ -1,39 +1,16 @@
-/**
- * Vendor-agnostic OpenTelemetry OTLP/HTTP JSON trace exporter + W3C Trace Context (`traceparent`) propagation.
- *
- * Works identically on Cloudflare Workers (`ctx.waitUntil`), Deno Deploy, Node.js 22+, Bun, Fly.io, Railway, and Render
- * with zero external dependencies. Compatible out-of-the-box with Grafana Tempo, Jaeger (`:4318`), Honeycomb, Axiom,
- * SigNoz, Datadog OTLP ingest, and OpenTelemetry Collector (`POST <endpoint>/v1/traces`).
- *
- * Standard environment variables:
- *   - `OTEL_EXPORTER_OTLP_ENDPOINT` (e.g. `https://api.honeycomb.io` or `http://otel-collector:4318`)
- *   - `OTEL_EXPORTER_OTLP_HEADERS`  (e.g. `Authorization=Bearer tok,x-honeycomb-team=key`)
- *   - `OTEL_SERVICE_NAME`           (default: `edgefetch-hub`)
- */
-
-// @ts-ignore: `hub/tsconfig.json` uses `@cloudflare/workers-types` without `@types/node`
-import { bytesToHex } from './bytes';
+/** Traces requests as OpenTelemetry does, with W3C `traceparent` headers between callers, this hub and its nodes. */
+// @ts-ignore: hub/tsconfig.json uses @cloudflare/workers-types without @types/node
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { flushDevErrorTelemetry, type DevTelemetryEnvConfig } from './dev-telemetry';
+import { randomHex } from './bytes';
+import { flushDevErrorTelemetry } from './dev-telemetry';
+import { classifyBatchAuthStatus, flushOtlpSpans, mayExport, type OtelEnvConfig, type OtlpSpanInput } from './otlp-export';
+import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, type SpanAttributes } from './span-redaction';
 
 export interface TraceContext {
   traceId: string; // 32 lowercase hex chars (16 bytes)
   spanId: string; // 16 lowercase hex chars (8 bytes)
   parentSpanId?: string;
   sampled: boolean;
-}
-
-export interface OtlpSpanInput {
-  traceId: string;
-  spanId: string;
-  parentSpanId?: string;
-  name: string;
-  kind?: 1 | 2 | 3; // 1=INTERNAL, 2=SERVER, 3=CLIENT
-  startTimeMs: number;
-  endTimeMs: number;
-  statusOk?: boolean;
-  errorMessage?: string;
-  attributes?: Record<string, string | number | boolean | undefined>;
 }
 
 /**
@@ -66,18 +43,6 @@ function emitNativeSpans(sink: NativeSpanSink | undefined, batch: OtlpSpanInput[
     }
   }
 }
-export type SpanAttributes = Record<string, string | number | boolean | undefined>;
-
-export interface OtelEnvConfig extends DevTelemetryEnvConfig {
-  OTEL_EXPORTER_OTLP_ENDPOINT?: string;
-  OTEL_EXPORTER_OTLP_HEADERS?: string;
-  OTEL_SERVICE_NAME?: string;
-}
-
-interface AsyncLocalStorageLike<T> {
-  getStore(): T | undefined;
-  run<R>(store: T, callback: (...args: unknown[]) => R, ...args: unknown[]): R;
-}
 
 export interface SpanStartOptions {
   kind?: 1 | 2 | 3;
@@ -101,72 +66,6 @@ const TRACEPARENT_RE = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/i;
 const ALL_ZERO_32 = '0'.repeat(32);
 const ALL_ZERO_16 = '0'.repeat(16);
 const SAFE_REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,64}$/;
-const RFC_HEADER_NAME_RE = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/;
-const FORBIDDEN_OTLP_HEADER_NAMES = new Set([
-  '__proto__',
-  'constructor',
-  'prototype',
-  'host',
-  ':authority',
-  'content-length',
-  'transfer-encoding',
-  'connection',
-  'keep-alive',
-  'upgrade',
-  'te',
-  'trailer',
-  'proxy-connection',
-]);
-
-export const MAX_INFLIGHT_OTLP_EXPORTS = 32;
-export const MAX_SECURITY_AUDIT_INFLIGHT_OTLP = 24;
-export const MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP = 8;
-export const UNAUTH_OTLP_EXPORT_CAPACITY = 30;
-export const SECURITY_AUDIT_OTLP_CAPACITY = 120;
-const UNAUTH_OTLP_WINDOW_MS = 60_000;
-
-let inflightOtlpExports = 0;
-let inflightSecurityAuditOtlp = 0;
-let inflightPublicUnauthOtlp = 0;
-let unauthOtlpTokens = UNAUTH_OTLP_EXPORT_CAPACITY;
-let unauthOtlpLastRefillMs = Date.now();
-let securityAuditOtlpTokens = SECURITY_AUDIT_OTLP_CAPACITY;
-let securityAuditOtlpLastRefillMs = Date.now();
-
-export function resetOtlpExportLimitersForTests(): void {
-  unauthOtlpTokens = UNAUTH_OTLP_EXPORT_CAPACITY;
-  unauthOtlpLastRefillMs = Date.now();
-  securityAuditOtlpTokens = SECURITY_AUDIT_OTLP_CAPACITY;
-  securityAuditOtlpLastRefillMs = Date.now();
-}
-
-function consumeUnauthOtlpBudget(nowMs = Date.now()): boolean {
-  const elapsed = Math.max(0, nowMs - unauthOtlpLastRefillMs);
-  const refillPerMs = UNAUTH_OTLP_EXPORT_CAPACITY / UNAUTH_OTLP_WINDOW_MS;
-  unauthOtlpTokens = Math.min(UNAUTH_OTLP_EXPORT_CAPACITY, unauthOtlpTokens + elapsed * refillPerMs);
-  unauthOtlpLastRefillMs = nowMs;
-  if (unauthOtlpTokens < 1) return false;
-  unauthOtlpTokens -= 1;
-  return true;
-}
-
-function consumeSecurityAuditOtlpBudget(nowMs = Date.now()): boolean {
-  const elapsed = Math.max(0, nowMs - securityAuditOtlpLastRefillMs);
-  const refillPerMs = SECURITY_AUDIT_OTLP_CAPACITY / UNAUTH_OTLP_WINDOW_MS;
-  securityAuditOtlpTokens = Math.min(
-    SECURITY_AUDIT_OTLP_CAPACITY,
-    securityAuditOtlpTokens + elapsed * refillPerMs,
-  );
-  securityAuditOtlpLastRefillMs = nowMs;
-  if (securityAuditOtlpTokens < 1) return false;
-  securityAuditOtlpTokens -= 1;
-  return true;
-}
-
-export function randomHex(byteLength: number): string {
-  return bytesToHex(crypto.getRandomValues(new Uint8Array(byteLength)));
-}
-
 /** Parses an incoming W3C `traceparent` header (`00-<traceId>-<spanId>-<flags>`). */
 export function parseTraceparent(headerValue: string | null | undefined): TraceContext | null {
   if (!headerValue || headerValue.length > 256) return null;
@@ -252,499 +151,6 @@ export function createRequestTraceContext(request: Request): {
   };
 }
 
-/** Parses standard `OTEL_EXPORTER_OTLP_HEADERS` (`key1=val1,key2=val2` with URL-encoded value support). */
-export function parseOtlpHeaders(raw?: string): Record<string, string> {
-  const out: Record<string, string> = Object.create(null) as Record<string, string>;
-  if (!raw || !raw.trim()) return { ...out };
-  for (const entry of raw.split(',')) {
-    const eq = entry.indexOf('=');
-    if (eq <= 0) continue;
-    const key = entry.slice(0, eq).trim();
-    const rawVal = entry.slice(eq + 1).trim();
-    if (!key || !RFC_HEADER_NAME_RE.test(key)) continue;
-    if (FORBIDDEN_OTLP_HEADER_NAMES.has(key.toLowerCase())) continue;
-    if (/[\r\n\0]/.test(key) || /[\r\n\0]/.test(rawVal)) continue;
-    let decoded = rawVal;
-    try {
-      decoded = decodeURIComponent(rawVal);
-    } catch {
-      decoded = rawVal;
-    }
-    if (/[\r\n\0]/.test(decoded)) continue;
-    out[key] = decoded;
-  }
-  return { ...out };
-}
-
-/** Normalizes `OTEL_EXPORTER_OTLP_ENDPOINT` to its `/v1/traces` HTTP endpoint. */
-export function resolveOtlpTracesUrl(endpoint?: string): string | null {
-  const trimmed = (endpoint ?? '').trim().replace(/\/+$/, '');
-  if (!trimmed) return null;
-  let u: URL;
-  try {
-    u = new URL(trimmed);
-  } catch {
-    return null;
-  }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-  if (u.username || u.password || u.hash) return null;
-  if (!u.pathname || u.pathname === '/') {
-    u.pathname = '/v1/traces';
-  } else if (!u.pathname.endsWith('/v1/traces')) {
-    u.pathname = `${u.pathname.replace(/\/+$/, '')}/v1/traces`;
-  }
-  return u.toString();
-}
-
-function toOtlpAttribute(key: string, value: string | number | boolean) {
-  if (typeof value === 'boolean') {
-    return { key, value: { boolValue: value } };
-  }
-  if (typeof value === 'number') {
-    if (Number.isInteger(value)) {
-      return { key, value: { intValue: String(value) } };
-    }
-    return { key, value: { doubleValue: value } };
-  }
-  return { key, value: { stringValue: value } };
-}
-
-/** Builds a standard OTLP/HTTP JSON `ExportTraceServiceRequest` payload (`application/json`). */
-export function buildOtlpTracePayload(params: {
-  serviceName?: string;
-  serviceVersion?: string;
-  spans: OtlpSpanInput[];
-}): Record<string, unknown> {
-  const serviceName = params.serviceName?.trim() || 'edgefetch-hub';
-  const serviceVersion = params.serviceVersion?.trim() || '2.9.3';
-  return {
-    resourceSpans: [
-      {
-        resource: {
-          attributes: [
-            toOtlpAttribute('service.name', serviceName),
-            toOtlpAttribute('service.version', serviceVersion),
-            toOtlpAttribute('telemetry.sdk.name', 'edgefetch-otlp'),
-          ],
-        },
-        scopeSpans: [
-          {
-            scope: { name: 'edgefetch.tracer', version: serviceVersion },
-            spans: params.spans.map((s) => {
-              const attrs: Array<Record<string, unknown>> = [];
-              for (const [k, v] of Object.entries(s.attributes ?? {})) {
-                if (v !== undefined) attrs.push(toOtlpAttribute(k, v));
-              }
-              const safeStartMs = Number.isFinite(s.startTimeMs) ? Math.max(0, Math.floor(s.startTimeMs)) : 0;
-              const safeEndMs = Number.isFinite(s.endTimeMs)
-                ? Math.max(safeStartMs, Math.floor(s.endTimeMs))
-                : safeStartMs;
-              return {
-                traceId: s.traceId,
-                spanId: s.spanId,
-                ...(s.parentSpanId ? { parentSpanId: s.parentSpanId } : {}),
-                name: s.name.slice(0, 128),
-                kind: s.kind ?? 2,
-                startTimeUnixNano: `${BigInt(safeStartMs) * 1_000_000n}`,
-                endTimeUnixNano: `${BigInt(safeEndMs) * 1_000_000n}`,
-                attributes: attrs,
-                status:
-                  s.statusOk === false
-                    ? { code: 2, ...(s.errorMessage ? { message: s.errorMessage.slice(0, 256) } : {}) }
-                    : { code: 1 },
-              };
-            }),
-          },
-        ],
-      },
-    ],
-  };
-}
-
-const SENSITIVE_ATTR_KEY_RE =
-  /(?:token|secret|password|authorization|cookie|api[_.-]?key|web[_.-]?key|registration[_.-]?key|subscription[_.-]?key|passkey|auth[_.-]?key|credential|private[_.-]?key|bearer|csrf|sealed|verifier|session[_.-]?id)/i;
-const SENSITIVE_CASE_SENSITIVE_ATTR_KEY_RE = /(?:^|[._-])UserID$/;
-const URL_ATTR_KEY_RE = /^(?:url\.full|http\.url|url|target\.url|origin\.url)$/i;
-
-function scrubFreeTextUrlsAndSecrets(raw: string): string {
-  const bounded = raw.length > 4096 ? raw.slice(0, 4096) : raw;
-  const withScrubbedUrls = bounded.replace(
-    /(?:blob:)?(?:https?|wss?|ftps?):(?:\/\/|\\\/\\\/)[^\s"'<>)\]}]+/gi,
-    (match) => {
-      const hadEscapedSlashes = match.includes('\\/');
-      const unescaped = hadEscapedSlashes ? match.replace(/\\\//g, '/') : match;
-      const cleaned = sanitizeUrlForSpan(unescaped);
-      return hadEscapedSlashes ? cleaned.replace(/\//g, '\\/') : cleaned;
-    },
-  );
-  const withScrubbedSchemeless = withScrubbedUrls.replace(
-    /(^|[\s"'([{,;])([A-Za-z0-9_.+-]{1,64}):([^\s/@"'<>()[\]{};,\\]{1,256})@(\[[0-9a-fA-F:]+\]|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|localhost)(?::\d{1,5})?/g,
-    (_m, pre: string, _user: string, _pass: string, host: string) => `${pre}[redacted]@${host}`,
-  );
-  return withScrubbedSchemeless
-    .replace(/\bBearer(?:[ \t]+|[ \t]*:[ \t]*)\S+/gi, 'Bearer [redacted]')
-    .replace(/\bBasic(?:[ \t]+|[ \t]*:[ \t]*)\S+/gi, 'Basic [redacted]')
-    .replace(/\b(?:efc|efa|efr)_[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
-    .replace(
-      /(\b[a-z0-9_.-]{0,32}(?:api[_.-]?key|web[_.-]?key|registration[_.-]?key|authorization[_.-]?key|subscription[_.-]?key|passkey|auth[_.-]?key|access[_.-]?token|refresh[_.-]?token|client[_.-]?secret|token|secret|password|passwd|pwd|signature|sig|code)["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)([^\s&"'`,;)\]}]+)/gi,
-      '$1[redacted]',
-    )
-    .replace(/(\bUserID["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)([^\s&"'`,;)\]}]+)/g, '$1[redacted]');
-}
-
-function redactInlineSecrets(raw: string): string {
-  return scrubFreeTextUrlsAndSecrets(raw);
-}
-
-/** Strips URL query strings, fragments, userinfo, and inline secrets from span error messages. */
-export function sanitizeErrorMessageForSpan(errOrMsg: unknown, fallback = ''): string {
-  const raw =
-    errOrMsg instanceof Error
-      ? errOrMsg.message
-      : typeof errOrMsg === 'string'
-        ? errOrMsg
-        : errOrMsg === undefined || errOrMsg === null
-          ? ''
-          : String(errOrMsg);
-  const trimmed = raw.trim();
-  if (!trimmed) return redactInlineSecrets(fallback).slice(0, 256);
-  return scrubFreeTextUrlsAndSecrets(trimmed).slice(0, 256);
-}
-
-/** Strips query strings, fragments, and embedded credentials from URLs before attaching to spans. */
-export function sanitizeUrlForSpan(rawUrl: string): string {
-  const trimmed = rawUrl.trim().replace(/\\\//g, '/');
-  if (!trimmed) return '';
-  if (trimmed.toLowerCase().startsWith('blob:')) {
-    const inner = sanitizeUrlForSpan(trimmed.slice(5));
-    return (inner ? `blob:${inner}` : 'blob:').slice(0, 512);
-  }
-  try {
-    const u = new URL(trimmed);
-    if (u.protocol && u.host) {
-      return `${u.protocol}//${u.host}${u.pathname}`.slice(0, 512);
-    }
-    if (u.origin && u.origin !== 'null') {
-      return `${u.origin}${u.pathname}`.slice(0, 512);
-    }
-  } catch {
-    // Fallback for malformed URLs below
-  }
-  return trimmed
-    .replace(/:\/\/[^/?#\s]+@/g, '://')
-    .replace(/[?#].*$/, '')
-    .replace(
-      /(\b[a-z0-9_.-]{0,32}(?:api[_.-]?key|web[_.-]?key|registration[_.-]?key|authorization[_.-]?key|subscription[_.-]?key|passkey|auth[_.-]?key|access[_.-]?token|refresh[_.-]?token|client[_.-]?secret|token|secret|password|passwd|pwd|signature|sig|code)["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)([^\s&"'`,;)\]}]+)/gi,
-      '$1[redacted]',
-    )
-    .replace(/(\bUserID["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)([^\s&"'`,;)\]}]+)/g, '$1[redacted]')
-    .slice(0, 512);
-}
-
-/** Sanitizes span attributes by redacting secret keys/values and stripping URL query/userinfo. */
-export function sanitizeSpanAttributes(attrs?: SpanAttributes): Record<string, string | number | boolean> {
-  const out: Record<string, string | number | boolean> = {};
-  if (!attrs) return out;
-  for (const [key, value] of Object.entries(attrs)) {
-    if (value === undefined) continue;
-    if (typeof value === 'string') {
-      if (SENSITIVE_ATTR_KEY_RE.test(key) || SENSITIVE_CASE_SENSITIVE_ATTR_KEY_RE.test(key)) {
-        out[key] = '[redacted]';
-      } else if (URL_ATTR_KEY_RE.test(key)) {
-        out[key] = sanitizeUrlForSpan(value).slice(0, 512);
-      } else {
-        out[key] = redactInlineSecrets(value).slice(0, 512);
-      }
-    } else if (typeof value === 'number') {
-      if (Number.isFinite(value)) out[key] = value;
-    } else if (typeof value === 'boolean') {
-      out[key] = value;
-    }
-  }
-  return out;
-}
-
-/** Bound for the `crawler.problem` fetch-span attribute (mirrors Go `otel.MaxSpanProblemBytes`). */
-export const MAX_SPAN_PROBLEM_CHARS = 200;
-const SPAN_PROBLEM_CONTROL_CHARS_RE = new RegExp('[\\u0000-\\u001f\\u007f]+', 'g');
-
-/** Extracts child OTLP spans from a Go `FetchReply` JSON body so non-OTLP Go nodes still appear in Hub waterfalls. */
-export function buildCrawlChildSpans(params: {
-  traceId: string;
-  parentSpanId: string;
-  via: string;
-  endTimeMs: number;
-  replyText: string;
-  /**
-   * Optional Go-backed check for an expected miss (e.g. a guessed Workday site answering its deterministic
-   * unknown-site 422). A true result records the fetch as `not_found` instead of an `error` span.
-   */
-  isExpectedMiss?: (item: { status: number; outcome: string; contentType: string; body: string }) => boolean;
-}): OtlpSpanInput[] {
-  const out: OtlpSpanInput[] = [];
-  const safeEndMs = Number.isFinite(params.endTimeMs) ? Math.max(0, Math.floor(params.endTimeMs)) : Date.now();
-  try {
-    const parsed = JSON.parse(params.replyText) as {
-      results?: Array<{
-        id?: string;
-        url?: string;
-        kind?: unknown;
-        status?: unknown;
-        outcome?: unknown;
-        problem?: unknown;
-        contentType?: unknown;
-        body?: unknown;
-        bodyEncoding?: unknown;
-        durationMs?: unknown;
-        rendered?: boolean;
-        blockedTrackers?: unknown;
-        waf?: { vendor?: unknown };
-        trace?: unknown;
-        timing?: {
-          dnsMs?: unknown;
-          connectMs?: unknown;
-          tlsMs?: unknown;
-          ttfbMs?: unknown;
-          reused?: boolean;
-          proto?: unknown;
-        };
-      }>;
-    };
-    for (const r of (parsed.results ?? []).slice(0, 32)) {
-      const rawDur = Number(r.durationMs ?? r.timing?.ttfbMs ?? 1);
-      const dur = Number.isFinite(rawDur) ? Math.max(1, Math.min(86_400_000, Math.floor(rawDur))) : 1;
-      const safeKind =
-        typeof r.kind === 'string' && /^[a-z0-9_-]{1,24}$/i.test(r.kind.trim()) ? r.kind.trim().toLowerCase() : 'page';
-      const rawStatus = Number(r.status);
-      const safeStatus = Number.isFinite(rawStatus) ? Math.max(0, Math.min(999, Math.floor(rawStatus))) : 0;
-      const rawOutcome = typeof r.outcome === 'string' ? r.outcome : 'unknown';
-      let expectedMiss = false;
-      if (params.isExpectedMiss && rawOutcome !== 'ok') {
-        try {
-          expectedMiss = params.isExpectedMiss({
-            status: safeStatus,
-            outcome: rawOutcome,
-            contentType: typeof r.contentType === 'string' ? r.contentType : '',
-            body: typeof r.body === 'string' && r.bodyEncoding !== 'base64' ? r.body : '',
-          });
-        } catch {
-          expectedMiss = false;
-        }
-      }
-      const safeOutcome = expectedMiss ? 'not_found' : rawOutcome;
-      const safeUrl = sanitizeUrlForSpan(typeof r.url === 'string' ? r.url : '');
-      // The Go classifier owns the problem text; the span only carries it bounded and with URL queries stripped.
-      const safeProblem =
-        typeof r.problem === 'string' && r.problem.trim()
-          ? sanitizeErrorMessageForSpan(r.problem.replace(SPAN_PROBLEM_CONTROL_CHARS_RE, ' ')).slice(0, MAX_SPAN_PROBLEM_CHARS).trim()
-          : '';
-      const dnsMs = Number(r.timing?.dnsMs);
-      const connectMs = Number(r.timing?.connectMs);
-      const tlsMs = Number(r.timing?.tlsMs);
-      const ttfbMs = Number(r.timing?.ttfbMs);
-      const rBypassHosts: string[] = [];
-      if (Array.isArray(r.trace)) {
-        const seenBypass = new Set<string>();
-        for (const st of r.trace) {
-          if (st && typeof st === 'object') {
-            const stObj = st as { step?: unknown; host?: unknown };
-            if (stObj.step === 'robots_bypass' && typeof stObj.host === 'string' && stObj.host.trim()) {
-              const bh = stObj.host.trim().toLowerCase();
-              if (!seenBypass.has(bh)) {
-                seenBypass.add(bh);
-                rBypassHosts.push(bh);
-              }
-            }
-          }
-        }
-      }
-      out.push({
-        traceId: params.traceId,
-        spanId: randomHex(8),
-        parentSpanId: params.parentSpanId,
-        name: `edgefetch.fetch.${safeKind}`,
-        kind: 3,
-        startTimeMs: Math.max(0, safeEndMs - dur),
-        endTimeMs: safeEndMs,
-        statusOk:
-          safeOutcome === 'ok' ||
-          safeOutcome === 'gone' ||
-          safeOutcome === 'not_found' ||
-          safeOutcome === 'skip' ||
-          (safeStatus === 404 && !r.waf?.vendor),
-        attributes: sanitizeSpanAttributes({
-          'url.full': safeUrl,
-          'http.response.status_code': safeStatus,
-          'crawler.via': params.via,
-          'crawler.outcome': safeOutcome,
-          ...(safeProblem ? { 'crawler.problem': safeProblem } : {}),
-          ...(expectedMiss ? { 'edgefetch.expected_miss': true } : {}),
-          'crawler.rendered': Boolean(r.rendered),
-          ...(typeof r.blockedTrackers === 'number' && Number.isFinite(r.blockedTrackers)
-            ? { 'browser.blocked_trackers': Math.max(0, Math.floor(r.blockedTrackers)) }
-            : {}),
-          ...(typeof r.waf?.vendor === 'string' && r.waf.vendor ? { 'edgefetch.waf.vendor': r.waf.vendor } : {}),
-          ...(rBypassHosts.length > 0
-            ? {
-                'edgefetch.robots.bypassed': true,
-                'edgefetch.robots.bypass_host': rBypassHosts.join(','),
-              }
-            : {}),
-          'net.dns_ms': Number.isFinite(dnsMs) ? Math.max(0, Math.floor(dnsMs)) : 0,
-          'net.connect_ms': Number.isFinite(connectMs) ? Math.max(0, Math.floor(connectMs)) : 0,
-          'net.tls_ms': Number.isFinite(tlsMs) ? Math.max(0, Math.floor(tlsMs)) : 0,
-          'net.ttfb_ms': Number.isFinite(ttfbMs) ? Math.max(0, Math.floor(ttfbMs)) : 0,
-          'net.conn_reused': Boolean(r.timing?.reused),
-          ...(typeof r.timing?.proto === 'string' && r.timing.proto ? { 'network.protocol.name': r.timing.proto } : {}),
-        }),
-      });
-    }
-  } catch {
-    // ignore malformed reply payloads
-  }
-  return out;
-}
-
-/** Sends buffered OTLP spans asynchronously; never throws so collector outages cannot affect caller traffic. */
-export async function flushOtlpSpans(params: {
-  env: OtelEnvConfig;
-  spans: OtlpSpanInput[];
-  fetchFn?: typeof fetch;
-  priority?: 'authenticated' | 'security_audit' | 'public_unauth';
-}): Promise<boolean> {
-  if (params.spans.length === 0) return false;
-  const tracesUrl = resolveOtlpTracesUrl(params.env.OTEL_EXPORTER_OTLP_ENDPOINT);
-  if (!tracesUrl) return false;
-  const priority = params.priority ?? 'authenticated';
-  if (inflightOtlpExports >= MAX_INFLIGHT_OTLP_EXPORTS) return false;
-  if (priority === 'public_unauth' && inflightPublicUnauthOtlp >= MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP) {
-    return false;
-  }
-  if (
-    priority === 'security_audit' &&
-    inflightSecurityAuditOtlp + inflightPublicUnauthOtlp >= MAX_SECURITY_AUDIT_INFLIGHT_OTLP
-  ) {
-    return false;
-  }
-
-  const headers: Record<string, string> = {
-    'content-type': 'application/json',
-    ...parseOtlpHeaders(params.env.OTEL_EXPORTER_OTLP_HEADERS),
-  };
-  const payload = buildOtlpTracePayload({
-    serviceName: params.env.OTEL_SERVICE_NAME,
-    spans: params.spans,
-  });
-  const doFetch = params.fetchFn ?? fetch;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => {
-    ctrl.abort(new DOMException('OTLP export timed out', 'TimeoutError'));
-  }, 4_000);
-  (timer as { unref?: () => void }).unref?.();
-  inflightOtlpExports++;
-  if (priority === 'public_unauth') inflightPublicUnauthOtlp++;
-  else if (priority === 'security_audit') inflightSecurityAuditOtlp++;
-  try {
-    const res = await doFetch(tracesUrl, {
-      method: 'POST',
-      redirect: 'manual',
-      headers,
-      body: JSON.stringify(payload),
-      signal: ctrl.signal,
-    });
-    await res.body?.cancel().catch(() => undefined);
-    return res.ok;
-  } catch {
-    return false;
-  } finally {
-    inflightOtlpExports = Math.max(0, inflightOtlpExports - 1);
-    if (priority === 'public_unauth') inflightPublicUnauthOtlp = Math.max(0, inflightPublicUnauthOtlp - 1);
-    else if (priority === 'security_audit') inflightSecurityAuditOtlp = Math.max(0, inflightSecurityAuditOtlp - 1);
-    clearTimeout(timer);
-  }
-}
-
-const PROTECTED_ROUTE_SPAN_NAMES: ReadonlySet<string> = new Set([
-  'edgefetch.scrape',
-  'edgefetch.batch_scrape',
-  'edgefetch.ingest_tab',
-  'edgefetch.extract',
-  'edgefetch.search',
-  'edgefetch.collection_search',
-  'edgefetch.jobs',
-  'edgefetch.catalog',
-  'edgefetch.map',
-  'edgefetch.crawl',
-  'edgefetch.interact',
-  'edgefetch.agent',
-  'edgefetch.agents',
-  'edgefetch.fetch',
-  'edgefetch.capabilities',
-  'edgefetch.extractors',
-  'edgefetch.mcp_registry',
-  'edgefetch.mcp_query',
-  'edgefetch.hosts',
-  'edgefetch.artifacts',
-  'edgefetch.mcp.tool',
-  'edgefetch.dispatch',
-]);
-
-function classifyBatchAuthStatus(
-  batch: OtlpSpanInput[],
-  explicitAuthenticated: boolean,
-): 'authenticated' | 'security_audit' | 'unauth_rejected' | 'public_unauth' {
-  if (explicitAuthenticated) return 'authenticated';
-  const serverHttpSpan = batch.find((s) => s.name === 'edgefetch.http' && s.kind === 2);
-  if (!serverHttpSpan) {
-    // Non-HTTP background / direct unit-test tracer spans are caller-controlled programmatic traces
-    return 'authenticated';
-  }
-  const httpStatus = Number(serverHttpSpan.attributes?.['http.response.status_code'] ?? 0);
-  const hasAuthenticatedWork = batch.some(
-    (s) =>
-      s.kind === 3 ||
-      s.name === 'edgefetch.dispatch' ||
-      s.name.startsWith('edgefetch.fetch.') ||
-      s.name.startsWith('edgefetch.mcp.') ||
-      s.name.startsWith('edgefetch.agent.') ||
-      s.attributes?.['admin.outcome'] === 'authenticated' ||
-      s.attributes?.['admin.outcome'] === 'logged_out' ||
-      (s.name.startsWith('edgefetch.admin.') &&
-        s.name !== 'edgefetch.admin.login' &&
-        s.name !== 'edgefetch.admin.github_login' &&
-        s.name !== 'edgefetch.admin.github_callback' &&
-        httpStatus !== 401 &&
-        s.attributes?.['admin.outcome'] !== 'unauthorized') ||
-      (s.name === 'edgefetch.oauth.authorize' && s.attributes?.['oauth.outcome'] === 'approved') ||
-      ((s.name === 'edgefetch.oauth.token' ||
-        s.name === 'edgefetch.oauth.refresh' ||
-        s.name === 'edgefetch.oauth.revoke') &&
-        ((httpStatus >= 200 && httpStatus < 300) || s.attributes?.['oauth.outcome'] === 'replay_detected')) ||
-      (httpStatus !== 401 && httpStatus !== 403 && PROTECTED_ROUTE_SPAN_NAMES.has(s.name)),
-  );
-  if (hasAuthenticatedWork) return 'authenticated';
-  const hasAdminAuthenticated =
-    httpStatus >= 200 &&
-    httpStatus < 400 &&
-    typeof serverHttpSpan.attributes?.['url.path'] === 'string' &&
-    (serverHttpSpan.attributes['url.path'].startsWith('/admin/api/') ||
-      serverHttpSpan.attributes['url.path'].startsWith('/admin/mcp/'));
-  if (hasAdminAuthenticated) return 'authenticated';
-
-  // Isolate `/admin/*` and `/oauth/*` security audit spans onto a dedicated security-audit budget so public
-  // discovery traffic (`/openapi.json`, `/.well-known/*`, `/health`, `401` floods) can NEVER drain audit exports!
-  const hasSecurityAuditSpan = batch.some(
-    (s) => s.name.startsWith('edgefetch.admin.') || s.name.startsWith('edgefetch.oauth.'),
-  );
-  if (hasSecurityAuditSpan) {
-    return 'security_audit';
-  }
-  if (httpStatus === 401 || httpStatus === 403) {
-    return 'unauth_rejected';
-  }
-  return 'public_unauth';
-}
-
 interface RequestTracerState {
   rootContext: TraceContext;
   requestId: string;
@@ -755,36 +161,7 @@ interface RequestTracerState {
   rootSpanClaimed: boolean;
 }
 
-function createRequestTracerStorage(): AsyncLocalStorageLike<RequestTracer> {
-  try {
-    if (typeof AsyncLocalStorage === 'function') {
-      return new (AsyncLocalStorage as new <T>() => AsyncLocalStorageLike<T>)<RequestTracer>();
-    }
-  } catch {
-    // fallback below when node:async_hooks is unavailable
-  }
-  let currentStore: RequestTracer | undefined;
-  return {
-    getStore: () => currentStore,
-    run: <R>(store: RequestTracer, callback: (...args: unknown[]) => R, ...args: unknown[]): R => {
-      const prev = currentStore;
-      currentStore = store;
-      try {
-        return callback(...args);
-      } finally {
-        currentStore = prev;
-      }
-    },
-  };
-}
-
-const requestTracerStorage = createRequestTracerStorage();
-
-const inProcessVerifiedRequests = new WeakSet<Request>();
-
-export function isRequestVerifiedInProcess(request: Request): boolean {
-  return inProcessVerifiedRequests.has(request);
-}
+const requestTracerStorage = new AsyncLocalStorage<RequestTracer>();
 
 export class RequestTracer {
   private readonly state: RequestTracerState;
@@ -807,7 +184,7 @@ export class RequestTracer {
 
   static fromRequest(
     request: Request,
-    opts?: { suppress?: boolean; suppressWhenUnsampledHealth?: boolean; authenticated?: boolean },
+    opts?: { suppress?: boolean; suppressWhenUnsampledHealth?: boolean },
   ): RequestTracer {
     const { context, headers } = createRequestTraceContext(request);
     let suppress = Boolean(opts?.suppress);
@@ -820,7 +197,6 @@ export class RequestTracer {
         // ignore invalid URL
       }
     }
-    const preVerified = Boolean(opts?.authenticated) || isRequestVerifiedInProcess(request);
     return new RequestTracer(
       {
         rootContext: context,
@@ -828,7 +204,7 @@ export class RequestTracer {
         spans: [],
         openSpans: new Set<ActiveSpanHandle>(),
         suppressed: suppress,
-        authenticated: preVerified,
+        authenticated: false,
         rootSpanClaimed: false,
       },
       context.spanId,
@@ -890,14 +266,6 @@ export class RequestTracer {
     return this.state.suppressed;
   }
 
-  get authenticated(): boolean {
-    return this.state.authenticated;
-  }
-
-  markAuthenticated(authenticated = true): void {
-    this.state.authenticated = authenticated;
-  }
-
   get context(): TraceContext {
     return {
       traceId: this.traceId,
@@ -909,10 +277,6 @@ export class RequestTracer {
           : {}),
       sampled: this.sampled,
     };
-  }
-
-  setSuppressed(suppressed: boolean): void {
-    this.state.suppressed = suppressed;
   }
 
   run<T>(fn: () => T): T {
@@ -1048,23 +412,8 @@ export class RequestTracer {
     };
   }
 
-  getRootTraceHeaders(): Record<string, string> {
-    return {
-      'x-trace-id': this.traceId,
-      traceparent: formatTraceparent({
-        traceId: this.traceId,
-        spanId: this.rootSpanId,
-        sampled: this.sampled,
-      }),
-    };
-  }
-
   bindPromise<T>(promise: Promise<T>): Promise<T> {
     return this.run(() => promise);
-  }
-
-  bindCallback<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
-    return (...args: A) => this.run(() => fn(...args));
   }
 
   getRecordedSpans(): OtlpSpanInput[] {
@@ -1090,16 +439,8 @@ export class RequestTracer {
     }
     // Native spans stay inside the platform (no outbound request), so they are not rate-budgeted like OTLP.
     emitNativeSpans(params.nativeSpanSink, batch);
-    const allowOtlp =
-      authClass === 'authenticated'
-        ? true
-        : authClass === 'security_audit'
-          ? consumeSecurityAuditOtlpBudget()
-          : consumeUnauthOtlpBudget();
-    const allowDevTelemetry = authClass === 'authenticated';
-
     const doFlush = Promise.all([
-      allowOtlp
+      mayExport(authClass)
         ? flushOtlpSpans({
             env: params.env,
             spans: batch,
@@ -1107,7 +448,7 @@ export class RequestTracer {
             ...(params.fetchFn ?? params.env.SAFE_FETCH ? { fetchFn: params.fetchFn ?? params.env.SAFE_FETCH } : {}),
           })
         : Promise.resolve(false),
-      allowDevTelemetry
+      authClass === 'authenticated'
         ? flushDevErrorTelemetry(params.env, batch, params.fetchFn)
         : Promise.resolve(false),
     ]).then(([otlpOk, devTelOk]) => otlpOk || devTelOk);

@@ -34,7 +34,8 @@ import { cancelCrawlJob, CrawlWorkflow, createCrawlJob, executeCrawlJob, getCraw
 import { computeMarkdownChanges } from '../src/node-page';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
-import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer, type OtlpSpanInput } from '../src/otel';
+import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer } from '../src/otel';
+import type { OtlpSpanInput } from '../src/otlp-export';
 import { buildCanonicalMcpToolSchemas, findUnknownToolArguments, unknownToolArgumentsWarning } from '../src/mcp-tools';
 import { handleMcpRequest } from '../src/mcp';
 import { type McpServerDeps } from '../src/mcp-call';

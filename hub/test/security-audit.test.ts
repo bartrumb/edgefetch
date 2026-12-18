@@ -71,23 +71,18 @@ import {
   resetLegacyCallerTokenUsageBufferForTests,
   type CallerKeyScope,
 } from '../src/caller-keys.ts';
+import { buildCrawlChildSpans } from '../src/crawl-spans.ts';
 import {
-  buildCrawlChildSpans,
-  buildOtlpTracePayload,
   createRequestTraceContext,
-  flushOtlpSpans,
   formatTraceparent,
   getActiveRequestTracer,
   injectTraceHeaders,
-  parseOtlpHeaders,
   parseTraceparent,
   RequestTracer,
-  resolveOtlpTracesUrl,
-  sanitizeErrorMessageForSpan,
-  sanitizeSpanAttributes,
-  sanitizeUrlForSpan,
   setActiveSpanAttribute,
 } from '../src/otel.ts';
+import { buildOtlpTracePayload, flushOtlpSpans, parseOtlpHeaders, resolveOtlpTracesUrl } from '../src/otlp-export.ts';
+import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction.ts';
 
 import { executeSearchCall } from '../src/web-search.ts';
 import { encodeBodyForWire } from '../src/bytes.ts';
@@ -1309,7 +1304,6 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
   noopSpan.setStatus(true);
   noopSpan.setStatus(false, 'err');
   noopSpan.end();
-  assert.equal(noopTracer.bindCallback(() => 7)(), 7);
 });
 
 test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edge cases', async () => {
@@ -1665,8 +1659,6 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
 
   const healthTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/health'), { suppressWhenUnsampledHealth: true });
   assert.equal(healthTracer.suppressed, true);
-  healthTracer.setSuppressed(false);
-  assert.equal(healthTracer.suppressed, false);
 
   const ctxTracer = RequestTracer.fromContext({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), parentSpanId: 'c'.repeat(16), sampled: true });
   assert.equal(ctxTracer.context.parentSpanId, 'c'.repeat(16));
@@ -1674,7 +1666,6 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   assert.equal(ctxTracerNoParent.context.parentSpanId, undefined);
   ctxTracer.setAttribute('k', 'v');
   assert.equal(ctxTracer.getTraceHeaders()['x-trace-id'], 'a'.repeat(32));
-  assert.equal(ctxTracer.getRootTraceHeaders()['x-trace-id'], 'a'.repeat(32));
   assert.equal(await ctxTracer.bindPromise(Promise.resolve(99)), 99);
 
   const rootSpan = healthTracer.startSpan('root');

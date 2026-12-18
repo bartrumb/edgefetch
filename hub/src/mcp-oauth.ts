@@ -28,7 +28,8 @@ import {
   validateVaultMasterKey,
   type VaultSecretPayload,
 } from './mcp-vault';
-import { getActiveRequestTracer, type RequestTracer, sanitizeUrlForSpan } from './otel';
+import { getActiveRequestTracer, type RequestTracer } from './otel';
+import { sanitizeUrlForSpan } from './span-redaction';
 import { callCoreWasm } from './wasm-bridge';
 
 const MAX_METADATA_BYTES = 256 * 1024;

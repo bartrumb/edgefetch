@@ -13,7 +13,8 @@ import {
   type ToolCallContext,
 } from './mcp-sanitize';
 import type { CachedMcpToolSchema, VaultSecretPayload } from './mcp-vault';
-import { sanitizeUrlForSpan, withOptionalSpan, type RequestTracer } from './otel';
+import { withOptionalSpan, type RequestTracer } from './otel';
+import { sanitizeUrlForSpan } from './span-redaction';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export const REMOTE_MCP_TIMEOUT_MS = 25_000;

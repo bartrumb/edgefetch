@@ -33,21 +33,18 @@ import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools
 import { handleMcpRequest } from '../src/mcp.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
+import { buildCrawlChildSpans } from '../src/crawl-spans.ts';
+import { createRequestTraceContext, parseTraceparent } from '../src/otel.ts';
 import {
-  buildCrawlChildSpans,
   buildOtlpTracePayload,
-  createRequestTraceContext,
   MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP,
   parseOtlpHeaders,
-  parseTraceparent,
   resetOtlpExportLimitersForTests,
   resolveOtlpTracesUrl,
-  sanitizeErrorMessageForSpan,
-  sanitizeSpanAttributes,
-  sanitizeUrlForSpan,
   SECURITY_AUDIT_OTLP_CAPACITY,
-  UNAUTH_OTLP_EXPORT_CAPACITY,
-} from '../src/otel.ts';
+  PUBLIC_UNAUTH_OTLP_CAPACITY,
+} from '../src/otlp-export.ts';
+import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction.ts';
 import {
   checkpointsOf,
   cleanDocument,
@@ -1401,7 +1398,7 @@ function sleep(ms: number): Promise<void> {
 
 test('a caller cannot switch off audit spans or use up their budget', async () => {
   resetOtlpExportLimitersForTests();
-  assert.equal(UNAUTH_OTLP_EXPORT_CAPACITY, 30);
+  assert.equal(PUBLIC_UNAUTH_OTLP_CAPACITY, 30);
   assert.equal(SECURITY_AUDIT_OTLP_CAPACITY, 120);
   assert.equal(MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP, 8);
   // Pure W3C parser contract remains intact (`-00` -> `sampled: false` at parser level)
@@ -1492,7 +1489,7 @@ test('a caller cannot switch off audit spans or use up their budget', async () =
     };
 
     // 1. Public unauthenticated flood: 120 `/openapi.json` + 120 `/.well-known/*` + 100 `/health` + 100 `401 /v1/scrape`
-    //    (completely exhausting `UNAUTH_OTLP_EXPORT_CAPACITY = 30`!)
+    //    (completely exhausting `PUBLIC_UNAUTH_OTLP_CAPACITY = 30`!)
     for (let i = 0; i < 120; i++) {
       await hubWorker.fetch(new Request('https://hub.example.com/openapi.json'), workerEnv);
       await hubWorker.fetch(new Request('https://hub.example.com/.well-known/oauth-authorization-server'), workerEnv);

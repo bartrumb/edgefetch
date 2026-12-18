@@ -51,20 +51,17 @@ import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
 import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, isValidRedirectUri, matchesRegisteredRedirectUri, oauthCorsHeaders, parseRequestedScopes, readCookie, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
+import { buildCrawlChildSpans } from '../src/crawl-spans.ts';
 import {
   RequestTracer,
-  buildCrawlChildSpans,
   createRequestTraceContext,
-  flushOtlpSpans,
   getActiveRequestTracer,
   injectTraceHeaders,
-  parseOtlpHeaders,
   parseTraceparent,
-  resolveOtlpTracesUrl,
-  sanitizeSpanAttributes,
-  sanitizeUrlForSpan,
   setActiveSpanAttribute,
 } from '../src/otel.ts';
+import { flushOtlpSpans, parseOtlpHeaders, resolveOtlpTracesUrl } from '../src/otlp-export.ts';
+import { sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction.ts';
 import { encodeBodyForWire } from '../src/bytes.ts';
 import { validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { deriveMarkdownDocument } from '../src/stored-pages.ts';
@@ -1975,7 +1972,7 @@ test('tracing: concurrency, explicit context, nesting, errors, cleaning and samp
   assert.equal(patchedRedirect.status, 302);
   assert.equal(patchedRedirect.headers.get('location'), 'https://example.com/cb');
   assert.equal(patchedRedirect.headers.get('x-trace-id'), t1.traceId);
-  assert.equal(patchedRedirect.headers.get('traceparent'), t1.getRootTraceHeaders().traceparent);
+  assert.equal(patchedRedirect.headers.get('traceparent'), t1.getTraceHeaders().traceparent);
 
   const fakeWsResponse = {
     status: 101,

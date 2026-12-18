@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAX_SPAN_PROBLEM_CHARS, buildCrawlChildSpans } from '../src/otel.ts';
+import { MAX_SPAN_PROBLEM_CHARS, buildCrawlChildSpans } from '../src/crawl-spans.ts';
 
 test('buildCrawlChildSpans carries the node classifier problem as bounded, sanitized crawler.problem', () => {
   const spans = buildCrawlChildSpans({

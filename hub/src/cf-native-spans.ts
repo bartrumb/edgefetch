@@ -9,7 +9,8 @@
  */
 import { tracing } from 'cloudflare:workers';
 
-import type { NativeSpanSink, OtlpSpanInput } from './otel';
+import type { NativeSpanSink } from './otel';
+import type { OtlpSpanInput } from './otlp-export';
 
 const MAX_ATTRIBUTES = 64;
 

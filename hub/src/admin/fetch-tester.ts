@@ -1,6 +1,6 @@
 import type { FetchTarget } from '../agent-hub';
 import { SITE_ID_PATTERN } from '../auth';
-import { sanitizeUrlForSpan } from '../otel';
+import { sanitizeUrlForSpan } from '../span-redaction';
 import { readBodyTextCapped } from '../safe-input';
 import type { AdminSessionContext } from './context';
 import { adminJson, withAdminAuditSpan } from './http';

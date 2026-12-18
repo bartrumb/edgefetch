@@ -5,7 +5,7 @@
 
 import { isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl, resolveUserAgentProfile } from './adapter-policy';
 import { isSafePublicHttpsUrl } from './mcp-registry';
-import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './otel';
+import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './span-redaction';
 import { checkRobotsTxt } from './robots';
 import { callCoreWasm, callCoreWasmRawString } from './wasm-bridge';
 

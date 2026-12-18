@@ -1,7 +1,8 @@
 /** Records the requests a node made to sites while it answered a call: in the activity log, the fetch history and the trace. */
 import { buildCrawlActivityEvents, type HubEventInput } from './activity-log';
 import { type ManifestResultItem, trackManifestChunkInMetaD1 } from './ingest';
-import { buildCrawlChildSpans, getActiveRequestTracer, setActiveSpanAttribute } from './otel';
+import { buildCrawlChildSpans } from './crawl-spans';
+import { getActiveRequestTracer, setActiveSpanAttribute } from './otel';
 import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import type { OptionalStorageBindings } from './storage';
 

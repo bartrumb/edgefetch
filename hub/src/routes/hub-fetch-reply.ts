@@ -3,7 +3,7 @@ import { buildCrawlActivityEvents } from '../activity-log';
 import { hydrateReplyBodiesFromR2, storeReplyBodies } from '../artifact-hydrate';
 import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
-import { buildCrawlChildSpans } from '../otel';
+import { buildCrawlChildSpans } from '../crawl-spans';
 import { extractRobotsBypassHostsFromTrace, isHostInAllowlist } from '../robots-bypass';
 import { callCoreWasm } from '../wasm-bridge';
 import type { DispatchSpans, HubFetchCall, HubFetchDeps } from './hub-fetch';

@@ -1,6 +1,7 @@
 /** Signed webhooks for crawls and agent runs. */
 import { bytesToHex } from './bytes';
-import { getActiveRequestTracer, type RequestTracer, sanitizeUrlForSpan, type TraceContext } from './otel';
+import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
+import { sanitizeUrlForSpan } from './span-redaction';
 import { validatePublicHttpsTargetUrl } from './public-url';
 
 export type WebhookEventType =

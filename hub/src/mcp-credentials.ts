@@ -9,7 +9,8 @@ import {
   type StoredMcpServerRow,
   type VaultSecretPayload,
 } from './mcp-vault';
-import { sanitizeUrlForSpan, withOptionalSpan } from './otel';
+import { withOptionalSpan } from './otel';
+import { sanitizeUrlForSpan } from './span-redaction';
 import { callCoreWasm } from './wasm-bridge';
 
 const MAX_TOKEN_RESPONSE_BYTES = 256 * 1024;

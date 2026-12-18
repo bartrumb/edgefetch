@@ -10,6 +10,8 @@ export function bytesToHex(data: ArrayBuffer | Uint8Array): string {
 const sha256 = (data: string | Uint8Array) =>
   crypto.subtle.digest('SHA-256', (typeof data === 'string' ? new TextEncoder().encode(data) : data) as BufferSource);
 
+export const randomHex = (byteLength: number): string => bytesToHex(crypto.getRandomValues(new Uint8Array(byteLength)));
+
 export async function sha256Hex(data: string | Uint8Array): Promise<string> {
   return bytesToHex(await sha256(data));
 }

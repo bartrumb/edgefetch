@@ -5,13 +5,8 @@
  *  - Only verified documents (`isContentVerifiedInMetaD1`) are indexed.
  */
 
-import {
-  getActiveRequestTracer,
-  sanitizeUrlForSpan,
-  type ActiveSpanHandle,
-  type RequestTracer,
-  type TraceContext,
-} from './otel';
+import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer, type TraceContext } from './otel';
+import { sanitizeUrlForSpan } from './span-redaction';
 import { fitOneCall } from './markdown-checks';
 import { sanitizeStorageUserId, type ArtifactVisibility } from './storage';
 import { callCoreWasmRaw } from './wasm-bridge';

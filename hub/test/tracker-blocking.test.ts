@@ -18,7 +18,7 @@ import {
   loadStoredTrackerList,
   buildTrackerListWsFrames,
 } from '../src/tracker-list';
-import { buildCrawlChildSpans } from '../src/otel';
+import { buildCrawlChildSpans } from '../src/crawl-spans';
 import { buildCrawlActivityEvents } from '../src/activity-log';
 
 import { executeCatalogCall, getCatalogRecords, resetCatalogStateForTests } from '../src/catalog';

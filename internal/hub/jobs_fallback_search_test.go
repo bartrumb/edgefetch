@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -20,17 +22,23 @@ func jobsFallbackHandler(t *testing.T, search func(context.Context, WebSearchReq
 }
 
 func TestExecuteJobsFallbackSearchOffByDefault(t *testing.T) {
-	searches := 0
-	h := jobsFallbackHandler(t, func(context.Context, WebSearchRequest) (*WebSearchResponse, error) {
-		searches++
+	var mu sync.Mutex
+	var queries []string
+	h := jobsFallbackHandler(t, func(_ context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		queries = append(queries, req.Query)
 		return &WebSearchResponse{Provider: "test"}, nil
 	})
 	out, st := h.ExecuteJobs(context.Background(), map[string]any{"company": "Examplecorp", "query": "Engineer"}, http.Header{}, "owner")
 	if st != http.StatusOK || out["coverage"] != "none" {
 		t.Fatalf("status=%d coverage=%v", st, out["coverage"])
 	}
-	if searches != 0 {
-		t.Fatalf("fallback search must not run unless fallbackSearch:true, ran %d searches", searches)
+	// A company without a readable board is looked up on the job-board hosts. The open-web search stays off.
+	for _, q := range queries {
+		if !strings.Contains(q, "site:") {
+			t.Fatalf("fallback search must not run unless fallbackSearch:true, searched %q", q)
+		}
 	}
 	if _, has := out["unverifiedLeads"]; has {
 		t.Fatalf("no unverifiedLeads key when the fallback is off, got %v", out["unverifiedLeads"])
@@ -38,8 +46,11 @@ func TestExecuteJobsFallbackSearchOffByDefault(t *testing.T) {
 }
 
 func TestExecuteJobsFallbackSearchReturnsUnverifiedLeads(t *testing.T) {
+	var mu sync.Mutex
 	var got WebSearchRequest
 	h := jobsFallbackHandler(t, func(_ context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		mu.Lock()
+		defer mu.Unlock()
 		got = req
 		return &WebSearchResponse{Provider: "test", Results: []WebSearchHit{
 			{Title: "Examplecorp careers", URL: "https://careers.example.com/jobs", Snippet: "Open roles at Examplecorp"},

@@ -69,9 +69,11 @@ type ScrapeRequest struct {
 	NoCache   bool `json:"noCache,omitempty"`
 	Ephemeral bool `json:"ephemeral,omitempty"`
 
-	skipRouteSpan bool
-	interactSpec  *crawl.InteractSpec
-	offset        int // where in the Markdown the answer starts
+	skipRouteSpan  bool
+	withJobPosting bool // adds the job posting found in the page
+	withoutTwin    bool // skips the adapter twin: its API was asked already
+	interactSpec   *crawl.InteractSpec
+	offset         int // where in the Markdown the answer starts
 }
 
 func (h *RouteHandler) requireScope(w http.ResponseWriter, r *http.Request, scope string) (AuthPrincipal, bool) {
@@ -258,7 +260,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		kind = classify.KindRender
 	}
 
-	if respectRobots && kind == classify.KindScrape && revalETag == "" && !opts.needsPage() {
+	if respectRobots && kind == classify.KindScrape && revalETag == "" && !opts.needsPage() && !req.withoutTwin {
 		twinOut, twinVia, twinOK := h.tryPreFetchTwin(ctx, u, req, hdr, ownerID)
 		if !twinOK && twinOut != nil { // a bot challenge on the page's own host, or an entry that does not exist
 			statusOut = http.StatusForbidden
@@ -606,6 +608,11 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 	if branding != nil {
 		out["branding"] = branding
+	}
+	if req.withJobPosting && rawBody != "" {
+		if jp := jobs.ExtractJobPostingJSONLD(rawBody, finalURL, md); jp != nil {
+			out["jobPosting"] = jp
+		}
 	}
 	if len(opts.attributes) > 0 && docformat.LooksLikeHTML(rawBody, res.ContentType) {
 		out["attributes"] = extract.ExtractHTMLAttributesBySelectors(rawBody, opts.attributes)

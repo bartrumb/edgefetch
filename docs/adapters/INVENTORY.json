@@ -12,31 +12,31 @@
     },
     "htmlRoutes": {
       "total": 427,
-      "pureData": 421,
-      "pureDataPct": 98.59,
-      "goBacked": 6,
-      "goBackedPct": 1.41
+      "pureData": 422,
+      "pureDataPct": 98.83,
+      "goBacked": 5,
+      "goBackedPct": 1.17
     },
     "combinedRoutes": {
       "total": 1125,
-      "pureData": 1107,
-      "pureDataPct": 98.4,
-      "goBacked": 18,
-      "goBackedPct": 1.6
+      "pureData": 1108,
+      "pureDataPct": 98.49,
+      "goBacked": 17,
+      "goBackedPct": 1.51
     },
-    "adaptersPureDataOnly": 476,
-    "adaptersPureDataOnlyPct": 96.95,
-    "adaptersWithGoCode": 15,
-    "adaptersWithGoCodePct": 3.05,
+    "adaptersPureDataOnly": 477,
+    "adaptersPureDataOnlyPct": 97.15,
+    "adaptersWithGoCode": 14,
+    "adaptersWithGoCodePct": 2.85,
     "distinctEntryPoints": {
-      "total": 36,
-      "htmlMode": 6,
+      "total": 35,
+      "htmlMode": 5,
       "jsonMode": 4,
       "textMode": 5,
       "commerceMode": 0,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 36,
+    "uniqueGoExtractorFunctions": 35,
     "waveGuardHelperTotalCopies": 12,
     "duplicateClusterCounts": {
       "duplicate-helper-island": 1
@@ -50,11 +50,11 @@
       "alreadyExpressibleRoutes": 0,
       "needsPrimitiveEntryPoints": 11,
       "needsPrimitiveRoutes": 7,
-      "needsCodeEntryPoints": 25,
-      "needsCodeRoutes": 11,
+      "needsCodeEntryPoints": 24,
+      "needsCodeRoutes": 10,
       "byClassEntryPoints": {
         "needs-code:binary-or-pdf": 1,
-        "needs-code:complex-graph-or-state-machine": 12,
+        "needs-code:complex-graph-or-state-machine": 11,
         "needs-code:custom-markup-parser": 8,
         "needs-code:streaming-partial-json": 4,
         "needs-primitive:csv-tsv-table": 1,
@@ -67,7 +67,7 @@
       },
       "byClassRoutes": {
         "needs-code:binary-or-pdf": 0,
-        "needs-code:complex-graph-or-state-machine": 5,
+        "needs-code:complex-graph-or-state-machine": 4,
         "needs-code:custom-markup-parser": 0,
         "needs-code:streaming-partial-json": 6,
         "needs-primitive:csv-tsv-table": 1,
@@ -83,8 +83,8 @@
       "needsNewPrimitiveEntryPoints": 2,
       "needsNewPrimitiveRoutes": 2
     },
-    "fixturesTotalFiles": 1651,
-    "fixturesVerifiedCases": 1657
+    "fixturesTotalFiles": 1658,
+    "fixturesVerifiedCases": 1664
   },
   "topMissingPrimitives": [
     {
@@ -98,8 +98,8 @@
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:shopware_magento_html",
@@ -118,8 +118,8 @@
       "cumulativeStep": 2,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:taleo_full_html",
@@ -138,8 +138,8 @@
       "cumulativeStep": 3,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:shopware_magento_html",
@@ -158,8 +158,8 @@
       "cumulativeStep": 4,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:shopware_magento_html",
@@ -178,8 +178,8 @@
       "cumulativeStep": 5,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:shopware_magento_html",
@@ -197,8 +197,8 @@
       "cumulativeStep": 6,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:shopware_magento_html",
@@ -216,8 +216,8 @@
       "cumulativeStep": 7,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "jsonMode:notion_public_site",
         "universalEngine:universal_hackernews_html",
@@ -235,8 +235,8 @@
       "cumulativeStep": 8,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:shopware_magento_html",
         "htmlMode:taleo_full_html",
@@ -254,8 +254,8 @@
       "cumulativeStep": 9,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:shopware_magento_html"
@@ -272,8 +272,8 @@
       "cumulativeStep": 10,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1107,
-      "cumulativeUnlockedRoutePct": 98.4,
+      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutePct": 98.49,
       "exampleEntryPoints": [
         "htmlMode:taleo_full_html",
         "textMode:ofac_sdn_xml"
@@ -289,9 +289,9 @@
       "soloUnlockRoutes": 0,
       "cumulativeStep": 11,
       "cumulativeUnlockedFormatters": 1,
-      "cumulativeUnlockedFormatterPct": 2.78,
-      "cumulativeUnlockedRoutes": 1109,
-      "cumulativeUnlockedRoutePct": 98.58,
+      "cumulativeUnlockedFormatterPct": 2.86,
+      "cumulativeUnlockedRoutes": 1110,
+      "cumulativeUnlockedRoutePct": 98.67,
       "exampleEntryPoints": [
         "jsonMode:notion_public_site"
       ]
@@ -306,9 +306,9 @@
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
       "cumulativeUnlockedFormatters": 2,
-      "cumulativeUnlockedFormatterPct": 5.56,
-      "cumulativeUnlockedRoutes": 1110,
-      "cumulativeUnlockedRoutePct": 98.67,
+      "cumulativeUnlockedFormatterPct": 5.71,
+      "cumulativeUnlockedRoutes": 1111,
+      "cumulativeUnlockedRoutePct": 98.76,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html"
       ]
@@ -323,9 +323,9 @@
       "soloUnlockRoutes": 0,
       "cumulativeStep": 13,
       "cumulativeUnlockedFormatters": 3,
-      "cumulativeUnlockedFormatterPct": 8.33,
-      "cumulativeUnlockedRoutes": 1111,
-      "cumulativeUnlockedRoutePct": 98.76,
+      "cumulativeUnlockedFormatterPct": 8.57,
+      "cumulativeUnlockedRoutes": 1112,
+      "cumulativeUnlockedRoutePct": 98.84,
       "exampleEntryPoints": [
         "htmlMode:shopware_magento_html"
       ]
@@ -340,9 +340,9 @@
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
       "cumulativeUnlockedFormatters": 4,
-      "cumulativeUnlockedFormatterPct": 11.11,
-      "cumulativeUnlockedRoutes": 1112,
-      "cumulativeUnlockedRoutePct": 98.84,
+      "cumulativeUnlockedFormatterPct": 11.43,
+      "cumulativeUnlockedRoutes": 1113,
+      "cumulativeUnlockedRoutePct": 98.93,
       "exampleEntryPoints": [
         "textMode:cms_mrf_csv"
       ]
@@ -357,9 +357,9 @@
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
       "cumulativeUnlockedFormatters": 5,
-      "cumulativeUnlockedFormatterPct": 13.89,
-      "cumulativeUnlockedRoutes": 1113,
-      "cumulativeUnlockedRoutePct": 98.93,
+      "cumulativeUnlockedFormatterPct": 14.29,
+      "cumulativeUnlockedRoutes": 1114,
+      "cumulativeUnlockedRoutePct": 99.02,
       "exampleEntryPoints": [
         "htmlMode:taleo_full_html"
       ]
@@ -374,9 +374,9 @@
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
       "cumulativeUnlockedFormatters": 6,
-      "cumulativeUnlockedFormatterPct": 16.67,
-      "cumulativeUnlockedRoutes": 1114,
-      "cumulativeUnlockedRoutePct": 99.02,
+      "cumulativeUnlockedFormatterPct": 17.14,
+      "cumulativeUnlockedRoutes": 1115,
+      "cumulativeUnlockedRoutePct": 99.11,
       "exampleEntryPoints": [
         "textMode:ofac_sdn_xml"
       ]
@@ -391,9 +391,9 @@
       "soloUnlockRoutes": 0,
       "cumulativeStep": 17,
       "cumulativeUnlockedFormatters": 10,
-      "cumulativeUnlockedFormatterPct": 27.78,
-      "cumulativeUnlockedRoutes": 1114,
-      "cumulativeUnlockedRoutePct": 99.02,
+      "cumulativeUnlockedFormatterPct": 28.57,
+      "cumulativeUnlockedRoutes": 1115,
+      "cumulativeUnlockedRoutePct": 99.11,
       "exampleEntryPoints": [
         "universalEngine:universal_gatsby_pagedata_twin",
         "universalEngine:universal_hackernews_html",
@@ -411,9 +411,9 @@
       "soloUnlockRoutes": 0,
       "cumulativeStep": 18,
       "cumulativeUnlockedFormatters": 11,
-      "cumulativeUnlockedFormatterPct": 30.56,
-      "cumulativeUnlockedRoutes": 1114,
-      "cumulativeUnlockedRoutePct": 99.02,
+      "cumulativeUnlockedFormatterPct": 31.43,
+      "cumulativeUnlockedRoutes": 1115,
+      "cumulativeUnlockedRoutePct": 99.11,
       "exampleEntryPoints": [
         "universalEngine:universal_substack_preload_html"
       ]
@@ -454,13 +454,13 @@
         "blocker": "needs-code:complex-graph-or-state-machine",
         "kind": "code",
         "description": "Recursive tree walks, schema-agnostic auto-renderers, or multi-pass state machines",
-        "entryPoints": 12,
-        "routes": 5,
+        "entryPoints": 11,
+        "routes": 4,
         "exampleEntryPoints": [
-          "htmlMode:bosch_help_html",
           "htmlMode:notion_public_site_html",
           "htmlMode:sitecore_jss_html",
-          "jsonMode:openapi_postman_json"
+          "jsonMode:openapi_postman_json",
+          "textMode:mitre_attack_stix_bundle"
         ]
       },
       {
@@ -1134,18 +1134,6 @@
     "samples": [
       {
         "index": 1,
-        "entryId": "htmlMode:bosch_help_html",
-        "function": "runBoschHelpExtractorDeclHTML",
-        "kind": "htmlMode",
-        "file": "internal/extract/m3_html_modes.go",
-        "emittedLabel": "needs-code:complex-graph-or-state-machine",
-        "missingPrimitives": [],
-        "manualVerdict": "needs-code:complex-graph-or-state-machine",
-        "matches": true,
-        "auditNotes": "Pending manual inspection"
-      },
-      {
-        "index": 2,
         "entryId": "htmlMode:sitecore_jss_html",
         "function": "runSitecoreJSSHTMLExtractorDeclHTML",
         "kind": "htmlMode",
@@ -1157,7 +1145,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 3,
+        "index": 2,
         "entryId": "htmlMode:bigcommerce_html",
         "function": "catalog.ExtractBigCommerceHTML",
         "kind": "htmlMode",
@@ -1178,7 +1166,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 4,
+        "index": 3,
         "entryId": "htmlMode:notion_public_site_html",
         "function": "runNotionPublicSiteHTML",
         "kind": "htmlMode",
@@ -1190,7 +1178,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 5,
+        "index": 4,
         "entryId": "htmlMode:taleo_full_html",
         "function": "Wave3JobsPublicRunHTML",
         "kind": "htmlMode",
@@ -1211,7 +1199,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 6,
+        "index": 5,
         "entryId": "htmlMode:shopware_magento_html",
         "function": "catalog.ExtractShopwareOrMagentoHTML",
         "kind": "htmlMode",
@@ -1232,7 +1220,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 7,
+        "index": 6,
         "entryId": "jsonMode:cms_mrf_json",
         "function": "FormatWave3RegulatorsHealthJSONDoc",
         "kind": "jsonMode",
@@ -1244,7 +1232,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 8,
+        "index": 7,
         "entryId": "jsonMode:notion_public_site",
         "function": "formatNotionPublicSiteJSON",
         "kind": "jsonMode",
@@ -1261,7 +1249,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 9,
+        "index": 8,
         "entryId": "jsonMode:openapi_postman_json",
         "function": "wave2dDevFormatOpenAPIPostmanJSON",
         "kind": "jsonMode",
@@ -1273,7 +1261,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 10,
+        "index": 9,
         "entryId": "jsonMode:sec_xbrl_frames_json",
         "function": "wave3FinFormatSECCompanyFactsStream",
         "kind": "jsonMode",
@@ -1285,7 +1273,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 11,
+        "index": 10,
         "entryId": "textMode:mitre_attack_stix_bundle",
         "function": "wave3SecFormatMitreAttackSTIXBundle",
         "kind": "textMode",
@@ -1297,7 +1285,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 12,
+        "index": 11,
         "entryId": "textMode:cms_mrf_csv",
         "function": "wave3K2FormatCMSArchiveDoc",
         "kind": "textMode",
@@ -1311,7 +1299,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 13,
+        "index": 12,
         "entryId": "universalEngine:universal_delimited_csv_tsv",
         "function": "FormatDelimitedTableToMarkdown",
         "kind": "universalEngine",
@@ -1323,7 +1311,7 @@
         "auditNotes": "Verified FormatDelimitedTableToMarkdown (L2215-2437): universal RFC 4180 quote-aware delimiter auto-detection & streaming row state machine backing CSV/TSV extraction."
       },
       {
-        "index": 14,
+        "index": 13,
         "entryId": "universalEngine:universal_schema_org_jsonld",
         "function": "ExtractUniversalSchemaOrg",
         "kind": "universalEngine",
@@ -1335,7 +1323,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 15,
+        "index": 14,
         "entryId": "universalEngine:universal_pdf_text",
         "function": "ExtractPDFText",
         "kind": "universalEngine",
@@ -1347,7 +1335,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 16,
+        "index": 15,
         "entryId": "universalEngine:universal_youtube_watch_html",
         "function": "ExtractYouTubeWatchMetadataFromHTML",
         "kind": "universalEngine",
@@ -1362,7 +1350,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 17,
+        "index": 16,
         "entryId": "universalEngine:universal_substack_preload_html",
         "function": "extractSubstackPreloadDataFullDocGo",
         "kind": "universalEngine",
@@ -1380,7 +1368,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 18,
+        "index": 17,
         "entryId": "universalEngine:universal_hackernews_html",
         "function": "extractHackerNewsMarkdownFullDocGo",
         "kind": "universalEngine",
@@ -1400,7 +1388,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 19,
+        "index": 18,
         "entryId": "textMode:ofac_sdn_xml",
         "function": "wave3TradeFormatOFACSDNXML",
         "kind": "textMode",
@@ -1416,7 +1404,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 20,
+        "index": 19,
         "entryId": "universalEngine:universal_jupyter_notebook",
         "function": "FormatJupyterNotebookToMarkdown",
         "kind": "universalEngine",
@@ -1424,6 +1412,18 @@
         "emittedLabel": "needs-code:custom-markup-parser",
         "missingPrimitives": [],
         "manualVerdict": "needs-code:custom-markup-parser",
+        "matches": true,
+        "auditNotes": "Pending manual inspection"
+      },
+      {
+        "index": 20,
+        "entryId": "universalEngine:universal_microdata_product",
+        "function": "ExtractMicrodataProduct",
+        "kind": "universalEngine",
+        "file": "internal/extract/structured_product_html.go",
+        "emittedLabel": "needs-code:complex-graph-or-state-machine",
+        "missingPrimitives": [],
+        "manualVerdict": "needs-code:complex-graph-or-state-machine",
         "matches": true,
         "auditNotes": "Pending manual inspection"
       }
@@ -1767,189 +1767,6 @@
         "multi-shape-dispatch"
       ],
       "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:bosch_help_html",
-      "mode": "bosch_help_html",
-      "function": "runBoschHelpExtractorDeclHTML",
-      "name": "bosch_help_html (runBoschHelpExtractorDeclHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts"
-      ],
-      "file": "internal/extract/m3_html_modes.go",
-      "modeHelpers": [
-        "canAnyRawElemSelectorMatchDeclHTML",
-        "collectTechDocPDFLinksDeclHTML",
-        "extractAllTopLevelRawElementSlicesDeclHTML",
-        "extractAllTopLevelRawElementSlicesOrBoundedDeclHTML",
-        "extractFirstRawElementHTMLInternal",
-        "extractFirstRawElementSpanOrBoundedDeclHTML",
-        "extractRawElemsInsideContainersDeclHTML",
-        "extractRawMetaTitleEscapingBracketsDeclHTML",
-        "extractRawTitleBySelectorsDeclHTML",
-        "extractTechDocBreadcrumbsDeclHTML",
-        "extractTechDocModelsDeclHTML",
-        "isValidBoschSuspenseIDDeclHTML",
-        "matchesRawElemSelectorDeclHTML",
-        "matchesRawElemSelectorStructDeclHTML",
-        "parseBoschRCPairsDeclHTML",
-        "rescueBoschSuspenseSlotsDeclHTML",
-        "resolveRelativeHTTPSURLDeclHTML",
-        "stripDataImageURIsDeclHTML",
-        "stripDropTagsLinearDeclHTML",
-        "stripTagsByClassLinearDeclHTML"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "bosch-ebike-help",
-          "category": "developer",
-          "routeIds": [
-            "bosch-ebike-help"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).Attr",
-        "(HTMLNode).AttrOrEmpty",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "DecodeHTMLEntities",
-        "ParseHTMLDoc",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeScrapedMeta",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "canAnyRawElemSelectorMatchDeclHTML",
-        "collapseAmpEntityChainsGo",
-        "collectTechDocPDFLinksDeclHTML",
-        "decodeHTMLEntitiesSafeDOM",
-        "decodeMarkdownEntitiesEscapingLinkBracketsPreservingLtGo",
-        "decodeMarkdownEntitiesPreservingLtGo",
-        "decodeMarkdownEntitiesPreservingLtImplGo",
-        "decodeMarkdownProseEntitiesPreservingLinksAndLtGo",
-        "decodeURIEntitiesLinearGo",
-        "decodeURIEntitiesSinglePassGo",
-        "escapeAllResidualLtInProseLinearGo",
-        "escapeMarkdownBracketsOnlyGo",
-        "escapeMarkdownLinkLabelGo",
-        "extractAllTopLevelRawElementSlicesDeclHTML",
-        "extractAllTopLevelRawElementSlicesOrBoundedDeclHTML",
-        "extractCleanNodeTextDOM",
-        "extractFirstRawElementHTMLInternal",
-        "extractFirstRawElementSpanOrBoundedDeclHTML",
-        "extractRawElemsInsideContainersDeclHTML",
-        "extractRawMetaTitleEscapingBracketsDeclHTML",
-        "extractRawTitleBySelectorsDeclHTML",
-        "extractTechDocBreadcrumbsDeclHTML",
-        "extractTechDocModelsDeclHTML",
-        "formatSafeMarkdownLinkSchemaGo",
-        "hasClassTokenFullDocGo",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIPunctByte",
-        "isASCIIWhitespaceByte",
-        "isDisallowedMarkdownLinkDestinationGo",
-        "isHTMLTagStartByte",
-        "isIgnorableURIRuneGo",
-        "isInForeignContextDOM",
-        "isSafePublicHTTPSFeedURL",
-        "isTagNameBoundaryDOM",
-        "isValidBoschSuspenseIDDeclHTML",
-        "matchesChainAtStepDOM",
-        "matchesRawElemSelectorDeclHTML",
-        "matchesRawElemSelectorStructDeclHTML",
-        "minInt",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseBoschRCPairsDeclHTML",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseTagAttrsFullDocGo",
-        "rescueBoschSuspenseSlotsDeclHTML",
-        "resolveRelativeHTTPSURLDeclHTML",
-        "scanHTMLTagsLinearFullDocGo",
-        "scanHTMLTagsLinearFullDocGoOpts",
-        "scanRawElementCloseDOM",
-        "stripDataImageURIsDeclHTML",
-        "stripDropTagsLinearDeclHTML",
-        "stripInvisibleSmugglingCharsGo",
-        "stripLeadingMarkdownH1Go",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTagsByClassLinearDeclHTML",
-        "stripTagsInlineEscapingBracketEntitiesGo",
-        "stripTagsInlineImplGo",
-        "stripTagsInlineLinear",
-        "truncateUTF8SafeFullDocGo",
-        "unescapeURLAttrAmpOnlyFullDocGo",
-        "walkSubtreeElementsDOM"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "article",
-          "blockquote",
-          "class",
-          "content",
-          "hidden",
-          "id",
-          "itemprop",
-          "main",
-          "name",
-          "property",
-          "section"
-        ],
-        "cssSelectorsOrTags": [
-          "1",
-          "</script",
-          "<meta",
-          "data-ef-suspense",
-          "data-models",
-          "div",
-          "href",
-          "og:title"
-        ],
-        "jsonLdTypes": [
-          "Article"
-        ],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": false,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "html"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/developer/bosch-ebike-help/fixtures/bosch-ebike-help-html.json",
-          "adapterId": "bosch-ebike-help",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "html",
-          "url": "https://help.bosch-ebike.com/en/help-center/errorcodes?models=bdu37yy"
-        }
-      ],
-      "astNormalizedHash": "a513fd79996fd1e43bb50ead40259a5c559523e029bdaab681e849235e640593",
-      "behavioralSignature": "htmlMode:html[jsonld+dom]->title+bullets+sections+links",
-      "expressibility": "needs-code:complex-graph-or-state-machine",
-      "missingPrimitives": [],
-      "migrationStatus": "needs-code",
       "uncoveredPrimitives": []
     },
     {
@@ -6744,6 +6561,16 @@
     {
       "adapterId": "boarddocs",
       "category": "public-records",
+      "twinRoutes": 1,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "bosch-ebike-help",
+      "category": "developer",
       "twinRoutes": 1,
       "htmlRoutes": 1,
       "modes": [

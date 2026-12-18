@@ -9,16 +9,16 @@
 | Metric | Count | Share / Detail |
 | --- | ---: | --- |
 | Total Adapters (`compiled.json`) | 491 | 160 with `universalEngine: true` (32.59%) |
-| Adapters — 100% Pure-Data Declarative DSL | 476 | 96.95% of adapters |
-| Adapters — Invoking Go Extractor/Formatter | 15 | 3.05% of adapters |
+| Adapters — 100% Pure-Data Declarative DSL | 477 | 97.15% of adapters |
+| Adapters — Invoking Go Extractor/Formatter | 14 | 2.85% of adapters |
 | Twin `routes` — Total | 698 | 686 pure-data (98.28%) · 12 Go-backed (1.72%) |
-| Post-Fetch `htmlRoutes` — Total | 427 | 421 pure-data (98.59%) · 6 Go-backed (1.41%) |
-| **Combined Routes (`routes` + `htmlRoutes`)** | **1125** | **1107 pure-data (98.40%) · 18 Go-backed (1.60%)** |
-| Distinct Go Entry Points | 36 | `htmlMode`: 6 · `jsonMode`: 4 · `textMode`: 5 · `commerceMode`: 0 · `universalEngine`: 21 |
-| Unique Go Extractor/Formatter Functions | 36 | Deduplicated across multi-mode entry points |
+| Post-Fetch `htmlRoutes` — Total | 427 | 422 pure-data (98.83%) · 5 Go-backed (1.17%) |
+| **Combined Routes (`routes` + `htmlRoutes`)** | **1125** | **1108 pure-data (98.49%) · 17 Go-backed (1.51%)** |
+| Distinct Go Entry Points | 35 | `htmlMode`: 5 · `jsonMode`: 4 · `textMode`: 5 · `commerceMode`: 0 · `universalEngine`: 21 |
+| Unique Go Extractor/Formatter Functions | 35 | Deduplicated across multi-mode entry points |
 | `wave*` Guard/Regex Copies Audited | 12 | across 15 guard & regex roles |
 | Duplicate Clusters Detected | 1 | 0 removable functions (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 1651 | 1657 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 1658 | 1664 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -27,14 +27,14 @@
 | Bucket | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |
 | --- | ---: | ---: | ---: | ---: |
 | `already-expressible` (DSL v1 today) | 0 | 0.00% | 0 | 0.00% |
-| `needs-primitive:*` (DSL v2 unlockable) | 11 | 30.56% | 7 | 38.89% |
-| `needs-code:*` (irreducible procedural Go) | 25 | 69.44% | 11 | 61.11% |
+| `needs-primitive:*` (DSL v2 unlockable) | 11 | 31.43% | 7 | 41.18% |
+| `needs-code:*` (irreducible procedural Go) | 24 | 68.57% | 10 | 58.82% |
 
 ### Detailed Breakdown by Expressibility Class
 
 | Expressibility Class | Entry Points | Go-Backed Routes |
 | --- | ---: | ---: |
-| `needs-code:complex-graph-or-state-machine` | 12 | 5 |
+| `needs-code:complex-graph-or-state-machine` | 11 | 4 |
 | `needs-code:custom-markup-parser` | 8 | 0 |
 | `needs-code:streaming-partial-json` | 4 | 6 |
 | `needs-primitive:hydration-balanced-json` | 3 | 2 |
@@ -52,9 +52,9 @@
 
 | Migration Status | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |
 | --- | ---: | ---: | ---: | ---: |
-| `needs-migration` (expressible in DSL v2 today) | 9 | 25.00% | 5 | 27.78% |
-| `needs-new-primitive` (DSL v2 lacks a capability) | 2 | 5.56% | 2 | 11.11% |
-| `needs-code` (irreducible procedural Go) | 25 | 69.44% | 11 | 61.11% |
+| `needs-migration` (expressible in DSL v2 today) | 9 | 25.71% | 5 | 29.41% |
+| `needs-new-primitive` (DSL v2 lacks a capability) | 2 | 5.71% | 2 | 11.76% |
+| `needs-code` (irreducible procedural Go) | 24 | 68.57% | 10 | 58.82% |
 
 #### Top Migration Blockers (by Go-backed routes)
 
@@ -62,7 +62,7 @@
 | ---: | --- | --- | ---: | ---: | --- | --- |
 | 1 | `typed-record-fields` | new-primitive | 2 | 2 | Structured Records with number, bool, array, or object values; DSL v2 `recordFields` are string templates only (RFC P1) | `textMode:cms_mrf_csv`, `textMode:ofac_sdn_xml` |
 | 2 | `needs-code:streaming-partial-json` | code | 4 | 6 | Streaming JSON token decoding of bodies larger than the DSL JSON byte cap | `jsonMode:cms_mrf_json`, `jsonMode:sec_xbrl_frames_json`, `textMode:apis_guru_list_bounded`, `textMode:web_compat_json` |
-| 3 | `needs-code:complex-graph-or-state-machine` | code | 12 | 5 | Recursive tree walks, schema-agnostic auto-renderers, or multi-pass state machines | `htmlMode:bosch_help_html`, `htmlMode:notion_public_site_html`, `htmlMode:sitecore_jss_html`, `jsonMode:openapi_postman_json` |
+| 3 | `needs-code:complex-graph-or-state-machine` | code | 11 | 4 | Recursive tree walks, schema-agnostic auto-renderers, or multi-pass state machines | `htmlMode:notion_public_site_html`, `htmlMode:sitecore_jss_html`, `jsonMode:openapi_postman_json`, `textMode:mitre_attack_stix_bundle` |
 | 4 | `needs-code:custom-markup-parser` | code | 8 | 0 | Hand-written line or markup-dialect parsers (security.txt, BBCode, KML) | `universalEngine:universal_delimited_csv_tsv`, `universalEngine:universal_git_patch`, `universalEngine:universal_icalendar`, `universalEngine:universal_jupyter_notebook` |
 | 5 | `needs-code:binary-or-pdf` | code | 1 | 0 | Binary formats (PDF, zip/gzip sniffing) decoded in Go | `universalEngine:universal_pdf_text` |
 
@@ -82,28 +82,28 @@
 
 ## 3. Top 20 Missing Cross-Compatible DSL Primitives & Cumulative Unlock Curve
 
-> Cumulative columns include the baseline pure-data DSL v1 routes (`1107` routes) plus `already-expressible` Go entry points (`0` entry points / `0` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
+> Cumulative columns include the baseline pure-data DSL v1 routes (`1108` routes) plus `already-expressible` Go entry points (`0` entry points / `0` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
 
 | Rank | Primitive | Formatters Requiring | Routes Requiring | Solo-Unlock Formatters | Solo-Unlock Routes | Cumulative Formatters Unlocked | Cumulative Routes Unlocked | Description |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | `array-dedupe-merge` | 6 | 6 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
-| 2 | `lookup-switch` | 5 | 4 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
-| 3 | `html-table-kv` | 5 | 3 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
-| 4 | `multi-shape-dispatch` | 5 | 3 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
-| 5 | `html-select-all` | 3 | 3 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
-| 6 | `hydration-balanced-json` | 3 | 2 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
-| 7 | `kv-object-table` | 3 | 2 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
-| 8 | `string-split-join` | 3 | 2 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
-| 9 | `currency-format` | 2 | 2 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
-| 10 | `date-format` | 2 | 2 | 0 | 0 | 0 (0.00%) | 1107 (98.40%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
-| 11 | `slug-case-format` | 1 | 2 | 0 | 0 | 1 (2.78%) | 1109 (98.58%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
-| 12 | `array-filter` | 1 | 1 | 0 | 0 | 2 (5.56%) | 1110 (98.67%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
-| 13 | `array-group-by` | 1 | 1 | 0 | 0 | 3 (8.33%) | 1111 (98.76%) | Grouping flat array records by category/section/status key into bucketed headings or summary counts |
-| 14 | `csv-tsv-table` | 1 | 1 | 1 | 1 | 4 (11.11%) | 1112 (98.84%) | Bounded streaming CSV/TSV/pipe/RDB delimited text parsing with header projection into GFM tables and Records |
-| 15 | `negative-shell-guard` | 1 | 1 | 0 | 0 | 5 (13.89%) | 1113 (98.93%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
-| 16 | `xml-feed-namespaces` | 1 | 1 | 0 | 0 | 6 (16.67%) | 1114 (99.02%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
-| 17 | `unit-bytes-duration` | 4 | 0 | 2 | 0 | 10 (27.78%) | 1114 (99.02%) | Physical and computing unit formatting (durations, distances, weights, ETRTO/ISO dimensions, byte sizes) |
-| 18 | `parse-json-in-string` | 1 | 0 | 0 | 0 | 11 (30.56%) | 1114 (99.02%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
+| 1 | `array-dedupe-merge` | 6 | 6 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
+| 2 | `lookup-switch` | 5 | 4 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
+| 3 | `html-table-kv` | 5 | 3 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
+| 4 | `multi-shape-dispatch` | 5 | 3 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
+| 5 | `html-select-all` | 3 | 3 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
+| 6 | `hydration-balanced-json` | 3 | 2 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
+| 7 | `kv-object-table` | 3 | 2 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
+| 8 | `string-split-join` | 3 | 2 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
+| 9 | `currency-format` | 2 | 2 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
+| 10 | `date-format` | 2 | 2 | 0 | 0 | 0 (0.00%) | 1108 (98.49%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
+| 11 | `slug-case-format` | 1 | 2 | 0 | 0 | 1 (2.86%) | 1110 (98.67%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
+| 12 | `array-filter` | 1 | 1 | 0 | 0 | 2 (5.71%) | 1111 (98.76%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
+| 13 | `array-group-by` | 1 | 1 | 0 | 0 | 3 (8.57%) | 1112 (98.84%) | Grouping flat array records by category/section/status key into bucketed headings or summary counts |
+| 14 | `csv-tsv-table` | 1 | 1 | 1 | 1 | 4 (11.43%) | 1113 (98.93%) | Bounded streaming CSV/TSV/pipe/RDB delimited text parsing with header projection into GFM tables and Records |
+| 15 | `negative-shell-guard` | 1 | 1 | 0 | 0 | 5 (14.29%) | 1114 (99.02%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
+| 16 | `xml-feed-namespaces` | 1 | 1 | 0 | 0 | 6 (17.14%) | 1115 (99.11%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
+| 17 | `unit-bytes-duration` | 4 | 0 | 2 | 0 | 10 (28.57%) | 1115 (99.11%) | Physical and computing unit formatting (durations, distances, weights, ETRTO/ISO dimensions, byte sizes) |
+| 18 | `parse-json-in-string` | 1 | 0 | 0 | 0 | 11 (31.43%) | 1115 (99.11%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
 
 ## 4. Phase 1.4 `wave*` Guard & Regex Helper Diff Audit
 
@@ -241,26 +241,26 @@
 
 | # | Entry Point | Function | File | Emitted Label | Missing Primitives | Manual Verdict | Match | Manual Code Inspection Notes |
 | ---: | --- | --- | --- | --- | --- | --- | :---: | --- |
-| 1 | `htmlMode:bosch_help_html` | `runBoschHelpExtractorDeclHTML` | `internal/extract/m3_html_modes.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 2 | `htmlMode:sitecore_jss_html` | `runSitecoreJSSHTMLExtractorDeclHTML` | `internal/extract/m4_extractors.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 3 | `htmlMode:bigcommerce_html` | `catalog.ExtractBigCommerceHTML` | `internal/catalog/bigcommerce.go` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-filter`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `lookup-switch`, `multi-shape-dispatch` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
-| 4 | `htmlMode:notion_public_site_html` | `runNotionPublicSiteHTML` | `internal/extract/wave2b_help_centers.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 5 | `htmlMode:taleo_full_html` | `Wave3JobsPublicRunHTML` | `internal/extract/wave3_jobs_public.go` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `date-format`, `html-select-all`, `html-table-kv`, `lookup-switch`, `multi-shape-dispatch`, `negative-shell-guard`, `string-split-join` | `needs-primitive:html-table-kv` | YES | Pending manual inspection |
-| 6 | `htmlMode:shopware_magento_html` | `catalog.ExtractShopwareOrMagentoHTML` | `internal/catalog/shopware_magento.go` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-group-by`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `multi-shape-dispatch`, `string-split-join` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
-| 7 | `jsonMode:cms_mrf_json` | `FormatWave3RegulatorsHealthJSONDoc` | `internal/extract/wave3_regulators_health.go` | `needs-code:streaming-partial-json` | - | `needs-code:streaming-partial-json` | YES | Pending manual inspection |
-| 8 | `jsonMode:notion_public_site` | `formatNotionPublicSiteJSON` | `internal/extract/wave2b_help_centers.go` | `needs-primitive:kv-object-table` | `array-dedupe-merge`, `kv-object-table`, `lookup-switch`, `slug-case-format` | `needs-primitive:kv-object-table` | YES | Pending manual inspection |
-| 9 | `jsonMode:openapi_postman_json` | `wave2dDevFormatOpenAPIPostmanJSON` | `internal/extract/wave2d_dev.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 10 | `jsonMode:sec_xbrl_frames_json` | `wave3FinFormatSECCompanyFactsStream` | `internal/extract/wave3_finance.go` | `needs-code:streaming-partial-json` | - | `needs-code:streaming-partial-json` | YES | Pending manual inspection |
-| 11 | `textMode:mitre_attack_stix_bundle` | `wave3SecFormatMitreAttackSTIXBundle` | `internal/extract/wave3_security_intel.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 12 | `textMode:cms_mrf_csv` | `wave3K2FormatCMSArchiveDoc` | `internal/extract/wave3_regulators_health.go` | `needs-primitive:csv-tsv-table` | `csv-tsv-table` | `needs-primitive:csv-tsv-table` | YES | Pending manual inspection |
-| 13 | `universalEngine:universal_delimited_csv_tsv` | `FormatDelimitedTableToMarkdown` | `internal/extract/formatters.go` | `needs-code:custom-markup-parser` | - | `needs-code:custom-markup-parser` | YES | Verified FormatDelimitedTableToMarkdown (L2215-2437): universal RFC 4180 quote-aware delimiter auto-detection & streaming row state machine backing CSV/TSV extraction. |
-| 14 | `universalEngine:universal_schema_org_jsonld` | `ExtractUniversalSchemaOrg` | `internal/extract/schema_org.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
-| 15 | `universalEngine:universal_pdf_text` | `ExtractPDFText` | `internal/extract/pdf.go` | `needs-code:binary-or-pdf` | - | `needs-code:binary-or-pdf` | YES | Pending manual inspection |
-| 16 | `universalEngine:universal_youtube_watch_html` | `ExtractYouTubeWatchMetadataFromHTML` | `internal/extract/formatters.go` | `needs-primitive:hydration-balanced-json` | `hydration-balanced-json`, `unit-bytes-duration` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
-| 17 | `universalEngine:universal_substack_preload_html` | `extractSubstackPreloadDataFullDocGo` | `internal/extract/html_doc_extract.go` | `needs-primitive:parse-json-in-string` | `html-table-kv`, `kv-object-table`, `lookup-switch`, `multi-shape-dispatch`, `parse-json-in-string` | `needs-primitive:parse-json-in-string` | YES | Pending manual inspection |
-| 18 | `universalEngine:universal_hackernews_html` | `extractHackerNewsMarkdownFullDocGo` | `internal/extract/html_doc_extract.go` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `html-table-kv`, `kv-object-table`, `lookup-switch`, `multi-shape-dispatch`, `string-split-join`, `unit-bytes-duration` | `needs-primitive:html-table-kv` | YES | Pending manual inspection |
-| 19 | `textMode:ofac_sdn_xml` | `wave3TradeFormatOFACSDNXML` | `internal/extract/wave3_trade.go` | `needs-primitive:xml-feed-namespaces` | `array-dedupe-merge`, `date-format`, `xml-feed-namespaces` | `needs-primitive:xml-feed-namespaces` | YES | Pending manual inspection |
-| 20 | `universalEngine:universal_jupyter_notebook` | `FormatJupyterNotebookToMarkdown` | `internal/extract/formatters.go` | `needs-code:custom-markup-parser` | - | `needs-code:custom-markup-parser` | YES | Pending manual inspection |
+| 1 | `htmlMode:sitecore_jss_html` | `runSitecoreJSSHTMLExtractorDeclHTML` | `internal/extract/m4_extractors.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 2 | `htmlMode:bigcommerce_html` | `catalog.ExtractBigCommerceHTML` | `internal/catalog/bigcommerce.go` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-filter`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `lookup-switch`, `multi-shape-dispatch` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
+| 3 | `htmlMode:notion_public_site_html` | `runNotionPublicSiteHTML` | `internal/extract/wave2b_help_centers.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 4 | `htmlMode:taleo_full_html` | `Wave3JobsPublicRunHTML` | `internal/extract/wave3_jobs_public.go` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `date-format`, `html-select-all`, `html-table-kv`, `lookup-switch`, `multi-shape-dispatch`, `negative-shell-guard`, `string-split-join` | `needs-primitive:html-table-kv` | YES | Pending manual inspection |
+| 5 | `htmlMode:shopware_magento_html` | `catalog.ExtractShopwareOrMagentoHTML` | `internal/catalog/shopware_magento.go` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-group-by`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `multi-shape-dispatch`, `string-split-join` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
+| 6 | `jsonMode:cms_mrf_json` | `FormatWave3RegulatorsHealthJSONDoc` | `internal/extract/wave3_regulators_health.go` | `needs-code:streaming-partial-json` | - | `needs-code:streaming-partial-json` | YES | Pending manual inspection |
+| 7 | `jsonMode:notion_public_site` | `formatNotionPublicSiteJSON` | `internal/extract/wave2b_help_centers.go` | `needs-primitive:kv-object-table` | `array-dedupe-merge`, `kv-object-table`, `lookup-switch`, `slug-case-format` | `needs-primitive:kv-object-table` | YES | Pending manual inspection |
+| 8 | `jsonMode:openapi_postman_json` | `wave2dDevFormatOpenAPIPostmanJSON` | `internal/extract/wave2d_dev.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 9 | `jsonMode:sec_xbrl_frames_json` | `wave3FinFormatSECCompanyFactsStream` | `internal/extract/wave3_finance.go` | `needs-code:streaming-partial-json` | - | `needs-code:streaming-partial-json` | YES | Pending manual inspection |
+| 10 | `textMode:mitre_attack_stix_bundle` | `wave3SecFormatMitreAttackSTIXBundle` | `internal/extract/wave3_security_intel.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 11 | `textMode:cms_mrf_csv` | `wave3K2FormatCMSArchiveDoc` | `internal/extract/wave3_regulators_health.go` | `needs-primitive:csv-tsv-table` | `csv-tsv-table` | `needs-primitive:csv-tsv-table` | YES | Pending manual inspection |
+| 12 | `universalEngine:universal_delimited_csv_tsv` | `FormatDelimitedTableToMarkdown` | `internal/extract/formatters.go` | `needs-code:custom-markup-parser` | - | `needs-code:custom-markup-parser` | YES | Verified FormatDelimitedTableToMarkdown (L2215-2437): universal RFC 4180 quote-aware delimiter auto-detection & streaming row state machine backing CSV/TSV extraction. |
+| 13 | `universalEngine:universal_schema_org_jsonld` | `ExtractUniversalSchemaOrg` | `internal/extract/schema_org.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
+| 14 | `universalEngine:universal_pdf_text` | `ExtractPDFText` | `internal/extract/pdf.go` | `needs-code:binary-or-pdf` | - | `needs-code:binary-or-pdf` | YES | Pending manual inspection |
+| 15 | `universalEngine:universal_youtube_watch_html` | `ExtractYouTubeWatchMetadataFromHTML` | `internal/extract/formatters.go` | `needs-primitive:hydration-balanced-json` | `hydration-balanced-json`, `unit-bytes-duration` | `needs-primitive:hydration-balanced-json` | YES | Pending manual inspection |
+| 16 | `universalEngine:universal_substack_preload_html` | `extractSubstackPreloadDataFullDocGo` | `internal/extract/html_doc_extract.go` | `needs-primitive:parse-json-in-string` | `html-table-kv`, `kv-object-table`, `lookup-switch`, `multi-shape-dispatch`, `parse-json-in-string` | `needs-primitive:parse-json-in-string` | YES | Pending manual inspection |
+| 17 | `universalEngine:universal_hackernews_html` | `extractHackerNewsMarkdownFullDocGo` | `internal/extract/html_doc_extract.go` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `html-table-kv`, `kv-object-table`, `lookup-switch`, `multi-shape-dispatch`, `string-split-join`, `unit-bytes-duration` | `needs-primitive:html-table-kv` | YES | Pending manual inspection |
+| 18 | `textMode:ofac_sdn_xml` | `wave3TradeFormatOFACSDNXML` | `internal/extract/wave3_trade.go` | `needs-primitive:xml-feed-namespaces` | `array-dedupe-merge`, `date-format`, `xml-feed-namespaces` | `needs-primitive:xml-feed-namespaces` | YES | Pending manual inspection |
+| 19 | `universalEngine:universal_jupyter_notebook` | `FormatJupyterNotebookToMarkdown` | `internal/extract/formatters.go` | `needs-code:custom-markup-parser` | - | `needs-code:custom-markup-parser` | YES | Pending manual inspection |
+| 20 | `universalEngine:universal_microdata_product` | `ExtractMicrodataProduct` | `internal/extract/structured_product_html.go` | `needs-code:complex-graph-or-state-machine` | - | `needs-code:complex-graph-or-state-machine` | YES | Pending manual inspection |
 
 ## 6. Duplicate & Behavioral Clusters
 
@@ -335,6 +335,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `bls` | `public-records` | 2 | 1 | `dsl_v2` | no |
 | `bluesky-thread` | `commerce-social` | 1 | 0 | `json_dsl` | no |
 | `boarddocs` | `public-records` | 1 | 1 | `dsl_v2` | no |
+| `bosch-ebike-help` | `developer` | 1 | 1 | `dsl_v2` | no |
 | `branded-tracking-pack` | `commerce-social` | 0 | 1 | `dsl_v2` | yes |
 | `brightcove` | `commerce-social` | 1 | 1 | `dsl_v2` | no |
 | `brightspot` | `commerce-social` | 0 | 1 | `dsl_v2` | yes |
@@ -771,7 +772,6 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | Entry Point ID | Go Function | File | Adapters / Routes | Fixtures | Behavioral Shape | Expressibility | Missing Primitives |
 | --- | --- | --- | ---: | ---: | --- | --- | --- |
 | `htmlMode:bigcommerce_html` | `catalog.ExtractBigCommerceHTML` | `internal/catalog/bigcommerce.go` | 1 / 1 | 1 | `htmlMode:html[jsonld+hydration+dom]->title+meta+bullets+table+sections+links+records` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-filter`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `lookup-switch`, `multi-shape-dispatch` |
-| `htmlMode:bosch_help_html` | `runBoschHelpExtractorDeclHTML` | `internal/extract/m3_html_modes.go` | 1 / 1 | 1 | `htmlMode:html[jsonld+dom]->title+bullets+sections+links` | `needs-code:complex-graph-or-state-machine` | - |
 | `htmlMode:notion_public_site_html` | `runNotionPublicSiteHTML` | `internal/extract/wave2b_help_centers.go` | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+links` | `needs-code:complex-graph-or-state-machine` | - |
 | `htmlMode:shopware_magento_html` | `catalog.ExtractShopwareOrMagentoHTML` | `internal/catalog/shopware_magento.go` | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+bullets+table+sections+links+records` | `needs-primitive:hydration-balanced-json` | `array-dedupe-merge`, `array-group-by`, `currency-format`, `html-select-all`, `html-table-kv`, `hydration-balanced-json`, `multi-shape-dispatch`, `string-split-join` |
 | `htmlMode:sitecore_jss_html` | `runSitecoreJSSHTMLExtractorDeclHTML` | `internal/extract/m4_extractors.go` | 1 / 1 | 1 | `htmlMode:html[hydration+dom]->title+bullets+sections+links` | `needs-code:complex-graph-or-state-machine` | - |

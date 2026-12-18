@@ -5,7 +5,7 @@ Bosch eBike error codes from help.bosch-ebike.com via the keyless public /v2/err
 
 - **ID:** `bosch-ebike-help`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `help.bosch-ebike.com`
 
@@ -20,11 +20,17 @@ Bosch eBike error codes from help.bosch-ebike.com via the keyless public /v2/err
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `bosch-ebike-help` | `/{lang}/help-center/error/{code}` \| `/help-center/error/{code}` \| `/{lang}/help-center/errorcodes/error/{code}` \| `/help-center/errorcodes/error/{code}` \| `/er/{code}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bosch-ebike-help` | `*` | `legacy/bosch_help_html` ([runBoschHelpExtractorDeclHTML](../../../m3_html_modes.go#L1389-L1557)) | `needs-code:complex-graph-or-state-machine` — Rescues streamed React Suspense $RC("B:x","S:x") template slots before FAQ/article DOM extraction. |
+| `html` | `bosch-ebike-help` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/bosch-ebike-help-article.json`](./fixtures/bosch-ebike-help-article.json)
+- [`fixtures/bosch-ebike-help-breadcrumbs.json`](./fixtures/bosch-ebike-help-breadcrumbs.json)
 - [`fixtures/bosch-ebike-help-html.json`](./fixtures/bosch-ebike-help-html.json)
+- [`fixtures/bosch-ebike-help-manuals.json`](./fixtures/bosch-ebike-help-manuals.json)
+- [`fixtures/bosch-ebike-help-orphan-slots.json`](./fixtures/bosch-ebike-help-orphan-slots.json)
+- [`fixtures/bosch-ebike-help-sensor.json`](./fixtures/bosch-ebike-help-sensor.json)
+- [`fixtures/bosch-ebike-help-suspense.json`](./fixtures/bosch-ebike-help-suspense.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

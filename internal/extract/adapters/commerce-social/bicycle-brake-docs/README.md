@@ -23,6 +23,7 @@ Extracts hydraulic brake fluid type, piston count, rotor diameter/thickness, pad
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/tektro-product.json`](./fixtures/tektro-product.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bicycle-brake-docs

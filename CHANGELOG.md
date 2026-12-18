@@ -4,7 +4,28 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.3] - 2026-12-17
+
+### Added
+- **Ask a question about one stored artifact.** `agent` takes `artifactId` and answers the prompt from that artifact
+  alone, searching and reading it in place, so a large file never has to be loaded into the caller's context. Each
+  quote in the answer is checked against the artifact and returned with its offsets. Searches share a fixed scan
+  budget so a question about a very large artifact stays inside Worker CPU limits; once it is spent the answer is
+  marked partial.
+
+### Fixed
+- **Shopify product pages are priced in the currency they were served in.** Product twins built from
+  `/products/<handle>.js` and `.json` take the currency from the same response, as catalog pages do since 2.9.2.
+  A WooCommerce catalog run whose pages change currency now stops with `currency_changed` too.
+- **eCFR section pages return the regulation text, not only the heading.** The text comes from GovInfo's annual
+  edition (paragraphs, tables and the hierarchy, with the edition date), which its `robots.txt` allows; eCFR's own
+  full-text APIs are disallowed there.
+- Tektro brake product pages are titled by the product name instead of the site name.
+
 ### Changed
+- **Release tooling.** `scripts/release-preflight.sh` (`make release-preflight`) runs the release-only checks and the
+  CI gates on the commit to be tagged. `release-version.mjs bump` no longer rewrites dependency pins that happen to
+  equal the release version, and moves written `[Unreleased]` entries into the new section; both are tested in CI.
 - **Bosch eBike help pages are read by a pure-data spec (DSL batch 55).** The spec gets one new option,
   `source.html.reactSuspense`: a page that React 18 streams has its late parts put back where they belong before it
   is read. The Go that did this for the old formatter now serves the option, and the formatter is gone. 1,108 of

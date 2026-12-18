@@ -20,7 +20,7 @@ Public eCFR Versioner and Search API adapter enforcing strict robots.txt politen
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `ecfr#twin-0` | equals: `/api/versioner/v1/titles.json, /api/search/v1/results, /api/admin/v1/agencies.json` \| prefix: `/api/versioner/v1/structure/` \| prefix: `/api/versioner/v1/ancestry/` \| prefix: `/api/versioner/v1/versions/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `twin` | `ecfr#twin-1` | `/current/{title}`, scan: `{section}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ecfr#twin-1` | `/current/{title}`, scan: `{section}` | Pure Data (`DSL v2`, `text` twin) | - |
 | `twin` | `ecfr#twin-2` | `/current/{title}`, scan: `{part}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `ecfr#twin-3` | `/current/{title}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 

@@ -3,7 +3,8 @@
  * the hub offers as tools. Go (`internal/mcpfed/virtual_*.go`) holds the tools, the consent rule, the request each tool
  * stands for and the cleaning of the reply. The token is always the server owner's own, and goes to the vendor's API only.
  */
-import { fetchWithOfficialApiKey, type ApiKeyVaultStore } from './api-keys';
+import type { ApiKeyVaultStore } from './api-key-store';
+import { fetchWithOfficialApiKey } from './keyed-fetch';
 import { unsealVaultCredentials, type CachedMcpToolSchema, type StoredMcpServerRow, type VaultSecretPayload } from './mcp-vault';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
@@ -151,7 +152,6 @@ export async function executeVirtualMcpRestCall(params: VirtualMcpCallParams): P
     fetchFn: params.fetchFn,
     selfHost: params.selfHost,
     timeoutMs: params.timeoutMs,
-    respectRobots: true,
   });
   if (!reply.ok) return refuse(reply.status, reply.error, reply.message);
 

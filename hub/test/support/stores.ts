@@ -10,7 +10,7 @@ import {
   createSqliteHostWindowStore,
   createSqliteSiteStatsStore,
 } from '../../src/agent-hub-stores';
-import { API_KEYS_VAULT_SQLITE_SCHEMA, type ApiKeyVaultStore, createSqliteApiKeyVaultStore } from '../../src/api-keys';
+import { API_KEYS_VAULT_SQLITE_SCHEMA, type ApiKeyVaultStore, createSqliteApiKeyRows, withSealing } from '../../src/api-key-store';
 import { type CallerKeyStoreMethods, createSqliteCallerKeyMethods } from '../../src/caller-keys';
 import { createSqliteHubSettingsStore, HUB_SETTINGS_SQLITE_SCHEMA, type HubSettingsStore } from '../../src/dev-telemetry';
 import { type McpVaultStore } from '../../src/mcp-vault';
@@ -55,7 +55,7 @@ export const createMemoryOAuthStore = (): OAuthStore => createSqliteOAuthStore(m
 export const createMemoryCallerKeyMethods = (): CallerKeyStoreMethods => createSqliteCallerKeyMethods(memorySql(OAUTH_SQLITE_SCHEMA));
 export const createMemoryMcpVaultStore = (): McpVaultStore => createSqliteMcpVaultStore(memorySql(MCP_VAULT_SQLITE_SCHEMA));
 export const createMemoryActivityStore = (): ActivityStore => createSqliteActivityStore(memorySql(ACTIVITY_SQLITE_SCHEMA));
-export const createMemoryApiKeyVaultStore = (): ApiKeyVaultStore => createSqliteApiKeyVaultStore(memorySql(API_KEYS_VAULT_SQLITE_SCHEMA));
+export const createMemoryApiKeyVaultStore = (): ApiKeyVaultStore => withSealing(createSqliteApiKeyRows(memorySql(API_KEYS_VAULT_SQLITE_SCHEMA)));
 export const createMemoryHubSettingsStore = (): HubSettingsStore => createSqliteHubSettingsStore(memorySql(HUB_SETTINGS_SQLITE_SCHEMA));
 export const createMemoryNodeTokenStore = (): NodeTokenStore => createSqliteNodeTokenStore(memorySql(''));
 

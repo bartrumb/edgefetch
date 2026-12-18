@@ -105,6 +105,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleCatalogRPC,
 	handleAgentRPC,
 	handleFetchToolRPC,
+	handleOfficialAPIRPC,
 	handleMcpRPC,
 	handleHubPolicyRPC,
 	handleAdapterRPC,
@@ -675,84 +676,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return extract.ResolveAdapterPolicyForURL(p.URL), nil
 		}
 		return extract.ResolveAdapterPolicyByID(p.AdapterID), nil
-
-	case "official_api_helper":
-		var p struct {
-			Kind          string                            `json:"kind"`
-			Provider      string                            `json:"provider"`
-			TargetURL     string                            `json:"targetUrl"`
-			FetchURL      string                            `json:"fetchUrl"`
-			NormalizedURL string                            `json:"normalizedUrl"`
-			UserID        string                            `json:"userId"`
-			APIKey        string                            `json:"apiKey"`
-			CallerAPIKeys map[string]string                 `json:"callerApiKeys"`
-			CallerHeaders map[string]string                 `json:"callerHeaders"`
-			Env           map[string]string                 `json:"env"`
-			BaseHeaders   map[string]string                 `json:"baseHeaders"`
-			ExtraHeaders  map[string]string                 `json:"extraHeaders"`
-			RandomNonce   string                            `json:"randomNonce"`
-			Outbound      *extract.OfficialAPIOutboundInput `json:"outbound"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		switch p.Kind {
-		case "data_gov_ids":
-			return map[string]any{"ids": extract.DataGovAdapterIDs()}, nil
-		case "spec":
-			return map[string]any{"spec": extract.ResolveOfficialAPIProviderSpec(p.Provider)}, nil
-		case "spec_for_url":
-			return map[string]any{"spec": extract.ResolveOfficialAPIProviderSpecForURL(p.Provider, p.TargetURL)}, nil
-		case "extra":
-			in := extract.OfficialAPIExtraInput{
-				Provider:      p.Provider,
-				TargetURL:     p.TargetURL,
-				CallerAPIKeys: p.CallerAPIKeys,
-				CallerHeaders: p.CallerHeaders,
-				Env:           p.Env,
-				BaseHeaders:   p.BaseHeaders,
-				ExtraHeaders:  p.ExtraHeaders,
-				RandomNonce:   p.RandomNonce,
-			}
-			hdrs := extract.ResolveOfficialAPIExtraHeaders(in)
-			in.ExtraHeaders = hdrs
-			secrets, podcastSecret := extract.ResolveOfficialAPIExtraSecrets(in)
-			return extract.OfficialAPIExtraOutput{
-				ExtraHeaders:          hdrs,
-				ExtraSecrets:          secrets,
-				PodcastIndexAPISecret: podcastSecret,
-			}, nil
-		case "extra_secrets":
-			secrets, podcastSecret := extract.ResolveOfficialAPIExtraSecrets(extract.OfficialAPIExtraInput{
-				Provider:      p.Provider,
-				CallerAPIKeys: p.CallerAPIKeys,
-				CallerHeaders: p.CallerHeaders,
-				Env:           p.Env,
-				ExtraHeaders:  p.ExtraHeaders,
-			})
-			return extract.OfficialAPIExtraOutput{
-				ExtraSecrets:          secrets,
-				PodcastIndexAPISecret: podcastSecret,
-			}, nil
-		case "sensitive_headers":
-			return map[string]any{"secrets": extract.ExtractSensitiveHeaderSecrets(p.ExtraHeaders)}, nil
-		case "same_endpoint":
-			return map[string]any{"same": extract.IsSameAPIEndpointOriginAndPath(p.FetchURL, p.NormalizedURL)}, nil
-		case "key_hint":
-			return map[string]any{"hint": extract.MakeAPIKeyHint(p.APIKey)}, nil
-		case "normalize":
-			return map[string]any{
-				"userId":   extract.NormalizeAPIKeyUserID(p.UserID),
-				"provider": extract.NormalizeProviderID(p.Provider),
-			}, nil
-		case "build_outbound":
-			if p.Outbound == nil {
-				return extract.OfficialAPIOutboundOutput{OK: false}, nil
-			}
-			return extract.BuildOfficialAPIOutboundRequest(*p.Outbound), nil
-		default:
-			return nil, fmt.Errorf("unknown official_api_helper kind %q", p.Kind)
-		}
 
 	default:
 		for _, handle := range handlers {

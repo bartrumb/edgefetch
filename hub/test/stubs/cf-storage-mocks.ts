@@ -12,7 +12,7 @@ import type { AccessPolicyStore } from '../../src/access-policy';
 import type { ActivityStore } from '../../src/activity-log';
 import type { AgentHubEngine, HubSocketLike } from '../../src/agent-hub';
 import { AgentHubDO } from '../../src/agent-hub-do';
-import type { ApiKeyVaultStore } from '../../src/api-keys';
+import { type ApiKeyRows, type ApiKeyVaultStore, withSealing } from '../../src/api-key-store';
 import type { HubSettingsStore } from '../../src/dev-telemetry';
 import type { Env } from '../../src/env';
 import type { McpVaultStore } from '../../src/mcp-vault';
@@ -318,7 +318,7 @@ type HubInternals = {
   engine: AgentHubEngine;
   oauth: OAuthStore;
   mcpVault: McpVaultStore;
-  apiKeyVault: ApiKeyVaultStore;
+  apiKeyVault: ApiKeyRows;
   activity: ActivityStore;
   settings: HubSettingsStore;
   accessPolicy: AccessPolicyStore;
@@ -353,7 +353,7 @@ export class LocalAgentHubCoordinator {
     return this.inside.mcpVault;
   }
   get apiKeyVault(): ApiKeyVaultStore {
-    return this.inside.apiKeyVault;
+    return withSealing(this.inside.apiKeyVault);
   }
   get activity(): ActivityStore {
     return this.inside.activity;

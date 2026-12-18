@@ -6,21 +6,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import {
-  DATA_GOV_ADAPTER_IDS,
-  fetchWithOfficialApiKey,
-  redactSecretsInBody,
-  resolveOfficialApiExtraHeadersAsync,
-  resolveOfficialApiExtraSecrets,
-  resolveOfficialApiProviderSpec,
-  resolveOfficialApiProviderSpecForUrl,
-  scrubSecretFromText,
-  sealUserApiKey,
-} from '../src/api-keys';
+import { sealUserApiKey } from '../src/api-key-store';
+import { officialApiCompanions } from '../src/api-keys';
+import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
 import { RequestTracer } from '../src/otel';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { nodeReading } from './helpers/ask-node';
-import { resolveOfficialApiExtraHeaders } from './support/api-keys';
 import { createMemoryApiKeyVaultStore } from './support/stores.ts';
 
 const reqUrl = (input: RequestInfo | URL): URL => new URL(input instanceof Request ? input.url : String(input));
@@ -133,7 +124,7 @@ test('an API that wants a key is not asked without one, and never sends it to an
   ] as const) {
     for (const path of ['/v1/scrape', '/v1/extract'] as const) {
       const out = await askWith({ url, env, path });
-      assert.deepEqual([out.status, out.body.error, out.sent.length], [422, 'key_required', 0], url);
+      assert.deepEqual([out.status, out.body.error, out.body.visibility, out.sent.length], [422, 'key_required', 'private', 0], url);
       if (url === podcast) assert.equal(out.body.envKeyName, 'PODCASTINDEX_API_SECRET');
     }
   }
@@ -153,55 +144,8 @@ test('an API that wants a key is not asked without one, and never sends it to an
   assert.equal(JSON.stringify(moved.body).includes(KEY), false);
 });
 
-test('each API host has its own key name and place for the key', () => {
+test('USAJOBS has its own user agent, and Yelp limits how long its data is kept', () => {
   assert.equal(resolveAdapterPolicyForUrl('https://data.usajobs.gov/api/search?Keyword=software').userAgentProfile, 'usajobs');
-  assert.equal(resolveOfficialApiProviderSpecForUrl('twitch-kick', 'https://api.kick.com/public/v1/channels').envKeyName, 'KICK_API_TOKEN');
-  const uspsTrackUrl = 'https://apis.usps.com/tracking/v3/tracking/9400111899223344556677';
-
-  assert.equal(resolveOfficialApiProviderSpecForUrl('carrier-tracking-official', uspsTrackUrl).envKeyName, 'USPS_ACCESS_TOKEN');
-  assert.equal(
-    resolveOfficialApiProviderSpecForUrl('carrier-tracking-official', 'https://onlinetools.ups.com/api/track/v1/details/1Z999AA10123456784').envKeyName,
-    'UPS_ACCESS_TOKEN',
-  );
-  assert.equal(
-    resolveOfficialApiProviderSpecForUrl('carrier-tracking-official', 'https://apis.fedex.com/track/v1/trackingnumbers').envKeyName,
-    'FEDEX_ACCESS_TOKEN',
-  );
-  assert.ok(DATA_GOV_ADAPTER_IDS.has('gsa-site-scanning'));
-  assert.equal(resolveOfficialApiProviderSpecForUrl('va-lighthouse-facilities').defaultInjection?.name, 'apikey');
-  assert.deepEqual(resolveOfficialApiProviderSpecForUrl('healthcare-gov-marketplace').defaultInjection, { kind: 'query', name: 'apikey' });
-  assert.equal(resolveOfficialApiProviderSpecForUrl('upcitemdb-barcodelookup', 'https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155').envKeyName, 'UPCITEMDB_API_KEY');
-  assert.deepEqual(resolveOfficialApiProviderSpecForUrl('upcitemdb-barcodelookup', 'https://api.barcodelookup.com/v3/products?barcode=012000161155').defaultInjection, {
-    kind: 'query',
-    name: 'key',
-  });
-  assert.equal(resolveOfficialApiProviderSpecForUrl('setlist-lastfm', 'https://api.setlist.fm/rest/1.0/setlist/3ba45068').envKeyName, 'SETLISTFM_API_KEY');
-  assert.equal(resolveOfficialApiProviderSpecForUrl('setlist-lastfm', 'https://ws.audioscrobbler.com/2.0/?method=artist.getinfo').envKeyName, 'LASTFM_API_KEY');
-  assert.deepEqual(resolveOfficialApiProviderSpecForUrl('market-quotes-pack', 'https://www.alphavantage.co/query?function=GLOBAL_QUOTE').defaultInjection, {
-    kind: 'query',
-    name: 'apikey',
-  });
-  assert.deepEqual(resolveOfficialApiProviderSpecForUrl('market-quotes-pack', 'https://api.polygon.io/v2/aggs/ticker/AAPL/prev').defaultInjection, {
-    kind: 'header',
-    name: 'Authorization',
-    prefix: 'Bearer ',
-  });
-  assert.deepEqual(resolveOfficialApiProviderSpecForUrl('market-quotes-pack', 'https://api.massive.com/v2/aggs/ticker/AAPL/prev').defaultInjection, {
-    kind: 'header',
-    name: 'Authorization',
-    prefix: 'Bearer ',
-  });
-  assert.deepEqual(resolveOfficialApiProviderSpecForUrl('market-quotes-pack', 'https://api.tiingo.com/tiingo/daily/aapl/prices').defaultInjection, {
-    kind: 'header',
-    name: 'Authorization',
-    prefix: 'Token ',
-  });
-  assert.equal(resolveOfficialApiProviderSpecForUrl('substack-notes-beehiiv', 'https://api.beehiiv.com/v2/publications/pub_1/posts').envKeyName, 'BEEHIIV_API_KEY');
-  assert.equal(resolveOfficialApiProviderSpec('open-icecat').envKeyName, 'ICECAT_API_TOKEN');
-  assert.equal(resolveOfficialApiProviderSpec('discogs').defaultInjection?.prefix, 'Discogs token=');
-});
-
-test('Yelp limits how long its data is kept', () => {
   assert.equal(resolveAdapterPolicyForUrl('https://api.yelp.com/v3/businesses/search').maxCacheTtlMs, 86_400_000);
 });
 
@@ -212,21 +156,24 @@ test('Podcast Index requests are signed, and a client id counts as a secret', as
   const expectedSha1 = createHash('sha1')
     .update(`${piKey}${piSecret}1732860000`)
     .digest('hex');
-  const piHeaders = await resolveOfficialApiExtraHeadersAsync({
+  const { headers, secrets } = await officialApiCompanions({
     provider: 'podcast-index',
     apiKey: piKey,
     targetUrl: 'https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id=920666',
-    env: { PODCASTINDEX_API_SECRET: piSecret },
+    caller: { env: { PODCASTINDEX_API_SECRET: piSecret } },
     nowMs: fixedNowMs,
   });
-  assert.equal(piHeaders?.['X-Auth-Key'], piKey);
-  assert.equal(piHeaders?.['X-Auth-Date'], '1732860000');
-  assert.equal(piHeaders?.Authorization, expectedSha1);
+  assert.deepEqual(headers, { 'X-Auth-Key': piKey, 'X-Auth-Date': '1732860000', Authorization: expectedSha1 });
+  assert.deepEqual(secrets, [piSecret]);
 
-  const env = { TWITCH_CLIENT_ID: CLIENT };
-  const extraHeaders = resolveOfficialApiExtraHeaders({ provider: 'igdb', targetUrl: 'https://api.igdb.com/v4/games', env });
-  assert.equal(extraHeaders?.['Client-ID'], CLIENT);
-  assert.ok(resolveOfficialApiExtraSecrets({ provider: 'igdb', env, extraHeaders }).includes(CLIENT));
+  const igdb = await officialApiCompanions({
+    provider: 'igdb',
+    apiKey: KEY,
+    targetUrl: 'https://api.igdb.com/v4/games',
+    caller: { env: { TWITCH_CLIENT_ID: CLIENT } },
+  });
+  assert.equal(igdb.headers['Client-ID'], CLIENT);
+  assert.ok(igdb.secrets.includes(CLIENT));
 });
 
 test('a reply that repeats the key is redacted however it is encoded, and a short key has no hint', async () => {

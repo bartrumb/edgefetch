@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/api-keys';
+import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
 
 
 

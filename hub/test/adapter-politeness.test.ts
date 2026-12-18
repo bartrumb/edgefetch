@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import { fetchWithOfficialApiKey } from '../src/api-keys';
+import { fetchWithOfficialApiKey } from '../src/keyed-fetch';
 import { executeCatalogCall } from '../src/catalog';
 
 import { handleMcpRequest } from '../src/mcp';

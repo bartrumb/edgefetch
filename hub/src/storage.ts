@@ -291,7 +291,7 @@ export function isPrivateRequestPayload(payload: unknown, userId?: string): bool
       cookies: obj.cookies,
       preferMcp: obj.useConnectedMcp === true || obj.preferMcp === true,
       hasAuthContext: Boolean(obj.auth),
-      hasApiKeys: hasExplicitCallerApiKeys(obj, obj.headers),
+      hasApiKeys: hasExplicitCallerApiKeys(obj),
       userId,
     }) === 'private'
   ) {

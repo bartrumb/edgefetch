@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -82,7 +83,7 @@ test('every adapter has a README whose links work, and --check finds a stale one
   assert.ok(fixtureLinks >= 400, `expected >= 400 fixture links across READMEs, got ${fixtureLinks}`);
 
   // Verify `compile-adapters.mjs --check` fails in an isolated copy when any README.md is stale.
-  const tmpRepo = mkdtempSync(join(tmpdir(), 'ef-partc-stale-readme-'));
+  const tmpRepo = mkdtempSync(join(tmpdir(), 'ef-stale-readme-'));
   try {
     mkdirSync(join(tmpRepo, 'internal', 'extract', 'manifests'), { recursive: true });
     mkdirSync(join(tmpRepo, 'docs', 'adapters'), { recursive: true });
@@ -117,7 +118,7 @@ test('every adapter has a README whose links work, and --check finds a stale one
 
 test('adapter:new makes JSON and HTML adapters that compile and pass', () => {
   const coreWasm = coreWasmPath;
-  const tmpRepo = mkdtempSync(join(tmpdir(), 'ef-partc-adapter-new-'));
+  const tmpRepo = mkdtempSync(join(tmpdir(), 'ef-adapter-new-'));
   try {
     mkdirSync(join(tmpRepo, 'internal', 'extract', 'manifests'), { recursive: true });
     mkdirSync(join(tmpRepo, 'docs', 'adapters'), { recursive: true });
@@ -178,7 +179,7 @@ test('adapter:new makes JSON and HTML adapters that compile and pass', () => {
 
 test('adapter:dev rebuilds after an edit within a second and prints the difference', async () => {
   const coreWasm = coreWasmPath;
-  const tmpDir = mkdtempSync(join(tmpdir(), 'ef-partc-dev-watch-'));
+  const tmpDir = mkdtempSync(join(tmpdir(), 'ef-dev-watch-'));
   const manifestCopy = join(tmpDir, 'adapter.yaml');
   const fixtureCopy = join(tmpDir, 'rubygems.json');
   cpSync(join(repoRoot, 'internal', 'extract', 'adapters', 'developer', 'rubygems', 'adapter.yaml'), manifestCopy);
@@ -250,6 +251,7 @@ test('adapter:dev rebuilds after an edit within a second and prints the differen
     assert.match(buf, /\+\s+# rails v/);
   } finally {
     child.kill();
+    if (child.exitCode === null && child.signalCode === null) await once(child, 'exit');
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });

@@ -31,13 +31,6 @@ func handleOfficialAPIRPC(op string, payload json.RawMessage) (any, bool, error)
 		}
 		return map[string]any{"apiKey": extract.OfficialAPIKeyFromConnector(p.AccessToken, p.Headers, p.Prefix)}, true, nil
 
-	case "official_api_has_caller_keys":
-		var p extract.OfficialAPICaller
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"has": len(p.CallerAPIKeys()) > 0}, true, nil
-
 	case "official_api_companions":
 		var p extract.OfficialAPICompanionInput
 		if err := json.Unmarshal(payload, &p); err != nil {

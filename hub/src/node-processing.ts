@@ -8,6 +8,7 @@
  */
 import type { HubEventInput } from './activity-log';
 import { MAX_ARTIFACT_SET_BYTES } from './artifact-set';
+import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { recordNodeFetches } from './node-fetch-log';
 import { findOfficialApis, type KeyStores, type RefusedPage, withoutCallerKeys } from './node-official-api';
 import { addHubPart, splitPayload } from './node-page';
@@ -15,14 +16,7 @@ import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayCat
 import { storeNodeScreenshots } from './node-screenshots';
 import { getActiveRequestTracer } from './otel';
 import { type SalaryObservation, storeSalaryObservations } from './salaries';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  isPrivateRequestPayload,
-  type OptionalStorageBindings,
-  sanitizeStorageUserId,
-  storeMarkdown,
-} from './storage';
+import { type OptionalStorageBindings, sanitizeStorageUserId, storeMarkdown } from './storage';
 
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody, opts?: RelayOptions): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
@@ -175,7 +169,8 @@ export function createAskNode(deps: NodeDeps): AskNode {
     const userId = sanitizeStorageUserId(call.userId);
     let isPrivate = isPrivateRequestPayload(payload, userId);
     if (asksForHubItself(payload, selfHost)) return refusal(400, 'invalid_url', `disallowed hostname: ${selfHost}`);
-    if (findCallerCookieRejection(payload).rejected) return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivate) };
+    const cookies = cookiesRefused(payload);
+    if (cookies) return { status: 400, via: 'hub', body: cookies };
 
     const readsPages = path === '/v1/scrape' || path === '/v1/extract';
     const split = readsPages

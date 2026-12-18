@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
-	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -38,9 +38,9 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.catalog", 1, map[string]any{"url.full": otel.SanitizeURL(rawURL)})
 	defer func() { span.End(status < 400, "") }()
 
-	private := isPrivateResult(p.EffectiveOwnerID(), strField(payload["visibility"]), payload["headers"])
-	if fetchtool.HasCookies(payload) {
-		out = fetchtool.CookiesRefused(true)
+	private := callerinput.IsPrivate(payload, p.EffectiveOwnerID())
+	if callerinput.HasCookies(payload) {
+		out = callerinput.CookiesRefused(true)
 		if !private {
 			delete(out, "visibility")
 		}

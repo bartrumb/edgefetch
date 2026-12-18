@@ -4,11 +4,11 @@
  * of the request before a node gets it, and does them on the whole page the node sends back.
  */
 import { sha256Hex } from './bytes';
+import { sendsHeaders } from './caller-input';
 import { extractJsonWithOptionalLlm, resolveLlmConfig, type ResolvedLlmConfig, summarizeMarkdownWithOptionalLlm } from './llm';
 import type { NodePage } from './node-relay';
 import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
 import {
-  hasAnyCallerHeader,
   type OptionalStorageBindings,
   r2DerivedKey,
   r2PrivateDerivedKey,
@@ -103,7 +103,7 @@ export async function addHubPart(params: {
   if (!page) return;
 
   if (part.changes) {
-    const comparable = kept && !hasAnyCallerHeader(payload.headers);
+    const comparable = kept && !sendsHeaders(payload);
     const changes = computeMarkdownChanges(
       comparable ? await swapLastVersion(env.ARTIFACTS, { url, userId, isPrivate, markdown: page.markdown }) : null,
       page.markdown,

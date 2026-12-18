@@ -1,17 +1,12 @@
 /** Crawl jobs: preview, start, status and cancel. */
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
 import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from '../crawl-job';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped, safeDecodeURIComponent } from '../safe-input';
 import { resolveUserCollectionId } from '../search-index';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  hasInboundHttpCookieHeader,
-  isPrivateRequestPayload,
-  sanitizeStorageUserId,
-} from '../storage';
+import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
 
 export async function handleCrawlPreview(c: RouteContext): Promise<Response | null> {
@@ -126,12 +121,8 @@ export async function handleCrawlStart(c: RouteContext): Promise<Response | null
       }
       const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
       const crawlHdrs = { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' };
-      if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
-        return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
-          status: 400,
-          headers: crawlHdrs,
-        });
-      }
+      const cookieRefusal = refuseCookies(request, payload, isPrivateReq);
+      if (cookieRefusal) return cookieRefusal;
       let displayCollectionId: string | undefined;
       if (typeof payload.collectionId === 'string' && payload.collectionId.trim()) {
         const resolvedColl = resolveUserCollectionId(payload.collectionId, auth.userId, isPrivateReq ? 'private' : 'public');

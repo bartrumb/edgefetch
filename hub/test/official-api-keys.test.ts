@@ -17,7 +17,7 @@ import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
 import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/otel';
 
 
-import { normalizeVisibility } from '../src/storage';
+import { isPrivateRequestPayload } from '../src/caller-input';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
 import { createMemoryApiKeyVaultStore, createMemoryMcpVaultStore } from './support/stores.ts';
@@ -205,7 +205,7 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
   }
 
   // 5. OTel scrubbing + visibility forcing
-  assert.equal(normalizeVisibility('public', undefined, { hasApiKeys: true }), 'private');
+  assert.equal(isPrivateRequestPayload({ visibility: 'public', apiKeys: { nps: 'abcdef123456' } }), true);
   const attrs = sanitizeSpanAttributes({
     apikey: 'abc123secret',
     webKey: 'wk-secret',

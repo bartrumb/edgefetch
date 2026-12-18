@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/passages"
 )
@@ -52,16 +52,16 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 	statusOut := http.StatusOK
 	defer func() {
 		if outBody != nil {
-			if isPrivateResult(ownerID, strField(payload["visibility"]), payload["headers"]) {
+			if callerinput.IsPrivate(payload, ownerID) {
 				outBody["visibility"] = "private"
 			}
 		}
 		span.End(statusOut < 400, "")
 	}()
 
-	if fetchtool.HasCookies(payload) {
+	if callerinput.HasCookies(payload) {
 		statusOut = http.StatusBadRequest
-		return fetchtool.CookiesRefused(true), "hub", statusOut
+		return callerinput.CookiesRefused(true), "hub", statusOut
 	}
 	urls := stringSliceField(payload["urls"])
 	if len(urls) == 0 {

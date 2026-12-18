@@ -104,6 +104,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleJobsRPC,
 	handleCatalogRPC,
 	handleAgentRPC,
+	handleCallerInputRPC,
 	handleFetchToolRPC,
 	handleOfficialAPIRPC,
 	handleMcpRPC,

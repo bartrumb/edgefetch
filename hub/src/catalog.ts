@@ -4,18 +4,13 @@
  */
 
 import { gunzip, readCapped, TooLarge } from './bytes';
+import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { cloudflareNativeSpanSink } from './cf-native-spans';
 import type { AskNode, NodeAnswer } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type OtelEnvConfig, type RequestTracer, type TraceContext } from './otel';
 import { ensureD1ColumnIfMissing } from './search-index';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  isPrivateRequestPayload,
-  sanitizeStorageUserId,
-  type OptionalStorageBindings,
-} from './storage';
+import { sanitizeStorageUserId, type OptionalStorageBindings } from './storage';
 import {
   callCoreWasm,
   callCoreWasmRaw,
@@ -990,13 +985,8 @@ export async function executeCatalogCall(params: {
   const { payload, env, askNode } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
 
-  const cookieReject = findCallerCookieRejection(payload);
-  if (cookieReject.rejected) {
-    return {
-      status: 400,
-      body: buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, params.userId ?? params.principal)),
-    };
-  }
+  const refusal = cookiesRefused(payload);
+  if (refusal) return { status: 400, body: refusal };
 
   const existingId =
     typeof payload.catalogId === 'string' && payload.catalogId.trim()

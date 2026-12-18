@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -53,7 +54,7 @@ func (h *RouteHandler) ExecuteAgent(
 		StrictConstrainToURLs: boolField(payload["strictConstrainToURLs"]) || boolField(payload["strictConstrainToUrls"]),
 		Effort:                strField(payload["effort"]), MaxSteps: optionalNumber(payload["maxSteps"]), MaxPages: optionalNumber(payload["maxPages"]),
 		MaxCredits: optionalNumber(payload["maxCredits"]), ZeroDataRetention: boolField(payload["zeroDataRetention"]),
-		Private: isPrivateResult(ownerID, strField(payload["visibility"]), nil), SafeSearch: boolField(payload["safe"]),
+		Private: callerinput.IsPrivate(payload, ownerID), SafeSearch: boolField(payload["safe"]),
 		Country: strField(location["country"]), Languages: stringSliceField(location["languages"]), Schema: schema,
 		HasSearchCollection: true, HasArtifacts: true,
 	}

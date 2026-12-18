@@ -1,8 +1,9 @@
 /** The MCP `agent` tool: start, poll, trace or cancel. */
 import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../../agent-runner';
+import { isPrivateRequestPayload } from '../../caller-input';
 import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
-import { isPrivateRequestPayload, sanitizeStorageUserId } from '../../storage';
+import { sanitizeStorageUserId } from '../../storage';
 import type { RouteContext } from '../context';
 
 export function agentTool(c: RouteContext): NonNullable<McpServerDeps['executeAgent']> {

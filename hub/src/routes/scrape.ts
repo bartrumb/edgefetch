@@ -1,16 +1,11 @@
 /** `POST /v1/scrape`. */
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
 import { tryScrapeViaConnectedMcp } from '../mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  hasInboundHttpCookieHeader,
-  isPrivateRequestPayload,
-  sanitizeStorageUserId,
-} from '../storage';
+import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
 import {
   inFlightScrapesByUser,
@@ -45,12 +40,8 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
           { status: 403, headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' } },
         );
       }
-      if (hasInboundHttpCookieHeader(request)) {
-        return Response.json(buildSessionCookieRejectedBody(isCallerPrivate), {
-          status: 400,
-          headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' },
-        });
-      }
+      const cookieRefusal = refuseCookies(request, {}, isCallerPrivate);
+      if (cookieRefusal) return cookieRefusal;
       const cappedScrape = await readBodyTextCapped(request, MAX_CALL_UTF8_BYTES);
       if (!cappedScrape.ok) {
         return Response.json(
@@ -125,13 +116,8 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
         );
       }
       try {
-        const cookieRejection = findCallerCookieRejection(cleanScrapeObj);
-        if (cookieRejection.rejected) {
-          return Response.json(buildSessionCookieRejectedBody(isPrivateScrapeReq), {
-            status: 400,
-            headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' },
-          });
-        }
+        const payloadCookies = refuseCookies(request, cleanScrapeObj, isPrivateScrapeReq);
+        if (payloadCookies) return payloadCookies;
         if (cleanScrapeObj.auth || cleanScrapeObj.preferMcp === true || callerUserId !== 'owner') {
           cleanScrapeObj.visibility = 'private';
         }

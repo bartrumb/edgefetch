@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
@@ -22,10 +23,7 @@ const (
 	maxRelayedRawBytes = 13 << 20
 )
 
-var (
-	reHeaderName  = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
-	reLanguageTag = regexp.MustCompile(`^[A-Za-z]{2}(?:-[A-Za-z0-9]{2,8})?$`)
-)
+var reLanguageTag = regexp.MustCompile(`^[A-Za-z]{2}(?:-[A-Za-z0-9]{2,8})?$`)
 
 // scrapeOptions are a request's options after their types and limits are checked.
 type scrapeOptions struct {
@@ -67,7 +65,7 @@ func (req ScrapeRequest) options() scrapeOptions {
 		includeImages:  req.IncludeImages == nil || *req.IncludeImages,
 		includeTags:    firstTags(req.IncludeTags),
 		excludeTags:    firstTags(req.ExcludeTags),
-		headers:        callerHeaders(req.Headers),
+		headers:        callerinput.Headers(req.Headers),
 		acceptLanguage: callerLanguages(req.Location),
 		waitMs:         req.WaitForMs,
 		waitSelector:   truncateUTF8(strings.TrimSpace(req.WaitSelector), 200),
@@ -181,54 +179,6 @@ func (req ScrapeRequest) forURL(u string) ScrapeRequest {
 func firstTags(raw any) []string {
 	tags := stringSliceField(raw)
 	return tags[:min(len(tags), maxScrapeTags)]
-}
-
-// callerHeaders reads the request headers a caller wants sent to the page, from an object or a list of pairs.
-// Names and values that are not valid in HTTP are dropped.
-func callerHeaders(raw any) map[string]string {
-	out := map[string]string{}
-	set := func(k, v any) {
-		name, value := strings.TrimSpace(headerScalar(k)), strings.TrimSpace(headerScalar(v))
-		if value == "" || !reHeaderName.MatchString(name) || strings.ContainsFunc(value, func(r rune) bool { return r < 0x20 && r != '\t' || r == 0x7f }) {
-			return
-		}
-		for have := range out {
-			if strings.EqualFold(have, name) {
-				delete(out, have)
-			}
-		}
-		out[name] = value
-	}
-	switch h := raw.(type) {
-	case map[string]any:
-		names := make([]string, 0, len(h))
-		for k := range h {
-			names = append(names, k)
-		}
-		sort.Strings(names)
-		for _, k := range names {
-			set(k, h[k])
-		}
-	case []any:
-		for _, entry := range h {
-			if pair, ok := entry.([]any); ok && len(pair) >= 2 {
-				set(pair[0], pair[1])
-			}
-		}
-	}
-	return out
-}
-
-func headerScalar(v any) string {
-	switch v.(type) {
-	case string, float64, bool:
-		if s, ok := v.(string); ok {
-			return s
-		}
-		b, _ := json.Marshal(v)
-		return string(b)
-	}
-	return ""
 }
 
 func callerLanguages(location any) string {

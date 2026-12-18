@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
@@ -163,8 +164,8 @@ func textOf(v any) string {
 func (c Call) page(entry any, now time.Time) (request Request, refusal map[string]any, problem string) {
 	kind, accept := c.Args["kind"], c.Args["accept"]
 	if options, ok := entry.(map[string]any); ok {
-		if HasCookies(options) {
-			return request, withStatus(CookiesRefused(c.Private), 400), ""
+		if callerinput.HasCookies(options) {
+			return request, withStatus(callerinput.CookiesRefused(c.Private), 400), ""
 		}
 		if known(options["kind"]) {
 			kind = options["kind"]

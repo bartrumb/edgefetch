@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -52,7 +52,7 @@ func (h *RouteHandler) HandleMap(w http.ResponseWriter, r *http.Request) {
 	if via != "" {
 		w.Header().Set("X-Crawler-Via", via)
 	}
-	if isPrivateResult(p.EffectiveOwnerID(), strField(payload["visibility"]), payload["headers"]) {
+	if callerinput.IsPrivate(payload, p.EffectiveOwnerID()) {
 		out["visibility"] = "private"
 	}
 	writeJSON(w, status, out)
@@ -88,14 +88,14 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	if len(actions) > browser.MaxInteractActions {
 		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
 	}
-	private := isPrivateResult(ownerID, strField(payload["visibility"]), nil)
+	private := callerinput.IsPrivate(payload, ownerID)
 	defer func() {
 		if private && outBody != nil {
 			outBody["visibility"] = "private"
 		}
 	}()
-	if fetchtool.HasCookies(payload) {
-		return fetchtool.CookiesRefused(true), "hub", http.StatusBadRequest
+	if callerinput.HasCookies(payload) {
+		return callerinput.CookiesRefused(true), "hub", http.StatusBadRequest
 	}
 	rawSess := strings.TrimSpace(strField(payload["sessionId"]))
 	if rawSess == "" && strings.TrimSpace(strField(payload["url"])) == "" {

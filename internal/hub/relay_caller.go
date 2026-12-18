@@ -2,7 +2,6 @@ package hub
 
 import (
 	"context"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
@@ -110,10 +109,4 @@ func keepPage(ctx context.Context, out map[string]any, redact bool) {
 func wantsWholePage(ctx context.Context) bool {
 	c, _ := relayCallerOf(ctx)
 	return c.KeepPage != nil
-}
-
-// isPrivateResult reports whether only the caller may see or reuse an answer: everything a member reads, and what a
-// page shows to the caller's own headers.
-func isPrivateResult(ownerID, visibility string, headers any) bool {
-	return (ownerID != "" && ownerID != "owner") || strings.TrimSpace(visibility) == "private" || len(callerHeaders(headers)) > 0
 }

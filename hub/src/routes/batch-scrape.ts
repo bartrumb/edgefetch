@@ -1,16 +1,11 @@
 /** Batch scrape jobs: start, status and cancel. */
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../batch-scrape';
+import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped, safeDecodeURIComponent } from '../safe-input';
-import {
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  hasInboundHttpCookieHeader,
-  isPrivateRequestPayload,
-  sanitizeStorageUserId,
-} from '../storage';
+import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
 import {
   inFlightScrapesByUser,
@@ -71,12 +66,8 @@ export async function handleBatchScrapeStart(c: RouteContext): Promise<Response 
       }
       const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
       const batchHdrs = { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' };
-      if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
-        return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
-          status: 400,
-          headers: batchHdrs,
-        });
-      }
+      const cookieRefusal = refuseCookies(request, payload, isPrivateReq);
+      if (cookieRefusal) return cookieRefusal;
       if ((inFlightScrapesByUser.get(callerUserId) ?? 0) >= MAX_CONCURRENT_SCRAPES_PER_USER) {
         return userQuotaExceededResponse(
           `Per-user concurrent scrape limit (${MAX_CONCURRENT_SCRAPES_PER_USER}) exceeded.`,

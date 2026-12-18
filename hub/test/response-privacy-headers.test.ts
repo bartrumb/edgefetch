@@ -14,48 +14,12 @@ import { createCrawlJob } from '../src/crawl-job';
 import { readBodyTextCapped } from '../src/safe-input';
 import { deriveMarkdownDocument } from '../src/stored-pages';
 import { capExtractedTitleLength } from '../src/search-index';
-import { hasAnyCallerHeader, normalizeCallerHeadersRecord, r2ArtifactKey } from '../src/storage';
+import { r2ArtifactKey } from '../src/storage';
 
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-
-test('a caller\'s headers are read whatever their shape', () => {
-  const dedup1 = normalizeCallerHeadersRecord([
-    ['Accept', 'text/html'],
-    ['accept', 'text/plain'],
-  ]);
-  assert.deepEqual(Object.keys(dedup1), ['accept']);
-  assert.equal(dedup1.accept, 'text/plain');
-
-  const dedup2 = normalizeCallerHeadersRecord([
-    ['accept', 'text/plain'],
-    ['Accept', 'application/json'],
-  ]);
-  assert.deepEqual(Object.keys(dedup2), ['Accept']);
-  assert.equal(dedup2.Accept, 'application/json');
-
-  const nullProtoObj = Object.create(null) as unknown;
-  const edgeHdrs = normalizeCallerHeadersRecord([
-    ['X-NullProtoVal', nullProtoObj],
-    [nullProtoObj, 'val'],
-    ['X-CRLF', 'val\r\nX-Injected: evil'],
-    ['X-NullByte', 'val\0evil'],
-    ['X-Coffee', 'café-☕'],
-    ['X-Latin1', 'café'],
-    ['__proto__', 'pollute'],
-    ['Authorization', 'Bearer OK'],
-  ]);
-  assert.deepEqual(edgeHdrs, { 'X-Latin1': 'café', Authorization: 'Bearer OK' });
-  assert.doesNotThrow(() => new Headers(edgeHdrs));
-  assert.equal(({} as Record<string, unknown>).pollute, undefined);
-
-  const sneakyObj = { Authorization: 'Bearer FOR_EACH_BYPASS', forEach: () => {} };
-  assert.equal(hasAnyCallerHeader(sneakyObj), true);
-  assert.deepEqual(normalizeCallerHeadersRecord(sneakyObj), { Authorization: 'Bearer FOR_EACH_BYPASS' });
-  assert.equal(hasAnyCallerHeader({ 'X-Bad': 'a\r\nb', 'X-Uni': '☕' }), false);
-});
 
 test('extract and the v2 routes send private headers, also on a cache hit', async (t) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'ef-m4-cav2-'));

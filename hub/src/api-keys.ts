@@ -24,11 +24,6 @@ const forGo = ({ apiKeys, headers, env = {} }: KeyCaller) => ({
   env: Object.fromEntries(Object.entries(env).filter(([, value]) => typeof value === 'string')),
 });
 
-export function hasExplicitCallerApiKeys({ apiKeys, headers }: KeyCaller): boolean {
-  if (!apiKeys && !headers) return false;
-  return callCoreWasm<{ has: boolean }>('official_api_has_caller_keys', { apiKeys, headers }).has;
-}
-
 interface MissingKey {
   envKeyName: string;
   message: string;

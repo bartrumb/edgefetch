@@ -7,6 +7,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { NonRetryableError } from 'cloudflare:workflows';
 import type { HubEventInput } from './activity-log';
 import { configureAdapterDiagnostics } from './adapter-diagnostics';
+import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { checkMemberJobRateQuota } from './caller-limits';
 import { hubShardNames } from './hub-shards';
 import { indexPage } from './node-page';
@@ -18,9 +19,6 @@ import { extractRobotsBypassHostsFromTrace, getEffectiveRobotsBypassHosts, valid
 import { COLLECTION_ID_RE, ensureD1ColumnIfMissing, INTERNAL_COLLECTION_ID_RE, resolveUserCollectionId } from './search-index';
 import {
   type ArtifactVisibility,
-  buildSessionCookieRejectedBody,
-  findCallerCookieRejection,
-  isPrivateRequestPayload,
   type OptionalStorageBindings,
   r2DerivedKey,
   r2PrivateDerivedKey,
@@ -142,15 +140,8 @@ export async function createCrawlJob(params: {
   const activeAuth = getActiveCallerAuthContext();
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
-  if (findCallerCookieRejection(payload).rejected) {
-    const rejected = buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, effectiveUserId));
-    return {
-      ok: false,
-      status: 400,
-      error: 'session_cookies_not_supported',
-      message: String(rejected.message),
-    };
-  }
+  const refusal = cookiesRefused(payload);
+  if (refusal) return { ok: false, status: 400, error: String(refusal.error), message: String(refusal.message) };
   const urlCheck = validatePublicHttpsTargetUrl(payload.url, selfHost);
   if (!urlCheck.ok) {
     return { ok: false, status: 400, error: 'invalid_url', message: urlCheck.message };

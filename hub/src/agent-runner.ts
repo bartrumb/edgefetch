@@ -7,12 +7,13 @@ import { artifactRunRecord, runArtifactQuestion, startArtifactQuestion } from '.
 import { type AgentMcps, connectAgentMcps, readMcpWishes } from './agent-mcp';
 import { runResearch, startResearch } from './agent-research';
 import { type AgentRunRecord, forgetAgentRunStop, formatPublicAgentResponse, loadAgentRun, persistAgentRun, stopAgentRun } from './agent-store';
+import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { type LlmEnvBindings, redactLlmConfigForLog, resolveLlmConfig } from './llm';
 import { type McpVaultStore, resolveCallerUserId } from './mcp-vault';
 import type { AskNode } from './node-processing';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { validatePublicHttpsTargetUrl } from './public-url';
-import { buildSessionCookieRejectedBody, findCallerCookieRejection, isPrivateRequestPayload, type OptionalStorageBindings } from './storage';
+import { type OptionalStorageBindings } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import type { SearchBindings } from './web-search';
 import { deliverSignedWebhook, type WebhookConfig, type WebhookEventType } from './webhook';
@@ -84,9 +85,8 @@ interface StartedRun {
 export async function startOrExecuteAgentCall(params: AgentCallParams): Promise<JsonAnswer | { kind: 'sse'; response: Response }> {
   const { payload, env, selfHost, principal = 'api' } = params;
   const userId = params.userId ?? resolveCallerUserId({ principal });
-  if (findCallerCookieRejection(payload).rejected) {
-    return { kind: 'json', status: 400, body: buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, userId)) };
-  }
+  const refusal = cookiesRefused(payload);
+  if (refusal) return { kind: 'json', status: 400, body: refusal };
   const urls: string[] = [];
   for (const raw of Array.isArray(payload.urls) ? payload.urls.slice(0, MAX_SEED_URLS) : []) {
     const check = validatePublicHttpsTargetUrl(raw, selfHost);

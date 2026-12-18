@@ -1,19 +1,13 @@
 /** `/v1/ingest-tab`: the page open in a browser, sent in by the clipper. */
 import { sha256Hex } from '../bytes';
+import { isPrivateRequestPayload } from '../caller-input';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { sanitizeUrlForSpan, setActiveSpanAttribute } from '../otel';
 import { readBodyTextCapped } from '../safe-input';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../search-index';
 import { renderStoredPage } from '../stored-pages';
-import {
-  isPrivateRequestPayload,
-  normalizeVisibility,
-  r2DerivedKey,
-  r2PrivateDerivedKey,
-  sanitizeStorageUserId,
-  SCRAPE_PIPELINE_VERSION,
-} from '../storage';
+import { r2DerivedKey, r2PrivateDerivedKey, sanitizeStorageUserId, SCRAPE_PIPELINE_VERSION } from '../storage';
 import type { RouteContext } from './context';
 
 export async function handleIngestTab(c: RouteContext): Promise<Response | null> {
@@ -108,10 +102,7 @@ export async function handleIngestTab(c: RouteContext): Promise<Response | null>
       }
       parsedTabUrl.hash = '';
       const cleanUrl = parsedTabUrl.toString();
-      const clipVisibility =
-        clipPayload.visibility === 'private' || isCallerPrivate
-          ? 'private'
-          : normalizeVisibility(clipPayload.visibility);
+      const clipVisibility = isPrivateClipReq ? 'private' : 'public';
       const rawCollectionId =
         typeof clipPayload.collectionId === 'string' && clipPayload.collectionId.trim()
           ? clipPayload.collectionId.trim()

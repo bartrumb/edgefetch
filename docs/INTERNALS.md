@@ -264,8 +264,8 @@ Fetched bodies and derived Markdown are stored by content hash: in R2 with D1 ta
 `internal/hub/hubstore` for the Go hub.
 
 - Public and private content live under different keys. A request with caller headers, cookies, API keys, a connected
-  MCP server or a non-owner user is always private, even if it asks to be public (`normalizeVisibility` in
-  `hub/src/storage.ts`). Add new per-user inputs to that function, or one user's page can be served to another
+  MCP server or a non-owner user is always private, even if it asks to be public (`IsPrivate` in
+  `internal/callerinput`). Add new per-user inputs to that function, or one user's page can be served to another
   from the cache.
 - Reading another user's private artifact gives the same 404 as a missing one. Paging and searching use the same
   lookup in the Go hub, so that they cannot differ.
